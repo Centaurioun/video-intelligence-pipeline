@@ -210,7 +210,7 @@ def _valid_candidate_documents() -> dict:
             {
                 "target_id": "target_1", "window_id": "window_1", "interval_id": "interval_1",
                 "tick": 0, "target_offset": {"numerator": 0, "denominator": 1},
-                "pts_status": "MIXED_TIME_BASE", "coverage_status": "SUCCEEDED",
+                "pts_status": "AMBIGUOUS", "coverage_status": "SELECTED", "mapping_ref": "target_1-f0", "normalized_pts": {"numerator": 0, "denominator": 1},
                 "stream_index": 0, "dts_ticks": 1234, "frame_index": 7,
                 "source_frame_identity": "frame_identity_1",
             },

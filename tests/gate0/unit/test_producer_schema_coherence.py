@@ -99,7 +99,7 @@ def _produce_representation(*, window_id: str, attempt_id: str, fail: bool) -> d
 
     rows = [
         SampleTarget(f"target_{tick}", window_id, "interval_1", tick, Rational(tick, 2), None, None,
-                     "VALID", "SUCCEEDED", f"{window_id}_frame_{tick}")
+                     "VALID", "SELECTED", f"{window_id}_frame_{tick}")
         for tick in range(4)
     ]
     pixels = {} if fail else {f"{window_id}_frame_{tick}": f"pixels-{tick}".encode() for tick in range(4)}

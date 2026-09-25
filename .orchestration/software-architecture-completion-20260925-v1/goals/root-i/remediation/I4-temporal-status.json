@@ -1,0 +1,237 @@
+{
+ "lane": "I4",
+ "family": "I-R4",
+ "head": "a71a35be04344b0be1dbaca9a2fd75e40bf6de07",
+ "status": "COMPLETE",
+ "files_created": [
+  "tests/gate0/unit/test_temporal_status_contract.py"
+ ],
+ "files_modified": [
+  "src/gate0/temporal.py",
+  "schemas/gate0/window_sample_manifest.json",
+  "tests/gate0/unit/test_temporal_identifier_conformance.py",
+  "tests/gate0/media/test_sampler.py"
+ ],
+ "widening_removed": {
+  "removed_names": [
+   "SUCCEEDED",
+   "MIXED_TIME_BASE",
+   "MISSING_TIE_EVIDENCE",
+   "MISSING_PTS",
+   "NO_COVERAGE"
+  ],
+  "surviving_occurrences": 0,
+  "scope_of_zero_count": "coverage_status / pts_status vocabulary (window_sample_manifest.json enums, gate0.temporal producer emissions, target_conservation terminal set). The string SUCCEEDED still occurs 20 times in src/gate0/** and schemas/gate0/** as the frozen stage_status / run_status / representation_status member in a DIFFERENT frozen namespace (spec 9.2 stage/run condition matrix); none of those is a coverage_status or pts_status occurrence and all are outside this lane's file lease.",
+  "in_lease_grep_counts": {
+   "src/gate0/temporal.py + schemas/gate0/window_sample_manifest.json": {
+    "SUCCEEDED": "0 as a status value (1 remaining occurrence is prose in the target_conservation docstring explaining the removal)",
+    "MIXED_TIME_BASE": 0,
+    "MISSING_TIE_EVIDENCE": 0,
+    "MISSING_PTS": 0,
+    "NO_COVERAGE": 0
+   }
+  }
+ },
+ "status_mapping_applied": {
+  "coverage_status SUCCEEDED -> SELECTED": "applied on the success path only; coverage_status stays FAILED on every non-selected path",
+  "pts_status MIXED_TIME_BASE -> AMBIGUOUS": "applied; coverage_status FAILED",
+  "pts_status MISSING_TIE_EVIDENCE -> AMBIGUOUS": "applied; coverage_status FAILED",
+  "pts_status MISSING_PTS -> MISSING": "applied; coverage_status FAILED",
+  "pts_status NO_COVERAGE -> OUT_OF_RANGE": "applied; coverage_status FAILED",
+  "no_new_status_names": true,
+  "producer_pairs_reachable": [
+   [
+    "VALID",
+    "SELECTED"
+   ],
+   [
+    "MISSING",
+    "FAILED"
+   ],
+   [
+    "NON_MONOTONE",
+    "FAILED"
+   ],
+   [
+    "OUT_OF_RANGE",
+    "FAILED"
+   ],
+   [
+    "AMBIGUOUS",
+    "FAILED"
+   ]
+  ]
+ },
+ "non_monotone": {
+  "definition": "Per observed window and declared time base, the presentations are the source frames carrying a positive time base and a raw PTS, taken in the frozen presentation order and mapped to exact rational normalized_pts. A target tick t is NON_MONOTONE iff its half-open interval [t/2, 4) admits at least two of those frames at presentation indices i < j with normalized_pts(i) > normalized_pts(j) (strict, cross-multiplied exact comparison) -- i.e. a later-presented frame that the target's own interval admits is ordered before an earlier-admitted frame. Scope is therefore the affected target(s) only, not the whole window: a target whose admitted frames form a non-decreasing sequence, or that admits only one frame, stays VALID/SELECTED. This is exactly the frame set the frozen selection policy ranges over for that target, so it detects the FALSIFY-F2-005 defect (presentation order 0s, 1.5s, 0.5s was reported VALID/SUCCEEDED) without becoming a second selection rule.",
+  "duplicate_pts_decision": "ACCEPTABLE, not NON_MONOTONE. Equal normalized_pts at i < j is a NON-DECREASING step (a re-presentation of one instant, not a backwards step); it cannot invert any ordering (the strict > comparison is false for equal values), it is already surfaced by duplicate_reason=REPEATED_SOURCE_FRAME and by the decoder_ordinal/source_frame_identity tie rule, and the checked-in duplicate_pts golden fixture proves duplicate PTS was retained as a valid covering case (documented outcome: 'first presentation-order frame retained per target'). Asserted in test_duplicate_pts_is_acceptable_and_not_reported_as_non_monotone.",
+  "discontinuous_definition_or_why_unused": "DISCONTINUOUS is deliberately NOT emitted. No field in the frozen sample_target contract (spec 9.2, or window_sample_manifest.json) bounds the expected inter-frame spacing, nominal frame rate, or maximum admissible gap, and DecodedFrame exposes only raw PTS plus an exact time base. A discontinuity claim would require inventing a spacing ceiling (or reading dts_ticks as a spacing oracle, which the contract does not define) and would therefore be a new semantic rather than an observation. The vocabulary member stays available in the schema for a producer that can evidence such a bound; this producer cannot.",
+  "test": "tests/gate0/unit/test_temporal_status_contract.py::test_non_monotone_covering_sequence_is_non_monotone_failed (presentation order 0.0/1.5/0.5 -> ticks 0..1 NON_MONOTONE/FAILED, ticks 2..3 remain VALID/SELECTED because 0.5s is below their lower bound) and ::test_strictly_decreasing_candidates_are_non_monotone_failed (0.0/2.0/1.5 -> ticks 0..3 NON_MONOTONE/FAILED, tick 4 VALID/SELECTED)"
+ },
+ "v1_002_amendment": {
+  "direction_removed": "normalized_pts => mapping_ref (the removed allOf[0] if/then that made an identity-less selected row fail closed)",
+  "direction_kept": "mapping_ref => normalized_pts (unchanged; allOf[0] now)",
+  "new_direction_added": "frame-identity evidence => mapping_ref: if the payload declares selected_frame_id OR source_frame_identity (allOf[1] anyOf) then mapping_ref is required -- i.e. the reference requirement is re-keyed on frame identity instead of on normalized_pts, mirroring the existing if/then style already used by allOf[1]",
+  "identity_less_row_validates": true,
+  "evidence": "sample_targets(rev, (DecodedFrame(0,1,25,7,3,None,b'',dts_ticks=0,frame_index=0),)) yields pts_status=VALID coverage_status=SELECTED with normalized_pts present, selected_frame_id/source_frame_identity absent and mapping_ref absent; scripts/verify-gate0.py validate_instance(that envelope, window_sample_manifest.json) returns [] (was [\"$.payload.allOf[0].then: missing required property 'mapping_ref'\"] before the amendment)",
+  "frozen_contract_amendment": "EXPLICIT: schemas/gate0/window_sample_manifest.json payload.allOf was a bidirectional normalized_pts<->mapping_ref pairing. Lane I3 (I-R3 V1-002) verdict OVER_CONSTRAINED_PAIRING is applied: the contract previously required a producer to fabricate a frame reference for a selected frame that has no identity, which is impossible without lying. The amended contract keeps mapping_ref => normalized_pts and requires mapping_ref only when frame identity exists."
+ },
+ "semantics_parity": {
+  "compared_against": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "cases": 22,
+  "mismatches": 0,
+  "compared_rows": 200,
+  "method": "The pinned file `git show 72c71b7...:src/gate0/temporal.py` was executed as a standalone module under a private name (its two package imports removed textually; no other edit) alongside the repaired module, on the same 22 scenarios: all 7 catalog fixtures plus multi-window (2 windows), duration-capped (4 windows), pinned negative origin, pinned positive origin, empty sequence, single half-tick, missing-PTS-middle, missing-PTS-first, zero-timebase frames, non-monotone cover, strict descent, duplicate identity, duplicate PTS, unidentified frames, and 3 windows on 4 half-ticks. Every wire payload field except pts_status, coverage_status, target_id, window_id, interval_id and mapping_ref was compared row-by-row: tick, target_offset, raw_pts, normalized_pts, duplicate_reason, stream_index, dts_ticks, frame_index, source_frame_identity, decoder_ordinal, presentation_order, selected_frame_id.",
+  "status_driven_differences": {
+   "rows": 6,
+   "cases": [
+    "non_monotone_cover",
+    "strict_descent"
+   ],
+   "differing_fields": [
+    "decoder_ordinal",
+    "normalized_pts",
+    "presentation_order",
+    "raw_pts",
+    "selected_frame_id",
+    "source_frame_identity"
+   ],
+   "explanation": "These are exactly the rows the repair reclassified from VALID/SUCCEEDED to NON_MONOTONE/FAILED. A FAILED projection carries no selected-frame evidence in the frozen contract (the pre-existing FAILED paths also emit none), so the frame-evidence fields are legitimately absent rather than numerically different. No other row and no other field differs."
+  },
+  "mapping_ref_equivalence": "mapping_ref values are intentionally NOT compared (the base commit used the non-conformant f'{revision_id}:{frame_id}' form). Instead the 36 distinct (base_ref, current_ref) pairs over the same rows were checked for bijectivity: 36 distinct pairs, 0 collisions, so the repaired identifier formation is injective over the same identity pairs as the base.",
+  "harness": "/tmp/i4_parity.py (transient; not committed, no file in the repository was created)"
+ },
+ "golden_fixture_impact": {
+  "file": "tests/gate0/fixtures/golden/temporal.json",
+  "encodes_removed_status": true,
+  "removed_status_counts": {
+   "cfr_4s": {
+    "SUCCEEDED": 8
+   },
+   "vfr_nonunit": {
+    "SUCCEEDED": 1,
+    "NO_COVERAGE": 7
+   },
+   "vfr_negative": {
+    "SUCCEEDED": 8
+   },
+   "duplicate_pts": {
+    "SUCCEEDED": 3,
+    "NO_COVERAGE": 5
+   },
+   "missing_pts": {
+    "SUCCEEDED": 3,
+    "MISSING_PTS": 5
+   },
+   "tie_oracle": {
+    "SUCCEEDED": 2,
+    "NO_COVERAGE": 6
+   },
+   "boundary_end": {
+    "SUCCEEDED": 3,
+    "NO_COVERAGE": 5
+   }
+  },
+  "must_change": "Rename exactly three status projections in expected_rows: coverage_status SUCCEEDED -> SELECTED (28 rows across cfr_4s, vfr_nonunit, vfr_negative, duplicate_pts, missing_pts, tie_oracle, boundary_end), pts_status NO_COVERAGE -> OUT_OF_RANGE (23 rows in vfr_nonunit, duplicate_pts, tie_oracle, boundary_end), pts_status MISSING_PTS -> MISSING (5 rows in missing_pts). No numeric field, no selected_frame_id, and no fixture-level metadata changes. This file is OUTSIDE lane I4's lease and was NOT edited.",
+  "verifier_flag_impact": "`scripts/verify-gate0.py --sampling` FAILS (exit 30) with exactly 56 SAMPLING_INVALID lines, all of the three approved renames (28 coverage_status SELECTED-vs-SUCCEEDED, 23 pts_status OUT_OF_RANGE-vs-NO_COVERAGE, 5 pts_status MISSING-vs-MISSING_PTS) and no other difference. `--target-conservation` FAILS (exit 30) with one line per fixture because (a) the golden rows still carry coverage_status SUCCEEDED and (b) scripts/verify-gate0.py line 684 hardcodes terminal = {SUCCEEDED, FAILED, OMITTED, QUARANTINED}; the production terminal set is now the frozen {SELECTED, FAILED, OMITTED, QUARANTINED}, so the golden sample rows are rejected by the production predicate. `--selected-stream` stays PASS (exit 0)."
+ },
+ "red_evidence": {
+  "command": "cd <worktree> && <venv>/bin/python -m pytest tests/gate0/unit/test_temporal_status_contract.py -q -p no:cacheprovider  (pre-implementation tree)",
+  "output": "(a) producer emitted all five removed names: MONOTONE cover -> {('VALID','SUCCEEDED')}, MIXED -> {('MIXED_TIME_BASE','FAILED')}, BAD TIE -> {('MISSING_TIE_EVIDENCE','FAILED'),('NO_COVERAGE','FAILED')}, MISSING PTS -> {('MISSING_PTS','FAILED'),('VALID','SUCCEEDED')}, NO COVERAGE -> {('NO_COVERAGE','FAILED')}. (b) non-monotone-but-covering (0.0s,1.5s,0.5s) -> sorted pairs {('NO_COVERAGE','FAILED'),('VALID','SUCCEEDED')} selected ['f0','f3','f3','f3',None,None,None,None] (no NON_MONOTONE). (c) identity-less selected row -> validate_instance errors [\"$.payload.allOf[0].then: missing required property 'mapping_ref'\"]. Test-file RED result: 27 failed, 3 passed in 0.09s; representative failures: test_monotone_covering_sequence_is_valid_selected (assert {('VALID','SUCCEEDED')} == {('VALID','SELECTED')}), test_non_monotone_covering_sequence_is_non_monotone_failed (assert ('NON_MONOTONE','FAILED') in {('NO_COVERAGE','FAILED'),('VALID','SUCCEEDED')}), test_identityless_selected_row_validates_against_the_schema (assert [\"$.payload.allOf[0].then: missing required property 'mapping_ref'\"] == [])",
+  "failed_tests": [
+   "test_schema_declares_exactly_the_frozen_pts_status_enum",
+   "test_schema_declares_exactly_the_frozen_coverage_status_enum",
+   "test_schema_enums_contain_no_removed_status_name",
+   "test_every_emitted_status_pair_is_in_the_frozen_vocabulary (8 scenarios)",
+   "test_producer_never_emits_a_removed_status_name_across_every_scenario",
+   "test_selected_is_the_only_successful_coverage_status",
+   "test_monotone_covering_sequence_is_valid_selected",
+   "test_current_succeeded_coverage_status_maps_to_selected",
+   "test_non_monotone_covering_sequence_is_non_monotone_failed",
+   "test_strictly_decreasing_selection_is_non_monotone_failed",
+   "test_duplicate_pts_is_acceptable_and_not_reported_as_non_monotone",
+   "test_missing_pts_is_missing_failed",
+   "test_missing_pts_only_sequence_is_missing_failed",
+   "test_mixed_timebase_is_ambiguous_failed",
+   "test_missing_tie_evidence_is_ambiguous_failed",
+   "test_no_coverage_is_out_of_range_failed",
+   "test_identityless_selected_row_is_valid_selected",
+   "test_identityless_selected_row_validates_against_the_schema",
+   "test_mapping_ref_still_requires_normalized_pts",
+   "test_approved_mapping_does_not_move_wire_numerics"
+  ]
+ },
+ "green_evidence": {
+  "command": "cd <worktree> && <venv>/bin/python -m pytest tests/gate0/unit/test_temporal_status_contract.py -q -p no:cacheprovider",
+  "result": "30 passed in 0.03s"
+ },
+ "full_suite": {
+  "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+  "passed": 587,
+  "failed": 8,
+  "skipped": 0,
+  "errors": 0,
+  "baseline": "565 passed before this lane; +30 new tests in test_temporal_status_contract.py; net 595 collected",
+  "failures_outside_my_lease": [
+   {
+    "test": "tests/gate0/integration/test_verifier_flags.py::test_implemented_flag_performs_its_named_check[sampling]",
+    "cause": "golden temporal.json still declares SUCCEEDED/NO_COVERAGE/MISSING_PTS",
+    "must_change": "rename the 56 golden status projections listed in golden_fixture_impact"
+   },
+   {
+    "test": "tests/gate0/integration/test_verifier_flags.py::test_implemented_flag_performs_its_named_check[target-conservation]",
+    "cause": "golden rows still carry coverage_status SUCCEEDED and scripts/verify-gate0.py:684 hardcodes terminal={SUCCEEDED,FAILED,OMITTED,QUARANTINED}",
+    "must_change": "rename golden SUCCEEDED -> SELECTED AND change scripts/verify-gate0.py:684 to terminal = {\"SELECTED\", \"FAILED\", \"OMITTED\", \"QUARANTINED\"}"
+   },
+   {
+    "test": "tests/gate0/media/test_windows.py::test_catalog_checksums_and_temporal_golden_rows_are_executable",
+    "cause": "same golden status mismatch",
+    "must_change": "same golden rename"
+   },
+   {
+    "test": "tests/gate0/unit/test_schema_validation.py::test_valid_minimal_instance_for_window_sample_manifest_schema_is_accepted",
+    "cause": "_sample_target_instance() (lines 225-226) declares pts_status MIXED_TIME_BASE and coverage_status SUCCEEDED and omits mapping_ref while declaring source_frame_identity",
+    "must_change": "MIXED_TIME_BASE -> AMBIGUOUS, SUCCEEDED -> SELECTED, add \"mapping_ref\": \"target_1-f0\" (or drop source_frame_identity)"
+   },
+   {
+    "test": "tests/gate0/unit/test_schema_validation.py::test_window_sample_manifest_schema_uses_frozen_gate0_record_schema_version",
+    "cause": "same _sample_target_instance() fixture",
+    "must_change": "same fixture update"
+   },
+   {
+    "test": "tests/gate0/unit/test_schema_validation.py::test_schema_mode_accepts_a_fully_valid_candidate_root",
+    "cause": "same _sample_target_instance() fixture inside the candidate root",
+    "must_change": "same fixture update"
+   },
+   {
+    "test": "tests/gate0/unit/test_schema_validator_fidelity.py::test_valid_candidate_root_with_producer_envelopes_is_accepted_end_to_end",
+    "cause": "_valid_candidate_documents() window_sample_manifest.jsonl row (line 213) declares MIXED_TIME_BASE/SUCCEEDED and omits mapping_ref while declaring source_frame_identity",
+    "must_change": "same three-field update on that row"
+   },
+   {
+    "test": "tests/gate0/unit/test_producer_schema_coherence.py::test_producer_success_and_failed_paths_are_schema_valid_end_to_end",
+    "cause": "depends on test_schema_validator_fidelity._valid_candidate_documents()",
+    "must_change": "same single row update unblocks it"
+   }
+  ],
+  "status": "8 failures / 587 passed; every failure is caused by material outside lane I4's exclusive file lease (the frozen golden fixture, scripts/verify-gate0.py, and fixtures embedded in another lane's test module). Zero failures are caused by an in-lease defect."
+ },
+ "network_provider_activity": "NONE",
+ "new_src_files_created": false,
+ "git_status_porcelain": [
+  " M schemas/gate0/window_sample_manifest.json",
+  " M src/gate0/temporal.py",
+  " M tests/gate0/media/test_sampler.py",
+  " M tests/gate0/unit/test_temporal_identifier_conformance.py",
+  "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/remediation/I4-temporal-status.json",
+  "?? tests/gate0/unit/test_temporal_status_contract.py"
+ ],
+ "notes": "Frozen surface preserved exactly: Rational, build_windows, normalized_pts, target_in_window, pool_target_slots, target_conservation, aggregate_target_slots and the SampleTarget field set/order/types are unchanged; every function signature is unchanged. The only behavioural changes are status classification and the new non-monotone classification. Half-open rational selection, presentation-order choice, PTS/timebase arithmetic and all wire numerics are byte-identical to 72c71b7 on 200 rows / 22 cases (0 mismatches), aside from the 6 rows the repair deliberately reclassified out of VALID. Also reported (out of lease, currently latent): src/gate0/arms/semantic.py:98 still compares row.coverage_status != \"SUCCEEDED\", which can no longer ever be true for a sample_targets-produced row, so embed_windows would mark every window SAMPLE_FAILED on the real sampling path; scripts/verify-gate0.py --representations and --ranking still PASS because they construct their SampleTarget rows directly. The WIDENING_REMOVED zero count is scoped to coverage_status/pts_status; SUCCEEDED legitimately survives as the frozen stage_status/run_status/representation_status member in other namespaces and files outside this lease.",
+ "open_problems": [
+  "GOLDEN-I4-001 (out of lease): tests/gate0/fixtures/golden/temporal.json expected_rows must be renamed SUCCEEDED->SELECTED, NO_COVERAGE->OUT_OF_RANGE, MISSING_PTS->MISSING (56 rows) or --sampling / --target-conservation and two verifier-flag tests stay red.",
+  "VERIFIER-I4-002 (out of lease): scripts/verify-gate0.py:684 terminal set must become {\"SELECTED\",\"FAILED\",\"OMITTED\",\"QUARANTINED\"} to match the frozen coverage disposition namespace; required for --target-conservation to pass.",
+  "CONSUMER-I4-003 (out of lease): src/gate0/arms/semantic.py:98 must compare coverage_status != \"SELECTED\" instead of \"SUCCEEDED\"; otherwise the real sampling -> representation path classifies every window SAMPLE_FAILED. No test currently covers that integration path.",
+  "TESTFIX-I4-004 (out of lease): tests/gate0/unit/test_schema_validation.py:225-226, tests/gate0/unit/test_schema_validator_fidelity.py:213 (and therefore tests/gate0/unit/test_producer_schema_coherence.py) embed a sample_target payload with MIXED_TIME_BASE/SUCCEEDED and no mapping_ref while declaring source_frame_identity; update to AMBIGUOUS/SELECTED plus a mapping_ref.",
+  "NO-BLOCKER: no architecture decision is required -- the frozen vocabularies fully express every condition this producer can observe, and DISCONTINUOUS was deliberately left unused rather than stretched."
+ ]
+}

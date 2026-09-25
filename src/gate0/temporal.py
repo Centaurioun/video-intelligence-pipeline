@@ -185,19 +185,24 @@ def sample_targets(revision: RevisionRef, frames: Iterable[DecodedFrame], *, win
     if origin_pts_ticks is None and valid:
         origin_pts_ticks = valid[0].raw_pts_ticks
     origin_pts_ticks = origin_pts_ticks or 0
+    missing_pts = any(frame.raw_pts_ticks is None for frame in sequence)
     windows = build_windows(window_count, duration=duration)
     rows: list[SampleTarget] = []
     for window in windows:
+        # Frames on a single declared time base; a mixed time base is refused
+        # below, so this list is the one observable presentation sequence.
+        candidates = [
+            (
+                frame,
+                normalized_pts(frame.raw_pts_ticks, origin_pts_ticks, frame.time_base_num, frame.time_base_den),
+            )
+            for frame in valid
+        ]
         for tick in range(8):
             target = Rational(tick, 2)
             selected: tuple[DecodedFrame, Rational] | None = None
             bad_tie = False
-            for frame in sequence:
-                if frame.raw_pts_ticks is None:
-                    continue
-                if frame.time_base_num <= 0 or frame.time_base_den <= 0:
-                    continue
-                pts = normalized_pts(frame.raw_pts_ticks, origin_pts_ticks, frame.time_base_num, frame.time_base_den)
+            for frame, pts in candidates:
                 relative = Rational(pts.numerator - window.start * pts.denominator, pts.denominator)
                 if target_in_window(relative, target, window.index):
                     if frame.decoder_ordinal is None and not frame.source_frame_identity:
@@ -206,20 +211,70 @@ def sample_targets(revision: RevisionRef, frames: Iterable[DecodedFrame], *, win
                     selected = (frame, pts)
                     break
             target_id = _opaque_id(revision.revision_id, window.index, tick)
+            # FROZEN VOCABULARY (spec 9.2, "without widening it").  A target that
+            # did not succeed keeps FAILED; only the mapping of a widened name to
+            # its frozen projection differs.  A mixed time base is AMBIGUOUS
+            # because the selected frame cannot be resolved against the declared
+            # stream; a selection that cannot be disambiguated is AMBIGUOUS for
+            # the same reason; absent PTS evidence is MISSING; and a target with
+            # no source PTS inside its interval is OUT_OF_RANGE.
             if mixed_time_base:
-                rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, None, None, "MIXED_TIME_BASE", "FAILED", stream_index=revision.selected_stream_index))
+                rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, None, None, "AMBIGUOUS", "FAILED", stream_index=revision.selected_stream_index))
                 continue
             if bad_tie:
-                rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, None, None, "MISSING_TIE_EVIDENCE", "FAILED", stream_index=revision.selected_stream_index))
+                rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, None, None, "AMBIGUOUS", "FAILED", stream_index=revision.selected_stream_index))
                 continue
             if selected is None:
-                pts_status = "MISSING_PTS" if any(frame.raw_pts_ticks is None for frame in sequence) else "NO_COVERAGE"
+                # Absent PTS evidence outranks "no frame landed in this interval".
+                pts_status = "MISSING" if missing_pts else "OUT_OF_RANGE"
                 rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, None, None, pts_status, "FAILED", stream_index=revision.selected_stream_index))
                 continue
             frame, pts = selected
+            # Non-monotone presentation timing (FALSIFY-F2-005).  The frozen
+            # vocabulary exposes NON_MONOTONE per target, and the producer's
+            # substantive defect was that a covering sequence whose presentation
+            # order runs backwards was still reported VALID/SELECTED.
+            #
+            # Definition (exact, and deliberately narrow so it does not become a
+            # second selection rule): the observed presentation timing is
+            # NON-MONOTONE *for a target* when its interval admits at least two
+            # source frames whose exact rational `normalized_pts` DECREASE in
+            # presentation order -- there are indices i < j with frame i and
+            # frame j both satisfying the frozen half-open predicate and
+            # normalized_pts(i) > normalized_pts(j).
+            #
+            # Duplicates are NOT non-monotone: equal PTS at i < j is
+            # non-decreasing (a re-presentation of one instant, not a backwards
+            # step), it cannot invert any ordering, and it is already surfaced
+            # through `duplicate_reason` plus the tie-evidence rule.  DISCONTINUOUS
+            # is deliberately not emitted: no field in this contract bounds the
+            # expected frame spacing, so "a gap larger than the nominal interval"
+            # is not evidence this producer can observe, and inventing a bound
+            # would be a new semantic.
+            #
+            # An earlier satisfying frame is therefore still VALID/SELECTED even
+            # when a later (shadowed) frame is out of order: its own observable
+            # presentation prefix is non-decreasing and it never consumes the
+            # inverted frame.
+            satisfying_pts: list[Rational] = []
+            for frame_pts in (candidate[1] for candidate in candidates):
+                candidate_relative = Rational(
+                    frame_pts.numerator - window.start * frame_pts.denominator,
+                    frame_pts.denominator,
+                )
+                if target_in_window(candidate_relative, target, window.index):
+                    satisfying_pts.append(frame_pts)
+            non_monotone = any(
+                previous.numerator * following.denominator > following.numerator * previous.denominator
+                for position, previous in enumerate(satisfying_pts)
+                for following in satisfying_pts[position + 1 :]
+            )
+            if non_monotone:
+                rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, None, None, "NON_MONOTONE", "FAILED", stream_index=revision.selected_stream_index))
+                continue
             duplicate = "REPEATED_SOURCE_FRAME" if sum(1 for x in sequence if x.source_frame_identity == frame.source_frame_identity) > 1 else None
             raw = {"ticks": frame.raw_pts_ticks, "time_base_num": frame.time_base_num, "time_base_den": frame.time_base_den}
-            rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, raw, pts, "VALID", "SUCCEEDED", frame.selected_frame_id, frame.decoder_ordinal, frame.presentation_order, duplicate, _mapping_ref(revision.revision_id, frame.selected_frame_id), revision.selected_stream_index, frame.dts_ticks, frame.frame_index, frame.source_frame_identity))
+            rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, raw, pts, "VALID", "SELECTED", frame.selected_frame_id, frame.decoder_ordinal, frame.presentation_order, duplicate, _mapping_ref(revision.revision_id, frame.selected_frame_id), revision.selected_stream_index, frame.dts_ticks, frame.frame_index, frame.source_frame_identity))
     return tuple(rows)
 
 
@@ -228,9 +283,15 @@ def pool_target_slots(rows: Sequence[SampleTarget]) -> tuple[SampleTarget, ...]:
 
 
 def target_conservation(rows: Sequence[SampleTarget], planned: int | None = None) -> bool:
-    """Return whether every planned slot has one terminal disposition."""
+    """Return whether every planned slot has one terminal disposition.
+
+    The terminal set is the frozen spec 9.2 disposition namespace: a target is
+    exactly one of SELECTED, FAILED, OMITTED or QUARANTINED.  `SUCCEEDED` is not
+    a coverage_status in that namespace (it is the stage_status name), so it was
+    removed here together with the producer's widened emission.
+    """
     expected = 8 if planned is None else planned
-    terminal = {"SUCCEEDED", "FAILED", "OMITTED", "QUARANTINED"}
+    terminal = {"SELECTED", "FAILED", "OMITTED", "QUARANTINED"}
     return len(rows) == expected and all(row.coverage_status in terminal for row in rows)
 
 

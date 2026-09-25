@@ -117,13 +117,14 @@ def test_long_conformant_revision_ids_still_yield_conformant_identifiers():
 
 
 def test_half_open_window_selection_and_presentation_order_are_unchanged():
-    frames = [frame(0, 0, "f0"), frame(3, 1, "f3"), frame(1, 2, "f1")]
+    frames = [frame(0, 0, "f0"), frame(3, 1, "f3"), frame(8, 2, "f8")]
     rows = sample_targets(REV, frames, window_count=1)
     assert [row.tick for row in rows] == list(range(8))
-    # First satisfying frame in presentation order, not the smallest PTS.
+    # First satisfying frame in presentation order: tick 1 is satisfied only by
+    # the 1.5s frame, and the 4.0s frame is excluded by the half-open end.
     assert [row.selected_frame_id for row in rows[:4]] == ["f0", "f3", "f3", "f3"]
-    assert [row.coverage_status for row in rows[:4]] == ["SUCCEEDED"] * 4
-    assert all(row.coverage_status == "FAILED" and row.pts_status == "NO_COVERAGE" for row in rows[4:])
+    assert [row.coverage_status for row in rows[:4]] == ["SELECTED"] * 4
+    assert all(row.coverage_status == "FAILED" and row.pts_status == "OUT_OF_RANGE" for row in rows[4:])
 
 
 def test_window_end_is_exclusive_for_frames_and_targets():
@@ -132,12 +133,12 @@ def test_window_end_is_exclusive_for_frames_and_targets():
     # pinned so this frame is the only candidate and lands at exactly 4s.
     rows = sample_targets(REV, [frame(8, 0, "f_at_end")], window_count=1, duration=8, origin_pts_ticks=0)
     assert all(row.selected_frame_id is None for row in rows)
-    assert all(row.coverage_status == "FAILED" and row.pts_status == "NO_COVERAGE" for row in rows)
+    assert all(row.coverage_status == "FAILED" and row.pts_status == "OUT_OF_RANGE" for row in rows)
 
 
 def test_window_start_is_inclusive():
     rows = sample_targets(REV, [frame(0, 0, "f0")], window_count=1)
-    assert rows[0].coverage_status == "SUCCEEDED"
+    assert rows[0].coverage_status == "SELECTED"
     assert rows[0].selected_frame_id == "f0"
     assert all(row.coverage_status == "FAILED" for row in rows[1:])
 
@@ -146,7 +147,7 @@ def test_target_lower_bound_is_inclusive():
     # Target tick 7 is 7/2 == 3.5s; a frame exactly at 3.5s satisfies r >= target.
     frames = [frame(0, 0, "f0"), frame(7, 1, "f_at_lower_bound")]
     rows = sample_targets(REV, frames, window_count=1)
-    assert rows[7].coverage_status == "SUCCEEDED"
+    assert rows[7].coverage_status == "SELECTED"
     assert rows[7].selected_frame_id == "f_at_lower_bound"
 
 
@@ -177,7 +178,7 @@ def test_a_selected_frame_without_identity_is_reachable():
     """Proves the F4-009 scenario is LIVE, not a latent construction."""
     rows = sample_targets(REV, [identityless_frame()], window_count=1)
     row = rows[0]
-    assert row.coverage_status == "SUCCEEDED"
+    assert row.coverage_status == "SELECTED"
     assert row.pts_status == "VALID"
     assert row.selected_frame_id is None
     assert row.source_frame_identity is None
@@ -203,7 +204,7 @@ def test_no_produced_identifier_encodes_the_literal_text_none():
 def test_mapping_ref_still_references_the_selected_frame_when_an_identity_is_present():
     def succeeded_refs(frame_id: str) -> set[str | None]:
         rows = sample_targets(REV, [frame(0, 0, frame_id)], window_count=1)
-        return {row.mapping_ref for row in rows if row.coverage_status == "SUCCEEDED"}
+        return {row.mapping_ref for row in rows if row.coverage_status == "SELECTED"}
 
     refs = succeeded_refs("f0")
     assert len(refs) == 1 and None not in refs

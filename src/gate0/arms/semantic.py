@@ -95,7 +95,7 @@ def embed_windows(
         vectors: list[tuple[float, ...]] = []
         failure: str | None = None
         for row in window_rows:
-            if row.coverage_status != "SUCCEEDED" or row.selected_frame_id is None:
+            if row.coverage_status != "SELECTED" or row.selected_frame_id is None:
                 failure = "SAMPLE_FAILED"
                 break
             pixels = pixels_by_frame.get(row.selected_frame_id)

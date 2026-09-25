@@ -681,7 +681,7 @@ def check_target_conservation(fixtures_root: Path) -> list[str]:
     from gate0.failure import conserve_targets
     from gate0.temporal import Rational, SampleTarget, target_conservation
 
-    terminal = {"SUCCEEDED", "FAILED", "OMITTED", "QUARANTINED"}
+    terminal = {"SELECTED", "FAILED", "OMITTED", "QUARANTINED"}
     fixtures = temporal.get("fixtures") or {}
     if not fixtures:
         failures.append("temporal golden declares no fixtures to conserve")
@@ -702,7 +702,7 @@ def check_target_conservation(fixtures_root: Path) -> list[str]:
                 )
         counts = {name: sum(row.get("coverage_status") == name for row in rows) for name in terminal}
         try:
-            conserve_targets(len(rows), succeeded=counts["SUCCEEDED"], failed=counts["FAILED"],
+            conserve_targets(len(rows), succeeded=counts["SELECTED"], failed=counts["FAILED"],
                              omitted=counts["OMITTED"], quarantined=counts["QUARANTINED"])
         except ValueError as exc:
             failures.append(f"fixture {fixture_id!r} violates target conservation: {exc}")
@@ -714,7 +714,7 @@ def check_target_conservation(fixtures_root: Path) -> list[str]:
         ]
         if not target_conservation(sample_rows, planned=8):
             failures.append(f"fixture {fixture_id!r} is not conserved by the production target_conservation predicate")
-    short = [SampleTarget("target_0", "window_0", "interval_0", 0, Rational(0, 1), None, None, "VALID", "SUCCEEDED", "f0")]
+    short = [SampleTarget("target_0", "window_0", "interval_0", 0, Rational(0, 1), None, None, "VALID", "SELECTED", "f0")]
     if target_conservation(short, planned=8):
         failures.append("the production target_conservation predicate accepted an incomplete plan")
     try:
@@ -795,7 +795,7 @@ def check_representations(fixtures_root: Path) -> list[str]:
             failures.append(f"golden semantic arm declares {key}={semantic.get(key)!r}, the frozen contract is {expected!r}")
     rows = [
         SampleTarget(f"target_{tick}", "window_0", "interval_0", tick, Rational(tick, 2), None, None,
-                     "VALID", "SUCCEEDED", f"frame_{tick}")
+                     "VALID", "SELECTED", f"frame_{tick}")
         for tick in range(8)
     ]
     pixels = {f"frame_{tick}": f"synthetic-pixels-{tick}".encode() for tick in range(8)}
