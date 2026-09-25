@@ -193,20 +193,36 @@ Expected: spec blob exists; main and planning heads are recorded exactly before 
 
 - [ ] **Step 2: Create one immutable 2A anchor commit/ref**
 
-The bootstrap operation creates one immutable anchor from the approved planning state and records it in `bootstrap.json` as:
+The bootstrap operation derives all mutable values from Git and writes them directly; no guessed SHA is permitted.
 
-```json
-{
-  "program_id": "chapter2-empirical-program-20260925-v1",
-  "phase": "2A",
-  "anchor_sha": "<exact-created-sha>",
-  "approved_design_blob": "bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
-  "approved_plan_blob": "<exact-plan-blob>",
-  "canonical_main_observed": "<fresh-main-sha>",
-  "implementation_authorized": false,
-  "real_empirical_execution_authorized": false
+```bash
+CHAPTER2_2A_ANCHOR_SHA="$(git rev-parse HEAD)"
+APPROVED_PLAN_BLOB="$(git rev-parse HEAD:docs/superpowers/plans/2026-09-25-chapter2-chatgpt-first-empirical-program-orchestration-plan.md)"
+CANONICAL_MAIN_OBSERVED="$(git rev-parse origin/main)"
+
+python3 - "$CHAPTER2_2A_ANCHOR_SHA" "$APPROVED_PLAN_BLOB" "$CANONICAL_MAIN_OBSERVED" <<'PY'
+import json
+import pathlib
+import sys
+
+anchor_sha, plan_blob, main_sha = sys.argv[1:4]
+payload = {
+    "program_id": "chapter2-empirical-program-20260925-v1",
+    "phase": "2A",
+    "anchor_sha": anchor_sha,
+    "approved_design_blob": "bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "approved_plan_blob": plan_blob,
+    "canonical_main_observed": main_sha,
+    "implementation_authorized": False,
+    "real_empirical_execution_authorized": False,
 }
+path = pathlib.Path(".orchestration/chapter2-empirical-program-20260925-v1/bootstrap.json")
+path.parent.mkdir(parents=True, exist_ok=True)
+path.write_text(json.dumps(payload, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+PY
 ```
+
+Expected: the JSON values exactly match Git-observed object IDs from the current checkout.
 
 - [ ] **Step 3: Create P/Q/R/S/T + convergence branches from the exact same anchor**
 
@@ -537,7 +553,12 @@ P2/Q2/R2/S2 branches do not yet start.
 
 ### Task 11: Q2 — bind Gate-1 benchmark protocol to final software
 
-**Files:** analogous Gate-1 Chapter-2 families only.
+**Files:**
+- Create/modify only: `experiments/chapter2/gate1/**`
+- Create/modify only: `schemas/chapter2/gate1/**`
+- Create/modify only: `tests/chapter2/gate1/**`
+- Create/update: `.orchestration/chapter2-empirical-program-20260925-v1/goals/q2/handoff.json`
+- Read-only: final Chapter-1 product surfaces outside Chapter-2 harness families
 
 **Interfaces:**
 - Consumes: T2 + frozen Q + final Gate-1 framework
@@ -554,7 +575,12 @@ P2/Q2/R2/S2 branches do not yet start.
 
 ### Task 12: R2 — bind Gate-2 reliability/scale protocol to final software
 
-**Files:** Gate-2 Chapter-2 families only.
+**Files:**
+- Create/modify only: `experiments/chapter2/gate2/**`
+- Create/modify only: `schemas/chapter2/gate2/**`
+- Create/modify only: `tests/chapter2/gate2/**`
+- Create/update: `.orchestration/chapter2-empirical-program-20260925-v1/goals/r2/handoff.json`
+- Read-only: final Chapter-1 product surfaces outside Chapter-2 harness families
 
 **Interfaces:**
 - Consumes: T2 + frozen R + final reliability substrate
@@ -570,7 +596,12 @@ P2/Q2/R2/S2 branches do not yet start.
 
 ### Task 13: S2 — bind Gate-3 editorial/QC protocol to final software
 
-**Files:** Gate-3 Chapter-2 families only.
+**Files:**
+- Create/modify only: `experiments/chapter2/gate3/**`
+- Create/modify only: `schemas/chapter2/gate3/**`
+- Create/modify only: `tests/chapter2/gate3/**`
+- Create/update: `.orchestration/chapter2-empirical-program-20260925-v1/goals/s2/handoff.json`
+- Read-only: final Chapter-1 product surfaces outside Chapter-2 harness families
 
 **Interfaces:**
 - Consumes: T2 + frozen S + final editorial/render/QC candidate
@@ -704,7 +735,14 @@ UNAUTHORIZED_PROVIDER_ACTIVITY=NONE
 
 ### Task 18: Post-run ChatGPT audit, statistics, falsification, and rerun adjudication
 
-**Files:** future result-analysis/report families defined by the frozen 2A/2B contracts.
+**Files:**
+- Create/modify: `analysis/chapter2/common/**`
+- Create/modify as applicable: `analysis/chapter2/gate0/**`
+- Create/modify as applicable: `analysis/chapter2/gate1/**`
+- Create/modify as applicable: `analysis/chapter2/gate2/**`
+- Create/modify as applicable: `analysis/chapter2/gate3/**`
+- Create/update: `.orchestration/chapter2-empirical-program-20260925-v1/audits/**`
+- Read-only: immutable 2C result artifacts and their frozen protocol/harness identities
 
 **Interfaces:**
 - Consumes: immutable 2C result artifacts
@@ -837,7 +875,7 @@ No uncovered design requirement was found.
 
 ### 2. Placeholder scan
 
-The future Root-O SHA and future plan blob are intentionally not guessed. They are represented as **binding states** (`FUTURE_BINDING_REQUIRED`) and exact values must be inserted only when observed/authorized. No `TBD`, `TODO`, `FIXME`, or `XXX` placeholder is permitted in execution artifacts.
+The future Root-O SHA is intentionally not guessed. Before Root O exists, the plan represents that dependency only with the explicit state `FUTURE_BINDING_REQUIRED`; once the candidate is observed and owner-accepted, Task 8 records its exact Git SHA. The approved plan blob is always derived directly from Git in Task 1. Execution artifacts must not contain unresolved placeholder markers.
 
 ### 3. Type/name consistency
 
@@ -866,7 +904,7 @@ Before accepting this plan as durable:
 ```bash
 git diff --check
 git status --short
-git diff --name-only <planning-branch-parent>..HEAD
+git diff --name-only 72c71b7474968fa2dc88ecf9145489226a4cc986..HEAD
 ```
 
 Expected changed planning artifacts only.
