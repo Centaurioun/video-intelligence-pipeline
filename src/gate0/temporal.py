@@ -143,6 +143,43 @@ def _wire_rational(value: Rational) -> dict[str, int]:
     return {"numerator": value.numerator, "denominator": value.denominator}
 
 
+def _presentation_sequence_non_monotone(sequence: Sequence[DecodedFrame]) -> bool:
+    """Return whether the WHOLE observed presentation sequence has a strict decrease.
+
+    Design C2 section 9.2 (V2-004).  The per-target predicate inside
+    :func:`sample_targets` only ever compares frames that satisfy ONE target
+    interval, so an inversion whose two sides land in different windows is
+    invisible to it: for a single declared time base, a frame in a later window
+    can never be compared, by any one target, with a frame presented after it
+    that falls back into an earlier window.
+
+    This walks the sequence in presentation order over source-native
+    presentation PTS only.  It is exact: each observation is
+    ``Rational(raw_pts_ticks * time_base_num, time_base_den)`` and adjacent
+    values are compared by cross-multiplication, so no float is ever formed and
+    no seconds x nominal-FPS inference is used.  A uniform origin shift (as
+    ``normalized_pts`` applies) preserves the comparison exactly, so the raw
+    tick basis is the same exact-rational basis the module already uses.
+
+    Frames with no observed PTS, and frames on a non-positive time base, are
+    skipped rather than guessed at, so an absent-PTS frame can neither create nor
+    erase a decrease that is independently observable among the frames that do
+    carry PTS.  Equal PTS is NOT a decrease: a duplicate is a re-presentation of
+    one instant, not a backwards step.  Decode/DTS order is not consulted at all.
+    """
+    previous: Rational | None = None
+    for frame in sequence:
+        if frame.raw_pts_ticks is None:
+            continue
+        if frame.time_base_num <= 0 or frame.time_base_den <= 0:
+            continue
+        current = Rational(frame.raw_pts_ticks * frame.time_base_num, frame.time_base_den)
+        if previous is not None and previous.numerator * current.denominator > current.numerator * previous.denominator:
+            return True
+        previous = current
+    return False
+
+
 @dataclass(frozen=True)
 class SampleTarget:
     target_id: str
@@ -189,6 +226,13 @@ def sample_targets(revision: RevisionRef, frames: Iterable[DecodedFrame], *, win
         origin_pts_ticks = valid[0].raw_pts_ticks
     origin_pts_ticks = origin_pts_ticks or 0
     missing_pts = any(frame.raw_pts_ticks is None for frame in sequence)
+    # V2-004 / design 9.2: the whole-observed-sequence monotonicity fact is
+    # computed exactly ONCE, before the window/target loops, over the one
+    # observed presentation sequence.  A mixed time base is excluded here on
+    # purpose: comparing ticks that are declared against different bases would
+    # fabricate a global comparison, and the frozen contract already refuses that
+    # sequence honestly as AMBIGUOUS/FAILED below (which also outranks this rule).
+    global_non_monotone = not mixed_time_base and _presentation_sequence_non_monotone(sequence)
     windows = build_windows(window_count, duration=duration)
     rows: list[SampleTarget] = []
     for window in windows:
@@ -272,7 +316,13 @@ def sample_targets(revision: RevisionRef, frames: Iterable[DecodedFrame], *, win
                 for position, previous in enumerate(satisfying_pts)
                 for following in satisfying_pts[position + 1 :]
             )
-            if non_monotone:
+            # V2-004 / design 9.2 global precedence: a target that would
+            # otherwise become VALID/SELECTED may not do so while the whole
+            # observed presentation sequence contains a strict decrease.
+            # Stronger refusal states (mixed time base, missing tie evidence,
+            # absent PTS, no coverage) already returned above, so they are
+            # preserved as the actual reason no selection could be established.
+            if non_monotone or global_non_monotone:
                 rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, None, None, "NON_MONOTONE", "FAILED", stream_index=revision.selected_stream_index))
                 continue
             duplicate = "REPEATED_SOURCE_FRAME" if sum(1 for x in sequence if x.source_frame_identity == frame.source_frame_identity) > 1 else None

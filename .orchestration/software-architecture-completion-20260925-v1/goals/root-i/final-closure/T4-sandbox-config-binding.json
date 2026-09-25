@@ -1,0 +1,208 @@
+{
+  "lane": "T4",
+  "task": "4",
+  "head": "810ac15a0b6c1a6eec74cbc0fbadc59e7e91f373",
+  "candidate_commit": "b6178263e0a5c71ff62b6cc57c5504d82b547035",
+  "status": "COMPLETE",
+  "files_modified": [
+    "src/gate0/cli.py",
+    "tests/gate0/unit/test_sandbox_path_binding.py",
+    "tests/gate0/integration/test_preflight_attestation_equality.py",
+    "tests/gate0/integration/test_sandbox_identity_binding.py",
+    "tests/gate0/integration/test_cli_repeatability.py"
+  ],
+  "config_py_modified": false,
+  "new_src_files_created": false,
+  "v2_002": {
+    "repro_before": "BEFORE (HEAD 810ac15a): cli._preflight_binding consumed `--config` via a raw `_load_json(config_path)` read, so a caller-supplied config that the frozen Gate-0 contract rejects was still sandbox identity authority. Reproduced (script /tmp/t4red/repro.py, output /tmp/t4red/repro-before.txt): unknown sandbox key -> exit 20, status NOT_OBSERVED, manifest sandbox PERSISTED, 4 ledger events; invalid sandbox.interpreter_version=\"synthetic\" -> exit 20 / NOT_OBSERVED / sandbox PERSISTED / 4 events; unknown top-level key -> exit 20 / NOT_OBSERVED / sandbox PERSISTED / 4 events; caller-authored self-consistent executables -> exit 20 / NOT_OBSERVED / sandbox PERSISTED / 4 events; non-mapping sandbox and non-object config were refused but with the wrong name (SANDBOX_ATTESTATION).",
+    "canonical_loader_used": true,
+    "refusal_reason": "SANDBOX_CONFIG",
+    "nothing_persisted": true,
+    "cases": [
+      {"config_defect": "unknown sandbox key `sandbox.hermetic_binary_probe`", "exit": 20, "reason": "SANDBOX_CONFIG"},
+      {"config_defect": "invalid `sandbox.interpreter_version=\"synthetic\"` (enum is [\"3.11.9\"])", "exit": 20, "reason": "SANDBOX_CONFIG"},
+      {"config_defect": "non-mapping `sandbox` (string and list)", "exit": 20, "reason": "SANDBOX_CONFIG"},
+      {"config_defect": "non-object config (array)", "exit": 20, "reason": "SANDBOX_CONFIG"},
+      {"config_defect": "unknown top-level key", "exit": 20, "reason": "SANDBOX_CONFIG"},
+      {"config_defect": "caller-authored executables with self-consistent version/digest, unobservable on this host", "exit": 20, "reason": "SANDBOX_CONFIGURED_BINARY_UNAVAILABLE"},
+      {"config_defect": "missing dependency lock under a non-repository cwd (raw-read path had no lock dependency at all)", "exit": 20, "reason": "SANDBOX_CONFIG"}
+    ],
+    "residual_design_boundary": "A caller-authored config naming executables that DO exist on this host and whose version/digest the host reproduces is still accepted. That is the frozen rule itself (SCHEMA_VALIDATED_CONFIG + HOST_OBSERVATION_OF_CONFIGURED_BINARY): rule 2 rejects unknown/invalid fields, rule 3 requires attested==configured path, rule 4 requires configured existence/observability. Tightening it further would require hardcoding authorized paths or new schema fields, i.e. an unauthorized schema widening. Reported, not silently claimed closed."
+  },
+  "v2_003": {
+    "repro_before": "BEFORE (HEAD 810ac15a): shipped valid config + `SandboxAttestation.synthetic` -> exit 20, status NOT_OBSERVED, manifest[\"sandbox\"] PERSISTED (bwrap_version=synthetic, interpreter_version=3.11.9) and 4 sentinel ledger events, although NEITHER configured binary (/usr/bin/bwrap, /usr/bin/python3.11) is observable on this host. Reproduced in /tmp/t4red/repro-before.txt.",
+    "synthetic_marker_refused_in_production": true,
+    "reason": "SANDBOX_CONFIGURED_BINARY_UNAVAILABLE",
+    "nothing_persisted": true,
+    "after": "exit 20, status BLOCKED_PREREQUISITE, reason SANDBOX_CONFIGURED_BINARY_UNAVAILABLE, no manifest sandbox block, 0 ledger events (both on the shipped config and on a schema-valid derived config with /nonexistent paths, so the refusal does not depend on the host).",
+    "ordering_preserved": "The observability requirement is applied only AFTER gate0.launcher_attestation has accepted the declaration, so SANDBOX_BINARY_PATH / SANDBOX_BINARY_IDENTITY / SANDBOX_BINARY_IDENTITY_NOT_OBSERVED / SANDBOX_BINARY_IDENTITY_MIXED keep firing first and unchanged; only the previously-accepted synthetic/shape-bound path flips to SANDBOX_CONFIGURED_BINARY_UNAVAILABLE."
+  },
+  "hermetic_seam": {
+    "keyword_only": true,
+    "default_none": true,
+    "absent_from_main": true,
+    "not_activatable_by_args_config_env": true,
+    "evidence": [
+      "gate0.launcher_attestation.attestation_identity_refusal(attestation, config, *, hermetic_binary_probe=None) unchanged; asserted via inspect (KEYWORD_ONLY, default None) in test_preflight_attestation_equality.py and test_sandbox_identity_binding.py.",
+      "`hermetic_binary_probe` does not appear anywhere in src/gate0/cli.py (grep rc=1; asserted by inspect.getsource in three tests).",
+      "cli._preflight_binding signature is exactly {run, config_path, run_id}; no CLI option string contains 'hermetic' or 'probe'; GATE0_HERMETIC_BINARY_PROBE / HERMETIC_BINARY_PROBE in the environment change nothing."
+    ]
+  },
+  "cwd_decision": {
+    "lock_path_strategy": "REPOSITORY-RELATIVE. cli.py computes _REPOSITORY_ROOT = Path(__file__).resolve().parents[2] and passes lock_path=DEPENDENCY_LOCK_PATH (= <repo>/requirements/gate0.lock) explicitly to gate0.config.load_config. Chosen over the CWD-relative default because the default refuses every config whenever cwd != repository root ('dependency lock missing'), which would make the boundary silently cwd-dependent. src/gate0/config.py was NOT modified (the narrow helper was not required).",
+    "cwd_root_ok": true,
+    "other_cwd_behaviour": "cwd=/tmp gives byte-identical results to cwd=repo root: exit 20, reason SANDBOX_CONFIGURED_BINARY_UNAVAILABLE (evidence /tmp/t4red/cwd-check.txt). Contrast: gate0.config.load_config(config) with its CWD-relative DEFAULT lock from /tmp raises ConfigError('dependency lock missing: requirements/gate0.lock') while the repository-relative lock loads the same config successfully. 111 preflight/sandbox tests pass with cwd=/tmp (absolute paths)."
+  },
+  "superseded_tests": [
+    {
+      "test": "tests/gate0/integration/test_cli_repeatability.py::test_cli_preflight_binds_attestation_and_four_child_sentinels",
+      "old_expectation": "A caller-supplied config with bwrap_version/interpreter_version=\"synthetic\" driven through the production CLI returned status NOT_OBSERVED and PERSISTED manifest[\"sandbox\"] plus 4 child sentinel ledger events.",
+      "new_expectation": "Renamed test_cli_preflight_refuses_the_synthetic_marker_config_and_persists_nothing: exit 20, BLOCKED_PREREQUISITE, reason SANDBOX_CONFIG, no manifest sandbox block, 0 ledger events. The hermetic proof moved to a DIRECT keyword-only hermetic_binary_probe helper test in the same file.",
+      "why_superseded": "The config's interpreter_version=\"synthetic\" is not a member of the frozen schema enum [\"3.11.9\"]. The raw read made that non-canonical config production sandbox authority, which is exactly V2-002. Keeping it green would preserve the closed defect."
+    },
+    {
+      "test": "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_synthetic_attestation_keeps_frozen_exit_code_and_status",
+      "old_expectation": "Shipped config + SandboxAttestation.synthetic persisted manifest[\"sandbox\"][\"argv_digest\"] and 4 sentinel events (status NOT_OBSERVED).",
+      "new_expectation": "Split into test_synthetic_transport_shape_is_unchanged_but_is_no_longer_authority (the frozen argv_digest transport shape is still pinned) and test_cli_refuses_a_synthetic_marker_when_the_configured_binaries_are_absent (exit 20, SANDBOX_CONFIGURED_BINARY_UNAVAILABLE, nothing persisted).",
+      "why_superseded": "It encoded V2-003: production persisted launcher identity although the configured binaries cannot be observed on this host. Design 8.2/8.3 makes an unobservable configured binary a named BLOCKED_PREREQUISITE."
+    },
+    {
+      "test": "tests/gate0/integration/test_sandbox_identity_binding.py::test_frozen_synthetic_attestation_is_still_accepted_and_persisted",
+      "old_expectation": "SandboxAttestation.synthetic(ZERO) on the shipped config -> status NOT_OBSERVED, persisted sandbox (bwrap_version=synthetic, interpreter_version=3.11.9), 4 sentinel events.",
+      "new_expectation": "test_frozen_synthetic_attestation_is_now_refused_and_persists_nothing: the shipped configured binaries are asserted ABSENT (host premise, not a skip), then exit 20, BLOCKED_PREREQUISITE, SANDBOX_CONFIGURED_BINARY_UNAVAILABLE, no sandbox block, 0 events; plus test_direct_probe_seam_proves_hermetic_behaviour_without_weakening_production for the hermetic software path.",
+      "why_superseded": "Same V2-003 encoding, verbatim. The lease for this file was granted by the parent after the conflict was reported; production acceptance had to flip."
+    },
+    {
+      "test": "tests/gate0/unit/test_sandbox_path_binding.py::test_preflight_non_mapping_sandbox_is_a_named_refusal and ::test_preflight_cli_non_mapping_sandbox_exits_20_with_named_refusal",
+      "old_expectation": "non-mapping sandbox -> reason SANDBOX_ATTESTATION.",
+      "new_expectation": "non-mapping sandbox -> reason SANDBOX_CONFIG, still exit 20, still no traceback and no AttributeError, still nothing persisted.",
+      "why_superseded": "The shape refusal is now produced by the canonical config loader, per the mandated list 'non-mapping sandbox -> SANDBOX_CONFIG'. The earlier guarantee the fix delivered (exit 20, named refusal, no traceback) is fully retained."
+    },
+    {
+      "test": "tests/gate0/integration/test_sandbox_identity_binding.py::test_mixed_synthetic_and_not_observed_zero_digest_is_refused_and_persists_nothing",
+      "old_expectation": "Config declared interpreter_version=\"NOT_OBSERVED\" (raw read accepted it) -> SANDBOX_BINARY_IDENTITY_NOT_OBSERVED.",
+      "new_expectation": "Schema-valid derived config; the never-observed marker is transported for the interpreter against a canonical configured version -> still refused, now as SANDBOX_BINARY_PATH, still nothing persisted. NOT_OBSERVED keeps dedicated CLI coverage in test_both_declared_not_observed_is_refused_as_never_observed and the two shipped-config never-observed tests.",
+      "why_superseded": "The interpreter version enum makes a never-observed INTERPRETER config declaration inexpressible canonically; that spelling is now correctly SANDBOX_CONFIG. No assertion was deleted or weakened."
+    },
+    {
+      "test": "tests/gate0/integration/test_sandbox_identity_binding.py::test_synthetic_bwrap_with_a_substituted_interpreter_is_refused and ::test_both_declared_not_observed_is_refused_as_never_observed and ::test_declared_real_binary_absent_from_the_host_is_refused",
+      "old_expectation": "Relied on schema-invalid configs (interpreter_version=\"probe-version\"/\"NOT_OBSERVED\", or a bare {\"sandbox\": ...} fragment) reaching the binder; expected SANDBOX_BINARY_PATH / NOT_OBSERVED / SANDBOX_BINARY_IDENTITY respectively.",
+      "new_expectation": "Same fail-closed assertions on schema-valid derived configs (a canonical python witness printing 'Python 3.11.9' and a full canonical config file), so those refusal names keep real CLI coverage.",
+      "why_superseded": "The raw read accepted those schema-invalid configs; the canonical loader must refuse them. Rebuilding the fixtures canonically preserves the coverage instead of deleting it."
+    },
+    {
+      "test": "ADDED (previously uncovered): tests/gate0/integration/test_sandbox_identity_binding.py::test_mixed_synthetic_and_really_observed_sides_are_refused",
+      "old_expectation": "SANDBOX_BINARY_IDENTITY_MIXED was defined in the test module but never asserted by any test.",
+      "new_expectation": "A synthetic bwrap side plus a really re-observed interpreter side is refused as SANDBOX_BINARY_IDENTITY_MIXED with nothing persisted.",
+      "why_superseded": "N/A - new coverage required by the parent's demand that all seven refusal names be pinned."
+    }
+  ],
+  "refusal_coverage_matrix": {
+    "SANDBOX_CONFIG": [
+      "test_sandbox_path_binding.py::test_preflight_non_mapping_sandbox_is_a_named_refusal",
+      "test_sandbox_path_binding.py::test_preflight_cli_non_mapping_sandbox_exits_20_with_named_refusal",
+      "test_sandbox_path_binding.py::test_preflight_schema_invalid_caller_config_is_refused_by_name",
+      "test_sandbox_path_binding.py::test_preflight_cli_schema_invalid_caller_config_exits_20_without_traceback",
+      "test_sandbox_path_binding.py::test_preflight_dependency_lock_is_resolved_from_repository_authority",
+      "test_preflight_attestation_equality.py::test_cli_cannot_activate_the_hermetic_seam_from_configuration",
+      "test_cli_repeatability.py::test_cli_preflight_refuses_the_synthetic_marker_config_and_persists_nothing"
+    ],
+    "SANDBOX_CONFIGURED_BINARY_UNAVAILABLE": [
+      "test_sandbox_path_binding.py::test_preflight_caller_authored_unobservable_executables_are_refused",
+      "test_sandbox_path_binding.py::test_preflight_cli_caller_authored_unobservable_executables_are_refused",
+      "test_preflight_attestation_equality.py::test_cli_refuses_a_synthetic_marker_when_the_configured_binaries_are_absent",
+      "test_preflight_attestation_equality.py::test_cli_refuses_a_synthetic_marker_for_any_unobservable_valid_config",
+      "test_preflight_attestation_equality.py::test_cli_refuses_a_substitute_when_the_configured_path_cannot_be_witnessed",
+      "test_preflight_attestation_equality.py::test_cli_refuses_output_root_authored_executables_on_the_shipped_config",
+      "test_preflight_attestation_equality.py::test_hermetic_seam_is_unreachable_from_args_signature_and_environment",
+      "test_sandbox_identity_binding.py::test_frozen_synthetic_attestation_is_now_refused_and_persists_nothing"
+    ],
+    "SANDBOX_BINARY_PATH": [
+      "test_preflight_attestation_equality.py::test_cli_refuses_a_different_existing_binary_when_the_config_path_is_checkable",
+      "test_sandbox_identity_binding.py::test_declared_bwrap_path_must_equal_the_config_value",
+      "test_sandbox_identity_binding.py::test_declared_interpreter_path_must_equal_the_config_value",
+      "test_sandbox_identity_binding.py::test_real_declared_bwrap_path_must_equal_the_config_value",
+      "test_sandbox_identity_binding.py::test_declared_identity_must_equal_the_config_identity",
+      "test_sandbox_identity_binding.py::test_mixed_synthetic_and_unobserved_zero_digest_on_shipped_config_is_refused",
+      "test_sandbox_identity_binding.py::test_mixed_synthetic_and_not_observed_zero_digest_is_refused_and_persists_nothing",
+      "test_sandbox_identity_binding.py::test_synthetic_bwrap_with_a_substituted_interpreter_is_refused"
+    ],
+    "SANDBOX_BINARY_IDENTITY": [
+      "test_preflight_attestation_equality.py::test_cli_refuses_real_observed_attestation_with_mismatched_binary_digest",
+      "test_preflight_attestation_equality.py::test_cli_refuses_real_observed_attestation_with_mismatched_binary_version",
+      "test_preflight_attestation_equality.py::test_cli_refuses_real_observed_attestation_when_declared_binary_is_absent",
+      "test_sandbox_identity_binding.py::test_re_observation_of_a_declared_real_binary_mismatch_is_refused",
+      "test_sandbox_identity_binding.py::test_declared_real_binary_absent_from_the_host_is_refused"
+    ],
+    "SANDBOX_BINARY_IDENTITY_NOT_OBSERVED": [
+      "test_preflight_attestation_equality.py::test_cli_refuses_never_observed_binary_identity_marker",
+      "test_preflight_attestation_equality.py::test_cli_refuses_never_observed_marker_with_an_empty_digest",
+      "test_sandbox_identity_binding.py::test_both_declared_not_observed_is_refused_as_never_observed"
+    ],
+    "SANDBOX_BINARY_IDENTITY_MIXED": [
+      "test_sandbox_identity_binding.py::test_mixed_synthetic_and_really_observed_sides_are_refused"
+    ],
+    "SANDBOX_ATTESTATION": [
+      "test_sandbox_path_binding.py::test_preflight_cli_refuses_a_missing_attestation_transport",
+      "test_sandbox_path_binding.py::test_preflight_cli_refuses_a_transport_whose_policy_disagrees_with_config"
+    ]
+  },
+  "red_evidence": {
+    "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_sandbox_path_binding.py tests/gate0/integration/test_preflight_attestation_equality.py tests/gate0/integration/test_cli_repeatability.py -q -p no:cacheprovider",
+    "output": "19 failed, 60 passed in 2.50s (full log /tmp/t4red/red-focused.txt; pre-change product-code reproduction /tmp/t4red/repro-before.txt)",
+    "failed_tests": [
+      "tests/gate0/unit/test_sandbox_path_binding.py::test_preflight_schema_invalid_caller_config_is_refused_by_name[unknown_sandbox_key]",
+      "tests/gate0/unit/test_sandbox_path_binding.py::test_preflight_schema_invalid_caller_config_is_refused_by_name[invalid_interpreter_version]",
+      "tests/gate0/unit/test_sandbox_path_binding.py::test_preflight_schema_invalid_caller_config_is_refused_by_name[non_mapping_sandbox]",
+      "tests/gate0/unit/test_sandbox_path_binding.py::test_preflight_schema_invalid_caller_config_is_refused_by_name[unknown_top_level_key]",
+      "tests/gate0/unit/test_sandbox_path_binding.py::test_preflight_schema_invalid_caller_config_is_refused_by_name[non_object_config]",
+      "tests/gate0/unit/test_sandbox_path_binding.py::test_preflight_cli_schema_invalid_caller_config_exits_20_without_traceback[unknown_sandbox_key]",
+      "tests/gate0/unit/test_sandbox_path_binding.py::test_preflight_cli_schema_invalid_caller_config_exits_20_without_traceback[invalid_interpreter_version]",
+      "tests/gate0/unit/test_sandbox_path_binding.py::test_preflight_cli_schema_invalid_caller_config_exits_20_without_traceback[non_mapping_sandbox]",
+      "tests/gate0/unit/test_sandbox_path_binding.py::test_preflight_cli_schema_invalid_caller_config_exits_20_without_traceback[unknown_top_level_key]",
+      "tests/gate0/unit/test_sandbox_path_binding.py::test_preflight_cli_schema_invalid_caller_config_exits_20_without_traceback[non_object_config]",
+      "tests/gate0/unit/test_sandbox_path_binding.py::test_preflight_caller_authored_unobservable_executables_are_refused",
+      "tests/gate0/unit/test_sandbox_path_binding.py::test_preflight_cli_caller_authored_unobservable_executables_are_refused",
+      "tests/gate0/unit/test_sandbox_path_binding.py::test_preflight_dependency_lock_is_resolved_from_repository_authority",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_a_synthetic_marker_when_the_configured_binaries_are_absent",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_a_synthetic_marker_for_any_unobservable_valid_config",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_cannot_activate_the_hermetic_seam_from_configuration",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_hermetic_seam_is_unreachable_from_args_signature_and_environment",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_direct_hermetic_probe_helper_still_proves_hermetic_software_behaviour",
+      "tests/gate0/integration/test_cli_repeatability.py::test_cli_preflight_refuses_the_synthetic_marker_config_and_persists_nothing"
+    ]
+  },
+  "green_evidence": {
+    "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+    "result": "676 passed, 0 failed, 0 skipped, 0 errors in 10.34s (log /tmp/t4red/full-after.txt)",
+    "focused_lease_suite": "203 passed (test_sandbox_path_binding, test_preflight_attestation_equality, test_sandbox_identity_binding, test_cli_repeatability, test_preflight_egress, test_launcher_attestation, test_schemas, test_repeat_measured)",
+    "cwd_tmp_rerun": "111 passed with cwd=/tmp over the five preflight/sandbox/CLI files"
+  },
+  "verifier_flags": {
+    "--schemas": {"exit": 0, "tail": "schemas=PASS"},
+    "--config": {"exit": 0, "tail": "runtime_feasibility=NOT_OBSERVED"},
+    "--secrets": {"exit": 0, "tail": "secrets=PASS"},
+    "--deny-network": {"exit": 0, "tail": "deny_network=PASS"},
+    "--no-provider": {"exit": 0, "tail": "no_provider=PASS"},
+    "--repeatability": {"exit": 0, "tail": "repeatability=PASS"}
+  },
+  "full_suite": {
+    "passed": 676,
+    "failed": 0,
+    "skipped": 0,
+    "errors": 0,
+    "failures_outside_my_lease": []
+  },
+  "network_provider_activity": "NONE",
+  "git_status_porcelain": [
+    " M src/gate0/temporal.py",
+    " M tests/gate0/unit/test_temporal_status_contract.py",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/final-closure/T5-global-monotonicity.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/final-closure/T4-sandbox-config-binding.json"
+  ],
+  "notes": "TDD: RED (19 focused failures) captured BEFORE any product-code edit, with an independent pre-change reproduction of both defects (/tmp/t4red/repro-before.txt). GREEN: minimal cli.py change only; src/gate0/config.py NOT modified. Committed as b6178263e0a5c71ff62b6cc57c5504d82b547035 on top of 810ac15a with exactly the five leased paths staged; T5's src/gate0/temporal.py and tests/gate0/unit/test_temporal_status_contract.py were left untouched and unstaged. The 676-passed full-suite run includes T5's already-reported working-tree changes (its file contributes 42 tests and passes); the clean-tree baseline at 810ac15a was 646 passed, so this lane adds 30 tests net. Non-mapping-sandbox refusal keeps exit 20 with no traceback; non-object run_manifest rc=20 behaviour untouched; no assertion was deleted or weakened to obtain GREEN. Constraint-list files test_preflight_egress.py, test_launcher_attestation.py, test_schemas.py, test_cli_repeatability.py and test_repeat_measured.py are all green.",
+  "open_problems": [
+    "DESIGN BOUNDARY (not a defect, already reported in v2_002.residual_design_boundary): a caller-supplied config whose configured binaries exist and whose declared version/digest the host reproduces remains production sandbox authority, because the frozen rule is exactly SCHEMA_VALIDATED_CONFIG + HOST_OBSERVATION_OF_CONFIGURED_BINARY. Closing that would require an authorized path allow-list or a new schema field (unauthorized widening). Recommend a fresh verifier attack on this specific shape and an owner ruling if it must close.",
+    "The dependency lock is now resolved repository-relative. If the repository is ever invoked from a copied/installed layout without requirements/gate0.lock at <module>/../../requirements/gate0.lock, preflight refuses with SANDBOX_CONFIG (fail-closed, no traceback)."
+  ]
+}

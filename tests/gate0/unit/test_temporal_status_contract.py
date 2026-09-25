@@ -184,32 +184,35 @@ def test_current_succeeded_coverage_status_maps_to_selected():
 
 
 def test_non_monotone_covering_sequence_is_non_monotone_failed():
-    # Presentation order 0, 3, 1 half-seconds: every target whose interval is
-    # covered by both f3 and the later, smaller f1 has a non-monotone
-    # presentation sequence, so it may NOT be reported VALID/SELECTED.
+    # Presentation order 0, 3, 1 half-seconds is globally strictly decreasing, so
+    # NO row may remain VALID/SELECTED (design 9.2 global precedence, V2-004).
+    # Before that rule, only ticks 0 and 1 failed: ticks whose satisfying set did
+    # not contain the inverted f1 stayed SELECTED.
     rows = sample_targets(REV, (frame(0, 0, "f0"), frame(3, 1, "f3"), frame(1, 2, "f1")), window_count=1)
     pairs = status_pairs(rows)
     assert ("NON_MONOTONE", "FAILED") in pairs, sorted(pairs)
+    assert ("VALID", "SELECTED") not in pairs, sorted(pairs)
     # Ticks 0 and 1 are covered by f3 first and then by the smaller f1.
     assert [row.pts_status for row in rows[:2]] == ["NON_MONOTONE", "NON_MONOTONE"]
     assert [row.coverage_status for row in rows[:2]] == ["FAILED", "FAILED"]
-    # Ticks 2 and 3 cannot be covered by f1 at all (0.5s < 1.0s), so their
-    # observable satisfying sequence is the single non-decreasing f3.
-    assert [row.coverage_status for row in rows[2:4]] == ["SELECTED", "SELECTED"]
+    # Ticks 2 and 3 can only be covered by f3, but the whole observed sequence
+    # is non-monotone, so their success claim is refused too.
+    assert [row.pts_status for row in rows[2:4]] == ["NON_MONOTONE"] * 2
+    assert [row.coverage_status for row in rows[2:4]] == ["FAILED"] * 2
     assert all(row.pts_status == "OUT_OF_RANGE" for row in rows[4:])
 
 
 def test_strictly_decreasing_candidates_are_non_monotone_failed():
-    # Frames at 2.0s and 1.5s both satisfy ticks 4..7 and appear in that
-    # presentation order, so the later, strictly smaller frame makes the
-    # observable sequence for those targets non-monotone.
+    # Frames at 0.0s, 2.0s and 1.5s: the whole presentation sequence is strictly
+    # decreasing, so every target that would otherwise be covered fails closed,
+    # including tick 4 whose own satisfying set held only the 2.0s frame.
     rows = sample_targets(REV, (frame(0, 0, "s0"), frame(4, 1, "s4"), frame(3, 2, "s3")), window_count=1)
-    # Ticks 0..3 see the 2.0s frame followed by the strictly smaller 1.5s frame.
-    assert [row.pts_status for row in rows[:4]] == ["NON_MONOTONE"] * 4, [r.pts_status for r in rows]
-    assert [row.coverage_status for row in rows[:4]] == ["FAILED"] * 4
-    # Tick 4 is covered by the 2.0s frame alone (the 1.5s frame is below its
-    # lower bound), so its satisfying sequence is non-decreasing.
-    assert (rows[4].pts_status, rows[4].coverage_status, rows[4].selected_frame_id) == ("VALID", "SELECTED", "s4")
+    assert [row.pts_status for row in rows[:5]] == ["NON_MONOTONE"] * 5, [r.pts_status for r in rows]
+    assert [row.coverage_status for row in rows[:5]] == ["FAILED"] * 5
+    assert ("VALID", "SELECTED") not in status_pairs(rows), sorted(status_pairs(rows))
+    # Ticks 5..7 are unreachable by either 1.5s/2.0s frame, so no selection was
+    # ever improvable there and the honest no-coverage state is preserved.
+    assert all(row.pts_status == "OUT_OF_RANGE" for row in rows[5:])
 
 
 def test_duplicate_pts_is_acceptable_and_not_reported_as_non_monotone():
@@ -409,3 +412,127 @@ def test_approved_mapping_does_not_move_wire_numerics():
     assert rows[0].normalized_pts == Rational(0, 1)
     assert rows[1].normalized_pts == Rational(1, 1)
     assert rows[1].selected_frame_id == "f2"
+
+
+# ---------------------------------------------------------------------------
+# V2-004 / design 9.2 - WHOLE-OBSERVED-SEQUENCE presentation monotonicity.
+#
+# The per-target rule above only sees the frames that satisfy ONE target
+# interval.  An inversion whose two sides land in different windows is
+# therefore invisible to it: for a single declared time base a frame in window
+# 1 (absolute PTS in [4,8)) is never comparable, by any one target, with a
+# later-presented frame in window 0 (absolute PTS in [0,4)).  Design 9.2
+# closes that hole at the producer boundary: if the whole observed presentation
+# sequence contains a strict decrease, no sampling row may remain
+# VALID/SELECTED.  The rule is presentation-PTS-only, exact-rational-only, and
+# refuses to invent a comparison for a mixed time base.
+# ---------------------------------------------------------------------------
+
+
+def second_frame(pts: int | None, ordinal: int, identity: str | None = None, **kwargs) -> DecodedFrame:
+    """Frame on a 1/1 time base, i.e. raw ticks are whole seconds."""
+    return DecodedFrame(pts, 1, 1, ordinal, ordinal, identity, b"pixels", **kwargs)
+
+
+def test_cross_window_presentation_regression_fails_closed():
+    """Presentation PTS 0,1,2,3,4,5,6,7,3 on a whole-second base.
+
+    The ``7`` is a window-1 frame and the final, backwards ``3`` is a window-0
+    frame, so no target interval observes both sides of the inversion.  The
+    whole-sequence check must still fail the affected output closed.
+    """
+    ticks = (0, 1, 2, 3, 4, 5, 6, 7, 3)
+    frames = tuple(second_frame(tick, ordinal, f"w{ordinal}") for ordinal, tick in enumerate(ticks))
+    rows = sample_targets(REV, frames, window_count=2)
+    pairs = status_pairs(rows)
+    assert ("NON_MONOTONE", "FAILED") in pairs, sorted(pairs)
+    assert not all(row.coverage_status == "SELECTED" for row in rows)
+    # The global fact removes every success claim, not just the inverted pair's.
+    assert ("VALID", "SELECTED") not in pairs, sorted(pairs)
+
+
+def test_fully_covered_cross_window_regression_cannot_remain_all_selected():
+    """The exact V2-004 projection: every row VALID/SELECTED before the fix.
+
+    Ticks 0..15 on the 1/2s base cover both windows completely, and the final
+    frame repeats tick 7 (3.5s, window 0) after tick 15 (7.5s, window 1).  The
+    sequence is globally strictly decreasing, yet no per-target interval sees
+    both sides, so the pre-fix producer emitted 16/16 VALID/SELECTED.
+    """
+    frames = tuple(frame(tick, tick, f"c{tick}") for tick in range(16)) + (frame(7, 16, "c_back"),)
+    rows = sample_targets(REV, frames, window_count=2)
+    assert len(rows) == 16
+    assert status_pairs(rows) == {("NON_MONOTONE", "FAILED")}, sorted(status_pairs(rows))
+    assert all(row.coverage_status == "FAILED" for row in rows)
+    # Conservation and row count are untouched by the status projection.
+    assert target_conservation(rows, planned=16)
+    assert [row.tick for row in rows] == list(range(8)) * 2
+
+
+def test_within_window_presentation_regression_still_fails_closed():
+    """The already-fixed single-window case must stay failed closed."""
+    rows = sample_targets(REV, (frame(0, 0, "n0"), frame(3, 1, "n3"), frame(1, 2, "n1")), window_count=1)
+    pairs = status_pairs(rows)
+    assert ("NON_MONOTONE", "FAILED") in pairs, sorted(pairs)
+    assert ("VALID", "SELECTED") not in pairs, sorted(pairs)
+
+
+def test_duplicate_pts_without_strict_decrease_is_not_non_monotone():
+    """Equal PTS is a re-presentation, never a backwards step."""
+    rows = sample_targets(REV, (frame(0, 0, "d0"), frame(0, 1, "d1"), frame(4, 2, "d4"), frame(4, 3, "d4b"), frame(8, 4, "d8")), window_count=1)
+    assert ("NON_MONOTONE", "FAILED") not in status_pairs(rows), sorted(status_pairs(rows))
+    assert ("VALID", "SELECTED") in status_pairs(rows)
+    only_duplicates = sample_targets(REV, (frame(0, 0, "e0"), frame(0, 1, "e1")), window_count=1)
+    assert ("NON_MONOTONE", "FAILED") not in status_pairs(only_duplicates)
+
+
+def test_monotone_vfr_rational_pts_remains_valid():
+    """Irregular rational presentation spacing is monotone, not non-monotone."""
+    ticks = (0, 2, 5, 8, 11, 15, 18, 21, 23)
+    frames = tuple(DecodedFrame(tick, 1, 6, ordinal, ordinal, f"v{ordinal}", b"pixels") for ordinal, tick in enumerate(ticks))
+    rows = sample_targets(REV, frames, window_count=1)
+    assert status_pairs(rows) == {("VALID", "SELECTED")}, sorted(status_pairs(rows))
+    assert [row.tick for row in rows] == list(range(8))
+
+
+def test_decode_order_inversion_with_monotone_presentation_pts_remains_valid():
+    """DTS/decode-order inversion alone is NOT presentation non-monotonicity."""
+    frames = tuple(
+        frame(tick, tick, f"b{tick}", dts_ticks=10 - tick, frame_index=tick)
+        for tick in range(8)
+    )
+    rows = sample_targets(REV, frames, window_count=1)
+    assert status_pairs(rows) == {("VALID", "SELECTED")}, sorted(status_pairs(rows))
+    assert [row.dts_ticks for row in rows] == list(range(10, 2, -1))
+    assert [row.presentation_order for row in rows] == list(range(8))
+
+
+def test_missing_pts_does_not_erase_an_observable_strict_decrease():
+    """An absent-PTS frame must not mask a decrease visible among real PTS.
+
+    Presentation PTS 0, 1, 4, <absent>, 3: the ``4`` is a window-1 frame and
+    the final ``3`` a window-0 frame, so the observable decrease is independent
+    of the absent frame.  Selection claims may not survive it, while genuinely
+    uncovered targets keep the honest MISSING evidence state.
+    """
+    frames = (
+        second_frame(0, 0, "p0"),
+        second_frame(1, 1, "p1"),
+        second_frame(4, 2, "p4"),
+        DecodedFrame(None, 1, 1, 3, 3, "p_none", b"pixels"),
+        second_frame(3, 4, "p3"),
+    )
+    rows = sample_targets(REV, frames, window_count=2)
+    pairs = status_pairs(rows)
+    assert ("NON_MONOTONE", "FAILED") in pairs, sorted(pairs)
+    assert ("VALID", "SELECTED") not in pairs, sorted(pairs)
+    assert ("MISSING", "FAILED") in pairs, sorted(pairs)
+
+
+def test_mixed_time_base_stays_ambiguous_not_a_fabricated_global_comparison():
+    """Two declared time bases: refuse honestly, never compare across them."""
+    decreasing_raw = (DecodedFrame(3, 1, 2, 0, 0, "m0", b"pixels"), DecodedFrame(1, 1, 3, 1, 1, "m1", b"pixels"))
+    increasing_raw = (DecodedFrame(1, 1, 2, 0, 0, "n0", b"pixels"), DecodedFrame(3, 1, 3, 1, 1, "n1", b"pixels"))
+    for frames in (decreasing_raw, increasing_raw):
+        rows = sample_targets(REV, frames, window_count=2)
+        assert status_pairs(rows) == {("AMBIGUOUS", "FAILED")}, sorted(status_pairs(rows))
