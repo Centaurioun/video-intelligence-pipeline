@@ -1,0 +1,405 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "phase": "2A_CONVERGENCE",
+  "stage": "C01",
+  "stage_slug": "terminal-intake-input-pinning",
+  "purpose": "Pin sealed P/Q/R/S/T terminal inputs immutably before any scientific convergence adjudication.",
+  "authority": {
+    "launcher_commit": "d3ad22e53d547c0ebb25d9c5445bd939728d9061",
+    "c01_prompt_path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a-convergence/C01_TERMINAL_INTAKE_AND_INPUT_PINNING.md",
+    "c01_prompt_blob": "74bd3c4a4f52069ca7a4df3dd9259e3ddf16d806",
+    "frozen_convergence_start": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+    "binding_design_blob": "bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "binding_orchestration_plan_blob": "50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "binding_convergence_decomposition_blob": "1ca7a5909e44d3d13e26a61ae635873b3e53ec6a"
+  },
+  "convergence_branch": {
+    "ref": "planning/chapter2-empirical-program-20260925-v1/2a-convergence",
+    "pre_first_write_expected_head": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+    "pre_first_write_remote_compare_status": "identical",
+    "pre_first_write_ahead_by": 0,
+    "pre_first_write_behind_by": 0,
+    "first_write_gate": "PASS"
+  },
+  "canonical_main_observed_before_write": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "sealed_input_rule": "Terminal branch head, handoff blob, Stage-06 receipt, and every terminal artifact path/blob are pinned. Chat summaries and intermediate snapshots are not convergence authority.",
+  "roots": {
+    "P": {
+      "root_id": "root-p",
+      "assigned_branch": "planning/chapter2-empirical-program-20260925-v1/root-p-gate0-diagnostic-protocol",
+      "terminal_head": "d8e189314736b282e2bcdb840273d1f7ad87989e",
+      "terminal_head_remote_status": "IDENTICAL_TO_EXPECTED",
+      "terminal_status": "READY_FOR_OWNER_COORDINATOR_2A_CONVERGENCE_REVIEW",
+      "ancestry": {
+        "frozen_anchor": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+        "merge_base_matches_anchor": true,
+        "ahead_by": 20,
+        "behind_by": 0
+      },
+      "authorized_root_scope": [
+        ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-p/**",
+        "docs/chapter2/2a/gate0/**"
+      ],
+      "anchor_to_terminal_diff_authorized_only": true,
+      "handoff": {
+        "path": ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-p/handoff.json",
+        "blob": "dd37d1327948dda13ee701921f6f9352b4558e56",
+        "blob_match": true,
+        "status": "SEALED_INPUT_VERIFIED"
+      },
+      "stage06_receipt": {
+        "path": ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-p/stages/06-final-reconciliation-handoff.json",
+        "blob": "cfb93759b0d1d865c351f4d23e942c0d852eb8b7",
+        "status": "COMPLETE",
+        "json_parse": "PASS"
+      },
+      "terminal_artifacts": [
+        {
+          "path": "docs/chapter2/2a/gate0/GATE0_DIAGNOSTIC_PROTOCOL.md",
+          "blob": "51267178741da77464153a2cd8776c2a7abd806c"
+        },
+        {
+          "path": "docs/chapter2/2a/gate0/GATE0_PREREGISTRATION_CONTRACT.json",
+          "blob": "f8fba9b6dc2035ac21c57ab0bec4ad35939d9fbe",
+          "json_parse": "PASS"
+        },
+        {
+          "path": "docs/chapter2/2a/gate0/GATE0_FALSIFICATION_MATRIX.md",
+          "blob": "32152ecb39d2076640ee35782ccb294fefbeaea9"
+        }
+      ],
+      "open_convergence_items": [
+        {
+          "id": "P-CONV-01",
+          "classification": "CROSS_GATE_CONVERGENCE_REQUIRED",
+          "summary": "Residual cross-query dependence among distinct intents sharing sources, sessions, or events."
+        },
+        {
+          "id": "P-CONV-02",
+          "classification": "CROSS_GATE_CONVERGENCE_REQUIRED",
+          "summary": "Common experiment/run identity and cross-root version-linking convention."
+        },
+        {
+          "id": "P-CONV-03",
+          "classification": "CROSS_GATE_CONVERGENCE_REQUIRED",
+          "summary": "Common multiplicity/reporting convention."
+        }
+      ],
+      "deferred_interface_binding_count": 7
+    },
+    "Q": {
+      "root_id": "root-q",
+      "assigned_branch": "planning/chapter2-empirical-program-20260925-v1/root-q-gate1-benchmark-protocol",
+      "terminal_head": "67f16630a750193949f74cb64033cf810fb628f6",
+      "terminal_head_remote_status": "IDENTICAL_TO_EXPECTED",
+      "terminal_status": "COMPLETE",
+      "ancestry": {
+        "frozen_anchor": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+        "merge_base_matches_anchor": true,
+        "ahead_by": 18,
+        "behind_by": 0
+      },
+      "authorized_root_scope": [
+        ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-q/**",
+        "docs/chapter2/2a/gate1/**"
+      ],
+      "anchor_to_terminal_diff_authorized_only": true,
+      "handoff": {
+        "path": ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-q/handoff.json",
+        "blob": "9f2f32feec549cf7558f513a07a6a7f3caf31ad4",
+        "blob_match": true,
+        "status": "SEALED_INPUT_VERIFIED"
+      },
+      "stage06_receipt": {
+        "path": ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-q/stages/06-final-reconciliation-handoff.json",
+        "blob": "26b38b3d3997cee373757aed8851cf5cc8c55abf",
+        "status": "COMPLETE",
+        "json_parse": "PASS"
+      },
+      "terminal_artifacts": [
+        {
+          "path": "docs/chapter2/2a/gate1/GATE1_BENCHMARK_PROTOCOL.md",
+          "blob": "12f8d94719f1018537fd4e193905be448b94f2bb"
+        },
+        {
+          "path": "docs/chapter2/2a/gate1/GATE1_TREATMENT_MATRIX.json",
+          "blob": "8ba7fa76b51ed1db75d6b1f9bb736ee14e3b2a79",
+          "json_parse": "PASS"
+        },
+        {
+          "path": "docs/chapter2/2a/gate1/GATE1_FALSIFICATION_MATRIX.md",
+          "blob": "71ff72ab64ee934c7d4935348d23b8eeb35bc207"
+        }
+      ],
+      "open_convergence_items": [
+        {
+          "id": "Q-T-UNCERTAINTY-MULTIPLICITY",
+          "classification": "CROSS_GATE_CONVERGENCE_REQUIRED",
+          "status": "OPEN_FOR_2A_CONVERGENCE"
+        },
+        {
+          "id": "Q-T-BROADER-STUDY-ADEQUACY",
+          "classification": "CROSS_GATE_CONVERGENCE_REQUIRED",
+          "status": "OPEN_FOR_2A_CONVERGENCE"
+        },
+        {
+          "id": "Q-P-GATE0-PREREQUISITE",
+          "classification": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE",
+          "status": "OPEN_DEPENDENCY"
+        },
+        {
+          "id": "Q-R-SHARED-METHOD-SURFACE",
+          "classification": "FROZEN_SCIENTIFIC_CORE_CONVERGENCE_CHECK",
+          "status": "CHECK_AT_2A_CONVERGENCE"
+        },
+        {
+          "id": "Q-S-SHARED-METHOD-SURFACE",
+          "classification": "FROZEN_SCIENTIFIC_CORE_CONVERGENCE_CHECK",
+          "status": "CHECK_AT_2A_CONVERGENCE"
+        }
+      ],
+      "deferred_interface_binding_count": 7,
+      "conditional_prior_evidence_items": [
+        "Exact validity-bearing Gate-0 terminal milestone/receipt",
+        "Separate owner/coordinator authorization for scored Gate-1 execution"
+      ]
+    },
+    "R": {
+      "root_id": "root-r",
+      "assigned_branch": "planning/chapter2-empirical-program-20260925-v1/root-r-gate2-scale-protocol",
+      "terminal_head": "8adf04772d40d6dd1087deb442b7cb5a2ff82f16",
+      "terminal_head_remote_status": "IDENTICAL_TO_EXPECTED",
+      "terminal_status": "ROOT_R_TERMINAL_COMPLETE_PENDING_2A_CONVERGENCE",
+      "ancestry": {
+        "frozen_anchor": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+        "merge_base_matches_anchor": true,
+        "ahead_by": 11,
+        "behind_by": 0
+      },
+      "authorized_root_scope": [
+        ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-r/**",
+        "docs/chapter2/2a/gate2/**"
+      ],
+      "anchor_to_terminal_diff_authorized_only": true,
+      "handoff": {
+        "path": ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-r/handoff.json",
+        "blob": "f0ed052a63d6b57b8af6ccff1342ad15a9e3d67b",
+        "blob_match": true,
+        "status": "SEALED_INPUT_VERIFIED"
+      },
+      "stage06_receipt": {
+        "path": ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-r/stages/06-final-reconciliation-handoff.json",
+        "blob": "ed9b4beaae528238aa4fa0db457ce9630996b37b",
+        "status": "COMPLETE",
+        "json_parse": "PASS"
+      },
+      "terminal_artifacts": [
+        {
+          "path": "docs/chapter2/2a/gate2/GATE2_SCALE_RELIABILITY_PROTOCOL.md",
+          "blob": "47c1266ee83408a3b0b427e2831cd8df5e1aefe7"
+        },
+        {
+          "path": "docs/chapter2/2a/gate2/GATE2_WORKLOAD_MATRIX.json",
+          "blob": "ca576a9169e4d55e8ee0ab629a06134507d21118",
+          "json_parse": "PASS"
+        },
+        {
+          "path": "docs/chapter2/2a/gate2/GATE2_FALSIFICATION_MATRIX.md",
+          "blob": "0c594b1c99a7052c84aa9494049aa6ebc60cd54e"
+        }
+      ],
+      "open_convergence_items": [
+        {
+          "id": "R06-CM-01_GATE2_THRESHOLD_REPEAT_OWNERSHIP",
+          "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE",
+          "requirement": "CONFIRM_AGAINST_TERMINAL_ROOT_T"
+        },
+        {
+          "id": "R06-CM-02_RUN_ATTEMPT_REPLICATE_BOUNDARY",
+          "decision_state": "FROZEN_SCIENTIFIC_CORE",
+          "requirement": "FREEZE_SHARED_TERMINOLOGY_AND_LATER_SERIALIZATION_SPLIT"
+        },
+        {
+          "id": "R06-CM-03_DENOMINATOR_VS_LEDGER_RETENTION",
+          "decision_state": "FROZEN_SCIENTIFIC_CORE",
+          "requirement": "CONFIRM_COMMON_EXCLUSION_AND_DENOMINATOR_SEMANTICS"
+        },
+        {
+          "id": "R06-CM-04_MISSINGNESS_DISPOSITION_CROSSWALK",
+          "decision_state": "FROZEN_SCIENTIFIC_CORE",
+          "requirement": "BUILD_TERMINAL_ROOT_T_CROSSWALK"
+        },
+        {
+          "id": "R06-CM-05_UNCERTAINTY_MULTIPLICITY_DEFAULTS",
+          "decision_state": "FROZEN_SCIENTIFIC_CORE",
+          "requirement": "BIND_TERMINAL_ROOT_T_STATISTICAL_CONVENTIONS_BLOB"
+        },
+        {
+          "id": "R06-CM-06_CENSORING_AND_VERSIONING_OWNERSHIP",
+          "decision_state": "FROZEN_SCIENTIFIC_CORE",
+          "requirement": "CONFIRM_TERMINAL_CENSORING_AND_VERSIONING_GOVERNANCE"
+        }
+      ],
+      "deferred_interface_binding_count": 7,
+      "conditional_prior_evidence_notes_count": 2,
+      "historical_root_t_snapshot": {
+        "authority_classification": "HISTORY_ONLY",
+        "terminal": false,
+        "stages_observed": "01-04",
+        "branch": "planning/chapter2-empirical-program-20260925-v1/root-t-cross-gate-methods",
+        "statistical_conventions_blob": "11be9f1bf0b08dab2406755ee3bc648b2c1a7afe",
+        "preregistration_evidence_contract_blob": "6b39f86fb5b2c18024295e8c2b001a7b5918a594",
+        "experiment_id_lineage_contract_blob": "c84e13b4338a0c20e695fa8a893941bacf15cff6",
+        "stage06_handoff_present": false,
+        "cross_gate_falsification_matrix_present": false,
+        "convergence_rule": "DO_NOT_FREEZE_AGAINST_THIS_INTERMEDIATE_SNAPSHOT; BIND_TERMINAL_ROOT_T_BLOBS"
+      }
+    },
+    "S": {
+      "root_id": "root-s",
+      "assigned_branch": "planning/chapter2-empirical-program-20260925-v1/root-s-gate3-validation-protocol",
+      "terminal_head": "90a624ffb43b596a71c5dfdd60deb8838f384c69",
+      "terminal_head_remote_status": "IDENTICAL_TO_EXPECTED",
+      "terminal_status": "ROOT_S_TERMINAL_COMPLETE_PENDING_2A_CONVERGENCE",
+      "ancestry": {
+        "frozen_anchor": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+        "merge_base_matches_anchor": true,
+        "ahead_by": 11,
+        "behind_by": 0
+      },
+      "authorized_root_scope": [
+        ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-s/**",
+        "docs/chapter2/2a/gate3/**"
+      ],
+      "anchor_to_terminal_diff_authorized_only": true,
+      "handoff": {
+        "path": ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-s/handoff.json",
+        "blob": "e244a7fdc7270abdbb91582d0d74d7578b0ba6d3",
+        "blob_match": true,
+        "status": "SEALED_INPUT_VERIFIED"
+      },
+      "stage06_receipt": {
+        "path": ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-s/stages/06-final-reconciliation-handoff.json",
+        "blob": "73522f135087c84cc1af30e15695236fadbd3d6b",
+        "status": "COMPLETE",
+        "json_parse": "PASS"
+      },
+      "terminal_artifacts": [
+        {
+          "path": "docs/chapter2/2a/gate3/GATE3_EDITORIAL_QC_PROTOCOL.md",
+          "blob": "88f6eb0b6a95f67b49f87ae2cba6259faf9cc55f"
+        },
+        {
+          "path": "docs/chapter2/2a/gate3/GATE3_REVIEW_RUBRIC.json",
+          "blob": "80103021cb25e5fa3e7f997ae9c51b2027265b1f",
+          "json_parse": "PASS"
+        },
+        {
+          "path": "docs/chapter2/2a/gate3/GATE3_FALSIFICATION_MATRIX.md",
+          "blob": "7473699cb4d7d0cfa8ca12f20648a48b6c08098a"
+        }
+      ],
+      "open_convergence_items": [
+        {
+          "id": "S-T-IRR-01",
+          "classification": "CROSS_GATE_CONVERGENCE_REQUIRED",
+          "status": "OPEN_FOR_2A_CONVERGENCE",
+          "decision_state": "FROZEN_SCIENTIFIC_CORE"
+        }
+      ],
+      "deferred_interface_binding_count": 4
+    },
+    "T": {
+      "root_id": "root-t",
+      "assigned_branch": "planning/chapter2-empirical-program-20260925-v1/root-t-cross-gate-methods",
+      "terminal_head": "a7bcb67b37e238d5c1b2d21d9004074da13d65d5",
+      "terminal_head_remote_status": "IDENTICAL_TO_EXPECTED",
+      "terminal_status": "COMPLETE",
+      "ancestry": {
+        "frozen_anchor": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+        "merge_base_matches_anchor": true,
+        "ahead_by": 8,
+        "behind_by": 0
+      },
+      "authorized_root_scope": [
+        ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-t/**",
+        "docs/chapter2/2a/common/**"
+      ],
+      "anchor_to_terminal_diff_authorized_only": true,
+      "handoff": {
+        "path": ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-t/handoff.json",
+        "blob": "cd2e480612b736ceaa02491b29d41d4d4807ca9e",
+        "blob_match": true,
+        "status": "SEALED_INPUT_VERIFIED"
+      },
+      "stage06_receipt": {
+        "path": ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-t/stages/06-final-reconciliation-handoff.json",
+        "blob": "9c389c23f0b5dd396a90cb16b5f2b968de934848",
+        "status": "COMPLETE",
+        "json_parse": "PASS"
+      },
+      "terminal_artifacts": [
+        {
+          "path": "docs/chapter2/2a/common/CROSS_GATE_PREREGISTRATION_AND_EVIDENCE_CONTRACT.md",
+          "blob": "08a092ea41767c68d5bf8f59978e6632c186c0e7"
+        },
+        {
+          "path": "docs/chapter2/2a/common/STATISTICAL_CONVENTIONS.md",
+          "blob": "bd5752f48327dccbac30a582eda04f7fa19b455d"
+        },
+        {
+          "path": "docs/chapter2/2a/common/EXPERIMENT_ID_AND_LINEAGE_CONTRACT.json",
+          "blob": "04d6aa3a80dd18b220a719ff34a500e487b712a0",
+          "json_parse": "PASS"
+        },
+        {
+          "path": "docs/chapter2/2a/common/CROSS_GATE_FALSIFICATION_MATRIX.md",
+          "blob": "97581f4426e6fc35b70902c84116950fcf49656e"
+        }
+      ],
+      "open_convergence_items": [],
+      "open_convergence_note": "Root T did not adjudicate sibling P/Q/R/S terminal conflicts; its empty gate-specific-conflict list is NOT_OBSERVED, not evidence that cross-root conflicts are absent.",
+      "deferred_interface_binding_count": 7,
+      "conditional_prior_evidence_items_count": 1,
+      "convergence_authority_classification": "CURRENT_CONVERGENCE_AUTHORITY"
+    }
+  },
+  "root_t_authority_separation": {
+    "r_stage04_snapshot": "HISTORY_ONLY",
+    "terminal_root_t": {
+      "classification": "CURRENT_CONVERGENCE_AUTHORITY",
+      "terminal_head": "a7bcb67b37e238d5c1b2d21d9004074da13d65d5",
+      "handoff_blob": "cd2e480612b736ceaa02491b29d41d4d4807ca9e",
+      "artifact_blobs": [
+        "08a092ea41767c68d5bf8f59978e6632c186c0e7",
+        "bd5752f48327dccbac30a582eda04f7fa19b455d",
+        "04d6aa3a80dd18b220a719ff34a500e487b712a0",
+        "97581f4426e6fc35b70902c84116950fcf49656e"
+      ]
+    }
+  },
+  "integrity_summary": {
+    "terminal_heads_verified": 5,
+    "handoff_blobs_verified": 5,
+    "terminal_artifact_blobs_verified": 16,
+    "stage06_receipts_complete": 5,
+    "expected_json_artifacts_parsed": 5,
+    "root_diffs_authorized_only": 5,
+    "missing_terminal_artifacts": 0,
+    "corrupt_expected_json_artifacts": 0,
+    "blocking_input_integrity_findings": [],
+    "scientific_conflicts_adjudicated_in_c01": false,
+    "root_history_rewritten": false
+  },
+  "activity_boundary": {
+    "provider_activity": "NONE",
+    "model_download": "NONE",
+    "protected_media_activity": "NONE",
+    "scored_execution": "NONE",
+    "production_render_export": "NONE",
+    "gate_promotion": "NONE",
+    "chapter2b_started": false,
+    "main_mutated": false,
+    "force_push_used": false
+  }
+}
