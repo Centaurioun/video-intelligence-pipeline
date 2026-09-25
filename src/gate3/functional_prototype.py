@@ -78,6 +78,11 @@ BASE_CHECKS = ("source_media_generated", "source_media_is_probeable", "source_me
                "run_manifest_persisted", "fresh_process_readback_ok", "receipt_completed",
                "no_production_or_real_human_authority")
 MEDIA_CHECKS = ("rendered_output_is_decodable_media",)
+# The produced media's measured timing must equal the requested source-native intervals.  Like the
+# media-decodability check this is required ONLY where decodable media is actually materialized --
+# a committed fixture recipe is a container-structure fixture with no decodable samples, so requiring
+# it there would demand a check that can never be satisfied.
+RENDER_CONFORMANCE_CHECKS = ("rendered_media_interval_conformance",)
 TEMPORAL_CHECKS = ("nominal_fps_reasoning_is_inadequate",)
 MULTI_CHECKS = ("placements_are_ordered", "same_track_overlap_absent")
 
@@ -106,13 +111,43 @@ def base_code_sha():
     return p.stdout.strip() if p.returncode == 0 and p.stdout.strip() else "UNBOUND"
 
 
+def _refuse_overwrite(path):
+    """Fail closed before a generator truncates a file that already exists at ``path``.
+
+    The generators write with an overwrite-permitting ``-y`` (or ``write_bytes``) to a
+    caller-supplied name, so re-using an output directory silently destroys whatever was already
+    there -- including an authoritative source.  Source media is immutable, so the materialization
+    is refused rather than overwritten; this is the ``-n``-equivalent check the generators need
+    because ``generate_real_synthetic_source`` has no pre-existing source identity to compare
+    against.  Identity/alias refusal proper reuses ``render_adapter``'s single helper.
+    """
+    if pathlib.Path(path).exists():
+        raise ValueError(f"refusing to overwrite an existing path: {path}")
+
+
+def _refuse_source_or_existing_output(source_path, out_path):
+    """The one source/output refusal used by every harness media writer.
+
+    With a known ``source_path`` the check is ``render_adapter``'s single module-level helper
+    (reused, never re-implemented, so a hard link or symlink to the source is caught).  Without one
+    the output may still not name a file that already exists, so the guard is a non-overwriting
+    existence check.
+    """
+    if source_path is None:
+        _refuse_overwrite(out_path)
+        return
+    from gate3.render_adapter import _refuse_source_output_alias
+    _refuse_source_output_alias(source_path, out_path)
+
+
 def generate_real_synthetic_source(out_dir, *, name="source.mp4", rate=30, duration=2.0,
-                                   size="64x48"):
+                                   size="64x48", source_path=None):
     """Locally generate ACTUAL decodable synthetic source media (no network, no protected media)."""
     ffmpeg = require_tool("ffmpeg")
     out = pathlib.Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     p = out / name
+    _refuse_source_or_existing_output(source_path, p)
     cmd = [ffmpeg, "-v", "error", "-y", "-f", "lavfi",
            "-i", f"testsrc2=size={size}:rate={rate}:duration={duration}",
            "-c:v", "libx264", "-bf", "0", "-pix_fmt", "yuv420p", "-g", "15", str(p)]
@@ -124,11 +159,17 @@ def generate_real_synthetic_source(out_dir, *, name="source.mp4", rate=30, durat
             "source_kind": "real", "declared_rate": f"{rate}/1"}
 
 
-def generate_recipe_source(out_dir, recipe, *, name="source.mp4"):
-    """Materialize a committed synthetic fixture recipe from its own deterministic recipe."""
+def generate_recipe_source(out_dir, recipe, *, name="source.mp4", source_path=None):
+    """Materialize a committed synthetic fixture recipe from its own deterministic recipe.
+
+    ``gate3.fixturegen.generate_fixture`` writes with a bare ``write_bytes`` and therefore truncates
+    whatever file already occupies ``out_dir/name``; the guard here runs before that delegation so
+    the harness never reaches the unchecked write with a colliding name.
+    """
     from gate3.fixturegen import generate_fixture
     out = pathlib.Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    _refuse_source_or_existing_output(source_path, out / name)
     o = generate_fixture(recipe, str(out), out_name=name)
     return {"path": o["path"], "sha256": o["sha256"], "byte_count": o["byte_count"],
             "producer": "gate3.fixturegen", "recipe": recipe, "source_kind": "recipe",
@@ -194,7 +235,14 @@ def render_media_ffmpeg(source_path, out_path, intervals, *, timescale):
 
     ``trim``/``setpts`` are driven by exact rational source-native tick/timebase seconds -- not by a
     nominal frame rate -- and the result is a real, re-encoded, ffprobe-decodable media file.
+
+    SOURCE MEDIA IS IMMUTABLE, so the source/output identity refusal runs FIRST, before any tool is
+    located and before any argv is built.  ffmpeg's own "Output ... same as Input" guard only fires
+    for the literally identical pathname; a hard link or a symlink to the source is a different name
+    for the same inode and was observed to rewrite the source in place.
     """
+    from gate3.render_adapter import _refuse_source_output_alias
+    _refuse_source_output_alias(source_path, out_path)
     ffmpeg = require_tool("ffmpeg")
     parts, labels = [], []
     for i, (start_ticks, end_ticks) in enumerate(intervals):
@@ -214,6 +262,179 @@ def render_media_ffmpeg(source_path, out_path, intervals, *, timescale):
     return {"path": str(out), "sha256": sha256_file(out), "byte_count": out.stat().st_size,
             "producer": "local-ffmpeg-render", "time_domain": "rendered_output",
             "production_eligible": False, "scope": "SYNTHETIC_FIXTURE"}
+
+
+def _exact(value):
+    """Return ``value`` as an exact ``Fraction``, or ``None`` when it is not an exact integer.
+
+    Nothing in this module may round a boundary through a float: a PTS tick and a media timescale are
+    integers, so every duration comparison below is a comparison of exact rationals.
+    """
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return Fraction(value)
+    if isinstance(value, str):
+        try:
+            return Fraction(value)
+        except (ValueError, ZeroDivisionError):
+            return None
+    return None
+
+
+def verify_rendered_interval_conformance(rendered_measurement, intervals, *, source_timescale):
+    """Bind the PRODUCED media's own measured timing back to the requested source intervals.
+
+    This is the verification the chain recorded but never performed.  ``run_chain`` measures the
+    media it rendered and keeps the result, but nothing consumed the measurement, so a produced
+    artifact was digest-staged while carrying no semantic binding to the intervals the render was
+    asked for.  The two obligations are:
+
+    * duration -- ``Fraction(duration_ticks, rendered_timescale)`` must EQUAL
+      ``Fraction(end - start, source_timescale)`` summed over the requested intervals;
+    * frame count -- the rendered frame count must equal the number of SOURCE presentation PTS
+      values inside the requested HALF-OPEN intervals.  The bound comes from the enumeration itself,
+      never from seconds multiplied by a nominal frame rate.
+
+    The produced measurement's own ``presentation_pts_ticks`` are read as ticks rebased to zero by
+    ``setpts=PTS-STARTPTS`` (``run_chain`` measures the rendered file itself).  A caller may also
+    carry the measured source's ``presentation_pts_ticks`` as ``source_presentation_pts_ticks``; when
+    it does, the expected count is taken from the SOURCE and each produced frame is additionally
+    bound back to the exact source PTS it came from.  That extra key is optional because the
+    required three-argument signature must stay usable on the rendered measurement alone.
+
+    Every comparison is exact rational/integer arithmetic.  The function FAILS CLOSED: any missing,
+    malformed, negative, or zero-denominator input yields ``conforms`` False rather than raising or
+    silently passing, so an absent measurement can never be mistaken for a verified one.
+    """
+    result = {"conforms": False, "duration_match": False, "frame_count_match": False,
+              "frames_bind_to_source_pts": None, "measured": False,
+              "rendered_duration_ticks": None, "rendered_timescale": None,
+              "rendered_frame_count": None, "expected_duration_ticks": None,
+              "expected_frame_count": None, "reason": None}
+
+    # ---- the request: a non-empty sequence of strictly increasing integer intervals --------------
+    try:
+        requested = [(int(start), int(end)) for start, end in intervals]
+    except (TypeError, ValueError):
+        result["reason"] = "requested intervals are not an integer interval sequence"
+        return result
+    if not requested:
+        result["reason"] = "no intervals were requested"
+        return result
+    for start, end in requested:
+        if start < 0 or end <= start:
+            result["reason"] = f"interval ({start}, {end}) is not a positive half-open interval"
+            return result
+
+    source_scale = _exact(source_timescale)
+    if source_scale is None or source_scale <= 0:
+        result["reason"] = "source_timescale is not a positive exact integer"
+        return result
+
+    # ---- the produced artifact's own measurement ------------------------------------------------
+    if not isinstance(rendered_measurement, dict):
+        result["reason"] = "no rendered measurement was available to verify"
+        return result
+    duration_ticks = _exact(rendered_measurement.get("duration_ts"))
+    rendered_scale = _exact(rendered_measurement.get("media_timescale"))
+    if duration_ticks is None or duration_ticks < 0:
+        result["reason"] = "rendered duration_ts is absent or not an exact non-negative integer"
+        return result
+    if rendered_scale is None or rendered_scale <= 0:
+        result["reason"] = "rendered media_timescale is absent or not a positive exact integer"
+        return result
+    result["measured"] = True
+
+    expected_ticks = sum(end - start for start, end in requested)
+    rendered_duration = Fraction(duration_ticks, rendered_scale)
+    expected_duration = Fraction(expected_ticks, source_scale)
+    result["rendered_duration_ticks"] = duration_ticks
+    result["rendered_timescale"] = rendered_scale
+    result["expected_duration_ticks"] = expected_ticks
+    result["rendered_duration"] = str(rendered_duration)
+    result["expected_duration"] = str(expected_duration)
+    result["duration_match"] = rendered_duration == expected_duration
+
+    # ---- frames: counted from the SOURCE presentation PTS inside the half-open intervals ---------
+    # The render trims on source-native ticks and then applies ``setpts=PTS-STARTPTS``, so a produced
+    # frame's own PTS is its source PTS rebased by the interval start (plus the accumulating span for
+    # later intervals, exactly as ``concat`` lays them out).  Undoing that rebasing onto the source
+    # enumeration gives the source-domain frame count AND binds each produced frame to the source
+    # PTS it came from -- the count is never derived from seconds times a nominal frame rate.
+    pts = rendered_measurement.get("presentation_pts_ticks")
+    if pts is None:
+        pts = rendered_measurement.get("pts_ticks")
+    if pts is None:
+        result["reason"] = "rendered measurement carries no presentation PTS enumeration"
+        return result
+    try:
+        rendered_pts = [int(value) for value in pts]
+    except (TypeError, ValueError):
+        result["reason"] = "rendered presentation PTS enumeration is not an integer sequence"
+        return result
+    if any(value < 0 for value in rendered_pts):
+        result["reason"] = "rendered presentation PTS enumeration carries a negative tick"
+        return result
+
+    # The expected frame count is the number of SOURCE presentation PTS values inside the requested
+    # half-open intervals.  When the caller also carries the source enumeration this is counted from
+    # the SOURCE, so the check cannot be satisfied by a producer echoing its own output back.
+    source_pts = rendered_measurement.get("source_presentation_pts_ticks")
+    if source_pts is not None:
+        try:
+            source_pts = [int(value) for value in source_pts]
+        except (TypeError, ValueError):
+            result["reason"] = "source presentation PTS enumeration is not an integer sequence"
+            return result
+        expected_frames = sum(1 for value in source_pts
+                              if any(start <= value < end for start, end in requested))
+    else:
+        expected_frames = None
+
+    # ``setpts=PTS-STARTPTS`` SHIFTS the timeline; it does not rescale it.  So while both timebases
+    # agree, a produced frame at rebased tick ``t`` came from source tick ``start + t`` exactly, and
+    # those reconstructed positions must equal the source presentation PTS of the interval exactly.
+    # When the timebases differ the tick positions are no longer in a shared timebase, so only the
+    # count is comparable -- but a produced tick that is not an exact source tick still fails closed.
+    source_positions = []
+    for start, end in requested:
+        for value in rendered_pts:
+            # Convert the produced tick into the SOURCE timebase: a finer rendered timebase carries
+            # proportionally more ticks for the same instant.
+            position = Fraction(value) * source_scale / rendered_scale
+            if position.denominator != 1:
+                result["reason"] = ("rendered presentation tick is not an exact source-timebase "
+                                    "tick")
+                return result
+            if position < end - start:
+                source_positions.append(start + int(position))
+    if expected_frames is None:
+        expected_frames = len(source_positions)
+
+    rendered_frames = _exact(rendered_measurement.get("nb_frames"))
+    if rendered_frames is None or rendered_frames < 0:
+        result["reason"] = "rendered frame count (nb_frames) is absent or not an exact integer"
+        return result
+
+    positions_bind = None
+    if rendered_scale == source_scale and source_pts is not None:
+        positions_bind = (source_positions ==
+                          [value for value in source_pts
+                           if any(start <= value < end for start, end in requested)])
+
+    result["rendered_frame_count"] = int(rendered_frames)
+    result["expected_frame_count"] = int(expected_frames)
+    result["frame_count_match"] = (rendered_frames == expected_frames == len(rendered_pts)
+                                   and positions_bind is not False)
+    result["frames_bind_to_source_pts"] = positions_bind
+    result["rendered_presentation_pts_ticks"] = rendered_pts
+    result["source_pts_positions"] = source_positions
+
+    result["conforms"] = bool(result["duration_match"] and result["frame_count_match"])
+    if not result["conforms"] and result["reason"] is None:
+        result["reason"] = "rendered measurement does not match the requested source intervals"
+    return result
 
 
 def _lease_evidence(evidence_dir, watched_dir, attempt_id, run_id):
@@ -282,7 +503,7 @@ def resolve_case(*, scenario, source_kind=None, recipe=None, interval_indices=No
 def required_checks(*, scenario, source_kind, placement_count):
     names = list(BASE_CHECKS)
     if source_kind == "real":
-        names += list(MEDIA_CHECKS)
+        names += list(MEDIA_CHECKS) + list(RENDER_CONFORMANCE_CHECKS)
     if scenario == "F2":
         names += list(TEMPORAL_CHECKS)
     if placement_count > 1:
@@ -405,10 +626,20 @@ def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval
 
     rendered_media = None
     rendered_measurement = None
+    render_conformance = None
     if kind == "real":
         rendered_media = render_media_ffmpeg(source["path"], out / "rendered_media.mp4",
                                              intervals, timescale=timescale)
         rendered_measurement = measure_source(rendered_media["path"])
+        # F-2 closure: the produced artifact's OWN measured timing is verified against the exact
+        # source-native intervals the render was asked for.  The result is recorded as chain
+        # evidence (below) and, where media is materialized, as a required derived check.  The
+        # source presentation enumeration is carried in so each produced frame can be bound back to
+        # the source PTS it came from rather than only counted.
+        render_conformance = verify_rendered_interval_conformance(
+            {**rendered_measurement,
+             "source_presentation_pts_ticks": list(m["presentation_pts_ticks"])},
+            intervals, source_timescale=timescale)
 
     # ---- 6. rendered-output mapping and reverse resolution (production output) ---------------
     ticks = tuple(sorted({s["timeline_start_ticks"] for s in segments} |
@@ -539,6 +770,7 @@ def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval
                 "rendered_media": rendered_media,
                 "rendered_measurement": ({k: (list(v) if isinstance(v, tuple) else v)
                                           for k, v in (rendered_measurement or {}).items()}),
+                "rendered_media_interval_conformance": render_conformance,
                 "mapping": mapping.to_record() if hasattr(mapping, "to_record") else None,
                 "exactness": exactness, "reverse_mapping": reverse,
                 "verifier_report": report, "technical_qc": qc.to_record()
@@ -571,6 +803,12 @@ def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval
         "render_attribution_verified": bool(
             render_adapter.verify_rendered_output(frozen_render)),
         "rendered_output_is_decodable_media": media_ok,
+        # A produced media artifact exists AND its own measured timing binds exactly to the
+        # requested source-native intervals.  False where no media was materialized, which is why
+        # the name is required only for ``source_kind == 'real'`` (see RENDER_CONFORMANCE_CHECKS).
+        "rendered_media_interval_conformance": bool(
+            rendered_media is not None and render_conformance
+            and render_conformance.get("conforms") is True),
         "mapping_artifact_exists": mapping is not None and bool(ticks),
         "mapping_exact": exactness == "exact",
         "reverse_mapping_resolves_expected_source_interval": reverse_ok,
@@ -607,6 +845,7 @@ def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval
         "refinement": rec, "decision": evidence["decision"], "plan": plan_record,
         "placement": evidence["placements"][0], "placements": evidence["placements"],
         "render": frozen_render, "rendered_media": rendered_media,
+        "rendered_media_interval_conformance": render_conformance,
         "rendered_probe": media_probe,
         "mapping": {"mapping_id": mapping.mapping_id, "hop": mapping.hop,
                     "exactness": exactness, "digest": mapping.digest,
