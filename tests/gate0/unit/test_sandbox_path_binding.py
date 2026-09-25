@@ -1,0 +1,387 @@
+"""Lane I1 / family I-R1 regression coverage for the OWNER ARCHITECTURE RULING.
+
+Binding ruling (``BOUNDED_REMEDIATION_RECORD.json`` -> ``NEW_SANDBOX_ARCHITECTURE_RULING``)::
+
+    PRODUCTION_PATH_BINDING=UNCONDITIONAL_CONFIG_PATH_IDENTITY
+    UNCHECKABLE_CONFIGURED_BINARY=BLOCKED_PREREQUISITE
+    HERMETIC_TEST_SUBSTITUTION=MUST_NOT_WEAKEN_PRODUCTION_PATH
+
+The closed defect is V1-001: ``_bind_declared_binary`` made the config path
+binding CONDITIONAL on ``Path(config.sandbox.<role>_path).is_file()``.  The
+shipped config declares ``/usr/bin/bwrap`` and ``/usr/bin/python3.11``, neither
+of which exists on this Darwin host, so ``path_binds`` was ``False`` and a
+*self-evidencing substitute* -- a declaration that reproduces its own version
+AND digest on this host -- was accepted and persisted as launcher identity even
+though its path was never the configured one.  Two live forms were reproduced:
+
+* ``bwrap_path='/usr/bin/git'`` with its true version+digest;
+* two attacker-authored executables written into the writable ``OUTPUT_ROOT``
+  (one of them printing ``Python 3.11.9``).
+
+These are the unit-level regressions.  The CLI-level siblings live in
+``tests/gate0/integration/test_preflight_attestation_equality.py``.
+"""
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import inspect
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+import gate0.launcher_attestation as launcher
+from gate0.contracts.validator import ContractError, validate_artifact_set
+from gate0.stages.preflight import SandboxAttestation
+
+ROOT = Path(__file__).resolve().parents[3]
+CONFIG_PATH = ROOT / "config/gate0/default.json"
+VERIFIER_PATH = ROOT / "scripts" / "verify-gate0.py"
+CLOSURE_FIXTURE = ROOT / "tests/gate0/fixtures/semantic-closure"
+
+CONFIGURED_UNAVAILABLE = "SANDBOX_CONFIGURED_BINARY_UNAVAILABLE"
+PATH_REFUSAL = "SANDBOX_BINARY_PATH"
+IDENTITY_REFUSAL = "SANDBOX_BINARY_IDENTITY"
+NOT_OBSERVED_REFUSAL = "SANDBOX_BINARY_IDENTITY_NOT_OBSERVED"
+ZERO = "0" * 64
+DIGEST = "a" * 64
+
+
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
+
+def _sandbox_config() -> dict:
+    return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))["sandbox"]
+
+
+def _attestation(sandbox: dict, **overrides) -> SandboxAttestation:
+    fields = {
+        "bwrap_path": sandbox["bwrap_path"], "bwrap_version": sandbox["bwrap_version"],
+        "bwrap_digest": sandbox["bwrap_digest"],
+        "interpreter_path": sandbox["interpreter_path"],
+        "interpreter_version": sandbox["interpreter_version"],
+        "interpreter_digest": sandbox["interpreter_digest"],
+        "read_only_mounts": tuple(sandbox["read_only_mounts"]),
+        "writable_mounts": tuple(sandbox["writable_mounts"]),
+        "clearenv": bool(sandbox["clearenv"]), "net_unshared": bool(sandbox["net_unshared"]),
+        "child_network_sentinel": bool(sandbox["child_network_sentinel"]),
+        "argv_digest": sandbox["argv_digest"],
+        "mount_policy_digest": sandbox["mount_policy_digest"],
+    }
+    fields.update(overrides)
+    return SandboxAttestation(**fields)
+
+
+def _marker(tmp_path: Path, name: str, version_line: str) -> Path:
+    """A real, executable marker binary whose ``--version`` this test controls."""
+    path = tmp_path / name
+    path.write_text(f'#!/bin/sh\necho "{version_line}"\n', encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _declared(path: Path) -> tuple[str, str]:
+    """The identity this host really observes for *path* (config-declared data)."""
+    return launcher.probe_binary_command_identity(path)
+
+
+def _totally_absent(configured: dict) -> dict:
+    """A config whose declared binaries cannot be witnessed on THIS host.
+
+    The shipped config is already such a config, but the paths are pinned to the
+    absolute ``/usr/bin`` values; deriving fresh absent paths keeps the test
+    honest on a host where ``/usr/bin/bwrap`` might one day exist.
+    """
+    return {**configured,
+            "bwrap_path": str(Path("/nonexistent/bwrap-does-not-exist")),
+            "interpreter_path": str(Path("/nonexistent/python-does-not-exist"))}
+
+
+# ---------------------------------------------------------------------------
+# ruling rule 1+2 - an uncheckable configured path may never admit a substitute
+# ---------------------------------------------------------------------------
+
+def test_self_evidencing_substitute_for_an_unwitnessable_config_path_is_refused():
+    """V1-001 core: ``/usr/bin/git`` for a configured path that cannot be witnessed."""
+    git = Path("/usr/bin/git")
+    if not git.is_file():
+        pytest.skip("this host has no /usr/bin/git to use as the substitute")
+    version, digest = _declared(git)
+    configured = _totally_absent(_sandbox_config())
+    attestation = _attestation(configured, bwrap_path=str(git),
+                               bwrap_version=version, bwrap_digest=digest)
+    assert launcher.attestation_identity_refusal(attestation, configured) == CONFIGURED_UNAVAILABLE
+
+
+def test_writable_output_root_executable_cannot_become_launcher_identity(tmp_path: Path):
+    """V1-001 sharper form: attacker-authored executables inside the writable root.
+
+    One of them even self-reports the configured ``Python 3.11.9`` interpreter
+    version, which is exactly the self-report the old conditional binding
+    treated as proof.
+    """
+    attacker_bwrap = _marker(tmp_path, "attacker-bwrap", "bwrap 0.8.0")
+    attacker_python = _marker(tmp_path, "attacker-python", "Python 3.11.9")
+    configured = _totally_absent(_sandbox_config())
+    bwrap_version, bwrap_digest = _declared(attacker_bwrap)
+    interpreter_version, interpreter_digest = _declared(attacker_python)
+    attestation = _attestation(
+        configured,
+        bwrap_path=str(attacker_bwrap), bwrap_version=bwrap_version, bwrap_digest=bwrap_digest,
+        interpreter_path=str(attacker_python), interpreter_version=interpreter_version,
+        interpreter_digest=interpreter_digest)
+    # OUTPUT_ROOT is the sandbox's writable mount: claiming launcher identity
+    # from it is precisely the defect.
+    assert "OUTPUT_ROOT" in configured["writable_mounts"]
+    assert launcher.attestation_identity_refusal(attestation, configured) == CONFIGURED_UNAVAILABLE
+
+
+def test_shipped_config_refuses_the_self_evidencing_substitute(tmp_path: Path):
+    """The shipped config parses exactly the two documented substitute payloads."""
+    configured = _sandbox_config()
+    attacker = _marker(tmp_path, "attacker-bwrap", "bwrap 0.8.0")
+    version, digest = _declared(attacker)
+    attestation = _attestation(configured, bwrap_path=str(attacker),
+                               bwrap_version=version, bwrap_digest=digest)
+    assert launcher.attestation_identity_refusal(attestation, configured) == CONFIGURED_UNAVAILABLE
+
+
+def test_borrowed_config_identity_without_reproduction_is_still_refused(tmp_path: Path):
+    """The refusal that was already correct: a declaration that borrows a
+    config-carried version/digest WITHOUT reproducing it on this host is a
+    named path refusal -- the V1-001 hole was specifically the self-evidencing
+    substitute, not this case.
+    """
+    borrower = tmp_path / "borrowing-bwrap"
+    borrower.write_text("original\n", encoding="utf-8")
+    configured = _totally_absent({**_sandbox_config(),
+                                  "bwrap_version": "1.2.3", "bwrap_digest": DIGEST})
+    attestation = _attestation(configured, bwrap_path=str(borrower))
+    assert launcher.attestation_identity_refusal(attestation, configured) == PATH_REFUSAL
+
+
+# ---------------------------------------------------------------------------
+# ruling rule 1 - unconditional path equality when the config path IS checkable
+# ---------------------------------------------------------------------------
+
+def test_configured_path_present_and_a_wrong_existing_binary_is_refused(tmp_path: Path):
+    configured_bwrap = _marker(tmp_path, "configured-bwrap", "configured 1.1.1")
+    configured_python = _marker(tmp_path, "configured-python", "configured 2.2.2")
+    configured = {**_sandbox_config(),
+                  "bwrap_path": str(configured_bwrap), "bwrap_version": "configured 1.1.1",
+                  "bwrap_digest": _sha256(configured_bwrap),
+                  "interpreter_path": str(configured_python),
+                  "interpreter_version": "configured 2.2.2",
+                  "interpreter_digest": _sha256(configured_python)}
+    substitute = _marker(tmp_path, "substituted-bwrap", "substituted 9.9.9")
+    version, digest = _declared(substitute)
+    attestation = _attestation(configured, bwrap_path=str(substitute),
+                               bwrap_version=version, bwrap_digest=digest)
+    assert launcher.attestation_identity_refusal(attestation, configured) == PATH_REFUSAL
+
+
+def test_configured_path_present_and_exact_observed_identity_is_accepted(tmp_path: Path):
+    configured_bwrap = _marker(tmp_path, "configured-bwrap", "configured 1.1.1")
+    configured_python = _marker(tmp_path, "configured-python", "configured 2.2.2")
+    configured = {**_sandbox_config(),
+                  "bwrap_path": str(configured_bwrap), "bwrap_version": "configured 1.1.1",
+                  "bwrap_digest": _sha256(configured_bwrap),
+                  "interpreter_path": str(configured_python),
+                  "interpreter_version": "configured 2.2.2",
+                  "interpreter_digest": _sha256(configured_python)}
+    assert launcher.attestation_identity_refusal(_attestation(configured), configured) is None
+
+
+def test_declared_real_observation_is_re_observed_and_must_match(tmp_path: Path):
+    """The declaration matches config; the binary changes afterwards."""
+    configured_bwrap = _marker(tmp_path, "configured-bwrap", "configured 1.1.1")
+    configured_python = _marker(tmp_path, "configured-python", "configured 2.2.2")
+    configured = {**_sandbox_config(),
+                  "bwrap_path": str(configured_bwrap), "bwrap_version": "configured 1.1.1",
+                  "bwrap_digest": _sha256(configured_bwrap),
+                  "interpreter_path": str(configured_python),
+                  "interpreter_version": "configured 2.2.2",
+                  "interpreter_digest": _sha256(configured_python)}
+    attestation = _attestation(configured)
+    configured_bwrap.write_text("#!/bin/sh\necho configured 1.1.1\n# mutated\n", encoding="utf-8")
+    configured_bwrap.chmod(0o755)
+    assert launcher.attestation_identity_refusal(attestation, configured) == IDENTITY_REFUSAL
+
+
+# ---------------------------------------------------------------------------
+# never-observed declarations
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("digest", ["", ZERO])
+def test_never_observed_declaration_with_a_placeholder_digest_is_refused(digest: str):
+    configured = _totally_absent(_sandbox_config())
+    attestation = _attestation(configured, bwrap_version="NOT_OBSERVED", bwrap_digest=digest)
+    assert launcher.attestation_identity_refusal(attestation, configured) == NOT_OBSERVED_REFUSAL
+    assert launcher.unobserved_identity_claim(attestation) is True
+
+
+# ---------------------------------------------------------------------------
+# ruling rule 4 - the hermetic seam is explicit, test-only and path-bound
+# ---------------------------------------------------------------------------
+
+def _hermetic_probe(mapping: dict[str, tuple[str, str]]):
+    def probe(path: Path) -> tuple[str, str]:
+        key = str(path)
+        if key not in mapping:
+            raise OSError(key)
+        return mapping[key]
+    return probe
+
+
+def test_hermetic_seam_positive_control_accepts_a_test_specific_config(tmp_path: Path):
+    """The sanctioned hermetic affordance: a config the test owns, plus its witness."""
+    absent_bwrap = tmp_path / "hermetic-bwrap-not-on-disk"
+    absent_python = tmp_path / "hermetic-python-not-on-disk"
+    configured = {**_sandbox_config(),
+                  "bwrap_path": str(absent_bwrap), "bwrap_version": "1.0.0",
+                  "bwrap_digest": "b" * 64,
+                  "interpreter_path": str(absent_python), "interpreter_version": "3.11.9",
+                  "interpreter_digest": "c" * 64}
+    attestation = _attestation(configured)
+    witness = _hermetic_probe({str(absent_bwrap): ("1.0.0", "b" * 64),
+                               str(absent_python): ("3.11.9", "c" * 64)})
+    assert launcher.attestation_identity_refusal(
+        attestation, configured, hermetic_binary_probe=witness) is None
+
+
+def test_hermetic_seam_cannot_weaken_the_production_path_binding(tmp_path: Path):
+    """HERMETIC_TEST_SUBSTITUTION=MUST_NOT_WEAKEN_PRODUCTION_PATH."""
+    git = Path("/usr/bin/git")
+    if not git.is_file():
+        pytest.skip("this host has no /usr/bin/git to use as the substitute")
+    configured = _totally_absent(_sandbox_config())
+    version, digest = _declared(git)
+    attestation = _attestation(configured, bwrap_path=str(git),
+                               bwrap_version=version, bwrap_digest=digest)
+    # The seam witnesses the substitute honestly; the config path still wins.
+    witness = _hermetic_probe({str(git): (version, digest)})
+    assert launcher.attestation_identity_refusal(
+        attestation, configured, hermetic_binary_probe=witness) == CONFIGURED_UNAVAILABLE
+
+
+def test_hermetic_seam_is_keyword_only_and_defaults_to_none():
+    signature = inspect.signature(launcher.attestation_identity_refusal)
+    parameter = signature.parameters["hermetic_binary_probe"]
+    assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+    assert parameter.default is None
+    positional = [name for name, item in signature.parameters.items()
+                  if item.kind in (inspect.Parameter.POSITIONAL_ONLY,
+                                   inspect.Parameter.POSITIONAL_OR_KEYWORD)]
+    assert positional == ["attestation", "config"]
+
+
+def test_production_cli_call_site_never_passes_the_hermetic_seam():
+    import gate0.cli as cli
+
+    assert "hermetic_binary_probe" not in inspect.getsource(cli)
+    call_site = inspect.getsource(cli._binary_identity_refusal)
+    assert "attestation_identity_refusal(attestation, sandbox_config)" in call_site
+
+
+def test_shipped_config_cannot_supply_a_callable_seam():
+    """JSON configuration is data: it cannot name or carry the test-only probe."""
+    configured = _sandbox_config()
+    assert "hermetic_binary_probe" not in configured
+    # Even a config that *does* carry that key changes nothing: the binding never
+    # reads it, so an extra JSON key cannot activate the seam.
+    poisoned = {**configured, "hermetic_binary_probe": "/usr/bin/git"}
+    substitute = Path("/usr/bin/git")
+    if not substitute.is_file():
+        pytest.skip("this host has no /usr/bin/git to use as the substitute")
+    version, digest = _declared(substitute)
+    attestation = _attestation(poisoned, bwrap_path=str(substitute),
+                               bwrap_version=version, bwrap_digest=digest)
+    assert launcher.attestation_identity_refusal(attestation, poisoned) == CONFIGURED_UNAVAILABLE
+
+
+# ---------------------------------------------------------------------------
+# PRODUCED_CONTRACT_DELTA - validator must accept the producer's FAILED shape
+# ---------------------------------------------------------------------------
+
+def _load_verifier():
+    spec = importlib.util.spec_from_file_location("i1_verifier_under_test", VERIFIER_PATH)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["i1_verifier_under_test"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="module")
+def verifier():
+    """The frozen ``scripts/verify-gate0.py`` module (its loader builds the candidate)."""
+    return _load_verifier()
+
+
+def _closed_candidate() -> dict:
+    return _load_verifier().load_candidate_root(CLOSURE_FIXTURE)
+
+
+def _producer_representation(*, window_id: str, attempt_id: str, fail: bool) -> dict:
+    """One representation record exactly as the frozen semantic arm emits it."""
+    from gate0.adapters.embedding import FakeEmbeddingAdapter
+    from gate0.arms.semantic import embed_windows
+    from gate0.temporal import Rational, SampleTarget
+
+    rows = [
+        SampleTarget(f"target_{tick}", window_id, "interval_1", tick, Rational(tick, 2), None, None,
+                     "VALID", "SUCCEEDED", f"{window_id}_frame_{tick}")
+        for tick in range(4)
+    ]
+    pixels = {} if fail else {f"{window_id}_frame_{tick}": f"pixels-{tick}".encode() for tick in range(4)}
+    adapter = FakeEmbeddingAdapter({value: (1.0, 0.0, 0.0, 1.0) for value in pixels.values()})
+    produced = embed_windows(rows, adapter, pixels_by_frame=pixels, revision_id="rev_1",
+                             sampling_manifest_digest=DIGEST, generation_attempt_id=attempt_id)
+    assert len(produced) == 1
+    return produced[0].to_dict()
+
+
+def _sampling_digest() -> str:
+    """The digest the closed fixture's sampling envelope carries."""
+    candidate = _closed_candidate()
+    representations = candidate["run_manifest.json"]["representations"]
+    return representations[0]["sampling_manifest_digest"]
+
+
+def test_producer_failed_shape_has_no_accumulation_order_and_zero_dimension():
+    failed = _producer_representation(window_id="window_2", attempt_id="attempt_2", fail=True)
+    assert failed["representation_status"] == "FAILED"
+    assert failed["dimension"] == 0
+    assert "accumulation_order" not in failed
+
+
+def test_validate_artifact_set_accepts_the_real_producer_failed_representation():
+    """The producer may not emit an artifact its own verifier necessarily rejects."""
+    failed = {**_producer_representation(window_id="window_2", attempt_id="attempt_2", fail=True),
+              "sampling_manifest_digest": _sampling_digest()}
+    candidate = _closed_candidate()
+    candidate["run_manifest.json"]["representations"] = [failed]
+    assert validate_artifact_set(candidate) is True
+
+
+def test_validate_artifact_set_still_requires_accumulation_order_for_succeeded_rows():
+    """The SUCCEEDED path keeps the frozen requirement; only FAILED is relaxed."""
+    succeeded = {**_producer_representation(window_id="window_1", attempt_id="attempt_1", fail=False),
+                 "sampling_manifest_digest": _sampling_digest()}
+    without = {key: value for key, value in succeeded.items() if key != "accumulation_order"}
+    for representation, refused in ((succeeded, False), (without, True)):
+        candidate = _closed_candidate()
+        candidate["run_manifest.json"]["representations"] = [representation]
+        if refused:
+            with pytest.raises(ContractError, match="representation target-slot declaration mismatch"):
+                validate_artifact_set(candidate)
+        else:
+            assert validate_artifact_set(candidate) is True

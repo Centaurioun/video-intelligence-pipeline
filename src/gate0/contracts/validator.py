@@ -290,7 +290,15 @@ def _validate_semantic_closure(candidate: Mapping[str, Any], envs: Mapping[str, 
     sampling_digest = _digest(envs["window_sample_manifest.jsonl"].get("payload_digest"), "sampling payload_digest")
     for rep in reps:
         if rep.get("representation_id") in ranked_ids or reps:
-            if rep.get("pooling") != "MEAN_TARGET_SLOTS" or rep.get("accumulation_order") != "target_tick_ascending_serial":
+            if rep.get("pooling") != "MEAN_TARGET_SLOTS":
+                _fail("representation target-slot declaration mismatch")
+            # ``accumulation_order`` is required only on the SUCCEEDED path: the
+            # frozen producer cannot supply it for a FAILED arm, so requiring it
+            # on every row would refuse an artifact the producer legitimately
+            # emits (schemas/gate0/run_manifest.json encodes the same
+            # conditional).
+            if (rep.get("representation_status") == "SUCCEEDED"
+                    and rep.get("accumulation_order") != "target_tick_ascending_serial"):
                 _fail("representation target-slot declaration mismatch")
             if rep.get("sampling_manifest_digest") != sampling_digest:
                 _fail("representation sampling manifest digest mismatch")

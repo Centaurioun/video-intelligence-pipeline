@@ -1,0 +1,96 @@
+{
+  "record_id": "ROOT_I_BOUNDED_REMEDIATION_CONTINUATION_20260925",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-i-gate0-runtime-software-closure",
+  "continuation_start_sha": "acd875a1b3a945885034d212fc88ff31fdd0332a",
+  "authorized_by": "docs/handoffs/software-architecture-completion-20260925-v1/prompts/ROOT_I_BOUNDED_REMEDIATION_CONTINUATION.md (blob c126c5796b7d3f213e4577fb9d5b9ceb27d692c8)",
+  "adjudication": "docs/handoffs/software-architecture-completion-20260925-v1/reviews/ROOT_I_OWNER_COORDINATOR_REVIEW_BOUNDED_REMEDIATION_REQUIRED.md (blob ad90ffb6768a1c6a0825ae10f5b6640e02768ba0)",
+  "design_blob": "bd82a8a878ff28771ff57f98ad617655869c1df7",
+  "plan_blob": "54a882314f2abcb3e9dacb18c0fd478837591373",
+  "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "fail_closed_checks_at_start": {
+    "root_i_remote_head_equals_authorized_start": true,
+    "prompt_blob_matches": true,
+    "adjudication_blob_matches": true,
+    "design_blob_matches": true,
+    "plan_blob_matches": true,
+    "canonical_main_equals_frozen_base": true,
+    "worktree_clean": true,
+    "baseline_suite": "478 passed, 0 failed, 0 skipped"
+  },
+  "OLD_SANDBOX_FAMILY_DISPOSITION": "SUPERSEDED_BY_OWNER_COORDINATOR_ARCHITECTURE_RULING",
+  "old_family_note": "PROB-ROOT-I-002 / SANDBOX_PATH_BINDING exhausted three generations under the OLD conditional-bypass design. That family is CLOSED as superseded. The continuation starts a NEW bounded remediation record (this file) under the frozen owner architecture ruling; generations of the new ruling must NOT be conflated with the superseded family.",
+  "NEW_SANDBOX_ARCHITECTURE_RULING": {
+    "PRODUCTION_PATH_BINDING": "UNCONDITIONAL_CONFIG_PATH_IDENTITY",
+    "UNCHECKABLE_CONFIGURED_BINARY": "BLOCKED_PREREQUISITE",
+    "HERMETIC_TEST_SUBSTITUTION": "MUST_NOT_WEAKEN_PRODUCTION_PATH",
+    "rules": [
+      "production CLI/transport acceptance ALWAYS binds declared sandbox binary paths to the configured paths",
+      "if the configured binary path cannot be resolved/observed on the current host, the production path fails closed with a named BLOCKED_PREREQUISITE",
+      "hermetic tests must supply a test-specific config or an explicit test-only injection seam",
+      "no test affordance may create a production configuration knob that silently admits substitute executables",
+      "a path under writable OUTPUT_ROOT/writable mounts must never become production launcher identity merely because it self-reports a matching version/digest"
+    ]
+  },
+  "mandatory_remediation_set": [
+    {"id": "I-R1", "family": "SANDBOX_PATH_BINDING", "sources": ["PROB-ROOT-I-002", "V1-001"], "disposition": "CONFIRMED_LOAD_BEARING_BLOCKER", "status": "IN_PROGRESS"},
+    {"id": "I-R2", "family": "EVIDENCE_CLASS_DISCIPLINE", "sources": ["FALSIFY-F2-003"], "disposition": "CONFIRMED_LOAD_BEARING_BLOCKER", "status": "IN_PROGRESS"},
+    {"id": "I-R3", "family": "PRODUCER_SCHEMA_COHERENCE", "sources": ["V1-002", "V1-003", "V1-006", "V1-007"], "disposition": "CONFIRMED_LOAD_BEARING_BLOCKER_FAMILY", "status": "IN_PROGRESS"},
+    {"id": "I-R4", "family": "FROZEN_TEMPORAL_STATUS_CONTRACT", "sources": ["FALSIFY-F2-005"], "disposition": "CONFIRMED_CONTRACT_BLOCKER", "status": "IN_PROGRESS"},
+    {"id": "I-R5", "family": "MEASURED_REPEATABILITY", "sources": ["FALSIFY-F2-004", "GAP-I-007", "FALSIFY-F4-012"], "disposition": "CONFIRMED_ROOT_I_SOFTWARE_BLOCKER", "status": "IN_PROGRESS"}
+  ],
+  "frozen_temporal_vocabulary": {
+    "source": "docs/implementation-spec-v1.1.md section 9.2 (normative: 'machine-readable validators must encode it without widening it')",
+    "coverage_status": ["PLANNED", "SELECTED", "FAILED", "OMITTED", "QUARANTINED", "EMPTY"],
+    "pts_status": ["VALID", "MISSING", "NON_MONOTONE", "DISCONTINUOUS", "OUT_OF_RANGE", "WRONG_STREAM", "AMBIGUOUS"],
+    "root_i_unauthorized_widening_to_remove": ["SUCCEEDED", "MIXED_TIME_BASE", "MISSING_TIE_EVIDENCE", "MISSING_PTS", "NO_COVERAGE"],
+    "honest_projection_plan": [
+      {"current": "MIXED_TIME_BASE", "frozen": "AMBIGUOUS", "rationale": "selected frames carry more than one timebase relative to the declared stream, so the target cannot be unambiguously resolved"},
+      {"current": "MISSING_TIE_EVIDENCE", "frozen": "AMBIGUOUS", "rationale": "selection cannot be disambiguated without a stronger frame identity"},
+      {"current": "MISSING_PTS", "frozen": "MISSING", "rationale": "PTS evidence is absent"},
+      {"current": "NO_COVERAGE", "frozen": "OUT_OF_RANGE", "rationale": "no source PTS lands inside the target interval, so the needed PTS is outside the target range"},
+      {"current": "coverage_status SUCCEEDED", "frozen": "SELECTED", "rationale": "the frozen namespace's positive selected state"}
+    ],
+    "non_monotone_requirement": "detect/classify non-monotone presentation timing when observable; a non-monotone-but-covering sequence may NOT silently become VALID/SELECTED",
+    "no_new_status_names": true
+  },
+  "writer_ownership_and_serialization": {
+    "policy": "resource-policy-v4 root_writers.same_branch_writer_roots = 1 (one active writer per branch); disjoint leases enforced",
+    "wave_1": [
+      {"lane": "I2", "family": "I-R2", "lease": ["src/gate0/labels.py", "tests/gate0/unit/test_evidence_class_discipline.py"]},
+      {"lane": "I3", "family": "I-R3", "lease": ["schemas/gate0/run_manifest.json", "schemas/gate0/runtime_and_failure_ledger.json", "tests/gate0/unit/test_producer_schema_coherence.py"], "excludes": ["schemas/gate0/window_sample_manifest.json (deferred to wave 2 I4 to keep temporal authority single-writer)"]},
+      {"lane": "I5", "family": "I-R5", "lease": ["src/gate0/repeat.py", "src/gate0/stages/report.py", "tests/gate0/integration/test_repeat_measured.py"]}
+    ],
+    "wave_2": [
+      {"lane": "I4", "family": "I-R4", "lease": ["src/gate0/temporal.py", "schemas/gate0/window_sample_manifest.json", "tests/gate0/unit/test_temporal_status_contract.py"]},
+      {"lane": "I1", "family": "I-R1", "lease": ["src/gate0/launcher_attestation.py", "src/gate0/stages/preflight.py", "tests/gate0/unit/test_sandbox_path_binding.py"]}
+    ],
+    "wave_3": [
+      {"lane": "I5b", "family": "I-R5", "lease": ["src/gate0/cli.py"], "serialization": "sole cli.py writer; must run after I-R1 because I-R1 may need cli.py acceptance wiring"}
+    ],
+    "rationale": "src/gate0/cli.py, src/gate0/temporal.py and shared schemas are single-writer surfaces per the continuation prompt."
+  },
+  "deferred_permitted": [
+    "PROB-ROOT-I-001 Root-H/new-root source-authority resolver normalization",
+    "V1-004 latent Python/ECMA regex constructs unused by shipped schemas",
+    "V1-005 ECMA \\s fidelity",
+    "V1-008 duplicate test-only preflight path",
+    "V1-009 record-claim cleanup",
+    "V1-010 / V1-011 defense-in-depth static-analysis scope",
+    "signed/live Stage-B execution",
+    "real archive/media/model/provider work",
+    "Gate-0 empirical outcome",
+    "Gate-2 crash-safe scheduler/recovery work"
+  ],
+  "deferral_rule": "A MATERIAL current producer/schema/evidence/repeatability defect may NOT be called deferred merely because another future root exists.",
+  "terminal_gate": {
+    "ROOT_I_LOAD_BEARING_SOFTWARE_BLOCKERS": "NONE",
+    "required_assertions": ["SANDBOX_CONFIG_PATH_BINDING=PASS", "UNCHECKABLE_SANDBOX_BINARY_FAIL_CLOSED=PASS", "HERMETIC_TEST_SEAM_ISOLATED=PASS", "EVIDENCE_CLASS_DISCIPLINE=PASS", "PRODUCER_SCHEMA_COHERENCE=PASS", "FROZEN_TEMPORAL_STATUS_CONTRACT=PASS", "MEASURED_REPEATABILITY_PATH=PASS", "UNMEASURED_REPEAT_CANNOT_PASS=PASS", "GATE0_SUITE=PASS", "GATE0_VERIFIER_FULL_BATTERY=PASS"],
+    "invariants": ["PROVIDER_ACTIVITY=NONE", "MODEL_DOWNLOAD=NONE", "PROTECTED_MEDIA_ACTIVITY=NONE", "GATE_PROMOTION=NONE", "MAIN_MUTATED=NO", "FORCE_PUSH_USED=NO"],
+    "no_test_weakening": true
+  },
+  "sha_semantics": {
+    "PRODUCT_TERMINAL_SHA": "last source/schema/test-changing commit",
+    "FINAL_REMOTE_ROOT_I_SHA": "branch tip after durable state/handoff commits"
+  }
+}

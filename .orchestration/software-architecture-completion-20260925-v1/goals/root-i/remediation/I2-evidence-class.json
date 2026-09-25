@@ -1,0 +1,202 @@
+{
+ "lane": "I2",
+ "family": "I-R2",
+ "continuation_start_sha": "acd875a1b3a945885034d212fc88ff31fdd0332a",
+ "status": "BLOCKED",
+ "files_created": [
+  "tests/gate0/unit/test_evidence_class_discipline.py"
+ ],
+ "files_modified": [
+  "src/gate0/labels.py"
+ ],
+ "frozen_vocabulary": "frozenset({'MEASURED','MATCHED','VISUALLY_OBSERVED','AUDIO_OBSERVED','EDITORIAL_INFERENCE'}) exposed as gate0.labels.CANONICAL_EVIDENCE_CLASSES",
+ "default_removed": true,
+ "not_observed_refused": true,
+ "unknown_refused": true,
+ "five_classes_emitted_unchanged": true,
+ "callers_and_fixtures_audited": [
+  {
+   "path": "tests/gate0/unit/test_split_labels.py",
+   "supplies_evidence_class": false,
+   "verdict": "FIXTURE DEFECT (2 tests, 3 event constructions). ONLY caller of build_gold_events in the repo (lines 29 x2 and 54, used by 56-59). All relied on the removed silent default. Outside my lease - NOT edited. Fix = declare the reviewer's class explicitly."
+  },
+  {
+   "path": "src/gate0/labels.py",
+   "supplies_evidence_class": true,
+   "verdict": "PRODUCER UNDER REPAIR. Line 65 previously did event.get('evidence_class','VISUALLY_OBSERVED') and copied NOT_OBSERVED/junk verbatim. Now refuses by name via _required_evidence_class()."
+  },
+  {
+   "path": "schemas/gate0/gold_events.json",
+   "supplies_evidence_class": false,
+   "verdict": "AUTHORITY, CONSISTENT. payload.evidence_class enum is exactly the five canonical classes; NOT_OBSERVED is absent. My producer check now rejects what this schema already refused (opt-in path only) - no widening."
+  },
+  {
+   "path": "tests/gate0/unit/test_schema_validation.py:388",
+   "supplies_evidence_class": true,
+   "verdict": "NO IMPACT. Supplies 'MEASURED' in an inline schema-parse envelope fixture; never calls build_gold_events."
+  },
+  {
+   "path": "tests/gate0/unit/test_schema_validator_fidelity.py:191",
+   "supplies_evidence_class": true,
+   "verdict": "NO IMPACT. Supplies 'MEASURED' in an inline gold_event envelope fixture; never calls build_gold_events."
+  },
+  {
+   "path": "tests/gate0/fixtures/golden/labels.json",
+   "supplies_evidence_class": false,
+   "verdict": "NO DEFECT. Not an event list - aggregate label counts/limits only (reviewer_count 2, ranking_label_access FORBIDDEN); not consumed by build_gold_events and not schema-validated as gold_event."
+  },
+  {
+   "path": "tests/gate0/fixtures/semantic-closure/gold_events.jsonl",
+   "supplies_evidence_class": false,
+   "verdict": "NO DEFECT (outside my lease, reported only). Single deliberately-incomplete stub {\"event_id\":\"gold_1\",\"query_id\":\"query_1\",\"target_id\":\"target_1\"} per tests/gate0/unit/test_schema_validator_fidelity.py:80. It is verifier/schema-path input, never build_gold_events input; the opt-in --schemas path already rejects the schema-required evidence_class."
+  },
+  {
+   "path": "scripts/",
+   "supplies_evidence_class": false,
+   "verdict": "NO CALLER. scripts/verify-gate0.py references only the gold_events.jsonl artifact FILENAME (lines 22, 574); nothing in scripts/ calls build_gold_events or supplies evidence_class."
+  },
+  {
+   "path": "src/vip_fvs/*, src/gate3/*",
+   "supplies_evidence_class": true,
+   "verdict": "NO IMPACT / OUT OF SCOPE. These supply evidence_class in unrelated gate3/FVS domains (MEASURED/MATCHED/EDITORIAL_INFERENCE) and never import gate0.labels; unchanged."
+  }
+ ],
+ "fixture_defects_found": [
+  {
+   "path": "tests/gate0/unit/test_split_labels.py",
+   "line": 29,
+   "test": "test_gold_join_is_typed_and_ranking_inputs_are_blinded",
+   "defect": "Both inline reviewer event dicts omit evidence_class; the test asserted a successful build because labels.py silently defaulted it to VISUALLY_OBSERVED.",
+   "value_at_fault": "no evidence_class key (old behaviour emitted 'VISUALLY_OBSERVED')",
+   "inside_my_lease": false,
+   "correct_fix_location": "FIXTURE/TEST (outside my lease): add an explicit reviewer-declared \"evidence_class\" to both event dicts. Verified repair: inserting \"evidence_class\": \"VISUALLY_OBSERVED\", after \"rationale\": \"visible\", in tests/gate0/unit/test_split_labels.py makes the whole suite green (507 passed / 0 failed in a /tmp copy). Value choice belongs to the fixture author; production code must not pick it."
+  },
+  {
+   "path": "tests/gate0/unit/test_split_labels.py",
+   "line": 54,
+   "test": "test_gold_requires_exactly_two_reviewers_per_typed_assertion_and_adjudication (assertion at line 59)",
+   "defect": "The shared `event` dict used by line 59 omits evidence_class; the test asserted len(rows) == 2 because labels.py silently defaulted it.",
+   "value_at_fault": "no evidence_class key (old behaviour emitted 'VISUALLY_OBSERVED')",
+   "inside_my_lease": false,
+   "correct_fix_location": "FIXTURE/TEST (outside my lease): same explicit declaration. Lines 55-58 are unaffected because they raise in the reviewer-grouping stage before the evidence-class check."
+  }
+ ],
+ "red_evidence": {
+  "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_evidence_class_discipline.py -q -p no:cacheprovider",
+  "output": "21 failed, 8 passed in 0.08s | 18 of the 21 failures are 'Failed: DID NOT RAISE <class ValueError>' (the missing/unknown/NOT_OBSERVED cases did not refuse at all), 2 are AttributeError for the absent labels.EvidenceClassError, 1 is the absent frozen vocabulary constant. 8 passed = the pre-existing five-class accept/emit behaviour (regression guards).",
+  "failed_tests": [
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_missing_evidence_class_fails_closed_instead_of_defaulting",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_missing_evidence_class_never_becomes_visually_observed",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_one_reviewer_omitting_evidence_class_fails_the_whole_build",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_not_observed_is_refused_as_an_evidence_class",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_not_observed_alone_refuses_the_whole_build",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_unknown_evidence_class_values_are_refused[PROBABLY]",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_unknown_evidence_class_values_are_refused[not_observed]",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_unknown_evidence_class_values_are_refused[]",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_unknown_evidence_class_values_are_refused[MEASURED ]",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_unknown_evidence_class_values_are_refused[VISUALLY-OBSERVED]",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_unknown_evidence_class_values_are_refused[MEASURED_UNVERIFIED]",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_non_string_evidence_classes_are_refused[None]",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_non_string_evidence_classes_are_refused[1]",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_non_string_evidence_classes_are_refused[MEASURED]",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_non_string_evidence_classes_are_refused[offending3]",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_missing_evidence_class_refusal_is_deterministic",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_not_observed_refusal_is_deterministic",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_unknown_value_refusal_is_deterministic",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_refusal_does_not_depend_on_mapping_key_order",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_named_refusal_type_is_exported_and_is_a_value_error",
+   "tests/gate0/unit/test_evidence_class_discipline.py::test_module_exposes_exactly_one_frozen_five_class_vocabulary"
+  ]
+ },
+ "green_evidence": {
+  "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_evidence_class_discipline.py -q -p no:cacheprovider",
+  "result": "29 passed in 0.05s"
+ },
+ "mutations_verified": [
+  {
+   "test": "test_missing_evidence_class_fails_closed_instead_of_defaulting; test_missing_evidence_class_never_becomes_visually_observed; test_one_reviewer_omitting_evidence_class_fails_the_whole_build; test_missing_evidence_class_refusal_is_deterministic; test_refusal_does_not_depend_on_mapping_key_order",
+   "mutation": "/tmp copy: replace `evidence_class = _required_evidence_class(event)` with `evidence_class = event.get(\"evidence_class\", \"VISUALLY_OBSERVED\")` (true restore of the adjudicated F2-003 defect)",
+   "fails_as_expected": true,
+   "observed": "19 failed, 10 passed"
+  },
+  {
+   "test": "test_not_observed_is_refused_as_an_evidence_class; test_not_observed_alone_refuses_the_whole_build; test_not_observed_refusal_is_deterministic; test_module_exposes_exactly_one_frozen_five_class_vocabulary",
+   "mutation": "/tmp copy: add \"NOT_OBSERVED\" to the CANONICAL_EVIDENCE_CLASSES frozenset (one line)",
+   "fails_as_expected": true,
+   "observed": "4 failed, 25 passed"
+  },
+  {
+   "test": "test_unknown_evidence_class_values_are_refused[PROBABLY|not_observed|''|'MEASURED '|'VISUALLY-OBSERVED'|'MEASURED_UNVERIFIED']; test_unknown_value_refusal_is_deterministic; test_not_observed_is_refused_as_an_evidence_class; test_not_observed_alone_refuses_the_whole_build; test_not_observed_refusal_is_deterministic",
+   "mutation": "/tmp copy: `if value not in CANONICAL_EVIDENCE_CLASSES:` -> `if False:` (drop the unknown-value refusal)",
+   "fails_as_expected": true,
+   "observed": "10 failed, 19 passed"
+  },
+  {
+   "test": "test_each_canonical_class_is_accepted_and_emitted_unchanged[MEASURED|MATCHED|AUDIO_OBSERVED|EDITORIAL_INFERENCE]; test_no_canonical_class_is_upgraded_downgraded_or_aliased; test_emitted_evidence_class_equals_the_reviewer_supplied_value",
+   "mutation": "/tmp copy: `return value` -> `return \"VISUALLY_OBSERVED\"` (alias/upgrade the emitted class)",
+   "fails_as_expected": true,
+   "observed": "6 failed, 23 passed"
+  },
+  {
+   "test": "test_named_refusal_type_is_exported_and_is_a_value_error",
+   "mutation": "/tmp copy: `class EvidenceClassError(ValueError)` -> `class EvidenceClassError(Exception)` (drop the named refusal's ValueError compatibility)",
+   "fails_as_expected": true,
+   "observed": "1 failed, 28 passed"
+  }
+ ],
+ "full_suite": {
+  "passed": 505,
+  "failed": 2,
+  "skipped": 0,
+  "errors": 0,
+  "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+  "note": "AUTHORITATIVE number for my lane is the ATTRIBUTION run: my change + pristine HEAD schemas + no sibling-lane test file -> 2 failed, 505 passed (= baseline 478 + my 29 new tests - the 2 out-of-lease fixture failures). The LIVE worktree is being written CONCURRENTLY by sibling lanes I3 and I5 despite BOUNDED_REMEDIATION_RECORD.json requiring same_branch_writer_roots=1, so live totals are unstable and are NOT a valid measure of my lane: snapshot A (after I3's schema edit) 3 failed / 523 passed, with the extra failure tests/gate0/unit/test_schemas.py::test_every_artifact_schema_is_closed_and_has_required_fields[run_manifest.json] caused by I3's uncommitted schemas/gate0/run_manifest.json edit; snapshot B (after I5 landed a partial edit) the whole run fails to COLLECT: 'ImportError: cannot import name NOT_RUN from gate0.stages.report' at tests/gate0/integration/test_repeat_measured.py:39, a lane-I5 in-flight edit. Neither sibling breakage is mine and neither is related to I-R2. My own test file is stable and green throughout: 29 passed. GATE0_SUITE is therefore NOT green and terminal assertion GATE0_SUITE=PASS is NOT met.",
+  "failures_outside_my_lease": [
+   {
+    "path": "tests/gate0/unit/test_split_labels.py",
+    "line": 29,
+    "test": "test_gold_join_is_typed_and_ranking_inputs_are_blinded",
+    "cause": "fixture omits evidence_class and relied on the removed silent default",
+    "error": "gate0.labels.EvidenceClassError: missing evidence_class: field='evidence_class' value=None; permitted assertion-level evidence classes are exactly ['AUDIO_OBSERVED', 'EDITORIAL_INFERENCE', 'MATCHED', 'MEASURED', 'VISUALLY_OBSERVED']; NOT_OBSERVED is an availability/status marker, never an evidence class",
+    "correct_fix": "FIXTURE/TEST (outside my lease): declare the reviewer's evidence_class explicitly in the two inline event dicts."
+   },
+   {
+    "path": "tests/gate0/unit/test_split_labels.py",
+    "line": 59,
+    "test": "test_gold_requires_exactly_two_reviewers_per_typed_assertion_and_adjudication",
+    "cause": "fixture omits evidence_class (shared event dict at line 54) and relied on the removed silent default",
+    "error": "same named EvidenceClassError as above",
+    "correct_fix": "FIXTURE/TEST (outside my lease): declare the reviewer's evidence_class explicitly in the shared event dict."
+   },
+   {
+    "path": "tests/gate0/unit/test_schemas.py::test_every_artifact_schema_is_closed_and_has_required_fields[run_manifest.json]",
+    "line": 39,
+    "test": "test_every_artifact_schema_is_closed_and_has_required_fields[run_manifest.json]",
+    "cause": "CONCURRENT SIBLING WRITER, not mine and not related to I-R2: uncommitted edit to schemas/gate0/run_manifest.json by lane I3 (I-R3, PRODUCER_SCHEMA_COHERENCE), which also created tests/gate0/unit/test_producer_schema_coherence.py in this same worktree. Reverting only that file to HEAD in a /tmp copy removes this failure.",
+    "error": "AssertionError from tests/gate0/unit/test_schemas.py:22 _assert_closed - a subschema node lacks additionalProperties:false and/or required",
+    "correct_fix": "LANE I3 (in flight). Not in my lease; I did not touch schemas/."
+   }
+  ]
+ },
+ "network_provider_activity": "NONE",
+ "new_src_files_created": false,
+ "git_status_porcelain": [
+  "M schemas/gate0/run_manifest.json",
+  " M schemas/gate0/runtime_and_failure_ledger.json",
+  " M src/gate0/labels.py",
+  " M src/gate0/repeat.py",
+  " M tests/gate0/integration/test_repeat_measured.py",
+  "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/BOUNDED_REMEDIATION_RECORD.json",
+  "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/remediation/",
+  "?? tests/gate0/unit/test_evidence_class_discipline.py",
+  "?? tests/gate0/unit/test_producer_schema_coherence.py"
+ ],
+ "notes": "STATUS=BLOCKED means ONE thing: the terminal assertion GATE0_SUITE=PASS is not met, so I cannot claim a green suite. The I-R2 CODE CONTRACT is complete and needs no rework - all seven required items are implemented and mutation-verified. Residual redness has two independent, out-of-lease causes: (1) two tests in tests/gate0/unit/test_split_labels.py omit evidence_class and relied on the removed silent default - genuine fixture defects, verified repair is 3 explicit declarations (whole suite 507 passed / 0 failed in a /tmp copy); (2) a concurrent sibling writer (lane I3) has uncommitted edits to schemas/gate0/run_manifest.json in this same worktree that break test_schemas.py. NOTE: writer_ownership_and_serialization in BOUNDED_REMEDIATION_RECORD.json states root_writers.same_branch_writer_roots=1, yet lanes I2/I3 are writing the same worktree concurrently, so full-suite totals are unstable. No lane in the record owns tests/gate0/unit/test_split_labels.py - that is an ownership gap the root must close. UNBLOCK RECIPE (root, ~3 lines, outside my lease): in tests/gate0/unit/test_split_labels.py add `\"evidence_class\": \"VISUALLY_OBSERVED\", ` after `\"rationale\": \"visible\", ` (3 occurrences at lines 29 x2 and 54; any canonical class is acceptable, the fixture author decides the value). Also unchanged/observed-but-not-in-scope: the same builder still synthesizes time_domain='SOURCE_PTS' and precision='semantic-interval' defaults (F2-003 also names those); I deliberately did NOT change them because the REQUIRED CONTRACT for I-R2 is evidence_class only and changing them would break further callers. gate0.labels is not imported by any stage under src/gate0/stages/ - the builder is currently exercised only by tests. No network, no installs, no provider calls, no state-mutating git, no new file under src/. LIVE TREE MOVED DURING MY LANE: at final snapshot lanes I3 (schemas/gate0/run_manifest.json, schemas/gate0/runtime_and_failure_ledger.json, tests/gate0/unit/test_producer_schema_coherence.py) and I5 (src/gate0/repeat.py, tests/gate0/integration/test_repeat_measured.py) held uncommitted writes in this same worktree; I5 left the suite transiently uncollectable (ImportError: cannot import name 'NOT_RUN' from gate0.stages.report). Only src/gate0/labels.py, tests/gate0/unit/test_evidence_class_discipline.py and this report file are mine.",
+ "open_problems": [
+  "BLOCKER (ownership gap): terminal assertion GATE0_SUITE=PASS is unmet. tests/gate0/unit/test_split_labels.py:29 and :59 omit evidence_class and relied on the removed default. This file is owned by NO lane and is outside my lease. Root must either extend the I2 lease to that file or apply the verified 3-line fixture fix itself.",
+  "OBSERVATION (not mine, in flight): lane I3's uncommitted schemas/gate0/run_manifest.json edit breaks tests/gate0/unit/test_schemas.py::test_every_artifact_schema_is_closed_and_has_required_fields[run_manifest.json]; live-tree totals are therefore unstable.",
+  "OBSERVATION (concurrency violation): BOUNDED_REMEDIATION_RECORD.json requires same_branch_writer_roots=1, but lanes I2 and I3 are writing this worktree concurrently.",
+  "OUT OF SCOPE / NOT FIXED BY DESIGN: build_gold_events still defaults time_domain='SOURCE_PTS' and precision='semantic-interval' (named in F2-003 but outside the I-R2 REQUIRED CONTRACT).",
+  "OBSERVATION (not mine, in flight): lane I5's partial edit left the suite uncollectable - tests/gate0/integration/test_repeat_measured.py:39 imports NOT_RUN from gate0.stages.report, which I5 has not added yet."
+ ]
+}

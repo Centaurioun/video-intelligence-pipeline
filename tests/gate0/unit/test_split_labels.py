@@ -26,7 +26,7 @@ def test_queries_have_exact_32_evaluation_and_8_development_cardinality():
 def test_gold_join_is_typed_and_ranking_inputs_are_blinded():
     specs = [(f"q{i}", f"query {i}", ("APPEARANCE", "POSITIVE")) for i in range(24)] + [(f"a{i}", f"absent {i}", ("VISIBLE_ACTION", "ABSENT")) for i in range(8)] + [(f"d{i}", f"dev {i}", ("INTERACTION", "POSITIVE")) for i in range(8)]
     queries = build_queries(specs, {**{f"q{i}": "EVALUATION" for i in range(24)}, **{f"a{i}": "EVALUATION" for i in range(8)}, **{f"d{i}": "DEVELOPMENT" for i in range(8)}}, "q-v1")
-    gold = build_gold_events([{"query_id": "q0", "revision_id": "r1", "reviewer_id": "u1", "grade": 2, "rationale": "visible", "stream_index": 0, "start": (0, 1), "end": (1, 1)}, {"query_id": "q0", "revision_id": "r1", "reviewer_id": "u2", "grade": 2, "rationale": "visible", "stream_index": 0, "start": (0, 1), "end": (1, 1)}], queries, "gold-v1")
+    gold = build_gold_events([{"query_id": "q0", "revision_id": "r1", "reviewer_id": "u1", "grade": 2, "rationale": "visible", "evidence_class": "VISUALLY_OBSERVED", "stream_index": 0, "start": (0, 1), "end": (1, 1)}, {"query_id": "q0", "revision_id": "r1", "reviewer_id": "u2", "grade": 2, "rationale": "visible", "evidence_class": "VISUALLY_OBSERVED", "stream_index": 0, "start": (0, 1), "end": (1, 1)}], queries, "gold-v1")
     assert gold[0]["payload"]["query_id"] == "q0"
     assert "gold_events" not in ranking_inputs(queries)
     with pytest.raises(ValueError, match="reviewer"):
@@ -51,7 +51,7 @@ def test_post_freeze_cross_split_relation_invalidates_without_mutating_version()
 
 def test_gold_requires_exactly_two_reviewers_per_typed_assertion_and_adjudication():
     queries = _full_queries()
-    event = {"query_id": "q0", "revision_id": "r1", "grade": 2, "rationale": "visible", "stream_index": 0, "start": (0, 1), "end": (1, 1)}
+    event = {"query_id": "q0", "revision_id": "r1", "grade": 2, "rationale": "visible", "evidence_class": "VISUALLY_OBSERVED", "stream_index": 0, "start": (0, 1), "end": (1, 1)}
     with pytest.raises(ValueError, match="exactly two"):
         build_gold_events([dict(event, reviewer_id="u1")], queries, "gold-v1")
     with pytest.raises(ValueError, match="agreement|adjudication"):

@@ -8,9 +8,10 @@
   },
   "$defs": {
     "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,127}$"},
+    "artifact_type": {"enum": ["source_manifest.json", "discovery_authorizations.jsonl", "policy_decisions.jsonl", "split_manifest.json", "queries.jsonl", "gold_events.jsonl", "window_judgments.jsonl", "window_sample_manifest.jsonl", "run_manifest.json", "ranked_candidates.jsonl", "runtime_and_failure_ledger.json", "metrics.json", "gate_decision.md"]},
     "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "at": {"type": "string", "format": "date-time"},
-    "ref": {"type": "object", "additionalProperties": false, "required": ["artifact_id", "payload_digest", "artifact_type"], "properties": {"artifact_id": {"$ref": "#/$defs/id"}, "payload_digest": {"$ref": "#/$defs/digest"}, "artifact_type": {"$ref": "#/$defs/id"}}},
+    "ref": {"type": "object", "additionalProperties": false, "required": ["artifact_id", "payload_digest", "artifact_type"], "properties": {"artifact_id": {"$ref": "#/$defs/id"}, "payload_digest": {"$ref": "#/$defs/digest"}, "artifact_type": {"$ref": "#/$defs/artifact_type"}}},
     "event": {
       "type": "object", "additionalProperties": false,
       "required": ["event_id", "event_type", "attempt_id", "affected_refs", "reason", "occurred_at"],

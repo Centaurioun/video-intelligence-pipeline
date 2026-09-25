@@ -166,10 +166,36 @@ def test_cli_preflight_binds_attestation_and_four_child_sentinels(tmp_path):
     manifest = {"run_id": "run-1", "stage_transitions": [transition], "policy_decision_ids": ["policy_process"]}
     (run / "run_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     (run / "runtime_and_failure_ledger.json").write_text(json.dumps({"schema_version": "gate0.runtime_and_failure_ledger.v1", "events": []}), encoding="utf-8")
-    attestation = encode_attestation(SandboxAttestation.synthetic("0" * 64))
+    # OWNER ARCHITECTURE RULING: production acceptance binds declared binary
+    # paths to the CONFIGURED paths unconditionally, so the hermetic affordance
+    # is a test-specific config (derived from the shipped one) whose sandbox
+    # block names the local/synthetic marker binaries. Only the declared binary
+    # identity fields differ; the argv/mount digests stay the shipped ones, so
+    # the asserted contract is unchanged.
+    pathlib = __import__("pathlib")
+    root = pathlib.Path(__file__).resolve().parents[3]
+    config = json.loads((root / "config/gate0/default.json").read_text(encoding="utf-8"))
+    marker_bwrap = tmp_path / "marker-bwrap"
+    marker_bwrap.write_text("#!/bin/sh\necho marker-bwrap\n", encoding="utf-8"); marker_bwrap.chmod(0o755)
+    marker_interpreter = tmp_path / "marker-python"
+    marker_interpreter.write_text("#!/bin/sh\necho marker-python\n", encoding="utf-8"); marker_interpreter.chmod(0o755)
+    config["sandbox"] = {**config["sandbox"],
+                         "bwrap_path": str(marker_bwrap), "bwrap_version": "synthetic",
+                         "bwrap_digest": "0" * 64,
+                         "interpreter_path": str(marker_interpreter),
+                         "interpreter_version": "synthetic", "interpreter_digest": "0" * 64}
+    config_path = tmp_path / "config-hermetic-synthetic.json"
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    sandbox = config["sandbox"]
+    attestation = encode_attestation(SandboxAttestation(
+        sandbox["bwrap_path"], sandbox["bwrap_version"], sandbox["bwrap_digest"],
+        sandbox["interpreter_path"], sandbox["interpreter_version"], sandbox["interpreter_digest"],
+        tuple(sandbox["read_only_mounts"]), tuple(sandbox["writable_mounts"]),
+        bool(sandbox["clearenv"]), bool(sandbox["net_unshared"]),
+        bool(sandbox["child_network_sentinel"]), sandbox["argv_digest"], sandbox["mount_policy_digest"]))
     env = {**__import__("os").environ, "GATE0_SANDBOX_ATTESTATION_JSON": attestation, "GATE0_CHILD_NETWORK_SENTINEL": "1"}
     result = subprocess.run([sys.executable, "-m", "gate0.cli", "preflight", "--run", str(run),
-                             "--config", "config/gate0/default.json", "--input-root", str(tmp_path),
+                             "--config", str(config_path), "--input-root", str(tmp_path),
                              "--output-root", str(tmp_path), "--run-id", "run-1"],
                             cwd=__file__.split("/tests/")[0], text=True, capture_output=True, env=env)
     assert result.returncode == 20

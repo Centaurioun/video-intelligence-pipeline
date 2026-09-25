@@ -109,6 +109,11 @@ BINARY_PATH_REFUSAL = "SANDBOX_BINARY_PATH"
 BINARY_IDENTITY_REFUSAL = "SANDBOX_BINARY_IDENTITY"
 BINARY_IDENTITY_NOT_OBSERVED_REFUSAL = "SANDBOX_BINARY_IDENTITY_NOT_OBSERVED"
 BINARY_IDENTITY_MIXED_REFUSAL = "SANDBOX_BINARY_IDENTITY_MIXED"
+#: OWNER RULING ``UNCHECKABLE_CONFIGURED_BINARY=BLOCKED_PREREQUISITE``: the
+#: configured path cannot be resolved/observed on this host, so nothing can
+#: witness the declaration.  It is a NAMED prerequisite refusal, never a reason
+#: to admit a substitute.
+BINARY_CONFIGURED_UNAVAILABLE_REFUSAL = "SANDBOX_CONFIGURED_BINARY_UNAVAILABLE"
 ZERO_DIGEST = "0" * 64
 
 #: Per-binary binding outcomes.
@@ -117,6 +122,7 @@ BIND_SYNTHETIC = "synthetic"
 BIND_SHAPE_BOUND = "shape_bound"
 BIND_NOT_OBSERVED = "not_observed"
 BIND_OBSERVED = "observed"
+BIND_UNWITNESSABLE = "unwitnessable"
 
 #: Each declared binary is (role, config path key, config version key, config digest key).
 DECLARED_BINARIES = (
@@ -156,46 +162,49 @@ def probe_binary_command_identity(path: Path) -> tuple[str, str]:
     return lines[0].strip().removeprefix("Python "), digest
 
 
-def _observe_declared_binary(path: str) -> tuple[str, str]:
+def _observe_declared_binary(path: str, *, binary_probe: Callable[[Path], tuple[str, str]] | None = None) -> tuple[str, str]:
     """Re-observe one declared binary; an absent path is ``NOT_OBSERVED``.
 
     ``probe_binary_command_identity`` refuses an absent file with ``OSError``;
     the binding contract reports that as a never-observed identity so callers
     can fail closed with a named refusal instead of propagating an error.
+
+    ``binary_probe`` is the explicit **test-only injection seam** (see
+    ``attestation_identity_refusal``); production callers never pass it, so
+    ``None`` always means "observe this host for real".
     """
+    probe = probe_binary_command_identity if binary_probe is None else binary_probe
     try:
-        return probe_binary_command_identity(Path(path))
+        return probe(Path(path))
     except (OSError, ValueError):
         return NOT_OBSERVED_VERSION, ""
 
 
 def _bind_declared_binary(attestation: Any, config: Mapping[str, object],
-                          spec: tuple[str, str, str, str]) -> tuple[str | None, str]:
+                          spec: tuple[str, str, str, str], *,
+                          binary_probe: Callable[[Path], tuple[str, str]] | None = None) -> tuple[str | None, str]:
     """Bind ONE declared binary to config, then re-observe it when it is real.
 
     Returns ``(refusal_or_None, mode)`` where mode is one of ``bound`` (the
     declaration disagrees with config), ``synthetic`` (the local/synthetic
     transport marker for THIS binary), ``shape_bound`` (a real marker whose
     config-declared identity is still a placeholder digest), ``not_observed``
-    (never observed by declaration) or ``observed`` (re-observed here and
-    matching).
+    (never observed by declaration), ``observed`` (re-observed here and
+    matching) or ``unwitnessable`` (the configured path cannot be observed on
+    this host, so the declaration cannot be accepted at all).
 
     Path, version and digest are compared against the config *before* any host
     probe, because a self-declared identity is not evidence.
 
-    The config path binding is CONDITIONAL on what the config can witness:
-
-    * When ``config.sandbox.<role>_path`` is checkable on this host, the
-      declaration MUST name that exact path. In production, where the
-      configured launcher exists, no other binary can ever stand in for it.
-    * When it is NOT checkable here, the path cannot witness anything, so a path
-      mismatch is not by itself a refusal; the declaration is instead held to
-      the config identity it borrows and to its own re-observed identity below.
-      A declaration that borrows a config-declared version/digest without also
-      reproducing that identity here is still a named path refusal.
-    * A declaration that this host reproduces exactly (its own version AND
-      digest) is independently evidenced, which is what lets a hermetic test
-      binary stand in while the real configured binary is absent.
+    ``PRODUCTION_PATH_BINDING=UNCONDITIONAL_CONFIG_PATH_IDENTITY``: the declared
+    path must EQUAL the configured path, with no conditional bypass.  When the
+    config declares a checkable path, any other path is ``SANDBOX_BINARY_PATH``.
+    When the configured path cannot be resolved/observed on this host, a
+    self-evidencing substitute -- the V1-001 attack -- is
+    ``SANDBOX_CONFIGURED_BINARY_UNAVAILABLE`` (a named ``BLOCKED_PREREQUISITE``)
+    rather than accepted launcher identity.  Only the explicit local/synthetic
+    transport marker, which carries no host identity at all, keeps its
+    path-bound shape-only binding.
     """
     role, path_key, version_key, digest_key = spec
     declared_path = str(getattr(attestation, f"{role}_path"))
@@ -212,7 +221,11 @@ def _bind_declared_binary(attestation: Any, config: Mapping[str, object],
         if declared_path != configured_path:
             return BINARY_PATH_REFUSAL, BIND_BOUND
         return None, BIND_SYNTHETIC
-    path_binds = Path(configured_path).is_file()
+    # Whether the CONFIG's own declared binary can be resolved on this host.
+    # This is the fact the old conditional path binding used to skip binding
+    # over; under the ruling it decides the NAME of the refusal, never whether
+    # a substitute may be accepted.
+    configured_path_resolvable = Path(configured_path).is_file()
     version_declared = configured_version not in (SYNTHETIC_VERSION, NOT_OBSERVED_VERSION)
     digest_declared = configured_digest not in ("", ZERO_DIGEST)
     observed: tuple[str, str] | None = None
@@ -220,7 +233,7 @@ def _bind_declared_binary(attestation: Any, config: Mapping[str, object],
     def observation() -> tuple[str, str]:
         nonlocal observed
         if observed is None:
-            observed = _observe_declared_binary(declared_path)
+            observed = _observe_declared_binary(declared_path, binary_probe=binary_probe)
         return observed
 
     self_evidenced = False
@@ -229,8 +242,16 @@ def _bind_declared_binary(attestation: Any, config: Mapping[str, object],
         self_evidenced = (observed_version == declared_version
                           and observed_digest == declared_digest)
     if declared_path != configured_path:
-        if path_binds or (not self_evidenced and (version_declared or digest_declared)):
+        if configured_path_resolvable or (not self_evidenced and (version_declared or digest_declared)):
             return BINARY_PATH_REFUSAL, BIND_BOUND
+        if self_evidenced:
+            # The declared path is not the configured path AND the configured
+            # path cannot be witnessed here, so the substitute's own
+            # self-reported identity is the only evidence for it. That is
+            # exactly the V1-001 hole: fail closed with the named prerequisite.
+            return BINARY_CONFIGURED_UNAVAILABLE_REFUSAL, BIND_UNWITNESSABLE
+        # Neither side is self-evidencing: fall through to the identity and
+        # never-observed checks below, which refuse this declaration.
     if version_declared and declared_version != configured_version:
         return BINARY_PATH_REFUSAL, BIND_BOUND
     if digest_declared and declared_digest != configured_digest:
@@ -244,10 +265,15 @@ def _bind_declared_binary(attestation: Any, config: Mapping[str, object],
         # local/synthetic interpreter): bind its shape and claim nothing beyond
         # it. Any other real version is treated as a real observation and
         # re-observed below.
+        if declared_path != configured_path:
+            return BINARY_PATH_REFUSAL, BIND_BOUND
         return None, BIND_SHAPE_BOUND
     observed_version, observed_digest = observation()
     if observed_version != declared_version or observed_digest != declared_digest:
         return BINARY_IDENTITY_REFUSAL, BIND_OBSERVED
+    if declared_path != configured_path:
+        # Defence in depth: acceptance is only ever for the configured path.
+        return BINARY_PATH_REFUSAL, BIND_BOUND
     return None, BIND_OBSERVED
 
 
@@ -256,11 +282,12 @@ def combine_binding_outcomes(outcomes: list[tuple[str | None, str]]) -> str | No
 
     Refusals keep their own specific name and are ordered by specificity: a
     config-binding mismatch outranks a host re-observation mismatch, which
-    outranks an unobservable declaration. Otherwise a mix of a synthetic side
-    and a fully re-observed side is the mixed-claim refusal; two synthetic sides
-    and two observed sides are accepted.
+    outranks an unobservable declaration, which outranks an unwitnessable
+    configured path. Otherwise a mix of a synthetic side and a fully
+    re-observed side is the mixed-claim refusal; two synthetic sides and two
+    observed sides are accepted.
     """
-    priority = (BIND_BOUND, BIND_OBSERVED, BIND_NOT_OBSERVED)
+    priority = (BIND_BOUND, BIND_OBSERVED, BIND_NOT_OBSERVED, BIND_UNWITNESSABLE)
     for mode in priority:
         for refusal, observed_mode in outcomes:
             if refusal is not None and observed_mode == mode:
@@ -271,16 +298,34 @@ def combine_binding_outcomes(outcomes: list[tuple[str | None, str]]) -> str | No
     return None
 
 
-def attestation_identity_refusal(attestation: Any, config: Mapping[str, object]) -> str | None:
+def attestation_identity_refusal(
+    attestation: Any,
+    config: Mapping[str, object],
+    *,
+    hermetic_binary_probe: Callable[[Path], tuple[str, str]] | None = None,
+) -> str | None:
     """Fail closed unless each declared binary binds to config, per binary.
 
     The local/synthetic marker is scoped to the ONE binary that carries it; the
     other binary must still bind path/version/digest to ``config.sandbox`` and,
     when it declares a real observation, be re-observed on this host. A mixed
     claim (one side synthetic, the other real-observed) is a named refusal.
+
+    ``hermetic_binary_probe`` is an **explicit, keyword-only, test-only
+    injection seam** for hermetic fixtures whose configured binaries cannot be
+    materialised on disk.  It defaults to ``None`` and is never supplied by a
+    production caller (``gate0.cli`` passes exactly
+    ``(attestation, sandbox_config)``), and it cannot weaken the production
+    path: path equality against the configured path is enforced before -- and
+    independently of -- any observation, so the seam can witness an identity
+    but can never admit a substitute path.  It is also unreachable from
+    configuration: config is JSON data and no JSON key is ever read as a
+    callable.
     """
     try:
-        outcomes = [_bind_declared_binary(attestation, config, spec) for spec in DECLARED_BINARIES]
+        outcomes = [_bind_declared_binary(attestation, config, spec,
+                                          binary_probe=hermetic_binary_probe)
+                    for spec in DECLARED_BINARIES]
     except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):
         return BINARY_IDENTITY_REFUSAL
     return combine_binding_outcomes(outcomes)

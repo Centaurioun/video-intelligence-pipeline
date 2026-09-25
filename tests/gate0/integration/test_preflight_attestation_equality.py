@@ -29,7 +29,7 @@ from pathlib import Path
 
 import pytest
 
-from gate0.launcher_attestation import encode_attestation
+from gate0.launcher_attestation import encode_attestation, probe_binary_command_identity
 from gate0.policy import PolicyDecision
 from gate0.stages.preflight import SandboxAttestation, preflight
 
@@ -40,6 +40,7 @@ NOW = "2026-09-12T12:00:00Z"
 FROZEN_SYNTHETIC_ARGV_DIGEST = "5034e67ec47676b9dcb85dfa9595cc91a2687a1bdea0f8a4d776f77a80e0fa8e"
 BINARY_IDENTITY_REASON = "SANDBOX_BINARY_IDENTITY"
 BINARY_IDENTITY_NOT_OBSERVED_REASON = "SANDBOX_BINARY_IDENTITY_NOT_OBSERVED"
+CONFIGURED_BINARY_UNAVAILABLE_REASON = "SANDBOX_CONFIGURED_BINARY_UNAVAILABLE"
 
 
 # --------------------------------------------------------------------------
@@ -99,6 +100,11 @@ def _named_binary(tmp_path: Path, name: str, version_line: str) -> Path:
     path.write_text(f'#!/bin/sh\necho "{version_line}"\n', encoding="utf-8")
     path.chmod(0o755)
     return path
+
+
+def _version_of(path: Path) -> str:
+    """The version marker the production probe really observes for *path*."""
+    return probe_binary_command_identity(path)[0]
 
 
 def _temp_config(tmp_path: Path, overrides: dict) -> Path:
@@ -275,20 +281,33 @@ def test_cli_refuses_never_observed_binary_identity_marker(tmp_path):
     assert _ledger(run)["events"] == []
 
 
-def test_cli_accepts_real_observed_attestation_matching_on_disk_binary(tmp_path):
-    fake = _fake_binary(tmp_path, "Python 9.9.9")
-    interpreter = Path(sys.executable)
-    attestation = _real_attestation(
-        bwrap_path=fake, bwrap_version="9.9.9", bwrap_digest=_sha256(fake),
-        interpreter_path=interpreter, interpreter_version=_python_version_marker(),
-        interpreter_digest=_sha256(interpreter))
-    result, run = _preflight_run(tmp_path, attestation)
+def test_cli_accepts_a_test_specific_config_whose_exact_identity_is_re_observed(tmp_path):
+    """The hermetic positive control: a config the test owns, and its real binaries.
+
+    Under the owner ruling a self-evidencing declaration is accepted only when
+    its declared path EQUALS the configured path, so the hermetic affordance is
+    a test-specific config (the ruling's "test-specific config") whose sandbox
+    block names binaries that really exist on this host.  The shipped config
+    declares ``/usr/bin/bwrap`` / ``/usr/bin/python3.11``, neither of which
+    exists here, so the same declaration is refused by the sibling tests below.
+    """
+    configured_bwrap = _named_binary(tmp_path, "configured-bwrap", "configured 1.1.1")
+    configured_interpreter = _named_binary(tmp_path, "configured-interpreter", "configured 2.2.2")
+    config_path = _temp_config(tmp_path, {
+        "bwrap_path": str(configured_bwrap), "bwrap_version": "configured 1.1.1",
+        "bwrap_digest": _sha256(configured_bwrap),
+        "interpreter_path": str(configured_interpreter),
+        "interpreter_version": "configured 2.2.2",
+        "interpreter_digest": _sha256(configured_interpreter)})
+    sandbox = json.loads(config_path.read_text(encoding="utf-8"))["sandbox"]
+    result, run = _preflight_run(tmp_path, _attestation_from_sandbox(sandbox), config_path)
     assert result.returncode == 20, result.stderr
     assert json.loads(result.stdout)["status"] == "NOT_OBSERVED"
     manifest = _manifest(run)
-    assert manifest["sandbox"]["bwrap_digest"] == _sha256(fake)
-    assert manifest["sandbox"]["bwrap_version"] == "9.9.9"
-    assert manifest["sandbox"]["interpreter_digest"] == _sha256(interpreter)
+    assert manifest["sandbox"]["bwrap_path"] == str(configured_bwrap)
+    assert manifest["sandbox"]["bwrap_digest"] == _sha256(configured_bwrap)
+    assert manifest["sandbox"]["bwrap_version"] == "configured 1.1.1"
+    assert manifest["sandbox"]["interpreter_digest"] == _sha256(configured_interpreter)
     ledger = _ledger(run)
     assert len(ledger["events"]) == 4
     assert {event["protocol"] for event in ledger["events"]} == {"DNS", "HTTP_PROXY", "PROVIDER", "LOOPBACK"}
@@ -342,34 +361,90 @@ def test_cli_refuses_a_different_existing_binary_when_the_config_path_is_checkab
     assert _ledger(run)["events"] == []
 
 
-def test_cli_skips_path_binding_only_when_the_config_path_is_absent(tmp_path):
-    """The conditionality that lets a hermetic binary stand in for an absent one.
+def test_cli_refuses_a_substitute_when_the_configured_path_cannot_be_witnessed(tmp_path):
+    """V1-001 CLI form: the shipped config cannot witness its own declared binaries.
 
-    When the config's own declared path does not exist on this host the path
-    cannot bind, so a genuinely re-observed substitute is accepted; the same
-    substitute is refused by the test above as soon as the config path is
-    checkable. Path binding is therefore skipped, never weakened.
+    ``_bind_declared_binary`` used to skip path binding entirely whenever
+    ``Path(config.sandbox.<role>_path).is_file()`` was false, so on this Darwin
+    host a self-evidencing substitute was ACCEPTED and PERSISTED.  The ruling
+    makes an unwitnessable configured binary a NAMED fail-closed prerequisite
+    (``SANDBOX_CONFIGURED_BINARY_UNAVAILABLE``) instead of admissible identity.
     """
-    absent = tmp_path / "configured-but-absent-bwrap"
-    configured_interpreter = _named_binary(tmp_path, "configured-interpreter", "configured 2.2.2")
+    substitute = Path("/usr/bin/git")
+    if not substitute.is_file():
+        pytest.skip("this host has no /usr/bin/git to use as the substitute")
+    interpreter = Path(sys.executable)
+    attestation = _real_attestation(
+        bwrap_path=substitute, bwrap_version=_version_of(substitute),
+        bwrap_digest=_sha256(substitute),
+        interpreter_path=interpreter, interpreter_version=_python_version_marker(),
+        interpreter_digest=_sha256(interpreter))
+    result, run = _preflight_run(tmp_path, attestation)
+    assert result.returncode == 20, result.stderr
+    projection = json.loads(result.stdout)
+    assert projection["status"] == "BLOCKED_PREREQUISITE"
+    assert projection["reason"] == CONFIGURED_BINARY_UNAVAILABLE_REASON
+    assert "sandbox" not in _manifest(run)
+    assert _ledger(run)["events"] == []
+
+
+def test_cli_refuses_output_root_authored_executables_on_the_shipped_config(tmp_path):
+    """V1-001 sharper CLI form: attacker executables inside the writable OUTPUT_ROOT.
+
+    ``--output-root`` IS the sandbox's writable mount for this invocation, and
+    the interpreter payload even self-reports the configured ``3.11.9`` marker.
+    """
+    attacker_bwrap = _named_binary(tmp_path, "attacker-bwrap", "bwrap 0.8.0")
+    attacker_interpreter = _named_binary(tmp_path, "attacker-python", "Python 3.11.9")
+    attestation = _real_attestation(
+        bwrap_path=attacker_bwrap, bwrap_version=_version_of(attacker_bwrap),
+        bwrap_digest=_sha256(attacker_bwrap),
+        interpreter_path=attacker_interpreter,
+        interpreter_version=_python_version_marker(),
+        interpreter_digest=_sha256(attacker_interpreter))
+    result, run = _preflight_run(tmp_path, attestation)
+    assert result.returncode == 20, result.stderr
+    projection = json.loads(result.stdout)
+    assert projection["status"] == "BLOCKED_PREREQUISITE"
+    assert projection["reason"] == CONFIGURED_BINARY_UNAVAILABLE_REASON
+    assert "sandbox" not in _manifest(run)
+    assert _ledger(run)["events"] == []
+
+
+def test_cli_cannot_activate_the_hermetic_seam_from_configuration(tmp_path):
+    """The test-only seam is a Python keyword argument, never a config knob.
+
+    A config is JSON data: adding a key that names the seam (or a substitute
+    path) changes nothing, because the production call site passes only
+    ``(attestation, sandbox_config)``.  This is the CLI-level isolation proof.
+    """
+    substitute = _named_binary(tmp_path, "unwitnessable-substitute", "substitute 9.9.9")
     config_path = _temp_config(tmp_path, {
-        "bwrap_path": str(absent), "bwrap_version": "NOT_OBSERVED", "bwrap_digest": "0" * 64,
-        "interpreter_path": str(configured_interpreter),
-        "interpreter_version": "configured 2.2.2",
-        "interpreter_digest": _sha256(configured_interpreter)})
+        "bwrap_path": str(tmp_path / "configured-but-absent-bwrap"),
+        "bwrap_version": "NOT_OBSERVED", "bwrap_digest": "0" * 64,
+        "hermetic_binary_probe": str(substitute),
+        "hermetic_binary_witness": "9.9.9"})
     sandbox = json.loads(config_path.read_text(encoding="utf-8"))["sandbox"]
-    observed = _named_binary(tmp_path, "observed-bwrap", "observed 3.3.3")
     attestation = _attestation_from_sandbox(
-        sandbox, bwrap_path=str(observed), bwrap_version="observed 3.3.3",
-        bwrap_digest=_sha256(observed))
+        sandbox, bwrap_path=str(substitute), bwrap_version=_version_of(substitute),
+        bwrap_digest=_sha256(substitute))
     result, run = _preflight_run(tmp_path, attestation, config_path)
     assert result.returncode == 20, result.stderr
-    assert json.loads(result.stdout)["status"] == "NOT_OBSERVED"
-    manifest = _manifest(run)
-    assert manifest["sandbox"]["bwrap_path"] == str(observed)
-    assert manifest["sandbox"]["bwrap_digest"] == _sha256(observed)
-    assert manifest["sandbox"]["bwrap_version"] == "observed 3.3.3"
-    assert len(_ledger(run)["events"]) == 4
+    projection = json.loads(result.stdout)
+    assert projection["status"] == "BLOCKED_PREREQUISITE"
+    assert projection["reason"] == CONFIGURED_BINARY_UNAVAILABLE_REASON
+    assert "sandbox" not in _manifest(run)
+    assert _ledger(run)["events"] == []
+
+
+def test_production_cli_module_never_names_the_hermetic_seam():
+    import inspect
+
+    import gate0.cli as cli
+
+    source = inspect.getsource(cli)
+    assert "hermetic_binary_probe" not in source
+    assert "attestation_identity_refusal(attestation, sandbox_config)" in source
 
 
 # --------------------------------------------------------------------------
