@@ -1,0 +1,270 @@
+{
+  "target": 2,
+  "scenarios": {
+    "S1_lock_refused_fresh_id": {
+      "outcome": {
+        "outcome": "RuntimeError",
+        "message": "CONCURRENT_WRITER"
+      },
+      "diff": {
+        "added": {},
+        "removed": [],
+        "changed": {}
+      },
+      "files_after": [
+        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock"
+      ],
+      "tmp_leftovers": [],
+      "wal_shm": [],
+      "sqlite": {
+        "exists": false
+      }
+    },
+    "S2_sibling_diff_space": {
+      "spec_b_generation_id": "652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524",
+      "outcome": {
+        "outcome": "ValueError",
+        "message": "SEMANTIC_SPACE_MISMATCH:processor_digest:expected='other-space':existing='proc'"
+      },
+      "diff": {
+        "added": {
+          "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524": {
+            "size": 96,
+            "mtime_ns": 1790352967185019820,
+            "kind": "dir"
+          },
+          "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/writer.lock": {
+            "size": 0,
+            "mtime_ns": 1790352967185018236,
+            "kind": "file",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        },
+        "removed": [],
+        "changed": {
+          "generations": {
+            "before": {
+              "size": 96,
+              "mtime_ns": 1790352967178142512,
+              "kind": "dir"
+            },
+            "after": {
+              "size": 128,
+              "mtime_ns": 1790352967184989028,
+              "kind": "dir"
+            }
+          }
+        }
+      },
+      "files_after": [
+        "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/writer.lock",
+        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite",
+        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json",
+        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32",
+        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock"
+      ],
+      "new_id_dir_contents": [
+        "index/generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/writer.lock"
+      ],
+      "sqlite_for_rejected_id": {
+        "exists": false
+      }
+    },
+    "S3_sibling_same_space_other_id": {
+      "outcome": {
+        "outcome": "ValueError",
+        "message": "GENERATION_MISMATCH:generation_id:expected='custom-generation-id':existing='a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995'"
+      },
+      "diff": {
+        "added": {
+          "generations/custom-generation-id": {
+            "size": 96,
+            "mtime_ns": 1790352967190799910,
+            "kind": "dir"
+          },
+          "generations/custom-generation-id/writer.lock": {
+            "size": 0,
+            "mtime_ns": 1790352967190798660,
+            "kind": "file",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        },
+        "removed": [],
+        "changed": {
+          "generations": {
+            "before": {
+              "size": 96,
+              "mtime_ns": 1790352967188519266,
+              "kind": "dir"
+            },
+            "after": {
+              "size": 128,
+              "mtime_ns": 1790352967190769202,
+              "kind": "dir"
+            }
+          }
+        }
+      },
+      "files_after": [
+        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite",
+        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json",
+        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32",
+        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock",
+        "generations/custom-generation-id/writer.lock"
+      ],
+      "new_id_dir_contents": [
+        "index/generations/custom-generation-id/writer.lock"
+      ]
+    },
+    "S4_foreign_manifest_same_id": {
+      "outcome": {
+        "outcome": "ValueError",
+        "message": "MANIFEST_MISMATCH:sampling_policy_id:expected='a-different-policy':found='coarse-pts-4.5s'"
+      },
+      "diff": {
+        "added": {},
+        "removed": [],
+        "changed": {}
+      },
+      "sqlite": {
+        "exists": true,
+        "size": 40960,
+        "tables": [
+          "generation_state",
+          "samples",
+          "source_locations",
+          "source_objects"
+        ],
+        "generation_state": [
+          {
+            "singleton": 1,
+            "generation_id": "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+            "schema_version": 1,
+            "space_id": "f4564a3d4bb124d2eb9b0d2ce9394edba174eda4d44ef422daf60aad3ce5b100",
+            "sampling_policy_id": "coarse-pts-4.5s",
+            "sampling_policy_version": 1,
+            "sampling_interval_seconds": 4.5,
+            "committed_row_count": 0,
+            "committed_vector_bytes": 0
+          }
+        ]
+      }
+    },
+    "S5_preflight_refusal": {
+      "outcome": {
+        "outcome": "ValueError",
+        "message": "SOURCE_REVISION_REQUIRES_FILE_INPUT"
+      },
+      "diff": {
+        "added": {},
+        "removed": [],
+        "changed": {}
+      },
+      "files_after": []
+    },
+    "S6_manifest_lost_id_text_collision": {
+      "spec_b_id_repr": "'g1/'",
+      "same_directory": true,
+      "outcome": {
+        "outcome": "ValueError",
+        "message": "GENERATION_MISMATCH:generation_id:expected='g1/':found='g1'"
+      },
+      "diff": {
+        "added": {
+          "generations/g1/manifest.json": {
+            "size": 880,
+            "mtime_ns": 1790352967323681240,
+            "kind": "file",
+            "sha256": "820da22f83e0c5284a7c2e8ea362f3ff10138adba4a357d9946ea46b1af2e3e3"
+          }
+        },
+        "removed": [
+          "generations/g1/index.sqlite-shm",
+          "generations/g1/index.sqlite-wal"
+        ],
+        "changed": {
+          "generations/g1": {
+            "before": {
+              "size": 288,
+              "mtime_ns": 1790352967322773024,
+              "kind": "dir"
+            },
+            "after": {
+              "size": 256,
+              "mtime_ns": 1790352967324219286,
+              "kind": "dir"
+            }
+          },
+          "generations/g1/vectors.f32": {
+            "before": {
+              "size": 3072,
+              "mtime_ns": 1790352967317647856,
+              "kind": "file",
+              "sha256": "6e31b857e49d39bc46d3199ac0f8e3be9a854355e3cd49870a2c4a604844ec91"
+            },
+            "after": {
+              "size": 3072,
+              "mtime_ns": 1790352967323762000,
+              "kind": "file",
+              "sha256": "6e31b857e49d39bc46d3199ac0f8e3be9a854355e3cd49870a2c4a604844ec91"
+            }
+          },
+          "generations/g1/writer.lock": {
+            "before": {
+              "size": 0,
+              "mtime_ns": 1790352967195455158,
+              "kind": "file",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "after": {
+              "size": 0,
+              "mtime_ns": 1790352967323777000,
+              "kind": "file",
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          }
+        }
+      },
+      "manifest_existed_before": true,
+      "manifest_before_generation_id": "g1",
+      "manifest_after_exists": true,
+      "manifest_after_generation_id": "g1/",
+      "manifest_after_committed_rows": 0,
+      "sqlite_before_state": [
+        {
+          "singleton": 1,
+          "generation_id": "g1",
+          "schema_version": 1,
+          "space_id": "f4564a3d4bb124d2eb9b0d2ce9394edba174eda4d44ef422daf60aad3ce5b100",
+          "sampling_policy_id": "coarse-pts-4.5s",
+          "sampling_policy_version": 1,
+          "sampling_interval_seconds": 4.5,
+          "committed_row_count": 1,
+          "committed_vector_bytes": 3072
+        }
+      ],
+      "sqlite_after_state": [
+        {
+          "singleton": 1,
+          "generation_id": "g1",
+          "schema_version": 1,
+          "space_id": "f4564a3d4bb124d2eb9b0d2ce9394edba174eda4d44ef422daf60aad3ce5b100",
+          "sampling_policy_id": "coarse-pts-4.5s",
+          "sampling_policy_version": 1,
+          "sampling_interval_seconds": 4.5,
+          "committed_row_count": 1,
+          "committed_vector_bytes": 3072
+        }
+      ],
+      "reopen_with_id_g1": {
+        "outcome": "ValueError",
+        "message": "MANIFEST_MISMATCH:generation_id:expected='g1':found='g1/'"
+      },
+      "reopen_with_id_g1_slash": {
+        "outcome": "ValueError",
+        "message": "GENERATION_MISMATCH:generation_id:expected='g1/':found='g1'"
+      }
+    }
+  }
+}
+EXIT_CODE=0

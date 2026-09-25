@@ -1,0 +1,118 @@
+{
+ "probe_file": "p6_substrate.py",
+ "results": [
+  {
+   "detail": "",
+   "expect": "ba4e0f84d957c048fd77f6b48e32506fd5975b73",
+   "observed": "{\"CONSUMED_SUBSTRATE_BASELINE_SHA\": \"ba4e0f84d957c048fd77f6b48e32506fd5975b73\"}",
+   "probe": "6a preregistration.py constant",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ROOT_C_BASELINE_SHA is the same object",
+   "observed": "{\"alias_is_same\": true}",
+   "probe": "6a2 historical alias identity",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ba4e0f84d957c048fd77f6b48e32506fd5975b73",
+   "observed": "{\"const\": \"ba4e0f84d957c048fd77f6b48e32506fd5975b73\"}",
+   "probe": "6b schema root_c_commit const",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "[] (comment only)",
+   "observed": "{\"schema_const_lines_with_superseded\": [], \"superseded_occurrences\": 1, \"all_occurrences_inside_comments\": true}",
+   "probe": "6c superseded digest appears in no schema const node",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "no live const binding the superseded digest",
+   "observed": "{\"hits\": [\"93a2379b2a3064d5b0a7233e67c83f3604c832a4:schemas/gate2/preregistration.json:26:      \\\"$comment\\\": \\\"Historical field name retained for structural fidelity with the approved Root-F preregistration schema. The bound value is the Root-K operational substrate product revision consumed by Root L (CONSUMED_SUBSTRATE_BASELINE_SHA = ba4e0f84d957c048fd77f6b48e32506fd5975b73). The superseded Root-C baseline was 6ce41c7a9204eadace99b552af2b384a78a2cafb.\\\",\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:src/gate2/preregistration.py:35:# baseline was 6ce41c7a9204eadace99b552af2b384a78a2cafb.\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/unit/test_preregistration.py:255:    superseded[\\\"root_c_commit\\\"] = \\\"6ce41c7a9204eadace99b552af2b384a78a2cafb\\\"\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/unit/test_preregistration.py:323:    assert \\\"6ce41c7a9204eadace99b552af2b384a78a2cafb\\\" in root_c_commit[\\\"$comment\\\"]\"]}",
+   "probe": "6d committed surface at the base SHA: every superseded-digest occurrence",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "comment text only, no binding",
+   "observed": "{\"occurrences\": 1, \"delta_lines\": [35]}",
+   "probe": "6e superseded digest in preregistration.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: root_c_commit must match the consumed Root-K operational substrate revision ba4e0f84d957c048fd77f6b48e32506fd5975b73 (the historical field name is retained for structural fidelity)",
+   "probe": "6f seal with the SUPERSEDED Root-C digest",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: root_c_commit must match the consumed Root-K operational substrate revision ba4e0f84d957c048fd77f6b48e32506fd5975b73 (the historical field name is retained for structural fidelity)",
+   "probe": "6g seal with a third digest (K's base SHA)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (must be distinct)",
+   "observed": "RAISED ValueError: execution_commit and the consumed operational substrate revision must be distinct",
+   "probe": "6h seal with root_c_commit == execution_commit",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: root_c_commit must match the consumed Root-K operational substrate revision ba4e0f84d957c048fd77f6b48e32506fd5975b73 (the historical field name is retained for structural fidelity)",
+   "probe": "6i seal with root_c_commit uppercased",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: root_c_commit must match the consumed Root-K operational substrate revision ba4e0f84d957c048fd77f6b48e32506fd5975b73 (the historical field name is retained for structural fidelity)",
+   "probe": "6j seal with root_c_commit trailing whitespace",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: root_c_commit must be a nonempty string",
+   "probe": "6k seal with root_c_commit empty",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: root_c_commit must be a nonempty string",
+   "probe": "6l seal with root_c_commit null",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ba4e0f84d957c048fd77f6b48e32506fd5975b73",
+   "observed": "{\"payload_root_c_commit\": \"ba4e0f84d957c048fd77f6b48e32506fd5975b73\", \"validity\": \"VALID\"}",
+   "probe": "6m valid seal binds the consumed substrate revision",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: execution_digest does not match sorted committed Gate-2 path identities",
+   "probe": "6n execution_digest not matching the committed Gate-2 identity",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: execution_commit drifted from clean committed Root-F HEAD",
+   "probe": "6o execution_commit not the clean committed HEAD",
+   "verdict": "HOLDS"
+  }
+ ]
+}
+# p6_substrate.py: 16 probes, 0 suspicious

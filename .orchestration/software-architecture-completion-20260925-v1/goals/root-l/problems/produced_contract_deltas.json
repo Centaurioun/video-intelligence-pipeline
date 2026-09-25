@@ -106,6 +106,57 @@
       "fail_closed_confirmation": "No evidence class is upgraded, no invalid artifact is admitted by the digest boundary, no source media is mutated, and the conflicting sealed bundle is never overwritten.",
       "route": "ROOT_N_AND_O"
     }
+    {
+      "id": "DELTA-L-5",
+      "title": "Three PRE-EXISTING Root-K single-writer/identity defects found by Root-L's independent adversarial falsification of the DEF-4 repair",
+      "kind": "SUBSTRATE_DEFECT_DISCOVERED_BY_FALSIFICATION",
+      "severity": "MEDIUM_MEDIUM_LOW",
+      "owning_root": "ROOT_K",
+      "root_l_edited_it": false,
+      "blocks_root_l": false,
+      "discovery_lane": ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-def4/report.json",
+      "control": "Each defect was reproduced TWICE and matched identically on the TRUE pre-repair tree 0c76c8fc (= e90e8659^), so none was introduced by the DEF-4 repair. The repair itself SURVIVED ALL SEVEN attack targets, and the highest-value attack (lock-path equivalence: 17 generation-id forms x 2 runs, comparing the derived lock, the lock actually passed to WriterLock, and open_or_create_generation's lock, textually and by realpath) found NO mismatch.",
+      "items": [
+        {
+          "id": "PROB-L-K-SIBLING-GUARD-TOCTOU",
+          "severity": "MEDIUM",
+          "surface": "experiments/persistent_local_index/storage.py::_reject_sibling_generation_with_other_space",
+          "defect": "Two concurrent writers with DIFFERENT generation ids in the SAME index root BOTH succeed, producing two resumable manifests in one root. The one-generation-per-root invariant is enforced by a check-then-act over sibling manifests with no index-root-scoped lock, so it is a TOCTOU race.",
+          "suggested_fix_direction": "an index-root-scoped guard (or a lock spanning the sibling check plus the manifest write)."
+        },
+        {
+          "id": "PROB-L-K-LATE-REFUSAL-BRICKS-GENERATION",
+          "severity": "MEDIUM",
+          "surface": "experiments/persistent_local_index/storage.py::open_or_create_generation -> _ensure_generation_state",
+          "defect": "A writer refused by _ensure_generation_state has ALREADY rewritten manifest.json (observed: generation id 'g1' rewritten to 'g1/', committed_rows mirror 1 -> 0) and consumed the -wal/-shm files, permanently bricking the generation. Requires a lost manifest plus a generation-id text collision ('g1' vs 'g1/').",
+          "root_l_action_taken": "Root L did NOT change behaviour. It corrected the docstring of open_or_create_generation, which Root L had introduced with the DEF-4 repair and which was over-broad: it now states explicitly that only the manifest and sibling-space pre-creation guards are covered, and that a LATER refusal (such as _ensure_generation_state) necessarily happens after the directory tree, manifest and database exist. This is a documentation-only correction; behaviour and the interface digest are unchanged."
+        },
+        {
+          "id": "PROB-L-K-GENERATION-ID-UNVALIDATED",
+          "severity": "LOW",
+          "surface": "experiments/persistent_local_index/model_space.py / storage.py",
+          "defect": "generation_id is never validated, so an absolute or '..'-containing id writes generation state OUTSIDE index_root/generations. Not reachable through the Root-K CLI, which derives 64-hex ids.",
+          "suggested_fix_direction": "reject a generation_id that is not a single safe path component."
+        }
+      ],
+      "why_root_l_did_not_fix": "The owner's Root-K amendment is bounded to the single-writer initialization defect (DEF-4) and states 'This amendment is NOT general ownership of K'. The first item is a distinct concurrency defect, the second a distinct late-refusal defect, and the third a distinct identity-validation defect; none is required to close DEF-4.",
+      "route": "ROOT_N_AND_O"
+    },
+    {
+      "id": "DELTA-L-6",
+      "title": "A sibling falsification lane's report misattributed the root's own git staging to another lane",
+      "kind": "PROCESS_NOTE_NOT_A_DEFECT",
+      "severity": "INFO",
+      "owning_root": "ROOT_L",
+      "root_l_edited_it": false,
+      "detail": "lane-falsify-def4 reported that sibling lane falsify-wave1 'changed tracked files AND ran git add (61 files staged)'. Root verified the tree directly: git status --porcelain -uno shows NO unstaged modification of any tracked file outside .orchestration/.../goals/root-l/**, and every one of the 61 staged paths is inside Root L's authorized domains (.orchestration/.../goals/root-l/**, src/gate2/**, schemas/gate2/**, tests/gate2/**). The staging was performed by the ROOT as part of integration, not by any lane. falsify-wave1 wrote only inside its own lane directory and /tmp, as instructed.",
+      "verification": {
+        "command": "git status --porcelain -uno | awk '{print $2}' | grep -vE '^(\\.orchestration/software-architecture-completion-20260925-v1/goals/root-l/|src/gate2/|schemas/gate2/|tests/gate2/)'",
+        "result": "no matches",
+        "read_only_surfaces_checked_unchanged": ["experiments/persistent_local_index/search.py", "experiments/persistent_local_index/cli.py", "src/vip_fvs/review_bundle.py", "src/vip_fvs/real_source_service.py", "scripts/verify-workspace.sh"]
+      },
+      "route": "NONE_REQUIRED"
+    }
   ],
   "root_l_produced_contract_deltas_applied_to_root_k_or_root_g": "NONE",
   "UNPLANNED_SHARED_SURFACES": "NONE"

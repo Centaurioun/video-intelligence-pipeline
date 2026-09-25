@@ -1,0 +1,118 @@
+{
+ "probe_file": "p8_digest.py",
+ "results": [
+  {
+   "detail": "",
+   "expect": "every gate2 module that canonicalises uses gate0's own function object",
+   "observed": "{\"absent_not_needed\": [\"gate2.measurement\"], \"all_reusers_use_the_gate0_object\": true, \"reimplemented\": [], \"reusers\": [\"gate2.contracts\", \"gate2.preregistration\", \"gate2.workload\"]}",
+   "probe": "8a canonical_bytes reuse",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "every gate2 module that digests uses gate0's own function object",
+   "observed": "{\"absent_not_needed\": [\"gate2.measurement\"], \"all_reusers_use_the_gate0_object\": true, \"reimplemented\": [], \"reusers\": [\"gate2.contracts\", \"gate2.preregistration\", \"gate2.workload\"]}",
+   "probe": "8a2 digest_bytes reuse",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "digest_bytes(content) == hashlib.sha256(content).hexdigest()",
+   "observed": "{\"equal\": true}",
+   "probe": "8a3 gate0 primitive equivalence",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "byte-identical to the reused primitive",
+   "observed": "{\"site\": \"src/gate2/preregistration.py:92\", \"raw\": \"239f59ed55e737c77147cf55ad0c1b030b6d7ee748a7426952f9b852d5a935e5\", \"primitive\": \"239f59ed55e737c77147cf55ad0c1b030b6d7ee748a7426952f9b852d5a935e5\", \"identical\": true}",
+   "probe": "8a4 the one raw hashlib use in gate2 (preregistration per-path identity)",
+   "verdict": "HOLDS_OBSERVATION_raw_primitive_duplication"
+  },
+  {
+   "detail": "",
+   "expect": "one distinct digest",
+   "observed": "{\"distinct\": 1, \"digest\": \"d89c1846fecf1b8b0018dff7980762b8f4d118464c9e2637f78f11b6d34f08a8\"}",
+   "probe": "8b same-process determinism over 200 canonicalisations",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "equal",
+   "observed": "{\"equal\": true}",
+   "probe": "8b2 dict insertion order does not change the canonical bytes",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "equal",
+   "observed": "{\"equal\": true, \"digest\": \"d89c1846fecf1b8b0018dff7980762b8f4d118464c9e2637f78f11b6d34f08a8\"}",
+   "probe": "8b3 sealing the same payload twice yields the same digest",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "floats, ints, NaN/Inf, non-ASCII and nested orders are deterministic",
+   "observed": "{\"bool_true\": {\"bytes\": \"true\", \"ok\": true}, \"combining_vs_precomposed\": {\"bytes\": \"[\\\"\u00e9\\\",\\\"e\u0301\\\"]\", \"ok\": true}, \"float_1_0\": {\"bytes\": \"1.0\", \"ok\": true}, \"infinity\": {\"error\": \"ValueError: canonical JSON does not permit non-finite numbers at $\", \"ok\": false}, \"int_1\": {\"bytes\": \"1\", \"ok\": true}, \"large_int\": {\"bytes\": \"10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\", \"ok\": true}, \"large_negative_int\": {\"bytes\": \"-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\", \"ok\": true}, \"list\": {\"bytes\": \"[\\\"a\\\",\\\"b\\\"]\", \"ok\": true}, \"nan\": {\"error\": \"ValueError: canonical JSON does not permit non-finite numbers at $\", \"ok\": false}, \"neg_infinity\": {\"error\": \"ValueError: canonical JSON does not permit non-finite numbers at $\", \"ok\": false}, \"negative_zero\": {\"bytes\": \"-0.0\", \"ok\": true}, \"nested_order\": {\"bytes\": \"{\\\"a\\\":{\\\"aa\\\":3,\\\"b\\\":2},\\\"z\\\":1}\", \"ok\": true}, \"non_ascii\": {\"bytes\": \"\\\"\u00f6\u00e7\u011f\u00fc\u6f22\u5b57\ud83c\udfac\\\"\", \"ok\": true}, \"tuple\": {\"bytes\": \"[\\\"a\\\",\\\"b\\\"]\", \"ok\": true}}",
+   "probe": "8c canonical_bytes over exotic values (same process)",
+   "verdict": "HOLDS_review"
+  },
+  {
+   "detail": "",
+   "expect": "True (documented sequence normalisation)",
+   "observed": "{\"same_bytes\": true, \"python_equal_mappings\": false}",
+   "probe": "8c2 tuple and list canonicalise to identical bytes",
+   "verdict": "HOLDS_OBSERVATION"
+  },
+  {
+   "detail": "",
+   "expect": "different bytes (JSON has no numeric coercion); Python mapping equality is True",
+   "observed": "{\"bytes_equal\": false, \"python_equal\": true}",
+   "probe": "8c3 int 1 and float 1.0 differ in canonical bytes while Python == says equal",
+   "verdict": "HOLDS_OBSERVATION"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: Out of range float values are not JSON compliant: nan",
+   "probe": "8d seal with a non-finite threshold value (NaN)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: Out of range float values are not JSON compliant: inf",
+   "probe": "8d seal with a non-finite threshold value (Infinity)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "a clean MeasurementError",
+   "observed": "RAISED ValueError: summary statistics must match raw observations",
+   "probe": "8e two NaN OBSERVED values through reconcile_attempts",
+   "verdict": "HOLDS_review_misleading_error"
+  },
+  {
+   "detail": "",
+   "expect": "every value has exactly one digest across all seeds",
+   "observed": "{\"per_seed\": {\"0\": \"ok\", \"1\": \"ok\", \"42\": \"ok\", \"random\": \"ok\"}, \"seeds\": [\"0\", \"1\", \"42\", \"random\"], \"unstable\": {}, \"values_checked\": 17}",
+   "probe": "8f cross-process digest stability under PYTHONHASHSEED in {0,1,42,random}",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "equal to the harness value",
+   "observed": "{\"expected\": \"2767c2cedc7d1b8830d39891417d6c475d8b14688e33a944fb6b2ab696fe6064\", \"observed\": [\"2767c2cedc7d1b8830d39891417d6c475d8b14688e33a944fb6b2ab696fe6064\"]}",
+   "probe": "8f2 base identity digest reproduced inside every child process",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "documented: canonical JSON keeps int/float distinct",
+   "observed": "{\"python_equal\": true, \"bytes_equal\": false}",
+   "probe": "8g mapping-equal values with different canonical bytes",
+   "verdict": "HOLDS_OBSERVATION"
+  }
+ ]
+}
+# p8_digest.py: 16 probes, 0 suspicious

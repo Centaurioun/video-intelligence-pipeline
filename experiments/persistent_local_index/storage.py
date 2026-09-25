@@ -160,9 +160,20 @@ def open_or_create_generation(index_root: Path, spec: GenerationSpec) -> Generat
     from the source-media tree.  An existing generation whose manifest pins a
     different generation/space fails closed rather than being reused.
 
-    Compatibility is validated BEFORE any directory is created or any state is
-    written, so a refused generation (foreign manifest or incompatible sibling
-    space) leaves no orphan generation tree behind.
+    MANIFEST and SIBLING-SPACE compatibility are validated BEFORE any directory
+    is created or any state is written, so a generation refused for a foreign
+    manifest or an incompatible sibling space leaves no orphan generation tree
+    behind.
+
+    Scope of that guarantee: it covers exactly those two pre-creation refusals.
+    It does NOT mean this function never writes before any refusal.  A refusal
+    raised later -- for example ``_ensure_generation_state`` rejecting a
+    generation_state row that disagrees with ``spec`` -- necessarily happens
+    after the directory tree, the manifest (for a first-time open) and the
+    database have already been created, because that check reads the database.
+    Callers must therefore treat a refused open as "no NEW generation state was
+    created by the pre-creation guards", not as "the generation directory is
+    untouched".
     """
     index_root = Path(index_root)
     generations_dir = index_root / "generations"

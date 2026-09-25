@@ -68,10 +68,29 @@
   },
 
   "wave_status": {
-    "W1a_foundation_widening": "IN_PROGRESS",
-    "W1b_write_boundary_rescope": "IN_PROGRESS",
-    "K_DEF4_repair": "IN_PROGRESS",
-    "T6": "PENDING", "T7": "PENDING", "T8": "PENDING", "T9": "PENDING", "T10": "PENDING", "T11": "PENDING"
+    "W1a_foundation_widening": "DONE (7 paths; 48 in-scope nodes green; committed in 93a2379b; every widened field DERIVED not hardcoded)",
+    "W1b_write_boundary_rescope": "DONE (67 nodes green; blanket 'schemas/' removed; root added a tests/vip_fvs/** fidelity fix)",
+    "K_DEF4_repair": "DONE (reproduced; repaired; independently verified; committed e90e8659; pushed)",
+    "WAVE_1_COMMIT": "93a2379b2a3064d5b0a7233e67c83f3604c832a4 (pushed; remote durability confirmed)",
+    "T6": "IN_PROGRESS (main tree, lane-t6)",
+    "T7": "IN_PROGRESS (worktree /tmp/rootl-wt-t7, branch rootl/lane-t7-decision, lane-t7)",
+    "FALSIFY_DEF4": "IN_PROGRESS (read-only adversarial lane, lane-falsify-def4)",
+    "T8": "PENDING", "T9": "PENDING", "T10": "PENDING", "T11": "PENDING"
+  },
+
+  "commit_sequence": [
+    {"sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f", "subject": "Root-L base = Root-K durable handoff head"},
+    {"sha": "e90e8659672c45146c84fc1865f2f9840138979b", "subject": "fix(k-lock): acquire the writer lock before opening the generation (DEF-4)"},
+    {"sha": "93a2379b2a3064d5b0a7233e67c83f3604c832a4", "subject": "feat(gate2): salvage historical Root-F accepted Tasks 1-5 under the Root-K substrate"}
+  ],
+
+  "verified_measurements_so_far": {
+    "gate2_suite": "130 passed, 0 failed",
+    "persistent_index_after_def4": "169 passed, 10 skipped",
+    "vip_fvs_after_def4": "500 passed, 11 xfailed, 1 stale-xfail-pin XPASS (DELTA-L-1; node PASSES under --runxfail)",
+    "whole_tree_baseline_before_changes": "912 passed, 10 skipped, 12 xfailed",
+    "interface_digest_after_all_changes": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18 (UNCHANGED)",
+    "resolve_execution_identity_after_DL12": "93a2379b / 2767c2cedc7d1b8830d39891417d6c475d8b14688e33a944fb6b2ab696fe6064"
   },
 
   "scheduling_policy": {

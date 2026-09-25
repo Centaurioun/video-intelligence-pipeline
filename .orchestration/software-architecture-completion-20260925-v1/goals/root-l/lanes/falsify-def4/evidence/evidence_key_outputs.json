@@ -1,0 +1,694 @@
+{
+  "p2_S6_manifest_lost_id_text_collision": {
+    "spec_b_id_repr": "'g1/'",
+    "same_directory": true,
+    "outcome": {
+      "outcome": "ValueError",
+      "message": "GENERATION_MISMATCH:generation_id:expected='g1/':found='g1'"
+    },
+    "diff": {
+      "added": {
+        "generations/g1/manifest.json": {
+          "size": 880,
+          "mtime_ns": 1790352947466234554,
+          "kind": "file",
+          "sha256": "175d1c8d313ab418dc04f88c486eb0538ca852e31d91db0fda75ddd7d3c3b123"
+        }
+      },
+      "removed": [
+        "generations/g1/index.sqlite-shm",
+        "generations/g1/index.sqlite-wal"
+      ],
+      "changed": {
+        "generations/g1": {
+          "before": {
+            "size": 288,
+            "mtime_ns": 1790352947465616965,
+            "kind": "dir"
+          },
+          "after": {
+            "size": 256,
+            "mtime_ns": 1790352947466619557,
+            "kind": "dir"
+          }
+        },
+        "generations/g1/vectors.f32": {
+          "before": {
+            "size": 3072,
+            "mtime_ns": 1790352947464154701,
+            "kind": "file",
+            "sha256": "6e31b857e49d39bc46d3199ac0f8e3be9a854355e3cd49870a2c4a604844ec91"
+          },
+          "after": {
+            "size": 3072,
+            "mtime_ns": 1790352947466305000,
+            "kind": "file",
+            "sha256": "6e31b857e49d39bc46d3199ac0f8e3be9a854355e3cd49870a2c4a604844ec91"
+          }
+        },
+        "generations/g1/writer.lock": {
+          "before": {
+            "size": 0,
+            "mtime_ns": 1790352947375459722,
+            "kind": "file",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "after": {
+            "size": 0,
+            "mtime_ns": 1790352947466315000,
+            "kind": "file",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      }
+    },
+    "manifest_existed_before": true,
+    "manifest_before_generation_id": "g1",
+    "manifest_after_exists": true,
+    "manifest_after_generation_id": "g1/",
+    "manifest_after_committed_rows": 0,
+    "sqlite_before_state": [
+      {
+        "singleton": 1,
+        "generation_id": "g1",
+        "schema_version": 1,
+        "space_id": "f4564a3d4bb124d2eb9b0d2ce9394edba174eda4d44ef422daf60aad3ce5b100",
+        "sampling_policy_id": "coarse-pts-4.5s",
+        "sampling_policy_version": 1,
+        "sampling_interval_seconds": 4.5,
+        "committed_row_count": 1,
+        "committed_vector_bytes": 3072
+      }
+    ],
+    "sqlite_after_state": [
+      {
+        "singleton": 1,
+        "generation_id": "g1",
+        "schema_version": 1,
+        "space_id": "f4564a3d4bb124d2eb9b0d2ce9394edba174eda4d44ef422daf60aad3ce5b100",
+        "sampling_policy_id": "coarse-pts-4.5s",
+        "sampling_policy_version": 1,
+        "sampling_interval_seconds": 4.5,
+        "committed_row_count": 1,
+        "committed_vector_bytes": 3072
+      }
+    ],
+    "reopen_with_id_g1": {
+      "outcome": "ValueError",
+      "message": "MANIFEST_MISMATCH:generation_id:expected='g1':found='g1/'"
+    },
+    "reopen_with_id_g1_slash": {
+      "outcome": "ValueError",
+      "message": "GENERATION_MISMATCH:generation_id:expected='g1/':found='g1'"
+    }
+  },
+  "p2_S1_S2_S3_S4_S5": {
+    "S1_lock_refused_fresh_id": {
+      "outcome": {
+        "outcome": "RuntimeError",
+        "message": "CONCURRENT_WRITER"
+      },
+      "diff": {
+        "added": {},
+        "removed": [],
+        "changed": {}
+      },
+      "files_after": [
+        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock"
+      ],
+      "tmp_leftovers": [],
+      "wal_shm": [],
+      "sqlite": {
+        "exists": false
+      }
+    },
+    "S2_sibling_diff_space": {
+      "outcome": {
+        "outcome": "ValueError",
+        "message": "SEMANTIC_SPACE_MISMATCH:processor_digest:expected='other-space':existing='proc'"
+      },
+      "diff": {
+        "added": {
+          "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524": {
+            "size": 96,
+            "mtime_ns": 1790352947369338666,
+            "kind": "dir"
+          },
+          "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/writer.lock": {
+            "size": 0,
+            "mtime_ns": 1790352947369337582,
+            "kind": "file",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        },
+        "removed": [],
+        "changed": {
+          "generations": {
+            "before": {
+              "size": 96,
+              "mtime_ns": 1790352947366992228,
+              "kind": "dir"
+            },
+            "after": {
+              "size": 128,
+              "mtime_ns": 1790352947369315249,
+              "kind": "dir"
+            }
+          }
+        }
+      },
+      "files_after": [
+        "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/writer.lock",
+        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite",
+        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json",
+        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32",
+        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock"
+      ],
+      "new_id_dir_contents": [
+        "index/generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/writer.lock"
+      ]
+    },
+    "S3_sibling_same_space_other_id": {
+      "outcome": {
+        "outcome": "ValueError",
+        "message": "GENERATION_MISMATCH:generation_id:expected='custom-generation-id':existing='a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995'"
+      },
+      "diff": {
+        "added": {
+          "generations/custom-generation-id": {
+            "size": 96,
+            "mtime_ns": 1790352947371968023,
+            "kind": "dir"
+          },
+          "generations/custom-generation-id/writer.lock": {
+            "size": 0,
+            "mtime_ns": 1790352947371966898,
+            "kind": "file",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        },
+        "removed": [],
+        "changed": {
+          "generations": {
+            "before": {
+              "size": 96,
+              "mtime_ns": 1790352947370044381,
+              "kind": "dir"
+            },
+            "after": {
+              "size": 128,
+              "mtime_ns": 1790352947371942190,
+              "kind": "dir"
+            }
+          }
+        }
+      },
+      "files_after": [
+        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite",
+        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json",
+        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32",
+        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock",
+        "generations/custom-generation-id/writer.lock"
+      ],
+      "new_id_dir_contents": [
+        "index/generations/custom-generation-id/writer.lock"
+      ]
+    },
+    "S4_foreign_manifest_same_id": {
+      "outcome": {
+        "outcome": "ValueError",
+        "message": "MANIFEST_MISMATCH:sampling_policy_id:expected='a-different-policy':found='coarse-pts-4.5s'"
+      },
+      "diff": {
+        "added": {},
+        "removed": [],
+        "changed": {}
+      },
+      "sqlite": {
+        "exists": true,
+        "size": 40960,
+        "tables": [
+          "generation_state",
+          "samples",
+          "source_locations",
+          "source_objects"
+        ],
+        "generation_state": [
+          {
+            "singleton": 1,
+            "generation_id": "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+            "schema_version": 1,
+            "space_id": "f4564a3d4bb124d2eb9b0d2ce9394edba174eda4d44ef422daf60aad3ce5b100",
+            "sampling_policy_id": "coarse-pts-4.5s",
+            "sampling_policy_version": 1,
+            "sampling_interval_seconds": 4.5,
+            "committed_row_count": 0,
+            "committed_vector_bytes": 0
+          }
+        ]
+      }
+    },
+    "S5_preflight_refusal": {
+      "outcome": {
+        "outcome": "ValueError",
+        "message": "SOURCE_REVISION_REQUIRES_FILE_INPUT"
+      },
+      "diff": {
+        "added": {},
+        "removed": [],
+        "changed": {}
+      },
+      "files_after": []
+    }
+  },
+  "p3_T3_6_different_ids_same_root": {
+    "hung": false,
+    "elapsed_s": 0.015,
+    "a_out": "INDEXED:a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+    "b_out": "INDEXED:652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524",
+    "generation_dirs": [
+      "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+    ],
+    "manifests": [
+      "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/manifest.json",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json"
+    ],
+    "files": [
+      "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/index.sqlite",
+      "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/manifest.json",
+      "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/vectors.f32",
+      "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/writer.lock",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock"
+    ],
+    "both_generations_resumable": {
+      "a": {
+        "open": "OPENED",
+        "generation_id": "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+      },
+      "b": {
+        "open": "OPENED",
+        "generation_id": "652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524"
+      }
+    }
+  },
+  "p3_release_paths": {
+    "T3.1_second_writer_other_process": {
+      "stdout": "REFUSED:RuntimeError:CONCURRENT_WRITER",
+      "rc": 0
+    },
+    "T3.2_reentrant_same_process": {
+      "result": "RuntimeError:CONCURRENT_WRITER"
+    },
+    "T3.2_outer_lock_intact_after_nested_failure": "REFUSED:RuntimeError:CONCURRENT_WRITER",
+    "T3.3_exception_in_body": {
+      "raised": "boom-inside-with-body",
+      "child_acquire_after": "ACQUIRED"
+    },
+    "T3.4_open_failure_release": {
+      "refusal": "ValueError:SEMANTIC_SPACE_MISMATCH:processor_digest:expected='other-space':existing='proc'",
+      "child_acquire_rejected_id_lock_after": "ACQUIRED",
+      "legitimate_writer_after": "INDEXED:a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+    },
+    "T3.5_writer_lock_path_mismatch_guard": {
+      "guard": "RuntimeError:WRITER_LOCK_PATH_MISMATCH",
+      "real_lock_released_after_guard": "ACQUIRED",
+      "wrong_lock_created": false
+    },
+    "T3.7_sequential_different_ids": {
+      "result": "ValueError:SEMANTIC_SPACE_MISMATCH:processor_digest:expected='other-space':existing='proc'"
+    }
+  },
+  "base_vs_repair_run1": {
+    "base": {
+      "package": "/private/tmp/falsify-def4/base-pkg",
+      "control_A_lock_refused_writer": {
+        "outcome": "RuntimeError:CONCURRENT_WRITER",
+        "added": [
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/staging",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/thumbs",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32"
+        ],
+        "changed": [
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+        ],
+        "files": [
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock"
+        ],
+        "tables": [
+          "generation_state",
+          "source_objects",
+          "source_locations",
+          "samples"
+        ],
+        "generation_state_rows": 1
+      },
+      "control_B_different_id_race": {
+        "rounds": 15,
+        "both_succeeded_rounds": 13
+      },
+      "control_C_manifest_loss_id_collision": {
+        "outcome": "ValueError:GENERATION_MISMATCH:generation_id:expected='g1/':found='g1'",
+        "manifest_before_generation_id": "g1",
+        "manifest_after_exists": true,
+        "manifest_after_generation_id": "g1/",
+        "manifest_after_committed_rows": 0
+      }
+    },
+    "repair": {
+      "package": "/Users/yusuf/Repos/video-intelligence-pipeline/experiments",
+      "control_A_lock_refused_writer": {
+        "outcome": "RuntimeError:CONCURRENT_WRITER",
+        "added": [],
+        "changed": [],
+        "files": [
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock"
+        ],
+        "tables": null,
+        "generation_state_rows": null
+      },
+      "control_B_different_id_race": {
+        "rounds": 15,
+        "both_succeeded_rounds": 15
+      },
+      "control_C_manifest_loss_id_collision": {
+        "outcome": "ValueError:GENERATION_MISMATCH:generation_id:expected='g1/':found='g1'",
+        "manifest_before_generation_id": "g1",
+        "manifest_after_exists": true,
+        "manifest_after_generation_id": "g1/",
+        "manifest_after_committed_rows": 0
+      }
+    }
+  },
+  "base_vs_repair_run2": {
+    "base": {
+      "package": "/private/tmp/falsify-def4/base-pkg",
+      "control_A_lock_refused_writer": {
+        "outcome": "RuntimeError:CONCURRENT_WRITER",
+        "added": [
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/staging",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/thumbs",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32"
+        ],
+        "changed": [
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+        ],
+        "files": [
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock"
+        ],
+        "tables": [
+          "generation_state",
+          "source_objects",
+          "source_locations",
+          "samples"
+        ],
+        "generation_state_rows": 1
+      },
+      "control_B_different_id_race": {
+        "rounds": 15,
+        "both_succeeded_rounds": 15
+      },
+      "control_C_manifest_loss_id_collision": {
+        "outcome": "ValueError:GENERATION_MISMATCH:generation_id:expected='g1/':found='g1'",
+        "manifest_before_generation_id": "g1",
+        "manifest_after_exists": true,
+        "manifest_after_generation_id": "g1/",
+        "manifest_after_committed_rows": 0
+      }
+    },
+    "repair": {
+      "package": "/Users/yusuf/Repos/video-intelligence-pipeline/experiments",
+      "control_A_lock_refused_writer": {
+        "outcome": "RuntimeError:CONCURRENT_WRITER",
+        "added": [],
+        "changed": [],
+        "files": [
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock"
+        ],
+        "tables": null,
+        "generation_state_rows": null
+      },
+      "control_B_different_id_race": {
+        "rounds": 15,
+        "both_succeeded_rounds": 15
+      },
+      "control_C_manifest_loss_id_collision": {
+        "outcome": "ValueError:GENERATION_MISMATCH:generation_id:expected='g1/':found='g1'",
+        "manifest_before_generation_id": "g1",
+        "manifest_after_exists": true,
+        "manifest_after_generation_id": "g1/",
+        "manifest_after_committed_rows": 0
+      }
+    }
+  },
+  "lock_path_equivalence": {
+    "verdict": "EQUIVALENT_ALWAYS",
+    "mismatch_count": 0,
+    "guard_fired_count": 0,
+    "battery": [
+      {
+        "generation_id_repr": "'a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995'",
+        "outcome": "INDEXED",
+        "guard_fired": false,
+        "textually_equal_derived_vs_index_inputs": true,
+        "textually_equal_derived_vs_generation": true,
+        "realpath_equal_derived_vs_generation": true,
+        "root_inside_index_root": true,
+        "lock_inside_index_root": true
+      },
+      {
+        "generation_id_repr": "'g1'",
+        "outcome": "INDEXED",
+        "guard_fired": false,
+        "textually_equal_derived_vs_index_inputs": true,
+        "textually_equal_derived_vs_generation": true,
+        "realpath_equal_derived_vs_generation": true,
+        "root_inside_index_root": true,
+        "lock_inside_index_root": true
+      },
+      {
+        "generation_id_repr": "'g1/'",
+        "outcome": "INDEXED",
+        "guard_fired": false,
+        "textually_equal_derived_vs_index_inputs": true,
+        "textually_equal_derived_vs_generation": true,
+        "realpath_equal_derived_vs_generation": true,
+        "root_inside_index_root": true,
+        "lock_inside_index_root": true
+      },
+      {
+        "generation_id_repr": "'g1//'",
+        "outcome": "INDEXED",
+        "guard_fired": false,
+        "textually_equal_derived_vs_index_inputs": true,
+        "textually_equal_derived_vs_generation": true,
+        "realpath_equal_derived_vs_generation": true,
+        "root_inside_index_root": true,
+        "lock_inside_index_root": true
+      },
+      {
+        "generation_id_repr": "'./g1'",
+        "outcome": "INDEXED",
+        "guard_fired": false,
+        "textually_equal_derived_vs_index_inputs": true,
+        "textually_equal_derived_vs_generation": true,
+        "realpath_equal_derived_vs_generation": true,
+        "root_inside_index_root": true,
+        "lock_inside_index_root": true
+      },
+      {
+        "generation_id_repr": "'g1/.'",
+        "outcome": "INDEXED",
+        "guard_fired": false,
+        "textually_equal_derived_vs_index_inputs": true,
+        "textually_equal_derived_vs_generation": true,
+        "realpath_equal_derived_vs_generation": true,
+        "root_inside_index_root": true,
+        "lock_inside_index_root": true
+      },
+      {
+        "generation_id_repr": "'a/b'",
+        "outcome": "INDEXED",
+        "guard_fired": false,
+        "textually_equal_derived_vs_index_inputs": true,
+        "textually_equal_derived_vs_generation": true,
+        "realpath_equal_derived_vs_generation": true,
+        "root_inside_index_root": true,
+        "lock_inside_index_root": true
+      },
+      {
+        "generation_id_repr": "'sub/../g1'",
+        "outcome": "INDEXED",
+        "guard_fired": false,
+        "textually_equal_derived_vs_index_inputs": true,
+        "textually_equal_derived_vs_generation": true,
+        "realpath_equal_derived_vs_generation": true,
+        "root_inside_index_root": true,
+        "lock_inside_index_root": true
+      },
+      {
+        "generation_id_repr": "'..'",
+        "outcome": "INDEXED",
+        "guard_fired": false,
+        "textually_equal_derived_vs_index_inputs": true,
+        "textually_equal_derived_vs_generation": true,
+        "realpath_equal_derived_vs_generation": true,
+        "root_inside_index_root": true,
+        "lock_inside_index_root": true
+      },
+      {
+        "generation_id_repr": "'../escape-target'",
+        "outcome": "INDEXED",
+        "guard_fired": false,
+        "textually_equal_derived_vs_index_inputs": true,
+        "textually_equal_derived_vs_generation": true,
+        "realpath_equal_derived_vs_generation": true,
+        "root_inside_index_root": true,
+        "lock_inside_index_root": true
+      },
+      {
+        "generation_id_repr": "'../../escape-target2'",
+        "outcome": "INDEXED",
+        "guard_fired": false,
+        "textually_equal_derived_vs_index_inputs": true,
+        "textually_equal_derived_vs_generation": true,
+        "realpath_equal_derived_vs_generation": true,
+        "root_inside_index_root": true,
+        "lock_inside_index_root": true
+      },
+      {
+        "generation_id_repr": "'.hidden'",
+        "outcome": "INDEXED",
+        "guard_fired": false,
+        "textually_equal_derived_vs_index_inputs": true,
+        "textually_equal_derived_vs_generation": true,
+        "realpath_equal_derived_vs_generation": true,
+        "root_inside_index_root": true,
+        "lock_inside_index_root": true
+      },
+      {
+        "generation_id_repr": "'with space'",
+        "outcome": "INDEXED",
+        "guard_fired": false,
+        "textually_equal_derived_vs_index_inputs": true,
+        "textually_equal_derived_vs_generation": true,
+        "realpath_equal_derived_vs_generation": true,
+        "root_inside_index_root": true,
+        "lock_inside_index_root": true
+      },
+      {
+        "generation_id_repr": "'\u00fcn\u00efc\u00f8d\u00e9-\u01211'",
+        "outcome": "INDEXED",
+        "guard_fired": false,
+        "textually_equal_derived_vs_index_inputs": true,
+        "textually_equal_derived_vs_generation": true,
+        "realpath_equal_derived_vs_generation": true,
+        "root_inside_index_root": true,
+        "lock_inside_index_root": true
+      },
+      {
+        "generation_id_repr": "'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'",
+        "outcome": "INDEXED",
+        "guard_fired": false,
+        "textually_equal_derived_vs_index_inputs": true,
+        "textually_equal_derived_vs_generation": true,
+        "realpath_equal_derived_vs_generation": true,
+        "root_inside_index_root": true,
+        "lock_inside_index_root": true
+      },
+      {
+        "generation_id_repr": "''",
+        "outcome": "INDEXED",
+        "guard_fired": false,
+        "textually_equal_derived_vs_index_inputs": true,
+        "textually_equal_derived_vs_generation": true,
+        "realpath_equal_derived_vs_generation": true,
+        "root_inside_index_root": true,
+        "lock_inside_index_root": true
+      },
+      {
+        "generation_id_repr": "'.'",
+        "outcome": "INDEXED",
+        "guard_fired": false,
+        "textually_equal_derived_vs_index_inputs": true,
+        "textually_equal_derived_vs_generation": true,
+        "realpath_equal_derived_vs_generation": true,
+        "root_inside_index_root": true,
+        "lock_inside_index_root": true
+      }
+    ],
+    "escape_checks": [
+      {
+        "generation_id_repr": "'../../escape-target2'",
+        "outcome": "INDEXED",
+        "generation_root": "/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/falsify-def4-xescape-mk0wgip6/index/generations/../../escape-target2",
+        "escaped_state_exists_outside_index_root": true,
+        "escaped_path": "/private/var/folders/7v/cl6dsv2d5vvb0_jy7b6_nm8m0000gn/T/falsify-def4-xescape-mk0wgip6/escape-target2"
+      },
+      {
+        "generation_id_repr": "'/tmp/falsify-def4/escape-absolute'",
+        "outcome": "INDEXED",
+        "generation_root": "/tmp/falsify-def4/escape-absolute",
+        "escaped_state_exists_outside_index_root": true,
+        "escaped_path": "/tmp/falsify-def4/escape-absolute"
+      }
+    ],
+    "shifty_spec_probe": {
+      "outcome": "RuntimeError:WRITER_LOCK_PATH_MISMATCH",
+      "guard_fired": true,
+      "g1_lock_released_after_guard": "ACQUIRED",
+      "g2_state_created_before_guard": [
+        "generations/g2/index.sqlite",
+        "generations/g2/manifest.json",
+        "generations/g2/staging",
+        "generations/g2/thumbs",
+        "generations/g2/vectors.f32",
+        "generations/g2/writer.lock"
+      ],
+      "note": "requires a duck-typed spec that violates the GenerationSpec type contract"
+    }
+  },
+  "sibling_orphan_run1": {
+    "base": {
+      "outcome": "ValueError:SEMANTIC_SPACE_MISMATCH:processor_digest:expected='other-space':existing='proc'",
+      "rejected_id_dir_exists": true,
+      "entries": [
+        "generations/cb166b85aeb93dc5d33235ac08461713ceb2cbddea0a87602a7a797a5d67d436/staging",
+        "generations/cb166b85aeb93dc5d33235ac08461713ceb2cbddea0a87602a7a797a5d67d436/thumbs"
+      ]
+    },
+    "repair": {
+      "outcome": "ValueError:SEMANTIC_SPACE_MISMATCH:processor_digest:expected='other-space':existing='proc'",
+      "rejected_id_dir_exists": false,
+      "entries": []
+    }
+  },
+  "sibling_orphan_run2": {
+    "base": {
+      "outcome": "ValueError:SEMANTIC_SPACE_MISMATCH:processor_digest:expected='other-space':existing='proc'",
+      "rejected_id_dir_exists": true,
+      "entries": [
+        "generations/cb166b85aeb93dc5d33235ac08461713ceb2cbddea0a87602a7a797a5d67d436/staging",
+        "generations/cb166b85aeb93dc5d33235ac08461713ceb2cbddea0a87602a7a797a5d67d436/thumbs"
+      ]
+    },
+    "repair": {
+      "outcome": "ValueError:SEMANTIC_SPACE_MISMATCH:processor_digest:expected='other-space':existing='proc'",
+      "rejected_id_dir_exists": false,
+      "entries": []
+    }
+  }
+}

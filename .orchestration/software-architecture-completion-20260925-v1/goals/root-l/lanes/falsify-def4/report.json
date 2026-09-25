@@ -1,0 +1,190 @@
+{
+  "lane": "lane-falsify-def4",
+  "base_sha": "93a2379b2a3064d5b0a7233e67c83f3604c832a4",
+  "base_sha_correction": "93a2379 is the CHILD of the repair commit (git log: 93a2379 -> e90e8659 -> 0c76c8fc), so it already contains the repair. The true pre-repair reference used for all controls is 0c76c8fc7bc59985da4ab732fd64b9b3305cec9f = e90e8659^.",
+  "pre_repair_reference_sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+  "repair_commit": "e90e8659672c45146c84fc1865f2f9840138979b",
+  "verdict": "DEFECT_FOUND",
+  "verdict_scope": "DEFECT_FOUND refers ONLY to pre-existing residual defects (D1-D3) in the same code area; 3/3 are pre_existing=true and the pre-repair control reproduces them identically. The DEF-4/DEF-5 repair itself was NOT falsified: it survived all 7 attack targets.",
+  "repair_survived_all_seven_targets": true,
+  "targets": [
+    {
+      "n": 1,
+      "target": "SECOND WRITER BEFORE LOCK (creation on a fresh generation id)",
+      "probe": "p1_lock_refused.py (method A), p1c_second_writer_window.py (method A2 + syscall capture), p1b_race.py (method B, 2 amplified + 5 natural multiprocess races/run)",
+      "command": "cd /tmp/falsify-def4 && PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python p1_lock_refused.py; cd /tmp/falsify-def4 && PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python p1c_second_writer_window.py; cd /tmp/falsify-def4 && PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python p1b_race.py",
+      "runs": 2,
+      "result": "REPAIR_HOLDS. A: child process refused with RuntimeError CONCURRENT_WRITER and the before/after snapshot diff is EXACTLY empty (added/removed/changed all empty) in both runs; tree afterwards is exactly generations/, generations/<id>/, generations/<id>/writer.lock. A2: the loser's only mutating syscalls were os.mkdir(<gen dir>, exist_ok) and os.open(<gen dir>/writer.lock, O_RDWR|O_CREAT=514); no manifest/sqlite/vectors/thumbs/staging. B: exactly 1 winner per round (2 amplified + 5 natural x2 runs), 0 overlapping winner attempts, all 74 losers across the two runs (37 per run) CONCURRENT_WRITER, winner produced full state and exactly 1 generation_state row. Positive control on pre-repair 0c76c8fc: the same probe shows the refused writer adding index.sqlite, manifest.json, staging, thumbs, vectors.f32, all 4 schema tables and generation_state_rows=1 -- so the probe has real detection power and the repair removed DEF-4.",
+      "exit_code": 0,
+      "verdict": "REPAIR_HOLDS",
+      "detail": "Falsification attempt FAILED: a lock-refused writer is now a pure no-op. Notably the refused writer does still CREATE generations/<id>/ plus writer.lock when they do not yet exist -- that is WriterLock's own artifact, it is the documented baseline, and it is the minimum needed to contest the lock."
+    },
+    {
+      "n": 2,
+      "target": "GENERATION-STATE SIDE EFFECTS BEFORE REFUSAL (lock-refused and guard-refused writers)",
+      "probe": "p2_side_effects.py scenarios S1-S5 (full inventory incl. hidden files, *.tmp, *-wal/*-shm, sqlite schema and generation_state rows)",
+      "command": "cd /tmp/falsify-def4 && PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python p2_side_effects.py",
+      "runs": 2,
+      "result": "REPAIR_HOLDS for every refusal surface except the residual path escalated to target 8. S1 lock-refused fresh id: diff empty, only writer.lock, sqlite does not exist, no tmp leftovers, no WAL/SHM. S2 sibling-refused (different space): only generations/<rejected-id>/ + writer.lock; no manifest, no sqlite, no thumbs/staging. S3 sibling-refused (same space, other id): same. S4 foreign manifest for the same id: ZERO filesystem change. S5 pre-flight refusal (SOURCE_REVISION_REQUIRES_FILE_INPUT): zero files at all.",
+      "exit_code": 0,
+      "verdict": "REPAIR_HOLDS",
+      "detail": "No refused writer produced a partial/temp file, a WAL/SHM file or a generation_state row. Honest nuance: via index_inputs a sibling-refused writer does leave generations/<rejected-id>/ CONTAINING ONLY writer.lock (created by WriterLock.__enter__), so the commit-message phrase 'no orphan generation directory tree' is only true for a direct open_or_create_generation call; the leftover is benign (ignored by the sibling scan, which skips dirs without manifest.json) and strictly better than pre-repair, which left staging/ and thumbs/ (x_sibling_orphan.py: base entries [<id>/staging,<id>/thumbs]; repair entries []). See target 8 for the one path that leaves MORE."
+    },
+    {
+      "n": 3,
+      "target": "LOCK ORDERING (deadlock, lock inversion, reentrancy, release on every exception path, different ids in the same root)",
+      "probe": "p3_lock_ordering.py T3.1-T3.7",
+      "command": "cd /tmp/falsify-def4 && PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python p3_lock_ordering.py",
+      "runs": 2,
+      "result": "DEFECT (one sub-attack). HOLDS: T3.1 second writer in another OS process -> CONCURRENT_WRITER. T3.2 nested/reentrant acquisition in the same process -> CONCURRENT_WRITER and the OUTER lock survives (a fresh process is still refused). T3.3 exception raised inside the with-body -> a fresh process ACQUIRES the lock (released). T3.4 real SEMANTIC_SPACE_MISMATCH inside open_or_create_generation -> the rejected id's lock ACQUIRED by a fresh process and a later legitimate writer INDEXED. T3.5 forced WRITER_LOCK_PATH_MISMATCH -> raises AND the lock it took is released (fresh process ACQUIRED), no wrong lock file created. No deadlock: T3.6 finished in 0.014 s. BROKEN: T3.6 two writers on DIFFERENT generation ids in the SAME index root, released simultaneously, BOTH INDEXED -> 2 manifests, 2 live generations in one index root, both resumable afterwards. T3.7 the same pair sequentially is correctly refused with SEMANTIC_SPACE_MISMATCH.",
+      "exit_code": 0,
+      "verdict": "DEFECT",
+      "detail": "The sibling-space guard is a TOCTOU check-then-act: the per-generation lock gives no mutual exclusion across ids, so both writers can pass the empty-directory sibling scan and each create its own generation. Repro 2/2 runs, 2 manifests both times. Control x_base_compare.py: pre-repair 0c76c8fc also both-succeeded 13/15 (run 1) and 15/15 (run 2); repair 15/15 twice => PRE-EXISTING, neither introduced nor fixed by the repair. Probe exits 0 by design (investigative); verdict derived from the printed data."
+    },
+    {
+      "n": 4,
+      "target": "RETRY / REOPEN (3 sequential refusal -> success cycles on the same generation)",
+      "probe": "p4_retry_reopen.py",
+      "command": "cd /tmp/falsify-def4 && PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python p4_retry_reopen.py",
+      "runs": 2,
+      "result": "REPAIR_HOLDS. All 3 cycles: refusal RuntimeError:CONCURRENT_WRITER while the harness held only the lock, and the refused writer's before/after snapshot on the EXISTING generation was empty every cycle (it mutates nothing even when state already exists). After release the legitimate writer succeeded each time: committed_rows progression [1,2,3], samples == distinct row_ids == committed_rows, max(row_id)+1 == committed_rows, vectors.f32 size == committed_bytes, manifest mirror == committed_rows, PRAGMA integrity_check = ok, reused=1 then 2 (no duplicate rows). Identical in both runs.",
+      "exit_code": 0,
+      "verdict": "REPAIR_HOLDS",
+      "detail": "This is the stronger form of target 1: creation AND mutation of pre-existing committed state are both prevented."
+    },
+    {
+      "n": 5,
+      "target": "VECTOR-TAIL RECONCILIATION (SQLite authoritative)",
+      "probe": "p5_vector_tail.py, 7 scenarios",
+      "command": "cd /tmp/falsify-def4 && PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python p5_vector_tail.py",
+      "runs": 2,
+      "result": "REPAIR_HOLDS, 7/7 AS_EXPECTED in both runs. T5.1 12345 B tail: 15417 -> 3072 bytes, committed prefix sha256 unchanged. T5.2 exact-two-row tail: 9216 -> 3072. T5.3 tail + stale-low mirror: both repaired. T5.4 file shorter than commit (3071<3072): ValueError VECTOR_FILE_SHORTER_THAN_COMMITTED:3071<3072, nothing mutated, committed rows survive. T5.5 tampered non-row-aligned bytes: COMMITTED_BYTES_NOT_ROW_ALIGNED:3073:3072. T5.6 rows/bytes disagreement: COMMITTED_ROWS_BYTES_DISAGREE:rows=4:bytes=3072. T5.7 tail + AHEAD mirror: MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:10>1 and the tail is deliberately NOT truncated (7168 bytes unchanged) -- fail closed before any mutation.",
+      "exit_code": 0,
+      "verdict": "REPAIR_HOLDS",
+      "detail": "No case found where a repairable tail stays unrepaired, and no case where repair loses committed data. The commit is authoritative in every direction tested."
+    },
+    {
+      "n": 6,
+      "target": "MANIFEST RECOVERY (mirror behind / ahead / missing)",
+      "probe": "p6_manifest.py T6.1-T6.5",
+      "command": "cd /tmp/falsify-def4 && PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python p6_manifest.py",
+      "runs": 2,
+      "result": "REPAIR_HOLDS. T6.1 stale-low mirror (0 vs 3): tolerated and repaired to 3; rows/bytes and vector prefix untouched. T6.2 ahead mirror (+5): MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE:8>3 and the manifest bytes, vector size AND vector prefix are all byte-identical before/after (no partial mutation); restoring the mirror makes the next writer succeed. T6.3 manifest deleted on a committed generation: recreated from the spec, mirror repaired to the SQLite commit 3, committed rows preserved, prefix unchanged. T6.4 after a manifest (re)write the mirror equals SQLite (never ahead). T6.5 committed rows survive an intervening failed writer and are intact after recovery.",
+      "exit_code": 0,
+      "verdict": "REPAIR_HOLDS",
+      "detail": "A manifest write can never erase or inflate the committed-row authority."
+    },
+    {
+      "n": 7,
+      "target": "COMMITTED-ROW PRESERVATION under every fault scenario",
+      "probe": "p7_committed_preservation.py (baseline with 2 real committed sources; 7 fault scenarios on copies)",
+      "command": "cd /tmp/falsify-def4 && PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python p7_committed_preservation.py",
+      "runs": 2,
+      "result": "REPAIR_HOLDS, 7/7 pass in both runs. Baseline: 3 rows / 9216 B, vector-prefix sha256, full row digest, mirror 3, integrity ok. Under lock refusal, sibling refusal, excess tail, ahead mirror, missing manifest, short vector file, and tail+low-mirror+new-source: committed rows preserved, committed vector prefix byte-identical, pre-existing samples rows unchanged, PRAGMA integrity_check = ok. The growing scenario went 3 -> 6 rows with the original prefix byte-identical and only appended rows added.",
+      "exit_code": 0,
+      "verdict": "REPAIR_HOLDS",
+      "detail": "The repair's reordering did not weaken any committed-state guarantee, including in the scenarios the repair touched (open before/after lock, mkdir after validation)."
+    },
+    {
+      "n": 8,
+      "target": "ATTACKED RESIDUAL: state written BEFORE a refusal (SQLite identity check refuses after the manifest write)",
+      "probe": "p2_side_effects.py scenario S6 + x_base_compare.py control C",
+      "command": "cd /tmp/falsify-def4 && PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python p2_side_effects.py; /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python x_base_compare.py",
+      "runs": 2,
+      "result": "DEFECT (pre-existing). Preconditions: manifest.json absent (loss/corruption/operator deletion) AND two generation_id texts that resolve to the same directory ('g1' vs 'g1/'). A writer for 'g1/' then: passes the sibling scan (the 'g1' dir has no manifest so it is skipped), mkdir (exists), REWRITES manifest.json with generation_id 'g1/' and committed_rows mirror 1 -> 0, reopens/checkpoints the DB (the index.sqlite-wal/-shm pair is consumed), and only THEN is refused by _ensure_generation_state with GENERATION_MISMATCH:generation_id:expected='g1/':found='g1'. Afterwards the generation is unusable by EITHER id: 'g1' -> MANIFEST_MISMATCH:generation_id, 'g1/' -> GENERATION_MISMATCH.",
+      "exit_code": 0,
+      "verdict": "DEFECT",
+      "detail": "The repair's docstring claims 'Compatibility is validated BEFORE any directory is created or any state is written'; that holds for manifest/sibling compatibility but NOT for the SQLite generation_state identity check, which still runs after write_manifest + connect_db/DDL. Control: pre-repair 0c76c8fc behaves identically (manifest_after_generation_id g1/, mirror 0) => PRE-EXISTING, not introduced by the repair; but the over-broad claim is in the repaired function."
+    }
+  ],
+  "new_defects": [
+    {
+      "id": "D1-different-id-concurrent-generation-invariant",
+      "severity": "MEDIUM",
+      "surface": "experiments/persistent_local_index/indexer.py:376-379 + experiments/persistent_local_index/storage.py:206-239 (_reject_sibling_generation_with_other_space)",
+      "evidence": "p3_lock_ordering.py T3.6, 2/2 runs: two OS processes released simultaneously for DIFFERENT generation ids in the SAME index root both returned INDEXED, leaving 2 manifests and 2 resumable generations in one root (no hang, elapsed 0.014 s). Control x_base_compare.py control B: pre-repair 0c76c8fc both-succeeded 13/15 and 15/15 rounds; repaired tree 15/15 and 15/15 => identical, pre-existing. The sibling-space guard is a TOCTOU check-then-act with no index-root-level lock; the per-generation WriterLock cannot exclude a different id. Impact: index root permanently hosts two incompatible generations, defeating the documented v1 'never mixes generations in one index root' invariant (queries still resolve by space, so no silent data corruption).",
+      "pre_existing": true
+    },
+    {
+      "id": "D2-manifest-identity-rewritten-before-sqlite-refusal",
+      "severity": "MEDIUM",
+      "surface": "experiments/persistent_local_index/storage.py:188-203 (mkdir -> write_manifest -> connect_db/DDL -> _ensure_generation_state)",
+      "evidence": "p2_side_effects.py S6, 2/2 runs: refused writer added generations/g1/manifest.json (identity 'g1' -> 'g1/', committed_rows 1 -> 0), changed vectors.f32/writer.lock and consumed index.sqlite-wal/-shm, then failed with GENERATION_MISMATCH; reopen with 'g1' -> MANIFEST_MISMATCH, reopen with 'g1/' -> GENERATION_MISMATCH (permanently bricked). Control: pre-repair 0c76c8fc identical (manifest_after_generation_id g1/, mirror 0) => pre-existing.",
+      "pre_existing": true
+    },
+    {
+      "id": "D3-generation-id-not-validated-path-escape",
+      "severity": "LOW (MEDIUM if the Python API is fed untrusted generation ids; not CLI-reachable because the CLI derives a 64-hex id)",
+      "surface": "experiments/persistent_local_index/storage.py:169 and experiments/persistent_local_index/indexer.py:377",
+      "evidence": "x_lock_equiv.py escape checks, 2/2 runs: generation_id '../../escape-target2' created generation state at <root>/escape-target2 (outside index_root); '/tmp/falsify-def4/escape-absolute' created state at that absolute path; '' and '.' make the generations/ directory itself the generation root (its manifest.json is invisible to the sibling scan). No length/separator/absolute/segment validation exists anywhere in the package.",
+      "pre_existing": true
+    }
+  ],
+  "lock_path_equivalence_probe": {
+    "attacked": true,
+    "finding": "ALWAYS EQUAL - the highest-value attack failed. 17 generation-id texts x 2 runs (derived 64-hex, 'g1', 'g1/', 'g1//', './g1', 'g1/.', 'a/b', 'sub/../g1', '..', '../escape-target', '../../escape-target2', '.hidden', 'with space', unicode, 200 chars, '' , '.'): the lock path derived in index_inputs, the path actually passed to WriterLock (recorded by a WriterLock subclass), and open_or_create_generation().lock are textually AND realpath identical in every case; WRITER_LOCK_PATH_MISMATCH fired 0 times. Structural reason: both sites compute index_root/'generations'/spec.generation_id from the SAME already-normalized Path object and GenerationSpec is a frozen dataclass, so a differing lock path is unreachable in production => the guard is defensive dead code, and a writer can never proceed holding the WRONG lock. The only reachability is a duck-typed spec object returning a different generation_id on the first vs later reads; that was constructed: the guard fired, the writer was refused with WRITER_LOCK_PATH_MISMATCH, and the lock it had taken was RELEASED (a fresh process then ACQUIRED it) - but state for the second id had already been created by open_or_create_generation, which is inherent to validating after opening.",
+    "mismatch_count": 0,
+    "guard_fired_count_in_production_forms": 0,
+    "probe": "x_lock_equiv.py"
+  },
+  "fd_leak_probe": {
+    "iterations": 50,
+    "finding": "NO FD LEAK. Four loops of 50: (L1) direct WriterLock refusal, (L2) product-path index_inputs refusal with an external holder process, (L3) exception raised inside the with-body, (L4) normal acquire/release. /dev/fd delta 0 in all four; lsof -p 45 -> 45; all 50 L2 outcomes were exactly CONCURRENT_WRITER. WriterLock.__enter__ closes the fd before raising and __exit__ closes it in a finally.",
+    "probe": "x_fd_leak.py"
+  },
+  "path_normalization_probe": {
+    "finding": "CONSISTENT. 7 index_root forms (pathlib.Path, str, str with trailing separator, str with './..' segments, symlinked root, relative root, '.' root) all INDEXED with exactly one generation directory, the lock file present, the lock realpath equal to the derived path, and the lock taken equal to the generation's own lock. The new index_root = Path(index_root) is what makes the pure path join safe for a str input; no behaviour change for Path, trailing separators or dot segments because Path normalizes both sides identically.",
+    "probe": "x_path_norm.py"
+  },
+  "honest_non_findings": [
+    "A sibling-refused writer leaves generations/<rejected-id>/writer.lock plus its empty parent directory; this is the lock mechanism's own artifact (the documented baseline) and is strictly better than pre-repair, which left staging/ and thumbs/. Not a defect.",
+    "The fail-closed reconcile paths (ahead mirror, short vector file, non-row-aligned or disagreeing committed counts) leave the excess tail in place and mutate nothing: correct 'fail closed before any mutation' ordering, not a missing repair.",
+    "WriterLock is not reentrant; nested acquisition in the same process is refused and the outer lock is unaffected. Fail-closed flock semantics, not a defect.",
+    "No deadlock or lock inversion exists: each writer takes exactly one non-blocking advisory lock and never waits (race completed in 0.014 s).",
+    "index_inputs is the only product writer entry point (only call of open_or_create_generation outside tests/worktrees is indexer.py:379; search.py imports it but never calls it), so DEF-4 has no second unrepaired writer surface.",
+    "An invocation that fails at discover_inputs (INPUT_NOT_FOUND) has already truncated an uncommitted tail / refreshed a stale mirror; that is the documented repair of UNCOMMITTED bytes and the committed prefix is untouched.",
+    "Control A on pre-repair 0c76c8fc reproduces DEF-4 exactly (refused writer adds manifest.json, index.sqlite, vectors.f32, thumbs, staging, 4 tables and 1 generation_state row) while the repaired tree adds nothing: the probes demonstrably detect the defect when present, so the target-1/2 HOLDS results are meaningful, not vacuous."
+  ],
+  "tracked_tree_unmodified": false,
+  "tracked_tree_unmodified_by_this_lane": true,
+  "tracked_tree_note": "FINAL OBSERVATION (lane end). `git status --porcelain -uno` is NOT clean, and this lane did not cause any of it. At lane START only one tracked path was modified: ' M .../goals/root-l/survey/contract_decisions.json' (mtime 19:06:26). During the lane a sibling lane (root-l/lanes/falsify-wave1, dir mtime 19:16) changed: ' D tests/gate2/conftest.py', ' M tests/gate2/integration/test_rootc_observe.py' (mtime 19:14:42), ' M .../goals/root-l/state.json', and ADDED '.../survey/adjudications.json', '.../survey/salvage_provenance.json', 'schemas/gate2/decision.json', 'src/gate2/decision.py', 'tests/gate2/unit/test_decision.py'. That lane then ran `git add` (61 files staged, 14681 insertions), which also staged this lane's 25 output files as 'A ' entries. This lane ran NO git write command (only read-only `git log/show/status/diff/rev-parse`) and wrote nothing inside the repository except its own lane directory (.../root-l/lanes/falsify-def4/) and nothing outside it except /tmp/falsify-def4. Evidence of non-attribution: `git status --porcelain -uno | grep -c persistent_local_index` = 0, and none of the changed paths is under experiments/, docs/ or the repaired product surface. So the strict condition 'tracked tree unmodified' is FALSE for the workspace as a whole (concurrent sibling lanes) but TRUE for this lane's own footprint. The staged index mutation was NOT performed by this lane and was left untouched (no unstage, no commit).",
+  "confidence": "HIGH",
+  "blockers": [
+    "Concurrent sibling lane (root-l/lanes/falsify-wave1) mutated tracked files and the git INDEX while this lane ran (it staged 61 files, including this lane's 25 output files). A strict 'tracked tree unmodified' condition therefore cannot be asserted for the shared workspace by this lane; it is not attributable to this lane (0 changes under experiments/ or the repaired surface; this lane issued no git write command and did not unstage or commit anything).",
+    "The instructed BASE SHA 93a2379 contains the repair (it is the repair's CHILD: 93a2379 -> e90e8659 -> 0c76c8fc), so a naive base-vs-repair comparison is empty. All pre/post controls used the true pre-repair tree e90e8659^ = 0c76c8fc; any parent-side re-verification must use that SHA."
+  ],
+  "evidence": {
+    "lane_artifacts": [
+      "notes.md",
+      "report.json",
+      "run_all.sh",
+      "run_all.log",
+      "evidence/evidence_key_outputs.json",
+      "evidence/out_p2_side_effects_run1.json",
+      "evidence/out_p2_side_effects_run2.json",
+      "evidence/out_p3_lock_ordering_run1.json",
+      "evidence/out_p3_lock_ordering_run2.json"
+    ],
+    "probes": [
+      "_acquire_once.py",
+      "_common.py",
+      "_orphan_child.py",
+      "p1_lock_refused.py",
+      "p1b_race.py",
+      "p1c_second_writer_window.py",
+      "p2_side_effects.py",
+      "p3_lock_ordering.py",
+      "p4_retry_reopen.py",
+      "p5_vector_tail.py",
+      "p6_manifest.py",
+      "p7_committed_preservation.py",
+      "x_base_compare.py",
+      "x_fd_leak.py",
+      "x_lock_equiv.py",
+      "x_path_norm.py",
+      "x_sibling_orphan.py"
+    ],
+    "reproduce": "cd /tmp/falsify-def4 (or the lane dir) && .venv/bin/python x_base_compare.py  # materializes /tmp/falsify-def4/base-pkg from git show 0c76c8fc; then ./run_all.sh",
+    "runs": "every probe executed twice; run_all.log records rc=0 for all 13 probes x 2 runs plus the base control x 2"
+  }
+}

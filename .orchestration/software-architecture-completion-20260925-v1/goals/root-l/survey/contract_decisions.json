@@ -36,7 +36,8 @@
   "DECISION_L_2_RECOVERY": {
     "id": "D-L-2",
     "defect": "contracts.RecoveryAssessment lacks observed_fault_point, injection_confirmed, harness_failed and reason, yet the Task-6 plan text and the owner prompt both require distinguishing a confirmed injection from an unconfirmed one, an observed fault from a constructed state, and a harness failure from a substrate failure. Without these fields neither the reducer nor the verifier can apply the level-2 vs level-3 split.",
-    "decision": "WIDEN contracts.RecoveryAssessment ADDITIVELY with observed_fault_point (Optional[str]), injection_confirmed (bool, default False), harness_failed (bool, default False), reason (Optional[str], default None). Also add recovery_state to the closed vocabulary below.",
+    "decision": "WIDEN contracts.RecoveryAssessment ADDITIVELY with observed_fault_point (Optional[str]), injection_confirmed (bool, default False), harness_failed (bool, default False), reason (Optional[str], default None).",
+    "RESOLVED_2026_09_25": "This decision originally also said 'add recovery_state to the closed vocabulary below'. That instruction was DANGLING: no such vocabulary was ever defined anywhere in the record. The lane-w1a writer correctly refused to invent one. RESOLUTION: recovery_state is NOT NEEDED and must NOT be added. The four widened fields plus the existing `availability` field already express every distinction this decision requires (confirmed vs unconfirmed injection; wrong fault point; harness failure; constructed state vs observed fault; reasoned NOT_OBSERVED). Adding a further enum would widen the frozen contract without adding expressiveness, so the dangling instruction is WITHDRAWN.",
     "precedence_resolution": "UNCONFIRMED injection (injection_confirmed False and harness_failed False) -> level 3 INSUFFICIENT_EVIDENCE with the reason recorded. WRONG fault point (injection_confirmed True but observed_fault_point != FaultSpec.injection_point) -> level 2 INVALID_PROTOCOL. HARNESS FAILURE (harness_failed True) -> level 2 INVALID_PROTOCOL. This is the only split that keeps 'a harness failure is protocol invalidity, not evidence of substrate failure' (design section 8) while keeping 'we could not observe it' out of the invalid bucket."
   },
 
@@ -152,6 +153,14 @@
     ],
     "consequence": "scripts/verify-workspace.sh on the Root-L branch is expected to report unauthorized-count = 5 (the five new modules) in addition to the by-design 'local branch is not main' failure. This is reported verbatim as APPLICABILITY_EVIDENCE, never claimed as a pass.",
     "route": "PRODUCED_CONTRACT_DELTA -> ROOT_N_AND_O: register this program's execution branches as manifest root_slots, or extend the verifier's authorized-path derivation to implement the src/gate2/** subtree grant the manifest domain already declares."
+  },
+
+  "ACCEPTED_CONTRACT_LOOSENESSES": {
+    "note": "Raised by lane-w1a as honest uncertainties. Each is ACCEPTED as-is with the reasoning below; none is a correctness hole for Tasks 6-11.",
+    "L-1_addresses_metric_id_not_bound_to_preregistered_metric": "candidate_mechanisms[*].addresses_metric_id is validated as a non-empty string only, not as membership in the preregistered metrics set. ACCEPTED: the reducer independently requires a real metric's preregistered boundary direction before it may name a mechanism, so an unbound id cannot manufacture eligibility; a tighter binding would couple the preregistration validator to the metric list for no fail-closed gain.",
+    "L-2_schema_uses_inline_type_not_defs_ref": "The new fields use {type:string,minLength:1} rather than a $defs/id $ref, deliberately, so the hand-written validator's structure stays EQUAL to the schema document per D-L-9. ACCEPTED.",
+    "L-3_required_observations_complete_vacuously_true_with_zero_required_metrics": "ACCEPTED as a documented judgment: it keeps the clean-negative baseline reachable for a protocol that declares no required metric. The vacuity is bounded because the preregistration schema requires a non-empty metrics list and the reducer still enforces the >=3 independent fresh-attempt floor before any outcome, so a vacuous protocol cannot reach DEFICIT_REPRODUCED or eligibility.",
+    "L-4_no_per_metric_required_flag_on_the_projection": "AccountingSummary.metric_summaries carries MetricSummary values without a per-metric `required` flag, so a Task-7/Task-9 consumer must read preregistration.payload['metrics'][*]['required'] to recompute completeness independently. ACCEPTED and INTENDED: the verifier must derive completeness from the frozen preregistration, never from a producer-supplied convenience flag."
   },
 
   "CANONICAL_BUNDLE_ORDER": [

@@ -1,0 +1,216 @@
+{
+ "probe_file": "p1_not_observed.py",
+ "results": [
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: NOT_OBSERVED requires a null value and a nonempty reason",
+   "probe": "1a NOT_OBSERVED reason=None",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: NOT_OBSERVED requires a null value and a nonempty reason",
+   "probe": "1b NOT_OBSERVED reason=''",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (nonempty = stripped nonempty)",
+   "observed": "RETURNED MetricObservation(metric_id='query_latency', unit='ms', value=None, derivation='monotonic-clock', source_digest='2222222222222222222222222222222222222222222222222222222222222222', run_id='run-1', attempt_id='attempt-1', evidence_class=None, availability=<Availability.NOT_OBSERVED: 'NOT_OBSERVED'>, reason='   ', is_assertion=False, subject_id=None, predicate=None, value_type=None, producer=None, producer_ref=None, input_refs=(), input_coverage=None, uncertainty=None, assertion_status=None, review_refs=(), retention_refs=())",
+   "probe": "1c NOT_OBSERVED reason='   ' (whitespace-only)",
+   "verdict": "DEFECT_unexpected_accept"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RETURNED MetricObservation(metric_id='query_latency', unit='ms', value=None, derivation='monotonic-clock', source_digest='2222222222222222222222222222222222222222222222222222222222222222', run_id='run-1', attempt_id='attempt-1', evidence_class=None, availability=<Availability.NOT_OBSERVED: 'NOT_OBSERVED'>, reason='\\t\\n ', is_assertion=False, subject_id=None, predicate=None, value_type=None, producer=None, producer_ref=None, input_refs=(), input_coverage=None, uncertainty=None, assertion_status=None, review_refs=(), retention_refs=())",
+   "probe": "1d NOT_OBSERVED reason='\\t\\n '",
+   "verdict": "DEFECT_unexpected_accept"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: NOT_OBSERVED requires a null value and a nonempty reason",
+   "probe": "1e NOT_OBSERVED value=0.0 (zero)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: NOT_OBSERVED requires a null value and a nonempty reason",
+   "probe": "1f NOT_OBSERVED value=0 (int zero)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: NOT_OBSERVED requires a null value and a nonempty reason",
+   "probe": "1g NOT_OBSERVED value=False",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "constructed",
+   "observed": "RETURNED MetricObservation(metric_id='query_latency', unit='ms', value=0.0, derivation='monotonic-clock', source_digest='2222222222222222222222222222222222222222222222222222222222222222', run_id='run-1', attempt_id='attempt-1', evidence_class=None, availability=<Availability.OBSERVED: 'OBSERVED'>, reason=None, is_assertion=False, subject_id=None, predicate=None, value_type=None, producer=None, producer_ref=None, input_refs=(), input_coverage=None, uncertainty=None, assertion_status=None, review_refs=(), retention_refs=())",
+   "probe": "1h OBSERVED value=0.0 (legitimate true zero)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: observed metrics require a value and cannot carry an unavailable reason",
+   "probe": "1i OBSERVED value=None",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: observed metrics require a value and cannot carry an unavailable reason",
+   "probe": "1j OBSERVED with reason set",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: unobserved measurement rows cannot be assertions",
+   "probe": "1k NOT_OBSERVED is_assertion=True",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: unobserved measurement rows cannot be assertions",
+   "probe": "1l NOT_OBSERVED evidence_class=MEASURED",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: evidence class is required exactly for assertion rows",
+   "probe": "1m is_assertion=True evidence_class=None",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: evidence class is required exactly for assertion rows",
+   "probe": "1n is_assertion=False evidence_class=MEASURED (non-assertion w/ class)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "TypeError/ValueError (schema: number)",
+   "observed": "RETURNED MetricObservation(metric_id='query_latency', unit='ms', value='not-a-number', derivation='monotonic-clock', source_digest='2222222222222222222222222222222222222222222222222222222222222222', run_id='run-1', attempt_id='attempt-1', evidence_class=None, availability=<Availability.OBSERVED: 'OBSERVED'>, reason=None, is_assertion=False, subject_id=None, predicate=None, value_type=None, producer=None, producer_ref=None, input_refs=(), input_coverage=None, uncertainty=None, assertion_status=None, review_refs=(), retention_refs=())",
+   "probe": "1o OBSERVED value='not-a-number' (string)",
+   "verdict": "DEFECT_unexpected_accept"
+  },
+  {
+   "detail": "",
+   "expect": "TypeError (schema: number)",
+   "observed": "RETURNED MetricObservation(metric_id='query_latency', unit='ms', value=True, derivation='monotonic-clock', source_digest='2222222222222222222222222222222222222222222222222222222222222222', run_id='run-1', attempt_id='attempt-1', evidence_class=None, availability=<Availability.OBSERVED: 'OBSERVED'>, reason=None, is_assertion=False, subject_id=None, predicate=None, value_type=None, producer=None, producer_ref=None, input_refs=(), input_coverage=None, uncertainty=None, assertion_status=None, review_refs=(), retention_refs=())",
+   "probe": "1p OBSERVED value=True (bool)",
+   "verdict": "DEFECT_unexpected_accept"
+  },
+  {
+   "detail": "",
+   "expect": "TypeError",
+   "observed": "RETURNED MetricObservation(metric_id='query_latency', unit='ms', value=[1.0, 2.0], derivation='monotonic-clock', source_digest='2222222222222222222222222222222222222222222222222222222222222222', run_id='run-1', attempt_id='attempt-1', evidence_class=None, availability=<Availability.OBSERVED: 'OBSERVED'>, reason=None, is_assertion=False, subject_id=None, predicate=None, value_type=None, producer=None, producer_ref=None, input_refs=(), input_coverage=None, uncertainty=None, assertion_status=None, review_refs=(), retention_refs=())",
+   "probe": "1q OBSERVED value=[1.0,2.0] (list)",
+   "verdict": "DEFECT_unexpected_accept"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: 'NOT_OBSERVED' is not a valid EvidenceClass",
+   "probe": "1r EvidenceClass('NOT_OBSERVED')",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: 'NOT_OBSERVED' is not a valid Disposition",
+   "probe": "1s Disposition('NOT_OBSERVED')",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: 'NOT_STARTED' is not a valid AttemptTerminalState",
+   "probe": "1t AttemptTerminalState('NOT_STARTED')",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: 'NOT_OBSERVED' is not a valid AttemptTerminalState",
+   "probe": "1u AttemptTerminalState('NOT_OBSERVED')",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "no NOT_OBSERVED",
+   "observed": "RETURNED ['AUDIO_OBSERVED', 'EDITORIAL_INFERENCE', 'MATCHED', 'MEASURED', 'VISUALLY_OBSERVED']",
+   "probe": "1v all EvidenceClass members",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "no NOT_OBSERVED",
+   "observed": "RETURNED ['CLASSIFICATION_AMBIGUOUS', 'DEFICIT_REPRODUCED', 'ELIGIBLE_FOR_LATER_EVALUATION', 'INSUFFICIENT_EVIDENCE', 'INVALID_PROTOCOL', 'NO_DEFICIT_OBSERVED', 'NO_MECHANISM_MAPPED', 'PRECONDITION_UNMET']",
+   "probe": "1w all Disposition members",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (strips)",
+   "observed": "RAISED ValueError: NOT_OBSERVED root observations require a reason and no value",
+   "probe": "1x contracts.RootCObservation reason='   '",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (strips)",
+   "observed": "RAISED ValueError: reason must be a nonempty string or null",
+   "probe": "1y contracts.RecoveryAssessment reason='   '",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "MeasurementError",
+   "observed": "RAISED MeasurementError: 'NOT_OBSERVED' is not a valid EvidenceClass",
+   "probe": "1z parse_measurement_record evidence_class='NOT_OBSERVED'",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "n=2, stats None, not_observed counted separately",
+   "observed": "{'n': 3, 'min': 5.0, 'max': 7.0, 'mean': 6.0, 'observed_count': 2, 'not_observed_count': 1, 'values_present': ['5.0', '7.0', 'None'], 'required_observations_complete': False, 'projection_required_complete': False}",
+   "probe": "2a reconcile: 1 OBSERVED + 1 NOT_OBSERVED mixed summary",
+   "verdict": "HOLDS_review"
+  },
+  {
+   "detail": "",
+   "expect": "required_observations_complete False, mean None",
+   "observed": "{'required_observations_complete': False, 'summary': (3, None), 'rows_all_none_values': True}",
+   "probe": "3a reconcile: required metric entirely NOT_OBSERVED",
+   "verdict": "HOLDS_review"
+  },
+  {
+   "detail": "",
+   "expect": "MeasurementError (a reason must be a real reason)",
+   "observed": "RETURNED {'accepted': True, 'omitted_row_reason': \"'   '\"}",
+   "probe": "2b reconcile accepts whitespace-only NOT_OBSERVED reason for OMITTED attempt",
+   "verdict": "DEFECT_whitespace_reason_authorizes_omission"
+  },
+  {
+   "detail": "",
+   "expect": "vacuously complete is documented/accepted (contract decision L-3)",
+   "observed": "{'required_observations_complete': True, 'denominator_attempt_ids': (), 'protocol_valid': True}",
+   "probe": "3b required metric with empty denominator selector",
+   "verdict": "HOLDS_documented_vacuity"
+  }
+ ]
+}
+# p1_not_observed.py: 30 probes, 0 suspicious

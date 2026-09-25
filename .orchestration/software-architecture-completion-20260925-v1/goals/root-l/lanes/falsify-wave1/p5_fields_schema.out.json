@@ -1,0 +1,1001 @@
+{
+ "probe_file": "p5_fields_schema.py",
+ "results": [
+  {
+   "case": "CM-01 valid single mechanism",
+   "diverges": false,
+   "expectation": "accept",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    true,
+    ""
+   ],
+   "full_seal_path": [
+    true,
+    ""
+   ],
+   "schema": [
+    true,
+    ""
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "CM-02 empty list (documented legal)",
+   "diverges": false,
+   "expectation": "accept",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    true,
+    ""
+   ],
+   "full_seal_path": [
+    true,
+    ""
+   ],
+   "schema": [
+    true,
+    ""
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "CM-03 non-list: object",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: candidate_mechanisms must be a list of closed mechanism records"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: candidate_mechanisms must be a list of closed mechanism records"
+   ],
+   "schema": [
+    false,
+    "properties.candidate_mechanisms:type ['array']"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "CM-04 non-list: string",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: candidate_mechanisms must be a list of closed mechanism records"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: candidate_mechanisms must be a list of closed mechanism records"
+   ],
+   "schema": [
+    false,
+    "properties.candidate_mechanisms:type ['array']"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "CM-05 non-list: null",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: candidate_mechanisms must be a list of closed mechanism records"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: candidate_mechanisms must be a list of closed mechanism records"
+   ],
+   "schema": [
+    false,
+    "properties.candidate_mechanisms:type ['array']"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "CM-06 field missing (description)",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: each candidate mechanism must have exactly the frozen mechanism fields"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: each candidate mechanism must have exactly the frozen mechanism fields"
+   ],
+   "schema": [
+    false,
+    "properties.candidate_mechanisms:items[0]:required description"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "CM-07 unknown extra key",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: each candidate mechanism must have exactly the frozen mechanism fields"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: each candidate mechanism must have exactly the frozen mechanism fields"
+   ],
+   "schema": [
+    false,
+    "properties.candidate_mechanisms:items[0]:additionalProperties unknown"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "CM-08 empty-string mechanism_id",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: candidate mechanism mechanism_id must be a nonempty string"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: candidate mechanism mechanism_id must be a nonempty string"
+   ],
+   "schema": [
+    false,
+    "properties.candidate_mechanisms:items[0]:properties.mechanism_id:minLength"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "CM-09 whitespace-only mechanism_id",
+   "diverges": true,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": false,
+   "frozen_validator": [
+    false,
+    "ValueError: candidate mechanism mechanism_id must be a nonempty string"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: candidate mechanism mechanism_id must be a nonempty string"
+   ],
+   "schema": [
+    true,
+    ""
+   ],
+   "validator_stricter_than_schema": true,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "CM-10 whitespace-only description",
+   "diverges": true,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": false,
+   "frozen_validator": [
+    false,
+    "ValueError: candidate mechanism description must be a nonempty string"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: candidate mechanism description must be a nonempty string"
+   ],
+   "schema": [
+    true,
+    ""
+   ],
+   "validator_stricter_than_schema": true,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "CM-11 duplicate mechanism_id",
+   "diverges": true,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": false,
+   "frozen_validator": [
+    false,
+    "ValueError: candidate mechanism IDs must be unique"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: candidate mechanism IDs must be unique"
+   ],
+   "schema": [
+    true,
+    ""
+   ],
+   "validator_stricter_than_schema": true,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "CM-12 non-string mechanism_id (int)",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: candidate mechanism mechanism_id must be a nonempty string"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: candidate mechanism mechanism_id must be a nonempty string"
+   ],
+   "schema": [
+    false,
+    "properties.candidate_mechanisms:items[0]:properties.mechanism_id:type ['string']"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "CM-13 item is null",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: each candidate mechanism must have exactly the frozen mechanism fields"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: each candidate mechanism must have exactly the frozen mechanism fields"
+   ],
+   "schema": [
+    false,
+    "properties.candidate_mechanisms:items[0]:type ['object']"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "CM-14 addresses_metric_id not preregistered (documented looseness L-1)",
+   "diverges": false,
+   "expectation": "accept",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    true,
+    ""
+   ],
+   "full_seal_path": [
+    true,
+    ""
+   ],
+   "schema": [
+    true,
+    ""
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "CM-15 two distinct mechanisms",
+   "diverges": false,
+   "expectation": "accept",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    true,
+    ""
+   ],
+   "full_seal_path": [
+    true,
+    ""
+   ],
+   "schema": [
+    true,
+    ""
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "CM-16 duplicate identical mechanism records",
+   "diverges": true,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": false,
+   "frozen_validator": [
+    false,
+    "ValueError: candidate mechanism IDs must be unique"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: candidate mechanism IDs must be unique"
+   ],
+   "schema": [
+    true,
+    ""
+   ],
+   "validator_stricter_than_schema": true,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "BP-01 valid permitted=True",
+   "diverges": false,
+   "expectation": "accept",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    true,
+    ""
+   ],
+   "full_seal_path": [
+    true,
+    ""
+   ],
+   "schema": [
+    true,
+    ""
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "BP-02 valid permitted=False",
+   "diverges": false,
+   "expectation": "accept",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    true,
+    ""
+   ],
+   "full_seal_path": [
+    true,
+    ""
+   ],
+   "schema": [
+    true,
+    ""
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "BP-03 missing reason",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: blocked_pre_attempt_state must declare exactly permitted and reason"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: blocked_pre_attempt_state must declare exactly permitted and reason"
+   ],
+   "schema": [
+    false,
+    "properties.blocked_pre_attempt_state:required reason"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "BP-04 missing permitted",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: blocked_pre_attempt_state must declare exactly permitted and reason"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: blocked_pre_attempt_state must declare exactly permitted and reason"
+   ],
+   "schema": [
+    false,
+    "properties.blocked_pre_attempt_state:required permitted"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "BP-05 unknown extra key",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: blocked_pre_attempt_state must declare exactly permitted and reason"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: blocked_pre_attempt_state must declare exactly permitted and reason"
+   ],
+   "schema": [
+    false,
+    "properties.blocked_pre_attempt_state:additionalProperties extra"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "BP-06 non-bool permitted: 'true'",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: blocked_pre_attempt_state permitted must be boolean"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: blocked_pre_attempt_state permitted must be boolean"
+   ],
+   "schema": [
+    false,
+    "properties.blocked_pre_attempt_state:properties.permitted:type ['boolean']"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "BP-07 non-bool permitted: 1",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: blocked_pre_attempt_state permitted must be boolean"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: blocked_pre_attempt_state permitted must be boolean"
+   ],
+   "schema": [
+    false,
+    "properties.blocked_pre_attempt_state:properties.permitted:type ['boolean']"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "BP-08 non-bool permitted: null",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: blocked_pre_attempt_state permitted must be boolean"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: blocked_pre_attempt_state permitted must be boolean"
+   ],
+   "schema": [
+    false,
+    "properties.blocked_pre_attempt_state:properties.permitted:type ['boolean']"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "BP-09 empty reason",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: blocked_pre_attempt_state reason must be a nonempty string"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: blocked_pre_attempt_state reason must be a nonempty string"
+   ],
+   "schema": [
+    false,
+    "properties.blocked_pre_attempt_state:properties.reason:minLength"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "BP-10 whitespace-only reason",
+   "diverges": true,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": false,
+   "frozen_validator": [
+    false,
+    "ValueError: blocked_pre_attempt_state reason must be a nonempty string"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: blocked_pre_attempt_state reason must be a nonempty string"
+   ],
+   "schema": [
+    true,
+    ""
+   ],
+   "validator_stricter_than_schema": true,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "BP-11 non-string reason (int)",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: blocked_pre_attempt_state reason must be a nonempty string"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: blocked_pre_attempt_state reason must be a nonempty string"
+   ],
+   "schema": [
+    false,
+    "properties.blocked_pre_attempt_state:properties.reason:type ['string']"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "BP-12 not an object: list",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: blocked_pre_attempt_state must declare exactly permitted and reason"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: blocked_pre_attempt_state must declare exactly permitted and reason"
+   ],
+   "schema": [
+    false,
+    "properties.blocked_pre_attempt_state:type ['object']"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "XX-01 schema_version const '1.0' vs '9.9'",
+   "diverges": true,
+   "expectation": "reject",
+   "expectation_met_by_full_path": false,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    true,
+    ""
+   ],
+   "full_seal_path": [
+    true,
+    ""
+   ],
+   "schema": [
+    false,
+    "properties.schema_version:const '1.0'"
+   ],
+   "seal_verify": {
+    "digest": "a6c9c5aff1d0116504465bf9a85e4ada8933ae11196029fe4c151a5321367d51",
+    "reasons": [],
+    "validity": "VALID"
+   },
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": true
+  },
+  {
+   "case": "XX-02 preregistration_id pattern (uppercase/space)",
+   "diverges": true,
+   "expectation": "reject",
+   "expectation_met_by_full_path": false,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    true,
+    ""
+   ],
+   "full_seal_path": [
+    true,
+    ""
+   ],
+   "schema": [
+    false,
+    "properties.preregistration_id:pattern ^[a-z0-9][a-z0-9_-]{0,127}$"
+   ],
+   "seal_verify": {
+    "digest": "f2a3ec41080abddd9e1b46d640d031562a8867a10dfb022ab41295fbbcf70d99",
+    "reasons": [],
+    "validity": "VALID"
+   },
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": true
+  },
+  {
+   "case": "XX-03 metric_id pattern (uppercase, both id sites)",
+   "diverges": true,
+   "expectation": "reject",
+   "expectation_met_by_full_path": false,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    true,
+    ""
+   ],
+   "full_seal_path": [
+    true,
+    ""
+   ],
+   "schema": [
+    false,
+    "properties.metrics:items[0]:properties.metric_id:pattern ^[a-z0-9][a-z0-9_-]{0,127}$"
+   ],
+   "seal_verify": {
+    "digest": "0004839b316d93fc7fe0ee87763de973ba99e13495a72edf1d781a917f3ce309",
+    "reasons": [],
+    "validity": "VALID"
+   },
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": true
+  },
+  {
+   "case": "XX-04 dimension_bounds key pattern ('9rows')",
+   "diverges": true,
+   "expectation": "reject",
+   "expectation_met_by_full_path": false,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    true,
+    ""
+   ],
+   "full_seal_path": [
+    true,
+    ""
+   ],
+   "schema": [
+    false,
+    "properties.dimension_bounds:additionalProperties 9rows"
+   ],
+   "seal_verify": {
+    "digest": "a6cead8a3f969bc79cc67afcd9236c8965f1b27ad3ca01a72682f8d57feb8409",
+    "reasons": [],
+    "validity": "VALID"
+   },
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": true
+  },
+  {
+   "case": "XX-05 resource_bounds key pattern ('max seconds')",
+   "diverges": true,
+   "expectation": "reject",
+   "expectation_met_by_full_path": false,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    true,
+    ""
+   ],
+   "full_seal_path": [
+    true,
+    ""
+   ],
+   "schema": [
+    false,
+    "properties.resource_bounds:additionalProperties max seconds"
+   ],
+   "seal_verify": {
+    "digest": "02e76f8a56fcf5db7309de1425462921a067e08bbfb8cfa0ef2d559d1b5c5d16",
+    "reasons": [],
+    "validity": "VALID"
+   },
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": true
+  },
+  {
+   "case": "XX-06 fixture_digests key pattern (empty key)",
+   "diverges": true,
+   "expectation": "reject",
+   "expectation_met_by_full_path": false,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    true,
+    ""
+   ],
+   "full_seal_path": [
+    true,
+    ""
+   ],
+   "schema": [
+    false,
+    "properties.fixture_digests:additionalProperties "
+   ],
+   "seal_verify": {
+    "digest": "9fcaad2b38d56617dab34762bb6df537a4eaaba2df7c5c643359d8ea22321553",
+    "reasons": [],
+    "validity": "VALID"
+   },
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": true
+  },
+  {
+   "case": "XX-07 identifier value non-string (seed ok, attempt id int)",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: expected_attempt_ids must contain unique nonempty identities"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: expected_attempt_ids must contain unique nonempty identities"
+   ],
+   "schema": [
+    false,
+    "properties.expected_attempt_ids:items[1]:type ['string']"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "XX-08 threshold.metric_id not preregistered",
+   "diverges": true,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": false,
+   "frozen_validator": [
+    true,
+    ""
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: threshold must bind one preregistered metric, operator, and value"
+   ],
+   "schema": [
+    true,
+    ""
+   ],
+   "validator_stricter_than_schema": true,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "XX-09 dimension bounds maximum < minimum",
+   "diverges": true,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": false,
+   "frozen_validator": [
+    true,
+    ""
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: dimension bounds must be closed nonnegative minimum/maximum pairs"
+   ],
+   "schema": [
+    true,
+    ""
+   ],
+   "validator_stricter_than_schema": true,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "XX-10 fresh_process_requirements missing an expected attempt",
+   "diverges": true,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": false,
+   "frozen_validator": [
+    false,
+    "ValueError: fresh_process_requirements must specify every expected attempt"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: fresh_process_requirements must specify every expected attempt"
+   ],
+   "schema": [
+    true,
+    ""
+   ],
+   "validator_stricter_than_schema": true,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "XX-11 metrics array with duplicate identical objects",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: metric IDs must be unique"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: metric IDs must be unique"
+   ],
+   "schema": [
+    false,
+    "properties.metrics:uniqueItems"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "XX-12 execution_digest pattern (truncated)",
+   "diverges": false,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    false,
+    "ValueError: digest must be lowercase SHA-256 hex"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: digest must be lowercase SHA-256 hex"
+   ],
+   "schema": [
+    false,
+    "properties.execution_digest:pattern ^[0-9a-f]{64}$"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "XX-13 execution_commit pattern (not 40 hex)",
+   "diverges": true,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    true,
+    ""
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: execution_commit must be a lowercase full Git SHA"
+   ],
+   "schema": [
+    false,
+    "properties.execution_commit:pattern ^[0-9a-f]{40}$"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "XX-14 artifact_policy_refs missing a governed type",
+   "diverges": true,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    true,
+    ""
+   ],
+   "full_seal_path": [
+    false,
+    "PreconditionUnmetError: PRECONDITION_UNMET: effective ALLOW missing for a governed artifact"
+   ],
+   "schema": [
+    false,
+    "properties.artifact_policy_refs:required workload"
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "XX-15 identity map NOT_OBSERVED object (documented legal)",
+   "diverges": false,
+   "expectation": "accept",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": true,
+   "frozen_validator": [
+    true,
+    ""
+   ],
+   "full_seal_path": [
+    true,
+    ""
+   ],
+   "schema": [
+    true,
+    ""
+   ],
+   "validator_stricter_than_schema": false,
+   "validator_weaker_than_schema": false
+  },
+  {
+   "case": "XX-16 identity map NOT_OBSERVED with blank reason",
+   "diverges": true,
+   "expectation": "reject",
+   "expectation_met_by_full_path": true,
+   "expectation_met_by_schema": false,
+   "frozen_validator": [
+    false,
+    "ValueError: NOT_OBSERVED identity requires exactly availability and reason"
+   ],
+   "full_seal_path": [
+    false,
+    "ValueError: NOT_OBSERVED identity requires exactly availability and reason"
+   ],
+   "schema": [
+    true,
+    ""
+   ],
+   "validator_stricter_than_schema": true,
+   "validator_weaker_than_schema": false
+  }
+ ],
+ "summary": {
+  "cases": 44,
+  "evaluator_caveat": "schema side uses jsonschema_min.py (hand-written subset), NOT the official jsonschema library",
+  "expectation_unmet_by_full_path": [
+   "XX-01 schema_version const '1.0' vs '9.9'",
+   "XX-02 preregistration_id pattern (uppercase/space)",
+   "XX-03 metric_id pattern (uppercase, both id sites)",
+   "XX-04 dimension_bounds key pattern ('9rows')",
+   "XX-05 resource_bounds key pattern ('max seconds')",
+   "XX-06 fixture_digests key pattern (empty key)"
+  ],
+  "expectation_unmet_by_schema": [
+   "CM-09 whitespace-only mechanism_id",
+   "CM-10 whitespace-only description",
+   "CM-11 duplicate mechanism_id",
+   "CM-16 duplicate identical mechanism records",
+   "BP-10 whitespace-only reason",
+   "XX-08 threshold.metric_id not preregistered",
+   "XX-09 dimension bounds maximum < minimum",
+   "XX-10 fresh_process_requirements missing an expected attempt",
+   "XX-16 identity map NOT_OBSERVED with blank reason"
+  ],
+  "validator_stricter_than_schema": [
+   "CM-09 whitespace-only mechanism_id",
+   "CM-10 whitespace-only description",
+   "CM-11 duplicate mechanism_id",
+   "CM-16 duplicate identical mechanism records",
+   "BP-10 whitespace-only reason",
+   "XX-08 threshold.metric_id not preregistered",
+   "XX-09 dimension bounds maximum < minimum",
+   "XX-10 fresh_process_requirements missing an expected attempt",
+   "XX-16 identity map NOT_OBSERVED with blank reason"
+  ],
+  "validator_weaker_than_schema": [
+   "XX-01 schema_version const '1.0' vs '9.9'",
+   "XX-02 preregistration_id pattern (uppercase/space)",
+   "XX-03 metric_id pattern (uppercase, both id sites)",
+   "XX-04 dimension_bounds key pattern ('9rows')",
+   "XX-05 resource_bounds key pattern ('max seconds')",
+   "XX-06 fixture_digests key pattern (empty key)"
+  ]
+ }
+}

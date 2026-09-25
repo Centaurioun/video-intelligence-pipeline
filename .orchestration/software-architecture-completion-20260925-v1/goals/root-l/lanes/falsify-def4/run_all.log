@@ -1,0 +1,27 @@
+p1_lock_refused run1 rc=0
+p1b_race run1 rc=0
+p1c_second_writer_window run1 rc=0
+p2_side_effects run1 rc=0
+p3_lock_ordering run1 rc=0
+p4_retry_reopen run1 rc=0
+p5_vector_tail run1 rc=0
+p6_manifest run1 rc=0
+p7_committed_preservation run1 rc=0
+x_fd_leak run1 rc=0
+x_lock_equiv run1 rc=0
+x_path_norm run1 rc=0
+x_base_compare run1 rc=0
+p1_lock_refused run2 rc=0
+p1b_race run2 rc=0
+p1c_second_writer_window run2 rc=0
+p2_side_effects run2 rc=0
+p3_lock_ordering run2 rc=0
+p4_retry_reopen run2 rc=0
+p5_vector_tail run2 rc=0
+p6_manifest run2 rc=0
+p7_committed_preservation run2 rc=0
+x_fd_leak run2 rc=0
+x_lock_equiv run2 rc=0
+x_path_norm run2 rc=0
+x_base_compare run2 rc=0
+DONE

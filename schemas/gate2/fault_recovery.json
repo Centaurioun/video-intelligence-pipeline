@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://video-intelligence-pipeline.local/schemas/gate2/fault_recovery.json",
+  "title": "Gate-2 test-only fault injection and recovery record (closed discriminated union)",
+  "$comment": "TEST-ONLY Gate-2 apparatus. Strict-closed draft 2020-12 union of five disjoint wire records selected by record_kind: the declared FaultSpec, the FaultEvent, the typed InjectionRecord (INJECTED / CONSTRUCTED_STATE / HARNESS_FAILED / NOT_OBSERVED), the widened RecoveryAssessment, and the three-register FaultCoverageRegister. Every object node is additionalProperties=false and declares required exactly over its properties. Registers, fault classes, injection kinds, injection points and availability are closed enums. injection_confirmed may only be true for an INJECTED record whose non-empty evidence proves the declared injection point executed; NOT_OBSERVED is an availability/status condition, never an evidence class, a zero, or a pass.",
+  "oneOf": [
+    {"$ref": "#/$defs/faultSpec"},
+    {"$ref": "#/$defs/faultEvent"},
+    {"$ref": "#/$defs/injectionRecord"},
+    {"$ref": "#/$defs/recoveryAssessment"},
+    {"$ref": "#/$defs/faultCoverageRegister"}
+  ],
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reason": {
+      "anyOf": [
+        {"type": "string", "minLength": 1},
+        {"type": "null"}
+      ]
+    },
+    "availability": {
+      "enum": ["OBSERVED", "NOT_OBSERVED"]
+    },
+    "injectionKind": {
+      "enum": ["INJECTED", "CONSTRUCTED_STATE", "HARNESS_FAILED", "NOT_OBSERVED"]
+    },
+    "faultClass": {
+      "enum": [
+        "CONCURRENT_WRITER_CONTENTION",
+        "MANIFEST_MIRROR_AHEAD_OF_SQLITE",
+        "MANIFEST_MIRROR_POST_COMMIT_FAILURE",
+        "MISALIGNED_COMMITTED_BYTES",
+        "PARTIAL_VECTOR_APPEND",
+        "PRE_IN_PROGRESS_INTERRUPTION",
+        "ROW_BYTE_DISAGREEMENT",
+        "SHORT_VECTOR_FILE",
+        "SQLITE_TRANSACTION_ABORT",
+        "POST_IN_PROGRESS_INTERRUPTION",
+        "SOURCE_READ_OR_EMBED_FAILURE",
+        "THUMBNAIL_PUBLICATION_FAILURE",
+        "HARD_KILL_STAGING_RESIDUE",
+        "POWER_LOSS_FSYNC_DURABILITY",
+        "PROCESS_TERMINATION_BETWEEN_FSYNC_AND_COMMIT"
+      ]
+    },
+    "injectionPoint": {
+      "enum": [
+        "harness.injection_not_proven",
+        "indexer._publish_thumbnails",
+        "indexer.append_source_segment",
+        "indexer.image_embedder",
+        "indexer.index_inputs.writer_lock",
+        "indexer.probe_stream",
+        "indexer.sample_one_pass",
+        "search.open_generation_for_query",
+        "storage._write_manifest_mirror_from_paths",
+        "storage.append_source_segment.sqlite_transaction",
+        "storage.append_source_segment.vector_payload",
+        "storage.reconcile_vector_tail"
+      ]
+    },
+    "predicateResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "result"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "result": {"type": "boolean"}
+      }
+    },
+    "faultSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_kind", "fault_id", "fault_class", "injection_point", "schedule", "restart_boundary", "repetitions"],
+      "properties": {
+        "record_kind": {"const": "FAULT_SPEC"},
+        "fault_id": {"$ref": "#/$defs/identifier"},
+        "fault_class": {"$ref": "#/$defs/faultClass"},
+        "injection_point": {"$ref": "#/$defs/injectionPoint"},
+        "schedule": {"$ref": "#/$defs/identifier"},
+        "restart_boundary": {
+          "anyOf": [
+            {"$ref": "#/$defs/identifier"},
+            {"type": "null"}
+          ]
+        },
+        "repetitions": {"type": "integer", "minimum": 1}
+      }
+    },
+    "faultEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_kind", "event_id", "fault_id", "run_id", "attempt_id", "injection_point", "confirmed"],
+      "properties": {
+        "record_kind": {"const": "FAULT_EVENT"},
+        "event_id": {"$ref": "#/$defs/identifier"},
+        "fault_id": {"$ref": "#/$defs/identifier"},
+        "run_id": {"$ref": "#/$defs/identifier"},
+        "attempt_id": {"$ref": "#/$defs/identifier"},
+        "injection_point": {"$ref": "#/$defs/injectionPoint"},
+        "confirmed": {"type": "boolean"}
+      }
+    },
+    "injectionRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_kind", "record_id", "event_id", "fault_id", "fault_class", "injection_point", "kind", "confirmed", "evidence", "reason"],
+      "properties": {
+        "record_kind": {"const": "INJECTION_RECORD"},
+        "record_id": {"$ref": "#/$defs/identifier"},
+        "event_id": {"$ref": "#/$defs/identifier"},
+        "fault_id": {"$ref": "#/$defs/identifier"},
+        "fault_class": {"$ref": "#/$defs/faultClass"},
+        "injection_point": {"$ref": "#/$defs/injectionPoint"},
+        "kind": {"$ref": "#/$defs/injectionKind"},
+        "confirmed": {"type": "boolean"},
+        "evidence": {"type": "string", "minLength": 1},
+        "reason": {"$ref": "#/$defs/reason"}
+      }
+    },
+    "recoveryAssessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_kind", "assessment_id", "run_id", "attempt_id", "predicate_results", "invariant_preserved", "availability", "observed_fault_point", "injection_confirmed", "harness_failed", "reason"],
+      "properties": {
+        "record_kind": {"const": "RECOVERY_ASSESSMENT"},
+        "assessment_id": {"$ref": "#/$defs/identifier"},
+        "run_id": {"$ref": "#/$defs/identifier"},
+        "attempt_id": {"$ref": "#/$defs/identifier"},
+        "predicate_results": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/predicateResult"}
+        },
+        "invariant_preserved": {"type": "boolean"},
+        "availability": {"$ref": "#/$defs/availability"},
+        "observed_fault_point": {
+          "anyOf": [
+            {"$ref": "#/$defs/injectionPoint"},
+            {"type": "null"}
+          ]
+        },
+        "injection_confirmed": {"type": "boolean"},
+        "harness_failed": {"type": "boolean"},
+        "reason": {"$ref": "#/$defs/reason"}
+      }
+    },
+    "harnessedEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fault_class", "register", "injection_points", "harnessed_by"],
+      "properties": {
+        "fault_class": {"$ref": "#/$defs/faultClass"},
+        "register": {"enum": ["HARNESSED"]},
+        "injection_points": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/injectionPoint"}
+        },
+        "harnessed_by": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/identifier"}
+        }
+      }
+    },
+    "notYetHarnessedEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fault_class", "register", "injection_points", "reason"],
+      "properties": {
+        "fault_class": {"$ref": "#/$defs/faultClass"},
+        "register": {"enum": ["NOT_YET_HARNESSED"]},
+        "injection_points": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/injectionPoint"}
+        },
+        "reason": {"type": "string", "minLength": 1}
+      }
+    },
+    "unreachableTodayEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fault_class", "register", "reason"],
+      "properties": {
+        "fault_class": {"$ref": "#/$defs/faultClass"},
+        "register": {"enum": ["UNREACHABLE_TODAY"]},
+        "reason": {"type": "string", "minLength": 1}
+      }
+    },
+    "faultCoverageRegister": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_kind", "schema_version", "scope", "harnessed", "not_yet_harnessed", "unreachable_today"],
+      "properties": {
+        "record_kind": {"const": "FAULT_COVERAGE_REGISTER"},
+        "schema_version": {"$ref": "#/$defs/identifier"},
+        "scope": {"const": "synthetic_local"},
+        "harnessed": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/harnessedEntry"}
+        },
+        "not_yet_harnessed": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/notYetHarnessedEntry"}
+        },
+        "unreachable_today": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/unreachableTodayEntry"}
+        }
+      }
+    }
+  }
+}
