@@ -414,6 +414,114 @@ def load_authority(commit):
     return manifest, record, amendments
 
 
+MEMBERSHIP = "EXACT_PATH_MEMBERSHIP_IN_FROZEN_GIT_TREE"
+
+
+def _digest(text):
+    import hashlib
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def baseline(record):
+    presence = record.get("historical_source_presence") or {}
+    fb = presence.get("frozen_baseline")
+    if not isinstance(fb, dict):
+        raise Deny("authority record lacks a frozen baseline")
+    if fb.get("membership_semantics") != MEMBERSHIP:
+        raise Deny("unsupported baseline membership semantics")
+    if fb.get("wildcard_future_grant") is not False:
+        raise Deny("baseline must not grant a wildcard future grant")
+    tree = fb.get("subtree_tree_sha")
+    if not isinstance(tree, str) or not tree:
+        raise Deny("baseline subtree identity is missing")
+    p = _run(["ls-tree", "-r", "--name-only", tree])
+    if p.returncode != 0:
+        raise Deny("frozen baseline subtree is not resolvable locally")
+    relative = p.stdout.splitlines()
+    if len(relative) != fb.get("path_count"):
+        raise Deny("frozen baseline path count mismatch")
+    canonical = fb.get("path_list_canonicalization") or {}
+    rel_form = canonical.get("tree_relative_form") or {}
+    repo_form = canonical.get("repo_relative_form") or {}
+    if rel_form.get("sha256") and _digest("".join(n + "\n" for n in relative)) != rel_form["sha256"]:
+        raise Deny("tree-relative listing digest mismatch")
+    if repo_form.get("sha256") and _digest("".join("src/" + n + "\n" for n in relative)) != repo_form["sha256"]:
+        raise Deny("repo-relative listing digest mismatch")
+    return {"src/" + n for n in relative}
+
+
+def _domain_matches(path, domain):
+    d = str(domain).split(" if justified")[0].strip()
+    if d.endswith("/**"):
+        d = d[:-3]
+    if d.endswith("/"):
+        d = d[:-1]
+    return bool(d) and (path == d or path.startswith(d + "/"))
+
+
+def _resolve_pointer(obj, pointer):
+    node = obj
+    for part in str(pointer).strip("/").split("/"):
+        if part == "":
+            continue
+        if part.isdigit():
+            if not isinstance(node, list) or int(part) >= len(node):
+                return None
+            node = node[int(part)]
+        else:
+            if not isinstance(node, dict) or part not in node:
+                return None
+            node = node[part]
+    return node
+
+
+def post_baseline_authorized_paths(record):
+    """Source-LOCAL historical paths only.
+
+    For each source independently: validate its exact cited blob, require the
+    pointer/value match, then admit a path only if that source observes it AND
+    that same source's cited domain contains it. A source that claims observed
+    paths without a valid citation fails closed.
+    """
+    presence = record.get("historical_source_presence") or {}
+    authorized = set()
+    for source in presence.get("post_baseline_authority_sources") or []:
+        observed = set(source.get("observed_src_paths_beyond_baseline") or [])
+        citation = source.get("recorded_write_domain_citation")
+        if not isinstance(citation, dict):
+            if observed:
+                raise Deny("a post-baseline source cites no domain citation")
+            continue
+        cited_sha = citation.get("blob_sha")
+        if not isinstance(cited_sha, str) or not cited_sha:
+            raise Deny("cited write-domain preimage has no blob identity")
+        if not blob_exists(cited_sha):
+            raise Deny("cited write-domain preimage is not resolvable: " + cited_sha)
+        cited = load_json(blob_text(cited_sha), "cited write-domain preimage")
+        node = _resolve_pointer(cited, citation.get("json_pointer", ""))
+        if node != citation.get("values_verbatim"):
+            raise Deny("cited pointer/value mismatch")
+        domains = list(citation.get("values_verbatim") or [])
+        for path in observed:
+            if any(_domain_matches(path, d) for d in domains):
+                authorized.add(path)
+    return authorized
+
+
+def enumerate_sources():
+    p = _run(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "src"])
+    if p.returncode != 0:
+        raise Deny("source enumeration failed")
+    return sorted(n for n in p.stdout.split("\0") if n)
+
+
+def tracked_sources():
+    p = _run(["ls-files", "-z", "--", "src"])
+    if p.returncode != 0:
+        raise Deny("tracked source enumeration failed")
+    return {n for n in p.stdout.split("\0") if n}
+
+
 def emit(key, value):
     sys.stdout.write("SOURCE-AUTH %s=%s\n" % (key, value))
 
@@ -422,10 +530,17 @@ def main():
     try:
         commit = resolve_admin()
         manifest, record, amendments = load_authority(commit)
+        frozen = baseline(record)
+        post = post_baseline_authorized_paths(record)
     except Deny as denial:
         sys.stdout.write("SOURCE-AUTH DENY reason=%s\n" % str(denial))
         sys.stderr.write("FAIL  source authorization: %s\n"
                          % str(denial).replace("%", "%%"))
+        return 1
+
+    if not frozen and not post:
+        sys.stdout.write("SOURCE-AUTH DENY reason=empty derived authority set\n")
+        sys.stderr.write("FAIL  source authorization: empty derived authority set\n")
         return 1
 
     emit("admin-commit", commit)
@@ -433,8 +548,30 @@ def main():
     for amendment in amendments:
         emit("amendment%d" % amendment["index"], amendment["blob"])
         emit("amendment%d-record" % amendment["index"], amendment["blob"])
+    emit("frozen-tree", record["historical_source_presence"]["frozen_baseline"]["subtree_tree_sha"])
+    emit("baseline-paths", len(frozen))
+    emit("post-baseline-paths", len(post))
     emit("remote-freshness", "NOT_OBSERVED")
-    return 0
+
+    tracked = tracked_sources()
+    unauthorized = []
+    for path in enumerate_sources():
+        if path not in tracked:
+            classification = "UNAUTHORIZED"
+        elif path in frozen or path in post:
+            classification = "AUTHORIZED_HISTORICAL"
+        else:
+            classification = "UNAUTHORIZED"
+        sys.stdout.write("SOURCE-AUTH path=%s class=%s\n"
+                         % (json.dumps(path), classification))
+        if classification == "UNAUTHORIZED":
+            unauthorized.append(path)
+
+    emit("unauthorized-count", len(unauthorized))
+    for path in unauthorized:
+        sys.stderr.write("FAIL  unexpected source file exists outside authorized "
+                         "paths: %s\n" % json.dumps(path))
+    return 1 if unauthorized else 0
 
 
 if __name__ == "__main__":
