@@ -24,6 +24,12 @@ def _attestation(path: pathlib.Path, *, agreement="AGREE"):
         "measured_stream_index": 0,
         "endpoints_are_pts_members": True,
         "tail_matches_measured_tail": True,
+        # M-R2: the observation must also carry the subject endpoint identity a receipt
+        # rederives membership from (mechanically additive; no assertion is weakened).
+        "time_domain": "source_pts",
+        "start_ticks": 0,
+        "end_ticks": 0,
+        "end_is_stream_tail": False,
     }
     return {
         "attestation_id": "att-1",

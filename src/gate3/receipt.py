@@ -13,6 +13,7 @@ from gate3 import authority
 from gate3.evidence import is_verifier_produced
 from gate3.lease import resource_consistency_errors
 def _is_number(value):return isinstance(value,(int,float)) and not isinstance(value,bool)
+def _exact_int(value):return isinstance(value,int) and not isinstance(value,bool)
 NON_CLAIMS=["no real-media execution","no editorial PASS","no production renderer selection","no AI/model QC claim","no archive-scale readiness"]
 NOT_OBSERVED=["protected-media processing","provider/cloud inference","model download/change","real human editorial decisions","real-media frame accuracy","OTIO/Premiere round-trip precision"]
 def load_persisted_json(path,*,kind):
@@ -34,9 +35,20 @@ ABSENT_TYPED_FIELD_AXES={
     "claimed_stream_index":"ATTESTATION_OBSERVATION_CLAIMED_STREAM_INDEX_ABSENT",
     "measured_stream_index":"ATTESTATION_OBSERVATION_MEASURED_STREAM_INDEX_ABSENT",
 }
+# M-R2: the observation must carry the SUBJECT ENDPOINT IDENTITY it measured, not only the
+# `endpoints_are_pts_members` summary boolean.  Absence of any of these is its own diagnosable
+# axis (the existing six axes and their strings are untouched).
+ENDPOINT_TYPED_FIELD_AXES={
+    "time_domain":"ATTESTATION_OBSERVATION_ENDPOINT_TIME_DOMAIN_ABSENT",
+    "start_ticks":"ATTESTATION_OBSERVATION_ENDPOINT_START_TICKS_ABSENT",
+    "end_ticks":"ATTESTATION_OBSERVATION_ENDPOINT_END_TICKS_ABSENT",
+    "end_is_stream_tail":"ATTESTATION_OBSERVATION_ENDPOINT_END_IS_STREAM_TAIL_ABSENT",
+}
+# One merged lookup for both axis families; the six FX-1 axes and their strings are untouched.
+_ABSENT_AXIS_NAMES={**ABSENT_TYPED_FIELD_AXES,**ENDPOINT_TYPED_FIELD_AXES}
 def absent_typed_field_names(o):
     """Authority-required typed provenance fields the observation does not actually carry."""
-    return [f for f in ABSENT_TYPED_FIELD_AXES if o.get(f) is None]
+    return [f for f in _ABSENT_AXIS_NAMES if o.get(f) is None]
 def verifier_observation_errors(att,*,subject_ref,stream_index=None):
     """FX-1: `agreement == "AGREE"` is a label, not evidence.
 
@@ -58,15 +70,15 @@ def verifier_observation_errors(att,*,subject_ref,stream_index=None):
     `None == None`).
 
     Each finding carries the stable `ATTESTATION_OBSERVATION_INCONSISTENT` axis (with a per-finding
-    detail suffix), a per-field `ABSENT_TYPED_FIELD_AXES` axis, or the pre-existing
-    `MEASUREMENT_STREAM_INDEX_MISMATCH` axis.
+    detail suffix), a per-field `ABSENT_TYPED_FIELD_AXES`/`ENDPOINT_TYPED_FIELD_AXES` axis, or the
+    pre-existing `MEASUREMENT_STREAM_INDEX_MISMATCH` axis.
     """
     errors=[];obs=[o for o in (att.get("observations") or []) if isinstance(o,dict)]
     if not obs:errors.append("ATTESTATION_OBSERVATION_INCONSISTENT:NO_OBSERVATIONS")
     for o in obs:
         ref=o.get("refinement_id")
         for field in absent_typed_field_names(o):
-            errors.append(f"{ABSENT_TYPED_FIELD_AXES[field]}:{ref}")
+            errors.append(f"{_ABSENT_AXIS_NAMES[field]}:{ref}")
         declared,measured=o.get("declared_source_digest"),o.get("measured_source_digest")
         if o.get("source_bytes_match") is not True or declared is None or measured is None or declared!=measured:
             errors.append(f"ATTESTATION_OBSERVATION_INCONSISTENT:SOURCE_BYTES_NOT_VERIFIED:{ref}")
@@ -93,6 +105,116 @@ def verifier_observation_errors(att,*,subject_ref,stream_index=None):
     if stream_index is not None and subject_ref not in [o.get("refinement_id") for o in obs]:
         errors.append("MEASUREMENT_STREAM_INDEX_MISMATCH:SUBJECT_NOT_OBSERVED")
     return errors
+# M-R1: an accepted stream identity must be MEASURED from the attestation's own named bytes.  The
+# `gate3.evidence.is_verifier_produced` -> `_named_inputs_digest_ok` check already re-hashes those
+# bytes, so the DIGEST binding exists; the STREAM IDENTITY of those bytes was never measured, and
+# agreement among caller-authored scalars is not measurement authority.
+def _measure_named_bytes(att):
+    """Re-measure the attestation's named bytes -> `(measurement, None)` or `(None, reason)`.
+
+    Deliberately mirrors the `gate3.qc._named_bytes_stream_index` pattern (same byte-bound
+    primitive, same fail-closed reasons) by calling the container primitive DIRECTLY, so this
+    module never depends on that private qc symbol.  `parse_iso_bmff_timing` is called with NO
+    `selected_stream_index`, so the container module's own selection rule decides the actual
+    stream the named bytes carry.
+    """
+    inputs=att.get("named_inputs")
+    if not isinstance(inputs,list) or not inputs or not isinstance(inputs[0],str) or not inputs[0]:
+        return None,"NAMED_INPUTS_MISSING"
+    from gate3.container import parse_iso_bmff_timing
+    try:measured=parse_iso_bmff_timing(inputs[0])
+    except (OSError,ValueError):return None,"NAMED_BYTES_UNMEASURABLE"
+    return measured,None
+def named_byte_stream_binding_errors(att,*,source_content_digest,stream_index,measurement):
+    """M-R1: bind the accepted stream identity to the attestation's own named bytes.
+
+    `claimed_stream_index`, `measured_stream_index` and the caller's `stream_index` are ALL
+    caller-authored scalars, so internal agreement among them is not evidence.  The named bytes
+    decide: the measured `source_bytes_sha256` must be BOTH the caller-declared input identity and
+    the attestation's own declared input identity, and every claimed/measured stream index must be
+    an EXACT integer equal to the stream the named bytes actually carry.  An unmeasurable named
+    input fails closed.
+
+    Each finding carries its own stable axis; `measurement` may be `None`, in which case the named
+    bytes are measured here (fail-closed reason preserved in the axis detail).
+    """
+    errors=[]
+    if measurement is None:
+        measurement,reason=_measure_named_bytes(att)
+        if measurement is None:
+            return [f"NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:{reason}"]
+    measured_digest=measurement.get("source_bytes_sha256")
+    if not isinstance(measured_digest,str) or measured_digest!=source_content_digest:
+        errors.append("NAMED_BYTE_DIGEST_NOT_THE_DECLARED_INPUT_IDENTITY")
+    if not isinstance(measured_digest,str) or measured_digest!=att.get("named_input_digest"):
+        errors.append("NAMED_BYTE_DIGEST_NOT_THE_ATTESTATION_INPUT_IDENTITY")
+    measured_stream=measurement.get("stream_index")
+    if not _exact_int(measured_stream):
+        errors.append("NAMED_BYTE_STREAM_IDENTITY_UNMEASURED");return errors
+    if stream_index is not None and (not _exact_int(stream_index) or stream_index!=measured_stream):
+        errors.append("MEASUREMENT_STREAM_INDEX_NOT_THE_NAMED_BYTE_STREAM")
+    for o in (att.get("observations") or []):
+        if not isinstance(o,dict):continue
+        ref=o.get("refinement_id")
+        for field in ("claimed_stream_index","measured_stream_index"):
+            value=o.get(field)
+            if not _exact_int(value) or value!=measured_stream:
+                errors.append(f"NAMED_BYTE_STREAM_IDENTITY_MISMATCH:{field}:{ref}")
+    return errors
+def _tail_end_rederived(measurement,pts,end_ticks):
+    """Re-run the EXISTING byte-bound stream-tail primitive over the measured named bytes."""
+    from gate3.pts import PtsTable
+    from gate3.rational import TimeBase
+    from gate3.temporal import tail_end
+    timescale=measurement.get("media_timescale")
+    if not _exact_int(timescale) or timescale<1:return False
+    facts={k:measurement.get(k) for k in ("nb_frames","duration_ts","duration_consistency")}
+    try:derived=tail_end(PtsTable(TimeBase(1,timescale),tuple(pts)),container_facts=facts)
+    except (ValueError,TypeError):return False
+    return bool(derived.binding_eligible) and derived.end_ticks==end_ticks
+def endpoint_membership_errors(att,*,measurement):
+    """M-R2: rederive endpoint membership from the measured named bytes, never from a boolean.
+
+    `endpoints_are_pts_members` is a producer summary claim and cannot create this authority.
+    Membership is rederived from the PRESENTATION-order PTS the named bytes actually measured and
+    the subject endpoints the observation records, mirroring the authoritative binding predicate at
+    `refinement.py:175-188` / `verify.py:55-60`: the START is always a member, and the END is a
+    member unless the record declares a stream tail, in which case the tail is recomputed through
+    the EXISTING `temporal.tail_end` primitive and must be `binding_eligible` and equal the
+    recorded end.  Exact endpoints are NEVER inferred from seconds, nominal FPS, frame counts or
+    decode-order DTS -- presentation PTS only.
+
+    A `source_frame` endpoint is a 0-based RETAINED presentation ORDINAL, not a tick, so this
+    receipt -- which holds only the named bytes' tick domain -- genuinely CANNOT rederive tick
+    membership for it.  That domain is therefore refused closed under its own axis (with the
+    domain named) rather than being compared against tick values.
+    """
+    if not isinstance(measurement,dict):
+        return ["ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED"]
+    pts=measurement.get("pts_ticks")
+    if not isinstance(pts,(list,tuple)) or not pts or any(not _exact_int(t) for t in pts):
+        return ["ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED"]
+    errors=[]
+    for o in (att.get("observations") or []):
+        if not isinstance(o,dict):continue
+        ref=o.get("refinement_id")
+        absent=[f for f in ENDPOINT_TYPED_FIELD_AXES if o.get(f) is None]
+        if absent:
+            errors.extend(f"{ENDPOINT_TYPED_FIELD_AXES[f]}:{ref}" for f in absent);continue
+        domain=o.get("time_domain")
+        if domain!="source_pts":
+            errors.append(f"ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:{ref}:{domain}");continue
+        start,end,tail=o.get("start_ticks"),o.get("end_ticks"),o.get("end_is_stream_tail")
+        if not _exact_int(start) or not _exact_int(end) or not isinstance(tail,bool):
+            errors.append(f"ENDPOINT_MEMBERSHIP_IDENTITY_INVALID:{ref}");continue
+        if start not in pts:
+            errors.append(f"ENDPOINT_MEMBERSHIP_START_NOT_A_PTS_MEMBER:{ref}")
+        if tail:
+            if not _tail_end_rederived(measurement,pts,end):
+                errors.append(f"ENDPOINT_MEMBERSHIP_TAIL_END_NOT_REDERIVED:{ref}")
+        elif end not in pts:
+            errors.append(f"ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:{ref}")
+    return errors
 # ENFORCED (owner D1(c)): the attestation's `verifier_attempt_id` must equal the expected run
 # attempt. `gate3.verify.build_verifier_attestation_from_re_derivation` now records a
 # caller/run-supplied `attempt_id` verbatim, so every honest caller supplies the run manifest's
@@ -114,6 +236,18 @@ def verify_verifier_report(report,*,subject_ref,source_content_digest,stream_ind
     elif att.get("verifier_attempt_id")!=expected_verifier_attempt_id:
         errors.append("VERIFIER_ATTEMPT_ID_NOT_BOUND_TO_RUN_ATTEMPT")
     errors.extend(verifier_observation_errors(att,subject_ref=subject_ref,stream_index=stream_index))
+    # M-R1/M-R2: the observation's own typed fields are re-derived above, but agreement among
+    # caller-authored scalars is not measurement authority.  The named bytes are measured EXACTLY
+    # ONCE here, with NO `selected_stream_index`, and that SINGLE measurement is the authority for
+    # BOTH the stream identity and the presentation-PTS endpoint evidence -- never re-parse with
+    # the caller-supplied or claimed stream index, or a container whose real stream differs would
+    # make the endpoint rederivation inherit M-R1's fail-open.  Both bindings are APPENDED to the
+    # accumulated error list (never an early return and never a reordering), so every pre-existing
+    # axis still reports alongside the new ones.
+    named_measurement,_named_reason=_measure_named_bytes(att)
+    errors.extend(named_byte_stream_binding_errors(att,source_content_digest=source_content_digest,
+                                                   stream_index=stream_index,measurement=named_measurement))
+    errors.extend(endpoint_membership_errors(att,measurement=named_measurement))
     return (att if not errors else None),errors
 def suite_completeness_errors(manifest,att,passed,*,module_execution=None,expected_modules=None):
     """FR-07: suite completeness/success must be DERIVED from attributable evidence.
