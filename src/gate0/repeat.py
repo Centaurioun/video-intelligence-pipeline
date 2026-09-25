@@ -8,7 +8,7 @@ from typing import Any, Protocol
 
 from gate0.canonical_json import canonical_bytes
 from gate0.failure import AttemptRecord
-from gate0.identity import digest_bytes, validate_digest
+from gate0.identity import digest_bytes, opaque_id, validate_digest
 
 
 def idempotency_key(run_id: str, stage: str, input_digest: str, config_digest: str, tool_environment_digest: str) -> str:
@@ -157,6 +157,18 @@ def compare_replays(expected: Any, observed: Any) -> RepeatComparison:
 REPEAT_MODES = frozenset({"frozen-index", "full-pipeline"})
 
 
+def repeat_observation_id(kind: str, name: str) -> str:
+    """The DETERMINISTIC opaque identity of one side of a repeat comparison.
+
+    ``$defs.id`` forbids ``:`` (``^[a-z0-9][a-z0-9_-]{0,127}$``), so the
+    historical ``f"predecessor:{run_id}"`` literal could not be persisted as its
+    own schema required. Deriving the id from the stable ``name`` instead keeps
+    it deterministic for a given predecessor/attempt, which is what mode-scoped
+    idempotency is keyed on, while remaining schema-conformant.
+    """
+    return opaque_id(kind, {"name": name})
+
+
 @dataclass(frozen=True)
 class RepeatObservation:
     """An immutable, independently identified repeat projection observation.
@@ -170,7 +182,10 @@ class RepeatObservation:
     ``projection_digest`` is NEVER trusted as an input claim: ``__post_init__``
     re-derives it from ``projection`` and refuses a caller-authored digest. A
     caller cannot mint a matching digest for a projection that was not
-    canonicalised by this module.
+    canonicalised by this module. ``frozen_input_digest`` is likewise DERIVED
+    from the produced record by :func:`build_repeat_observation`; the class
+    refuses a caller-authored value that does not match what it was given, and
+    the builder is the only production constructor.
     """
 
     attempt_id: str
@@ -197,25 +212,34 @@ class RepeatObservation:
 
 
 def build_repeat_observation(*, attempt_id: str, predecessor_run_id: str, mode: str,
-                             frozen_input_digest_value: str,
-                             produced_record: Mapping[str, Any]) -> RepeatObservation:
-    """Build a repeat observation, always re-deriving its projection identity.
+                             produced_record: Mapping[str, Any],
+                             frozen_input_digest_value: str | None = None) -> RepeatObservation:
+    """Build a repeat observation, always DERIVING its identities.
 
-    The caller supplies provenance and the produced record; the projection and
-    its digest are computed here, so a caller-authored projection digest can
-    never become measured identity. The parameter is named
-    ``frozen_input_digest_value`` because it must not shadow the module
-    function :func:`frozen_input_digest`.
+    The caller supplies provenance and the produced record; BOTH the projection
+    digest and the mode-bound frozen-input digest are computed here from
+    ``produced_record`` via :func:`frozen_input_digest`. A caller-authored
+    digest can therefore never become measured identity.
+
+    ``frozen_input_digest_value`` is accepted only for backward compatibility
+    with existing call sites. It is NOT authoritative: it must equal the value
+    derived from ``produced_record`` and a mismatch raises ``ValueError``, so a
+    caller cannot supply an arbitrary shared digest (the R7 DEFECT 3
+    falsification: two observations built from one record with one arbitrary
+    ``"0" * 64`` digest) and have it become measured input identity.
     """
     projected = repeat_identity_projection(produced_record)
     if not isinstance(projected, Mapping):
         raise ValueError("repeat observation projection unavailable")
     canonical = repeat_projection(projected)
+    derived = frozen_input_digest(mode, produced_record)
+    if frozen_input_digest_value is not None and frozen_input_digest_value != derived:
+        raise ValueError("repeat observation frozen-input digest mismatch")
     return RepeatObservation(
         attempt_id=attempt_id,
         predecessor_run_id=predecessor_run_id,
         mode=mode,
-        frozen_input_digest=frozen_input_digest_value,
+        frozen_input_digest=derived,
         projection=canonical,
         projection_digest=digest_bytes(canonical_bytes(canonical)),
     )

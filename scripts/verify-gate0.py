@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from gate0.config import ConfigError, load_config  # noqa: E402
+from gate0.identity import opaque_id  # noqa: E402
 from gate0.repeat import frozen_input_digest  # noqa: E402
 from gate0.contracts.validator import ContractError, validate_artifact_set  # noqa: E402
 
@@ -1559,6 +1560,79 @@ def check_deny_network(root: Path) -> list[str]:
     return failures
 
 
+# R7 DEFECT 5: persisted repeat rows were covered by neither the suite nor any
+# verifier flag, so a fabricated but internally-consistent row survived both.
+# The two helpers below give ``--repeat-comparison-closure`` (and, through the
+# shared closure block, ``--repeatability``) a deterministic check that runs
+# when a ``--candidate-root`` is supplied by the caller.
+_REPEAT_OBSERVATION_ARTIFACT_TYPE = "run_manifest.json"
+
+
+def _repeat_observation_ref_id(attempt_id: str) -> str:
+    return opaque_id("observation", {"attempt_id": attempt_id})
+
+
+def check_persisted_repeat_rows(candidate_root: Path, repo_root: Path) -> list[str]:
+    """Validate every persisted repeat row against its schema and provenance.
+
+    Two independent failure modes are covered:
+
+    1. SCHEMA: each ``run_manifest.json.repeat_comparisons`` row must satisfy
+       ``schemas/gate0/run_manifest.json $defs.repeat`` (via the embedded
+       stdlib-only validator), which is what the historical
+       ``expected_observation_id = "predecessor:<run_id>"`` violated because
+       ``$defs.id`` forbids ``:``.
+    2. PROVENANCE: a row claiming ``equal: true``/``MEASURED`` must name a
+       repeat attempt that persists the OBSERVED projection identity the row
+       reports. A hand-forged row whose projection digests merely equal the
+       predecessor's own recomputable baseline and which names any SUCCEEDED
+       attempt has no such persisted attempt-side observation identity.
+    """
+    failures: list[str] = []
+    manifest_path = Path(candidate_root) / "run_manifest.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        return [f"persisted repeat rows unreadable: {exc}"]
+    if not isinstance(manifest, dict):
+        return ["persisted repeat rows unreadable: run_manifest.json is not an object"]
+    schema = json.loads((Path(repo_root) / "schemas/gate0/run_manifest.json").read_text(encoding="utf-8"))
+    row_schema = {"$defs": schema["$defs"], **schema["$defs"]["repeat"]}
+    attempts = {row.get("attempt_id"): row for row in manifest.get("attempts", [])
+                if isinstance(row, dict)}
+    for index, row in enumerate(manifest.get("repeat_comparisons", [])):
+        label = f"run_manifest.json.repeat_comparisons[{index}]"
+        if not isinstance(row, dict):
+            failures.append(f"{label} is not an object")
+            continue
+        for error in validate_instance(row, row_schema, schema_name="run_manifest.json.repeat"):
+            failures.append(f"{label} {error}")
+        if not (row.get("equal") is True and row.get("evidence_state") == "MEASURED"):
+            continue
+        observed = row.get("observed_observation_id")
+        attempt = attempts.get(observed) if isinstance(observed, str) else None
+        if not isinstance(attempt, dict):
+            failures.append(f"{label} claims MEASURED EQUAL without a persisted repeat attempt {observed!r}")
+            continue
+        if attempt.get("stage") != "repeat" or attempt.get("stage_status") != "SUCCEEDED":
+            failures.append(f"{label} claims MEASURED EQUAL against a non-SUCCEEDED repeat attempt {observed!r}")
+            continue
+        refs = attempt.get("output_artifact_refs")
+        persisted = None
+        if isinstance(refs, list):
+            ref_id = _repeat_observation_ref_id(str(observed))
+            for ref in refs:
+                if (isinstance(ref, dict)
+                        and ref.get("artifact_type") == _REPEAT_OBSERVATION_ARTIFACT_TYPE
+                        and ref.get("artifact_id") == ref_id):
+                    persisted = ref.get("payload_digest")
+        if persisted is None:
+            failures.append(f"{label} has no persisted attempt-side repeat OBSERVATION identity")
+        elif persisted != row.get("observed_projection_digest"):
+            failures.append(f"{label} observed projection identity disagrees with the persisted observation")
+    return failures
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", action="store_true")
@@ -1598,6 +1672,16 @@ def main(argv: list[str] | None = None) -> int:
                     failures.append("replay fixture digest mismatch")
             except (OSError, ValueError, json.JSONDecodeError, KeyError) as exc:
                 failures.append(f"repeatability fixture unavailable: {exc}")
+            # R7 DEFECT 5: when a candidate root is supplied, also validate every
+            # PERSISTED repeat row against its registered schema and the
+            # attempt-side observation provenance contract. Without this, a
+            # fabricated but internally-consistent repeat row survived both the
+            # suite and this verifier battery.
+            if args.candidate_root is not None:
+                try:
+                    failures.extend(check_persisted_repeat_rows(args.candidate_root, root))
+                except (OSError, ValueError, json.JSONDecodeError, KeyError, SchemaError) as exc:
+                    failures.append(f"persisted repeat row check unavailable: {type(exc).__name__}: {exc}")
         if args.deny_network:
             failures.extend(check_deny_network(root))
         if args.no_provider:

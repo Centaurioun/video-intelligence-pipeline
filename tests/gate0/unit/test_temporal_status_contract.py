@@ -130,6 +130,7 @@ PRODUCER_SCENARIOS: dict[str, tuple] = {
     "strict_descent": (frame(3, 0, "s3"), frame(0, 1, "s0")),
     "missing_pts": (frame(0, 0, "m0"), DecodedFrame(None, 1, 2, 1, 1, "m1", b"pixels")),
     "mixed_time_base": (frame(0, 0, "x0"), DecodedFrame(1, 1, 3, 1, 1, "x1", b"pixels")),
+    "invalid_time_base": (frame(0, 0, "y0"), DecodedFrame(1, 0, 2, 1, 1, "y1", b"pixels")),
     "missing_tie_evidence": (DecodedFrame(0, 1, 2, None, None, None, b"pixels"),),
     "no_coverage": (frame(8, 0, "far"),),
 }
@@ -536,3 +537,54 @@ def test_mixed_time_base_stays_ambiguous_not_a_fabricated_global_comparison():
     for frames in (decreasing_raw, increasing_raw):
         rows = sample_targets(REV, frames, window_count=2)
         assert status_pairs(rows) == {("AMBIGUOUS", "FAILED")}, sorted(status_pairs(rows))
+
+
+# ---------------------------------------------------------------------------
+# F-TEMPORAL-001: an invalid (non-positive) time base is unresolvable, not
+# "no source PTS in this interval".  The binding clause is "mixed/invalid
+# timebase stays honestly AMBIGUOUS/FAILED"; the invalid half was previously
+# reported as OUT_OF_RANGE while sibling rows still claimed VALID/SELECTED.
+# ---------------------------------------------------------------------------
+
+INVALID_TIME_BASES = (
+    pytest.param(0, 2, id="zero_numerator"),
+    pytest.param(1, 0, id="zero_denominator"),
+    pytest.param(-1, 2, id="negative_numerator"),
+    pytest.param(1, -2, id="negative_denominator"),
+)
+
+
+def invalid_time_base_frame(num: int, den: int, ordinal: int) -> DecodedFrame:
+    """A frame that DO carry a PTS but declares an unresolvable time base."""
+    return DecodedFrame(ordinal, num, den, ordinal, ordinal, f"i{ordinal}", b"pixels")
+
+
+@pytest.mark.parametrize(("num", "den"), INVALID_TIME_BASES)
+def test_invalid_time_base_alone_is_ambiguous_failed_not_out_of_range(num, den):
+    """An unresolvable declared basis is AMBIGUOUS, never "no PTS here"."""
+    rows = sample_targets(REV, (invalid_time_base_frame(num, den, 0),), window_count=1)
+    pairs = status_pairs(rows)
+    assert pairs == {("AMBIGUOUS", "FAILED")}, sorted(pairs)
+    assert ("OUT_OF_RANGE", "FAILED") not in pairs, sorted(pairs)
+
+
+@pytest.mark.parametrize(("num", "den"), INVALID_TIME_BASES)
+@pytest.mark.parametrize("invalid_first", [False, True], ids=["valid_then_invalid", "invalid_then_valid"])
+def test_invalid_time_base_leaves_no_sibling_row_valid_selected(num, den, invalid_first):
+    """Once a frame's presentation basis is unresolvable, no row may claim a selection.
+
+    The invalid-basis frame is excluded from the numeric candidates (no
+    comparison may be fabricated across it), but its presence must still make
+    the affected result honestly AMBIGUOUS/FAILED instead of silently dropping
+    it while a sibling row reports VALID/SELECTED.
+    """
+    valid = frame(0, 0, "v0")
+    invalid = invalid_time_base_frame(num, den, 1)
+    frames = (invalid, valid) if invalid_first else (valid, invalid)
+    rows = sample_targets(REV, frames, window_count=1, duration=8)
+    pairs = status_pairs(rows)
+    assert pairs == {("AMBIGUOUS", "FAILED")}, sorted(pairs)
+    assert ("VALID", "SELECTED") not in pairs, sorted(pairs)
+    assert ("OUT_OF_RANGE", "FAILED") not in pairs, sorted(pairs)
+    assert all(row.coverage_status == "FAILED" for row in rows)
+    assert target_conservation(rows)

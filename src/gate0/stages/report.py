@@ -99,8 +99,10 @@ class MeasuredRepeatEvidence:
     first_difference: str | None = None
     refusal_reason: str = ""
     # Provenance identities of the two independently identified sides. The
-    # predecessor baseline carries a reserved non-attempt identity
-    # (``predecessor:<run_id>``); the observed side is the real repeat attempt.
+    # predecessor baseline carries a reserved non-attempt identity (an opaque
+    # `predecessor_*` id derived from the run id, because `$defs.id` forbids the
+    # historical ``predecessor:<run_id>`` colon form); the observed side is the
+    # real repeat attempt.
     expected_attempt_id: str = ""
     observed_attempt_id: str = ""
     expected_predecessor_run_id: str = ""
@@ -383,7 +385,8 @@ def measure_repeat_comparison(*, mode: str, expected_record: Any = None, observe
                               projection_keys: Sequence[str] = REPEAT_IDENTITY_KEYS) -> ReplayComparisonOutcome:
     """CLOSURE API: measure a repeat comparison from independent provenance.
 
-    Two routes exist and the OBSERVATION route is the production route:
+    Two routes exist and the OBSERVATION route is the ONLY route that can
+    attest a measured repeat:
 
     * ``expected_observation``/``observed_observation`` -- two independently
       identified :class:`gate0.repeat.RepeatObservation` sides. They must be two
@@ -391,18 +394,22 @@ def measure_repeat_comparison(*, mode: str, expected_record: Any = None, observe
       :func:`_compare_repeat_observations`. This is the only route that can
       attest a production ``MEASURED EQUAL`` repeat.
     * ``expected_record``/``observed_record`` -- the legacy persisted-record
-      route, kept for backward compatibility with the decision-boundary tests.
-      It still re-derives both input identities from the persisted
-      ``frozen_input`` bytes, still refuses a caller claim that disagrees with
-      the measured bytes, and now ALSO refuses a same-object self-comparison by
-      name (``REPEAT_OBSERVATIONS_NOT_INDEPENDENT``) instead of measuring EQUAL.
-      Two DISTINCT independently constructed records that genuinely agree still
-      measure EQUAL; only passing the same object as both sides is refused,
-      because a single object carries a single provenance identity.
+      route. Under the owner-approved APPROACH_A architecture the same bytes
+      copied to another path are NOT independent repeat provenance, so this
+      route can NEVER measure EQUAL. It remains a pure projection/pre-condition
+      helper: it still re-derives both input identities from the persisted
+      ``frozen_input`` bytes and still reports an honest MEASURED DIFFERENT when
+      a record's declared identity disagrees with its persisted bytes or the two
+      re-derived identities disagree (reporting a detected difference is
+      fail-closed; it can never reach PASS). When no detectable pre-condition
+      difference exists it refuses with the named
+      ``REPEAT_OBSERVATIONS_NOT_INDEPENDENT`` refusal instead of the
+      single-record self-comparison EQUAL it used to return.
 
     ``EQUAL`` is returned only when every one of those measurements agrees; a
     malformed/absent side is the named refusal ``COMPARISON_NOT_PERFORMED``;
-    every other disagreement is ``DIFFERENT`` with a named first difference.
+    every other disagreement is ``DIFFERENT`` with a named first difference,
+    except the record route's independence refusal.
     """
     if expected_observation is not None or observed_observation is not None:
         expected_ok = isinstance(expected_observation, RepeatObservation)
@@ -489,34 +496,19 @@ def measure_repeat_comparison(*, mode: str, expected_record: Any = None, observe
                       expected_projection_digest=expected_projection_digest,
                       observed_projection_digest=observed_projection_digest)
 
-    # Independence: one object is one provenance identity, so it may not be
-    # both sides of a measured repeat. Two distinct, independently constructed
-    # records remain a valid comparison (their agreement is a real measurement
-    # of two identities that happen to agree).
-    if expected_record is observed_record:
-        return _refuse(mode=mode, reason=REPEAT_OBSERVATIONS_NOT_INDEPENDENT,
-                       expected_present=True, observed_present=True,
-                       claimed_input_digest=claimed_input_digest,
-                       expected_input_digest=expected_input_digest,
-                       observed_input_digest=observed_input_digest,
-                       expected_projection_digest=expected_projection_digest,
-                       observed_projection_digest=observed_projection_digest)
-
-    comparison = compare_replays(expected_projection, observed_projection)
-    evidence = MeasuredRepeatEvidence(
-        mode=mode, expected_present=True, observed_present=True, compared=True,
-        expected_input_digest=expected_input_digest, observed_input_digest=observed_input_digest,
-        claimed_input_digest=claimed_input_digest,
-        expected_projection_digest=expected_projection_digest,
-        observed_projection_digest=observed_projection_digest,
-        difference_kind="" if comparison.equal else "PROJECTION",
-        first_difference=comparison.first_difference,
-    )
-    if comparison.equal:
-        return _outcome(state=EQUAL, equal=True, first_difference=None, reason="", compared=True,
-                        evidence_state="MEASURED", evidence=evidence)
-    return _outcome(state=DIFFERENT, equal=False, first_difference=comparison.first_difference or "$",
-                    reason="", compared=True, evidence_state="MEASURED", evidence=evidence)
+    # R7 DEFECT 4: the record route can no longer measure EQUAL. Two persisted
+    # records -- the same object, two copies of the same bytes, or two
+    # independently constructed identical records -- carry no
+    # DISTINCT_REPEAT_ATTEMPT_OBSERVATION, so the only honest outcome left is the
+    # named independence refusal. No detectable pre-condition difference was
+    # found above, so there is nothing to report as measured.
+    return _refuse(mode=mode, reason=REPEAT_OBSERVATIONS_NOT_INDEPENDENT,
+                   expected_present=True, observed_present=True,
+                   claimed_input_digest=claimed_input_digest,
+                   expected_input_digest=expected_input_digest,
+                   observed_input_digest=observed_input_digest,
+                   expected_projection_digest=expected_projection_digest,
+                   observed_projection_digest=observed_projection_digest)
 
 
 # The reducer status vocabulary each measured state maps onto. A measured

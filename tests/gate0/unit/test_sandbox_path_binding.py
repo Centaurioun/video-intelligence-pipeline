@@ -30,11 +30,13 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
 
 import gate0.launcher_attestation as launcher
+import gate0.stages.preflight as preflight_stage
 from gate0.contracts.validator import ContractError, validate_artifact_set
 from gate0.stages.preflight import SandboxAttestation
 
@@ -306,6 +308,50 @@ def test_shipped_config_cannot_supply_a_callable_seam():
     attestation = _attestation(poisoned, bwrap_path=str(substitute),
                                bwrap_version=version, bwrap_digest=digest)
     assert launcher.attestation_identity_refusal(attestation, poisoned) == CONFIGURED_UNAVAILABLE
+
+
+# ---------------------------------------------------------------------------
+# F-SANDBOX-003 - every host-observation probe is bounded
+# ---------------------------------------------------------------------------
+
+def _slow_marker(tmp_path: Path, name: str, version_line: str, *, sleep_seconds: int = 2) -> Path:
+    """A real executable that only answers ``--version`` after a long sleep."""
+    path = _marker(tmp_path, name, version_line)
+    path.write_text(f"#!/bin/sh\nsleep {sleep_seconds}\necho \"{version_line}\"\n", encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
+def test_preflight_probe_binary_identity_times_out_to_not_observed(tmp_path, monkeypatch):
+    """The stage-level probe must fail closed, not wait for a hanging binary."""
+    slow = _slow_marker(tmp_path, "slow-bwrap", "bwrap 0.8.0")
+    digest = _sha256(slow)
+    monkeypatch.setattr(preflight_stage, "BINARY_PROBE_TIMEOUT_SECONDS", 0.25, raising=False)
+
+    started = time.monotonic()
+    version, observed_digest = preflight_stage.probe_binary_identity(slow)
+    elapsed = time.monotonic() - started
+
+    assert version == "NOT_OBSERVED"
+    assert observed_digest == digest
+    assert elapsed < 1.0, f"stage probe was not bounded by its timeout: {elapsed:.2f}s"
+
+
+def test_observe_sandbox_times_out_to_the_named_refusal(tmp_path, monkeypatch):
+    """``observe_sandbox`` is a host observation too: bound it and refuse by name."""
+    slow_bwrap = _slow_marker(tmp_path, "slow-bwrap", "bwrap 0.8.0")
+    slow_python = _slow_marker(tmp_path, "slow-python", "Python 3.11.9")
+    monkeypatch.setattr(preflight_stage, "BINARY_PROBE_TIMEOUT_SECONDS", 0.25, raising=False)
+
+    started = time.monotonic()
+    attestation, reason = preflight_stage.observe_sandbox(
+        {"bwrap_path": str(slow_bwrap), "interpreter_path": str(slow_python)}
+    )
+    elapsed = time.monotonic() - started
+
+    assert attestation is None
+    assert reason == "SANDBOX_ATTESTATION"
+    assert elapsed < 1.0, f"observe_sandbox was not bounded by its timeout: {elapsed:.2f}s"
 
 
 # ---------------------------------------------------------------------------

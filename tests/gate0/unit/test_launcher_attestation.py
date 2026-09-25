@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
+import time
 from dataclasses import replace
 from pathlib import Path
 
@@ -112,6 +114,41 @@ def test_prepare_validated_launch_rejects_attestation_digest_mismatch(monkeypatc
     monkeypatch.setattr(launcher, "build_launcher_attestation", bad_builder)
     with pytest.raises(ValueError, match="SANDBOX_ATTESTATION"):
         launcher.prepare_validated_launch(CONTEXT, CONFIG, binary_probe=fake_binary_probe)
+
+
+def slow_executable(tmp_path: Path, *, sleep_seconds: int, version_line: str) -> Path:
+    """A config-nominated executable that answers late but answers ``--version``."""
+    script = tmp_path / "slow-launcher"
+    script.write_text(
+        f"#!/bin/sh\nsleep {sleep_seconds}\necho '{version_line}'\n", encoding="utf-8"
+    )
+    script.chmod(0o755)
+    return script
+
+
+def test_probe_binary_command_identity_times_out_to_not_observed(tmp_path, monkeypatch):
+    """F-SANDBOX-003: a never-returning ``--version`` must not stall preflight.
+
+    ``probe_binary_command_identity`` is the host-observation probe on the
+    production preflight path.  A config-nominated executable is untrusted input:
+    if its ``--version`` never returns, the probe must give up within its bound
+    and return the explicit ``NOT_OBSERVED`` outcome -- never a fabricated
+    observation -- so the caller can emit the named
+    ``SANDBOX_CONFIGURED_BINARY_UNAVAILABLE`` refusal instead of hanging forever.
+    """
+    script = slow_executable(tmp_path, sleep_seconds=2, version_line="bwrap 0.8.0")
+    digest = hashlib.sha256(script.read_bytes()).hexdigest()
+    monkeypatch.setattr(launcher, "BINARY_PROBE_TIMEOUT_SECONDS", 0.25, raising=False)
+
+    started = time.monotonic()
+    version, observed_digest = launcher.probe_binary_command_identity(script)
+    elapsed = time.monotonic() - started
+
+    assert version == launcher.NOT_OBSERVED_VERSION
+    # The digest is still a real observation of the file; only the version
+    # observation is refused, and nothing about the late process is guessed.
+    assert observed_digest == digest
+    assert elapsed < 1.0, f"probe was not bounded by its timeout: {elapsed:.2f}s"
 
 
 def test_launch_execs_exact_last_validated_final_argv(monkeypatch):

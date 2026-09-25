@@ -78,12 +78,20 @@ def _sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+#: Bound for every host-observation ``--version`` probe (F-SANDBOX-003).  The
+#: observed path comes from config (untrusted data); a binary that never returns
+#: must fail closed into the existing "not observed" outcome instead of stalling
+#: the preflight boundary forever.
+BINARY_PROBE_TIMEOUT_SECONDS = 30.0
+
+
 def probe_binary_identity(path: Path) -> tuple[str, str]:
     """Re-observe one declared binary's version marker and digest on this host.
 
-    Absence, an unreadable path, a non-executable path, or a failing
-    ``--version`` probe is reported as ``NOT_OBSERVED`` rather than guessed, so
-    callers compare against a real observation and fail closed on any mismatch.
+    Absence, an unreadable path, a non-executable path, a failing ``--version``
+    probe, or a probe that exceeds ``BINARY_PROBE_TIMEOUT_SECONDS`` is reported
+    as ``NOT_OBSERVED`` rather than guessed, so callers compare against a real
+    observation and fail closed on any mismatch.
     """
     try:
         digest = _sha256_file(path)
@@ -93,7 +101,8 @@ def probe_binary_identity(path: Path) -> tuple[str, str]:
         return "NOT_OBSERVED", digest
     try:
         completed = subprocess.run([str(path), "--version"], check=True,
-                                   capture_output=True, text=False)
+                                   capture_output=True, text=False,
+                                   timeout=BINARY_PROBE_TIMEOUT_SECONDS)
     except (OSError, subprocess.SubprocessError):
         return "NOT_OBSERVED", digest
     lines = completed.stdout.decode("utf-8", "replace").strip().splitlines()
@@ -103,14 +112,19 @@ def probe_binary_identity(path: Path) -> tuple[str, str]:
 
 
 def observe_sandbox(config: dict[str, Any], *, argv: tuple[str, ...] = (), mount_policy: tuple[str, ...] = ()) -> tuple[SandboxAttestation | None, str | None]:
-    """Observe the launcher boundary; absence is a block, never a fallback."""
+    """Observe the launcher boundary; absence is a block, never a fallback.
+
+    Both version probes are bounded by ``BINARY_PROBE_TIMEOUT_SECONDS``; an
+    unresponsive configured binary is the same "not observed" outcome as an
+    absent one and yields the named ``SANDBOX_ATTESTATION`` refusal.
+    """
     bwrap = Path(str(config.get("bwrap_path", "/usr/bin/bwrap")))
     interpreter = Path(str(config.get("interpreter_path", "/usr/bin/python3.11")))
     if not (bwrap.is_file() and interpreter.is_file()):
         return None, "SANDBOX_ATTESTATION"
     try:
-        bwrap_version = subprocess.run([str(bwrap), "--version"], check=True, capture_output=True, text=False).stdout.decode("utf-8", "replace").strip()
-        interpreter_version = subprocess.run([str(interpreter), "--version"], check=True, capture_output=True, text=False).stdout.decode("utf-8", "replace").strip().removeprefix("Python ")
+        bwrap_version = subprocess.run([str(bwrap), "--version"], check=True, capture_output=True, text=False, timeout=BINARY_PROBE_TIMEOUT_SECONDS).stdout.decode("utf-8", "replace").strip()
+        interpreter_version = subprocess.run([str(interpreter), "--version"], check=True, capture_output=True, text=False, timeout=BINARY_PROBE_TIMEOUT_SECONDS).stdout.decode("utf-8", "replace").strip().removeprefix("Python ")
         ro = tuple(config.get("read_only_mounts", ()))
         writable = tuple(config.get("writable_mounts", ()))
         policy = tuple(mount_policy) or ro + writable

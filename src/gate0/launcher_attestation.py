@@ -14,6 +14,11 @@ from gate0.identity import digest_json, opaque_id, validate_digest
 
 NOT_OBSERVED_VERSION = "NOT_OBSERVED"
 SYNTHETIC_VERSION = "synthetic"
+#: Bound for every host-observation ``--version`` probe (F-SANDBOX-003).  The
+#: probed path is config-declared, untrusted data; a launcher/interpreter whose
+#: ``--version`` never returns must not stall the preflight boundary.  A probe
+#: that exceeds this bound is ``NOT_OBSERVED``, never a fabricated observation.
+BINARY_PROBE_TIMEOUT_SECONDS = 30.0
 
 ARGV_TEMPLATE = (
     "/usr/bin/bwrap", "--die-with-parent", "--unshare-net", "--clearenv",
@@ -139,6 +144,12 @@ def probe_binary_command_identity(path: Path) -> tuple[str, str]:
     split on ``;``, ``&&``, ``$()``, backticks, quotes or newlines. A missing
     file raises ``OSError``; a present but non-executable file, an empty first
     stdout line, or a failed/non-zero probe is deterministically ``NOT_OBSERVED``.
+
+    The probe is bounded by ``BINARY_PROBE_TIMEOUT_SECONDS``: a binary whose
+    ``--version`` does not return in time is ``NOT_OBSERVED`` as well (a
+    ``subprocess.TimeoutExpired`` is a ``SubprocessError``), so an unresponsive
+    config-nominated executable fails closed into the named prerequisite refusal
+    instead of hanging the caller forever.
     """
     if not path.is_file():
         raise OSError(str(path))
@@ -147,7 +158,8 @@ def probe_binary_command_identity(path: Path) -> tuple[str, str]:
         return NOT_OBSERVED_VERSION, digest
     try:
         completed = subprocess.run([str(path), "--version"], shell=False,
-                                   capture_output=True, text=False)
+                                   capture_output=True, text=False,
+                                   timeout=BINARY_PROBE_TIMEOUT_SECONDS)
     except (OSError, subprocess.SubprocessError):
         return NOT_OBSERVED_VERSION, digest
     if completed.returncode != 0:

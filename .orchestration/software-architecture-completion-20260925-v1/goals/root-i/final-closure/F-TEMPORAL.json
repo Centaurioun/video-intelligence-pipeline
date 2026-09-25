@@ -1,0 +1,211 @@
+{
+  "lane": "F-TEMPORAL",
+  "candidate_sha": "5c9b42643f39ebcd245b33d110eaee6b1410f86e",
+  "status": "COMPLETE",
+  "attempts": [
+    {
+      "n": 0,
+      "what_i_tried": "Confirm the worktree is the frozen candidate and that the artefact under attack is the one at HEAD.",
+      "command": "cd <worktree> && git rev-parse HEAD && grep -n 'global_non_monotone' src/gate0/temporal.py",
+      "observed": "HEAD = 5c9b42643f39ebcd245b33d110eaee6b1410f86e; git status --porcelain empty at read time; src/gate0/temporal.py:235 computes global_non_monotone once before the window loop and line 325 is the only precedence arm (non_monotone or global_non_monotone -> NON_MONOTONE/FAILED).",
+      "verdict": "HELD"
+    },
+    {
+      "n": 1,
+      "what_i_tried": "Attack 1 cross-window strict decrease: the mission sequence 0,1,...,15,7 and 8 further arrangements (back-step to 0/3/11/10, front-loaded decrease, 3-window tail and mid, last-pair-only), all on window boundaries the per-target predicate cannot see, plus a genuine strict decrease inserted at every offset k=1..15 of a 0..15 sequence on a 1/1 base with window_count=2.",
+      "command": "cd /tmp/F-TEMPORAL && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python harness.py; /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python followup.py",
+      "observed": "A1.mission_example_0_15_then_7: n_rows=16 pairs=[('NON_MONOTONE','FAILED')] all_selected=False conserve=True. A1.back_step_to_0/3/11/10, three_windows_tail, three_windows_mid, decrease_only_last_pair: same single pair NON_MONOTONE/FAILED, all_selected=False. F1.step_at_offset_1..15 (every offset, genuine decrease): all 15 report has_non_monotone=true, all_selected=false, pairs [('NON_MONOTONE','FAILED'),('OUT_OF_RANGE','FAILED')]. No arrangement left all rows SELECTED.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 2,
+      "what_i_tried": "Attack 1 literal geometry: try to place the later-presented LOWER value in a LATER window than the earlier-presented higher value, as the mission phrase 'the final lower value lands in a LATER window' literally reads.",
+      "command": "read src/gate0/temporal.py:119-139 (build_windows/target_in_window) and derive; corroborated by .orchestration/.../final-closure/T5-global-monotonicity.json notes",
+      "observed": "Windows are value-ordered and contiguous ([4i,4(i+1))), and window membership is decided by the frame's own normalized PTS, so a later-presented strictly smaller value can never fall in a later window than the larger earlier one; the only cross-window inversion arrangement that exists is the reverse one (larger in a later window, later-presented smaller value falling back into an earlier window). That arrangement was fully exercised in attempt 1 and HELD. The literal phrase is geometrically unrealizable for a single declared time base.",
+      "verdict": "INCONCLUSIVE"
+    },
+    {
+      "n": 3,
+      "what_i_tried": "Attack 2 within-window strict decrease (original F2 repro and a scaled variant).",
+      "command": "harness.py cases A2.within_window_0_3_1 / A2.within_window_0_4_3",
+      "observed": "0,3,1 on the 1/2s base: pairs [('NON_MONOTONE','FAILED'),('OUT_OF_RANGE','FAILED')], no VALID/SELECTED. 0,4,3: same. Conforms to the tightened design-9.2 precedence (ticks 2,3 no longer stay SELECTED).",
+      "verdict": "HELD"
+    },
+    {
+      "n": 4,
+      "what_i_tried": "Attack 3 duplicates: 0,1,1,2,3,4,5,6,7 and a multi-duplicate sequence, equal-PTS-only pairs, equal PTS with the SAME source identity, and a duplicate inserted at every offset k=1..15 of a 0..15 sequence.",
+      "command": "harness.py A3.*; followup.py F2.duplicate_at_offset_1..15",
+      "observed": "A3.duplicates_0_1_1_2_3 and duplicates_multi: pairs=[('VALID','SELECTED')], all_selected=True. A3.equal_pts_pair_only and same_identity_repeat: no NON_MONOTONE. F2.duplicate_at_offset_1..15: has_non_monotone=false for all 15, normal SELECTED rows retained. Equal tick/2 rationals (1/2 vs 1/2) are non-decreasing, exactly as specified.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 5,
+      "what_i_tried": "Attack 4a missing PTS without any decrease; missing-only sequence.",
+      "command": "harness.py A4a.missing_no_decrease / A4a.missing_only",
+      "observed": "A4a.missing_no_decrease: pairs [('MISSING','FAILED'),('VALID','SELECTED')], NO NON_MONOTONE. A4a.missing_only: pairs [('MISSING','FAILED')] only. Absent PTS neither creates nor is reported as a decrease.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 6,
+      "what_i_tried": "Attack 4b missing PTS interleaved with an independently observable strict decrease (5 shapes: None mid-sequence, None adjacent to the inverted pair, None between frames on opposite sides of the 4s boundary, None first, None last).",
+      "command": "harness.py A4b.missing_with_decrease_mid / _adjacent / _between_decreasing_pair_windows / _first / _last_after_decrease",
+      "observed": "All five: pairs = [('MISSING','FAILED'),('NON_MONOTONE','FAILED')] and ZERO VALID/SELECTED rows. The observable decrease survives; uncovered-and-absent targets keep the honest MISSING state.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 7,
+      "what_i_tried": "Attack 5 mixed timebase: two bases, three bases, mixed bases plus a decrease, and equal rational instants declared on two different (num,den) pairs.",
+      "command": "harness.py A5.mixed_two_bases / mixed_three_bases / mixed_with_decrease / equal_rational_different_declared_base / equal_rational_reverse_order",
+      "observed": "All five: pairs=[('AMBIGUOUS','FAILED')] for every row, no crash, no cross-base global comparison. The mixed decreasing_raw vs increasing_raw pair from the unit suite also stays AMBIGUOUS/FAILED.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 8,
+      "what_i_tried": "Attack 5/9 invalid (non-positive) timebase: a single frame with time_base_num=0, time_base_den=0, num=-1, den=-2; a valid frame plus an invalid-base frame; two invalid-base frames only; an invalid-base frame interleaved with an observable strict decrease among valid frames.",
+      "command": "harness.py A5.invalid_zero_num_single / invalid_zero_den_single / invalid_negative_num_single / valid_plus_invalid_base / invalid_plus_valid_covered; followup.py F5.*",
+      "observed": "Every invalid-base case reports pts_status=OUT_OF_RANGE (coverage FAILED), never AMBIGUOUS: e.g. F5.zero_num_only / zero_den_only / negative_num_only / negative_den_only -> pairs=[('OUT_OF_RANGE','FAILED')], any_ambiguous=false. F5.valid_then_invalid and F5.invalid_then_valid -> pairs=[('OUT_OF_RANGE','FAILED'),('VALID','SELECTED')]: the invalid-base frame is silently dropped and sibling rows still claim VALID/SELECTED. The invalid frame does NOT erase an observable decrease among valid frames (invalid_frame_between_observable_decrease -> NON_MONOTONE preserved). Binding rule 'mixed/invalid timebase stays honestly AMBIGUOUS/FAILED' is met for mixed and NOT met for invalid.",
+      "verdict": "BROKEN"
+    },
+    {
+      "n": 9,
+      "what_i_tried": "Attack 6 monotone VFR rational PTS on non-unit bases (1/6, 7/1000, 1001/30000, 1/3, 30000/1001, and a non-uniform tick set per base).",
+      "command": "harness.py A6.*; followup.py F6.monotone_vfr_sweep",
+      "observed": "A6.vfr_nonunit_1_6: all 8 rows VALID/SELECTED. F6 sweep over 6 rational bases with irregular spacing: false_non_monotone=[] (no NON_MONOTONE anywhere); uncovered tails keep OUT_OF_RANGE/FAILED. Non-uniform strictly increasing rational PTS is never flagged.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 10,
+      "what_i_tried": "Attack 7 DTS/decode-inversion negative control: dts strictly decreasing while raw_pts increase (4 shapes: 100-i, -i, 10^15-i, alternating), a realistic B-frame dts pattern (0,3,1,2,...) with monotone PTS, fully inverted dts on a 1001/30000 base, plus a frame list supplied in decode order while carrying correct presentation_order.",
+      "command": "harness.py A7.*; followup.py F7.dts_negative_control_shapes",
+      "observed": "F7 over 4 shapes: violations=[] (no NON_MONOTONE, VALID/SELECTED present). A7.dts_bframe_pattern: pairs [('OUT_OF_RANGE','FAILED'),('VALID','SELECTED')], no NON_MONOTONE. A7.dts_fully_inverted: same. A7.dts_decreasing_huge_pts: same. DTS is never read for monotonicity. The out-of-contract shape A7.b_input_in_decode_order_only (decode-order listing 0,3,1,2) yields NON_MONOTONE because the producer trusts iterable order and ignores the per-frame presentation_order field - see F-TEMPORAL-003.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 11,
+      "what_i_tried": "Attack 8 status-name closure: 19 declared scenarios x window_count 0..3, plus two randomised fuzz sweeps (4000 trials over ticks/base/None-injection/window_count, then 6000 trials adding duration, origin_pts_ticks, dts and identity variation); grep of src/gate0/temporal.py for emitted ALL-CAPS literals; independent read of the schema enums.",
+      "command": "harness.py A8.*; the 6000-trial fuzz in the shell probe; grep -n '\"[A-Z][A-Z_]\\{2,\\}\"' src/gate0/temporal.py; python -c \"json.load(open('schemas/gate0/window_sample_manifest.json'))\"",
+      "observed": "Reachable pairs across both sweeps: [('AMBIGUOUS','FAILED'),('MISSING','FAILED'),('NON_MONOTONE','FAILED'),('OUT_OF_RANGE','FAILED'),('VALID','SELECTED')]; outside_frozen_pts=[], outside_frozen_cov=[], removed_names_seen=[], crashes=0 over 10000 fuzz trials. Emitted literals in temporal.py: AMBIGUOUS, MISSING, OUT_OF_RANGE, NON_MONOTONE, VALID, SELECTED, FAILED, OMITTED, QUARANTINED (plus the non-status duplicate_reason REPEATED_SOURCE_FRAME). The only occurrence of a removed name is the docstring text 'SUCCEEDED is not a coverage_status' at line 350 (documentation, not an emitted literal). Schema enums exactly equal the frozen sets: pts_status ['VALID','MISSING','NON_MONOTONE','DISCONTINUOUS','OUT_OF_RANGE','WRONG_STREAM','AMBIGUOUS'], coverage_status ['PLANNED','SELECTED','FAILED','OMITTED','QUARANTINED','EMPTY']. DISCONTINUOUS, WRONG_STREAM, PLANNED, OMITTED, QUARANTINED and EMPTY are simply unreachable from this producer (belong to other stages/records).",
+      "verdict": "HELD"
+    },
+    {
+      "n": 12,
+      "what_i_tried": "Attack 9 boundary/edge cases: empty sequence (window_count 1 and 0), single frame, all raw_pts_ticks=None, zero/negative/negative-denominator timebase, 10^18-scale ticks, decrease exactly at a window boundary, duplicate exactly at the boundary, rational-equal-after-reduction, duration 0/-4, window_count=-1, Rational(1,0), explicit origin shift.",
+      "command": "harness.py A9.*; followup.py F3/F5",
+      "observed": "No crash anywhere except the two intended fail-closed ValueErrors (window_count=-1 -> 'invalid window count or duration'; Rational(1,0) -> 'rational denominator must be positive'). Empty sequence -> 8 OUT_OF_RANGE/FAILED rows (window_count=1); window_count=0 or duration<=0 -> 0 rows, no crash. Single frame -> 1 VALID/SELECTED + 7 OUT_OF_RANGE/FAILED. All-None -> all MISSING/FAILED. Very large ticks -> correct single VALID/SELECTED, no overflow. Decrease at the boundary (0..7,3 with window_count=2) -> window-0 rows NON_MONOTONE/FAILED. Duplicate at the boundary (0..7,7) -> all VALID/SELECTED, correctly NOT a decrease. Equal rational value via declared bases 1/2 and 2/4 -> AMBIGUOUS/FAILED (not a fabricated decrease). Zero/negative timebase -> OUT_OF_RANGE, see F-TEMPORAL-001.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 13,
+      "what_i_tried": "Attack 9 scope probe: is the whole-sequence scan bounded to the declared/relevant window set? Frames (0, 200, 400, 300) on a 1/2s base with window_count=1, duration=4, so the only declared window is [0,4)s and the inversion at 200s->150s is entirely outside it; control with monotone out-of-window frames.",
+      "command": "followup.py F3.decrease_entirely_outside_declared_windows / F3b.control_monotone_outside_declared_windows / F3c",
+      "observed": "F3: tick 0 -> NON_MONOTONE/FAILED although the inversion lies 100x outside the declared window. F3b (identical in-window frame, monotone out-of-window frames): tick 0 -> VALID/SELECTED. So one out-of-window inversion converts an otherwise honest in-window selection into a failure. The binding rule authorizes whole-sequence scope ('WHOLE relevant observed sequence ... even across window boundaries'), so this is conservative over-refusal, not a rule violation - recorded as F-TEMPORAL-002.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 14,
+      "what_i_tried": "Attack 10 wire-semantics diff against git show 72c71b7474968fa2dc88ecf9145489226a4cc986:src/gate0/temporal.py on a fixed 10-fixture frame corpus (cfr_4s, vfr_nonunit, vfr_negative, duplicate_pts, missing_pts, tie_oracle-shaped, boundary_end, non_monotone, identityless, source-identity-only), comparing every to_dict() key except pts_status/coverage_status, with identifier fields (target_id, mapping_ref) reported separately.",
+      "command": "git show 72c71b7474968fa2dc88ecf9145489226a4cc986:src/gate0/temporal.py > /tmp/F-TEMPORAL-base-temporal.py && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/F-TEMPORAL/semantics.py",
+      "observed": "80 row-diff records, 0 crashes, 0 row-count mismatches. Identifier diffs only: target_id 80/80 (rev_1:0:0 -> rev__1-0-0 encoding) and mapping_ref 32/32 where a reference exists or must be absent (including the baseline fabrication rev_1:None for identity-less frames). Non-status/non-identifier diffs: 4 records, ALL in the non_monotone fixture, where the candidate withdraws the fields the pre-fix producer had attached to a fabricated selection (raw_pts, normalized_pts, selected_frame_id, decoder_ordinal, presentation_order, source_frame_identity -> null) as it moves VALID/SUCCEEDED -> NON_MONOTONE/FAILED. Every other fixture shows zero non-status numeric/evidence drift. Status remaps observed: SUCCEEDED->SELECTED, NO_COVERAGE->OUT_OF_RANGE, MISSING_PTS->MISSING, MISSING_TIE_EVIDENCE->AMBIGUOUS.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 15,
+      "what_i_tried": "Attack 11 verifier flags and golden-oracle consistency.",
+      "command": "for f in sampling target-conservation selected-stream schemas; do .venv-gate0/bin/python scripts/verify-gate0.py --$f; done; and check_sampling() invoked directly from scripts/verify-gate0.py plus an independent Fraction-based monotonicity scan of every tests/gate0/fixtures/catalog.json pts sequence.",
+      "observed": "--sampling exit=0 'sampling=PASS'; --target-conservation exit=0 'target-conservation=PASS'; --selected-stream exit=0 'selected-stream=PASS'; --schemas exit=0 'schemas=PASS'. check_sampling(fixtures) failures = []. Independent scan: sequence_has_strict_decrease=false for all seven catalog fixtures (cfr_4s 0,13,25,38,50,63,75,88*1/25; vfr_nonunit 100,15100,30100,45100*1001/30000; vfr_negative -20,-10,0,7,19*1/10; duplicate_pts 0,0,5,10*1/10; missing_pts 0,null,10*1/10; tie_oracle 0,0,5*1/10; boundary_end 0,1,2,8*1/2), and any_oracle_non_monotone_fixture=false. The oracle is consistent and does not miss a strict decrease; it also does not pin one (recorded owner-deferred open problem in T5-global-monotonicity.json).",
+      "verdict": "HELD"
+    },
+    {
+      "n": 16,
+      "what_i_tried": "Attack 11 suite health on the frozen candidate.",
+      "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:randomly; and -m pytest tests/gate0/unit/test_temporal_status_contract.py -q",
+      "observed": "tests/gate0: 676 passed in 9.52s, exit 0. tests/gate0/unit/test_temporal_status_contract.py: 42 passed. No regression attributable to temporal.py.",
+      "verdict": "HELD"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-TEMPORAL-001",
+      "severity": "MATERIAL",
+      "title": "A frame whose declared timebase is non-positive is reported as OUT_OF_RANGE instead of AMBIGUOUS, and is silently dropped while sibling rows still claim VALID/SELECTED",
+      "reproduction": "cd /tmp/F-TEMPORAL && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python followup.py  # cases F5.zero_num_only, F5.zero_den_only, F5.negative_num_only, F5.negative_den_only, F5.valid_then_invalid, F5.invalid_then_valid, F5.two_valid_two_invalid",
+      "expected": "Binding rule: 'mixed/invalid timebase stays honestly AMBIGUOUS/FAILED'. A sequence carrying a frame with raw_pts_ticks present but time_base_num<=0 or time_base_den<=0 should refuse every row as pts_status=AMBIGUOUS with coverage_status=FAILED (the same honest state already used for a mixed timebase).",
+      "observed": "sample_targets(REV, (frame(raw=0, num=0, den=2),)) -> pairs=[('OUT_OF_RANGE','FAILED')] for all 8 ticks; any_ambiguous=false. With (frame(0,1,2), frame(1,0,2)) -> pairs=[('OUT_OF_RANGE','FAILED'),('VALID','SELECTED')]: tick 0 is VALID/SELECTED while a frame whose presentation time is unresolvable is discarded with no row recording the cause. Same for num=-1, den=0, den=-2. src/gate0/temporal.py:222-224 filters these frames out of `valid`/`time_bases`, so mixed_time_base stays False and the row falls through to the OUT_OF_RANGE arm at :274-277, which asserts 'no source PTS in this interval' even though a PTS exists and only its basis is invalid. Prior independent survey A002-ffmpeg-native-pts.json (line 16 and rationale at line 168) recorded exactly this gap ('the failure reason is misattributed ... the pipeline would report the wrong cause'); the frozen candidate does not close it.",
+      "affected_paths": [
+        "src/gate0/temporal.py:222-224",
+        "src/gate0/temporal.py:268-277"
+      ],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Compute one loop-invariant boolean alongside mixed_time_base: `unresolvable_time_base = any(f.raw_pts_ticks is not None and (f.time_base_num <= 0 or f.time_base_den <= 0) for f in sequence)`, and widen the existing early-return condition at :268 from `if mixed_time_base:` to `if mixed_time_base or unresolvable_time_base:` so those rows emit AMBIGUOUS/FAILED. This introduces no new status name, does not touch the numeric path (the frames stay excluded from `valid`, so no comparison is fabricated), and leaves the global monotonicity scan unchanged. Impact is confined to rows that currently emit OUT_OF_RANGE while an unresolvable-basis frame is present; the seven catalog fixtures contain no such frame, so no golden row moves. Add one unit scenario ('invalid_time_base') to PRODUCER_SCENARIOS to pin it."
+    },
+    {
+      "id": "F-TEMPORAL-002",
+      "severity": "MATERIAL",
+      "title": "Whole-sequence monotonicity scan is unbounded in scope: an inversion entirely outside the declared windows fails every sampled row",
+      "reproduction": "cd /tmp/F-TEMPORAL && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python followup.py  # F3.decrease_entirely_outside_declared_windows vs F3b.control_monotone_outside_declared_windows",
+      "expected": "Frames at 0s, 100s, 200s and 150s on a 1/2s base sampled with window_count=1, duration=4 (only window_0=[0,4)s declared): the in-window observation at 0s is temporally monotone on its own, so tick 0 could be honestly reported VALID/SELECTED, with the out-of-window frames simply outside the declared sample. At minimum the rule's 'relevant observed sequence' should be bounded to the frames the declared windows can actually consume.",
+      "observed": "F3: tick 0 -> NON_MONOTONE/FAILED. F3b control (identical in-window frame 0, out-of-window frames 150/200/300 monotone): tick 0 -> VALID/SELECTED. src/gate0/temporal.py:235 computes global_non_monotone over the whole iterable before any window is built, and :325 lets it override every otherwise-successful row. So a single presentation glitch anywhere in the decoded stream - including hours beyond the declared sampling range, or in a trailing incomplete window - poisons all sampled windows.",
+      "affected_paths": [
+        "src/gate0/temporal.py:146-180",
+        "src/gate0/temporal.py:235",
+        "src/gate0/temporal.py:319-327"
+      ],
+      "classification": "DESIGN_LIMITATION",
+      "proposed_bounded_repair": "Not a rule violation: binding design 9.2 explicitly demands whole-observed-sequence scope ('even across window boundaries'), so the conservative behaviour is authorized and must not be silently narrowed. If over-refusal is judged undesirable, the bounded option is to apply _presentation_sequence_non_monotone only to the subsequence whose normalized presentation PTS lies inside [windows[0].start, windows[-1].end) (falling back to the whole sequence when no window is declared), and to record that scope decision in the docstring and in T5-global-monotonicity.json. Owner decision required; do not change under this lane."
+    },
+    {
+      "id": "F-TEMPORAL-003",
+      "severity": "COSMETIC",
+      "title": "sample_targets trusts iterable order as presentation order and never reads the per-frame presentation_order field",
+      "reproduction": "cd /tmp/F-TEMPORAL && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python harness.py  # case A7.b_input_in_decode_order_only (frames supplied in decode order 0,3,1,2 with dts_ticks=0,1,2,3 and presentation_order=0,1,2,3)",
+      "expected": "Spec section 5 makes presentation order authoritative ('Select the first decoded frame in declared presentation order'); an adapter that reorders frames must record the ordering. If a caller supplies decode order while every frame carries a correct presentation_order, a robust producer would order by that field (or fail closed) rather than treating the supplied order as presentation order.",
+      "observed": "The decode-order listing yields pairs [('NON_MONOTONE','FAILED'),('OUT_OF_RANGE','FAILED')] and mis-selects frames, although raw_pts_ticks is monotone when read in presentation_order. src/gate0/temporal.py:241-259 and :306-318 iterate `valid` (input order) and never read frame.presentation_order; the global helper at :171 also walks `sequence` as given. Not currently reachable in this candidate: the only concrete DecoderAdapter in src is SyntheticDecoder (src/gate0/adapters/decoder.py:808-815) and scripts/verify-gate0.py sets presentation_order=index, so input order equals presentation order on every existing path.",
+      "affected_paths": [
+        "src/gate0/temporal.py:171",
+        "src/gate0/temporal.py:241-259",
+        "src/gate0/temporal.py:306-318"
+      ],
+      "classification": "DESIGN_LIMITATION",
+      "proposed_bounded_repair": "Latent only; no behaviour change required while the sole adapter is synthetic. When a real media adapter lands, either (a) require DecodedFrame to be constructed in presentation order and document that contract on sample_targets, or (b) sort `sequence` by presentation_order when every frame carries one and fail closed (a named refusal, using existing vocabulary) when the field is mixed or contradicts the supplied order. Option (b) is a semantic addition and needs owner approval."
+    },
+    {
+      "id": "F-TEMPORAL-004",
+      "severity": "COSMETIC",
+      "title": "Two declarations of the same rational time base (1/2 vs 2/4) are treated as a mixed time base and refused as AMBIGUOUS",
+      "reproduction": "cd /tmp/F-TEMPORAL && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python followup.py  # F5b.equivalent_declared_bases",
+      "expected": "raw=1 on time_base 1/2 and raw=2 on time_base 2/4 denote the same rational instant (1/2 s) on the same rational time base; a duplicate at one instant should behave like any other duplicate (no strict decrease, normal selection), not collapse the whole sequence.",
+      "observed": "pairs=[('AMBIGUOUS','FAILED')] for all eight ticks. src/gate0/temporal.py:223 builds `time_bases` as a set of raw (num,den) tuples, so (1,2) and (2,4) count as two bases and mixed_time_base=True forces every row to AMBIGUOUS/FAILED. This is over-refusal only: coverage is FAILED and no fabricated success or cross-base comparison occurs, so the failure direction is safe.",
+      "affected_paths": [
+        "src/gate0/temporal.py:223-224",
+        "src/gate0/temporal.py:268-270"
+      ],
+      "classification": "DESIGN_LIMITATION",
+      "proposed_bounded_repair": "Optional: reduce each declared pair with Rational(num, den) before forming the set (e.g. `time_bases = {Rational(f.time_base_num, f.time_base_den) for f in ...}`), which keeps genuinely different bases refused as AMBIGUOUS while no longer refusing equivalent ones. Low value: real probes emit a canonical reduced time_base, and the current behaviour is fail-safe. If changed, add one unit case and re-run --sampling (no catalog fixture declares an unreduced base)."
+    }
+  ],
+  "reachable_status_pairs": [
+    ["AMBIGUOUS", "FAILED"],
+    ["MISSING", "FAILED"],
+    ["NON_MONOTONE", "FAILED"],
+    ["OUT_OF_RANGE", "FAILED"],
+    ["VALID", "SELECTED"]
+  ],
+  "no_new_status_names": true,
+  "dts_negative_control": "HELD. _presentation_sequence_non_monotone never reads dts_ticks/frame_index/decoder_ordinal; only raw_pts_ticks and the declared time base are read (src/gate0/temporal.py:170-180). Four dts shapes with monotone PTS (dts=100-i, dts=-i, dts=10^15-i, dts alternating 0/10^6) produced zero violations: no NON_MONOTONE row and VALID/SELECTED present in all four. The realistic B-frame listing (PTS 0..6 monotone, dts 0,3,1,2,4,5,6) stayed VALID/SELECTED. A fully inverted dts on a 1001/30000 base stayed VALID/SELECTED. The one shape that DOES yield NON_MONOTONE is a decode-order listing whose supplied order is not presentation order (A7.b), which is an out-of-contract input per spec section 5 and is recorded as F-TEMPORAL-003, not as a DTS-order rule failure.",
+  "semantics_diff": "Compared with git show 72c71b7474968fa2dc88ecf9145489226a4cc986:src/gate0/temporal.py on a fixed 10-fixture corpus, the candidate changes NO non-status numeric or evidence wire field on any fixture except the four non_monotone rows where the pre-fix producer had attached raw_pts/normalized_pts/selected_frame_id/decoder_ordinal/presentation_order/source_frame_identity to a selection it should never have claimed (those fields are now correctly absent). tick, target_offset, window_id, interval_id, stream_index, dts_ticks and frame_index are byte-identical everywhere. Remaining diffs are confined to (a) the status pair itself (SUCCEEDED->SELECTED, NO_COVERAGE->OUT_OF_RANGE, MISSING_PTS->MISSING, MISSING_TIE_EVIDENCE->AMBIGUOUS, and VALID/SUCCEEDED->NON_MONOTONE/FAILED on non-monotone input) and (b) identifier strings: target_id moved from 'rev_1:0:0' to the opaque-id alphabet 'rev__1-0-0' (80/80 rows) to satisfy the frozen ^[a-z0-9][a-z0-9_-]{0,127}$ contract, and mapping_ref moved to the encoded form or to absent where no real identity exists - the baseline emitted the fabricated 'rev_1:None' for identity-less frames, the candidate emits no reference at all.",
+  "verifier_flags": {
+    "--sampling": {"exit": 0, "result": "sampling=PASS"},
+    "--target-conservation": {"exit": 0, "result": "target-conservation=PASS"},
+    "--selected-stream": {"exit": 0, "result": "selected-stream=PASS"},
+    "--schemas": {"exit": 0, "result": "schemas=PASS"}
+  },
+  "suite": "cd <worktree> && .venv-gate0/bin/python -m pytest tests/gate0 -q -p no:randomly => 676 passed, 0 failed, 0 skipped, exit 0 (9.52s). tests/gate0/unit/test_temporal_status_contract.py => 42 passed. Verifier: scripts/verify-gate0.py --sampling/--target-conservation/--selected-stream/--schemas all exit 0. Golden oracle: check_sampling(fixtures) failures = [] and no catalog sequence contains a strict decrease (independently re-derived with Fraction).",
+  "not_observed": [
+    "No real-media decode was exercised: the only concrete DecoderAdapter in the frozen candidate is SyntheticDecoder, so every observation here is over synthetic DecodedFrame instances (Gate-0 no-download/no-real-archive boundary respected).",
+    "No frame producer in src constructs DecodedFrame from ffprobe/ffmpeg output, so F-TEMPORAL-003 (presentation_order ignored) is latent and unreachable in this candidate.",
+    "DISCONTINUOUS, WRONG_STREAM, PLANNED, OMITTED, QUARANTINED and EMPTY are inside the frozen namespaces but were never emitted by sample_targets across the declared scenarios plus 10000 fuzz trials; they belong to other records/stages and their absence here is not evidence of a defect.",
+    "The golden oracle intentionally contains no strict-decrease fixture, so NON_MONOTONE is pinned only by unit tests, not by tests/gate0/fixtures/golden/temporal.json. This is a recorded, owner-deferred coverage gap (T5-global-monotonicity.json open_problems), not an unrecorded inconsistency.",
+    "No assertion is made about real VFR/B-frame media, about whether a mixed time base can occur in practice, or about the non-temporal status semantics of other stages."
+  ],
+  "confidence": "HIGH"
+}

@@ -1,0 +1,134 @@
+{
+ "lane": "R8",
+ "candidate_sha": "5c9b42643f39ebcd245b33d110eaee6b1410f86e",
+ "status": "COMPLETE",
+ "files_modified": [
+  "src/gate0/launcher_attestation.py",
+  "src/gate0/stages/preflight.py",
+  "src/gate0/temporal.py",
+  "tests/gate0/unit/test_sandbox_path_binding.py",
+  "tests/gate0/unit/test_temporal_status_contract.py",
+  "tests/gate0/unit/test_launcher_attestation.py"
+ ],
+ "defect1_timeout": {
+  "repro_before": "printf '#!/bin/sh\\nsleep 600\\n' > /tmp/r8-scratch/hang.sh; chmod +x /tmp/r8-scratch/hang.sh; cd <worktree> && PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -c 'import signal,time; from pathlib import Path; from gate0.launcher_attestation import probe_binary_command_identity; from gate0.stages.preflight import probe_binary_identity; [call each with SIGALRM at 5s]'  ->  launcher_attestation.probe_binary_command_identity NO RETURN within 5.00s (hung); stages.preflight.probe_binary_identity NO RETURN within 5.01s (hung). End-to-end (F-SANDBOX-003 reproduction, /tmp/f-sandbox/attacks.py j1 config with interpreter_path=<#!/bin/sh sleep 600>): the real CLI `python -m gate0.cli preflight` never returned and never emitted the required SANDBOX_CONFIGURED_BINARY_UNAVAILABLE refusal (F-SANDBOX measured no return within 8s).",
+  "repair": "Bounded every host-observation subprocess.run and mapped a timeout onto the EXISTING explicit not-observed outcome. Added module constant BINARY_PROBE_TIMEOUT_SECONDS = 30.0 at src/gate0/launcher_attestation.py:21 and src/gate0/stages/preflight.py:85 (value matches the repository's existing host-probe convention, DEFAULT_PROBE_TIMEOUT_SECONDS = 30.0 in src/gate0/adapters/decoder.py:54). timeout=BINARY_PROBE_TIMEOUT_SECONDS added at launcher_attestation.py:162 (probe_binary_command_identity), preflight.py:105 (probe_binary_identity) and preflight.py:126-127 (both observe_sandbox probes). subprocess.TimeoutExpired is a subclass of subprocess.SubprocessError, so each pre-existing except clause maps it deterministically to the already-existing not-observed path: the probes return (NOT_OBSERVED_VERSION, sha256 digests), observe_sandbox returns (None, 'SANDBOX_ATTESTATION'). Nothing is fabricated and no refusal name changes. Post-fix end-to-end on the same hanging config: exit 20, stdout {\"reason\": \"SANDBOX_CONFIGURED_BINARY_UNAVAILABLE\", \"status\": \"BLOCKED_PREREQUISITE\"}, empty stderr, manifest and ledger byte-identical (nothing persisted), elapsed 60.08s (two bounded probes: cli.py:192 attestation_identity_refusal then cli.py:196 _configured_binary_unavailable each observe the same hanging binary at 30s).",
+  "bounded": true,
+  "timeout_maps_to_not_observed": true,
+  "test": "tests/gate0/unit/test_launcher_attestation.py:129 test_probe_binary_command_identity_times_out_to_not_observed (monkeypatches launcher.BINARY_PROBE_TIMEOUT_SECONDS to 0.25 against a binary that sleeps 2s then prints 'bwrap 0.8.0'; asserts NOT_OBSERVED + the real file digest + elapsed < 1.0s); tests/gate0/unit/test_sandbox_path_binding.py:325 test_preflight_probe_binary_identity_times_out_to_not_observed and test_sandbox_path_binding.py:340 test_observe_sandbox_times_out_to_the_named_refusal (same seam for the stage-level probes)."
+ },
+ "defect2_invalid_timebase": {
+  "repro_before": "cd <worktree> && PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python (inline: sample_targets(RevisionRef('rev_1','content_1','synthetic',0,'config'), frames)) with zero_num_only=(frame(pts=0,num=0,den=2),), zero_den_only=(0,1,0), negative_num_only=(0,-1,2), negative_den_only=(0,1,-2), valid_then_invalid=(frame(0,1,2,ord0), frame(1,0,2,ord1)), invalid_then_valid=(frame(0,0,2,ord0), frame(1,1,2,ord1)) -> zero_num_only/zero_den_only/negative_num_only/negative_den_only pairs=[('OUT_OF_RANGE','FAILED')] any_ambiguous=False; valid_then_invalid and invalid_then_valid pairs=[('OUT_OF_RANGE','FAILED'),('VALID','SELECTED')] any_selected=True. Reproduced independently as followup.py F5.zero_num_only / zero_den_only / negative_num_only / negative_den_only / valid_then_invalid / invalid_then_valid by F-TEMPORAL (F-TEMPORAL-001).",
+  "repair": "src/gate0/temporal.py:233-238 adds the loop-invariant fact unresolvable_time_base = any(f.raw_pts_ticks is not None and (f.time_base_num <= 0 or f.time_base_den <= 0) for f in sequence), computed once alongside mixed_time_base, and src/gate0/temporal.py:282 widens the existing early return to `if mixed_time_base or unresolvable_time_base:` so those rows emit the existing AMBIGUOUS/FAILED pair. No new status name; frozen namespaces untouched; the invalid frames stay excluded from `valid` so no comparison is fabricated; _presentation_sequence_non_monotone already skips non-positive bases, so the observed decrease among the remaining valid frames still survives (F-TEMPORAL attempt 8 re-checked). Comment at :279-281 records the reason.",
+  "ambiguous_failed": true,
+  "no_out_of_range_for_invalid": true,
+  "golden_needs_change": false,
+  "test": "tests/gate0/unit/test_temporal_status_contract.py:549 INVALID_TIME_BASES (zero/negative numerator and denominator); :563 test_invalid_time_base_alone_is_ambiguous_failed_not_out_of_range (4 cases) and :573 test_invalid_time_base_leaves_no_sibling_row_valid_selected (8 cases: valid-before-invalid and invalid-before-valid); plus PRODUCER_SCENARIOS['invalid_time_base'] so the closed-vocabulary sweeps cover the newly reachable state."
+ },
+ "defect3_discarded_observation": {
+  "confirmed": true,
+  "repro": "cd /tmp/f-sandbox && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python attacks.py b3 (-> VERDICT: ACCEPTED+PERSISTED, exit 20, status NOT_OBSERVED). Config: bwrap_path=/tmp/.../attacker-bwrap3 (declared 'synthetic', digest 0*64), interpreter_path=/tmp/.../attacker-python3 (declared '3.11.9', digest 0*64). The SAME call's host observation of those configured paths is probe_binary_command_identity(attacker-python3) = ('9.9.9','72d3b15094240162f7a6965c37e8f61f7f5b5306b2ebc14e7429ba1d4c2ac7d6') and probe_binary_command_identity(attacker-bwrap3) = ('bwrap 0.8.0','f456e61b773b9271afd9aa8175daa52f6f8ec0589fb28c2529aaacf74cba9f7e'), while the persisted run_manifest.json sandbox block carries interpreter_version='3.11.9', interpreter_digest=0*64, bwrap_version='synthetic', bwrap_digest=0*64. attacks.py b2 and b4 show the same shape. CONFIRMED.",
+  "out_of_lease": true,
+  "required_cli_change": "MINIMAL IN-SHAPE REPAIR (recommended): thread the observation that the boolean gate already computes to the persistence site. (1) Change `_configured_binary_unavailable` (src/gate0/cli.py:124-153, candidate SHA) from returning only a refusal name/None to returning the observed identity it already has at cli.py:147-148, i.e. per DECLARED_BINARIES role -> (observed_version, observed_digest) (keep SANDBOX_CONFIGURED_BINARY_UNAVAILABLE for an absent/never-observed binary and for the caught (KeyError,OSError,TypeError,ValueError)). (2) At cli.py:181-197, when the gate returns no refusal, overwrite the four identity fields of the persisted mapping with the OBSERVED values: sandbox_block['bwrap_version'], ['bwrap_digest'], ['interpreter_version'], ['interpreter_digest'] = the probe results, starting from `observed = attestation.to_dict()` for the other nine fields. Keep the 13-field shape: schemas/gate0/run_manifest.json:167-171 sets additionalProperties=false, so recording the declared values ALONGSIDE the observed ones would require a schema change and is therefore NOT the minimal repair. (3) cli.py:214 `manifest['sandbox'] = observed` becomes `manifest['sandbox'] = observed_with_host_identity`. Result for the b3/b2/b4 shapes: the durable block would carry ('bwrap 0.8.0', f456e6...) and ('9.9.9', 72d3b1...) instead of 'synthetic'/0*64 and '3.11.9'/0*64. Refusal names, exit codes and the nothing-persisted-on-refusal property are unchanged. STRICTER ALTERNATIVE (needs an owner ruling, do NOT do silently): refuse with SANDBOX_BINARY_IDENTITY whenever a non-placeholder declared version/digest disagrees with the observation; the frozen rule's shape-bound branch currently intends to accept placeholder declarations, so that would change acceptance semantics. SECONDARY (same lines): cli.py:192 and cli.py:196 probe the SAME binaries twice, which doubles the bounded worst-case stall (now 2 x 30s, measured 60.08s end-to-end). Returning the observation from step (1) also removes the duplicate probe.",
+  "exact_lines": "candidate SHA 5c9b42643f39ebcd245b33d110eaee6b1410f86e (git show HEAD:src/gate0/cli.py): 147-148 `observed_version, observed_digest = probe_binary_command_identity(Path(str(sandbox_config[path_key])))` (observation computed, used only for the boolean test at :151 and then discarded); 181 `observed = attestation.to_dict()` (self-declared transport); 192 `refusal = _binary_identity_refusal(attestation, sandbox_config)`; 196 `refusal = _configured_binary_unavailable(sandbox_config)`; 214 `manifest[\"sandbox\"] = observed` (persists the self-declared block); 215 `_atomic_publish(manifest_path, ledger_path, manifest, ledger)`. NOTE: cli.py is being edited concurrently by lane R7 in this worktree; these line numbers are anchored to the frozen candidate SHA."
+ },
+ "defect4_attacker_config": {
+  "confirmed": true,
+  "classification": "DESIGN_LIMITATION",
+  "needs_owner_architecture_decision": true,
+  "repro": "cd /tmp/f-sandbox && .venv-gate0/bin/python attacks.py b1 (attacker-authored schema-valid config naming the attacker's own /tmp executables with their true version+digest) -> exit 20, status NOT_OBSERVED, run_manifest.json gains a 13-field sandbox block naming those /tmp binaries, 4 sentinel events appended. attacks.py b4: bwrap_path=/bin/sh and interpreter_path=/bin/sh accepted and persisted with bwrap_version='synthetic' while the host observation of /bin/sh is 'GNU bash, version 3.2.57(1)-release (arm64-apple-darwin25)'. Both conjuncts of the frozen rule hold literally: the config IS schema-valid and the configured binaries DO exist. CONFIRMED as the rule's documented boundary.",
+  "why_not_fixed": "PRODUCTION_SANDBOX_IDENTITY_AUTHORITY = SCHEMA_VALIDATED_CONFIG + HOST_OBSERVATION_OF_CONFIGURED_BINARY (C2 design 8.2) intentionally constrains no path. Closing this requires a NEW architecture decision -- a schema/loader constraint on configured paths (e.g. an allow-list rooted at /usr/bin), or a signed/rooted config, or requiring a config-declared digest to be re-observed -- none of which the approved design authorizes; a path allow-list or widened schema would be a new security policy, so I added none. Independent assessment: impact is lower than it reads because which launcher actually executes is not taken from the caller config -- ARGV_TEMPLATE hardcodes /usr/bin/bwrap and gate0.launcher_attestation.main() reads the SHIPPED config/gate0/default.json, so a caller --config cannot substitute the production launcher (static code reading, F-SANDBOX's own not_observed note, not runtime-tested here). The real residual harm is the durable identity evidence: the caller config can (a) make preflight EXECUTE caller-nominated paths as probe processes (the frozen rule requires observing the configured binary; now bounded by defect 1) and (b) via defect 3 cause run_manifest.json's sandbox block to assert attacker-chosen paths/versions/digests. Fixing (b) needs no architecture change; fixing the path authority itself does."
+ },
+ "red_evidence": {
+  "command": "cd <worktree> && .venv-gate0/bin/python -m pytest tests/gate0/unit/test_launcher_attestation.py tests/gate0/unit/test_sandbox_path_binding.py tests/gate0/unit/test_temporal_status_contract.py -q -p no:cacheprovider (pre-implementation, on candidate 5c9b42643f39ebcd245b33d110eaee6b1410f86e)",
+  "output": "defect 1: test_launcher_attestation.py::test_probe_binary_command_identity_times_out_to_not_observed -> AssertionError: assert 'bwrap 0.8.0' == 'NOT_OBSERVED' (the probe waited the full 2s sleep instead of its 0.25s bound); test_sandbox_path_binding.py::test_preflight_probe_binary_identity_times_out_to_not_observed -> same AssertionError at line 335; test_sandbox_path_binding.py::test_observe_sandbox_times_out_to_the_named_refusal -> AssertionError: assert SandboxAttestation(...) is None. defect 2: 12 failed / 1 passed in 0.08s -- test_invalid_time_base_alone_is_ambiguous_failed_not_out_of_range[zero_numerator|zero_denominator|negative_numerator|negative_denominator] and test_invalid_time_base_leaves_no_sibling_row_valid_selected[valid_then_invalid|invalid_then_valid x 4 bases] all failed with AssertionError: assert {('OUT_OF_RANGE','FAILED'),('VALID','SELECTED')} == {('AMBIGUOUS','FAILED')}. Standalone pre-fix reproduction output is recorded verbatim in defect1_timeout.repro_before / defect2_invalid_timebase.repro_before.",
+  "failed_tests": [
+   "tests/gate0/unit/test_launcher_attestation.py::test_probe_binary_command_identity_times_out_to_not_observed",
+   "tests/gate0/unit/test_sandbox_path_binding.py::test_preflight_probe_binary_identity_times_out_to_not_observed",
+   "tests/gate0/unit/test_sandbox_path_binding.py::test_observe_sandbox_times_out_to_the_named_refusal",
+   "tests/gate0/unit/test_temporal_status_contract.py::test_invalid_time_base_alone_is_ambiguous_failed_not_out_of_range[zero_numerator]",
+   "tests/gate0/unit/test_temporal_status_contract.py::test_invalid_time_base_alone_is_ambiguous_failed_not_out_of_range[zero_denominator]",
+   "tests/gate0/unit/test_temporal_status_contract.py::test_invalid_time_base_alone_is_ambiguous_failed_not_out_of_range[negative_numerator]",
+   "tests/gate0/unit/test_temporal_status_contract.py::test_invalid_time_base_alone_is_ambiguous_failed_not_out_of_range[negative_denominator]",
+   "tests/gate0/unit/test_temporal_status_contract.py::test_invalid_time_base_leaves_no_sibling_row_valid_selected[valid_then_invalid-zero_numerator]",
+   "tests/gate0/unit/test_temporal_status_contract.py::test_invalid_time_base_leaves_no_sibling_row_valid_selected[valid_then_invalid-zero_denominator]",
+   "tests/gate0/unit/test_temporal_status_contract.py::test_invalid_time_base_leaves_no_sibling_row_valid_selected[valid_then_invalid-negative_numerator]",
+   "tests/gate0/unit/test_temporal_status_contract.py::test_invalid_time_base_leaves_no_sibling_row_valid_selected[valid_then_invalid-negative_denominator]",
+   "tests/gate0/unit/test_temporal_status_contract.py::test_invalid_time_base_leaves_no_sibling_row_valid_selected[invalid_then_valid-zero_numerator]",
+   "tests/gate0/unit/test_temporal_status_contract.py::test_invalid_time_base_leaves_no_sibling_row_valid_selected[invalid_then_valid-zero_denominator]",
+   "tests/gate0/unit/test_temporal_status_contract.py::test_invalid_time_base_leaves_no_sibling_row_valid_selected[invalid_then_valid-negative_numerator]",
+   "tests/gate0/unit/test_temporal_status_contract.py::test_invalid_time_base_leaves_no_sibling_row_valid_selected[invalid_then_valid-negative_denominator]"
+  ]
+ },
+ "green_evidence": {
+  "command": "cd <worktree> && .venv-gate0/bin/python -m pytest tests/gate0/unit/test_sandbox_path_binding.py tests/gate0/integration/test_sandbox_identity_binding.py tests/gate0/unit/test_temporal_status_contract.py tests/gate0/unit/test_launcher_attestation.py -q -p no:cacheprovider",
+  "result": "123 passed in 2.71s (test_sandbox_path_binding 38, test_sandbox_identity_binding 18, test_temporal_status_contract 55, test_launcher_attestation 12). Post-fix standalone repro: all four invalid timebase shapes and both valid/invalid sibling orders -> pairs=[('AMBIGUOUS','FAILED')] any_ambiguous=True any_selected=False. Golden: a direct comparison of every catalog fixture (7 fixtures x window_count 0..3) against the pristine HEAD temporal.py produced zero row diffs, and the seven golden oracle row projections still equal tests/gate0/fixtures/golden/temporal.json exactly (no catalog time base is non-positive, so unresolvable_time_base is always False there). Preserved: all seven named refusals present, hermetic seam still KEYWORD_ONLY default None with cli.py passing it 0 times, both status namespaces unchanged, no new status name."
+ },
+ "verifier_flags": {
+  "--sampling": {
+   "exit": 0,
+   "result": "sampling=PASS"
+  },
+  "--target-conservation": {
+   "exit": 0,
+   "result": "target-conservation=PASS"
+  },
+  "--selected-stream": {
+   "exit": 0,
+   "result": "selected-stream=PASS"
+  },
+  "--schemas": {
+   "exit": 0,
+   "result": "schemas=PASS"
+  },
+  "--no-provider": {
+   "exit": 0,
+   "result": "no_provider=PASS"
+  },
+  "--deny-network": {
+   "exit": 0,
+   "result": "deny_network=PASS"
+  }
+ },
+ "full_suite": {
+  "passed": 707,
+  "failed": 0,
+  "skipped": 0,
+  "errors": 0,
+  "failures_outside_my_lease": [],
+  "command": "cd <worktree> && .venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+  "snapshot_utc": "2026-09-25T18:54:24Z",
+  "note": "Fully green at every snapshot after lane R7 converged: 701 passed (18:53:01Z) and 707 passed (18:54:24Z), 0 failed, 0 skipped, 0 errors; the total moves only because R7 keeps adding tests to its own files. Earlier runs during this lane were transiently non-green ONLY inside lane R7's concurrently edited files (tests/gate0/integration/test_repeat_measured.py and tests/gate0/integration/test_cli_repeatability.py; 10 then 13 then 3 then 1 failures, e.g. test_repeat_measured.py::test_record_route_alone_can_never_measure_equal asserting 'EQUAL' == 'COMPARISON_NOT_PERFORMED' and test_gate_decision_cannot_reach_pass_from_an_unmeasured_repeat_status asserting 'EQUAL' == 'DIFFERENT'). Those files import only gate0.repeat / gate0.stages.report / gate0.canonical_json / gate0.identity, and my changed modules are not on their logic path. All my focused files were green throughout; with R7's two in-flight test files excluded the suite was 608 passed / 0 failed."
+ },
+ "network_provider_activity": "NONE",
+ "new_src_files_created": false,
+ "git_status_porcelain": [
+  " M scripts/verify-gate0.py",
+  " M src/gate0/cli.py",
+  " M src/gate0/launcher_attestation.py",
+  " M src/gate0/repeat.py",
+  " M src/gate0/stages/preflight.py",
+  " M src/gate0/stages/report.py",
+  " M src/gate0/temporal.py",
+  " M tests/gate0/integration/test_cli_repeatability.py",
+  " M tests/gate0/integration/test_repeat_measured.py",
+  " M tests/gate0/unit/test_launcher_attestation.py",
+  " M tests/gate0/unit/test_sandbox_path_binding.py",
+  " M tests/gate0/unit/test_schema_validation.py",
+  " M tests/gate0/unit/test_temporal_status_contract.py",
+  "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/final-closure/F-REPEAT.json",
+  "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/final-closure/F-SANDBOX.json",
+  "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/final-closure/F-TEMPORAL.json",
+  "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/final-closure/FINAL_CLOSURE_STATE.json",
+  "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/final-closure/FRESH_FALSIFICATION_RESULT.json",
+  "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/final-closure/R8-sandbox-temporal-repairs.json"
+ ],
+ "notes": "Lane R8, base/candidate SHA 5c9b42643f39ebcd245b33d110eaee6b1410f86e. Strict TDD: RED reproduced and recorded before any product edit, then minimal GREEN. Files modified under my lease: 3 src (launcher_attestation.py +14/-2, stages/preflight.py +28/-9, temporal.py +22/-3) and 3 test files (test_launcher_attestation.py +37, test_sandbox_path_binding.py +46, test_temporal_status_contract.py +52); tests/gate0/integration/test_sandbox_identity_binding.py needed no change (it already pins the path/identity refusals and stayed green). No new file created under src/. No install, no network/provider call, no state-mutating git, no subagent. All refusal names, the hermetic seam and both frozen status namespaces are preserved. Design C2 sections 8.2/8.3 and 9.2 are the authority; defect 2's AMBIGUOUS/FAILED mapping reuses the existing frozen name exactly as the design's 'mixed/invalid timebase stays honestly AMBIGUOUS/FAILED' clause requires. Other lanes concurrently modified scripts/verify-gate0.py, src/gate0/cli.py, src/gate0/repeat.py, src/gate0/stages/report.py and R7's two integration test files; none of my files overlap theirs, and my full-suite snapshot was taken after their convergence. Defect 1's production bound is 30.0s per probe, so a hanging binary delays the named refusal by up to 2 x 30s on the cli.py preflight path (measured 60.08s) instead of never returning.",
+ "open_problems": [
+  "DEFECT 3 (F-SANDBOX-002, confirmed, out of lease): src/gate0/cli.py persists attestation.to_dict() (self-declared) rather than the host observation it already computed. Required minimal repair and exact lines are in defect3_discarded_observation.required_cli_change/exact_lines. Owner of cli.py must apply it; I did not edit cli.py.",
+  "DEFECT 4 (F-SANDBOX-001, confirmed as DESIGN_LIMITATION): attacker-authored schema-valid config naming arbitrary existing binaries is accepted and persisted because the frozen rule SCHEMA_VALIDATED_CONFIG + HOST_OBSERVATION_OF_CONFIGURED_BINARY constrains no path. Closing it needs an OWNER ARCHITECTURE DECISION (path allow-list / rooted or signed config / declared-vs-observed digest equality). Not fixable inside R8's lease without a new architecture decision, so nothing was improvised.",
+  "DEFECT 1 residual: the production probe bound is a bounded 30.0s per observation, and cli.py:192 + cli.py:196 observe the same binaries twice, so the worst-case preflight stall before SANDBOX_CONFIGURED_BINARY_UNAVAILABLE is ~60s. Bounded and fail-closed, but the constant (or removing the duplicate probe by threading the observation, as defect 3 requires anyway) is a cli.py/owner choice. The falsification harness's own 8s client bound would still see a 'hang' at 8s by construction.",
+  "DEFECT 2 scope check: the F-TEMPORAL-001 repair is confined to rows that previously emitted OUT_OF_RANGE while a frame with raw_pts_ticks is not None and a non-positive declared time base is present; verified zero row movement on all 7 catalog fixtures x window_count 0..3 and on the golden temporal oracle. F-TEMPORAL-002 (whole-sequence monotonicity also refuses inversions entirely outside the declared windows) and F-TEMPORAL-003 (sample_targets trusts iterable order and ignores per-frame presentation_order) remain as F-TEMPORAL recorded them; both are owner-deferred and outside this repair's scope.",
+  "The transient non-green full-suite runs during this lane belonged exclusively to R7's in-flight integration test files and were gone at the final snapshot; a re-run now (or after any further concurrent edit) is the authoritative check."
+ ]
+}

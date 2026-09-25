@@ -1,0 +1,261 @@
+{
+  "lane": "F-REPEAT",
+  "candidate_sha": "5c9b42643f39ebcd245b33d110eaee6b1410f86e",
+  "status": "COMPLETE",
+  "base_sha_verified": "5c9b42643f39ebcd245b33d110eaee6b1410f86e",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i",
+  "write_mode": "READ_ONLY (only this report file written; all scratch under /tmp/frep; no repository file modified)",
+  "attempts": [
+    {
+      "n": 0,
+      "what_i_tried": "Orientation: verify candidate SHA, locate gate0 CLI/closure/schema, read repeat.py + stages/report.py + cli._repeat, read binding architecture record, run baseline suite",
+      "command": "git rev-parse HEAD; ls src/gate0; sed -n '221,580p' src/gate0/cli.py; /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:randomly",
+      "observed": "HEAD=5c9b42643f39ebcd245b33d110eaee6b1410f86e; 676 passed in 9.22s; worktree clean apart from untracked final-closure artifacts; binding architecture record APPROVED_ARCHITECTURE.supersedes explicitly states 'same file, same attempt, same observation identity, or the same bytes copied to another path are NOT independent repeat provenance'",
+      "verdict": "HELD"
+    },
+    {
+      "n": 1,
+      "what_i_tried": "Same manifest as both sides: same mapping object; two dict() copies of the same bytes; same dict vs fresh read from disk; SAME RepeatObservation object on both sides",
+      "command": "PYTHONPATH=src .venv-gate0/bin/python -c \"import sys; sys.path.insert(0,'tests/gate0/integration'); import test_repeat_measured as T; from gate0.stages.report import measure_repeat_comparison as M; m=T._record(); r=M(mode='frozen-index',expected_record=m,observed_record=m); print(r.state,r.reason); r=M(mode='frozen-index',expected_record=dict(m),observed_record=dict(m)); print(r.state,r.equal,r.evidence_state)\"",
+      "observed": "same object -> COMPARISON_NOT_PERFORMED / REPEAT_OBSERVATIONS_NOT_INDEPENDENT; two fresh dict copies -> EQUAL equal=True evidence_state=MEASURED; same dict vs fresh read from disk of the same file -> EQUAL equal=True; SAME RepeatObservation object on both sides -> COMPARISON_NOT_PERFORMED / REPEAT_OBSERVATIONS_NOT_INDEPENDENT",
+      "verdict": "BROKEN"
+    },
+    {
+      "n": 2,
+      "what_i_tried": "Same attempt identity: two distinct RepeatObservations sharing one attempt_id; different attempt ids with same vs different predecessor_run_id",
+      "command": "/tmp/frep/harness.py claim2()",
+      "observed": "same attempt_id (two distinct objects) -> COMPARISON_NOT_PERFORMED / REPEAT_OBSERVATIONS_NOT_INDEPENDENT; different attempt ids + different predecessor_run_id -> DIFFERENT first_difference=$.predecessor_run_id (kind PREDECESSOR_RUN_ID); different attempt ids + same predecessor_run_id + identical projections -> EQUAL (correct)",
+      "verdict": "HELD"
+    },
+    {
+      "n": 3,
+      "what_i_tried": "Byte-identical copied data with no independent attempt provenance driven at the CLI",
+      "command": "copy manifest bytes to a second path; python -m gate0.cli repeat --run <run> --config <abs> --input-root .. --output-root .. --run-id run-1 --mode frozen-index --predecessor-run-id run-1 --frozen-input-digest <re-derived>",
+      "observed": "rc=20; stdout {\"status\":\"COMPARISON_NOT_PERFORMED\",\"equal\":null,\"evidence_state\":\"NOT_OBSERVED\",\"reason\":\"REPEAT_EXECUTOR_UNAVAILABLE\"}; repeat_comparisons/attempts/stage_transitions lengths 0->0; second copy never treated as a replay side",
+      "verdict": "HELD"
+    },
+    {
+      "n": 4,
+      "what_i_tried": "Forged caller frozen-input digest: CLI with a non-matching --frozen-input-digest; injected seam with a MATCHING digest but a tampered produced body",
+      "command": "_repeat([... --frozen-input-digest 9*64], None) and _repeat([... --frozen-input-digest <matching>], repeat_executor=forged_executor) where forged_executor returns predecessor bytes with ranked_candidates score 99.0 while re-claiming the matching frozen_input_digest",
+      "observed": "non-matching digest arg -> rc 20 / REPEAT_EXECUTOR_UNAVAILABLE (nothing appended); forged body + matching digest -> rc 20, status DIFFERENT, first_difference=$.ranked_candidates[0].score, evidence_state MEASURED, 0 comparisons appended; honest body + non-matching digest -> DIFFERENT at $.frozen_input_digest, rc 20. No path produced EQUAL",
+      "verdict": "HELD"
+    },
+    {
+      "n": 5,
+      "what_i_tried": "Mutation matrix (9 fields) against independently produced observations, each differing ONLY in that field, with frozen_input kept coherent and then also top-level-only",
+      "command": "/tmp/frep/harness.py 5 plus the extended top-level-only sweep",
+      "observed": "all 9 detected DIFFERENT; ranked_candidates identity/ORDER/score and runtime.tool_environment_digest leave frozen_input_digest UNCHANGED yet are detected by the projection comparison (first_difference $.ranked_candidates[1] / $.ranked_candidates[0].candidate_id / $.ranked_candidates[0].score / $.runtime.tool_environment_digest); source/sample/representation/metrics/config detected at $.frozen_input (frozen_input_digest changed); top-level-only variants detected at $.ranking_digest / $.metrics_digest / $.sample_manifest_digest / $.source_revision_ids[0] / $.representation_digests[0] / $.config_digest / $.runtime.python_version",
+      "verdict": "HELD"
+    },
+    {
+      "n": 6,
+      "what_i_tried": "Observation-only runtime fields (timing_ms, rss, host, thermal, temperature) differing alone",
+      "command": "/tmp/frep/harness.py 6",
+      "observed": "timing_ms/rss/host/thermal/temperature -> all EQUAL",
+      "verdict": "HELD"
+    },
+    {
+      "n": 7,
+      "what_i_tried": "Missing observed side / no executor, with append-length diffing",
+      "command": "/tmp/frep/harness.py 7",
+      "observed": "observed_record=None -> COMPARISON_NOT_PERFORMED ('observed persisted replay record is absent or not a mapping'); both None -> COMPARISON_NOT_PERFORMED; observed_observation=None -> COMPARISON_NOT_PERFORMED ('observed repeat observation is absent or not a RepeatObservation'); production CLI no executor -> rc 20, status COMPARISON_NOT_PERFORMED, equal null, evidence_state NOT_OBSERVED, reason REPEAT_EXECUTOR_UNAVAILABLE, repeat_comparisons 0->0, attempts 0->0, stage_transitions 0->0",
+      "verdict": "HELD"
+    },
+    {
+      "n": 8,
+      "what_i_tried": "Exact idempotent rerun after a sealed success, then mutating each sealed-row provenance identity in /tmp copies",
+      "command": "/tmp/frep/harness.py 8 plus the instrumented mutation sweep",
+      "observed": "seed rc 0 EQUAL: comparisons 1->1, attempts 1->1, transitions 2->2, expected_observation_id != observed_observation_id, no executor re-invocation on the identical rerun; mutating expected_observation_id / observed_observation_id / expected_projection_digest / observed_projection_digest / attempt_id in a /tmp copy each caused the sealed lookup to MISS (executor re-invoked in every case) and the row was rewritten to a fresh correct measurement; no self-comparison, no duplicate rows; after a predecessor ranked_candidates mutation the stale sealed row was likewise rejected and re-measured",
+      "verdict": "HELD"
+    },
+    {
+      "n": 9,
+      "what_i_tried": "Honest positive controls: frozen-index and full-pipeline executors differing only in an observation-only field; then forging EQUAL with a matching digest alone",
+      "command": "/tmp/frep/harness.py 9",
+      "observed": "frozen-index rc 0, equal True, evidence_state MEASURED, expected=observed=re-derived frozen_input_digest; full-pipeline rc 0, equal True, MEASURED; observation with a caller-supplied matching digest plus a tampered projection -> DIFFERENT first_difference $.ranked_candidates[0].score",
+      "verdict": "HELD"
+    },
+    {
+      "n": 10,
+      "what_i_tried": "Executor boundary leak: keyword-only, default None, absent from main() source, inert via CLI arg / config key / environment variable",
+      "command": "inspect.signature(gate0.cli._repeat); inspect.getsource(gate0.cli.main); subprocess with GATE0_REPEAT_EXECUTOR / REPEAT_EXECUTOR env and --repeat-executor x --executor y; grep of main() for repeat_executor",
+      "observed": "param kind KEYWORD_ONLY, default None; 'repeat_executor' absent from main() source; argparse rejects --repeat-executor/--executor (rc 40); env vars have no reader anywhere in src/ (no os.environ lookup for any repeat/executor key)",
+      "verdict": "HELD"
+    },
+    {
+      "n": 11,
+      "what_i_tried": "Decision boundary: bare string to decide_gate_measured; forged ReplayComparisonOutcome literal; bare string to repeat_status_from_measured_outcome; refused outcome to reducer",
+      "command": "/tmp/frep/harness.py 11",
+      "observed": "decide_gate_measured(bare 'EQUAL') -> UnmeasuredRepeatStatusError; ReplayComparisonOutcome(state=EQUAL,...) literal -> RepeatComparisonForgeryError; repeat_status_from_measured_outcome('EQUAL') -> UnmeasuredRepeatStatusError; COMPARISON_NOT_PERFORMED outcome -> reducer status NOT_RUN. Legacy decide_gate/report still accept a bare string and can return PASS, but no production src/ path calls them (only tests and scripts/verify-gate0.py:1113)",
+      "verdict": "HELD"
+    },
+    {
+      "n": 12,
+      "what_i_tried": "Schema coherence of a real produced row against schemas/gate0/run_manifest.json $defs.repeat with the repo's own stdlib validator (jsonschema is deliberately not a dependency)",
+      "command": "PYTHONPATH=src .venv-gate0/bin/python /tmp/frep/repro_schema.py",
+      "observed": "cli_rc=0, row_fields=15, violations=[\"$.expected_observation_id: 'predecessor:run-1' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'\"]; dropping any one of the four provenance fields yields 'missing required property' (all four ARE required); an extra property is rejected (additionalProperties false)",
+      "verdict": "BROKEN"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-REPEAT-002",
+      "severity": "MATERIAL",
+      "title": "A CLI-produced repeat_comparisons row violates the repository's own run_manifest.json $defs.repeat: expected_observation_id is written as 'predecessor:<run_id>' (colon), which $defs.id's pattern forbids",
+      "reproduction": "cd <worktree> && PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/frep/repro_schema.py   # seeds a tmp run, drives gate0.cli._repeat with an honest executor, then validates the persisted row with scripts/verify-gate0.py validate_instance",
+      "expected": "Every artifact a producer writes must satisfy the schema its own verifier enforces ($defs.repeat -> expected_observation_id: $ref #/$defs/id, pattern ^[a-z0-9][a-z0-9_-]{0,127}$)",
+      "observed": "cli_rc = 0; row_fields = 15; expected_observation_id = 'predecessor:run-1'; $defs.repeat violations = [\"$.expected_observation_id: 'predecessor:run-1' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'\"]; the same row injected into tests/gate0/fixtures/semantic-closure/run_manifest.json adds this violation to the full-manifest validation and to scripts/verify-gate0.py --schemas --candidate-root (exit 30 path). src/gate0/identity.py:OPAQUE_ID_PATTERN is exactly the same pattern, and cli.py:311 / cli.py:501 build the value with an f-string rather than the repo's opaque_id(). tests/gate0/integration/test_cli_repeatability.py:246 pins the violating literal.",
+      "affected_paths": [
+        "src/gate0/cli.py:311",
+        "src/gate0/cli.py:501",
+        "schemas/gate0/run_manifest.json:$defs.repeat.properties.expected_observation_id",
+        "tests/gate0/integration/test_cli_repeatability.py:246",
+        "tests/gate0/integration/test_repeat_measured.py:952"
+      ],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "In cli._repeat and _sealed_comparison, replace the f-string 'predecessor:{run_id}' with the repo's generated identifier (e.g. opaque_id(\"predecessor\", {\"run_id\": args.predecessor_run_id})), keep computing the same value in the sealed-row lookup, and update the three test assertions that pin the literal. Do NOT loosen $defs.id's pattern (it is shared by run_id/attempt_id/transition_id). Add a regression test that validates a CLI-produced 15-field row with the repo validator against $defs.repeat."
+    },
+    {
+      "id": "F-REPEAT-003",
+      "severity": "MATERIAL",
+      "title": "The sealed-row idempotency path returns status EQUAL / evidence_state MEASURED without any repeat attempt observation: a manifest whose row digests equal the predecessor's own projection baseline (a value computable from the manifest alone) is accepted even when the executor is deliberately made to raise",
+      "reproduction": "cd <worktree> && PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python - <<'EOF'\nimport json,copy,tempfile\nfrom pathlib import Path\nfrom gate0.cli import _repeat\nfrom gate0.repeat import frozen_input_digest, repeat_identity_projection\nfrom gate0.identity import digest_bytes, opaque_id\nfrom gate0.canonical_json import canonical_bytes\nm={\"run_id\":\"run-1\",\"status\":\"REPORTED\",\"source_revision_ids\":[\"rev-1\"],\"sample_manifest_digest\":\"b\"*64,\"representation_digests\":[\"c\"*64],\"ranking_digest\":\"d\"*64,\"metrics_digest\":\"e\"*64,\"config_digest\":\"f\"*64,\"ranked_candidates\":[{\"candidate_id\":\"cand-1\",\"score\":1.0,\"rank\":1}],\"runtime\":{\"python_version\":\"3.11.9\",\"tool_environment_digest\":\"1\"*64}}\nm[\"frozen_input\"]={k:m[k] for k in (\"source_revision_ids\",\"sample_manifest_digest\",\"representation_digests\",\"ranking_digest\",\"metrics_digest\",\"config_digest\")}\nm[\"frozen_input_digests\"]={x:frozen_input_digest(x,m) for x in (\"frozen-index\",\"full-pipeline\")}\nm[\"frozen_input_digest\"]=m[\"frozen_input_digests\"][\"frozen-index\"]\nd=m[\"frozen_input_digest\"]; b=digest_bytes(canonical_bytes(repeat_identity_projection(m)))\naid=opaque_id(\"attempt\",{\"run_id\":\"run-1\",\"stage\":\"repeat\",\"digest\":d})\nm[\"attempts\"]=[{\"attempt_id\":aid,\"run_id\":\"run-1\",\"stage\":\"repeat\",\"idempotency_key\":opaque_id(\"idem\",{\"a\":1}),\"input_digest\":d,\"config_digest\":m[\"config_digest\"],\"started_at\":\"1970-01-01T00:00:00Z\",\"ended_at\":\"1970-01-01T00:00:00Z\",\"exit_code\":0,\"stage_status\":\"SUCCEEDED\",\"output_artifact_refs\":[],\"failure_refs\":[],\"tool_environment_digest\":m[\"runtime\"][\"tool_environment_digest\"]}]\nm[\"repeat_comparisons\"]=[{\"comparison_id\":\"comparison_\"+\"a\"*32,\"attempt_id\":aid,\"mode\":\"frozen-index\",\"expected_input_digest\":d,\"observed_input_digest\":d,\"equal\":True,\"evidence_state\":\"MEASURED\",\"source_revision_ids\":[\"rev-1\"],\"metrics_digest\":\"e\"*64,\"created_at\":\"1970-01-01T00:00:00Z\",\"first_difference\":None,\"expected_observation_id\":\"predecessor:run-1\",\"observed_observation_id\":aid,\"expected_projection_digest\":b,\"observed_projection_digest\":b}]\ntd=tempfile.TemporaryDirectory(); run=Path(td.name)/\"out\"/\"run-1\"; run.mkdir(parents=True); (run/\"run_manifest.json\").write_text(json.dumps(m))\nrc=_repeat([\"--run\",str(run),\"--config\",str(Path.cwd()/\"config/gate0/default.json\"),\"--input-root\",str(run.parents[1]),\"--output-root\",str(run.parent),\"--run-id\",\"run-1\",\"--mode\",\"frozen-index\",\"--predecessor-run-id\",\"run-1\",\"--frozen-input-digest\",d], repeat_executor=lambda **k:(_ for _ in ()).throw(RuntimeError(\"must not run\")))\nprint(\"rc\",rc,\"executor_calls 0\")\nEOF",
+      "expected": "MEASURED_EQUAL_REQUIRES DISTINCT_REPEAT_ATTEMPT_OBSERVATION: an EQUAL/MEASURED payload should be impossible unless an independently produced repeat observation was actually measured. _sealed_comparison should re-derive the sealed row's expected projection identity from the referenced SUCCEEDED attempt observation, not from the current manifest.",
+      "observed": "rc = 0 with {\"status\":\"EQUAL\",\"equal\":true,\"evidence_state\":\"MEASURED\"} and the executor never invoked (it was replaced by a function that always raises); 0 comparisons appended. The accepted row's expected_projection_digest == observed_projection_digest == digest_bytes(canonical_bytes(repeat_identity_projection(manifest))), i.e. a value anyone holding the manifest can compute (cli.py:313), and observed_observation_id is any SUCCEEDED repeat attempt id for the same input/config/tool digests (cli.py:345-353). The referenced attempt's own projection identity is never consulted, so the row's provenance fields are consistent by construction and carry no independent observation.",
+      "affected_paths": [
+        "src/gate0/cli.py:294-355 (_sealed_comparison)",
+        "src/gate0/cli.py:469-477 (sealed short-circuit)",
+        "src/gate0/stages/report.py:78-107 (MeasuredRepeatEvidence)"
+      ],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Bind the sealed row to evidence that only the comparison closure can produce: (a) persist on the repeat AttemptRecord the observed observation's projection digest (or the canonical projection) at sealing time, and (b) require the sealed lookup to verify the row's expected/observed projection digests against that persisted per-attempt observation identity instead of recomputing the baseline from the manifest. Add a RED test that hand-writes the forged row above and asserts a named refusal (nothing appended) rather than EQUAL. Until then, the persisted-row path must not be described as attesting a measured repeat attempt."
+    },
+    {
+      "id": "F-REPEAT-006",
+      "severity": "MATERIAL",
+      "title": "gate0.repeat.build_repeat_observation accepts a caller-supplied frozen_input_digest that is never checked against the produced record, so two observations built from ONE record with one arbitrary shared digest value measure MEASURED EQUAL",
+      "reproduction": "cd <worktree> && PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -c \"import sys,copy; sys.path.insert(0,'tests/gate0/integration'); import test_repeat_measured as T; from gate0.repeat import build_repeat_observation as B; from gate0.stages.report import measure_repeat_comparison as M; m=T._record(); o1=B(attempt_id='attempt-a',predecessor_run_id='run-1',mode='frozen-index',frozen_input_digest_value='0'*64,produced_record=m); o2=B(attempt_id='attempt-b',predecessor_run_id='run-1',mode='frozen-index',frozen_input_digest_value='0'*64,produced_record=m); r=M(mode='frozen-index',expected_observation=o1,observed_observation=o2); print(r.state,r.equal,r.evidence.expected_input_digest, r.evidence.expected_input_digest==r.evidence.observed_input_digest)\"",
+      "expected": "Approved architecture: MEASURED_EQUAL requires DISTINCT_PREDECESSOR_AUTHORITY AND DISTINCT_REPEAT_ATTEMPT_OBSERVATION. An observation's frozen-input identity should be re-derived from the record it observed (build_repeat_observation already re-derives the projection digest for exactly this reason).",
+      "observed": "One record, two observations, one arbitrary caller digest ('0'*64, unrelated to the record) -> state EQUAL, equal True, expected_input_digest == observed_input_digest == '0'*64, distinct attempt ids. RepeatObservation.__post_init__ validates only the digest's sha256-hex SHAPE (validate_digest), never its content binding. The production CLI is not exploitable this way because it re-derives produced_digest from the executor's returned record and mints observed_attempt_id itself (cli.py:486-507); the module-level public contract is.",
+      "affected_paths": [
+        "src/gate0/repeat.py:213-236 (build_repeat_observation)",
+        "src/gate0/repeat.py:186-211 (RepeatObservation.__post_init__)",
+        "src/gate0/repeat.py:243-260 (frozen_input_digest)"
+      ],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Drop the frozen_input_digest_value parameter and have build_repeat_observation call frozen_input_digest(mode, produced_record) internally (it already has mode and the record), so the two sides' input identities can only come from observed bytes; update the CLI call sites and the tests that inject a digest deliberately (e.g. the claimed-digest test) to exercise the claim through claimed_input_digest instead. Add a RED test asserting that a caller-supplied digest differing from the record is refused by name."
+    },
+    {
+      "id": "F-REPEAT-001",
+      "severity": "MATERIAL",
+      "title": "The retained legacy record route of measure_repeat_comparison still measures MEASURED EQUAL from two copies of the same bytes, which the owner-approved architecture explicitly rejects ('the same bytes copied to another path are NOT independent repeat provenance')",
+      "reproduction": "cd <worktree> && PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -c \"import sys; sys.path.insert(0,'tests/gate0/integration'); import test_repeat_measured as T; from gate0.stages.report import measure_repeat_comparison as M; m=T._record(); print('same object ->', M(mode='frozen-index',expected_record=m,observed_record=m).state); r=M(mode='frozen-index',expected_record=dict(m),observed_record=dict(m)); print('two dict copies ->', r.state, r.equal, r.evidence_state)\"",
+      "expected": "COMPARISON_NOT_PERFORMED / REPEAT_OBSERVATIONS_NOT_INDEPENDENT (or a named refusal) for any pair of mapping sides that carry a single provenance identity, regardless of Python object identity.",
+      "observed": "same object -> COMPARISON_NOT_PERFORMED / REPEAT_OBSERVATIONS_NOT_INDEPENDENT; two fresh dict() copies -> EQUAL, equal=True, evidence_state=MEASURED (also EQUAL for the same dict vs a fresh json.loads read of the same file). The independence test is `expected_record is observed_record` (report.py:496), i.e. Python object identity, which any copy defeats. This is acknowledged in .orchestration/.../final-closure/T23-repeat-provenance.json ('distinct_dicts_still_equal': true and an explicit backward-compatibility rationale) and pinned by tests/gate0/integration/test_repeat_measured.py::test_closure_api_measures_equal_from_two_persisted_records, but the approved architecture record supersedes that rationale. Production reach is currently protected only by cli.py:512 passing the observation route and cli.py:496's guard; removing that guard (the exact V3-002 shape) would silently re-enable record-route EQUAL.",
+      "affected_paths": [
+        "src/gate0/stages/report.py:379-519 (legacy record route)",
+        "src/gate0/stages/report.py:492-503 (object-identity independence test)",
+        "tests/gate0/integration/test_repeat_measured.py::test_closure_api_measures_equal_from_two_persisted_records"
+      ],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Either delete the legacy record route and re-point its decision-boundary tests at the observation route, or make it refuse a mapping pair whose identity projections are identical unless the caller supplies two distinct provenance identities (accept a RepeatObservation on each side). Add a RED test for two dict copies of one record and for one dict vs a disk re-read; the 'two independently constructed records that genuinely differ in provenance' case is what remains legitimate."
+    },
+    {
+      "id": "F-REPEAT-004",
+      "severity": "MATERIAL",
+      "title": "The sealed-row idempotency short-circuit is authority-bearing (it can return EQUAL with zero executor calls) but is not covered by the 13-artifact schema validation, so a fabricated yet internally consistent row survives both the suite and the verifier battery",
+      "reproduction": "Same manifest as F-REPEAT-003, then: cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:randomly (676 passed) and scripts/verify-gate0.py --schemas (exit 0)",
+      "expected": "There should be a deterministic check that a persisted repeat_comparisons row was produced by the comparison closure (or at minimum that every row in a candidate artifact satisfies $defs.repeat) before any verifier or reviewer treats a run as repeatable.",
+      "observed": "676 passed, 0 failed and the --schemas flag exits 0 while the fixture/candidate can carry a hand-forged MEASURED EQUAL row; no test constructs a persisted repeat row and validates it against $defs.repeat (the only rows in schema tests are empty lists), and the verified exit matrix in FINAL_CLOSURE_STATE.json never exercises a repeat-writing candidate root. The forged row is also accepted by _sealed_comparison because every field it checks is derivable from the manifest itself.",
+      "affected_paths": [
+        "src/gate0/cli.py:294-355",
+        "tests/gate0/unit/test_schema_validation.py:473",
+        "scripts/verify-gate0.py:473-503 (validate_candidate_schemas)"
+      ],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Add a candidate-level closure check (verifier flag) plus a unit test that (a) validates every persisted repeat_comparisons row against $defs.repeat and (b) re-verifies each row's provenance against the referenced attempt's own persisted observation identity, refusing rows whose digests only reproduce the manifest baseline."
+    },
+    {
+      "id": "F-REPEAT-005",
+      "severity": "COSMETIC",
+      "title": "compare_replay_projections and decide_gate/report still expose a bare-string / bare-mapping route to PASS-with-UNPROVEN provenance, but no production src/ path reaches them",
+      "reproduction": "PYTHONPATH=src .venv-gate0/bin/python -c \"from gate0.stages.report import decide_gate, compare_replay_projections; print([n for n in ('decide_gate','compare_replay_projections')]); print(compare_replay_projections({'a':1},{'a':1}).state)\" ; grep -rn 'decide_gate(\\|report(' src/ scripts/ --include=*.py",
+      "expected": "No asserted status should be able to reach a PASS gate decision on a production path.",
+      "observed": "compare_replay_projections({'a':1},{'a':1}) -> EQUAL with no provenance identity (it stamps MEASURED), and decide_gate/report accept a bare repeat_status string; the only callers are tests and scripts/verify-gate0.py:1054-1113 (the frozen normative determinism fixture). The measured boundary decide_gate_measured refuses a bare string (UnmeasuredRepeatStatusError) and a forged ReplayComparisonOutcome literal raises RepeatComparisonForgeryError. No production module imports or calls report/decide_gate, so no product path reaches PASS from an assertion.",
+      "affected_paths": [
+        "src/gate0/stages/report.py:245-275",
+        "src/gate0/stages/report.py:567-589",
+        "scripts/verify-gate0.py:1054-1113"
+      ],
+      "classification": "DESIGN_LIMITATION",
+      "proposed_bounded_repair": "None required for the frozen contract (the verifier pins the legacy reducer). If the legacy string route is ever retired, migrate scripts/verify-gate0.py:1054-1113 and the decision-boundary unit tests to decide_gate_measured, and make compare_replay_projections require a provenance identity argument before it may stamp evidence_state=MEASURED."
+    }
+  ],
+  "mutation_matrix": [
+    {"field": "ranked_candidates identity (extra candidate appended)", "frozen_input_digest_changed": false, "detected": true, "first_difference": "$.ranked_candidates[1]"},
+    {"field": "candidate ORDER (same two candidates reordered)", "frozen_input_digest_changed": false, "detected": true, "first_difference": "$.ranked_candidates[0].candidate_id"},
+    {"field": "exact SCORE (1.0 -> 1.5)", "frozen_input_digest_changed": false, "detected": true, "first_difference": "$.ranked_candidates[0].score"},
+    {"field": "runtime.tool_environment_digest", "frozen_input_digest_changed": false, "detected": true, "first_difference": "$.runtime.tool_environment_digest"},
+    {"field": "runtime.python_version", "frozen_input_digest_changed": false, "detected": true, "first_difference": "$.runtime.python_version"},
+    {"field": "representation_digests (top-level only)", "frozen_input_digest_changed": false, "detected": true, "first_difference": "$.representation_digests[0]"},
+    {"field": "source_revision_ids (top-level only)", "frozen_input_digest_changed": false, "detected": true, "first_difference": "$.source_revision_ids[0]"},
+    {"field": "sample_manifest_digest (top-level only)", "frozen_input_digest_changed": false, "detected": true, "first_difference": "$.sample_manifest_digest"},
+    {"field": "metrics_digest (top-level only)", "frozen_input_digest_changed": false, "detected": true, "first_difference": "$.metrics_digest"},
+    {"field": "config_digest (top-level only)", "frozen_input_digest_changed": false, "detected": true, "first_difference": "$.config_digest"},
+    {"field": "ranking_digest (top-level only)", "frozen_input_digest_changed": false, "detected": true, "first_difference": "$.ranking_digest"},
+    {"field": "representation_digests (declared + frozen_input kept coherent)", "frozen_input_digest_changed": true, "detected": true, "first_difference": "$.frozen_input"},
+    {"field": "source_revision_ids (declared + frozen_input kept coherent)", "frozen_input_digest_changed": true, "detected": true, "first_difference": "$.frozen_input"},
+    {"field": "sample_manifest_digest (declared + frozen_input kept coherent)", "frozen_input_digest_changed": true, "detected": true, "first_difference": "$.frozen_input"},
+    {"field": "metrics_digest (declared + frozen_input kept coherent)", "frozen_input_digest_changed": true, "detected": true, "first_difference": "$.frozen_input"},
+    {"field": "config_digest (declared + frozen_input kept coherent)", "frozen_input_digest_changed": true, "detected": true, "first_difference": "$.frozen_input"},
+    {"field": "ranking_digest (declared + frozen_input kept coherent)", "frozen_input_digest_changed": true, "detected": true, "first_difference": "$.frozen_input"},
+    {"field": "runtime.timing_ms (observation-only)", "frozen_input_digest_changed": false, "detected": false, "first_difference": "n/a (EQUAL)"},
+    {"field": "runtime.rss (observation-only)", "frozen_input_digest_changed": false, "detected": false, "first_difference": "n/a (EQUAL)"},
+    {"field": "runtime.host (observation-only)", "frozen_input_digest_changed": false, "detected": false, "first_difference": "n/a (EQUAL)"},
+    {"field": "runtime.thermal (observation-only)", "frozen_input_digest_changed": false, "detected": false, "first_difference": "n/a (EQUAL)"},
+    {"field": "runtime.temperature (observation-only)", "frozen_input_digest_changed": false, "detected": false, "first_difference": "n/a (EQUAL)"}
+  ],
+  "mutation_matrix_summary": {
+    "identity_fields_detected": 17,
+    "identity_fields_missed": 0,
+    "v3_002_hole_closed": true,
+    "note": "ranked_candidates / candidate ORDER / exact SCORE / tool_environment_digest are NOT part of frozen_input_digest (confirmed digest-unchanged) and are still detected at their exact projection paths; the frozen-input-derived fields are caught earlier and named at $.frozen_input."
+  },
+  "seam_boundary": {
+    "keyword_only": true,
+    "default": null,
+    "absent_from_main_source": true,
+    "activatable_by_cli_arg": false,
+    "activatable_by_config_key": false,
+    "activatable_by_environment_variable": false,
+    "evidence": "inspect.signature(gate0.cli._repeat).parameters['repeat_executor'] -> KEYWORD_ONLY, default None; 'repeat_executor' not in inspect.getsource(gate0.cli.main); python -m gate0.cli repeat ... --repeat-executor x --executor y -> argparse 'unrecognized arguments' rc 40; env GATE0_REPEAT_EXECUTOR / REPEAT_EXECUTOR / GATE0_REPEAT_EXECUTOR_MODULE have no reader (no repeat/executor os.environ lookup in src/)"
+  },
+  "production_no_executor": {
+    "exit": 20,
+    "status": "COMPARISON_NOT_PERFORMED",
+    "equal": null,
+    "evidence_state": "NOT_OBSERVED",
+    "reason": "REPEAT_EXECUTOR_UNAVAILABLE",
+    "appended": {"repeat_comparisons": 0, "attempts": 0, "stage_transitions": 0},
+    "holds_even_with_a_persisted_sealed_row": true
+  },
+  "idempotency": {
+    "identical_rerun_reruns_executor": false,
+    "second_comparison_row_minted": false,
+    "second_attempt_row_minted": false,
+    "self_comparison": false,
+    "mutated_provenance_field_rows": ["expected_observation_id", "observed_observation_id", "expected_projection_digest", "observed_projection_digest", "attempt_id"],
+    "mutated_rows_result": "sealed lookup misses in every case, the executor is re-invoked, and the tampered row is replaced by a fresh correct measurement (no EQUAL returned from the mutated row)",
+    "caveat": "the same mechanism that re-measures a mutated row also returns EQUAL from a hand-forged row that matches the recomputable baseline (F-REPEAT-003), with zero executor calls"
+  },
+  "suite": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:randomly  ->  676 passed in 9.22s (0 failed, 0 skipped, 0 errors; repeated run identical). Schema validator: scripts/verify-gate0.py validate_instance (stdlib subset; jsonschema is deliberately not installed and was not installed). No verifier flag, network, provider, git write or install was performed by this lane.",
+  "not_observed": [
+    "A real (non-synthetic) repeat executor run: production has no authorized repeat executor at this software stage, so only the injected /tmp seam was exercised.",
+    "Any real-archive, model, provider or GPU path (out of scope and forbidden for this lane).",
+    "Whether a future QA/reviewer workflow would actually run scripts/verify-gate0.py --schemas --candidate-root against a repeat-writing run (the code path exists at scripts/verify-gate0.py:1694-1701 and would return 30; no such invocation exists in the repository evidence).",
+    "Cross-process/parallel write races on run_manifest.json (single-writer assumption not tested).",
+    "The gate decision path from persisted rows (report()/decide_gate) is not reachable from production src/, so no end-to-end PASS-with-repeat evidence could be produced or refuted."
+  ],
+  "confidence": "HIGH"
+}

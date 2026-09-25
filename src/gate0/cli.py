@@ -121,7 +121,7 @@ def _binary_identity_refusal(attestation, sandbox_config: dict) -> str | None:
         return BINARY_IDENTITY_REFUSAL
 
 
-def _configured_binary_unavailable(sandbox_config: Mapping[str, object]) -> str | None:
+def _observe_configured_binaries(sandbox_config: Mapping[str, object]) -> dict[str, tuple[str, str]] | None:
     """V2-003: an accepted declaration is still not authority without observation.
 
     ``PRODUCTION_SANDBOX_IDENTITY_AUTHORITY = SCHEMA_VALIDATED_CONFIG +
@@ -142,15 +142,62 @@ def _configured_binary_unavailable(sandbox_config: Mapping[str, object]) -> str 
         NOT_OBSERVED_VERSION,
         probe_binary_command_identity,
     )
-    for _role, path_key, _version_key, _digest_key in DECLARED_BINARIES:
+    observed_identities: dict[str, tuple[str, str]] = {}
+    for role, path_key, _version_key, _digest_key in DECLARED_BINARIES:
         try:
             observed_version, observed_digest = probe_binary_command_identity(
                 Path(str(sandbox_config[path_key])))
         except (KeyError, OSError, TypeError, ValueError):
-            return SANDBOX_CONFIGURED_BINARY_UNAVAILABLE_REFUSAL
+            return None
         if observed_version == NOT_OBSERVED_VERSION or not observed_digest:
-            return SANDBOX_CONFIGURED_BINARY_UNAVAILABLE_REFUSAL
-    return None
+            return None
+        observed_identities[role] = (observed_version, observed_digest)
+    return observed_identities
+
+
+def _observed_identity_conflict(observed: Mapping[str, object],
+                                observed_identities: Mapping[str, tuple[str, str]]) -> bool:
+    """True when a persisted identity field would contradict what was observed.
+
+    The persisted sandbox block is EVIDENCE. F-SANDBOX-002 showed it could assert
+    an identity the same call had just contradicted (a persisted synthetic/zero
+    placeholder while the host observation returned a real version and digest).
+    A declaration that carries no host identity at all -- the synthetic marker or
+    the NOT_OBSERVED marker -- is a placeholder, so the OBSERVED value is
+    substituted for it. A declaration that DOES assert a concrete identity must
+    agree with the observation; otherwise no attestation may be persisted.
+    """
+    from gate0.launcher_attestation import NOT_OBSERVED_VERSION
+    for role, path_key, version_key, digest_key in __import__(
+            "gate0.launcher_attestation", fromlist=["DECLARED_BINARIES"]).DECLARED_BINARIES:
+        observation = observed_identities.get(role)
+        if observation is None:
+            return True
+        observed_version, observed_digest = observation
+        if str(observed.get(path_key)) != str(observed.get(path_key)):
+            return True
+        declared_version = str(observed.get(version_key))
+        declared_digest = str(observed.get(digest_key))
+        placeholder_version = declared_version in (SYNTHETIC_BINARY_VERSION_MARKER,
+                                                   NOT_OBSERVED_VERSION)
+        placeholder_digest = declared_digest in ("", "0" * 64)
+        if not placeholder_version and declared_version != observed_version:
+            return True
+        if not placeholder_digest and declared_digest != observed_digest:
+            return True
+    return False
+
+
+def _persisted_sandbox_identity(observed: Mapping[str, object],
+                                observed_identities: Mapping[str, tuple[str, str]]) -> dict[str, object]:
+    """The sandbox block with placeholder identity fields replaced by observations."""
+    from gate0.launcher_attestation import DECLARED_BINARIES
+    block = dict(observed)
+    for role, _path_key, version_key, digest_key in DECLARED_BINARIES:
+        observed_version, observed_digest = observed_identities[role]
+        block[version_key] = observed_version
+        block[digest_key] = observed_digest
+    return block
 
 
 def _preflight_binding(run: Path, config_path: Path, run_id: str) -> tuple[int, dict[str, object]]:
@@ -190,10 +237,17 @@ def _preflight_binding(run: Path, config_path: Path, run_id: str) -> tuple[int, 
         # re-observed on this host before the attestation is persisted. This
         # refusal returns before any manifest/ledger mutation.
         refusal = _binary_identity_refusal(attestation, sandbox_config)
+        observed_identities: dict[str, tuple[str, str]] | None = None
         if refusal is None:
             # V2-003: even a fully self-consistent declaration is not production
             # authority until the CONFIGURED binaries are observed on this host.
-            refusal = _configured_binary_unavailable(sandbox_config)
+            observed_identities = _observe_configured_binaries(sandbox_config)
+            if observed_identities is None:
+                refusal = SANDBOX_CONFIGURED_BINARY_UNAVAILABLE_REFUSAL
+            elif _observed_identity_conflict(observed, observed_identities):
+                # The declaration contradicts the host observation, so persisting
+                # it would record false launcher evidence.
+                refusal = BINARY_IDENTITY_REFUSAL
         if refusal is not None:
             return 20, {"command": "preflight", "status": "BLOCKED_PREREQUISITE", "reason": refusal}
         policy_ids = manifest.get("policy_decision_ids")
@@ -211,7 +265,7 @@ def _preflight_binding(run: Path, config_path: Path, run_id: str) -> tuple[int, 
         if not isinstance(current, list):
             raise ValueError("EGRESS_SENTINEL")
         ledger["events"] = [*current, *events]
-        manifest["sandbox"] = observed
+        manifest["sandbox"] = _persisted_sandbox_identity(observed, observed_identities)
         _atomic_publish(manifest_path, ledger_path, manifest, ledger)
         return 20, {"command": "preflight", "status": "NOT_OBSERVED", "evidence_state": "NOT_OBSERVED"}
     except (KeyError, TypeError, ValueError, OSError, json.JSONDecodeError):
@@ -258,9 +312,99 @@ REPEAT_PREDECESSOR_INCONSISTENT = "REPEAT_PREDECESSOR_INCONSISTENT"
 # supply a baseline identity.
 REPEAT_PREDECESSOR_PROVENANCE_ABSENT = "REPEAT_PREDECESSOR_PROVENANCE_ABSENT"
 
+# The frozen ``artifact_type`` that marks a persisted repeat-attempt OBSERVATION
+# reference. A repeat attempt records the identity of the repeat observation it
+# was produced from here, so a sealed comparison row is re-validated against an
+# independently PRODUCED observation identity on the bound attempt instead of
+# against the predecessor manifest's own recomputable baseline (R7 DEFECT 2).
+REPEAT_OBSERVATION_ARTIFACT_TYPE = "run_manifest.json"
+
 
 def _is_sha256(value: object) -> bool:
     return isinstance(value, str) and len(value) == 64 and all(char in "0123456789abcdef" for char in value)
+
+
+def _predecessor_observation_id(predecessor_run_id: str) -> str:
+    """The deterministic predecessor-side observation identity.
+
+    ``$defs.id`` forbids ``:`` (``^[a-z0-9][a-z0-9_-]{0,127}$``), so this is an
+    opaque id derived from the predecessor run identity rather than the
+    historical ``f"predecessor:{run_id}"`` literal that failed the row's own
+    schema. It stays deterministic for a given predecessor, which is what
+    mode-scoped idempotency is keyed on.
+    """
+    return opaque_id("predecessor", {"run_id": predecessor_run_id})
+
+
+def _observation_ref_id(attempt_id: str) -> str:
+    return opaque_id("observation", {"attempt_id": attempt_id})
+
+
+def _observation_ref(attempt_id: str, projection_digest: str) -> dict[str, str]:
+    """The persisted repeat-attempt observation reference (schema-shaped)."""
+    return {"artifact_id": _observation_ref_id(attempt_id),
+            "payload_digest": projection_digest,
+            "artifact_type": REPEAT_OBSERVATION_ARTIFACT_TYPE}
+
+
+def _attempt_observation_digest(attempt: Mapping[str, object]) -> str | None:
+    """The projection identity PERSISTED on a repeat attempt, if any.
+
+    The identity lives on the attempt record the observation was produced from,
+    so a hand-forged comparison row cannot supply its own authority: there must
+    be a real attempt-side observation identity for the row's
+    ``observed_projection_digest`` to match.
+    """
+    refs = attempt.get("output_artifact_refs")
+    if not isinstance(refs, list):
+        return None
+    ref_id = _observation_ref_id(str(attempt.get("attempt_id")))
+    for ref in refs:
+        if not isinstance(ref, Mapping):
+            continue
+        if ref.get("artifact_type") != REPEAT_OBSERVATION_ARTIFACT_TYPE:
+            continue
+        if ref.get("artifact_id") != ref_id:
+            continue
+        value = ref.get("payload_digest")
+        if _is_sha256(value):
+            return str(value)
+    return None
+
+
+def _repeat_row_refusal_reason(row: Mapping[str, object]) -> str | None:
+    """Named reason the row would violate ``schemas/gate0/run_manifest.json``.
+
+    R7 DEFECT 1: the candidate emitted ``expected_observation_id =
+    "predecessor:<run_id>"``, which carries ``:`` and therefore fails the
+    registered schema's own ``$defs.id`` pattern
+    (``^[a-z0-9][a-z0-9_-]{0,127}$``) even though nothing validated a PRODUCED
+    row. This check runs before the row is appended, so a schema-violating row
+    can never be persisted. The authoritative schema test lives in
+    ``tests/gate0/integration/test_repeat_measured.py``; this is the write-side
+    guard. ``$defs.id`` is deliberately NOT loosened: colons still fail.
+    """
+    if set(row) != COMPARISON_RECORD_FIELDS:
+        return "REPEAT_COMPARISON_FIELD_MISMATCH"
+    for key in ("expected_observation_id", "observed_observation_id", "attempt_id", "comparison_id"):
+        try:
+            validate_opaque_id(str(row.get(key)))
+        except ValueError:
+            return "REPEAT_OBSERVATION_ID_NOT_SCHEMA_CONFORMANT"
+    for key in ("expected_input_digest", "observed_input_digest", "metrics_digest",
+                "expected_projection_digest", "observed_projection_digest"):
+        if not _is_sha256(row.get(key)):
+            return "REPEAT_COMPARISON_DIGEST_INVALID"
+    if not isinstance(row.get("equal"), bool):
+        return "REPEAT_COMPARISON_EQUAL_INVALID"
+    if row.get("mode") not in ("frozen-index", "full-pipeline"):
+        return "REPEAT_COMPARISON_MODE_INVALID"
+    if not isinstance(row.get("source_revision_ids"), list) or any(
+            not isinstance(value, str) for value in row["source_revision_ids"]):
+        return "REPEAT_COMPARISON_SOURCE_REVISIONS_INVALID"
+    if row.get("first_difference") is not None and not isinstance(row.get("first_difference"), str):
+        return "REPEAT_COMPARISON_FIRST_DIFFERENCE_INVALID"
+    return None
 
 
 def _refusal_payload(mode: str, run_id: str, reason: str) -> dict[str, object]:
@@ -298,17 +442,25 @@ def _sealed_comparison(*, mode: str, digest: str, predecessor_run_id: str,
     Idempotency key: ``(predecessor_run_id, mode, frozen_input_digest,
     config_digest, tool_environment_digest)``. A stored ``equal: true`` literal
     is NEVER sufficient authority: the row must carry the full provenance shape
-    (both observation identities, a re-derived baseline projection digest and
-    matching projection digests) and its referenced repeat attempt must still
+    (both observation identities, matching projection digests, a re-derived
+    baseline projection digest) and its referenced repeat attempt must still
     exist as a ``SUCCEEDED`` repeat attempt bound to the same input/config/tool
-    identity. A stale or self-inconsistent sealed row is not returned, so the
-    caller re-measures through the independently produced observation.
+    identity.
+
+    R7 DEFECT 2: the row's ``observed_projection_digest`` must additionally
+    match the observation identity PERSISTED on that attempt. Comparing against
+    the predecessor manifest's own recomputable baseline was forgeable -- a hand
+    written manifest with zero prior runs could claim the baseline as its own
+    observed projection and name any SUCCEEDED repeat attempt. A forged row with
+    no corresponding persisted attempt-side observation identity is not
+    returned, so the caller falls through to a fresh measurement or the named
+    refusal. A stale or self-inconsistent sealed row is likewise not returned.
     """
     config_digest = manifest.get("config_digest")
     if not _is_sha256(config_digest):
         return None
     tool_environment_digest = _runtime_tool_environment_digest(manifest)
-    expected_observation_id = f"predecessor:{predecessor_run_id}"
+    expected_observation_id = _predecessor_observation_id(predecessor_run_id)
     try:
         baseline_digest = digest_bytes(canonical_bytes(repeat_identity_projection(manifest)))
     except (TypeError, ValueError):
@@ -350,6 +502,13 @@ def _sealed_comparison(*, mode: str, digest: str, predecessor_run_id: str,
         if attempt.get("input_digest") != digest or attempt.get("config_digest") != config_digest:
             continue
         if attempt.get("tool_environment_digest") != tool_environment_digest:
+            continue
+        # The persisted attempt-side observation identity: the produced
+        # projection this repeat attempt was actually built from.
+        persisted_projection_digest = _attempt_observation_digest(attempt)
+        if persisted_projection_digest is None:
+            continue
+        if persisted_projection_digest != row.get("observed_projection_digest"):
             continue
         return dict(row)
     return None
@@ -497,8 +656,11 @@ def _repeat(argv: list[str], *, repeat_executor: RepeatExecutor | None = None) -
         return 20
     try:
         produced_digest = frozen_input_digest(args.mode, produced)
+        # R7 DEFECT 3: the frozen-input digest is DERIVED inside
+        # `build_repeat_observation` from the record itself; the values below are
+        # passed only as a checked echo, and a mismatch raises.
         expected_observation = build_repeat_observation(
-            attempt_id=f"predecessor:{args.predecessor_run_id}",
+            attempt_id=_predecessor_observation_id(args.predecessor_run_id),
             predecessor_run_id=args.predecessor_run_id, mode=args.mode,
             frozen_input_digest_value=predecessor_digest, produced_record=manifest)
         observed_observation = build_repeat_observation(
@@ -538,6 +700,13 @@ def _repeat(argv: list[str], *, repeat_executor: RepeatExecutor | None = None) -
     }
     if set(comparison) != COMPARISON_RECORD_FIELDS:
         return 20
+    # R7 DEFECT 1: never persist a repeat row that violates its own registered
+    # schema (`$defs.repeat` / `$defs.id`). The colon-bearing predecessor
+    # literal did exactly that while every test stayed green.
+    row_refusal = _repeat_row_refusal_reason(comparison)
+    if row_refusal is not None:
+        print(json.dumps(_refusal_payload(args.mode, args.run_id, row_refusal), sort_keys=True))
+        return 20
     config_digest = manifest.get("config_digest")
     target_set_digest = manifest.get("sample_manifest_digest")
     tool_environment_digest = _runtime_tool_environment_digest(manifest)
@@ -545,21 +714,31 @@ def _repeat(argv: list[str], *, repeat_executor: RepeatExecutor | None = None) -
         return 20
     attempt = AttemptRecord.create(args.run_id, "repeat", digest, config_digest, tool_environment_digest,
                                    target_set_digest, attempt_id=comparison["attempt_id"], stage_status="SUCCEEDED", exit_code=0)
+    # R7 DEFECT 2: persist the repeat-attempt OBSERVATION identity this attempt
+    # was produced from, so `_sealed_comparison` can re-validate a sealed row
+    # against an independently produced observation identity on the bound
+    # attempt rather than against the predecessor's own recomputable baseline.
+    attempt_row = {**attempt.to_dict(),
+                   "output_artifact_refs": [
+                       _observation_ref(attempt.attempt_id,
+                                        str(comparison["observed_projection_digest"]))]} \
+        if _is_sha256(comparison["observed_projection_digest"]) else attempt.to_dict()
     try:
         running = advance_stage(args.run_id, attempt.attempt_id, "repeat", "PLANNED", "RUNNING", digest, config_digest)
         terminal = advance_stage(args.run_id, attempt.attempt_id, "repeat", "RUNNING", "SUCCEEDED", digest, config_digest)
     except ValueError:
         return 20
     # One measured record per mode: a re-measured mode replaces its stale
-    # record (and its deterministically identified attempt/transitions) instead
-    # of accumulating duplicates.
+    # record (and its deterministically identified attempt) instead of
+    # accumulating duplicates. The freshly measured attempt row always replaces
+    # any prior row for the same attempt id, so the persisted attempt-side
+    # OBSERVATION identity can never be left stale behind a newer row.
     existing_comparisons = [row for row in comparisons if row.get("mode") != args.mode]
-    known_attempts = {row.get("attempt_id") for row in manifest.get("attempts", [])
-                      if isinstance(row, dict)}
     known_transitions = {row.get("transition_id") for row in manifest.get("stage_transitions", [])
                          if isinstance(row, dict)}
-    manifest["attempts"] = [*manifest.get("attempts", [])] if attempt.attempt_id in known_attempts \
-        else [*manifest.get("attempts", []), attempt.to_dict()]
+    manifest["attempts"] = [row for row in manifest.get("attempts", [])
+                            if not (isinstance(row, dict)
+                                    and row.get("attempt_id") == attempt.attempt_id)] + [attempt_row]
     manifest["stage_transitions"] = [*manifest.get("stage_transitions", []),
                                      *[row.to_dict() for row in (running, terminal)
                                        if row.transition_id not in known_transitions]]

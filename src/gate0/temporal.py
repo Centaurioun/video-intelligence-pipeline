@@ -222,6 +222,18 @@ def sample_targets(revision: RevisionRef, frames: Iterable[DecodedFrame], *, win
     valid = [f for f in sequence if f.raw_pts_ticks is not None and f.time_base_num > 0 and f.time_base_den > 0]
     time_bases = {(f.time_base_num, f.time_base_den) for f in sequence if f.raw_pts_ticks is not None and f.time_base_num > 0 and f.time_base_den > 0}
     mixed_time_base = len(time_bases) > 1
+    # F-TEMPORAL-001: a frame that CARRIES a PTS but declares a non-positive time
+    # base has an unresolvable presentation instant.  Such a frame is excluded
+    # from `valid` (no comparison may be fabricated across it), but its presence
+    # may not be silently dropped so that the affected rows report
+    # OUT_OF_RANGE/FAILED -- "no source PTS in this interval" -- while sibling
+    # rows still claim VALID/SELECTED.  The binding clause is "mixed/invalid
+    # timebase stays honestly AMBIGUOUS/FAILED", so this fact is reported with
+    # the SAME existing AMBIGUOUS/FAILED state as a mixed time base.
+    unresolvable_time_base = any(
+        f.raw_pts_ticks is not None and (f.time_base_num <= 0 or f.time_base_den <= 0)
+        for f in sequence
+    )
     if origin_pts_ticks is None and valid:
         origin_pts_ticks = valid[0].raw_pts_ticks
     origin_pts_ticks = origin_pts_ticks or 0
@@ -262,10 +274,12 @@ def sample_targets(revision: RevisionRef, frames: Iterable[DecodedFrame], *, win
             # did not succeed keeps FAILED; only the mapping of a widened name to
             # its frozen projection differs.  A mixed time base is AMBIGUOUS
             # because the selected frame cannot be resolved against the declared
-            # stream; a selection that cannot be disambiguated is AMBIGUOUS for
-            # the same reason; absent PTS evidence is MISSING; and a target with
-            # no source PTS inside its interval is OUT_OF_RANGE.
-            if mixed_time_base:
+            # stream, and an INVALID (non-positive) declared time base is
+            # AMBIGUOUS for exactly the same reason; a selection that cannot be
+            # disambiguated is AMBIGUOUS for the same reason; absent PTS evidence
+            # is MISSING; and a target with no source PTS inside its interval is
+            # OUT_OF_RANGE.
+            if mixed_time_base or unresolvable_time_base:
                 rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, None, None, "AMBIGUOUS", "FAILED", stream_index=revision.selected_stream_index))
                 continue
             if bad_tie:

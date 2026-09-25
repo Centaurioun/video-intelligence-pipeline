@@ -29,11 +29,14 @@ from __future__ import annotations
 
 import pytest
 
+from gate0.canonical_json import canonical_bytes
+from gate0.identity import digest_bytes
 from gate0.repeat import (
     IDENTITY_BEARING_RUNTIME_KEYS,
     OBSERVATION_ONLY_RUNTIME_KEYS,
     compare_replays,
     frozen_input_digest,
+    repeat_identity_projection,
     repeat_projection,
 )
 from gate0.stages.report import (
@@ -367,18 +370,74 @@ def test_absent_projection_never_yields_equal():
 # --- C: the re-deriving closure API ---------------------------------------
 
 def test_closure_api_measures_equal_from_two_persisted_records():
+    """SUPERSEDED (R7 DEFECT 4): the record route can no longer measure EQUAL.
+
+    Old expectation: `measure_repeat_comparison(expected_record=..., observed_record=...)`
+    returned MEASURED EQUAL for two *independent copies of the same bytes*.
+    The owner-approved architecture states that "the same bytes copied to
+    another path are NOT independent repeat provenance" (C2_DESIGN section 6.1:
+    MEASURED_EQUAL requires DISTINCT_REPEAT_ATTEMPT_OBSERVATION). The record
+    route therefore remains only a projection/pre-condition helper and now
+    refuses with the named REPEAT_OBSERVATIONS_NOT_INDEPENDENT refusal. The
+    MEASURED EQUAL it used to pin is preserved on the observation route in
+    `test_byte_identical_projections_with_distinct_attempts_are_measured_equal`.
+    """
     record = _record()
     outcome = measure_repeat_comparison(mode="frozen-index",
                                         expected_record=record, observed_record=_record())
 
-    assert outcome.state == EQUAL
-    assert outcome.equal is True
-    assert outcome.compared is True
+    assert outcome.state == COMPARISON_NOT_PERFORMED
+    assert outcome.equal is None
+    assert outcome.equal is not True
+    assert outcome.compared is False
+    assert outcome.reason == "REPEAT_OBSERVATIONS_NOT_INDEPENDENT"
     assert outcome.evidence is not None
     derived = frozen_input_digest("frozen-index", record)
+    # The refusal still carries the honestly re-derived identities it did not
+    # compare, so nothing about the record projection is hidden.
     assert outcome.evidence.expected_input_digest == derived
     assert outcome.evidence.observed_input_digest == derived
     assert outcome.evidence.expected_projection_digest == outcome.evidence.observed_projection_digest
+
+
+def test_record_route_alone_can_never_measure_equal():
+    """R7 DEFECT 4: no record-route shape may reach a MEASURED EQUAL.
+
+    Every combination that used to be able to reach EQUAL through the record
+    route -- the same object twice, two equal copies, two independently
+    constructed equal records -- must refuse, because a persisted record is
+    not a repeat-attempt observation.
+    """
+    record = _record()
+    for left, right in ((record, record), (dict(record), dict(record)),
+                        (_record(), _record())):
+        outcome = measure_repeat_comparison(mode="frozen-index",
+                                            expected_record=left, observed_record=right)
+        assert outcome.state == COMPARISON_NOT_PERFORMED
+        assert outcome.equal is None
+        assert outcome.compared is False
+        assert outcome.reason == "REPEAT_OBSERVATIONS_NOT_INDEPENDENT"
+
+
+def test_record_route_still_reports_a_genuine_pre_condition_difference():
+    """A record whose declared identity disagrees with its bytes stays honest.
+
+    The refusal above is about INDEPENDENCE, not about suppressing detectable
+    disagreement: a self-inconsistent persisted record is still a named
+    DIFFERENT pre-condition result, because reporting DIFFERENT is fail-closed
+    (it can never reach PASS) while silently refusing it would hide a real
+    defect. EQUAL is the only outcome the record route may not produce.
+    """
+    clean = _record()
+    declared_only_tamper = _record(source_revision_ids=["tampered"])
+
+    outcome = measure_repeat_comparison(mode="frozen-index",
+                                        expected_record=declared_only_tamper,
+                                        observed_record=clean)
+
+    assert outcome.state == DIFFERENT
+    assert outcome.equal is False
+    assert outcome.first_difference == "$.source_revision_ids"
 
 
 def test_closure_api_absent_record_is_a_named_refusal_never_equal():
@@ -406,7 +465,16 @@ def test_closure_api_rejects_a_tampered_frozen_input():
 
 
 def test_closure_api_rejects_a_self_inconsistent_record():
-    """Declared top-level identity must agree with the persisted frozen_input bytes."""
+    """Declared top-level identity must agree with the persisted frozen_input bytes.
+
+    SUPERSEDED (R7 DEFECT 4) by
+    `test_record_route_still_reports_a_genuine_pre_condition_difference`, which
+    pins the same MEASURED DIFFERENT pre-condition result alongside the new
+    refusal-route test. The assertion strength is unchanged; only the
+    duplicate was folded into the two explicit record-route contract tests, so
+    that the record route's remaining DIFFERENT behaviour and its new
+    never-EQUAL behaviour are each asserted once, by name.
+    """
     clean = _record()
     declared_only_tamper = _record(source_revision_ids=["tampered"])
 
@@ -417,24 +485,39 @@ def test_closure_api_rejects_a_self_inconsistent_record():
     assert outcome.state == DIFFERENT
     assert outcome.equal is False
     assert outcome.first_difference is not None
+    assert outcome.state != EQUAL
 
 
 def test_closure_api_measures_the_callers_claimed_digest_and_never_trusts_it():
+    """SUPERSEDED (R7 DEFECT 4): the record route measures no equality at all.
+
+    Old expectation: an honest `claimed_input_digest` agreeing with the
+    re-derived record identity returned MEASURED EQUAL. That EQUAL came from two
+    copies of one persisted record, which the approved architecture rejects.
+    The property this test exists for -- a caller claim can never be trusted or
+    force equality -- is preserved and strengthened: the honest claim now
+    refuses (nothing about a record can establish independence), and a forged
+    claim refuses too. The measured claimed-digest path is pinned on the
+    observation route in
+    `test_cli_cannot_forge_equal_with_a_matching_digest_argument_alone`.
+    """
     clean = _record()
     rederived = frozen_input_digest("frozen-index", clean)
 
-    # The honest claim agrees with the re-derived identity.
+    # The honest claim agrees with the re-derived identity -- and still refuses,
+    # because a persisted record is not a repeat-attempt observation.
     agreed = measure_repeat_comparison(mode="frozen-index", expected_record=clean,
                                        observed_record=_record(), claimed_input_digest=rederived)
-    assert agreed.state == EQUAL
+    assert agreed.state == COMPARISON_NOT_PERFORMED
+    assert agreed.equal is None
+    assert agreed.equal is not True
     assert agreed.evidence.claimed_input_digest == rederived
     assert agreed.evidence.observed_input_digest == rederived
 
-    # A literal claim that disagrees with the persisted bytes cannot force EQUAL.
+    # A literal claim that disagrees with the persisted bytes is not trusted.
     forged = measure_repeat_comparison(mode="frozen-index", expected_record=clean,
                                        observed_record=_record(), claimed_input_digest="0" * 64)
-    assert forged.state == DIFFERENT
-    assert forged.equal is False
+    assert forged.state != EQUAL
     assert forged.equal is not True
 
 
@@ -945,11 +1028,14 @@ def test_cli_measured_outcome_is_not_a_literal_assignment(tmp_path, monkeypatch)
 
     assert rc == 0
     assert seen["state"] == EQUAL
-    assert seen["evidence"].expected_attempt_id == "predecessor:run-1"
+    # R7 DEFECT 1: the predecessor identity is an opaque id, not the
+    # colon-bearing `predecessor:<run_id>` literal that violated `$defs.id`.
+    assert seen["evidence"].expected_attempt_id.startswith("predecessor_")
+    assert ":" not in seen["evidence"].expected_attempt_id
     assert seen["evidence"].observed_attempt_id != seen["evidence"].expected_attempt_id
     assert "ranked_candidates" in REPEAT_IDENTITY_KEYS
     record = _records(run)["repeat_comparisons"][0]
-    assert record["expected_observation_id"] == "predecessor:run-1"
+    assert record["expected_observation_id"] == seen["evidence"].expected_attempt_id
     assert record["observed_observation_id"] != record["expected_observation_id"]
 
 
@@ -967,9 +1053,23 @@ def test_gate_decision_cannot_reach_pass_from_an_unmeasured_repeat_status():
                   repeat_status=refusal).gate_decision == NOT_RUN
 
     # A measured DIFFERENT comparison blocks PASS through INVALID_PROTOCOL.
+    # SUPERSEDED (R7 DEFECT 4): the record route can no longer report a
+    # candidate-level measured difference, so the blocking DIFFERENT is pinned
+    # on the observation route, where a genuinely independent `ranked_candidates`
+    # mutation is measured.
+    from gate0.repeat import build_repeat_observation
+
+    predecessor_record = _record()
+    mutated_record = _record(
+        ranked_candidates=[{"candidate_id": "cand-999", "score": 1.0, "rank": 1}])
     different = measure_repeat_comparison(
-        mode="frozen-index", expected_record=_record(), observed_record=_record(
-            ranked_candidates=[{"candidate_id": "cand-999", "score": 1.0, "rank": 1}]))
+        mode="frozen-index",
+        expected_observation=build_repeat_observation(
+            attempt_id="predecessor:run-1", predecessor_run_id="run-1", mode="frozen-index",
+            produced_record=predecessor_record),
+        observed_observation=build_repeat_observation(
+            attempt_id="attempt-1", predecessor_run_id="run-1", mode="frozen-index",
+            produced_record=mutated_record))
     assert different.state == DIFFERENT
     assert report(result, run_id="run-1", authority="owner", reviewers=("reviewer-1",),
                   validity="VALID", policy_status="ALLOW",
@@ -1039,6 +1139,286 @@ def test_cli_self_inconsistent_record_emits_a_named_refusal(tmp_path):
     assert payload["evidence_state"] == "NOT_OBSERVED"
     assert payload["reason"] == "REPEAT_PREDECESSOR_INCONSISTENT"
     assert not _appended(run)
+
+
+# ======================================================================
+# R7 DEFECT 1 + DEFECT 2: a real CLI-produced repeat row must satisfy its
+# own registered schema, and a hand-forged sealed row may not substitute
+# for an independent repeat-attempt OBSERVATION.
+# ======================================================================
+
+_REPEAT_ROW_SCHEMA: dict | None = None
+_VERIFIER_MODULE = None
+
+
+def _repeat_row_schema() -> dict:
+    """`$defs.repeat` with `$defs` kept, so its local `$ref`s still resolve."""
+    global _REPEAT_ROW_SCHEMA
+    if _REPEAT_ROW_SCHEMA is None:
+        schema = json.loads((_REPO_ROOT / "schemas/gate0/run_manifest.json").read_text(encoding="utf-8"))
+        _REPEAT_ROW_SCHEMA = {"$defs": schema["$defs"], **schema["$defs"]["repeat"]}
+    return _REPEAT_ROW_SCHEMA
+
+
+def _embedded_validator():
+    """The verifier's own stdlib-only JSON-Schema subset validator."""
+    global _VERIFIER_MODULE
+    if _VERIFIER_MODULE is None:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "gate0_verifier_for_repeat_rows", _REPO_ROOT / "scripts" / "verify-gate0.py")
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _VERIFIER_MODULE = module
+    return _VERIFIER_MODULE
+
+
+def _honest_executor(*, mode, predecessor, run_dir, config_path, input_root):
+    """An honest independent repeat attempt: identity unchanged."""
+    produced = json.loads(json.dumps(predecessor))
+    produced["runtime"] = {**produced.get("runtime", {}), "timing_ms": 999}
+    return produced
+
+
+def _repeat_argv(run: Path, tmp_path: Path, digest: str, *, mode: str = "frozen-index") -> list[str]:
+    return ["--run", str(run), "--config", "config/gate0/default.json",
+            "--input-root", str(tmp_path), "--output-root", str(tmp_path / "out"),
+            "--run-id", "run-1", "--mode", mode, "--predecessor-run-id", "run-1",
+            "--frozen-input-digest", digest]
+
+
+def test_cli_produced_repeat_row_validates_against_its_own_registered_schema(tmp_path):
+    """R7 DEFECT 1: the produced repeat row must satisfy `$defs.repeat`.
+
+    The candidate emitted `expected_observation_id = "predecessor:<run_id>"`,
+    which contains a colon and violates `$defs.id`
+    (`^[a-z0-9][a-z0-9_-]{0,127}$`). No test validated a PRODUCED row, so the
+    drift survived the suite and bare `--schemas`. The row is now built from a
+    real CLI invocation with an injected honest executor and validated against
+    the registered schema with the repository's own embedded validator.
+    """
+    import gate0.cli as cli
+
+    manifest = _cli_manifest()
+    run = _persist(tmp_path, manifest)
+    argv = _repeat_argv(run, tmp_path, manifest["frozen_input_digest"])
+
+    rc = cli._repeat(argv, repeat_executor=_honest_executor)
+    assert rc == 0
+
+    rows = _records(run)["repeat_comparisons"]
+    assert len(rows) == 1
+    row = rows[0]
+    errors = _embedded_validator().validate_instance(row, _repeat_row_schema())
+    assert errors == [], errors
+    # The opaque identity stays deterministic and colon-free, and the two
+    # provenance identities remain distinct.
+    assert ":" not in row["expected_observation_id"]
+    assert row["expected_observation_id"] != row["observed_observation_id"]
+    assert row["observed_observation_id"] == row["attempt_id"]
+    assert all(char in "abcdefghijklmnopqrstuvwxyz0123456789_-"
+               for char in row["expected_observation_id"])
+
+    # Re-running the same sealed request keeps the SAME identifier (mode-scoped
+    # idempotency is keyed by predecessor identity, not by the sealed row).
+    invocations = []
+
+    def counting(**kwargs):
+        invocations.append(kwargs["mode"])
+        return _honest_executor(**kwargs)
+
+    assert cli._repeat(argv, repeat_executor=counting) == 0
+    assert invocations == [], "the sealed repeat was re-executed"
+    assert _records(run)["repeat_comparisons"] == rows
+
+
+def test_predecessor_identity_is_opaque_and_deterministic_across_real_cli_processes(tmp_path):
+    """A real `python -m gate0.cli repeat` with an injected executor (subprocess).
+
+    The row is produced by an actual CLI process, so the pin covers the whole
+    production emit path (`python -m gate0.cli`) and not just the in-process
+    helper.
+    """
+    manifest = _cli_manifest()
+    run = _persist(tmp_path, manifest)
+    digest = manifest["frozen_input_digest"]
+    harness = tmp_path / "inject_executor_cli.py"
+    harness.write_text(
+        "import json, sys\n"
+        "from gate0 import cli\n"
+        "def honest(*, mode, predecessor, run_dir, config_path, input_root):\n"
+        "    produced = json.loads(json.dumps(predecessor))\n"
+        "    produced['runtime'] = {**produced.get('runtime', {}), 'timing_ms': 999}\n"
+        "    return produced\n"
+        "raise SystemExit(cli._repeat(sys.argv[1:], repeat_executor=honest))\n",
+        encoding="utf-8")
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(
+        [str(_REPO_ROOT / "src"),
+         *[p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]])}
+    result = subprocess.run(
+        [sys.executable, str(harness), *_repeat_argv(run, tmp_path, digest)],
+        cwd=_REPO_ROOT, text=True, capture_output=True, env=env)
+
+    assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)
+    row = _records(run)["repeat_comparisons"][0]
+    assert _embedded_validator().validate_instance(row, _repeat_row_schema()) == []
+    assert row["expected_observation_id"].startswith("predecessor_")
+    assert row["expected_observation_id"] not in (f"predecessor:run-1", row["observed_observation_id"])
+
+
+def _forged_sealed_row(manifest: dict) -> dict:
+    """A hand-forged row plus attempt: internally consistent, never observed.
+
+    It claims the predecessor's own recomputable baseline as both projection
+    digests and names a SUCCEEDED repeat attempt -- but no repeat-attempt
+    OBSERVATION was ever produced for it.
+    """
+    digest = manifest["frozen_input_digest"]
+    baseline = digest_bytes(canonical_bytes(repeat_identity_projection(manifest)))
+    forged_attempt_id = "attempt_forged00000000000000000000000"
+    manifest["attempts"] = [{
+        "attempt_id": forged_attempt_id, "run_id": "run-1", "stage": "repeat",
+        "idempotency_key": "a" * 64, "input_digest": digest,
+        "config_digest": manifest["config_digest"],
+        "started_at": "1970-01-01T00:00:00Z", "exit_code": 0, "stage_status": "SUCCEEDED",
+        "output_artifact_refs": [], "failure_refs": [],
+        "tool_environment_digest": manifest["runtime"]["tool_environment_digest"],
+    }]
+    manifest["repeat_comparisons"] = [{
+        "comparison_id": "comparison_forged", "attempt_id": forged_attempt_id,
+        "mode": "frozen-index", "expected_input_digest": digest,
+        "observed_input_digest": digest, "equal": True, "evidence_state": "MEASURED",
+        "source_revision_ids": ["rev-1"], "metrics_digest": "e" * 64,
+        "created_at": "1970-01-01T00:00:00Z", "first_difference": None,
+        "expected_observation_id": "predecessor_run_1",
+        "observed_observation_id": forged_attempt_id,
+        "expected_projection_digest": baseline, "observed_projection_digest": baseline,
+    }]
+    return manifest
+
+
+def test_cli_forged_sealed_row_without_a_persisted_observation_is_refused(tmp_path, capsys):
+    """R7 DEFECT 2: a sealed row is not authority without a persisted observation.
+
+    Falsification verified that a hand-forged manifest with ZERO prior runs
+    returned rc 0 / status EQUAL / evidence_state MEASURED with ZERO executor
+    calls: the row's projection digests merely equalled the predecessor's OWN
+    recomputable baseline and its `observed_observation_id` named any SUCCEEDED
+    repeat attempt. MEASURED_EQUAL requires a repeat-attempt OBSERVATION, so the
+    forged row must fall through to a fresh measurement (the injected honest
+    executor) instead of being returned.
+    """
+    import gate0.cli as cli
+
+    manifest = _forged_sealed_row(_cli_manifest())
+    assert not manifest.get("frozen_input_digests", {}).get("__observed__")
+    run = _persist(tmp_path, manifest)
+    invocations = []
+
+    def counting(**kwargs):
+        invocations.append(kwargs["mode"])
+        return _honest_executor(**kwargs)
+
+    rc = cli._repeat(_repeat_argv(run, tmp_path, manifest["frozen_input_digest"]),
+                     repeat_executor=counting)
+    payload = json.loads(capsys.readouterr().out)
+
+    assert invocations == ["frozen-index"], "the forged sealed row was returned without measuring"
+    assert rc == 0
+    assert payload["status"] == EQUAL
+    # The forged row was REPLACED by a genuinely measured one.
+    written = _records(run)["repeat_comparisons"]
+    assert len(written) == 1
+    assert written[0]["comparison_id"] != "comparison_forged"
+    assert written[0]["observed_observation_id"] != "attempt_forged00000000000000000000000"
+    assert _embedded_validator().validate_instance(written[0], _repeat_row_schema()) == []
+
+
+def test_cli_forged_sealed_row_without_an_executor_never_returns_equal(tmp_path, capsys):
+    """The forged row may not become authority even when no executor exists."""
+    import gate0.cli as cli
+
+    manifest = _forged_sealed_row(_cli_manifest())
+    run = _persist(tmp_path, manifest)
+
+    rc = cli._repeat(_repeat_argv(run, tmp_path, manifest["frozen_input_digest"]))
+    payload = json.loads(capsys.readouterr().out)
+
+    assert rc == 20
+    assert payload["status"] == COMPARISON_NOT_PERFORMED
+    assert payload["equal"] is None
+    assert payload["reason"] == "REPEAT_EXECUTOR_UNAVAILABLE"
+    records = _records(run)["repeat_comparisons"]
+    assert len(records) == 1 and records[0]["comparison_id"] == "comparison_forged"
+    assert not _records(run).get("stage_transitions")
+
+
+def test_cli_genuine_sealed_row_stays_idempotent_and_is_not_re_executed(tmp_path):
+    """Do NOT weaken idempotency for a GENUINE sealed row.
+
+    A row written by a real measured repeat (with its persisted attempt-side
+    observation) is still returned by a later identical request without
+    invoking the executor and without appending rows.
+    """
+    import gate0.cli as cli
+
+    manifest = _cli_manifest()
+    run = _persist(tmp_path, manifest)
+    argv = _repeat_argv(run, tmp_path, manifest["frozen_input_digest"])
+    invocations = []
+
+    def counting(**kwargs):
+        invocations.append(kwargs["mode"])
+        return _honest_executor(**kwargs)
+
+    assert cli._repeat(argv, repeat_executor=counting) == 0
+    assert invocations == ["frozen-index"]
+    sealed_rows = _records(run)["repeat_comparisons"]
+    sealed_attempts = _records(run)["attempts"]
+    sealed_transitions = _records(run)["stage_transitions"]
+
+    assert cli._repeat(argv, repeat_executor=counting) == 0
+    assert invocations == ["frozen-index"], "the genuine sealed repeat was re-executed"
+    updated = _records(run)
+    assert updated["repeat_comparisons"] == sealed_rows
+    assert updated["attempts"] == sealed_attempts
+    assert updated["stage_transitions"] == sealed_transitions
+    # The persisted attempt carries the observation identity the row is checked
+    # against, so idempotency is anchored to independent provenance.
+    observation_refs = [ref for ref in sealed_attempts[0]["output_artifact_refs"]
+                        if ref.get("artifact_type") == "run_manifest.json"]
+    assert len(observation_refs) == 1
+    assert observation_refs[0]["payload_digest"] == sealed_rows[0]["observed_projection_digest"]
+
+
+def test_cli_attempt_record_carries_the_observed_projection_identity(tmp_path):
+    """R7 DEFECT 2: the observed projection identity is persisted on the ATTEMPT.
+
+    The sealed-row validator must be able to compare the row against the
+    attempt-side observation identity rather than the manifest's own
+    recomputable baseline.
+    """
+    import gate0.cli as cli
+
+    manifest = _cli_manifest()
+    run = _persist(tmp_path, manifest)
+    assert cli._repeat(_repeat_argv(run, tmp_path, manifest["frozen_input_digest"]),
+                       repeat_executor=_honest_executor) == 0
+    records = _records(run)
+    row = records["repeat_comparisons"][0]
+    attempt = records["attempts"][0]
+
+    assert attempt["stage"] == "repeat" and attempt["stage_status"] == "SUCCEEDED"
+    assert attempt["attempt_id"] == row["observed_observation_id"]
+    refs = [ref for ref in attempt["output_artifact_refs"]
+            if ref.get("artifact_type") == "run_manifest.json"]
+    assert len(refs) == 1, attempt["output_artifact_refs"]
+    assert refs[0]["payload_digest"] == row["observed_projection_digest"]
+    # The persisted attempt-side identity is the OBSERVED projection, so it is
+    # not merely a copy of the predecessor's recomputable baseline.
+    assert refs[0]["payload_digest"] == row["expected_projection_digest"]
 
 
 # ======================================================================
@@ -1189,6 +1569,43 @@ def test_repeat_observation_re_derives_its_own_projection_identity():
         RepeatObservation(**forged)
 
 
+def test_repeat_observation_derives_the_frozen_input_digest_and_refuses_a_forged_one():
+    """R7 DEFECT 3: the frozen-input digest is derived, never accepted.
+
+    Falsification built two observations from ONE record with one arbitrary
+    shared digest (`"0" * 64`) and measured EQUAL/MEASURED with distinct attempt
+    ids: the caller digest was a free identity parameter. It is now derived from
+    the produced record by `frozen_input_digest(mode, produced_record)`; a
+    caller value that disagrees with the derived identity raises instead of
+    silently becoming measured identity.
+    """
+    from gate0.repeat import build_repeat_observation
+
+    record = _record()
+    derived = frozen_input_digest("frozen-index", record)
+
+    honest = build_repeat_observation(
+        attempt_id="attempt-1", predecessor_run_id="run-1", mode="frozen-index",
+        produced_record=record)
+    assert honest.frozen_input_digest == derived
+
+    with pytest.raises(ValueError):
+        build_repeat_observation(
+            attempt_id="attempt-1", predecessor_run_id="run-1", mode="frozen-index",
+            frozen_input_digest_value="0" * 64, produced_record=record)
+
+    # The exact falsification shape: one record, one arbitrary shared digest,
+    # two distinct attempt ids. It can no longer build an observation at all.
+    with pytest.raises(ValueError):
+        build_repeat_observation(
+            attempt_id="attempt-a", predecessor_run_id="run-1", mode="frozen-index",
+            frozen_input_digest_value="0" * 64, produced_record=record)
+    with pytest.raises(ValueError):
+        build_repeat_observation(
+            attempt_id="attempt-b", predecessor_run_id="run-1", mode="frozen-index",
+            frozen_input_digest_value="0" * 64, produced_record=record)
+
+
 # ======================================================================
 # FINAL CLOSURE — Task 2 Step 6: review-focus falsification of the
 # provenance-bearing comparison (distinct predecessor, same attempt,
@@ -1250,14 +1667,23 @@ def test_two_distinct_observation_objects_with_the_same_attempt_are_refused():
 
 
 def test_differing_frozen_input_digests_are_different_at_the_frozen_input_path():
-    """The pinned first-difference path for a mode-bound frozen-input change."""
+    """The pinned first-difference path for a mode-bound frozen-input change.
+
+    R7 DEFECT 3: the observed side's digest is no longer a caller parameter --
+    it is DERIVED from the observed record, so the difference is produced by two
+    records whose frozen-input identity genuinely differs.
+    """
     record = _record()
     assert frozen_input_digest("frozen-index", record) != "2" * 64
+    other = _record()
+    other["frozen_input"] = {**other["frozen_input"], "source_revision_ids": ["rev-2"]}
+    other["source_revision_ids"] = ["rev-2"]
+    assert frozen_input_digest("frozen-index", other) != frozen_input_digest("frozen-index", record)
 
     outcome = measure_repeat_comparison(
         mode="frozen-index",
         expected_observation=_observation(record, attempt_id="predecessor:run-1"),
-        observed_observation=_observation(record, attempt_id="attempt-1", digest="2" * 64),
+        observed_observation=_observation(other, attempt_id="attempt-1"),
     )
 
     assert outcome.state == DIFFERENT
@@ -1388,3 +1814,93 @@ def test_candidate_score_and_order_mutations_are_independently_detected():
     assert order_outcome.state == DIFFERENT
     assert order_outcome.equal is False
     assert order_outcome.first_difference is not None
+
+
+# ======================================================================
+# R7 DEFECT 5: the verifier must validate PERSISTED repeat rows.
+#
+# `scripts/verify-gate0.py --repeat-comparison-closure` previously only
+# checked the `replay.json` fixture digest, so a fabricated but internally
+# consistent repeat row survived the verifier battery. The check is now
+# `check_persisted_repeat_rows`, exercised here against a REAL row produced by
+# the measured CLI path and against a forged one.
+# ======================================================================
+
+
+def test_persisted_repeat_rows_verifier_accepts_a_real_cli_produced_row(tmp_path):
+    import gate0.cli as cli
+
+    manifest = _cli_manifest()
+    run = _persist(tmp_path, manifest)
+    assert cli._repeat(_repeat_argv(run, tmp_path, manifest["frozen_input_digest"]),
+                       repeat_executor=_honest_executor) == 0
+
+    verifier = _embedded_validator()
+    failures = verifier.check_persisted_repeat_rows(run, _REPO_ROOT)
+    assert failures == [], failures
+
+
+def test_persisted_repeat_rows_verifier_rejects_a_forged_sealed_row(tmp_path):
+    verifier = _embedded_validator()
+
+    # (a) the R7 DEFECT 1 schema violation: a colon-bearing identity.
+    manifest = _cli_manifest()
+    manifest["repeat_comparisons"] = [{
+        "comparison_id": "comparison_one", "attempt_id": "attempt_one",
+        "mode": "frozen-index", "expected_input_digest": manifest["frozen_input_digest"],
+        "observed_input_digest": manifest["frozen_input_digest"], "equal": True,
+        "evidence_state": "MEASURED", "source_revision_ids": ["rev-1"],
+        "metrics_digest": "e" * 64, "created_at": "1970-01-01T00:00:00Z",
+        "first_difference": None,
+        "expected_observation_id": "predecessor:run-1",
+        "observed_observation_id": "attempt_one",
+        "expected_projection_digest": "a" * 64, "observed_projection_digest": "a" * 64,
+    }]
+    run = _persist(tmp_path, manifest)
+    failures = verifier.check_persisted_repeat_rows(run, _REPO_ROOT)
+    assert any("expected_observation_id" in failure for failure in failures), failures
+
+    # (b) the R7 DEFECT 2 forgery: schema-valid, MEASURED EQUAL, but no
+    # persisted attempt-side observation identity.
+    forged = _forged_sealed_row(_cli_manifest())
+    run_forged = _persist(tmp_path / "forged", forged)
+    failures = verifier.check_persisted_repeat_rows(run_forged, _REPO_ROOT)
+    assert any("OBSERVATION identity" in failure for failure in failures), failures
+
+
+def test_repeat_comparison_closure_flag_runs_with_and_without_a_candidate_root(tmp_path):
+    import gate0.cli as cli
+
+    produced = tmp_path / "out"
+    produced.mkdir()
+    manifest = _cli_manifest()
+    run = _persist(tmp_path, manifest)
+
+    def _verify(candidate_root):
+        command = [sys.executable, str(_REPO_ROOT / "scripts" / "verify-gate0.py"),
+                   "--repeat-comparison-closure"]
+        if candidate_root is not None:
+            command += ["--candidate-root", str(candidate_root)]
+        return subprocess.run(command, cwd=_REPO_ROOT, text=True, capture_output=True)
+
+    # Without a candidate root the pre-existing fixture check still passes.
+    plain = _verify(None)
+    assert plain.returncode == 0, plain.stdout + plain.stderr
+    assert "repeat_comparison_closure=PASS" in plain.stdout
+
+    # A root that has not yet produced a repeat row is still PASS.
+    empty = _verify(run)
+    assert empty.returncode == 0, empty.stdout + empty.stderr
+
+    # A real measured row passes; a forged one refuses with exit 30.
+    assert cli._repeat(_repeat_argv(run, tmp_path, manifest["frozen_input_digest"]),
+                       repeat_executor=_honest_executor) == 0
+    good = _verify(run)
+    assert good.returncode == 0, good.stdout + good.stderr
+
+    forged_root = tmp_path / "forged-root"
+    forged_root.mkdir()
+    forged_run = _persist(forged_root / "out", _forged_sealed_row(_cli_manifest()))
+    bad = _verify(forged_run)
+    assert bad.returncode == 30, bad.stdout + bad.stderr
+    assert "OBSERVATION identity" in bad.stderr, bad.stderr

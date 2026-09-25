@@ -243,7 +243,12 @@ def test_repeat_cli_injected_executor_is_idempotent_and_keeps_one_record(tmp_pat
     assert record["expected_input_digest"] == digest
     assert record["equal"] is True
     assert record["evidence_state"] == "MEASURED"
-    assert record["expected_observation_id"] == "predecessor:run-1"
+    # R7 DEFECT 1: the predecessor observation identity is an opaque id derived
+    # from the predecessor run identity. The earlier pin
+    # (`"predecessor:run-1"`) violated `$defs.id` (`^[a-z0-9][a-z0-9_-]{0,127}$`)
+    # and was never validated against the row's own registered schema.
+    assert record["expected_observation_id"].startswith("predecessor_")
+    assert ":" not in record["expected_observation_id"]
     assert record["observed_observation_id"] == record["attempt_id"]
     assert record["expected_observation_id"] != record["observed_observation_id"]
     assert record["expected_projection_digest"] == record["observed_projection_digest"]
@@ -541,7 +546,9 @@ def test_repeat_cli_honest_independent_executor_measures_equal(tmp_path, capsys)
     record = json.loads((run / "run_manifest.json").read_text())["repeat_comparisons"][0]
     assert record["expected_input_digest"] == digest
     assert record["observed_input_digest"] == digest
-    assert record["expected_observation_id"] == "predecessor:run-1"
+    # R7 DEFECT 1: opaque, colon-free predecessor identity.
+    assert record["expected_observation_id"].startswith("predecessor_")
+    assert ":" not in record["expected_observation_id"]
     assert record["observed_observation_id"] == record["attempt_id"]
     assert record["expected_projection_digest"] == record["observed_projection_digest"]
     assert len(record["expected_projection_digest"]) == 64
@@ -676,3 +683,42 @@ def test_repeat_cli_idempotency_does_not_trust_a_missing_attempt_row(tmp_path, c
 
     assert rc == 0
     assert invocations == ["frozen-index"], "a sealed row without its attempt was trusted"
+
+
+def test_repeat_cli_idempotency_does_not_trust_a_row_without_the_persisted_observation(tmp_path, capsys):
+    """R7 DEFECT 2: the sealed row is checked against the ATTEMPT's observation.
+
+    A genuine first run persists the repeat-attempt observation identity. Editing
+    only that persisted identity (leaving the row's own projection digests equal
+    to the predecessor's recomputable baseline) makes the row non-authoritative:
+    it is re-measured instead of returned.
+    """
+    from gate0 import cli
+
+    run = _run(tmp_path)
+    digest = json.loads((run / "run_manifest.json").read_text())["frozen_input_digest"]
+    argv = _executor_argv(tmp_path, run, digest)
+
+    assert cli._repeat(argv, repeat_executor=synthetic_executor) == 0
+    capsys.readouterr()
+
+    sealed = json.loads((run / "run_manifest.json").read_text())
+    assert sealed["repeat_comparisons"], "the first measured run persisted no comparison"
+    attempt = sealed["attempts"][0]
+    # Strip ONLY the persisted attempt-side observation identity.
+    attempt["output_artifact_refs"] = []
+    (run / "run_manifest.json").write_text(json.dumps(sealed), encoding="utf-8")
+
+    invocations = []
+
+    def counting_executor(**kwargs):
+        invocations.append(kwargs["mode"])
+        return synthetic_executor(**kwargs)
+
+    rc = cli._repeat(argv, repeat_executor=counting_executor)
+
+    assert rc == 0
+    assert invocations == ["frozen-index"], "a row without a persisted observation was trusted"
+    repaired = json.loads((run / "run_manifest.json").read_text())
+    assert repaired["repeat_comparisons"][0]["observed_projection_digest"] == \
+        repaired["attempts"][0]["output_artifact_refs"][0]["payload_digest"]

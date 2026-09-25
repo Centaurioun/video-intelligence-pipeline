@@ -481,3 +481,59 @@ def _write_valid_candidate_root(tmp_path: Path) -> Path:
         text = json.dumps(document) + "\n" if name.endswith(".jsonl") else json.dumps(document)
         (root / name).write_text(text, encoding="utf-8")
     return root
+
+
+# --------------------------------------------------------------------------
+# R7 DEFECT 1/2: the registered `$defs.repeat` row, its `$defs.id` pattern, and
+# the write-side guard that refuses a non-conformant row before it is persisted.
+# --------------------------------------------------------------------------
+
+def _repeat_row(**changes) -> dict:
+    row = {
+        "comparison_id": "comparison_1",
+        "attempt_id": "attempt_1",
+        "mode": "frozen-index",
+        "expected_input_digest": DIGEST,
+        "observed_input_digest": DIGEST,
+        "equal": True,
+        "evidence_state": "MEASURED",
+        "source_revision_ids": ["rev_1"],
+        "metrics_digest": DIGEST,
+        "created_at": "1970-01-01T00:00:00Z",
+        "first_difference": None,
+        "expected_observation_id": "predecessor_923135756928e8f394c6f67aac4b80ee",
+        "observed_observation_id": "attempt_1",
+        "expected_projection_digest": DIGEST,
+        "observed_projection_digest": DIGEST,
+    }
+    row.update(changes)
+    return row
+
+
+def test_repeat_row_colon_bearing_identity_still_fails_the_registered_id_pattern(verifier):
+    """`$defs.id` is NOT loosened: an opaque id must keep rejecting colons."""
+    schema = _schema("run_manifest.json")
+    row_schema = {"$defs": schema["$defs"], **schema["$defs"]["repeat"]}
+
+    assert verifier.validate_instance(_repeat_row(), row_schema) == []
+    errors = verifier.validate_instance(
+        _repeat_row(expected_observation_id="predecessor:run-1"), row_schema)
+    assert any("expected_observation_id" in error and "pattern" in error for error in errors), errors
+    assert schema["$defs"]["id"]["pattern"] == "^[a-z0-9][a-z0-9_-]{0,127}$"
+
+
+def test_cli_repeat_row_guard_refuses_a_colon_bearing_or_short_identity():
+    """The write-side guard refuses before a violating row is ever appended."""
+    from gate0.cli import _repeat_row_refusal_reason
+
+    assert _repeat_row_refusal_reason(_repeat_row()) is None
+    assert _repeat_row_refusal_reason(
+        _repeat_row(expected_observation_id="predecessor:run-1")) == \
+        "REPEAT_OBSERVATION_ID_NOT_SCHEMA_CONFORMANT"
+    assert _repeat_row_refusal_reason(
+        _repeat_row(observed_observation_id="Attempt-1")) == \
+        "REPEAT_OBSERVATION_ID_NOT_SCHEMA_CONFORMANT"
+    assert _repeat_row_refusal_reason(_repeat_row(expected_input_digest="0" * 63)) == \
+        "REPEAT_COMPARISON_DIGEST_INVALID"
+    assert _repeat_row_refusal_reason({**_repeat_row(), "extra": 1}) == \
+        "REPEAT_COMPARISON_FIELD_MISMATCH"
