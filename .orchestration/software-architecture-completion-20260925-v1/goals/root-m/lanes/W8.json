@@ -1,0 +1,98 @@
+{
+  "lane": "W8",
+  "lane_title": "Gate-3 QC / receipt / run-manifest regression lock (negative controls)",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/W8-gate3-regression",
+  "branch": "agent/root-m/W8-gate3-regression",
+  "head_sha": "97ea8c2ba31cde152c4e4ae7cf990eff9b595265",
+  "write_mode": "EXCLUSIVE_TWO_NEW_TEST_FILES_ONLY (src/** read-only; nothing pushed)",
+  "changed_paths": [
+    "tests/gate3/test_gate3_qc_receipt_negative_controls.py",
+    "tests/gate3/test_gate3_runmanifest_inventory.py"
+  ],
+  "green_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 -q -p no:cacheprovider",
+    "observed": "29 passed in 0.09s (1 pre-existing tests/gate3/test_fvs_synthetic.py + 28 new)"
+  },
+  "regression": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+    "observed": "394 passed in 3.57s (366 baseline at base SHA + 28 new; 0 failures)"
+  },
+  "tests_added": [
+    "test_qc_baseline_is_pass_only_with_measured_checks_and_bound_support",
+    "test_qc_editorial_scope_is_blocked_never_pass",
+    "test_qc_technical_scope_refuses_a_non_measured_check_at_construction",
+    "test_qc_without_checks_is_draft_and_never_pass",
+    "test_qc_without_a_verifier_produced_attestation_is_blocked",
+    "test_qc_requires_agreement_and_independent_attestation",
+    "test_qc_support_record_bound_to_another_source_digest_is_blocked",
+    "test_qc_explicit_digest_contradicting_the_attestation_is_blocked",
+    "test_qc_support_record_declaring_a_contradicted_evidence_digest_is_blocked",
+    "test_qc_two_refs_sharing_one_evidence_identity_is_blocked",
+    "test_qc_two_subjects_sharing_one_evidence_identity_are_blocked",
+    "test_qc_coerced_stream_identity_is_not_accepted",
+    "test_qc_attestation_stream_claim_contradicting_the_named_bytes_is_blocked",
+    "test_qc_unmeasurable_named_bytes_are_blocked",
+    "test_run_verification_without_subjects_fails_closed",
+    "test_receipt_from_a_failed_verifier_report_is_blocked",
+    "test_module_execution_errors_accepts_the_exact_manifest_inventory",
+    "test_module_execution_errors_refuses_harness_local_module_names",
+    "test_harness_local_chain_evidence_is_not_admitted_as_a_suite_run",
+    "test_module_execution_errors_refuses_a_module_absent_from_the_inventory",
+    "test_module_execution_errors_refuses_every_record_when_the_inventory_is_unresolvable",
+    "test_module_execution_errors_refuses_a_forged_record_digest",
+    "test_module_execution_errors_refuses_a_tampered_collection_digest",
+    "test_module_execution_errors_refuses_evidence_not_bound_to_the_run_attempt",
+    "test_manifest_inventory_absent_key_is_refused",
+    "test_manifest_inventory_refuses_a_forged_digest",
+    "test_manifest_inventory_refuses_an_undeclared_load_bearing_path",
+    "test_unresolvable_declared_digest_is_recorded_and_dropped"
+  ],
+  "required_controls_covered": {
+    "1_editorial_scope_blocked": "test_qc_editorial_scope_is_blocked_never_pass",
+    "2_technical_non_measured_valueerror": "test_qc_technical_scope_refuses_a_non_measured_check_at_construction",
+    "3_no_checks_draft": "test_qc_without_checks_is_draft_and_never_pass",
+    "4_not_verifier_produced_blocked": "test_qc_without_a_verifier_produced_attestation_is_blocked",
+    "5_agreement_or_independence_blocked": "test_qc_requires_agreement_and_independent_attestation",
+    "6_support_not_bound_to_report_digest_blocked": "test_qc_support_record_bound_to_another_source_digest_is_blocked (+ test_qc_explicit_digest_contradicting_the_attestation_is_blocked)",
+    "7_contradicted_declared_evidence_digest_blocked": "test_qc_support_record_declaring_a_contradicted_evidence_digest_is_blocked",
+    "8_adj1_shared_evidence_identity_blocked": "test_qc_two_refs_sharing_one_evidence_identity_is_blocked + test_qc_two_subjects_sharing_one_evidence_identity_are_blocked",
+    "9_named_bytes_stream_disagreement_blocked": "test_qc_attestation_stream_claim_contradicting_the_named_bytes_is_blocked + test_qc_unmeasurable_named_bytes_are_blocked",
+    "10_run_verification_no_subjects_fail": "test_run_verification_without_subjects_fails_closed",
+    "11_module_execution_errors_harness_local_and_absent": "test_module_execution_errors_refuses_harness_local_module_names + test_harness_local_chain_evidence_is_not_admitted_as_a_suite_run + test_module_execution_errors_refuses_a_module_absent_from_the_inventory",
+    "12_receipt_from_failed_verifier_blocked": "test_receipt_from_a_failed_verifier_report_is_blocked"
+  },
+  "findings": [
+    {
+      "id": "W8-F01",
+      "kind": "FAIL_OPEN",
+      "surface": "receipt/verify",
+      "evidence": "src/gate3/receipt.py:101-117 verify_verifier_report (digest-shape comparison only); src/gate3/receipt.py:296-300 build_receipt adopts measured_sha/stream from the persisted container-measurement JSON via load_persisted_json; src/gate3/receipt.py:40-95 verifier_observation_errors (observation-internal fields only); the FR-01 re-measurement helper gate3.container.verified_measurement_artifact at src/gate3/container.py:195-273 is never called; contrast the QC-side control src/gate3/qc.py:5-21 _named_bytes_stream_index used at src/gate3/qc.py:127",
+      "reproduction": "Runtime-only probe (no repo file written; /tmp script, temp dirs only). cwd = lane worktree root (so the canonical-contract mandatory check passes and the FR-08 inventory resolves):\n1. control = tmp/'audio_then_video.mp4'; control.write_bytes(gate3.fixturegen.build_recipe('audio_then_video')).\n   m = gate3.container.parse_iso_bmff_timing(control) -> stream_index == 1 (audio timing trak first), D = m['source_bytes_sha256'], pts_ticks == (0, 50, 100).\n2. container-measurement.json = gate3.receipt.measurement_record(m) with 'stream_index' FORCED to 0.\n3. verification-report.json = hand-written attestation with every gate3.verify.REQUIRED_ATTESTATION_FIELDS truthy, verifier_entry_point_id == 'gate3.verify.run_verification', agreement == 'AGREE', independent_of_producer is True, named_inputs == [str(control)], named_input_digest == D, observations == [{refinement_id:'ref-w8-forge', claimed_stream_index:0, measured_stream_index:0, declared_source_digest:D, measured_source_digest:D, source_bytes_match:True, stream_identity_matches:True, endpoints_are_pts_members:True, tail_matches_measured_tail:True}], subject_assertion_refs == ['ref-w8-forge']; plus the four MANDATORY_VERIFIER_CHECKS at result PASS.\n4. Minimal assertion: gate3.receipt.verify_verifier_report(report, subject_ref='ref-w8-forge', source_content_digest=D, stream_index=0, expected_verifier_attempt_id='attempt-w8-forge-1') -> (attestation, []) i.e. ACCEPTED.\n5. Full claimability: clean manifest (gate3.runmanifest.build_run_manifest at repo-root cwd), clean module-execution collection (build_module_execution_records over gate3.receipt.expected_module_inventory(manifest)), substantive resource evidence, and gate3.discriminating.build_discriminating_report(control_path=control, fixture_path=vfr_nonuniform) -> gate3.receipt.build_receipt(...) returns m3_would_be_claimable == True, m3_blocked_by == None, evidence_errors == [].\nContrast that pins the missing control: gate3.qc._named_bytes_stream_index(<same attestation>) == (1, None) -- the QC module DOES re-measure the named bytes' stream, the receipt/verify module does not.",
+      "expected": "BLOCKED / m3_would_be_claimable not truthy: the attestation's named input bytes measure stream_index 1, so an attestation (and persisted measurement) declaring stream_index 0 over those same bytes records an identity failure and cannot support a technical PASS. gate3.qc.QCReport refuses exactly this contradiction (src/gate3/qc.py:127-128,146).",
+      "observed": "verify_verifier_report returns (attestation, []) -- ACCEPTED -- and build_receipt returns m3_would_be_claimable == True, m3_blocked_by == None, evidence_errors == []. The only byte-anchored receipt check (is_verifier_produced -> evidence._named_inputs_digest_ok, src/gate3/evidence.py:57-67) re-hashes the named files, so a DIGEST lie is caught, but no consumer re-measures their stream identity or PTS enumeration.",
+      "severity": "HIGH"
+    },
+    {
+      "id": "W8-F02",
+      "kind": "GAP",
+      "surface": "verify/receipt",
+      "evidence": "src/gate3/receipt.py:82-83 (endpoints_are_pts_members read as a self-declared observation boolean); src/gate3/receipt.py:40-95 verifier_observation_errors never receives the subject interval or the measured PTS enumeration of the named bytes",
+      "reproduction": "Runtime-only probe, cwd = lane worktree root: container = gate3.fixturegen.build_mp4(media_timescale=1000, sample_deltas=(40,40,40)) -> measured pts_ticks (0, 40, 80). Hand-write the same self-consistent attestation shape with an observation carrying start_ticks 0 / end_ticks 7 (7 is NOT a measured PTS member) and endpoints_are_pts_members True. gate3.receipt.verify_verifier_report(report, subject_ref, source_content_digest=D, stream_index=0, expected_verifier_attempt_id=...) -> (attestation, []) i.e. ACCEPTED.",
+      "expected": "The interval-membership claim should be re-derived from the named bytes' enumeration (or at least require the subject's endpoints to be present and auditable), so an interval end that is not a measured presentation PTS cannot be carried as verified.",
+      "observed": "Accepted with errors == []. `endpoints_are_pts_members` is an unattributable boolean: the consuming seam holds no subject interval and never re-derives the enumeration, so the claim cannot be falsified at receipt/verify consumption time. No committed test asserts a refusal because the surface supplies no anchor to compare against (recorded, not test-locked).",
+      "severity": "MEDIUM"
+    }
+  ],
+  "blockers": [],
+  "notes": [
+    "All 12 required controls are locked by a committed, GREEN test; every control first asserts the honest direction (QCReport PASS / verify_verifier_report acceptance / clean module inventory) and then perturbs exactly one axis.",
+    "Item 11 mechanic (read from the contract, not assumed): there is no literal `harness-local:` namespace guard. module_execution_errors refuses those names through the FR-08 expected-inventory cross-check (runmanifest.py:253-258) against receipt.expected_module_inventory() (receipt.py:272-295). When the expected inventory cannot be resolved the caller passes () and EVERY recorded module is refused -- fail-closed (locked by test_module_execution_errors_refuses_every_record_when_the_inventory_is_unresolvable).",
+    "Item 12 construction: the FAILED report is the verifier's own documented no-subject diagnostic run (verify.py:187-189), and container-measurement.json is the canonical receipt.measurement_record(parse_iso_bmff_measurement) shape; the receipt blocks with m3_blocked_by == 'VERIFIER_REPORT_INVALID' while suite_completeness_evidence.suite_errors == [] (so the block is attributable to the verifier axis, not to a missing manifest/module axis).",
+    "Test efficacy (runtime-only mutation probes, no repo write, no committed failing test): (a) neutralizing gate3.qc._named_bytes_stream_index makes 2 tests FAIL (test_qc_attestation_stream_claim_contradicting_the_named_bytes_is_blocked, test_qc_unmeasurable_named_bytes_are_blocked); (b) giving every consumed ref its own evidence identity makes test_qc_two_subjects_sharing_one_evidence_identity_are_blocked FAIL (report becomes PASS). Recorded RED/GREEN: no implementation change was made, so this is efficacy evidence only, not TDD RED.",
+    "Notable guard property observed while locking item 8: authority.refinement_evidence_projection excludes refinement_id, so two records differing only in subject key recompute to ONE evidence identity. Per-subject attestation coverage is therefore NOT per-evidence coverage; the closed per-evidence set in qc.py:132-149 is the load-bearing guard and it holds.",
+    "F1/F2 are recorded findings only. No failing test was committed and the suite is green at the exact base SHA + 2 new files; a repair of F1 belongs to a source lane (src/gate3 is read-only to W8).",
+    "Scope compliance: synthetic fixturegen containers under pytest tmp_path only; no protected/archive media, no provider/model/network call, no render/export, no Gate promotion, no push. Only the two assigned test files were written and committed (git status clean at HEAD 97ea8c2b)."
+  ],
+  "verification_note": "Every observed result above was produced by the exact commands recorded in green_evidence / regression and by the runtime-only probes described in findings/notes, all against base 72c71b7474968fa2dc88ecf9145489226a4cc986. The committed suite is green; the two findings are NOT encoded as failing tests."
+}

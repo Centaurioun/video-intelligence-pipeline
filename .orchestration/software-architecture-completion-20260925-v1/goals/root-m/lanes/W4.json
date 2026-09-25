@@ -1,0 +1,151 @@
+{
+  "lane": "W4-harness-render",
+  "lane_title": "Gate-3 harness render safety + produced-media conformance (closes F-2)",
+  "parent": "session-eba6202e-8885-4e95-8521-f4da85f74bd3",
+  "base_sha": "9df03fae0bbc3e84d01a524e8387b99a5322f9bb",
+  "base_branch": "execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/W4-harness-render",
+  "branch": "agent/root-m/W4-harness-render",
+  "head_sha": "a386d02fd9beaa0fcda4552796fa65d6f50ba9b1",
+  "pushed": false,
+  "changed_paths": [
+    "src/gate3/functional_prototype.py",
+    "tests/gate3/test_harness_render_safety.py"
+  ],
+  "changed_paths_note": "Both paths are the exclusive W4 writable set. No other file was modified; tree is clean. src/gate3/render_adapter.py and src/vip_fvs/** were NOT touched.",
+
+  "red_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_harness_render_safety.py -q -p no:cacheprovider",
+    "observed": "24 failed, 1 passed in 0.52s. Failure kinds: 19x AttributeError: module 'gate3.functional_prototype' has no attribute 'verify_rendered_interval_conformance'; 2x Failed: DID NOT RAISE <class 'ValueError'> (hardlink + symlink aliases of the source were accepted and would have rewritten the source inode); 1x gate3.functional_prototype.PrototypeError: media render failed: Output .../source.mp4 same as Input #0 - exiting (direct out==source was refused only incidentally by ffmpeg, not by this module, so no ValueError); 1x AssertionError: the produced-media conformance check is not recorded by the chain; 1x KeyError: 'rendered_media_interval_conformance' (recipe-only required_checks/checks). The single pass was the positive control (distinct out_path renders decodable media and leaves the source unchanged).",
+    "second_red_run_after_refocusing_the_frame_count_test": "24 failed, 1 passed in 0.51s -- same failure set, captured to /tmp/w4-red.txt (full stdout + per-test FAILED lines + 'E ' lines).",
+    "note": "The test file was refined after the first RED run to make two tests genuinely discriminating (see notes.iterations). All 24 failures in the second run were still attributable to the absent guard and the absent conformance function, not to the refinements."
+  },
+
+  "green_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_harness_render_safety.py -q -p no:cacheprovider",
+    "observed": "33 passed in 0.52s"
+  },
+
+  "regression": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+    "observed": "405 passed in 4.04s",
+    "baseline_at_base_sha": "372 passed in 3.27s (measured by this lane on the W4 worktree before any edit; overrides CONTEXT.md's 366, which is stale for this base)",
+    "arithmetic": "372 base + 33 new = 405, 0 failures"
+  },
+
+  "chain_probe": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -c \"from gate3.functional_prototype import run_chain; s=run_chain(out_dir='/tmp/w4-chain', scenario='F1', source_kind='real', attempt_id='w4'); print(s['all_checks_passed'], s['checks'].get('rendered_media_interval_conformance'))\"",
+    "cwd": ".worktrees/software-architecture-completion-20260925-v1/root-m-lanes/W4-harness-render",
+    "observed": "True True",
+    "conformance_detail": {
+      "conforms": true,
+      "duration_match": true,
+      "frame_count_match": true,
+      "frames_bind_to_source_pts": true,
+      "measured": true,
+      "refined_intervals": [[1024, 16384]],
+      "rendered_duration_ticks": 15360,
+      "rendered_timescale": 15360,
+      "expected_duration_ticks": 15360,
+      "rendered_frame_count": 30,
+      "expected_frame_count": 30,
+      "check_in_checks": true,
+      "check_in_required_checks": true,
+      "required_checks_count": 24
+    },
+    "cwd_correction_warning": "The repository ROOT checkout is at a DIFFERENT commit (cafb54b7) and does NOT contain this lane's edits. Running the probe with the repo root as cwd therefore executes base code. The probe MUST be run with cwd set to the W4 worktree (or the consuming worktree after integration) for PYTHONPATH=src to resolve the edited module.",
+    "all_combinations_probed": [
+      "F1 real    all=True  check=True  required=True  intervals=[[1024, 16384]]                 frames=30/30",
+      "F2 real    all=True  check=True  required=True  intervals=[[1024, 10240],[15360, 24576]]  frames=36/36",
+      "F3 real    all=True  check=True  required=True  intervals=[[1024, 16384]]                 frames=30/30",
+      "F1 recipe  all=True  check=False required=False intervals=[[0, 50]]                       frames=None",
+      "F2 recipe  all=True  check=False required=False intervals=[[0, 160]]                      frames=None",
+      "F3 recipe  all=True  check=False required=False intervals=[[0, 50]]                       frames=None"
+    ],
+    "multi_interval_note": "F2/real exercises the two-interval concat path and binds exactly (36/36), so the conformance check holds for multi-interval renders, not only the single-interval F1 case."
+  },
+
+  "tests_added": [
+    "tests/gate3/test_harness_render_safety.py::test_render_media_ffmpeg_refuses_output_equal_to_source",
+    "tests/gate3/test_harness_render_safety.py::test_render_media_ffmpeg_refuses_hardlink_alias_of_source",
+    "tests/gate3/test_harness_render_safety.py::test_render_media_ffmpeg_refuses_symlink_alias_of_source",
+    "tests/gate3/test_harness_render_safety.py::test_render_media_ffmpeg_renders_distinct_output_and_leaves_source_unchanged",
+    "tests/gate3/test_harness_render_safety.py::test_generate_real_synthetic_source_refuses_to_overwrite_existing_file",
+    "tests/gate3/test_harness_render_safety.py::test_generate_recipe_source_refuses_to_overwrite_existing_file",
+    "tests/gate3/test_harness_render_safety.py::test_generate_recipe_source_refuses_output_that_is_its_source",
+    "tests/gate3/test_harness_render_safety.py::test_conformance_accepts_exactly_matching_measurement",
+    "tests/gate3/test_harness_render_safety.py::test_conformance_accepts_matching_measurement_across_different_timescales",
+    "tests/gate3/test_harness_render_safety.py::test_conformance_rejects_duration_mismatch",
+    "tests/gate3/test_harness_render_safety.py::test_conformance_rejects_frame_count_mismatch",
+    "tests/gate3/test_harness_render_safety.py::test_conformance_rejects_one_frame_short_of_the_source_interval",
+    "tests/gate3/test_harness_render_safety.py::test_conformance_frame_count_is_exact_pt_enumeration_not_nominal_fps",
+    "tests/gate3/test_harness_render_safety.py::test_conformance_fails_closed_without_a_usable_measurement[10 params]",
+    "tests/gate3/test_harness_render_safety.py::test_conformance_fails_closed_on_malformed_request[7 params]",
+    "tests/gate3/test_harness_render_safety.py::test_run_chain_requires_and_records_rendered_media_interval_conformance",
+    "tests/gate3/test_harness_render_safety.py::test_run_chain_does_not_require_conformance_for_recipe_only_source",
+    "tests/gate3/test_harness_render_safety.py::test_run_chain_refuses_to_reuse_an_out_dir_that_already_holds_a_source",
+    "TOTAL: 19 test functions / 33 collected cases, all synthetic-only locally generated media via /opt/homebrew/bin/ffmpeg; no protected/archival media, no network."
+  ],
+
+  "interface_notes": [
+    "NEW public function: functional_prototype.verify_rendered_interval_conformance(rendered_measurement, intervals, *, source_timescale) -> dict. Signature is exactly the task-specified 3-argument form; the source PTS enumeration is carried as the OPTIONAL key 'source_presentation_pts_ticks' inside rendered_measurement rather than as a 4th parameter.",
+    "verify_rendered_interval_conformance compares Fraction(duration_ticks, rendered_timescale) == Fraction(sum(end-start), source_timescale) and fails closed (conforms=False, never raises) on any absent/malformed/negative/zero-denominator input. Result keys: conforms, duration_match, frame_count_match, frames_bind_to_source_pts, measured, rendered_duration_ticks, rendered_timescale, rendered_frame_count, expected_frame_count, expected_duration_ticks, rendered_duration, expected_duration, rendered_presentation_pts_ticks, source_pts_positions, reason.",
+    "NEW check name 'rendered_media_interval_conformance' added to a NEW tuple RENDER_CONFORMANCE_CHECKS and appended to required_checks() ONLY when source_kind == 'real', mirroring MEDIA_CHECKS. It is always recorded in summary['checks'] (False for recipe/synthetic-only kinds, where no decodable media is produced) and always recorded as chain evidence in chain-evidence.json + chain-summary.json.",
+    "SOURCE GENERATOR SIGNATURE CHANGE (additive, keyword-only, backward compatible): generate_real_synthetic_source(out_dir, *, name, rate, duration, size, source_path=None) and generate_recipe_source(out_dir, recipe, *, name, source_path=None). No existing caller passes source_path; the sole caller is run_chain with fresh directories.",
+    "REUSED, NOT DUPLICATED: the single module-level render_adapter._refuse_source_output_alias is imported inside render_media_ffmpeg and inside _refuse_source_or_existing_output, matching this module's existing deferred-import style. Both callers import it; there is no copy of the helper in functional_prototype.py.",
+    "render_media_ffmpeg signature is UNCHANGED (source_path, out_path, intervals, *, timescale) and the guard is the FIRST statement, before require_tool('ffmpeg') and before any argv construction. No runner= seam was added (the survey confirmed main already lacks it and W1's design does not need it).",
+    "The render FILTER GRAPH IS UNCHANGED: trim is still built from float(Fraction) seconds at 9 decimals. See residuals.float_trim_seconds for why this was not silent-changed."
+  ],
+
+  "residuals": [
+    {
+      "id": "W4-R1",
+      "title": "float trim seconds in the prototype render (survey S3-15, task item d) -- NOT changed",
+      "detail": "render_media_ffmpeg still builds trim=start={s:.9f}:end={e:.9f} from float(Fraction(ticks, timescale)) rather than integer start_pts/end_pts as vip_fvs/local_preview.py does. Per the task instruction the mechanism was left unchanged because the conformance verification did NOT prove a mismatch. Measured evidence of the bound: for ticks/timescale = 512/15360 = 1/30 s the 9-decimal form is 0.033333333 (truncation), and trimming a real 15360-timescale source from both 0.033333333 and 0.033333334 produced the same 5-frame output; the exact 9-decimal rendering of every PTS/timescale pair in the chain's own cases reproduced the intended half-open frame count. The 9-decimal absolute error is <= 5e-10 s, i.e. ~4.3e-5 of one frame interval at 30 fps, but it is still a float round-trip of an exact-rational boundary and is unverified at other timescales.",
+      "recommended_follow_up": "Convert the prototype trim to integer -copyts trim=start_pts=...:end_pts=... as local_preview does, or assert the rendered output's duration_ts against the requested tick interval. Owner ruling needed since this changes a frozen-adjacent render mechanism."
+    },
+    {
+      "id": "W4-R2",
+      "title": "frame binding is count+position, not a per-frame content digest",
+      "detail": "The frame check binds the produced media's own measured PTS enumeration back to the source PTS (exact position equality when both timebases agree). It cannot, from container timing alone, distinguish a dropped mid-interval frame from a shifted boundary when the total count happens to match. That would need a per-frame content digest, which is out of the recorded F2 scope ('duration + frame count' binding)."
+    },
+    {
+      "id": "W4-R3",
+      "title": "select_intervals requires j < len(ticks) (pre-existing off-by-one)",
+      "detail": "functional_prototype.select_intervals raises PrototypeError when the interval's end index equals len(ticks), so the final open boundary cannot be requested even though run_chain's interval semantics are half-open. Confirmed empirically: index pair (0, 60) on a 60-frame source is refused while all in-range pairs work. Pre-existing, not introduced or fixed by this lane; outside the assigned defect set."
+    },
+    {
+      "id": "W4-R4",
+      "title": "fixturegen.generate_fixture remains an unchecked truncating writer",
+      "detail": "src/gate3/fixturegen.py:115 does a bare p.write_bytes(blob) with no alias/existence guard. W4's guard is at the functional_prototype delegation seam (before the call), so the harness can no longer reach it with a colliding name; the fixturegen entrypoint itself is still unguarded. fixturegen.py is outside the W4 writable set, so this is recorded rather than fixed."
+    },
+    {
+      "id": "W4-R5",
+      "title": "run_chain out_dir remains unconstrained (survey S3-05)",
+      "detail": "No allowed-root parameter or output-root check exists anywhere in src/gate3. run_chain still writes its evidence files wherever out_dir points. Unchanged by this lane (it would need an owner-chosen allowed root)."
+    },
+    {
+      "id": "W4-R6",
+      "title": "DELIBERATE behaviour change: generators and chain runs are now non-overwriting",
+      "detail": "generate_real_synthetic_source / generate_recipe_source now raise ValueError when the target name already exists (previously ffmpeg -y / write_bytes truncated it silently). Consequence, verified by probe and locked in by test_run_chain_refuses_to_reuse_an_out_dir_that_already_holds_a_source: calling run_chain twice with the same out_dir/second time now fails closed with 'refusing to overwrite an existing path: .../source.mp4' instead of silently replacing the source. This is the intended fail-closed direction (source media is immutable, AGENTS.md:8) and every in-repo caller uses a fresh directory, but any external/scripted caller that relied on re-running into a reused directory must now pass a fresh out_dir. If the owner prefers the old re-run ergonomics, the alternative is to scope the generator guard to identity-only and accept silent truncation of an existing non-source file."
+    },
+    {
+      "id": "W4-R7",
+      "title": "harness step PASS synthesis (survey S3-07) untouched",
+      "detail": "run_chain still fabricates hard-coded outcome='PASS' records for its harness-local steps. Outside the assigned defect set; recorded only."
+    }
+  ],
+
+  "blockers": [],
+
+  "notes": {
+    "iterations": [
+      "First RED captured 24 failed / 1 passed against the 25-test draft. Two tests were then made genuinely discriminating: the frame-count test used a fake F1 interval whose nominal-FPS count coincidentally equalled the PTS count, so it was re-anchored on an explicit timescale-1000 window where the two rules provably differ.",
+      "During GREEN a real modelling question surfaced and was resolved by measurement, not guesswork: setpts=PTS-STARTPTS RESETS produced PTS to zero, so counting 'source PTS inside the interval' cannot be applied to the raw rendered enumeration. Verified by direct probe that the correct treatment is to undo the rebasing (produced tick t -> source tick start+t) and that doing so reproduces the interval's source PTS subsequence EXACTLY for F1. Frame binding was upgraded from a bare count to that exact position equality, falling back to count-only when the two timebases differ.",
+      "Two self-inflicted bugs were caught by the lane's own tests and fixed before commit: an inverted timebase ratio in the produced->source tick conversion (rendered_scale/source_scale instead of source_scale/rendered_scale), and an initially circular frames_bind_to_source_pts check that compared reconstructed output positions against the output itself."
+    ],
+    "verified_render_semantics": "Half-open trim semantics were proven directly with the real ffmpeg: trimming a 15360-timescale/30 fps source on [1024, 16384) yields exactly 30 frames with last PTS 14848, i.e. the end-boundary frame at 16384 is EXCLUDED. Source PTS in [1024, 16384) = 30. Duration_ts = 16384-1024 = 15360 = the requested span, matching local_preview.py:426's integer 'duration_ts == end - start' invariant.",
+    "scope_compliance": "Synthetic only. All media was generated locally under pytest tmp_path / /tmp with /opt/homebrew/bin/ffmpeg; no protected/archival media was read or written, no network, no provider/model call, no production export, no Gate promotion. No push. render_adapter.py and src/vip_fvs/** untouched.",
+    "integration_guidance": "Cherry-pick a386d02f onto the Root-M execution branch. The base is 9df03fae, which already carries W1's render_adapter._refuse_source_output_alias; if the integration target has advanced, re-run BOTH commands (lane test + full tests/gate3 tests/vip_fvs) from the integrating worktree, because running from the repository root checkout resolves a different (uneedited) gate3 module."
+  }
+}

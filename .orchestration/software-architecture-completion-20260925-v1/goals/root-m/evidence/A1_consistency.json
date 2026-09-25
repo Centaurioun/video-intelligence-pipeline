@@ -1,0 +1,276 @@
+{
+  "tool": "A1",
+  "lane": "A1_consistency",
+  "mode": "READ-ONLY mechanical consistency audit",
+  "head_sha": "7f2be3d61d5c6e94fbb104b2244a8427638688be",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m",
+  "sections": {
+    "schema_vs_runtime": [
+      "schemas/vip_fvs/human_decision.json: payload props == payload required == runtime _PAYLOAD_FIELDS == 18 names, EXACT match; envelope props == runtime _FIELDS == 5 names. additionalProperties:false at both levels matches runtime closed-set (_closed) behaviour. Payload property set unchanged by W3 (confirmed: no missing/extra vs src/vip_fvs/human_decision.py:25-31).",
+      "schemas/vip_fvs/real_preview_receipt.v1.json: envelope schema declares 17 props incl. record_digest (required); runtime _FIELDS (src/vip_fvs/real_preview_receipt.py:22) has 16 and OMITS record_digest, which is added only by to_record() (line 161). Semantic mismatch only: runtime receipt_digest() (line 36) digests exactly the 16 _FIELDS, and the schema's required record_digest is unverifiable because it is a $ref. Nested closed key sets runtime vs schema: source/authorization/preview/tooling EXACT match; lifecycle/verifier/technical_qc runtime sets are schema $refs with 0 additionalProperties -> runtime is stricter (no declared/emitted divergence).",
+      "schemas/vip_fvs/real_receipt.v1.json: envelope props == runtime _FIELDS == 16 names + record_digest. Nested source/authorization/artifacts/decision/plan/refusal: props and runtime sets EXACT match in all six. Divergence: schema 'artifacts.required' requires only 5 of 13 props (probe_ref, probe_digest, review_bundle_ref, review_bundle_digest, review_bundle_dependency_digest) while runtime _ARTIFACT_FIELDS is a closed set of 13 (src/vip_fvs/real_receipt.py:98 allow_empty=True) and build_preparation_receipt emits exactly 5; runtime is stricter, so the schema's partial 'required' loses no enforcement but is not the authority.",
+      "schemas/vip_fvs/review_bundle.json: envelope props == runtime _RECORD_FIELDS == 5; payload props == runtime payload keys == 13; all 7 nested objects (source/authorization/query/generation/candidate/refinement/presentation) EXACT match runtime expected map (src/vip_fvs/review_bundle.py:121-129). No declared-but-unemitted or emitted-but-undeclared field in any of the four schemas.",
+      "additionalProperties mismatch: NONE at any level where the runtime is closed. The only additionalProperties divergence direction is schema weaker than runtime in real_preview_receipt.v1.json lifecycle/verifier/technical_qc, where additionalProperties is absent because those nodes are bare $refs."
+    ],
+    "schema_consumption": [
+      "gate3.schema_subset.validate call sites (complete): src/vip_fvs/human_decision.py:76,79 (runtime); tests/vip_fvs/unit/test_human_decision_schema.py:17,59,87; tests/vip_fvs/unit/test_real_receipt.py:80,104; tests/vip_fvs/unit/test_real_preview_receipt.py:56. There is NO other runtime consumer anywhere in src/.",
+      "Direct json.load of a file under schemas/ (complete): src/vip_fvs/human_decision.py:65 (schemas/vip_fvs/human_decision.json, via _SCHEMA_PATH line 35, RUNTIME, fails-closed); tests/vip_fvs/unit/test_real_receipt.py:82,119 (schemas/vip_fvs/real_receipt.v1.json, relative path, TEST-ONLY); tests/vip_fvs/unit/test_real_preview_receipt.py:57 (schemas/vip_fvs/real_preview_receipt.v1.json, relative path, TEST-ONLY). Also src/gate0/config.py:154 loads schemas/gate0/config.json (out of M scope).",
+      "DECORATIVE: schemas/vip_fvs/review_bundle.json - zero runtime loads and zero test loads; only references are docs/agent-runs memos. Runtime enforcement is entirely hand-written in src/vip_fvs/review_bundle.py:104-190.",
+      "DECORATIVE (test-only): schemas/vip_fvs/real_receipt.v1.json - loaded only by tests; src/vip_fvs/real_receipt.py never reads it.",
+      "DECORATIVE (test-only): schemas/vip_fvs/real_preview_receipt.v1.json - loaded only by tests; src/vip_fvs/real_preview_receipt.py never reads it.",
+      "LOAD-BEARING: schemas/vip_fvs/human_decision.json - read at runtime from a module-relative absolute path by src/vip_fvs/human_decision.py:65 and enforced on every payload through _validate_against_schema (line 133), reached from create_human_decision (line 192) and HumanDecisionArtifact.from_record (line 147). Proven load-bearing by tests/vip_fvs/unit/test_human_decision_schema.py:90-117 (monkeypatched stricter schema refusal) and :120-129 (missing schema fails closed)."
+    ],
+    "evidence_classes": [
+      "Canonical set appears as exactly 5 literals in 3 declarations: src/gate3/ingress.py:13 CANONICAL_EVIDENCE_CLASSES, src/gate3/qc.py:92 inline tuple, src/vip_fvs/pilot_report.py:11 EVIDENCE_CLASSES. No non-canonical value is used as an evidence class anywhere in src/gate3/** or src/vip_fvs/**. Every emitted evidence_class value is one of MEASURED / MATCHED / EDITORIAL_INFERENCE (see findings EV-1).",
+      "Duplicate source of truth: src/gate3/qc.py:92 re-types the canonical 5-tuple inline instead of importing gate3.ingress.CANONICAL_EVIDENCE_CLASSES. qc.py imports nothing from ingress (qc.py:1-3), so the two lists can drift silently. Risk, not yet a divergence.",
+      "NOT_OBSERVED is correctly confined to STATUS positions: src/gate3/ingress.py:15 ASSERTION_STATUS (enforced at :106), src/vip_fvs/real_preview_receipt.py:130 & 287 & 289 attestation status enum, src/vip_fvs/pilot_report.py:47-50 status enum + value-null coupling, src/vip_fvs/real_preview_verifier.py:318 mapping_state. No site admits NOT_OBSERVED as an evidence_class value.",
+      "Value-level collision (not an admission): src/vip_fvs/real_preview_receipt.py:294 writes the canonical class NAMES as NOT_OBSERVED list ENTRIES, i.e. the strings 'VISUALLY_OBSERVED' and 'AUDIO_OBSERVED' appear inside a field whose runtime/schema contract is 'list of unavailable-inspection items'. A reader or differ that matches evidence-class tokens against a receipt will match those two tokens.",
+      "Generated-media / synthetic technical checks are NOT labelled VISUALLY_OBSERVED or AUDIO_OBSERVED anywhere. The only occurrences of those two literals in M-owned source are the allowlist declarations themselves (ingress.py:13, qc.py:92, pilot_report.py:11). All produced technical evidence is MEASURED (src/vip_fvs/real_preview_receipt.py:288,290; src/vip_fvs/coordinator.py:205; src/gate3/functional_prototype.py:424,426) and all semantic candidates are MATCHED with binding_eligible False (src/vip_fvs/refinement_adapter.py:69,74; src/vip_fvs/real_source_service.py:136)."
+    ],
+    "temporal": [
+      "src/gate3/functional_prototype.py:201-203 - float(_seconds(start_ticks, timescale)) / float(_seconds(end_ticks, timescale)) rendered into '-filter_complex trim=start=..:end=..'. ticks/timescale is a source-native rational; the float exists ONLY inside the ffmpeg argv string. ALLOWED_IN_ARGV.",
+      "src/gate3/render_adapter.py:293-294,321 - boundary tick set is integer-exact (int(seg['timeline_start_ticks'])/int(...end_ticks)) and used as MappingArtifact.validated_sample; no float anywhere in the identity chain. ALLOWED (no divergence).",
+      "src/gate3/render_adapter.py:380-410 - resolve_output_frame and its callers use int() on tick boundaries and integer containment lo <= int(frame) < hi (half-open); no float. ALLOWED (no divergence).",
+      "src/vip_fvs/real_preview_verifier.py:343 - measured_duration_ticks = int(duration_value) from ffprobe stream 'duration_ts', compared against expected_duration_ticks = source_end_pts - source_start_pts (line 323). duration_ts is an integer tick count; int() is a JSON narrowing, not a seconds x fps derivation. No fps/nominal-rate multiplication exists in the module. ALLOWED (no divergence).",
+      "src/gate3/functional_prototype.py:604-605 - 'duration_seconds': float(_seconds(end-start, timescale)) inside the summary dict. It is a presentation-only duration, not an interval boundary, and the boundary is carried separately as exact integer ticks at line 603 ('refined_interval': {'ticks': ...}) and line 608 ('refined_intervals': [list(i)...]). DISALLOWED-by-strict-reading (a float seconds value is emitted alongside the interval) but NOT load-bearing: it is not a digest input, not a verification input, and the tick form is authoritative.",
+      "Intersection of all six M-owned temporal modules with (fps|FPS|frame_rate|framerate): no hit. There is no seconds x nominal-FPS boundary derivation anywhere in src/gate3/render_adapter.py, src/gate3/functional_prototype.py, src/vip_fvs/editorial_plan.py, src/vip_fvs/real_preview_qc.py, src/vip_fvs/real_preview_receipt.py, src/vip_fvs/real_preview_verifier.py.",
+      "src/vip_fvs/real_preview_receipt.py:146-149 and src/vip_fvs/real_preview_verifier.py:337 assert source timebase equality as exact 'num/den' string/integer identity; no float timebase. ALLOWED (no divergence)."
+    ],
+    "interface_drift": [
+      "Modules under M scope with __all__: src/vip_fvs/editorial_plan.py:205 (4), src/vip_fvs/human_decision.py:291 (4), src/vip_fvs/real_preview_qc.py:55 (3), src/vip_fvs/real_preview_receipt.py:299 (5), src/vip_fvs/real_receipt.py:240 (6), src/vip_fvs/local_preview.py:452 (5), src/vip_fvs/real_preview_verifier.py:366 (3), src/vip_fvs/cli.py:321 (1), src/vip_fvs/coordinator.py:436 (8). Every name in every __all__ resolves on the module object; no missing names, no duplicates.",
+      "No src/gate3/** module declares __all__, so the section (e) check is vacuous for the gate3 half of M scope (src/gate3/{editorial,presentation,render_adapter,qc,ingress,schema_subset}.py).",
+      "src/vip_fvs/editorial_plan.py:201,208 alias create_editorial_decision -> editorial_decision and :202,207 alias create_edit_plan -> build_edit_plan are exported in __all__ but have ZERO import sites in src/ or tests/ - definition line only. UNUSED alias. Also stale by comment: the comment at line 200 claims 'used by the coordinator and downstream tests'; the coordinator imports the canonical names (src/vip_fvs/coordinator.py:169).",
+      "src/vip_fvs/refinement_adapter.py:174 alias refine_candidate -> refine_retrieval_candidate has ZERO import sites (definition line only); the module declares no __all__.",
+      "src/gate3/render_adapter.py:256-260 defines five aliases of verify_rendered_output (validate_rendered_output, revalidate_rendered_output, re_measure_rendered_output, verify_output, validate_output). Four are unused: revalidate_rendered_output:257, re_measure_rendered_output:258, verify_output:259, validate_output:260 each appear only at their definition. validate_rendered_output:256 is re-exposed as a method at :413.",
+      "Exported-but-unimported: src/vip_fvs/real_preview_verifier.py:364,366 verify_real_preview appears only in its own definition and __all__; src/vip_fvs/real_preview_qc.py:53,55 evaluate_technical_qc appears only in its own definition and __all__.",
+      "Module-level public constants reachable outside __all__: src/vip_fvs/human_decision.py RECORD_TYPE/SCHEMA_VERSION, src/vip_fvs/real_receipt.py SCHEMA/receipt_digest, src/vip_fvs/real_preview_receipt.py SCHEMA/SCOPE, src/gate3/editorial.py _FIXTURE_PRINCIPAL_PREFIXES. Only the last is a duplicated constant: src/gate3/editorial.py:7 mirrors src/gate3/plan.py:19 exactly (both ('fixture:','fixture://','SYNTHETIC_FIXTURE')) and the comment at editorial.py:3-6 documents the deliberate non-import to avoid a cycle."
+    ],
+    "stale_references": [
+      "src/gate3/functional_prototype.py:9,10 - docstring names scripts/run-gate3-suite.sh, scripts/verify-gate3.py, scripts/make-gate3-receipt.py. All three ABSENT (scripts/ contains only bootstrap-references.py, build-reference-pack.py, gate0-run.sh, reference-sources.json, verify-gate0.py, verify-workspace.sh).",
+      "src/gate3/functional_prototype.py:8-9 - docstring names tests test_fr15_full_chain.py, test_gen3_full_chain.py, test_m3_end_to_end.py. All three ABSENT from the repository.",
+      "src/gate3/functional_prototype.py:226,469 and src/gate3/receipt.py:153,186,275 - five further references to scripts/run-gate3-suite.sh (receipt.py even cites line numbers ':8' and ':49' of a file that does not exist).",
+      "src/gate3/container.py:213 and src/gate3/refinement.py:93 - name tests/gate3/test_gen2_r8_stream_index_type_authority.py. ABSENT.",
+      "src/gate3/mapping.py:56 - names tests/gate3/test_fr04_mapping_authority.py. ABSENT. tests/gate3/ contains exactly three files: test_fvs_synthetic.py, test_render_admission_safety.py, test_render_path_safety.py.",
+      "src/gate3/AGENTS.md:5 - instructs readers to read docs/gates/gate3/SELECTED_CANDIDATE_EXECUTION_CONTRACT.md before changing the subtree. ABSENT; docs/gates does not exist.",
+      "src/gate3/invariant comment src/gate3/ingress.py:123 - cites schemas/gate3/ingress_candidate.json:42. schemas/gate3 does not exist (schemas/ contains only gate0 and vip_fvs). Comment only, no runtime load.",
+      "docs/audits/2026-09-15-gate3-functional-prototype-completion-reconciliation.md:84 - calls docs/gate3/evidence/receipt.json 'the authoritative' receipt path. ABSENT; docs/gate3 does not exist. (Outside src/gate3/**, listed for completeness.)"
+    ],
+    "validator_capability": [
+      "CONFIRMED: src/gate3/schema_subset.py ignores $ref entirely. _validate (lines 26-51) dispatches only on type, const, enum, minLength, minimum, minItems, allOf, if/then, required, properties, additionalProperties, items. There is no $ref key lookup anywhere in the 51-line module. A $ref-only schema node therefore validates nothing.",
+      "CONFIRMED: anyOf, oneOf, not, pattern, maxLength, exclusiveMinimum are also unimplemented. $ref and anyOf are the two that matter for the audited v1 JSON Schemas.",
+      "Unenforced because they are $ref-mediated (12 sites in human_decision.json): record_id/$defs.id (minLength 1, maxLength 256); record_digest, bundle_record_digest, bundle_dependency_digest, refinement_evidence_digest, source_sha256, decision_id, principal_ref, refinement_id, source_revision_id -> $defs.id / $defs.digest; payload -> $defs.payload.",
+      "Unenforced because they are $ref-mediated (21 sites in real_preview_receipt.v1.json): lifecycle -> $defs.digested_refs, verifier -> $defs.attestation, technical_qc -> $defs.attestation, source.timebase -> $defs.timebase, all 13 *digest / *sha256 properties. Consequence: the schema's attestation.evidence_class const 'MEASURED' and attestation.status enum are no-ops for that schema; the actual enforcement lives in src/vip_fvs/real_preview_receipt.py:127-131.",
+      "Unenforced because they are $ref-mediated (47 sites in review_bundle.json - the largest dead-constraint surface in M scope): every id, every digest, and every nested object (source, authorization, query, generation, candidate, refinement, presentation). $defs.digest_map is additionally DEAD BY DECLARATION - no $ref points at it.",
+      "Unenforced because unimplemented keyword (not $ref): real_receipt.v1.json inlines its digest constraints as pattern '^[0-9a-f]{64}$' at 16 places, and schema_subset has no pattern support, so those are no-ops too. This is the only schema that avoided $ref and it still lost its digest typing.",
+      "Unenforced because unimplemented keyword: review_bundle.json:52 exclusiveMinimum 1 on refinement.source_pts_interval.end, and maxLength 256 at review_bundle.json:16."
+    ]
+  },
+  "findings": [
+    {
+      "id": "A1-01",
+      "kind": "DIVERGENCE",
+      "surface": "src/gate3/schema_subset.py ignores $ref",
+      "evidence": "src/gate3/schema_subset.py:26-51",
+      "reproduction": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -c \"import sys;sys.path.insert(0,'src');from gate3.schema_subset import validate;print(validate('NOT-A-DIGEST',{'\\$ref':'#/\\$defs/digest'}), validate('NOT-A-DIGEST',{'type':'string','pattern':'^[0-9a-f]{64}\\$'}))\"",
+      "observed": "Both print [] - the $ref form yields no error and so does the pattern form; neither is enforced. This is the root capability gap behind A1-02..A1-06 and A1-16."
+    },
+    {
+      "id": "A1-02",
+      "kind": "DIVERGENCE",
+      "surface": "schemas/vip_fvs/human_decision.json - all 12 $ref constraints unenforced",
+      "evidence": "schemas/vip_fvs/human_decision.json:9,12,13,22-30,39",
+      "reproduction": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -c \"import sys,json;sys.path.insert(0,'src');from gate3.schema_subset import validate;from pathlib import Path;p=json.loads(Path('schemas/vip_fvs/human_decision.json').read_text())['\\$defs']['payload'];r={'decision_id':'d','bundle_record_digest':'X','bundle_dependency_digest':'X','principal_kind':'human','principal_ref':'','refinement_id':'r','refinement_evidence_digest':'X','source_revision_id':'s','source_sha256':'X','target_plan_revision':1,'decision_class':'ACCEPT','rationale':'   ','disposition':'ACCEPTED_FOR_PLAN','plan_action':'BUILD_REAL_PLAN','evidence_class':'EDITORIAL_INFERENCE','requested_modification':None,'accepted_sub_interval_ref':None,'supersedes':'X'};print(validate(r,p))\"",
+      "observed": "[] - a payload with non-digest digests, an EMPTY principal_ref (should fail $defs.id minLength 1), a whitespace-only rationale (should fail minLength 1) and a non-digest supersedes passes the declarative half with zero errors. Runtime Python still refuses all of these (src/vip_fvs/human_decision.py:88-130), so the schema is not the authority it is documented to be."
+    },
+    {
+      "id": "A1-03",
+      "kind": "DIVERGENCE",
+      "surface": "human_decision.json supersedes is completely unconstrained: anyOf is unimplemented",
+      "evidence": "schemas/vip_fvs/human_decision.json:39",
+      "reproduction": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -c \"import sys,json;sys.path.insert(0,'src');from gate3.schema_subset import validate;from pathlib import Path;d=json.loads(Path('schemas/vip_fvs/human_decision.json').read_text());print(validate({'anyOf':[{'\\$ref':'#/\\$defs/digest'},{'type':'null'}]}, d['\\$defs']['payload']['properties']['supersedes']), validate(12345, d['\\$defs']['payload']['properties']['supersedes']))\"",
+      "observed": "Both print [] - the supersedes subschema validates nothing at all (not even type), because its only content is anyOf + a $ref."
+    },
+    {
+      "id": "A1-04",
+      "kind": "DIVERGENCE",
+      "surface": "human_decision.json record_id / record_digest envelope refs unenforced",
+      "evidence": "schemas/vip_fvs/human_decision.json:9,12",
+      "reproduction": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -c \"import sys,json;sys.path.insert(0,'src');from gate3.schema_subset import validate;from pathlib import Path;d=json.loads(Path('schemas/vip_fvs/human_decision.json').read_text());print(validate({'record_id':'','record_type':'vip_fvs.human_decision','record_schema_version':'vip_fvs.human_decision.v1','record_digest':'NOTHEX','payload':{}}, d))\"",
+      "observed": "Only the payload's 'missing required' errors are reported; no error is raised for the empty record_id or the non-hex record_digest."
+    },
+    {
+      "id": "A1-05",
+      "kind": "DIVERGENCE",
+      "surface": "real_preview_receipt.v1.json lifecycle/verifier/technical_qc are bare $refs with zero enforcement",
+      "evidence": "schemas/vip_fvs/real_preview_receipt.v1.json:27,54,55 ($defs.digested_refs:76-90, $defs.attestation:91-101)",
+      "reproduction": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -c \"import sys,json;sys.path.insert(0,'src');from gate3.schema_subset import validate;from pathlib import Path;d=json.loads(Path('schemas/vip_fvs/real_preview_receipt.v1.json').read_text());print([ (n, validate('JUNK', d['properties'][n])) for n in ('lifecycle','verifier','technical_qc')])\"",
+      "observed": "[('lifecycle', []), ('verifier', []), ('technical_qc', [])] - the string 'JUNK' is admitted for all three. The declared attestation.evidence_class const 'MEASURED', the status enum, the 9-field digested_refs key set and 13 digest patterns are therefore all unenforced by the schema. Runtime (src/vip_fvs/real_preview_receipt.py:122,125,126,127-131) is the only enforcement."
+    },
+    {
+      "id": "A1-06",
+      "kind": "DIVERGENCE",
+      "surface": "real_receipt.v1.json patterns unenforced (no $ref, but pattern is unimplemented)",
+      "evidence": "schemas/vip_fvs/real_receipt.v1.json:10,18,20,21,22,24,25 ($ref count 0; 16 pattern uses)",
+      "reproduction": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -c \"import sys,json;sys.path.insert(0,'src');from gate3.schema_subset import validate;from pathlib import Path;d=json.loads(Path('schemas/vip_fvs/real_receipt.v1.json').read_text());print(validate({'source_revision_id':'r','source_sha256':'X','source_byte_count':1,'selected_stream_index':0,'timebase':{'num':1,'den':1},'probe_artifact_ref':'p','probe_digest':'Y'}, d['properties']['source']))\"",
+      "observed": "[] - source_sha256='X' and probe_digest='Y' are admitted. The schema's type/minLength/minimum checks DO work here (e.g. source_byte_count=True is refused as a bool); only pattern is dead."
+    },
+    {
+      "id": "A1-07",
+      "kind": "DIVERGENCE",
+      "surface": "review_bundle.json is entirely decorative: 47 $refs, 0 load sites",
+      "evidence": "schemas/vip_fvs/review_bundle.json:9,12,13,19-57",
+      "reproduction": "cd <root-m> && grep -rn 'review_bundle.json' --include=*.py src/ tests/ experiments/ ; echo \"exit=$?\"",
+      "observed": "No hits in src/, tests/ or experiments/ (exit 1). The only in-repo references are docs/agent-runs memos. Combined with A1-01, all 47 $ref constraints are simultaneously unreachable and unenforced."
+    },
+    {
+      "id": "A1-08",
+      "kind": "DIVERGENCE",
+      "surface": "review_bundle.json composite probe: no constraint fires",
+      "evidence": "schemas/vip_fvs/review_bundle.json:16,17,29,44,46,52",
+      "reproduction": "cd <root-m> && PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -c \"import sys,json,copy;sys.path.insert(0,'src');from gate3.schema_subset import validate;from pathlib import Path;d=json.loads(Path('schemas/vip_fvs/review_bundle.json').read_text());D='a'*64;pay={'bundle_id':'x'*300,'run_id':'r','created_at':'now','review_status':'AWAITING_EDITORIAL_DECISION','source':{'source_revision_id':'s','source_sha256':D,'source_byte_count':1,'selected_stream_index':0,'timebase':{'num':1,'den':1},'probe_artifact_ref':'p','probe_digest':D},'authorization':{'discovery_policy_ref':'d','refinement_policy_ref':'r','policy_digest':D,'scope_digest':D},'query':{'query_id':'q','text':'t','digest':D},'generation':{'attempt_id':'a','generation_id':'g','semantic_space_id':'s','model_identity':'m','model_revision':'v','weights_digest':D,'processor_digest':D,'index_ref':'i','index_digest':D,'input_digest':D},'candidate':{'candidate_id':'c','rank':1,'score':0.5,'evidence_class':'MATCHED','binding_eligible':False,'assertion_digest':D,'semantic_interval':{'start':0.0,'end':1.0,'time_domain':'semantic_seconds','endpoint_semantics':'half_open'}},'refinement':{'refinement_id':'r','status':'MEASURED','source_revision_id':'s','selected_stream_index':0,'source_pts_interval':{'start':0,'end':10,'time_domain':'source_pts','endpoint_semantics':'half_open'},'timebase':{'num':1,'den':1},'attempt_id':'a','evidence_artifact_ref':'e','evidence_digest':D,'evidence_class':'MEASURED'},'presentation':{'display_only':True,'start_seconds':0.0,'end_seconds':1.0},'dependency_digest':D,'decision':None};rec={'record_id':'x'*300,'record_type':'vip_fvs.review_bundle','record_schema_version':'vip_fvs.review_bundle.v1','record_digest':'NOTHEX','payload':pay};bad=copy.deepcopy(rec);bad['payload']['source']['source_sha256']='X';bad['payload']['candidate']['assertion_digest']='X';print(validate(rec,d),validate(bad,d))\"",
+      "observed": "Both validate(record, schema) and validate(mutated, schema) return [] for a record whose bundle_id is 300 characters (declared maxLength 256), record_digest is 'NOTHEX' (declared $defs.digest), and digests are 'X'."
+    },
+    {
+      "id": "A1-09",
+      "kind": "DIVERGENCE",
+      "surface": "real_preview_receipt runtime/schema record_digest asymmetry",
+      "evidence": "src/vip_fvs/real_preview_receipt.py:22,36,161 vs schemas/vip_fvs/real_preview_receipt.v1.json:7,10",
+      "reproduction": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -c \"import sys,json;sys.path.insert(0,'src');from gate3.schema_subset import validate;from pathlib import Path;d=json.loads(Path('schemas/vip_fvs/real_preview_receipt.v1.json').read_text());print(validate({k:1 for k in ['schema','receipt_id','run_id','attempt_id','status','scope','source','lifecycle','authorization','preview','verifier','technical_qc','tooling','production_eligible','export_eligible','NOT_OBSERVED']}, d))\"",
+      "observed": "The schema prints \"missing required 'record_digest'\" for a record missing it, but the corresponding $ref makes the 'digest' TYPE unverifiable, and the runtime record (created by create()) legitimately has no record_digest key - it is added only by to_record(). So the schema's own required set does not describe the persisted pre-seal record and cannot describe the sealed one's digest type. Same asymmetry exists but is harmless in real_receipt.v1.json because there the constraint is an inline pattern (still dead per A1-06)."
+    },
+    {
+      "id": "A1-10",
+      "kind": "RISK",
+      "surface": "real_preview_receipt.v1.json additionalProperties absent (weaker than runtime) on the three $ref nodes",
+      "evidence": "schemas/vip_fvs/real_preview_receipt.v1.json:27,54,55 vs src/vip_fvs/real_preview_receipt.py:122,125,126",
+      "reproduction": "cd <root-m> && grep -n 'lifecycle\\|verifier\\|technical_qc' schemas/vip_fvs/real_preview_receipt.v1.json | head",
+      "observed": "Schema lines 27/54/55 are bare {\"$ref\": ...} with no sibling additionalProperties:false; the runtime _required_map calls at 122/125/126 enforce exact key equality. Direction of divergence is runtime-stricter, so no field can be smuggled past the runtime - but a schema-only consumer would admit extra keys that the schema's own $defs close."
+    },
+    {
+      "id": "A1-11",
+      "kind": "DIVERGENCE",
+      "surface": "schema-declared keys never emitted / emitted keys never declared",
+      "evidence": "cross-check of all four schemas vs _FIELDS/_PAYLOAD_FIELDS/_RECORD_FIELDS/_SOURCE_FIELDS/_AUTHORIZATION_FIELDS/_ARTIFACT_FIELDS/_DECISION_FIELDS/_PLAN_FIELDS/_REFUSAL_FIELDS and the runtime _required_map sets",
+      "reproduction": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -c \"import sys,json;sys.path.insert(0,'src');import vip_fvs.human_decision as h,vip_fvs.real_receipt as r,vip_fvs.real_preview_receipt as p;from pathlib import Path;S=lambda f: json.loads(Path('schemas/vip_fvs',f).read_text());print('hd',set(h._PAYLOAD_FIELDS)-set(S('human_decision.json')['\\$defs']['payload']['properties']),set(S('human_decision.json')['\\$defs']['payload']['properties'])-set(h._PAYLOAD_FIELDS));print('rr',set(r._FIELDS)-set(S('real_receipt.v1.json')['properties']),set(S('real_receipt.v1.json')['properties'])-set(r._FIELDS));print('pr',set(p._FIELDS)-set(S('real_preview_receipt.v1.json')['properties']),set(S('real_preview_receipt.v1.json')['properties'])-set(p._FIELDS))\"",
+      "observed": "No declared-but-unemitted and no emitted-but-undeclared FIELD anywhere. The only set asymmetry in the whole audit is real_preview_receipt.v1.json / real_receipt.v1.json declaring record_digest while the runtime adds it in to_record() (see A1-09). Section (a)'s 'fields declared but never emitted / emitted but not declared' sub-question resolves to NONE."
+    },
+    {
+      "id": "A1-12",
+      "kind": "DIVERGENCE",
+      "surface": "review_bundle.json $defs.digest_map is dead by declaration",
+      "evidence": "schemas/vip_fvs/review_bundle.json:19",
+      "reproduction": "cd <root-m> && grep -n 'digest_map' schemas/vip_fvs/review_bundle.json",
+      "observed": "Single hit at its definition line 19; no $ref anywhere in the file targets #/$defs/digest_map."
+    },
+    {
+      "id": "A1-13",
+      "kind": "RISK",
+      "surface": "duplicate canonical-evidence-class source of truth",
+      "evidence": "src/gate3/ingress.py:13 and src/gate3/qc.py:92 (and src/vip_fvs/pilot_report.py:11)",
+      "reproduction": "cd <root-m> && grep -rn 'CANONICAL_EVIDENCE_CLASSES\\|MEASURED\",\"MATCHED\\|EVIDENCE_CLASSES = ' --include=*.py src/gate3 src/vip_fvs",
+      "observed": "Three independently typed tuples of the same five values. qc.py does not import from ingress.py (qc.py:1-3 imports only gate3.evidence and gate3.verify), so gate3/qc.py's acceptance set can drift from the declared canonical set without any test noticing."
+    },
+    {
+      "id": "A1-14",
+      "kind": "RISK",
+      "surface": "QCReport checks admit all five evidence classes even for the non-editorial path",
+      "evidence": "src/gate3/qc.py:92-93",
+      "reproduction": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -c \"import sys;sys.path.insert(0,'src');from gate3.qc import QCReport;r=QCReport(report_id='x',artifact_id='y',qc_scope='editorial',checks=[{'result':'PASS','evidence_class':'VISUALLY_OBSERVED'}]);print(r.checks, r.to_record())\"",
+      "observed": "An editorial-scope QCReport accepts and retains a VISUALLY_OBSERVED check entry. checks[] is not persisted by to_record() (qc.py:151-154), so this cannot upgrade a status - but the class is admitted in a position that is not backed by any visual-observation capability in this repo."
+    },
+    {
+      "id": "A1-15",
+      "kind": "RISK",
+      "surface": "canonical evidence-class NAMES appear as NOT_OBSERVED list values",
+      "evidence": "src/vip_fvs/real_preview_receipt.py:294",
+      "reproduction": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -c \"import sys;sys.path.insert(0,'src');import inspect,vip_fvs.real_preview_receipt as m;src=inspect.getsource(m.build_real_preview_receipt);print([l.strip() for l in src.splitlines() if 'NOT_OBSERVED' in l])\"",
+      "observed": "NOT_OBSERVED = ['VISUALLY_OBSERVED', 'AUDIO_OBSERVED', 'provider/cloud inference', 'production/export authority']. The first two entries are the canonical class names used as missing-inspection labels. The list is emitted for EVERY receipt, including synthetic/generated-media previews, so a naive evidence-class scanner over a preview receipt will report VISUALLY_OBSERVED and AUDIO_OBSERVED as present evidence classes. Not an admission (the position is a status field), but a machine-readable collision."
+    },
+    {
+      "id": "A1-16",
+      "kind": "OK",
+      "surface": "evidence-class vocabulary is otherwise clean",
+      "evidence": "src/gate3/ingress.py:13,104,106,15; src/gate3/qc.py:92-93; src/vip_fvs/pilot_report.py:11,47-50; src/vip_fvs/human_decision.py:106,189; src/vip_fvs/refinement_adapter.py:69,74; src/vip_fvs/real_source_service.py:136,481; src/vip_fvs/real_preview_receipt.py:127-131,288,290",
+      "reproduction": "cd <root-m> && grep -rn 'VISUALLY_OBSERVED\\|AUDIO_OBSERVED' --include=*.py src/gate3 src/vip_fvs | grep -v NOT_OBSERVED",
+      "observed": "Exactly three hits, all allowlist declarations (ingress.py:13, qc.py:92, pilot_report.py:11). No producer ever stamps VISUALLY_OBSERVED or AUDIO_OBSERVED; no non-canonical class value is used as an evidence class; NOT_OBSERVED appears only in status positions with status enforcement (ingress.py:15+106, real_preview_receipt.py:130, pilot_report.py:47-50, real_preview_verifier.py:318)."
+    },
+    {
+      "id": "A1-17",
+      "kind": "DIVERGENCE",
+      "surface": "float seconds emitted next to exact interval ticks",
+      "evidence": "src/gate3/functional_prototype.py:604-605",
+      "reproduction": "cd <root-m> && sed -n '600,610p' src/gate3/functional_prototype.py",
+      "observed": "'duration_seconds': float(_seconds(intervals[0][1]-intervals[0][0], timescale)) is a DISALLOWED float-in-evidence-field by a strict reading of the temporal rule, sitting one line below the exact integer 'ticks' form at :603. It is presentation-only (not a digest or verification input, and the tick form is authoritative at :603 and :608), so the finding is non-load-bearing but real."
+    },
+    {
+      "id": "A1-18",
+      "kind": "OK",
+      "surface": "tick->seconds conversion is confined to ffmpeg argv",
+      "evidence": "src/gate3/functional_prototype.py:201-203 (ALLOWED_IN_ARGV) vs :175-176 (exact Fraction); src/gate3/render_adapter.py:293-294,321,380-410 (integer ticks only)",
+      "reproduction": "cd <root-m> && grep -n 'fps\\|FPS\\|frame_rate\\|framerate' src/gate3/render_adapter.py src/gate3/functional_prototype.py src/vip_fvs/editorial_plan.py src/vip_fvs/real_preview_qc.py src/vip_fvs/real_preview_receipt.py src/vip_fvs/real_preview_verifier.py; echo \"exit=$?\"",
+      "observed": "No hits (exit 1). No seconds x nominal-FPS boundary derivation exists in any of the six M-owned modules. The only tick->seconds conversion is inside the ffmpeg filter_complex string at functional_prototype.py:203; render_adapter carries integer ticks through to MappingArtifact.validated_sample; real_preview_verifier.py:343 reads integer duration_ts."
+    },
+    {
+      "id": "A1-19",
+      "kind": "DIVERGENCE",
+      "surface": "unused exported aliases (public-interface drift)",
+      "evidence": "src/vip_fvs/editorial_plan.py:201-202,207-208; src/vip_fvs/refinement_adapter.py:174; src/gate3/render_adapter.py:257-260; src/vip_fvs/real_preview_verifier.py:364,366; src/vip_fvs/real_preview_qc.py:53,55",
+      "reproduction": "cd <root-m> && for n in create_editorial_decision create_edit_plan refine_candidate revalidate_rendered_output re_measure_rendered_output verify_output validate_output verify_real_preview evaluate_technical_qc; do echo \"## $n\"; grep -rn \"\\b$n\\b\" --include=*.py src tests experiments; done",
+      "observed": "Each of the nine names produces exactly one hit - its own definition (verify_real_preview and evaluate_technical_qc produce a second hit, their own __all__ string). No import site anywhere. Additionally src/vip_fvs/editorial_plan.py:200's comment claims the coordinator uses these aliases, which is false (coordinator.py:169 imports editorial_decision/build_edit_plan)."
+    },
+    {
+      "id": "A1-20",
+      "kind": "DIVERGENCE",
+      "surface": "stale in-repo references to non-existent paths",
+      "evidence": "src/gate3/functional_prototype.py:8-10,226,469; src/gate3/receipt.py:153,186,275; src/gate3/container.py:213; src/gate3/refinement.py:93; src/gate3/mapping.py:56; src/gate3/AGENTS.md:5; src/gate3/ingress.py:123",
+      "reproduction": "cd <root-m> && for p in scripts/run-gate3-suite.sh scripts/verify-gate3.py scripts/make-gate3-receipt.py docs/gates/gate3/SELECTED_CANDIDATE_EXECUTION_CONTRACT.md docs/gate3/evidence/receipt.json schemas/gate3 tests/gate3/test_fr15_full_chain.py tests/gate3/test_gen3_full_chain.py tests/gate3/test_m3_end_to_end.py tests/gate3/test_gen2_r8_stream_index_type_authority.py tests/gate3/test_fr04_mapping_authority.py; do [ -e \"$p\" ] && echo \"EXISTS  $p\" || echo \"MISSING $p\"; done",
+      "observed": "All eleven MISSING. src/gate3/AGENTS.md:5 is the most actionable: it is a standing instruction to read a file that does not exist. src/gate3/receipt.py:153,186,275 cite line numbers (:8, :49) of scripts/run-gate3-suite.sh, which cannot be checked out."
+    },
+    {
+      "id": "A1-21",
+      "kind": "OK",
+      "surface": "__all__ integrity for every M-owned module that declares one",
+      "evidence": "src/vip_fvs/{editorial_plan,human_decision,real_preview_qc,real_preview_receipt,real_receipt,local_preview,real_preview_verifier,cli,coordinator}.py",
+      "reproduction": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -c \"import sys,importlib;sys.path.insert(0,'src');[print(m,[n for n in getattr(importlib.import_module(m),'__all__',[]) if not hasattr(importlib.import_module(m),n)]) for m in ['vip_fvs.editorial_plan','vip_fvs.human_decision','vip_fvs.real_preview_qc','vip_fvs.real_preview_receipt','vip_fvs.real_receipt','vip_fvs.local_preview','vip_fvs.real_preview_verifier','vip_fvs.cli','vip_fvs.coordinator']]\"",
+      "observed": "Empty list for all nine modules: no __all__ name is missing and no list contains a duplicate."
+    },
+    {
+      "id": "A1-22",
+      "kind": "OK",
+      "surface": "gate3.schema_subset DOES implement if/then, so the W3 conditional coupling is live",
+      "evidence": "src/gate3/schema_subset.py:37-40",
+      "reproduction": "PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -c \"import sys,json;sys.path.insert(0,'src');from gate3.schema_subset import validate;from pathlib import Path;p=json.loads(Path('schemas/vip_fvs/human_decision.json').read_text())['\\$defs']['payload'];D='a'*64;r={'decision_id':'d','bundle_record_digest':D,'bundle_dependency_digest':D,'principal_kind':'human','principal_ref':'h','refinement_id':'r','refinement_evidence_digest':D,'source_revision_id':'s','source_sha256':D,'target_plan_revision':1,'decision_class':'REJECT','rationale':'ok','disposition':'ACCEPTED_FOR_PLAN','plan_action':'BUILD_REAL_PLAN','evidence_class':'EDITORIAL_INFERENCE','requested_modification':None,'accepted_sub_interval_ref':None,'supersedes':None};print(validate(r,p))\"",
+      "observed": "Two errors: $.disposition expected const 'REJECTED', $.plan_action expected const 'NONE'. The allOf/if-then coupling IS enforced; only the $ref/anyOf/pattern/maxLength/exclusiveMinimum keywords are dead. Note also that because the schema's if-clauses omit 'required', the validator treats every if-clause as matched for any object, so a MODIFY payload is additionally (harmlessly) tested against the ACCEPT and REJECT then-branches."
+    },
+    {
+      "id": "A1-23",
+      "kind": "OK",
+      "surface": "schema-consuming regression suite is green at HEAD",
+      "evidence": "tests/vip_fvs/unit/test_human_decision_schema.py, tests/vip_fvs/unit/test_real_receipt.py, tests/vip_fvs/unit/test_real_preview_receipt.py",
+      "reproduction": "cd <root-m> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "observed": "415 passed in 3.52s (CONTEXT.md records 366 passed at BASE_SHA; lane work since base has raised the count). The schema-focused trio alone: 38 passed in 0.08s. No audit finding above is a test failure - every gap found is a constraint that no test currently asserts."
+    }
+  ],
+  "commands_run": [
+    "git rev-parse HEAD && git status --short",
+    "python -c \"<schema-vs-runtime set comparison over all four schemas>\"",
+    "grep -rn 'schema_subset' --include=*.py .",
+    "grep -rn 'json.load\\|json.loads' --include=*.py src/",
+    "grep -rn 'schemas/' --include=*.py src tests experiments",
+    "grep -rn 'MEASURED\\|MATCHED\\|VISUALLY_OBSERVED\\|AUDIO_OBSERVED\\|EDITORIAL_INFERENCE\\|NOT_OBSERVED' --include=*.py src/",
+    "grep -rn 'VISUALLY_OBSERVED\\|AUDIO_OBSERVED' --include=*.py src/gate3 src/vip_fvs | grep -v NOT_OBSERVED",
+    "for f in render_adapter functional_prototype editorial_plan real_preview_qc real_preview_receipt real_preview_verifier: grep -n 'fps|FPS|frame_rate|framerate|timebase|float\\(|round\\(|int\\(|tick'",
+    "python -c '<__all__ resolution + public-not-in-__all__ scan over all src modules with __all__>'",
+    "for n in <13 alias names>: grep -rn '\\b$n\\b' --include=*.py src tests experiments",
+    "for p in <11 referenced paths>: [ -e $p ] && echo EXISTS || echo MISSING",
+    "python -c '<schema_subset $ref/anyOf/pattern/if-then probe suite: PROBE1-PROBE6>'",
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider"
+  ],
+  "blockers": [],
+  "notes": [
+    "No repository file was edited. No commit, no push. Only this report (and its optional MD sibling) was written, under the authorized evidence/ directory.",
+    "The 'high-severity' cluster is A1-01..A1-08 + A1-12: $ref/anyOf/pattern/maxLength/exclusiveMinimum are all no-ops in gate3.schema_subset, so of the four audited schemas only human_decision.json has any live declarative force (and only via its $ref-free minLength/const/enum/allOf-if-then nodes). review_bundle.json has zero load sites and zero live constraints.",
+    "Section (b) answer in one line: LOAD-BEARING = human_decision.json; DECORATIVE (test-only) = real_receipt.v1.json and real_preview_receipt.v1.json; DECORATIVE (nothing loads it) = review_bundle.json."
+  ]
+}

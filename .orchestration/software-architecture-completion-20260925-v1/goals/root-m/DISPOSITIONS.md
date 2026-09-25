@@ -1,0 +1,53 @@
+# Root M — parent dispositions (child completion is not acceptance)
+
+Parent verifies each candidate's referenced commit/state, checks stale-base and ownership
+conditions, then records an explicit disposition before integration.
+
+| lane | branch | head SHA | disposition | integration |
+|---|---|---|---|---|
+| W1 render alias guard | `agent/root-m/W1-render-alias` | `ce015ac7` | ACCEPTED | cherry-picked as `9df03fae` on root-m |
+| W2 editorial revision binding | `agent/root-m/W2-editorial-revision` | `a2864155` | ACCEPTED | cherry-picked as `bd5c1055` |
+| W3 human-decision binding | `agent/root-m/W3-decision-binding` | `67c0fda1` | ACCEPTED | cherry-picked as `5f52c4d4` |
+| W5 render admission | `agent/root-m/W5-render-admission` | `47bafb50` | ACCEPTED | cherry-picked as `36bc4f77` |
+| W6 preview QC/verifier (attempt 1) | `agent/root-m/W6-preview-qc` | `fb9aa29e` | **REJECTED AS-IS** (see below) | NOT integrated; superseded by W6b |
+| S1..S6 survey lanes | none (read-only) | base/rolling | ACCEPTED as evidence | reports committed in `7f2be3d6` |
+
+## W6 rejection rationale (recorded, not silently dropped)
+
+Two independent reasons, both verified by the parent from the lane's own handoff:
+
+1. **Unauthorized write.** W6 edited `src/vip_fvs/cli.py` (one-line deletion of the
+   `strict_artifact_digests=True` kwarg) and an existing test file. `src/vip_fvs/cli.py` is
+   EXPLICITLY READ-ONLY to Root M. The change was reverted by not integrating the candidate;
+   no protected file was ever mutated on the execution branch.
+2. **Unsatisfiable requirement (load-bearing).** W6 required the *pinned evidence artifact* to
+   declare `source_bytes_sha256`. The pinned evidence carrier is the raw-ffprobe canonical
+   payload produced by `src/vip_fvs/real_source_probe.py:194-202` and pinned by
+   `src/vip_fvs/real_source_service.py:389+`. Raw ffprobe output cannot carry a source-bytes
+   digest, and adding one would change `probe_digest`, which is pinned into refinements, plans
+   and receipts (circular). Two end-to-end integration tests went red:
+   `tests/vip_fvs/integration/test_real_preview_cli.py::test_public_preview_real_executes_full_generated_fixture_chain`
+   and `::test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch`
+   (`{"error": "SOURCE_BYTES_IDENTITY_NOT_OBSERVED"}`).
+
+**Parent repair ruling (generation 2 of the same root-cause family, within the 3-generation
+bound):** a verifier must MEASURE, not trust a producer declaration. `verify_preview` already
+receives `source_path` and already computes `_sha256(source)` for the collision check, so the
+source-byte identity must be established by the verifier's own hashing of the named source
+bytes and compared to the authorization's `source_sha256`. The producer declaration, when
+present, stays an additional cross-check; its absence no longer skips the binding. No edit to
+`real_source_probe.py` / `real_source_service.py` / `cli.py` is required, so the
+previously-flagged unowned surface (`real_source_probe.py`, S5-F04) does not need to be
+touched. Dispatched as lane **W6b**.
+
+## W6 good parts retained (not re-derived)
+
+- `TechnicalQC.evaluate` must treat `verification.measured_output_streams` as the ONLY
+  authority; a caller value may only confirm it; disagreement BLOCKS with
+  `OUTPUT_STREAM_MEASUREMENT_CONTRADICTION`.
+- The evidence `source_bytes_sha256`, when present and wrong, keeps `SOURCE_DIGEST_MISMATCH`.
+
+## Deferred / not integrated (recorded, deliberate)
+
+- Removing the dead `strict_artifact_digests` parameter — would require editing the read-only
+  `src/vip_fvs/cli.py` call site. Recorded as OPEN (interface hygiene, not a fail-open).
