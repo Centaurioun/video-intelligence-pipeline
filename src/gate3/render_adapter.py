@@ -66,6 +66,19 @@ def _refuse_source_output_alias(source_path,out_path):
     _require(not aliases,"source media cannot be the render output")
 
 
+def _segment_placement_id(segment):
+    """The placement id a rendered segment is attributed to, or a checked refusal.
+
+    S3-04: the mapping's ``parents`` projection is part of ADMISSION. Indexing ``segment['placement_id']``
+    let a segment without an id reach the renderer and raise a raw ``KeyError`` only after the output
+    bytes had already been written. The projection is therefore validated here -- before the first
+    filesystem write -- with the canonical ``ValueError``, and a present value keeps its existing
+    ``str()`` coercion so admitted input renders byte-identically.
+    """
+    _require("placement_id" in segment,"rendered segment must carry a placement_id")
+    return str(segment["placement_id"])
+
+
 def _checked_placement(placement):
     """Checked admission for a placement: a mapping with a well-formed, non-production interval.
 
@@ -263,11 +276,22 @@ class SyntheticRenderAdapter:
         ``timeline_start_ticks``/``timeline_end_ticks`` needs no external resolution. Resolution never
         weakens admission -- every resolved segment passes ``_checked_placement``, and an id that
         resolves to nothing is still refused as an unrecognized placement shape.
+
+        Admission to this adapter is an ALLOWLIST over the checked synthetic scope (S3-06): only
+        ``plan_scope == SYNTHETIC_SCOPE`` is rendered, so a missing, differently-cased, unknown, or
+        production scope fails closed instead of being stamped ``SYNTHETIC_FIXTURE`` downstream. Every
+        check that can fail -- including the mapping's placement-id projection (S3-04) -- runs BEFORE
+        the first filesystem write, so a refused admission leaves no artifact behind.
         """
         _require(isinstance(plan,dict),"unrecognized plan shape")
-        _require(plan.get("plan_scope") not in PRODUCTION_SCOPES,
-                 "production-scoped plan is refused by the synthetic adapter")
+        _require(plan.get("plan_scope")==SYNTHETIC_SCOPE,
+                 "plan_scope must be the checked synthetic scope "+SYNTHETIC_SCOPE+
+                 "; a missing, unknown, or production scope is refused by the synthetic adapter")
         placements=self._plan_placements(plan,kwargs)
+        # Admission is complete before the first write: the mapping projection below cannot fail later.
+        segment_ids=tuple(_segment_placement_id(seg) for seg in placements)
+        ticks=tuple(sorted({int(seg["timeline_start_ticks"]) for seg in placements}|
+                           {int(seg["timeline_end_ticks"]) for seg in placements}))
         out_path=kwargs.get("out_path")
         if out_path is None:
             import tempfile
@@ -286,13 +310,12 @@ class SyntheticRenderAdapter:
                   "production_renderer_selected":False,"plan":plan,"segments":list(placements),
                   "time_domain":"rendered_output","path":str(p)}
         # The rendered timeline hop is expressed as an exact-rational identity over the enumerated
-        # rendered ticks, so T10 status is computed (never declared) by FR-04's rule.
+        # rendered ticks, so T10 status is computed (never declared) by FR-04's rule. ``ticks`` and
+        # ``segment_ids`` were projected from the CHECKED segments before the write above.
         from gate3.mapping import HOP_TIMELINE_TO_RENDERED,MappingArtifact
-        ticks=tuple(sorted({int(seg["timeline_start_ticks"]) for seg in placements}|
-                           {int(seg["timeline_end_ticks"]) for seg in placements}))
         mapping=MappingArtifact(mapping_id="map_"+digest[:12],artifact_type="mapping_artifact",
                                 digest=digest,
-                                parents=(digest,)+tuple(str(seg["placement_id"]) for seg in placements),
+                                parents=(digest,)+segment_ids,
                                 retention="RETAIN",availability="AVAILABLE",
                                 hop=HOP_TIMELINE_TO_RENDERED,method="identity",params={},
                                 validated_sample=ticks,residual=0,producer_attempt_id=ARTIFACT_ATTEMPT)
