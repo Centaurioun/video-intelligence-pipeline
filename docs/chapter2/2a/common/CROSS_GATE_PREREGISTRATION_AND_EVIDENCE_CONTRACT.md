@@ -2,8 +2,8 @@
 
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-t` — Cross-Gate Statistics, Evidence, and Preregistration  
-**Stage:** 02 — Experiment/run/attempt identity and immutable lineage  
-**Status:** Stage-02 identity/lineage contract; statistical, missingness/exclusion, evidence-enforcement, and falsification details remain assigned to later Root-T stages  
+**Stage:** 04 — Statistical uncertainty, multiplicity, and cross-gate defaults  
+**Status:** Stages 01–04 cross-Gate scientific core; Stage-05 evidence/analysis-versioning falsification and Stage-06 reconciliation remain later Root-T work  
 **Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`  
 **Chapter-1 interface dependency:** `NONE_FOR_FROZEN_CORE`
 
@@ -706,20 +706,97 @@ No. A prior-Gate result may resolve a previously frozen conditional branch throu
 - Exact machine-readable enforcement remains later Root-T/Chapter-2B work.
 - Stage 04 statistical/uncertainty/multiplicity defaults are not executed here.
 
-## 26. Stage-03 boundary
+## 26. Stage-03 closure carried forward
 
-Stage 03 ends with the preregistration-freeze, outcome-visibility, missingness, exclusion, amendment, conditional-resolution, and override rules above plus the companion statistical-conventions document and durable stage receipt.
+The Stage-03 freeze, missingness, exclusion, amendment, and conditional-resolution rules above remain frozen. Stage 04 extends them; it does not reopen or weaken them.
 
-It does **not** execute:
+## 27. Stage-04 statistical preregistration requirements
 
-- Stage 04 statistical/uncertainty/multiplicity default selection;
-- Stage 05 evidence-class/analysis-versioning falsification;
-- Stage 06 final reconciliation/handoff;
-- Chapter 2B executable schema/API binding;
-- provider/model calls or downloads;
-- protected/archive-media access;
-- scored empirical execution;
-- production render/export;
-- Gate promotion.
+Before outcome visibility, every inferentially interpreted Gate-specific analysis must freeze, as applicable: estimand/effect scale; scientific unit of inference; clustering/nesting/repeated/block/reviewer/source/query/workload dependence; paired versus independent status; interval level and sidedness; uncertainty method or selection rule; resampling unit; primary/secondary/descriptive/exploratory claim status; multiplicity family and decision/error-control rule; missing/failure relationship to the estimand and denominator; any practical threshold or margin; and any planned sensitivity analysis affecting a scored claim.
 
-The next safe action is to wait for the owner to send the Stage 04 launcher.
+Exact software libraries, functions, schemas, seed/RNG mechanics, validators, APIs/CLIs, and report-generation details remain `DEFERRED_INTERFACE_BINDING`.
+
+## 28. Dependence-aware uncertainty
+
+The uncertainty procedure follows the scientific unit supporting the intended generalization. Rows, candidates, frames, ratings, repeated measurements, and retry attempts are not presumed independent merely because separately recorded.
+
+Where a defensible interval is appropriate, the common default is a two-sided 95% interval around the Gate-owned effect estimate. A different level or one-sided interval requires prospective scientific justification.
+
+When resampling is used and no more appropriate design-specific method was preregistered, resample the independent sampling/assignment unit or the highest cluster needed to preserve relevant dependence. Pairing, blocks, repeated measures, and treatment linkage remain intact. Pseudo-replication by lower-level candidate or rating resampling is prohibited when it exaggerates precision.
+
+A new attempt for the same frozen run is not a new independent scientific replicate. Independent repeat runs count separately only when the Gate protocol prospectively defines them as such.
+
+If too few independent units or a degenerate design makes a defensible interval unavailable, report the estimate, independent-unit count, and limitation rather than fabricate precision.
+
+## 29. Paired and independent comparisons
+
+A paired comparison requires a prospectively meaningful common or matched scientific unit observed under compared conditions. The within-pair/block contrast is primitive, and pair/block identity is preserved in resampling. A post-outcome convenience match does not retroactively create a paired design.
+
+An independent comparison requires distinct independent scientific units and no valid pairing/block relation. Other shared source, reviewer, workload, repeat-run, or clustering dependence must still be modeled or preserved.
+
+Incomplete pairs and unavailable arms follow the frozen Gate-specific missingness/denominator rule; they are not silently dropped to simplify analysis.
+
+## 30. Multiplicity
+
+Multiplicity families are defined before outcome visibility by the claims that can independently support a shared scientific conclusion or decision, not by every reported statistic.
+
+One preregistered primary inferential claim requires no multiplicity adjustment merely because descriptive metrics are also reported.
+
+When multiple inferential claims can each independently trigger the same positive decision, the common default is strong familywise error control. If adjusted p-values are used and no better design-appropriate simultaneous method was preregistered, Holm's step-down procedure is the default.
+
+A Gate may prospectively use a joint all-must-pass rule, hierarchical gatekeeping, simultaneous intervals, or another scientifically justified structure. Such a structure must be frozen or validly recorded through the override/conflict procedure.
+
+An explicitly descriptive family need not receive formal correction if it cannot independently create a confirmatory claim. Descriptive reporting emphasizes effect magnitude, uncertainty where meaningful, independent-unit counts, and disposition counts rather than significance mining.
+
+False-discovery-rate procedures are not the common default; they require prospective Gate-specific justification for a genuinely discovery-oriented family.
+
+Unrelated Gate-specific families are not automatically pooled into a portfolio-wide family. A cross-Gate family exists only for an actual preregistered joint decision.
+
+Outcome-dependent repeated looks, stopping, selection, or continuation are part of the statistical decision process. If required, their control rule must be preregistered; otherwise later looks are post-outcome analyses.
+
+## 31. Missingness, effect magnitude, and decision thresholds
+
+The uncertainty population and denominator must match the frozen estimand. `NO_RESULT`, `RUNTIME_FAILURE`, `INVALID_PROTOCOL`, `UNAVAILABLE_ARM`, and `NOT_ASSESSED` are not silently dropped because an uncertainty algorithm expects complete observations.
+
+Root T imposes no universal imputation rule. Imputation, censoring, model-based missing-data procedures, or sensitivity analyses affecting a scored claim require prospective Gate-specific justification or explicit later-analysis status.
+
+Effect estimate, uncertainty interval, hypothesis-test quantity when used, and practical/Gate-specific decision threshold are distinct. Statistical significance does not define practical importance. A conventional-null crossing does not automatically fail a Gate, and a small p-value does not automatically succeed or promote a Gate.
+
+## 32. Gate-specific statistical override/conflict record
+
+A Gate-specific replacement for a common Stage-04 default must durably identify: Gate/root; protocol/analysis identity; default replaced; replacement rule/method; scientific justification; affected estimand/effect scale; unit of inference/dependence; pairing/block/repeated structure; uncertainty level/sidedness/method/resampling unit; multiplicity family and correction/gatekeeping/descriptive rule; missing/failure and denominator implications; decision-threshold implication; timing relative to outcome visibility; protocol/analysis version consequence; exactly one allowed Chapter-2A decision state; and a convergence conflict identifier when required.
+
+An override cannot waive dependence-aware inference or the prohibition on pseudo-replication; prospective primary/secondary/exploratory status; denominator and missing/failure provenance; separation of effect, uncertainty, and thresholds; evidence-class invariants; or append-preserving protocol/analysis history.
+
+Root T does not edit sibling P/Q/R/S files. Unresolved scientific conflicts are carried to Chapter-2A convergence.
+
+## 33. Stage-04 decision states
+
+| Material decision | State |
+| --- | --- |
+| Unit of inference/dependence governs uncertainty and resampling | `FROZEN_SCIENTIFIC_CORE` |
+| Common interval default is two-sided 95% when a defensible interval is appropriate | `FROZEN_SCIENTIFIC_CORE` |
+| Pairing must be prospectively meaningful and preserved | `FROZEN_SCIENTIFIC_CORE` |
+| Retry attempts are not independent scientific replicates by default | `FROZEN_SCIENTIFIC_CORE` |
+| One primary inferential claim needs no correction solely because descriptive metrics exist | `FROZEN_SCIENTIFIC_CORE` |
+| Multiple independently decision-enabling claims default to familywise control; Holm is default adjusted-p method absent a better preregistered method | `FROZEN_SCIENTIFIC_CORE` |
+| Descriptive secondary reporting may remain unadjusted only while non-confirmatory | `FROZEN_SCIENTIFIC_CORE` |
+| Effect, uncertainty, test quantity, and decision threshold remain distinct | `FROZEN_SCIENTIFIC_CORE` |
+| Exact executable statistics, schemas, libraries, RNG/seeds, APIs/CLIs, and report mechanics | `DEFERRED_INTERFACE_BINDING` |
+| Resolution of a preregistered statistical branch depending on valid prior-Gate outcome evidence | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` |
+
+## 34. Stage-04 adversarial check
+
+Candidate-level or rating-level resampling cannot be treated as independent when source/query/reviewer/workload/run or another higher unit is the independent unit.
+
+A secondary, descriptive, or exploratory metric cannot become the preregistered primary metric after its favorable outcome is visible; that is a later analysis/version.
+
+The multiplicity rule is a default, not authority to rewrite a Gate-specific estimand. A scientifically different decision structure uses Section 32 and convergence if unresolved.
+
+Uncertainty calculations cannot create a hidden complete-case denominator. Statistical precision, significance, or reproducibility does not upgrade assertion-level evidence class. No current Chapter-1 function/class/CLI/API/product schema or statistical library becomes frozen scientific core.
+
+## 35. Stage-04 boundary
+
+Stage 04 freezes only the cross-Gate statistical defaults and override/conflict rules above. It does **not** execute Stage 05 or Stage 06, Chapter 2B executable statistics/schema/API binding, provider/model calls or downloads, protected/archive-media access, scored empirical execution, production render/export, or Gate promotion.
+
+The next safe action is to wait for the owner to send the Stage-05 launcher.
