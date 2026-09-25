@@ -519,7 +519,7 @@ Examples include:
 - broken common input material;
 - a common validator defect that makes the scientific result unknowable.
 
-Such failures require an explicit protocol/measurement disposition. If the affected scope cannot be bounded independently of arm outcomes, the result is `INVALID_PROTOCOL`; if valid measurements remain but planned inference cannot be supported, the result is `DESCRIPTIVE_ONLY_RESULT` or `INSUFFICIENT_EVIDENCE` as defined in Section 15.
+Such failures require an explicit protocol/measurement disposition. If the affected scope cannot be bounded independently of arm outcomes, the result is `INVALID_PROTOCOL`; if valid measurements remain but planned inference cannot be supported, the result is `DESCRIPTIVE_ONLY_RESULT` or `INSUFFICIENT_EVIDENCE` as defined in Section 17.
 
 ### 10.6 Failure estimands
 
@@ -635,7 +635,7 @@ No weights may be invented after outcomes are seen.
 
 Quality, failure, latency, cost, and resource dimensions are reported separately. A later broader-study rule may apply prospectively frozen adequacy constraints or a prospectively frozen multi-objective rule, but it must be versioned before scored outcome visibility and may not be reverse-engineered from the observed winner.
 
-## 11. Leakage controls retained and refined
+## 13. Leakage controls retained and refined
 
 The protocol must remain falsifiable against:
 
@@ -650,7 +650,7 @@ The protocol must remain falsifiable against:
 9. **arm-set leakage** — arms are added or removed after scored outcome visibility;
 10. **axis leakage** — a multi-axis bundled contrast is reported as a one-axis effect.
 
-## 12. Nonclaims
+## 14. Nonclaims
 
 This Stage-02 protocol does **not** claim:
 
@@ -669,9 +669,9 @@ This Stage-02 protocol does **not** claim:
 - that Gate-1 execution is authorized merely because this protocol is complete;
 - that a Gate-1 result automatically promotes a model/provider/capability into production.
 
-## 13. Uncertainty, resampling, and paired-comparison logic
+## 15. Uncertainty, resampling, and paired-comparison logic
 
-### 13.1 Independent uncertainty unit
+### 15.1 Independent uncertainty unit
 
 Attempts and judgments are nested observations, not independent sampling units.
 
@@ -683,7 +683,7 @@ The resampling/inference unit is the **highest independent population-sampling c
 
 This prevents pseudoreplication.
 
-### 13.2 Paired resampling
+### 15.2 Paired resampling
 
 For a direct arm contrast, resampling is paired by construction:
 
@@ -694,7 +694,7 @@ For a direct arm contrast, resampling is paired by construction:
 
 An arm failure remains inside the paired cluster through its zero task-quality contribution. Pairwise resampling must never select only clusters where both arms succeeded.
 
-### 13.3 Interval and multiplicity authority
+### 15.3 Interval and multiplicity authority
 
 Gate 1 freezes the estimand, pairing, and resampling unit here.
 
@@ -709,7 +709,7 @@ Any Gate-1-specific override must:
 - state the exact family of comparisons it applies to;
 - preserve the independent-cluster and paired-resampling principles above.
 
-### 13.4 Descriptive finite-population result
+### 15.4 Descriptive finite-population result
 
 If the benchmark intentionally measures the entire finite target population rather than a sample intended for broader generalization, the finite-population point estimates may be reported descriptively.
 
@@ -717,7 +717,7 @@ That does not authorize a generalization claim beyond the measured population.
 
 If inferential uncertainty required by the preregistration cannot be produced validly, the result state is `DESCRIPTIVE_ONLY_RESULT` or `INSUFFICIENT_EVIDENCE`, not a fabricated confidence interval.
 
-## 14. Stage-03 decision-state table
+## 16. Stage-03 decision-state table
 
 | Decision | State | Frozen meaning / boundary |
 | --- | --- | --- |
@@ -742,7 +742,7 @@ If inferential uncertainty required by the preregistration cannot be produced va
 | Scored Gate-1 execution and any broader-study/winner decision | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` | requires accepted Gate-0 prerequisite evidence and separate authority |
 | Exact validity-bearing Gate-0 terminal milestone/receipt | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` | not guessed by Stage 03 |
 
-## 15. Valid outcome states
+## 17. Valid outcome states
 
 Outcome state is evaluated per scientifically coherent benchmark scope/comparability family.
 
@@ -765,7 +765,7 @@ Where scientifically incomparable families each produce valid evidence, family-s
 
 Current state remains `BENCHMARK_NOT_RUN`; superiority remains `NOT_OBSERVED`.
 
-## 16. Result-package failure visibility requirements
+## 18. Result-package failure visibility requirements
 
 A valid Gate-1 result package must make unsuccessful behavior mechanically visible.
 
@@ -782,11 +782,11 @@ At minimum it must contain, directly or through immutable referenced artifacts:
 9. cost/resource summaries with measurement provenance and `NOT_OBSERVED` values preserved;
 10. uncertainty/resampling metadata identifying the independent sampling cluster, paired logic, strata, and Root-T statistical-method identity;
 11. protocol, sample/population, metric, and analysis-version identities;
-12. an explicit outcome-state record from Section 15.
+12. an explicit outcome-state record from Section 17.
 
 A package that exposes only successful outputs, only successful-arm means, or only successful-attempt latency/cost is invalid for primary interpretation.
 
-## 17. Deferred bindings and remaining open findings
+## 19. Deferred bindings and remaining open findings
 
 The following remain intentionally unfrozen because they depend on Stage 04, Root T, 2B, or future authorization rather than Stage-03 scientific semantics:
 
@@ -813,54 +813,54 @@ The remaining open scientific/governance questions for later Root-Q/T work are:
 5. What exact machine-readable availability/eligibility vocabulary does Stage 04 freeze?
 6. Which exact validity-bearing Gate-0 evidence record will governing authority accept as the prerequisite for any real/scored Gate-1 execution?
 
-## 18. Stage-03 adversarial check
+## 20. Stage-03 adversarial check
 
-### 18.1 Survivor-denominator attack
+### 20.1 Survivor-denominator attack
 
 **Question:** Can an unreliable arm look better by failing on difficult units and shrinking its denominator?  
 **Control:** no. Attempted failures, timeouts, missing outputs, and arm-invalid outputs remain in the frozen population and contribute zero to failure-inclusive primary quality. Success-only quality is secondary and explicitly survivor-conditioned.
 
-### 18.2 Partial-output attack
+### 20.2 Partial-output attack
 
 **Question:** Can an arm return only easy fields/candidates and be scored on that smaller output?  
 **Control:** no. Partial output is scored against the full required contract; omitted required elements contribute zero and partial coverage is reported separately.
 
-### 18.3 Retry masking attack
+### 20.3 Retry masking attack
 
 **Question:** Can a successful retry erase a failed first attempt?  
 **Control:** no. Attempts are immutable; planned slots are fixed and unplanned retries remain secondary operational evidence with full lineage/cost/latency consequences.
 
-### 18.4 Inconsistent latency-boundary attack
+### 20.4 Inconsistent latency-boundary attack
 
 **Question:** Could cost/latency be compared across arms using inconsistent accounting boundaries?  
 **Control:** no. The provider-neutral episode starts immediately before arm-specific work and ends at the durable terminal state. Common preparation and human judging are excluded consistently; exact hooks are later implementation bindings.
 
-### 18.5 Fast-failure attack
+### 20.5 Fast-failure attack
 
 **Question:** Could an arm appear low-latency or low-cost because it fails quickly?  
 **Control:** failure-inclusive terminal latency/cost is reported together with failure rates; success-only performance is secondary. No scalar composite can trade failure away.
 
-### 18.6 Unmeasured-price attack
+### 20.6 Unmeasured-price attack
 
 **Question:** Could public list pricing be presented as measured monetary cost?  
 **Control:** no. Unobserved actual attributable cost remains `NOT_OBSERVED`; any price-model estimate is separately labeled descriptive evidence.
 
-### 18.7 Composite-score attack
+### 20.7 Composite-score attack
 
 **Question:** Could analysts invent weights after seeing which arm wins under different quality/cost/latency/resource trade-offs?  
 **Control:** no. Post-hoc scalarization is prohibited. Any broader-study multi-objective rule must be prospectively frozen.
 
-### 18.8 Pseudoreplication attack
+### 20.8 Pseudoreplication attack
 
 **Question:** Could repeated attempts, multiple judgments, or many tasks from one source be treated as independent observations to make uncertainty look narrower?  
 **Control:** no. Resampling occurs at the highest independent population-sampling cluster; nested attempts/judgments move with the cluster.
 
-### 18.9 Exact-boundary authority attack
+### 20.9 Exact-boundary authority attack
 
 **Question:** Does any metric imply exact edit-boundary authority from semantic/model timestamps?  
 **Control:** no. Gate-1 semantic timestamps remain candidate-region evidence only. Exact source-frame/PTS boundary claims require deterministic source-native evidence.
 
-### 18.10 Scope/interface scan
+### 20.10 Scope/interface scan
 
 Stage 03 introduces no:
 
@@ -874,7 +874,7 @@ Stage 03 introduces no:
 - production render/export authority;
 - Gate promotion.
 
-## 19. Interface-independence and scope scan
+## 21. Interface-independence and scope scan
 
 The frozen scientific core intentionally contains no dependency on:
 
@@ -892,7 +892,7 @@ Any later occurrence of those implementation bindings belongs in `DEFERRED_INTER
 
 Stage 03 performed no provider/model call, no model download, no protected-media access, no scored empirical execution, no production render/export, no Gate promotion, and no canonical-main mutation.
 
-## 20. Stage boundary
+## 22. Stage boundary
 
 This file now contains the Stage-01 benchmark frame, the Stage-02 treatment/capability/population model, and the Stage-03 estimand, denominator/failure, latency, cost/resource, uncertainty-unit, and outcome-state rules.
 
