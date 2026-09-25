@@ -105,7 +105,7 @@
       ],
       "fail_closed_confirmation": "No evidence class is upgraded, no invalid artifact is admitted by the digest boundary, no source media is mutated, and the conflicting sealed bundle is never overwritten.",
       "route": "ROOT_N_AND_O"
-    }
+    },
     {
       "id": "DELTA-L-5",
       "title": "Three PRE-EXISTING Root-K single-writer/identity defects found by Root-L's independent adversarial falsification of the DEF-4 repair",

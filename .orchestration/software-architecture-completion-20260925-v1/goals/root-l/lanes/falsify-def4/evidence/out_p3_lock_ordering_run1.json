@@ -1,66 +1,70 @@
 {
-  "target": 3,
-  "results": {
-    "T3.1_second_writer_other_process": {
-      "stdout": "REFUSED:RuntimeError:CONCURRENT_WRITER",
-      "rc": 0
-    },
-    "T3.2_reentrant_same_process": {
-      "result": "RuntimeError:CONCURRENT_WRITER"
-    },
-    "T3.2_outer_lock_intact_after_nested_failure": "REFUSED:RuntimeError:CONCURRENT_WRITER",
-    "T3.3_exception_in_body": {
-      "raised": "boom-inside-with-body",
-      "child_acquire_after": "ACQUIRED"
-    },
-    "T3.4_open_failure_release": {
-      "refusal": "ValueError:SEMANTIC_SPACE_MISMATCH:processor_digest:expected='other-space':existing='proc'",
-      "child_acquire_rejected_id_lock_after": "ACQUIRED",
-      "legitimate_writer_after": "INDEXED:a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
-    },
-    "T3.5_writer_lock_path_mismatch_guard": {
-      "guard": "RuntimeError:WRITER_LOCK_PATH_MISMATCH",
-      "real_lock_released_after_guard": "ACQUIRED",
-      "wrong_lock_created": false
-    },
-    "T3.6_different_ids_same_root_simultaneous": {
-      "hung": false,
-      "elapsed_s": 0.015,
-      "a_out": "INDEXED:a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
-      "b_out": "INDEXED:652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524",
-      "generation_dirs": [
-        "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524",
-        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
-      ],
-      "manifests": [
-        "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/manifest.json",
-        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json"
-      ],
-      "files": [
-        "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/index.sqlite",
-        "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/manifest.json",
-        "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/vectors.f32",
-        "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/writer.lock",
-        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite",
-        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json",
-        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32",
-        "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock"
-      ],
-      "both_generations_resumable": {
-        "a": {
-          "open": "OPENED",
-          "generation_id": "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+  "_original_form": "This file was captured raw from a probe's stdout: one JSON document followed by a non-JSON trailer line. L2-R0 requires every Root-L durable-state *.json to parse with the stdlib parser, so the capture is preserved verbatim inside this envelope. No content was removed.",
+  "_repaired_by": "ROOT L continuation L2-R0 on 2026-09-25",
+  "document": {
+    "results": {
+      "T3.1_second_writer_other_process": {
+        "rc": 0,
+        "stdout": "REFUSED:RuntimeError:CONCURRENT_WRITER"
+      },
+      "T3.2_outer_lock_intact_after_nested_failure": "REFUSED:RuntimeError:CONCURRENT_WRITER",
+      "T3.2_reentrant_same_process": {
+        "result": "RuntimeError:CONCURRENT_WRITER"
+      },
+      "T3.3_exception_in_body": {
+        "child_acquire_after": "ACQUIRED",
+        "raised": "boom-inside-with-body"
+      },
+      "T3.4_open_failure_release": {
+        "child_acquire_rejected_id_lock_after": "ACQUIRED",
+        "legitimate_writer_after": "INDEXED:a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+        "refusal": "ValueError:SEMANTIC_SPACE_MISMATCH:processor_digest:expected='other-space':existing='proc'"
+      },
+      "T3.5_writer_lock_path_mismatch_guard": {
+        "guard": "RuntimeError:WRITER_LOCK_PATH_MISMATCH",
+        "real_lock_released_after_guard": "ACQUIRED",
+        "wrong_lock_created": false
+      },
+      "T3.6_different_ids_same_root_simultaneous": {
+        "a_out": "INDEXED:a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+        "b_out": "INDEXED:652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524",
+        "both_generations_resumable": {
+          "a": {
+            "generation_id": "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+            "open": "OPENED"
+          },
+          "b": {
+            "generation_id": "652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524",
+            "open": "OPENED"
+          }
         },
-        "b": {
-          "open": "OPENED",
-          "generation_id": "652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524"
-        }
+        "elapsed_s": 0.015,
+        "files": [
+          "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/index.sqlite",
+          "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/manifest.json",
+          "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/vectors.f32",
+          "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/writer.lock",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock"
+        ],
+        "generation_dirs": [
+          "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+        ],
+        "hung": false,
+        "manifests": [
+          "generations/652093fda81a6dded2b5b8e0bad32bef05c6dc2cbe6a5c8ff0e8ae8ea79e8524/manifest.json",
+          "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json"
+        ]
+      },
+      "T3.6_invariant_violated": true,
+      "T3.7_sequential_different_ids": {
+        "result": "ValueError:SEMANTIC_SPACE_MISMATCH:processor_digest:expected='other-space':existing='proc'"
       }
     },
-    "T3.6_invariant_violated": true,
-    "T3.7_sequential_different_ids": {
-      "result": "ValueError:SEMANTIC_SPACE_MISMATCH:processor_digest:expected='other-space':existing='proc'"
-    }
-  }
+    "target": 3
+  },
+  "trailing_text": "\nEXIT_CODE=0\n"
 }
-EXIT_CODE=0
