@@ -278,6 +278,24 @@ def classes(stdout):
     return parse_report(stdout)["paths"]
 
 
+def report_path_lines(stdout):
+    """Yield (raw_path_text, decoded_path, classification) for each path line.
+
+    Uses an anchored, greedy-exactly-once split so a decoded filename can never
+    be mistaken for the class field, and so any extra structure on the line is
+    a hard failure rather than silently ignored.
+    """
+    out = []
+    for line in stdout.splitlines():
+        if not line.startswith("SOURCE-AUTH path="):
+            continue
+        body = line[len("SOURCE-AUTH "):]
+        m = re.match(r'^path=(".*") class=([A-Z_]+)$', body)
+        assert m, f"malformed source-auth path line: {line!r}"
+        out.append((m.group(1), json.loads(m.group(1)), m.group(2)))
+    return out
+
+
 def post_baseline_source(source_id, observed, domains, *, pointer="/values"):
     """One post-baseline source entry with a self-consistent citation."""
     return {
@@ -337,6 +355,8 @@ def build_authority(
     manifest_link_mismatch=False,
     record_link_mismatch=False,
     manifest_amend_schema_mismatch=False,
+    manifest_amend_schema_override=None,
+    record_amend_schema_override=None,
     manifest_amend_type_mismatch=False,
     manifest_amend_record_id_mismatch=False,
     manifest_amend_ordinal_mismatch=False,
@@ -521,7 +541,7 @@ def build_authority(
         link_manifest = ("2" * 40) if manifest_link_mismatch else base_sha
         link_record = ("3" * 40) if record_link_mismatch else base_sha
         record = {
-            "schema_version": amend_schema,
+            "schema_version": record_amend_schema_override or amend_schema,
             "record_type": amend_type,
             "status": amend_status,
             "record_id": f"amendment-{i}",
@@ -536,7 +556,8 @@ def build_authority(
             "record_path": apath,
             "record_blob_sha": ("4" * 40) if digest_mismatch_amendment else asha,
             "record_schema_version": (
-                "future.amend.v99" if manifest_amend_schema_mismatch else amend_schema
+                "future.amend.v99" if manifest_amend_schema_mismatch
+                else (manifest_amend_schema_override or amend_schema)
             ),
             "record_type": (
                 "NOT_SUPPORTED_AMEND" if manifest_amend_type_mismatch else amend_type
@@ -656,16 +677,25 @@ def test_canonical_ref_missing_fails_closed():
 def test_environment_cannot_redirect_authority():
     repo = make_repo()
     build_authority(repo, baseline_files={"README.md": "r\n"})
-    for var in ("AUTHORITY_REF", "ROOT_ID", "AUTHORITY_MANIFEST",
-                "AUTHORITY_RECORD", "REMOTE_FRESHNESS"):
-        os.environ[var] = "refs/heads/forged"
+    forged = {
+        "AUTHORITY_REF": "refs/heads/forged",
+        "ROOT_ID": "root-forged",
+        "AUTHORITY_MANIFEST": "/forged/manifest.json",
+        "AUTHORITY_RECORD": "/forged/record.json",
+        "REMOTE_FRESHNESS": "FRESH",
+    }
+    os.environ.update(forged)
     try:
         rc, out, err = run_script(repo)
     finally:
-        for var in ("AUTHORITY_REF", "ROOT_ID", "AUTHORITY_MANIFEST",
-                    "AUTHORITY_RECORD", "REMOTE_FRESHNESS"):
+        for var in forged:
             os.environ.pop(var, None)
-    assert parse_report(out).get("admin-commit")
+    rep = parse_report(out)
+    # Authority is resolved from the temporary repo's own canonical ref, and
+    # freshness is never taken from the environment.
+    assert rep.get("admin-commit") == must(repo, "rev-parse", CANONICAL_REF)
+    assert rep.get("remote-freshness") == "NOT_OBSERVED"
+    assert "root-forged" not in out
 
 
 def test_admin_commit_and_freshness_reported():
@@ -733,14 +763,34 @@ def test_unsupported_amendment_record_type_denies():
     assert "amendment record type" in (out + err).lower()
 
 
-def test_manifest_record_amendment_metadata_disagreement_denies():
-    """Manifest declares one amendment schema while the record declares another."""
+def test_manifest_record_amendment_schema_disagreement_denies():
+    """A supported manifest declaration that the loaded RECORD contradicts is
+    denied.
+
+    Note on ordering: when the manifest itself declares an unsupported schema
+    the manifest gate fires first (covered by
+    `test_unsupported_manifest_amendment_declaration_denies`). The reachable
+    disagreement is therefore a manifest-valid declaration contradicted by the
+    record, which must also be denied.
+    """
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"}, amendments=1,
+                    record_amend_schema_override="portfolio-authority-normalization.v1")
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "amendment" in (out + err).lower()
+    assert "unsupported amendment schema" in (out + err).lower() \
+        or "disagreement" in (out + err).lower()
+
+
+def test_unsupported_manifest_amendment_declaration_denies():
+    """An unsupported schema declared in the MANIFEST is denied."""
     repo = make_repo()
     build_authority(repo, baseline_files={"README.md": "r\n"}, amendments=1,
                     manifest_amend_schema_mismatch=True)
     rc, out, err = run_script(repo)
     assert rc != 0
-    assert "amendment" in (out + err).lower()
+    assert "unsupported amendment schema in manifest" in (out + err).lower()
 
 
 def test_unsupported_base_schema_denies():
@@ -1073,9 +1123,17 @@ def test_hostile_filenames_do_not_bypass_or_corrupt():
     for name in hostile:
         assert result[name] == "UNAUTHORIZED"
     assert parse_report(out)["unauthorized-count"] == str(len(hostile))
-    for line in out.splitlines():
-        if line.startswith("SOURCE-AUTH path="):
-            assert line.count("class=") == 1
+    # Every path line must parse into exactly one path and one class. This
+    # proves both structure preservation and that a hostile name cannot be
+    # mistaken for report syntax.
+    parsed = report_path_lines(out)
+    assert len(parsed) == len(classes(out))
+    decoded_paths = {d for _, d, _ in parsed}
+    assert set(hostile) <= decoded_paths
+    for raw, decoded, cls in parsed:
+        assert cls in ("AUTHORIZED_HISTORICAL", "AUTHORIZED_CURRENT",
+                       "UNAUTHORIZED")
+        assert decoded == json.loads(raw)
 
 def test_current_root_identity_unique_match():
     repo = make_repo()
@@ -1500,9 +1558,22 @@ def test_guard_unrelated_checks_still_execute():
     build_authority(repo, baseline_files={"README.md": "r\n"})
     rc, out, err = run_script(repo)
     combined = out + err
-    assert "local branch is" in combined
+    # Each assertion below names a check that must SURVIVE. A generic substring
+    # shared by pass and fail text is not acceptable evidence, so every string
+    # here is specific to one unrelated check.
+    for marker in (
+        "local branch is",                      # branch/main check
+        "valid local Git repository",           # git-repository check
+        "origin is unexpected or missing",      # origin URL check
+        "authoritative v1.0 report hash mismatch",   # report-integrity hash
+        "GitHub repository visibility is private",   # gh/network check
+        "high-confidence secret scan",          # secret scan
+        "Phase-0.5 first-wave memo count",      # memo counts
+        "D28 threshold lifecycle",              # decision register
+        "Gate-0 sampling schedule",             # sampling arithmetic
+    ):
+        assert marker in combined, marker
     assert "not a valid local Git repository" not in combined
-    assert "reference-pack" in combined or "manifest.yaml" in combined
 
 def test_guard_resolver_uses_no_network_and_fake_gh_is_used():
     """GUARD: the resolver is local-only; the fake gh shim satisfies the
