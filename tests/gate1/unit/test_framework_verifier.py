@@ -84,12 +84,16 @@ def payloads():
         "ranking_inputs.jsonl": [
             {"arm_id": "arm-a", "query_id": "q1", "scores": {"c1": 0.5, "c2": 0.9, "c3": 0.1}},
             {"arm_id": "arm-a", "query_id": "q2", "scores": {"c1": 0.2, "c2": 0.2, "c3": 0.7}},
+            {"arm_id": "arm-b", "query_id": "q1", "scores": {"c1": 0.9, "c2": 0.1, "c3": 0.4}},
+            {"arm_id": "arm-b", "query_id": "q2", "scores": {"c1": 0.3, "c2": 0.8, "c3": 0.3}},
         ],
-        "candidate_outputs.jsonl": [{"candidate_id": "c1"}],
-        "arm_outputs.jsonl": [{"arm_id": "arm-a"}],
+        "candidate_outputs.jsonl": [{"candidate_id": "c1"}, {"candidate_id": "c2"}, {"candidate_id": "c3"}],
+        "arm_outputs.jsonl": [{"arm_id": "arm-a"}, {"arm_id": "arm-b"}],
         "ranked_outputs.jsonl": [
             {"arm_id": "arm-a", "query_id": "q1", "ranking": ["c2", "c1", "c3"]},
             {"arm_id": "arm-a", "query_id": "q2", "ranking": ["c3", "c1", "c2"]},
+            {"arm_id": "arm-b", "query_id": "q1", "ranking": ["c1", "c3", "c2"]},
+            {"arm_id": "arm-b", "query_id": "q2", "ranking": ["c2", "c1", "c3"]},
         ],
         "unit_dispositions.jsonl": [
             {"unit_id": "u1", "disposition": "SUCCEEDED",
@@ -109,6 +113,8 @@ def payloads():
             "ranking_artifact_digest": sha256_hex([
                 {"arm_id": "arm-a", "query_id": "q1", "ranking": ["c2", "c1", "c3"]},
                 {"arm_id": "arm-a", "query_id": "q2", "ranking": ["c3", "c1", "c2"]},
+                {"arm_id": "arm-b", "query_id": "q1", "ranking": ["c1", "c3", "c2"]},
+                {"arm_id": "arm-b", "query_id": "q2", "ranking": ["c2", "c1", "c3"]},
             ]),
             "evaluation_input_refs": [{"artifact_id": "frozen_evaluation_inputs"}],
         },
@@ -746,3 +752,55 @@ def test_re_digested_malformed_row_shapes_fail_closed_for_every_jsonl_artifact(t
         with pytest.raises(Gate1Error) as caught:
             verify_run(root)
         assert caught.value.code is ErrorCode.INVALID_ARTIFACT_PAYLOAD, (artifact, caught.value.code)
+
+
+# --- Root-J continuation: bind ranking/candidate/arm identity to the declared universe ---
+
+def test_disjoint_candidate_universe_cannot_verify(tmp_path):
+    """C2-D4: a re-digested ranking over candidates nothing declares must be refused."""
+    root = build(tmp_path / "disjoint")
+    rewrite(root, "candidate_outputs.jsonl", [{"candidate_id": f"x{i}"} for i in range(3)])
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
+    assert "undeclared candidates" in caught.value.detail
+
+
+def test_ranking_over_an_undeclared_arm_is_refused(tmp_path):
+    root = build(tmp_path / "ghostarm")
+    rows = [dict(row) for row in payloads()["ranking_inputs.jsonl"]]
+    rows[0] = {"arm_id": "ghost-arm", "query_id": "q1", "scores": {"c1": 1.0, "c2": 0.0, "c3": 0.0}}
+    rewrite(root, "ranking_inputs.jsonl", rows)
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
+    assert "undeclared arm" in caught.value.detail
+
+
+def test_ranking_row_naming_an_undeclared_candidate_is_refused(tmp_path):
+    root = build(tmp_path / "ghostcand")
+    rows = [dict(row) for row in payloads()["ranked_outputs.jsonl"]]
+    rows[0] = {"arm_id": "arm-a", "query_id": "q1", "ranking": ["c9", "c1", "c2"]}
+    rewrite(root, "ranked_outputs.jsonl", rows)
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
+
+
+def test_envelope_arm_must_be_a_declared_arm(tmp_path):
+    root = build(tmp_path / "envelope-arm")
+    document = json.loads((root / "evaluation_envelope.json").read_text())
+    document["arm_id"] = "ghost-arm"
+    rewrite(root, "evaluation_envelope.json", document)
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
+
+
+def test_comparison_and_arm_outputs_must_agree(tmp_path):
+    root = build(tmp_path / "arm-agree")
+    rewrite(root, "arm_outputs.jsonl", [{"arm_id": "arm-a"}])
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
+    assert "arm_ids" in caught.value.detail

@@ -538,6 +538,96 @@ def _require_execution_status_agrees_with_accounting(status: ExecutionStatus, su
                   "execution_status NOT_RUN contradicts a recorded terminal attempt")
 
 
+def _declared_universe(payloads: Mapping[str, Any]) -> dict[str, frozenset[str]]:
+    """Read the declared candidate universe and arm set from the run's own artifacts."""
+    candidates = payloads.get("candidate_outputs.jsonl")
+    if not isinstance(candidates, list) or not candidates:
+        _fail("INVALID_ARTIFACT_PAYLOAD", "candidate_outputs.jsonl declares no candidates")
+    candidate_ids = frozenset(str(row["candidate_id"]) for row in candidates)
+
+    descriptors = payloads.get("capability_descriptors.jsonl")
+    if not isinstance(descriptors, list) or not descriptors:
+        _fail("INVALID_ARTIFACT_PAYLOAD", "capability_descriptors.jsonl declares no descriptors")
+    descriptor_ids = frozenset(str(row["capability_id"]) for row in descriptors)
+
+    arm_outputs = payloads.get("arm_outputs.jsonl")
+    if not isinstance(arm_outputs, list) or not arm_outputs:
+        _fail("INVALID_ARTIFACT_PAYLOAD", "arm_outputs.jsonl declares no arms")
+    arm_ids = frozenset(str(row["arm_id"]) for row in arm_outputs)
+    if len(arm_ids) != len(arm_outputs):
+        _fail("INVALID_ARTIFACT_PAYLOAD", "arm_outputs.jsonl declares a duplicate arm")
+
+    comparison = _mapping(payloads["comparison.json"], "comparison.json")
+    declared_arms = comparison.get("arm_ids")
+    if not isinstance(declared_arms, list) or {str(arm) for arm in declared_arms} != arm_ids:
+        _fail("RECOMPUTATION_MISMATCH",
+              "comparison.json arm_ids and arm_outputs.jsonl disagree")
+    return {
+        "candidates": candidate_ids,
+        "descriptors": descriptor_ids,
+        "arms": arm_ids,
+    }
+
+
+def _require_binding_to_declared_universe(payloads: Mapping[str, Any], envelope: Mapping[str, Any],
+                                          result: Mapping[str, Any]) -> None:
+    """Every ranked candidate/arm and every comparison identity must be declared.
+
+    Ranking inputs, candidate production, and arm outputs are derived only from the
+    frozen non-label inputs declared for those stages, and the preregistered comparison
+    names the arm set. Without this binding a re-digested ranking over a disjoint
+    candidate universe, or a 3-arm ranking under a 2-arm preregistration, would verify.
+    """
+    universe = _declared_universe(payloads)
+    comparison_id = str(_mapping(payloads["comparison.json"], "comparison.json").get("comparison_id", ""))
+
+    ranking_rows = payloads.get("ranking_inputs.jsonl")
+    if not isinstance(ranking_rows, list) or not ranking_rows:
+        _fail("INVALID_ARTIFACT_PAYLOAD", "ranking_inputs.jsonl declares no rows")
+    query_ids = set()
+    for index, row in enumerate(ranking_rows):
+        arm = str(row["arm_id"])
+        if arm not in universe["arms"]:
+            _fail("RECOMPUTATION_MISMATCH", f"ranking_inputs.jsonl[{index}] ranks undeclared arm {arm!r}")
+        query_ids.add(str(row["query_id"]))
+        scores = row["scores"]
+        undeclared = {str(candidate) for candidate in scores} - universe["candidates"]
+        if undeclared:
+            _fail("RECOMPUTATION_MISMATCH",
+                  f"ranking_inputs.jsonl[{index}] scores undeclared candidates {sorted(undeclared)}")
+
+    for name in ("candidate_outputs.jsonl", "arm_outputs.jsonl"):
+        rows = payloads.get(name)
+        if not isinstance(rows, list):
+            _fail("INVALID_ARTIFACT_PAYLOAD", f"{name} must be JSONL rows")
+    for name in ("ranked_outputs.jsonl",):
+        rows = payloads.get(name)
+        if not isinstance(rows, list) or not rows:
+            _fail("INVALID_ARTIFACT_PAYLOAD", f"{name} declares no rows")
+        for index, row in enumerate(rows):
+            arm = str(row["arm_id"])
+            if arm not in universe["arms"]:
+                _fail("RECOMPUTATION_MISMATCH", f"{name}[{index}] ranks undeclared arm {arm!r}")
+            if str(row["query_id"]) not in query_ids:
+                _fail("RECOMPUTATION_MISMATCH", f"{name}[{index}] ranks an undeclared query")
+            extra = {str(candidate) for candidate in row["ranking"]} - universe["candidates"]
+            if extra:
+                _fail("RECOMPUTATION_MISMATCH", f"{name}[{index}] ranks undeclared candidates {sorted(extra)}")
+
+    # The recorded ranking row set must be exactly the declared arm x query universe.
+    expected_keys = {(arm, query) for arm in universe["arms"] for query in query_ids}
+    actual_keys = {(str(row["arm_id"]), str(row["query_id"])) for row in ranking_rows}
+    if actual_keys != expected_keys:
+        _fail("RECOMPUTATION_MISMATCH",
+              f"ranking_inputs.jsonl covers {len(actual_keys)} arm/query rows, expected {len(expected_keys)}")
+
+    # Comparison identity must be consistent across the comparison, the envelope, and result.
+    if comparison_id and str(envelope.get("comparison_id", "")) != comparison_id:
+        _fail("RECOMPUTATION_MISMATCH", "evaluation_envelope.json comparison_id does not match comparison.json")
+    if str(envelope.get("arm_id", "")) not in universe["arms"]:
+        _fail("RECOMPUTATION_MISMATCH", "evaluation_envelope.json arm_id is not a declared arm")
+
+
 def verify_run(root: Path) -> VerifiedRun:
     """Verify an exact closed run root and recompute its semantics independently."""
     root = Path(root)
@@ -557,6 +647,7 @@ def verify_run(root: Path) -> VerifiedRun:
                        payloads["capability_descriptors.jsonl"])
     envelope = _mapping(payloads["evaluation_envelope.json"], "evaluation_envelope.json")
     validate_envelope(dict(envelope), "evaluation")
+    _require_binding_to_declared_universe(payloads, envelope, result)
     _verify_split(_mapping(payloads["source_split.json"], "source_split.json"))
 
     population = _frozen_population(_mapping(payloads["frozen_population.json"], "frozen_population.json"))
