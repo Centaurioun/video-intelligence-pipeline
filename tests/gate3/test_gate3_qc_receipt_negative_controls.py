@@ -258,6 +258,13 @@ def test_qc_two_subjects_sharing_one_evidence_identity_are_blocked(bound):
         {**attestation["observations"][0], "refinement_id": second["refinement_id"]}
     ]
     attestation["subject_assertion_refs"] = [first["refinement_id"], second["refinement_id"]]
+    # M3-R1 re-seal (test_rewrite): a hand-mutated attestation must carry its OWN recomputed
+    # evidence identity.  Without this the differential below is decided by a STALE declared
+    # digest (which the QC path must now refuse) rather than by the per-evidence coverage this
+    # test exists to measure.  Re-sealing keeps EVERY assertion below, so the ADJ-1 laundering
+    # lock and its two individual positive controls are preserved unchanged.
+    attestation["evidence_digest"] = authority.evidence_digest(
+        authority.RECORD_KIND_ATTESTATION, attestation)
     assert observation_identity_errors(attestation) == []
 
     def _report(refs, records):

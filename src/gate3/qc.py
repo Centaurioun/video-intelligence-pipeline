@@ -40,24 +40,47 @@ def _consumed_subject_identity_ok(att,record,*,digest,named_stream):
     if record_stream!=named_stream:return False
     return True
 
+_LOWER_HEX=set("0123456789abcdef")
+
+def _is_evidence_ref(value):
+    """M3-R2 shape AND type discipline for ``observed_evidence_ref``.
+
+    The declared reference must be an exact ``str`` of exactly 64 LOWERCASE-hex characters.  Three
+    separate fail-opens are closed here, each of which the shape-only ``isinstance``/``len`` filter
+    admitted:
+
+    * ``type(value) is str`` never consults a caller-supplied dunder, so a ``str`` SUBCLASS that
+      overrides ``__len__`` (reporting 64 for a short string) cannot satisfy the length check and
+      one that overrides ``__eq__``/``__ne__`` cannot lie its way past the equality in the caller;
+    * the length is read from the EXACT type, not from a subclass's ``__len__``; and
+    * the 64 characters must be the lowercase-hex alphabet, so ``"z"*64`` / ``"A"*64`` are not
+      evidence identities -- an arbitrary 64-character value is not provenance.
+    """
+    return type(value) is str and len(value)==64 and set(value)<=_LOWER_HEX
+
 def may_consume_for_binding_origin(record,attestation,*,source_content_digest):
     """The consumed item's own RECOMPUTED evidence identity, or None when it is not identified.
 
     A support item that cannot name its own evidence cannot be consumed for a technical PASS: the
     subject key is not an evidence identity (Spec §13.2 item 3).  This is the CONSUMING SEAM for
-    Task 10's ``observed_evidence_ref`` interface, so three properties are required beyond the
+    Task 10's ``observed_evidence_ref`` interface, so four properties are required beyond the
     item's shape:
 
     * the record must be bound to the same resolved bytes this report consumes
       (``source_content_digest``), so the identity returned is an identity OF that byte source;
     * the attestation must actually RECORD the evidence it observed for this item's subject -- an
-      observation bound to the subject whose ``observed_evidence_ref`` is a 64-hex evidence
-      identity.  An observation that names no evidence never supports consuming the item; and
+      observation bound to the subject whose ``observed_evidence_ref`` is a 64-character
+      LOWERCASE-HEX evidence identity of EXACT type ``str``.  An observation that names no
+      evidence never supports consuming the item;
     * the identity returned is RECOMPUTED from the record's own evidence projection.  A
       self-declared ``evidence_digest`` is a *check*, never an assertion (Spec §15.5): if it is
       present it must equal the recomputation, otherwise the record is not evidence-identified
       (§15.6).  Trusting the declaration would let a forger hand two copies of ONE evidence two
-      different identities and defeat the per-evidence coverage set outright.
+      different identities and defeat the per-evidence coverage set outright; and
+    * M3-R2: that declared reference must **BE** the consumed evidence identity -- it must EQUAL
+      the recomputation, not merely look like a digest.  Without this equality an attestation may
+      claim it observed evidence A while the report consumes evidence B for the same subject.  An
+      arbitrary 64-character value is not evidence provenance (owner/coordinator ADJ-3, M3-R2).
     """
     if not isinstance(record,dict):return None
     from gate3 import authority
@@ -69,8 +92,7 @@ def may_consume_for_binding_origin(record,attestation,*,source_content_digest):
     if not isinstance(observations,list):return None
     observed=[o for o in observations
               if isinstance(o,dict) and o.get("refinement_id")==sid
-              and isinstance(o.get("observed_evidence_ref"),str)
-              and len(o["observed_evidence_ref"])==64]
+              and _is_evidence_ref(o.get("observed_evidence_ref"))]
     if len(observed)!=1:return None
     kind=(authority.RECORD_KIND_MATCHED
           if record.get("evidence_class")=="MATCHED"
@@ -78,6 +100,12 @@ def may_consume_for_binding_origin(record,attestation,*,source_content_digest):
     try:identity=authority.evidence_digest(kind,record)
     except Exception:return None
     if not identity:return None
+    # M3-R2: the declared reference must BE the identity of the record this report CONSUMES, not
+    # merely a 64-character string.  The kind-specific identity is the ONLY accepted one: no
+    # "either kind" fallback, which would re-open the binding.  (Residual: a MATCHED support record
+    # that declares no `evidence_digest` is refused, because `verify._evidence_ref` then falls back
+    # to the REFINEMENT-kind digest; no in-repo producer emits MATCHED support into QC today.)
+    if observed[0]["observed_evidence_ref"]!=identity:return None
     declared=record.get("evidence_digest")
     if declared is not None and declared!=identity:return None
     return identity
@@ -147,6 +175,20 @@ class QCReport:
             identity=origin
             if identity in admitted_evidence:return "BLOCKED"
             admitted_evidence.add(identity)
+        # M3-R1: the verifier attestation is load-bearing evidence for the WHOLE report, so its own
+        # declared evidence identity must survive an INDEPENDENT recomputation through the
+        # sanctioned primitive.  A self-consistent shape (or a forged '0'*64 value) is not
+        # evidence identity: missing/malformed/mismatched -> fail closed (ADJ-3 §M3-R1).
+        #
+        # PLACEMENT IS LOAD-BEARING.  This gate sits on the PASS path only -- after every existing
+        # gate above -- so DRAFT / REVISE / BLOCKED outcomes reached earlier are unchanged and a
+        # non-PASS report is never relabelled BLOCKED by the digest check.
+        from gate3 import authority
+        verdict=authority.assert_evidence_digest(authority.RECORD_KIND_ATTESTATION,
+                                                 self.verifier_attestation)
+        # `type(verdict) is str` (not `isinstance`) is deliberate: a `str` subclass could otherwise
+        # be handed back by the primitive's declared value and lie its way past `!=`.
+        if authority.is_refusal(verdict) or type(verdict) is not str or not verdict:return "BLOCKED"
         return "PASS"
     def to_record(self):
         # A.9 does not declare support_records/source_content_digest (R-09.a): they are status
