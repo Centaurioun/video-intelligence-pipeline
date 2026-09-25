@@ -77,6 +77,33 @@
         }
       },
       "context_commit": "0c1a627d8a22ad2ea2b15c43272f856e9bf9b0cf"
+    },
+    {
+      "name": "AFTER_I",
+      "sha": "0ec3492c4bd584afbcf032fb2fab92fd163982ac",
+      "kind": "history_preserving_merge_of_exact_durable_head",
+      "merged_input": "9a71350365d94e296255991d9628aeaf213bf459",
+      "merge_method": "git merge --no-ff --no-edit 9a71350365d94e296255991d9628aeaf213bf459",
+      "merge_conflict": false,
+      "evidence": {
+        "gate0_suite": {
+          "command": "env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+          "exit_code": 0,
+          "passed": 721,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfail": 0,
+          "xpass": 0,
+          "duration_s": 11.35
+        },
+        "gate0_verifier_battery": {
+          "command": "env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --config --digests --schemas --repeatability --repeat-comparison-closure --synthetic-only --deny-network --secrets --redaction --prohibited-artifacts --no-provider --sampling --target-conservation --selected-stream --representations --ranking --determinism --metrics --decision-precedence --retention --rollback --invalidation",
+          "exit_code": 0,
+          "all_checks": "PASS",
+          "non_fatal_warnings": "METRICS_WARN placeholder-digest advisories only; metrics=PASS"
+        }
+      }
     }
   ],
   "pre_merge_evidence": {
