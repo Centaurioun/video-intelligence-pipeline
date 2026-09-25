@@ -1,0 +1,146 @@
+{
+  "lane": "F3",
+  "lane_title": "FALSIFICATION F3: adversarial attack on the integrated non-production preview RECEIPT, VERIFIER and QC binding",
+  "base_sha": "c27a34d42fbb4d74bec8811512c43c0a66d6e610",
+  "base_sha_source": "git rev-parse execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure at lane start (matches parent's expected c27a34d4...)",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/F3-receipt-falsify",
+  "branch": "agent/root-m/F3-receipt-falsify",
+  "head_sha": "470ff83d8000bbfda2f7956b0db9386ecee5b71b",
+  "changed_paths": [
+    "tests/vip_fvs/adversarial/test_preview_receipt_adversarial.py (NEW, 917 lines, 66 tests)"
+  ],
+  "write_set_compliance": {
+    "exclusive_paths_respected": true,
+    "paths_touched_outside_exclusive_set": [],
+    "src_edited": false,
+    "schema_files_edited": false,
+    "existing_test_files_edited": false,
+    "pushed": false,
+    "verified_by": "git status --porcelain => empty after commit; git show --stat HEAD => exactly 1 path"
+  },
+  "green_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/adversarial/test_preview_receipt_adversarial.py -q -p no:cacheprovider",
+    "observed": "66 passed in 0.31s",
+    "isolated_from_full_suite": true
+  },
+  "regression": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+    "observed": "653 passed in 6.84s",
+    "base_count": 587,
+    "base_count_evidence": "Same command on the untouched F3 worktree before any write: '587 passed in 7.64s'",
+    "delta": 66,
+    "failures": 0,
+    "errors": 0
+  },
+  "locks": [
+    {"id": "F3-L01", "attack": "P1 forgeries: mutate each of lifecycle.refinement_id / lifecycle.refinement_evidence_digest / lifecycle.plan_revision / preview.producer_attempt_id on a builder-produced SUCCEEDED record", "locked_by_test": "test_p1_lineage_identity_forgery_changes_the_record_digest; test_p1_persisted_lineage_cannot_be_forged_past_the_plan_cross_check; test_p1_forged_refinement_id_is_refused_on_load", "positive_control": "the untouched record is accepted by create() with the same plan artifacts, and the genuine sealed file loads with an equal record_digest after every forged file is refused"},
+    {"id": "F3-L02", "attack": "P2 digest-preimage membership: flip one identity value and show the digest changes", "locked_by_test": "test_p2_each_identity_field_is_inside_the_preview_digest_preimage (parametrized x4); test_p2_identity_pointer_is_named_and_mutable (x4)", "positive_control": "the preview_digest preimage independently recomputed from the persisted fields equals the stored preview_digest exactly; receipt_digest over the unmutated record still matches"},
+    {"id": "F3-L03", "attack": "P3 absence/malformed: missing key, None, empty string, non-64-hex digest, bool/float/negative plan_revision", "locked_by_test": "test_p3_absent_and_malformed_identity_get_distinct_named_errors (x10); test_p3_plan_revision_type_and_sign_matrix (x8); test_p3_absent_identity_is_refused_even_before_shape_checks (x4)", "positive_control": "the untouched record is accepted in each test before the mutated one is refused; assertions compare the FULL error string, so a generic 'fields mismatch' cannot satisfy them"},
+    {"id": "F3-L04", "attack": "P4 schema-vs-runtime divergence", "locked_by_test": "test_p4_schema_and_runtime_field_sets_agree_exactly", "positive_control": "a builder-produced record validates clean against the checked-in schema (gate3.schema_subset.validate == []) before the set equalities are asserted"},
+    {"id": "F3-L05", "attack": "P5 plan_artifacts=None: forged lineage accepted", "locked_by_test": "test_p5_plan_artifacts_none_leaves_identity_unverified_by_design; test_p5_forged_producer_attempt_is_not_plan_cross_checked; test_p5_create_cannot_overwrite_the_plan_it_is_checked_against", "positive_control": "the SAME forgeries ARE refused when the plan artifacts are supplied (in the same test); the dropped-key and empty-string cases are still refused with the named lineage errors on the plan_artifacts=None path"},
+    {"id": "F3-L06", "attack": "P6 authority: flip production_eligible/export_eligible at top level and nested; bypass the _FORBIDDEN scan by casing/nesting", "locked_by_test": "test_p6_no_record_shape_can_flip_the_authority_flags (x2 params, 5 shapes each); test_p6_authority_refusal_is_not_status_conditional; test_p6_forbidden_vocabulary_scan_catches_nesting_and_is_declared_closed; test_p6_not_observed_payload_is_only_list_shape_checked", "positive_control": "the genuine record is accepted (flags read as False) before each flip attempt; the nested forbidden key is refused with 'non-preview claim'; the declaration-level scan asserts the schema and runtime field sets are already disjoint from _FORBIDDEN"},
+    {"id": "F3-L07", "attack": "V1 source-byte identity: symlink to different bytes; source rewritten between authorization and verification (TOCTOU)", "locked_by_test": "test_v1_source_symlink_to_different_bytes_is_refused; test_v1_source_bytes_changing_between_record_and_verification_is_refused", "positive_control": "the real source still verifies PASS in the same test immediately before the attack"},
+    {"id": "F3-L08", "attack": "V1/V2 producer-side self-consistency: artifact AND pinned evidence both declare the tampered bytes while the authorization keeps the original identity", "locked_by_test": "test_v2_source_and_producer_agreeing_on_tampered_bytes_is_still_refused", "positive_control": "re-pointing ONLY authorization.source_sha256 at the tampered bytes makes the identical call PASS, which proves the refusal comes from the measured-bytes-vs-authorization binding and not from an incidental later check"},
+    {"id": "F3-L09", "attack": "V2 unreadable/absent source", "locked_by_test": "test_v2_absent_source_is_not_measurable_not_a_pass", "positive_control": "the measurable source passes immediately before; the refusal is the distinct named code SOURCE_BYTES_IDENTITY_NOT_MEASURABLE, not the generic LOCAL_ARTIFACT_UNREADABLE"},
+    {"id": "F3-L10", "attack": "V3 evidence declares source_bytes_sha256 that disagrees; evidence OMITS it while the measured source matches; evidence omits stream_index/media_timescale", "locked_by_test": "test_v3_evidence_declared_source_digest_contradiction_is_refused; test_v3_evidence_omitting_source_digest_still_verifies; test_v3_evidence_omitting_stream_index_is_refused_by_pts_binding; test_v3_evidence_omitting_media_timescale_skips_that_cross_check", "positive_control": "agreement-forms verify PASS in each test; the omission test re-tampers the source afterwards and shows SOURCE_BYTES_IDENTITY_MISMATCH, proving the omission did not skip the binding"},
+    {"id": "F3-L11", "attack": "V4 strict_artifact_digests accepted and dead", "locked_by_test": "test_v4_strict_artifact_digests_is_present_dead_and_non_relaxing", "positive_control": "both True and False ACCEPT the valid sealed chain and both REFUSE the identical broken chain with byte-identical error text; deadness proved from the compiled bytecode (the parameter is never LOADed)"},
+    {"id": "F3-L12", "attack": "V5 evidence-class discipline: introduce/upgrade to VISUALLY_OBSERVED/AUDIO_OBSERVED, or put NOT_OBSERVED in an evidence CLASS slot", "locked_by_test": "test_v5_evidence_class_discipline_on_the_real_record; test_v5_forged_record_cannot_upgrade_an_evidence_class", "positive_control": "the real PASS verification and QC report carry no evidence_class value at all; the builder-produced receipt carries exactly ['MEASURED','MEASURED']; the untouched MEASURED record is accepted before each forged class is refused"},
+    {"id": "F3-L13", "attack": "V6 re-derived PTS interval: non-adjacent end, unmeasured start, terminal interval; selected stream / endpoint not a measured presentation tick", "locked_by_test": "test_v6_non_adjacent_interval_end_is_refused; test_v6_interval_start_that_is_not_a_measured_tick_is_refused; test_v6_terminal_interval_without_a_following_tick_is_refused; test_v6_independently_probed_source_stream_must_match; test_v6_independently_probed_source_timebase_must_match; test_v6_producer_claimed_stream_contradicting_the_probe_is_refused", "positive_control": "each test first asserts the genuine adjacent/sealed case PASSes (137->191; start 100; sealed stream/timebase; agreeing producer stream) before the attack is refused (PTS_NOT_MEASURED / STREAM_TAIL_NOT_SUPPORTED / SOURCE_STREAM_AMBIGUOUS / TIMEBASE_MISMATCH / PRODUCER_STREAM_MISMATCH)"},
+    {"id": "F3-L14", "attack": "Q1 caller-supplied measured_output_streams overriding the verifier's own measurement", "locked_by_test": "test_q1_caller_measurement_can_only_confirm_the_verifier_observation; test_q1_caller_measurement_never_overrides_a_real_verifier_measurement", "positive_control": "agreement (1==1) and omission (None) both stay PASS with reason_codes == (); the real-seam test consumes a verification the verifier actually measured through its output probe"},
+    {"id": "F3-L15", "attack": "Q2 verification.status != PASS, independent_of_producer not True, production/export_eligible True, absent output timebase/duration, duration contradiction", "locked_by_test": "test_q2_each_verifier_defect_blocks_with_a_distinct_reason (7 params)", "positive_control": "the same verification object is asserted PASS before each single mutation BLOCKs with its own reason code, and the report's own authority flags stay False"}
+  ],
+  "findings": [
+    {
+      "id": "F3-F01",
+      "kind": "GAP",
+      "surface": "receipt",
+      "evidence": "src/vip_fvs/real_preview_receipt.py:226-227 (cross-check gated on `if plan_artifacts is not None`), src/vip_fvs/real_preview_receipt.py:279-290 (load forwards plan_artifacts=None by default), src/vip_fvs/real_preview_receipt.py:305-307 (builder resolves refs only under verifier+qc PASS)",
+      "reproduction": "Build the sealed SUCCEEDED record via build_real_preview_receipt (or tests.vip_fvs.unit.test_real_preview_receipt._sealed_lineage_receipt), mutate lifecycle.refinement_id to 'refinement-forged', recompute record_digest, and call RealPreviewReceipt.create(...) / load_real_preview_receipt(...) WITHOUT plan_artifacts. Locked by test_p5_plan_artifacts_none_leaves_identity_unverified_by_design.",
+      "expected": "A load/create of a sealed record should re-resolve the persisted lineage identity against the plan it names, or refuse when it cannot.",
+      "observed": "The forged lineage block is ACCEPTED on the plan_artifacts=None path (which is the default for both create() and load_real_preview_receipt()). Only the structural absent/malformed checks run there. This is the residual S4-F01 half: lifecycle.review_bundle_ref / decision_ref / plan_ref are never re-resolved and the referenced files are never required to exist.",
+      "severity": "MEDIUM",
+      "proposed_action": "Make the persisted lineage identity self-resolving at load (resolve lifecycle.plan_ref and compare plan_revision/refinement_id to the sealed plan), or require plan_artifacts on the SUCCEEDED path, or record an explicit resolved/unresolved marker per ref instead of silently skipping the cross-check."
+    },
+    {
+      "id": "F3-F02",
+      "kind": "GAP",
+      "surface": "receipt",
+      "evidence": "src/vip_fvs/real_preview_receipt.py:126-128 (_verify_lineage_identity iterates only _LINEAGE_FIELDS), src/vip_fvs/real_preview_receipt.py:31-33 (_ATTEMPT_FIELDS is a separate tuple never consulted there), src/vip_fvs/real_preview_receipt.py:360 (producer_attempt_id read from the untrusted preview object)",
+      "reproduction": "Build the sealed record, set preview.producer_attempt_id = 'attempt-forged:producer', and call RealPreviewReceipt.create(forged, authorized_output_root=root, plan_artifacts=chain['artifacts']). Locked by test_p5_forged_producer_attempt_is_not_plan_cross_checked.",
+      "expected": "The persisted producer attempt identity should be cross-checked against the plan/authorization it claims, like the other three identity fields.",
+      "observed": "The record is ACCEPTED even with the plan artifacts supplied; only the other three fields are compared. The forged value still changes the receipt digest and the preview_digest preimage, so it is detectable-but-not-refused. No plan artifact even carries a producer attempt identity to compare against, so the check is unrepresentable as written. (The verifier's own producer-vs-verifier attempt collision guard at src/vip_fvs/real_preview_verifier.py:231-232 is a different check and is not reached from the receipt seam.)",
+      "severity": "MEDIUM",
+      "proposed_action": "Either bind preview.producer_attempt_id to the authorization/preview artifact attempt identity on the builder AND refuse a mismatch at create/load, or drop the field from the persisted identity block so the contract does not imply a check that does not exist."
+    },
+    {
+      "id": "F3-F03",
+      "kind": "RISK",
+      "surface": "verifier",
+      "evidence": "src/vip_fvs/real_preview_verifier.py:281-283 (measured bytes vs auth, raises SOURCE_BYTES_IDENTITY_MISMATCH) vs src/vip_fvs/real_preview_verifier.py:285-287 (declared evidence field vs auth, raises SOURCE_DIGEST_MISMATCH)",
+      "reproduction": "Any evidence artifact whose declared source_bytes_sha256 disagrees with the authorization also has a source whose measured bytes disagree (the declared value is either the measured value, which then agrees, or a different one, which the earlier measured check already refuses). Locked by test_v3_evidence_declared_source_digest_contradiction_is_refused and test_v2_source_and_producer_agreeing_on_tampered_bytes_is_still_refused.",
+      "expected": "SOURCE_DIGEST_MISMATCH should be the discriminating code for a contradicted producer declaration.",
+      "observed": "The measured-bytes check at 281-283 runs first, so the declaration cross-check at 285-287 is unreachable for its own reason code on the sealed-authority path. The invariant still holds (the attack is refused), but the S4-F09-era reason code SOURCE_DIGEST_MISMATCH is effectively dead and a caller cannot distinguish 'the source bytes are wrong' from 'only the declaration is wrong'. W6b recorded the ordering as deliberate; this lane records that it makes the code dead.",
+      "severity": "LOW",
+      "proposed_action": "Keep the fail-closed ordering but make the code reachable (e.g. compare the declaration against the artifact's own producer digest and report SOURCE_DIGEST_MISMATCH for a declaration-vs-producer contradiction), or document SOURCE_DIGEST_MISMATCH as reserved/unreachable on the sealed path."
+    },
+    {
+      "id": "F3-F04",
+      "kind": "GAP",
+      "surface": "receipt",
+      "evidence": "src/vip_fvs/real_preview_receipt.py:224-225 (only non-empty list is checked), src/vip_fvs/real_preview_receipt.py:174-182 (_scan walks nested keys but does not constrain item types), schemas/vip_fvs/real_preview_receipt.v1.json:68 (schema requires items {type: string, minLength: 1})",
+      "reproduction": "RealPreviewReceipt.create({**record, 'NOT_OBSERVED': [{'SYNTHETIC': 'x'}]}, authorized_output_root=root). Locked by test_p6_not_observed_payload_is_only_list_shape_checked, which also runs gate3.schema_subset.validate on the accepted record.",
+      "expected": "The runtime should enforce the declared schema (array of non-empty strings), and the _FORBIDDEN vocabulary scan should see any non-preview claim.",
+      "observed": "The runtime ACCEPTS an arbitrary mapping as a NOT_OBSERVED item while the checked-in schema rejects the very same record (validate() returns errors). Because the scan is exact-case, a nested case-variant key such as 'SYNTHETIC' (or 'Gate3'/'M3') inside NOT_OBSERVED is invisible to _FORBIDDEN and survives. The scan is not bypassable for the CLOSED containers (lifecycle/preview/tooling/etc. reject unknown keys by exact key-set equality), but NOT_OBSERVED is the one open-typed container and it is string-unconstrained.",
+      "severity": "LOW",
+      "proposed_action": "Enforce NOT_OBSERVED items as non-empty strings in RealPreviewReceipt.create (mirroring the schema), so the container is closed for the vocabulary scan too."
+    },
+    {
+      "id": "F3-F05",
+      "kind": "RISK",
+      "surface": "verifier",
+      "evidence": "src/vip_fvs/real_preview_verifier.py:288-291 (evidence.stream_index / evidence.media_timescale cross-checks are conditional on presence)",
+      "reproduction": "_sealed_case, then rewrite the pinned evidence to omit media_timescale (re-pinning its digest) and verify. Locked by test_v3_evidence_omitting_media_timescale_skips_that_cross_check.",
+      "expected": "An evidence artifact that cannot state the media timescale (or the stream index) should either be refused or have no effect on the binding.",
+      "observed": "An OMITTED media_timescale skips that cross-check and the verification PASSES (the sealed refinement timebase and the independent source probe still bind the timebase, so this is not load-bearing). Sibling note recorded by W6b: evidence.stream_index is effectively required by the pts_ticks branch (an omission refuses with SOURCE_PTS_EVIDENCE_INVALID, locked by test_v3_evidence_omitting_stream_index_is_refused_by_pts_binding), so only the media_timescale/declared-digest pair remains presence-conditional; the declared source digest is additionally backstopped by the measured-bytes check.",
+      "severity": "LOW",
+      "proposed_action": "Convert the two remaining presence-conditional evidence cross-checks to `is not None`-with-required semantics (or state explicitly that the pinned evidence artifact is a redundant cross-check and that the sealed refinement plus the independent probe are the authority)."
+    },
+    {
+      "id": "F3-F06",
+      "kind": "WEAK_INTERFACE",
+      "surface": "verifier",
+      "evidence": "src/vip_fvs/real_preview_verifier.py:215 and 216-226 (parameter accepted, documented as dead, never loaded)",
+      "reproduction": "inspect.signature(verify_preview) shows strict_artifact_digests: bool = True, keyword-only; dis.get_instructions shows the name is never LOADed. Locked by test_v4_strict_artifact_digests_is_present_dead_and_non_relaxing, which also shows True and False behave byte-identically.",
+      "expected": "A verification entry point should not carry an unused switch that a caller can believe relaxes a check.",
+      "observed": "The parameter is present for the read-only CLI caller (src/vip_fvs/cli.py passes strict_artifact_digests=True) and is semantically dead. Removing it requires editing read-only cli.py and tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py atomically. W6b already recorded this; F3 independently confirms it and locks the deadness so an accidental future implementation cannot ship untested.",
+      "severity": "LOW",
+      "proposed_action": "A future lane with write authority over cli.py should remove the parameter and its single call-site kwarg atomically (S4-F07)."
+    }
+  ],
+  "efficacy_notes": [
+    "Isolation: the module passes standalone (66 passed) as well as inside the full tests/gate3 tests/vip_fvs run, so every lock is order-independent. It deliberately reuses the existing sealed-authority helpers tests.vip_fvs.adversarial.test_preview_qc_verifier_binding.{_sealed_case,_evidence_*,_source_probe_runner} and tests.vip_fvs.unit.test_real_preview_receipt._sealed_lineage_receipt (both READ-ONLY, unmodified) so the fixtures are the SAME chain shapes the builder and verifier actually consume.",
+    "Every negative lock contains a guard-satisfying POSITIVE CONTROL in the same test: the untouched record/verification is asserted accepted/PASS before the mutation is asserted refused. Assertions on named errors compare the FULL error string (e.g. 'PREVIEW_LINEAGE_IDENTITY_MALFORMED:plan_revision'), so a generic 'fields mismatch' cannot satisfy a lock.",
+    "Guard-disabling probe (in-memory, no source edit): re-pointing ONLY authorization.source_sha256 at tampered bytes makes the identical verification call PASS, proving the SOURCE_BYTES_IDENTITY_MISMATCH refusal in the tamper tests comes from the measured-bytes-vs-authorization binding and not from an incidental later check. That probe is itself committed as test_v2_source_and_producer_agreeing_on_tampered_bytes_is_still_refused.",
+    "The deadness of strict_artifact_digests is proved from the compiled bytecode rather than a source substring scan, so the docstring that documents the deadness cannot make the assertion vacuous.",
+    "Digest-preimage membership for preview_digest is proved by independently reconstructing the canonical preimage from persisted fields and matching the stored digest exactly, then showing each of the four identity fields changes it. Note (not a finding): the STORED preview_digest is a build-time value and is never recomputed by any reader (S4-F08); membership therefore proves the builder's preimage, while forgery detection on the persisted record is provided by receipt_digest (proved by F3-L01).",
+    "V6 note: the sealed refinement interval is validated against the untrusted artifact BEFORE the measured-PTS adjacency check (src/vip_fvs/real_preview_verifier.py:265-266 then :302-313), so an interval attack must mutate both to reach the PTS logic. The tests do so, and each refusal code observed is the specific guard's own code (PTS_NOT_MEASURED / STREAM_TAIL_NOT_SUPPORTED), not a fallback.",
+    "All fixtures are locally generated synthetic bytes / in-memory dataclasses / synthetic executable stand-ins under tmp_path. No protected or archive media, no provider or model call, no production render, no network."
+  ],
+  "residual_s4_coverage": {
+    "S4-F01": "PARTIAL: the lineage identity block is now persisted and cross-checked when plan_artifacts are supplied, but the default load path still does not re-resolve lifecycle refs (F3-F01).",
+    "S4-F02": "LOCKED: QC can no longer be overridden by the caller (F3-L14).",
+    "S4-F04": "LOCKED for 3 of 4 fields; preview.producer_attempt_id is digest-bound but not plan-cross-checked (F3-F02).",
+    "S4-F07": "CONFIRMED + LOCKED as a dead parameter (F3-F06).",
+    "S4-F08": "CONFIRMED: preview_digest is never recomputed by a reader; recorded in efficacy_notes, no new test needed.",
+    "S4-F09": "REPAIRED ON THE SEALED PATH: the measured-bytes binding cannot be skipped by a producer omission (F3-L08/L10), and the omission path still refuses a tampered source. The evidence-field cross-checks remain presence-conditional (F3-F05) and the declared-digest code is dead (F3-F03).",
+    "S4-F16": "LOCKED: interval adjacency, unmeasured start, terminal tail, and independent stream/timebase probes each refuse (F3-L13)."
+  },
+  "blockers": [],
+  "notes": [
+    "Base was the exact requested SHA c27a34d42fbb4d74bec8811512c43c0a66d6e610 (execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure) and the F3 branch was created from it with no other commit.",
+    "All commands were run with the F3 worktree as cwd.",
+    "Not pushed, per lane instructions. Uncommitted worktree state: none.",
+    "No case had to be deleted: all 66 committed tests PASS on this head, and the second required command is 587 + 66 = 653 with 0 failures.",
+    "Environment: /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python (Python 3.14.7, pytest 8.3.3) with PYTHONPATH=src:experiments:. from the lane worktree."
+  ]
+}

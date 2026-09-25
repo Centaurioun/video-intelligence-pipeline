@@ -11,6 +11,14 @@ conditions, then records an explicit disposition before integration.
 | W5 render admission | `agent/root-m/W5-render-admission` | `47bafb50` | ACCEPTED | cherry-picked as `36bc4f77` |
 | W6 preview QC/verifier (attempt 1) | `agent/root-m/W6-preview-qc` | `fb9aa29e` | **REJECTED AS-IS** (see below) | NOT integrated; superseded by W6b |
 | S1..S6 survey lanes | none (read-only) | base/rolling | ACCEPTED as evidence | reports committed in `7f2be3d6` |
+| W4 harness render safety | `agent/root-m/W4-harness-render` | `a386d02f` | ACCEPTED | cherry-picked as `8d848973` |
+| W6b verifier source-byte repair | `agent/root-m/W6b-preview-qc-repair` | `e88cbe81` | ACCEPTED (repair generation 2, root cause resolved) | cherry-picked as `1e01d0fa` |
+| W8 Gate-3 QC/receipt negative controls | `agent/root-m/W8-gate3-regression` | `97ea8c2b` | ACCEPTED (test-only; 2 new findings recorded) | cherry-picked as `44d2f989` |
+| W9 receipt lineage identity | `agent/root-m/W9-receipt-provenance` | `cba8d138` | ACCEPTED | cherry-picked as `c4b411c5` |
+| F1 editorial authority falsification | `agent/root-m/F1-editorial-falsify` | `718b9d73` | ACCEPTED (40 locks; 8 findings routed) | cherry-picked as `ac8c451e` |
+| A1 consistency audit | none (read-only) | `7f2be3d6` | ACCEPTED as evidence | committed in `60f793ab` |
+| W7 harness exit gate | `agent/root-m/W7-exit-gate` | `9e44d514` | ACCEPTED (closes the reproduced M-F1 fail-open) | cherry-picked as `539c8d99` |
+| W10 authority hardening | `agent/root-m/W10-authority-repair` | `32567dd1` | ACCEPTED (repairs F1-A1/A2/B4 + A1-19) | cherry-picked as `c27a34d4` |
 
 ## W6 rejection rationale (recorded, not silently dropped)
 
