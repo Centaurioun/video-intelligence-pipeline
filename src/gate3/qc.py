@@ -183,9 +183,23 @@ class QCReport:
         # PLACEMENT IS LOAD-BEARING.  This gate sits on the PASS path only -- after every existing
         # gate above -- so DRAFT / REVISE / BLOCKED outcomes reached earlier are unchanged and a
         # non-PASS report is never relabelled BLOCKED by the digest check.
+        #
+        # EXCEPTION-SAFE, FAIL CLOSED.  A record whose evidence identity cannot be INDEPENDENTLY
+        # RECOMPUTED is not evidence, so it is REFUSED CLOSED here rather than raising: the
+        # recomputation runs over an ATTACKER-CONTROLLED projection, and
+        # `authority.assert_evidence_digest` is not total on adversarial input (it reaches
+        # `authority.canonical_json`, which refuses NaN/Infinity with ValueError and cannot
+        # serialize bytes/sets/arbitrary objects with TypeError).  `status` is a property whose
+        # contract is a status string, so an uncomputable identity must normalize to BLOCKED
+        # exactly as the named-byte measurement path already does (FM-F1).  This is the same
+        # contract, not a weakening: a raising gate would leak a traceback in place of a named
+        # refusal, and an uncaught raise is not a fail-closed refusal.
         from gate3 import authority
-        verdict=authority.assert_evidence_digest(authority.RECORD_KIND_ATTESTATION,
-                                                 self.verifier_attestation)
+        try:
+            verdict=authority.assert_evidence_digest(authority.RECORD_KIND_ATTESTATION,
+                                                     self.verifier_attestation)
+        except Exception:
+            return "BLOCKED"
         # `type(verdict) is str` (not `isinstance`) is deliberate: a `str` subclass could otherwise
         # be handed back by the primitive's declared value and lie its way past `!=`.
         if authority.is_refusal(verdict) or type(verdict) is not str or not verdict:return "BLOCKED"

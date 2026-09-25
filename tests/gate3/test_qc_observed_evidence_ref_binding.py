@@ -567,3 +567,119 @@ def test_m3r1_digest_gate_is_reachable_only_on_the_pass_path(bound):
         bound, verifier_attestation=stripped, checks=[dict(FAIL_CHECK)]))
     assert report.status == "REVISE"
     assert report.to_record()["edit_qc_status"] == "REVISE"
+
+
+# ============================================================================
+# M3-R1 exception safety — an UNCOMPUTABLE evidence identity is refused closed
+# ============================================================================
+class _Unserializable:
+    """An object instance with no JSON representation, for the nested-identity lock.
+
+    ``repr`` is pinned so a test failure message stays deterministic; the object is deliberately
+    NOT a ``dict``/``list``/``str``/number, so it reaches ``json.dumps`` rather than a projection
+    accessor.
+    """
+
+    def __repr__(self) -> str:  # pragma: no cover - presentation only
+        return "<wb2-unserializable>"
+
+
+def _forge_evidence(att: dict, mutate) -> dict:
+    """Rewrite the attestation's evidence-bearing projection, LEAVING ``evidence_digest`` intact.
+
+    ``bound["attestation"]`` is the honest producer record, so its declared digest is an exact
+    64-lowercase-hex value that still passes the shape test.  The adversarial value is placed in an
+    evidence-bearing field or inside the first observation, so the recomputation over the projection
+    is what meets the non-canonical value -- not the digest shape check.
+    """
+    forged = dict(att)
+    if mutate is not None:
+        forged = mutate(forged)
+    assert forged is not att
+    assert authority._is_hex64(forged["evidence_digest"]) is True
+    return forged
+
+
+#: Adversarial evidence values.  ``authority.canonical_json`` refuses non-finite numbers
+#: (``ValueError``) and cannot serialize ``bytes``/``set``/arbitrary objects (``TypeError``), so a
+#: naive recomputation raises out of ``QCReport.status`` instead of failing closed.
+_UNCOMPUTABLE_CASES = [
+    ("configuration_digest_nan", lambda a: dict(a, configuration_digest=float("nan")),
+     "ValueError"),
+    ("configuration_digest_pos_inf", lambda a: dict(a, configuration_digest=float("inf")),
+     "ValueError"),
+    ("method_pos_inf", lambda a: dict(a, method=float("inf")),
+     "ValueError"),
+    ("method_neg_inf", lambda a: dict(a, method=float("-inf")),
+     "ValueError"),
+    ("observation_tolerance_nan",
+     lambda a: _mutate_first_observation(a, lambda o: o.__setitem__("tolerance", float("nan"))),
+     "ValueError"),
+    ("observed_result_bytes", lambda a: dict(a, observed_result=b"raw"),
+     "TypeError"),
+    ("tool_and_runtime_identity_set",
+     lambda a: dict(a, tool_and_runtime_identity={"probe": {1, 2}}),
+     "TypeError"),
+    ("tool_and_runtime_identity_object",
+     lambda a: dict(a, tool_and_runtime_identity={"probe": _Unserializable()}),
+     "TypeError"),
+]
+_UNCOMPUTABLE_EVIDENCE = [
+    pytest.param(mutate, exc_name, id=case_id)
+    for case_id, mutate, exc_name in _UNCOMPUTABLE_CASES
+]
+
+
+def test_wb2_the_sanctioned_primitive_itself_raises_on_uncomputable_evidence(bound):
+    """Guard-satisfying verification of the constraint: the NAIVE call really does raise.
+
+    This is the condition the fail-closed wrapper exists for (RA M3-R1 open question R2 / FM-F1):
+    ``authority.assert_evidence_digest`` is NOT exception-safe on adversarial-but-verifier-shaped
+    input.  Pinning it here means a future change that makes the primitive total would be noticed
+    (this test would fail), while the QC lock below stays about the CONTRACT, not about the cause.
+    """
+    for _case_id, mutate, exc_name in _UNCOMPUTABLE_CASES:
+        forged = _forge_evidence(bound["attestation"], mutate)
+        with pytest.raises(Exception) as caught:
+            authority.assert_evidence_digest(ATTESTATION, forged)
+        assert type(caught.value).__name__ == exc_name, (exc_name, caught.value)
+
+
+@pytest.mark.parametrize("mutate,exc_name", _UNCOMPUTABLE_EVIDENCE)
+def test_m3r1_uncomputable_evidence_identity_is_refused_closed_never_raises(bound, mutate,
+                                                                           exc_name):
+    """RED at the unmodified head: ``QCReport.status`` RAISES instead of returning a named refusal.
+
+    A record whose evidence identity cannot be independently recomputed is not evidence.  The
+    consumer must therefore refuse it closed (``BLOCKED``), exactly as the named-byte measurement
+    path (FM-F1) already does, rather than propagating ``ValueError``/``TypeError`` out of a
+    property whose contract is a status string.
+    """
+    _assert_honest_positive_control(bound)
+    honest = bound["attestation"]
+    assert authority.is_refusal(authority.assert_evidence_digest(ATTESTATION, honest)) is False
+
+    forged = _forge_evidence(honest, mutate)
+    # The perturbation is in the evidence projection but the declared digest still has exact
+    # 64-lowercase-hex shape, so ABSENT/MALFORMED cannot be the refusing axis.
+    assert authority._is_hex64(forged["evidence_digest"]) is True
+    with pytest.raises(Exception) as caught:
+        authority.assert_evidence_digest(ATTESTATION, forged)
+    assert type(caught.value).__name__ == exc_name, (exc_name, caught.value)
+    # ... and it is otherwise a fully valid verifier-shaped attestation.
+    assert is_verifier_produced(forged) is True
+
+    status = QCReport(**_report_kwargs(bound, verifier_attestation=forged)).status
+    assert status == "BLOCKED", (
+        f"{exc_name} evidence value must be refused closed, got {status!r}")
+
+
+def test_wb2_honest_producer_positive_control_still_passes(bound):
+    """POSITIVE CONTROL for the exception-safe gate: no false refusal on honest evidence."""
+    _assert_honest_positive_control(bound)
+    ref = bound["record"]["refinement_id"]
+    report = QCReport(**_report_kwargs(bound))
+    assert report.status == "PASS"
+    assert report.to_record()["edit_qc_status"] == "PASS"
+    assert report.verifier_attestation_ref == bound["attestation"]["attestation_id"]
+    assert ref in report.to_record()["supporting_evidence_refs"]
