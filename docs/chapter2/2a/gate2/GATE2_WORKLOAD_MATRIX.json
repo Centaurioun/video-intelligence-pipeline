@@ -1,10 +1,10 @@
 {
-  "schema_version": "gate2-workload-matrix-2a-stage05-v1",
+  "schema_version": "gate2-workload-matrix-2a-stage06-v1",
   "program_id": "chapter2-empirical-program-20260925-v1",
   "root_id": "root-r",
-  "stage": "05",
-  "stage_slug": "falsification-no-premature-infra",
-  "purpose": "Interface-independent Gate-2 workload, resource, reliability, recovery, contention, deficit reproducibility, mechanism-eligibility, adversarial-falsification, and no-premature-infrastructure decision contract.",
+  "stage": "06",
+  "stage_slug": "final-reconciliation-handoff",
+  "purpose": "Interface-independent Gate-2 workload, resource, reliability, recovery, contention, deficit reproducibility, mechanism-eligibility, adversarial-falsification, final-reconciliation, and terminal-handoff decision contract.",
   "authority": {
     "empirical_execution_authorized": false,
     "provider_or_model_activity_authorized": false,
@@ -1113,6 +1113,165 @@
     },
     {
       "material_decision": "representative_profile_values_and_conditional_scenario_activation",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    }
+  ],
+  "stage06_effective_ownership": {
+    "gate2_materiality_threshold_or_invariant": {
+      "owner": "ROOT_R_GATE2",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE",
+      "root_t_owns_gate2_threshold": false,
+      "freeze": "PROSPECTIVE_BEFORE_SCORED_EXECUTION"
+    },
+    "gate2_repeat_or_confirmation_rule": {
+      "owner": "ROOT_R_GATE2",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE",
+      "retry_is_independent_replicate": false,
+      "independent_repeat_after_eligible_success_default": "NEW_RUN_SUBJECT_TO_TERMINAL_ROOT_T_CONVERGENCE",
+      "exact_count": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    "gate2_censoring_or_missingness_rule_affecting_estimand_or_denominator": {
+      "owner": "ROOT_R_GATE2_UNDER_COMMON_ROOT_T_GOVERNANCE",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE",
+      "universal_root_t_censoring_algorithm_required": false,
+      "freeze": "PROSPECTIVE_IF_DECISION_BEARING"
+    },
+    "common_uncertainty_and_multiplicity_governance": {
+      "owner": "ROOT_T_AND_2A_CONVERGENCE",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "observed_root_t_stage04_snapshot": {
+        "default_interval": "TWO_SIDED_95_PERCENT_UNLESS_PROSPECTIVELY_JUSTIFIED_ALTERNATIVE",
+        "dependence_aware_analysis_required": true,
+        "retry_attempts_independent_replicates_by_default": false,
+        "multiple_independently_decision_enabling_claims_default": "STRONG_FAMILYWISE_ERROR_CONTROL",
+        "adjusted_p_default_when_applicable": "HOLM_UNLESS_BETTER_PREREGISTERED_METHOD"
+      },
+      "terminal_root_t_binding_required": true
+    },
+    "exact_runtime_and_serialization_bindings": {
+      "owner": "CHAPTER_2B_R2",
+      "decision_state": "DEFERRED_INTERFACE_BINDING"
+    },
+    "representative_values_and_conditional_scenario_activation": {
+      "owner": "ROOT_R_GATE2_FROM_AUTHORIZED_PRIOR_GATE_OR_POPULATION_EVIDENCE",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    }
+  },
+  "stage06_common_method_conflicts": [
+    {
+      "id": "R06-CM-01_GATE2_THRESHOLD_REPEAT_OWNERSHIP",
+      "issue": "Stage-05 residual grouped Gate-2 materiality thresholds and repeat counts too broadly with Root-T/common statistics.",
+      "root_r_terminal_position": "Gate-2 materiality thresholds and repeat/confirmation rules remain Gate-2-owned and prospectively frozen; Root T owns common statistical governance/defaults, not the Gate-2 practical threshold.",
+      "convergence_status": "OPEN_UNTIL_TERMINAL_ROOT_T_AND_2A_CONVERGENCE_CONFIRM",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "id": "R06-CM-02_RUN_ATTEMPT_REPLICATE_BOUNDARY",
+      "issue": "Root-R 'repeated attempt' wording can conflate an independent repeat with a retry attempt.",
+      "root_r_terminal_position": "Retries/recovery attempts are never independent scientific replicates; independent repeats after eligible success default to new runs under the current common-method snapshot.",
+      "convergence_status": "OPEN_UNTIL_TERMINAL_ROOT_T_AND_2A_CONVERGENCE_CONFIRM",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "R06-CM-03_DENOMINATOR_VS_LEDGER_RETENTION",
+      "issue": "Ledger retention of exclusions/failures must not be mistaken for automatic numerical inclusion in every Gate-2 estimand denominator.",
+      "root_r_terminal_position": "All lineage remains auditable; each analysis denominator follows the prospectively frozen Gate-2 estimand and exclusion rule.",
+      "convergence_status": "OPEN_UNTIL_TERMINAL_ROOT_T_AND_2A_CONVERGENCE_CONFIRM",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "R06-CM-04_MISSINGNESS_DISPOSITION_CROSSWALK",
+      "issue": "Gate-2 validity/availability states need a mechanical crosswalk to terminal Root-T missingness/disposition categories.",
+      "root_r_terminal_position": "NOT_OBSERVED remains an availability/state marker and is not a substitute evidence class or a universal missingness category.",
+      "convergence_status": "CONVERGENCE_CROSSWALK_REQUIRED",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "R06-CM-05_UNCERTAINTY_MULTIPLICITY_DEFAULTS",
+      "issue": "Root-R needs terminal common defaults without silently inventing a competing numeric convention.",
+      "root_r_terminal_position": "Use terminal Root-T/common defaults unless Gate 2 prospectively freezes a justified override through the common conflict/override process.",
+      "convergence_status": "TERMINAL_ROOT_T_BINDING_REQUIRED",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "R06-CM-06_CENSORING_AND_VERSIONING_OWNERSHIP",
+      "issue": "Stage-05 wording over-routed censoring to Root T and matrix-only versioning could be misread as sufficient for a material scientific change.",
+      "root_r_terminal_position": "Gate-2 owns decision-bearing censoring treatment under common governance; material estimand/denominator/exclusion/decision-rule changes require common protocol/analysis versioning, not only a workload-matrix version.",
+      "convergence_status": "OPEN_UNTIL_TERMINAL_ROOT_T_AND_2A_CONVERGENCE_CONFIRM",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    }
+  ],
+  "stage06_root_t_read_only_snapshot": {
+    "terminal": false,
+    "stages_observed": "01-04",
+    "statistical_conventions_blob": "11be9f1bf0b08dab2406755ee3bc648b2c1a7afe",
+    "preregistration_evidence_contract_blob": "6b39f86fb5b2c18024295e8c2b001a7b5918a594",
+    "experiment_lineage_contract_blob": "c84e13b4338a0c20e695fa8a893941bacf15cff6",
+    "stage06_handoff_present": false,
+    "cross_gate_falsification_matrix_present": false,
+    "rule": "CONVERGENCE_MUST_BIND_TERMINAL_ROOT_T_BLOBS_NOT_THIS_INTERMEDIATE_SNAPSHOT"
+  },
+  "stage06_superseding_interpretation": {
+    "historical_stage05_fields_preserved": true,
+    "supersedes_for_terminal_root_r": [
+      "stage05 residual that broadly routed Gate-2 materiality thresholds and repeat counts to Root-T/common convergence",
+      "stage05 wording that broadly treated exact censoring estimators as a Root-T-owned choice"
+    ],
+    "does_not_supersede": [
+      "prospective freeze-before-outcome requirement",
+      "all-attempt lineage and survivor-bias defenses",
+      "recovery completeness and contention validity rules",
+      "no-premature-infrastructure boundary",
+      "deferred Chapter-2B runtime bindings",
+      "prior-gate-evidence requirement for representative workload values"
+    ]
+  },
+  "stage06_no_real_workload_statement": {
+    "real_or_archive_scale_workload_executed": false,
+    "real_workload_measured": false,
+    "naturally_occurring_failure_incidence_observed": false,
+    "real_reliability_scale_deficit_established": false,
+    "mechanism_class_superiority_observed": false,
+    "infrastructure_selected_or_adopted": false,
+    "provider_activity": "NONE",
+    "model_download": "NONE",
+    "protected_media_activity": "NONE",
+    "scored_execution": "NONE",
+    "production_render_export": "NONE",
+    "gate_promotion": "NONE",
+    "main_mutation_authorized": false
+  },
+  "stage06_decision_state_projection": [
+    {
+      "material_decision": "gate2_materiality_threshold_and_repeat_confirmation_ownership",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "material_decision": "run_attempt_retry_independent_replicate_boundary",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "material_decision": "analysis_denominator_distinct_from_audit_ledger_retention",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "material_decision": "not_observed_availability_marker_and_common_missingness_crosswalk",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "material_decision": "terminal_root_t_uncertainty_multiplicity_defaults_binding",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "material_decision": "gate2_decision_bearing_censoring_and_material_versioning_ownership",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "material_decision": "exact_runtime_serialization_collector_validator_reducer_bindings",
+      "decision_state": "DEFERRED_INTERFACE_BINDING"
+    },
+    {
+      "material_decision": "representative_values_and_conditional_scenario_activation",
       "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
     }
   ]
