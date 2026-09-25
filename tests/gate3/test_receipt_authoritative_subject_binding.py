@@ -99,6 +99,56 @@ _ABSENT = object()
 INTERVAL_FIELDS = ("time_domain", "start_ticks", "end_ticks", "end_is_stream_tail")
 
 
+# --------------------------------------------------------------------------- adversarial types
+class _LyingStr(str):
+    """A ``str`` SUBCLASS whose equality lies in BOTH directions."""
+
+    def __eq__(self, other):  # pragma: no cover - the lock is that this is never consulted
+        return True
+
+    def __ne__(self, other):  # pragma: no cover - the lock is that this is never consulted
+        return False
+
+    __hash__ = str.__hash__
+
+
+class _LyingInt(int):
+    """An ``int`` SUBCLASS whose equality lies in BOTH directions."""
+
+    def __eq__(self, other):  # pragma: no cover - the lock is that this is never consulted
+        return True
+
+    def __ne__(self, other):  # pragma: no cover - the lock is that this is never consulted
+        return False
+
+    __hash__ = int.__hash__
+
+
+def _canonical_refinement_id(**kwargs):
+    """The Task-2 primitive, imported FUNCTION-LOCALLY.
+
+    A module-level import of a symbol that does not exist yet would break collection of this whole
+    module and destroy the Task-1 RED evidence; a function-local import keeps each lock's RED
+    failure attributable to its own primitive.
+    """
+    from gate3.refinement import canonical_refinement_id
+
+    return canonical_refinement_id(**kwargs)
+
+
+def _identity_kwargs(record: dict) -> dict:
+    """The producer's identity preimage fields, taken from the record under test."""
+    return {
+        "attempt_id": record["attempt_id"],
+        "source_revision_id": record["source_revision_id"],
+        "stream_index": record["stream_index"],
+        "start_ticks": record["start_ticks"],
+        "end_ticks": record["end_ticks"],
+        "time_domain": record["time_domain"],
+        "source_content_digest": record["source_content_digest"],
+    }
+
+
 # ============================================================================================
 # TEST-LOCAL transcription of the frozen producer identity formula (plan Task 1 Step 4 /
 # Task 2 Step 1).  This is NOT a product implementation: it exists so an attack can be expressed
@@ -480,3 +530,145 @@ def test_receipt_honest_authoritative_record_reaches_claimability(ap):
     assert receipt["m3_blocked_by"] is None
     assert _evidence_errors(receipt) == []
 
+
+
+# ============================================================================================
+# TASK 2 -- one canonical refinement subject-identity primitive
+# ============================================================================================
+def test_canonical_refinement_id_reproduces_the_real_producer_identity(ap):
+    """The helper must return the producer's OWN persisted ``ref_<16 hex>`` identity."""
+    record = ap["record"]
+    expected = _producer_identity(**_identity_kwargs(record))
+    assert record["refinement_id"] == expected
+
+    identity = _canonical_refinement_id(**_identity_kwargs(record))
+
+    assert type(identity) is str
+    assert identity == record["refinement_id"] == expected
+    assert identity.startswith("ref_") and len(identity) == 20
+    assert set(identity[len("ref_"):]) <= set("0123456789abcdef")
+
+
+IDENTITY_MUTATIONS = (
+    ("start_ticks", lambda r: dict(r, start_ticks=r["start_ticks"] + 40)),
+    ("end_ticks", lambda r: dict(r, end_ticks=r["end_ticks"] + 40)),
+    ("source_content_digest", lambda r: dict(r, source_content_digest="b" * 64)),
+    ("stream_index", lambda r: dict(r, stream_index=r["stream_index"] + 1)),
+    ("time_domain", lambda r: dict(r, time_domain="source_frame")),
+    ("attempt_id", lambda r: dict(r, attempt_id=r["attempt_id"] + "-other")),
+    ("source_revision_id", lambda r: dict(r, source_revision_id=r["source_revision_id"] + "-other")),
+)
+
+
+@pytest.mark.parametrize("label,mutate", IDENTITY_MUTATIONS, ids=[m[0] for m in IDENTITY_MUTATIONS])
+def test_canonical_refinement_id_moves_with_every_identity_field(ap, label, mutate):
+    """Every preimage field is identity-bearing: changing it must move the canonical id."""
+    record = ap["record"]
+    other = mutate(record)
+
+    assert _canonical_refinement_id(**_identity_kwargs(other)) == _producer_identity(
+        **_identity_kwargs(other)), label
+    assert _canonical_refinement_id(**_identity_kwargs(other)) != record["refinement_id"], label
+
+
+CANONICAL_REFUSAL_CASES = (
+    pytest.param({"stream_index": True}, id="stream_index_bool"),
+    pytest.param({"stream_index": 0.0}, id="stream_index_float"),
+    pytest.param({"stream_index": _LyingInt(0)}, id="stream_index_int_subclass"),
+    pytest.param({"stream_index": "0"}, id="stream_index_string"),
+    pytest.param({"start_ticks": False}, id="start_ticks_bool"),
+    pytest.param({"start_ticks": 0.0}, id="start_ticks_float"),
+    pytest.param({"start_ticks": _LyingInt(0)}, id="start_ticks_int_subclass"),
+    pytest.param({"end_ticks": True}, id="end_ticks_bool"),
+    pytest.param({"end_ticks": 120.0}, id="end_ticks_float"),
+    pytest.param({"end_ticks": _LyingInt(120)}, id="end_ticks_int_subclass"),
+    pytest.param({"attempt_id": None}, id="attempt_id_none"),
+    pytest.param({"attempt_id": ""}, id="attempt_id_empty"),
+    pytest.param({"attempt_id": _LyingStr("attempt-w1-ap-1")}, id="attempt_id_str_subclass"),
+    pytest.param({"source_revision_id": None}, id="revision_none"),
+    pytest.param({"source_revision_id": ""}, id="revision_empty"),
+    pytest.param({"source_revision_id": _LyingStr("rev-w1-ap-1")}, id="revision_str_subclass"),
+    pytest.param({"time_domain": None}, id="time_domain_none"),
+    pytest.param({"time_domain": ""}, id="time_domain_empty"),
+    pytest.param({"time_domain": _LyingStr("source_pts")}, id="time_domain_str_subclass"),
+    pytest.param({"source_content_digest": None}, id="digest_none"),
+    pytest.param({"source_content_digest": ""}, id="digest_empty"),
+    pytest.param({"source_content_digest": _LyingStr("a" * 64)}, id="digest_str_subclass"),
+)
+
+
+@pytest.mark.parametrize("mutation", CANONICAL_REFUSAL_CASES)
+def test_canonical_refinement_id_fails_closed_on_malformed_input(ap, mutation):
+    """Exact-type discipline: a bool/float/subclass/missing identity field is never an identity."""
+    kwargs = dict(_identity_kwargs(ap["record"]), **mutation)
+
+    assert _canonical_refinement_id(**kwargs) is None, mutation
+
+
+HONEST_IDENTITY_MATRIX = ("cfr_half_open", "cfr_stream_tail", "vfr_half_open",
+                          "rational_30000_1001", "duplicate_pts_retained", "source_frame_ordinal")
+
+
+@pytest.mark.parametrize("case", HONEST_IDENTITY_MATRIX)
+def test_canonical_refinement_id_is_producer_equivalent_over_the_honest_matrix(tmp_path, case):
+    """PRODUCER EQUIVALENCE: ``refine()`` still mints the frozen identity for every honest shape.
+
+    The expected value is the TEST-LOCAL transcription of the producer formula as it stood before
+    the Task-2 refactor, so this matrix fails if the shared helper ever migrates refinement identity.
+    """
+    if case == "rational_30000_1001":
+        container = tmp_path / "rational.mp4"
+        container.write_bytes(build_recipe("cfr_30000_1001"))
+    elif case == "duplicate_pts_retained":
+        container = tmp_path / "duplicate.mp4"
+        container.write_bytes(build_recipe("duplicate_pts_retained"))
+    elif case == "vfr_half_open":
+        container = tmp_path / "vfr.mp4"
+        container.write_bytes(build_recipe("vfr_nonuniform"))
+    else:
+        container = tmp_path / "cfr.mp4"
+        container.write_bytes(build_mp4(media_timescale=1000, sample_deltas=(40, 40, 40, 40)))
+
+    measured = parse_iso_bmff_timing(container)
+    pts = list(measured["pts_ticks"])
+    tail = case == "cfr_stream_tail"
+    ordinal = case == "source_frame_ordinal"
+    _measured, record = _honest_refinement(
+        container,
+        start=pts[0],
+        end=measured["duration_ts"] if tail else (2 if ordinal else pts[1]),
+        time_domain="source_frame" if ordinal else "source_pts",
+        precision="source-frame" if ordinal else "source-pts")
+
+    assert is_binding_eligible(record) is True, record
+    assert record["refinement_id"] == _producer_identity(**_identity_kwargs(record)), case
+    assert _canonical_refinement_id(**_identity_kwargs(record)) == record["refinement_id"], case
+
+
+def test_non_binding_refusal_identity_path_is_unchanged_and_the_strict_helper_refuses(ap):
+    """The non-binding refusal path keeps its INLINE preimage (plan Task 2 Step 2/3).
+
+    ``_non_binding_record`` intentionally admits values the strict canonical helper refuses, so its
+    persisted identity must NOT migrate: a refused request still identifies exactly the subject the
+    caller asked for.
+    """
+    measured = ap["measurement"]
+    pts = list(measured["pts_ticks"])
+    table = PtsTable(TimeBase(1, measured["media_timescale"]), tuple(pts))
+    requested = (pts[0] + 0.5, pts[1])
+    refused = refine(table, requested, attempt_id=ATTEMPT_ID, tool_identity=TOOL_IDENTITY,
+                     time_domain="source_pts", precision="source-pts",
+                     source_revision_id="rev-w1-ap-1",
+                     source_content_digest=measured["source_bytes_sha256"],
+                     stream_index=measured["stream_index"], container_path=str(ap["container"]))
+
+    assert refused["blocked"] == "REQUESTED_ENDPOINTS_NOT_EXACT_INTEGERS"
+    assert refused["produced_by_gate3_refinement_attempt"] is False
+    assert refused["refinement_id"] == _producer_identity(
+        attempt_id=ATTEMPT_ID, source_revision_id="rev-w1-ap-1",
+        stream_index=measured["stream_index"], start_ticks=requested[0], end_ticks=requested[1],
+        time_domain="source_pts", source_content_digest=measured["source_bytes_sha256"])
+    assert _canonical_refinement_id(
+        attempt_id=ATTEMPT_ID, source_revision_id="rev-w1-ap-1",
+        stream_index=measured["stream_index"], start_ticks=requested[0], end_ticks=requested[1],
+        time_domain="source_pts", source_content_digest=measured["source_bytes_sha256"]) is None

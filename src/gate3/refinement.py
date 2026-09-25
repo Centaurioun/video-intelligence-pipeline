@@ -363,6 +363,35 @@ def is_binding_eligible(record:dict)->bool:
     if entry is None:return False
     return _byte_authority_covers(record,entry)
 
+def canonical_refinement_id(*,attempt_id:str,source_revision_id:str,stream_index:int,
+                            start_ticks:int,end_ticks:int,time_domain:str,
+                            source_content_digest:str)->str|None:
+    """The CANONICAL refinement subject identity, or ``None`` on any malformed input.
+
+    This is the producer's own preimage, factored out so a CONSUMER can independently REDERIVE the
+    subject identity of a supplied record instead of trusting its stored ``refinement_id``
+    (M3-OPEN-2 / the approved A-prime closure: a rewritten interval with a rehashed evidence digest
+    must not impersonate the originally selected subject).  The preimage is EXACTLY the one the
+    producer has always persisted -- ``attempt_id:source_revision_id:stream_index:start_ticks:
+    end_ticks:time_domain:<resolved source_content_digest>`` -- so the persisted ``ref_<16 hex>``
+    identity is preserved and no refinement identity is migrated.  No field may be added here
+    without a versioned identity migration.
+
+    EXACT-TYPE DISCIPLINE, FAIL CLOSED.  ``source_content_digest`` must be the RESOLVED digest of the
+    bytes the record was measured from (``facts['source_bytes_sha256']``), never a caller-declared
+    substitute.  A ``bool``/``float``/``int``-SUBCLASS coordinate, a ``str`` SUBCLASS whose
+    ``__eq__`` lies, a missing/empty string or a non-string identity field is not an identity
+    component (``False == 0``, ``120.0 == 120`` and a lying subclass all coerce/match under a bare
+    ``==``), so any of them returns ``None`` rather than minting a look-alike subject identity.
+    """
+    for value in (attempt_id,source_revision_id,time_domain,source_content_digest):
+        if type(value) is not str or not value:return None
+    for value in (stream_index,start_ticks,end_ticks):
+        if type(value) is not int:return None
+    preimage=(f"{attempt_id}:{source_revision_id}:{stream_index}:{start_ticks}:{end_ticks}"
+              f":{time_domain}:{source_content_digest}")
+    return f"ref_{hashlib.sha256(preimage.encode()).hexdigest()[:16]}"
+
 def _non_binding_record(*,blocked,attempt_id,source_revision_id,source_content_digest,
                         stream_index,time_domain,precision,start,end,extras=None,
                         end_is_stream_tail=False):
@@ -372,6 +401,12 @@ def _non_binding_record(*,blocked,attempt_id,source_revision_id,source_content_d
     of raising.  The identity is content-addressed on the declared source digest exactly like the
     binding path, and ``produced_by_gate3_refinement_attempt`` stays false so no predicate can
     mistake a refusal for authority.
+
+    IDENTITY PREIMAGE DELIBERATELY LEFT INLINE (approved plan, Task 2 Step 3): this refusal path
+    intentionally admits values the strict canonical helper REFUSES -- a refused request may carry a
+    float endpoint, and a refused byte authority may carry a caller-declared (unresolved) digest --
+    so its persisted identity must NOT migrate to the binding helper's exact-type contract.  Only
+    the BINDING identity path is shared.
     """
     preimage=(f"{attempt_id}:{source_revision_id}:{stream_index}:{start}:{end}:{time_domain}"
               f":{source_content_digest}")
@@ -450,8 +485,23 @@ def refine(table:PtsTable,requested:tuple[int,int],*,attempt_id:str,tool_identit
     vfr,p,vfr_basis,deviation=classify_vfr(table,declared_rate)
     # BLOCKER-4: the refinement identity is content-addressed on the RESOLVED source digest, so
     # records derived over different byte sources with otherwise identical interval spelling can
-    # never collide on the FR-11 cross-link identity.
-    digest=hashlib.sha256(f"{attempt_id}:{source_revision_id}:{stream_index}:{start}:{end}:{time_domain}:{facts['source_bytes_sha256']}".encode()).hexdigest()
+    # never collide on the FR-11 cross-link identity.  The preimage is now owned by the SINGLE
+    # canonical helper (`canonical_refinement_id`) so a CONSUMER can rederive the same subject
+    # identity independently; the persisted `ref_<16 hex>` bytes are unchanged.
+    digest=facts['source_bytes_sha256']
+    refinement_id=canonical_refinement_id(attempt_id=attempt_id,
+                                         source_revision_id=source_revision_id,
+                                         stream_index=stream_index,start_ticks=start,end_ticks=end,
+                                         time_domain=time_domain,
+                                         source_content_digest=digest)
+    if refinement_id is None:
+        # The producer's own stream guard above admits an `int` SUBCLASS, which the strict canonical
+        # helper (exact `type(...) is int`) refuses.  Such a call must keep the identity it always
+        # produced, so the pre-existing preimage is preserved VERBATIM here and ONLY here; every
+        # well-typed honest call is served by the shared helper.
+        refinement_id="ref_"+hashlib.sha256(
+            f"{attempt_id}:{source_revision_id}:{stream_index}:{start}:{end}:{time_domain}:{digest}"
+            .encode()).hexdigest()[:16]
     dts_ticks=list(facts.get("dts_ticks") or ())
     composition_offsets=list(facts.get("composition_offsets") or ())
     pts_equals_dts=bool(facts.get("pts_equals_dts",True))
@@ -482,7 +532,7 @@ def refine(table:PtsTable,requested:tuple[int,int],*,attempt_id:str,tool_identit
                            "dts_evidence_required":reorder_required,"dts_ticks":dts_ticks,
                            "composition_offsets":composition_offsets,
                            "result":"DTS_EVIDENCE_RECORDED" if reorder_required else "DTS_EVIDENCE_NOT_REQUIRED"})
-    record={"refinement_id":f"ref_{digest[:16]}","attempt_id":attempt_id,"source_revision_id":source_revision_id,
+    record={"refinement_id":refinement_id,"attempt_id":attempt_id,"source_revision_id":source_revision_id,
             "source_content_digest":facts["source_bytes_sha256"],"stream_index":facts["stream_index"],
             "evidence_class":"MEASURED","time_domain":time_domain,"precision":precision,
             "start_ticks":start,"end_ticks":end,"endpoint_semantics":"half_open",
