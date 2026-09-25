@@ -961,20 +961,22 @@ The Markdown protocol and `GATE0_PREREGISTRATION_CONTRACT.json` carry the same s
 
 | Contract field | Markdown authority |
 | --- | --- |
-| `protocol_version`, `analysis_version`, `freeze_timing` | §§41.1–41.3 and §49.5 |
-| `population_definition`, `evaluation_unit` | §§20, 30, 34 |
-| `arms` | §§21–22 |
+| `protocol_version`, `analysis_version`, `freeze_timing` | §§41.1–41.3, §§49.1–49.2, and §49.5 |
+| `population_definition`, `evaluation_unit` | §§20, 30, 34, and §§49.1–49.2 |
+| `arms` | §§21–22 and §§49.2–49.3 |
 | `primary_estimand` | §31 |
 | `secondary_estimands` | §32 |
 | `denominator_rule` | §30 |
 | `missingness_rule` | §33 |
 | `exclusion_rule` | §33 |
 | `uncertainty_rule` | §35 and §41.2 |
-| `leakage_controls` | §§23–25 |
+| `leakage_controls` | §§23–25 and §49.1 |
 | `diagnostic_thresholds` | §42 |
 | `decision_states` | §§36 and 43 |
-| `final_software_bindings` | §15 |
-| `conditional_on_prior_gate_evidence` | §§16, 27, 37, 45 |
+| `final_software_bindings` | §15, §§49.2–49.3, and §50 |
+| `conditional_on_prior_gate_evidence` | §§16, 27, 37, 45, and §51 |
+| `evidence_provenance_rule` | §49.4 |
+| `stage05_falsification`, `stage05_residuals` | §§48–52 and `GATE0_FALSIFICATION_MATRIX.md` |
 
 Where the JSON uses `DEFERRED_INTERFACE_BINDING`, the Markdown likewise does not freeze a current Python symbol, CLI command, schema path, runner/adapter entry point, RNG library, or current I/J/K/L/M implementation detail.
 
