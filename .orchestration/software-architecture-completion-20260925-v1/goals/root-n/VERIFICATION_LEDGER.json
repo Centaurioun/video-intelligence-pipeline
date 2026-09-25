@@ -7,7 +7,7 @@
   "terminal_state": "BLOCKED_AUTHORITY_SCOPE",
   "software_integration_candidate_sha": "d0548b6a39c37e62e692394c3b6ec07bc4df449e",
   "software_integration_candidate_sha_note": "Candidate reviewed and verified; the ledger you are reading is created at this same commit. If a later docs-only closeout commit exists, that descendant is CLOSEOUT_HEAD and NOT a relabelled candidate.",
-  "closeout_head_sha": "PENDING_CLOSEOUT_COMMIT",
+  "closeout_head_sha": "81e886494d3e7b5e128a8934a72c7eb84b217e16",
   "pre_repair_union_sha": "e346ebce66a7dc1655b9a1c5d4a447b66174e028",
   "frozen_canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
   "canonical_main_at_final_observation": "72c71b7474968fa2dc88ecf9145489226a4cc986",
@@ -44,71 +44,177 @@
       "id": "T-CFR-THREE",
       "label": "Exact three formerly-RED frozen CFR nodes",
       "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -p no:cacheprovider 'tests/vip_fvs/integration/test_cli_acceptance.py::test_cli_run_emits_success_summary_and_artifacts[cfr_4s_shape]' tests/vip_fvs/integration/test_vertical_slice.py::test_cfr_vertical_slice_preserves_provenance_and_digest_stability tests/vip_fvs/integration/test_vertical_slice.py::test_receipt_readback_is_independent_of_in_process_coordinator",
-      "before_repair": {"exit_code": 1, "failed": 3, "passed": 0, "skipped": 0, "xfail": 0, "xpass": 0, "causal_path": "SUBJECT_AUTHORITY_NOT_BOUND"},
-      "after_repair": {"exit_code": 0, "passed": 3, "failed": 0, "skipped": 0, "xfail": 0, "xpass": 0, "duration_s": 6.66}
+      "before_repair": {
+        "exit_code": 1,
+        "failed": 3,
+        "passed": 0,
+        "skipped": 0,
+        "xfail": 0,
+        "xpass": 0,
+        "causal_path": "SUBJECT_AUTHORITY_NOT_BOUND"
+      },
+      "after_repair": {
+        "exit_code": 0,
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "xfail": 0,
+        "xpass": 0,
+        "duration_s": 6.66
+      }
     },
     {
       "id": "T-DEF8",
       "label": "DEF-8 focused bridge tests",
       "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py -q -p no:cacheprovider",
-      "before_implementation": {"exit_code": 1, "failed": 30, "passed": 0, "collection_errors": 0, "import_errors": 0, "reason": "bind_prepared_real_source missing (DEF-8 not implemented)"},
-      "after_implementation": {"exit_code": 0, "passed": 30, "failed": 0, "skipped": 0, "xfail": 0, "xpass": 0, "duration_s": 0.13}
+      "before_implementation": {
+        "exit_code": 1,
+        "failed": 30,
+        "passed": 0,
+        "collection_errors": 0,
+        "import_errors": 0,
+        "reason": "bind_prepared_real_source missing (DEF-8 not implemented)"
+      },
+      "after_implementation": {
+        "exit_code": 0,
+        "passed": 30,
+        "failed": 0,
+        "skipped": 0,
+        "xfail": 0,
+        "xpass": 0,
+        "duration_s": 0.13
+      }
     },
     {
       "id": "T-SOURCE-REGRESSIONS",
       "label": "Existing source/multisource regressions",
       "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -p no:cacheprovider tests/vip_fvs/unit/test_source_adapter.py tests/vip_fvs/integration/test_multisource_operational_path.py tests/vip_fvs/adversarial/test_k_multisource_falsify.py tests/vip_fvs/adversarial/test_k_semantic_source_revision_identity.py",
-      "result": {"exit_code": 0, "passed": 39, "failed": 0, "xfail": 3}
+      "result": {
+        "exit_code": 0,
+        "passed": 39,
+        "failed": 0,
+        "xfail": 3
+      }
     },
     {
       "id": "T-GATE3-FOCUSED",
       "label": "Focused Gate-3 receipt files",
       "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -p no:cacheprovider tests/gate3/test_receipt_authoritative_subject_binding.py tests/gate3/test_receipt_honest_path_preservation.py",
-      "before_repair": {"exit_code": 1, "failed": 3, "passed": 208},
-      "after_repair": {"exit_code": 0, "passed": 211, "failed": 0, "duration_s": 10.71}
+      "before_repair": {
+        "exit_code": 1,
+        "failed": 3,
+        "passed": 208
+      },
+      "after_repair": {
+        "exit_code": 0,
+        "passed": 211,
+        "failed": 0,
+        "duration_s": 10.71
+      }
     },
     {
       "id": "T-APRIME-CONTROLS",
       "label": "A-prime negative-control modules",
       "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -p no:cacheprovider tests/gate3/test_aprime_subject_identity_falsification.py tests/gate3/test_aprime_byte_authority_falsification.py tests/gate3/test_aprime_composition_falsification.py tests/gate3/test_aprime_honest_path.py tests/gate3/test_aprime_totality_and_evidence_identity.py tests/gate3/test_receipt_authoritative_subject_binding.py",
-      "result": {"exit_code": 0, "passed": 535, "failed": 0, "duration_s": 25.22}
+      "result": {
+        "exit_code": 0,
+        "passed": 535,
+        "failed": 0,
+        "duration_s": 25.22
+      }
     },
     {
       "id": "T-GATE0",
       "label": "Gate-0 suite",
       "command": "env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
-      "result": {"exit_code": 0, "passed": 721, "failed": 0, "errors": 0, "skipped": 0, "xfail": 0, "xpass": 0, "duration_s": 11.03}
+      "result": {
+        "exit_code": 0,
+        "passed": 721,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfail": 0,
+        "xpass": 0,
+        "duration_s": 11.03
+      }
     },
     {
       "id": "T-GATE0-VERIFIER",
       "label": "Complete Gate-0 verifier battery",
       "command": "env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --config --digests --schemas --repeatability --repeat-comparison-closure --synthetic-only --deny-network --secrets --redaction --prohibited-artifacts --no-provider --sampling --target-conservation --selected-stream --representations --ranking --determinism --metrics --decision-precedence --retention --rollback --invalidation",
-      "result": {"exit_code": 0, "pass_axes": 17, "fail_axes": 0, "log": "/tmp/rootn-gate0-verifier-final.log", "non_fatal_warnings": "METRICS_WARN placeholder-digest advisories only; metrics=PASS"},
-      "axes": {"secrets": "PASS", "redaction": "PASS", "prohibited_artifacts": "PASS", "no_provider": "PASS"}
+      "result": {
+        "exit_code": 0,
+        "pass_axes": 17,
+        "fail_axes": 0,
+        "log": "/tmp/rootn-gate0-verifier-final.log",
+        "non_fatal_warnings": "METRICS_WARN placeholder-digest advisories only; metrics=PASS"
+      },
+      "axes": {
+        "secrets": "PASS",
+        "redaction": "PASS",
+        "prohibited_artifacts": "PASS",
+        "no_provider": "PASS"
+      }
     },
     {
       "id": "T-GATE1",
       "label": "Gate-1 suite",
       "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate1 -q -p no:cacheprovider",
-      "result": {"exit_code": 0, "passed": 556, "failed": 0, "errors": 0, "skipped": 0, "xfail": 0, "xpass": 0, "duration_s": 2.80}
+      "result": {
+        "exit_code": 0,
+        "passed": 556,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfail": 0,
+        "xpass": 0,
+        "duration_s": 2.8
+      }
     },
     {
       "id": "T-GATE2",
       "label": "Gate-2 suite",
       "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate2 -q -p no:cacheprovider",
-      "result": {"exit_code": 0, "passed": 231, "failed": 0, "errors": 0, "skipped": 0, "xfail": 0, "xpass": 0, "duration_s": 10.54}
+      "result": {
+        "exit_code": 0,
+        "passed": 231,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfail": 0,
+        "xpass": 0,
+        "duration_s": 10.54
+      }
     },
     {
       "id": "T-GATE3",
       "label": "Gate-3 suite",
       "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 -q -p no:cacheprovider",
-      "result": {"exit_code": 0, "passed": 1629, "failed": 0, "errors": 0, "skipped": 0, "xfail": 0, "xpass": 0, "duration_s": 63.87}
+      "result": {
+        "exit_code": 0,
+        "passed": 1629,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "xfail": 0,
+        "xpass": 0,
+        "duration_s": 63.87
+      }
     },
     {
       "id": "T-VIPFVS",
       "label": "VIP-FVS suite",
       "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs -q -p no:cacheprovider",
-      "result": {"exit_code": 1, "passed": 722, "failed": 4, "errors": 0, "skipped": 0, "xfail": 11, "xpass": 0, "duration_s": 22.36},
+      "result": {
+        "exit_code": 1,
+        "passed": 722,
+        "failed": 4,
+        "errors": 0,
+        "skipped": 0,
+        "xfail": 11,
+        "xpass": 0,
+        "duration_s": 22.36
+      },
       "failures_explained": true,
       "explained_by": "PROB-ROOT-N-001 (inherited unchanged from the accepted Root-I head; reproduced identically on the pristine Root-I head before any Root-N merge; outside Root-N write scope)"
     },
@@ -116,13 +222,24 @@
       "id": "T-PERSISTENT-INDEX",
       "label": "Persistent local index suite (sanctioned embedding exclusion only)",
       "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
-      "result": {"exit_code": 0, "passed": 329, "failed": 0, "errors": 0, "skipped": 10, "duration_s": 17.37}
+      "result": {
+        "exit_code": 0,
+        "passed": 329,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 10,
+        "duration_s": 17.37
+      }
     },
     {
       "id": "T-WHOLE-TREE",
       "label": "Whole-tree combined invocation (plan Task 9 Step 5)",
       "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/ experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
-      "result": {"exit_code": "NOT_OBTAINABLE", "status": "BLOCKED", "blocker_problem_id": "PROB-ROOT-N-002"},
+      "result": {
+        "exit_code": "NOT_OBTAINABLE",
+        "status": "BLOCKED",
+        "blocker_problem_id": "PROB-ROOT-N-002"
+      },
       "blocker": "Structural pytest module-name collision between two accepted test roots: tests/gate1/conftest.py (Root J) and experiments/persistent_local_index/tests/conftest.py (Root K) are both imported as bare module `conftest`, and tests/gate1/unit/test_artifacts.py collides with tests/gate2/unit/test_artifacts.py. No single pytest invocation over both roots can satisfy both the bare `from conftest import ...` in the experiment suite and unique test-module basenames.",
       "evidence": {
         "default_import_mode": "ERROR tests/gate2/unit/test_artifacts.py (import file mismatch) + ERROR tests/gate1/unit/test_artifacts.py",
@@ -138,27 +255,55 @@
       "id": "T-ROOTG132",
       "label": "Protected Root-G 132-node regression surface",
       "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -p no:cacheprovider tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py",
-      "result": {"exit_code": 0, "passed": 132, "failed": 0, "errors": 0, "exact_expected_count_matched": true, "duration_s": 0.18},
-      "checked_at": ["AFTER_K", "AFTER_M_PRE_REPAIR_UNION", "AFTER_APRIME_COORDINATOR_REPAIR"]
+      "result": {
+        "exit_code": 0,
+        "passed": 132,
+        "failed": 0,
+        "errors": 0,
+        "exact_expected_count_matched": true,
+        "duration_s": 0.18
+      },
+      "checked_at": [
+        "AFTER_K",
+        "AFTER_M_PRE_REPAIR_UNION",
+        "AFTER_APRIME_COORDINATOR_REPAIR"
+      ]
     },
     {
       "id": "T-KDIGEST",
       "label": "Exact K public-interface digest (Python 3.14)",
       "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-k/interface_digest.py",
-      "result": {"exit_code": 0, "digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18", "digest_matches_frozen": true, "missing_symbols": "none"},
-      "checked_at": ["AFTER_K", "AFTER_L", "AFTER_DEF8_REPAIR", "AFTER_APRIME_COORDINATOR_REPAIR"]
+      "result": {
+        "exit_code": 0,
+        "digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+        "digest_matches_frozen": true,
+        "missing_symbols": "none"
+      },
+      "checked_at": [
+        "AFTER_K",
+        "AFTER_L",
+        "AFTER_DEF8_REPAIR",
+        "AFTER_APRIME_COORDINATOR_REPAIR"
+      ]
     },
     {
       "id": "T-COMPILE",
       "label": "Compile/import sanity",
       "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m compileall -q src/gate0 src/gate1 src/gate2 src/gate3 src/vip_fvs experiments/persistent_local_index tests/gate0 tests/gate1 tests/gate2 tests/gate3 tests/vip_fvs",
-      "result": {"exit_code": 0}
+      "result": {
+        "exit_code": 0
+      }
     },
     {
       "id": "T-SOURCEAUTH-TEST",
       "label": "Workspace SOURCE-AUTH contract test",
       "command": "python3 tests/scripts/test_verify_workspace_source_authorization.py",
-      "result": {"exit_code": 0, "passed": 67, "failed": 0, "result": "67/67 passed"}
+      "result": {
+        "exit_code": 0,
+        "passed": 67,
+        "failed": 0,
+        "result": "67/67 passed"
+      }
     },
     {
       "id": "T-SOURCEAUTH-RUNTIME",
@@ -176,9 +321,18 @@
           "output_complete": true,
           "source_auth_lines_emitted": 126
         },
-        "unrelated_failures": ["FAIL  local branch is not main", "FAIL  reference-pack source/map integrity check failed", "FAIL  prototype .env.local is absent or not ignored"],
+        "unrelated_failures": [
+          "FAIL  local branch is not main",
+          "FAIL  reference-pack source/map integrity check failed",
+          "FAIL  prototype .env.local is absent or not ignored"
+        ],
         "unrelated_failure_classification": "PRE_EXISTING_REPRODUCIBLE_BASELINE",
-        "frozen_main_reproduction": {"worktree": "/tmp/rootn-frozen-main", "sha": "72c71b7474968fa2dc88ecf9145489226a4cc986", "identical_failures": true, "log": "/tmp/root-n-workspace-frozen-main.log"},
+        "frozen_main_reproduction": {
+          "worktree": "/tmp/rootn-frozen-main",
+          "sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+          "identical_failures": true,
+          "log": "/tmp/root-n-workspace-frozen-main.log"
+        },
         "secret_check": "PASS  high-confidence secret scan has no tracked-file matches",
         "never_waived": "no secret, integrity or SOURCE-AUTH failure was classified as noise"
       }
@@ -190,7 +344,11 @@
     "red_failed": 3,
     "red_causal_path": "SUBJECT_AUTHORITY_NOT_BOUND",
     "red_combined_log": "/tmp/rootn-prerepair-red.log",
-    "red_per_node_logs": ["/tmp/rootn-red-node1.log", "/tmp/rootn-red-node2.log", "/tmp/rootn-red-node3.log"],
+    "red_per_node_logs": [
+      "/tmp/rootn-red-node1.log",
+      "/tmp/rootn-red-node2.log",
+      "/tmp/rootn-red-node3.log"
+    ],
     "red_direct_boundary_probe": {
       "all_checks_passed": false,
       "receipt_status": "FAIL",
@@ -198,7 +356,9 @@
       "gate3_non_claimability_reason": "SUBJECT_AUTHORITY_NOT_BOUND",
       "m3_would_be_claimable": false,
       "m3_blocked_by": "SUBJECT_AUTHORITY_NOT_BOUND",
-      "subject_authority_errors": ["SUBJECT_AUTHORITY_NOT_BOUND"],
+      "subject_authority_errors": [
+        "SUBJECT_AUTHORITY_NOT_BOUND"
+      ],
       "advisory_errors": []
     },
     "green_after_repair_at": "a2f7e5813c1a2fa2e7e17aa5cca0b8761174eaef",
@@ -208,23 +368,85 @@
     "intended_cause": "the coordinator's one added keyword binds the authoritative refinement record it already held; no A-prime gate, evidence class, advisory bypass or nominal-FPS equivalence was weakened"
   },
   "def8_chronology": {
-    "red_before_implementation": {"exit_code": 1, "failed": 30, "collection_errors": 0, "reason": "bind_prepared_real_source missing"},
-    "green_after_implementation": {"exit_code": 0, "passed": 30},
+    "red_before_implementation": {
+      "exit_code": 1,
+      "failed": 30,
+      "collection_errors": 0,
+      "reason": "bind_prepared_real_source missing"
+    },
+    "green_after_implementation": {
+      "exit_code": 0,
+      "passed": 30
+    },
     "test_file": "tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py",
-    "positives_covered": ["exact cross-bound authorities accept", "honest path through order_source_bindings((binding,))[0]"],
-    "review_focus_covered": ["cross-source policy/inventory pairing refuses", "live rehash refuses post-preparation source mutation", "revision mismatch refuses without normalization", "semantic/display timestamps stay non-authoritative (no exact-boundary field derived)", "use-time policy recheck still refuses a stale/expired policy"],
-    "fail_closed_matrix_covered": ["missing/invalid prepared", "missing policy", "Root-G authorization object rejected as Gate-0 policy", "missing inventory", "source path/locator mismatch", "SHA mismatch", "byte-count mismatch", "content-id mismatch", "selected-stream mismatch", "probe-ref mismatch", "probe-digest mismatch", "missing/unreadable canonical probe artifact", "timebase mismatch", "duplicate/missing matching source record", "duplicate/missing matching discovery authorization", "source-record digest tamper", "discovery-record digest tamper", "inventory-digest tamper", "supplied policy differs from inventory.policy_decision", "policy_decision_ref mismatch", "custody not PRESERVED", "optional envelope wrong policy/inventory/unavailable", "no envelope supplied still fabricates none", "ReviewBundle reload/digest/canonical-seal mismatch"],
-    "no_fabrication_guarantees": ["no PolicyDecision minted", "no inventory minted (inventory_source never called)", "no revision-ID normalization", "no content-digest-to-revision conversion", "SourceBinding fields unchanged", "no K public signature changed", "helper not added to K_INTERFACE_SURFACE"]
+    "positives_covered": [
+      "exact cross-bound authorities accept",
+      "honest path through order_source_bindings((binding,))[0]"
+    ],
+    "review_focus_covered": [
+      "cross-source policy/inventory pairing refuses",
+      "live rehash refuses post-preparation source mutation",
+      "revision mismatch refuses without normalization",
+      "semantic/display timestamps stay non-authoritative (no exact-boundary field derived)",
+      "use-time policy recheck still refuses a stale/expired policy"
+    ],
+    "fail_closed_matrix_covered": [
+      "missing/invalid prepared",
+      "missing policy",
+      "Root-G authorization object rejected as Gate-0 policy",
+      "missing inventory",
+      "source path/locator mismatch",
+      "SHA mismatch",
+      "byte-count mismatch",
+      "content-id mismatch",
+      "selected-stream mismatch",
+      "probe-ref mismatch",
+      "probe-digest mismatch",
+      "missing/unreadable canonical probe artifact",
+      "timebase mismatch",
+      "duplicate/missing matching source record",
+      "duplicate/missing matching discovery authorization",
+      "source-record digest tamper",
+      "discovery-record digest tamper",
+      "inventory-digest tamper",
+      "supplied policy differs from inventory.policy_decision",
+      "policy_decision_ref mismatch",
+      "custody not PRESERVED",
+      "optional envelope wrong policy/inventory/unavailable",
+      "no envelope supplied still fabricates none",
+      "ReviewBundle reload/digest/canonical-seal mismatch"
+    ],
+    "no_fabrication_guarantees": [
+      "no PolicyDecision minted",
+      "no inventory minted (inventory_source never called)",
+      "no revision-ID normalization",
+      "no content-digest-to-revision conversion",
+      "SourceBinding fields unchanged",
+      "no K public signature changed",
+      "helper not added to K_INTERFACE_SURFACE"
+    ]
   },
   "changed_path_audit": {
     "base": "72c71b7474968fa2dc88ecf9145489226a4cc986",
     "total_changed_paths_vs_frozen_main": 534,
     "classification": {
       "accepted_I_J_K_L_M_history": "all paths outside the Root-N-authored set below",
-      "approved_root_n_product_repair": ["src/vip_fvs/source_adapter.py", "src/vip_fvs/coordinator.py"],
-      "approved_root_n_test_repair": ["tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py", "tests/gate3/test_receipt_authoritative_subject_binding.py", "tests/gate3/test_receipt_honest_path_preservation.py"],
-      "consequential_assertion_correction_owner_attention_required": ["tests/gate3/test_aprime_honest_path.py", "tests/gate3/test_third_continuation_honest_path.py"],
-      "approved_root_n_orchestration_evidence": [".orchestration/software-architecture-completion-20260925-v1/goals/root-n/*"]
+      "approved_root_n_product_repair": [
+        "src/vip_fvs/source_adapter.py",
+        "src/vip_fvs/coordinator.py"
+      ],
+      "approved_root_n_test_repair": [
+        "tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py",
+        "tests/gate3/test_receipt_authoritative_subject_binding.py",
+        "tests/gate3/test_receipt_honest_path_preservation.py"
+      ],
+      "consequential_assertion_correction_owner_attention_required": [
+        "tests/gate3/test_aprime_honest_path.py",
+        "tests/gate3/test_third_continuation_honest_path.py"
+      ],
+      "approved_root_n_orchestration_evidence": [
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/*"
+      ]
     },
     "root_n_authored_paths": [
       ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/CONTEXT.md",
@@ -247,12 +469,23 @@
   },
   "protected_read_only_proof": {
     "compared": "e346ebce66a7dc1655b9a1c5d4a447b66174e028..d0548b6a39c37e62e692394c3b6ec07bc4df449e",
-    "paths": ["scripts/verify-workspace.sh", "src/gate3/functional_prototype.py", "src/gate3/receipt.py", "src/gate3/evidence.py", "src/gate3/refinement.py", "src/gate3/qc.py"],
+    "paths": [
+      "scripts/verify-workspace.sh",
+      "src/gate3/functional_prototype.py",
+      "src/gate3/receipt.py",
+      "src/gate3/evidence.py",
+      "src/gate3/refinement.py",
+      "src/gate3/qc.py"
+    ],
     "diff_empty": true
   },
   "secret_and_prohibited_checks": {
     "workspace_verifier_secret_check": "PASS  high-confidence secret scan has no tracked-file matches",
-    "gate0_verifier_axes": {"secrets": "PASS", "redaction": "PASS", "prohibited_artifacts": "PASS"},
+    "gate0_verifier_axes": {
+      "secrets": "PASS",
+      "redaction": "PASS",
+      "prohibited_artifacts": "PASS"
+    },
     "root_n_added_prohibited_artifacts": [],
     "root_n_added_env_files": [],
     "pattern_scan_false_positives": "only the literal CLI flag string `--secrets` inside a recorded evidence command"
@@ -260,13 +493,25 @@
   "pre_existing_baseline_only_failures": [
     {
       "check": "workspace verifier",
-      "failures": ["local branch is not main", "reference-pack source/map integrity check failed", "prototype .env.local is absent or not ignored"],
-      "reproduced_on_frozen_main": {"sha": "72c71b7474968fa2dc88ecf9145489226a4cc986", "exit_code": 1, "identical": true}
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored"
+      ],
+      "reproduced_on_frozen_main": {
+        "sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+        "exit_code": 1,
+        "identical": true
+      }
     },
     {
       "check": "tests/vip_fvs/adversarial/test_local_semantic_identity.py",
       "failure": "4 nodes: assertion against a stale positional SampleTarget literal ('SUCCEEDED' where the frozen vocabulary requires 'SELECTED')",
-      "reproduced_on": {"pristine_root_i_head": "9a71350365d94e296255991d9628aeaf213bf459", "pristine_root_i_result": "4 failed, 4 passed", "pristine_root_i_full_vip_fvs_result": "4 failed, 361 passed"},
+      "reproduced_on": {
+        "pristine_root_i_head": "9a71350365d94e296255991d9628aeaf213bf459",
+        "pristine_root_i_result": "4 failed, 4 passed",
+        "pristine_root_i_full_vip_fvs_result": "4 failed, 361 passed"
+      },
       "problem_id": "PROB-ROOT-N-001",
       "root_n_responsibility": "NOT_A_NEW_INTEGRATION_DEFECT"
     }
@@ -317,5 +562,6 @@
     "canonical_main_still_frozen": "PRESENT"
   },
   "candidate_completeness": "NOT_COMPLETE: one mandatory plan proof (Task 9 Step 5 whole-tree combined invocation) is blocked by a cross-root test-infrastructure defect outside Root-N write authority (PROB-ROOT-N-002). Terminal state is BLOCKED_AUTHORITY_SCOPE, not ROOT_N_COMPLETE_CANDIDATE_READY_FOR_ROOT_O.",
-  "verification_is_not_certification": true
+  "verification_is_not_certification": true,
+  "closeout_head_sha_note": "CLOSEOUT_HEAD is this metadata commit's immediate predecessor; the Root-N head advances to the next docs-only commit that carries this note and is self-referentially resumable. Resolve the current final head with: git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator"
 }
