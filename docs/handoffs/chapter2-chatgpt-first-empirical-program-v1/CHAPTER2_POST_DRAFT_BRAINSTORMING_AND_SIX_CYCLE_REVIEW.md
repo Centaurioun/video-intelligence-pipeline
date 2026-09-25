@@ -495,3 +495,33 @@ Revise the master design to incorporate the surviving refinements.
 Then stop at the Superpowers written-spec owner-review gate.
 
 Do not invoke `writing-plans` until the owner approves the revised written design.
+
+---
+
+# OWNER REFINEMENT AFTER SIX-CYCLE — CONSOLIDATED PRE-2C DEEPSEEK CLOSURE
+
+After the six-cycle review, the owner simplified the local-verification topology.
+
+The earlier design used a per-artifact/conditional `2B-V` local verification bridge. The owner instead directed that ChatGPT should first exhaust all useful work in 2A and 2B, after which **one consolidated DeepSeek technical-closure pass** should close whatever local/runtime/verification work remains before scored 2C execution begins.
+
+This refinement is accepted because it preserves all six-cycle safety properties while reducing handoff fragmentation.
+
+Revised topology:
+
+```
+2A ChatGPT
+  -> Chapter-1 final O candidate
+  -> 2B ChatGPT
+  -> 2B-CLOSURE DeepSeek technical closure
+  -> 2C real/scored execution
+  -> ChatGPT post-run audit/statistics/falsification
+```
+
+The closure pass may perform local verification, environment-specific checks, and bounded technical remediation under explicit authority. It may not change the frozen scientific protocol or run the scored Chapter-2 experiment.
+
+```
+SELECTED_ARCHITECTURE=MODEL_4R_C
+PER_ARTIFACT_2B_V=SUPERSEDED
+AGGREGATED_PRE_2C_DEEPSEEK_CLOSURE=REQUIRED
+SCORED_2C_BEFORE_CLOSURE=PROHIBITED
+```
