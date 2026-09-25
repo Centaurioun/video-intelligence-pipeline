@@ -859,8 +859,14 @@ def test_t6_fault_rows_require_the_pinned_record_id_and_refuse_duplicates():
     assert len(faults.validate_fault_rows(list(reversed(descending)))) == 2
 
 
-def test_t6_recovery_assessment_wire_form_requires_the_pinned_row_identity():
-    """Pinned producer gap: ``recovery.recovery_assessment_document`` omits record_id."""
+def test_t6_recovery_assessment_wire_form_carries_the_pinned_row_identity():
+    """The standalone wire form carries its DERIVED ``record_id`` and validates as-is.
+
+    This node previously pinned the opposite: the producer used to omit
+    ``record_id``, so the standalone wire form could not be dispatched to
+    ``schemas/gate2/fault_recovery.json``.  That gap is now closed, so the pin is
+    inverted into a mandatory assertion.
+    """
     spec = _fault_spec(faults.FaultClass.PARTIAL_VECTOR_APPEND.value, PARTIAL_POINT)
     outcome = _confirm(spec, event_id="event-recovery-id", evidence="proven at the declared point")
     before = _observed_state(committed_rows=1, committed_bytes=ROW_WIDTH)
@@ -869,10 +875,10 @@ def test_t6_recovery_assessment_wire_form_requires_the_pinned_row_identity():
         spec, outcome.event, before, after, injection=outcome.record
     )
     raw = recovery.recovery_assessment_document(assessment)
-    assert "record_id" not in raw
-    assert faults.validate_fault_document(raw) != ()
+    assert "record_id" in raw, "the wire form must carry its canonical row identity"
     pinned = faults.fault_record_id(raw)
-    assert faults.validate_fault_document({**raw, "record_id": pinned}) == ()
+    assert raw["record_id"] == pinned
+    assert faults.validate_fault_document(raw) == ()
 
 
 def _observed_state(*, committed_rows: int, committed_bytes: int):

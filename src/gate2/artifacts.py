@@ -224,7 +224,7 @@ ATTEMPT_ROW_FIELDS: Tuple[str, ...] = (
     "validity", "preregistration_id", "exclusion_reason",
 )
 RUN_SENTINEL_ROW_FIELDS: Tuple[str, ...] = (
-    "record_id", "record_kind", "status", "attempt_id", "reason",
+    "record_id", "record_kind", "run_id", "status", "attempt_id", "reason",
 )
 OBSERVATION_ROW_FIELDS: Tuple[str, ...] = (
     "record_id", "record_kind", "metric_id", "unit", "value", "derivation", "source_digest",
@@ -567,12 +567,21 @@ def attempt_document(record: AttemptRecord) -> Mapping[str, Any]:
     }
 
 
-def run_sentinel_document(reason: str) -> Mapping[str, Any]:
-    """The one legal run-level sentinel row: NOT_STARTED, null attempt id, no run_id."""
+def run_sentinel_document(reason: str, run_id: str) -> Mapping[str, Any]:
+    """The one legal run-level sentinel row.
+
+    ``record_id`` is the pinned literal ``run_sentinel`` and ``attempt_id`` is
+    null -- the sentinel is NOT an ``AttemptRecord`` and no preregistered attempt
+    may be fabricated.  It DOES carry ``run_id``: the sentinel names a run that
+    never began an attempt, so it must say which run that was, and
+    ``schemas/gate2/measurement.json``'s run-sentinel variant requires it.
+    """
     _nonblank(reason, "run sentinel reason", code="SENTINEL_REASON_REQUIRED")
+    _nonblank(run_id, "run sentinel run_id", code="SENTINEL_RUN_ID_REQUIRED")
     return {
         "record_id": RUN_SENTINEL_RECORD_ID,
         "record_kind": "RUN",
+        "run_id": run_id,
         "status": RUN_SENTINEL_STATUS,
         "attempt_id": None,
         "reason": reason,
@@ -670,7 +679,12 @@ def build_payloads(source: BundleSource) -> Tuple[BundlePayload, ...]:
                 "attempts.jsonl may never be empty",
             )
         reason = sealed.payload.get("blocked_pre_attempt_state", {}).get("reason")
-        attempts = (run_sentinel_document(reason if isinstance(reason, str) else ""),)
+        attempts = (
+            run_sentinel_document(
+                reason if isinstance(reason, str) else "",
+                source.run_id,
+            ),
+        )
 
     recovery_rows = tuple(fault_event_document(item) for item in source.faults) + tuple(
         recovery_document(item) for item in source.recovery)

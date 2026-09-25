@@ -640,6 +640,7 @@ def test_blocked_pre_attempt_bundle_has_exactly_one_run_sentinel(tmp_path):
     assert rows[0] == {
         "record_id": RUN_SENTINEL_RECORD_ID,
         "record_kind": "RUN",
+        "run_id": source.run_id,
         "status": RUN_SENTINEL_STATUS,
         "attempt_id": None,
         "reason": source.preregistration.payload["blocked_pre_attempt_state"]["reason"],
@@ -687,9 +688,12 @@ def test_blocked_pre_attempt_bundle_has_exactly_one_run_sentinel(tmp_path):
         rewrite_payload(blank, "attempts.jsonl", [row])
         refusal(lambda path=blank: validate_bundle_directory(path), "SENTINEL_REASON_REQUIRED")
 
-    # variant confusion: the RUN row carrying attempt-only fields
+    # variant confusion: the RUN row carrying attempt-only fields.
+    # NOTE: ``run_id`` is NOT usable here any more -- it is a legitimate sentinel
+    # field (the sentinel names the run that never began an attempt), so it is
+    # asserted present by test_blocked_sentinel_row_validates_against_the_measurement_schema.
     for index, extra in enumerate(({"terminal_state": "COMPLETED"}, {"validity": "VALID"},
-                                   {"run_id": "run-1"})):
+                                   {"process_id": "process-1"})):
         confused = tmp_path / f"sentinel-variant-{index}"
         write_bundle(source, confused)
         rewrite_payload(confused, "attempts.jsonl", [{**rows[0], **extra}])
@@ -1007,15 +1011,14 @@ def test_produced_bundle_rows_validate_against_the_bound_row_schemas(tmp_path):
         assert raw(root, name) == canonical_jsonl_bytes(rows)
 
 
-def test_blocked_sentinel_row_producer_gap_against_the_measurement_schema(tmp_path):
-    """Pinned frozen-producer gap: the RUN sentinel row omits ``run_id``.
+def test_blocked_sentinel_row_validates_against_the_measurement_schema(tmp_path):
+    """The produced RUN sentinel row IS dispatchable to the committed document.
 
-    ``schemas/gate2/measurement.json`` requires the ``RUN`` variant to carry both
-    the pinned ``record_id`` literal ``"run_sentinel"`` AND a non-null
-    ``run_id``.  ``gate2.artifacts.run_sentinel_document`` (outside this lane's
-    write authority) emits only the ``record_id`` side, so a blocked pre-attempt
-    ``attempts.jsonl`` cannot yet be dispatched to the committed document.  This
-    test records the exact divergence instead of hiding it.
+    This node previously pinned the opposite: ``run_sentinel_document`` omitted
+    the schema-required ``run_id``, so a blocked pre-attempt ``attempts.jsonl``
+    could not be validated against ``schemas/gate2/measurement.json``.  That gap
+    is now closed, so the pin is inverted into a mandatory assertion: the row
+    produced by the real serializer parses as-is, with no added field.
     """
     root, source, _ = publish(tmp_path, name="blocked", started=False, permitted=True)
     rows = jsonl_rows(root, "attempts.jsonl")
@@ -1025,13 +1028,19 @@ def test_blocked_sentinel_row_producer_gap_against_the_measurement_schema(tmp_pa
     assert sentinel["record_id"] == RUN_SENTINEL_RECORD_ID
     assert sentinel["status"] == RUN_SENTINEL_STATUS
     assert sentinel["attempt_id"] is None
-    assert set(sentinel) == {"record_id", "record_kind", "status", "attempt_id", "reason"}
+    assert sentinel["run_id"] == source.run_id
+    assert set(sentinel) == set(artifacts_module.RUN_SENTINEL_ROW_FIELDS)
+    assert set(sentinel) == {
+        "record_id", "record_kind", "run_id", "status", "attempt_id", "reason",
+    }
 
-    # the produced row lacks the schema-required run_id property...
-    assert "run_id" not in sentinel
+    # the produced row validates DIRECTLY, with nothing added
+    parsed = measurement_module.parse_measurement_record(sentinel)
+    assert parsed is not None
+    assert measurement_module.measurement_record_id(sentinel) == RUN_SENTINEL_RECORD_ID
+    measurement_module.validate_measurement_rows((sentinel,))
+
+    # the pin is not vacuous: dropping run_id must be refused
+    without = {key: value for key, value in sentinel.items() if key != "run_id"}
     with pytest.raises(measurement_module.MeasurementError, match=r"missing=\['run_id'\]"):
-        measurement_module.parse_measurement_record(sentinel)
-    # ...whereas the single required addition makes the same row validate.
-    completed = {**sentinel, "run_id": source.run_id}
-    assert measurement_module.parse_measurement_record(completed) is not None
-    assert measurement_module.measurement_record_id(completed) == RUN_SENTINEL_RECORD_ID
+        measurement_module.parse_measurement_record(without)

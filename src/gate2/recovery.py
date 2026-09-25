@@ -40,6 +40,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Optional
 
+from gate0.identity import opaque_id
 from gate2 import faults
 from gate2.contracts import Availability, FaultEvent, FaultSpec, RecoveryAssessment
 from gate2.contracts import RootCObservation as ContractRootCObservation
@@ -248,10 +249,19 @@ def evaluate_recovery(
 
 
 def recovery_assessment_document(assessment: RecoveryAssessment) -> dict:
-    """The strict-closed wire form of one widened recovery assessment."""
+    """The strict-closed wire form of one widened recovery assessment.
+
+    ``record_id`` is derived from the row's own identity so that this standalone
+    wire form is schema-valid on its own; the bundle path
+    (``artifacts.recovery_document``) derives exactly the same value.
+    """
     if not isinstance(assessment, RecoveryAssessment):
         raise TypeError("assessment must be RecoveryAssessment")
     return {
+        "record_id": opaque_id(
+            "recovery",
+            [assessment.run_id, assessment.attempt_id, assessment.assessment_id],
+        ),
         "record_kind": "RECOVERY_ASSESSMENT",
         "assessment_id": assessment.assessment_id,
         "run_id": assessment.run_id,
