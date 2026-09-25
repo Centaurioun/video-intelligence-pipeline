@@ -360,3 +360,87 @@ def test_legitimate_existing_generation_still_opens_and_indexes(tmp_path):
     assert sorted(entry.name for entry in (index_root / "generations").iterdir()) == [
         spec.generation_id
     ]
+
+
+# ---------------------------------------------------------------------------
+# FL2-D1/FL2-D2: ONE shared pure validator for BOTH filesystem join sites
+#
+# Before this node the two join sites had independent implementations:
+# ``indexer.index_inputs`` validated nothing at its pre-lock join (and created
+# artifacts through ``WriterLock``), while ``storage`` re-derived its own
+# platform-flavoured ``PurePath``/``resolve()`` check that admitted ``a\b``,
+# ``\\server\share``, ``C:\escape``, ``C:x``, ``a\`` and ``\``.
+# ``validate_joined_generation_root`` is now the single decision point.
+# ---------------------------------------------------------------------------
+
+
+def test_fl2d2_shared_validator_is_filesystem_free_and_pure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """The shared validator must decide purely: NO filesystem call, NO mutation.
+
+    Purity is what lets the indexer refuse BEFORE a lock path is derived, so the
+    node proves it directly: ``Path.resolve`` -- the only filesystem-observing call
+    the previous storage guard used -- reaches the OS through ``os.path.realpath``,
+    which is poisoned here, and the tree is snapshotted across the call.
+    """
+    import os
+
+    import persistent_local_index.model_space as model_space
+
+    generations_dir = tmp_path / "generations"
+    before = sorted(str(path.relative_to(tmp_path)) for path in tmp_path.rglob("*"))
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("the shared validator resolved a path (filesystem access)")
+
+    # ``Path.resolve`` delegates to ``os.path.realpath``; patching the CLASS
+    # ``Path`` instead also breaks pytest's own traceback formatting.
+    monkeypatch.setattr(os.path, "realpath", forbidden)
+    monkeypatch.setattr(os, "lstat", forbidden)
+
+    joined = model_space.validate_joined_generation_root(generations_dir, "a" * 64)
+    assert joined == generations_dir / ("a" * 64)
+    assert joined.parent == generations_dir
+
+    after = sorted(str(path.relative_to(tmp_path)) for path in tmp_path.rglob("*"))
+    assert after == before, "the shared validator mutated the filesystem"
+
+
+def test_fl2d2_shared_validator_rejects_the_portable_separator_set(tmp_path: Path):
+    """The shared validator refuses the same portable set as ``validate_generation_id``."""
+    from persistent_local_index.model_space import validate_joined_generation_root
+
+    generations_dir = tmp_path / "index" / "generations"
+    for form in (
+        "a\\b", "\\\\server\\share", "\\\\?\\C:\\escape", "C:\\escape", "C:x",
+        "a\\", "\\", "a/", "/", "../escape", "..", ".", "", "a\x00b",
+    ):
+        with pytest.raises(ValueError):
+            validate_joined_generation_root(generations_dir, form)
+        assert not (tmp_path / "index").exists(), f"{form!r} created artifacts"
+
+
+def test_fl2d2_shared_validator_accepts_every_legitimate_single_component(tmp_path: Path):
+    """POSITIVE CONTROL: a real single component is returned as the joined path."""
+    from persistent_local_index.model_space import validate_joined_generation_root
+
+    generations_dir = tmp_path / "index" / "generations"
+    for legitimate in ("a" * 64, "duck-typed-1", "a.b", "...", "~", "C", "%2e%2e%2f", "a b"):
+        assert validate_joined_generation_root(generations_dir, legitimate) == (
+            generations_dir / legitimate
+        )
+
+
+def test_fl2d2_validator_is_shared_by_both_join_sites():
+    """BINDING PIN: both join sites must reference the SAME validator object.
+
+    A future edit that re-implements the check at one site would break this
+    identity assertion, which is exactly the drift this lane closes.
+    """
+    import persistent_local_index.indexer as indexer
+    import persistent_local_index.storage as storage
+    from persistent_local_index.model_space import validate_joined_generation_root
+
+    assert indexer.validate_joined_generation_root is validate_joined_generation_root
+    assert storage.validate_joined_generation_root is validate_joined_generation_root

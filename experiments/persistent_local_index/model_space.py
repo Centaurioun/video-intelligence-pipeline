@@ -132,6 +132,46 @@ def validate_generation_id(generation_id: object) -> str:
     return generation_id
 
 
+def validate_joined_generation_root(
+    generations_dir: Path, generation_id: object
+) -> Path:
+    """Return ``generations_dir / generation_id`` iff that join is EXACTLY one child.
+
+    THE single shared confinement validator.  ``indexer.index_inputs`` (before it
+    derives a writer-lock path or acquires any lock) and
+    ``storage.open_or_create_generation`` (defense in depth, before any ``mkdir``)
+    both call this function, so the two join sites cannot drift apart.
+
+    Pure, dependency-free and filesystem-free: it performs no ``mkdir``, no
+    ``stat`` and no ``resolve``, so it can refuse an escaping id before any
+    artifact exists, and it cannot be fooled by what is already on disk.  It
+    composes the string-level :func:`validate_generation_id` contract -- which is
+    what rejects ``.``/``..``, NUL, ``/``, ``\\``, ``C:x``, ``C:\\escape``,
+    ``C:/escape``, ``\\\\server\\share``, ``a/`` and a lone ``/`` or ``\\`` -- with
+    a PATH-level check that the join added exactly one component and changed the
+    parent not at all.  The path-level check is what makes the confinement
+    independent of the string rules: it is evaluated with both POSIX and Windows
+    path flavours AND with the host's concrete :class:`Path`, so a component that
+    is one literal filename on POSIX but a separator, a drive or an absolute root
+    on Windows cannot pass.
+
+    Raises ``ValueError`` with the ``GENERATION_ID_*`` token from
+    :func:`validate_generation_id` or with
+    ``GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:<joined>``.
+    """
+    validate_generation_id(generation_id)
+    base_dir = Path(generations_dir)
+    joined = base_dir / generation_id
+    if joined.parent != base_dir:
+        raise ValueError(f"GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:{joined}")
+    for flavour in (PurePosixPath, PureWindowsPath):
+        if flavour(str(base_dir), str(generation_id)).parent != flavour(str(base_dir)):
+            raise ValueError(f"GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:{joined}")
+    if len(joined.parts) != len(base_dir.parts) + 1:
+        raise ValueError(f"GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:{joined}")
+    return joined
+
+
 # --------------------------------------------------------------------------
 # digests
 # --------------------------------------------------------------------------

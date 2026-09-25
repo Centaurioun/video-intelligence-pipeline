@@ -7,16 +7,22 @@ row aliasing.
 """
 from __future__ import annotations
 
+import os
 import shutil
 import sqlite3
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from persistent_local_index.indexer import discover_inputs, index_inputs, index_one_source
 from persistent_local_index.media import sha256_file
-from persistent_local_index.model_space import load_manifest, read_manifest_committed_rows
+from persistent_local_index.model_space import (
+    load_manifest,
+    read_manifest_committed_rows,
+    validate_joined_generation_root,
+)
 from persistent_local_index.storage import (
     WriterLock,
     connect_db,
@@ -752,3 +758,288 @@ def test_first_time_index_inputs_creates_full_generation_state(
     committed_rows, _ = read_committed_counts(conn)
     conn.close()
     assert committed_rows > 0, "positive control indexed no rows"
+
+
+# ==========================================================================
+# FL2-D1 -- confinement at the ``index_inputs`` PRE-LOCK join
+# ==========================================================================
+#
+# ``index_inputs`` derives ``generation_paths(...).lock`` BEFORE it calls
+# ``open_or_create_generation``.  ``WriterLock.__enter__`` then does
+# ``lock_path.parent.mkdir(parents=True, exist_ok=True)`` and
+# ``os.open(..., O_CREAT)``, so an ESCAPING ``generation_id`` on a duck-typed spec
+# (one that never runs ``GenerationSpec.__post_init__``) created REAL directories
+# and a ``writer.lock`` file OUTSIDE ``index_root`` -- while the storage join-site
+# guard only raised afterwards and never cleaned up.  An absolute id replaced the
+# whole join, so ``index_root`` was not even an ancestor.
+#
+# No pre-existing test combined ``index_inputs`` with an escaping duck-typed id:
+# the L2-R6 coverage exercised ``GenerationSpec`` construction and
+# ``open_or_create_generation``, never the indexer's own pre-lock join.  That was
+# the coverage gap, and these are the regression nodes that close it.
+
+
+def _fl2d1_duck_spec(generation_id: str):
+    """A spec that never ran ``GenerationSpec.__post_init__`` (the D1 threat)."""
+    base = make_spec()
+    return SimpleNamespace(
+        schema_version=base.schema_version,
+        generation_id=generation_id,
+        space=base.space,
+        space_id=base.space_id,
+        sampling_policy_id=base.sampling_policy_id,
+        sampling_policy_version=base.sampling_policy_version,
+        sampling_interval_seconds=base.sampling_interval_seconds,
+        selected_stream_policy=base.selected_stream_policy,
+    )
+
+
+def _fl2d1_forms(sandbox: Path) -> dict[str, str]:
+    return {
+        "traversal_parent": "../escape",
+        "absolute_posix": str(sandbox / "PWNED"),
+        "slash_simple": "a/b",
+        "backslash_simple": "a\\b",
+        "windows_drive_abs": "C:\\escape",
+        "windows_drive_relative": "C:x",
+        "traversal_bare_dotdot": "..",
+        "bare_dot": ".",
+        "empty": "",
+        "nul": "a\x00b",
+        "only_backslash": "\\",
+        "unc_share": "\\\\server\\share",
+    }
+
+
+def _fl2d1_snapshot(root: Path) -> set[str]:
+    root = Path(root)
+    if not root.exists():
+        return set()
+    return {str(path.relative_to(root)) for path in root.rglob("*")}
+
+
+@pytest.mark.parametrize("label", sorted(_fl2d1_forms(Path("/nonexistent")).keys()))
+def test_fl2d1_index_inputs_prelock_join_creates_no_artifact(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, label: str
+):
+    """RED before the fix: an escaping duck-typed id created real artifacts.
+
+    The snapshot covers the whole sandbox tree, the PARENT of the intended index
+    root and the CWD, so an absolute id that replaces the whole join cannot hide
+    outside the snapshot boundary.  The refused call must leave ``created == []``.
+    """
+    sandbox = tmp_path / "sandbox"
+    media = sandbox / "media"
+    media.mkdir(parents=True)
+    index_root = sandbox / "index"
+    index_root.mkdir(parents=True)
+    form = _fl2d1_forms(sandbox)[label]
+
+    before_sandbox = _fl2d1_snapshot(sandbox)
+    before_parent = _fl2d1_snapshot(tmp_path)
+    before_cwd = _fl2d1_snapshot(Path.cwd())
+
+    with pytest.raises(ValueError):
+        index_inputs(media, index_root, _fl2d1_duck_spec(form), make_image_embedder())
+
+    created = sorted(_fl2d1_snapshot(sandbox) - before_sandbox)
+    assert created == [], f"escaping id {label!r} created {created}"
+    assert _fl2d1_snapshot(tmp_path) == before_parent, "artifact outside the sandbox"
+    assert _fl2d1_snapshot(Path.cwd()) == before_cwd, "artifact in the CWD"
+
+
+@pytest.mark.parametrize("label", sorted(_fl2d1_forms(Path("/nonexistent")).keys()))
+def test_fl2d1_indexer_prelock_join_agrees_with_the_shared_validator(
+    tmp_path: Path, label: str
+):
+    """NON-DRIFT PIN: the indexer pre-lock verdict == the shared validator verdict.
+
+    This is the assertion that keeps the indexer join and the storage join from
+    drifting apart: both are decided by one pure validator, so for every form they
+    must return the SAME verdict and the SAME token.
+    """
+    sandbox = tmp_path / "sandbox"
+    media = sandbox / "media"
+    media.mkdir(parents=True)
+    index_root = sandbox / "index"
+    index_root.mkdir(parents=True)
+    form = _fl2d1_forms(sandbox)[label]
+
+    try:
+        validate_joined_generation_root(index_root / "generations", form)
+        validator_verdict = "ACCEPTED"
+    except ValueError as exc:
+        validator_verdict = f"REFUSED:{exc}"
+
+    try:
+        index_inputs(media, index_root, _fl2d1_duck_spec(form), make_image_embedder())
+        indexer_verdict = "ACCEPTED"
+    except ValueError as exc:
+        indexer_verdict = f"REFUSED:{exc}"
+
+    assert indexer_verdict == validator_verdict, (
+        f"layer divergence for {label!r}: validator={validator_verdict!r} "
+        f"indexer={indexer_verdict!r}"
+    )
+    assert indexer_verdict.startswith("REFUSED")
+
+
+def test_fl2d1_every_refusal_is_a_typed_deterministic_value_error(tmp_path: Path):
+    """A refusal must be a typed ValueError, never an incidental OSError/NUL error.
+
+    Before the fix a NUL id failed closed with ``ValueError: lstat: embedded null
+    character in path`` and the backslash/drive forms were not refused at all; the
+    typed token is what makes the verdict deterministic and reviewable.
+    """
+    sandbox = tmp_path / "sandbox"
+    media = sandbox / "media"
+    media.mkdir(parents=True)
+    index_root = sandbox / "index"
+    for label, form in sorted(_fl2d1_forms(sandbox).items()):
+        if form == str(sandbox / "PWNED"):
+            form = str(tmp_path / "PWNED")
+        try:
+            index_inputs(media, index_root, _fl2d1_duck_spec(form), make_image_embedder())
+            raise AssertionError(f"{label!r} was accepted")
+        except ValueError as exc:
+            assert "GENERATION_ID_" in str(exc) or str(exc).startswith(
+                "GENERATION_ROOT_ESCAPES"
+            ), f"{label!r} raised an untyped refusal: {exc}"
+
+
+def test_fl2d1_lone_nul_form_creates_nothing_even_at_the_prelock_join(tmp_path: Path):
+    """The NUL form is refused by the string rule before any path is derived."""
+    sandbox = tmp_path / "sandbox"
+    media = sandbox / "media"
+    media.mkdir(parents=True)
+    index_root = sandbox / "index"
+    before = _fl2d1_snapshot(sandbox)
+    with pytest.raises(ValueError, match="GENERATION_ID_CONTAINS_NUL"):
+        index_inputs(media, index_root, _fl2d1_duck_spec("a\x00b"), make_image_embedder())
+    assert _fl2d1_snapshot(sandbox) - before == set()
+
+
+def test_fl2d1_validator_derived_path_is_the_path_the_indexer_locks(
+    tmp_path: Path, index_root: Path
+):
+    """The indexer must lock the validator's path, not a re-derived join.
+
+    If the indexer re-derived its own path, a future change to the shared
+    validator would silently stop protecting this call site.  Proving the lock
+    path equals ``validate_joined_generation_root(...).lock`` binds them.
+    """
+    media = tmp_path / "media"
+    synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    spec = make_spec()
+
+    expected_lock = validate_joined_generation_root(
+        index_root / "generations", spec.generation_id
+    ) / "writer.lock"
+    index_inputs(media, index_root, spec, make_image_embedder())
+
+    assert expected_lock.is_file(), "the lock path is not the validator's path"
+    assert expected_lock == index_root / "generations" / spec.generation_id / "writer.lock"
+
+
+def test_fl2d1_derived_64_hex_id_still_works_end_to_end(index_root: Path, tmp_path: Path):
+    """POSITIVE CONTROL: a normal derived 64-hex id opens, indexes and queries.
+
+    "Queries" here means the authoritative SQLite state readable through the same
+    storage authority the query path uses -- committed rows exist, the vector file
+    covers them, and the manifest mirrors the count.  Nothing on the refusal path
+    may have perturbed this.
+    """
+    media = tmp_path / "media"
+    synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    spec = make_spec()
+    assert len(spec.generation_id) == 64
+
+    summary = index_inputs(media, index_root, spec, make_image_embedder())
+    assert summary.indexed == 1
+    assert summary.failed == 0
+    assert summary.generation_id == spec.generation_id
+
+    generation_root = index_root / "generations" / spec.generation_id
+    generation = open_or_create_generation(index_root, spec)
+    assert generation.root == generation_root
+
+    conn = connect_db(generation)
+    try:
+        committed_rows, committed_bytes = read_committed_counts(conn)
+        stored_id = conn.execute(
+            "SELECT generation_id FROM generation_state"
+        ).fetchone()[0]
+    finally:
+        conn.close()
+
+    assert stored_id == spec.generation_id
+    # ``indexed`` counts SOURCES; ``row_end`` is the committed row count this
+    # invocation appended (3 measured samples for a 10s synthetic video).
+    assert summary.results[0].row_end == committed_rows
+    assert committed_rows > 1, "positive control indexed no rows"
+    assert committed_bytes == committed_rows * ROW_WIDTH
+    assert generation.vectors.stat().st_size >= committed_bytes
+    assert load_manifest(generation.manifest)["committed_rows"] == committed_rows
+
+
+def test_fl2d1_legitimate_existing_generation_still_resumes(index_root: Path, tmp_path: Path):
+    """POSITIVE CONTROL: a legitimate existing generation still resumes.
+
+    A resume after a refused escaping call must find the SAME generation intact:
+    the refusal cannot have consumed the lock path or perturbed the tree.
+    """
+    media = tmp_path / "media"
+    synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    spec = make_spec()
+
+    first = index_inputs(media, index_root, spec, make_image_embedder())
+    assert first.indexed == 1
+
+    generation_root = index_root / "generations" / spec.generation_id
+    before = _fl2d1_snapshot(generation_root)
+
+    # A refused escaping writer must not touch the legitimate generation.
+    with pytest.raises(ValueError):
+        index_inputs(
+            media, index_root, _fl2d1_duck_spec("../escape"), make_image_embedder()
+        )
+    assert _fl2d1_snapshot(generation_root) == before, "refusal perturbed a live generation"
+
+    # POSITIVE CONTROL: the legitimate generation still resumes.
+    second = index_inputs(media, index_root, spec, make_image_embedder())
+    assert second.skipped == 1
+    assert second.failed == 0
+    assert second.generation_id == spec.generation_id
+
+    conn = connect_db(open_or_create_generation(index_root, spec))
+    try:
+        committed_rows, _ = read_committed_counts(conn)
+    finally:
+        conn.close()
+    assert committed_rows == first.results[0].row_end
+
+
+def test_fl2d1_refusal_does_not_consume_the_writer_lock(index_root: Path, tmp_path: Path):
+    """A refused escaping call must not leave a held or stray lock behind.
+
+    The earlier writer lock must be released and the legitimate generation must be
+    immediately re-openable, which a leaked descriptor or an escape-created lock
+    directory would prevent.
+    """
+    media = tmp_path / "media"
+    synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    spec = make_spec()
+    index_inputs(media, index_root, spec, make_image_embedder())
+
+    lock_path = index_root / "generations" / spec.generation_id / "writer.lock"
+    with pytest.raises(ValueError):
+        index_inputs(
+            media, index_root, _fl2d1_duck_spec(str(tmp_path / "PWNED")),
+            make_image_embedder(),
+        )
+    assert not (tmp_path / "PWNED").exists()
+    assert not os.path.exists(str(tmp_path / "PWNED" / "writer.lock"))
+
+    # The legitimate generation's lock is immediately acquirable again.
+    with WriterLock(lock_path):
+        pass

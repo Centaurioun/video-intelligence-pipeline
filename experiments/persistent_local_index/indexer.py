@@ -55,6 +55,7 @@ from persistent_local_index.model_space import (
     GenerationSpec,
     load_manifest,
     read_manifest_committed_rows,
+    validate_joined_generation_root,
 )
 from persistent_local_index.storage import (
     GenerationPaths,
@@ -453,14 +454,28 @@ def index_inputs(
     if source_revision_id is not None and input_path.is_dir():
         raise ValueError("SOURCE_REVISION_REQUIRES_FILE_INPUT")
 
+    # L2-R6: confine ``generation_id`` at THIS pre-lock join, before deriving the
+    # lock path and before any ``WriterLock`` acquisition.  ``WriterLock`` does
+    # ``lock_path.parent.mkdir(parents=True, exist_ok=True)`` plus
+    # ``os.open(..., O_CREAT)``, so an escaping id on a duck-typed spec (which
+    # never runs ``GenerationSpec.__post_init__``) would otherwise create REAL
+    # directories and a ``writer.lock`` file outside ``index_root`` -- reachable
+    # entirely through the public API.  Validating through the shared pure
+    # validator here means no path is ever derived from an unconfined id, so a
+    # refusal leaves nothing behind.  ``open_or_create_generation`` re-asserts the
+    # SAME validator at its own join site as defense in depth.
+    index_root = Path(index_root)
+    generation_root = validate_joined_generation_root(
+        index_root / "generations", spec.generation_id
+    )
+
     # Acquire the writer lock BEFORE opening the generation.  The lock path is a
     # pure function of generation identity and WriterLock creates its own parent
     # directory, so no generation state is needed first.  Holding the lock across
     # open_or_create_generation is what makes a refused writer non-mutating:
     # otherwise the manifest write, index.sqlite creation, schema DDL and
     # generation_state insert all happen before the lock is ever attempted.
-    index_root = Path(index_root)
-    lock_path = generation_paths(index_root / "generations" / spec.generation_id).lock
+    lock_path = generation_paths(generation_root).lock
     with WriterLock(lock_path):
         generation = open_or_create_generation(index_root, spec)
         if generation.lock != lock_path:

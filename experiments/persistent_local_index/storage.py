@@ -35,6 +35,7 @@ from persistent_local_index.model_space import (
     generation_spec_from_manifest,
     load_manifest,
     read_manifest_committed_rows,
+    validate_joined_generation_root,
     validate_manifest_compatibility,
     write_manifest,
 )
@@ -205,13 +206,18 @@ def open_or_create_generation(index_root: Path, spec: GenerationSpec) -> Generat
     """
     index_root = Path(index_root)
     generations_dir = index_root / "generations"
-    generation_root = generations_dir / spec.generation_id
-    # L2-R6 defense in depth.  ``GenerationSpec.__post_init__`` already confines
-    # ``generation_id``, but this join is the only place a spec reaches the
-    # filesystem, so the confinement is re-asserted here -- independently and
-    # before any mkdir -- against a duck-typed spec that never ran that
-    # validation.
-    _assert_confined_generation_root(generations_dir, generation_root)
+    # L2-R6 defense in depth.  ``GenerationSpec.__post_init__`` confines
+    # ``generation_id`` on a real spec, but a duck-typed spec never runs it, and
+    # the indexer's own pre-lock join (see ``indexer.index_inputs``) is a SECOND
+    # join site that reaches the filesystem -- it derives
+    # ``generation_root/writer.lock`` and ``WriterLock`` creates that parent
+    # directory itself.  BOTH joins are therefore guarded by the SAME shared pure
+    # validator (``model_space.validate_joined_generation_root``), so the two
+    # layers cannot drift apart: this re-assertion is independent, portable and
+    # runs before any mkdir here.
+    generation_root = validate_joined_generation_root(
+        generations_dir, spec.generation_id
+    )
     paths = generation_paths(generation_root)
 
     if paths.manifest.is_file():
@@ -266,14 +272,18 @@ def _assert_confined_generation_root(
 ) -> None:
     """Refuse a generation root that is not exactly one child of ``generations``.
 
-    Purely lexical/resolved-path based and cheap: the lexical check catches every
-    multi-component or dot/dot-dot ``generation_id`` (`sub/child`, `..`, `a/../b`,
-    absolute paths) and the resolved check catches anything the lexical form hides
-    behind ``..`` or a symlinked parent.  Raises before any filesystem mutation.
+    Compatibility shim retained for the diagnostic probes that call the historical
+    name directly; production code does NOT use it -- ``open_or_create_generation``
+    calls the shared :func:`model_space.validate_joined_generation_root` with the
+    RAW ``spec.generation_id``, which is the only form that can be checked
+    completely.  This shim only sees an already-joined path, so it refuses
+    conservatively: anything it cannot PROVE is exactly one child is rejected.
+    Performs no filesystem mutation.
     """
-    if generation_root.parent != generations_dir or generation_root.name in ("", ".", ".."):
-        raise ValueError(f"GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:{generation_root}")
-    if generation_root.resolve().parent != generations_dir.resolve():
+    expected = validate_joined_generation_root(
+        generations_dir, generation_root.name
+    )
+    if Path(generation_root) != expected:
         raise ValueError(f"GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:{generation_root}")
 
 

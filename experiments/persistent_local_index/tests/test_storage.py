@@ -1409,11 +1409,106 @@ def test_l2r6_escaping_join_is_refused_at_the_join_site(tmp_path: Path, escape_i
     index_root = tmp_path / "index"
     before = _tree_snapshot(tmp_path)
 
-    with pytest.raises(ValueError, match="GENERATION_ROOT_ESCAPES_GENERATIONS_DIR"):
+    # The refusal token is the shared validator's (``GENERATION_ID_*``) for a form
+    # that validator already rejects -- the join site now DELEGATES to it instead
+    # of re-deriving its own verdict (FL2-D2), so "one verdict per form" is the
+    # point.  ``GENERATION_ROOT_ESCAPES_GENERATIONS_DIR`` remains for the
+    # path-level escape the string rules alone would miss.
+    with pytest.raises(
+        ValueError, match="GENERATION_ID_|GENERATION_ROOT_ESCAPES_GENERATIONS_DIR"
+    ):
         open_or_create_generation(index_root, _l2r6_duck_typed_spec(escape_id))
 
     assert _tree_snapshot(tmp_path) == before, "an escaping join created artifacts"
     assert not index_root.exists(), "the join-site guard must run before any mkdir"
+
+
+# FL2-D2 (portability): the join site used to check ONLY ``.``/``..`` plus parent
+# equality with a platform-flavoured ``PurePath`` and ``resolve()``.  On POSIX the
+# forms below are literal filenames (so no escape is observable on this host), but
+# on Windows they are separators, drives or absolute roots -- so the
+# defense-in-depth layer would NOT have confined while
+# ``model_space.validate_generation_id`` DOES refuse them.  The guard now delegates
+# to that same shared validator, and these nodes pin the agreement.
+_FL2D2_PORTABLE_ESCAPE_IDS = [
+    "a\\b",              # backslash: separator on Windows, literal name on POSIX
+    "\\\\server\\share",  # UNC share
+    "\\\\?\\C:\\escape",  # extended-length absolute root
+    "C:\\escape",        # drive-absolute backslash
+    "C:x",               # drive-RELATIVE (not absolute, but still not a component)
+    "a\\",               # trailing separator
+    "\\",                # lone backslash
+    "a/",                # trailing forward slash (canonicalised by Path, refused here)
+    "/",                 # lone forward slash
+]
+
+
+@pytest.mark.parametrize("escape_id", _FL2D2_PORTABLE_ESCAPE_IDS)
+def test_fl2d2_join_site_rejects_the_portable_separator_set(tmp_path: Path, escape_id: str):
+    """Every portable escape form is refused by the join site with NO artifact.
+
+    None of these may create anything, and the refusal must be a typed
+    ``ValueError`` -- not an incidental OSError from a filesystem call that
+    happened to fail after a directory was already made.
+    """
+    index_root = tmp_path / "index"
+    before = _tree_snapshot(tmp_path)
+
+    with pytest.raises(ValueError, match="GENERATION_ID_|GENERATION_ROOT_ESCAPES"):
+        open_or_create_generation(index_root, _l2r6_duck_typed_spec(escape_id))
+
+    assert _tree_snapshot(tmp_path) == before, (
+        f"portable escape form {escape_id!r} created artifacts"
+    )
+    assert not index_root.exists(), "the guard must run before any mkdir"
+
+
+@pytest.mark.parametrize("escape_id", _FL2D2_PORTABLE_ESCAPE_IDS)
+def test_fl2d2_join_site_agrees_with_the_shared_validator(tmp_path: Path, escape_id: str):
+    """NON-DRIFT PIN: join-site verdict == shared-validator verdict, per form.
+
+    This is the assertion that stops the two layers diverging: whatever the
+    shared pure validator decides, the storage join site must decide the same.
+    """
+    from persistent_local_index.model_space import validate_joined_generation_root
+
+    generations_dir = tmp_path / "idx" / "generations"
+    try:
+        validate_joined_generation_root(generations_dir, escape_id)
+        validator_verdict = "ACCEPTED"
+    except ValueError as exc:
+        validator_verdict = f"REFUSED:{exc}"
+
+    try:
+        open_or_create_generation(tmp_path / "idx", _l2r6_duck_typed_spec(escape_id))
+        join_site_verdict = "ACCEPTED"
+    except ValueError as exc:
+        join_site_verdict = f"REFUSED:{exc}"
+
+    assert validator_verdict == join_site_verdict, (
+        f"layer divergence for {escape_id!r}: validator={validator_verdict!r} "
+        f"join_site={join_site_verdict!r}"
+    )
+    assert join_site_verdict.startswith("REFUSED")
+
+
+def test_fl2d2_join_site_still_accepts_a_literal_backslash_free_component(tmp_path: Path):
+    """POSITIVE CONTROL: the portable rule still admits real single components.
+
+    One index root per id, because a second generation in one root is refused by
+    design (L2-R4).
+    """
+    from persistent_local_index.model_space import validate_joined_generation_root
+
+    for legitimate in ("duck-typed-1", "a.b", "...", "~", "C", "%2e%2e%2f"):
+        index_root = tmp_path / f"idx-{legitimate.replace('.', '_')}"
+        generations_dir = index_root / "generations"
+        assert validate_joined_generation_root(generations_dir, legitimate) == (
+            generations_dir / legitimate
+        )
+        paths = open_or_create_generation(index_root, _l2r6_duck_typed_spec(legitimate))
+        assert paths.root == generations_dir / legitimate
+        assert paths.manifest.is_file()
 
 
 def test_l2r6_confined_single_component_duck_typed_id_is_still_accepted(tmp_path: Path):
