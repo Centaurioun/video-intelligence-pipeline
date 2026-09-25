@@ -13,7 +13,14 @@ from gate3 import authority
 from gate3.evidence import is_verifier_produced
 from gate3.lease import resource_consistency_errors
 def _is_number(value):return isinstance(value,(int,float)) and not isinstance(value,bool)
-def _exact_int(value):return isinstance(value,int) and not isinstance(value,bool)
+# FM-F2: an endpoint/stream/timescale coordinate is an EXACT plain-integer identity.  The previous
+# `isinstance(value,int) and not isinstance(value,bool)` still admitted an `int` SUBCLASS whose own
+# `__eq__`/`__ne__` lie, which let an in-process caller bypass the M-R2 membership rederivation
+# (FM.json FM-F2).  `type(value) is int` mirrors the hardening already applied in
+# `src/gate3/render_adapter.py`.  This helper is used ONLY by the M-R1/M-R2 receipt code below; the
+# six pre-existing FX-1 axes keep their own inline `isinstance` checks inside
+# `verifier_observation_errors` and are unaffected.
+def _exact_int(value):return type(value) is int
 NON_CLAIMS=["no real-media execution","no editorial PASS","no production renderer selection","no AI/model QC claim","no archive-scale readiness"]
 NOT_OBSERVED=["protected-media processing","provider/cloud inference","model download/change","real human editorial decisions","real-media frame accuracy","OTIO/Premiere round-trip precision"]
 def load_persisted_json(path,*,kind):
@@ -128,10 +135,21 @@ def _measure_named_bytes(att):
     if not isinstance(inputs,list) or not inputs or not isinstance(inputs[0],str) or not inputs[0]:
         return None,"NAMED_INPUTS_MISSING"
     from gate3.container import parse_iso_bmff_timing
+    # FM-F1: the contract is "fails closed by APPENDING errors -- never raising".  ANY parser fault
+    # means the named bytes are NOT independently measurable, so the receipt must REFUSE CLOSED
+    # instead of propagating a traceback out of `verify_verifier_report`/`build_receipt`.  A broad
+    # catch is intentional here: `parse_iso_bmff_timing` is a multi-stage box walker whose fault
+    # vocabulary is open-ended (`ValueError` for a bad shape, `OSError` for unreadable bytes,
+    # `struct.error` for a byte-consistent but internally truncated `stts` table,
+    # `IndexError` for a truncated `ctts` table, ...).  The exception TYPE NAME is kept in the
+    # reason so the fault stays diagnosable; the two legacy types keep their exact pre-existing
+    # reason string (dozens of locked negative controls assert it verbatim).
     try:measured=parse_iso_bmff_timing(inputs[0])
-    except (OSError,ValueError):return None,"NAMED_BYTES_UNMEASURABLE"
+    except Exception as exc:
+        suffix="" if isinstance(exc,(OSError,ValueError)) else f":{type(exc).__name__}"
+        return None,f"NAMED_BYTES_UNMEASURABLE{suffix}"
     return measured,None
-def named_byte_stream_binding_errors(att,*,source_content_digest,stream_index,measurement):
+def named_byte_stream_binding_errors(att,*,source_content_digest,stream_index,measurement,reason=None):
     """M-R1: bind the accepted stream identity to the attestation's own named bytes.
 
     `claimed_stream_index`, `measured_stream_index` and the caller's `stream_index` are ALL
@@ -141,12 +159,17 @@ def named_byte_stream_binding_errors(att,*,source_content_digest,stream_index,me
     an EXACT integer equal to the stream the named bytes actually carry.  An unmeasurable named
     input fails closed.
 
-    Each finding carries its own stable axis; `measurement` may be `None`, in which case the named
-    bytes are measured here (fail-closed reason preserved in the axis detail).
+    Each finding carries its own stable axis; `measurement` may be `None`.  `verify_verifier_report`
+    measures the named bytes EXACTLY ONCE and passes the resulting fail-closed `reason` through
+    (FM-F4): an already-supplied `reason` is reused and the bytes are NOT re-parsed.  When this
+    helper is called directly with `measurement=None` and no `reason` (the locked helper-level
+    negative controls do exactly that), it measures once here and preserves the reason in the axis
+    detail.
     """
     errors=[]
     if measurement is None:
-        measurement,reason=_measure_named_bytes(att)
+        if reason is None:
+            measurement,reason=_measure_named_bytes(att)
         if measurement is None:
             return [f"NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:{reason}"]
     measured_digest=measurement.get("source_bytes_sha256")
@@ -208,7 +231,11 @@ def endpoint_membership_errors(att,*,measurement):
         if absent:
             errors.extend(f"{ENDPOINT_TYPED_FIELD_AXES[f]}:{ref}" for f in absent);continue
         domain=o.get("time_domain")
-        if domain!="source_pts":
+        # FM-F3: only the EXACT plain `str` literal `source_pts` carries endpoint authority.  The
+        # previous value-only comparison (`domain != "source_pts"`) admitted a `str` SUBCLASS whose
+        # own `__ne__` lies, which let a non-admitted domain through.  `type(domain) is not str`
+        # mirrors the hardening already applied in `src/gate3/render_adapter.py`.
+        if type(domain) is not str or domain!="source_pts":
             errors.append(f"ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:{ref}:{domain}");continue
         start,end,tail=o.get("start_ticks"),o.get("end_ticks"),o.get("end_is_stream_tail")
         if not _exact_int(start) or not _exact_int(end) or not isinstance(tail,bool):
@@ -250,9 +277,15 @@ def verify_verifier_report(report,*,subject_ref,source_content_digest,stream_ind
     # make the endpoint rederivation inherit M-R1's fail-open.  Both bindings are APPENDED to the
     # accumulated error list (never an early return and never a reordering), so every pre-existing
     # axis still reports alongside the new ones.
-    named_measurement,_named_reason=_measure_named_bytes(att)
+    # FM-F4: the fail-closed reason is THREADED into the binding check so the named bytes are not
+    # read and parsed a second time on the refusal path (the reason used to be discarded, and
+    # `named_byte_stream_binding_errors` re-measured).  `endpoint_membership_errors` deliberately
+    # receives `measurement=None` on that path and reports its own
+    # `ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED` axis WITHOUT re-parsing.
+    named_measurement,named_reason=_measure_named_bytes(att)
     errors.extend(named_byte_stream_binding_errors(att,source_content_digest=source_content_digest,
-                                                   stream_index=stream_index,measurement=named_measurement))
+                                                   stream_index=stream_index,
+                                                   measurement=named_measurement,reason=named_reason))
     errors.extend(endpoint_membership_errors(att,measurement=named_measurement))
     return (att if not errors else None),errors
 def suite_completeness_errors(manifest,att,passed,*,module_execution=None,expected_modules=None):

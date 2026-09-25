@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import pathlib
+import struct
 
 import pytest
 
@@ -29,6 +30,7 @@ from gate3 import receipt as receipt_module
 from gate3 import runmanifest
 from gate3.container import parse_iso_bmff_timing
 from gate3.discriminating import build_discriminating_report
+from gate3.evidence import is_verifier_produced
 from gate3.fixturegen import build_mp4, build_recipe
 from gate3.pts import PtsTable
 from gate3.rational import TimeBase
@@ -658,3 +660,300 @@ def test_absent_axis_positive_control_reports_none_of_the_ten_absent_axes(stream
     assert accepted is not None
     reported = {error.split(":", 1)[0] for error in errors}
     assert reported.isdisjoint(absent_axes), errors
+
+
+# ==================================================== W-M3 falsification-fault repair (FM-F1..F4)
+# The independent falsification lane (lane F-M, base ``8ec8b968``) attacked the M-R1/M-R2 fix and
+# recorded four defects in ``FM.json``.  The parent adjudicated all four as in scope for this
+# bounded repair:
+#
+# * **FM-F1** ``_measure_named_bytes`` caught only ``(OSError, ValueError)``, but
+#   ``gate3.container.parse_iso_bmff_timing`` also raises ``struct.error`` (a byte-consistent but
+#   internally truncated ``stts``) and ``IndexError`` (a truncated ``ctts``).  Those propagated OUT
+#   of ``verify_verifier_report``/``build_receipt`` as a traceback instead of being refused closed.
+# * **FM-F2** ``_exact_int`` admitted an ``int`` SUBCLASS with lying comparison semantics, so the
+#   M-R2 rederivation could be bypassed in-process.
+# * **FM-F3** the admitted-domain check was value-only, so a ``str`` SUBCLASS with a lying ``__ne__``
+#   could carry a non-admitted domain.
+# * **FM-F4** the documented "measured EXACTLY ONCE" invariant was false on the fail-closed path
+#   (the reason from the first measurement was discarded and the named bytes were parsed again).
+#
+# Each control below proves the DEFECT MECHANISM first (the parser really faults / the subclass
+# really lies), then asserts the refusal, and finally re-asserts the honest direction.
+class _LyingInt(int):
+    """An ``int`` subclass whose comparison semantics are not ``int``'s own (FM-F2 fixture)."""
+
+    def __eq__(self, other):
+        return True
+
+    def __ne__(self, other):
+        return False
+
+    __hash__ = int.__hash__
+
+
+class _LyingStr(str):
+    """A ``str`` subclass whose ``__ne__`` denies a non-admitted domain (FM-F3 fixture)."""
+
+    def __eq__(self, other):
+        return True
+
+    def __ne__(self, other):
+        return False
+
+    __hash__ = str.__hash__
+
+
+class _PlainSubclass(str):
+    """A ``str`` subclass that does NOT lie: only its type is not the admitted literal type."""
+
+
+def _malformed_container(fault: str) -> bytes:
+    """Byte-consistent ISO-BMFF whose LAST box declares ``size == 8`` (header only).
+
+    Every declared box size agrees with the real file length, so these are NOT truncated bytes in
+    the ``_boxes`` sense: the box walk succeeds, ``moov``/``trak``/``mdia``/``minf``/``stbl`` are all
+    found, and ``evidence._named_inputs_digest_ok`` re-hashes them happily.  The parser nevertheless
+    walks into the final box's payload start (== EOF):
+
+    * ``fault="stts"`` -> ``struct.error`` from ``container._parse_stts`` (``unpack_from`` past EOF);
+    * ``fault="ctts"`` -> ``IndexError`` from ``container._parse_ctts`` (``raw[payload - 4]`` past EOF).
+    """
+
+    def box(kind: bytes, payload: bytes) -> bytes:
+        return struct.pack(">I", 8 + len(payload)) + kind + payload
+
+    def full(kind: bytes, payload: bytes) -> bytes:
+        return box(kind, b"\0\0\0\0" + payload)
+
+    mdhd = full(b"mdhd", struct.pack(">IIIIHH", 0, 0, 1000, 120, 0x55C4, 0))
+    hdlr = full(b"hdlr", b"\0" * 4 + b"vide" + b"\0" * 12 + b"Synthetic\0")
+    if fault == "stts":
+        stbl = box(b"stbl", box(b"stts", b""))
+    elif fault == "ctts":
+        stts = full(b"stts", struct.pack(">II", 1, 40))
+        stbl = box(b"stbl", stts + box(b"ctts", b""))
+    else:  # pragma: no cover - guarded by the parametrisation below
+        raise AssertionError(f"unknown fault {fault!r}")
+    mdia = box(b"mdia", mdhd + hdlr + box(b"minf", stbl))
+    return box(b"ftyp", b"isom\0\0\2\0isomiso2mp41") + box(b"moov", box(b"trak", mdia))
+
+
+def _top_level_box_walk_is_consistent(blob: bytes) -> bool:
+    """True when every declared box size agrees with the real byte length (no truncation)."""
+    pos, end = 0, len(blob)
+    while pos < end:
+        if pos + 8 > end:
+            return False
+        size = struct.unpack_from(">I", blob, pos)[0]
+        if size < 8 or pos + size > end:
+            return False
+        pos += size
+    return pos == end
+
+
+def test_wm3_f1_malformed_fixture_really_faults_the_container_parser(tmp_path):
+    """FM-F1 fixture efficacy: prove BOTH crafted containers raise the named parser fault.
+
+    Without this guard the refusal test below could pass vacuously (e.g. if ``_boxes`` rejected the
+    bytes as an invalid box before the faulting payload read).  The declared box sizes therefore
+    must agree with the real file length, so the fault happens strictly INSIDE a well-formed box.
+    """
+    for fault, expected_type in (("stts", struct.error), ("ctts", IndexError)):
+        path = tmp_path / f"malformed_{fault}.mp4"
+        path.write_bytes(_malformed_container(fault))
+        assert _top_level_box_walk_is_consistent(path.read_bytes()) is True
+        with pytest.raises(expected_type):
+            parse_iso_bmff_timing(path)
+
+
+@pytest.mark.parametrize("fault,expected_type", [("stts", struct.error), ("ctts", IndexError)])
+def test_wm3_f1_parser_fault_at_measurement_is_refused_not_raised(tmp_path, fault, expected_type):
+    """FM-F1: ANY parser fault while measuring the named bytes = not independently measurable.
+
+    The frozen contract (CONTINUATION.md) requires the measurement step to "FAIL CLOSED by APPENDING
+    errors -- never raising"; a malformed container must produce a REFUSAL, not a traceback.
+    """
+    path = tmp_path / f"malformed_{fault}.mp4"
+    path.write_bytes(_malformed_container(fault))
+
+    with pytest.raises(expected_type) as raised:
+        parse_iso_bmff_timing(path)
+    fault_type = type(raised.value).__name__
+
+    # The SAME bytes still satisfy the verifier-production byte binding, so they reach the
+    # measurement step through the consumed report instead of being rejected earlier as a digest
+    # forgery -- i.e. this is the persisted-input reachable path FM-F1 describes.
+    attestation = _attestation(path, claimed_stream_index=0,
+                               endpoint_fields={"time_domain": "source_pts", "start_ticks": 0,
+                                                "end_ticks": 0, "end_is_stream_tail": False})
+    assert is_verifier_produced(attestation) is True
+
+    accepted, errors = _verify(path, attestation, stream_index=0)  # must NOT raise
+
+    assert accepted is None
+    assert f"NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE:{fault_type}" in errors
+    assert "ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED" in errors
+
+
+@pytest.mark.parametrize("fault,expected_type", [("stts", struct.error), ("ctts", IndexError)])
+def test_wm3_f1_build_receipt_blocks_instead_of_raising_on_parser_fault(
+        tmp_path, monkeypatch, fault, expected_type):
+    """FM-F1: the SAME malformed named bytes through a FULL ``build_receipt`` block, never raise.
+
+    The persisted measurement record describes the SELECTED candidate/control container, so the
+    discriminating axis stays intact; the ONLY defect is the verifier report's own named bytes.
+    """
+    named = tmp_path / f"malformed_{fault}.mp4"
+    named.write_bytes(_malformed_container(fault))
+    with pytest.raises(expected_type) as raised:
+        parse_iso_bmff_timing(named)
+    fault_type = type(raised.value).__name__
+
+    control = tmp_path / "stream0.mp4"
+    control.write_bytes(build_mp4(media_timescale=1000, sample_deltas=(40, 40, 40)))
+    measurement = parse_iso_bmff_timing(control)
+    forged_report_attestation = _attestation(
+        named, claimed_stream_index=0,
+        endpoint_fields={"time_domain": "source_pts", "start_ticks": 0,
+                         "end_ticks": 0, "end_is_stream_tail": False})
+
+    receipt = _full_receipt(tmp_path, monkeypatch, container=control,
+                            attestation=forged_report_attestation, measurement=measurement)
+
+    assert receipt["m3_would_be_claimable"] is False
+    assert receipt["m3_blocked_by"] == "VERIFIER_REPORT_INVALID"
+    assert (f"NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE:{fault_type}"
+            in receipt["evidence_errors"])
+    assert "ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED" in receipt["evidence_errors"]
+
+    # HONEST positive control on the SAME scaffold: the byte-measurable named bytes stay claimable.
+    honest_attestation = _attestation(
+        control, claimed_stream_index=0,
+        endpoint_fields={"time_domain": "source_pts", "start_ticks": 0,
+                         "end_ticks": 80, "end_is_stream_tail": False})
+    honest = _full_receipt(tmp_path / "honest", monkeypatch, container=control,
+                           attestation=honest_attestation, measurement=measurement)
+    assert honest["m3_would_be_claimable"] is True
+    assert honest["m3_blocked_by"] is None
+    assert not any(e.startswith("NAMED_BYTE") for e in honest["evidence_errors"])
+
+
+def test_wm3_f2_int_subclass_with_lying_comparisons_cannot_create_membership(stream0):
+    """FM-F2: endpoint coordinates are an EXACT plain-integer identity (M-R2 rederivation)."""
+    _path, measurement = stream0
+    endpoint_errors = _helper("endpoint_membership_errors")
+
+    def observation(**overrides):
+        obs = {"refinement_id": SUBJECT, "time_domain": "source_pts", "start_ticks": 0,
+               "end_ticks": 80, "end_is_stream_tail": False}
+        obs.update(overrides)
+        return {"observations": [obs]}
+
+    assert measurement["pts_ticks"] == (0, 40, 80)
+
+    # The fixture really does lie: bare tuple membership says the non-member 7 IS a member.
+    lying_end = _LyingInt(7)
+    assert (lying_end in measurement["pts_ticks"]) is True
+    assert (lying_end not in measurement["pts_ticks"]) is False
+
+    # (a) a plain int non-member is refused on the membership axis ...
+    assert endpoint_errors(observation(end_ticks=7), measurement=measurement) == [
+        f"ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:{SUBJECT}"]
+    # (b) ... and the LYING subclass is refused on the IDENTITY axis instead of being admitted.
+    assert endpoint_errors(observation(end_ticks=_LyingInt(7)), measurement=measurement) == [
+        f"ENDPOINT_MEMBERSHIP_IDENTITY_INVALID:{SUBJECT}"]
+    # (c) the same holds for the start coordinate and for both coordinates at once.
+    assert endpoint_errors(observation(start_ticks=_LyingInt(7)), measurement=measurement) == [
+        f"ENDPOINT_MEMBERSHIP_IDENTITY_INVALID:{SUBJECT}"]
+    assert endpoint_errors(observation(start_ticks=_LyingInt(0), end_ticks=_LyingInt(80)),
+                           measurement=measurement) == [
+        f"ENDPOINT_MEMBERSHIP_IDENTITY_INVALID:{SUBJECT}"]
+    # (d) POSITIVE CONTROL: genuine plain-int members (including the measured endpoints) are admitted.
+    assert endpoint_errors(observation(start_ticks=0, end_ticks=80), measurement=measurement) == []
+    assert endpoint_errors(observation(start_ticks=0, end_ticks=40), measurement=measurement) == []
+
+    # (e) the same refusal holds through the consumed report over real named bytes.
+    path, _measurement = stream0
+    attestation = _attestation(path, claimed_stream_index=0,
+                              endpoint_fields={"time_domain": "source_pts", "start_ticks": 0,
+                                               "end_ticks": _LyingInt(7), "end_is_stream_tail": False})
+    accepted, errors = _verify(path, attestation, stream_index=0)
+    assert accepted is None
+    assert f"ENDPOINT_MEMBERSHIP_IDENTITY_INVALID:{SUBJECT}" in errors
+
+
+def test_wm3_f3_str_subclass_with_lying_comparisons_cannot_carry_domain_authority(stream0):
+    """FM-F3: only the exact plain ``str`` literal ``source_pts`` may carry endpoint authority."""
+    _path, measurement = stream0
+    endpoint_errors = _helper("endpoint_membership_errors")
+
+    def observation(domain):
+        return {"observations": [{"refinement_id": SUBJECT, "time_domain": domain,
+                                  "start_ticks": 0, "end_ticks": 80,
+                                  "end_is_stream_tail": False}]}
+
+    # The fixture really does lie: the non-admitted domain claims to be the admitted one.
+    lying_domain = _LyingStr("rendered_output")
+    assert (lying_domain == "source_pts") is True
+    assert (lying_domain != "source_pts") is False
+
+    # (a) a non-admitted plain literal is refused, and the domain is NAMED in the axis ...
+    assert endpoint_errors(observation("rendered_output"), measurement=measurement) == [
+        f"ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:{SUBJECT}:rendered_output"]
+    # (b) ... a NON-lying str subclass carrying a non-admitted value is refused too ...
+    assert endpoint_errors(observation(_PlainSubclass("source_frame")), measurement=measurement) == [
+        f"ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:{SUBJECT}:source_frame"]
+    # (c) ... and the LYING subclass cannot buy the admitted domain at all.
+    assert endpoint_errors(observation(_LyingStr("rendered_output")), measurement=measurement) == [
+        f"ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:{SUBJECT}:rendered_output"]
+    assert endpoint_errors(observation(_LyingStr("source_pts")), measurement=measurement) == [
+        f"ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:{SUBJECT}:source_pts"]
+    # (d) POSITIVE CONTROL: the exact plain literal is still admitted.
+    assert endpoint_errors(observation("source_pts"), measurement=measurement) == []
+
+
+def test_wm3_f4_named_bytes_are_parsed_exactly_once_on_every_path(tmp_path, monkeypatch, stream0):
+    """FM-F4: exactly ONE ``parse_iso_bmff_timing`` call per ``verify_verifier_report``, every path.
+
+    The fail-closed path must not discard its own measurement reason and then re-parse
+    attacker-controlled bytes; the reason is threaded into the binding check instead.
+    """
+    import gate3.container as container_module
+
+    calls = []
+    real = container_module.parse_iso_bmff_timing
+
+    def spy(path, **kwargs):
+        calls.append((str(path), dict(kwargs)))
+        return real(path, **kwargs)
+
+    monkeypatch.setattr(container_module, "parse_iso_bmff_timing", spy)
+
+    # (a) HONEST path: one measurement, no selector.
+    path, _measurement = stream0
+    honest_attestation = _attestation(path, claimed_stream_index=0,
+                                     endpoint_fields={"time_domain": "source_pts",
+                                                      "start_ticks": 0, "end_ticks": 80,
+                                                      "end_is_stream_tail": False})
+    accepted, errors = _verify(path, honest_attestation, stream_index=0)
+    assert errors == []
+    assert accepted is not None
+    assert calls == [(str(path), {})], calls
+
+    # (b) FAIL-CLOSED path: the named bytes are unmeasurable by the no-selector rule (ambiguous
+    # container), and the reported reason must be reused rather than re-measured.
+    calls.clear()
+    ambiguous = tmp_path / "multitrack_video_ambiguous.mp4"
+    ambiguous.write_bytes(build_recipe("multitrack_video_ambiguous"))
+    with pytest.raises(ValueError, match="ambiguous container"):
+        real(ambiguous)  # guard: the fixture IS ambiguous (call the real parser, not the spy)
+    ambiguous_attestation = _attestation(
+        ambiguous, claimed_stream_index=0,
+        endpoint_fields={"time_domain": "source_pts", "start_ticks": 0,
+                         "end_ticks": 0, "end_is_stream_tail": False})
+    accepted, errors = _verify(ambiguous, ambiguous_attestation, stream_index=0)
+    assert accepted is None
+    assert "NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE" in errors
+    assert "ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED" in errors
+    assert calls == [(str(ambiguous), {})], calls
