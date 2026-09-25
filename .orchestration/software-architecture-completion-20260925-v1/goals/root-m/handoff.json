@@ -656,8 +656,8 @@
     "reporting": "the four endpoint absent axes are single-sourced in endpoint_membership_errors and reported EXACTLY ONCE; the six pre-existing FX-1 axes are byte-behaviour-identical to pre-continuation (differential over 22 cases: 0 deltas)"
   },
   "PRODUCT_TERMINAL_SHA": "ead6206a449c39ed8396220f1a6340ba56dc4f87",
-  "PRODUCT_TERMINAL_SHA_NOTE": "ead6206a is the last source/test-changing product commit of the final A-prime continuation (lane W3). FINAL_REMOTE_ROOT_M_SHA is its single docs-only child carrying this handoff; a commit cannot cite its own identity, so its exact hex is reported in the terminal response and equals the pushed branch tip.",
-  "FINAL_REMOTE_ROOT_M_SHA": "the single docs-only child commit of PRODUCT_TERMINAL_SHA (exact hex in the terminal response; equals the pushed branch tip)",
+  "PRODUCT_TERMINAL_SHA_NOTE": "ead6206a is the last source/test-changing product commit of the final A-prime continuation (lane W3). All commits after it are orchestration-only docs commits, so the product terminal is byte-identical at the final branch tip. FINAL_REMOTE_ROOT_M_SHA is the tip (exact hex in the terminal response); a commit cannot cite its own identity, so it is reported there rather than embedded here.",
+  "FINAL_REMOTE_ROOT_M_SHA": "the final branch tip: a docs-only descendant of PRODUCT_TERMINAL_SHA (exact hex in the terminal response)",
   "PRODUCT_DELTA_PATH_COUNT": 45,
   "FINAL_BRANCH_DELTA_PATH_COUNT": 105,
   "PATH_COUNT_DEFINITIONS": {
@@ -936,5 +936,9 @@
     ],
     "classification": "INTENTIONAL_CROSS_ROOT_CONVERGENCE_DELTA - authorized by prompt Sec.17 / plan Task 7 Step 2, causal and fail-closed, never weakened or test-hidden"
   },
-  "CHANGED_PATHS_THIS_CONTINUATION_COUNT": 27
+  "CHANGED_PATHS_THIS_CONTINUATION_COUNT": 27,
+  "POST_PRODUCT_DOCS_COMMITS": [
+    "51ba8122 docs(root-m): record A-prime falsification cycle, finding dispositions and M3-OPEN-2 closure",
+    "7d5f18ae docs(root-m): emit final A-prime authoritative-subject-binding handoff"
+  ]
 }
