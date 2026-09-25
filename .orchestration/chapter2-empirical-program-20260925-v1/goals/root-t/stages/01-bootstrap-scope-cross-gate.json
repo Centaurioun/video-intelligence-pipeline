@@ -1,0 +1,32 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-t",
+  "stage": "01",
+  "stage_slug": "bootstrap-scope-cross-gate",
+  "status": "COMPLETE",
+  "consumed_artifacts": [
+    "frozen_2a_anchor:e292e4ea966526a2ceec974454e26c40435f6f1f",
+    "binding_design_blob:bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "binding_plan_blob:50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "binding_prompt_decomposition_blob:5a4f6a0e664d50c7d5808c5f33654fd026f10e73",
+    "stage_prompt_blob:3d6acdabe76a81991f3feb1a09cfee7902cabc89",
+    "canonical_contracts_blob:c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "project_charter_blob:fd024bb7e05312f33a467f9eea8154401c1f2f5d"
+  ],
+  "produced_artifacts": [
+    "docs/chapter2/2a/common/CROSS_GATE_PREREGISTRATION_AND_EVIDENCE_CONTRACT.md@blob:e7e2c3bc611b365b3fcd2cfbefd7be0a9391d9ce",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-t/stages/01-bootstrap-scope-cross-gate.json"
+  ],
+  "open_findings": [],
+  "decision_states_used": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "main_mutated": false
+}
