@@ -159,7 +159,7 @@ Chapter 2 is a scientific/empirical program layered on top of final software, no
 
 **Advantage:** minimal stale-interface risk.
 
-**Rejected as default:** wastes the current ChatGPT planning window and forces later DeepSeek/local execution agents to spend reasoning on protocol design that can be frozen independently now.
+**Rejected as default:** wastes the current ChatGPT planning window and forces later local execution agents (often DeepSeek for machine-local work) to spend reasoning on protocol design that can be frozen independently now.
 
 **Reconsider if:** Chapter 1 changes the project mission or Gate definitions, not merely interfaces.
 
@@ -887,7 +887,7 @@ ChatGPT therefore absorbs, where possible:
 - result synthesis;
 - rerun adjudication.
 
-DeepSeek/local execution retains the physical/local operations ChatGPT cannot truthfully perform.
+2B-V/2C local execution actors retain the physical/local operations ChatGPT cannot truthfully perform; DeepSeek remains preferred for machine-local automation where useful.
 
 ---
 
@@ -1030,7 +1030,7 @@ It creates no authority for:
 
 - P/Q/R/S/T launch;
 - 2B code writing;
-- DeepSeek/local run execution;
+- real/local 2C execution;
 - provider/model calls;
 - model downloads;
 - protected/archive media;
@@ -1043,7 +1043,9 @@ Each later phase requires the appropriate owner-approved plan/prompt and exact c
 
 ---
 
-## 18. Eight-pass iterative refinement record
+## 18. Initial eight-pass iterative refinement record
+
+**Historical initial-draft record.** Where this section differs from §18A, the post-draft brainstorming + Improved Six-Cycle refinement in §18A controls.
 
 ### Pass 1 — authority / scope
 
@@ -1125,7 +1127,7 @@ Moved to 2B:
 
 Repairs incorporated:
 
-- selected Model 4R rather than raw Model 4;
+- initial draft selected Model 4R rather than raw Model 4; §18A later refined this to Model 4R-V;
 - added post-2C ChatGPT audit loop;
 - added T2-first 2B common binding to avoid writer collision;
 - made Gate execution outcome-dependent rather than assuming all Gates run serially;
@@ -1138,7 +1140,7 @@ Repairs incorporated:
 Checked:
 
 - terminology: 2A/2B/2C consistent throughout;
-- topology: P/Q/R/S/T -> 2A freeze -> O-bound T2/P2/Q2/R2/S2 -> U2 -> 2C;
+- initial topology: P/Q/R/S/T -> 2A freeze -> O-bound T2/P2/Q2/R2/S2 -> U2 -> 2C; §18A later inserted 2B-V between U2 and scored 2C where local verification is required;
 - root names: placeholders only, execution prompts not created;
 - phase transitions: explicit and evidence-gated;
 - ownership: disjoint planning/harness families;
