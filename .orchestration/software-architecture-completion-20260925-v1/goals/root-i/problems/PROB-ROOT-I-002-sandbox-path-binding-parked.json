@@ -1,0 +1,60 @@
+{
+  "problem_id": "PROB-ROOT-I-002",
+  "title": "Sandbox attestation path binding: unconditional -> conditional -> reopened; three repair generations exhausted",
+  "root_cause_family": "SANDBOX_PATH_BINDING",
+  "severity": "MATERIAL",
+  "load_bearing": false,
+  "status": "PARKED_ARCHITECTURE_RECONSIDERATION",
+  "disposition_rule": "docs/portfolio/portfolio-v1/resource-policy-v4.yaml problem_remediation.default_failed_generation_limit_per_root_cause_family = 3",
+  "generations": [
+    {
+      "generation": 1,
+      "lane": "F1 (falsification)",
+      "base_sha": "19dfe49f63e880575e08265f25807018a777e4f5",
+      "finding_id": "F1-002",
+      "reproduction": "An attestation declaring bwrap_path='/usr/bin/git' with its true version and digest was ACCEPTED and persisted into run_manifest['sandbox'] while config.sandbox.bwrap_path declared '/usr/bin/bwrap'. The declared paths were never compared to config.",
+      "verdict": "REAL DEFECT CONFIRMED"
+    },
+    {
+      "generation": 2,
+      "lane": "R1 (repair)",
+      "repair": "Added config path-binding: the attestation's declared bwrap_path/interpreter_path must equal config.sandbox. Result: 5 pre-existing G5 fixture tests failed because they build attestations from hermetic temp binaries while invoking the real config.",
+      "verdict": "FIXED THE ATTACK, INTRODUCED A TEST CONFLICT"
+    },
+    {
+      "generation": 3,
+      "lane": "R5 (repair)",
+      "repair": "Made the path binding CONDITIONAL on `Path(config.sandbox.<role>_path).is_file()`, so that when the configured path is absent the declared path is not compared. Reconciled all 5 G5 tests; added a test proving a different EXISTING binary is refused against a temp config whose declared paths exist.",
+      "verdict": "RECONCILED THE CONFLICT BUT REOPENED THE DEFECT ON HOSTS WHERE THE CONFIGURED BINARY IS ABSENT"
+    },
+    {
+      "generation": "re-verification",
+      "lane": "V1 (adversarial)",
+      "base_sha": "74c478e807fb98255674c3c1342b38919d41c39d",
+      "finding_id": "V1-001",
+      "reproduction": "The shipped config declares /usr/bin/bwrap and /usr/bin/python3.11, NEITHER of which exists on this Darwin host, so path_binds=False and the generation-1 attack works verbatim: bwrap_path='/usr/bin/git' with its true version+digest yields rc=20, status NOT_OBSERVED, manifest.sandbox.bwrap_path='/usr/bin/git' PERSISTED, and 4 EGRESS_BLOCKED events appended. Sharper: two attacker-authored executables written into the WRITABLE OUTPUT_ROOT (one of them printing 'Python 3.11.9') are accepted and persisted.",
+      "what_is_still_correctly_refused": "A declaration that borrows a config-carried version/digest WITHOUT reproducing it on this host is still refused with SANDBOX_BINARY_PATH. The hole is specifically the self-evidencing substitute.",
+      "verdict": "STILL_REPRODUCIBLE"
+    }
+  ],
+  "why_parked": "This is the third confirmed failed repair generation for the same load-bearing root-cause family. The governing protocol (AGENTS.md item 41/51, resource-policy-v4 problem_remediation) forbids guessing a fourth fix and requires architecture reconsideration. Root I therefore preserves the evidence, parks the family, and does NOT attempt another patch.",
+  "candidate_architecture_directions": [
+    "Bind the declared binary path to a READ-ONLY/system location: reject any declared path that resolves under a writable_mount (the OUTPUT_ROOT case above), and require the path to be outside every writable mount before accepting a self-evidencing declaration.",
+    "Introduce an explicit test-only observation channel so that the production acceptance path never needs the conditional bypass that generation 3 introduced.",
+    "Make an uncheckable configured path a hard fail-closed BLOCKED_PREREQUISITE rather than a bypass. This is arguably the most Gate-0-native answer: Gate-0 already refuses to run at all without a real sandbox boundary, so 'the configured sandbox binary does not exist here' should be a named refusal, not a reason to accept a substitute."
+  ],
+  "host_dependence": {
+    "closed_on": "any host where both configured binary paths exist (the binding is then enforced unconditionally)",
+    "open_on": "this Darwin host (macOS 26.6.2, arm64) and any host lacking /usr/bin/bwrap and /usr/bin/python3.11"
+  },
+  "impact_assessment": "The persisted attestation is itself evidence, so persisting a substitute-binary attestation would let a run claim a sandbox it did not have. No production consumer currently persists a real attestation because no run_manifest producer exists in the repository and every CLI stage body is a NOT_OBSERVED stub, so the defect is currently reachable only through the CLI preflight path exercised by tests. That reduces, but does not remove, the severity.",
+  "root_i_actions": [
+    "Recorded the full generation history with exact SHAs and reproductions.",
+    "Did NOT apply a fourth repair.",
+    "Updated the terminal handoff so the claim is 'verified closure plus explicit residuals', not 'no load-bearing defect remains'.",
+    "Left the current test suite green (478 passed) so the following lane or Root N can fix this without first repairing a red tree."
+  ],
+  "owner_return_required": false,
+  "next_owner": "ROOT_N_OR_OWNER_COORDINATOR",
+  "recorded_on": "2026-09-25"
+}
