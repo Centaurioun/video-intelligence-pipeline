@@ -2,8 +2,8 @@
 
 **Program:** `chapter2-empirical-program-20260925-v1`
 **Root:** P — Gate-0 Diagnostic Evaluation Architecture
-**Stage:** 01–02 — scope plus population/baseline/query/label protocol
-**Document status:** Stage-02 scientific population/baseline/query/label core frozen; later estimand/statistics/preregistration serialization and 2B interface binding remain pending; no empirical execution authority
+**Stage:** 01–03 — scope, population/baseline/query/label protocol, estimands, denominators, missingness, and uncertainty
+**Document status:** Stage-03 scientific estimand/denominator/missingness/uncertainty core frozen; Stage-04 preregistration serialization/decision-state freeze and later 2B interface binding remain pending; no empirical execution authority
 **Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`
 
 ## 1. Purpose
@@ -96,7 +96,7 @@ The protocol must preserve a result in which the estimated difference is zero, n
 
 Secondary diagnostics may later describe ranking quality, failure/coverage behavior, or operational characteristics, but they must not replace the preregistered primary estimand after outcomes become visible.
 
-**Stage-01 boundary:** exact primary metric, ranking depth, relevance grade, denominator, secondary metrics, diagnostic thresholds, and decision formulas are owned by later Root-P stages and are not finalized here.
+**Stage-03 resolution:** the primary metric/estimand, ranking depth, fixed denominator, and secondary estimands are frozen in §§31–32. Final Gate decision thresholds and machine-readable decision serialization remain Stage-04 work.
 
 ## 11. Missingness and exclusions
 
@@ -104,7 +104,7 @@ Missing outputs, failed rankings, coverage failures, and excluded units must rem
 
 Exclusions require a declared reason and timing. Runtime or data failures must not silently shrink a frozen denominator unless the later preregistered estimand explicitly defines that behavior.
 
-**Stage-01 boundary:** exact denominator, missing/no-result scoring, exclusion categories, retry semantics, and analysis population are reserved for later Root-P stages and cross-gate reconciliation.
+**Stage-03 resolution:** exact frozen-population/denominator semantics and missing/no-result/exclusion treatment are frozen in §§30 and 33–34. Retry serialization and executable binding remain later common-method/2B work and may not change these scientific semantics.
 
 ## 12. Uncertainty
 
@@ -112,7 +112,7 @@ The diagnostic comparison must report uncertainty appropriate to the paired eval
 
 The uncertainty method must be selected before scored outcomes are visible and must not be switched post hoc because another method produces a more favorable interpretation.
 
-**Stage-01 boundary:** exact confidence-interval, resampling, small-sample, multiplicity, and sensitivity-analysis conventions are reserved for later Root-P work and reconciliation with Root T.
+**Stage-03 resolution:** Gate-0's dependence unit, paired resampling rule, primary interval, and sensitivity principles are frozen in §35. Root-T convergence may reconcile common reporting defaults only through an explicit conflict record; it may not silently replace the Gate-0 primary estimand or its query-level dependence unit.
 
 ## 13. Leakage controls
 
@@ -136,7 +136,7 @@ The eventual Gate-0 evidence package must distinguish at least four conceptual o
 3. **valid positive diagnostic signal** — the preregistered comparison supports the later-frozen positive diagnostic rule;
 4. **valid null or negative diagnostic signal** — the run is valid but does not support the later-frozen positive diagnostic rule.
 
-Exact machine-readable status names and thresholds are frozen by later protocol stages and common-method reconciliation, not by this Stage 01.
+Stage 03 refines these into explicit validity, sufficiency, descriptive-direction, and uncertainty semantics in §36. Stage 04 still owns machine-readable serialization and any final diagnostic decision threshold.
 
 A positive Gate-0 result remains narrow: it does not prove editor time savings, production-search superiority, frame-accurate editing, provider superiority, archive-scale reliability, or Gate promotion. A null/negative result is valid evidence and must not be converted into repeated arm/metric changes until something passes.
 
@@ -552,4 +552,299 @@ Stage 02 closes the population/baseline/query/label design slice. Remaining Root
 - 2B: exact final API/CLI/schema/runner binding and synthetic rehearsal against the immutable Chapter-1/O candidate.
 
 No item above authorizes Stage 03 or later work in this stage.
+
+---
+
+## 29. Stage-03 resolution and scope
+
+Stage 03 freezes the Gate-0 statistical target and the rules that prevent failure, missingness, or post-freeze exclusions from making either arm look better by silently changing the analyzed population.
+
+This stage freezes:
+
+- one primary paired diagnostic estimand;
+- clearly subordinate secondary estimands;
+- the positive-query and source-population denominator semantics;
+- explicit treatment of valid no-result, arm-runtime failure, unavailable-arm, invalid-input, and unjudgeable states;
+- exclusion timing and mandatory reason provenance;
+- paired-comparison logic;
+- query-level uncertainty and sensitivity principles;
+- analytic interpretation semantics separating validity, estimability, descriptive direction, and uncertainty.
+
+This stage does **not** choose a Gate PASS threshold, serialize the final preregistration contract, bind current Chapter-1 APIs/CLIs/schemas, execute retrieval, inspect protected media, call a provider/model, or promote any Gate.
+
+## 30. Frozen analysis populations and denominators
+
+### 30.1 Query populations
+
+The frozen evaluation query version contains exactly 32 queries from Stage 02:
+
+- \(Q_+\): exactly 24 positive queries, six in each of the four primary visual families;
+- \(Q_0\): exactly eight plausible absent/null queries, two in each primary family.
+
+The **primary diagnostic denominator is exactly 24 positive query IDs**. Each positive query contributes exactly one semantic-arm outcome and one metadata-baseline outcome under the same frozen query version, label version, source population, and review rule.
+
+Absent/null queries are not mixed into the primary numerator or denominator. They remain a separate diagnostic set because Gate 0 does not claim calibrated abstention.
+
+### 30.2 Source population
+
+The frozen evaluation source population is the complete set of source revisions admitted after the Stage-02 pre-score inclusion/exclusion process and relation-cluster allocation. Both arms must address that same frozen source population.
+
+Source revisions and source-relation clusters are **coverage/accounting units**, not extra independent primary replicates. A query searched across many sources is still one primary query-level experimental unit.
+
+A source may leave the scientific population without penalty only **before** the scored population is frozen and only under a prospectively declared eligibility rule with a recorded reason and timing. After freeze:
+
+- sparse metadata does not remove the source;
+- no lexical signal does not remove the source;
+- an arm-specific processing failure does not remove the source;
+- a post-freeze unavailable source remains visible in coverage/failure accounting;
+- a newly discovered defect that invalidates the scientific input, policy authority, identity, or comparability does not trigger denominator repair; it triggers the validity rule in §33.4.
+
+### 30.3 Required denominator reporting
+
+Every primary result must report at least:
+
+- semantic Hit@10 numerator / 24;
+- baseline Hit@10 numerator / 24;
+- semantic-only, baseline-only, both-hit, and neither-hit pair counts summing to 24;
+- the paired difference defined in §31;
+- query-family raw numerators / 6;
+- counts of valid no-result, arm-runtime failure, and unjudgeable-containing query-arm outcomes;
+- source-level coverage counts over the complete frozen source population.
+
+No successful-output denominator is permitted for the primary estimand.
+
+## 31. Primary diagnostic estimand
+
+For positive query \(q \in Q_+\) and arm \(a \in \{S,M\}\), where \(S\) is the semantic arm and \(M\) the metadata baseline, define:
+
+\[
+H_{qa}^{10} =
+\begin{cases}
+1, & \text{if at least one of the arm's first 10 ranked candidates has adjudicated }2\_USEFUL\_MATCH;\\
+0, & \text{otherwise under the terminal rules below.}
+\end{cases}
+\]
+
+The first ten positions are the arm's frozen ranked output for that query. A shorter valid list is not padded by searching beyond the declared ranked output after outcomes are visible.
+
+The primary Gate-0 estimand is the **query-macro paired grade-2 Hit@10 difference**:
+
+\[
+\Delta_{10}
+=
+\frac{1}{24}
+\sum_{q \in Q_+}
+\left(H_{qS}^{10}-H_{qM}^{10}\right).
+\]
+
+Report both \(\Delta_{10}\) as a proportion/percentage-point difference and its equivalent hit-count difference over 24 queries.
+
+Primary terminal scoring rules are:
+
+- a valid empty ranking or valid no-signal/no-match result gives \(H_{qa}^{10}=0\);
+- an arm-specific runtime failure after the scored comparison has validly begun gives \(H_{qa}^{10}=0\) and remains separately recorded as failure evidence;
+- a top-10 set containing U_UNJUDGEABLE but no adjudicated 2_USEFUL_MATCH gives \(H_{qa}^{10}=0\) in the primary analysis and enters the sensitivity analysis in §35.4;
+- a missing required judgment with no terminal allowed label is **not** silently coerced to zero; it invokes the insufficiency rule in §36;
+- a protocol-invalid run produces no interpretable \(\Delta_{10}\).
+
+This estimand intentionally measures end-to-end useful-moment discovery under the frozen Gate-0 conditions. It is an estimand over the frozen query set; it is not a claim that the 24 queries are a probability sample from every future editor request.
+
+## 32. Secondary estimands and diagnostics
+
+Secondary estimands are prospectively defined but cannot replace or rescue the primary estimand after outcomes are visible.
+
+1. **Arm-specific Hit@10 levels.** Report each arm's grade-2 Hit@10 numerator / 24 alongside the primary contrast.
+2. **Paired Hit@1 and Hit@5 differences.** Apply the same query-level binary rule at depths 1 and 5 over the same 24 positive queries.
+3. **Paired MRR@10 difference.** For each positive query/arm, reciprocal rank is \(1/r\) for the first adjudicated 2_USEFUL_MATCH at rank \(r \le 10\), otherwise zero; average within query and contrast arms pairwise.
+4. **Unique-useful yield@10.** For each query/arm, count distinct pooled review items adjudicated 2_USEFUL_MATCH among the first ten rank slots, divide by ten, then macro-average over queries before contrasting arms. This prevents candidate rows from becoming independent replicates.
+5. **Duplicate occupancy@10.** Report rank-slot occupancy attributable to duplicate/overlapping review items separately so repeated manifestations of one useful event are not mistaken for breadth.
+6. **Family diagnostics.** For each of the four primary families, report semantic and baseline Hit@10 raw counts / 6 and the paired difference. With only six queries per family these are descriptive strata, not four replacement primary tests.
+7. **Coverage/failure diagnostics.** Report query-arm completion/no-result/runtime-failure counts on all 32 evaluation queries and separately on the 24 positive queries. Source coverage is reported over the full frozen source population.
+8. **Absent/null diagnostics.** For the eight absent/null queries, report candidate-count, 1_RELATED_NOT_USEFUL, U_UNJUDGEABLE, duplicate-occupancy, and failure/no-result summaries descriptively. A newly adjudicated 2_USEFUL_MATCH that contradicts the frozen absent status invokes the Stage-02 label-version invalidation rule; it is not converted into an abstention metric.
+
+No secondary estimand establishes editor productivity, calibrated rejection/abstention, frame accuracy, production-search superiority, or Gate promotion.
+
+## 33. Missingness, failures, unavailable arms, and exclusions
+
+### 33.1 Pre-freeze exclusions
+
+An exclusion can change population membership only before the final scored population/query version is frozen and only when:
+
+- the exclusion rule existed before arm outcomes were visible;
+- the unit satisfies that rule without reference to comparative performance;
+- the excluded unit, reason code, evidence, decision maker/process, and decision time are retained.
+
+A replaced Stage-02 reserve query is not silently deleted: both the superseded query and replacement reason remain in provenance.
+
+### 33.2 Valid no-result
+
+A valid empty ranking, a metadata query with eligible metadata but no lexical signal, or another correctly executed arm that returns no candidate is an observed retrieval outcome, not missing data. It contributes zero to Hit@K/MRR and remains in the frozen denominator.
+
+### 33.3 Arm-runtime failure
+
+An arm-specific failure occurring after the frozen comparison has validly begun remains in the paired query denominator. For primary Hit@10 and the rank-based secondaries it contributes zero for that arm/query and is also counted in the failure diagnostics.
+
+A failed attempt is never erased by a later retry. Any later common retry policy must preserve the original attempt, use the same frozen scientific inputs/configuration unless a new protocol version is declared, and may not select retries because an observed score is unfavorable.
+
+### 33.4 Invalid input discovered after freeze
+
+Post-freeze invalidity is classified by scientific effect rather than by convenience:
+
+- if an otherwise valid frozen query/source cannot be consumed by one arm because of an arm-specific technical limitation, treat it as an arm-runtime failure; do not exclude the unit;
+- if the discovery shows that the frozen query/source, identity, authorization, label truth, split integrity, or arm comparability itself was invalid, the affected protocol/run is INVALID_PROTOCOL for confirmatory interpretation; do not delete the unit and recompute on a smaller denominator.
+
+A post-ranking discovery that a planned positive has no valid useful event, or that an absent query actually has one, follows the Stage-02 label-version invalidation rule rather than denominator repair.
+
+### 33.5 Unavailable arm before scored comparison
+
+If either required arm cannot be instantiated or made eligible **before** the scored paired comparison validly begins, the paired primary estimand is not defined for that run. Record INSUFFICIENT_EVIDENCE/not-run semantics rather than pretending that twenty-four zeros are an executed arm.
+
+This differs from an arm-runtime failure after valid scored execution has begun, which is deliberately penalized as zero under §33.3.
+
+### 33.6 Human-judgment missingness
+
+Every candidate needed for a top-K metric must have one terminal allowed adjudicated state: 0_IRRELEVANT, 1_RELATED_NOT_USEFUL, 2_USEFUL_MATCH, or U_UNJUDGEABLE.
+
+- U_UNJUDGEABLE is a real terminal judgment state with a preserved reason; it is primary-scored conservatively as non-hit and sensitivity-bounded under §35.4.
+- A judgment that is simply absent, lost, or unfinished is not U_UNJUDGEABLE. If it prevents assignment of a required query-arm outcome, the primary analysis is insufficient until the missing record is restored under unchanged provenance or a new valid version is created.
+
+There is no complete-case primary analysis that drops queries with difficult judgments.
+
+## 34. Paired comparison logic
+
+The two arms form a pair only when they refer to the same:
+
+- frozen query ID/version;
+- frozen evaluation source population/version;
+- gold-label version;
+- candidate-review/adjudication version;
+- relevance rule and rank depth.
+
+For every positive query the primary pair is one of exactly four observable hit states:
+
+| Pair state | Semantic | Metadata |
+| --- | ---: | ---: |
+| both hit | 1 | 1 |
+| semantic only | 1 | 0 |
+| metadata only | 0 | 1 |
+| neither hit | 0 | 0 |
+
+The paired contrast is therefore driven by discordant query outcomes, while both-hit and neither-hit queries still remain in the denominator.
+
+An arm-runtime failure is represented inside this table as that arm's zero outcome, with the failure state separately retained. An unavailable arm before valid scored execution creates no artificial pair and instead invokes INSUFFICIENT_EVIDENCE.
+
+Candidates, rank slots, frames, source revisions, and repeated manifestations of one event are not promoted to independent primary observations. They are subordinate evidence used to construct one query-level outcome per arm.
+
+## 35. Uncertainty, resampling, multiplicity, and sensitivity
+
+### 35.1 Primary uncertainty interval
+
+The primary uncertainty interval for \(\Delta_{10}\) is a **95% stratified paired nonparametric bootstrap over query IDs**:
+
+1. preserve the four Stage-02 positive-query families;
+2. within each family, sample six query IDs with replacement;
+3. carry the semantic and metadata outcomes for each sampled query together as an inseparable pair;
+4. reconstruct a 24-query resample and recompute \(\Delta_{10}\);
+5. use 20,000 preregistered replicates and report the 2.5th and 97.5th percentile limits.
+
+The bootstrap seed and exact analysis identity must be frozen before scored analysis in the Stage-04/common-method preregistration package. Changing the seed or interval method after seeing outcomes creates a new analysis version; it is not the preregistered primary analysis.
+
+### 35.2 Dependence discipline
+
+The query is the primary resampling unit. Candidate rows, rank slots, frames, windows, and multiple useful events inside one query are correlated subordinate observations and must never be bootstrapped as if they were independent primary samples.
+
+If uncertainty is reported for a source-coverage statistic, known related source revisions are resampled/clustered by the frozen source-relation component rather than as independent files. Such source-coverage uncertainty remains secondary and does not replace the primary query-level interval.
+
+### 35.3 Secondary uncertainty and multiplicity
+
+Hit@1, Hit@5, MRR@10, and other query-macro secondary contrasts may use the same paired query bootstrap when an interval is useful, but they remain descriptive secondary analyses.
+
+Gate 0 has exactly one primary estimand in this protocol version. Secondary or family results cannot be selected post hoc as an alternative positive result. Stage 03 defines no confirmatory p-value threshold and no multiplicity-based rescue rule. Any later cross-gate multiplicity/reporting default from Root T must be reconciled explicitly and cannot silently change the primary estimand, denominator, or resampling unit.
+
+### 35.4 U_UNJUDGEABLE sensitivity bounds
+
+The primary analysis conservatively treats a query-arm with no 2_USEFUL_MATCH and one or more top-K U_UNJUDGEABLE items as non-hit.
+
+As a mandatory sensitivity analysis, each such unresolved query-arm outcome is allowed to vary over \(\{0,1\}\) while valid hits, valid no-results, and arm-runtime failures remain fixed. Report the minimum and maximum possible paired \(\Delta_{10}\) over those assignments.
+
+This sensitivity range quantifies how much the conclusion could move under unresolved visual judgment without shrinking the denominator. It does not replace the conservative primary estimate.
+
+## 36. Interpretation semantics
+
+Stage 03 separates four analytic questions that must not be collapsed into one PASS/FAIL label.
+
+### 36.1 Validity
+
+- **VALID_PROTOCOL_FOR_ANALYSIS:** frozen identity, population, labels, pairing, leakage controls, and required provenance remain intact.
+- **INVALID_PROTOCOL:** a load-bearing protocol defect, post-freeze scientific-input invalidity, leakage, identity failure, or other validity breach prevents arm-quality inference. Do not recompute on a convenient smaller subset.
+
+### 36.2 Sufficiency / estimability
+
+- **ESTIMABLE:** every primary positive query has a terminal arm outcome under the frozen rules and the paired estimand can be computed.
+- **INSUFFICIENT_EVIDENCE:** the paired estimand cannot be validly constructed, for example because an arm was unavailable before scored comparison, a mandatory terminal judgment is missing, the frozen 24-query primary set cannot be established, or a required analysis artifact is absent.
+
+INSUFFICIENT_EVIDENCE is neither a semantic-arm loss nor a baseline win.
+
+### 36.3 Descriptive direction
+
+For a valid, estimable run:
+
+- \(\Delta_{10} > 0\): **descriptive improvement** of the semantic arm over the metadata floor;
+- \(\Delta_{10} = 0\): **no descriptive paired difference**;
+- \(\Delta_{10} < 0\): **descriptive worsening** relative to the metadata floor.
+
+These are descriptions of the frozen evaluation set, not Gate promotion decisions.
+
+### 36.4 Uncertainty direction
+
+Interpret the preregistered 95% primary interval separately from the point estimate:
+
+- interval entirely above zero: directionally positive under the preregistered interval;
+- interval contains zero: comparative direction remains uncertain at that interval level;
+- interval entirely below zero: directionally negative under the preregistered interval.
+
+A positive point estimate whose interval contains zero must be reported as **descriptive improvement with uncertainty**, not as an inferentially settled win.
+
+Stage 04 owns any final diagnostic decision threshold/status serialization. No state in this section by itself authorizes Gate promotion, broader Gate-1 execution, provider/model activity, or production use.
+
+## 37. Stage-03 decision-state table
+
+| Material decision | State | Stage-03 disposition |
+| --- | --- | --- |
+| Primary estimand is paired query-macro grade-2 Hit@10 difference over exactly 24 positive queries | FROZEN_SCIENTIFIC_CORE | One primary estimand; semantic minus metadata, one paired outcome per query. |
+| Primary denominator remains exactly 24 after the scored query set is frozen | FROZEN_SCIENTIFIC_CORE | No successful-output or complete-case denominator. |
+| Valid empty/no-signal results remain in denominator as zero | FROZEN_SCIENTIFIC_CORE | No-result is an observed retrieval outcome, not missingness. |
+| Arm-runtime failures after valid scored start remain in denominator as zero and separately recorded | FROZEN_SCIENTIFIC_CORE | Prevents survivor-only quality claims. |
+| Arm unavailable before scored comparison makes the paired estimand insufficient/not-run rather than twenty-four synthetic zeros | FROZEN_SCIENTIFIC_CORE | Distinguishes prerequisite availability from executed failure. |
+| Post-freeze scientific-input invalidity cannot be repaired by dropping the affected unit | FROZEN_SCIENTIFIC_CORE | Invalidate/version the protocol as required; preserve provenance. |
+| U_UNJUDGEABLE is conservative non-hit in primary with mandatory bounded sensitivity | FROZEN_SCIENTIFIC_CORE | Keeps denominator fixed while making judgment uncertainty visible. |
+| Hit@1, Hit@5, MRR@10, unique-useful yield, duplicate occupancy, family, coverage/failure, and absent-query summaries are secondary | FROZEN_SCIENTIFIC_CORE | They cannot replace or rescue the primary estimand. |
+| Primary uncertainty is a family-stratified paired query bootstrap; candidate/source rows are not primary independent replicates | FROZEN_SCIENTIFIC_CORE | 20,000 replicates, 95% percentile interval, arms carried jointly within query. |
+| Exact executable metric implementation, RNG/library choice, API/CLI names, schema paths, and adapter wiring | DEFERRED_INTERFACE_BINDING | 2B binds implementation without changing scientific semantics. |
+| Broader model/provider/capability study or stronger comparator motivated by Gate-0 evidence | CONDITIONAL_ON_PRIOR_GATE_EVIDENCE | Requires valid prior evidence and separate later authority; Stage 03 does not authorize it. |
+
+Every material Stage-03 decision is classified exactly once above.
+
+## 38. Stage-03 adversarial self-check
+
+- **Denominator shrinkage:** impossible in the primary analysis without a new protocol version. Valid no-results and post-start arm failures remain in the 24-query denominator as zero.
+- **Pseudo-replication:** candidate rows, rank slots, windows, frames, and repeated useful events are subordinate; primary comparison and bootstrap operate on paired query IDs.
+- **Null/negative/inconclusive representation:** zero/negative \(\Delta_{10}\), interval overlap with zero, INSUFFICIENT_EVIDENCE, and INVALID_PROTOCOL are all explicitly representable.
+- **Unjudgeable evidence:** U_UNJUDGEABLE remains visible, primary-conservative, and sensitivity-bounded; it is not silently converted to a favorable label or dropped.
+- **Absent-query integrity:** absent/null queries remain separate diagnostics; a discovered true useful event invalidates the label version rather than becoming a post-hoc abstention score.
+- **Interface independence:** this Stage-03 scientific core names no required Chapter-1 Python symbol, import path, CLI command, schema path, runner name, or current I/J/K/L/M implementation detail.
+- **Observation/activity discipline:** this stage performs no real retrieval, human visual observation, provider/model activity, model download, protected-media activity, or scored execution.
+
+## 39. Open questions carried forward after Stage 03
+
+Stage 03 closes the estimand/denominator/missingness/uncertainty slice. Remaining Root-P work is deliberately narrower:
+
+- **Stage 04:** serialize the preregistration contract, freeze protocol/analysis version fields and bootstrap seed, and define final machine-readable diagnostic decision states/thresholds without changing the Stage-03 primary estimand;
+- **Stage 05:** adversarial falsification and interface-independence review of the accumulated Root-P protocol;
+- **Stage 06:** final Root-P reconciliation and terminal handoff;
+- **Root T / 2A convergence:** reconcile common identity, analysis-versioning, multiplicity/reporting, and cross-gate statistical defaults through explicit conflict handling; no silent override of Gate-0's primary estimand, denominator, or query-level dependence unit;
+- **2B:** bind the frozen scientific protocol to final Chapter-1/O software interfaces and executable schemas/adapters;
+- **Future separately authorized execution:** actual evaluation source identities, protected-media access, model execution, and scored results remain unobserved and unauthorized by this stage.
+
+No item above authorizes Stage 04 or any later stage now.
 
