@@ -899,3 +899,157 @@ This file now contains the Stage-01 benchmark frame, the Stage-02 treatment/capa
 Stage 03 freezes the scientific accounting needed to prevent survivor bias and post-hoc scalarization. It does **not** create the concrete treatment matrix, bind exact model/provider/runtime identities, bind exact Chapter-1 interfaces, execute a benchmark, call a provider/model, download a model, access protected/archive media, measure real cost/latency/resources, mutate canonical main, or promote any Gate.
 
 Stage 04 and later work are not executed by this stage.
+
+## 23. Stage-04 machine-readable treatment-matrix contract
+
+Stage 04 adds `GATE1_TREATMENT_MATRIX.json` as the machine-readable projection of the already-frozen Gate-1 treatment, availability, eligibility, comparison, outcome-state, and nonclaim semantics.
+
+The JSON is a scientific protocol contract, not a concrete implementation inventory. In particular:
+
+- exact provider, model, checkpoint, runtime, endpoint, repository symbol, and Chapter-1 binding identities remain `DEFERRED_INTERFACE_BINDING`;
+- the actual primary arm rows are a future population and are not asserted to exist, be available, be eligible, or be executable now;
+- provider/model/runtime names may later appear only as provenance/binding fields after the relevant facts are observed and before scored outcome visibility where required;
+- a capability descriptor defines the scientific information/operation contract only and is not evidence that a real implementation has that capability;
+- `NOT_OBSERVED` remains an availability/state marker and is not an evidence class.
+
+If the Markdown protocol and the JSON disagree on a frozen scientific rule, Stage 04 is internally inconsistent and must not be used for scored execution until reconciled.
+
+### 23.1 Frozen machine-readable state dimensions
+
+The Stage-04 tokens are:
+
+| Dimension | Frozen tokens |
+| --- | --- |
+| Scientific eligibility | `ELIGIBLE`, `INELIGIBLE`, `UNRESOLVED` |
+| Protocol specification | `COMPLETE`, `INCOMPLETE`, `INVALID` |
+| Policy/authorization | `PERMITTED`, `BLOCKED`, `UNDECIDED` |
+| Implementation availability | `AVAILABLE`, `UNAVAILABLE`, `NOT_OBSERVED` |
+| Population comparability | `DIRECTLY_COMPARABLE`, `FAMILY_SPECIFIC_ONLY`, `NOT_COMPARABLE` |
+| Preregistration timing | `FROZEN_PRE_OUTCOME`, `POST_OUTCOME_ADDED_OR_CHANGED` |
+
+These dimensions remain independent. They must not be collapsed into one state that hides why an arm did or did not enter a scored comparison.
+
+### 23.2 Future arm-registry rule
+
+The JSON freezes the required shape and scientific constraints of a future arm registry without populating a final model/provider inventory.
+
+A future concrete row must carry:
+
+- a provider-neutral capability descriptor;
+- all material treatment-axis values;
+- comparison-population and comparability-family relationship;
+- eligibility, specification, authorization, availability, comparability, and preregistration-timing states;
+- later implementation/provenance identity as `DEFERRED_INTERFACE_BINDING`.
+
+No named provider/model/runtime is frozen by Stage 04. The future primary arm set may be populated or amended only before scored outcome visibility under the versioning, eligibility, comparability, and common-statistics obligations already frozen in Sections 6 and 15.
+
+## 24. Stage-04 treatment-delta and comparison closure
+
+Every direct contrast must enumerate its material treatment-delta vector over:
+
+1. representation;
+2. information modality;
+3. model/capability;
+4. provider/runtime implementation when scientifically material or intentionally studied;
+5. treatment-defining configuration;
+6. pre/post-processing composition;
+7. coverage/sampling.
+
+A comparison is one-axis only when exactly one material axis differs and the remaining material axes are equal or prospectively controlled as nuisance variables. If two or more material axes differ, the result is a bundled comparison unless a preregistered factorial/multifactor design identifies separate effects.
+
+Therefore no provider/model/runtime brand name may compress several material changes into a claimed single-axis comparison.
+
+Information-budget asymmetry remains treatment-defining unless the information budget itself is the declared axis under study.
+
+## 25. Stage-04 availability, eligibility, and unavailable-arm outcomes
+
+Pre-execution states are not quality outcomes:
+
+- `INELIGIBLE` -> no fabricated quality score; not evidence of inferiority;
+- policy `BLOCKED` -> no fabricated quality score; not a capability failure;
+- implementation `UNAVAILABLE` -> no fabricated quality score; preserve the arm row and reason as a negative availability result;
+- implementation availability `NOT_OBSERVED` -> do not relabel as `UNAVAILABLE`;
+- an attempted failure/timeout/missing or invalid output -> remains on the frozen denominator and contributes zero primary quality under Stage-03 accounting.
+
+After scored outcome visibility begins, the original primary arm set is frozen. Unavailable, failed, or invalid arms are recorded with their disposition rather than deleted. A newly available arm requires a new versioned experiment or an explicitly secondary/exploratory analysis.
+
+The valid benchmark-level outcome vocabulary remains:
+
+`BENCHMARK_NOT_RUN`, `INVALID_PROTOCOL`, `NO_ELIGIBLE_ARMS`, `DESCRIPTIVE_ONLY_RESULT`, `INSUFFICIENT_EVIDENCE`, `NO_ELIGIBLE_WINNER`, and `EVIDENCE_SUPPORTS_BROADER_STUDY`.
+
+`NO_ELIGIBLE_WINNER` is a valid terminal scientific outcome and must never be replaced by a forced winner.
+
+## 26. Stage-04 JSON/Markdown semantic cross-check
+
+The machine-readable artifact and this Markdown protocol agree on the following load-bearing rules:
+
+- provider/model identity is not a scientific capability descriptor;
+- concrete identities remain `DEFERRED_INTERFACE_BINDING`;
+- availability and scientific eligibility are independent;
+- pre-execution unavailability does not create a quality score;
+- attempted failure is distinct from pre-execution unavailability and remains in the failure-inclusive denominator;
+- one-axis claims require exactly one material treatment delta;
+- bundled comparisons cannot attribute an observed difference to one component;
+- arm-set membership may not be outcome-selected;
+- `NO_ELIGIBLE_ARMS` and `NO_ELIGIBLE_WINNER` remain valid non-success states;
+- protocol/synthetic specification is not measured capability evidence;
+- scored Gate-1 execution remains `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` and separately authorized.
+
+## 27. Cross-gate statistical items for later Root-T convergence
+
+Gate 1 supplies these frozen statistical constraints to Root T:
+
+- the highest independent population-sampling cluster is the resampling unit;
+- direct paired comparisons preserve paired clusters;
+- frozen strata are preserved;
+- failure-inclusive primary analysis retains failures rather than resampling successes only.
+
+The following common statistical bindings remain open for Root-T convergence before inferential scored execution:
+
+1. exact confidence-interval construction;
+2. confidence level;
+3. multiplicity family and adjustment convention;
+4. small-sample fallback;
+5. the common multiplicity-update protocol when the primary arm set is versioned before outcome visibility.
+
+Machine implementation identifiers for the eventual Root-T method remain `DEFERRED_INTERFACE_BINDING`.
+
+The exact prospectively frozen broader-study adequacy/decision threshold also remains unresolved; it must be fixed before scored outcome visibility but is not invented by this Stage-04 matrix.
+
+## 28. Stage-04 adversarial check
+
+### 28.1 Current-provider lock-in attack
+
+**Question:** Does the matrix force currently known providers/models into the future benchmark?  
+**Answer:** No. The actual arm rows are a future population, and concrete provider/model/checkpoint/runtime identities remain `DEFERRED_INTERFACE_BINDING`.
+
+### 28.2 Outcome-informed arm-drop attack
+
+**Question:** Can an unavailable arm be silently dropped after outcome visibility?  
+**Answer:** No. Primary arm membership freezes at outcome visibility; unavailable/failed/invalid rows remain durably represented with their disposition.
+
+### 28.3 Synthetic-to-real capability attack
+
+**Question:** Can a provider-neutral or synthetic capability descriptor be mistaken for real measured capability?  
+**Answer:** No. The descriptor defines the scientific contract. Real capability/availability requires later observation under authorized execution and retains the appropriate evidence/state semantics.
+
+### 28.4 Scope/interface scan
+
+Stage 04 introduces no:
+
+- named provider/model/checkpoint/runtime commitment;
+- exact provider endpoint/API binding;
+- current Chapter-1 class/function/schema/CLI binding;
+- protected/archive-media assumption;
+- real-observation or measured-capability claim;
+- scored benchmark execution or result;
+- production render/export authority;
+- Gate promotion.
+
+## 29. Stage-04 boundary
+
+Stage 04 freezes the machine-readable treatment-axis, capability-descriptor, arm-registry, availability/eligibility, treatment-delta, unavailable-arm, outcome-state, and scientific-nonclaim contract.
+
+It does **not** populate the final concrete provider/model/runtime inventory, bind Chapter-1 interfaces, execute any benchmark, observe real implementation availability, resolve Root-T statistical defaults, access protected/archive media, call a provider/model, download a model, mutate canonical main, or promote any Gate.
+
+Stage 05 and later work are not executed by this stage.
