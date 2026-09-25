@@ -501,6 +501,43 @@ def _recompute_outcome(execution_status: object, validity: str, inputs: Mapping[
     return "PASS" if met else "FAIL"
 
 
+def _require_execution_status_agrees_with_accounting(status: ExecutionStatus, summary, ran: bool,
+                                                     executed: bool) -> None:
+    """The declared execution status must be consistent with the persisted accounting.
+
+    ``execution_status`` reports what the attempt did while dispositions account for the
+    planned units, so the two are separate namespaces -- but they describe the same run
+    and may not contradict each other. Without this check a coordinated forgery could
+    declare SUCCEEDED in result.json and evaluation_report.json over a run whose own
+    unit_dispositions.jsonl still records every unit FAILED or OMITTED, and verify as
+    PASS. Only the mutual implications are enforced; no status is derived from the other.
+
+    Not contradictions, and therefore permitted:
+      * a QUARANTINED unit under SUCCEEDED: the attempts ran and succeeded, and the
+        protocol was invalidated for an independent reason (validity, not execution);
+      * BLOCKED attempts: a blocked attempt is explicitly recorded as never executed.
+    """
+    if status is ExecutionStatus.SUCCEEDED:
+        if not executed:
+            _fail("RECOMPUTATION_MISMATCH",
+                  "execution_status SUCCEEDED but no unit records an executed attempt")
+        if summary.failed or summary.omitted:
+            _fail("RECOMPUTATION_MISMATCH",
+                  f"execution_status SUCCEEDED contradicts the accounting "
+                  f"(failed={summary.failed}, omitted={summary.omitted})")
+        if summary.succeeded + summary.quarantined != summary.planned_denominator:
+            _fail("RECOMPUTATION_MISMATCH",
+                  "execution_status SUCCEEDED but not every planned unit was accounted as executed")
+    elif status is ExecutionStatus.FAILED:
+        if summary.succeeded + summary.quarantined == summary.planned_denominator:
+            _fail("RECOMPUTATION_MISMATCH",
+                  "execution_status FAILED contradicts a fully executed accounting")
+    elif status is ExecutionStatus.NOT_RUN:
+        if ran:
+            _fail("RECOMPUTATION_MISMATCH",
+                  "execution_status NOT_RUN contradicts a recorded terminal attempt")
+
+
 def verify_run(root: Path) -> VerifiedRun:
     """Verify an exact closed run root and recompute its semantics independently."""
     root = Path(root)
@@ -526,7 +563,19 @@ def verify_run(root: Path) -> VerifiedRun:
     planned_ids = frozenset(str(unit) for unit in population.ids)
     for path in _PRE_EVALUATION_ARTIFACTS:
         _reject_label_material(path, payloads[path], planned_ids)
-    summary = account_units(population, _disposition_rows(payloads["unit_dispositions.jsonl"], "unit_dispositions.jsonl"))
+    disposition_rows = _disposition_rows(payloads["unit_dispositions.jsonl"], "unit_dispositions.jsonl")
+    summary = account_units(population, disposition_rows)
+    # Bind the declared execution status to the accounting evidence that accompanies it.
+    try:
+        declared_status = ExecutionStatus(result.get("execution_status"))
+    except (ValueError, TypeError):
+        _fail("INVALID_EXECUTION_STATUS", repr(result.get("execution_status")))
+    _require_execution_status_agrees_with_accounting(
+        declared_status, summary,
+        ran=any(attempt.execution_status is not ExecutionStatus.NOT_RUN
+                for row in disposition_rows for attempt in row.attempts),
+        executed=any(attempt.execution_status is ExecutionStatus.SUCCEEDED
+                    for row in disposition_rows for attempt in row.attempts))
 
     if _recompute_ranking(payloads["ranking_inputs.jsonl"], "ranking_inputs.jsonl") != _persisted_ranking(
             payloads["ranked_outputs.jsonl"], "ranked_outputs.jsonl"):
