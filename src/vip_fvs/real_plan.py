@@ -333,31 +333,39 @@ def load_real_plan(path: str | os.PathLike[str]) -> RealPlanArtifacts:
         raise ValueError("real plan is not canonical sealed JSON")
     supplied = record.pop("record_digest", None)
     if supplied != _digest(record): raise ValueError("real plan record digest mismatch")
-    m = record["mapping"]; domain = m["timeline_domain"]; tb = domain["time_base"]
-    mapping = SourceTimelineMapping(m["mapping_id"], m["source_refinement_id"], m["source_timebase_num"], m["source_timebase_den"], m["source_start_pts"], m["source_end_pts"], TimelineDomain(domain["domain_id"], TimeBase(tb["num"], tb["den"]), domain["domain_name"]), m["offset_ticks"], m["scale_num"], m["scale_den"], m["record_digest"])
-    p = record["placement"]; ptb = p["timeline_domain"]["time_base"]
-    placement = TimelinePlacement(p["placement_id"], p["plan_id"], p["plan_revision"], p["source_interval_ref"], p["editorial_decision_ref"], p["track"], p["order_index"], p["timeline_start_ticks"], p["timeline_end_ticks"], p["mapping_artifact_ref"], TimelineDomain(p["timeline_domain"]["domain_id"], TimeBase(ptb["num"], ptb["den"]), p["timeline_domain"].get("domain_name", "timeline_time")))
-    d = record["projected_decision"]; projected = EditorialDecision(d["decision_id"], d["principal_kind"], d["principal_ref"], d["decided_on_refinement"], d["decided_on_revision"], d["decision_class"], d["rationale"], d.get("options_considered", []), accepted_sub_interval_ref=d.get("accepted_sub_interval_ref"))
-    pr = record["plan"]; rid = next(iter(pr["pinned_refinements"]))
-    # D-REALPLAN-1: classify the RAW sealed lineage before constructing anything.
-    # gate3.plan.EditPlanRevision.__post_init__ already rejects a malformed
-    # `supersedes` with its own generic message, so constructing first would let a
-    # Gate-3 constructor error mask the frozen Root-G refusal code.  This check
-    # also necessarily precedes the plan-digest comparison below, because
-    # `plan.digest` is computed over `supersedes`.
+    # D-REALPLAN-1 (raw lineage first): classify the sealed plan's raw lineage
+    # BEFORE any Gate-3 object is constructed and before the plan-digest
+    # comparison.  EditPlanRevision.__post_init__ rejects a malformed `supersedes`
+    # with its own generic message, and SourceTimelineMapping/TimelinePlacement/
+    # EditorialDecision can raise their own ValueError for unrelated malformed
+    # fields, so classifying first is what guarantees the frozen Root-G refusal
+    # code is not masked by a constructor-side error.  `plan.digest` is also
+    # computed over `supersedes`, so this must precede that comparison.
+    pr = record["plan"]
     raw_revision = pr.get("plan_revision")
     raw_supersedes = pr.get("supersedes")
-    raw_derived = list(pr.get("derived_from_refs", []))
+    raw_derived_value = pr.get("derived_from_refs", [])
+    if not isinstance(raw_derived_value, list):
+        raise ValueError("REAL_PLAN_LINEAGE_READBACK_MISMATCH")
+    raw_derived = list(raw_derived_value)
+    if isinstance(raw_revision, bool) or not isinstance(raw_revision, int):
+        raise ValueError("REAL_PLAN_LINEAGE_READBACK_MISMATCH")
     if raw_revision == 1:
         if raw_supersedes is not None or raw_derived:
             raise ValueError("REAL_PLAN_LINEAGE_READBACK_MISMATCH")
-    elif isinstance(raw_revision, int) and not isinstance(raw_revision, bool) and raw_revision > 1:
+    elif raw_revision > 1:
         if (not isinstance(raw_supersedes, str)
                 or re.fullmatch(r"[0-9a-f]+", raw_supersedes) is None
                 or raw_derived != [raw_supersedes]):
             raise ValueError("REAL_PLAN_LINEAGE_READBACK_MISMATCH")
     else:
         raise ValueError("REAL_PLAN_LINEAGE_READBACK_MISMATCH")
+    m = record["mapping"]; domain = m["timeline_domain"]; tb = domain["time_base"]
+    mapping = SourceTimelineMapping(m["mapping_id"], m["source_refinement_id"], m["source_timebase_num"], m["source_timebase_den"], m["source_start_pts"], m["source_end_pts"], TimelineDomain(domain["domain_id"], TimeBase(tb["num"], tb["den"]), domain["domain_name"]), m["offset_ticks"], m["scale_num"], m["scale_den"], m["record_digest"])
+    p = record["placement"]; ptb = p["timeline_domain"]["time_base"]
+    placement = TimelinePlacement(p["placement_id"], p["plan_id"], p["plan_revision"], p["source_interval_ref"], p["editorial_decision_ref"], p["track"], p["order_index"], p["timeline_start_ticks"], p["timeline_end_ticks"], p["mapping_artifact_ref"], TimelineDomain(p["timeline_domain"]["domain_id"], TimeBase(ptb["num"], ptb["den"]), p["timeline_domain"].get("domain_name", "timeline_time")))
+    d = record["projected_decision"]; projected = EditorialDecision(d["decision_id"], d["principal_kind"], d["principal_ref"], d["decided_on_refinement"], d["decided_on_revision"], d["decision_class"], d["rationale"], d.get("options_considered", []), accepted_sub_interval_ref=d.get("accepted_sub_interval_ref"))
+    pr = record["plan"]; rid = next(iter(pr["pinned_refinements"]))
     plan = _construct_real_plan(
         plan_id=pr["plan_id"], plan_revision=pr["plan_revision"],
         placement=placement, refinement_id=rid,

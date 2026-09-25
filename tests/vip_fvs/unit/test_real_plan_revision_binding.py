@@ -263,3 +263,75 @@ def test_invalid_prior_revision_type_refuses(monkeypatch):
             plan_revision=2,
             prior_revision=object(),
         )
+
+
+# --------------------------------------------------------------------------
+# Independent-review hardening: raw lineage must be classified before ANY
+# Gate-3 object is constructed, and non-exact plan_revision types or a
+# non-list derived_from_refs must not escape as unrelated exceptions.
+# --------------------------------------------------------------------------
+
+def _forge_revision2_raw(tmp_path: Path, monkeypatch, *, mutate) -> Path:
+    """Forge a revision-2 sealed record without building a plan from it first."""
+    import json
+
+    from vip_fvs.real_plan import _canonical, _digest
+
+    _binding_fixture(monkeypatch)
+    bundle = _bundle()
+    first = build_real_edit_plan(bundle, _accept(bundle, 1), plan_id="plan-1", plan_revision=1)
+    second = build_real_edit_plan(bundle, _accept(bundle, 2), plan_id="plan-1", plan_revision=2,
+                                  prior_revision=first.plan)
+    path = save_real_plan(second, tmp_path / "sealed.json")
+    record = json.loads(path.read_bytes()[:-1].decode("utf-8"))
+    mutate(record)
+    record.pop("record_digest", None)
+    record["record_digest"] = _digest(record)
+    forged = tmp_path / "forged.json"
+    forged.write_bytes(_canonical(record) + b"\n")
+    return forged
+
+
+def test_raw_lineage_check_precedes_mapping_construction(tmp_path: Path, monkeypatch):
+    """Malformed supersedes must win over an independently malformed mapping.
+
+    Without raw-lineage-first ordering, SourceTimelineMapping raises its own
+    'source interval must be non-empty half-open' and masks the Root-G code.
+    """
+    def mutate(record):
+        record["plan"]["supersedes"] = "NOT-LOWERCASE-HEX"
+        record["plan"]["derived_from_refs"] = ["NOT-LOWERCASE-HEX"]
+        record["mapping"]["source_end_pts"] = record["mapping"]["source_start_pts"]
+
+    with pytest.raises(ValueError, match="REAL_PLAN_LINEAGE_READBACK_MISMATCH"):
+        load_real_plan(_forge_revision2_raw(tmp_path, monkeypatch, mutate=mutate))
+
+
+def test_raw_lineage_check_precedes_placement_construction(tmp_path: Path, monkeypatch):
+    """Malformed supersedes must win over an independently malformed placement."""
+    def mutate(record):
+        record["plan"].pop("supersedes", None)
+        record["placement"]["timeline_end_ticks"] = 0
+
+    with pytest.raises(ValueError, match="REAL_PLAN_LINEAGE_READBACK_MISMATCH"):
+        load_real_plan(_forge_revision2_raw(tmp_path, monkeypatch, mutate=mutate))
+
+
+@pytest.mark.parametrize("bad_revision", [True, False, 1.0, "1", None])
+def test_non_exact_plan_revision_type_refuses(tmp_path: Path, monkeypatch, bad_revision):
+    """plan_revision must be an exact non-boolean int, matching construction."""
+    def mutate(record):
+        record["plan"]["plan_revision"] = bad_revision
+
+    with pytest.raises(ValueError, match="REAL_PLAN_LINEAGE_READBACK_MISMATCH"):
+        load_real_plan(_forge_revision2_raw(tmp_path, monkeypatch, mutate=mutate))
+
+
+@pytest.mark.parametrize("bad_derived", [None, 1, "deadbeef", {"a": 1}])
+def test_non_list_derived_from_refs_refuses(tmp_path: Path, monkeypatch, bad_derived):
+    """A non-list derived_from_refs must refuse with the lineage code, not TypeError."""
+    def mutate(record):
+        record["plan"]["derived_from_refs"] = bad_derived
+
+    with pytest.raises(ValueError, match="REAL_PLAN_LINEAGE_READBACK_MISMATCH"):
+        load_real_plan(_forge_revision2_raw(tmp_path, monkeypatch, mutate=mutate))
