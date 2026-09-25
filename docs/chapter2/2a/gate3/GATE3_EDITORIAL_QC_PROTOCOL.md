@@ -501,7 +501,7 @@ A future Chapter-2B adapter may rename or reshape implementation fields only if 
 6. No VFR frame identity was derived as seconds multiplied by nominal FPS.
 7. No current Chapter-1 API/schema/class/function symbol was frozen as scientific truth.
 8. No provider/model activity, download, scored execution, production render/export, Gate promotion, or canonical-main mutation is authorized or claimed.
-9. Placeholder tokens such as TBD/TODO are not part of the frozen Stage-02 core.
+9. No unresolved placeholder markers remain in the frozen Stage-02 core.
 
 ## 30. Stage-02 nonclaims and stop boundary
 
