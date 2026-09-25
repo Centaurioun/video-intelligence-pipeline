@@ -6,18 +6,26 @@ exit gate (``src/gate3/functional_prototype.py``) do something it must not.  A t
 only where the guard actually HELD on the integrated head; every negative lock carries a
 guard-satisfying POSITIVE CONTROL so a trivially-always-raising implementation cannot pass it.
 
-Cases that FAILED the attack are recorded as findings in the lane handoff (``F2.json``) instead of
-being committed here -- a red test is never committed.  The two recorded failures asserted by
-composition (not by a red assertion) are:
+Cases that FAILED the attack were recorded as findings in the lane handoff (``F2.json``) instead of
+being committed as red assertions, and the four composed-gap demonstrations below were committed as
+OBSERVED-behaviour locks.  Those four have since been REPAIRED (lane W12, findings F2-F1..F2-F4) and
+are now REFUSAL locks, so this file no longer pins any fail-open:
 
-* ``plan_scope`` allowlist (S3-06) is closed over JSON-typed input but OPEN to an in-process
-  ``str`` SUBCLASS whose ``__eq__`` returns True: ``SYNTHETIC_SCOPE == Liar("real")`` dispatches to
-  the subclass's reflected ``__eq__``, so a self-declared ``"real"`` scope is admitted and stamped
-  ``SYNTHETIC_FIXTURE``.  ``test_plan_scope_allowlist_is_closed_over_json_typed_input`` locks the
-  JSON boundary and DEMONSTRATES the subclass hole in the same test body without asserting it closed.
-* the adapter's pre-write ``placement_id`` validation refuses a MISSING id but ACCEPTS an empty
-  string, a non-string, and duplicates; ``render_synthetic`` (the module-level writer) does not
-  validate ``placement_id`` at all.  Locked as the observed contract, reported as a finding.
+* ``plan_scope`` allowlist (S3-06) was closed over JSON-typed input but OPEN to an in-process ``str``
+  SUBCLASS whose ``__eq__`` returns True: ``SYNTHETIC_SCOPE == Liar("real")`` dispatched to the
+  subclass's reflected ``__eq__``, so a self-declared ``"real"`` scope was admitted and stamped
+  ``SYNTHETIC_FIXTURE``.  Admission is now TYPE-exact
+  (``test_plan_scope_allowlist_is_closed_to_str_subclasses``).
+* the adapter's pre-write ``placement_id`` validation refused a MISSING id but ACCEPTED an empty
+  string, a non-string, and duplicates, and ``render_synthetic`` validated no id at all.  All of
+  those are now checked refusals that leave no output file
+  (``test_module_level_render_synthetic_refuses_a_segment_without_a_usable_placement_id``,
+  ``test_duplicate_placement_id_across_inline_segments_is_refused``).
+* a FLOAT interval bound was ``int()``-truncated into a conforming request, and an absent
+  ``source_presentation_pts_ticks`` let the producer's own enumeration certify the frame count.  Both
+  now fail closed, the second with an explicit duration-only opt-in
+  (``test_conformance_refuses_a_non_exact_interval_bound_without_truncating_it``,
+  ``test_conformance_refuses_an_absent_source_enumeration_by_default_and_permits_a_duration_only_opt_in``).
 
 Synthetic/local only: fixture bytes are literal in-test blobs; the end-to-end cases generate their
 own decodable media with the LOCAL ffmpeg under ``tmp_path``.  No protected/archive media, no
@@ -306,17 +314,19 @@ def test_plan_scope_positive_control_renders_the_checked_scope(tmp_path):
     assert ra.verify_rendered_output(result["artifact"]) is True
 
 
-def test_plan_scope_allowlist_is_closed_over_json_typed_input_but_documented_open_to_subclasses(
-        tmp_path):
-    """R3 boundary lock: the allowlist is closed over the REAL (JSON) input domain.
+def test_plan_scope_allowlist_is_closed_to_str_subclasses(tmp_path):
+    """R3 boundary lock: the allowlist closes over the WHOLE Python input domain, subclasses included.
 
-    A ``str`` SUBCLASS is not JSON-representable and the adapter's contract cannot close over
-    arbitrary Python classes; the composed finding (F2-F1) is DEMONSTRATED here -- ``Liar("real")``
-    is admitted because ``SYNTHETIC_SCOPE == Liar("real")`` dispatches to the subclass's reflected
-    ``__eq__`` -- and asserted as the OBSERVED behaviour, never as correct behaviour.
+    W12 repair of falsification finding F2-F1 (this test previously pinned the fail-open as
+    OBSERVED).  The check was value-equality only, and CPython gives the RIGHT operand's reflected
+    ``__eq__`` priority, so ``SYNTHETIC_SCOPE == Liar("real")`` dispatched to the subclass's
+    ``__eq__``: a plan self-declaring ``"real"`` was ADMITTED and stamped ``SYNTHETIC_FIXTURE``.
+    Admission is now TYPE-exact (``type(scope) is str``), so neither a lying subclass nor a subclass
+    that merely wraps the CORRECT scope string can stand in for the checked builtin string.
 
-    Positive control: the same subclass instance carrying the true scope string is admitted too, so
-    the demonstration cannot pass by accident of the subclass always being refused.
+    Positive controls (same body): the attack shape really does compare equal (so the refusal cannot
+    pass vacuously), and the genuine builtin string still renders and independently re-measures.  The
+    JSON input boundary is locked by the 13-parameter refusal test above.
     """
 
     class Liar(str):
@@ -328,15 +338,28 @@ def test_plan_scope_allowlist_is_closed_over_json_typed_input_but_documented_ope
 
         __hash__ = str.__hash__
 
-    out = tmp_path / "subclass-lie.bin"
-    result = _render(_plan(plan_scope=Liar("real")), out)
-    # OBSERVED (finding F2-F1): admission happened and the artifact was stamped synthetic.
-    assert result["artifact"]["scope"] == ra.SYNTHETIC_SCOPE
-    assert json.loads(json.dumps({"plan_scope": Liar("real")}))["plan_scope"] == "real"
+    lie = Liar("real")
+    assert lie == ra.SYNTHETIC_SCOPE, \
+        "the attack shape must compare equal, or this lock proves nothing"
+    assert json.loads(json.dumps({"plan_scope": lie}))["plan_scope"] == "real"
 
-    out2 = tmp_path / "subclass-true.bin"
-    result2 = _render(_plan(plan_scope=Liar(ra.SYNTHETIC_SCOPE)), out2)
-    assert result2["artifact"]["scope"] == ra.SYNTHETIC_SCOPE
+    out = tmp_path / "subclass-lie.bin"
+    with pytest.raises(ValueError):
+        _render(_plan(plan_scope=lie), out)
+    assert not out.exists(), "a refused admission must leave no output file"
+
+    wrapped = Liar(ra.SYNTHETIC_SCOPE)
+    assert wrapped == ra.SYNTHETIC_SCOPE
+    out2 = tmp_path / "subclass-wrapped.bin"
+    with pytest.raises(ValueError):
+        _render(_plan(plan_scope=wrapped), out2)
+    assert not out2.exists(), "a str subclass is not the exactly-typed scope"
+
+    control_out = tmp_path / "subclass-control.bin"
+    control = _render(_plan(plan_scope=ra.SYNTHETIC_SCOPE), control_out)
+    assert control_out.is_file()
+    assert control["artifact"]["scope"] == ra.SYNTHETIC_SCOPE
+    assert ra.verify_rendered_output(control["artifact"]) is True
 
 
 # ==============================================================================================
@@ -385,12 +408,13 @@ def test_segment_admission_refusal_leaves_no_output_file(tmp_path, label, segmen
 ])
 def test_module_level_render_synthetic_refuses_a_segment_without_a_usable_placement_id(
         tmp_path, label, placement):
-    """R4: the module-level writer's refusal must never be a bare KeyError/TypeError.
+    """R4: the module-level writer refuses every unusable placement id with a checked ValueError.
 
-    The MISSING-id case is a checked ValueError before any write.  The empty-string and non-string
-    cases are locked as FINDINGS (F2-F2): the id is coerced with ``str()`` and the render proceeds,
-    so no refusal happens at all.  Asserting the observed behaviour keeps the suite green while the
-    handoff records that the task's R4 requirement is not met on this head.
+    W12 repair of falsification finding F2-F2 (this test previously pinned the empty-string and
+    non-string admissions as OBSERVED).  The empty-string, ``None`` and non-string ids used to be
+    ``str()``-coerced into unattributable mapping parents such as ``""``/``"None"``/``"7"``.
+    ``render_synthetic`` now performs the same exact-non-empty-``str`` admission as the adapter, and
+    does so before its first write, so the whole parameter set is a checked refusal.
 
     Positive control: the canonical segment renders and verifies byte-for-byte.
     """
@@ -399,19 +423,13 @@ def test_module_level_render_synthetic_refuses_a_segment_without_a_usable_placem
     kwargs = dict(source_path=src, out_path=out, mapping_artifact_ref="map-x",
                   producer_attempt_id="f2-attempt")
     try:
-        artifact = ra.render_synthetic(placement=placement, **kwargs)
+        ra.render_synthetic(placement=placement, **kwargs)
     except (KeyError, TypeError) as exc:
         pytest.fail(f"a refused segment leaked {type(exc).__name__}: {exc}")
     except ValueError:
         assert not out.exists(), "a refused render must leave no output file"
-        assert label == "missing_placement_id", label
     else:
-        # OBSERVED gap F2-F2: an unusable id is ACCEPTED and coerced by the module-level writer --
-        # including an absent one, because ``render_synthetic`` validates only the interval.
-        assert label in ("missing_placement_id", "empty_placement_id", "none_placement_id",
-                         "non_string_placement_id")
-        assert out.is_file()
-        assert ra.verify_rendered_output(artifact) is True
+        pytest.fail(f"an unusable placement_id was admitted: {placement!r}")
 
     control = ra.render_synthetic(placement=dict(SEGMENT), source_path=src,
                                   out_path=tmp_path / "control.bin", mapping_artifact_ref="map-x",
@@ -445,23 +463,24 @@ def test_duplicate_placement_id_is_refused_on_the_record_resolution_path(tmp_pat
     assert control["artifact"]["scope"] == ra.SYNTHETIC_SCOPE
 
 
-def test_duplicate_placement_id_across_inline_segments_is_currently_admitted(tmp_path):
-    """R4 boundary lock (finding F2-F2): inline duplicate ids are NOT refused.
+def test_duplicate_placement_id_across_inline_segments_is_refused(tmp_path):
+    """R4: two inline segments carrying the same id are refused BEFORE the write.
 
-    The adapter's record-resolution path refuses a duplicate id, but two inline segments carrying
-    the same ``placement_id`` are admitted and the id appears twice in the mapping's ``parents``.
-    Asserted as the OBSERVED contract so the gap is locked in the suite; the finding records that
-    the task's R4 requirement (duplicate id -> ValueError) is not met on this head.
+    W12 repair of falsification finding F2-F2 (this test previously pinned the admission as
+    OBSERVED).  The record-resolution path refused a duplicate id, but two inline segments carrying
+    the same ``placement_id`` were admitted and the id appeared twice in the mapping's ``parents``,
+    which makes attribution ambiguous.  The inline segment set now fails closed the same way.
 
-    Positive control: the same two segments with distinct ids produce a distinct parent tuple, so
-    the assertion cannot pass for a duplicate-detecting implementation.
+    Positive control: the same two segments with distinct ids render, and each id appears exactly
+    once in the parent projection -- so the refusal cannot be an always-refusing stub.
     """
     duplicate = _plan(placements=[
         {"placement_id": "dup", "timeline_start_ticks": 0, "timeline_end_ticks": 10},
         {"placement_id": "dup", "timeline_start_ticks": 10, "timeline_end_ticks": 20}])
-    result = _render(duplicate, tmp_path / "dup-inline.bin")
-    parents = result["mapping"].parents
-    assert parents.count("dup") == 2, "the observed gap: a duplicated id reaches the mapping"
+    out = tmp_path / "dup-inline.bin"
+    with pytest.raises(ValueError):
+        _render(duplicate, out)
+    assert not out.exists(), "a refused admission must leave no output file"
 
     distinct = _plan(placements=[
         {"placement_id": "p1", "timeline_start_ticks": 0, "timeline_end_ticks": 10},
@@ -469,6 +488,7 @@ def test_duplicate_placement_id_across_inline_segments_is_currently_admitted(tmp
     control = _render(distinct, tmp_path / "distinct-inline.bin")
     assert control["mapping"].parents.count("p1") == 1
     assert control["mapping"].parents.count("p2") == 1
+    assert ra.verify_rendered_output(control["artifact"]) is True
 
 
 # ==============================================================================================
@@ -697,36 +717,82 @@ def test_conformance_fails_closed_on_malformed_input(label, measurement, interva
                                                    source_timescale=SRC_TS)["conforms"] is True
 
 
-def test_conformance_documented_gaps_are_locked_as_observed_findings():
-    """C1 boundary lock (findings F2-F3/F2-F4): non-integer and self-certifying inputs.
+def test_conformance_refuses_a_non_exact_interval_bound_without_truncating_it():
+    """C1 boundary lock (finding F2-F3, REPAIRED by W12): a fractional tick bound is refused.
 
-    * a FLOAT interval bound is silently truncated to an integer tick (``int(1024.9) == 1024``)
-      and the request is ACCEPTED;
-    * without the optional ``source_presentation_pts_ticks`` key the expected frame count is taken
-      from the producer's own measurement, so a 1-frame render certifies itself.
+    ``int(1024.9) == 1024`` used to truncate a request for fractional ticks into a CONFORMING
+    15360-tick interval.  Interval bounds must now be exact builtin integers, and the refused call
+    reports no expectation at all -- the truncated 15360 can never appear.
 
-    Both are asserted as the OBSERVED behaviour so the suite pins the gap; the task's C1/C5
-    requirements are recorded as findings in the lane handoff.
-
-    Positive control: the exact-integer form of the same request conforms for the right reason
-    (source-derived frame count), and the source-derived count is what the chain itself uses.
+    Positive control: the exact-integer form of the same request conforms for the right reason.
     """
     float_request = fp.verify_rendered_interval_conformance(dict(CONFORMING), [(1024.9, 16384.9)],
                                                             source_timescale=SRC_TS)
-    assert float_request["conforms"] is True, "observed gap: the float bound was truncated"
-    assert float_request["expected_duration_ticks"] == 15360
+    assert float_request["conforms"] is False, "the float bound was truncated into a conformance"
+    assert float_request["expected_duration_ticks"] is None, "a refused request computes no expectation"
+    assert float_request["reason"], "a closed refusal must name its reason"
 
-    self_certifying = fp.verify_rendered_interval_conformance(
-        {"duration_ts": 15360, "media_timescale": 15360, "nb_frames": 1,
-         "presentation_pts_ticks": [0]},
-        SRC_INTERVALS, source_timescale=SRC_TS)
-    assert self_certifying["conforms"] is True, "observed gap: producer-set frame count"
-    assert self_certifying["expected_frame_count"] == 1
+    string_request = fp.verify_rendered_interval_conformance(dict(CONFORMING), [("1024", "16384")],
+                                                             source_timescale=SRC_TS)
+    assert string_request["conforms"] is False, "a numeric string is not an exact integer tick"
+    assert string_request["expected_duration_ticks"] is None
 
-    source_bound = fp.verify_rendered_interval_conformance(dict(CONFORMING), SRC_INTERVALS,
-                                                          source_timescale=SRC_TS)
-    assert source_bound["conforms"] is True
-    assert source_bound["expected_frame_count"] == len(SRC_PTS)
+    control = fp.verify_rendered_interval_conformance(dict(CONFORMING), SRC_INTERVALS,
+                                                     source_timescale=SRC_TS)
+    assert control["conforms"] is True
+    assert control["expected_duration_ticks"] == 15360
+
+
+def test_conformance_refuses_an_absent_source_enumeration_by_default_and_permits_a_duration_only_opt_in():
+    """C1/C5 boundary lock (finding F2-F4, REPAIRED by W12): the producer cannot certify itself.
+
+    Without ``source_presentation_pts_ticks`` the expected frame count used to be taken from the
+    PRODUCER's own enumeration, so a 1-frame render of a 30-frame interval conformed.  The default is
+    now a closed refusal; the caller must opt in explicitly to a DURATION-ONLY verdict.
+
+    Positive control (same body): the opted-in call whose duration does not bind still refuses, so the
+    opt-in is not a blanket bypass.
+    """
+    self_certifying = {"duration_ts": 15360, "media_timescale": 15360, "nb_frames": 1,
+                       "presentation_pts_ticks": [0]}
+    default = fp.verify_rendered_interval_conformance(dict(self_certifying), SRC_INTERVALS,
+                                                      source_timescale=SRC_TS)
+    assert default["conforms"] is False, "the producer-set frame count certified itself"
+    assert "source presentation PTS" in default["reason"], default["reason"]
+
+    opt_in = fp.verify_rendered_interval_conformance(
+        dict(self_certifying), SRC_INTERVALS, source_timescale=SRC_TS,
+        allow_producer_declared_frame_count=True)
+    assert opt_in["duration_match"] is True
+    assert opt_in["conforms"] is True, "the opt-in certifies the DURATION alone"
+    assert opt_in["frame_count_match"] is True, "the producer's own count is still reported"
+    assert opt_in["frames_bind_to_source_pts"] is None, "no source enumeration means no frame binding"
+
+    unbinding = fp.verify_rendered_interval_conformance(
+        dict(self_certifying, duration_ts=15359), SRC_INTERVALS, source_timescale=SRC_TS,
+        allow_producer_declared_frame_count=True)
+    assert unbinding["conforms"] is False, "a duration that does not bind is still refused"
+
+
+def test_conformance_binds_the_frame_count_to_the_source_enumeration():
+    """C1/C5 positive control: with the source enumeration the EXACT count still binds.
+
+    The chain itself always supplies the key (``run_chain``), so this is the integrated behaviour and
+    the finding F2-F4 repair must not have changed it.
+    """
+    bound = fp.verify_rendered_interval_conformance(dict(CONFORMING), SRC_INTERVALS,
+                                                   source_timescale=SRC_TS)
+    assert bound["conforms"] is True
+    assert bound["frame_count_match"] is True
+    assert bound["frames_bind_to_source_pts"] is True
+    assert bound["expected_frame_count"] == len(SRC_PTS)
+
+    one_frame = dict(CONFORMING, nb_frames=1, presentation_pts_ticks=[0])
+    refused = fp.verify_rendered_interval_conformance(one_frame, SRC_INTERVALS,
+                                                      source_timescale=SRC_TS)
+    assert refused["conforms"] is False, "a 1-frame render of the 30-frame interval was certified"
+    assert refused["expected_frame_count"] == len(SRC_PTS)
+    assert refused["frame_count_match"] is False
 
 
 # ==============================================================================================
