@@ -34,6 +34,7 @@ import sys
 
 import pytest
 
+from gate3 import authority
 from gate3 import runmanifest
 from gate3.container import parse_iso_bmff_timing
 from gate3.discriminating import build_discriminating_report
@@ -550,6 +551,14 @@ def test_named_inputs_arity_and_byte_identity_make_the_first_input_faithful(tmp_
     identical.write_bytes(container.read_bytes())
     same_bytes = copy.deepcopy(produced)
     same_bytes["named_inputs"] = [str(container), str(identical)]
+    # M3-R1 (WA-B2): ``named_inputs`` IS inside the attestation evidence projection, so reshaping
+    # it without re-declaring the identity is literal case-A drift and MUST be refused.  The
+    # rehash keeps this lock proving exactly what it was written to prove -- that the M-R1
+    # first-input named-byte measurement is FAITHFUL for an arity-1-equivalent ``named_inputs``
+    # (both names carry byte-identical content) -- instead of accidentally passing as unrehashed
+    # drift.  The negative case below stays deliberately unrehashed.
+    same_bytes["evidence_digest"] = authority.evidence_digest(
+        authority.RECORD_KIND_ATTESTATION, same_bytes)
     accepted, errors = verify_verifier_report(
         {"verifier_entry_point_id": report["verifier_entry_point_id"],
          "checks": report["checks"], "attestation": same_bytes},

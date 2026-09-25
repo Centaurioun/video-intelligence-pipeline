@@ -26,6 +26,7 @@ import struct
 
 import pytest
 
+from gate3 import authority
 from gate3 import receipt as receipt_module
 from gate3 import runmanifest
 from gate3.container import parse_iso_bmff_timing
@@ -97,7 +98,7 @@ def _attestation(
     }
     if observation_overrides:
         observation.update(observation_overrides)
-    return {
+    att = {
         "attestation_id": "att-wm-1",
         "verifier_attempt_id": ATTEMPT_ID,
         "verifier_entry_point_id": VERIFIER_ID,
@@ -115,6 +116,13 @@ def _attestation(
         "residual": 0,
         "NOT_OBSERVED": ["real-media execution"],
     }
+    # M3-R1: the honest producer (``gate3.verify.build_verifier_attestation_from_re_derivation``)
+    # ALWAYS declares its attestation evidence identity, so a producer-faithful control must too.
+    # Computed AFTER every other field is populated, over the same ``authority`` projection the
+    # receipt consumer independently recomputes.  Tests that attack the digest axis mutate/delete
+    # it explicitly on the returned dict.
+    att["evidence_digest"] = authority.evidence_digest(authority.RECORD_KIND_ATTESTATION, att)
+    return att
 
 
 def _verify(path: pathlib.Path, attestation: dict, *, source_content_digest=None, stream_index=0):

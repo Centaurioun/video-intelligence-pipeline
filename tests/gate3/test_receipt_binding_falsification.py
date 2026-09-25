@@ -63,6 +63,7 @@ import struct
 
 import pytest
 
+from gate3 import authority
 from gate3 import receipt as receipt_module
 from gate3 import runmanifest
 from gate3.container import parse_iso_bmff_timing
@@ -167,6 +168,12 @@ def _att(
         att["named_inputs"] = named_inputs
     if named_input_digest is not None:
         att["named_input_digest"] = named_input_digest
+    # M3-R1: the honest producer (``gate3.verify.build_verifier_attestation_from_re_derivation``)
+    # ALWAYS declares its attestation evidence identity, so a producer-faithful positive control
+    # must too.  Computed AFTER every other field of the attestation is populated, over the same
+    # ``authority`` projection the receipt consumer independently recomputes.  Any test that wants
+    # to attack the digest axis mutates/deletes it explicitly on the returned dict.
+    att["evidence_digest"] = authority.evidence_digest(authority.RECORD_KIND_ATTESTATION, att)
     return att
 
 
