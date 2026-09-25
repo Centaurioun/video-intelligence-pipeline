@@ -42,8 +42,13 @@
 
 This spec does **not** authorize, and must never be read as authorizing:
 
-- product code in `src/vip_fvs/**` (other than exactly the two paths in §9.1, and only after separate explicit implementation authorization);
-- creation or editing of any `tests/vip_fvs/**` file **now** (§9);
+- product code in `src/vip_fvs/**`. The **only** contemplated product surfaces for this design are exactly:
+
+  - `src/vip_fvs/real_source_service.py`
+  - `src/vip_fvs/real_plan.py`
+
+  Both are non-writable until a separate explicit implementation authorization exists. No other product path is contemplated, and no `src/**` wildcard is granted or implied.
+- creation or editing of any `tests/vip_fvs/**` file **now** (the exact five-path scope is enumerated in §9.1);
 - CLI changes (`src/vip_fvs/cli.py` is outside Root G);
 - Gate-3 changes (`src/gate3/**`);
 - `src/vip_fvs/human_decision.py`, `schemas/vip_fvs/human_decision.json`, `src/vip_fvs/editorial_plan.py`;
@@ -277,10 +282,12 @@ No new top-level key is added. No field is removed.
 1. **restore** `supersedes` and `derived_from_refs` from the sealed `record["plan"]`;
 2. not invent a `prior_revision` object (it is intentionally not serialized);
 3. continue to verify `plan.to_record() == record["plan"]` and `plan_digest == plan.digest`;
-4. **verify lineage coherence** rather than trusting the record:
-   - `plan_revision == 1` ⇒ `supersedes` absent or `None`, and `derived_from_refs` empty;
-   - `plan_revision > 1` ⇒ `supersedes` present, a valid lowercase-hex digest, and `supersedes` present in `derived_from_refs`;
+4. **verify lineage coherence exactly** rather than trusting the record. The invariant is *exact equality with what construction can produce* (see §4.2), not mere membership:
+   - `plan_revision == 1` ⇒ `supersedes` is absent or `None` **and** `derived_from_refs == []`;
+   - `plan_revision > 1` ⇒ `supersedes` is present and is a valid lowercase-hex digest, **and** `derived_from_refs == [supersedes]` exactly — no additional unrelated derived reference, and no missing supersedes link;
    - any violation refuses with the code in §7.
+
+   *Mechanical justification:* `gate3.plan.new_revision` always sets `derived_from_refs=[prev.digest]` and `supersedes=prev.digest`, so Root-G construction can never emit a record with an extra derived ref or a `supersedes` absent from the list. A membership-only rule would therefore accept a hand-forged sealed record that the producer cannot create; requiring exact list equality makes readback as strict as construction. This is a consistency clarification of already-approved `new_revision` semantics, not a new capability.
 
 ### 6.4 Chain extension after load
 
@@ -390,9 +397,13 @@ timestamp_human, thumbnail_path, thumbnail_status
 
 ### 9.4 Required coverage
 
-Path 1 (temporal authority) must cover at minimum: locator timebase exactly equal to probe; rationally equivalent but unreduced; mismatch with the same numeric `pts`; missing/malformed locator timebase; packet-only tick; same tick present in frame and packet; top-level `pts_ticks` with no frames; frame presentation records present; alias fallback with a malformed earlier alias; no authoritative frame evidence; duplicate presentation ticks preserved; measured-timebase mismatch refusing before publication; and an absence-of-rate-inference structural assertion.
+**Path 1 — temporal authority.** Endpoint selection must cover at minimum: locator timebase exactly equal to probe; rationally equivalent but unreduced; mismatch with the same numeric `pts`; missing/malformed locator timebase; packet-only tick; same tick present in frame and packet; top-level `pts_ticks` with no frames; frame presentation records present; alias fallback with a malformed earlier alias; no authoritative frame evidence; an absence-of-rate-inference structural assertion.
 
-Path 2 (revision binding) must cover at minimum: `N=1` exact match with no prior; `N=1` with prior refuses; `N=2` with no prior refuses; `N=2` with immediate prior and target 2 succeeds with correct lineage; `N=2` with target 1 and valid prior refuses; skipped revision refuses; different `plan_id` refuses; scope mismatch refuses; save→load lineage preserved; load then build `N+1`; hand-forged incoherent lineage record refuses; no produced plan is `export_eligible`.
+Preservation of duplicate evidence must be pinned **observably**, not inferred from interval coordinates: the authoritative frame-presentation projection itself must be asserted to map input selected-stream frame ticks `(40, 40, 80)` to `(40, 40, 80)` — not `(40, 80)`. Because a set-collapsing implementation would still yield the interval `40 → 80`, an interval-only assertion cannot discharge §3.2(7). The projection is a module-internal implementation detail, not a public interface, so naming it is a plan-level decision rather than a spec-level one.
+
+The pre-publication measured-timebase gate (§3.4) must be covered by RED tests for: missing measured `time_base`; structurally invalid measured timebase; measured/probe tuple mismatch; no `review-bundle.json` published on any of those refusals; and, on an exact match, publication proceeding with both the bundle source timebase and the refinement summary timebase equal to the authoritative measured tuple.
+
+**Path 2 — revision binding.** Must cover at minimum: `N=1` exact match with no prior; `N=1` with prior refuses; `N=2` with no prior refuses; `N=2` with immediate prior and target 2 succeeds with correct lineage; `N=2` with target 1 and valid prior refuses; skipped revision refuses; different `plan_id` refuses; **incompatible prior `plan_scope` refuses** (using a real valid `EditPlanRevision` predecessor, since the accepted input type is frozen); save→load lineage preserved; load then build `N+1`; **hand-forged incoherent sealed lineage refuses**, covering at least (a) `derived_from_refs` missing the `supersedes` link and (b) `derived_from_refs` carrying an additional unrelated derived reference — in both cases without weakening the canonical envelope/digest checks in order to reach the lineage predicate; and no produced plan is `export_eligible`.
 
 ---
 
