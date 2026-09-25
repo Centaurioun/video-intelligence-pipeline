@@ -610,6 +610,8 @@ def test_iter_lying_timebase_mapping_cannot_persist_a_divergent_timebase(tmp_pat
     assert artifact["time_base"] == {"num": 1, "den": 1000}
     assert "display_rate" not in artifact["time_base"]
     assert artifact["time_base"] == result.bundle.payload["refinement"]["timebase"]
+    assert artifact["source_probe_artifact_ref"] == probe.canonical_probe_artifact_ref
+    assert artifact["source_probe_digest"] == probe.probe_digest
 
 
 def test_get_lying_timebase_mapping_refuses_instead_of_contradicting_the_artifact(tmp_path: Path, monkeypatch) -> None:
@@ -767,8 +769,9 @@ def test_digest_is_verified_over_the_normalized_projection_before_any_write(tmp_
     persisted_shape["time_base"] = {"num": 1, "den": 1000}
     persisted_shape["source_probe_artifact_ref"] = probe.canonical_probe_artifact_ref
     persisted_shape["source_probe_digest"] = probe.probe_digest
+    # The probe fields are not evidence-bearing, so the digest is unchanged by
+    # their presence; this is asserted against the producer's own value.
     assert _honest_digest(persisted_shape) == measured["evidence_digest"]
-    assert _honest_digest(persisted_shape) == _honest_digest(measured)
 
     forged = dict(measured)
     forged["evidence_digest"] = "1" * 64
@@ -799,7 +802,12 @@ def test_published_artifact_satisfies_gate3_evidence_digest(tmp_path: Path, monk
     assert artifact["time_base"] == result.bundle.payload["refinement"]["timebase"]
 
 
-@pytest.mark.parametrize("digest_value", ["d" * 64, "0" * 64, "not-a-digest", "D" * 64, "a" * 63, "a" * 65])
+_TRUE_DIGEST_SENTINEL = "<the-record's-own-true-digest>"
+
+
+@pytest.mark.parametrize("digest_value", [
+    _TRUE_DIGEST_SENTINEL, "d" * 64, "0" * 64, "not-a-digest", "D" * 64, "a" * 63, "a" * 65,
+])
 def test_digest_values_are_never_silently_replaced(tmp_path: Path, monkeypatch, digest_value) -> None:
     """The service must refuse a disagreeing digest, never rewrite it to match.
 
@@ -810,13 +818,54 @@ def test_digest_values_are_never_silently_replaced(tmp_path: Path, monkeypatch, 
     probe = _probe(source, tmp_path / "run", frames=(40, 80))
     measured = _measured_base(source, time_base={"num": 1, "den": 1000})
     true_digest = measured["evidence_digest"]
-    measured["evidence_digest"] = digest_value
-    if digest_value == true_digest:
+    measured["evidence_digest"] = true_digest if digest_value == _TRUE_DIGEST_SENTINEL else digest_value
+    if digest_value == _TRUE_DIGEST_SENTINEL:
         result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
         artifact = json.loads(pathlib.Path(result.bundle.payload["refinement"]["evidence_artifact_ref"]).read_bytes())
-        assert artifact["evidence_digest"] == digest_value
+        # The persisted projection also carries the two probe fields the service
+        # injects; they are not evidence-bearing, so recomputing over them must
+        # reproduce the emitted digest exactly.
+        expected = dict(measured)
+        expected["source_probe_artifact_ref"] = artifact["source_probe_artifact_ref"]
+        expected["source_probe_digest"] = artifact["source_probe_digest"]
+        assert artifact["evidence_digest"] == _honest_digest(expected)
     else:
         with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_EVIDENCE_DIGEST_MISMATCH"):
             _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
         assert not (tmp_path / "out" / "review-bundle.json").exists()
         assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+
+
+def test_unserializable_evidence_projection_refuses_with_the_named_code(tmp_path: Path, monkeypatch) -> None:
+    """The digest revalidation must not escape as a raw serialization error.
+
+    `assert_evidence_digest` canonicalizes the evidence projection, so a
+    projected field holding a non-finite float or a non-dict Mapping raises from
+    the encoder.  That must surface as a RealSourcePreparationRefusal (the module
+    contract) rather than a raw ValueError/TypeError/UnicodeEncodeError, and it
+    must still happen before any write.
+    """
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    measured["precision"] = float("nan")
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    assert not (tmp_path / "out" / "review-bundle.json").exists()
+    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+
+
+@pytest.mark.parametrize("field,value", [
+    ("precision", _NonSerializableMapping({"num": 1, "den": 2})),
+    ("frame_ordinal_basis", _NonSerializableMapping({"num": 1, "den": 2})),
+    ("time_domain", "\ud800"),
+])
+def test_unserializable_projected_fields_refuse_with_the_named_code(tmp_path: Path, monkeypatch, field, value) -> None:
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    measured[field] = value
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    assert not (tmp_path / "out" / "review-bundle.json").exists()
+    assert not list((tmp_path / "out" / "refinement").glob("*.json"))

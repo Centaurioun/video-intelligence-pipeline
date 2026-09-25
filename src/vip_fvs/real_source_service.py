@@ -465,9 +465,15 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     # record whose persisted projection disagrees with its declared digest can
     # never produce a publishable-but-unplannable artifact.  The source-probe
     # fields above are not part of the projection and do not affect this check.
-    digest_check = _gate3_authority.assert_evidence_digest(
-        _gate3_authority.RECORD_KIND_REFINEMENT, refinement_record,
-    )
+    # The verifier canonicalizes the projection, so an unserializable projected
+    # value must surface as this module's named refusal rather than escaping as a
+    # raw encoder error.
+    try:
+        digest_check = _gate3_authority.assert_evidence_digest(
+            _gate3_authority.RECORD_KIND_REFINEMENT, refinement_record,
+        )
+    except Exception as exc:
+        raise _refuse(f"AUTHORITATIVE_REFINEMENT_NOT_SERIALIZABLE:{type(exc).__name__}") from exc
     if not isinstance(digest_check, str) or digest_check != evidence_digest:
         raise _refuse("AUTHORITATIVE_REFINEMENT_EVIDENCE_DIGEST_MISMATCH")
     refinement_bytes = _canonical_refinement_bytes(refinement_record)
