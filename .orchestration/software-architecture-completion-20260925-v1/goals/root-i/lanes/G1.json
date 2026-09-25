@@ -1,0 +1,1005 @@
+{
+ "lane": "G1",
+ "gap_id": "GAP-I-001",
+ "base_sha": "444e0841c05577d6493cdf49c07ca06eb75e7126",
+ "status": "COMPLETE",
+ "files_created": [
+  "tests/gate0/unit/test_schema_validation.py"
+ ],
+ "files_modified": [
+  "scripts/verify-gate0.py",
+  "schemas/gate0/window_sample_manifest.json",
+  "schemas/gate0/ranked_candidates.json",
+  "schemas/gate0/policy_decisions.json"
+ ],
+ "supported_keywords": [
+  "$comment",
+  "$defs",
+  "$id",
+  "$ref",
+  "$schema",
+  "additionalProperties",
+  "allOf",
+  "anyOf",
+  "const",
+  "default",
+  "description",
+  "enum",
+  "examples",
+  "exclusiveMinimum",
+  "format",
+  "if",
+  "items",
+  "minItems",
+  "minLength",
+  "minimum",
+  "pattern",
+  "properties",
+  "required",
+  "then",
+  "title",
+  "type",
+  "uniqueItems"
+ ],
+ "unsupported_keyword_behaviour": [
+  "Never silently skipped. scripts/verify-gate0.py defines SUPPORTED_KEYWORDS; any other keyword is a NAMED refusal. Statically, check_schema(schema) returns one entry per offending keyword (e.g. \"<name>: $.properties.x.oneOf: unsupported keyword 'oneOf' (refused, never silently skipped)\"); the verifier prints each as SCHEMA_REFUSAL: <line> on stderr and exits 30 before any instance is accepted. Dynamically, validate_instance() raises SchemaError (not a ValueError, so the generic T01_INVALID handler cannot relabel it) for an unsupported keyword, a malformed keyword value, an unsupported 'format' value, and an unresolvable or cyclic $ref. Not yet supported (therefore refused by name): oneOf, not, else, patternProperties, dependencies, minProperties, maxProperties, maximum, exclusiveMaximum, maxLength, multipleOf, prefixItems, unevaluatedProperties, $dynamicRef, $anchor, $vocabulary, and every other keyword outside the list above. NON-FATAL companion check check_schema_warnings() additionally prints SCHEMA_WARN: for a supported-but-unreachable construct (an 'if' whose additionalProperties:false admits a strict subset of the enclosing object's declared properties, making 'then' dead). It cannot fail a run."
+ ],
+ "schema_reconciliations": [
+  {
+   "schema": "schemas/gate0/window_sample_manifest.json",
+   "field": "payload.coverage_status enum",
+   "before": "[\"PLANNED\",\"SELECTED\",\"FAILED\",\"OMITTED\",\"QUARANTINED\",\"EMPTY\"]",
+   "after": "[\"PLANNED\",\"SELECTED\",\"FAILED\",\"OMITTED\",\"QUARANTINED\",\"EMPTY\",\"SUCCEEDED\"]",
+   "justification": "Re-verified: src/gate0/temporal.py:183 emits coverage_status='SUCCEEDED' for every selected sample target and :195 treats SUCCEEDED as a terminal disposition. temporal.py is an ADMIN-FROZEN shared contract, so the schema is the stale side; SUCCEEDED is a real, physically meaningful disposition (a planned slot that resolved to a frame). Not adding SUCCEEDED to ranked_candidates.json payload.coverage_status: ranking.py:91/104 only ever emits FAILED or SELECTED there."
+  },
+  {
+   "schema": "schemas/gate0/window_sample_manifest.json",
+   "field": "payload.pts_status enum",
+   "before": "[\"VALID\",\"MISSING\",\"NON_MONOTONE\",\"DISCONTINUOUS\",\"OUT_OF_RANGE\",\"WRONG_STREAM\",\"AMBIGUOUS\"]",
+   "after": "[\"VALID\",\"MISSING\",\"NON_MONOTONE\",\"DISCONTINUOUS\",\"OUT_OF_RANGE\",\"WRONG_STREAM\",\"AMBIGUOUS\",\"MIXED_TIME_BASE\",\"MISSING_TIE_EVIDENCE\",\"MISSING_PTS\",\"NO_COVERAGE\"]",
+   "justification": "Re-verified: src/gate0/temporal.py:171 emits MIXED_TIME_BASE (>1 PTS time base in the sequence), :174 emits MISSING_TIE_EVIDENCE (a matching frame has neither decoder_ordinal nor source_frame_identity), :177 emits MISSING_PTS or NO_COVERAGE. Each is a distinct, measured reason a slot failed to resolve, so the frozen producer vocabulary is authoritative and the schema enum was incomplete."
+  },
+  {
+   "schema": "schemas/gate0/window_sample_manifest.json",
+   "field": "payload.additionalProperties",
+   "before": "additionalProperties:false with only the 7 required target fields + raw_pts/normalized_pts/selected_frame_id/decoder_ordinal/presentation_order/duplicate_reason/mapping_ref declared",
+   "after": "additionalProperties:false retained; declared the four emitted optional properties stream_index (integer, minimum 0), dts_ticks (integer), frame_index (integer, minimum 0), source_frame_identity (string, minLength 1)",
+   "justification": "Re-verified: src/gate0/temporal.py:136 (SampleTarget.to_dict) emits exactly those four keys when non-None (values come from the decoded frame: stream_index, dts_ticks, frame_index, source_frame_identity). Declaring them explicitly keeps the payload CLOSED (additionalProperties:false is NOT relaxed) while admitting the producer's real output; a loosened additionalProperties:true would have recreated a false-green for unknown keys."
+  },
+  {
+   "schema": "schemas/gate0/ranked_candidates.json",
+   "field": "properties.record_schema_version const",
+   "before": "\"gate0.ranked_candidate.v1\"",
+   "after": "\"gate0.v1\"",
+   "justification": "Re-verified: src/gate0/contracts/types.py:18 SCHEMA_VERSIONS = {name: \"gate0.v1\" for name in ARTIFACT_TYPES} is the ADMIN-FROZEN authority for every artifact's record_schema_version, and the other 7 record-envelope schemas already use const \"gate0.v1\". ranked_candidates.json was the sole outlier, so the frozen code wins and the schema const was corrected."
+  },
+  {
+   "schema": "schemas/gate0/policy_decisions.json",
+   "field": "payload.sensitivity_consent enum",
+   "before": "[\"PUBLIC\",\"INTERNAL\",\"SENSITIVE\",\"CONSENT_REQUIRED\",\"CONSENT_GRANTED\",\"NOT_OBSERVED\"]",
+   "after": "[\"PUBLIC\",\"INTERNAL\",\"SENSITIVE\",\"CONSENT_REQUIRED\",\"CONSENT_GRANTED\",\"NOT_OBSERVED\",\"SYNTHETIC\"]",
+   "justification": "RECORDED DELTA applied verbatim. Re-verified live: src/vip_fvs/coordinator.py:94 constructs PolicyDecision(..., \"SYNTHETIC\", ...) and the already-landed src/gate0/policy.py:37-39 SENSITIVITY_CONSENT_CLASSES includes \"SYNTHETIC\" (documented in its header comment only as 'schema enum needs reconciling'). The schema is the stale side. Nothing else in that schema was touched."
+  }
+ ],
+ "real_artifact_rejected": {
+  "artifact": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+  "field": "$.runtime (python_version, os_release_digest, runtime_executable_digest, dependency_lock_digest, config_digest, blas_thread_control_digest, tool_environment_digest)",
+  "reason": "schema run_manifest.json $defs.runtime requires 7 properties but the checked-in fixture carries runtime:{}; the verifier now exits 30 with 169 SCHEMA_INVALID lines over 12 of the 13 artifacts (reproduce: python scripts/verify-gate0.py --schemas --candidate-root tests/gate0/fixtures/semantic-closure). Also rejected in the same object: $.artifact_envelopes[i].digest_algorithm missing, $.artifact_envelopes[i].artifact_type fails pattern ^[a-z0-9][a-z0-9_-]{0,127}$ because the fixture stores filenames ('source_manifest.json') instead of the opaque artifact_type ids, $.representations[0].pooling='MEAN_TARGET_SLOTS' is not in enum ['mean','max','none'], and $.blinding/$.attempts[0] are missing their required fields."
+ },
+ "observed_fixture_violations": [
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/source_manifest.json",
+   "field": "$",
+   "problem": "missing required property 'record_id'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/source_manifest.json",
+   "field": "$",
+   "problem": "missing required property 'record_type'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/source_manifest.json",
+   "field": "$",
+   "problem": "missing required property 'record_schema_version'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/source_manifest.json",
+   "field": "$",
+   "problem": "missing required property 'record_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/source_manifest.json",
+   "field": "$",
+   "problem": "missing required property 'payload'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/source_manifest.json",
+   "field": "$",
+   "problem": "unexpected property 'revision_ids' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/discovery_authorizations.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_id'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/discovery_authorizations.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_type'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/discovery_authorizations.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_schema_version'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/discovery_authorizations.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/discovery_authorizations.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'payload'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/discovery_authorizations.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'authorization_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/discovery_authorizations.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'policy_decision_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/discovery_authorizations.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'revision_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_id'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_type'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_schema_version'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'payload'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'policy_decision_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'purpose' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'decision' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'allowed_artifact_types' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'revision_scope' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'expires_at' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'revoked' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[1]",
+   "field": "$",
+   "problem": "missing required property 'record_id'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[1]",
+   "field": "$",
+   "problem": "missing required property 'record_type'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[1]",
+   "field": "$",
+   "problem": "missing required property 'record_schema_version'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[1]",
+   "field": "$",
+   "problem": "missing required property 'record_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[1]",
+   "field": "$",
+   "problem": "missing required property 'payload'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[1]",
+   "field": "$",
+   "problem": "unexpected property 'policy_decision_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[1]",
+   "field": "$",
+   "problem": "unexpected property 'purpose' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl[1]",
+   "field": "$",
+   "problem": "unexpected property 'decision' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/split_manifest.json",
+   "field": "$",
+   "problem": "missing required property 'record_id'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/split_manifest.json",
+   "field": "$",
+   "problem": "missing required property 'record_type'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/split_manifest.json",
+   "field": "$",
+   "problem": "missing required property 'record_schema_version'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/split_manifest.json",
+   "field": "$",
+   "problem": "missing required property 'record_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/split_manifest.json",
+   "field": "$",
+   "problem": "missing required property 'payload'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/split_manifest.json",
+   "field": "$",
+   "problem": "unexpected property 'split_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/queries.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_id'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/queries.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_type'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/queries.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_schema_version'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/queries.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/queries.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'payload'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/queries.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'query_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/queries.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'text' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/gold_events.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_id'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/gold_events.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_type'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/gold_events.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_schema_version'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/gold_events.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/gold_events.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'payload'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/gold_events.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'event_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/gold_events.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'query_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/gold_events.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'target_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_judgments.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_id'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_judgments.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_type'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_judgments.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_schema_version'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_judgments.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_judgments.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'payload'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_judgments.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'judgment_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_judgments.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'window_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_judgments.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'target_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_judgments.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'label' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_id'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_type'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_schema_version'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'payload'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'sample_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'window_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'target_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'tick' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'selected_frame_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[1]",
+   "field": "$",
+   "problem": "missing required property 'record_id'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[1]",
+   "field": "$",
+   "problem": "missing required property 'record_type'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[1]",
+   "field": "$",
+   "problem": "missing required property 'record_schema_version'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[1]",
+   "field": "$",
+   "problem": "missing required property 'record_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[1]",
+   "field": "$",
+   "problem": "missing required property 'payload'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[1]",
+   "field": "$",
+   "problem": "unexpected property 'sample_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[1]",
+   "field": "$",
+   "problem": "unexpected property 'window_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[1]",
+   "field": "$",
+   "problem": "unexpected property 'target_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[1]",
+   "field": "$",
+   "problem": "unexpected property 'tick' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl[1]",
+   "field": "$",
+   "problem": "unexpected property 'selected_frame_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.thresholds",
+   "problem": "missing required property 'semantic_hit_at_10_num'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.thresholds",
+   "problem": "missing required property 'semantic_hit_at_10_den'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.thresholds",
+   "problem": "missing required property 'paired_lift_num'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.thresholds",
+   "problem": "missing required property 'paired_lift_den'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.thresholds",
+   "problem": "missing required property 'family_hit_at_10_num'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.thresholds",
+   "problem": "missing required property 'family_hit_at_10_den'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.runtime",
+   "problem": "missing required property 'python_version'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.runtime",
+   "problem": "missing required property 'os_release_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.runtime",
+   "problem": "missing required property 'runtime_executable_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.runtime",
+   "problem": "missing required property 'dependency_lock_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.runtime",
+   "problem": "missing required property 'config_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.runtime",
+   "problem": "missing required property 'blas_thread_control_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.runtime",
+   "problem": "missing required property 'tool_environment_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.blinding",
+   "problem": "missing required property 'mapping_version'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.blinding",
+   "problem": "missing required property 'blind_mapping_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.blinding",
+   "problem": "missing required property 'token_map'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.blinding",
+   "problem": "missing required property 'reviewer_count'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.blinding",
+   "problem": "missing required property 'reviewer_visible_fields'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.blinding",
+   "problem": "missing required property 'reviewer_hidden_fields'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.blinding",
+   "problem": "missing required property 'access_scope'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.attempts[0]",
+   "problem": "missing required property 'idempotency_key'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.attempts[0]",
+   "problem": "missing required property 'input_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.attempts[0]",
+   "problem": "missing required property 'config_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.attempts[0]",
+   "problem": "missing required property 'started_at'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.attempts[0]",
+   "problem": "missing required property 'exit_code'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.attempts[0]",
+   "problem": "missing required property 'output_artifact_refs'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.attempts[0]",
+   "problem": "missing required property 'failure_refs'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.attempts[0]",
+   "problem": "missing required property 'tool_environment_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[0].artifact_type",
+   "problem": "'source_manifest.json' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[1].artifact_type",
+   "problem": "'discovery_authorizations.jsonl' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[2].artifact_type",
+   "problem": "'policy_decisions.jsonl' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[3]",
+   "problem": "missing required property 'digest_algorithm'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[3].artifact_type",
+   "problem": "'split_manifest.json' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[4]",
+   "problem": "missing required property 'digest_algorithm'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[4].artifact_type",
+   "problem": "'queries.jsonl' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[5]",
+   "problem": "missing required property 'digest_algorithm'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[5].artifact_type",
+   "problem": "'gold_events.jsonl' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[6]",
+   "problem": "missing required property 'digest_algorithm'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[6].artifact_type",
+   "problem": "'window_judgments.jsonl' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[7]",
+   "problem": "missing required property 'digest_algorithm'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[7].artifact_type",
+   "problem": "'window_sample_manifest.jsonl' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[8]",
+   "problem": "missing required property 'digest_algorithm'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[8].artifact_type",
+   "problem": "'run_manifest.json' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[9]",
+   "problem": "missing required property 'digest_algorithm'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[9].artifact_type",
+   "problem": "'ranked_candidates.jsonl' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[9].input_artifact_refs[0].artifact_type",
+   "problem": "'window_judgments.jsonl' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[10]",
+   "problem": "missing required property 'digest_algorithm'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[10].artifact_type",
+   "problem": "'runtime_and_failure_ledger.json' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[11]",
+   "problem": "missing required property 'digest_algorithm'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[11].artifact_type",
+   "problem": "'metrics.json' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[12]",
+   "problem": "missing required property 'digest_algorithm'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.artifact_envelopes[12].artifact_type",
+   "problem": "'gate_decision.md' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.representations[0]",
+   "problem": "missing required property 'space_id'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.representations[0]",
+   "problem": "missing required property 'revision_id'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.representations[0]",
+   "problem": "missing required property 'window_id'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.representations[0]",
+   "problem": "missing required property 'model_identity'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.representations[0]",
+   "problem": "missing required property 'processor_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.representations[0]",
+   "problem": "missing required property 'preprocessing_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.representations[0]",
+   "problem": "missing required property 'dimension'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.representations[0]",
+   "problem": "missing required property 'dtype'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.representations[0]",
+   "problem": "missing required property 'normalization'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.representations[0]",
+   "problem": "missing required property 'metric'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.representations[0]",
+   "problem": "missing required property 'generation_attempt_id'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.representations[0]",
+   "problem": "missing required property 'representation_status'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+   "field": "$.representations[0].pooling",
+   "problem": "'MEAN_TARGET_SLOTS' is not one of the enum values ['mean', 'max', 'none']"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/ranked_candidates.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_id'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/ranked_candidates.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_type'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/ranked_candidates.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_schema_version'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/ranked_candidates.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'record_digest'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/ranked_candidates.jsonl[0]",
+   "field": "$",
+   "problem": "missing required property 'payload'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/ranked_candidates.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'candidate_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/ranked_candidates.jsonl[0]",
+   "field": "$",
+   "problem": "unexpected property 'input_artifact_refs' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/runtime_and_failure_ledger.json",
+   "field": "$.events[1]",
+   "problem": "unexpected property 'artifact_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/runtime_and_failure_ledger.json",
+   "field": "$.events[2]",
+   "problem": "unexpected property 'decision' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/runtime_and_failure_ledger.json",
+   "field": "$.events[2]",
+   "problem": "unexpected property 'outcome' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/runtime_and_failure_ledger.json",
+   "field": "$.events[3]",
+   "problem": "unexpected property 'decision' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/runtime_and_failure_ledger.json",
+   "field": "$.events[3]",
+   "problem": "unexpected property 'outcome' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/runtime_and_failure_ledger.json",
+   "field": "$.events[4]",
+   "problem": "unexpected property 'decision' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/runtime_and_failure_ledger.json",
+   "field": "$.events[4]",
+   "problem": "unexpected property 'outcome' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/runtime_and_failure_ledger.json",
+   "field": "$.events[5]",
+   "problem": "unexpected property 'decision' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/runtime_and_failure_ledger.json",
+   "field": "$.events[5]",
+   "problem": "unexpected property 'outcome' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/metrics.json",
+   "field": "$",
+   "problem": "missing required property 'schema_version'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/metrics.json",
+   "field": "$",
+   "problem": "missing required property 'metrics'"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/metrics.json",
+   "field": "$",
+   "problem": "unexpected property 'metric_id' (additionalProperties is false)"
+  },
+  {
+   "fixture": "tests/gate0/fixtures/semantic-closure/metrics.json",
+   "field": "$",
+   "problem": "unexpected property 'value' (additionalProperties is false)"
+  }
+ ],
+ "red_evidence": {
+  "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_schema_validation.py -q -p no:cacheprovider",
+  "output": "FAILED tests/gate0/unit/test_schema_validation.py::test_missing_required_property_is_rejected\n... (22 FAILED lines, full list in red_evidence.failed_tests)\ntests/gate0/unit/test_schema_validation.py:311: AssertionError\nE       assert 'schema_instances_validated=12' in 'schemas=PASS\\n'\n22 failed, 1 passed in 0.22s\ncause mix: 19 x AttributeError (no validate_instance/check_schema/SchemaError in the pre-implementation verifier) and 3 x AssertionError from the un-reconciled enum/const in window_sample_manifest.json, ranked_candidates.json and policy_decisions.json",
+  "failed_tests": [
+   "tests/gate0/unit/test_schema_validation.py::test_missing_required_property_is_rejected",
+   "tests/gate0/unit/test_schema_validation.py::test_value_outside_enum_is_rejected",
+   "tests/gate0/unit/test_schema_validation.py::test_value_violating_pattern_is_rejected",
+   "tests/gate0/unit/test_schema_validation.py::test_value_violating_minimum_is_rejected",
+   "tests/gate0/unit/test_schema_validation.py::test_value_violating_exclusive_minimum_is_rejected",
+   "tests/gate0/unit/test_schema_validation.py::test_value_violating_min_length_is_rejected",
+   "tests/gate0/unit/test_schema_validation.py::test_unexpected_property_under_additional_properties_false_is_rejected",
+   "tests/gate0/unit/test_schema_validation.py::test_const_mismatch_is_rejected_without_boolean_number_coercion",
+   "tests/gate0/unit/test_schema_validation.py::test_if_then_clause_is_enforced",
+   "tests/gate0/unit/test_schema_validation.py::test_unresolvable_local_ref_is_a_named_error_not_a_crash",
+   "tests/gate0/unit/test_schema_validation.py::test_unsupported_keyword_is_a_named_refusal_not_a_silent_pass",
+   "tests/gate0/unit/test_schema_validation.py::test_supported_keyword_inventory_covers_every_registered_schema",
+   "tests/gate0/unit/test_schema_validation.py::test_local_ref_to_valid_defs_target_is_applied",
+   "tests/gate0/unit/test_schema_validation.py::test_valid_minimal_instance_for_queries_schema_is_accepted",
+   "tests/gate0/unit/test_schema_validation.py::test_valid_minimal_instance_for_ranked_candidates_schema_is_accepted",
+   "tests/gate0/unit/test_schema_validation.py::test_valid_minimal_instance_for_window_sample_manifest_schema_is_accepted",
+   "tests/gate0/unit/test_schema_validation.py::test_window_sample_manifest_schema_uses_frozen_gate0_record_schema_version",
+   "tests/gate0/unit/test_schema_validation.py::test_window_sample_manifest_payload_is_closed_over_the_emitted_properties",
+   "tests/gate0/unit/test_schema_validation.py::test_policy_decisions_schema_admits_synthetic_sensitivity_consent",
+   "tests/gate0/unit/test_schema_validation.py::test_ranked_candidates_schema_uses_frozen_gate0_record_schema_version",
+   "tests/gate0/unit/test_schema_validation.py::test_schema_mode_rejects_a_real_checked_in_candidate_root",
+   "tests/gate0/unit/test_schema_validation.py::test_schema_mode_accepts_a_fully_valid_candidate_root"
+  ]
+ },
+ "green_evidence": {
+  "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_schema_validation.py -q -p no:cacheprovider",
+  "result": "23 passed in 0.21s (the 1 test that passed pre-implementation is test_schema_mode_without_candidate_root_still_passes_the_registry_check, a regression guard, not a behavior test). Efficacy proof: python scripts/verify-gate0.py --schemas --candidate-root tests/gate0/fixtures/semantic-closure => exit 30 with 169 SCHEMA_INVALID lines; python scripts/verify-gate0.py --schemas --candidate-root <fully conforming 13-file root> => exit 0 with 'schema_instances_validated=12' and 'schemas=PASS'."
+ },
+ "exit_code_contract": {
+  "violation": "exit 30; stderr carries 'SCHEMA_INVALID: <artifact>[<row>] <json-path>: <problem>' per violation and/or 'SCHEMA_REFUSAL: <schema>: <json-path>.<keyword>: <problem>' per refused keyword; stdout carries 'schema_not_machine_readable=gate_decision.md' and any 'SCHEMA_WARN:' lines. Non-zero is never emitted for a conforming set.",
+  "valid": "exit 0; stdout carries 'schema_instances_validated=12' then 'schemas=PASS' (or just 'schemas=PASS' in the pre-existing --schemas registry-only mode, which still exits 0 with --artifact-count=13)."
+ },
+ "full_suite": {
+  "passed": 297,
+  "failed": 0,
+  "skipped": 0,
+  "errors": 0,
+  "failures_outside_my_lease": []
+ },
+ "network_provider_activity": "NONE",
+ "new_src_files_created": false,
+ "git_status_porcelain": [
+  " M schemas/gate0/policy_decisions.json",
+  " M schemas/gate0/ranked_candidates.json",
+  " M schemas/gate0/window_sample_manifest.json",
+  " M scripts/verify-gate0.py",
+  " M src/gate0/adapters/decoder.py",
+  " M src/gate0/stages/report.py",
+  "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/lanes/G1.json",
+  "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/lanes/G4.json",
+  "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/lanes/G7.json",
+  "?? tests/gate0/integration/test_repeat_measured.py",
+  "?? tests/gate0/unit/test_report_determinism.py",
+  "?? tests/gate0/unit/test_schema_validation.py",
+  "?? tests/gate0/unit/test_tool_identity.py"
+ ],
+ "notes": "Concurrency disclosure: this worktree is shared with other lanes. During my run an in-flight NameError in src/gate0/adapters/decoder.py:535 ('_tool_environment_digest' is not defined), owned by a concurrent lane, transiently failed all 13 tests in the concurrent lane's new tests/gate0/unit/test_tool_identity.py (suite 13 failed / 284 passed). That lane fixed it while I worked; my final measured full-suite run is 297 passed / 0 failed / 0 skipped / 0 errors. Those 13 names are listed here because I observed them, not because they survive: test_runtime_identity_emits_exactly_the_seven_schema_keys, test_runtime_identity_uses_the_live_interpreter_and_declared_python_version, test_runtime_identity_carries_the_validated_config_digest, test_runtime_identity_digest_fields_are_lowercase_sha256, test_runtime_identity_is_deterministic_for_identical_host_state, test_runtime_identity_tool_digest_changes_when_a_measured_tool_fact_changes, test_runtime_identity_tool_digest_changes_when_only_architecture_changes, test_runtime_identity_tool_digest_changes_when_only_blas_thread_control_changes, test_runtime_identity_marks_absent_tools_without_fabricating_versions, test_runtime_identity_absent_tool_digest_is_stable_and_not_a_real_observation, test_runtime_identity_absent_tool_uses_the_explicit_absence_marker, test_real_ffmpeg_and_ffprobe_are_observed_with_version_and_architecture, test_real_tool_environment_digest_is_deterministic. Baseline at my start was 222 passed; the suite grew to 297 as other lanes landed files (src/gate0/stages/report.py, src/gate0/adapters/decoder.py, tests/gate0/integration/test_repeat_measured.py, tests/gate0/unit/test_report_determinism.py, tests/gate0/unit/test_tool_identity.py), none of which I touched. Design notes: (1) --schemas keeps its pre-existing registry/file-existence check and now also statically compiles every registered JSON Schema; instance validation is opt-in via --candidate-root so the existing --schemas --artifact-count=13 contract (exit 0) and test_executable_verifier_wires_schema_and_check are unchanged. (2) --foreign-keys/--manifest-closure intentionally do NOT run schema-instance validation: tests/gate0/integration/test_verifier_semantic_closure.py requires them to exit 0 on the same fixture set that violates the schemas, so wiring would have broken an existing out-of-lease contract. (3) gate_decision.md has a PROSE schema (schemas/gate0/gate_decision.md), not JSON Schema; it is reported explicitly as 'schema_not_machine_readable=gate_decision.md' rather than silently skipped, and is therefore not counted in schema_instances_validated=12. (4) $ref is resolved as a local JSON pointer only; a bad target raises SchemaError naming the pointer (never a crash), and a cyclic $ref is refused. (5) 'if' is evaluated with draft-2020-12 semantics: the instance must validate against the whole 'if' subschema, and $ref sibling keywords still apply. (6) Unique-items and const/enum comparisons use strict JSON identity so that Python's True==1 and False==0 coercion cannot silently accept a boolean where the schema demands an integer or vice versa. Final porcelain at handoff (listed in git_status_porcelain): MINE = schemas/gate0/policy_decisions.json, schemas/gate0/ranked_candidates.json, schemas/gate0/window_sample_manifest.json, scripts/verify-gate0.py, tests/gate0/unit/test_schema_validation.py (new), .orchestration/.../lanes/G1.json (this report). NOT MINE (concurrent lanes, untouched by me): src/gate0/adapters/decoder.py, src/gate0/stages/report.py, tests/gate0/integration/test_repeat_measured.py, tests/gate0/unit/test_report_determinism.py, tests/gate0/unit/test_tool_identity.py, .orchestration/.../lanes/G4.json, .orchestration/.../lanes/G7.json. No file under src/ was created or modified by G1; no schema file other than the three leased ones was edited; no install, download, provider call, network access, or state-mutating git command was performed. Final measured runs at handoff: tests/gate0/unit/test_schema_validation.py => 23 passed; tests/gate0 => 297 passed / 0 failed; --schemas --artifact-count=13 => exit 0; --schemas --candidate-root tests/gate0/fixtures/semantic-closure => exit 30 with 169 SCHEMA_INVALID lines; --foreign-keys --candidate-root tests/gate0/fixtures/semantic-closure => exit 0 (unchanged, intentionally not schema-coupled). Additional hand-verified edge cases of the embedded validator (direct calls, not part of the TDD RED set): format 'date-time' accepts 2026-01-01T00:00:00Z / 2099-01-01T00:00:00.123456Z / 2026-01-01T00:00:00+02:00 and rejects 2026-01-01T00:00:00 (no offset), 'not-a-time', and 2026-13-45T99:00:00Z; an unknown format value ('uuid') raises SchemaError 'unsupported format ... (refused, never silently skipped)'; a self-referential $ref raises SchemaError 'cyclic $ref' instead of hanging; anyOf reports one aggregated line naming each failing branch; uniqueItems does NOT treat 1 and true as duplicates; additionalProperties-as-schema validates the unmatched keys. These were verified with the exact command documented in green_evidence using importlib on scripts/verify-gate0.py. To keep every test in tests/gate0/unit/test_schema_validation.py chronologically RED-first, no post-implementation test was added for them.",
+ "open_problems": [
+  "169 schema violations exist in tests/gate0/fixtures/semantic-closure/** (outside G1's lease; NOT edited). Dominant class: all 12 JSON artifacts are raw payload documents, not the 5-field record envelope ({record_id, record_type, record_schema_version, record_digest, payload}) that source_manifest/split_manifest/*.jsonl schemas declare -> every one of those fixtures reports 'missing required property record_id/record_type/record_schema_version/record_digest/payload' plus 'unexpected property <every real field>' under additionalProperties:false. The root must decide: wrap the fixtures in record envelopes (scripts/stages side) or re-declare those schemas as payload-only. Until then --schemas --candidate-root on those fixtures is intentionally RED.",
+  "Genuine fixture/schema contradictions beyond the envelope class, for root adjudication: run_manifest.json fixture has thresholds:{} and runtime:{} (both required to be populated by schemas/gate0/run_manifest.json), blinding:{} and attempts[0] missing idempotency_key/input_digest/config_digest/started_at/exit_code/output_artifact_refs/failure_refs/tool_environment_digest, representations[0].pooling='MEAN_TARGET_SLOTS' (enum is ['mean','max','none']) and missing 11 required fields, and artifact_envelopes[i] omits digest_algorithm in 10 of 13 envelopes and uses filenames ('source_manifest.json') for artifact_type where the schema requires an opaque id matching ^[a-z0-9][a-z0-9_-]{0,127}$.",
+  "SCHEMA_WARN (not fixable inside G1's lease): schemas/gate0/runtime_and_failure_ledger.json $.$defs.event.allOf[0].if declares additionalProperties:false with only event_type in properties, while the enclosing event object declares 19 properties. Under draft-2020-12 semantics the 'if' can never match an event carrying sibling properties, so the EGRESS_BLOCKED 'then' block (policy_decision_id/tool_identity/destination/protocol/attempted_bytes/transmitted_bytes/payload and transmitted_bytes const 0) is UNREACHABLE - a false-green surface that the new validator now reports as a named warning. Fix requires dropping additionalProperties:false from that 'if' subschema; runtime_and_failure_ledger.json is not in G1's lease, so it was only reported, never edited.",
+  "The semantic-closure ledger fixture also carries undeclared properties under additionalProperties:false: events[1].artifact_id (TOMBSTONE) and events[2..5].decision/.outcome (EGRESS_BLOCKED sentinels). src/gate0/contracts/validator.py actively REQUIRES those same keys (decision/outcome validation at _validate_semantic_closure), so the schema and the frozen foreign-key validator contradict each other on the sentinel event shape; root adjudication is needed before either side is changed.",
+  "gate_decision.md has no machine-readable schema (prose only), so the 13-file candidate-root mode validates 12 JSON instances and reports the 13th explicitly. A deterministic Markdown-record check for gate_decision.md does not exist anywhere in the repo and was not invented inside this lane.",
+  "Schema reconciliation for coverage_status was applied ONLY where a producer emits it: window_sample_manifest.json (temporal.py emits SUCCEEDED) was extended; ranked_candidates.json payload.coverage_status was deliberately left as [PLANNED,SELECTED,FAILED,OMITTED,QUARANTINED,EMPTY] because ranking.py:89-104 only emits FAILED/SELECTED there."
+ ]
+}

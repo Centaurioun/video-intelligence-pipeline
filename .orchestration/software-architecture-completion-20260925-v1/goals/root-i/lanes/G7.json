@@ -1,0 +1,65 @@
+{
+  "lane": "G7",
+  "gap_id": "GAP-I-007",
+  "base_sha": "444e0841c05577d6493cdf49c07ca06eb75e7126",
+  "status": "COMPLETE",
+  "files_created": [
+    "tests/gate0/unit/test_report_determinism.py",
+    "tests/gate0/integration/test_repeat_measured.py"
+  ],
+  "files_modified": [
+    "src/gate0/stages/report.py"
+  ],
+  "fix_a": {
+    "pinned_default": "1970-01-01T00:00:00Z",
+    "caller_override_preserved": true,
+    "determinism_test": "tests/gate0/unit/test_report_determinism.py::test_two_identical_calls_without_decided_at_are_byte_identical_and_digest_identical"
+  },
+  "fix_b": {
+    "function_name": "compare_replay_projections",
+    "states": ["EQUAL", "DIFFERENT", "COMPARISON_NOT_PERFORMED"],
+    "uses_compare_replays": true,
+    "cli_wiring_left_to_later_lane": true
+  },
+  "red_evidence": {
+    "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_report_determinism.py tests/gate0/integration/test_repeat_measured.py -q -p no:cacheprovider",
+    "output": "FIX A RED: 'assert b'run_id: run...:20.093844Z\\n' == b'run_id: run...:20.094096Z\\n' -- At index 324 diff: b'3' != b'4''; 2 failed (test_two_identical_calls_without_decided_at_are_byte_identical_and_digest_identical, test_default_decided_at_does_not_drift_across_clock_reads), 2 passed. FIX B RED: 'ImportError: cannot import name 'COMPARISON_NOT_PERFORMED' from 'gate0.stages.report'' (1 error during collection, Interrupted) when run alone.",
+    "failed_tests": [
+      "tests/gate0/unit/test_report_determinism.py::test_two_identical_calls_without_decided_at_are_byte_identical_and_digest_identical",
+      "tests/gate0/unit/test_report_determinism.py::test_default_decided_at_does_not_drift_across_clock_reads",
+      "tests/gate0/integration/test_repeat_measured.py (ImportError: COMPARISON_NOT_PERFORMED not importable)"
+    ]
+  },
+  "green_evidence": {
+    "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_report_determinism.py tests/gate0/integration/test_repeat_measured.py -q -p no:cacheprovider",
+    "result": "16 passed in 0.03s"
+  },
+  "frozen_repeat_tests": {
+    "file": "tests/gate0/integration/test_cli_repeatability.py",
+    "passed": 12,
+    "unchanged": true
+  },
+  "full_suite": {
+    "passed": 253,
+    "failed": 18,
+    "skipped": 0,
+    "errors": 0,
+    "failures_outside_my_lease": [
+      "tests/gate0/unit/test_tool_identity.py (18 failures at snapshot; another lane's new untracked file. Root cause: architecture measurement returns a real ' 64-bit executable' string instead of the hermetic fixture's expected architecture value. Fails independently of my lease: the file does not import gate0.stages.report or gate0.repeat, and the count oscillates 18-23 between runs while that lane edits it.)"
+    ]
+  },
+  "network_provider_activity": "NONE",
+  "new_src_files_created": false,
+  "git_status_porcelain": [
+    " M src/gate0/adapters/decoder.py",
+    " M src/gate0/stages/report.py",
+    "?? tests/gate0/integration/test_repeat_measured.py",
+    "?? tests/gate0/unit/test_report_determinism.py",
+    "?? tests/gate0/unit/test_tool_identity.py"
+  ],
+  "notes": "FIX A: replaced the wall-clock default in render_gate_decision with module constant PINNED_DECIDED_AT = '1970-01-01T00:00:00Z' (the epoch convention already used by cli.py/split.py/inventory.py/failure.py/contracts/types.py). Caller-supplied decided_at still wins (unchanged `decided_at or PINNED_DECIDED_AT`). No other field, ordering or tuple shape changed; the now-unused datetime/timezone imports were removed. render_gate_decision still has no production caller. FIX B: added pure function compare_replay_projections(expected, observed) -> ReplayComparisonOutcome plus module constants EQUAL/DIFFERENT/COMPARISON_NOT_PERFORMED. It refuses (equal=None, compared=False, state=COMPARISON_NOT_PERFORMED, evidence_state=NOT_OBSERVED, named reason identifying which side) when either projection is absent/not a Mapping, and otherwise delegates to gate0.repeat.compare_replays on repeat_projection() of both sides. equal is tri-state: True/False/None, so a refusal can never be read as equality. src/gate0/repeat.py was imported but NOT edited; no NEW file was created under src/. CLI wiring is deliberately left to a later lane because src/gate0/cli.py is outside this lane's exclusive lease. The frozen tests/gate0/integration/test_cli_repeatability.py is byte-identical (md5 3f01a8785b46fee43b5b87669f5eb68e before and after). Full-suite baseline of 222 passed is exceeded by my 16 new tests plus other lanes' in-flight files; the only failing file is another lane's test_tool_identity.py.",
+  "open_problems": [
+    "src/gate0/cli.py::_repeat still records `equal: True` / `observed_input_digest == expected digest` as literals and never calls compare_replay_projections; the honest comparison primitive now exists and is tested in report.py but has no production caller. Wiring is outside lane G7's file lease (cli.py) and must be a follow-up lane.",
+    "tests/gate0/unit/test_tool_identity.py (another lane, untracked, outside my lease) fails 18-23 tests depending on that lane's in-flight edits; its architecture-measurement fixtures disagree with the observed host architecture. Not touched or attributed to lane G7."
+  ]
+}

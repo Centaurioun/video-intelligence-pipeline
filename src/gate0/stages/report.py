@@ -1,11 +1,71 @@
 """Sole Gate-0 gate-decision publisher."""
 from __future__ import annotations
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from typing import Any, Mapping, Sequence
 from gate0.identity import digest_bytes
 from gate0.canonical_json import canonical_bytes
 from gate0.evaluation import EvaluationResult
+from gate0.repeat import compare_replays, repeat_projection
+
+# The same pinned epoch convention the rest of Gate-0 uses (cli.py, split.py,
+# inventory.py, failure.py, contracts/types.py). Gate decisions are rendered
+# from this constant by default so the publisher is byte-deterministic; a
+# caller that needs a real instant must supply ``decided_at`` explicitly.
+PINNED_DECIDED_AT = "1970-01-01T00:00:00Z"
+
+# Machine-readable outcomes for the two-replay comparison. The three states are
+# deliberately distinct: a refusal is never reported as equality.
+EQUAL = "EQUAL"
+DIFFERENT = "DIFFERENT"
+COMPARISON_NOT_PERFORMED = "COMPARISON_NOT_PERFORMED"
+
+
+@dataclass(frozen=True)
+class ReplayComparisonOutcome:
+    """Honest outcome of comparing two identity-bearing replay projections.
+
+    ``equal`` is tri-state: ``True`` (measured equal), ``False`` (measured
+    different, with ``first_difference``) or ``None`` (the comparison was
+    refused, with ``reason``). ``first_difference`` is ``None`` whenever there
+    is no differing path (equal, or refused); callers that serialize the CLI
+    ``repeat_comparisons`` record render ``None`` as ``""``.
+    """
+
+    state: str
+    equal: bool | None
+    first_difference: str | None
+    reason: str = ""
+    compared: bool = False
+    evidence_state: str = "MEASURED"
+
+
+def compare_replay_projections(expected: Any, observed: Any) -> ReplayComparisonOutcome:
+    """Compare two identity-bearing replay projections honestly.
+
+    Uses ``gate0.repeat.compare_replays`` (spec section 6 identity-bearing
+    comparison) whenever both sides are present mappings. A projection that is
+    absent or not a mapping yields the NAMED refusal
+    ``COMPARISON_NOT_PERFORMED`` instead of a silent ``equal: True`` or a crash.
+    """
+    for side, value in (("expected", expected), ("observed", observed)):
+        if not isinstance(value, Mapping):
+            return ReplayComparisonOutcome(
+                state=COMPARISON_NOT_PERFORMED,
+                equal=None,
+                first_difference=None,
+                reason=f"{side} replay projection is absent or not a mapping",
+                compared=False,
+                evidence_state="NOT_OBSERVED",
+            )
+    comparison = compare_replays(repeat_projection(expected), repeat_projection(observed))
+    if comparison.equal:
+        return ReplayComparisonOutcome(state=EQUAL, equal=True, first_difference=None, compared=True)
+    return ReplayComparisonOutcome(
+        state=DIFFERENT,
+        equal=False,
+        first_difference=comparison.first_difference or "$",
+        compared=True,
+    )
 
 @dataclass(frozen=True)
 class ReportResult:
@@ -57,7 +117,7 @@ def render_gate_decision(result: EvaluationResult, *, run_id: str, authority: st
     projection = report(result, run_id=run_id, authority=authority, reviewers=reviewers,
                         validity=validity, policy_status=policy_status,
                         repeat_status=repeat_status, gate_owner_id=gate_owner_id)
-    when = decided_at or datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    when = decided_at or PINNED_DECIDED_AT
     lines = [f"run_id: {run_id}", f"benchmark_status: {projection.benchmark_status}",
              f"gate_decision: {projection.gate_decision}", f"stop_reason: {projection.stop_reason}",
              f"metrics_digest: {projection.metrics_digest}", f"threshold_digest: {threshold_digest}",
