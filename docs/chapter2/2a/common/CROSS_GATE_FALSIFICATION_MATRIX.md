@@ -2,7 +2,7 @@
 
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-t` — Cross-Gate Statistics, Evidence, and Preregistration  
-**Stage:** 05 — Evidence classes, analysis versioning, and adversarial methods audit  
+**Stage:** 06 — Final Root-T reconciliation and terminal handoff  
 **Scope:** interface-independent scientific falsification contract  
 **Chapter-1 interface dependency:** `NONE_FOR_FROZEN_CORE`
 
@@ -91,3 +91,20 @@ Exact executable attack fixtures and validators belong to Chapter 2B. Stage 05 f
 ## 7. Decision states
 
 The falsification invariants and fail-closed semantics above are `FROZEN_SCIENTIFIC_CORE`. Concrete validators, field names, hash algorithms, serialization, executable schemas, and product/API bindings are `DEFERRED_INTERFACE_BINDING`. Any attack/override whose applicability depends on real prior-Gate outcome evidence remains `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE`.
+
+## 8. Stage-06 convergence conflict falsification
+
+| Conflict category | Provenance-preserving requirement | Falsifying failure |
+| --- | --- | --- |
+| `T-C01-PRIMARY-SCIENCE` | Preserve common-default reference, Gate/root authority, replacement/rationale, timing, version consequence, decision state, and convergence conflict identity as applicable. | Silently select/rewrite one side, lose provenance, backdate an outcome-visible rule, or treat an unresolved/deferred/conditional conflict as settled. |
+| `T-C02-IDENTITY-LINEAGE-FREEZE` | Preserve common-default reference, Gate/root authority, replacement/rationale, timing, version consequence, decision state, and convergence conflict identity as applicable. | Silently select/rewrite one side, lose provenance, backdate an outcome-visible rule, or treat an unresolved/deferred/conditional conflict as settled. |
+| `T-C03-MISSINGNESS-EXCLUSION-DENOMINATOR` | Preserve common-default reference, Gate/root authority, replacement/rationale, timing, version consequence, decision state, and convergence conflict identity as applicable. | Silently select/rewrite one side, lose provenance, backdate an outcome-visible rule, or treat an unresolved/deferred/conditional conflict as settled. |
+| `T-C04-STATISTICAL-INFERENCE` | Preserve common-default reference, Gate/root authority, replacement/rationale, timing, version consequence, decision state, and convergence conflict identity as applicable. | Silently select/rewrite one side, lose provenance, backdate an outcome-visible rule, or treat an unresolved/deferred/conditional conflict as settled. |
+| `T-C05-EVIDENCE-PROVENANCE` | Preserve common-default reference, Gate/root authority, replacement/rationale, timing, version consequence, decision state, and convergence conflict identity as applicable. | Silently select/rewrite one side, lose provenance, backdate an outcome-visible rule, or treat an unresolved/deferred/conditional conflict as settled. |
+| `T-C06-ANALYSIS-VERSIONING` | Preserve common-default reference, Gate/root authority, replacement/rationale, timing, version consequence, decision state, and convergence conflict identity as applicable. | Silently select/rewrite one side, lose provenance, backdate an outcome-visible rule, or treat an unresolved/deferred/conditional conflict as settled. |
+| `T-C07-INTERFACE-BINDING` | Preserve common-default reference, Gate/root authority, replacement/rationale, timing, version consequence, decision state, and convergence conflict identity as applicable. | Silently select/rewrite one side, lose provenance, backdate an outcome-visible rule, or treat an unresolved/deferred/conditional conflict as settled. |
+| `T-C08-PRIOR-GATE-CONDITIONAL` | Preserve common-default reference, Gate/root authority, replacement/rationale, timing, version consequence, decision state, and convergence conflict identity as applicable. | Silently select/rewrite one side, lose provenance, backdate an outcome-visible rule, or treat an unresolved/deferred/conditional conflict as settled. |
+
+An empty list of Root-T-observed Gate conflicts means only that sibling Gate conflicts were not adjudicated in Root T; it is not evidence of cross-root agreement. Convergence must compare the terminal P/Q/R/S handoffs against these categories.
+
+Stage 06 adds no scored observation and no empirical result. Provider activity, model download, protected/archive-media activity, and scored execution are `NONE`. The terminal next safe action is `OWNER_COORDINATOR_REVIEW_ROOT_T_TERMINAL; DO_NOT_RUN_CONVERGENCE`.

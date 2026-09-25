@@ -509,5 +509,100 @@
     "defect_correction_rule": "If a frozen primary implementation defect is discovered after outcome visibility, retain the original identity/history and bind any result-bearing fix to a new identity and later-analysis status for those data.",
     "non_result_bearing_rule": "Representation/packaging changes that cannot alter scored values, eligibility/disposition, denominator, uncertainty, multiplicity, threshold application, or result-validity judgment need not create a new scientific analysis identity, but cannot mutate the immutable freeze record.",
     "decision_state": "FROZEN_SCIENTIFIC_CORE"
+  },
+  "artifact_stage_semantics": {
+    "origin_stage": "02",
+    "origin_stage_slug": "identity-lineage",
+    "reconciled_through_stage": "06",
+    "reconciliation_stage_slug": "final-reconciliation-handoff",
+    "rule": "Top-level stage/stage_slug identify the artifact's origin stage; reconciled_through_stage identifies the terminal Root-T reconciliation applied to this artifact."
+  },
+  "stage06_reconciliation": {
+    "status": "ROOT_T_2A_TERMINAL_COMMON_CONTRACT",
+    "gate_specific_primary_science_owner": [
+      "root-p",
+      "root-q",
+      "root-r",
+      "root-s"
+    ],
+    "root_t_role": "COMMON_DEFAULTS_AND_GOVERNANCE_ONLY",
+    "conflict_categories": [
+      {
+        "code": "T-C01-PRIMARY-SCIENCE",
+        "scope": "Gate-specific scientific question, population, treatment/arm, primary estimand, primary/confirmatory outcome, denominator, or decision rule conflicts with a Root-T common default.",
+        "decision_state": "FROZEN_SCIENTIFIC_CORE",
+        "handling": "Preserve Gate ownership; record a versioned scientific override/conflict for convergence. Root T does not rewrite the Gate artifact."
+      },
+      {
+        "code": "T-C02-IDENTITY-LINEAGE-FREEZE",
+        "scope": "Identity boundaries, run/attempt lineage, immutable references, freeze timing, or protocol/run version consequences conflict.",
+        "decision_state": "FROZEN_SCIENTIFIC_CORE",
+        "handling": "Preserve immutable history and both authorities; reconcile without ID reuse or historical rewrite."
+      },
+      {
+        "code": "T-C03-MISSINGNESS-EXCLUSION-DENOMINATOR",
+        "scope": "Missing/failure/invalid/unavailable/not-assessed/excluded treatment or denominator semantics differ.",
+        "decision_state": "FROZEN_SCIENTIFIC_CORE",
+        "handling": "Keep dispositions and exclusion timing visible; Gate-specific estimand semantics may override only with prospective/versioned provenance."
+      },
+      {
+        "code": "T-C04-STATISTICAL-INFERENCE",
+        "scope": "Effect scale, inferential unit, dependence, pairing/blocking, uncertainty, resampling, multiplicity, or practical decision threshold differs.",
+        "decision_state": "FROZEN_SCIENTIFIC_CORE",
+        "handling": "Use the Gate-specific scientifically justified method through the override record; pseudo-replication and outcome-selected rules remain prohibited."
+      },
+      {
+        "code": "T-C05-EVIDENCE-PROVENANCE",
+        "scope": "Evidence class, source/target provenance, human-observation provenance, synthetic/real status, or temporal-evidence interpretation conflicts.",
+        "decision_state": "FROZEN_SCIENTIFIC_CORE",
+        "handling": "Never strengthen evidence silently; preserve the canonical five classes and NOT_OBSERVED as a state marker."
+      },
+      {
+        "code": "T-C06-ANALYSIS-VERSIONING",
+        "scope": "Metric/statistics/analysis identity, expected-result schema, or post-outcome result-bearing change conflicts.",
+        "decision_state": "FROZEN_SCIENTIFIC_CORE",
+        "handling": "Preserve the original freeze; result-bearing post-outcome changes get new immutable identity and later secondary/exploratory status for visible data."
+      },
+      {
+        "code": "T-C07-INTERFACE-BINDING",
+        "scope": "Conflict is only about field names, ID grammar, digest/canonicalization, serialization, repository layout, executable schema, library, API/CLI, or accepted Chapter-1 binding.",
+        "decision_state": "DEFERRED_INTERFACE_BINDING",
+        "handling": "Do not convert implementation accommodation into scientific disagreement; defer to Chapter 2B binding."
+      },
+      {
+        "code": "T-C08-PRIOR-GATE-CONDITIONAL",
+        "scope": "Applicability depends on valid empirical evidence from a prior Gate.",
+        "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE",
+        "handling": "Remain unresolved until the preregistered prerequisite evidence exists; resolution instantiates the frozen branch rather than rewriting it."
+      }
+    ],
+    "override_provenance_minimum": [
+      "conflict_id",
+      "conflict_category",
+      "root_t_common_default_immutable_reference",
+      "gate_or_root",
+      "gate_protocol_or_analysis_identity",
+      "gate_artifact_or_handoff_immutable_reference",
+      "gate_specific_replacement",
+      "scientific_reason",
+      "affected_scientific_or_governance_surface",
+      "pre_or_post_outcome_visibility",
+      "protocol_run_analysis_or_schema_version_consequence",
+      "exactly_one_allowed_chapter2a_decision_state",
+      "prior_gate_evidence_reference_when_applicable",
+      "append_only_convergence_resolution_authority"
+    ],
+    "open_gate_specific_conflicts": [],
+    "open_gate_specific_conflicts_state": "NOT_OBSERVED",
+    "open_gate_specific_conflicts_note": "Root T does not own or adjudicate P/Q/R/S terminal scientific conflicts; an empty Root-T list is not evidence of cross-root agreement.",
+    "no_empirical_activity": {
+      "provider_activity": "NONE",
+      "model_download": "NONE",
+      "protected_media_activity": "NONE",
+      "scored_execution": "NONE",
+      "empirical_results_claimed": false
+    },
+    "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+    "next_safe_action": "OWNER_COORDINATOR_REVIEW_ROOT_T_TERMINAL; DO_NOT_RUN_CONVERGENCE"
   }
 }

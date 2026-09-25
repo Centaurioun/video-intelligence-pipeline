@@ -1,0 +1,198 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-t",
+  "terminal_stage": "06",
+  "stage_slug": "final-reconciliation-handoff",
+  "status": "COMPLETE",
+  "frozen_2a_anchor": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+  "assigned_branch": "planning/chapter2-empirical-program-20260925-v1/root-t-cross-gate-methods",
+  "root_head_before_stage06": "668842635a8edd89fc0cd2aa23aea50bddf4b62c",
+  "main_observed_before_stage06": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "binding_artifacts": {
+    "design_blob": "bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "plan_blob": "50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "prompt_decomposition_blob": "5a4f6a0e664d50c7d5808c5f33654fd026f10e73",
+    "stage06_prompt_blob": "9d3550c273fab3e25c5f4aed7cad1204ac7b1fa8"
+  },
+  "prior_stage_receipts": [
+    {
+      "stage": "01",
+      "blob": "e47600355c66a5057f3235fe8c60876c4f94756b"
+    },
+    {
+      "stage": "02",
+      "blob": "1b78714957319db91aedf575153d611341357b01"
+    },
+    {
+      "stage": "03",
+      "blob": "072ed1045f3de94b08845cee3f36e1a76388a414"
+    },
+    {
+      "stage": "04",
+      "blob": "71f6b3542be1d65cf1885cc85fc84263864b3d77"
+    },
+    {
+      "stage": "05",
+      "blob": "fa0bfc8062c5e29c595ffe0de8e069217aa07652"
+    }
+  ],
+  "artifact_blobs": {
+    "docs/chapter2/2a/common/CROSS_GATE_PREREGISTRATION_AND_EVIDENCE_CONTRACT.md": "08a092ea41767c68d5bf8f59978e6632c186c0e7",
+    "docs/chapter2/2a/common/STATISTICAL_CONVENTIONS.md": "bd5752f48327dccbac30a582eda04f7fa19b455d",
+    "docs/chapter2/2a/common/EXPERIMENT_ID_AND_LINEAGE_CONTRACT.json": "04d6aa3a80dd18b220a719ff34a500e487b712a0",
+    "docs/chapter2/2a/common/CROSS_GATE_FALSIFICATION_MATRIX.md": "97581f4426e6fc35b70902c84116950fcf49656e"
+  },
+  "common_defaults": [
+    {
+      "id": "T-D01-GATE-SCIENCE-OWNERSHIP",
+      "state": "FROZEN_SCIENTIFIC_CORE",
+      "summary": "P/Q/R/S retain Gate-specific primary scientific ownership; Root T supplies common defaults and governance."
+    },
+    {
+      "id": "T-D02-TYPED-IMMUTABLE-LINEAGE",
+      "state": "FROZEN_SCIENTIFIC_CORE",
+      "summary": "Typed identities and append-preserving lineage distinguish experiment/protocol/run/attempt/artifact/analysis/observation/software/harness objects."
+    },
+    {
+      "id": "T-D03-PRE-OUTCOME-FREEZE",
+      "state": "FROZEN_SCIENTIFIC_CORE",
+      "summary": "Load-bearing protocol, metric/statistics analysis identity, run manifest, result contract, and population/denominator rules freeze before scored outcome visibility."
+    },
+    {
+      "id": "T-D04-MISSINGNESS-EXCLUSIONS",
+      "state": "FROZEN_SCIENTIFIC_CORE",
+      "summary": "Missing/failure/invalid/unavailable/not-assessed/excluded dispositions remain explicit; hidden exclusion and silent denominator shrinkage are prohibited."
+    },
+    {
+      "id": "T-D05-UNCERTAINTY",
+      "state": "FROZEN_SCIENTIFIC_CORE",
+      "summary": "Report Gate-owned effect estimate and defensible uncertainty when supported; common interval default is two-sided 95% unless prospectively justified otherwise."
+    },
+    {
+      "id": "T-D06-DEPENDENCE",
+      "state": "FROZEN_SCIENTIFIC_CORE",
+      "summary": "Inference/resampling follows the independent unit and preserves relevant dependence; retries are not independent replicates by default."
+    },
+    {
+      "id": "T-D07-MULTIPLICITY",
+      "state": "FROZEN_SCIENTIFIC_CORE",
+      "summary": "Multiple independently decision-enabling claims default to strong familywise control; Holm is the fallback adjusted-p procedure absent a better preregistered design."
+    },
+    {
+      "id": "T-D08-EVIDENCE-TAXONOMY",
+      "state": "FROZEN_SCIENTIFIC_CORE",
+      "summary": "Five canonical assertion-level evidence classes remain distinct; NOT_OBSERVED is availability/state only."
+    },
+    {
+      "id": "T-D09-ANALYSIS-VERSIONING",
+      "state": "FROZEN_SCIENTIFIC_CORE",
+      "summary": "Result-bearing post-outcome changes receive new immutable identity and later secondary/exploratory status for already visible data."
+    },
+    {
+      "id": "T-D10-INTERFACE-AND-PRIOR-GATE",
+      "state": "DEFERRED_INTERFACE_BINDING",
+      "summary": "Exact interface/schema/library/digest/serialization bindings wait for Chapter 2B; prior-evidence-dependent branches remain separately CONDITIONAL_ON_PRIOR_GATE_EVIDENCE."
+    }
+  ],
+  "conflict_categories": [
+    {
+      "code": "T-C01-PRIMARY-SCIENCE",
+      "scope": "Gate-specific scientific question, population, treatment/arm, primary estimand, primary/confirmatory outcome, denominator, or decision rule conflicts with a Root-T common default.",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "handling": "Preserve Gate ownership; record a versioned scientific override/conflict for convergence. Root T does not rewrite the Gate artifact."
+    },
+    {
+      "code": "T-C02-IDENTITY-LINEAGE-FREEZE",
+      "scope": "Identity boundaries, run/attempt lineage, immutable references, freeze timing, or protocol/run version consequences conflict.",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "handling": "Preserve immutable history and both authorities; reconcile without ID reuse or historical rewrite."
+    },
+    {
+      "code": "T-C03-MISSINGNESS-EXCLUSION-DENOMINATOR",
+      "scope": "Missing/failure/invalid/unavailable/not-assessed/excluded treatment or denominator semantics differ.",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "handling": "Keep dispositions and exclusion timing visible; Gate-specific estimand semantics may override only with prospective/versioned provenance."
+    },
+    {
+      "code": "T-C04-STATISTICAL-INFERENCE",
+      "scope": "Effect scale, inferential unit, dependence, pairing/blocking, uncertainty, resampling, multiplicity, or practical decision threshold differs.",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "handling": "Use the Gate-specific scientifically justified method through the override record; pseudo-replication and outcome-selected rules remain prohibited."
+    },
+    {
+      "code": "T-C05-EVIDENCE-PROVENANCE",
+      "scope": "Evidence class, source/target provenance, human-observation provenance, synthetic/real status, or temporal-evidence interpretation conflicts.",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "handling": "Never strengthen evidence silently; preserve the canonical five classes and NOT_OBSERVED as a state marker."
+    },
+    {
+      "code": "T-C06-ANALYSIS-VERSIONING",
+      "scope": "Metric/statistics/analysis identity, expected-result schema, or post-outcome result-bearing change conflicts.",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "handling": "Preserve the original freeze; result-bearing post-outcome changes get new immutable identity and later secondary/exploratory status for visible data."
+    },
+    {
+      "code": "T-C07-INTERFACE-BINDING",
+      "scope": "Conflict is only about field names, ID grammar, digest/canonicalization, serialization, repository layout, executable schema, library, API/CLI, or accepted Chapter-1 binding.",
+      "decision_state": "DEFERRED_INTERFACE_BINDING",
+      "handling": "Do not convert implementation accommodation into scientific disagreement; defer to Chapter 2B binding."
+    },
+    {
+      "code": "T-C08-PRIOR-GATE-CONDITIONAL",
+      "scope": "Applicability depends on valid empirical evidence from a prior Gate.",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE",
+      "handling": "Remain unresolved until the preregistered prerequisite evidence exists; resolution instantiates the frozen branch rather than rewriting it."
+    }
+  ],
+  "open_gate_specific_conflicts": [],
+  "open_gate_specific_conflicts_state": "NOT_OBSERVED",
+  "open_gate_specific_conflicts_note": "Root T did not adjudicate sibling P/Q/R/S terminal conflicts. Empty here must not be interpreted as evidence that no cross-root conflict exists.",
+  "override_procedure": {
+    "rule": "Preserve both Root-T common-default provenance and Gate-specific scientific provenance; never rewrite sibling history.",
+    "minimum_record": [
+      "conflict_id",
+      "conflict_category",
+      "root_t_common_default_immutable_reference",
+      "gate_or_root",
+      "gate_protocol_or_analysis_identity",
+      "gate_artifact_or_handoff_immutable_reference",
+      "gate_specific_replacement",
+      "scientific_reason",
+      "affected_scientific_or_governance_surface",
+      "pre_or_post_outcome_visibility",
+      "protocol_run_analysis_or_schema_version_consequence",
+      "exactly_one_allowed_chapter2a_decision_state",
+      "prior_gate_evidence_reference_when_applicable",
+      "append_only_convergence_resolution_authority"
+    ],
+    "convergence_rule": "Resolution is append-only and cites the authority that accepted the common default, accepted a Gate-scoped override, split scope, deferred an interface binding, retained a prior-evidence condition, or left the conflict unresolved."
+  },
+  "deferred_bindings": [
+    "exact_identifier_grammar_and_registry",
+    "exact_digest_and_canonicalization",
+    "exact_machine_readable_field_names_enums_and_schema_grammar",
+    "exact_repository_layout_and_serialization",
+    "exact_accepted_chapter1_software_candidate_and_harness_bindings",
+    "exact_executable_validators_statistics_libraries_rng_seed_and_reporting_bindings",
+    "exact_api_cli_and_product_interface_bindings"
+  ],
+  "conditional_bindings": [
+    "Any preregistered branch whose applicability depends on valid prior-Gate empirical evidence remains CONDITIONAL_ON_PRIOR_GATE_EVIDENCE until that evidence exists and is valid."
+  ],
+  "decision_state_summary": {
+    "FROZEN_SCIENTIFIC_CORE": "Common scientific/evidence/analysis governance frozen through Root-T Stage 06 without taking Gate-specific primary-estimand ownership.",
+    "DEFERRED_INTERFACE_BINDING": "Executable/product/interface bindings intentionally deferred to Chapter 2B.",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE": "Evidence-gated branches remain unresolved until their preregistered prior-Gate evidence condition is satisfied."
+  },
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "empirical_results_claimed": false,
+  "convergence_executed": false,
+  "production_render_export": "NONE",
+  "main_mutated": false,
+  "force_push_used": false,
+  "next_safe_action": "OWNER_COORDINATOR_REVIEW_ROOT_T_TERMINAL; DO_NOT_RUN_CONVERGENCE"
+}

@@ -2,8 +2,8 @@
 
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-t` — Cross-Gate Statistics, Evidence, and Preregistration  
-**Stage:** 05 — Evidence classes, analysis versioning, and adversarial methods audit  
-**Status:** Stages 01–05 cross-Gate scientific core; Stage-06 final reconciliation remains later Root-T work  
+**Stage:** 06 — Final Root-T reconciliation and terminal handoff  
+**Status:** Root-T Chapter-2A terminal common contract; Stages 01–06 reconciled; convergence not executed  
 **Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`  
 **Chapter-1 interface dependency:** `NONE_FOR_FROZEN_CORE`
 
@@ -925,3 +925,68 @@ Stage 05 freezes the evidence taxonomy enforcement, pre-scored freeze-bundle rol
 It does **not** execute Stage 06, Chapter-2A convergence, Chapter 2B executable binding, provider/model calls or downloads, protected/archive-media access, scored empirical execution, production render/export, or Gate promotion.
 
 The next safe action is to wait for the owner to send the Stage-06 launcher.
+
+## 43. Stage-06 final reconciliation
+
+Stage 06 reconciles the Root-T artifacts into one terminal Chapter-2A common-methods contract. Earlier Stage-01 through Stage-05 boundary/next-action statements remain historical intra-root markers; this section is the terminal Root-T authority for the current branch.
+
+### 43.1 Reconciled common defaults
+
+The reconciled common defaults are:
+
+- P/Q/R/S retain ownership of Gate-specific scientific questions, populations, treatments/arms, primary estimands, primary/confirmatory outcomes, denominators, and scientifically necessary Gate-specific rules. Root T governs common evidence/analysis discipline only.
+- Experiment, protocol-version, run, attempt, artifact, analysis, reviewer/observation, software-candidate, and harness identities remain typed and immutable once issued; retries do not erase failed/aborted history.
+- Load-bearing scientific protocol, metric/statistics analysis identity, run manifest, expected-result contract, population/denominator rules, and other result-bearing analysis choices are frozen before scored outcome visibility.
+- Missing, failed, invalid, unavailable, not-assessed, and excluded units remain explicit. No hidden exclusion, survivor-only denominator shrinkage, or outcome-selected exclusion is permitted.
+- Inferential claims report the Gate-owned effect estimate and defensible uncertainty when supported. The common interval default is two-sided 95% unless a prospectively frozen scientifically justified alternative applies.
+- Inference/resampling follows the independent sampling/assignment unit and preserves relevant dependence. Retry attempts are not independent scientific replicates merely because they are separate invocations.
+- Multiple claims that can independently enable the same positive conclusion default to strong familywise control; Holm is the default adjusted-p procedure only when no more appropriate preregistered simultaneous method applies. Descriptive/exploratory outputs remain non-confirmatory.
+- Assertion-level evidence classes remain exactly `MEASURED`, `MATCHED`, `VISUALLY_OBSERVED`, `AUDIO_OBSERVED`, and `EDITORIAL_INFERENCE`. `NOT_OBSERVED` remains an availability/state marker and is not negative evidence.
+- Result-bearing post-outcome metric/statistics/analysis changes receive a new immutable identity and explicit later secondary (including sensitivity/corrective) or exploratory status for already visible data; they cannot retain the original preregistered-primary identity.
+- Exact product/API/schema/library/digest/serialization bindings remain `DEFERRED_INTERFACE_BINDING`; any branch whose applicability depends on valid prior-Gate empirical evidence remains `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE`.
+
+### 43.2 Chapter-2A convergence conflict categories
+
+The convergence coordinator can classify every Root-T/common-method conflict into one or more of the following categories:
+
+- **`T-C01-PRIMARY-SCIENCE`** — Gate-specific scientific question, population, treatment/arm, primary estimand, primary/confirmatory outcome, denominator, or decision rule conflicts with a Root-T common default. **State:** `FROZEN_SCIENTIFIC_CORE`. **Handling:** Preserve Gate ownership; record a versioned scientific override/conflict for convergence. Root T does not rewrite the Gate artifact.
+- **`T-C02-IDENTITY-LINEAGE-FREEZE`** — Identity boundaries, run/attempt lineage, immutable references, freeze timing, or protocol/run version consequences conflict. **State:** `FROZEN_SCIENTIFIC_CORE`. **Handling:** Preserve immutable history and both authorities; reconcile without ID reuse or historical rewrite.
+- **`T-C03-MISSINGNESS-EXCLUSION-DENOMINATOR`** — Missing/failure/invalid/unavailable/not-assessed/excluded treatment or denominator semantics differ. **State:** `FROZEN_SCIENTIFIC_CORE`. **Handling:** Keep dispositions and exclusion timing visible; Gate-specific estimand semantics may override only with prospective/versioned provenance.
+- **`T-C04-STATISTICAL-INFERENCE`** — Effect scale, inferential unit, dependence, pairing/blocking, uncertainty, resampling, multiplicity, or practical decision threshold differs. **State:** `FROZEN_SCIENTIFIC_CORE`. **Handling:** Use the Gate-specific scientifically justified method through the override record; pseudo-replication and outcome-selected rules remain prohibited.
+- **`T-C05-EVIDENCE-PROVENANCE`** — Evidence class, source/target provenance, human-observation provenance, synthetic/real status, or temporal-evidence interpretation conflicts. **State:** `FROZEN_SCIENTIFIC_CORE`. **Handling:** Never strengthen evidence silently; preserve the canonical five classes and NOT_OBSERVED as a state marker.
+- **`T-C06-ANALYSIS-VERSIONING`** — Metric/statistics/analysis identity, expected-result schema, or post-outcome result-bearing change conflicts. **State:** `FROZEN_SCIENTIFIC_CORE`. **Handling:** Preserve the original freeze; result-bearing post-outcome changes get new immutable identity and later secondary/exploratory status for visible data.
+- **`T-C07-INTERFACE-BINDING`** — Conflict is only about field names, ID grammar, digest/canonicalization, serialization, repository layout, executable schema, library, API/CLI, or accepted Chapter-1 binding. **State:** `DEFERRED_INTERFACE_BINDING`. **Handling:** Do not convert implementation accommodation into scientific disagreement; defer to Chapter 2B binding.
+- **`T-C08-PRIOR-GATE-CONDITIONAL`** — Applicability depends on valid empirical evidence from a prior Gate. **State:** `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE`. **Handling:** Remain unresolved until the preregistered prerequisite evidence exists; resolution instantiates the frozen branch rather than rewriting it.
+
+An empty Root-T conflict list is **not** evidence that P/Q/R/S have no conflicts. Root T does not own those sibling artifacts. Gate-specific conflicts are `NOT_OBSERVED` by Root T until convergence compares the terminal sibling handoffs against this contract.
+
+### 43.3 Provenance-preserving override/conflict procedure
+
+A Gate-specific departure from a common default is valid only when the convergence record preserves both sides rather than rewriting either history. At minimum it must retain:
+
+1. an immutable conflict identifier and the category/categories above;
+2. the Root-T common default by artifact/version and section or equivalent immutable reference;
+3. the Gate/root, governing Gate protocol/analysis identity, and immutable Gate artifact/handoff reference;
+4. the Gate-specific replacement rule and scientific reason;
+5. the affected estimand, population/denominator, missingness/exclusion, inference/multiplicity, evidence/provenance, identity/freeze, or analysis-versioning surface;
+6. timing relative to outcome visibility;
+7. protocol/run/analysis/schema version consequence;
+8. exactly one allowed Chapter-2A decision state for each material decision;
+9. any prior-Gate evidence dependency and its immutable evidence reference when it exists;
+10. the convergence resolution source/authority, recorded append-only.
+
+Convergence may accept a common default, accept a Gate-specific override within that Gate's scientific scope, split scopes, defer an interface-only binding, retain an evidence-conditioned branch, or leave a conflict unresolved. Whatever the resolution, the losing/previous rule and its provenance remain reconstructable. Root T never implements an override by editing P/Q/R/S files.
+
+### 43.4 JSON/Markdown consistency
+
+`EXPERIMENT_ID_AND_LINEAGE_CONTRACT.json` retains `stage=02` / `stage_slug=identity-lineage` as the artifact's origin-stage metadata and now declares that it is reconciled through Stage 06. That origin marker must not be misread as saying the terminal JSON is stale. The Markdown contracts carry Stage-06 terminal status explicitly.
+
+### 43.5 No empirical activity
+
+Stage 06 claims no empirical outcome and performs no scored execution. Provider activity, model download, protected/archive-media activity, and production render/export are all `NONE`. No evidence class is upgraded by this reconciliation.
+
+## 44. Root-T terminal boundary
+
+Root T Chapter 2A is terminal at Stage 06 on this branch. This stage does not execute Chapter-2A convergence, Chapter 2B executable binding, provider/model calls or downloads, protected/archive-media access, scored empirical execution, production render/export, Gate promotion, sibling-root mutation, or canonical-main mutation.
+
+The next safe action is `OWNER_COORDINATOR_REVIEW_ROOT_T_TERMINAL; DO_NOT_RUN_CONVERGENCE`.

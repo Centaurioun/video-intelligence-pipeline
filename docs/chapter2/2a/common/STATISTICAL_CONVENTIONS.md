@@ -1,7 +1,7 @@
 # Chapter 2A — Cross-Gate Statistical Conventions
 
 **Root:** T — Cross-Gate Statistics, Evidence, and Preregistration  
-**Stage:** 05 — Evidence classes, analysis versioning, and adversarial methods audit  
+**Stage:** 06 — Final Root-T reconciliation and terminal handoff  
 **Scope:** interface-independent scientific conventions only  
 **Authority:** companion to `CROSS_GATE_PREREGISTRATION_AND_EVIDENCE_CONTRACT.md`  
 **Chapter-1 interface dependency:** `NONE_FOR_FROZEN_CORE`
@@ -431,3 +431,15 @@ Stage 05 ends with the analysis freeze-role, post-outcome versioning, and falsif
 It does **not** execute Stage 06, Chapter 2B executable binding, provider/model calls or downloads, protected/archive-media access, scored empirical execution, production render/export, or Gate promotion.
 
 The next safe action is to wait for the owner to send the Stage-06 launcher.
+
+## 32. Stage-06 terminal statistical reconciliation
+
+The statistical convention set is terminal for Root T Chapter 2A. It preserves Gate ownership of the primary estimand while fixing the common anti-drift constraints: prospective population/denominator rules; explicit failure/missing/exclusion dispositions; dependence-aware inference; estimate-plus-uncertainty reporting; prospectively defined pairing and multiplicity families; separation of effect, uncertainty, test quantity, and decision threshold; and new immutable analysis identity for result-bearing post-outcome changes.
+
+For convergence, statistical conflicts use the categories `T-C01-PRIMARY-SCIENCE`, `T-C03-MISSINGNESS-EXCLUSION-DENOMINATOR`, `T-C04-STATISTICAL-INFERENCE`, and `T-C06-ANALYSIS-VERSIONING` from the common contract. Interface-only implementation differences use `T-C07-INTERFACE-BINDING`; prior-evidence-dependent applicability uses `T-C08-PRIOR-GATE-CONDITIONAL`.
+
+A Gate-specific statistical override must preserve the common default reference, Gate protocol/analysis identity, replacement method, scientific reason, inferential unit/dependence structure, denominator/missingness implications, timing relative to outcome visibility, version consequence, decision state, and convergence conflict identifier. The original common and Gate records remain reconstructable after convergence.
+
+No Gate-specific primary estimand is selected or rewritten here. No empirical result is claimed. Provider activity, model download, protected/archive-media activity, and scored execution are `NONE`.
+
+This Stage-06 section supersedes earlier intra-root “wait for Stage 05/06 launcher” next-action lines. The terminal next safe action is `OWNER_COORDINATOR_REVIEW_ROOT_T_TERMINAL; DO_NOT_RUN_CONVERGENCE`.
