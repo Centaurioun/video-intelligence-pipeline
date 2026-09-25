@@ -36,6 +36,8 @@
 - Any move of canonical main from the frozen base before or during Root-N execution is a STOP condition.
 - GitHub fetch/push is authorized only for this repository's source-control verification/durability during the later owner-approved execution; no other network egress is implied.
 - No dependency installation. If a required pre-existing runtime is absent, record `BLOCKED_ENVIRONMENT_PREREQUISITE` and stop.
+- On any unexpected failure, preserve the current commit/worktree, append the observed state to `PROBLEMS.json`, invoke systematic-debugging, and do not mutate further until the cause is classified. Recovery is additive only: successor commit/revert-style correction or a separately authorized successor worktree from the last accepted checkpoint. Never discard the failing evidence state.
+- Every logical checkpoint name is metadata only. Shell commands must resolve the recorded SHA from `MERGE_CHECKPOINTS.json`; never assume a logical checkpoint label is a Git tag/ref.
 
 ## File Structure
 
@@ -115,9 +117,12 @@ git rev-parse origin/execution/software-architecture-completion-20260925-v1/root
 git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-k-semantic-multisource-closure
 git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-l-gate2-reliability-completion
 git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure
+git rev-parse origin/execution/execution-portfolio-20260924-v1/bootstrap
 ```
 
-Expected exact outputs, in order:
+Save the final line as `ADMIN_BASE_SHA`; it is the admin head this execution inspected. Before any admin commit/push, require the admin worktree HEAD and freshly fetched remote admin head to still equal `ADMIN_BASE_SHA`.
+
+Expected exact outputs for main and I–M, in order:
 - `72c71b7474968fa2dc88ecf9145489226a4cc986`
 - `9a71350365d94e296255991d9628aeaf213bf459`
 - `5cc12163cb251b3fc0b48d5785f5690a1701342e`
@@ -125,7 +130,9 @@ Expected exact outputs, in order:
 - `10d496d723fcee601fe6e274e5325a3591fb74a9`
 - `b6265e3d758b7d66937852165f7432f78b22a170`
 
-Any mismatch: STOP with `BLOCKED_STALE_IMMUTABLE_INPUT`.
+The admin SHA is intentionally not hard-coded here because the approved additive projection is created during execution; it must remain byte-for-byte the same fetched head until Step 7 begins.
+
+Any main/I–M mismatch: STOP with `BLOCKED_STALE_IMMUTABLE_INPUT`. Any admin movement before the projection commit: STOP with `BLOCKED_STALE_ADMIN_AUTHORITY`.
 
 - [ ] **Step 3: Verify product-terminal ancestry and K→L ancestry**
 
@@ -219,6 +226,16 @@ tests/gate3/test_receipt_honest_path_preservation.py
 Explicitly prohibit `scripts/verify-workspace.sh`, `src/gate3/functional_prototype.py`, all other product paths, canonical main, provider/model/protected-media/production/Gate-promotion activity.
 
 - [ ] **Step 7: Validate, commit, push, fetch back, and pin the admin projection**
+
+Immediately before committing, run:
+
+```bash
+git fetch origin execution/execution-portfolio-20260924-v1/bootstrap
+test "$(git rev-parse HEAD)" = "$ADMIN_BASE_SHA"
+test "$(git rev-parse origin/execution/execution-portfolio-20260924-v1/bootstrap)" = "$ADMIN_BASE_SHA"
+```
+
+Any failed equality: STOP with `BLOCKED_STALE_ADMIN_AUTHORITY`.
 
 Run JSON parsing over all three changed admin files, inspect the diff, then:
 
@@ -629,7 +646,7 @@ Implementation constraints:
 - preserve `from __future__ import annotations`;
 - use a `TYPE_CHECKING` import or function-local import for `RealSourcePreparationResult` if needed to avoid a runtime import cycle;
 - do not add the helper to `K_INTERFACE_SURFACE`;
-- re-read the sealed `prepared.bundle_path` through the existing ReviewBundle reader/validator rather than trusting a caller-crafted dict;
+- re-read the sealed `prepared.bundle_path` with the existing `vip_fvs.review_bundle.load_review_bundle` reader/validator rather than trusting a caller-crafted dict;
 - rehash live source bytes;
 - verify canonical probe artifact bytes/digest;
 - recompute Gate-0 record/inventory digests with existing canonical helpers;
