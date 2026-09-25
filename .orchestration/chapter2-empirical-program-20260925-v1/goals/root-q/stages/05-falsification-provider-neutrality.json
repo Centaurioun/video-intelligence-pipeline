@@ -1,0 +1,39 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-q",
+  "stage": "05",
+  "stage_slug": "falsification-provider-neutrality",
+  "status": "COMPLETE",
+  "consumed_artifacts": [
+    "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-q/05_FALSIFICATION_LEAKAGE_AND_PROVIDER_NEUTRALITY.md@06edd52f0ef3e9b790abd8a8241550cf26461491",
+    "docs/superpowers/specs/2026-09-25-chapter2-chatgpt-first-empirical-program-design.md@bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "docs/superpowers/plans/2026-09-25-chapter2-chatgpt-first-empirical-program-orchestration-plan.md@50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/2a-prompt-series/2A_PROMPT_DECOMPOSITION_BRAINSTORMING_AND_SIX_CYCLE.md@5a4f6a0e664d50c7d5808c5f33654fd026f10e73",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-q/stages/04-treatment-matrix-availability-nonclaims.json@6bdf8eedca9b9b710fa9b37a2563154a5978b751",
+    "docs/chapter2/2a/gate1/GATE1_BENCHMARK_PROTOCOL.md@363622a49ad86fd3a76e8865c2d6c011b6a7dc28",
+    "docs/chapter2/2a/gate1/GATE1_TREATMENT_MATRIX.json@fa036f92332e142296f6be9647a03e67b002515d"
+  ],
+  "produced_artifacts": [
+    "docs/chapter2/2a/gate1/GATE1_FALSIFICATION_MATRIX.md",
+    "docs/chapter2/2a/gate1/GATE1_BENCHMARK_PROTOCOL.md",
+    "docs/chapter2/2a/gate1/GATE1_TREATMENT_MATRIX.json",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-q/stages/05-falsification-provider-neutrality.json"
+  ],
+  "open_findings": [
+    "CROSS_GATE_CONVERGENCE_REQUIRED: Root-T must freeze a compatible exact confidence-interval construction, confidence level, multiplicity family/adjustment convention, small-sample fallback, and common analysis-versioning convention before inferential scored Gate-1 execution.",
+    "CROSS_GATE_CONVERGENCE_REQUIRED: The exact broader-study adequacy/decision rule remains to be frozen compatibly where it depends on the common uncertainty/multiplicity contract, before scored outcome visibility.",
+    "DEFERRED_INTERFACE_BINDING: Exact Chapter-1 field/API/schema mapping, concrete provider/model/checkpoint/runtime identities, concrete arm rows/provenance, family-specific implementation bindings, telemetry hooks, billing parsers, and exact currency-conversion snapshot identity remain later binding work and may not alter frozen scientific semantics.",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE: The exact validity-bearing Gate-0 terminal milestone/receipt and any permission to execute the scored Gate-1 benchmark remain unresolved pending governing prerequisite evidence and separate owner/coordinator authorization."
+  ],
+  "decision_states_used": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "main_mutated": false
+}
