@@ -1,0 +1,144 @@
+{
+  "acceptance_gate": {
+    "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/vip_fvs/integration/test_vertical_slice.py tests/vip_fvs/integration/test_cli_acceptance.py tests/gate3/test_harness_render_safety.py tests/gate3/test_harness_exit_gate.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_real_source_service.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py -q -p no:cacheprovider",
+    "gm_nominated_root_g_subset": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py -q -p no:cacheprovider",
+      "observed": "132 passed in 0.26s (expected 132, 0 failures)"
+    },
+    "observed": "209 passed in 6.13s, 0 failures",
+    "static": "python -m py_compile on all four paths OK; gate3.gate_guard.scan_gate_sources() problem=None, find_forbidden_gate_imports()=[]"
+  },
+  "base_sha": "ab113cb9b70e97147a2689df786ecea3094c1522",
+  "blockers": [],
+  "branch": "agent/root-m/WM-receipt-binding",
+  "changed_paths": [
+    "src/gate3/receipt.py",
+    "src/gate3/verify.py",
+    "tests/gate3/test_receipt_named_byte_binding.py",
+    "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+  ],
+  "fail_closed_axes": [
+    "NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:<NAMED_INPUTS_MISSING|NAMED_BYTES_UNMEASURABLE>",
+    "NAMED_BYTE_DIGEST_NOT_THE_DECLARED_INPUT_IDENTITY",
+    "NAMED_BYTE_DIGEST_NOT_THE_ATTESTATION_INPUT_IDENTITY",
+    "NAMED_BYTE_STREAM_IDENTITY_UNMEASURED",
+    "MEASUREMENT_STREAM_INDEX_NOT_THE_NAMED_BYTE_STREAM",
+    "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:<claimed_stream_index|measured_stream_index>:<ref>",
+    "ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED",
+    "ATTESTATION_OBSERVATION_ENDPOINT_TIME_DOMAIN_ABSENT",
+    "ATTESTATION_OBSERVATION_ENDPOINT_START_TICKS_ABSENT",
+    "ATTESTATION_OBSERVATION_ENDPOINT_END_TICKS_ABSENT",
+    "ATTESTATION_OBSERVATION_ENDPOINT_END_IS_STREAM_TAIL_ABSENT",
+    "ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:<ref>:<domain>",
+    "ENDPOINT_MEMBERSHIP_IDENTITY_INVALID:<ref>",
+    "ENDPOINT_MEMBERSHIP_START_NOT_A_PTS_MEMBER:<ref>",
+    "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:<ref>",
+    "ENDPOINT_MEMBERSHIP_TAIL_END_NOT_REDERIVED:<ref>"
+  ],
+  "green_evidence": {
+    "command": "cd <WM worktree> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_receipt_named_byte_binding.py -q -p no:cacheprovider",
+    "observed": "25 passed in 0.06s (mr1 11 passed, mr2 14 passed)"
+  },
+  "head_sha": "88aa44bb013cdd70f0b8cfb20dc26bb06fba0cee",
+  "interface_notes": [
+    "verify_verifier_report signature UNCHANGED (report,*,subject_ref,source_content_digest,stream_index=None,expected_verifier_attempt_id=None); src/vip_fvs/coordinator.py:212 keeps calling it with the hardcoded stream_index=0 and stays green.",
+    "build_receipt signature UNCHANGED; no new required or optional parameter.",
+    "New public helpers on gate3.receipt: _measure_named_bytes(att), named_byte_stream_binding_errors(att,*,source_content_digest,stream_index,measurement), endpoint_membership_errors(att,*,measurement), plus module-level _exact_int(v) and ENDPOINT_TYPED_FIELD_AXES.",
+    "GM-Q2 SELECTOR DISCIPLINE CONFIRMED: exactly ONE measurement of att['named_inputs'][0] via gate3.container.parse_iso_bmff_timing(path) with NO selected_stream_index, used as the single authority for BOTH M-R1 stream identity and M-R2 presentation evidence (pts_ticks/media_timescale/nb_frames/duration_ts/duration_consistency). The caller/claimed stream index is NEVER passed as the parse selector; a one-line comment at the call site (src/gate3/receipt.py verify_verifier_report) states this so it cannot be 'optimised' back in. Locked by test_mr1_named_bytes_are_measured_once_with_no_caller_stream_selector (spy asserts calls == [(path, {})]).",
+    "The parse_iso_bmff_timing import is function-local inside _measure_named_bytes and _tail_end_rederived, so monkeypatch.setattr('gate3.container.parse_iso_bmff_timing', ...) stays effective.",
+    "New checks FAIL CLOSED by APPENDING to the accumulated errors list, after the is_verifier_produced early return and after verifier_observation_errors(...); the gate list at receipt.py (formerly line 337) is unchanged and gate ordering is untouched.",
+    "gate3.qc._named_bytes_stream_index is NOT imported or called; the container primitive is called directly (deliberate mirror of that pattern, as documented in the helper docstring).",
+    "absent_typed_field_names now draws from a merged _ABSENT_AXIS_NAMES view; the six pre-existing FX-1 axis strings are unchanged.",
+    "verify.py _re_derive gained FOUR purely additive observation fields in BOTH branches and its own endpoints_are_pts_members computation is unchanged; no field was removed, renamed or reordered."
+  ],
+  "lane": "W-M",
+  "lane_title": "bounded receipt remediation: M-R1 named-byte stream binding + M-R2 endpoint-membership rederivation",
+  "notes": [
+    "GM-Q1: the additive observation field set is FROZEN AT FOUR (time_domain, start_ticks, end_ticks, end_is_stream_tail). I deliberately deviated from R2's five-field recommendation by NOT adding `endpoint_semantics`: the M-R2 predicate is semantics-independent for non-tail intervals, the half-open shape is already enforced by the interval model that produces the endpoints, and minimality wins.",
+    "R2's Option B also suggested making _re_derive's endpoints_are_pts_members domain-aware and optionally recomputing the attestation evidence_digest; both were deliberately NOT done (bounded continuation: exactly two load-bearing blockers).",
+    "Post-fix RED->GREEN per defect: M-R1 10 failed/1 passed -> 11 passed; M-R2 13 failed/1 passed -> 14 passed; total 23 failed/2 passed -> 25 passed.",
+    "One extra honest finding from the new endpoint rederivation: a tail claim whose end_ticks is the LAST PRESENTATION PTS rather than the derived duration_ts (e.g. 100 instead of 150 on the audio_then_video fixture) is now refused with ENDPOINT_MEMBERSHIP_TAIL_END_NOT_REDERIVED. This matches refinement._binding_covers / verify._re_derive tail semantics; the honest tail end is duration_ts and the positive control uses it.",
+    "Scope audit: `git status --short` after the commit is clean and the commit touches exactly the four authorized paths (git show --stat: 4 files changed). No push performed (lane rule).",
+    "The only pre-existing untracked file observed in the shared root-m worktree is the parent G-M lane's GM_root_g_regression_surface.json; it was not touched.",
+    "RED was recorded with PYTHONDONTWRITEBYTECODE=1 and -p no:cacheprovider so the shared root-m worktree stayed clean."
+  ],
+  "recorded_residuals": [
+    "Attestation `evidence_digest` is still never recomputed by the receipt path (authority.assert_evidence_digest is only ever called with RECORD_KIND_REFINEMENT). An attestation with a forged '0'*64 digest, or with the key deleted, is still accepted. R1 measured declared=000...000 vs recomputed=59b0c8de...f19; G-M measured the same. NOT FIXED -- separate defect, outside the two authorized load-bearing blockers (GM-Q5).",
+    "_re_derive's own `endpoints_are_pts_members` boolean remains DOMAIN-BLIND: for a source_frame record it compares 0-based retained ORDINALS against tick-valued pts_ticks (R2 lane 'latent_domain_blindness_found'). The receipt now refuses source_frame outright (ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED) instead of trusting that boolean, but the producer-side boolean itself was deliberately left unchanged per the bounded-remediation instruction.",
+    "receipt.measurement_record still drops byte-source naming fields (no source_path/container_path/files_hashing_to_declared_digest); R2/G-M recorded this, not reopened."
+  ],
+  "red_evidence": {
+    "command": "cd .worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest <WM test path> -q -p no:cacheprovider",
+    "head_used_for_red": "unmodified authorized head (src/tests byte-identical at ab113cb9 and root-m 8308a466; `git diff --stat ab113cb9 8308a466 -- src tests` is empty)",
+    "mr1": {
+      "command": "same, -k mr1",
+      "observed": "10 failed, 1 passed, 14 deselected -- forged stream 0 over named bytes whose real selected video stream is 1 was ACCEPTED pre-fix (accepted=True, errors=[])"
+    },
+    "mr2": {
+      "command": "same, -k mr2",
+      "observed": "13 failed, 1 passed, 11 deselected -- endpoint 7 over measured presentation PTS (0,40,80) with endpoints_are_pts_members=True was ACCEPTED pre-fix (accepted=True, errors=[])"
+    },
+    "observed": "23 failed, 2 passed in 0.14s (the 2 passes are the honest positive controls; every failure is a clean assertion failure, no collection/import error)"
+  },
+  "regression": {
+    "full_tree": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests -q -p no:cacheprovider",
+      "observed": "1096 passed in 49.25s (baseline 1071 + 25 new, 0 failures; no order-flaky failure observed)"
+    },
+    "gate3_vip_fvs": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "observed": "850 passed in 9.34s (baseline 825 + 25 new, 0 failures)"
+    }
+  },
+  "reproduction_after": {
+    "command": "cd <WM worktree> && PYTHONPATH=src:experiments:. <venv>/python /tmp/WM_repro.py",
+    "observed": {
+      "mr1_direct": "accepted=False; errors=[MEASUREMENT_STREAM_INDEX_NOT_THE_NAMED_BYTE_STREAM, NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref-wm-repro-1, NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-wm-repro-1, ENDPOINT_MEMBERSHIP_TAIL_END_NOT_REDERIVED:ref-wm-repro-1]",
+      "mr1_full_receipt": "m3_would_be_claimable=False, m3_blocked_by=VERIFIER_REPORT_INVALID",
+      "mr1_full_receipt_honest_control": "m3_would_be_claimable=True, m3_blocked_by=None, evidence_errors=[] (true stream 1, honest tail end 150)",
+      "mr2_direct": "accepted=False; errors=[ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref-wm-repro-1]",
+      "mr2_full_receipt": "m3_would_be_claimable=False, m3_blocked_by=VERIFIER_REPORT_INVALID",
+      "mr2_full_receipt_honest_control": "m3_would_be_claimable=True, m3_blocked_by=None, evidence_errors=[]"
+    }
+  },
+  "reproduction_before": {
+    "command": "cd <root-m worktree at unmodified src> && PYTHONPATH=src:experiments:. <venv>/python /tmp/WM_repro.py",
+    "directive": "M-R1: named bytes whose real selected video stream is 1 + caller-authored measurement/attestation claiming stream 0, reaching a full build_receipt claimable. M-R2: endpoint 7 over measured presentation PTS (0,40,80) with endpoints_are_pts_members=True, both with and without the observation carrying start_ticks/end_ticks.",
+    "observed": {
+      "mr1_direct": "named_bytes_actual_stream_index=1, forged_claim=0, verify_verifier_report accepted=True, errors=[]",
+      "mr1_full_receipt": "m3_would_be_claimable=True, m3_blocked_by=None, evidence_errors=[]",
+      "mr2_direct": "measured_pts_ticks=[0,40,80], claimed_end_ticks=7, accepted=True, errors=[]",
+      "mr2_full_receipt": "m3_would_be_claimable=True, m3_blocked_by=None, evidence_errors=[]",
+      "note": "matches the owner-pinned R1/R2 reproductions exactly (m3_would_be_claimable=True, m3_blocked_by=None, evidence_errors=[])"
+    }
+  },
+  "tests_added": [
+    "test_mr1_named_bytes_are_really_stream_1_and_forged_stream_0_is_refused",
+    "test_mr1_full_receipt_with_forged_stream_identity_is_not_claimable",
+    "test_mr1_real_stream_0_with_forged_stream_1_claim_is_refused",
+    "test_mr1_coercible_bool_float_and_string_stream_identity_are_refused[True]",
+    "test_mr1_coercible_bool_float_and_string_stream_identity_are_refused[0.0]",
+    "test_mr1_coercible_bool_float_and_string_stream_identity_are_refused[0]",
+    "test_mr1_caller_stream_index_must_equal_the_named_byte_stream",
+    "test_mr1_missing_and_unresolvable_named_bytes_fail_closed",
+    "test_mr1_named_input_digest_mismatch_is_refused",
+    "test_mr1_honest_positive_control_is_accepted",
+    "test_mr1_named_bytes_are_measured_once_with_no_caller_stream_selector",
+    "test_mr2_observation_carries_rederivable_endpoint_identity",
+    "test_mr2_endpoint_outside_measured_presentation_pts_is_refused",
+    "test_mr2_decode_order_only_tick_is_not_a_presentation_endpoint",
+    "test_mr2_malformed_endpoint_types_are_refused[True]",
+    "test_mr2_malformed_endpoint_types_are_refused[7.0]",
+    "test_mr2_malformed_endpoint_types_are_refused[7]",
+    "test_mr2_absent_endpoint_fields_each_fail_closed_on_their_own_axis[time_domain]",
+    "test_mr2_absent_endpoint_fields_each_fail_closed_on_their_own_axis[start_ticks]",
+    "test_mr2_absent_endpoint_fields_each_fail_closed_on_their_own_axis[end_ticks]",
+    "test_mr2_absent_endpoint_fields_each_fail_closed_on_their_own_axis[end_is_stream_tail]",
+    "test_mr2_non_admitted_time_domain_is_refused",
+    "test_mr2_honest_member_and_stream_tail_endpoints_are_accepted",
+    "test_mr2_unmeasured_named_bytes_pts_fail_closed",
+    "test_mr2_full_receipt_with_endpoint_only_defect_is_not_claimable"
+  ],
+  "tests_added_count": 25,
+  "worktree": ".worktrees/software-architecture-completion-20260925-v1/root-m-lanes/WM-receipt-binding"
+}

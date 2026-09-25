@@ -1,0 +1,82 @@
+{
+  "lane": "W-M2",
+  "lane_title": "bounded receipt reporting de-duplication: single-source the four M-R2 endpoint-absent axes",
+  "base_sha": "88aa44bb013cdd70f0b8cfb20dc26bb06fba0cee",
+  "worktree": ".worktrees/software-architecture-completion-20260925-v1/root-m-lanes/WM2-axis-dedup",
+  "branch": "agent/root-m/WM2-axis-dedup",
+  "head_sha": "e9fdb50e301f8cde7341a3c7f6d910e8d73741c6",
+  "commit_subject": "fix(gate3): single-source the receipt endpoint-absent axes",
+  "pushed": false,
+  "changed_paths": [
+    "src/gate3/receipt.py",
+    "tests/gate3/test_receipt_named_byte_binding.py"
+  ],
+  "defect": {
+    "root_cause": "The predecessor folded ENDPOINT_TYPED_FIELD_AXES into absent_typed_field_names' iteration view via `_ABSENT_AXIS_NAMES={**ABSENT_TYPED_FIELD_AXES,**ENDPOINT_TYPED_FIELD_AXES}`. The four M-R2 ABSENT axes were therefore emitted TWICE per observation per cause: once by verifier_observation_errors (through absent_typed_field_names) and once by endpoint_membership_errors.",
+    "fix": "absent_typed_field_names now iterates ONLY ABSENT_TYPED_FIELD_AXES (the original six FX-1 fields) and error formatting reads ABSENT_TYPED_FIELD_AXES directly; the `_ABSENT_AXIS_NAMES` merge symbol was removed entirely (no dead helper remains). ENDPOINT_TYPED_FIELD_AXES stays the SINGLE source of the four M-R2 axes and is consumed only by endpoint_membership_errors.",
+    "unchanged": "No axis STRING changed. No refusal CONDITION changed. verify_verifier_report and build_receipt signatures and behaviour unchanged. The only behavioural delta is the removal of the duplicated ENDPOINT_* entries."
+  },
+  "red_evidence": {
+    "command": "cd <WM2 worktree> && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_receipt_named_byte_binding.py -q -p no:cacheprovider",
+    "observed": "2 failed, 26 passed in 0.08s (the 26 passes are the 25 predecessor tests + the new positive control; both failures are clean assertion failures, no collection/import error)",
+    "failure_1": "test_mr2_absent_endpoint_axes_are_reported_exactly_once_on_the_full_report -> AssertionError: ('time_domain', 'ATTESTATION_OBSERVATION_ENDPOINT_TIME_DOMAIN_ABSENT', [...]) assert 2 == 1 where 2 = errors.count('ATTESTATION_OBSERVATION_ENDPOINT_TIME_DOMAIN_ABSENT:ref-wm-1')",
+    "failure_2": "test_fx1_absent_axes_stay_exactly_once_and_are_not_merged_with_the_endpoint_family -> AssertionError: assert 'ATTESTATION_OBSERVATION_ENDPOINT_TIME_DOMAIN_ABSENT:ref-wm-1' not in [six FX-1 absent axes, then the four ENDPOINT_ absent axes]",
+    "parent_probe_at_base": "e1 (verifier_observation_errors, 'ENDPOINT_' filter) == e2 (endpoint_membership_errors) == all four axes; duplicates == the four axes"
+  },
+  "green_evidence": {
+    "command": "cd <WM2 worktree> && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_receipt_named_byte_binding.py -q -p no:cacheprovider",
+    "observed": "28 passed in 0.07s (25 predecessor + 3 new, 0 failures)",
+    "receipt_qc_fail_closed": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py: 5 passed in 0.07s",
+    "negative_controls_and_integration": "tests/gate3/test_gate3_qc_receipt_negative_controls.py tests/vip_fvs/integration/test_vertical_slice.py tests/vip_fvs/integration/test_cli_acceptance.py: 21 passed in 6.06s"
+  },
+  "regression": {
+    "gate3_vip_fvs": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "observed": "853 passed in 11.30s (baseline 850 + 3 new, 0 failures)"
+    },
+    "full_tree": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests -q -p no:cacheprovider",
+      "observed": "1099 passed in 46.33s (baseline 1096 + 3 new, 0 failures)"
+    },
+    "root_g_subset": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py -q -p no:cacheprovider",
+      "observed": "132 passed in 0.28s (Root-G subset unchanged, expected 132)"
+    }
+  },
+  "dedup_probe": {
+    "command": "cd <WM2 worktree> && PYTHONPATH=src:experiments:. <venv>/python -c \"from gate3.receipt import verifier_observation_errors, endpoint_membership_errors; o={'refinement_id':'r1'}; att={'observations':[o]}; m={'pts_ticks':(0,40,80),'media_timescale':1000,'nb_frames':3,'duration_ts':120,'duration_consistency':'MATCH','stream_index':0,'source_bytes_sha256':'x'*64}; e1=[x for x in verifier_observation_errors(att,subject_ref='r1') if 'ENDPOINT_' in x]; e2=endpoint_membership_errors(att,measurement=m); print('duplicates:', sorted(set(e1)&set(e2)))\"",
+    "observed": "duplicates: [] ; e1_endpoint_axes: [] ; e2_endpoint_axes: the four ATTESTATION_OBSERVATION_ENDPOINT_*_ABSENT axes (endpoint_membership_errors is the sole emitter)"
+  },
+  "fx1_equivalence": {
+    "command": "cd <WM2 worktree> && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. <venv>/python /tmp/WM2_fx1_equiv.py",
+    "observed": "cases compared: 22; cases with a delta: 0; ANY non-ENDPOINT delta or new-only entry: NONE; EXIT=0 -- verifier_observation_errors on the fixed revision is functionally identical to the pre-continuation ab113cb9 revision for every FX-1 case (all-six-absent, each-single-field-absent, coercion, mismatch, multiple observations)."
+  },
+  "reproduction_recheck": {
+    "command": "cd <WM2 worktree> && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. <venv>/python /tmp/WM_repro.py",
+    "observed": {
+      "mr1_full_receipt": "m3_would_be_claimable=False, m3_blocked_by=VERIFIER_REPORT_INVALID, evidence_errors=[MEASUREMENT_STREAM_INDEX_NOT_THE_NAMED_BYTE_STREAM, NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref-wm-repro-1, NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-wm-repro-1, ENDPOINT_MEMBERSHIP_TAIL_END_NOT_REDERIVED:ref-wm-repro-1]",
+      "mr1_full_receipt_honest_control": "m3_would_be_claimable=True, m3_blocked_by=None, evidence_errors=[]",
+      "mr2_direct": "accepted=False, errors=[ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref-wm-repro-1], measured_pts_ticks=[0,40,80], claimed_end_ticks=7",
+      "mr2_full_receipt": "m3_would_be_claimable=False, m3_blocked_by=VERIFIER_REPORT_INVALID, evidence_errors=[ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref-wm-repro-1]",
+      "mr2_full_receipt_honest_control": "m3_would_be_claimable=True, m3_blocked_by=None, evidence_errors=[]",
+      "conclusion": "forged M-R1/M-R2 still NON-claimable with m3_blocked_by == VERIFIER_REPORT_INVALID; both honest controls still claimable"
+    }
+  },
+  "tests_added": [
+    "test_mr2_absent_endpoint_axes_are_reported_exactly_once_on_the_full_report",
+    "test_fx1_absent_axes_stay_exactly_once_and_are_not_merged_with_the_endpoint_family",
+    "test_absent_axis_positive_control_reports_none_of_the_ten_absent_axes"
+  ],
+  "tests_added_count": 3,
+  "no_existing_test_touched": "No existing test in tests/gate3/test_receipt_named_byte_binding.py was deleted, weakened, renumbered or modified; the 25 predecessor tests are byte-identical and all pass.",
+  "scope_audit": "git show --stat HEAD: exactly 2 files changed, both authorized (src/gate3/receipt.py, tests/gate3/test_receipt_named_byte_binding.py). `git status --short` clean. No push performed. src/gate3/verify.py and every other path untouched.",
+  "blockers": [],
+  "notes": [
+    "Every refusal still fires: the removal changes only WHERE the four endpoint-absent axes are reported, never WHETHER the verifier report is refused. Each M-R2 axis is now emitted exactly once per observation per cause, from endpoint_membership_errors.",
+    "Honest disclosure (bounded, parent-directed semantics): on endpoint_membership_errors' early-return path (`ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED`, reached when the measurement object or its pts_ticks are unusable), the observation is still refused by that more fundamental axis, but the four per-field ENDPOINT_*_ABSENT details are no longer co-reported for that same observation. Reporting the same absent axes from a second function is precisely the duplication defect being removed, so this is the intended shape of the single-sourcing fix; no refusal condition was lost.",
+    "`_ABSENT_AXIS_NAMES` was removed rather than kept as an alias, so no dead symbol remains; `absent_typed_field_names` is still used (by verifier_observation_errors) and remains scoped to the six FX-1 fields.",
+    "Docstrings for ENDPOINT_TYPED_FIELD_AXES / absent_typed_field_names / verifier_observation_errors were updated to state the single-owner rule so the merge cannot be reintroduced as an 'optimisation'.",
+    "All evidence was collected with PYTHONDONTWRITEBYTECODE=1 and -p no:cacheprovider; the worktree is clean after the commit.",
+    "Parent-authorized exception to the two-path write scope: this handoff JSON under root-m/.orchestration/** was written exactly as instructed."
+  ]
+}
