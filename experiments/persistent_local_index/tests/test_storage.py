@@ -115,6 +115,47 @@ def test_open_generation_rejects_incompatible_manifest(tmp_path: Path):
         open_or_create_generation(tmp_path / "idx", other)
 
 
+def test_first_time_open_creates_full_generation_state(tmp_path: Path):
+    """Positive control: an uncontended first open still creates everything."""
+    paths = open_or_create_generation(tmp_path / "fresh-idx", _spec())
+    assert paths.manifest.is_file()
+    assert paths.database.is_file()
+    assert paths.vectors.is_file()
+    assert paths.thumbs.is_dir()
+    assert paths.staging.is_dir()
+    conn = connect_db(paths)
+    row = conn.execute(
+        "SELECT generation_id, committed_row_count, committed_vector_bytes"
+        " FROM generation_state WHERE singleton=1"
+    ).fetchone()
+    conn.close()
+    assert tuple(row) == (_spec().generation_id, 0, 0)
+
+
+def test_sibling_space_refusal_leaves_no_orphan_generation_directory(tmp_path: Path):
+    """DEF-5/DEF-4 (sibling case): validation must precede any ``mkdir``.
+
+    A generation refused for pinning an incompatible space under a sibling id
+    must not leave an orphan directory tree behind for its own id.
+    """
+    index_root = tmp_path / "idx"
+    first = _spec()
+    open_or_create_generation(index_root, first)
+    other = build_generation_spec(replace(_space(), processor_digest="proc-other"))
+    assert other.generation_id != first.generation_id
+
+    generations_dir = index_root / "generations"
+    before = sorted(entry.name for entry in generations_dir.iterdir())
+
+    with pytest.raises(ValueError, match="SEMANTIC_SPACE_MISMATCH|GENERATION_MISMATCH"):
+        open_or_create_generation(index_root, other)
+
+    after = sorted(entry.name for entry in generations_dir.iterdir())
+    assert after == before, f"sibling refusal left new entries: {sorted(set(after) - set(before))}"
+    assert not (generations_dir / other.generation_id).exists()
+    assert sorted(entry.name for entry in generations_dir.iterdir()) == [first.generation_id]
+
+
 def test_schema_has_required_tables(paths: GenerationPaths):
     conn = connect_db(paths)
     names = {

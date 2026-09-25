@@ -159,15 +159,18 @@ def open_or_create_generation(index_root: Path, spec: GenerationSpec) -> Generat
     The index root is explicitly supplied by the operator and is never inferred
     from the source-media tree.  An existing generation whose manifest pins a
     different generation/space fails closed rather than being reused.
+
+    Compatibility is validated BEFORE any directory is created or any state is
+    written, so a refused generation (foreign manifest or incompatible sibling
+    space) leaves no orphan generation tree behind.
     """
     index_root = Path(index_root)
     generations_dir = index_root / "generations"
     generation_root = generations_dir / spec.generation_id
     paths = generation_paths(generation_root)
-    for directory in (generation_root, paths.thumbs, paths.staging):
-        directory.mkdir(parents=True, exist_ok=True)
 
-    if paths.manifest.is_file():
+    manifest_exists = paths.manifest.is_file()
+    if manifest_exists:
         # Validate BEFORE touching the database so a foreign generation cannot
         # be silently adopted.
         manifest = load_manifest(paths.manifest)
@@ -178,7 +181,14 @@ def open_or_create_generation(index_root: Path, spec: GenerationSpec) -> Generat
         # What must fail closed is reusing THIS index root for a generation whose
         # existing manifests pin an incompatible space under a sibling id: v1
         # never mixes generations and never migrates automatically.
+        # This guard must run before the mkdir loop below, or the refusal would
+        # leave an orphan generation directory for the rejected sibling.
         _reject_sibling_generation_with_other_space(generations_dir, spec)
+
+    for directory in (generation_root, paths.thumbs, paths.staging):
+        directory.mkdir(parents=True, exist_ok=True)
+
+    if not manifest_exists:
         write_manifest(paths.manifest, spec, committed_rows=0)
 
     paths.vectors.touch(exist_ok=True)

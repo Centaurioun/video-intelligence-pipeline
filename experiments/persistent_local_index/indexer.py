@@ -50,6 +50,7 @@ from persistent_local_index.storage import (
     WriterLock,
     append_source_segment,
     connect_db,
+    generation_paths,
     open_or_create_generation,
     reconcile_vector_tail,
 )
@@ -365,8 +366,20 @@ def index_inputs(
     input_path = Path(input_path)
     if source_revision_id is not None and input_path.is_dir():
         raise ValueError("SOURCE_REVISION_REQUIRES_FILE_INPUT")
-    generation = open_or_create_generation(index_root, spec)
-    with WriterLock(generation.lock):
+
+    # Acquire the writer lock BEFORE opening the generation.  The lock path is a
+    # pure function of generation identity and WriterLock creates its own parent
+    # directory, so no generation state is needed first.  Holding the lock across
+    # open_or_create_generation is what makes a refused writer non-mutating:
+    # otherwise the manifest write, index.sqlite creation, schema DDL and
+    # generation_state insert all happen before the lock is ever attempted.
+    index_root = Path(index_root)
+    lock_path = generation_paths(index_root / "generations" / spec.generation_id).lock
+    with WriterLock(lock_path):
+        generation = open_or_create_generation(index_root, spec)
+        if generation.lock != lock_path:
+            # The lock must protect exactly the generation that was opened.
+            raise RuntimeError("WRITER_LOCK_PATH_MISMATCH")
         conn = connect_db(generation)
         try:
             reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)

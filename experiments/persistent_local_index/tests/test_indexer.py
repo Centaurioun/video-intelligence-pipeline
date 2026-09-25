@@ -8,6 +8,7 @@ row aliasing.
 from __future__ import annotations
 
 import shutil
+import sqlite3
 from pathlib import Path
 
 import numpy as np
@@ -17,7 +18,9 @@ from persistent_local_index.indexer import discover_inputs, index_inputs, index_
 from persistent_local_index.media import sha256_file
 from persistent_local_index.model_space import load_manifest
 from persistent_local_index.storage import (
+    WriterLock,
     connect_db,
+    generation_paths,
     open_or_create_generation,
     read_committed_counts,
 )
@@ -302,3 +305,107 @@ def test_vectors_file_never_shrinks_below_committed_across_runs(
     index_one_source(media / "a.mp4", generation, spec, embedder)
     assert generation.vectors.stat().st_size == size_after_first
     assert size_after_first == first.row_end * ROW_WIDTH
+
+
+# --- DEF-4: lock acquisition ordering --------------------------------------
+#
+# The writer lock is derivable from generation identity alone, so it can be
+# taken *before* the generation exists.  A writer that loses that lock must be
+# a pure no-op: no manifest, no database, no schema, no vector file, no
+# staging/thumbs directory and no generation_state row may be created by it.
+
+
+def _tree_snapshot(root: Path) -> dict[str, tuple[int, int]]:
+    """Recursive relative-path -> (size, mtime_ns); empty when absent."""
+    if not root.exists():
+        return {}
+    snapshot: dict[str, tuple[int, int]] = {}
+    for entry in sorted(root.rglob("*")):
+        stat = entry.lstat()
+        snapshot[str(entry.relative_to(root))] = (stat.st_size, stat.st_mtime_ns)
+    return snapshot
+
+
+def _generation_state_row_count(database: Path) -> int:
+    """Rows in ``generation_state``; 0 when the db or table does not exist."""
+    if not database.exists():
+        return 0
+    conn = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
+    try:
+        present = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='generation_state'"
+        ).fetchone()
+        if present is None:
+            return 0
+        return int(conn.execute("SELECT COUNT(*) FROM generation_state").fetchone()[0])
+    finally:
+        conn.close()
+
+
+def test_lock_refused_writer_creates_no_generation_state(index_root: Path, tmp_path: Path):
+    """DEF-4: a lock-refused writer must not create or mutate generation state.
+
+    Only the WriterLock artifacts themselves (the generation directory that
+    holds the lock file and the lock file) may exist for a generation that has
+    never been opened.  The embedder raises if it is ever reached, proving the
+    refusal happened before any media/embedding work.
+    """
+    media = tmp_path / "media"
+    media.mkdir(parents=True)
+    spec = make_spec()
+    generations_dir = index_root / "generations"
+    generation_root = generations_dir / spec.generation_id
+    lock_path = generation_paths(generation_root).lock
+
+    def embedder_that_must_never_be_called(paths):
+        raise AssertionError(f"refused writer reached the embedder: {list(paths)}")
+
+    with WriterLock(lock_path):
+        before = _tree_snapshot(index_root)
+        with pytest.raises(RuntimeError) as excinfo:
+            index_inputs(media, index_root, spec, embedder_that_must_never_be_called)
+        assert str(excinfo.value) == "CONCURRENT_WRITER"
+        after = _tree_snapshot(index_root)
+
+    assert before == after, "refused writer mutated the generation tree"
+    assert set(after) - set(before) == set(), (
+        f"refused writer created {sorted(set(after) - set(before))}"
+    )
+    assert set(after) == {
+        "generations",
+        f"generations/{spec.generation_id}",
+        f"generations/{spec.generation_id}/writer.lock",
+    }, f"unexpected generation state for a refused writer: {sorted(after)}"
+
+    assert not (generation_root / "manifest.json").exists()
+    assert not (generation_root / "index.sqlite").exists()
+    assert not (generation_root / "vectors.f32").exists()
+    assert not (generation_root / "thumbs").exists()
+    assert not (generation_root / "staging").exists()
+    assert _generation_state_row_count(generation_root / "index.sqlite") == 0
+
+
+def test_first_time_index_inputs_creates_full_generation_state(
+    index_root: Path, tmp_path: Path
+):
+    """Positive control: a fresh, uncontended writer still creates all state."""
+    media = tmp_path / "media"
+    synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    spec = make_spec()
+    summary = index_inputs(media, index_root, spec, make_image_embedder())
+    assert summary.indexed == 1
+    assert summary.failed == 0
+
+    generation_root = index_root / "generations" / spec.generation_id
+    assert (generation_root / "manifest.json").is_file()
+    assert (generation_root / "index.sqlite").is_file()
+    assert (generation_root / "vectors.f32").is_file()
+    assert (generation_root / "thumbs").is_dir()
+    assert (generation_root / "staging").is_dir()
+    assert _generation_state_row_count(generation_root / "index.sqlite") == 1
+
+    generation = open_or_create_generation(index_root, spec)
+    conn = connect_db(generation)
+    committed_rows, _ = read_committed_counts(conn)
+    conn.close()
+    assert committed_rows > 0, "positive control indexed no rows"
