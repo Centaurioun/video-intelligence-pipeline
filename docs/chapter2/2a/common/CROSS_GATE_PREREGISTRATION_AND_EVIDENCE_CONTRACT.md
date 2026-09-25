@@ -2,8 +2,8 @@
 
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-t` — Cross-Gate Statistics, Evidence, and Preregistration  
-**Stage:** 04 — Statistical uncertainty, multiplicity, and cross-gate defaults  
-**Status:** Stages 01–04 cross-Gate scientific core; Stage-05 evidence/analysis-versioning falsification and Stage-06 reconciliation remain later Root-T work  
+**Stage:** 05 — Evidence classes, analysis versioning, and adversarial methods audit  
+**Status:** Stages 01–05 cross-Gate scientific core; Stage-06 final reconciliation remains later Root-T work  
 **Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`  
 **Chapter-1 interface dependency:** `NONE_FOR_FROZEN_CORE`
 
@@ -800,3 +800,128 @@ Uncertainty calculations cannot create a hidden complete-case denominator. Stati
 Stage 04 freezes only the cross-Gate statistical defaults and override/conflict rules above. It does **not** execute Stage 05 or Stage 06, Chapter 2B executable statistics/schema/API binding, provider/model calls or downloads, protected/archive-media access, scored empirical execution, production render/export, or Gate promotion.
 
 The next safe action is to wait for the owner to send the Stage-05 launcher.
+
+## 36. Stage-05 evidence taxonomy enforcement
+
+Stage 05 closes the evidence-enforcement detail that earlier Root-T stages intentionally deferred. Assertion-level evidence classes remain exactly:
+
+- `MEASURED`
+- `MATCHED`
+- `VISUALLY_OBSERVED`
+- `AUDIO_OBSERVED`
+- `EDITORIAL_INFERENCE`
+
+`NOT_OBSERVED` remains an availability/state marker and is not a sixth evidence class.
+
+Evidence strength is append-preserving. An existing assertion is not silently rewritten to a stronger class because a stage completed, lineage is internally consistent, an estimate is precise, a result is statistically significant, multiple reviewers agree, a synthetic fixture is realistic, or a downstream consumer trusts it. If genuinely stronger evidence is later collected, the stronger assertion is a new provenance-bearing assertion or superseding record that references the new evidence; the earlier record remains historical truth.
+
+### 36.1 `NOT_OBSERVED` is not negative evidence
+
+`NOT_OBSERVED` means that the required observation/evidence is unavailable, absent from the collected record, or not yet collected under the relevant protocol. By itself it cannot establish that an event, feature, defect, match, sound, visual property, or outcome is absent, false, zero, or negative.
+
+A Gate-specific estimand may prospectively define how a no-result or not-assessed disposition contributes to a metric. That statistical rule does not convert `NOT_OBSERVED` into assertion-level negative evidence.
+
+### 36.2 Human observation provenance
+
+`VISUALLY_OBSERVED` and `AUDIO_OBSERVED` require attributable human observation provenance under a declared target and observation context. Model/provider output, generated labels, automated validators, or metadata do not become those classes merely because they concern visual or audio content.
+
+A human may visually or audibly observe a synthetic/generated artifact. In that case the observation class may describe what the human observed in that synthetic target, but the assertion must retain synthetic/generated target provenance and cannot be promoted into evidence about a real/archive/production source that was not observed.
+
+### 36.3 Inference is not measurement
+
+`EDITORIAL_INFERENCE` may synthesize or interpret other evidence, but it does not inherit the strongest source class automatically. `MATCHED` does not become `MEASURED`, and statistical or deterministic agreement does not by itself create visual/audio human observation.
+
+Exact Gate-specific rules for which assertions receive which class remain Gate-owned where scientifically necessary, subject to the non-upgrade invariants above.
+
+## 37. Pre-scored freeze bundle for protocol and analysis identity
+
+Before the first scored attempt for a run, and before outcome-bearing information from that run is visible to the scientific decision process, the following semantic roles must be frozen together by immutable identities or immutable object references:
+
+1. **protocol-version identity** — the scientific protocol governing population/eligibility, estimands, outcomes, denominators, exclusions, treatment/arm semantics, decision rules, and preregistered analysis requirements;
+2. **metric-code identity** — the immutable result-bearing implementation or specification that computes scored metric quantities from eligible inputs;
+3. **statistics/analysis-code identity** — the immutable result-bearing implementation or specification for inferential transforms, uncertainty, resampling, multiplicity, sensitivity logic, and other preregistered statistical analysis;
+4. **run-manifest identity** — the immutable planned-execution manifest binding the run to its declared population/input snapshot and other load-bearing run configuration;
+5. **expected-result-schema identity** — the immutable structural result contract used to decide whether produced result artifacts are interpretable and complete under the protocol.
+
+Existing run-level software-candidate and harness identities remain separately bound when applicable. A single immutable artifact may satisfy more than one code role only when the freeze record explicitly binds every role it serves; conceptual roles are not collapsed merely because bytes are shared.
+
+The expected-result schema is a structural contract, not a desired outcome. It may define required fields, types, disposition/provenance requirements, and validation semantics, but it must not be populated or altered after outcome visibility to encode observed or preferred numerical results.
+
+Every freeze reference must be immutable. A moving branch, mutable tag, latest-file path, UI alias, or other locator that can resolve to different bytes is insufficient as the sole frozen identity.
+
+Exact Git/object fields, digest algorithms, canonical serialization, schema grammar, registry implementation, and Chapter-1 API/CLI bindings remain `DEFERRED_INTERFACE_BINDING` for Chapter 2B.
+
+## 38. Freeze drift and analysis-version consequences
+
+A frozen run may not silently substitute a different member of the Stage-05 freeze bundle.
+
+Before outcome visibility, a load-bearing change is handled prospectively:
+
+- a scientific protocol change creates a new protocol version;
+- a result-bearing metric/statistics change creates a new analysis/code identity;
+- a run-manifest change to object-defining run bindings creates a new run;
+- a load-bearing expected-result-schema change creates a new schema identity and, when it changes run/result eligibility or interpretation, a new run or protocol/analysis version as applicable.
+
+After outcome visibility, any result-bearing metric/statistics/analysis change is explicitly post-outcome for already visible data. It cannot retain the preregistered primary-analysis identity or be described as though it were frozen before the outcomes were known.
+
+For already visible data, a changed result-bearing analysis is reported as versioned secondary, sensitivity/corrective, or exploratory analysis according to its scientific purpose. The exact label may be Gate-specific, but its post-outcome status is mandatory.
+
+A formal new preregistration can make the changed method primary only for a new future run whose scored outcomes are not yet visible under that new freeze. It does not retroactively convert a post-outcome reanalysis of old visible data into the old preregistered primary analysis.
+
+If a defect is discovered in the frozen primary implementation after outcomes are visible, the defect, original identity, original outputs when available, and invalidation/correction record are retained. A result-bearing fix receives a new identity and later-analysis status for those already visible data; history is not rewritten.
+
+## 39. Cross-Gate override and conflict provenance
+
+Root T supplies cross-Gate defaults and invariants; P/Q/R/S retain ownership of Gate-specific scientific estimands and primary outcome definitions.
+
+A Gate-specific departure from a common Stage-05 default is valid only through a durable override/conflict record containing at least:
+
+1. Gate/root and affected protocol/analysis identity;
+2. exact common default being replaced;
+3. Gate-specific replacement rule;
+4. scientific justification;
+5. affected evidence interpretation, freeze-bundle role, estimand, denominator, exclusion, metric, or analysis logic;
+6. timing relative to outcome visibility;
+7. protocol/run/analysis/schema version consequence;
+8. exactly one allowed Chapter-2A decision state;
+9. immutable provenance for the authority/evidence supporting the override when applicable;
+10. convergence conflict identifier when reconciliation is required.
+
+An override without this provenance is not a valid silent exception. Root T does not edit sibling Gate artifacts to make them conform. A real conflict is carried to Chapter-2A convergence.
+
+If applicability depends on valid prior-Gate outcome evidence, it remains `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` until that evidence exists and the preregistered condition is resolved. Resolution instantiates the previously frozen branch; it does not rewrite the earlier protocol.
+
+## 40. Stage-05 decision-state classification
+
+| Material decision | State |
+| --- | --- |
+| Canonical evidence classes are exactly the five project classes | `FROZEN_SCIENTIFIC_CORE` |
+| `NOT_OBSERVED` is availability/state only and cannot serve as negative evidence by itself | `FROZEN_SCIENTIFIC_CORE` |
+| Evidence strength cannot be silently upgraded; stronger later evidence creates a new/superseding provenance-bearing assertion | `FROZEN_SCIENTIFIC_CORE` |
+| Visual/audio observation classes require attributable human observation provenance for the declared target/context | `FROZEN_SCIENTIFIC_CORE` |
+| Synthetic/generated provenance is retained and cannot silently become real/archive/production evidence | `FROZEN_SCIENTIFIC_CORE` |
+| Protocol, metric code, statistics/analysis code, run manifest, and expected-result schema roles are frozen before scored execution/outcome visibility | `FROZEN_SCIENTIFIC_CORE` |
+| Result-bearing post-outcome analysis changes require a new identity and later-analysis status for already visible data | `FROZEN_SCIENTIFIC_CORE` |
+| A formal new preregistration may establish a changed method as primary only for a new future run | `FROZEN_SCIENTIFIC_CORE` |
+| Exact field names, digest algorithms, serialization, schema grammar, repositories, APIs/CLIs, and executable validators | `DEFERRED_INTERFACE_BINDING` |
+| Actual resolution of a preregistered branch whose applicability depends on valid prior-Gate evidence | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` |
+
+## 41. Stage-05 adversarial check
+
+**Could an analysis script change after outcomes and still be labeled the preregistered primary analysis?** No. A result-bearing change creates a new identity and is post-outcome for already visible data. Only a new prospectively frozen preregistration/run can make the changed method primary for new future scored outcomes.
+
+**Could `NOT_OBSERVED` be converted into negative evidence?** No. It records non-availability/non-collection of the required observation. A prospective metric may account for a no-result disposition, but the state itself does not prove absence.
+
+**Could a synthetic/generated observation be promoted to `VISUALLY_OBSERVED` or `AUDIO_OBSERVED` without human provenance?** No. Those classes require attributable human observation of the declared target. Even when a human observes a synthetic artifact, the target remains synthetic and cannot be relabeled as real/archive evidence.
+
+The Stage-05 audit also rejects ID reuse, historical-lineage rewrite, hidden exclusions, denominator drift, outcome-selected primary metrics/analyses, mutable freeze references, evidence-class upgrades, synthetic-to-real upgrades, and cross-Gate overrides without provenance. Detailed adversarial cases are frozen in `CROSS_GATE_FALSIFICATION_MATRIX.md`.
+
+No Chapter-1 function/class/API/CLI/product schema, concrete digest algorithm, statistical library, model/provider, runtime, or future 2B implementation surface is frozen by this stage.
+
+## 42. Stage-05 boundary
+
+Stage 05 freezes the evidence taxonomy enforcement, pre-scored freeze-bundle roles, post-outcome analysis-versioning rules, and common falsification contract above.
+
+It does **not** execute Stage 06, Chapter-2A convergence, Chapter 2B executable binding, provider/model calls or downloads, protected/archive-media access, scored empirical execution, production render/export, or Gate promotion.
+
+The next safe action is to wait for the owner to send the Stage-06 launcher.

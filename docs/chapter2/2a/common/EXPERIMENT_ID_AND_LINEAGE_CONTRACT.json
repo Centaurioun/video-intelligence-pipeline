@@ -383,6 +383,34 @@
     {
       "code": "EVIDENCE_UPGRADED_BY_LINEAGE",
       "condition": "Identity or lineage validity is used to silently strengthen an assertion's evidence class."
+    },
+    {
+      "code": "NOT_OBSERVED_USED_AS_NEGATIVE_EVIDENCE",
+      "condition": "NOT_OBSERVED is interpreted as absence/false/zero/no-event without a separate frozen estimand rule."
+    },
+    {
+      "code": "POST_OUTCOME_PRIMARY_IDENTITY_REUSE",
+      "condition": "Result-bearing metric/statistics/analysis logic changes after outcome visibility while retaining or claiming the original preregistered primary identity."
+    },
+    {
+      "code": "SYNTHETIC_PROMOTED_TO_REAL_EVIDENCE",
+      "condition": "Synthetic/generated target provenance is removed or relabeled so the assertion is presented as real/archive/production evidence."
+    },
+    {
+      "code": "VISUAL_AUDIO_CLASS_WITHOUT_HUMAN_PROVENANCE",
+      "condition": "VISUALLY_OBSERVED or AUDIO_OBSERVED is assigned without attributable human observation provenance for the declared target/context."
+    },
+    {
+      "code": "FREEZE_BUNDLE_ROLE_DRIFT",
+      "condition": "A frozen run substitutes a different protocol, metric code, statistics/analysis code, run manifest, or expected-result schema without required new identity/run/version consequence."
+    },
+    {
+      "code": "OUTCOME_SELECTED_RESULT_SCHEMA",
+      "condition": "Expected-result schema is changed after outcome visibility to alter result eligibility, completeness, or interpretation for the visible outcome."
+    },
+    {
+      "code": "CROSS_GATE_OVERRIDE_WITHOUT_PROVENANCE",
+      "condition": "A Gate-specific exception to a common default lacks required scientific reason, timing, version consequence, decision state, provenance, or convergence conflict record."
     }
   ],
   "gate_override_conflict_procedure": {
@@ -416,7 +444,13 @@
       "immutable_software_candidate_reference",
       "immutable_harness_reference",
       "lineage_validator",
-      "collision_reuse_validator"
+      "collision_reuse_validator",
+      "metric_code_identity_binding",
+      "statistics_analysis_code_identity_binding",
+      "run_manifest_identity_binding",
+      "expected_result_schema_identity_binding",
+      "post_outcome_analysis_version_validator",
+      "evidence_class_nonupgrade_validator"
     ],
     "rule": "Chapter 2B maps these concepts to accepted immutable Chapter-1 interfaces without weakening the frozen scientific semantics.",
     "observability_gap_rule": "If final software cannot expose a load-bearing frozen identity/lineage requirement, 2B records SOFTWARE_OBSERVABILITY_GAP rather than silently changing this contract.",
@@ -432,6 +466,48 @@
     ],
     "not_observed_rule": "NOT_OBSERVED is an availability/state marker, not an evidence class.",
     "lineage_rule": "Identity/lineage validity does not itself assign or upgrade evidence class.",
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "not_observed_negative_evidence_rule": "NOT_OBSERVED cannot by itself establish absence, falsehood, zero, no-event, or any other negative assertion.",
+    "visual_audio_human_provenance_rule": "VISUALLY_OBSERVED and AUDIO_OBSERVED require attributable human observation provenance for the declared target and context.",
+    "synthetic_target_rule": "Human observation of a synthetic/generated target may describe that synthetic target but cannot silently become real/archive/production evidence.",
+    "strengthening_rule": "New stronger evidence creates a new or superseding provenance-bearing assertion; historical assertions are not silently relabeled."
+  },
+  "last_extended_stage": "05",
+  "last_extended_stage_slug": "evidence-analysis-versioning",
+  "stage05_pre_scored_freeze_bundle": {
+    "rule": "Before the first scored attempt for a run and before outcome-bearing information is visible, all load-bearing freeze roles are bound to immutable identities or immutable object references.",
+    "required_roles": {
+      "protocol_version_identity": {
+        "semantic_role": "Governing scientific protocol version.",
+        "decision_state": "FROZEN_SCIENTIFIC_CORE"
+      },
+      "metric_code_identity": {
+        "semantic_role": "Immutable result-bearing metric computation implementation or specification.",
+        "decision_state": "FROZEN_SCIENTIFIC_CORE"
+      },
+      "statistics_analysis_code_identity": {
+        "semantic_role": "Immutable result-bearing inferential/statistical analysis implementation or specification.",
+        "decision_state": "FROZEN_SCIENTIFIC_CORE"
+      },
+      "run_manifest_identity": {
+        "semantic_role": "Immutable planned-execution manifest for the run's declared population/input snapshot and load-bearing run configuration.",
+        "decision_state": "FROZEN_SCIENTIFIC_CORE"
+      },
+      "expected_result_schema_identity": {
+        "semantic_role": "Immutable structural result contract for interpretability/completeness validation; not a container for desired numeric outcomes.",
+        "decision_state": "FROZEN_SCIENTIFIC_CORE"
+      }
+    },
+    "role_coalescing_rule": "One immutable artifact may satisfy multiple code roles only when every served role is explicitly bound; conceptual roles remain distinguishable.",
+    "immutable_reference_rule": "Moving branch/tag/path/latest/UI aliases are insufficient as the sole frozen identity.",
+    "concrete_binding_state": "DEFERRED_INTERFACE_BINDING",
+    "decision_state": "FROZEN_SCIENTIFIC_CORE"
+  },
+  "analysis_versioning_discipline": {
+    "post_outcome_result_bearing_change": "A result-bearing metric/statistics/analysis change after outcome visibility receives a new immutable identity and later secondary/sensitivity/corrective/exploratory status for already visible data.",
+    "new_primary_rule": "A changed method can be primary only under a formal new prospective preregistration/run frozen before that new run's outcomes are visible; old visible data are not retroactively primary.",
+    "defect_correction_rule": "If a frozen primary implementation defect is discovered after outcome visibility, retain the original identity/history and bind any result-bearing fix to a new identity and later-analysis status for those data.",
+    "non_result_bearing_rule": "Representation/packaging changes that cannot alter scored values, eligibility/disposition, denominator, uncertainty, multiplicity, threshold application, or result-validity judgment need not create a new scientific analysis identity, but cannot mutate the immutable freeze record.",
     "decision_state": "FROZEN_SCIENTIFIC_CORE"
   }
 }

@@ -1,14 +1,14 @@
 # Chapter 2A — Cross-Gate Statistical Conventions
 
 **Root:** T — Cross-Gate Statistics, Evidence, and Preregistration  
-**Stage:** 04 — Statistical uncertainty, multiplicity, and cross-gate defaults  
+**Stage:** 05 — Evidence classes, analysis versioning, and adversarial methods audit  
 **Scope:** interface-independent scientific conventions only  
 **Authority:** companion to `CROSS_GATE_PREREGISTRATION_AND_EVIDENCE_CONTRACT.md`  
 **Chapter-1 interface dependency:** `NONE_FOR_FROZEN_CORE`
 
 ## 1. Purpose
 
-This document carries forward the Stage-03 population, denominator, missingness, exclusion, and amendment conventions and freezes Stage-04 common defaults for uncertainty, dependence-aware resampling, paired versus independent comparisons, multiplicity, and separation of effect estimates from decision thresholds.
+This document carries forward the Stage-03 population/denominator/missingness/exclusion rules and Stage-04 uncertainty/multiplicity defaults, and freezes Stage-05 common analysis-identity, code-freeze, post-outcome versioning, and falsification conventions.
 
 It does **not** define one universal Gate-specific estimand. P/Q/R/S retain ownership of their primary scientific estimands and may use the recorded override/conflict process when a common default is scientifically inappropriate.
 
@@ -350,3 +350,84 @@ Stage 04 ends with the uncertainty, dependence-aware resampling, paired/independ
 It does **not** execute Stage 05 or Stage 06, Chapter 2B executable binding, provider/model calls or downloads, protected/archive-media access, scored empirical execution, production render/export, or Gate promotion.
 
 The next safe action is to wait for the owner to send the Stage-05 launcher.
+
+## 24. Stage-05 analysis freeze roles
+
+Stage 05 adds a cross-Gate identity requirement to the Stage-04 statistical defaults. Before scored execution and before outcome-bearing information is visible, the statistical decision process must bind immutable identities or immutable references for:
+
+- the governing protocol version;
+- result-bearing metric computation code/specification;
+- result-bearing statistics/analysis code/specification;
+- the run manifest;
+- the expected-result schema.
+
+These are semantic freeze roles. Exact executable schema fields, digest algorithms, repository paths, libraries, and API/CLI bindings remain `DEFERRED_INTERFACE_BINDING` for Chapter 2B.
+
+The expected-result schema defines structure and validation semantics, not preferred numeric outcomes. A schema selected or altered after viewing outcomes to make a favorable result appear valid is outcome-selected analysis drift.
+
+## 25. Post-outcome analysis disposition
+
+For already visible scored data, a result-bearing change to metric computation, statistical analysis, uncertainty construction, multiplicity handling, denominator treatment, exclusion logic, model specification, or another load-bearing analysis rule cannot retain the original preregistered primary-analysis identity.
+
+The changed procedure receives a new analysis/code identity and is reported explicitly as a later secondary, sensitivity/corrective, or exploratory analysis according to purpose. The original frozen analysis remains reconstructable and historically retained when its inputs remain valid.
+
+A formal new preregistration may designate the changed method as primary only for a new future run frozen before its outcomes are visible. Re-running old visible data under the changed method does not become prospectively primary by changing the label.
+
+A non-result-bearing representation or packaging correction does not automatically create a new scientific analysis, but it may not mutate the immutable freeze record. If the change can alter any scored value, eligibility/disposition, denominator, interval, significance quantity, decision threshold application, or result-validity judgment, it is result-bearing.
+
+## 26. Freeze drift, denominators, and exclusions
+
+Changing code identity or result validation after outcome visibility must not be used to smuggle a denominator/exclusion change into the analysis.
+
+In particular:
+
+- a failed/unavailable result cannot disappear because revised code now omits the row;
+- an expected-result schema cannot be loosened after viewing outcomes to convert an invalid/missing output into an eligible result without later-analysis/version status;
+- a new exclusion discovered only because an outcome was inconvenient cannot enter the original primary denominator;
+- a retry cannot replace the historical failed attempt or create an unregistered independent replicate;
+- a metric/statistics implementation cannot silently change the scientific unit of inference or multiplicity family.
+
+The Stage-03 missingness/exclusion record and Stage-04 uncertainty/multiplicity record remain binding constraints on Stage-05 analysis versioning.
+
+## 27. Reporting and reproducibility
+
+A scored evidence package must make it possible to reconstruct which frozen protocol, metric implementation, statistics/analysis implementation, run manifest, expected-result schema, software candidate/harness where applicable, and source artifacts produced each reported primary result.
+
+Primary preregistered outputs and post-outcome analyses must be separable without relying on prose memory. A later analysis may be scientifically informative, but its later status is part of the result.
+
+Evidence-class labels remain separate from statistical result status. Precision, agreement, statistical significance, low p-values, narrow intervals, or successful reproduction do not upgrade assertion-level evidence class.
+
+## 28. Gate-specific override/version record
+
+A Gate-specific scientific reason may require a different analysis convention, but the replacement must use the common override/conflict mechanism and state its timing relative to outcome visibility and its protocol/run/analysis version consequence.
+
+A post-outcome replacement is never backdated into the original primary analysis. Root T records the common rule and conflict semantics only; it does not rewrite P/Q/R/S primary estimands or analysis artifacts.
+
+## 29. Stage-05 decision states
+
+| Material decision | State |
+| --- | --- |
+| Protocol/metric/statistics/run-manifest/expected-result-schema roles are frozen before scored execution/outcome visibility | `FROZEN_SCIENTIFIC_CORE` |
+| Result-bearing post-outcome changes receive new identity and later-analysis status for already visible data | `FROZEN_SCIENTIFIC_CORE` |
+| Expected-result schema is structural and cannot be outcome-selected to encode preferred results | `FROZEN_SCIENTIFIC_CORE` |
+| Analysis-versioning cannot hide denominator, exclusion, missingness, dependence, or multiplicity drift | `FROZEN_SCIENTIFIC_CORE` |
+| Exact code/package fields, digest/canonicalization, runtime libraries, validators, and Chapter-1 bindings | `DEFERRED_INTERFACE_BINDING` |
+| Resolution of a preregistered statistical branch depending on valid prior-Gate evidence | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` |
+
+## 30. Stage-05 adversarial check
+
+A script edited after outcomes are visible cannot still be called the preregistered primary implementation when the edit is result-bearing. A new name or file path without a new immutable identity is insufficient.
+
+`NOT_OBSERVED` cannot be substituted for a measured zero/absence in a statistical table merely to complete a denominator. If a Gate prospectively maps a no-result disposition to a scored quantity, that mapping is a frozen estimand rule and remains distinct from assertion-level evidence class.
+
+Synthetic/generated fixtures may validate analysis mechanics, but their outputs do not become real empirical observations or human visual/audio observations by passing statistical checks.
+
+A cross-Gate override without timing, scientific reason, version consequence, decision state, and provenance is invalid; unresolved scientific conflicts go to Chapter-2A convergence.
+
+## 31. Stage-05 boundary
+
+Stage 05 ends with the analysis freeze-role, post-outcome versioning, and falsification conventions above.
+
+It does **not** execute Stage 06, Chapter 2B executable binding, provider/model calls or downloads, protected/archive-media access, scored empirical execution, production render/export, or Gate promotion.
+
+The next safe action is to wait for the owner to send the Stage-06 launcher.
