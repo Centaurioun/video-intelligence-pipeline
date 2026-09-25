@@ -1,5 +1,5 @@
 {
-  "STATUS": "TERMINAL_WITH_RECORDED_OPEN_PROBLEMS",
+  "STATUS": "TERMINAL_BOUNDED_REMEDIATION_COMPLETE",
   "PROGRAM_ID": "software-architecture-completion-20260925-v1",
   "ROOT_ID": "root-i-gate0-runtime-software-closure",
   "BASE_SHA": "72c71b7474968fa2dc88ecf9145489226a4cc986",
@@ -185,15 +185,19 @@
   "VERIFICATION_RESULTS": {
     "baseline_before_work": "179 passed, 0 failed, 0 skipped",
     "terminal": "478 passed, 0 failed, 0 skipped, 0 errors",
-    "test_growth": "179 -> 478 (+299 tests added by this root)",
+    "test_growth": "179 -> 478 (first session) -> 623 (bounded remediation)",
     "env_used": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0 (Python 3.11.9, pytest 8.3.3) — pre-existing, no install performed",
     "gate0_verifier_flags": "ALL 22 flags perform real work; 0 remain silent no-ops. 12 were measured exit-0-with-empty-output before this root and are now implemented with mutation-proven non-vacuity.",
     "verifier_efficacy": "--schemas exits 0 on clean schemas; --schemas --candidate-root tests/gate0/fixtures/semantic-closure exits 30 with 169 SCHEMA_INVALID lines (the only in-tree candidate root is genuinely non-conformant) — the check has real teeth.",
-    "secret_audit": "PASS — the Root H high-confidence scan reports no tracked-file matches (0/9 patterns). Gate-0 --secrets and --redaction PASS.",
+    "secret_audit": "PASS (0 tracked-file matches across the 9 Root H patterns)",
     "path_audit": "PASS — zero changed paths outside Root I write authority.",
     "provider_network_audit": "PASS — no requests/urllib.request/boto3/provider SDK/socket/ssl/http.client surface in src/gate0/**; --no-provider now fails closed on any such surface.",
-    "main_mutation": "origin/main == 72c71b7474968fa2dc88ecf9145489226a4cc986 == the frozen base; canonical main NOT mutated",
-    "force_push": "NONE — every push was verified fast-forward-safe before pushing"
+    "main_mutation": "origin/main == 72c71b7474968fa2dc88ecf9145489226a4cc986 (unmutated)",
+    "force_push": "NONE — every push was verified fast-forward-safe before pushing",
+    "continuation_baseline": "478 passed",
+    "continuation_terminal": "623 passed, 0 failed, 0 skipped, 0 errors",
+    "gate0_verifier_full_battery": "23 flags all exit 0; frozen exit matrix preserved (--schemas 0; --schemas --candidate-root semantic-closure 30; --foreign-keys 0; --manifest-closure 0)",
+    "changed_paths_scope": "all changes inside Root I write authority; no sibling-root, canonical-main or protected-media path touched"
   },
   "SURVEY_RESULT": {
     "lanes": 8,
@@ -305,7 +309,7 @@
     "verification_lane_report": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/verify/V1.json",
     "push_authority_proof": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/PUSH_AUTHORITY_PROOF.json"
   },
-  "NEXT_SAFE_ACTION": "OWNER_COORDINATOR_REVIEW_TERMINAL_HANDOFF; DO_NOT_MERGE_MAIN",
+  "NEXT_SAFE_ACTION": "OWNER_COORDINATOR_REVIEW_REMEDIATED_ROOT_I; DO_NOT_MERGE_MAIN",
   "ADVERSARIAL_REVERIFICATION": {
     "lane": "V1",
     "base_sha": "74c478e807fb98255674c3c1342b38919d41c39d",
@@ -403,5 +407,114 @@
       }
     ],
     "root_disposition": "16 of 17 attacks refuted in full and the 4-cycle load-bearing repairs are confirmed effective. The reopened path-binding family is PARKED for architecture reconsideration per the bounded-remediation protocol because it exhausted three repair generations. Root I therefore does NOT claim 'no load-bearing software defect remains'; it claims the verified closure documented here plus the explicit residuals above."
-  }
+  },
+  "CONTINUATION_START_SHA": "acd875a1b3a945885034d212fc88ff31fdd0332a",
+  "PRODUCT_TERMINAL_SHA": "14eb24687360aac2bbe45c18f31781f6de07fd03",
+  "FINAL_REMOTE_ROOT_I_SHA": "PENDING_FINAL_STATE_COMMIT",
+  "CONTINUATION_AUTHORITY": {
+    "prompt": "docs/handoffs/software-architecture-completion-20260925-v1/prompts/ROOT_I_BOUNDED_REMEDIATION_CONTINUATION.md",
+    "prompt_blob": "c126c5796b7d3f213e4577fb9d5b9ceb27d692c8",
+    "adjudication": "docs/handoffs/software-architecture-completion-20260925-v1/reviews/ROOT_I_OWNER_COORDINATOR_REVIEW_BOUNDED_REMEDIATION_REQUIRED.md",
+    "adjudication_blob": "ad90ffb6768a1c6a0825ae10f5b6640e02768ba0",
+    "design_blob": "bd82a8a878ff28771ff57f98ad617655869c1df7",
+    "plan_blob": "54a882314f2abcb3e9dacb18c0fd478837591373",
+    "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "fail_closed_checks": "ALL PASSED at start: root-i remote head == authorized continuation SHA; prompt/adjudication/design/plan blobs matched; canonical main == frozen base; worktree clean; baseline 478 passed"
+  },
+  "OLD_SANDBOX_FAMILY_DISPOSITION": "SUPERSEDED_BY_OWNER_COORDINATOR_ARCHITECTURE_RULING",
+  "NEW_SANDBOX_ARCHITECTURE_RULING": {
+    "PRODUCTION_PATH_BINDING": "UNCONDITIONAL_CONFIG_PATH_IDENTITY",
+    "UNCHECKABLE_CONFIGURED_BINARY": "BLOCKED_PREREQUISITE",
+    "HERMETIC_TEST_SUBSTITUTION": "MUST_NOT_WEAKEN_PRODUCTION_PATH",
+    "implemented": "the generation-3 conditional `path_binds` bypass is deleted; a declared binary path must equal the configured path unconditionally; an unresolvable configured binary refuses with the named SANDBOX_CONFIGURED_BINARY_UNAVAILABLE and persists nothing; the hermetic seam is a test-specific config plus a keyword-only default-None probe that cli.py never passes and that no JSON config key or environment variable can activate"
+  },
+  "I_R1_SANDBOX_BINDING": {
+    "status": "PASS",
+    "reproduced_then_closed": "both original attacks: a substitute /usr/bin/git and attacker-authored executables under the writable output root were persisted with 4 sentinel events before the fix; both now refuse with no sandbox key and zero ledger events",
+    "fresh_falsification": "35 CLI-level attacks refused; 20 path spellings (homoglyph, trailing slash, trailing /., .., //, relative, symlink) refused; malformed/partial/extra fields refused; SEAM_LEAK=NO",
+    "files": [
+      "src/gate0/launcher_attestation.py",
+      "src/gate0/cli.py"
+    ],
+    "recorded_delta": "src/gate0/contracts/validator.py accumulation_order is now required only on the SUCCEEDED representation path (admin frozen_ref delta)"
+  },
+  "I_R2_EVIDENCE_CLASS": {
+    "status": "PASS",
+    "contract": "one frozen authority CANONICAL_EVIDENCE_CLASSES = the five canonical classes; a missing evidence_class no longer defaults to VISUALLY_OBSERVED; NOT_OBSERVED is refused as an assertion-level class; unknown/non-str/empty/whitespace/case/homoglyph/lying-str-subclass all fail closed with a named EvidenceClassError naming field and value; deterministic and mapping-order independent",
+    "fresh_falsification": "29 attacks, none accepted; the only src/ writer of evidence_class is labels.py; no unguarded emitter exists",
+    "root_owned_fixture_fix": "tests/gate0/unit/test_split_labels.py carried 3 reviewer events that relied on the removed default; they now declare an explicit evidence_class"
+  },
+  "I_R3_PRODUCER_SCHEMA": {
+    "status": "PASS",
+    "closed": {
+      "V1-006": "accumulation_order pinned to target_tick_ascending_serial and required via a closed conditional exactly when representation_status is SUCCEEDED",
+      "V1-007": "dimension is non-negative so the producer's legitimate FAILED dimension=0 shape is accepted while negatives are refused; SUCCEEDED additionally requires >0",
+      "V1-003": "the ledger now shares the dotted 13-name artifact_type vocabulary; $defs.id still rejects dots for genuine opaque ids",
+      "V1-002": "the over-constrained normalized_pts => mapping_ref pairing was replaced by a frame-identity-keyed rule (mapping_ref => normalized_pts retained)"
+    },
+    "fresh_falsification": "accumulation_order matrix HELD; dimension matrix HELD; ledger ArtifactRef HELD; producer SUCCEEDED and FAILED representation paths both pass --schemas and validate_artifact_set",
+    "v3_001_repair": "a source_frame_identity-only row now derives mapping_ref from the identity actually present, so the verifier no longer rejects a row its own validator accepts"
+  },
+  "I_R4_TEMPORAL_STATUS": {
+    "status": "PASS",
+    "frozen_vocabulary_restored": "coverage_status PLANNED/SELECTED/FAILED/OMITTED/QUARANTINED/EMPTY and pts_status VALID/MISSING/NON_MONOTONE/DISCONTINUOUS/OUT_OF_RANGE/WRONG_STREAM/AMBIGUOUS; no new status name invented; zero occurrences of the five removed names remain in src/gate0/** or schemas/gate0/**",
+    "honest_mapping": "SUCCEEDED->SELECTED, MIXED_TIME_BASE->AMBIGUOUS, MISSING_TIE_EVIDENCE->AMBIGUOUS, MISSING_PTS->MISSING, NO_COVERAGE->OUT_OF_RANGE, with every non-selected path keeping FAILED",
+    "non_monotone_detection": "a target whose half-open interval admits two frames at presentation indices i<j with exact-rational normalized_pts(i) > normalized_pts(j) is NON_MONOTONE/FAILED; duplicates are correctly non-decreasing and stay VALID/SELECTED; DISCONTINUOUS deliberately unused",
+    "latent_break_caught": "src/gate0/arms/semantic.py compared coverage_status != SUCCEEDED and would have marked every real window SAMPLE_FAILED; now compares SELECTED",
+    "cascade": "the golden temporal oracle (56 statuses), the verifier target_conservation terminal set and three verifier fixture rows, plus five test-file fixture builders were corrected to the frozen vocabulary",
+    "fresh_falsification": "vocabulary and reachable pair set HELD (4017-case sweep produced exactly the five intended pairs); real sample_targets -> embed_windows reaches SUCCEEDED; --sampling proven non-vacuous by four mutations"
+  },
+  "I_R5_MEASURED_REPEATABILITY": {
+    "status": "PASS",
+    "measured_path": "cli.py::_repeat no longer writes an `equal: true` literal, no longer echoes the caller digest into the observed field, and no longer short-circuits on a persisted record; it calls the sealed measure_repeat_comparison closure with a fresh disk read as the observed record and emits re-derived evidence; any non-EQUAL state returns 20 appending nothing; the outcome OBJECT is passed to the decision layer so repeat_provenance is MEASURED",
+    "unmeasured_cannot_pass": "decide_gate_measured refuses a bare status string (UnmeasuredRepeatStatusError) and a forged outcome literal raises RepeatComparisonForgeryError; the production CLI no longer uses the bare-string path",
+    "identity_projection": "repeat_projection no longer deletes the runtime subtree: identity-bearing keys are exactly the declared $defs.runtime, while host/rss/timing/thermal/temperature remain observation-only, so a tool_environment_digest-only difference compares DIFFERENT",
+    "fresh_falsification": "no false-EQUAL escape found; emitted digests track bytes; tampered input returns 20 and appends nothing; a persisted equal:true record is not trusted; COMPARISON_NOT_PERFORMED reachable"
+  },
+  "FRESH_FALSIFICATION_RESULT": {
+    "lanes": [
+      "V2",
+      "V3"
+    ],
+    "verdicts": {
+      "SANDBOX": "HELD",
+      "EVIDENCE_CLASS": "HELD",
+      "TEMPORAL_VOCABULARY_AND_PAIRS": "HELD",
+      "SCHEMA": "ONE_LOAD_BEARING_FOUND_AND_REPAIRED",
+      "REPEATABILITY": "NO_FALSE_EQUAL; ONE DESIGN LIMITATION REMAINS"
+    },
+    "real_defects_found": 5,
+    "repaired": [
+      "V3-001 (LOAD_BEARING, repaired by R6)",
+      "V2-001 (MATERIAL, repaired by R6)",
+      "V3-003 (MATERIAL, repaired by R6)",
+      "V2-005 (COSMETIC, repaired by R6)",
+      "V3-005 (COSMETIC, repaired by R6)"
+    ],
+    "design_limitations_carried": [
+      "V3-002 single-record repeat needs an independent baseline (repeat-interface change)",
+      "V2-004 sequence-level non-monotone detection across a window boundary (temporal-semantics change beyond the frozen 9.2 contract)",
+      "V2-002 caller --config as sandbox identity anchor without schema validation (owner adjudication)",
+      "V2-003 synthetic transport persists a sandbox block with both configured binaries absent (owner adjudication)"
+    ],
+    "ledger": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/verify/FRESH_FALSIFICATION_LEDGER.json"
+  },
+  "OPEN_LOAD_BEARING_SOFTWARE_BLOCKERS": "NONE",
+  "REMAINING_N_O_RESIDUALS": [
+    "GAP-I-009 macOS Stage-B probe software family (deferred; requires separate signed-probe authority)",
+    "GAP-I-010 Gate-2 crash-safe resume / durable scheduler / quarantine-GC / cross-run retry (Root L scope)",
+    "GAP-I-011 policy revalidation at every stage boundary and cache read (deferred; 9 of 11 CLI stage bodies are intentional NOT_OBSERVED stubs)",
+    "GAP-I-012 Gate-0 integration tests are cwd-dependent (non-blocking; the declared entrypoint is green)",
+    "PROB-ROOT-I-001 Root-H/new-root source-authority resolver normalization (Root N / admin reconciliation)",
+    "V1-004 latent non-ECMA inline regex flags (?i)(?m)(?s) unused by shipped schemas (validator-hardening debt)",
+    "V1-005 ECMA \\s fidelity (non-load-bearing validator fidelity debt)",
+    "V1-008 duplicate test-only preflight path (hygiene unless it gains a production caller)",
+    "V1-009 repair-record claim corrections (arm64e wording; the R4 arity-1 fallback collision does not reproduce)",
+    "V1-010 / V1-011 defense-in-depth static-analysis scope",
+    "V3-002 single-record repeat limitation (needs an independent baseline)",
+    "V2-004 sequence-level non-monotone detection across a window boundary",
+    "V2-002 caller --config as sandbox identity anchor without load_config validation",
+    "V2-003 synthetic transport persisting a sandbox block when the configured binaries are absent",
+    "signed/live Stage-B probe, real archive/media/model/provider work, Gate-0 empirical outcome (separate authority)"
+  ]
 }
