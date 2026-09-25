@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "gate1/evaluation-report.v1.json",
+  "$id": "gate1/evaluation_report.v1.json",
   "title": "Gate-1 downstream evaluation report",
   "type": "object",
   "additionalProperties": false,

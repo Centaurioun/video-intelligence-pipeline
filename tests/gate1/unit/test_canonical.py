@@ -49,7 +49,20 @@ def test_result_schema_keeps_three_statuses_independent():
     assert properties["validity"]["enum"] == ["VALID", "INVALID_PROTOCOL", "UNKNOWN"]
     assert properties["outcome"]["enum"] == ["PASS", "FAIL", "NO_CONCLUSION"]
     assert schema["additionalProperties"] is False
-    assert schema["required"] == ["execution_status", "validity", "outcome"]
+    # The three status fields are independent namespaces and remain part of the closed
+    # projection, which also carries the synthetic mode and nonclaim every run must state.
+    for field in ("execution_status", "validity", "outcome"):
+        assert field in schema["required"]
+    assert set(schema["required"]) == {
+        "schema_version", "mode", "execution_status", "validity", "outcome", "synthetic_nonclaim",
+    }
+    # No status field aliases another: the three vocabularies are disjoint.
+    vocabularies = [
+        set(properties[name]["enum"]) for name in ("execution_status", "validity", "outcome")
+    ]
+    assert not (vocabularies[0] & vocabularies[1])
+    assert not (vocabularies[0] & vocabularies[2])
+    assert not (vocabularies[1] & vocabularies[2])
 
 
 def test_parser_rejects_duplicate_keys_and_noncanonical_json():

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gate1/ranking.v1.json",
+  "title": "Gate 1 sealed ranking row",
+  "description": "One sealed, label-free ranking row: the ordered candidate ranking for an arm and query. Declared by the registry as ranked_outputs.jsonl; the document is a JSONL stream whose every row conforms to this schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["arm_id", "query_id", "ranking"],
+  "properties": {
+    "arm_id": {"type": "string", "minLength": 1},
+    "query_id": {"type": "string", "minLength": 1},
+    "ranking": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    }
+  }
+}

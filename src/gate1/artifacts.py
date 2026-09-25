@@ -80,7 +80,7 @@ SYNTHETIC_V1_SPECS: tuple[ArtifactSpec, ...] = (
     ArtifactSpec("frozen_evaluation_inputs", "frozen_evaluation_inputs.json", "EVALUATION", "evaluation_inputs.v1", 'evaluation_inputs.v1', "runner", "evaluation", "json", 1, ("frozen_population",)),
     ArtifactSpec("evaluation_envelope", "evaluation_envelope.json", "EVALUATION", "evaluation_envelope.v1", None, "runner", "evaluation", "json", 5, ("ranked_outputs", "frozen_evaluation_inputs")),
     ArtifactSpec("evaluation_report", "evaluation_report.json", "EVALUATION", "evaluation_report.v1", 'gate1.evaluation_report.v1', "evaluator", "evaluation", "json", 6, ("evaluation_envelope", "frozen_evaluation_inputs", "unit_dispositions")),
-    ArtifactSpec("result", "result.json", "RESULT", "result.v1", '1.0', "runner", "result", "json", 7, ("evaluation_report", "comparison")),
+    ArtifactSpec("result", "result.json", "RESULT", "result.v1", 'result.v1', "runner", "result", "json", 7, ("evaluation_report", "comparison")),
     ArtifactSpec("artifact_manifest", "artifact_manifest.json", "RESULT", "artifact_manifest.v1", 'gate1.artifact_manifest.v1', "runner", "manifest", "json", 8, ("comparison", "capability_descriptors", "source_split", "frozen_population", "ranking_inputs", "candidate_outputs", "arm_outputs", "ranked_outputs", "unit_dispositions", "frozen_evaluation_inputs", "evaluation_envelope", "evaluation_report", "result")),
 )
 
@@ -106,7 +106,13 @@ class ArtifactRegistry:
 
 
 def validate_registry(registry: ArtifactRegistry) -> None:
-    """Fail closed on duplicate, dangling, or stage-inappropriate declared references."""
+    """Fail closed on duplicate, dangling, stage-inappropriate, or schema-less references.
+
+    Every declared artifact must name a shipped JSON Schema document for the schema
+    identifier it declares, and must declare the payload-local ``schema_version`` value
+    that document constrains. Without that, a registry entry can describe a contract no
+    runtime check can enforce.
+    """
     if not isinstance(registry, ArtifactRegistry):
         _fail("INVALID_REGISTRY", "expected ArtifactRegistry")
     known: dict[str, ArtifactSpec] = {}
@@ -143,6 +149,30 @@ def validate_registry(registry: ArtifactRegistry) -> None:
             stack.append((node, True))
             for parent in known[node].parents:
                 stack.append((parent, False))
+    # Schema coherence: a declared schema identifier must resolve to a shipped schema
+    # document, and the registry must declare the payload-local schema_version value
+    # exactly when that document constrains one. A JSONL artifact's schema describes a
+    # row, so it carries no document-level schema_version.
+    validators = _schema_module()
+    for spec in registry.specs:
+        try:
+            schema = validators.load_schema(spec.schema_version)
+        except Gate1Error:
+            _fail("UNSUPPORTED_SCHEMA_VERSION",
+                  f"{spec.artifact_id}: no shipped schema for identifier {spec.schema_version!r}")
+        constrains_version = "schema_version" in (schema.get("properties") or {})
+        declared_version = spec.payload_schema_version is not None
+        if constrains_version != declared_version:
+            _fail("UNSUPPORTED_SCHEMA_VERSION",
+                  f"{spec.artifact_id}: payload schema_version declared={declared_version} "
+                  f"but the shipped schema constrains it={constrains_version}")
+
+
+def _schema_module():
+    """Import the schema validator lazily to keep the module graph acyclic."""
+    from . import schema_validator
+
+    return schema_validator
 
 
 def registry_digest(registry: ArtifactRegistry) -> str:

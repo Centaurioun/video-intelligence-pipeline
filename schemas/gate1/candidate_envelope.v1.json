@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "gate1/candidate-envelope.v1.json",
+  "$id": "gate1/candidate_envelope.v1.json",
   "type": "object",
   "required": [
     "comparison_id",

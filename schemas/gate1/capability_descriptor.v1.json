@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "gate1/capability-descriptor.v1.json",
+  "$id": "gate1/capability_descriptor.v1.json",
   "type": "object",
   "required": [
     "capability_id",

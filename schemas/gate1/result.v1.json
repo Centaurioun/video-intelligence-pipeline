@@ -1,12 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gate1/result.v1.json",
   "title": "Gate 1 result status projection",
+  "description": "The three independent status fields (execution status, protocol validity, benchmark outcome) plus the synthetic nonclaim every synthetic run must carry. The status fields are separate namespaces and are recomputed by the verifier rather than trusted.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["execution_status", "validity", "outcome"],
+  "required": ["schema_version", "mode", "execution_status", "validity", "outcome", "synthetic_nonclaim"],
   "properties": {
+    "schema_version": {"const": "result.v1"},
+    "mode": {"type": "string", "enum": ["SYNTHETIC"]},
     "execution_status": {"type": "string", "enum": ["SUCCEEDED", "FAILED", "NOT_RUN", "BLOCKED"]},
     "validity": {"type": "string", "enum": ["VALID", "INVALID_PROTOCOL", "UNKNOWN"]},
-    "outcome": {"type": "string", "enum": ["PASS", "FAIL", "NO_CONCLUSION"]}
+    "outcome": {"type": "string", "enum": ["PASS", "FAIL", "NO_CONCLUSION"]},
+    "synthetic_nonclaim": {"type": "string", "minLength": 1}
   }
 }

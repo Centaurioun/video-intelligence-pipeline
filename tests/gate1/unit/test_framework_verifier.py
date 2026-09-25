@@ -13,7 +13,7 @@ from gate1.artifacts import (
 from gate1.canonical import canonical_json_bytes, canonical_jsonl_bytes, sha256_hex
 from gate1.comparison import ComparisonSpec, PinnedControls, TreatmentAxis, material_projection
 from gate1.descriptors import MATERIAL_DESCRIPTOR_FIELDS, validate_descriptor
-from gate1.errors import Gate1Error
+from gate1.errors import ErrorCode, Gate1Error
 from gate1.splits import SourceRelation
 from gate1.types import UnitId
 from gate1.verify import VerifiedRun, verify_run
@@ -102,7 +102,7 @@ def payloads():
             "conclusion": "the preregistered decision rule was met", "digest": "a" * 64,
         },
         "result.json": {
-            "schema_version": "1.0", "mode": "SYNTHETIC", "execution_status": "SUCCEEDED",
+            "schema_version": "result.v1", "mode": "SYNTHETIC", "execution_status": "SUCCEEDED",
             "validity": "VALID", "outcome": "PASS",
             "synthetic_nonclaim": "synthetic fixture only; no real capability or benchmark claim",
         },
@@ -281,11 +281,17 @@ def test_forged_winner_conclusion_is_rejected(tmp_path):
 
 
 def test_unknown_execution_status_is_rejected(tmp_path):
+    """An out-of-vocabulary status is refused. The shipped schema constrains the closed
+    status enum, so schema conformance now refuses it before semantic dispatch. Either
+    layer is an acceptable typed refusal; the status must never be accepted."""
     root = build(tmp_path / "status")
     for path in ("result.json", "evaluation_report.json"):
         _mutate(root, path, lambda p: p.__setitem__("execution_status", "PROBABLY_FINE"))
-    with pytest.raises(Gate1Error, match="INVALID_EXECUTION_STATUS"):
+    with pytest.raises(Gate1Error) as caught:
         verify_run(root)
+    assert caught.value.code in {
+        ErrorCode.INVALID_ARTIFACT_PAYLOAD, ErrorCode.INVALID_EXECUTION_STATUS,
+    }
 
 
 def test_short_label_denominator_is_rejected(tmp_path):
@@ -296,10 +302,18 @@ def test_short_label_denominator_is_rejected(tmp_path):
 
 
 def test_evaluated_unit_identity_in_pre_evaluation_artifact_is_rejected(tmp_path):
+    """A pre-evaluation artifact carrying evaluated-unit identity is refused.
+
+    ``arm_outputs.v1`` declares exactly one property, so an added ``provenance`` key is an
+    undeclared property and the closed-schema layer refuses it first. The refusal is what
+    matters; the label firewall remains a second, independent layer.
+    """
     root = build(tmp_path / "nested")
     rewrite(root, "arm_outputs.jsonl", [{"arm_id": "arm-a", "provenance": {"targets": {"u1": 0.9}}}])
-    with pytest.raises(Gate1Error, match="LABEL_FIREWALL_VIOLATION"):
+    with pytest.raises(Gate1Error) as caught:
         verify_run(root)
+    assert caught.value.code == ErrorCode.INVALID_ARTIFACT_PAYLOAD
+    assert "undeclared" in caught.value.detail
 
 
 def test_duplicate_ranking_rows_are_rejected(tmp_path):
@@ -319,11 +333,18 @@ def test_malformed_disposition_row_is_a_typed_error(tmp_path):
 
 
 def test_incomplete_capability_descriptor_is_rejected(tmp_path):
-    """T10-3 (descriptor half): the verifier must semantically validate descriptors."""
+    """T10-3 (descriptor half): the verifier must reject an incomplete descriptor.
+
+    ``capability_descriptor.v1`` is the closed descriptor contract, so schema conformance
+    now refuses the incomplete row before semantic dispatch. Either typed refusal is
+    acceptable; an incomplete descriptor must never verify.
+    """
     root = build(tmp_path / "desc")
     rewrite(root, "capability_descriptors.jsonl", [{"capability_id": "cap-a", "fixture_kind": "SYNTHETIC"}])
-    with pytest.raises(Gate1Error, match="MISSING_DESCRIPTOR_FIELD"):
+    with pytest.raises(Gate1Error) as caught:
         verify_run(root)
+    assert caught.value.code == ErrorCode.INVALID_ARTIFACT_PAYLOAD
+    assert "missing required property" in caught.value.detail
 
 
 def test_valid_synthetic_descriptor_is_accepted(tmp_path):
@@ -332,11 +353,13 @@ def test_valid_synthetic_descriptor_is_accepted(tmp_path):
 
 
 def test_stripped_comparison_document_is_rejected(tmp_path):
-    """T10-3 (comparison half): the verifier must validate comparison semantics."""
+    """T10-3 (comparison half): the verifier must reject a stripped comparison document."""
     root = build(tmp_path / "cmp")
     rewrite(root, "comparison.json", {"schema_version": "1.0", "comparison_id": "cmp-1"})
-    with pytest.raises(Gate1Error, match="MISSING_ENVELOPE_FIELD|INVALID_COMPARISON|MISSING_DESCRIPTOR_FIELD|KeyError|INVALID_DOMAIN_VALUE"):
+    with pytest.raises(Gate1Error) as caught:
         verify_run(root)
+    assert caught.value.code == ErrorCode.INVALID_ARTIFACT_PAYLOAD
+    assert "missing required property" in caught.value.detail
 
 
 def test_two_changed_material_axes_are_rejected_by_the_verifier(tmp_path):
@@ -379,13 +402,16 @@ def test_forged_envelope_ranking_digest_is_rejected(tmp_path):
 
 
 def test_comparison_document_extra_key_is_rejected(tmp_path):
-    """Finding 2: comparison.json is a closed document."""
+    """Finding 2: comparison.json is a closed document. The shipped schema declares
+    additionalProperties:false, so the closed-schema layer refuses the extra key."""
     root = build(tmp_path / "cmpkeys")
     payload = payloads()["comparison.json"]
     payload["labels"] = {"u1": 1.0}
     rewrite(root, "comparison.json", payload)
-    with pytest.raises(Gate1Error, match="INVALID_COMPARISON_SPEC"):
+    with pytest.raises(Gate1Error) as caught:
         verify_run(root)
+    assert caught.value.code == ErrorCode.INVALID_ARTIFACT_PAYLOAD
+    assert "undeclared property" in caught.value.detail
 
 
 # --- Root-J Cycle-5 repairs: closed machine-readable failures on the verify read path ---

@@ -52,7 +52,7 @@ def payloads():
         "frozen_evaluation_inputs.json": {"schema_version": "evaluation_inputs.v1"},
         "evaluation_envelope.json": {"schema_version": "evaluation_envelope.v1"},
         "evaluation_report.json": {"schema_version": "gate1.evaluation_report.v1"},
-        "result.json": {"schema_version": "1.0"},
+        "result.json": {"schema_version": "result.v1"},
     }
 
 
@@ -135,7 +135,7 @@ def _walk(root):
 
 def test_noncanonical_json_and_jsonl_rejected(tmp_path):
     root, _ = build_run(tmp_path)
-    (root / "result.json").write_bytes(b'{"schema_version": "1.0", "a": 1}')
+    (root / "result.json").write_bytes(b'{"schema_version": "result.v1", "a": 1}')
     with pytest.raises(Gate1Error, match="NON_CANONICAL"):
         load_closed_run(root)
 
@@ -193,7 +193,7 @@ def test_duplicate_and_dangling_identity_rejected(tmp_path):
 def test_tampered_artifact_digest_rejected(tmp_path):
     root, _ = build_run(tmp_path)
     # Rewrite an artifact so its bytes no longer match the manifest digest.
-    (root / "result.json").write_bytes(canonical_json_bytes({"schema_version": "1.0", "tampered": True}))
+    (root / "result.json").write_bytes(canonical_json_bytes({"schema_version": "result.v1", "tampered": True}))
     with pytest.raises(Gate1Error, match="ARTIFACT_DIGEST_MISMATCH"):
         load_closed_run(root)
 

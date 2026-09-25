@@ -210,7 +210,7 @@ def _build_payloads(spec: Mapping[str, Any]) -> dict[str, Any]:
         "evaluation_envelope.json": _evaluation_envelope(spec, arms[0].arm_id, ranked_rows),
         "evaluation_report.json": report.to_canonical_projection(),
         "result.json": {
-            "schema_version": "1.0", "mode": _SYNTHETIC_MODE,
+            "schema_version": "result.v1", "mode": _SYNTHETIC_MODE,
             "execution_status": report.execution_status, "validity": report.validity,
             "outcome": report.outcome, "synthetic_nonclaim": _SYNTHETIC_NONCLAIM,
         },
