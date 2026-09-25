@@ -515,6 +515,14 @@
       "historical_blocked_closeout": "c14e17c5a55095f7106512f9e182c10a87692b38",
       "prior_continuation_evidence_head": "7049270315261630f86545c93c53e21a56dbb0e3",
       "prior_problem_evidence_rewritten": false
+    },
+    "task_7_closeout": {
+      "closeout_evidence_commit": "4227eb0434f022040b68f2dbb1b3a7bc145c5a58",
+      "software_integration_candidate_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "candidate_relabelled_to_closeout": false,
+      "local_remote_equal_at_closeout": true
     }
-  }
+  },
+  "closeout_head_sha": "4227eb0434f022040b68f2dbb1b3a7bc145c5a58",
+  "closeout_head_sha_note": "Closeout head identity: this key records the docs-only commit that first carried the certified handoff. The Root-N head then advances to the next evidence-only commit containing this note. Resolve the current final head with: git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator . The certified software candidate remains 458960a855800ff915a7ab26f7f511f6dcfbf557 and is never relabelled to an evidence-only descendant."
 }
