@@ -16,13 +16,14 @@ import pytest
 
 from persistent_local_index.indexer import discover_inputs, index_inputs, index_one_source
 from persistent_local_index.media import sha256_file
-from persistent_local_index.model_space import load_manifest
+from persistent_local_index.model_space import load_manifest, read_manifest_committed_rows
 from persistent_local_index.storage import (
     WriterLock,
     connect_db,
     generation_paths,
     open_or_create_generation,
     read_committed_counts,
+    reconcile_vector_tail,
 )
 
 from conftest import (  # noqa: E402
@@ -383,6 +384,348 @@ def test_lock_refused_writer_creates_no_generation_state(index_root: Path, tmp_p
     assert not (generation_root / "thumbs").exists()
     assert not (generation_root / "staging").exists()
     assert _generation_state_row_count(generation_root / "index.sqlite") == 0
+
+
+# --- post-commit manifest-mirror defect accounting ---------------------------
+#
+# Rows, vectors and the SQLite authority are durably COMPLETE strictly before the
+# informational manifest committed-row mirror is refreshed.  A failure of that
+# refresh alone must therefore be reported as a non-fatal defect on an INDEXED
+# source (the accepted thumbnail-publication precedent), never as FAILED: a
+# FAILED entry whose evidence is live and searchable drives wrong
+# retry/cleanup decisions and makes the durable receipt lie about commit state.
+
+
+class MirrorWriteFailure(RuntimeError):
+    """Test-only stand-in for a post-commit manifest refresh defect."""
+
+
+def _fail_first_manifest_write(monkeypatch, call_log: list[Path]) -> None:
+    """Make *only the first* manifest write raise, from inside storage.
+
+    Patching the module attribute that ``storage`` itself calls is what makes the
+    failure land on the post-commit mirror refresh; the patched name is restored
+    by pytest before any later call, so a retry can still succeed.
+    """
+    import persistent_local_index.storage as storage_module
+
+    real_write_manifest = storage_module.write_manifest
+
+    def failing_first_write(path, spec, committed_rows):
+        call_log.append(Path(path))
+        if len(call_log) == 1:
+            raise MirrorWriteFailure("mirror device unavailable")
+        return real_write_manifest(path, spec, committed_rows)
+
+    monkeypatch.setattr(storage_module, "write_manifest", failing_first_write)
+
+
+def test_mirror_failure_after_commit_reports_indexed(index_root: Path, tmp_path: Path, monkeypatch):
+    """RED: a post-commit mirror failure must not report the source FAILED.
+
+    The mirror write is made to raise after SQLite and the vector file are
+    already committed.  The source is durable and searchable, so its disposition
+    is INDEXED with a deterministic non-fatal mirror-refresh detail.
+    """
+    media = tmp_path / "media"
+    a = synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    calls: list[Path] = []
+    _fail_first_manifest_write(monkeypatch, calls)
+
+    result = index_one_source(a, generation, spec, make_image_embedder())
+
+    assert len(calls) == 1, "the injected defect must hit exactly the mirror refresh"
+    assert result.disposition == "INDEXED", (
+        f"committed-and-searchable source reported {result.disposition}"
+    )
+    assert result.error == (
+        "MANIFEST_MIRROR_REFRESH_FAILED:MirrorWriteFailure:mirror device unavailable"
+    )
+    assert result.row_start is not None and result.row_end is not None
+    assert result.row_end > result.row_start
+
+    conn = connect_db(generation)
+    try:
+        committed_rows, _ = read_committed_counts(conn)
+        sample_rows = conn.execute("SELECT COUNT(*) FROM samples").fetchone()[0]
+    finally:
+        conn.close()
+    assert committed_rows == result.row_end, "rows were not durably committed"
+    assert sample_rows == result.row_end
+    # the queryable rows are still queryable: the mirror defect caused no rollback
+    assert generation.vectors.stat().st_size == committed_rows * ROW_WIDTH
+
+
+def test_mirror_failure_does_not_roll_back_or_rewrite_committed_rows(
+    index_root: Path, tmp_path: Path, monkeypatch
+):
+    """Requirement 4: never roll back or rewrite committed rows for the mirror."""
+    media = tmp_path / "media"
+    a = synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    first = index_one_source(a, generation, spec, make_image_embedder())
+    before = generation.vectors.read_bytes()
+    _fail_first_manifest_write(monkeypatch, [])
+
+    b = synth_video(media / "b.mp4", colour="blue", seconds=10.0)
+    result = index_one_source(b, generation, spec, make_image_embedder())
+
+    assert result.disposition == "INDEXED"
+    assert result.error is not None
+    assert generation.vectors.read_bytes()[: len(before)] == before, (
+        "a mirror defect rewrote already committed vectors"
+    )
+
+
+def test_mirror_failure_reports_indexed_in_invocation_summary(
+    index_root: Path, tmp_path: Path, monkeypatch
+):
+    """The accepted disposition must survive the outer per-source path.
+
+    Without an inner typed condition the outer ``except Exception`` reports this
+    already-committed source as FAILED, which is the accounting blocker.
+    """
+    media = tmp_path / "media"
+    synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    spec = make_spec()
+    # create the generation first so the injected defect lands on the
+    # post-commit mirror refresh and not on first-time manifest creation
+    open_or_create_generation(index_root, spec)
+    _fail_first_manifest_write(monkeypatch, [])
+
+    summary = index_inputs(media, index_root, spec, make_image_embedder())
+
+    assert summary.failed == 0, "committed source was counted as a failure"
+    assert summary.indexed == 1
+    assert summary.results[0].disposition == "INDEXED"
+    assert (summary.results[0].error or "").startswith("MANIFEST_MIRROR_REFRESH_FAILED:")
+
+
+def _fail_manifest_write_after(monkeypatch, prior_writes: int, call_log: list[Path]) -> None:
+    """Make the manifest write fail once, after ``prior_writes`` earlier writes."""
+    import persistent_local_index.storage as storage_module
+
+    real_write_manifest = storage_module.write_manifest
+
+    def failing_write(path, spec, committed_rows):
+        call_log.append(Path(path))
+        if len(call_log) == prior_writes + 1:
+            raise MirrorWriteFailure("mirror device unavailable")
+        return real_write_manifest(path, spec, committed_rows)
+
+    monkeypatch.setattr(storage_module, "write_manifest", failing_write)
+
+
+def test_mirror_failure_leaves_later_sources_and_counts_intact(
+    index_root: Path, tmp_path: Path, monkeypatch
+):
+    """A mirror defect on one source must not disturb later sources or counts.
+
+    The defect is injected on the *first* source's post-commit refresh inside a
+    two-source invocation, so the second source's commit and the generation-level
+    committed counts are exercised on a path that has already seen a mirror
+    failure.
+    """
+    media = tmp_path / "media"
+    a = synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    b = synth_video(media / "b.mp4", colour="blue", seconds=10.0)
+    spec = make_spec()
+    open_or_create_generation(index_root, spec)
+    _fail_manifest_write_after(monkeypatch, 0, [])
+
+    summary = index_inputs(media, index_root, spec, make_image_embedder())
+
+    assert [r.disposition for r in summary.results] == ["INDEXED", "INDEXED"]
+    assert summary.indexed == 2 and summary.failed == 0
+    assert summary.results[0].error is not None
+    assert summary.results[1].error is None
+    assert summary.results[1].row_start == summary.results[0].row_end
+
+    generation = open_or_create_generation(index_root, spec)
+    conn = connect_db(generation)
+    try:
+        committed_rows, committed_bytes = read_committed_counts(conn)
+        spans = conn.execute(
+            "SELECT row_start, row_end, state FROM source_objects ORDER BY row_start"
+        ).fetchall()
+        sample_rows = conn.execute("SELECT COUNT(*) FROM samples").fetchone()[0]
+    finally:
+        conn.close()
+
+    assert committed_rows == summary.results[1].row_end
+    assert committed_bytes == committed_rows * ROW_WIDTH
+    assert sample_rows == committed_rows
+    assert [(s["row_start"], s["row_end"], s["state"]) for s in spans] == [
+        (summary.results[0].row_start, summary.results[0].row_end, "COMPLETE"),
+        (summary.results[1].row_start, summary.results[1].row_end, "COMPLETE"),
+    ]
+    assert sha256_file(a) and sha256_file(b)  # both digests are addressable
+
+    # the second source's own successful mirror refresh reconciles the mirror up
+    # to the full committed count, so no stale-low mirror may survive the run
+    assert read_manifest_committed_rows(load_manifest(generation.manifest)) == committed_rows
+    final = index_inputs(media, index_root, spec, make_image_embedder())
+    assert final.skipped == 2, "repaired mirror run must still be a no-op re-index"
+    assert final.failed == 0
+
+
+def test_mirror_failure_does_not_mask_a_subsequent_integrity_failure(
+    index_root: Path, tmp_path: Path, monkeypatch
+):
+    """Requirement 6: a mirror defect must not hide a later genuine failure.
+
+    The mirror refresh fails *and* a data-integrity step that runs strictly after
+    it also fails.  The integrity failure must own the report; it may not be
+    swallowed into the non-fatal mirror path.
+    """
+    import persistent_local_index.indexer as indexer_module
+
+    media = tmp_path / "media"
+    a = synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    _fail_first_manifest_write(monkeypatch, [])
+
+    # This integrity step runs after the association write, so the mirror defect
+    # has already been captured as a non-fatal candidate detail by then.
+    def broken_supersede(conn, current_sha256):
+        raise sqlite3.IntegrityError("SUPERSEDE_INTEGRITY_BROKEN")
+
+    monkeypatch.setattr(indexer_module, "_supersede_unreferenced_objects", broken_supersede)
+
+    result = index_one_source(a, generation, spec, make_image_embedder())
+
+    assert result.disposition == "FAILED", "post-commit integrity failure was masked"
+    assert "SUPERSEDE_INTEGRITY_BROKEN" in (result.error or "")
+    assert "MANIFEST_MIRROR_REFRESH_FAILED" not in (result.error or ""), (
+        "the non-fatal mirror detail displaced the real integrity failure"
+    )
+    assert result.row_start is None
+
+
+def test_mirror_failure_without_durable_proof_is_failed(
+    index_root: Path, tmp_path: Path, monkeypatch
+):
+    """The non-fatal path is gated on durable proof, not on the defect alone.
+
+    The same injected mirror defect is used, but the authoritative record is made
+    self-inconsistent: the source object owns rows that the generation's committed
+    count does not cover.  The committed-range gate must then refuse to certify
+    the source, and the source must stay FAILED, so an unproven commit can never
+    be laundered into INDEXED.
+    """
+    import persistent_local_index.indexer as indexer_module
+
+    media = tmp_path / "media"
+    a = synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    _fail_first_manifest_write(monkeypatch, [])
+
+    calls = {"n": 0}
+    real_read_committed_counts = indexer_module.read_committed_counts
+
+    def unproven_counts(conn):
+        rows, byte_count = real_read_committed_counts(conn)
+        calls["n"] += 1
+        # the committed count no longer covers the range the source object claims
+        return max(rows - 1, 0), byte_count
+
+    monkeypatch.setattr(indexer_module, "read_committed_counts", unproven_counts)
+
+    result = index_one_source(a, generation, spec, make_image_embedder())
+
+    assert calls["n"] >= 1, "the committed-range gate never read the durable counts"
+    assert result.disposition == "FAILED", "an unproven commit was laundered into INDEXED"
+    assert "MANIFEST_MIRROR_REFRESH_FAILED" not in (result.error or "")
+    assert result.row_start is None
+
+
+def test_stale_lower_mirror_is_repaired_on_restart(
+    index_root: Path, tmp_path: Path, monkeypatch
+):
+    """Positive control (d): the existing stale-lower repair rule is preserved.
+
+    After a mirror failure the manifest is stale-low while SQLite holds the rows.
+    The next writer must reconcile the mirror up to the committed count rather
+    than treat the stale mirror as truth.
+    """
+    media = tmp_path / "media"
+    a = synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    _fail_first_manifest_write(monkeypatch, [])
+
+    result = index_one_source(a, generation, spec, make_image_embedder())
+    assert result.disposition == "INDEXED"
+    assert generation.manifest.is_file()
+
+    stale = read_manifest_committed_rows(load_manifest(generation.manifest))
+    assert stale < result.row_end, "the injected defect did not leave a stale-lower mirror"
+
+    reopened = open_or_create_generation(index_root, spec)
+    conn = connect_db(reopened)
+    try:
+        committed_rows, _ = reconcile_vector_tail(reopened, conn, ROW_WIDTH)
+    finally:
+        conn.close()
+
+    assert committed_rows == result.row_end
+    assert read_manifest_committed_rows(load_manifest(reopened.manifest)) == result.row_end
+
+
+def test_pre_commit_failure_is_still_failed(index_root: Path, tmp_path: Path, monkeypatch):
+    """Positive control (a): a failure before the authoritative commit is FAILED."""
+    import persistent_local_index.indexer as indexer_module
+
+    media = tmp_path / "media"
+    a = synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+
+    def broken_probe(video):
+        raise ValueError("PROBE_FAILED")
+
+    monkeypatch.setattr(indexer_module, "probe_stream", broken_probe)
+    result = index_one_source(a, generation, spec, make_image_embedder())
+
+    assert result.disposition == "FAILED"
+    assert result.error == "ValueError:PROBE_FAILED"
+    assert result.row_start is None
+    conn = connect_db(generation)
+    try:
+        committed_rows, _ = read_committed_counts(conn)
+    finally:
+        conn.close()
+    assert committed_rows == 0
+
+
+def test_normal_run_carries_no_mirror_defect_detail(index_root: Path, tmp_path: Path):
+    """Positive control (b): an unaffected run reports INDEXED with no error."""
+    media = tmp_path / "media"
+    synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    summary = index_inputs(media, index_root, make_spec(), make_image_embedder())
+    assert summary.indexed == 1
+    assert summary.failed == 0
+    assert summary.results[0].disposition == "INDEXED"
+    assert summary.results[0].error is None
+
+
+def test_unchanged_reindex_is_still_skipped_unchanged(index_root: Path, tmp_path: Path):
+    """Positive control (c): an unchanged re-index still reports SKIPPED_UNCHANGED."""
+    media = tmp_path / "media"
+    synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    spec = make_spec()
+    first = index_inputs(media, index_root, spec, make_image_embedder())
+    second = index_inputs(media, index_root, spec, make_image_embedder())
+    assert first.indexed == 1
+    assert second.skipped == 1
+    assert second.failed == 0
+    assert second.results[0].disposition == "SKIPPED_UNCHANGED"
+    assert second.results[0].error is None
 
 
 def test_first_time_index_inputs_creates_full_generation_state(

@@ -1,19 +1,41 @@
-"""TDD Task 2: SQLite commit authority, fixed-width vectors, crash-tail recovery."""
+"""TDD Task 2: SQLite commit authority, fixed-width vectors, crash-tail recovery.
+
+Wave B (ROOT L) adds three further TDD sections to this file:
+
+* L2-R4 -- one index root must publish at most ONE generation, even when two
+  different-generation writers race (real OS processes).
+* L2-R5 -- a late refusal must not rewrite the identity of the generation it
+  refuses (read-only preflight of the authoritative SQLite identity).
+* L2-R6 -- defense in depth at the storage join site: the joined generation root
+  must be exactly one component below ``index_root/generations``.
+"""
 from __future__ import annotations
 
+import multiprocessing
+import hashlib
+import os
+import queue as queue_module
+import sqlite3
+import time
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from persistent_local_index.model_space import SemanticSpace, build_generation_spec
+from persistent_local_index.model_space import (
+    SemanticSpace,
+    build_generation_spec,
+    load_manifest,
+)
 from persistent_local_index.storage import (
     GenerationPaths,
     PersistedSample,
     WriterLock,
     append_source_segment,
     connect_db,
+    generation_paths,
     open_or_create_generation,
     read_committed_counts,
     reconcile_vector_tail,
@@ -80,6 +102,81 @@ def _meta(size: int = 1024) -> dict:
         "duration_seconds": 9.0,
         "source_revision": None,
     }
+
+
+class _ShortWriteHandle:
+    """A REAL file handle whose ``write`` silently persists fewer bytes.
+
+    ``append_source_segment`` never inspects ``write``'s return value, so this
+    reproduces the confirmed silent-short-append defect with no exception.  With
+    ``raise_after=True`` it additionally raises *after* the partial payload has
+    reached the stream, which is the "partial write then exception" variant.
+    With ``reported_bytes`` set it persists the payload and returns a deliberately
+    FALSE byte count, which discriminates a ``stat``-measured check from one that
+    trusts ``write``'s return value.
+    """
+
+    def __init__(
+        self,
+        handle,
+        limit_bytes: int,
+        *,
+        raise_after: bool = False,
+        reported_bytes: int | None = None,
+    ):
+        self._handle = handle
+        self._limit = limit_bytes
+        self._raise_after = raise_after
+        self._reported_bytes = reported_bytes
+
+    def write(self, data: bytes) -> int:
+        written = self._handle.write(bytes(data)[: self._limit])
+        if self._raise_after:
+            raise OSError("simulated device write failure")
+        if self._reported_bytes is not None:
+            return self._reported_bytes
+        return written
+
+    def flush(self) -> None:
+        self._handle.flush()
+
+    def fileno(self) -> int:
+        return self._handle.fileno()
+
+    def __enter__(self) -> "_ShortWriteHandle":
+        self._handle.__enter__()
+        return self
+
+    def __exit__(self, *exc_info) -> None:
+        self._handle.__exit__(*exc_info)
+
+    def __getattr__(self, name: str):
+        return getattr(self._handle, name)
+
+
+def _install_short_write(
+    monkeypatch: pytest.MonkeyPatch,
+    target: Path,
+    limit_bytes: int,
+    *,
+    raise_after: bool = False,
+    reported_bytes: int | None = None,
+) -> None:
+    """Route only ``target``'s append-mode opens through a short-writing handle."""
+    real_open = Path.open
+
+    def patched_open(self, *args, **kwargs):
+        handle = real_open(self, *args, **kwargs)
+        if Path(self) == target and args and "a" in str(args[0]):
+            return _ShortWriteHandle(
+                handle,
+                limit_bytes,
+                raise_after=raise_after,
+                reported_bytes=reported_bytes,
+            )
+        return handle
+
+    monkeypatch.setattr(Path, "open", patched_open)
 
 
 @pytest.fixture()
@@ -477,3 +574,852 @@ def test_db_commit_failure_leaves_uncommitted_tail(paths: GenerationPaths):
     reconcile_vector_tail(paths, conn, ROW_WIDTH)
     assert paths.vectors.stat().st_size == before
     conn.close()
+
+
+# --- L2-R2: short append must not advance authority ------------------------
+#
+# Invariant: DB_COMMITTED_VECTOR_BYTES may advance IFF the ACHIEVED physical
+# vector file size equals prior_committed_bytes + exact_payload_bytes.  The
+# achieved size is measured with ``stat`` AFTER write+flush+fsync and BEFORE the
+# authoritative DB/provenance commit; ``write``'s return value is never treated
+# as measured authority.
+
+
+def test_short_append_must_not_advance_commit_authority(
+    paths: GenerationPaths, monkeypatch: pytest.MonkeyPatch
+):
+    """A silent short append must fail closed instead of advancing authority.
+
+    RED before the fix: ``append_source_segment`` derived the future committed
+    byte count from the INTENDED payload length, so this call returned normally,
+    SQLite authority advanced to ``prior + payload``, the source was recorded
+    COMPLETE, and the physical file held only half the payload -- after which the
+    reader and the writer-resume path both refuse permanently.
+    """
+    conn = connect_db(paths)
+    append_source_segment(
+        paths, conn, source_sha256="q" * 64, source_metadata=_meta(),
+        samples=_samples(1), normalized_vectors=_vectors(1, seed=200),
+    )
+    prior_counts = read_committed_counts(conn)
+    prior_physical = paths.vectors.stat().st_size
+    assert prior_counts == (1, ROW_WIDTH)
+    assert prior_physical == ROW_WIDTH
+
+    # Two intended rows; only one row's worth of bytes reaches the disk.
+    _install_short_write(monkeypatch, paths.vectors, ROW_WIDTH)
+
+    with pytest.raises(ValueError, match="VECTOR_APPEND_SHORT_WRITE"):
+        append_source_segment(
+            paths, conn, source_sha256="r" * 64, source_metadata=_meta(),
+            samples=_samples(2), normalized_vectors=_vectors(2, seed=210),
+        )
+
+    # Authority must not advance: neither the byte count nor the row count.
+    assert read_committed_counts(conn) == prior_counts
+    # The file is restored to the prior committed-byte boundary (no zero-extension).
+    assert paths.vectors.stat().st_size == prior_physical
+    # The refused source committed no provenance row and no samples.
+    assert conn.execute(
+        "SELECT COUNT(*) FROM source_objects WHERE source_sha256=?", ("r" * 64,)
+    ).fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM samples").fetchone()[0] == 1
+    assert conn.execute(
+        "SELECT COUNT(*) FROM samples WHERE source_sha256=?", ("q" * 64,)
+    ).fetchone()[0] == 1
+    conn.close()
+
+
+def test_generation_reopens_and_reconciles_after_refused_short_append(
+    paths: GenerationPaths, monkeypatch: pytest.MonkeyPatch
+):
+    """The next writer must reconcile the PRIOR committed generation cleanly.
+
+    After the refusal the physical file is back at the prior committed boundary,
+    so ``reconcile_vector_tail`` is a no-op rather than a truncation, the
+    committed prefix still decodes to the original vectors, and a subsequent
+    correct append still lands contiguously -- the generation is not wedged.
+    """
+    conn = connect_db(paths)
+    append_source_segment(
+        paths, conn, source_sha256="s" * 64, source_metadata=_meta(),
+        samples=_samples(2), normalized_vectors=_vectors(2, seed=220),
+    )
+    committed_rows, committed_bytes = read_committed_counts(conn)
+    before = paths.vectors.read_bytes()
+
+    _install_short_write(monkeypatch, paths.vectors, ROW_WIDTH // 2)
+    with pytest.raises(ValueError, match="VECTOR_APPEND_SHORT_WRITE"):
+        append_source_segment(
+            paths, conn, source_sha256="t" * 64, source_metadata=_meta(),
+            samples=_samples(2), normalized_vectors=_vectors(2, seed=230),
+        )
+
+    # Reopen/reconcile the prior committed generation: exact no-op, bytes intact.
+    assert reconcile_vector_tail(paths, conn, ROW_WIDTH) == (committed_rows, committed_bytes)
+    assert paths.vectors.read_bytes() == before
+
+    # And the generation still accepts a correct append afterwards.
+    monkeypatch.undo()
+    start, end = append_source_segment(
+        paths, conn, source_sha256="u" * 64, source_metadata=_meta(),
+        samples=_samples(3), normalized_vectors=_vectors(3, seed=235),
+    )
+    assert (start, end) == (committed_rows, committed_rows + 3)
+    assert read_committed_counts(conn) == (5, 5 * ROW_WIDTH)
+    assert paths.vectors.stat().st_size == 5 * ROW_WIDTH
+    conn.close()
+
+
+def test_partial_write_then_exception_does_not_advance_authority(
+    paths: GenerationPaths, monkeypatch: pytest.MonkeyPatch
+):
+    """A partial write followed by an exception must not commit or persist bytes."""
+    conn = connect_db(paths)
+    append_source_segment(
+        paths, conn, source_sha256="v" * 64, source_metadata=_meta(),
+        samples=_samples(2), normalized_vectors=_vectors(2, seed=240),
+    )
+    prior_counts = read_committed_counts(conn)
+    prior_physical = paths.vectors.stat().st_size
+
+    _install_short_write(monkeypatch, paths.vectors, ROW_WIDTH, raise_after=True)
+    with pytest.raises(OSError, match="simulated device write failure"):
+        append_source_segment(
+            paths, conn, source_sha256="w" * 64, source_metadata=_meta(),
+            samples=_samples(2), normalized_vectors=_vectors(2, seed=250),
+        )
+
+    assert read_committed_counts(conn) == prior_counts
+    assert paths.vectors.stat().st_size == prior_physical
+    assert conn.execute(
+        "SELECT COUNT(*) FROM source_objects WHERE source_sha256=?", ("w" * 64,)
+    ).fetchone()[0] == 0
+
+    # The generation remains usable by the next writer.
+    monkeypatch.undo()
+    start, end = append_source_segment(
+        paths, conn, source_sha256="x" * 64, source_metadata=_meta(),
+        samples=_samples(2), normalized_vectors=_vectors(2, seed=260),
+    )
+    assert (start, end) == (prior_counts[0], prior_counts[0] + 2)
+    assert read_committed_counts(conn) == (4, 4 * ROW_WIDTH)
+    assert paths.vectors.stat().st_size == 4 * ROW_WIDTH
+    conn.close()
+
+
+def test_failed_db_commit_after_verified_write_leaves_recoverable_excess_tail(
+    paths: GenerationPaths,
+):
+    """Requirement 7: a physical EXCESS from a failed pre-commit attempt survives.
+
+    The payload is written and fsync'd in full, then the surrounding transaction
+    fails (a missing ``codec`` raises ``KeyError`` inside ``with conn:``).  SQLite
+    rolls back, the file keeps an uncommitted tail, and the EXISTING
+    ``reconcile_vector_tail`` truncation semantics recover it.  The measured-size
+    guard must not delete or commit that excess.
+    """
+    conn = connect_db(paths)
+    append_source_segment(
+        paths, conn, source_sha256="z" * 64, source_metadata=_meta(),
+        samples=_samples(2), normalized_vectors=_vectors(2, seed=280),
+    )
+    prior_counts = read_committed_counts(conn)
+
+    bad_meta = _meta()
+    del bad_meta["codec"]
+    with pytest.raises(KeyError, match="codec"):
+        append_source_segment(
+            paths, conn, source_sha256="1" * 64, source_metadata=bad_meta,
+            samples=_samples(3), normalized_vectors=_vectors(3, seed=290),
+        )
+
+    assert read_committed_counts(conn) == prior_counts
+    assert paths.vectors.stat().st_size == prior_counts[1] + 3 * ROW_WIDTH
+    assert conn.execute(
+        "SELECT COUNT(*) FROM source_objects WHERE source_sha256=?", ("1" * 64,)
+    ).fetchone()[0] == 0
+
+    assert reconcile_vector_tail(paths, conn, ROW_WIDTH) == prior_counts
+    assert paths.vectors.stat().st_size == prior_counts[1]
+    conn.close()
+
+
+def test_full_length_write_through_instrumented_handle_still_commits(
+    paths: GenerationPaths, monkeypatch: pytest.MonkeyPatch
+):
+    """POSITIVE CONTROL: a correct full write must still commit and advance authority.
+
+    The instrumented handle writes the whole payload, so the measured-size guard
+    must pass and authority must advance exactly to ``rows * ROW_WIDTH``.
+    """
+    conn = connect_db(paths)
+    vectors = _vectors(2, seed=270)
+    _install_short_write(monkeypatch, paths.vectors, len(vectors.tobytes(order="C")))
+
+    start, end = append_source_segment(
+        paths, conn, source_sha256="y" * 64, source_metadata=_meta(),
+        samples=_samples(2), normalized_vectors=vectors,
+    )
+
+    assert (start, end) == (0, 2)
+    assert read_committed_counts(conn) == (2, 2 * ROW_WIDTH)
+    assert paths.vectors.stat().st_size == 2 * ROW_WIDTH
+    assert conn.execute(
+        "SELECT state, row_start, row_end FROM source_objects WHERE source_sha256=?",
+        ("y" * 64,),
+    ).fetchone()[0] == "COMPLETE"
+    conn.close()
+
+
+def test_append_authority_follows_stat_not_write_return_value(
+    paths: GenerationPaths, monkeypatch: pytest.MonkeyPatch
+):
+    """Authority must be measured from the file, never from ``write``'s return value.
+
+    The handle persists the FULL payload but lies and reports ``0`` bytes
+    written.  Since the achieved physical size is exactly
+    ``prior_committed_bytes + exact_payload_bytes``, the commit is legal and must
+    succeed.  An implementation that trusted the returned byte count would
+    wrongly refuse this write, so this node discriminates the two.
+    """
+    conn = connect_db(paths)
+    vectors = _vectors(2, seed=320)
+    payload_len = len(vectors.tobytes(order="C"))
+    _install_short_write(
+        monkeypatch, paths.vectors, payload_len, reported_bytes=0
+    )
+
+    start, end = append_source_segment(
+        paths, conn, source_sha256="4" * 64, source_metadata=_meta(),
+        samples=_samples(2), normalized_vectors=vectors,
+    )
+
+    assert (start, end) == (0, 2)
+    assert read_committed_counts(conn) == (2, 2 * ROW_WIDTH)
+    assert paths.vectors.stat().st_size == 2 * ROW_WIDTH
+    # And the bytes on disk are the real payload, not a fabricated prefix.
+    decoded = np.frombuffer(paths.vectors.read_bytes(), dtype="<f4").reshape(2, 768)
+    np.testing.assert_allclose(decoded, vectors, rtol=0, atol=0)
+    conn.close()
+
+
+def test_normal_writer_resume_path_is_unaffected(paths: GenerationPaths):
+    """POSITIVE CONTROL: reconcile + subsequent append behave exactly as before."""
+    conn = connect_db(paths)
+    append_source_segment(
+        paths, conn, source_sha256="2" * 64, source_metadata=_meta(),
+        samples=_samples(2), normalized_vectors=_vectors(2, seed=300),
+    )
+    assert reconcile_vector_tail(paths, conn, ROW_WIDTH) == (2, 2 * ROW_WIDTH)
+    assert paths.vectors.stat().st_size == 2 * ROW_WIDTH
+
+    start, end = append_source_segment(
+        paths, conn, source_sha256="3" * 64, source_metadata=_meta(),
+        samples=_samples(1), normalized_vectors=_vectors(1, seed=310),
+    )
+    assert (start, end) == (2, 3)
+    assert read_committed_counts(conn) == (3, 3 * ROW_WIDTH)
+    assert paths.vectors.stat().st_size == 3 * ROW_WIDTH
+    conn.close()
+
+
+# ==========================================================================
+# L2-R4 -- one index root publishes at most ONE generation
+# ==========================================================================
+#
+# Two writers that target ONE index root with DIFFERENT generation identities
+# take DIFFERENT per-generation ``WriterLock``s (indexer.index_inputs locks
+# ``generations/<id>/writer.lock``), so that lock cannot serialize them.  The
+# reproduction and the invariant below use FRESH REAL OS PROCESSES released from
+# a spawn Barrier at the same instant -- no sequential mock can observe this
+# race.  RED on the pre-fix tree: both children published a generation under one
+# root, i.e. two ``generations/<id>/manifest.json`` files and no typed loser.
+#
+# The repair is an exclusive ``flock`` on the ``index_root/generations`` DIRECTORY
+# INODE, so it creates NO lock artifact anywhere: a published index root contains
+# exactly ``generations/`` and ``generations/`` contains only generation
+# directories.  The nodes below pin the mechanism, the location-freedom and the
+# untouched DEF-4 property.
+
+#: A losing writer must refuse with a TYPED token from this set.
+L2R4_TYPED_REFUSALS = (
+    "CONCURRENT_WRITER",
+    "SEMANTIC_SPACE_MISMATCH:",
+    "GENERATION_MISMATCH:",
+)
+
+L2R4_CHILD_TIMEOUT_SECONDS = 30.0
+
+_MP = multiprocessing.get_context("spawn")
+
+
+def _l2r4_race_child(index_root, space, gate, forced_window_seconds, results) -> None:
+    """One real-process racer: indexer lock order, then ``open_or_create_generation``.
+
+    The barrier is the release gate that puts every child into the publication
+    window at the same instant.  ``forced_window_seconds`` amplifies the window by
+    pausing inside the sibling scan (the last step before ``mkdir``), which is the
+    deterministic amplifier the RED capture uses.
+    """
+    import persistent_local_index.storage as storage
+
+    outcome = {
+        "generation_id": None,
+        "status": "SETUP_ERROR",
+        "token": None,
+        "seconds": None,
+    }
+    try:
+        spec = build_generation_spec(space)
+        outcome["generation_id"] = spec.generation_id
+        if forced_window_seconds:
+            original = storage._reject_sibling_generation_with_other_space
+
+            def delayed(generations_dir, live_spec):
+                time.sleep(forced_window_seconds)
+                return original(generations_dir, live_spec)
+
+            storage._reject_sibling_generation_with_other_space = delayed
+        root = Path(index_root)
+        lock_path = generation_paths(root / "generations" / spec.generation_id).lock
+    except BaseException as exc:  # pragma: no cover - setup failure is a test bug
+        outcome["token"] = f"{type(exc).__name__}:{exc}"
+        results.put(outcome)
+        return
+
+    try:
+        gate.wait(timeout=20)
+    except BaseException as exc:
+        outcome["status"] = "GATE_ERROR"
+        outcome["token"] = f"{type(exc).__name__}:{exc}"
+        results.put(outcome)
+        return
+
+    started = time.monotonic()
+    try:
+        with WriterLock(lock_path):
+            storage.open_or_create_generation(root, spec)
+        outcome["status"] = "OK"
+    except BaseException as exc:
+        outcome["status"] = "REFUSED"
+        outcome["token"] = f"{type(exc).__name__}:{exc}"
+    outcome["seconds"] = time.monotonic() - started
+    results.put(outcome)
+
+
+def _l2r4_race(index_root: Path, spaces, *, forced_window_seconds: float = 0.0):
+    """Release ``len(spaces)`` real processes at once; return their outcomes."""
+    gate = _MP.Barrier(len(spaces))
+    results_queue = _MP.Queue()
+    processes = [
+        _MP.Process(
+            target=_l2r4_race_child,
+            args=(str(index_root), space, gate, forced_window_seconds, results_queue),
+        )
+        for space in spaces
+    ]
+    for process in processes:
+        process.start()
+
+    collected: list[dict] = []
+    deadline = time.monotonic() + L2R4_CHILD_TIMEOUT_SECONDS
+    while len(collected) < len(processes) and time.monotonic() < deadline:
+        try:
+            collected.append(results_queue.get(timeout=0.25))
+        except queue_module.Empty:
+            continue
+
+    for process in processes:
+        process.join(timeout=5)
+    hung = [process.pid for process in processes if process.is_alive()]
+    for process in processes:
+        if process.is_alive():
+            process.terminate()
+            process.join(timeout=5)
+        if process.is_alive():
+            process.kill()
+            process.join(timeout=5)
+
+    # Drain whatever the (possibly killed) children managed to put.
+    while len(collected) < len(processes):
+        try:
+            collected.append(results_queue.get_nowait())
+        except queue_module.Empty:
+            break
+    results_queue.close()
+    return collected, hung, [process.exitcode for process in processes]
+
+
+def _assert_single_publication(
+    index_root: Path, spaces, label: str, collected, hung, exitcodes
+) -> None:
+    """The R4 invariant, asserted identically for every iteration."""
+    assert hung == [], f"{label}: writer process(es) still alive at the deadline (deadlock)"
+    assert len(collected) == len(spaces), (
+        f"{label}: expected one outcome per writer, got {collected!r} exitcodes={exitcodes}"
+    )
+    for outcome in collected:
+        assert outcome["status"] in ("OK", "REFUSED"), f"{label}: {outcome!r}"
+
+    winners = [outcome for outcome in collected if outcome["status"] == "OK"]
+    losers = [outcome for outcome in collected if outcome["status"] == "REFUSED"]
+    assert len(winners) == 1, f"{label}: expected exactly one winner, got {collected!r}"
+    assert len(losers) == len(spaces) - 1, f"{label}: {collected!r}"
+    for loser in losers:
+        assert any(token in (loser["token"] or "") for token in L2R4_TYPED_REFUSALS), (
+            f"{label}: losing writer refused with a non-typed token {loser['token']!r}"
+        )
+
+    generations_dir = index_root / "generations"
+    entries = sorted(entry.name for entry in generations_dir.iterdir())
+    winner_id = winners[0]["generation_id"]
+    assert winner_id in entries, f"{label}: winner {winner_id} has no generation directory"
+    # A losing writer may leave ONLY the generation ``writer.lock`` that the
+    # generation-specific WriterLock created before ``open_or_create_generation``
+    # was ever entered (the accepted legacy DEF-4 baseline).  Nothing usable.
+    for entry in entries:
+        if entry == winner_id:
+            continue
+        leftover = _tree_snapshot(generations_dir / entry)
+        assert leftover <= {"writer.lock"}, (
+            f"{label}: non-winning generation {entry} left usable state {leftover!r}"
+        )
+    manifests = sorted(generations_dir.glob("*/manifest.json"))
+    assert [path.parent.name for path in manifests] == [winner_id], (
+        f"{label}: expected exactly one published manifest, found {manifests}"
+    )
+
+    # The losing identity leaves NO usable second generation: no manifest.json,
+    # index.sqlite (+ WAL/SHM), vectors.f32, thumbs/, staging/ and no
+    # generation_state row for it.
+    for loser in losers:
+        for artifact in ("manifest.json", "index.sqlite", "vectors.f32", "thumbs", "staging"):
+            assert not (generations_dir / loser["generation_id"] / artifact).exists(), (
+                f"{label}: losing writer left {artifact} for {loser['generation_id']}"
+            )
+        assert not (generations_dir / loser["generation_id"] / "index.sqlite-wal").exists()
+        assert not (generations_dir / loser["generation_id"] / "index.sqlite-shm").exists()
+
+    winner_root = generations_dir / winner_id
+    for artifact in ("manifest.json", "index.sqlite", "vectors.f32", "thumbs", "staging"):
+        assert (winner_root / artifact).exists(), f"{label}: winner lacks {artifact}"
+
+    connection = sqlite3.connect(str(winner_root / "index.sqlite"))
+    try:
+        rows = connection.execute("SELECT generation_id FROM generation_state").fetchall()
+    finally:
+        connection.close()
+    assert rows == [(winner_id,)], f"{label}: winner persisted {rows!r}"
+
+
+def test_l2r4_natural_race_publishes_exactly_one_generation_per_root(tmp_path: Path):
+    """12 x 2-writer and 4 x 4-writer natural races against ONE index root each."""
+    for iteration in range(12):
+        index_root = tmp_path / f"natural-two-{iteration}" / "idx"
+        spaces = [replace(_space(), processor_digest=f"proc-{n}") for n in range(2)]
+        collected, hung, exitcodes = _l2r4_race(index_root, spaces)
+        _assert_single_publication(
+            index_root, spaces, f"natural 2-writer #{iteration}", collected, hung, exitcodes
+        )
+
+    for iteration in range(4):
+        index_root = tmp_path / f"natural-four-{iteration}" / "idx"
+        spaces = [replace(_space(), processor_digest=f"proc-{n}") for n in range(4)]
+        collected, hung, exitcodes = _l2r4_race(index_root, spaces)
+        _assert_single_publication(
+            index_root, spaces, f"natural 4-writer #{iteration}", collected, hung, exitcodes
+        )
+
+
+def test_l2r4_forced_sibling_scan_window_publishes_exactly_one_generation(tmp_path: Path):
+    """4 forced-window races: each child pauses ~0.75 s inside the sibling scan.
+
+    This is the amplifier that reproduced the defect deterministically (RED: both
+    writers passed the sibling scan, so both published and generations/ held two
+    manifests).  Post-fix the last writer that wins the root publication lock
+    publishes and the other is refused by the sibling scan it now observes.
+    """
+    for iteration in range(4):
+        index_root = tmp_path / f"forced-{iteration}" / "idx"
+        spaces = [replace(_space(), processor_digest=f"proc-{n}") for n in range(2)]
+        collected, hung, exitcodes = _l2r4_race(
+            index_root, spaces, forced_window_seconds=0.75
+        )
+        _assert_single_publication(
+            index_root, spaces, f"forced-window #{iteration}", collected, hung, exitcodes
+        )
+
+
+def test_l2r4_publication_lock_creates_no_artifact_anywhere(tmp_path: Path):
+    """The publication lock must leave NO artifact: no lock file, anywhere.
+
+    The lock is the ``index_root/generations`` directory inode itself, so a
+    published index root contains exactly ``generations/`` and ``generations/``
+    contains only generation directories.  This is what keeps every existing
+    enumeration (operator tooling and the falsification suite) valid without
+    change.
+    """
+    index_root = tmp_path / "idx"
+    paths = open_or_create_generation(index_root, _spec())
+
+    assert sorted(entry.name for entry in index_root.iterdir()) == ["generations"]
+    assert sorted(entry.name for entry in (index_root / "generations").iterdir()) == [
+        paths.root.name
+    ]
+    # The ONLY lock-like file in the whole index root is the pre-existing
+    # per-generation writer.lock; no publication-lock artifact exists.
+    lock_like = sorted(
+        str(path.relative_to(index_root)) for path in index_root.rglob("*lock*")
+    )
+    assert lock_like == [f"generations/{paths.root.name}/writer.lock"], lock_like
+    assert [path for path in index_root.rglob(".root.lock")] == []
+
+
+def test_l2r4_bounded_root_lock_wait_fails_closed_with_typed_token(tmp_path: Path):
+    """A pathologically held root lock refuses with ROOT_LOCK_TIMEOUT, never hangs."""
+    import fcntl
+
+    import persistent_local_index.storage as storage
+
+    index_root = tmp_path / "idx"
+    generations_dir = index_root / "generations"
+    generations_dir.mkdir(parents=True)
+    held = os.open(str(generations_dir), os.O_RDONLY)
+    try:
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with pytest.raises(RuntimeError, match="ROOT_LOCK_TIMEOUT"):
+            with storage._RootPublicationLock(generations_dir, timeout_seconds=0.2):
+                pass  # pragma: no cover - must not be reachable
+    finally:
+        fcntl.flock(held, fcntl.LOCK_UN)
+        os.close(held)
+
+    # POSITIVE CONTROL: once released the same bounded acquisition succeeds.
+    with storage._RootPublicationLock(generations_dir, timeout_seconds=0.2):
+        pass
+
+
+def test_l2r4_publication_is_serialized_by_the_generations_directory_inode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """END-TO-END proof of the mechanism: the lock IS the directory inode.
+
+    An external holder flocks ``index_root/generations`` with a plain
+    ``os.open`` + ``flock`` (no storage helper), and ``open_or_create_generation``
+    must then fail closed.  A file-based lock would NOT conflict with this holder,
+    so the node discriminates the directory-inode mechanism from the previous
+    ``.root.lock`` design.
+    """
+    import fcntl
+    import functools
+
+    import persistent_local_index.storage as storage
+
+    index_root = tmp_path / "idx"
+    generations_dir = index_root / "generations"
+    generations_dir.mkdir(parents=True)
+    monkeypatch.setattr(
+        storage,
+        "_RootPublicationLock",
+        functools.partial(storage._RootPublicationLock, timeout_seconds=0.2),
+    )
+
+    held = os.open(str(generations_dir), os.O_RDONLY)
+    try:
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with pytest.raises(RuntimeError, match="ROOT_LOCK_TIMEOUT"):
+            open_or_create_generation(index_root, _spec())
+    finally:
+        fcntl.flock(held, fcntl.LOCK_UN)
+        os.close(held)
+
+    assert not (index_root / "generations" / _spec().generation_id / "manifest.json").exists()
+
+    # POSITIVE CONTROL: the same open publishes once the external holder releases.
+    paths = open_or_create_generation(index_root, _spec())
+    assert paths.manifest.is_file()
+
+
+def test_l2r4_def4_generation_lock_refusal_creates_nothing_and_no_generations_dir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """DEF-4 PRESERVED and RE-PINNED for the directory-inode lock.
+
+    ``indexer.index_inputs`` takes the generation-specific ``WriterLock`` BEFORE
+    calling ``open_or_create_generation``, so a writer refused there never enters
+    the root publication window -- and that window (its ``mkdir`` included) is the
+    only place this code path could newly create ``index_root/generations``.  The
+    tree diff across the refusal is EXACTLY empty and the root lock is provably
+    never entered, which is exactly the claim "no generations/ and no artifact
+    created by the refused writer".
+    """
+    import persistent_local_index.storage as storage
+
+    index_root = tmp_path / "idx"
+    spec = _spec()
+    lock_path = generation_paths(index_root / "generations" / spec.generation_id).lock
+
+    entered: list[bool] = []
+    real_enter = storage._RootPublicationLock.__enter__
+
+    def spy(self):
+        entered.append(True)
+        return real_enter(self)
+
+    monkeypatch.setattr(storage._RootPublicationLock, "__enter__", spy)
+
+    with WriterLock(lock_path):
+        before = _tree_snapshot(tmp_path)
+        with pytest.raises(RuntimeError, match="CONCURRENT_WRITER"):
+            # Exactly the indexer order: generation WriterLock, then open.
+            with WriterLock(lock_path):
+                open_or_create_generation(index_root, spec)
+        after = _tree_snapshot(tmp_path)
+
+    assert entered == [], (
+        "a generation-lock refusal reached the root publication window, which is "
+        "where index_root/generations would be created"
+    )
+    assert after == before, f"refused writer mutated the tree: {after - before}"
+    assert not (index_root / "generations" / spec.generation_id / "manifest.json").exists()
+
+    # POSITIVE CONTROL: the spy does observe a real publication.
+    paths = open_or_create_generation(index_root, spec)
+    assert paths.manifest.is_file()
+    assert entered == [True], "the spy must observe the root lock on a real publication"
+
+
+# ==========================================================================
+# L2-R5 -- a late refusal preserves the last recoverable committed generation
+# ==========================================================================
+#
+# ``generation_state`` in SQLite is authoritative for generation identity;
+# ``manifest.json`` is only its replaceable mirror.  When the manifest is missing
+# while the database still pins an identity, the pre-fix code wrote
+# identity-bearing manifest content FIRST and only then let
+# ``_ensure_generation_state`` refuse -- so the refusal rewrote (or silently
+# desynchronized) the identity of the generation it rejected, bricking it.
+
+
+def _l2r5_seed_generation(tmp_path: Path, *, rows: int = 3):
+    """A valid committed generation with real data, then its manifest removed."""
+    index_root = tmp_path / "idx"
+    spec = _spec()
+    paths = open_or_create_generation(index_root, spec)
+    conn = connect_db(paths)
+    append_source_segment(
+        paths, conn, source_sha256="5" * 64, source_metadata=_meta(),
+        samples=_samples(rows), normalized_vectors=_vectors(rows, seed=400),
+    )
+    counts = read_committed_counts(conn)
+    conn.close()
+    # MISSING manifest, authoritative SQLite identity intact.
+    paths.manifest.unlink()
+    assert not paths.manifest.exists()
+    return index_root, spec, paths, counts
+
+
+def _db_logical_digest(paths: GenerationPaths) -> str:
+    """Digest of the database's logical schema+data (authority, not file bytes)."""
+    conn = connect_db(paths)
+    try:
+        payload = "\n".join(conn.iterdump())
+    finally:
+        conn.close()
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def test_l2r5_incompatible_space_identity_is_refused_before_any_manifest_rewrite(
+    tmp_path: Path,
+):
+    """RED: the refusal rewrote manifest identity, then bricked the generation.
+
+    The requested spec keeps the SAME ``generation_id`` (hence the same
+    directory) but pins a different semantic space -- a shape that is still legal
+    after the L2-R6 ``GenerationSpec`` path-component validation.
+    """
+    index_root, spec, paths, counts = _l2r5_seed_generation(tmp_path)
+    incompatible = replace(
+        spec,
+        space_id="0" * 64,
+        space=replace(_space(), processor_digest="proc-incompatible"),
+    )
+    assert incompatible.generation_id == spec.generation_id
+    assert incompatible.space_id != spec.space_id
+
+    authority_before = _db_logical_digest(paths)
+    files_before = _tree_snapshot(paths.root)
+    vectors_before = paths.vectors.read_bytes()
+
+    with pytest.raises(ValueError, match="GENERATION_MISMATCH:space_id"):
+        open_or_create_generation(index_root, incompatible)
+
+    # Documented narrow side effect: reading a WAL-mode database lets SQLite
+    # create its -wal/-shm sidecars.  Nothing identity- or data-bearing appears.
+    added = _tree_snapshot(paths.root) - files_before
+    assert added <= {"index.sqlite-wal", "index.sqlite-shm"}, (
+        f"refused incompatible request added {added!r}"
+    )
+    assert not paths.manifest.exists(), (
+        "the refused incompatible request rewrote identity-bearing manifest content"
+    )
+    assert paths.vectors.read_bytes() == vectors_before
+    assert _db_logical_digest(paths) == authority_before, (
+        "the refused incompatible request rewrote SQLite identity/data authority"
+    )
+
+    conn = connect_db(paths)
+    try:
+        row = conn.execute(
+            "SELECT generation_id, space_id FROM generation_state WHERE singleton=1"
+        ).fetchone()
+        assert tuple(row) == (spec.generation_id, spec.space_id)
+        assert read_committed_counts(conn) == counts
+    finally:
+        conn.close()
+
+    # The original valid identity must still reopen and republish its own mirror.
+    reopened = open_or_create_generation(index_root, spec)
+    assert reopened.manifest.is_file()
+    manifest = load_manifest(reopened.manifest)
+    assert manifest["generation_id"] == spec.generation_id
+    assert manifest["space_id"] == spec.space_id
+    # The republished mirror may lag SQLite (it is informational and repaired on
+    # writer resume) but must never be AHEAD of the authoritative commit.
+    assert manifest["committed_rows"] <= counts[0]
+    conn = connect_db(reopened)
+    try:
+        assert read_committed_counts(conn) == counts
+        assert reconcile_vector_tail(reopened, conn, ROW_WIDTH) == counts
+    finally:
+        conn.close()
+    assert load_manifest(reopened.manifest)["committed_rows"] == counts[0]
+
+
+def test_l2r5_incompatible_sampling_identity_is_refused_not_silently_split(
+    tmp_path: Path,
+):
+    """RED: a sampling-policy change was accepted, splitting manifest from SQLite.
+
+    ``_ensure_generation_state`` only compares ``generation_id``/``space_id``, so
+    the pre-fix code published a manifest pinning ``sampling_interval_seconds=9.0``
+    while the authoritative row still said 4.5 -- no refusal at all, just a
+    permanently inconsistent identity.
+    """
+    index_root, spec, paths, _counts = _l2r5_seed_generation(tmp_path, rows=1)
+    incompatible = replace(spec, sampling_interval_seconds=9.0)
+    assert incompatible.generation_id == spec.generation_id
+
+    files_before = _tree_snapshot(paths.root)
+
+    with pytest.raises(ValueError, match="GENERATION_MISMATCH:sampling_interval_seconds"):
+        open_or_create_generation(index_root, incompatible)
+
+    assert _tree_snapshot(paths.root) - files_before <= {
+        "index.sqlite-wal",
+        "index.sqlite-shm",
+    }
+    assert not paths.manifest.exists(), "identity was rewritten before the refusal"
+    conn = connect_db(paths)
+    try:
+        row = conn.execute(
+            "SELECT sampling_interval_seconds FROM generation_state WHERE singleton=1"
+        ).fetchone()
+        assert row[0] == spec.sampling_interval_seconds
+    finally:
+        conn.close()
+
+    # POSITIVE CONTROL: the original valid identity still opens and indexes.
+    paths_again = open_or_create_generation(index_root, spec)
+    assert load_manifest(paths_again.manifest)["sampling_interval_seconds"] == 4.5
+
+
+def test_l2r5_crashed_root_lock_holder_does_not_block_the_next_open(tmp_path: Path):
+    """flock is released by process death: no stale-holder can wedge the root."""
+    index_root = tmp_path / "idx"
+    ready = _MP.Queue()
+    holder = _MP.Process(
+        target=_l2r5_hold_root_lock, args=(str(index_root), ready)
+    )
+    holder.start()
+    try:
+        assert ready.get(timeout=20) == "HELD"
+        # The holder locks the generations DIRECTORY; holding it creates the
+        # directory (which any real open creates anyway) and no lock artifact.
+        assert (index_root / "generations").is_dir()
+        assert [path for path in index_root.rglob("*lock*")] == []
+    finally:
+        holder.kill()
+        holder.join(timeout=10)
+    assert holder.is_alive() is False
+
+    started = time.monotonic()
+    paths = open_or_create_generation(index_root, _spec())
+    elapsed = time.monotonic() - started
+    assert paths.manifest.is_file()
+    assert elapsed < 5.0, f"crashed holder delayed the next open by {elapsed:.3f}s"
+
+
+def _l2r5_hold_root_lock(index_root, ready) -> None:
+    import persistent_local_index.storage as storage
+
+    generations_dir = Path(index_root) / "generations"
+    with storage._RootPublicationLock(generations_dir):
+        ready.put("HELD")
+        time.sleep(60)
+
+
+# ==========================================================================
+# L2-R6 -- defense in depth at the storage join site
+# ==========================================================================
+
+
+def _tree_snapshot(root: Path) -> set[str]:
+    root = Path(root)
+    if not root.exists():
+        return set()
+    return {str(path.relative_to(root)) for path in root.rglob("*")}
+
+
+def _l2r6_duck_typed_spec(generation_id: str):
+    """A spec object that never ran ``GenerationSpec.__post_init__``.
+
+    Deliberately duck-typed so the node proves the JOIN-SITE guard refuses an
+    escaping join on its own, without help from model_space validation.
+    """
+    base = _spec()
+    return SimpleNamespace(
+        schema_version=base.schema_version,
+        generation_id=generation_id,
+        space=base.space,
+        space_id=base.space_id,
+        sampling_policy_id=base.sampling_policy_id,
+        sampling_policy_version=base.sampling_policy_version,
+        sampling_interval_seconds=base.sampling_interval_seconds,
+        selected_stream_policy=base.selected_stream_policy,
+    )
+
+
+@pytest.mark.parametrize(
+    "escape_id",
+    ["..", ".", "", "../escapee", "sub/child", "a/../b", "/absolute/escapee"],
+)
+def test_l2r6_escaping_join_is_refused_at_the_join_site(tmp_path: Path, escape_id: str):
+    index_root = tmp_path / "index"
+    before = _tree_snapshot(tmp_path)
+
+    with pytest.raises(ValueError, match="GENERATION_ROOT_ESCAPES_GENERATIONS_DIR"):
+        open_or_create_generation(index_root, _l2r6_duck_typed_spec(escape_id))
+
+    assert _tree_snapshot(tmp_path) == before, "an escaping join created artifacts"
+    assert not index_root.exists(), "the join-site guard must run before any mkdir"
+
+
+def test_l2r6_confined_single_component_duck_typed_id_is_still_accepted(tmp_path: Path):
+    """POSITIVE CONTROL: the guard rejects escapes, not duck-typed specs."""
+    index_root = tmp_path / "index"
+    paths = open_or_create_generation(index_root, _l2r6_duck_typed_spec("duck-typed-1"))
+    assert paths.root == index_root / "generations" / "duck-typed-1"
+    assert paths.manifest.is_file()
+    assert load_manifest(paths.manifest)["generation_id"] == "duck-typed-1"

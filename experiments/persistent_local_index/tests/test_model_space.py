@@ -243,3 +243,120 @@ def write_and_load(tmp_path: Path, spec: GenerationSpec) -> dict:
     path = tmp_path / "manifest.json"
     write_manifest(path, spec, committed_rows=0)
     return load_manifest(path)
+
+
+# ---------------------------------------------------------------------------
+# L2-R6: generation_id path confinement at the earliest public boundary
+#
+# `GenerationSpec` and `index_inputs` are part of the K public interface, so a
+# direct API caller (bypassing the CLI's derived 64-hex id) can build a spec.
+# `storage.open_or_create_generation` and `indexer.index_inputs` join
+# `spec.generation_id` as a filesystem component under `index_root/generations`,
+# so an unvalidated id can place generation state outside that directory.  The
+# authoritative guard therefore lives in `GenerationSpec.__post_init__`, which
+# every caller path must pass through.
+# ---------------------------------------------------------------------------
+
+
+def _spec_with_generation_id(generation_id: object) -> GenerationSpec:
+    """Build the v1 spec but override only the generation id under test."""
+    return replace(build_generation_spec(_space()), generation_id=generation_id)
+
+
+def _bad_generation_ids(tmp_path: Path) -> dict[str, object]:
+    return {
+        "parent_traversal": "../escape",
+        "forward_slash": "a/b",
+        "backslash": "a\\b",
+        "absolute_posix": str(tmp_path / "abs_escape"),
+        "drive_windows_backslash": "C:\\escape",
+        "drive_windows_slash": "C:/escape",
+        "unc_windows": "\\\\server\\share",
+        "empty": "",
+        "dot": ".",
+        "dotdot": "..",
+        "nul": "a\x00b",
+        "not_a_string": None,
+    }
+
+
+def _tree_snapshot(root: Path) -> set[str]:
+    if not root.exists():
+        return set()
+    return {str(path.relative_to(root)) for path in root.rglob("*")}
+
+
+def _outside_generations(created: set[str]) -> list[str]:
+    """Created paths that are not strictly below ``index/generations/<child>``."""
+    offender: list[str] = []
+    for entry in created:
+        parts = entry.split("/")
+        if len(parts) < 3 or parts[0] != "index" or parts[1] != "generations":
+            offender.append(entry)
+    return sorted(offender)
+
+
+@pytest.mark.parametrize("label", sorted(_bad_generation_ids(Path("/nonexistent")).keys()))
+def test_generation_id_confinement_rejects_and_creates_no_out_of_root_artifact(tmp_path, label):
+    """Every non-confined id is refused and leaves the filesystem untouched.
+
+    The refused attempt must create NO artifact outside ``index_root/generations``
+    -- and, because the guard is at construction time, no artifact at all.
+    """
+    from persistent_local_index.storage import open_or_create_generation
+
+    index_root = tmp_path / "index"
+    index_root.mkdir()
+    generation_id = _bad_generation_ids(tmp_path)[label]
+    before = _tree_snapshot(tmp_path)
+
+    with pytest.raises(ValueError):
+        spec = _spec_with_generation_id(generation_id)
+        # Reachable only while the id is still unvalidated: this is the RED path
+        # that writes generation state outside index_root/generations.
+        open_or_create_generation(index_root, spec)
+
+    after = _tree_snapshot(tmp_path)
+    created = after - before
+    assert _outside_generations(created) == [], f"out-of-root artifact: {created}"
+    assert created == set(), f"rejected id {label!r} created {created}"
+
+
+def test_generation_id_confinement_keeps_generation_root_one_child_of_generations(tmp_path):
+    """The joined generation root is exactly one child of index_root/generations."""
+    index_root = tmp_path / "index"
+    spec = build_generation_spec(_space())
+    generation_root = index_root / "generations" / spec.generation_id
+    assert generation_root.parent == index_root / "generations"
+    assert len(generation_root.relative_to(index_root / "generations").parts) == 1
+
+
+def test_derived_64_hex_generation_id_still_passes(tmp_path):
+    """Positive control: the normal derived identity is unchanged and accepted."""
+    from persistent_local_index.storage import open_or_create_generation
+
+    index_root = tmp_path / "index"
+    spec = build_generation_spec(_space())
+    assert len(spec.generation_id) == 64
+    assert all(character in "0123456789abcdef" for character in spec.generation_id)
+
+    paths = open_or_create_generation(index_root, spec)
+    assert paths.root == index_root / "generations" / spec.generation_id
+    assert paths.manifest.is_file()
+    assert load_manifest(paths.manifest)["generation_id"] == spec.generation_id
+
+
+def test_legitimate_existing_generation_still_opens_and_indexes(tmp_path):
+    """Positive control: an existing confined generation reopens normally."""
+    from persistent_local_index.storage import open_or_create_generation
+
+    index_root = tmp_path / "index"
+    spec = build_generation_spec(_space())
+    first = open_or_create_generation(index_root, spec)
+    second = open_or_create_generation(index_root, spec)
+    assert second.root == first.root
+    assert second.manifest.is_file()
+    assert not (index_root / "manifest.json").exists()
+    assert sorted(entry.name for entry in (index_root / "generations").iterdir()) == [
+        spec.generation_id
+    ]

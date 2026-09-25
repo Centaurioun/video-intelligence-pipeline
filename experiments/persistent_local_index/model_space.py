@@ -14,7 +14,7 @@ import os
 import tempfile
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Mapping
 
 # --------------------------------------------------------------------------
@@ -66,7 +66,11 @@ class SemanticSpace:
 
 @dataclass(frozen=True)
 class GenerationSpec:
-    """Immutable generation identity: semantic space plus sampling policy."""
+    """Immutable generation identity: semantic space plus sampling policy.
+
+    ``generation_id`` is validated as a single confined path component in
+    ``__post_init__``; see ``validate_generation_id``.
+    """
 
     schema_version: int
     generation_id: str
@@ -76,6 +80,56 @@ class GenerationSpec:
     sampling_policy_version: int
     sampling_interval_seconds: float
     selected_stream_policy: str
+
+    def __post_init__(self) -> None:
+        # Earliest possible boundary: ``storage.open_or_create_generation`` and
+        # ``indexer.index_inputs`` join ``generation_id`` as a filesystem
+        # component under ``index_root/generations``, so every direct public-API
+        # caller -- not just the CLI, which happens to derive a 64-hex id -- must
+        # be unable to escape that directory.  Validating here protects callers
+        # that never touch storage.py at all.
+        validate_generation_id(self.generation_id)
+
+
+def validate_generation_id(generation_id: object) -> str:
+    """Fail closed unless ``generation_id`` is exactly one confined path component.
+
+    Confinement contract (portable across POSIX and Windows-like inputs):
+
+    * a ``str``, non-empty, no NUL;
+    * not ``.`` and not ``..``;
+    * no ``/`` and no ``\\`` (so no multi-component or UNC-shaped value);
+    * not absolute, and not drive-relative, under either POSIX or Windows
+      path semantics (``/x``, ``C:\\x``, ``C:/x``, ``C:x``, ``\\\\server\\share``);
+    * consequently ``Path(index_root) / "generations" / generation_id`` stays
+      exactly one child of ``index_root/generations``.
+
+    This is a pure confinement guard, not a scientific identity format: a
+    derived 64-hex generation id passes unchanged.
+    """
+    if not isinstance(generation_id, str):
+        raise ValueError(
+            f"GENERATION_ID_NOT_A_STRING:{type(generation_id).__name__}"
+        )
+    if generation_id == "":
+        raise ValueError("GENERATION_ID_EMPTY")
+    if "\x00" in generation_id:
+        raise ValueError("GENERATION_ID_CONTAINS_NUL")
+    if generation_id in (".", ".."):
+        raise ValueError(f"GENERATION_ID_NOT_A_PATH_COMPONENT:{generation_id}")
+    if "/" in generation_id or "\\" in generation_id:
+        raise ValueError(
+            f"GENERATION_ID_CONTAINS_PATH_SEPARATOR:{generation_id}"
+        )
+    if (
+        PurePosixPath(generation_id).is_absolute()
+        or PureWindowsPath(generation_id).is_absolute()
+        or PureWindowsPath(generation_id).drive
+    ):
+        raise ValueError(f"GENERATION_ID_ABSOLUTE:{generation_id}")
+    if PurePosixPath(generation_id).name != generation_id:
+        raise ValueError(f"GENERATION_ID_NOT_A_PATH_COMPONENT:{generation_id}")
+    return generation_id
 
 
 # --------------------------------------------------------------------------

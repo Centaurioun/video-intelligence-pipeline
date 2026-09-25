@@ -49,6 +49,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import sys
 import threading
 from pathlib import Path
@@ -208,15 +209,32 @@ def _confirm(fault: FaultSpec, *, event_id: str, evidence: str, point: str | Non
     )
 
 
-def _partial_append_seam(monkeypatch: pytest.MonkeyPatch, generation):
+def _partial_append_seam(
+    monkeypatch: pytest.MonkeyPatch, generation, *, fail_on_exit: bool = False
+):
     """Arm a partial append at the REAL vector write site (storage.append_source_segment).
 
     The wrapper filters on the exact ``generation.vectors`` path in append-binary
-    mode, writes a confirmed prefix, flushes and fsyncs it, and only then fails --
-    so the fault is injected at the product write site rather than synthesised by
-    a whole-seam replacement.
+    mode and writes only the first half of every payload, so the fault is injected
+    at the product write site rather than synthesised by a whole-seam replacement.
+
+    Two injection shapes are kept distinct, because they hit two different product
+    guards:
+
+    * ``fail_on_exit=False`` (default) -- a genuine SHORT WRITE that does NOT
+      raise.  ``append_source_segment`` must detect the achieved-size shortfall
+      itself, refuse with ``VECTOR_APPEND_SHORT_WRITE`` and restore the prior
+      committed boundary.
+    * ``fail_on_exit=True`` -- the raised-write variant: the confirmed prefix is
+      flushed and fsynced and then ``OSError`` is raised from ``__exit__``, which
+      exercises the ``except BaseException`` restore path.
+
+    ``state["persisted_short_prefix"]`` records the physical file size measured
+    immediately after the injected flush+fsync, i.e. before the product can
+    restore anything: that is the injection proof that a real short prefix
+    reached the filesystem.
     """
-    state = {"armed": True, "interceptions": 0}
+    state = {"armed": True, "interceptions": 0, "persisted_short_prefix": []}
     real_open = pathlib.Path.open
 
     class _PartialAppend:
@@ -230,9 +248,13 @@ def _partial_append_seam(monkeypatch: pytest.MonkeyPatch, generation):
         def __exit__(self, *exc_info):
             self._handle.flush()
             os.fsync(self._handle.fileno())
+            state["persisted_short_prefix"].append(
+                os.fstat(self._handle.fileno()).st_size
+            )
             self._handle.__exit__(*exc_info)
             state["interceptions"] += 1
-            raise OSError("TEST_PARTIAL_VECTOR_APPEND")
+            if fail_on_exit:
+                raise OSError("TEST_PARTIAL_VECTOR_APPEND")
 
         def write(self, data):
             return self._handle.write(data[: len(data) // 2])
@@ -348,14 +370,30 @@ def test_t6_lock_paused_first_writer_refuses_second(
 
 
 # ==========================================================================
-# 2. partial vector append at the real write site
+# 2. short vector append at the real write site (L2-R2 converged pin)
 # ==========================================================================
 
 
 def test_t6_partial_vector_append_real_write_seam(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, synthetic_media
 ):
-    """A confirmed partial append leaves an uncommitted tail; resume repairs it."""
+    """A confirmed SHORT physical append is REFUSED and its prefix is removed.
+
+    L2-R2 convergence.  ``append_source_segment`` now measures the ACHIEVED file
+    size after write+flush+fsync and BEFORE the provenance/counts transaction; a
+    shortfall is refused with the typed
+    ``VECTOR_APPEND_SHORT_WRITE:achieved=..:expected=..:committed=..`` token and
+    the file is restored to the prior committed-byte boundary.  The obsolete pin
+    asserted that a confirmed partial append *left* an uncommitted tail "for
+    resume to repair"; that tail no longer exists, so the same injection is now
+    asserted as a fail-closed refusal that leaves NO uncommitted prefix.
+
+    Non-tautological: the node names four independently falsifiable properties
+    (typed refusal, exact restoration to the committed boundary, unadvanced
+    authority, and recoverability).  It fails if the measured-size guard is
+    removed (the commit advances on a short file) and if the restore is removed
+    (the short prefix survives physically).
+    """
     write_sources(tmp_path, ("a", "b"))
     spec = live_spec()
     index_root = tmp_path / "index"
@@ -365,24 +403,60 @@ def test_t6_partial_vector_append_real_write_seam(
     assert _counts(generation) == (1, ROW_WIDTH)
     before = _observe(index_root, spec)
     assert before.committed_rows == 1
+    committed_prefix_before = generation.vectors.read_bytes()
+    assert len(committed_prefix_before) == ROW_WIDTH
 
     state = _partial_append_seam(monkeypatch, generation)
     second = _index_inputs(tmp_path, index_root, "b", spec, revision="rev-b")
 
-    # positive control: the seam really fired at the declared write site
+    # positive control: the seam really fired at the declared write site, and the
+    # SHORT prefix really reached the filesystem (flush+fsync) before the product
+    # refused it -- the product never raises this prefix itself.
     assert state["interceptions"] == 1
-    assert second.failed == 1
-    assert _counts(generation) == (1, ROW_WIDTH), "authority must not advance"
-    physical = generation.vectors.stat().st_size
-    assert physical == ROW_WIDTH + ROW_WIDTH // 2, "a confirmed fsynced prefix must exist"
+    assert state["persisted_short_prefix"] == [ROW_WIDTH + ROW_WIDTH // 2], (
+        "the injected short write must be physically persisted before the refusal"
+    )
 
-    # repair on the next writer resume
+    # the append FAILED CLOSED with the typed short-write refusal
+    assert second.failed == 1
+    assert second.indexed == 0
+    result = second.results[0]
+    assert result.disposition == "FAILED"
+    assert result.row_start is None and result.row_end is None
+    assert re.search(
+        rf"VECTOR_APPEND_SHORT_WRITE:achieved={ROW_WIDTH + ROW_WIDTH // 2}:"
+        rf"expected={2 * ROW_WIDTH}:committed={ROW_WIDTH}",
+        result.error or "",
+    ), result.error
+
+    # the refusal RESTORES the prior committed boundary: the physical size is
+    # EXACTLY the prior committed byte count and NO uncommitted prefix remains
+    assert generation.vectors.stat().st_size == ROW_WIDTH
+    assert generation.vectors.stat().st_size == _counts(generation)[1]
+    assert generation.vectors.read_bytes() == committed_prefix_before
+
+    # the authoritative committed rows/bytes did NOT advance (no overcommit) and
+    # the source was NOT reported INDEXED
+    assert _counts(generation) == (1, ROW_WIDTH)
+    assert _sample_count(generation) == 1
+    assert sorted(row[0] for row in _source_rows(generation)) == ["COMPLETE", "FAILED"]
+
+    # the generation still REOPENS and reconciles successfully: the permanent
+    # wedge the uncommitted tail used to leave is gone
+    conn = storage.connect_db(generation)
+    try:
+        assert storage.reconcile_vector_tail(generation, conn, ROW_WIDTH) == (1, ROW_WIDTH)
+    finally:
+        conn.close()
+
+    # a subsequent writer indexes normally
     state["armed"] = False
     resumed = _index_inputs(tmp_path, index_root, "b", spec, revision="rev-b")
     assert resumed.indexed == 1
     assert generation.vectors.stat().st_size == 2 * ROW_WIDTH
     assert _counts(generation) == (2, 2 * ROW_WIDTH)
     assert _sample_count(generation) == 2, "the resumed append must not duplicate rows"
+    assert [row[0] for row in _source_rows(generation)] == ["COMPLETE", "COMPLETE"]
 
     after = _observe(index_root, spec)
     assert after.committed_rows == 2
@@ -395,8 +469,11 @@ def test_t6_partial_vector_append_real_write_seam(
         event_id="event-partial-append",
         evidence=(
             f"pathlib.Path.open intercepted {state['interceptions']} time(s) for"
-            f" {generation.vectors.name} in append-binary mode; committed authority stayed at"
-            f" 1 row while the physical file held a {ROW_WIDTH // 2}-byte uncommitted tail"
+            f" {generation.vectors.name} in append-binary mode; the wrapper persisted a"
+            f" confirmed {ROW_WIDTH // 2}-byte short prefix (flush+fsync) at"
+            f" {state['persisted_short_prefix'][0]} bytes, append_source_segment refused it"
+            f" with VECTOR_APPEND_SHORT_WRITE and restored the file to the"
+            f" {ROW_WIDTH}-byte committed boundary"
         ),
     )
     assert outcome.event.confirmed is True
@@ -511,12 +588,28 @@ def test_t6_query_path_unaligned_bytes_refused(tmp_path: Path, synthetic_media):
 def test_t6_manifest_mirror_post_commit_failure_durable_rows(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, synthetic_media
 ):
-    """A post-commit mirror failure leaves durably committed rows; resume repairs.
+    """A failure of ONLY the post-commit informational mirror is non-fatal.
 
-    Recorded defect (blueprint BLOCK-2): the invocation reports a FAILED
-    disposition while the rows are durably COMPLETE.  This node asserts the
-    DURABLE-STATE oracle only and deliberately does not assert a clean
-    disposition, so a symmetric repair (like DELTA-K-5) keeps it green.
+    L2-R3 convergence.  Once the rows, vectors and SQLite authority are durably
+    committed and PROVEN by read-back from the authoritative store, a manifest
+    mirror-refresh failure yields an ``INDEXED`` source carrying the
+    deterministic non-fatal detail
+    ``MANIFEST_MIRROR_REFRESH_FAILED:<Type>:<msg>`` (mirroring the accepted
+    ``THUMBNAIL_PUBLICATION_FAILED`` treatment).  The obsolete pin asserted the
+    BLOCK-2 defect itself -- a FAILED disposition over durably COMPLETE rows.
+
+    The relaxation is pinned together with its two boundaries so it can never be
+    satisfied vacuously:
+
+    * NEGATIVE CONTROL -- an exception of the SAME type (``OSError``) raised
+      BEFORE the commit, with no durable read-back proof, still reports ``FAILED``
+      and carries no mirror detail;
+    * a mirror defect does not mask a subsequent genuine data-integrity failure.
+
+    Non-tautological: it fails if the read-back proof is removed (a pre-commit
+    failure would be downgraded to a non-fatal detail, breaking the negative
+    control) and if the durable gate is widened (same), and it fails if the
+    recovery path is removed (the disposition would be FAILED again).
     """
     write_sources(tmp_path, ("a",))
     spec = live_spec()
@@ -533,7 +626,18 @@ def test_t6_manifest_mirror_post_commit_failure_durable_rows(
     monkeypatch.setattr(storage, "_write_manifest_mirror_from_paths", failing_mirror)
     first = _index_inputs(tmp_path, index_root, "a", spec, revision="rev-a")
     assert state["calls"] == 1, "the wrapper must intercept the post-commit mirror write"
+    assert first.indexed == 1 and first.failed == 0, [r.error for r in first.results]
     assert first.indexed + first.failed == 1, "the source is accounted for exactly once"
+
+    # disposition is INDEXED, not FAILED, and the non-fatal detail is present
+    # with the pinned deterministic ``<prefix>:<Type>:<msg>`` shape
+    result = first.results[0]
+    assert result.disposition == "INDEXED"
+    assert result.row_start == 0 and result.row_end == 1
+    assert re.fullmatch(
+        r"MANIFEST_MIRROR_REFRESH_FAILED:OSError:TEST_MANIFEST_MIRROR_FAILURE",
+        result.error or "",
+    ), result.error
 
     generation = _generation(index_root, spec)
     # durable oracle: rows and provenance survived the post-commit failure
@@ -542,18 +646,49 @@ def test_t6_manifest_mirror_post_commit_failure_durable_rows(
     assert [row[0] for row in _source_rows(generation)] == ["COMPLETE"]
     assert _mirror(generation) == 0, "the mirror stayed stale-lower, never ahead"
 
-    # repair on the next writer resume.  The source is REUSED_DUPLICATE rather
-    # than SKIPPED_UNCHANGED because the failed invocation never reached the
-    # post-append location upsert -- a second observable consequence of the
-    # BLOCK-2 disposition defect, recorded here rather than asserted away.
+    # the STALE-LOWER mirror is still repaired by the existing restart/reconcile
+    # rule.  The source is now SKIPPED_UNCHANGED because the corrected invocation
+    # did reach the post-append location upsert -- the invocation is no longer
+    # aborted before it.
     state["armed"] = False
     resumed = _index_inputs(tmp_path, index_root, "a", spec, revision="rev-a")
-    assert resumed.reused == 1
+    assert resumed.skipped == 1
+    assert resumed.indexed == 0 and resumed.failed == 0 and resumed.reused == 0
     assert resumed.indexed + resumed.skipped + resumed.reused == 1
-    assert state["calls"] == 2
+    assert state["calls"] == 2, "the resume reconcile must refresh the stale mirror"
     assert _mirror(generation) == 1
     assert _counts(generation) == (1, ROW_WIDTH)
     assert _sample_count(generation) == 1, "repair must not re-index the source"
+
+    # NEGATIVE CONTROL: the SAME exception type raised BEFORE the commit (source
+    # only IN_PROGRESS, so the SQLite read-back proves nothing) must still be a
+    # real FAILED, never the non-fatal mirror detail.
+    control_root = tmp_path / "precommit-control"
+    control_root.mkdir(parents=True, exist_ok=True)
+    write_sources(control_root, ("a", "b"))
+    control_index = control_root / "index"
+    seeded = _index_inputs(control_root, control_index, "a", spec, revision="rev-a")
+    assert seeded.indexed == 1
+    control_generation = _generation(control_index, spec)
+    control_state = _partial_append_seam(monkeypatch, control_generation, fail_on_exit=True)
+    control = _index_inputs(control_root, control_index, "b", spec, revision="rev-b")
+    assert control_state["interceptions"] == 1
+    assert control.failed == 1 and control.indexed == 0
+    control_result = control.results[0]
+    assert control_result.disposition == "FAILED"
+    assert "TEST_PARTIAL_VECTOR_APPEND" in (control_result.error or "")
+    assert "MANIFEST_MIRROR_REFRESH_FAILED" not in (control_result.error or ""), (
+        "an unproven (pre-commit) failure must not be downgraded to a non-fatal detail"
+    )
+    assert _counts(control_generation) == (1, ROW_WIDTH), "authority must not advance"
+
+    # a mirror defect must NOT mask a subsequent genuine data-integrity failure:
+    # the same generation, now carrying a real row/byte disagreement, is still
+    # refused fail-closed by the next writer.
+    _set_committed(generation, rows=0, byte_count=ROW_WIDTH)
+    _set_mirror(generation, 0)
+    with pytest.raises(ValueError, match="COMMITTED_ROWS_BYTES_DISAGREE"):
+        _index_inputs(tmp_path, index_root, "a", spec, revision="rev-a")
 
 
 # ==========================================================================
@@ -563,6 +698,11 @@ def test_t6_manifest_mirror_post_commit_failure_durable_rows(
 
 def test_t6_sqlite_abort_tail_repaired_on_resume(tmp_path: Path, synthetic_media):
     """A real transaction abort leaves the fsynced tail with authority unadvanced.
+
+    Requirement-7 PRESERVED semantics (contrast with node 2): the short-write
+    refusal above removes its prefix, but a DB-COMMIT failure after a verified
+    FULL physical write must leave the excess tail in place, because only the
+    writer-resume ``reconcile_vector_tail`` repair is authorized to truncate it.
 
     The state is FAILED, not IN_PROGRESS (indexer._record_failure preserves only
     COMPLETE).  No hard-kill atomicity or power-loss durability is claimed.
