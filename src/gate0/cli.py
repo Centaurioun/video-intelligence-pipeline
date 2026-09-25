@@ -8,7 +8,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-from gate0.repeat import frozen_input_digest
 from gate0.identity import opaque_id
 from gate0.failure import AttemptRecord
 from gate0.stages.lifecycle import advance_stage
