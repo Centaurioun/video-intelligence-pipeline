@@ -266,7 +266,15 @@ def test_conformance_accepts_exactly_matching_measurement(synthetic_source):
 
 
 def test_conformance_accepts_matching_measurement_across_different_timescales(synthetic_source):
-    """Equal durations in DIFFERENT timescales must compare equal as exact rationals."""
+    """Equal durations in DIFFERENT timescales must compare equal as exact rationals.
+
+    CALL SHAPE (W12, no asserted outcome changed): this measurement deliberately carries NO
+    ``source_presentation_pts_ticks``, and since F2-F4 the frame-count binding is fail-closed by
+    default when that key is absent -- the producer's own enumeration cannot certify itself. The
+    conforming call therefore opts in explicitly, which certifies the DURATION alone; the tick
+    positions are still reported (``frames_bind_to_source_pts`` stays None because the two timebases
+    differ) and the producer's own count is still reported in ``frame_count_match``.
+    """
     measurement = _measure(synthetic_source)
     source_timescale = int(measurement["media_timescale"])
     intervals = _intervals_for(measurement, [(2, 32)])
@@ -277,7 +285,8 @@ def test_conformance_accepts_matching_measurement_across_different_timescales(sy
     rendered["presentation_pts_ticks"] = [value * 3 for value in rendered["presentation_pts_ticks"]]
 
     result = fp.verify_rendered_interval_conformance(
-        rendered, intervals, source_timescale=source_timescale)
+        rendered, intervals, source_timescale=source_timescale,
+        allow_producer_declared_frame_count=True)
 
     assert result["conforms"] is True, result
     assert result["rendered_timescale"] == source_timescale * 3
@@ -286,6 +295,10 @@ def test_conformance_accepts_matching_measurement_across_different_timescales(sy
     # The tick positions are no longer in a shared timebase, so only the count is comparable.
     assert result["frames_bind_to_source_pts"] is None
 
+    # The count lie is still refused: with no source enumeration at all the default fail-closed rule
+    # refuses the call outright (F2-F4), so a producer cannot certify its own shortened count. The
+    # count-lie check itself is locked where the source enumeration IS supplied, by
+    # test_conformance_frame_count_is_exact_pt_enumeration_not_nominal_fps.
     lying = dict(rendered, nb_frames=rendered["nb_frames"] - 1)
     assert fp.verify_rendered_interval_conformance(
         lying, intervals, source_timescale=source_timescale)["conforms"] is False

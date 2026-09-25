@@ -284,24 +284,22 @@ def render_media_ffmpeg(source_path, out_path, intervals, *, timescale):
 
 
 def _exact(value):
-    """Return ``value`` as an exact ``Fraction``, or ``None`` when it is not an exact integer.
+    """Return ``value`` as an exact ``Fraction``, or ``None`` when it is not an EXACT integer.
 
-    Nothing in this module may round a boundary through a float: a PTS tick and a media timescale are
-    integers, so every duration comparison below is a comparison of exact rationals.
+    Nothing in this module may round a boundary through a float, and nothing may coerce a
+    differently-typed value into a tick (F2-F3): a PTS tick, a media timescale and a frame count are
+    Python ``int``s -- never a ``bool`` (a bool is an int subclass but is not a measured tick), never
+    a ``float`` (``int(1024.9)`` truncates a fractional boundary toward zero) and never a ``str``
+    (``"15360"`` parses, and ``"15360.5"`` would be read as an exact half-tick rational). A value of
+    any other type is refused by returning ``None``, which makes the caller fail closed.
     """
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, int):
+    if type(value) is int:
         return Fraction(value)
-    if isinstance(value, str):
-        try:
-            return Fraction(value)
-        except (ValueError, ZeroDivisionError):
-            return None
     return None
 
 
-def verify_rendered_interval_conformance(rendered_measurement, intervals, *, source_timescale):
+def verify_rendered_interval_conformance(rendered_measurement, intervals, *, source_timescale,
+                                         allow_producer_declared_frame_count=False):
     """Bind the PRODUCED media's own measured timing back to the requested source intervals.
 
     This is the verification the chain recorded but never performed.  ``run_chain`` measures the
@@ -316,15 +314,29 @@ def verify_rendered_interval_conformance(rendered_measurement, intervals, *, sou
       never from seconds multiplied by a nominal frame rate.
 
     The produced measurement's own ``presentation_pts_ticks`` are read as ticks rebased to zero by
-    ``setpts=PTS-STARTPTS`` (``run_chain`` measures the rendered file itself).  A caller may also
+    ``setpts=PTS-STARTPTS`` (``run_chain`` measures the rendered file itself).  A caller MUST also
     carry the measured source's ``presentation_pts_ticks`` as ``source_presentation_pts_ticks``; when
     it does, the expected count is taken from the SOURCE and each produced frame is additionally
-    bound back to the exact source PTS it came from.  That extra key is optional because the
-    required three-argument signature must stay usable on the rendered measurement alone.
+    bound back to the exact source PTS it came from.
+
+    F2-F4 -- FAIL-CLOSED BY DEFAULT: when that key is absent the only available count is the
+    PRODUCER's own enumeration, which cannot certify anything about itself (a 1-frame render of a
+    30-frame interval would otherwise conform).  The call is therefore REFUSED with a named reason
+    unless the caller explicitly opts in with the keyword-only
+    ``allow_producer_declared_frame_count=True``, in which case the verdict is certified from the
+    DURATION alone and the producer's own count is only reported (``frame_count_match``), never
+    treated as frame-count binding.  ``run_chain`` always supplies the key, so the integrated chain
+    is unaffected.
+
+    F2-F3 -- EXACT TYPES ONLY: interval bounds, timescales, duration, frame count and every tick of
+    both enumerations must be exact builtin ``int``s; ``bool``, ``float`` and numeric ``str`` values
+    are refused rather than coerced, so ``[(1024.9, 16384.9)]`` can never be truncated into a
+    conforming 15360 and ``"15360"`` can never stand in for a measured timescale.
 
     Every comparison is exact rational/integer arithmetic.  The function FAILS CLOSED: any missing,
-    malformed, negative, or zero-denominator input yields ``conforms`` False rather than raising or
-    silently passing, so an absent measurement can never be mistaken for a verified one.
+    malformed, wrongly-typed, negative, or zero-denominator input yields ``conforms`` False with a
+    named ``reason`` rather than raising or silently passing, so an absent measurement can never be
+    mistaken for a verified one.
     """
     result = {"conforms": False, "duration_match": False, "frame_count_match": False,
               "frames_bind_to_source_pts": None, "measured": False,
@@ -332,15 +344,20 @@ def verify_rendered_interval_conformance(rendered_measurement, intervals, *, sou
               "rendered_frame_count": None, "expected_duration_ticks": None,
               "expected_frame_count": None, "reason": None}
 
-    # ---- the request: a non-empty sequence of strictly increasing integer intervals --------------
+    # ---- the request: a non-empty sequence of strictly increasing EXACT INTEGER intervals --------
     try:
-        requested = [(int(start), int(end)) for start, end in intervals]
+        requested = [(start, end) for start, end in intervals]
     except (TypeError, ValueError):
         result["reason"] = "requested intervals are not an integer interval sequence"
         return result
     if not requested:
         result["reason"] = "no intervals were requested"
         return result
+    for start, end in requested:
+        if type(start) is not int or type(end) is not int:
+            result["reason"] = (f"interval bound ({start!r}, {end!r}) is not an exact integer tick "
+                                "pair")
+            return result
     for start, end in requested:
         if start < 0 or end <= start:
             result["reason"] = f"interval ({start}, {end}) is not a positive half-open interval"
@@ -388,28 +405,43 @@ def verify_rendered_interval_conformance(rendered_measurement, intervals, *, sou
         result["reason"] = "rendered measurement carries no presentation PTS enumeration"
         return result
     try:
-        rendered_pts = [int(value) for value in pts]
-    except (TypeError, ValueError):
+        rendered_pts = list(pts)
+    except TypeError:
         result["reason"] = "rendered presentation PTS enumeration is not an integer sequence"
+        return result
+    if any(type(value) is not int for value in rendered_pts):
+        result["reason"] = ("rendered presentation PTS enumeration is not an exact integer sequence; "
+                            "a coerced tick is not a measured tick")
         return result
     if any(value < 0 for value in rendered_pts):
         result["reason"] = "rendered presentation PTS enumeration carries a negative tick"
         return result
 
     # The expected frame count is the number of SOURCE presentation PTS values inside the requested
-    # half-open intervals.  When the caller also carries the source enumeration this is counted from
-    # the SOURCE, so the check cannot be satisfied by a producer echoing its own output back.
+    # half-open intervals.  It can only come from the SOURCE enumeration: a producer's own count
+    # cannot certify itself, so an absent source enumeration is a REFUSAL unless the caller opts in
+    # to a duration-only verdict (F2-F4).
     source_pts = rendered_measurement.get("source_presentation_pts_ticks")
-    if source_pts is not None:
+    source_bound = source_pts is not None
+    expected_frames = None
+    if source_bound:
         try:
-            source_pts = [int(value) for value in source_pts]
-        except (TypeError, ValueError):
+            source_pts = list(source_pts)
+        except TypeError:
             result["reason"] = "source presentation PTS enumeration is not an integer sequence"
+            return result
+        if any(type(value) is not int for value in source_pts):
+            result["reason"] = ("source presentation PTS enumeration is not an exact integer "
+                                "sequence; a coerced tick is not a source tick")
             return result
         expected_frames = sum(1 for value in source_pts
                               if any(start <= value < end for start, end in requested))
-    else:
-        expected_frames = None
+    elif allow_producer_declared_frame_count is not True:
+        result["reason"] = ("source presentation PTS enumeration is absent, so the frame-count "
+                            "binding cannot be certified; pass "
+                            "allow_producer_declared_frame_count=True to certify the duration "
+                            "alone against the producer's own count")
+        return result
 
     # ``setpts=PTS-STARTPTS`` SHIFTS the timeline; it does not rescale it.  So while both timebases
     # agree, a produced frame at rebased tick ``t`` came from source tick ``start + t`` exactly, and
@@ -427,8 +459,10 @@ def verify_rendered_interval_conformance(rendered_measurement, intervals, *, sou
                                     "tick")
                 return result
             if position < end - start:
-                source_positions.append(start + int(position))
+                source_positions.append(start + position.numerator)
     if expected_frames is None:
+        # Only reachable with the explicit duration-only opt-in: the producer's own enumeration is
+        # reported, and the verdict below does NOT rest on it.
         expected_frames = len(source_positions)
 
     rendered_frames = _exact(rendered_measurement.get("nb_frames"))
@@ -442,15 +476,21 @@ def verify_rendered_interval_conformance(rendered_measurement, intervals, *, sou
                           [value for value in source_pts
                            if any(start <= value < end for start, end in requested)])
 
-    result["rendered_frame_count"] = int(rendered_frames)
-    result["expected_frame_count"] = int(expected_frames)
+    result["rendered_frame_count"] = rendered_frames.numerator
+    result["expected_frame_count"] = expected_frames
     result["frame_count_match"] = (rendered_frames == expected_frames == len(rendered_pts)
                                    and positions_bind is not False)
     result["frames_bind_to_source_pts"] = positions_bind
     result["rendered_presentation_pts_ticks"] = rendered_pts
     result["source_pts_positions"] = source_positions
 
-    result["conforms"] = bool(result["duration_match"] and result["frame_count_match"])
+    if source_bound:
+        result["conforms"] = bool(result["duration_match"] and result["frame_count_match"])
+    else:
+        # Explicit opt-in: the frame-count obligation is released, so the certified verdict is the
+        # DURATION comparison alone.  ``frame_count_match`` above is still reported (it is the
+        # producer's own self-consistency) but it is not frame-count binding and does not gate.
+        result["conforms"] = bool(result["duration_match"])
     if not result["conforms"] and result["reason"] is None:
         result["reason"] = "rendered measurement does not match the requested source intervals"
     return result
@@ -718,8 +758,9 @@ def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval
         # F-2 closure: the produced artifact's OWN measured timing is verified against the exact
         # source-native intervals the render was asked for.  The result is recorded as chain
         # evidence (below) and, where media is materialized, as a required derived check.  The
-        # source presentation enumeration is carried in so each produced frame can be bound back to
-        # the source PTS it came from rather than only counted.
+        # source presentation enumeration is carried in because it is REQUIRED for a conforming
+        # verdict (F2-F4): it is what each produced frame is bound back to, so the frame count can
+        # never be certified by the producer's own enumeration.
         render_conformance = verify_rendered_interval_conformance(
             {**rendered_measurement,
              "source_presentation_pts_ticks": list(m["presentation_pts_ticks"])},
