@@ -186,6 +186,92 @@
           "python": "Python 3.14.7 (main, Aug  5 2026, 10:29:49) [Clang 21.0.0 (clang-2100.1.1.101)]"
         }
       }
+    },
+    {
+      "name": "AFTER_L",
+      "sha": "e0d23089bc6d56a7666f851d9cc0b2d45e03aa4f",
+      "kind": "history_preserving_merge_of_exact_durable_head",
+      "merged_input": "10d496d723fcee601fe6e274e5325a3591fb74a9",
+      "merge_method": "git merge --no-ff --no-edit 10d496d723fcee601fe6e274e5325a3591fb74a9",
+      "merge_conflict": false,
+      "k_ancestor_of_l_reproved_exit_0": true,
+      "evidence": {
+        "gate2_suite": {
+          "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate2 -q -p no:cacheprovider",
+          "exit_code": 0,
+          "passed": 231,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfail": 0,
+          "xpass": 0,
+          "duration_s": 10.59
+        },
+        "vip_fvs_suite": {
+          "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs -q -p no:cacheprovider",
+          "exit_code": 1,
+          "passed": 497,
+          "failed": 4,
+          "errors": 0,
+          "skipped": 0,
+          "xfail": 11,
+          "xpass": 0,
+          "duration_s": 6.97,
+          "failures_are_explained": true,
+          "explained_by_problem_id": "PROB-ROOT-N-001",
+          "failure_set_identical_to_AFTER_K_inherited_from_root_i_head": true
+        },
+        "persistent_local_index": {
+          "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
+          "exit_code": 0,
+          "passed": 329,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 10,
+          "duration_s": 17.63
+        },
+        "k_public_interface_digest": {
+          "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-k/interface_digest.py",
+          "exit_code": 0,
+          "digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+          "digest_matches_frozen": true,
+          "missing_symbols": "none",
+          "unchanged_from_AFTER_K": true
+        },
+        "workspace_source_authorization_test": {
+          "command": "python3 tests/scripts/test_verify_workspace_source_authorization.py",
+          "exit_code": 0,
+          "result": "67/67 passed"
+        },
+        "workspace_verifier_after_l": {
+          "command": "bash scripts/verify-workspace.sh",
+          "log": "/tmp/root-n-after-l-workspace.log",
+          "exit_code": 1,
+          "source_auth": {
+            "admin_commit": "da477b047d6e3904437479ba4772fbff6581c54d",
+            "current_root_identity": "RESOLVED:root-n-software-torrent-integrator",
+            "current_write_root": "root-n-software-torrent-integrator",
+            "unauthorized_count": 0,
+            "source_auth_deny_count": 0,
+            "output_complete": true,
+            "l_added_gate2_path_classes": {
+              "src/gate2/artifacts.py": "AUTHORIZED_CURRENT",
+              "src/gate2/decision.py": "AUTHORIZED_CURRENT",
+              "src/gate2/faults.py": "AUTHORIZED_CURRENT",
+              "src/gate2/recovery.py": "AUTHORIZED_CURRENT",
+              "src/gate2/verify.py": "AUTHORIZED_CURRENT"
+            },
+            "delta_l_3_grant_mismatch_resolved_by_root_n_admin_projection": true
+          },
+          "unrelated_failures": [
+            "FAIL  local branch is not main",
+            "FAIL  reference-pack source/map integrity check failed",
+            "FAIL  prototype .env.local is absent or not ignored"
+          ],
+          "unrelated_failure_classification": "PRE_EXISTING_REPRODUCIBLE_BASELINE",
+          "reproduction_reference": "MERGE_CHECKPOINTS.pre_merge_evidence.workspace_verifier_premerge.reproduced_on_frozen_main"
+        }
+      }
     }
   ],
   "pre_merge_evidence": {
