@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://video-intelligence-pipeline.local/schemas/gate1/source_split.v1.json",
+  "title": "Gate-1 frozen source split",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "members", "relations", "relations_digest"],
+  "properties": {
+    "schema_version": {"const": "source_split.v1"},
+    "members": {
+      "type": "array",
+      "minItems": 2,
+      "items": {"$ref": "#/$defs/member"}
+    },
+    "relations": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/relation"}
+    },
+    "relations_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  },
+  "$defs": {
+    "member": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["occurrence_id", "revision_id", "byte_identity", "leakage_groups", "split", "custody", "canonicality"],
+      "properties": {
+        "occurrence_id": {"type": "string", "minLength": 1},
+        "revision_id": {"type": "string", "minLength": 1},
+        "byte_identity": {
+          "oneOf": [
+            {"type": "null"},
+            {"type": "object", "additionalProperties": false, "required": ["digest_algorithm", "digest", "byte_count"], "properties": {
+              "digest_algorithm": {"const": "SHA-256"},
+              "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+              "byte_count": {"type": "integer", "minimum": 0}
+            }}
+          ]
+        },
+        "leakage_groups": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "split": {"enum": ["DEVELOPMENT", "EVALUATION"]},
+        "custody": {"enum": ["UNKNOWN", "OBSERVED", "VERIFIED"]},
+        "canonicality": {"enum": ["UNKNOWN", "CANONICAL", "NONCANONICAL"]}
+      }
+    },
+    "relation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["left", "right", "relation_class", "evidence_class", "threshold", "review_rule", "declaration"],
+      "properties": {
+        "left": {"type": "string", "minLength": 1},
+        "right": {"type": "string", "minLength": 1},
+        "relation_class": {"type": "string", "minLength": 1},
+        "evidence_class": {"enum": ["MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE"]},
+        "threshold": {"type": ["number", "null"]},
+        "review_rule": {"type": ["string", "null"]},
+        "declaration": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["relation_class", "evidence_class", "threshold", "review_rule"],
+              "properties": {
+                "relation_class": {"type": "string", "minLength": 1},
+                "evidence_class": {"enum": ["MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE"]},
+                "threshold": {"type": ["number", "null"]},
+                "review_rule": {"type": ["string", "null"]}
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,332 @@
+"""Closed versioned Gate-1 artifact registry, canonical serialization, and run-root closure.
+
+The code-shipped registry is the root trust anchor: a run directory can never supply
+its own registry, and the exact filesystem walk of a run root must equal the registry's
+declared path set, including file/directory/symlink type.
+"""
+
+import hashlib
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Literal, Mapping
+
+from .canonical import (
+    canonical_json_bytes,
+    canonical_json_loads,
+    canonical_jsonl_bytes,
+    parse_canonical_jsonl,
+    sha256_hex,
+)
+from .errors import ErrorCode, Gate1Error
+
+ArtifactKind = Literal[
+    "COMPARISON", "CAPABILITY", "SOURCE_SPLIT", "RANKING", "EVALUATION", "DISPOSITIONS", "RESULT"
+]
+
+ARTIFACT_MANIFEST_PATH = "artifact_manifest.json"
+REGISTRY_SCHEMA_VERSION = "gate1.registry.v1"
+MANIFEST_SCHEMA_VERSION = "gate1.artifact_manifest.v1"
+RUN_SHAPE = "synthetic-v1"
+
+
+def _fail(code: str, detail: str = "") -> None:
+    raise Gate1Error(ErrorCode(code), detail)
+
+
+@dataclass(frozen=True, slots=True)
+class ArtifactSpec:
+    """One declared artifact: stable identity, schema identity, and its input graph."""
+
+    artifact_id: str
+    path: str
+    kind: str
+    schema_version: str          # artifact schema identifier (registry-level)
+    payload_schema_version: str | None   # payload-local schema_version value, if the artifact carries one
+    producer: str
+    stage: str
+    encoding: str
+    order: int                   # pipeline order; a parent may never follow its child
+    parents: tuple[str, ...] = ()
+    required: bool = True
+
+    def to_projection(self) -> dict[str, Any]:
+        return {
+            "artifact_id": self.artifact_id,
+            "path": self.path,
+            "kind": self.kind,
+            "schema_version": self.schema_version,
+            "payload_schema_version": self.payload_schema_version,
+            "producer": self.producer,
+            "stage": self.stage,
+            "encoding": self.encoding,
+            "order": self.order,
+            "parents": list(self.parents),
+            "required": self.required,
+        }
+
+
+SYNTHETIC_V1_SPECS: tuple[ArtifactSpec, ...] = (
+    ArtifactSpec("comparison", "comparison.json", "COMPARISON", "comparison.v1", '1.0', "runner", "comparison", "json", 0, ()),
+    ArtifactSpec("capability_descriptors", "capability_descriptors.jsonl", "CAPABILITY", "capability_descriptor.v1", None, "runner", "comparison", "jsonl", 0, ("comparison",)),
+    ArtifactSpec("source_split", "source_split.json", "SOURCE_SPLIT", "source_split.v1", 'source_split.v1', "runner", "split", "json", 0, ()),
+    ArtifactSpec("frozen_population", "frozen_population.json", "DISPOSITIONS", "frozen_population.v1", 'gate1.frozen_population.v1', "runner", "accounting", "json", 0, ()),
+    ArtifactSpec("ranking_inputs", "ranking_inputs.jsonl", "RANKING", "ranking_input.v1", None, "runner", "ranking", "jsonl", 1, ("comparison", "capability_descriptors", "source_split")),
+    ArtifactSpec("candidate_outputs", "candidate_outputs.jsonl", "RANKING", "candidate_output.v1", None, "runner", "candidate", "jsonl", 2, ("ranking_inputs",)),
+    ArtifactSpec("arm_outputs", "arm_outputs.jsonl", "RANKING", "arm_output.v1", None, "runner", "arm_output", "jsonl", 3, ("candidate_outputs",)),
+    ArtifactSpec("ranked_outputs", "ranked_outputs.jsonl", "RANKING", "ranking.v1", None, "runner", "ranking", "jsonl", 4, ("arm_outputs",)),
+    ArtifactSpec("unit_dispositions", "unit_dispositions.jsonl", "DISPOSITIONS", "unit_disposition.v1", None, "runner", "accounting", "jsonl", 1, ("frozen_population",)),
+    ArtifactSpec("frozen_evaluation_inputs", "frozen_evaluation_inputs.json", "EVALUATION", "evaluation_inputs.v1", 'evaluation_inputs.v1', "runner", "evaluation", "json", 1, ("frozen_population",)),
+    ArtifactSpec("evaluation_envelope", "evaluation_envelope.json", "EVALUATION", "evaluation_envelope.v1", None, "runner", "evaluation", "json", 5, ("ranked_outputs", "frozen_evaluation_inputs")),
+    ArtifactSpec("evaluation_report", "evaluation_report.json", "EVALUATION", "evaluation_report.v1", 'gate1.evaluation_report.v1', "evaluator", "evaluation", "json", 6, ("evaluation_envelope", "frozen_evaluation_inputs", "unit_dispositions")),
+    ArtifactSpec("result", "result.json", "RESULT", "result.v1", '1.0', "runner", "result", "json", 7, ("evaluation_report", "comparison")),
+    ArtifactSpec("artifact_manifest", "artifact_manifest.json", "RESULT", "artifact_manifest.v1", 'gate1.artifact_manifest.v1', "runner", "manifest", "json", 8, ("comparison", "capability_descriptors", "source_split", "frozen_population", "ranking_inputs", "candidate_outputs", "arm_outputs", "ranked_outputs", "unit_dispositions", "frozen_evaluation_inputs", "evaluation_envelope", "evaluation_report", "result")),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class ArtifactRegistry:
+    run_shape: str
+    specs: tuple[ArtifactSpec, ...]
+
+    @property
+    def expected_paths(self) -> frozenset[str]:
+        return frozenset(spec.path for spec in self.specs)
+
+    @property
+    def digest(self) -> str:
+        return registry_digest(self)
+
+    def spec_for(self, path: str) -> ArtifactSpec:
+        for spec in self.specs:
+            if spec.path == path:
+                return spec
+        _fail("ARTIFACT_CLOSURE", f"{path}: path is not declared by the registry")
+
+
+def validate_registry(registry: ArtifactRegistry) -> None:
+    """Fail closed on duplicate, dangling, or stage-inappropriate declared references."""
+    if not isinstance(registry, ArtifactRegistry):
+        _fail("INVALID_REGISTRY", "expected ArtifactRegistry")
+    known: dict[str, ArtifactSpec] = {}
+    paths: set[str] = set()
+    for spec in registry.specs:
+        if spec.artifact_id in known:
+            _fail("DUPLICATE_ARTIFACT_ID", spec.artifact_id)
+        if spec.path in paths:
+            _fail("DUPLICATE_ARTIFACT_PATH", spec.path)
+        known[spec.artifact_id] = spec
+        paths.add(spec.path)
+    for spec in registry.specs:
+        for parent in spec.parents:
+            if parent not in known:
+                _fail("DANGLING_ARTIFACT_REFERENCE", f"{spec.artifact_id} -> {parent}")
+            if known[parent].order > spec.order:
+                _fail("STAGE_INAPPROPRIATE_REFERENCE", f"{spec.artifact_id} -> {parent}")
+    # The order rule alone cannot exclude a cycle among equal-order artifacts.
+    done: set[str] = set()
+    for spec in registry.specs:
+        stack: list[tuple[str, bool]] = [(spec.artifact_id, False)]
+        on_path: set[str] = set()
+        while stack:
+            node, expanded = stack.pop()
+            if expanded:
+                on_path.discard(node)
+                done.add(node)
+                continue
+            if node in done:
+                continue
+            if node in on_path:
+                _fail("CYCLIC_ARTIFACT_REFERENCE", node)
+            on_path.add(node)
+            stack.append((node, True))
+            for parent in known[node].parents:
+                stack.append((parent, False))
+
+
+def registry_digest(registry: ArtifactRegistry) -> str:
+    if not isinstance(registry, ArtifactRegistry):
+        _fail("INVALID_REGISTRY", "expected ArtifactRegistry")
+    return sha256_hex({
+        "schema_version": REGISTRY_SCHEMA_VERSION,
+        "run_shape": registry.run_shape,
+        "artifacts": [spec.to_projection() for spec in sorted(registry.specs, key=lambda item: item.path)],
+    })
+
+
+def synthetic_v1_registry() -> ArtifactRegistry:
+    registry = ArtifactRegistry(RUN_SHAPE, SYNTHETIC_V1_SPECS)
+    validate_registry(registry)
+    return registry
+
+
+@dataclass(frozen=True, slots=True)
+class WalkEntry:
+    relative: str
+    kind: str  # "file" | "dir" | "symlink"
+
+
+def walk_run_root(root: Path) -> tuple[WalkEntry, ...]:
+    """Walk a run root without following links, reporting each entry's exact type."""
+    root = Path(root)
+    if not root.is_dir() or root.is_symlink():
+        _fail("ARTIFACT_CLOSURE", f"{root}: run root must be a real directory")
+    entries: list[WalkEntry] = []
+    for current, dirnames, filenames in os.walk(root, followlinks=False):
+        current_path = Path(current)
+        for name in list(dirnames):
+            child = current_path / name
+            relative = child.relative_to(root).as_posix()
+            if child.is_symlink():
+                entries.append(WalkEntry(relative, "symlink"))
+                dirnames.remove(name)
+            else:
+                entries.append(WalkEntry(relative, "dir"))
+        for name in filenames:
+            child = current_path / name
+            relative = child.relative_to(root).as_posix()
+            entries.append(WalkEntry(relative, "symlink" if child.is_symlink() else "file"))
+    return tuple(sorted(entries, key=lambda entry: entry.relative))
+
+
+@dataclass(frozen=True, slots=True)
+class ArtifactManifest:
+    registry_digest: str
+    run_shape: str
+    entries: tuple[Mapping[str, Any], ...]
+
+    def to_canonical_projection(self) -> dict[str, Any]:
+        return {
+            "schema_version": MANIFEST_SCHEMA_VERSION,
+            "run_shape": self.run_shape,
+            "registry_digest": self.registry_digest,
+            "entries": [dict(entry) for entry in self.entries],
+        }
+
+
+def _encode(spec: ArtifactSpec, payload: object, path: str) -> bytes:
+    try:
+        if spec.encoding == "json":
+            return canonical_json_bytes(payload)
+        return canonical_jsonl_bytes(payload)
+    except Gate1Error as exc:
+        _fail("NON_CANONICAL_ARTIFACT_BYTES", f"{path}: {exc}")
+    except (TypeError, ValueError) as exc:
+        _fail("INVALID_ARTIFACT_PAYLOAD", f"{path}: {exc}")
+
+
+def _decode(spec: ArtifactSpec, raw: bytes, path: str) -> Any:
+    try:
+        if spec.encoding == "json":
+            return canonical_json_loads(raw)
+        return parse_canonical_jsonl(raw)
+    except Gate1Error as exc:
+        _fail("NON_CANONICAL_ARTIFACT_BYTES", f"{path}: {exc}")
+
+
+def write_run(
+    payloads: Mapping[str, object],
+    destination: Path,
+    registry: ArtifactRegistry | None = None,
+) -> ArtifactManifest:
+    """Serialize exactly the declared artifact set into a fresh synthetic run root."""
+    registry = registry or synthetic_v1_registry()
+    if not isinstance(payloads, Mapping):
+        _fail("INVALID_ARTIFACT_PAYLOAD", "expected a mapping of artifact path to payload")
+    expected = registry.expected_paths - {ARTIFACT_MANIFEST_PATH}
+    if set(payloads) != expected:
+        _fail(
+            "ARTIFACT_CLOSURE",
+            f"missing={sorted(expected - set(payloads))}, extra={sorted(set(payloads) - expected)}",
+        )
+    destination = Path(destination)
+    if destination.exists() and any(destination.iterdir()):
+        _fail("ARTIFACT_CLOSURE", f"{destination}: destination must not already contain artifacts")
+    # Encode and validate every payload BEFORE writing anything, so a bad payload cannot
+    # leave a partially written run root behind (Task-9 review finding T9-3).
+    encoded: dict[str, bytes] = {}
+    for path in sorted(expected):
+        encoded[path] = _encode(registry.spec_for(path), payloads[path], path)
+    destination.mkdir(parents=True, exist_ok=True)
+    entries: list[Mapping[str, Any]] = []
+    for path in sorted(expected):
+        spec = registry.spec_for(path)
+        raw = encoded[path]
+        (destination / path).write_bytes(raw)
+        entries.append({
+            "path": path,
+            "kind": spec.kind,
+            "schema_version": spec.schema_version,
+            "producer": spec.producer,
+            "digest": hashlib.sha256(raw).hexdigest(),
+        })
+    manifest = ArtifactManifest(registry.digest, registry.run_shape, tuple(entries))
+    (destination / ARTIFACT_MANIFEST_PATH).write_bytes(
+        canonical_json_bytes(manifest.to_canonical_projection())
+    )
+    return manifest
+
+
+def load_closed_run(root: Path, registry: ArtifactRegistry | None = None) -> dict[str, Any]:
+    """Validate exact run-root closure and return the canonical artifact payloads."""
+    registry = registry or synthetic_v1_registry()
+    root = Path(root)
+    expected = registry.expected_paths
+    walk = walk_run_root(root)
+    # A closed run root is flat: only declared regular files, no directory or symlink.
+    for entry in walk:
+        if entry.kind != "file":
+            _fail("ARTIFACT_CLOSURE", f"{entry.relative}: only declared regular files are allowed ({entry.kind})")
+    actual = frozenset(entry.relative for entry in walk)
+    if actual != expected:
+        _fail(
+            "ARTIFACT_CLOSURE",
+            f"missing={sorted(expected - actual)}, unexpected={sorted(actual - expected)}",
+        )
+
+    manifest_path = root / ARTIFACT_MANIFEST_PATH
+    manifest = _decode(registry.spec_for(ARTIFACT_MANIFEST_PATH), manifest_path.read_bytes(), ARTIFACT_MANIFEST_PATH)
+    if not isinstance(manifest, Mapping) or manifest.get("schema_version") != MANIFEST_SCHEMA_VERSION:
+        _fail("UNSUPPORTED_SCHEMA_VERSION", f"{ARTIFACT_MANIFEST_PATH}: manifest version")
+    if manifest.get("run_shape") != registry.run_shape:
+        _fail("UNSUPPORTED_RUN_SHAPE", str(manifest.get("run_shape")))
+    if manifest.get("registry_digest") != registry.digest:
+        _fail("UNSUPPORTED_SCHEMA_VERSION", "manifest does not reference the shipped registry")
+
+    entries = manifest.get("entries")
+    if not isinstance(entries, list) or any(not isinstance(entry, Mapping) for entry in entries):
+        _fail("INVALID_ARTIFACT_MANIFEST", "entries must be a list of objects")
+    paths = [entry.get("path") for entry in entries]
+    if any(not isinstance(path, str) or not path for path in paths):
+        _fail("INVALID_ARTIFACT_MANIFEST", "every entry needs a path")
+    if len(set(paths)) != len(paths):
+        _fail("DUPLICATE_ARTIFACT_ENTRY", "the manifest declares the same artifact path twice")
+    expected_others = expected - {ARTIFACT_MANIFEST_PATH}
+    if set(paths) != expected_others:
+        _fail(
+            "ARTIFACT_CLOSURE",
+            f"manifest missing={sorted(expected_others - set(paths))}, "
+            f"dangling={sorted(set(paths) - expected_others)}",
+        )
+
+    loaded: dict[str, Any] = {}
+    entry_keys = {"path", "kind", "schema_version", "producer", "digest"}
+    for entry in entries:
+        path = entry["path"]
+        spec = registry.spec_for(path)
+        # The manifest entry is a closed record: no missing or extra keys, and the
+        # declared producer must be the one the registry assigns (Task-9 finding T9-4).
+        if set(entry) != entry_keys:
+            _fail("INVALID_ARTIFACT_MANIFEST", f"{path}: entry keys {sorted(set(entry) ^ entry_keys)}")
+        if entry.get("producer") != spec.producer:
+            _fail("INVALID_ARTIFACT_MANIFEST", f"{path}: producer {entry.get('producer')!r}")
+        if entry.get("schema_version") != spec.schema_version:
+            _fail("UNSUPPORTED_SCHEMA_VERSION", f"{path}: {entry.get('schema_version')!r}")
+        if entry.get("kind") != spec.kind:
+            _fail("INVALID_ARTIFACT_KIND", f"{path}: {entry.get('kind')!r}")
+        raw = (root / path).read_bytes()
+        payload = _decode(spec, raw, path)
+        if entry.get("digest") != hashlib.sha256(raw).hexdigest():
+            _fail("ARTIFACT_DIGEST_MISMATCH", path)
+        loaded[path] = payload
+    return loaded

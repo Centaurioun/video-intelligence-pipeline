@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gate1/evaluation-inputs.v1.json",
+  "type": "object",
+  "required": [
+    "evaluation_input_id",
+    "label_version_ref",
+    "judgment_refs"
+  ],
+  "properties": {
+    "evaluation_input_id": {
+      "type": "string"
+    },
+    "label_version_ref": {
+      "$ref": "#/$defs/typedRef"
+    },
+    "judgment_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/typedRef"
+      }
+    },
+    "reviewer_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/typedRef"
+      }
+    },
+    "adjudication_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/typedRef"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "typedRef": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "source_occurrence_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_revision_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "split_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "query_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "attempt_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "invocation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy_decision_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "capability_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "space_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "representation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unit_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evaluation_input_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "report_artifact_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

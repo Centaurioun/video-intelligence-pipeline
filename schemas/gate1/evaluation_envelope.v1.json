@@ -1,0 +1,296 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gate1/evaluation-envelope.v1.json",
+  "type": "object",
+  "required": [
+    "comparison_id",
+    "protocol_id",
+    "arm_id",
+    "run_id",
+    "attempt_id",
+    "stage_status",
+    "ranking_artifact_ref",
+    "ranking_artifact_digest",
+    "evaluation_input_refs"
+  ],
+  "properties": {
+    "comparison_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "protocol_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "arm_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "capability_ref": {
+      "type": "object",
+      "required": [
+        "capability_id"
+      ],
+      "properties": {
+        "capability_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1
+    },
+    "source_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/typedRef"
+      }
+    },
+    "revision_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/typedRef"
+      }
+    },
+    "split_ref": {
+      "type": "object",
+      "required": [
+        "split_id"
+      ],
+      "properties": {
+        "split_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1
+    },
+    "query_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/typedRef"
+      }
+    },
+    "execution_input_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/typedRef"
+      }
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "attempt_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "invocation_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/typedRef"
+      }
+    },
+    "policy_decision_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/typedRef"
+      }
+    },
+    "output_artifact_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/typedRef"
+      }
+    },
+    "stage_status": {
+      "enum": [
+        "PLANNED",
+        "RUNNING",
+        "SUCCEEDED",
+        "PARTIAL",
+        "FAILED",
+        "CANCELLED",
+        "BLOCKED"
+      ],
+      "type": "string",
+      "minLength": 1
+    },
+    "provider_status": {
+      "enum": [
+        "SUCCESS",
+        "PARTIAL",
+        "FAILED",
+        "UNSUPPORTED",
+        "ESCALATED"
+      ]
+    },
+    "coverage_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/typedRef"
+      }
+    },
+    "failure_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/typedRef"
+      }
+    },
+    "resource_observation_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/typedRef"
+      }
+    },
+    "ranking_artifact_ref": {
+      "type": "object",
+      "required": [
+        "artifact_id"
+      ],
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1
+    },
+    "ranking_artifact_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "evaluation_input_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/typedRef"
+      }
+    },
+    "report_artifact_ref": {
+      "type": "object",
+      "required": [
+        "report_artifact_id"
+      ],
+      "properties": {
+        "report_artifact_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1
+    },
+    "gold_label_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/typedRef"
+      }
+    },
+    "judgment_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/typedRef"
+      }
+    },
+    "reviewer_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/typedRef"
+      }
+    },
+    "adjudication_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/typedRef"
+      }
+    },
+    "label_version_ref": {
+      "type": "object",
+      "required": [
+        "artifact_id"
+      ],
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "typedRef": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "source_occurrence_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_revision_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "split_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "query_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "attempt_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "invocation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy_decision_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "capability_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "space_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "representation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unit_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evaluation_input_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "report_artifact_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

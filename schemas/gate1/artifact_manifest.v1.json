@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gate1/artifact-manifest.v1.json",
+  "title": "Gate-1 run artifact manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "run_shape", "registry_digest", "entries"],
+  "properties": {
+    "schema_version": {"const": "gate1.artifact_manifest.v1"},
+    "run_shape": {"enum": ["synthetic-v1"]},
+    "registry_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "entries": {"type": "array", "items": {"$ref": "#/$defs/entry"}}
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "kind", "schema_version", "producer", "digest"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "kind": {"enum": ["COMPARISON", "CAPABILITY", "SOURCE_SPLIT", "RANKING", "EVALUATION", "DISPOSITIONS", "RESULT"]},
+        "schema_version": {"type": "string", "minLength": 1},
+        "producer": {"type": "string", "minLength": 1},
+        "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    }
+  }
+}
