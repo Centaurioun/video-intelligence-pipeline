@@ -1,0 +1,536 @@
+{
+  "schema_version": "portfolio-authority-normalization-amendment.v1",
+  "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+  "record_id": "root-g-test-path-scope-amendment-20260925-v1",
+  "status": "OWNER_AUTHORIZED",
+  "recorded_on": "2026-09-25",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/admin",
+  "admin_head_at_write": "5e638ae816293a49891810af8d49246c92a95545",
+  "amendment_ordinal": 1,
+  "scope_statement": "Additive, exact-path, purpose-limited amendment extending the Root-G future test scope from two new files to five exact paths (two new + three existing regression fixtures). It preserves the already-durable v1 normalization record, transfers no other tests/vip_fvs/** path, creates no glob or directory allocation, and grants no current write authority. It authorizes no product code, no test writes, no verifier edit, no spec, no implementation plan, no Gate promotion, and no canonical-main mutation.",
+  "owner_authorization_source": {
+    "authority_class": "EXPLICIT_OWNER_DIRECTION",
+    "description": "Owner-supplied revised 'Common Admin Authority Normalization After Root-G Review' prompt delivered to the existing fresh DeepSeek portfolio/bootstrap-admin authority-normalization session on 2026-09-25. It supersedes only the Root-G test-path normalization scope; every other requirement of the original admin prompt remains in force.",
+    "revised_prompt_mirror": {
+      "branch": "handoff/chatgpt-continuation-20260925-v2",
+      "commit": "dda9f9bb7b9473cf440775a9171ccd3e9af1395e",
+      "path": "docs/handoffs/2026-09-25-chatgpt-continuation-v2/root-g-h/outputs/04_ADMIN_AUTHORITY_NORMALIZATION_REVISED_PROMPT.md",
+      "blob_sha": "2d2783f033e594e5ff7a7f7b1f9daf3a85231172",
+      "role": "COORDINATOR_MIRROR_OF_REVISED_OWNER_PROMPT",
+      "byte_identity_with_this_session_prompt_asserted": false
+    },
+    "original_prompt_mirror_still_in_force": {
+      "branch": "handoff/chatgpt-continuation-20260925-v2",
+      "commit": "dda9f9bb7b9473cf440775a9171ccd3e9af1395e",
+      "path": "docs/handoffs/2026-09-25-chatgpt-continuation-v2/root-g-h/outputs/00_ADMIN_AUTHORITY_NORMALIZATION_PROMPT.md",
+      "blob_sha": "336e587492585851a00cc1638e00464b0088b806",
+      "role": "ORIGINAL_OWNER_PROMPT_MIRROR",
+      "scope_superseded": "Root-G test-path normalization scope only"
+    }
+  },
+  "amends": {
+    "amended_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+    "amended_record_blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
+    "amended_record_introduced_at_commit": "5e638ae816293a49891810af8d49246c92a95545",
+    "amendment_type": "ADDITIVE_EXACT_PATH_SCOPE_EXTENSION",
+    "amended_record_rewritten": false,
+    "amended_record_deleted": false,
+    "amended_record_preserved": true,
+    "amended_record_remains_valid": true,
+    "supersedes_amended_record": false,
+    "history_rewritten": false,
+    "why_amendment_instead_of_rewrite": "The v1 normalization was already remotely durable at commit 5e638ae816293a49891810af8d49246c92a95545 when the revised scope arrived. The original prompt's own rule forbids rewriting a committed normalization and requires one additive owner/admin amendment instead."
+  },
+  "authorization_trigger_evidence": {
+    "trigger_finding_ids": [
+      "G-R2-1",
+      "G-R2-2"
+    ],
+    "trigger_summary": "The corrected Root-G design requires locator SearchHit timebase_num/timebase_den to be validated before locator PTS becomes exact source-PTS authority, and requires exact presentation endpoints to come from frame/presentation evidence with packet PTS corroborative only. Three existing regression fixtures contradict the first rule, and two of them depend on a top-level injected pts_ticks probe shape for their successful exact-boundary path. Correcting the fixtures requires an exact-path owner/admin allocation because Root-G authority currently makes all existing tests/vip_fvs/** paths read-only.",
+    "coordinator_refs": [
+      {
+        "path": "docs/handoffs/2026-09-25-chatgpt-continuation-v2/root-g-h/phase-2/ROOT_G_CORRECTED_DESIGN_ADJUDICATION.md",
+        "branch": "handoff/chatgpt-continuation-20260925-v2",
+        "commit": "dda9f9bb7b9473cf440775a9171ccd3e9af1395e",
+        "blob_sha": "6a919f53ab641c8a652647934bf9af09aa453a8a",
+        "role": "CORRECTED_DESIGN_ADJUDICATION"
+      },
+      {
+        "path": "docs/handoffs/2026-09-25-chatgpt-continuation-v2/root-g-h/phase-2/ROOT_G_ADMIN_POST_REVIEW_UPDATE.md",
+        "branch": "handoff/chatgpt-continuation-20260925-v2",
+        "commit": "dda9f9bb7b9473cf440775a9171ccd3e9af1395e",
+        "blob_sha": "345c4eaadc86013cb98978ff17e6dc0d0f7a7600",
+        "role": "POST_REVIEW_ADMIN_UPDATE"
+      },
+      {
+        "path": "docs/handoffs/2026-09-25-chatgpt-continuation-v2/root-g-h/outputs/04_ADMIN_AUTHORITY_NORMALIZATION_REVISED_PROMPT.md",
+        "branch": "handoff/chatgpt-continuation-20260925-v2",
+        "commit": "dda9f9bb7b9473cf440775a9171ccd3e9af1395e",
+        "blob_sha": "2d2783f033e594e5ff7a7f7b1f9daf3a85231172",
+        "role": "REVISED_OWNER_PROMPT_MIRROR"
+      },
+      {
+        "path": "docs/handoffs/2026-09-25-chatgpt-continuation-v2/root-g-h/outputs/00_ADMIN_AUTHORITY_NORMALIZATION_PROMPT.md",
+        "branch": "handoff/chatgpt-continuation-20260925-v2",
+        "commit": "dda9f9bb7b9473cf440775a9171ccd3e9af1395e",
+        "blob_sha": "336e587492585851a00cc1638e00464b0088b806",
+        "role": "ORIGINAL_OWNER_PROMPT_MIRROR"
+      }
+    ],
+    "independently_verified_premises": [
+      {
+        "path": "experiments/persistent_local_index/search.py",
+        "blob_sha": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+        "observed": "SearchHit dataclass declares pts: int, timebase_num: int, timebase_den: int; pts_instant() raises ZERO_TIMEBASE_DENOMINATOR on a zero denominator."
+      },
+      {
+        "path": "src/vip_fvs/real_source_service.py",
+        "blob_sha": "7840268a5cd7775aeb7c64d09cbdd9a1cfe66058",
+        "observed": "_observed_pts() probes top-level keys in the order ('pts_ticks', 'frames', 'packets'), so an injected top-level pts_ticks value currently becomes exact source-PTS authority. Its result feeds requested_pts=(source_pts['start'], source_pts['end'])."
+      }
+    ],
+    "existing_fixture_evidence": [
+      {
+        "path": "tests/vip_fvs/integration/test_real_source_prepare.py",
+        "blob_sha": "f2cb67007b83ead5d2558a680045f6503614a1c8",
+        "observed": "monkeypatches vip_fvs.real_source_service.retrieve_local_semantic with a SimpleNamespace hit carrying pts=40 and no timebase_num/timebase_den; its probe payload supplies top-level pts_ticks [40, 80] and no frames."
+      },
+      {
+        "path": "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+        "blob_sha": "f06e123acf87719514a5518b23593202404d2cca",
+        "observed": "monkeypatches the same seam with a hit carrying pts=40 and no timebase; supplies top-level pts_ticks [40, 80] and no frames; asserts calls[0]['requested_pts'] == (40, 80), i.e. it depends on the injected top-level pts_ticks for its successful exact-boundary path."
+      },
+      {
+        "path": "tests/vip_fvs/integration/test_real_preview_cli.py",
+        "blob_sha": "09d9eef4a07d4476869538aa4ebf345b9dbe19ef",
+        "observed": "monkeypatches the same seam with a hit carrying pts=0 and no timebase; its probe payload already uses explicit frames with best_effort_timestamp and injects no top-level pts_ticks."
+      }
+    ],
+    "root_d_broad_domain_evidence": {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/task-packet.json",
+      "blob_sha": "d70809f02b207275614b194d93b2213d351eee6e",
+      "recorded_broad_domain_verbatim": "tests/vip_fvs/"
+    },
+    "verification_method": "Read-only inspection of the cited blobs at canonical main d3b477db97541d7cd2775e7c42381eb4875de519; no premise was accepted from the coordinator text alone.",
+    "premises_not_asserted": [
+      "This record does not adjudicate the corrected Root-G design.",
+      "This record does not assert that the corrected Root-G design is approved.",
+      "This record does not assert that only these three fixtures will ever need alignment; it allocates only these three exact paths and nothing more."
+    ]
+  },
+  "root_g_future_test_scope": {
+    "total_contemplated_root_g_test_paths": 5,
+    "new_test_paths_count": 2,
+    "existing_fixture_exception_paths_count": 3,
+    "exact_path_table": [
+      {
+        "path": "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+        "path_state_at_amendment": "ABSENT_NEW_FILE",
+        "root_g_future_allocation": "NEW_TEST_FILE_OWNERSHIP",
+        "contemplated_future_writer": "root-real-source-editorial-contract-closure",
+        "ownership_transfer_from_root_d": false,
+        "grants_write_authority_now": false,
+        "authorized_edit_purposes_after_separate_implementation_authorization": [
+          "Create the file as a new Root-G-owned test only after separate explicit Root-G implementation authorization."
+        ],
+        "prohibited_edit_purposes": [
+          "Creating the file before separate explicit Root-G implementation authorization.",
+          "Editing any other tests/vip_fvs/** path."
+        ]
+      },
+      {
+        "path": "tests/vip_fvs/unit/test_real_plan_revision_binding.py",
+        "path_state_at_amendment": "ABSENT_NEW_FILE",
+        "root_g_future_allocation": "NEW_TEST_FILE_OWNERSHIP",
+        "contemplated_future_writer": "root-real-source-editorial-contract-closure",
+        "ownership_transfer_from_root_d": false,
+        "grants_write_authority_now": false,
+        "authorized_edit_purposes_after_separate_implementation_authorization": [
+          "Create the file as a new Root-G-owned test only after separate explicit Root-G implementation authorization."
+        ],
+        "prohibited_edit_purposes": [
+          "Creating the file before separate explicit Root-G implementation authorization.",
+          "Editing any other tests/vip_fvs/** path."
+        ]
+      },
+      {
+        "path": "tests/vip_fvs/integration/test_real_source_prepare.py",
+        "path_state_at_amendment": "EXISTING_FILE",
+        "root_g_future_allocation": "PURPOSE_LIMITED_FUTURE_FIXTURE_EDIT_EXCEPTION",
+        "contemplated_future_writer": "root-real-source-editorial-contract-closure",
+        "ownership_transfer_from_root_d": false,
+        "grants_write_authority_now": false,
+        "authorized_edit_purposes_after_separate_implementation_authorization": [
+          "Add or use locator timebase_num/timebase_den on fake semantic hits so they satisfy the actual SearchHit temporal contract (pts + timebase_num + timebase_den).",
+          "Preferably construct actual SearchHit fixture objects instead of hit-shaped SimpleNamespace stand-ins, where appropriate.",
+          "Replace successful exact-boundary dependence on an injected top-level pts_ticks probe value with explicit frame presentation evidence (frames[].best_effort_timestamp / pts / pkt_pts) where needed.",
+          "Update assertions only insofar as they verify Root-G D-PROV-1 / D-REALPLAN-1 behavior."
+        ],
+        "prohibited_edit_purposes": [
+          "Unrelated refactor of the file.",
+          "Test cleanup, reorganisation, or style/formatting work.",
+          "Introducing new product behavior or new assertions unrelated to Root-G D-PROV-1 / D-REALPLAN-1.",
+          "Weakening production validation to tolerate missing locator timebase (fixtures must be corrected, not the contract).",
+          "Retaining top-level pts_ticks as REAL exact-boundary authority for a successful path instead of moving to frame presentation evidence.",
+          "Deleting, renaming, or splitting the file.",
+          "Editing the file before separate explicit Root-G implementation authorization."
+        ]
+      },
+      {
+        "path": "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+        "path_state_at_amendment": "EXISTING_FILE",
+        "root_g_future_allocation": "PURPOSE_LIMITED_FUTURE_FIXTURE_EDIT_EXCEPTION",
+        "contemplated_future_writer": "root-real-source-editorial-contract-closure",
+        "ownership_transfer_from_root_d": false,
+        "grants_write_authority_now": false,
+        "authorized_edit_purposes_after_separate_implementation_authorization": [
+          "Add or use locator timebase_num/timebase_den on fake semantic hits so they satisfy the actual SearchHit temporal contract (pts + timebase_num + timebase_den).",
+          "Preferably construct actual SearchHit fixture objects instead of hit-shaped SimpleNamespace stand-ins, where appropriate.",
+          "Replace successful exact-boundary dependence on an injected top-level pts_ticks probe value with explicit frame presentation evidence (frames[].best_effort_timestamp / pts / pkt_pts) where needed.",
+          "Update assertions only insofar as they verify Root-G D-PROV-1 / D-REALPLAN-1 behavior."
+        ],
+        "prohibited_edit_purposes": [
+          "Unrelated refactor of the file.",
+          "Test cleanup, reorganisation, or style/formatting work.",
+          "Introducing new product behavior or new assertions unrelated to Root-G D-PROV-1 / D-REALPLAN-1.",
+          "Weakening production validation to tolerate missing locator timebase (fixtures must be corrected, not the contract).",
+          "Retaining top-level pts_ticks as REAL exact-boundary authority for a successful path instead of moving to frame presentation evidence.",
+          "Deleting, renaming, or splitting the file.",
+          "Editing the file before separate explicit Root-G implementation authorization."
+        ]
+      },
+      {
+        "path": "tests/vip_fvs/integration/test_real_preview_cli.py",
+        "path_state_at_amendment": "EXISTING_FILE",
+        "root_g_future_allocation": "PURPOSE_LIMITED_FUTURE_FIXTURE_EDIT_EXCEPTION",
+        "contemplated_future_writer": "root-real-source-editorial-contract-closure",
+        "ownership_transfer_from_root_d": false,
+        "grants_write_authority_now": false,
+        "authorized_edit_purposes_after_separate_implementation_authorization": [
+          "Add or use locator timebase_num/timebase_den on fake semantic hits so they satisfy the actual SearchHit temporal contract (pts + timebase_num + timebase_den).",
+          "Preferably construct actual SearchHit fixture objects instead of hit-shaped SimpleNamespace stand-ins, where appropriate.",
+          "Replace successful exact-boundary dependence on an injected top-level pts_ticks probe value with explicit frame presentation evidence (frames[].best_effort_timestamp / pts / pkt_pts) where needed.",
+          "Update assertions only insofar as they verify Root-G D-PROV-1 / D-REALPLAN-1 behavior."
+        ],
+        "prohibited_edit_purposes": [
+          "Unrelated refactor of the file.",
+          "Test cleanup, reorganisation, or style/formatting work.",
+          "Introducing new product behavior or new assertions unrelated to Root-G D-PROV-1 / D-REALPLAN-1.",
+          "Weakening production validation to tolerate missing locator timebase (fixtures must be corrected, not the contract).",
+          "Retaining top-level pts_ticks as REAL exact-boundary authority for a successful path instead of moving to frame presentation evidence.",
+          "Deleting, renaming, or splitting the file.",
+          "Editing the file before separate explicit Root-G implementation authorization."
+        ]
+      }
+    ],
+    "default_rule_for_unlisted_paths": {
+      "rule": "ANY_TESTS_VIP_FVS_PATH_NOT_ENUMERATED_IN_exact_path_table_HAS_NO_ROOT_G_AUTHORITY",
+      "list_is_closed": true,
+      "evaluation": "Classify a candidate path by exact string equality against root_g_future_test_scope.exact_path_table[].path. There is no prefix, directory, or glob matching.",
+      "unmatched_result": "OUTSIDE_ROOT_G_AUTHORITY"
+    },
+    "glob_created": false,
+    "glob_widened": false,
+    "directory_allocation_created": false,
+    "prefix_allocation_created": false,
+    "extent_of_amendment": "ONLY_THESE_FIVE_EXACT_PATHS"
+  },
+  "conflict_semantics": {
+    "root_d_prior_broad_declaration": {
+      "recorded_domain_verbatim": "tests/vip_fvs/**",
+      "citation": [
+        {
+          "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json",
+          "json_pointer": "/writer_disjointness/D/6",
+          "value": "tests/vip_fvs/**",
+          "status": "HISTORICAL_PROVENANCE"
+        },
+        {
+          "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/task-packet.json",
+          "json_pointer": "/exclusive_write_paths_or_domains/6",
+          "value": "tests/vip_fvs/",
+          "status": "HISTORICAL_PROVENANCE"
+        }
+      ],
+      "remains_historical_provenance": true,
+      "revoked": false,
+      "erased": false
+    },
+    "new_higher_record_resolves_overlap_for": "THE_FIVE_EXACT_PATHS_ONLY",
+    "two_new_paths_disposition": "Root G is the contemplated future writer of both new paths, and only after separate explicit implementation authorization.",
+    "three_existing_paths_disposition": "Root G receives a purpose-limited future edit exception for the G closure only. This is not ownership transfer and not general write authority over those files.",
+    "all_other_tests_vip_fvs_paths": "REMAIN_OUTSIDE_ROOT_G_AUTHORITY",
+    "no_test_write_begins_merely_because_this_record_exists": true,
+    "root_d_existing_authorship_preserved": true,
+    "root_d_authorship_and_ownership_provenance": "PRESERVED_UNCHANGED",
+    "retroactive_transfer_of_root_d_history": false
+  },
+  "existing_fixture_purpose_limitation": {
+    "applies_to_paths": [
+      "tests/vip_fvs/integration/test_real_source_prepare.py",
+      "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+      "tests/vip_fvs/integration/test_real_preview_cli.py"
+    ],
+    "allocation_class": "PURPOSE_LIMITED_FUTURE_FIXTURE_EDIT_EXCEPTION",
+    "is_full_ownership_transfer": false,
+    "is_ownership_transfer": false,
+    "is_general_write_authority": false,
+    "requires_separate_explicit_implementation_authorization": true,
+    "authorized_edit_purposes": [
+      "Add or use locator timebase_num/timebase_den on fake semantic hits so they satisfy the actual SearchHit temporal contract (pts + timebase_num + timebase_den).",
+      "Preferably construct actual SearchHit fixture objects instead of hit-shaped SimpleNamespace stand-ins, where appropriate.",
+      "Replace successful exact-boundary dependence on an injected top-level pts_ticks probe value with explicit frame presentation evidence (frames[].best_effort_timestamp / pts / pkt_pts) where needed.",
+      "Update assertions only insofar as they verify Root-G D-PROV-1 / D-REALPLAN-1 behavior."
+    ],
+    "prohibited_edit_purposes": [
+      "Unrelated refactor of the file.",
+      "Test cleanup, reorganisation, or style/formatting work.",
+      "Introducing new product behavior or new assertions unrelated to Root-G D-PROV-1 / D-REALPLAN-1.",
+      "Retaining top-level pts_ticks as REAL exact-boundary authority for a successful path instead of moving to frame presentation evidence.",
+      "Deleting, renaming, or splitting the file.",
+      "Editing the file before separate explicit Root-G implementation authorization."
+    ],
+    "purpose_limit_enforcement": {
+      "scope_test": "An edit is permitted only if it is necessary to keep the generated/synthetic fixture aligned with the already-existing real contract affected by Root G (SearchHit locator timebase fields; frame-presentation exact endpoints).",
+      "out_of_purpose_result": "DENY",
+      "unrelated_edit_authorized": false,
+      "contract_integrity_rule": "Production fail-closed validation must not be weakened to tolerate a missing locator timebase. Where a fixture and the real contract disagree, the fixture is corrected; the contract is not relaxed.",
+      "root_g_must_record_produced_contract_delta_if_any": true
+    },
+    "observed_per_file_condition": {
+      "tests/vip_fvs/integration/test_real_source_prepare.py": "Hit lacks locator timebase; probe injects top-level pts_ticks and no frames.",
+      "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py": "Hit lacks locator timebase; probe injects top-level pts_ticks and no frames; asserts requested_pts == (40, 80), so it depends on the injected pts_ticks.",
+      "tests/vip_fvs/integration/test_real_preview_cli.py": "Hit lacks locator timebase; probe already uses explicit frames, so no pts_ticks migration is needed here."
+    }
+  },
+  "explicitly_out_of_scope_control_paths": {
+    "purpose": "Negative controls recorded so the closed five-path list cannot be misread as a broader allocation. Each entry is an explicit denial, not an allocation.",
+    "entries": [
+      {
+        "path": "tests/vip_fvs/unit/test_real_plan.py",
+        "classification": "OUTSIDE_ROOT_G_AUTHORITY",
+        "root_g_write_allocation": "NONE",
+        "grants_write_authority_now": false,
+        "ownership_transfer_from_root_d": false,
+        "observed": "Existing REAL-plan unit test outside the five-path scope; receives no Root-G allocation."
+      },
+      {
+        "path": "tests/vip_fvs/unit/test_real_source_service.py",
+        "classification": "OUTSIDE_ROOT_G_AUTHORITY",
+        "root_g_write_allocation": "NONE",
+        "grants_write_authority_now": false,
+        "ownership_transfer_from_root_d": false,
+        "observed": "Carries the existing _observed_pts diagnostic test (test_observed_pts_accepts_ffprobe_frame_and_packet_presentation_fields). The adjudication states _observed_pts may remain unchanged; this file receives no Root-G allocation."
+      }
+    ]
+  },
+  "current_implementation_write_authority": {
+    "rule": "CURRENT_WRITE_REQUIRES_POSITIVE_CURRENT_AUTHORIZATION_CHAIN",
+    "this_amendment_grants_current_write_authority": false,
+    "allocation_grants_write_authority": false,
+    "reservation_grants_write_authority": false,
+    "historical_presence_confers_write_authority": false,
+    "roots": [
+      {
+        "root_id": "root-real-source-editorial-contract-closure",
+        "label": "Root G — Real-Source Editorial Contract Closure",
+        "implementation_authorized": false,
+        "denial_class": "HARD_DENIAL",
+        "authority_refs": [
+          {
+            "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260925-v2.json",
+            "json_pointer": "/roots/0/implementation_authorized",
+            "value": false
+          }
+        ],
+        "product_write_authorized": false,
+        "test_write_authorized": false,
+        "all_five_allocated_paths_write_authorized_now": false,
+        "unblocking_requirement": "A separate explicit Root-G implementation authorization is required before any of the five allocated paths may be created or edited."
+      },
+      {
+        "root_id": "root-workspace-verifier-authorization",
+        "label": "Root H — Workspace Verifier Authorization",
+        "implementation_authorized": false,
+        "denial_class": "HARD_DENIAL",
+        "authority_refs": [
+          {
+            "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260925-v2.json",
+            "json_pointer": "/roots/1/implementation_authorized",
+            "value": false
+          }
+        ],
+        "product_write_authorized": false,
+        "scripts_verify_workspace_write_authorized": false
+      }
+    ],
+    "other_roots": {
+      "determination_made_by_this_amendment": "NONE",
+      "note": "This amendment neither creates, widens, nor revokes current write authority for any other root."
+    }
+  },
+  "preserved_semantics_from_amended_record": {
+    "source": {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+      "blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
+      "introduced_at_commit": "5e638ae816293a49891810af8d49246c92a95545"
+    },
+    "rule": "All rules of the amended v1 record remain in force unchanged. They are referenced here rather than duplicated. Only the Root-G future test-path scope is extended, and only by the five exact paths in this amendment.",
+    "unchanged_rules_referenced": [
+      "HISTORICAL_SOURCE_PRESENCE_AUTHORIZED vs CURRENT_IMPLEMENTATION_WRITE_AUTHORIZED distinction",
+      "exact frozen historical source baseline (src subtree at d3b477db97541d7cd2775e7c42381eb4875de519) and its exact-membership semantics",
+      "positive old-schema authority handling (schema evolution is not retroactive revocation)",
+      "explicit implementation_authorized=false is a hard denial of current writes",
+      "a reservation is not current write authority",
+      "Root-H consumption anchor role and its fail-closed conditions",
+      "offline/local admin-ref freshness limitation (remote freshness is NOT_OBSERVED without separate fetch/sync evidence)"
+    ],
+    "v1_root_g_test_ownership_normalization_status": "PRESERVED_UNCHANGED; this amendment extends its exact-path scope additively and does not modify its text, its two-path allocation, or its blocking rule that implementation remains unauthorized."
+  },
+  "h_consumption_semantics": {
+    "role_of_this_amendment_for_root_h": "INFORMATIONAL_NOT_REQUIRED",
+    "root_h_historical_source_presence_normalization_already_durable_at": "5e638ae816293a49891810af8d49246c92a95545",
+    "root_h_must_wait_for_this_amendment": false,
+    "consumption_of_this_amendment_authorizes_implementation": false,
+    "second_product_side_governance_manifest_created": false,
+    "note": "This amendment is Root-G test-scope specific. Root H's required historical source-presence/current-write normalization is the v1 record, already durable. Root H must not treat this amendment as a write grant."
+  },
+  "freshness_semantics": {
+    "offline_attestation_scope": "An offline verifier can attest to the exact locally resolved admin commit and to the digests of the authority artifacts it actually consumed.",
+    "local_named_ref_proves_remote_equality": false,
+    "remote_freshness_requires_separate_observation": true,
+    "without_remote_observation_remote_freshness": "NOT_OBSERVED",
+    "silent_assumption_of_freshness_prohibited": true,
+    "recommended_remote_observation": "git ls-remote --heads origin execution/execution-portfolio-20260924-v1/bootstrap compared against the locally resolved admin commit."
+  },
+  "reconnaissance": {
+    "observed_remote_state": {
+      "method": "git fetch --prune origin; git ls-remote --heads origin",
+      "observed_on": "2026-09-25",
+      "observed_at_utc": "2026-09-25T00:31:00Z",
+      "admin_branch_head": "5e638ae816293a49891810af8d49246c92a95545",
+      "canonical_main": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "root_G_real_source_editorial_contract_closure": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "root_D_editorial_pipeline": "332bce40bae94a636d32e02f82b8467d8ae41645",
+      "root_H_workspace_verifier_authorization": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "handoff_chatgpt_continuation_v2": "dda9f9bb7b9473cf440775a9171ccd3e9af1395e"
+    },
+    "v1_durability_confirmed": {
+      "expected": "5e638ae816293a49891810af8d49246c92a95545",
+      "observed": "5e638ae816293a49891810af8d49246c92a95545",
+      "match": true,
+      "independent_coordinator_confirmation": {
+        "path": "docs/handoffs/2026-09-25-chatgpt-continuation-v2/root-g-h/phase-2/ROOT_G_ADMIN_POST_REVIEW_UPDATE.md",
+        "blob_sha": "345c4eaadc86013cb98978ff17e6dc0d0f7a7600",
+        "role": "COORDINATOR_VERIFIED_ADMIN_V1_REMOTE_DURABLE"
+      }
+    },
+    "target_blobs_unchanged": {
+      "root_G_head_equals_canonical_main": true,
+      "root_D_head": "332bce40bae94a636d32e02f82b8467d8ae41645",
+      "root_h_head_equals_canonical_main": true
+    },
+    "authorization_schema_expressiveness_check": {
+      "question": "Can the current authority schema express an exact-path purpose-limited future test-edit exception?",
+      "result": "YES",
+      "basis": "The v1 record and the portfolio manifest already carry exact-path allocations, per-path allocation classes, and additive top-level keys; the manifest accepted additive keys without a schema change at 5e638ae816293a49891810af8d49246c92a95545.",
+      "blocked_status_not_required": true
+    }
+  },
+  "falsification_cases": [
+    {
+      "case": 1,
+      "predicate": "One of the five exact paths.",
+      "required_behavior": "Normalization classifies it correctly.",
+      "represented_by": "root_g_future_test_scope.exact_path_table (exact string equality); new paths -> NEW_TEST_FILE_OWNERSHIP, existing paths -> PURPOSE_LIMITED_FUTURE_FIXTURE_EDIT_EXCEPTION",
+      "ambiguous": false
+    },
+    {
+      "case": 2,
+      "predicate": "Another existing tests/vip_fvs/** path, e.g. tests/vip_fvs/unit/test_real_plan.py.",
+      "required_behavior": "No Root-G write allocation.",
+      "represented_by": "default_rule_for_unlisted_paths -> OUTSIDE_ROOT_G_AUTHORITY; also recorded as an explicit negative control",
+      "ambiguous": false
+    },
+    {
+      "case": 3,
+      "predicate": "tests/vip_fvs/unit/test_real_source_service.py.",
+      "required_behavior": "Remains outside Root-G write scope.",
+      "represented_by": "default_rule_for_unlisted_paths -> OUTSIDE_ROOT_G_AUTHORITY; also recorded as an explicit negative control, with the _observed_pts diagnostic noted as unchanged",
+      "ambiguous": false
+    },
+    {
+      "case": 4,
+      "predicate": "The three existing exception files.",
+      "required_behavior": "Purpose-limited, not full ownership transfer.",
+      "represented_by": "existing_fixture_purpose_limitation: allocation_class=PURPOSE_LIMITED_FUTURE_FIXTURE_EDIT_EXCEPTION, is_full_ownership_transfer=false, is_ownership_transfer=false, enumerated authorized and prohibited purposes, out_of_purpose_result=DENY",
+      "ambiguous": false
+    },
+    {
+      "case": 5,
+      "predicate": "Root-G implementation flag.",
+      "required_behavior": "Still false.",
+      "represented_by": "current_implementation_write_authority.roots[0].implementation_authorized=false",
+      "ambiguous": false
+    },
+    {
+      "case": 6,
+      "predicate": "Root-H implementation flag.",
+      "required_behavior": "Still false.",
+      "represented_by": "current_implementation_write_authority.roots[1].implementation_authorized=false",
+      "ambiguous": false
+    },
+    {
+      "case": 7,
+      "predicate": "main and product branches.",
+      "required_behavior": "Unchanged.",
+      "represented_by": "non_effects + preserved_prohibitions (verified out-of-band, not merely asserted)",
+      "ambiguous": false
+    }
+  ],
+  "preserved_prohibitions": [
+    "no product code",
+    "no tests written by this admin task",
+    "no scripts/verify-workspace.sh edit",
+    "no Root-G source edit",
+    "no Root-H implementation",
+    "no Root-G or Root-H spec",
+    "no implementation plan",
+    "no change to root-expansion-authorization-20260924-v1.json",
+    "no change to root-expansion-authorization-20260925-v2.json",
+    "no change to the v1 normalization record",
+    "no canonical-main mutation or merge",
+    "no sibling product branch mutation",
+    "no Gate promotion",
+    "no provider/cloud/model activity",
+    "no model/checkpoint download",
+    "no protected/archive media",
+    "no production render/export",
+    "no destructive Git",
+    "no force push",
+    "no hard reset",
+    "no git clean",
+    "no branch/worktree deletion",
+    "no history rewriting",
+    "no broadening to tests/vip_fvs/**"
+  ],
+  "non_effects": {
+    "gate_promotion": "NONE",
+    "product_implementation_authorized_by_this_amendment": false,
+    "test_writes_made_by_this_amendment": false,
+    "product_paths_mutated_by_this_amendment": false,
+    "scripts_verify_workspace_sh_edited_by_this_amendment": false,
+    "root_g_source_edited_by_this_amendment": false,
+    "canonical_main_mutated_by_this_amendment": false,
+    "sibling_product_branches_mutated_by_this_amendment": false,
+    "v1_normalization_record_modified_by_this_amendment": false,
+    "root_expansion_authority_records_modified_by_this_amendment": false,
+    "spec_or_implementation_plan_created_by_this_amendment": false,
+    "scientific_evidence_or_gate_maturity_changed_by_this_amendment": false,
+    "glob_created_or_widened_by_this_amendment": false,
+    "ownership_transferred_by_this_amendment": false,
+    "history_rewritten_by_this_amendment": false
+  }
+}

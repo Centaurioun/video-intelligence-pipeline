@@ -4056,5 +4056,92 @@
       "second_governance_manifest_created": false,
       "fail_closed_required_on_missing_or_malformed_record": true
     }
-  }
+  },
+  "owner_authorization_ref_normalization_amendments_20260925": [".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g-test-path-scope-amendment-20260925-v1.json"],
+  "authority_normalization_amendments_20260925": [
+    {
+      "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g-test-path-scope-amendment-20260925-v1.json",
+      "record_blob_sha": "6e214c304d68eb1a6ce22a0907a3bfa62efbaee3",
+      "record_schema_version": "portfolio-authority-normalization-amendment.v1",
+      "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+      "record_id": "root-g-test-path-scope-amendment-20260925-v1",
+      "status": "OWNER_AUTHORIZED",
+      "applied_on": "2026-09-25",
+      "amendment_ordinal": 1,
+      "relationship": "ADDITIVE_EXACT_PATH_SCOPE_EXTENSION",
+      "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+      "amends_record_blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
+      "amended_record_rewritten": false,
+      "amended_record_deleted": false,
+      "amended_record_preserved": true,
+      "supersedes_amended_record": false,
+      "history_rewritten": false,
+      "authorization_source": "Explicit owner-supplied revised common admin authority normalization prompt (post-Root-G review) delivered to the existing portfolio/bootstrap-admin authority-normalization session, 2026-09-25; supersedes only the Root-G test-path normalization scope.",
+      "trigger_findings": [
+        "G-R2-1",
+        "G-R2-2"
+      ],
+      "root_g_test_scope": {
+        "total_contemplated_root_g_test_paths": 5,
+        "extent": "ONLY_THESE_FIVE_EXACT_PATHS",
+        "new_test_paths": [
+          "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+          "tests/vip_fvs/unit/test_real_plan_revision_binding.py"
+        ],
+        "existing_fixture_exception_paths": [
+          "tests/vip_fvs/integration/test_real_source_prepare.py",
+          "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+          "tests/vip_fvs/integration/test_real_preview_cli.py"
+        ],
+        "new_paths_allocation_class": "NEW_TEST_FILE_OWNERSHIP",
+        "existing_paths_allocation_class": "PURPOSE_LIMITED_FUTURE_FIXTURE_EDIT_EXCEPTION",
+        "existing_paths_are_full_ownership_transfer": false,
+        "existing_paths_edit_purposes": [
+          "add/use locator timebase_num/timebase_den consistent with the actual SearchHit contract",
+          "preferably use actual SearchHit fixture objects where appropriate",
+          "replace successful exact-boundary dependence on injected top-level pts_ticks with explicit frame presentation evidence where needed",
+          "update assertions only insofar as they verify Root-G D-PROV/D-REALPLAN behavior"
+        ],
+        "existing_paths_prohibited": [
+          "unrelated refactor",
+          "test cleanup",
+          "style work",
+          "new behavior in those files"
+        ],
+        "glob_created": false,
+        "glob_widened": false,
+        "directory_allocation_created": false,
+        "list_is_closed": true,
+        "unlisted_path_result": "OUTSIDE_ROOT_G_AUTHORITY",
+        "other_tests_vip_fvs_paths_authorized": false,
+        "root_d_historical_provenance_preserved": true,
+        "root_d_history_retroactively_transferred": false
+      },
+      "unblocking_requirement": "A separate explicit Root-G implementation authorization is required before any of the five allocated paths may be created or edited.",
+      "preserves": {
+        "root_G_implementation_authorized": false,
+        "root_H_implementation_authorized": false,
+        "root_G_current_phase": "DESIGN_REQUIRED",
+        "root_H_current_phase": "DESIGN_REQUIRED",
+        "root_G_launch_state": "READY_FOR_DESIGN",
+        "root_H_launch_state": "READY_FOR_DESIGN",
+        "v1_normalization_record_rewritten": false
+      },
+      "does_not": [
+        "authorize product code",
+        "authorize test writes",
+        "authorize a Root-G or Root-H spec",
+        "authorize an implementation plan",
+        "approve any Root-G or Root-H design",
+        "mark Root G or Root H READY_FOR_IMPLEMENTATION",
+        "promote any Gate",
+        "mutate canonical main",
+        "mutate a sibling product branch",
+        "edit scripts/verify-workspace.sh",
+        "edit Root-G source",
+        "broaden to tests/vip_fvs/**",
+        "rewrite history"
+      ]
+    }
+  ]
 }
