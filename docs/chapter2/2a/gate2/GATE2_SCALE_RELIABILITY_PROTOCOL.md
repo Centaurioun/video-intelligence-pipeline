@@ -3,7 +3,7 @@
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-r` — Gate-2 Reliability / Scale Empirical Architecture  
 **Chapter:** 2A — ChatGPT-now, interface-independent protocol design  
-**Stages completed:** 01–05 — bootstrap/scope; workload tiers/resource metrics; restart/recovery/contention/idempotency; mechanism eligibility/decision rules; adversarial falsification/no-premature-infrastructure  
+**Stages completed:** 01–06 — bootstrap/scope; workload tiers/resource metrics; restart/recovery/contention/idempotency; mechanism eligibility/decision rules; adversarial falsification/no-premature-infrastructure; final reconciliation/terminal handoff  
 **Authority class:** protocol/scientific design only; no empirical execution or infrastructure adoption  
 **Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`
 
@@ -1032,4 +1032,74 @@ No real workload was measured. No real reliability/scale deficit or naturally oc
 
 Provider/model activity: `NONE`. Model download: `NONE`. Protected-media activity: `NONE`. Scored execution: `NONE`. Canonical main mutation by this stage: `NO`.
 
-Stage 06 remains separately launcher-gated. Stop here.
+At the Stage-05 freeze, Stage 06 remained separately launcher-gated. The owner has now supplied the Stage-06 launcher; Sections 65–70 record the bounded final reconciliation and terminal Root-R handoff.
+
+
+## 65. Stage 06 final-reconciliation basis
+
+Stage 06 reconciles the complete Root-R 2A protocol without executing a real workload and without modifying Root T. Its input is the Stage-05 branch head `386b5efe580463d3f460f7c910e98dfa11eb058c`, whose Stage-05 receipt is `COMPLETE`. The Stage-06 prompt blob is `d08c560e6f19ef3814b77bdc8a3fe4fe3c85f61f`.
+
+The read-only Root-T snapshot available during this reconciliation is not terminal: Root T descends from the same frozen 2A anchor and currently contains Stages 01–04, while its Stage-05/06 handoff and cross-gate falsification matrix are not yet present. The common-method comparison below therefore records Root-R's current position and explicit convergence obligations; it does not claim to freeze or amend Root T.
+
+Read-only Root-T artifact blobs observed for this reconciliation:
+
+- `STATISTICAL_CONVENTIONS.md`: `11be9f1bf0b08dab2406755ee3bc648b2c1a7afe`;
+- `CROSS_GATE_PREREGISTRATION_AND_EVIDENCE_CONTRACT.md`: `6b39f86fb5b2c18024295e8c2b001a7b5918a594`;
+- `EXPERIMENT_ID_AND_LINEAGE_CONTRACT.json`: `c84e13b4338a0c20e695fa8a893941bacf15cff6`.
+
+Convergence must compare Root R against the later terminal Root-T blobs rather than treating this Stage-04 snapshot as final common authority.
+
+## 66. Explicit common-method conflict register for 2A convergence
+
+The following items are deliberately surfaced for convergence. No sibling/T file is edited here.
+
+| Conflict ID | Root-R state entering Stage 06 | Current Root-T/common state observed read-only | Root-R reconciliation / required convergence action | Decision state |
+| --- | --- | --- | --- | --- |
+| `R06-CM-01_GATE2_THRESHOLD_REPEAT_OWNERSHIP` | Stage 05 grouped exact materiality thresholds, repeat counts, censoring/uncertainty estimators, multiplicity, and common treatment under a broad Root-T/common-convergence residual. | Root T explicitly leaves Gate-specific estimands, practical decision thresholds, denominator consequences, and scientifically necessary Gate rules with P/Q/R/S; T supplies common governance/defaults. | **Superseding Root-R interpretation:** Gate-2 materiality thresholds and Gate-2 repeat/confirmation rules are owned by Root R/Gate 2 and remain `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE`; they must be prospectively frozen before scored execution. Root T does not own those Gate-2 choices. T/convergence owns the common statistical governance/default surface. | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` |
+| `R06-CM-02_RUN_ATTEMPT_REPLICATE_BOUNDARY` | Root R uses repetition ordinals plus unique attempt/retry identities and previously used “repeated attempt” generically. | Current T distinguishes run from attempt: a retry after technical failure is a new attempt under the same frozen run, while an independent repeat after an eligible success is a new run by default; retries are not independent scientific replicates. | Root R adopts that distinction as its convergence position: retry/recovery attempts never become independent replicates; an independent successful repeat contributes a new run unless a prospectively justified Gate-specific rule says otherwise. Exact serialization remains `DEFERRED_INTERFACE_BINDING`. Terminal T must confirm the shared terminology. | `FROZEN_SCIENTIFIC_CORE` |
+| `R06-CM-03_DENOMINATOR_VS_LEDGER_RETENTION` | Root R requires failed/retried/metric-unavailable attempts to remain in accounting and says exclusions remain ledgered. | Current T permits a prospectively frozen `EXCLUDED` disposition to remove a unit from a particular analysis population while preserving lineage/provenance. | Clarification: “remain in the ledger” does **not** mean every excluded unit is numerically counted in every Gate-2 estimand denominator. Gate-2 analysis denominators follow the prospectively frozen estimand/exclusion rule; all planned/attempt/exclusion lineage remains auditable. | `FROZEN_SCIENTIFIC_CORE` |
+| `R06-CM-04_MISSINGNESS_DISPOSITION_CROSSWALK` | Root R uses outcome/validity states such as `INVALID_PROTOCOL`, `INSUFFICIENT_EVIDENCE`, explicit metric unavailability, and the project availability marker `NOT_OBSERVED`. | Current T defines common disposition categories including `NO_RESULT`, `RUNTIME_FAILURE`, `INVALID_PROTOCOL`, `UNAVAILABLE_ARM`, `NOT_ASSESSED`, and `EXCLUDED`. | Root R does not silently substitute `NOT_OBSERVED` for T's disposition taxonomy. `NOT_OBSERVED` remains an availability/state marker; convergence must freeze the crosswalk from Gate-2 attempt/metric states to the terminal common disposition contract without changing Gate-2 scientific meaning. | `FROZEN_SCIENTIFIC_CORE` |
+| `R06-CM-05_UNCERTAINTY_MULTIPLICITY_DEFAULTS` | Root R requires uncertainty and multiplicity handling but intentionally did not invent numeric common defaults. | Current T defaults to a two-sided 95% interval unless prospectively justified otherwise, dependence-aware analysis/resampling, retries not treated as independent replicates, and strong familywise control for multiple independently decision-enabling claims with Holm as the default adjusted-p method absent a better preregistered method. | Root R is compatible with these defaults and does not override them in 2A. Convergence must bind the terminal T version; any Gate-2-specific departure must be prospective, justified, versioned, and recorded through the common override/conflict process. | `FROZEN_SCIENTIFIC_CORE` |
+| `R06-CM-06_CENSORING_AND_VERSIONING_OWNERSHIP` | Stage 05 routed “exact censoring estimators” broadly to Root T and allows workload-matrix versioning after a new prospective question. | Current T imposes no universal censoring/imputation rule and requires a new protocol/analysis version for material changes to estimand, denominator, exclusions, or decision rules. | Gate-2 owns any censoring rule that changes its Gate-2 estimand/denominator and must freeze it prospectively; T supplies common governance, not a universal censoring algorithm. A matrix-only version is sufficient only for workload-profile changes that preserve the frozen scientific protocol; material scientific changes require the common protocol/analysis version transition. | `FROZEN_SCIENTIFIC_CORE` |
+
+Until terminal Root T is available and 2A convergence resolves these rows, the conflict register is an explicit handoff surface, not permission for scored execution.
+
+## 67. Final Root-R internal consistency ruling
+
+The Root-R workload tiers, measurement boundaries, scenario taxonomy, recovery/idempotency rules, failure accounting, and mechanism-eligibility rules remain internally compatible after the Stage-06 ownership correction:
+
+- workload profiles remain prospectively versioned vectors, with representative values conditional on authorized prior-gate/population evidence;
+- wall-clock, latency, throughput, RAM, disk, I/O, artifact-growth, failure, recovery, and integrity measurements retain declared boundaries and missingness handling;
+- cold, warm, restart, constructed-interruption, recovery, contention, and idempotency conditions remain distinct scientific scenarios rather than infrastructure prescriptions;
+- every eligible launch/retry/recovery stays attributable in lineage, while an analysis-specific exclusion may affect the numerical estimand only under a frozen exclusion rule and never erases provenance;
+- recovery success still requires applicable completeness/integrity validation, not process exit or eventual output alone;
+- contention still requires realized-overlap evidence rather than intended concurrency alone;
+- a valid no-deficit result remains a legitimate Gate-2 outcome and does not trigger workload escalation merely to manufacture a deficit; and
+- mechanism-class eligibility remains separate from mechanism comparison, product/implementation selection, adoption authority, and Gate promotion.
+
+## 68. Effective ownership after Stage 06
+
+Stage-05 residual language is historical and remains visible in Git. For the living Root-R terminal handoff, the effective ownership is:
+
+- **Gate-2 materiality threshold/invariant:** Root R/Gate 2; `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE`; freeze prospectively.
+- **Gate-2 repeat/confirmation rule and independent-run design:** Root R/Gate 2; `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` where exact counts/design depend on evidence; retries are never silently promoted to replicates.
+- **Gate-2 censoring/missingness treatment that changes a Gate-2 estimand or denominator:** Root R/Gate 2, under common Root-T governance; freeze prospectively.
+- **Common uncertainty level/default, dependence rules, paired/independent governance, and multiplicity default:** Root T/common convergence, subject to a prospectively justified Gate-specific override.
+- **Exact runtime fields, APIs, commands, paths, reservation/collector/validator/reducer wiring:** Chapter 2B/R2; `DEFERRED_INTERFACE_BINDING`.
+- **Representative workload/profile values, optional scenario activation, evidence-backed stress envelope:** `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE`.
+
+No current Chapter-1 symbol, API, CLI, schema field, path, product, provider, or infrastructure choice is part of this frozen scientific ownership split.
+
+## 69. Final no-real-workload / no-adoption statement
+
+Stage 06 performed reconciliation only.
+
+No real or archive-scale workload was executed or measured. No naturally occurring failure incidence was observed. No real reliability/scale deficit was established. No mechanism class was empirically shown superior. No mechanism, queue, scheduler, database, vector service, persistence layer, cache, provider, model, or other infrastructure was selected, recommended as a winner, adopted, deployed, or authorized for adoption.
+
+Provider/model activity: `NONE`. Model download: `NONE`. Protected/archive-media activity: `NONE`. Scored execution: `NONE`. Production render/export: `NONE`. Gate promotion: `NONE`.
+
+## 70. Root-R terminal disposition
+
+Root R 2A is terminal after this Stage-06 reconciliation. Its frozen scientific core is ready to be **reviewed by the owner/coordinator and later consumed by 2A convergence**, subject to the explicit common-method conflict register, terminal Root-T comparison, prior-gate-evidence conditions, and Chapter-2B interface bindings above.
+
+This Stage does not run convergence, does not merge or mutate canonical `main`, and does not authorize any later stage.
