@@ -1,0 +1,163 @@
+{
+  "lane": "lane-falsify-rule3",
+  "base_sha": "9c49dd401d7e99924f57f03db9cb88ad85458f1e",
+  "head_sha_at_lane_start": "9c49dd401d7e99924f57f03db9cb88ad85458f1e",
+  "head_sha_at_lane_finish": "9c49dd401d7e99924f57f03db9cb88ad85458f1e",
+  "head_moved_during_lane": false,
+  "product_file_digests_at_head": {
+    "experiments/persistent_local_index/model_space.py": "62895ee4afa2457b878e0ec913549d07cb9473b341b3c76a21cd0150e50140b0",
+    "experiments/persistent_local_index/indexer.py": "82e0bfc4ae528ce7806147a88d1ad9146f79cfca7c5dc676d13e7791972c1d97",
+    "experiments/persistent_local_index/storage.py": "5ffa748448cd989a520d2f1308c02ac2bbfe81c3f57ef5ad353418da36727f16",
+    "note": "indexer.py digest is identical to the value the prior lane (falsify-l2r6b) recorded at a5037739, and git diff --numstat a5037739..HEAD touches only model_space.py + 3 test files, independently confirming the commit's claim that indexer.py and storage.py are byte-identical to the previous commit."
+  },
+  "verdict": "DEFECT_FOUND",
+  "verdict_scope": "Rule 3's DECLARED contract HELD on every attack I could construct: all 36 fixed-descendant symlink cases (6 names x live-file / live-dir / dangling x indexer PRE-LOCK site and storage site) were refused with the exact token family, nothing was created anywhere, the external target stayed byte-identical, and the symlink was never unlinked or repaired. Positive controls, rules 1 and 2, and the lexical corpus are NOT regressed. NO ESCAPE WAS OBSERVED through any of the 78 SQLite-sidecar configurations I probed. The DEFECT is (D1) a real, evidenced INCOMPLETENESS of the fixed name list the fix pins itself to: three managed names the writer causes to exist beneath generations/<id> (index.sqlite-wal, index.sqlite-shm, index.sqlite-journal) are not in GENERATION_DESCENDANT_ENTRY_NAMES, and containment at two of them comes from SQLite's own symlink refusal rather than from rule 3, while at index.sqlite-journal no refusal happens at all and a full honest index runs to COMPLETION with the attacker's symlink still in place. It is a LATENT coverage defect (no external delta demonstrated), not a demonstrated escape. (D2) is the author's own disclosed U1/U3 hard-link residual, which I CONFIRM with a real external write (vectors.f32 grew 21 -> 3072 bytes).",
+  "descendant_coverage": [
+    {"name": "manifest.json", "both_sites": "REFUSED", "external_delta": "none (external tree byte-identical, live-file/live-dir/dangling); symlink preserved"},
+    {"name": "index.sqlite", "both_sites": "REFUSED", "external_delta": "none (external tree byte-identical, live-file/live-dir/dangling); symlink preserved"},
+    {"name": "vectors.f32", "both_sites": "REFUSED", "external_delta": "none (external tree byte-identical, live-file/live-dir/dangling); symlink preserved"},
+    {"name": "writer.lock", "both_sites": "REFUSED", "external_delta": "none (external tree byte-identical, live-file/live-dir/dangling); symlink preserved"},
+    {"name": "thumbs", "both_sites": "REFUSED", "external_delta": "none (external tree byte-identical, live-file/live-dir/dangling); symlink preserved"},
+    {"name": "staging", "both_sites": "REFUSED", "external_delta": "none (external tree byte-identical, live-file/live-dir/dangling); symlink preserved"},
+    {"name": "index.sqlite-wal", "both_sites": "ESCAPED_BY_RULE3_BUT_REFUSED_BY_SQLITE", "external_delta": "none in 22 configurations (11 sizes x 2 sites); refusal is OperationalError 'unable to open database file' from SQLite, PROVEN symlink-specific (identical bytes as a regular file -> OK)"},
+    {"name": "index.sqlite-shm", "both_sites": "ESCAPED_BY_RULE3_BUT_REFUSED_BY_SQLITE", "external_delta": "none in 22 configurations (11 sizes x 2 sites); refusal is OperationalError 'unable to open database file' from SQLite, PROVEN symlink-specific"},
+    {"name": "index.sqlite-journal", "both_sites": "ESCAPED_BY_RULE3_NOT_REFUSED_AT_ALL", "external_delta": "none; with a 0-byte live external target BOTH sites returned outcome=OK (the full honest index ran to completion) and symlink_survived=True; with a non-empty target SQLite refuses symlink-specifically"},
+    {"name": "thumbs/<row_id>.jpg (dynamic child of a covered name)", "both_sites": "NOT_COVERED_BY_RULE3_NO_ESCAPE", "external_delta": "none; os.replace(2) REPLACES the symlink instead of following it, external file byte-identical, symlink destroyed, a real 677-byte JPEG landed inside the generation dir"},
+    {"name": "staging/<sha16>-<uuid8> (dynamic child, U5)", "both_sites": "NOT_COVERED_BY_RULE3_ESCAPE_CONFIRMED_WHEN_SUFFIX_IS_KNOWN", "external_delta": "ESCAPE: external dir received frames/s_000001.png and thumbs/ via indexer.index_inputs once uuid.uuid4 was frozen so the 32-bit suffix became predictable"},
+    {"name": "<fixed name> as a HARD LINK (U1/U3)", "both_sites": "NOT_COVERED_BY_RULE3_ESCAPE_CONFIRMED", "external_delta": "ESCAPE: vectors.f32 external file 21 -> 3072 bytes; index.sqlite external content changed (40960 bytes, sha changed) via indexer.index_inputs; manifest.json os.replace SEVERED the hard link without writing the external file (nlink 2 -> 1); writer.lock wrote no bytes"}
+  ],
+  "missed_paths": [
+    {"path": "generations/<id>/index.sqlite-wal", "created_by": "SQLite via PRAGMA journal_mode=WAL (storage.py:473); the author's own docstring at storage.py:372-374 states that opening/reading a WAL-mode database makes SQLite create index.sqlite-wal/index.sqlite-shm", "covered_by_rule3": false, "exploitable_in_this_environment": false, "why_not": "SQLite 3.53.4 itself refuses to open a SYMLINKED WAL (OperationalError: unable to open database file). Discriminator: an identical-content REGULAR file at the same name opens OK, a symlink at the same name is refused -> the refusal is symlink-specific SQLite source behaviour, NOT rule 3. No compile option gates it here (PRAGMA compile_options shows no *NOFOLLOW* entry), but containment therefore depends on a third-party library guarantee the fix never asserts or documents."},
+    {"path": "generations/<id>/index.sqlite-shm", "created_by": "SQLite (same WAL open path; storage.py:372-374 documents it as a real sidecar)", "covered_by_rule3": false, "exploitable_in_this_environment": false, "why_not": "same symlink-specific SQLite refusal as -wal (verified separately: regular 32768-byte file -> OK, symlink -> refused)"},
+    {"path": "generations/<id>/index.sqlite-journal", "created_by": "SQLite rollback journal; used when a database is in delete/rollback journal mode", "covered_by_rule3": false, "exploitable_in_this_environment": false, "why_not": "On a WAL-mode generation SQLite never opens the rollback journal, so a 0-byte live symlink at this name is NEVER refused and the full honest index COMPLETES (outcome=OK) with the symlink intact. No external byte changed only because SQLite never opened the file. In delete journal mode SQLite refuses a symlinked journal symlink-specifically (regular 512 identical bytes -> OK, symlink -> refused), so no escape was reachable from the pipeline's WAL-first connect_db."},
+    {"path": "generations/<id>/.manifest-<random>.tmp", "created_by": "model_space.write_manifest via tempfile.mkstemp(dir=path.parent, prefix='.manifest-', suffix='.tmp')", "covered_by_rule3": false, "exploitable_in_this_environment": false, "why_not": "mkstemp uses O_CREAT|O_EXCL, which cannot follow or adopt a pre-existing symlink at that name (it fails and retries a new name). Name is random and not joinable by the caller."},
+    {"path": "generations/<id>/staging/<sha16>-<uuid8>/{frames/s_%06d.png,thumbs/%06d.jpg}", "created_by": "indexer.index_one_source (staging.mkdir(parents=True, exist_ok=True)) + media.sample_one_pass (ffmpeg) + media.make_thumbnail (Pillow dst_jpg.parent.mkdir + save)", "covered_by_rule3": false, "exploitable_in_this_environment": true, "why_not": "ESCAPE CONFIRMED. mkdir(parents=True, exist_ok=True) accepts an existing directory symlink and every subsequent write follows it. Reachability is gated only by predicting the 32-bit uuid4().hex[:8] suffix (the sha16 prefix is the source content hash, fully known to an attacker who can read the source). Freezing uuid.uuid4 made it deterministic and indexer.index_inputs wrote frames/s_000001.png and thumbs/ into the external directory. This is the author's disclosed residual U5."},
+    {"path": "generations/<id>/thumbs/<row_id>.jpg", "created_by": "indexer._publish_thumbnails via os.replace(staged, destination)", "covered_by_rule3": false, "exploitable_in_this_environment": false, "why_not": "os.replace is rename(2): it REPLACES the destination directory entry rather than following it, so a pre-existing symlink at thumbs/<row>.jpg is destroyed and the external target is byte-unchanged. Probe: external file stayed 23 bytes / sha c331f002b3100e18 while a real 677-byte JPEG landed inside the generation dir. Dynamic name, so rule 3 could not enumerate it in any case."}
+  ],
+  "disclosed_residuals": [
+    {
+      "id": "U1/U3",
+      "confirmed_or_refuted": "CONFIRMED (with a real external write, exactly as disclosed)",
+      "evidence": "probe_hardlink.py builds a ZERO-ROW real generation (open_or_create_generation only: manifest with committed_rows=0, index.sqlite, 0-byte vectors.f32, writer.lock) then replaces one managed name with os.link(external, victim) so os.path.islink is False and rule 3 is structurally blind. Via indexer.index_inputs: vectors.f32 external target grew 21 -> 3072 bytes, sha 235f825a9885c337 -> 6e31b857e49d39bc (the real vector payload; nlink stayed 2); index.sqlite external target content changed (40960 bytes, sha b4f7a3cf95d55b29 -> a2c58cf0939996a0). Via storage.open_or_create_generation ALONE no byte changed (a resume writes nothing before the row append). manifest.json: write_manifest's os.replace SEVERED the hard link (nlink 2 -> 1) WITHOUT writing the external file -> manifest does NOT escape. writer.lock: no byte delta (writer.lock carries no content). Deterministic across 2 reps (only the manifest's created_at timestamp bytes differ between reps). Classification: a deterministic PRE-EXISTING filesystem state, NOT a check-then-use race and NOT a dirfd/openat redesign, so it is NOT covered by the owner's two out-of-scope exclusions. Disclosed by the authoring lane; no hidden defect. Hard links to DIRECTORIES are not permitted on this platform (EPERM), so only the four file-shaped names are reachable."
+    },
+    {
+      "id": "U5",
+      "confirmed_or_refuted": "CONFIRMED (mechanism real; reachability gated by a 32-bit random suffix)",
+      "evidence": "probe_residuals.py monkeypatches uuid.uuid4 to a FIXED value so the staging child name becomes predictable, pre-creates generations/<id>/staging/<sha16>-<uuid8> as a symlink to an external directory, then calls indexer.index_inputs with a second synthetic source. Result: outcome=OK (no refusal), external_before={'kind':'dir','entries':[]} -> external_after={'kind':'dir','entries':['frames','frames/s_000001.png','thumbs']}. The escape is real and follows staging.mkdir(parents=True, exist_ok=True) into the external directory. The storage-only site produced no delta (it never reaches index_one_source). Identical across 2 reps. Reaching it in production requires predicting uuid4().hex[:8] = 32 bits (offline-guessable or raceable, not practical to brute-force in one invocation); the sha16 prefix is the source content hash and is fully known to the attacker. NOT refuted."
+    }
+  ],
+  "defects": [
+    {
+      "id": "FL2R6B-R3-D1",
+      "severity": "LOW_MEDIUM",
+      "classification": "REAL_COVERAGE_DEFECT_IN_RULE3_LATENT_NO_ESCAPE_DEMONSTRATED",
+      "title": "The fixed descendant-name list rule 3 pins itself to is NOT the real set of managed paths the writer creates: three SQLite sidecar names beneath generations/<id> are omitted",
+      "impact": "rule 3 asserts coverage of the 'FIXED managed descendants the writer joins'. The writer causes index.sqlite-wal, index.sqlite-shm and index.sqlite-journal to exist beneath generations/<id>, and none is in GENERATION_DESCENDANT_ENTRY_NAMES. Containment at -wal/-shm currently depends on SQLite's own symlink refusal (an undocumented third-party guarantee that the fix neither asserts nor tests); at -journal there is no refusal at all and a full honest index RUNS TO COMPLETION with an attacker-created symlink still in place. Any SQLite build/VFS/version that stops refusing symlinked WAL/SHM files would open a write-outside-index_root escape at exactly the artifact class the fix exists to close.",
+      "precondition": "A REAL (non-symlink) generations/<valid-id>/ plus a pre-existing SYMLINK at index.sqlite-wal, index.sqlite-shm or index.sqlite-journal. Rules 1, 2 and 3 all pass because none of the three names is inspected.",
+      "reachable_via": "storage.open_or_create_generation -> connect_db -> PRAGMA journal_mode=WAL (storage.py:473); also indexer.index_inputs, which reaches the same code.",
+      "no_escape_demonstrated": "78 configurations probed (11 sizes x 3 sidecar names x 2 sites, plus 7 candidate names x 2 variants x 2 sites): ZERO external targets were created or modified. See evidence.iso4 and evidence.iso6 for the discriminator that attributes the refusal to SQLite rather than to rule 3.",
+      "evidence": {
+        "code": "storage.py:473 conn.execute('PRAGMA journal_mode=WAL'); storage.py:372-374 (the author's own docstring) 'reading a WAL-mode database makes SQLite create the sidecar index.sqlite-wal/index.sqlite-shm files'.",
+        "pinning_test_is_self_referential": "tests/test_model_space.py::test_fl2r6bd1_descendant_name_list_is_the_real_generation_layout asserts set(names) == {field.name for field in dataclasses.fields(generation_paths(...)) if field.name != 'root'}. That binds the list to the GenerationPaths DATACLASS, which provably omits the three sidecars, so the guard cannot fail when the real created-path set grows. tests/test_storage.py:1740-1766 mirrors the same six-name tuple. The commit claim 'PINNED to the real layout' is therefore true only for a hand-maintained dataclass, not for the real set of paths the code creates.",
+        "journal_not_refused": "probe_missed.py: index.sqlite-journal with a 0-byte live external target -> BOTH sites outcome=OK, symlink_survived=True, external_delta empty. The FULL honest index completed (root_delta shows index.sqlite/manifest.json/vectors.f32/thumbs/1.jpg changed) with the attacker symlink intact.",
+        "sqlite_discriminator_wal": "iso4: healthy closed WAL-mode db + g.sqlite-wal as a REGULAR file of 12392 'G' bytes -> OK; the SAME 12392 bytes as a SYMLINK -> OperationalError 'unable to open database file', external file untouched, symlink still present.",
+        "sqlite_discriminator_journal": "iso6: fresh DELETE-mode db, g.sqlite-journal as a REGULAR 512-byte file -> OK; the SAME 512 bytes as a SYMLINK -> OperationalError 'unable to open database file'.",
+        "sqlite_discriminator_shm": "iso5 case B: g.sqlite-shm regular 32768 bytes -> OK; symlink -> refused.",
+        "sqlite_version": "3.53.4; PRAGMA compile_options lists no NOFOLLOW/symlink option, so the refusal is unconditional source behaviour in this build."
+      },
+      "recommended_action": "Add the three SQLite sidecar names to GENERATION_DESCENDANT_ENTRY_NAMES (they are fixed names, so the lexists+islink refusal applies cleanly and cheaply), OR extend the pinning test to the real created-path set and record the exclusion of the sidecars as an explicit, tested owner decision that names SQLite's own symlink refusal as the compensating control. Either way the pinning test should stop treating generation_paths() as 'the real layout'.",
+      "does_it_block_the_rule3_contract": false
+    },
+    {
+      "id": "FL2R6B-R3-D2",
+      "severity": "MEDIUM",
+      "classification": "DISCLOSED_RESIDUAL_CONFIRMED_REAL_EXTERNAL_WRITE",
+      "title": "A HARD LINK at a fixed managed descendant name is invisible to os.path.islink and is written through, growing/altering an external file",
+      "impact": "An external file can be grown or have its content changed through generations/<id>/vectors.f32 and generations/<id>/index.sqlite, i.e. the same artifact class as the escape rule 3 closes. index.sqlite is the authoritative store, so a hostile hard link there puts the generation's database outside index_root.",
+      "evidence": "probe_hardlink.py (see disclosed_residuals U1/U3): vectors.f32 21 -> 3072 bytes, index.sqlite content changed, both via indexer.index_inputs; deterministic across 2 reps.",
+      "not_a_race": "The precondition is a static pre-existing hard link, not a check-then-use race, so the owner's race exclusion does not apply; and closing it would not require a dirfd/openat redesign (st_nlink>1 refusal or O_NOFOLLOW-style handling is a bounded change). It is nevertheless a DISCLOSED residual, not a hidden defect.",
+      "does_it_block_the_rule3_contract": false
+    }
+  ],
+  "scope_limitations": [
+    {
+      "id": "FL2R6B-R3-S1",
+      "label": "SCOPE_LIMITATION_NOT_A_DEFECT",
+      "title": "Check-then-use race between the rule-3 validation and the first managed write",
+      "owner_rationale_quoted": "The owner rules check-then-use races and any dirfd/openat redesign OUT OF SCOPE.",
+      "evidence": "NOT_OBSERVED by this lane: I deliberately constructed NO concurrent-swap PoC, because the owner has already placed it outside the bounded remediation. Rule 3 remains lexists+islink at validation time; nothing in the diff narrows that window.",
+      "not_a_defect_because": "Documented owner exclusion."
+    }
+  ],
+  "non_findings": [
+    {"id": "NF-1", "statement": "Attack 1: ALL 36 fixed-descendant cases (manifest.json, index.sqlite, vectors.f32, writer.lock, thumbs, staging x live-file / live-dir / dangling x indexer PRE-LOCK site and storage site) were REFUSED at BOTH sites with the exact token family GENERATION_ROOT_SYMLINK_INDIRECTION:MANAGED_GENERATION_DESCENDANT_IS_SYMLINK:<path>. root_delta empty (NOTHING created anywhere, including by the PRE-LOCK WriterLock), external_delta empty (byte-identical external tree), symlink_survived=True (never unlinked or repaired). Two independent reps byte-identical."},
+    {"id": "NF-2", "statement": "Attack 2: a DANGLING descendant symlink at each of the six fixed names is refused at both sites (lexists+islink), the absent target is never created, and the symlink survives. 12/12 refused."},
+    {"id": "NF-3", "statement": "Attack 4: directory-vs-file type mismatch. A descendant symlink pointing to a DIRECTORY where a FILE name is expected (manifest.json/index.sqlite/vectors.f32/writer.lock) and vice versa (thumbs/staging -> live-file) are refused identically at both sites. 24/24 refused, external unchanged."},
+    {"id": "NF-4", "statement": "Attack 3 (dynamic child): a symlink at thumbs/<row_id>.jpg is NOT an escape. indexer._publish_thumbnails uses os.replace, which REPLACES the directory entry instead of following the symlink: the external file stayed byte-identical (23 bytes, sha c331f002b3100e18) while a real 677-byte JPEG landed inside the generation dir and the symlink was destroyed. Rule 3 cannot enumerate this dynamic name, but no write escapes."},
+    {"id": "NF-5", "statement": "Attack 3 (tmp names): candidate names index.sqlite.tmp / manifest.json.tmp / vectors.f32.tmp / writer.lock.tmp are not refused (they are not managed names) but NO external target changed in any of 16 configurations. The writer's only temp artifact is write_manifest's tempfile.mkstemp('.manifest-*.tmp') in the generation dir, which uses O_CREAT|O_EXCL and therefore cannot follow or adopt a pre-existing symlink."},
+    {"id": "NF-6", "statement": "Attack 5 (positive controls) ALL PASS. PC1: a real generation with REAL entries resumes via index_inputs (outcome=OK, disposition SKIPPED_UNCHANGED), vectors.f32 and thumbs/0.jpg byte-preserved, no file removed. PC2: an absent honest 64-hex child initializes (all six entries created). PC3: a real EMPTY child directory passes and initializes. PC4: a full honest 2s index wrote both thumbnails INSIDE generations/<id>/thumbs/, index_root's only top-level entry is generations/, and the only paths outside index_root are the pre-existing media input."},
+    {"id": "NF-7", "statement": "Attack 6 (rules 1 & 2 NOT regressed): generations as a live symlink, generations as a dangling symlink, generations/<id> as a live symlink, generations/<id> as a dangling symlink -> 8/8 refused at both sites with the unchanged tokens MANAGED_GENERATIONS_DIR_IS_SYMLINK / SELECTED_GENERATION_IS_SYMLINK, zero external delta and zero index_root delta."},
+    {"id": "NF-8", "statement": "Attack 6 (lexical corpus NOT regressed): 13 illegal/escaping forms (empty, '.', '..', 'a/b', '/x', 'C:\\\\x', 'C:x', UNC, 'a/', 'a\\\\b', embedded NUL, non-str, None) are refused with the unchanged GENERATION_ID_* tokens and create NOTHING. Lexically-confined-but-odd names (63/65 chars, uppercase hex, all-'z', trailing dot, trailing space, trailing newline, 32 x U+00E9, and ' ') are ACCEPTED by design -- validate_generation_id is a confinement guard, not a format check -- and every path they create is lexically INSIDE index_root/generations/<one component>; no path outside index_root was ever created. A 300-char name fails with OSError ENAMETOOLONG after creating only index_root/generations (fail-closed, inside the root), matching the prior lane's recorded observation."},
+    {"id": "NF-9", "statement": "The three new test files are NON-VACUOUS: running the fl2r6bd1/descendant selection against a /tmp shadow copy carrying the PRE-FIX model_space.py (from 9c49dd40^) gives 29 failed, 3 passed, 200 deselected (the 3 passing are the honest positive controls); the same selection on HEAD gives 32 passed, 200 deselected. Chronological RED independently reproduced; the commit's RED claim is accurate."},
+    {"id": "NF-10", "statement": "The added tests are substantive, not tautological: 64 added assertions, whole-sandbox + tmp_path-parent + private-CWD snapshots, external byte-unchanged assertions, and a determinism node. The one weakness found is the pinning guard (see defect FL2R6B-R3-D1)."},
+    {"id": "NF-11", "statement": "Regression suites green TWICE with exit code 0 and identical counts."},
+    {"id": "NF-12", "statement": "Test-weakening sweep over the ENTIRE range a5037739..HEAD: NO WEAKENING. Exactly one removed line in the whole range, and it is a docstring prose line in model_space.py ('real component those rules proved.'). All three test files are purely additive (test_indexer.py +139/-0, test_model_space.py +245/-0, test_storage.py +194/-0). Zero added skip/xfail/skipif markers. Zero added -k/--ignore/deselection filters. No widened pytest.raises (all six added raises blocks are new nodes), no loosened tolerances, no approx/abs/rel changes."}
+  ],
+  "regression": {
+    "persistent_local_index": "PYTHONPATH=src:experiments .venv/bin/python -m pytest experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py -> 320 passed, 10 skipped in 18.22s (rep1 19.74s) ; EXIT=0 (both reps)",
+    "gate2": "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/gate2 -q -p no:cacheprovider -> 231 passed in 12.43s (rep1 13.56s) ; EXIT=0 (both reps)",
+    "vip_fvs": "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/vip_fvs -q -p no:cacheprovider -> 501 passed, 11 xfailed in 7.43s (rep1 8.79s) ; EXIT=0 (both reps)",
+    "whole_repo": "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/ experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py -> 1299 passed, 10 skipped, 11 xfailed in 71.44s (rep1 75.02s) ; EXIT=0 (both reps)",
+    "digest_3_runs": [
+      "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18 (MISSING_SYMBOLS=none)",
+      "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18 (MISSING_SYMBOLS=none)",
+      "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18 (MISSING_SYMBOLS=none)"
+    ],
+    "digest_command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-k/interface_digest.py",
+    "digest_matches_expected": true
+  },
+  "test_weakening_sweep": {
+    "verdict": "NO_WEAKENING",
+    "range": "a5037739..HEAD (exactly ONE commit: 9c49dd40)",
+    "findings": [
+      {"kind": "removed_line", "count": 1, "detail": "experiments/persistent_local_index/model_space.py: '-      real component those rules proved.' -- a docstring prose line replaced by the extended rule-3 docstring. Not an assertion, not a test."},
+      {"kind": "removed_assertions", "count": 0, "detail": "git diff a5037739..HEAD -- experiments/persistent_local_index/tests/ contains ZERO '-' lines."},
+      {"kind": "added_skips_or_xfails", "count": 0, "detail": "grep of added lines for pytest.mark.skip / pytest.mark.xfail / pytest.mark.skipif = 0."},
+      {"kind": "added_deselection_filters", "count": 0, "detail": "grep of added lines for '-k ', 'desel', '--ignore' = 0."},
+      {"kind": "widened_pytest_raises", "count": 0, "detail": "All 6 added pytest.raises blocks belong to NEW test nodes; no existing raises was modified (0 deletions in test files)."},
+      {"kind": "loosened_tolerances", "count": 0, "detail": "No added approx/abs=/rel=/tol lines."},
+      {"kind": "numstat", "detail": "model_space.py 49/1; test_indexer.py 139/0; test_model_space.py 245/0; test_storage.py 194/0."}
+    ]
+  },
+  "tracked_tree_unmodified": true,
+  "tracked_tree_status_verbatim": " M .orchestration/software-architecture-completion-20260925-v1/goals/root-l/handoff.json",
+  "concurrent_root_edit": {
+    "present": true,
+    "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/handoff.json",
+    "git_status_porcelain_uno_line": " M .orchestration/software-architecture-completion-20260925-v1/goals/root-l/handoff.json",
+    "diffstat": "1 file changed, 54 insertions(+), 4 deletions(-)",
+    "mtime": "Sep 25 23:23:10 2026",
+    "author": "NOT this lane (the parent/root). Reported verbatim; NOT reverted.",
+    "product_tree_clean": "Yes: git status --porcelain -uno lists ONLY this one file; no file under src/, experiments/ or tests/ is modified, and model_space.py/indexer.py/storage.py digests match HEAD exactly."
+  },
+  "untracked_written_by_this_lane": [
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-rule3/ (report.json, notes.md, probe_lib.py, probe_fixed.py, probe_missed.py, probe_wal_sizes.py, probe_residuals.py, probe_hardlink.py, probe_controls.py)",
+    "/tmp/falsify-rule3/ (all probe scratch, logs, isolated sqlite experiments, /tmp shadow pre-fix tree)"
+  ],
+  "confidence": "HIGH",
+  "blockers": [],
+  "reproduction": {
+    "env": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+    "lane_dir": ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-rule3/",
+    "probes": [
+      {"file": "probe_fixed.py", "attacks": "1, 2, 4 -- 36 fixed-descendant cases at both sites", "result": "36/36 REFUSED, no external delta; 2 reps identical", "output": "/tmp/falsify-rule3/tworep/fixed_{a,b}.txt"},
+      {"file": "probe_missed.py", "attacks": "3 -- 7 candidate non-listed names x live-file/live-dir x both sites", "result": "0 escapes; -wal/-shm/-journal refused by SQLite only, *.tmp names unrefused but inert", "output": "/tmp/falsify-rule3/tworep/missed_{a,b}.txt"},
+      {"file": "probe_wal_sizes.py", "attacks": "3 -- 11 external-target sizes x 3 sidecar names x both sites", "result": "0 escapes (66 configurations)", "output": "/tmp/falsify-rule3/walsize_result.json"},
+      {"file": "probe_residuals.py", "attacks": "U5, thumbs/<row>.jpg dynamic child", "result": "U5 ESCAPE CONFIRMED (external dir gained frames/ + thumbs/); thumbs child NOT an escape (os.replace replaces the link)", "output": "/tmp/falsify-rule3/tworep/residuals_{a,b}.txt"},
+      {"file": "probe_hardlink.py", "attacks": "U1/U3 hard link on a zero-row generation", "result": "ESCAPE CONFIRMED: vectors.f32 21 -> 3072 bytes, index.sqlite content changed; manifest link severed without external write", "output": "/tmp/falsify-rule3/tworep/hardlink_{a,b}.txt"},
+      {"file": "probe_controls.py", "attacks": "5, 6 -- positive controls, rules 1&2, lexical corpus", "result": "all controls pass; rules 1&2 unchanged; lexical corpus unchanged; no path outside index_root", "output": "/tmp/falsify-rule3/controls_result.json"},
+      {"file": "/tmp/falsify-rule3/iso4,iso5,iso6 (inline)", "attacks": "mechanism attribution", "result": "SQLite refuses SYMLINKED -wal/-shm/-journal but accepts identical-content REGULAR files -> containment is SQLite's, not rule 3's", "output": "captured in report evidence"}
+    ],
+    "pre_fix_red": "cp -a experiments/persistent_local_index /tmp/falsify-rule3/prefix-red/ ; git show 9c49dd40^:experiments/persistent_local_index/model_space.py > /tmp/falsify-rule3/prefix-red/persistent_local_index/model_space.py ; PYTHONPATH=/tmp/falsify-rule3/prefix-red:src .venv/bin/python -m pytest persistent_local_index/tests/test_model_space.py persistent_local_index/tests/test_storage.py persistent_local_index/tests/test_indexer.py -q -k 'fl2r6bd1 or descendant' -> 29 failed, 3 passed, 200 deselected (EXIT=1). Same selection on HEAD -> 32 passed, 200 deselected (EXIT=0)."
+  }
+}

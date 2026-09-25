@@ -1,0 +1,49 @@
+### START 2026-09-25T19:55:25Z HEAD=670388d3cbb07ca14b0fa7caa6b6894cddfe3cd7
+=== pli_baseline :: .venv/bin/python -m pytest experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py ===
+........................................................................ [ 24%]
+.............sssssssss.....s............................................ [ 48%]
+........................................................................ [ 72%]
+........................................................................ [ 96%]
+..........                                                               [100%]
+288 passed, 10 skipped in 53.64s
+EXIT_CODE=0
+
+=== gate2 :: .venv/bin/python -m pytest tests/gate2 -q -p no:cacheprovider ===
+........................................................................ [ 31%]
+........................................................................ [ 62%]
+........................................................................ [ 93%]
+...............                                                          [100%]
+231 passed in 12.51s
+EXIT_CODE=0
+
+=== vip_fvs :: .venv/bin/python -m pytest tests/vip_fvs -q -p no:cacheprovider ===
+........................................................................ [ 56%]
+........................................................................ [ 70%]
+........................................................................ [ 84%]
+........................................................................ [ 98%]
+........                                                                 [100%]
+501 passed, 11 xfailed in 7.93s
+EXIT_CODE=0
+
+=== whole_repo :: .venv/bin/python -m pytest tests/ experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py ===
+........................................................................ [ 78%]
+...................................................................sssss [ 83%]
+ssss.....s.............................................................. [ 89%]
+........................................................................ [ 95%]
+................................................................         [100%]
+1267 passed, 10 skipped, 11 xfailed in 108.78s (0:01:48)
+EXIT_CODE=0
+
+=== digest run 1 ===
+K_PUBLIC_INTERFACE_DIGEST=ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18
+MISSING_SYMBOLS=none
+EXIT_CODE=0
+=== digest run 2 ===
+K_PUBLIC_INTERFACE_DIGEST=ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18
+MISSING_SYMBOLS=none
+EXIT_CODE=0
+=== digest run 3 ===
+K_PUBLIC_INTERFACE_DIGEST=ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18
+MISSING_SYMBOLS=none
+EXIT_CODE=0
+### END 2026-09-25T19:58:29Z

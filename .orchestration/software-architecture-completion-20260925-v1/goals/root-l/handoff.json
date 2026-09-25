@@ -1,6 +1,6 @@
 {
   "schema": "root-l.handoff.v1",
-  "STATUS": "TERMINAL_COMPLETE__BOUNDED_SUBSTRATE_REMEDIATION",
+  "STATUS": "TERMINAL_COMPLETE__SYMLINK_CONFINEMENT_REMEDIATION",
   "PROGRAM_ID": "software-architecture-completion-20260925-v1",
   "ROOT_ID": "root-l-gate2-reliability-software-completion",
   "ROOT_L_BASE_SHA": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
@@ -215,6 +215,27 @@
       "interface_digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18, deterministic over three consecutive runs, MISSING_SYMBOLS=none",
       "root_l_recursive_json_parse_audit": "42 files scanned, 0 invalid",
       "main_mutated": "NO"
+    },
+    "at_symlink_product_terminal_9c49dd40": {
+      "tests_gate2": "231 passed, 0 failed",
+      "persistent_local_index": "320 passed, 10 skipped, 0 failed (288 before rule 3, +32 new nodes)",
+      "vip_fvs": "501 passed, 11 xfailed, 0 failed",
+      "canonical_whole_repository": "1299 passed, 10 skipped, 11 xfailed, 0 FAILED",
+      "whole_repository_no_unexplained_failure": "PASS",
+      "interface_digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18, identical over three consecutive runs, MISSING_SYMBOLS=none",
+      "root_l_recursive_json_parse_audit": "0 invalid",
+      "scope_audit": "ROOT_L_SCOPE_AUDIT=PASS",
+      "main_mutated": "NO"
+    },
+    "at_final_product_terminal_a04daad5": {
+      "tests_gate2": "231 passed, 0 failed",
+      "persistent_local_index": "329 passed, 10 skipped, 0 failed (320 before the sidecar repair, +9)",
+      "vip_fvs": "501 passed, 11 xfailed, 0 failed",
+      "canonical_whole_repository": "1308 passed, 10 skipped, 11 xfailed, 0 FAILED",
+      "whole_repository_no_unexplained_failure": "PASS",
+      "interface_digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18, identical over three consecutive runs, MISSING_SYMBOLS=none",
+      "scope_audit": "ROOT_L_SCOPE_AUDIT=PASS",
+      "main_mutated": "NO"
     }
   },
   "OPEN_PROBLEM_IDS": [
@@ -246,7 +267,7 @@
   "MAIN_MUTATED": "NO",
   "FORCE_PUSH_USED": "NO",
   "HANDOFF_PATH": ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/handoff.json",
-  "NEXT_SAFE_ACTION": "OWNER_COORDINATOR_REVIEW_REMEDIATED_ROOT_L; DO_NOT_MERGE_MAIN",
+  "NEXT_SAFE_ACTION": "OWNER_COORDINATOR_REVIEW_FINAL_ROOT_L; DO_NOT_MERGE_MAIN",
   "CONTINUATION": {
     "name": "ROOT_L_BOUNDED_SUBSTRATE_REMEDIATION_CONTINUATION",
     "CONTINUATION_START_SHA": "076d3ee3a3d4fb5831bb0281e7cbf7e6fb36504d",
@@ -299,6 +320,50 @@
     "RES_L2_1_sparse_same_size_append": "LOW, ROOT_N_O evidence: the achieved-size guard checks length only; a right-sized all-zero append is not reachable through product code and is outside the declared no-power-loss envelope",
     "RES_L2_2_restore_masks_exception_type": "INFO, ROOT_N_O evidence: contrived double fault only, no state consequence",
     "RES_L2_3_stale_xfail_reason_text": "LOW, ROOT_N_O evidence: test_refused_different_space_run_leaves_no_generation_directory remains a GENUINE strict XFAIL but its reason text misattributes the mechanism; not edited because that file's grant is purpose-limited to the L2-R1 conversion",
-    "RES_L2_4_uncalled_shim": "INFO, ROOT_N_O cleanup: storage._assert_confined_generation_root now has no production caller and delegates to the shared validator"
-  }
+    "RES_L2_4_uncalled_shim": "INFO, ROOT_N_O cleanup: storage._assert_confined_generation_root now has no production caller and delegates to the shared validator",
+    "U1_U3_hard_link_indirection": "MEDIUM, ROOT_N_O triage: a HARD LINK at a fixed managed descendant name is invisible to os.path.islink, so a hard link at vectors.f32 let a full honest index grow an EXTERNAL file from 21 to 3072 bytes. No read-only, target-agnostic check distinguishes it without risking false positives on legitimately multi-linked files, and the owner's task is bounded to symlink/filesystem-indirection confinement at fixed names. DISCLOSED, not closed.",
+    "U5_random_staging_child_symlink": "LOW, ROOT_N_O triage: a symlink at the writer's own RANDOM-suffixed staging/<sha16>-<uuid8> child is followed; reaching it requires predicting the suffix. Closing it would need either refusing pre-existing content under staging (a behaviour change with cleanup implications) or resolving each staging child - both outside the bounded symlink fix.",
+    "FL2R6B_S1_check_then_use_race": "SCOPE_LIMITATION_NOT_A_DEFECT, per the owner's explicit ruling: a real second OS process can replace generations/<id> with a symlink after both validations and before the first write. Deterministic two-process PoC captured. Race-free defense would require a dirfd/openat redesign, which the owner rules OUT OF SCOPE; GOAL_BLOCKED_ARCHITECTURE_DECISION was therefore correctly NOT triggered.",
+    "FL2R6B_D2_closed": "CLOSED at a04daad5a6494328d06561c8984fcb28a841d220: SQLite's // sidecars are now guarded by rule 3 with our own token, and both layout pins were converted from self-referential equality to superset coverage plus an explicit sidecar requirement."
+  },
+  "SYMLINK_CONTINUATION": {
+    "name": "ROOT_L_FINAL_SYMLINK_CONFINEMENT_REMEDIATION_CONTINUATION",
+    "SYMLINK_CONTINUATION_START_SHA": "07f0f16b4bf66c55135c21ddfbb2e2c7789d2368",
+    "prompt_blob": "e9b01996ef5e238ac27311a963a3769b3304a207",
+    "review_blob": "604ee31ace78e71a33aa0369fa327ea6ed79eea1",
+    "PRE_SYMLINK_PRODUCT_TERMINAL_SHA": "7255e14cbc31b45d1eece7081fa2329f2d0ebaa6",
+    "PRODUCT_TERMINAL_SHA": "a04daad5a6494328d06561c8984fcb28a841d220",
+    "FINAL_REMOTE_ROOT_L_SHA": "SEE_TERMINAL_RESPONSE__handoff_commit_head",
+    "K_PUBLIC_INTERFACE_DIGEST_BEFORE": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+    "K_PUBLIC_INTERFACE_DIGEST_AFTER": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+    "K_DIGEST_UNCHANGED": true,
+    "COMMITS": [
+      {
+        "sha": "670388d3cbb07ca14b0fa7caa6b6894cddfe3cd7",
+        "subject": "L2-R6b filesystem-indirection (symlink) confinement - rules 1 and 2"
+      },
+      {
+        "sha": "a50377394b79f3246e2494cf653e72bd6ecf5071",
+        "subject": "make the FL2-D1 pre-lock leak node deterministic with a private CWD"
+      },
+      {
+        "sha": "9c49dd401d7e99924f57f03db9cb88ad85458f1e",
+        "subject": "L2-R6b rule 3 - refuse symlinked managed generation descendants (FL2R6B-D1)"
+      },
+      {
+        "sha": "a04daad5a6494328d06561c8984fcb28a841d220",
+        "subject": "L2-R6b rule 3 must also guard SQLite's generation-database sidecars (FL2R6B-D2), and de-self-reference both layout pins"
+      }
+    ]
+  },
+  "GENERATION_ID_LEXICAL_CONFINEMENT": "PASS",
+  "GENERATION_FILESYSTEM_INDIRECTION_CONFINEMENT": "PASS",
+  "SYMLINK_CONFINEMENT_DETAIL": "Reproduced by the ROOT before any change: with index_root/generations/<valid-64-hex-id> as a symlink to an external directory, index_inputs was NOT refused and wrote writer.lock, manifest.json, index.sqlite, vectors.f32, thumbs/ and staging/ into the EXTERNAL target; with index_root/generations itself a symlink it wrote a whole generation tree externally. FIX: one shared primitive model_space.validate_confined_generation_root() composes the existing pure lexical validator and adds three filesystem-indirection rules - (1) the managed generations directory must not be a symlink; (2) the selected generations/<id> entry must not be a symlink, live or dangling, including an alias of a real sibling; (3) after those, if the child exists and is a REAL directory, any FIXED managed descendant that exists as a symlink (manifest.json, index.sqlite, vectors.f32, writer.lock, thumbs, staging, via lexists+islink) is refused. Refusal-only, read-only, no cleanup, no dirfd/openat. Called by both indexer.index_inputs (pre-lock, before the lock path is derived) and storage.open_or_create_generation, so the layers cannot drift. Token family GENERATION_ROOT_SYMLINK_INDIRECTION:<reason>:<path>.",
+  "PRELOCK_SYMLINK_ESCAPE": "REFUSED",
+  "DIRECT_OPEN_SYMLINK_ESCAPE": "REFUSED",
+  "GENERATIONS_DIR_SYMLINK_ESCAPE": "REFUSED",
+  "GENERATION_SIBLING_ALIAS": "REFUSED",
+  "OUT_OF_ROOT_ARTIFACTS_ON_REFUSAL": "NONE",
+  "CORRECTED_BOOKKEEPING": "The previous terminal response reported PRODUCT_TERMINAL_SHA=7255e14c763379effce65bf49019857e4c625a43, which DOES NOT EXIST. That value was a FABRICATION: the real 8-character prefix spliced with the parent commit's 32-character suffix. The correct value is 7255e14cbc31b45d1eece7081fa2329f2d0ebaa6. The fabricated value never entered any tracked file - it existed only in the chat response. Recorded in problems/integrity_corrections.json as CORR-L-1, together with CORR-L-2 (commit 670388d3's prose claimed a resolve step and a descendant check that the code did not have - the over-claim direction, caught by independent falsification as FL2R6B-D1).",
+  "FRESH_FALSIFICATION_RESULT_2": "TWO fresh non-author lanes attacked the symlink work. lane-falsify-l2r6b (base 670388d3): all NINE required attack cases HELD twice each; extra attacks also held (symlink chains, relative and dot targets, target=index_root, target=a FILE, hard links, dangling managed dir, self/mutual recursion, symlinked index_root and ancestor NOT wrongly refused, NFC/NFD, case-only, prefix-of-sibling); it independently reproduced the authoring lane's mutation result and could NOT weaken the private-CWD change; its TEST-WEAKENING SWEEP over 07f0f16b..HEAD found NO weakening. It found FL2R6B-D1 (MEDIUM, descendant symlinks), which was then fixed at 9c49dd401d7e99924f57f03db9cb88ad85458f1e. A THIRD fresh lane re-attacked the new rule 3 specifically. The third lane (lane-falsify-rule3, base 9c49dd40) confirmed rule 3's declared contract on all 36 descendant cases (6 names x live-file/live-dir/dangling x both join sites) and found a LATENT coverage gap: the fixed name list omitted SQLite's own sidecars, so an  symlink was not refused at all and  was left to SQLite; it also showed the pinning guard was SELF-REFERENTIAL. Both are fixed at a04daad5a6494328d06561c8984fcb28a841d220. That lane independently CONFIRMED residuals U1/U3 (hard link at vectors.f32 grew an external file 21 -> 3072 bytes) and U5, and reported NO TEST WEAKENING (exactly one removed line in the whole range, a docstring prose line)."
 }

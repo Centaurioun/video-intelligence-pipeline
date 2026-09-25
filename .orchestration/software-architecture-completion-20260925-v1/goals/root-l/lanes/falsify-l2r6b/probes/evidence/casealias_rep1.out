@@ -1,0 +1,2 @@
+{"dir_entries": ["ABCDir"], "manifest_generation_id": "abcdir", "outside_new_files": [], "probe": "case_alias_empty_case", "rep": "1", "result": "OK", "upper_and_lower_same_inode": true}
+{"dir_entries": ["caf\u00e9dir"], "manifest_generation_id": "cafe\u0301dir", "outside_new_files": [], "probe": "case_alias_empty_nfc_nfd", "rep": "1", "result": "OK", "upper_and_lower_same_inode": true}

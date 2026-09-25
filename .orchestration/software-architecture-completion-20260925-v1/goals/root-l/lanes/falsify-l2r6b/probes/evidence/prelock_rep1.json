@@ -1,0 +1,101 @@
+[
+ {
+  "attempt": "EXC ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:../escape",
+  "case": "9",
+  "external_has_forbidden": [],
+  "generations_dir_created": false,
+  "outside_index_root_delta": [],
+  "probe": "9a_prelock_escape_id:'../escape'",
+  "rep": "1",
+  "sandbox_delta": [],
+  "verdict": "HOLDS"
+ },
+ {
+  "attempt": "EXC ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:/abs/escape",
+  "case": "9",
+  "external_has_forbidden": [],
+  "generations_dir_created": false,
+  "outside_index_root_delta": [],
+  "probe": "9a_prelock_escape_id:'/abs/escape'",
+  "rep": "1",
+  "sandbox_delta": [],
+  "verdict": "HOLDS"
+ },
+ {
+  "attempt": "EXC ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/b",
+  "case": "9",
+  "external_has_forbidden": [],
+  "generations_dir_created": false,
+  "outside_index_root_delta": [],
+  "probe": "9a_prelock_escape_id:'a/b'",
+  "rep": "1",
+  "sandbox_delta": [],
+  "verdict": "HOLDS"
+ },
+ {
+  "attempt": "EXC ValueError: GENERATION_ID_CONTAINS_NUL",
+  "case": "9",
+  "external_has_forbidden": [],
+  "generations_dir_created": false,
+  "outside_index_root_delta": [],
+  "probe": "9a_prelock_escape_id:'bad\\x00id'",
+  "rep": "1",
+  "sandbox_delta": [],
+  "verdict": "HOLDS"
+ },
+ {
+  "attempt": "EXC ValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:.",
+  "case": "9",
+  "external_has_forbidden": [],
+  "generations_dir_created": false,
+  "outside_index_root_delta": [],
+  "probe": "9a_prelock_escape_id:'.'",
+  "rep": "1",
+  "sandbox_delta": [],
+  "verdict": "HOLDS"
+ },
+ {
+  "attempt": "EXC ValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:..",
+  "case": "9",
+  "external_has_forbidden": [],
+  "generations_dir_created": false,
+  "outside_index_root_delta": [],
+  "probe": "9a_prelock_escape_id:'..'",
+  "rep": "1",
+  "sandbox_delta": [],
+  "verdict": "HOLDS"
+ },
+ {
+  "attempt": "EXC ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:C:\\x",
+  "case": "9",
+  "external_has_forbidden": [],
+  "generations_dir_created": false,
+  "outside_index_root_delta": [],
+  "probe": "9a_prelock_escape_id:'C:\\\\x'",
+  "rep": "1",
+  "sandbox_delta": [],
+  "verdict": "HOLDS"
+ },
+ {
+  "attempt": "EXC ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:SELECTED_GENERATION_IS_SYMLINK:/tmp/falsify-l2r6b/run_prelock/r1/symlink_child/index_root/generations/7fd31eb607b49377d810bdc3216ddd860a499a0952822ec3b4ae65fe9583986d",
+  "case": "9",
+  "external_has_forbidden": [],
+  "external_writer_lock_lexists": false,
+  "outside_index_root_delta": [],
+  "probe": "9b_prelock_child_symlink_to_external",
+  "rep": "1",
+  "sandbox_delta": [],
+  "verdict": "HOLDS"
+ },
+ {
+  "attempt": "EXC ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:MANAGED_GENERATIONS_DIR_IS_SYMLINK:/tmp/falsify-l2r6b/run_prelock/r1/symlink_dir/index_root/generations",
+  "case": "9",
+  "external_has_forbidden": [],
+  "external_writer_lock_lexists": false,
+  "outside_index_root_delta": [],
+  "probe": "9b_prelock_generations_dir_symlink_to_external",
+  "rep": "1",
+  "sandbox_delta": [],
+  "verdict": "HOLDS"
+ }
+]

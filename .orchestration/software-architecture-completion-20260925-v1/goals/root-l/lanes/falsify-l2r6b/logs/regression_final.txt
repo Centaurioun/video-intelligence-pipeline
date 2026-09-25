@@ -1,0 +1,35 @@
+### FINAL STABLE MEASUREMENT 2026-09-25T20:05:50Z HEAD=a50377394b79f3246e2494cf653e72bd6ecf5071
+test_indexer blob: 92bdce0c89e4032c9011ba7c8a848141a8d6f8ff
+=== PLI run 1 ===
+..........                                                               [100%]
+288 passed, 10 skipped in 18.34s
+EXIT_CODE=0
+=== PLI run 2 ===
+..........                                                               [100%]
+288 passed, 10 skipped in 18.41s
+EXIT_CODE=0
+=== gate2 ===
+...............                                                          [100%]
+231 passed in 11.80s
+EXIT_CODE=0
+=== vip_fvs ===
+........                                                                 [100%]
+501 passed, 11 xfailed in 7.74s
+EXIT_CODE=0
+=== whole_repo ===
+................................................................         [100%]
+1267 passed, 10 skipped, 11 xfailed in 79.10s (0:01:19)
+EXIT_CODE=0
+=== digest run 1 ===
+K_PUBLIC_INTERFACE_DIGEST=ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18
+MISSING_SYMBOLS=none
+EXIT_CODE=0
+=== digest run 2 ===
+K_PUBLIC_INTERFACE_DIGEST=ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18
+MISSING_SYMBOLS=none
+EXIT_CODE=0
+=== digest run 3 ===
+K_PUBLIC_INTERFACE_DIGEST=ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18
+MISSING_SYMBOLS=none
+EXIT_CODE=0
+### END 2026-09-25T20:08:08Z HEAD=a50377394b79f3246e2494cf653e72bd6ecf5071

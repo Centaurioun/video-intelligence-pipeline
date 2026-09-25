@@ -1,0 +1,23 @@
+mutated: /tmp/falsify-l2r6b/mut/old/experiments/persistent_local_index/indexer.py
+mutated: /tmp/falsify-l2r6b/mut/new/experiments/persistent_local_index/indexer.py
+=== repository indexer.py untouched after mutation staging ===
+82e0bfc4ae528ce7806147a88d1ad9146f79cfca7c5dc676d13e7791972c1d97  /Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/indexer.py
+=== mutation x old test design ===
+FAILED ../../../../tmp/falsify-l2r6b/mut/old/experiments/persistent_local_index/tests/test_indexer.py::test_fl2d1_index_inputs_prelock_join_creates_no_artifact[unc_share]
+FAILED ../../../../tmp/falsify-l2r6b/mut/old/experiments/persistent_local_index/tests/test_indexer.py::test_fl2d1_index_inputs_prelock_join_creates_no_artifact[windows_drive_abs]
+FAILED ../../../../tmp/falsify-l2r6b/mut/old/experiments/persistent_local_index/tests/test_indexer.py::test_fl2d1_index_inputs_prelock_join_creates_no_artifact[windows_drive_relative]
+11 failed, 1 passed, 50 deselected in 19.67s
+EXIT_CODE=1
+=== mutation x new test design ===
+FAILED ../../../../tmp/falsify-l2r6b/mut/new/experiments/persistent_local_index/tests/test_indexer.py::test_fl2d1_index_inputs_prelock_join_creates_no_artifact[unc_share]
+FAILED ../../../../tmp/falsify-l2r6b/mut/new/experiments/persistent_local_index/tests/test_indexer.py::test_fl2d1_index_inputs_prelock_join_creates_no_artifact[windows_drive_abs]
+FAILED ../../../../tmp/falsify-l2r6b/mut/new/experiments/persistent_local_index/tests/test_indexer.py::test_fl2d1_index_inputs_prelock_join_creates_no_artifact[windows_drive_relative]
+11 failed, 1 passed, 50 deselected in 0.16s
+EXIT_CODE=1
+=== unmutated control x new test design (production code restored) ===
+............                                                             [100%]
+12 passed, 50 deselected in 34.27s
+EXIT_CODE=0
+............                                                             [100%]
+12 passed, 50 deselected in 0.03s
+EXIT_CODE=0

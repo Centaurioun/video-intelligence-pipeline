@@ -1,0 +1,90 @@
+{
+ "exitstatus": 0,
+ "deltas": {
+  "experiments/persistent_local_index/tests/test_indexer.py::test_fl2d1_index_inputs_prelock_join_creates_no_artifact[absolute_posix]": {
+   "before_n": 0,
+   "after_n": 0,
+   "added_paths": [],
+   "removed_paths": [],
+   "induction": null
+  },
+  "experiments/persistent_local_index/tests/test_indexer.py::test_fl2d1_index_inputs_prelock_join_creates_no_artifact[backslash_simple]": {
+   "before_n": 0,
+   "after_n": 0,
+   "added_paths": [],
+   "removed_paths": [],
+   "induction": null
+  },
+  "experiments/persistent_local_index/tests/test_indexer.py::test_fl2d1_index_inputs_prelock_join_creates_no_artifact[bare_dot]": {
+   "before_n": 0,
+   "after_n": 0,
+   "added_paths": [],
+   "removed_paths": [],
+   "induction": null
+  },
+  "experiments/persistent_local_index/tests/test_indexer.py::test_fl2d1_index_inputs_prelock_join_creates_no_artifact[empty]": {
+   "before_n": 0,
+   "after_n": 0,
+   "added_paths": [],
+   "removed_paths": [],
+   "induction": null
+  },
+  "experiments/persistent_local_index/tests/test_indexer.py::test_fl2d1_index_inputs_prelock_join_creates_no_artifact[nul]": {
+   "before_n": 0,
+   "after_n": 0,
+   "added_paths": [],
+   "removed_paths": [],
+   "induction": null
+  },
+  "experiments/persistent_local_index/tests/test_indexer.py::test_fl2d1_index_inputs_prelock_join_creates_no_artifact[only_backslash]": {
+   "before_n": 0,
+   "after_n": 0,
+   "added_paths": [],
+   "removed_paths": [],
+   "induction": null
+  },
+  "experiments/persistent_local_index/tests/test_indexer.py::test_fl2d1_index_inputs_prelock_join_creates_no_artifact[slash_simple]": {
+   "before_n": 0,
+   "after_n": 0,
+   "added_paths": [],
+   "removed_paths": [],
+   "induction": null
+  },
+  "experiments/persistent_local_index/tests/test_indexer.py::test_fl2d1_index_inputs_prelock_join_creates_no_artifact[traversal_bare_dotdot]": {
+   "before_n": 0,
+   "after_n": 0,
+   "added_paths": [],
+   "removed_paths": [],
+   "induction": null
+  },
+  "experiments/persistent_local_index/tests/test_indexer.py::test_fl2d1_index_inputs_prelock_join_creates_no_artifact[traversal_parent]": {
+   "before_n": 0,
+   "after_n": 0,
+   "added_paths": [],
+   "removed_paths": [],
+   "induction": null
+  },
+  "experiments/persistent_local_index/tests/test_indexer.py::test_fl2d1_index_inputs_prelock_join_creates_no_artifact[unc_share]": {
+   "before_n": 0,
+   "after_n": 0,
+   "added_paths": [],
+   "removed_paths": [],
+   "induction": null
+  },
+  "experiments/persistent_local_index/tests/test_indexer.py::test_fl2d1_index_inputs_prelock_join_creates_no_artifact[windows_drive_abs]": {
+   "before_n": 0,
+   "after_n": 0,
+   "added_paths": [],
+   "removed_paths": [],
+   "induction": null
+  },
+  "experiments/persistent_local_index/tests/test_indexer.py::test_fl2d1_index_inputs_prelock_join_creates_no_artifact[windows_drive_relative]": {
+   "before_n": 0,
+   "after_n": 0,
+   "added_paths": [],
+   "removed_paths": [],
+   "induction": null
+  }
+ },
+ "raw_record_count": 24
+}

@@ -1,0 +1,20 @@
+{
+ "mode": "monitor",
+ "seconds": 70.0,
+ "events": [
+  {
+   "t": 1790366651.775,
+   "added": [
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/logs/regression_third.txt"
+   ],
+   "removed": [],
+   "added_but_excluded": [
+    ".worktrees/software-architecture-completion-20260925-v1/root-m-lanes/W3-aprime-repair/tests/gate3/__pycache__/test_aprime_byte_authority_falsification.cpython-314-pytest-8.3.3.pyc",
+    ".worktrees/software-architecture-completion-20260925-v1/root-m-lanes/W3-aprime-repair/tests/gate3/__pycache__/test_aprime_composition_falsification.cpython-314-pytest-8.3.3.pyc",
+    ".worktrees/software-architecture-completion-20260925-v1/root-m-lanes/W3-aprime-repair/tests/gate3/__pycache__/test_aprime_honest_path.cpython-314-pytest-8.3.3.pyc",
+    ".worktrees/software-architecture-completion-20260925-v1/root-m-lanes/W3-aprime-repair/tests/gate3/__pycache__/test_receipt_authoritative_subject_binding.cpython-314-pytest-8.3.3.pyc"
+   ],
+   "removed_but_excluded": []
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+{"artifacts_in_target": [], "probe": "x1_generations_symlink_inside_root", "rep": "1", "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:MANAGED_GENERATIONS_DIR_IS_SYMLINK:/tmp/falsify-l2r6b/run_extra/r1/x1/index_root/generations", "verdict": "HOLDS"}
+{"probe": "x2_earliest_boundary:str:'a\\x00b'", "rep": "1", "result": "ValueError: GENERATION_ID_CONTAINS_NUL", "verdict": "HOLDS"}
+{"probe": "x2_earliest_boundary:int:7", "rep": "1", "result": "ValueError: GENERATION_ID_NOT_A_STRING:int", "verdict": "HOLDS"}
+{"probe": "x2_earliest_boundary:NoneType:None", "rep": "1", "result": "ValueError: GENERATION_ID_NOT_A_STRING:NoneType", "verdict": "HOLDS"}
+{"probe": "x2_earliest_boundary:bytes:b'abc'", "rep": "1", "result": "ValueError: GENERATION_ID_NOT_A_STRING:bytes", "verdict": "HOLDS"}
+{"index_root_children": [], "probe": "x3_storage_guard_duck:'../escape'", "rep": "1", "result": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:../escape", "verdict": "HOLDS"}
+{"index_root_children": [], "probe": "x3_storage_guard_duck:'a/b'", "rep": "1", "result": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/b", "verdict": "HOLDS"}
+{"index_root_children": [], "probe": "x3_storage_guard_duck:'C:x'", "rep": "1", "result": "ValueError: GENERATION_ID_ABSOLUTE:C:x", "verdict": "HOLDS"}
