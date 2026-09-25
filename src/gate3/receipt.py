@@ -253,6 +253,63 @@ def endpoint_membership_errors(att,*,measurement):
 # caller/run-supplied `attempt_id` verbatim, so every honest caller supplies the run manifest's
 # `attempt_id`; a producer that minted its own identity instead can no longer be presented as if
 # it verified the expected attempt.
+# M3-R1 / M-OPEN-12: the producer DECLARES the attestation's evidence identity
+# (`verify.py`: `att["evidence_digest"]=authority.evidence_digest(RECORD_KIND_ATTESTATION,att)`),
+# but the CONSUMER never recomputed it, so a missing, malformed or forged declaration -- and an
+# attestation whose evidence-bearing projection was mutated after persistence without a rehash --
+# still reached `accepted == att` and a claimable receipt.  A declared digest is a CHECK, never
+# authority: exact same rule already enforced for refinement evidence.  Each cause gets its own
+# diagnosable axis, and correctness of the declaration does NOT substitute for the named-byte
+# digest, the measured stream identity, the presentation-PTS endpoint membership, the
+# verifier-attempt binding, subject coverage or the observation self-checks.
+ATTESTATION_EVIDENCE_DIGEST_ABSENT="ATTESTATION_EVIDENCE_DIGEST_ABSENT"
+ATTESTATION_EVIDENCE_DIGEST_MALFORMED="ATTESTATION_EVIDENCE_DIGEST_MALFORMED"
+ATTESTATION_EVIDENCE_DIGEST_MISMATCH="ATTESTATION_EVIDENCE_DIGEST_MISMATCH"
+_ATTESTATION_EVIDENCE_DIGEST_HEX=set("0123456789abcdef")
+def _is_exact_lowercase_hex64(value):
+    """EXACT plain ``str`` of 64 lowercase-hex characters, or nothing.
+
+    ``type(value) is str`` mirrors the exact-type hardening already applied in this module
+    (``_exact_int``, `type(domain) is str`) and in `render_adapter.py`: a `str` SUBCLASS whose own
+    `__eq__`/`__ne__` lie must never be admitted as a declared identity, even when the characters it
+    carries are correct.  Uppercase hex is refused too -- the producer's own digest is lowercase.
+    """
+    return type(value) is str and len(value)==64 and set(value)<=_ATTESTATION_EVIDENCE_DIGEST_HEX
+def attestation_evidence_digest_errors(att):
+    """M3-R1: consume the attestation's DECLARED evidence identity as a CHECK on recomputation.
+
+    The persisted declaration must be present, an EXACT 64-character lowercase-hex string, and
+    equal the SANCTIONED primitive's recomputation of `authority.verifier_attestation_evidence_projection`
+    (`subject_assertion_refs`, `named_inputs`/`named_input_digest`, `method`, `configuration_digest`,
+    `observed_result`, `agreement`, `independent_of_producer`, `tool_and_runtime_identity` and every
+    observation over its sorted keys).  The projection and the hash are deliberately NOT
+    re-implemented here: the authoritative verdict is
+    `gate3.authority.assert_evidence_digest(authority.RECORD_KIND_ATTESTATION, att)`, imported
+    function-locally to match this module's style.
+
+    A declared digest is a CHECK, never authority -- the rule already enforced for refinement
+    evidence.  Digest correctness does NOT substitute for the named-byte/stream/PTS-endpoint/
+    attempt/subject/reference bindings, and it is NOT a signature or a tamper-proof authenticity
+    claim: the same record that carries the declaration carries the material it is computed over, so
+    a mutator that can rewrite the record can also rewrite the declaration.  The evidence property
+    is the COMPOSITION of the independent bindings, which is why every one of them still runs.
+    """
+    value=att.get("evidence_digest") if isinstance(att,dict) else None
+    if value is None:return [ATTESTATION_EVIDENCE_DIGEST_ABSENT]
+    if not _is_exact_lowercase_hex64(value):return [ATTESTATION_EVIDENCE_DIGEST_MALFORMED]
+    from gate3.authority import RECORD_KIND_ATTESTATION,assert_evidence_digest,is_refusal
+    # FM-F1 discipline (the same rule the M-R1 named-byte measurement had to obey): the frozen
+    # contract is "fails closed by APPENDING errors -- never raising".  `authority.canonical_json`
+    # refuses NaN/Infinity (`ValueError`) and `json.dumps` raises `TypeError` for values it cannot
+    # serialize (e.g. `bytes`), so a projection that is not canonicalizable has an identity that
+    # genuinely CANNOT be confirmed.  That is refused on the mismatch axis with the fault type named
+    # (a declaration whose own SHAPE is wrong is already reported as MALFORMED above).
+    try:verdict=assert_evidence_digest(RECORD_KIND_ATTESTATION,att)
+    except Exception as exc:
+        return [f"{ATTESTATION_EVIDENCE_DIGEST_MISMATCH}:UNCOMPUTABLE:{type(exc).__name__}"]
+    if is_refusal(verdict):
+        return [ATTESTATION_EVIDENCE_DIGEST_MISMATCH+(f":{verdict.detail}" if verdict.detail else "")]
+    return []
 def verify_verifier_report(report,*,subject_ref,source_content_digest,stream_index=None,expected_verifier_attempt_id=None):
     errors=[]
     if not isinstance(report,dict):return None,["VERIFIER_REPORT_NOT_OBJECT"]
@@ -287,6 +344,11 @@ def verify_verifier_report(report,*,subject_ref,source_content_digest,stream_ind
                                                    stream_index=stream_index,
                                                    measurement=named_measurement,reason=named_reason))
     errors.extend(endpoint_membership_errors(att,measurement=named_measurement))
+    # M3-R1 (M-OPEN-12): the attestation's own DECLARED evidence identity is consumed LAST and is
+    # APPENDED, so every pre-existing axis and both M-R1/M-R2 families keep co-reporting; nothing
+    # early-returns and no existing check is reordered.  The declaration is a check on the
+    # recomputation, never a substitute for the bindings above.
+    errors.extend(attestation_evidence_digest_errors(att))
     return (att if not errors else None),errors
 def suite_completeness_errors(manifest,att,passed,*,module_execution=None,expected_modules=None):
     """FR-07: suite completeness/success must be DERIVED from attributable evidence.
