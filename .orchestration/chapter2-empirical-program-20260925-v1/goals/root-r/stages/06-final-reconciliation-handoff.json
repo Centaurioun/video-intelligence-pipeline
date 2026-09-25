@@ -1,0 +1,63 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-r",
+  "stage": "06",
+  "stage_slug": "final-reconciliation-handoff",
+  "status": "COMPLETE",
+  "consumed_artifacts": [
+    "prompt_blob:d08c560e6f19ef3814b77bdc8a3fe4fe3c85f61f",
+    "frozen_2a_anchor:e292e4ea966526a2ceec974454e26c40435f6f1f",
+    "stage05_head:386b5efe580463d3f460f7c910e98dfa11eb058c",
+    "stage01_receipt_blob:2a4a9ec5e2120d9eaa7dd0511c8fce54cc73cfc5",
+    "stage02_receipt_blob:7c38ec2883f2eb113833be8deb8aedf308a61098",
+    "stage03_receipt_blob:93abfecd46d29d31b895f3368b8267d8f4e44cb9",
+    "stage04_receipt_blob:c98361eb984cba90aa347d118a333f97d8a70b99",
+    "stage05_receipt_blob:96820fd708309ec4c5f7c368faa1c1702f98f846",
+    "design_blob:bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "plan_blob:50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "prompt_decomposition_blob:5a4f6a0e664d50c7d5808c5f33654fd026f10e73",
+    "root_t_stage04_statistical_conventions_blob:11be9f1bf0b08dab2406755ee3bc648b2c1a7afe",
+    "root_t_stage04_preregistration_evidence_contract_blob:6b39f86fb5b2c18024295e8c2b001a7b5918a594",
+    "root_t_stage04_experiment_lineage_contract_blob:c84e13b4338a0c20e695fa8a893941bacf15cff6"
+  ],
+  "produced_artifacts": [
+    "docs/chapter2/2a/gate2/GATE2_SCALE_RELIABILITY_PROTOCOL.md",
+    "docs/chapter2/2a/gate2/GATE2_WORKLOAD_MATRIX.json",
+    "docs/chapter2/2a/gate2/GATE2_FALSIFICATION_MATRIX.md",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-r/handoff.json",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-r/stages/06-final-reconciliation-handoff.json"
+  ],
+  "artifact_blobs": {
+    "docs/chapter2/2a/gate2/GATE2_SCALE_RELIABILITY_PROTOCOL.md": "47c1266ee83408a3b0b427e2831cd8df5e1aefe7",
+    "docs/chapter2/2a/gate2/GATE2_WORKLOAD_MATRIX.json": "ca576a9169e4d55e8ee0ab629a06134507d21118",
+    "docs/chapter2/2a/gate2/GATE2_FALSIFICATION_MATRIX.md": "0c594b1c99a7052c84aa9494049aa6ebc60cd54e",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-r/handoff.json": "f0ed052a63d6b57b8af6ccff1342ad15a9e3d67b"
+  },
+  "common_method_conflicts": [
+    "R06-CM-01_GATE2_THRESHOLD_REPEAT_OWNERSHIP",
+    "R06-CM-02_RUN_ATTEMPT_REPLICATE_BOUNDARY",
+    "R06-CM-03_DENOMINATOR_VS_LEDGER_RETENTION",
+    "R06-CM-04_MISSINGNESS_DISPOSITION_CROSSWALK",
+    "R06-CM-05_UNCERTAINTY_MULTIPLICITY_DEFAULTS",
+    "R06-CM-06_CENSORING_AND_VERSIONING_OWNERSHIP"
+  ],
+  "open_findings": [
+    "CROSS_GATE_CONVERGENCE_REQUIRED: resolve/confirm R06-CM-01 through R06-CM-06 against terminal Root-T artifacts before Chapter-2A freeze; the Root-T snapshot observed during this stage was Stages 01-04 and was not terminal.",
+    "DEFERRED_INTERFACE_BINDING: exact attempt-ledger/launch reservation, reset/warm-up, fault-delivery, overlap-collector, validator, runner/reducer, API/CLI/schema/path, process/persistence/cache, and accepted-software bindings remain Chapter-2B/R2 work.",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE: Gate-2-specific materiality thresholds/invariants, exact repeat/confirmation design, representative workload/profile values, target-population construction, optional scenario applicability, and evidence-backed stress envelope remain prospectively unbound until authorized evidence exists."
+  ],
+  "decision_states_used": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "production_render_export": "NONE",
+  "gate_promotion": "NONE",
+  "convergence_executed": false,
+  "main_mutated": false
+}
