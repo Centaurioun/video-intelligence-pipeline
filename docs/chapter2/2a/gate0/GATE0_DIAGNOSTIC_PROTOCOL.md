@@ -3,7 +3,7 @@
 **Program:** `chapter2-empirical-program-20260925-v1`
 **Root:** P — Gate-0 Diagnostic Evaluation Architecture
 **Stage:** 01–03 — scope, population/baseline/query/label protocol, estimands, denominators, missingness, and uncertainty
-**Document status:** Stage-03 scientific estimand/denominator/missingness/uncertainty core frozen; Stage-04 preregistration serialization/decision-state freeze and later 2B interface binding remain pending; no empirical execution authority
+**Document status:** Stage-04 machine-readable preregistration contract, protocol/analysis version semantics, bootstrap seed, and diagnostic decision-state serialization frozen; Stage-05 falsification and later 2B interface binding remain pending; no empirical execution authority
 **Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`
 
 ## 1. Purpose
@@ -96,7 +96,7 @@ The protocol must preserve a result in which the estimated difference is zero, n
 
 Secondary diagnostics may later describe ranking quality, failure/coverage behavior, or operational characteristics, but they must not replace the preregistered primary estimand after outcomes become visible.
 
-**Stage-03 resolution:** the primary metric/estimand, ranking depth, fixed denominator, and secondary estimands are frozen in §§31–32. Final Gate decision thresholds and machine-readable decision serialization remain Stage-04 work.
+**Stage-03 resolution:** the primary metric/estimand, ranking depth, fixed denominator, and secondary estimands are frozen in §§31–32. **Stage-04 resolution:** the diagnostic thresholds and machine-readable decision serialization are frozen in §§42–44 and `GATE0_PREREGISTRATION_CONTRACT.json`.
 
 ## 11. Missingness and exclusions
 
@@ -136,7 +136,7 @@ The eventual Gate-0 evidence package must distinguish at least four conceptual o
 3. **valid positive diagnostic signal** — the preregistered comparison supports the later-frozen positive diagnostic rule;
 4. **valid null or negative diagnostic signal** — the run is valid but does not support the later-frozen positive diagnostic rule.
 
-Stage 03 refines these into explicit validity, sufficiency, descriptive-direction, and uncertainty semantics in §36. Stage 04 still owns machine-readable serialization and any final diagnostic decision threshold.
+Stage 03 refines these into explicit validity, sufficiency, descriptive-direction, and uncertainty semantics in §36. **Stage-04 resolution:** §43 serializes the final Root-P diagnostic thresholds/states while preserving those analytic dimensions separately.
 
 A positive Gate-0 result remains narrow: it does not prove editor time savings, production-search superiority, frame-accurate editing, provider superiority, archive-scale reliability, or Gate promotion. A null/negative result is valid evidence and must not be converted into repeated arm/metric changes until something passes.
 
@@ -848,3 +848,170 @@ Stage 03 closes the estimand/denominator/missingness/uncertainty slice. Remainin
 
 No item above authorizes Stage 04 or any later stage now.
 
+
+
+---
+
+## 40. Stage-04 resolution and scope
+
+Stage 04 converts the accumulated Gate-0 scientific protocol into a machine-readable preregistration contract without binding unstable Chapter-1 software interfaces.
+
+The authoritative machine-readable companion for this stage is:
+
+`docs/chapter2/2a/gate0/GATE0_PREREGISTRATION_CONTRACT.json`
+
+This stage freezes:
+
+- the Gate-0 scientific protocol-version identity and change semantics;
+- the primary analysis-version identity;
+- bootstrap seed `2026092504`;
+- the ordered pre-score freeze chronology;
+- the inherited provisional diagnostic thresholds from current Gate-0 authority;
+- machine-readable terminal diagnostic states and precedence;
+- explicit separation of validity, estimability, threshold attainment, descriptive direction, and uncertainty;
+- explicit `DEFERRED_INTERFACE_BINDING` and `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` fields.
+
+It does **not** instantiate a scored run, select actual source identities, execute human review, bind final Python/CLI/schema/runner names, call a provider/model, download a model/checkpoint, inspect protected media, or promote any Gate.
+
+## 41. Protocol and analysis version semantics
+
+### 41.1 Frozen scientific protocol version
+
+The Stage-04 frozen scientific protocol version is:
+
+`gate0-diagnostic-preregistration-v1.0.0`
+
+It is a protocol identity, not a claim that an execution instance already exists.
+
+A future execution instance must bind its actual authorized source identities/revisions, relation clusters, query/gold-label versions, arm configuration, frozen baseline field inventory, and other permitted run inputs before scored ranking. Those execution-instance values are not fabricated by Stage 04.
+
+A material change to the scientific population envelope, query allocation, arm scientific definition, primary estimand, denominator, missingness/exclusion rule, bootstrap method/seed, or diagnostic thresholds requires a new protocol version frozen before scored execution. An outcome-visible change cannot be relabeled as part of this preregistered version.
+
+### 41.2 Frozen primary analysis version
+
+The Stage-04 primary analysis version is:
+
+`gate0-primary-analysis-v1.0.0`
+
+The primary bootstrap seed is:
+
+`2026092504`
+
+The scientific resampling method remains the Stage-03 family-stratified paired nonparametric bootstrap over query IDs with 20,000 replicates and a 95% percentile interval.
+
+Exact RNG/library behavior, executable metric code, and repository/API bindings remain `DEFERRED_INTERFACE_BINDING` for 2B. Changing the seed or primary interval method after outcomes are visible creates a new analysis version; it is not the preregistered primary analysis.
+
+### 41.3 Required freeze order before scored ranking
+
+A future scored run must durably establish, in order:
+
+1. eligible source identities/revisions, relation clusters, and development/evaluation allocation;
+2. eligible metadata-field inventory and deterministic baseline scientific configuration;
+3. development/evaluation query banks, reserve order, wording, families, tags, and versions;
+4. semantic-arm selection/configuration using development-only evidence;
+5. evaluation gold-label version after independent review and any rule-governed reserve substitutions;
+6. final evaluation query-set version and digest;
+7. this protocol version, analysis version, bootstrap seed, and all execution-instance scientific inputs;
+8. only then, held-out scored ranking.
+
+Root T / later 2A convergence may reconcile shared identity, versioning, multiplicity, and reporting conventions only through explicit conflict handling. It may not silently alter Gate-0's primary estimand, fixed denominator, paired query dependence unit, or diagnostic thresholds.
+
+## 42. Frozen diagnostic thresholds
+
+Current Gate-0 authority already defines reversible-across-protocol-version but frozen-within-run diagnostic criteria. Stage 04 carries them forward without converting them into production targets.
+
+A valid, estimable run meets the **positive diagnostic threshold rule** only when **all** of the following hold:
+
+1. semantic-arm grade-2 Hit@10 is at least **20/24** positive queries;
+2. paired `Delta_10` is at least **+5/24** hit-count difference over the declared metadata floor (approximately +20.83 percentage points);
+3. semantic-arm grade-2 Hit@10 is at least **3/6** in **each** of the four frozen positive-query families.
+
+These thresholds are diagnostic experiment criteria only. They are not production SLAs, estimates of future population performance, editor-productivity measures, proof of superiority to a strong production search system, or Gate-promotion authority.
+
+The 3/6 family rule always uses the frozen six positive query IDs in that family. No post-score denominator renormalization is allowed.
+
+## 43. Machine-readable decision states and precedence
+
+Stage 04 does not collapse Stage-03 validity, sufficiency, descriptive direction, and uncertainty into one overloaded PASS/FAIL label. The JSON contract serializes them as separate dimensions.
+
+Terminal diagnostic-state precedence is:
+
+1. **NOT_EXECUTED** — no scored paired comparison validly began; no arm-quality inference.
+2. **INVALID_PROTOCOL** — a load-bearing protocol/identity/policy/leakage/label/split/comparability/provenance defect prevents confirmatory arm-quality inference.
+3. **INSUFFICIENT_EVIDENCE** — validity is not the blocking issue, but the paired primary estimand cannot be validly constructed.
+4. **POSITIVE_DIAGNOSTIC_EVIDENCE** — the run is valid and estimable and all three frozen diagnostic thresholds in §42 are met.
+5. **VALID_IMPROVEMENT_BELOW_DIAGNOSTIC_THRESHOLD** — the run is valid and estimable, `Delta_10 > 0`, but at least one frozen diagnostic threshold is missed.
+6. **VALID_NULL_DIAGNOSTIC_RESULT** — the run is valid and estimable and `Delta_10 = 0`.
+7. **VALID_NEGATIVE_DIAGNOSTIC_RESULT** — the run is valid and estimable and `Delta_10 < 0`.
+
+The primary 95% interval is reported as an independent uncertainty qualifier:
+
+- **DIRECTIONALLY_POSITIVE** — interval entirely above zero;
+- **UNCERTAIN_AT_95_PERCENT_INTERVAL** — interval contains zero;
+- **DIRECTIONALLY_NEGATIVE** — interval entirely below zero.
+
+Threshold attainment and uncertainty qualification are deliberately not substituted for one another. In particular, a positive point estimate or positive diagnostic-threshold state whose interval contains zero must still be described as uncertain at the preregistered 95% interval level and not as an inferentially settled win.
+
+No Stage-04 state itself authorizes Gate promotion, broader Gate-1 execution, provider/model activity, protected-media work, or production use.
+
+## 44. Markdown/JSON semantic-equivalence map
+
+The Markdown protocol and `GATE0_PREREGISTRATION_CONTRACT.json` carry the same scientific semantics:
+
+| Contract field | Markdown authority |
+| --- | --- |
+| `protocol_version`, `analysis_version`, `freeze_timing` | §§41.1–41.3 |
+| `population_definition`, `evaluation_unit` | §§20, 30, 34 |
+| `arms` | §§21–22 |
+| `primary_estimand` | §31 |
+| `secondary_estimands` | §32 |
+| `denominator_rule` | §30 |
+| `missingness_rule` | §33 |
+| `exclusion_rule` | §33 |
+| `uncertainty_rule` | §35 and §41.2 |
+| `leakage_controls` | §§23–25 |
+| `diagnostic_thresholds` | §42 |
+| `decision_states` | §§36 and 43 |
+| `final_software_bindings` | §15 |
+| `conditional_on_prior_gate_evidence` | §§16, 27, 37, 45 |
+
+Where the JSON uses `DEFERRED_INTERFACE_BINDING`, the Markdown likewise does not freeze a current Python symbol, CLI command, schema path, runner/adapter entry point, RNG library, or current I/J/K/L/M implementation detail.
+
+Where the JSON uses `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE`, it does not authorize later work; it records a dependency on future valid evidence and separate authority.
+
+## 45. Stage-04 decision-state table
+
+| Material decision | State | Stage-04 disposition |
+| --- | --- | --- |
+| Scientific protocol identity is `gate0-diagnostic-preregistration-v1.0.0` with outcome-visible changes requiring a new version | FROZEN_SCIENTIFIC_CORE | Preserves preregistration provenance without pretending a scored run is instantiated. |
+| Primary analysis identity is `gate0-primary-analysis-v1.0.0` | FROZEN_SCIENTIFIC_CORE | Any post-outcome change to the primary method creates a new analysis version. |
+| Primary bootstrap seed is `2026092504` | FROZEN_SCIENTIFIC_CORE | Fixed before scored analysis; exact RNG/library implementation remains deferred. |
+| Pre-score freeze chronology in §41.3 | FROZEN_SCIENTIFIC_CORE | Later common-method work may strengthen shared identity mechanics but may not weaken the order. |
+| Positive diagnostic criteria are semantic Hit@10 ≥20/24, paired lift ≥5/24, and semantic Hit@10 ≥3/6 in every positive family | FROZEN_SCIENTIFIC_CORE | Reversible only through a new protocol version; frozen inside a scored run. |
+| Validity, estimability, threshold attainment, descriptive direction, and uncertainty remain separately represented | FROZEN_SCIENTIFIC_CORE | Prevents an ambiguous PASS/FAIL projection from erasing scientific state. |
+| Exact Python/CLI/schema/runner/adapter/RNG-library bindings | DEFERRED_INTERFACE_BINDING | Bind in 2B against the immutable accepted Chapter-1/O candidate without changing the science. |
+| Broader model/provider/capability study, stronger comparator/fusion study, or Gate promotion | CONDITIONAL_ON_PRIOR_GATE_EVIDENCE | Requires valid prior evidence plus separate later authority; never automatic from Stage 04. |
+
+Every material decision introduced by Stage 04 is classified exactly once above.
+
+## 46. Stage-04 adversarial self-check
+
+- **Implementation leakage:** the scientific contract freezes no final Python function/class/module name, CLI command, schema path, runner/adapter entry point, or current I/J/K/L/M implementation detail.
+- **Decision-state completeness:** invalid protocol, insufficient evidence, valid positive diagnostic evidence, valid positive-but-below-threshold evidence, valid null evidence, valid negative evidence, and non-execution are all separately representable.
+- **Missingness completeness:** valid no-result, post-start arm failure, pre-start arm unavailability, U_UNJUDGEABLE, absent mandatory judgment, sparse metadata/no lexical signal, and post-freeze scientific invalidity each have explicit machine-readable treatment.
+- **Exclusion integrity:** no post-freeze denominator repair or successful-output denominator is permitted.
+- **Uncertainty integrity:** query is the primary dependence/resampling unit; the 20,000-replicate 95% paired bootstrap and seed are frozen; exact RNG/library realization is deferred rather than guessed.
+- **Threshold provenance:** the Stage-04 thresholds carry forward current Gate-0 D28/experiment-contract criteria; they are not invented from observed outcomes.
+- **Observation/activity discipline:** Stage 04 performs no real retrieval, human visual observation, provider/model activity, model download, protected-media activity, scored execution, production render/export, or Gate promotion.
+
+## 47. Open questions carried forward after Stage 04
+
+Stage 04 closes the Root-P preregistration-contract and diagnostic decision-state slice. Remaining work is deliberately bounded:
+
+- **Stage 05:** adversarial falsification and interface-independence review of the accumulated Root-P protocol and JSON contract;
+- **Stage 06:** final Root-P reconciliation and terminal handoff;
+- **Root T / 2A convergence:** explicit reconciliation of common identity, analysis-versioning, multiplicity/reporting, and shared preregistration conventions without silently overriding Gate-0's frozen primary estimand, denominator, dependence unit, or thresholds;
+- **2B:** bind the frozen scientific protocol to the immutable accepted Chapter-1/O software interfaces, exact metric/bootstrap implementation, serialization surfaces, and executable validators/harnesses;
+- **Future separately authorized execution:** actual source identities, protected-media access, human observation, model execution, and scored results remain unobserved and unauthorized by this stage.
+
+No item above authorizes Stage 05 or any later stage now.
