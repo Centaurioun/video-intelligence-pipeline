@@ -444,3 +444,188 @@ def test_fl2d2_validator_is_shared_by_both_join_sites():
 
     assert indexer.validate_joined_generation_root is validate_joined_generation_root
     assert storage.validate_joined_generation_root is validate_joined_generation_root
+
+
+# ---------------------------------------------------------------------------
+# L2-R6b: the SECOND dimension of confinement -- filesystem indirection.
+#
+# ``validate_joined_generation_root`` is deliberately filesystem-free (the node
+# above pins that).  It therefore cannot observe an already-existing symlink, so
+# the full frozen contract is:
+#
+#     SAFE_GENERATION_JOIN = LEXICAL_SINGLE_COMPONENT
+#                            AND FILESYSTEM_INDIRECTION_CONFINED
+#
+# ``validate_confined_generation_root`` is the ONE shared primitive carrying BOTH
+# dimensions: it composes the pure lexical validator and then proves the joined
+# path is the SAME real child of the RESOLVED ``generations`` directory, which is
+# what makes a child symlink -- to outside, to a sibling, or dangling -- a typed
+# refusal instead of a redirect.
+# ---------------------------------------------------------------------------
+
+
+def _l2r6b_dir_fingerprint(root: Path) -> dict[str, str]:
+    """Type-and-content fingerprint of a subtree (byte/tree equality proof)."""
+    import hashlib
+    import os
+
+    root = Path(root)
+    if not os.path.lexists(str(root)):
+        return {"<absent>": "absent"}
+    fingerprint: dict[str, str] = {}
+    if os.path.islink(str(root)):
+        fingerprint["."] = f"symlink->{os.readlink(str(root))}"
+    for directory, subdirectories, filenames in os.walk(root, followlinks=False):
+        directory_path = Path(directory)
+        subdirectories.sort()
+        for name in sorted(subdirectories):
+            child = directory_path / name
+            relative = str(child.relative_to(root))
+            fingerprint[relative] = (
+                f"symlink->{os.readlink(str(child))}"
+                if os.path.islink(str(child))
+                else "dir"
+            )
+        for name in sorted(filenames):
+            child = directory_path / name
+            relative = str(child.relative_to(root))
+            fingerprint[relative] = (
+                f"symlink->{os.readlink(str(child))}"
+                if os.path.islink(str(child))
+                else f"file:{hashlib.sha256(child.read_bytes()).hexdigest()}"
+            )
+    return fingerprint
+
+
+def test_l2r6b_validator_refuses_child_symlink_to_outside(tmp_path: Path):
+    """A valid-id child symlink to an external dir is refused, target untouched."""
+    import os
+
+    from persistent_local_index.model_space import validate_confined_generation_root
+
+    generations_dir = tmp_path / "index" / "generations"
+    generations_dir.mkdir(parents=True)
+    external = tmp_path / "external"
+    external.mkdir()
+    child = generations_dir / ("a" * 64)
+    os.symlink(str(external), str(child))
+
+    before = _l2r6b_dir_fingerprint(external)
+    with pytest.raises(ValueError, match="GENERATION_ROOT_SYMLINK_INDIRECTION"):
+        validate_confined_generation_root(generations_dir, "a" * 64)
+    assert _l2r6b_dir_fingerprint(external) == before
+    assert child.is_symlink()
+
+
+def test_l2r6b_validator_refuses_sibling_alias_and_dangling_symlink(tmp_path: Path):
+    """Sibling alias and dangling child symlinks are refused; a real one passes."""
+    import os
+
+    from persistent_local_index.model_space import validate_confined_generation_root
+
+    generations_dir = tmp_path / "index" / "generations"
+    sibling = generations_dir / ("b" * 64)
+    sibling.mkdir(parents=True)
+    (sibling / "manifest.json").write_text("{}", encoding="utf-8")
+
+    alias = generations_dir / ("a" * 64)
+    os.symlink(str(sibling), str(alias))
+    with pytest.raises(ValueError, match="GENERATION_ROOT_SYMLINK_INDIRECTION"):
+        validate_confined_generation_root(generations_dir, "a" * 64)
+    assert alias.is_symlink() and sibling.is_dir()
+    assert (sibling / "manifest.json").read_text(encoding="utf-8") == "{}"
+
+    dangling_name = "c" * 64
+    os.symlink(str(tmp_path / "never-created"), str(generations_dir / dangling_name))
+    assert os.path.lexists(str(generations_dir / dangling_name))
+    with pytest.raises(ValueError, match="GENERATION_ROOT_SYMLINK_INDIRECTION"):
+        validate_confined_generation_root(generations_dir, dangling_name)
+    assert not os.path.lexists(str(tmp_path / "never-created"))
+
+    # POSITIVE CONTROL: an ABSENT honest child is still the joined path.
+    absent_name = "d" * 64
+    assert validate_confined_generation_root(generations_dir, absent_name) == (
+        generations_dir / absent_name
+    )
+    # POSITIVE CONTROL: an existing REAL child directory is still the joined path.
+    assert validate_confined_generation_root(generations_dir, "b" * 64) == sibling
+
+
+def test_l2r6b_validator_refuses_symlinked_managed_generations_dir(tmp_path: Path):
+    """Rule 1: the managed ``generations`` DIRECTORY itself being a symlink is refused.
+
+    This is the rule that covers the FIRST-index case, where the selected child
+    does not exist yet (so rule 2 cannot observe the indirection) but the whole
+    managed subtree would still be redirected.
+    """
+    import os
+
+    from persistent_local_index.model_space import validate_confined_generation_root
+
+    index_root = tmp_path / "index"
+    index_root.mkdir(parents=True)
+    external = tmp_path / "external"
+    external.mkdir()
+    generations_dir = index_root / "generations"
+    os.symlink(str(external), str(generations_dir))
+
+    before = _l2r6b_dir_fingerprint(external)
+    assert not (external / ("a" * 64)).exists()
+    with pytest.raises(
+        ValueError, match="GENERATION_ROOT_SYMLINK_INDIRECTION:MANAGED_GENERATIONS_DIR_IS_SYMLINK"
+    ):
+        validate_confined_generation_root(generations_dir, "a" * 64)
+    assert _l2r6b_dir_fingerprint(external) == before
+    assert generations_dir.is_symlink(), "the managed symlink must not be unlinked"
+    # POSITIVE CONTROL: a REAL managed directory with an absent child still passes.
+    real_root = tmp_path / "real-index"
+    real_generations = real_root / "generations"
+    real_generations.mkdir(parents=True)
+    assert validate_confined_generation_root(real_generations, "b" * 64) == (
+        real_generations / ("b" * 64)
+    )
+
+
+def test_l2r6b_validator_composes_the_pure_lexical_rule(tmp_path: Path):
+    """The filesystem primitive must ALSO carry every lexical rule (no weaker path).
+
+    A caller that uses only this primitive can never be tricked into accepting
+    ``..``/``a/b``/``C:x``/NUL merely because no symlink is present.
+    """
+    from persistent_local_index.model_space import (
+        validate_confined_generation_root,
+        validate_joined_generation_root,
+    )
+
+    generations_dir = tmp_path / "index" / "generations"
+    for form in ("..", ".", "", "a/b", "a\\b", "C:x", "C:\\escape", "/x", "a\x00b"):
+        try:
+            validate_joined_generation_root(generations_dir, form)
+            pure_verdict = "ACCEPTED"
+        except ValueError as exc:
+            pure_verdict = f"REFUSED:{exc}"
+        try:
+            validate_confined_generation_root(generations_dir, form)
+            full_verdict = "ACCEPTED"
+        except ValueError as exc:
+            full_verdict = f"REFUSED:{exc}"
+        assert full_verdict == pure_verdict, (
+            f"the filesystem primitive diverged from the lexical rule for {form!r}: "
+            f"pure={pure_verdict!r} full={full_verdict!r}"
+        )
+        assert full_verdict.startswith("REFUSED")
+    assert not (tmp_path / "index").exists(), "no lexical refusal created an artifact"
+
+
+def test_l2r6b_filesystem_primitive_is_shared_by_both_join_sites():
+    """BINDING PIN: both join sites reference the SAME filesystem primitive."""
+    import persistent_local_index.indexer as indexer
+    import persistent_local_index.storage as storage
+    from persistent_local_index.model_space import validate_confined_generation_root
+
+    assert (
+        indexer.validate_confined_generation_root is validate_confined_generation_root
+    )
+    assert (
+        storage.validate_confined_generation_root is validate_confined_generation_root
+    )

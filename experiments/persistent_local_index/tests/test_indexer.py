@@ -7,9 +7,11 @@ row aliasing.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import sqlite3
+import stat
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -1017,6 +1019,310 @@ def test_fl2d1_legitimate_existing_generation_still_resumes(index_root: Path, tm
     finally:
         conn.close()
     assert committed_rows == first.results[0].row_end
+
+
+# ==========================================================================
+# L2-R6b -- FILESYSTEM INDIRECTION / SYMLINK confinement
+# ==========================================================================
+#
+# ``validate_joined_generation_root`` is deliberately filesystem-free (see
+# ``test_fl2d2_shared_validator_is_filesystem_free_and_pure``): it proves only
+# lexical/token confinement.  It therefore cannot see that an ALREADY-EXISTING
+# symlink redirects the managed path.  ``index_inputs`` derived
+# ``generation_paths(index_root/"generations"/id).lock`` BEFORE any
+# filesystem-indirection check and ``WriterLock.__enter__`` then did
+# ``parent.mkdir(parents=True, exist_ok=True)`` (Python accepts an existing
+# directory symlink) plus ``os.open(..., O_CREAT)`` (which FOLLOWS the symlinked
+# parent) -- so the writer lock, manifest, SQLite database, vector file,
+# ``thumbs/`` and ``staging/`` were all created in the EXTERNAL target.
+#
+# These nodes are the pre-lock half of the fix: the same shared
+# ``validate_confined_generation_root`` decision both join sites call must refuse
+# the indirection BEFORE any lock path is derived.
+
+
+def _l2r6b_snapshot(root: Path) -> dict[str, str]:
+    """Type-and-content fingerprint of a subtree (used for byte/tree equality)."""
+    root = Path(root)
+    if not os.path.lexists(str(root)):
+        return {"<absent>": "absent"}
+    snapshot: dict[str, str] = {}
+    if os.path.islink(str(root)):
+        snapshot["."] = f"symlink->{os.readlink(str(root))}"
+    for directory, subdirectories, filenames in os.walk(root, followlinks=False):
+        directory_path = Path(directory)
+        subdirectories.sort()
+        for name in sorted(subdirectories):
+            child = directory_path / name
+            relative = str(child.relative_to(root))
+            if os.path.islink(str(child)):
+                snapshot[relative] = f"symlink->{os.readlink(str(child))}"
+            else:
+                snapshot[relative] = "dir"
+        for name in sorted(filenames):
+            child = directory_path / name
+            relative = str(child.relative_to(root))
+            if os.path.islink(str(child)):
+                snapshot[relative] = f"symlink->{os.readlink(str(child))}"
+            else:
+                snapshot[relative] = f"file:{hashlib.sha256(child.read_bytes()).hexdigest()}"
+    return snapshot
+
+
+def test_l2r6b_index_inputs_child_symlink_escape_is_refused(tmp_path: Path):
+    """CASE A: a valid-id child symlink to an external dir must be refused.
+
+    RED before the fix: ``index_inputs`` created ``writer.lock``, ``manifest.json``,
+    ``index.sqlite``, ``vectors.f32``, ``thumbs/`` and ``staging/`` in the EXTERNAL
+    target.  GREEN: a typed refusal, an unchanged external target and NO external
+    writer.lock/manifest/db/vector/thumb/staging artifact.
+    """
+    sandbox = tmp_path / "sandbox"
+    index_root = sandbox / "index"
+    (index_root / "generations").mkdir(parents=True)
+    media = sandbox / "media"
+    media.mkdir()
+    external = sandbox / "external"
+    external.mkdir()
+
+    spec = make_spec()
+    assert len(spec.generation_id) == 64
+    child = index_root / "generations" / spec.generation_id
+    os.symlink(str(external), str(child))
+    link_target = os.readlink(str(child))
+
+    before_external = _l2r6b_snapshot(external)
+    before_managed = _l2r6b_snapshot(index_root)
+
+    with pytest.raises(
+        ValueError, match="GENERATION_ROOT_SYMLINK_INDIRECTION"
+    ) as refusal:
+        index_inputs(media, index_root, spec, make_image_embedder())
+
+    after_external = _l2r6b_snapshot(external)
+    escaped = sorted(set(after_external) - set(before_external))
+    assert not escaped, (
+        "index_inputs wrote artifacts into the EXTERNAL symlink target: "
+        f"{escaped} (refusal was {refusal.value!r})"
+    )
+    assert after_external == before_external, "the external target was mutated"
+    for forbidden in ("writer.lock", "manifest.json", "index.sqlite", "vectors.f32",
+                      "thumbs", "staging"):
+        assert not os.path.lexists(str(external / forbidden)), forbidden
+    assert _l2r6b_snapshot(index_root) == before_managed, (
+        "the refused call perturbed the managed index root"
+    )
+    assert child.is_symlink(), "the pre-existing symlink must not be unlinked"
+    assert os.readlink(str(child)) == link_target, "the symlink was rewritten"
+
+
+def test_l2r6b_index_inputs_dangling_child_symlink_is_refused(tmp_path: Path):
+    """A DANGLING child symlink (``lexists`` true, target absent) is still refused."""
+    sandbox = tmp_path / "sandbox"
+    index_root = sandbox / "index"
+    (index_root / "generations").mkdir(parents=True)
+    media = sandbox / "media"
+    media.mkdir()
+
+    spec = make_spec()
+    absent_target = sandbox / "never-created"
+    child = index_root / "generations" / spec.generation_id
+    os.symlink(str(absent_target), str(child))
+    assert os.path.lexists(str(child)) and not child.exists()
+
+    before_managed = _l2r6b_snapshot(index_root)
+    with pytest.raises(ValueError, match="GENERATION_ROOT_SYMLINK_INDIRECTION"):
+        index_inputs(media, index_root, spec, make_image_embedder())
+
+    assert not os.path.lexists(str(absent_target)), "the dangling target was created"
+    assert _l2r6b_snapshot(index_root) == before_managed
+    assert child.is_symlink(), "the dangling symlink must not be unlinked"
+
+
+def test_l2r6b_index_inputs_generations_dir_symlink_escape_is_refused(tmp_path: Path):
+    """CASE C: ``index_root/generations`` itself being a symlink must be refused.
+
+    RED before the fix: a whole generation tree (``<id>/manifest.json``,
+    ``<id>/index.sqlite``, ... ``<id>/writer.lock``) appeared in the EXTERNAL target.
+    """
+    sandbox = tmp_path / "sandbox"
+    index_root = sandbox / "index"
+    index_root.mkdir(parents=True)
+    media = sandbox / "media"
+    media.mkdir()
+    external = sandbox / "external"
+    external.mkdir()
+
+    spec = make_spec()
+    os.symlink(str(external), str(index_root / "generations"))
+    link_target = os.readlink(str(index_root / "generations"))
+
+    before_external = _l2r6b_snapshot(external)
+    before_managed = _l2r6b_snapshot(index_root)
+
+    with pytest.raises(ValueError, match="GENERATION_ROOT_SYMLINK_INDIRECTION"):
+        index_inputs(media, index_root, spec, make_image_embedder())
+
+    after_external = _l2r6b_snapshot(external)
+    escaped = sorted(set(after_external) - set(before_external))
+    assert not escaped, f"a whole generation tree appeared externally: {escaped}"
+    assert after_external == before_external
+    # A byte/tree fingerprint over BOTH trees is what makes a refusal through the
+    # symlinked managed directory observable: ``os.walk(followlinks=False)`` does
+    # not descend a directory symlink, so the managed-root snapshot alone cannot
+    # see the generation tree that the unguarded path created externally.
+    assert _l2r6b_snapshot(index_root) | after_external == before_managed | before_external
+    assert (index_root / "generations").is_symlink(), "the symlink must not be unlinked"
+    assert os.readlink(str(index_root / "generations")) == link_target
+
+
+def test_l2r6b_index_inputs_generations_dir_symlink_with_real_child_is_refused(
+    tmp_path: Path,
+):
+    """Rule 1 alone must refuse the managed ``generations`` symlink.
+
+    When the external target ALREADY contains a REAL directory named exactly like
+    the selected generation, the child-symlink rule cannot fire (the child's
+    ``lstat`` type is a real directory, not a link), so the ONLY defense left is
+    "the managed ``generations`` directory must not itself be a symlink".  This is
+    the node that pins that rule at the pre-lock ``index_inputs`` join.
+    """
+    sandbox = tmp_path / "sandbox"
+    index_root = sandbox / "index"
+    index_root.mkdir(parents=True)
+    media = sandbox / "media"
+    media.mkdir()
+    external = sandbox / "external"
+    (external / "PLACEHOLDER").mkdir(parents=True)
+
+    spec = make_spec()
+    # The external target already holds a REAL generation-id-named directory.
+    (external / spec.generation_id).mkdir()
+    os.symlink(str(external), str(index_root / "generations"))
+
+    before_external = _l2r6b_snapshot(external)
+    before_managed = _l2r6b_snapshot(index_root)
+
+    with pytest.raises(ValueError, match="MANAGED_GENERATIONS_DIR_IS_SYMLINK"):
+        index_inputs(media, index_root, spec, make_image_embedder())
+
+    after_external = _l2r6b_snapshot(external)
+    escaped = sorted(set(after_external) - set(before_external))
+    assert not escaped, f"artifacts were created through the managed symlink: {escaped}"
+    for forbidden in ("writer.lock", "manifest.json", "index.sqlite", "vectors.f32",
+                      "thumbs", "staging"):
+        assert not os.path.lexists(str(external / spec.generation_id / forbidden))
+    assert _l2r6b_snapshot(index_root) == before_managed
+    assert (index_root / "generations").is_symlink()
+
+
+def test_l2r6b_index_inputs_sibling_alias_is_refused_not_adopted(tmp_path: Path):
+    """CASE D: a child symlink aliasing a real sibling must never be adopted.
+
+    The alias is INSIDE ``generations``, so it is not an out-of-root escape: it is
+    an identity substitution.  Refusing it must leave the sibling's identity
+    (manifest and SQLite ``generation_state``) byte-unchanged.
+    """
+    sandbox = tmp_path / "sandbox"
+    index_root = sandbox / "index"
+    (index_root / "generations").mkdir(parents=True)
+    media = sandbox / "media"
+    media.mkdir()
+
+    sibling_spec = make_spec(model_identity="sibling-model")
+    selected_spec = make_spec()
+    assert sibling_spec.generation_id != selected_spec.generation_id
+
+    # The sibling is a REAL, honest generation with its own identity.
+    sibling_paths = open_or_create_generation(index_root, sibling_spec)
+    assert sibling_paths.root.is_dir() and not sibling_paths.root.is_symlink()
+
+    selected_child = index_root / "generations" / selected_spec.generation_id
+    os.symlink(str(sibling_paths.root), str(selected_child))
+
+    before_sibling = _l2r6b_snapshot(sibling_paths.root)
+    conn = connect_db(sibling_paths)
+    try:
+        identity_before = tuple(
+            conn.execute("SELECT * FROM generation_state WHERE singleton=1").fetchone()
+        )
+    finally:
+        conn.close()
+
+    with pytest.raises(ValueError, match="GENERATION_ROOT_SYMLINK_INDIRECTION"):
+        index_inputs(media, index_root, selected_spec, make_image_embedder())
+
+    assert _l2r6b_snapshot(sibling_paths.root) == before_sibling, (
+        "the refused alias mutated the sibling generation"
+    )
+    conn = connect_db(sibling_paths)
+    try:
+        identity_after = tuple(
+            conn.execute("SELECT * FROM generation_state WHERE singleton=1").fetchone()
+        )
+    finally:
+        conn.close()
+    assert identity_after == identity_before, "the sibling identity was adopted/rewritten"
+    assert identity_after[1] == sibling_spec.generation_id
+    assert selected_child.is_symlink(), "the alias symlink must not be unlinked"
+    assert not stat.S_ISDIR(
+        os.lstat(str(index_root / "generations" / selected_spec.generation_id)).st_mode
+    ), "a symlinked alias must never become the selected generation directory"
+
+
+def test_l2r6b_honest_real_generations_directory_still_initializes_and_resumes(
+    index_root: Path, tmp_path: Path
+):
+    """CASE E: the REAL-directory control -- absent child initializes, then resumes."""
+    media = tmp_path / "media"
+    synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    spec = make_spec()
+
+    generations_dir = index_root / "generations"
+    assert not os.path.lexists(str(generations_dir))
+
+    first = index_inputs(media, index_root, spec, make_image_embedder())
+    assert first.indexed == 1
+    assert first.failed == 0
+    assert generations_dir.is_dir() and not generations_dir.is_symlink()
+
+    generation_root = generations_dir / spec.generation_id
+    assert generation_root.is_dir() and not generation_root.is_symlink()
+
+    # POSITIVE CONTROL: the honest existing real generation resumes.
+    second = index_inputs(media, index_root, spec, make_image_embedder())
+    assert second.skipped == 1
+    assert second.failed == 0
+    assert second.generation_id == spec.generation_id
+
+    conn = connect_db(open_or_create_generation(index_root, spec))
+    try:
+        committed_rows, _ = read_committed_counts(conn)
+    finally:
+        conn.close()
+    assert committed_rows == first.results[0].row_end
+
+
+def test_l2r6b_refusal_does_not_consume_the_writer_lock(index_root: Path, tmp_path: Path):
+    """A refused symlink escape must not hold or leave a stray lock behind."""
+    media = tmp_path / "media"
+    synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    honest = make_spec()
+    index_inputs(media, index_root, honest, make_image_embedder())
+
+    external = tmp_path / "external"
+    external.mkdir()
+    escaped_spec = make_spec(model_identity="escaped-model")
+    escaped_child = index_root / "generations" / escaped_spec.generation_id
+    os.symlink(str(external), str(escaped_child))
+
+    with pytest.raises(ValueError, match="GENERATION_ROOT_SYMLINK_INDIRECTION"):
+        index_inputs(media, index_root, escaped_spec, make_image_embedder())
+    assert not os.path.lexists(str(external / "writer.lock"))
+
+    lock_path = index_root / "generations" / honest.generation_id / "writer.lock"
+    with WriterLock(lock_path):
+        pass
 
 
 def test_fl2d1_refusal_does_not_consume_the_writer_lock(index_root: Path, tmp_path: Path):

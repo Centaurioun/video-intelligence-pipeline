@@ -172,6 +172,80 @@ def validate_joined_generation_root(
     return joined
 
 
+#: Typed refusal token for the filesystem-indirection dimension of confinement.
+#: Stable and deterministic so callers, tests and reviews can match on it without
+#: parsing a platform errno or a Python-internal message.
+SYMLINK_INDIRECTION_REFUSAL = "GENERATION_ROOT_SYMLINK_INDIRECTION"
+
+
+def validate_confined_generation_root(
+    generations_dir: Path, generation_id: object
+) -> Path:
+    """THE single decision primitive for a managed generation join.
+
+    ``SAFE_GENERATION_JOIN`` is frozen as::
+
+        LEXICAL_SINGLE_COMPONENT  AND  FILESYSTEM_INDIRECTION_CONFINED
+
+    :func:`validate_joined_generation_root` carries only the first dimension: it is
+    deliberately filesystem-free (so it can refuse an escaping id before any
+    artifact exists and cannot be observed by what is on disk).  That purity is
+    exactly why it cannot see that an ALREADY-EXISTING symlink redirects the
+    managed path -- ``WriterLock.__enter__`` does
+    ``parent.mkdir(parents=True, exist_ok=True)`` (Python accepts an existing
+    directory symlink) followed by ``os.open(..., O_CREAT)`` (which follows the
+    symlinked parent), so an unguarded join wrote ``writer.lock``,
+    ``manifest.json``, ``index.sqlite``, ``vectors.f32``, ``thumbs/`` and
+    ``staging/`` into the external target.
+
+    This function composes the pure lexical validator with the second dimension and
+    is shared by BOTH filesystem join sites -- ``indexer.index_inputs`` (before it
+    derives a writer-lock path or acquires any lock) and
+    ``storage.open_or_create_generation`` (before any ``mkdir``/identity write) --
+    so the two layers cannot drift apart.
+
+    Filesystem rule.  The comparison is made against the RESOLVED operator
+    ``index_root`` (never a literal unresolved root), so a symlinked ``/tmp`` or any
+    symlinked ANCESTOR of the explicit ``index_root`` is never mistaken for an
+    attack -- the operator's root is not redefined, only its managed descendants
+    are checked:
+
+    1. the managed ``generations`` directory itself must not be a symlink -- a
+       redirected managed subtree is refused even when it still points inside the
+       root;
+    2. no entry may already exist at ``generations/<generation_id>`` as a symlink
+       (``os.path.lexists`` + ``os.path.islink``, so a DANGLING symlink counts).
+       Refusing instead of adopting is what stops identity aliasing: the join is
+       still the LEXICAL ``generations/<one component>`` that rule 1's directory
+       plus the pure lexical validator already fixed, so a symlink AT that final
+       component is the only way the selected child can differ from the single
+       real component those rules proved.
+
+    The explicit operator-supplied ``index_root`` is never redefined here: only
+    managed descendants of its ``generations`` directory are checked.  This is a
+    pure READ (``lexists``/``islink``): it creates nothing, unlinks nothing and
+    never "repairs" a pre-existing symlink.  Refusal, not cleanup.
+
+    Raises ``ValueError`` with the ``GENERATION_ID_*`` /
+    ``GENERATION_ROOT_ESCAPES_GENERATIONS_DIR`` token from the lexical validator,
+    or with ``GENERATION_ROOT_SYMLINK_INDIRECTION:<reason>:<path>``.
+    """
+    joined = validate_joined_generation_root(generations_dir, generation_id)
+    base_dir = Path(generations_dir)
+
+    def _refuse(reason: str, path: Path) -> "None":
+        raise ValueError(f"{SYMLINK_INDIRECTION_REFUSAL}:{reason}:{path}")
+
+    if os.path.islink(str(base_dir)):
+        _refuse("MANAGED_GENERATIONS_DIR_IS_SYMLINK", base_dir)
+
+    # ``lexists`` is true for a DANGLING symlink (whose target may be created later
+    # with the same name), so a dangling alias is refused exactly like a live one.
+    if os.path.lexists(str(joined)) and os.path.islink(str(joined)):
+        _refuse("SELECTED_GENERATION_IS_SYMLINK", joined)
+    return joined
+
+
 # --------------------------------------------------------------------------
 # digests
 # --------------------------------------------------------------------------

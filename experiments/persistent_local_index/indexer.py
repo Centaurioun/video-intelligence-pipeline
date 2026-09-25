@@ -55,6 +55,7 @@ from persistent_local_index.model_space import (
     GenerationSpec,
     load_manifest,
     read_manifest_committed_rows,
+    validate_confined_generation_root,
     validate_joined_generation_root,
 )
 from persistent_local_index.storage import (
@@ -464,8 +465,18 @@ def index_inputs(
     # validator here means no path is ever derived from an unconfined id, so a
     # refusal leaves nothing behind.  ``open_or_create_generation`` re-asserts the
     # SAME validator at its own join site as defense in depth.
+    #
+    # L2-R6b: the pure validator cannot see an ALREADY-EXISTING symlink, and
+    # ``mkdir(exist_ok=True)`` happily accepts an existing directory symlink while
+    # ``os.open(..., O_CREAT)`` FOLLOWS the symlinked parent -- so a pre-existing
+    # ``generations`` symlink, or a ``generations/<id>`` child symlink, redirected
+    # the whole generation tree into the external target.  Full confinement is
+    # LEXICAL_SINGLE_COMPONENT AND FILESYSTEM_INDIRECTION_CONFINED, and the ONE
+    # shared ``validate_confined_generation_root`` primitive carries both; it runs
+    # HERE, before any lock path exists, and storage re-asserts the same primitive
+    # independently before any identity-bearing write.
     index_root = Path(index_root)
-    generation_root = validate_joined_generation_root(
+    generation_root = validate_confined_generation_root(
         index_root / "generations", spec.generation_id
     )
 

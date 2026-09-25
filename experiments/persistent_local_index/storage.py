@@ -35,6 +35,7 @@ from persistent_local_index.model_space import (
     generation_spec_from_manifest,
     load_manifest,
     read_manifest_committed_rows,
+    validate_confined_generation_root,
     validate_joined_generation_root,
     validate_manifest_compatibility,
     write_manifest,
@@ -206,16 +207,22 @@ def open_or_create_generation(index_root: Path, spec: GenerationSpec) -> Generat
     """
     index_root = Path(index_root)
     generations_dir = index_root / "generations"
-    # L2-R6 defense in depth.  ``GenerationSpec.__post_init__`` confines
+    # L2-R6/R6b defense in depth.  ``GenerationSpec.__post_init__`` confines
     # ``generation_id`` on a real spec, but a duck-typed spec never runs it, and
     # the indexer's own pre-lock join (see ``indexer.index_inputs``) is a SECOND
     # join site that reaches the filesystem -- it derives
     # ``generation_root/writer.lock`` and ``WriterLock`` creates that parent
-    # directory itself.  BOTH joins are therefore guarded by the SAME shared pure
-    # validator (``model_space.validate_joined_generation_root``), so the two
-    # layers cannot drift apart: this re-assertion is independent, portable and
-    # runs before any mkdir here.
-    generation_root = validate_joined_generation_root(
+    # directory itself.  BOTH joins are therefore guarded by the SAME shared
+    # validator, so the two layers cannot drift apart: this re-assertion is
+    # independent, portable and runs before any mkdir here.
+    #
+    # The guard is the FULL confinement primitive, not only the lexical one: an
+    # already-existing ``generations`` symlink or ``generations/<id>`` child
+    # symlink (including a dangling one, or one aliasing a sibling) would
+    # otherwise be FOLLOWED by the ``mkdir``/``write_manifest``/``connect_db``
+    # below, so this function re-asserts the filesystem-indirection rule on its own
+    # before any identity-bearing generation write.
+    generation_root = validate_confined_generation_root(
         generations_dir, spec.generation_id
     )
     paths = generation_paths(generation_root)
