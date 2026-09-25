@@ -1,0 +1,206 @@
+{
+ "lane": "F1",
+ "base_sha": "19dfe49f63e880575e08265f25807018a777e4f5",
+ "status": "COMPLETE",
+ "worktree_state_note": "Working tree is not identical to HEAD: scripts/verify-gate0.py carries pre-existing uncommitted work (+916 lines, mtime 18:37 > HEAD 18:31, sha256 8f521e96f9eaa26e1c9ce77e948ad6c0752b9279e0865a378b8e4765b720d0fd) and tests/gate0/integration/test_verifier_flags.py is untracked. No file in the worktree was modified by F1 (read-only). Attacked-file digests: decoder.py 1db2035d05403ece51660b588f0f3f2a894aff056c11268622e6d4cd183fb19e; report.py 06e38f1e1d355771f5c5547b21e7434e28f79fa386661f8d5277a8b6f34d2a07; preflight.py bb4cb052ac8ba07167745c8e5ee6731fd30d47aee5ab3e062494fd91ef8a0611; cli.py 4d37a5ab7f8602c4d04c6ca5fea0224535e41ab6b5bea54f85805f00dc349f54; policy.py 64d20717b842658d3c1a5868b4a317ed912f190c752cec60e6ee660755b787ab; temporal.py 42c5ec9f18b40b94aa4891eed4f96a849ce42516e88e8c430cd9c3c7b60f3935; tests/gate0/conftest.py 86939a03ec23258ebc52ad9cc4d5a4ed1d4fa2ecd0a041068224010a7152175a.",
+ "attempts": [
+  {
+   "surface": "A",
+   "what_i_tried": "Determinism and identity of tool_environment_digest/build_runtime_identity: repeated calls; one-fact changes (content, architecture, version); byte-identical twins at different paths; zero-byte executable; empty version output; stderr-only version; hanging probe (timeout 0.5s); directory as path; symlink; real ffmpeg/ffprobe via the real /usr/bin/file; and shell-script tools whose architecture file(1) cannot measure.",
+   "command": "env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f1_a.py ; env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f1_a2.py",
+   "observed": "Deterministic across repeated calls (True). Content change -> digest change (True). Twins at different paths -> digests differ because requested_path is part of the record (not a defect). zero-byte exec -> TOOL_VERSION_PROBE_FAILED. empty version output -> TOOL_VERSION_PROBE_FAILED. hanging probe -> TOOL_VERSION_PROBE_FAILED after 0.50s. directory as path -> TOOL_PATH_MISSING. Real ffmpeg/ffprobe (Mach-O arm64) observed correctly, arch 'arm64'. BROKEN: a script/wrapper tool (UNIX script or any artifact file(1) cannot type as Mach-O/ELF/PE) yields TOOL_ARCHITECTURE_UNOBSERVED and tool_environment_records stores content_digest=null, version_line=null -> the digest is byte-identical after the tool's content AND version change (fb054afa...). Also broke: architecture token extraction on real file(1) output (i386->'Intel', aarch64->'ARM', armhf EABI5->'ARM', riscv->'UCB', ppc64->refusal) and 'ARM' is produced for two different architectures.",
+   "verdict": "BROKEN"
+  },
+  {
+   "surface": "B",
+   "what_i_tried": "Grepped the whole tool-identity path for platform.machine/machine()/uname/sys.*; monkeypatched platform.machine to 'bogus-host-arch' and re-observed; read _host_platform_system and _os_release_material; inspected what the only host-derived inputs feed (os_release_digest, interpreter default).",
+   "command": "grep -n 'platform.machine\\|machine()\\|uname\\|sys.platform\\|sys.executable' src/gate0/adapters/decoder.py ; env -u PYTHONPATH .venv-gate0/bin/python /tmp/f1_a.py",
+   "observed": "No platform.machine anywhere in the module. After monkeypatching platform.machine the observed architecture stayed 'arm64' (measured from file(1)). sys.platform is used only by _host_platform_system for os_release_digest; sys.executable only as an interpreter-path default. Mutation M12 (make _measure_architecture substitute platform.machine() on failure) is killed by tests/gate0/unit/test_tool_identity.py. No host->architecture substitution path exists.",
+   "verdict": "HELD"
+  },
+  {
+   "surface": "C",
+   "what_i_tried": "Compared TOOL_PATH_MISSING vs TOOL_NOT_EXECUTABLE digests; dumped the canonical absence record; checked whether an absence digest can be confused with a real observation; checked what happens when a tool IS present, executable, hashed and version-probed but its architecture is unmeasurable.",
+   "command": "env -u PYTHONPATH .venv-gate0/bin/python /tmp/f1_a2.py",
+   "observed": "Two different absences do NOT collide: TOOL_PATH_MISSING a1e33c6b... vs TOOL_NOT_EXECUTABLE c5aeec4e... (code+resolved_path differ). Every absence record carries 'architecture':'NOT_OBSERVED' and the named code, so an absence cannot be rendered as a version/digest. BROKEN in the opposite direction: a PRESENT, hashed, version-probed tool whose architecture is unmeasurable is stored as a complete absence (version_line=null, content_digest=null), so absence is fabricated for a measured tool and the digest becomes invariant under its content change.",
+   "verdict": "BROKEN"
+  },
+  {
+   "surface": "D",
+   "what_i_tried": "Drove the real CLI (`python -m gate0.cli preflight`) with forged SandboxAttestation JSON in GATE0_SANDBOX_ATTESTATION_JSON: (i) real declared binary whose digest does not match on disk; (ii) NOT_OBSERVED version with zero digest; (iii) partial expectation; (iv) non-mapping expectation; plus: extra key in the encoded JSON, a single 'synthetic' marker mixed with a NOT_OBSERVED/zero-digest peer, and an attestation naming binaries other than config.sandbox.bwrap_path/interpreter_path. Checked the manifest/ledger on every path.",
+   "command": "env -u PYTHONPATH .venv-gate0/bin/python /tmp/f1_d.py ; and `bash /tmp/f1_repro.sh` (F1-001/F1-002 sections)",
+   "observed": "(i) rc=20, reason SANDBOX_BINARY_IDENTITY, no 'sandbox' key, 0 ledger events. (ii) rc=20, reason SANDBOX_BINARY_IDENTITY_NOT_OBSERVED, nothing persisted. (iii) library preflight(spanshot superset/partial) -> exit 20 BLOCKED_PREREQUISITE failure_refs=('SANDBOX_ATTESTATION',). (iv) matches(None)/matches(list) -> ValueError('SANDBOX_ATTESTATION'). Extra JSON key -> decode_attestation refusal, nothing persisted. BROKEN: an attestation with bwrap_version='synthetic' + a fake bwrap binary + interpreter_version='NOT_OBSERVED' + interpreter_digest='0'*64 returns rc=20 status NOT_OBSERVED and PERSISTS manifest['sandbox'] with bwrap_digest='0'*64 and interpreter_digest='0'*64. BROKEN: an attestation declaring bwrap_path=/usr/bin/git (git's own true version+digest) and the venv python as interpreter is accepted and persisted although config declares bwrap_path=/usr/bin/bwrap.",
+   "verdict": "BROKEN"
+  },
+  {
+   "surface": "E",
+   "what_i_tried": "Called SandboxAttestation.matches with the exact 13-key dict, the same dict in reversed insertion order, a superset (14 keys), a partial 1-key dict, None, a list of items, a types.MappingProxyType, and a dict whose mount lists were replaced by tuples; then pushed the superset/partial/reversed shapes through the library preflight(sandbox_expected=...).",
+   "command": "env -u PYTHONPATH .venv-gate0/bin/python /tmp/f1_eh.py",
+   "observed": "exact True; reversed order True (dicts are unordered - acceptable); superset -> ValueError(SANDBOX_ATTESTATION); partial -> ValueError(SANDBOX_ATTESTATION); None -> ValueError; list -> ValueError; MappingProxy -> True; tuple mounts -> False (fail closed). Library preflight: superset/partial -> exit 20 BLOCKED_PREREQUISITE ('SANDBOX_ATTESTATION'); reversed/exact -> exit 0 SUCCEEDED. No escape via extra keys or reordering.",
+   "verdict": "HELD"
+  },
+  {
+   "surface": "F",
+   "what_i_tried": "Injectivity/pattern stress of temporal._opaque_id: targeted revision ids (empty, '_', '-', ':', uppercase, unicode incl. U+0131/U+00E9, tab/newline, ids already containing escapes, 127/128/129/200-char ids, 'id_'+32hex fallback look-alikes) x windows x ticks; 4000 random revision ids over a mixed alphabet plus dense boundary ids -> 60288 distinct tuples; mapping_ref pairs across boundary-crossing 'a_b'/'a-b'-style pairs; checked every emitted id against the frozen ^[a-z0-9][a-z0-9_-]{0,127}$ pattern; checked the candidate-vs-fallback branch boundary.",
+   "command": "env -u PYTHONPATH .venv-gate0/bin/python /tmp/f1_fg.py",
+   "observed": "0 pattern violations, 0 collisions over 60288 tuples, 0 mapping_ref collisions (63/63 distinct). The fallback ('id_'+sha256[:32], 35 chars, no '-') can never be produced by the candidate branch (every candidate with 2+ parts contains '-' and is <=128 chars when returned), so no cross-branch collision exists. The 2-part fallback seed uses an unambiguous length-prefixed encoding.",
+   "verdict": "HELD"
+  },
+  {
+   "surface": "G",
+   "what_i_tried": "Diffed src/gate0/temporal.py against git show 72c71b74:src/gate0/temporal.py (only the two identifier call sites + the new encoder/fallback were added), loaded the pre-change module side by side and compared every SampleTarget field except target_id/mapping_ref across 8 frame sets (ascending, descending PTS, mixed time base, missing decoder_ordinal, missing PTS, duplicate identities, frame exactly at window end, empty) x 3 window/duration configurations; re-checked half-open selection, presentation order, PTS/timebase and pooling order.",
+   "command": "env -u PYTHONPATH .venv-gate0/bin/python /tmp/f1_fg.py",
+   "observed": "0 non-identifier semantic differences. First-satisfying-frame-in-presentation-order preserved (['f0','f3','f3','f3']), ticks 0..7, pooling order ascending 0..7, window end exclusive and target lower bound inclusive unchanged.",
+   "verdict": "HELD"
+  },
+  {
+   "surface": "H",
+   "what_i_tried": "Built PolicyDecision values with allowed_artifact_types as list/tuple/set/frozenset/generator/dict/bare str/bytes/tuple-of-str-subclass/duplicates; sensitivity_consent/retention_class/provider_model_boundary as plain str subclasses and as a hostile str subclass with lying __hash__/__eq__; re-checked the frozen src/vip_fvs/coordinator.py:93-95 positional construction; validated a duplicate-bearing decision payload against schemas/gate0/policy_decisions.json with scripts/verify-gate0.py::validate_instance.",
+   "command": "env -u PYTHONPATH .venv-gate0/bin/python /tmp/f1_eh.py",
+   "observed": "Rejected as intended: set, frozenset, generator, dict, bare str, bytes, empty sequence, non-str member, unknown member, unknown consent/retention/boundary. Accepted as intended: list, tuple, tuple of a plain str subclass, 'SYNTHETIC' consent, 'LOCAL_ONLY' and 'local_only' boundaries, and the coordinator positional shape (provider_model_boundary='LOCAL_ONLY'). BROKEN (bounded): duplicates ('source_manifest','source_manifest') are ACCEPTED although the frozen schema requires uniqueItems - validate_instance reports \"$.payload.allowed_artifact_types[1]: duplicate item violates uniqueItems\". Also a hostile str subclass (__hash__ = hash('source_manifest'), __eq__ = True) is accepted with the value 'not_a_real_type'.",
+   "verdict": "BROKEN"
+  },
+  {
+   "surface": "I",
+   "what_i_tried": "Built a full copy of the worktree under /tmp/f1_mut (read-only source untouched) and ran 12 targeted production mutations against the lane's new test files: wall-clock decided_at revert; compare_replay_projections without repeat_projection; removal of each of the four new policy validations plus the bare-str guard; preflight matches revert; cli _binary_identity_refusal revert; removal of the 'synthetic' branch; temporal '-' escape removal; architecture host fallback. Also swapped the synthetic/NOT_OBSERVED branch order.",
+   "command": "env -u PYTHONPATH .venv-gate0/bin/python /tmp/f1_mut_run.py ; env -u PYTHONPATH .venv-gate0/bin/python /tmp/f1_weak.py",
+   "observed": "8 of 12 mutations were killed (decided_at revert, retention/consent/artifact-types/boundary validation removal, matches revert, refusal revert, synthetic-branch removal, architecture host fallback). 4 mutations SURVIVED (see weak_tests). Baseline tests/gate0 in the copy is green for every mutated target file; the copy's 25 unrelated failures are only the deliberate tests/gate0/media exclusion.",
+   "verdict": "BROKEN"
+  },
+  {
+   "surface": "J",
+   "what_i_tried": "Validated build_runtime_identity(...) against schemas/gate0/run_manifest.json $defs.runtime; validated the CLI-persisted manifest['sandbox'] blocks (synthetic, synthetic-disarm, unconfigured-binary) against $defs.sandbox; validated the CLI-persisted runtime_and_failure_ledger.json against schemas/gate0/runtime_and_failure_ledger.json; inspected the DENY/transmitted_bytes/payload invariants on the persisted events.",
+   "command": "env -u PYTHONPATH .venv-gate0/bin/python /tmp/f1_d.py ; plus the $defs validation snippet in /tmp (see observed)",
+   "observed": "runtime identity emits exactly the 7 keys and validates against $defs.runtime. All three persisted sandbox blocks are schema-valid (so the schema cannot detect the fabricated zero digests of F1-001 or the git-as-bwrap of F1-002). BROKEN: the persisted ledger fails its own frozen schema - 12 errors, '$.events[i]: unexpected property decision/outcome/timestamp (additionalProperties is false)' for all 4 sentinel events. Value invariants hold: decision=DENY, transmitted_bytes=0, attempted_bytes=1, payload=null on all 4 events. The schema's EGRESS_BLOCKED if/then clause is unreachable (already recorded by lane G1 as a non-fatal SCHEMA_WARN), so the DENY/zero-byte invariant is not actually schema-enforced.",
+   "verdict": "BROKEN"
+  }
+ ],
+ "findings": [
+  {
+   "id": "F1-001",
+   "severity": "MATERIAL",
+   "title": "cli preflight: one 'synthetic' version string disarms host re-observation of BOTH declared sandbox binaries, so fabricated zero digests and a NOT_OBSERVED interpreter are persisted as sandbox evidence",
+   "reproduction": "bash /tmp/f1_repro.sh (section F1-001), which runs `env -u PYTHONPATH .venv-gate0/bin/python -m gate0.cli preflight --run <run> --config config/gate0/default.json --input-root <tmp> --output-root <tmp> --run-id run-1` with GATE0_SANDBOX_ATTESTATION_JSON=encode_attestation(SandboxAttestation(bwrap_path=<fake-bwrap>, bwrap_version='synthetic', bwrap_digest='0'*64, interpreter_path=sys.executable, interpreter_version='NOT_OBSERVED', interpreter_digest='0'*64, <config mounts>, True, True, True, expected_argv_digest(), expected_mount_policy_digest())) and GATE0_CHILD_NETWORK_SENTINEL=1. The fake bwrap is a shell script whose real `--version` prints 'Python 9.9.9', i.e. it is deliberately NOT consistent with the declared version/digest.",
+   "expected": "The G5 contract: 'A self-declared sandbox is not an observation: a real declared binary identity must be re-observed on this host before the attestation is persisted' - a mixed attestation (one binary 'synthetic', the other claiming a real or NOT_OBSERVED identity with an all-zero digest) must be refused by name (SANDBOX_BINARY_IDENTITY or SANDBOX_BINARY_IDENTITY_NOT_OBSERVED) and nothing must be persisted.",
+   "observed": "rc=20 and stdout {\"command\": \"preflight\", \"evidence_state\": \"NOT_OBSERVED\", \"status\": \"NOT_OBSERVED\"}; run_manifest.json gains sandbox={'bwrap_path': '<tmp>/fake-bwrap', 'bwrap_version': 'synthetic', 'bwrap_digest': '0000...0000', 'interpreter_path': '<venv python>', 'interpreter_version': 'NOT_OBSERVED', 'interpreter_digest': '0000...0000', ...} and 4 EGRESS_BLOCKED ledger events are appended. The persisted block validates against $defs.sandbox, so no downstream schema check can detect it. Cause: src/gate0/cli.py:68 `if SYNTHETIC_BINARY_VERSION_MARKER in versions: return None` short-circuits the whole attestation (both binaries) before the NOT_OBSERVED check at line 70.",
+   "affected_paths": [
+    "src/gate0/cli.py"
+   ],
+   "classification": "REAL_DEFECT",
+   "proposed_bounded_repair": "Scope the marker per binary: skip re-observation only for the binary whose declared version is exactly 'synthetic'; for the peer require a real match, and refuse when the peer's version is 'NOT_OBSERVED' or its digest does not match the on-disk file. Keep the frozen all-synthetic path byte-identical."
+  },
+  {
+   "id": "F1-002",
+   "severity": "MATERIAL",
+   "title": "cli preflight: the re-probe only proves self-consistency; bwrap_path/interpreter_path are never compared with config.sandbox, so an attestation naming arbitrary binaries is accepted and persisted",
+   "reproduction": "bash /tmp/f1_repro.sh (section F1-002): run the CLI preflight with an attestation whose bwrap_path=/usr/bin/git, bwrap_version=`/usr/bin/git --version` first line, bwrap_digest=sha256(/usr/bin/git), interpreter_path=sys.executable with its true version and digest, and argv_digest/mount_policy_digest = expected_argv_digest()/expected_mount_policy_digest().",
+   "expected": "config/gate0/default.json declares sandbox.bwrap_path=/usr/bin/bwrap and sandbox.interpreter_path=/usr/bin/python3.11; an attestation that names different launcher binaries should be refused as a sandbox-attestation mismatch.",
+   "observed": "rc=20 with status NOT_OBSERVED (treated as the frozen successful-binding path) and manifest['sandbox']['bwrap_path'] == '/usr/bin/git' while config declares '/usr/bin/bwrap'. cli.py:97-100 compares only read_only_mounts, writable_mounts, clearenv, net_unshared, child_network_sentinel, argv_digest and mount_policy_digest; the two binary paths are unbound. A sandboxed child can therefore persist a manifest claiming a launcher binary the parent never used (the child can re-invoke `python -m gate0.cli preflight` with its own environment because OUTPUT_ROOT is writable).",
+   "affected_paths": [
+    "src/gate0/cli.py",
+    "src/gate0/launcher_attestation.py"
+   ],
+   "classification": "REAL_DEFECT",
+   "proposed_bounded_repair": "In _preflight_binding, require att.bwrap_path == str(sandbox_config['bwrap_path']) and att.interpreter_path == str(sandbox_config['interpreter_path']) (path-normalized) before the re-probe; refuse with SANDBOX_ATTESTATION otherwise. build_launcher_attestation already derives both from sandbox_config, so the frozen synthetic/real producers are unaffected."
+  },
+  {
+   "id": "F1-003",
+   "severity": "MATERIAL",
+   "title": "tool identity: an unmeasurable architecture converts a fully measured tool into a complete absence record, discarding the measured version line and sha256 - tool_environment_digest is then invariant under a real content/version change",
+   "reproduction": "bash /tmp/f1_repro.sh (section F1-003): `from gate0.adapters.decoder import tool_environment_records`; write /tmp/ffmpeg-wrapper.sh = '#!/bin/sh\\nif [ \"$1\" = \"-version\" ]; then echo \\'wrapper v1\\'; fi\\n', chmod 755; d1,r1 = tool_environment_records({'ffmpeg': path}); rewrite the script to echo 'wrapper v2-DIFFERENT'; d2,r2 = tool_environment_records({'ffmpeg': path}); print d1 == d2.",
+   "expected": "tool_environment_records' documented contract: 'Identical host state yields identical records and digest; any measured tool fact that changes changes the digest', and absence must not be fabricated for a tool that was observed.",
+   "observed": "The record is a full absence: {'absence': {'code': 'TOOL_ARCHITECTURE_UNOBSERVED', 'detail': {...'output': 'POSIX shell script text executable, ASCII text'...}}, 'architecture': 'NOT_OBSERVED', 'content_digest': null, 'resolved_path': null, 'version_line': null}. The script's content and version both changed but `d1 == d2` is True (fb054afa3cc70412f8652eae325259febc3ff215d27284b485c24d1fb1c82021 for both). Any tool whose file(1) description lacks a recognised container prefix (shell/python wrappers, PE32/PE32+ binaries - see F1-004) is silently reduced to 'absent', so build_runtime_identity's tool_environment_digest cannot detect a swap of that tool.",
+   "affected_paths": [
+    "src/gate0/adapters/decoder.py"
+   ],
+   "classification": "REAL_DEFECT",
+   "proposed_bounded_repair": "In _absent_tool_record, preserve measured facts: keep version_line and content_digest when observe_tool_identity reached them, and encode only architecture='NOT_OBSERVED' plus the named refusal code (e.g. a 'refusal': {'code': ...} member alongside the measured fields). Observation order already hashes and probes the version before measuring the architecture, so a small refactor (raise/carry a partial observation) is enough; keep the record shape canonical and the existing absence codes."
+  },
+  {
+   "id": "F1-004",
+   "severity": "MATERIAL",
+   "title": "architecture measurement mis-parses real file(1) output: it returns the token after the file-type word, which is a vendor/family word (Intel, ARM, UCB, MIPS), collapses 32-bit ARM and 64-bit aarch64 to 'ARM', and refuses ppc64",
+   "reproduction": "bash /tmp/f1_repro.sh (section F1-004): craft minimal ELF headers in /tmp (e_ident + e_type/e_machine/e_version/e_flags), run the real `/usr/bin/file --brief <path>`, and pass the result to gate0.adapters.decoder._measure_architecture(path, Path('/usr/bin/file'), 10.0).",
+   "expected": "The measured architecture token should identify the machine (i386, aarch64, arm/armhf, riscv, powerpc64), and two different measured machines must not produce the same architecture value.",
+   "observed": "real file output -> returned architecture: 'ELF 32-bit LSB executable, Intel 80386...' -> 'Intel'; 'ELF 64-bit LSB executable, ARM aarch64...' -> 'ARM'; 'ELF 32-bit LSB executable, ARM, EABI5...' -> 'ARM' (32-bit armhf and 64-bit aarch64 collapse to one value); 'ELF 64-bit LSB executable, UCB RISC-V...' -> 'UCB'; 'ELF 64-bit LSB executable, 64-bit PowerPC...' -> TOOL_ARCHITECTURE_UNOBSERVED (which then triggers the F1-003 evidence loss). _extract_architecture takes the first [A-Za-z][A-Za-z0-9_.+-]* token following the container/file-type phrase, and _ARCHITECTURE_QUALIFIERS does not cover vendor/family words. Mach-O and x86-64 output happen to parse correctly, so the defect is invisible on this macOS host.",
+   "affected_paths": [
+    "src/gate0/adapters/decoder.py"
+   ],
+   "classification": "REAL_DEFECT",
+   "proposed_bounded_repair": "Parse the architecture from the machine phrase rather than the first token: prefer the last token of the phrase following the file-type word (e.g. 'ARM aarch64' -> aarch64, 'UCB RISC-V' -> riscv, 'Intel 80386' -> i386, '64-bit PowerPC or cisco 7500' -> powerpc64), or pin the container-specific alternatives with a small closed table. Keep the fail-closed refusal when nothing matches; do not consult the host."
+  },
+  {
+   "id": "F1-005",
+   "severity": "COSMETIC",
+   "title": "policy: the new allowed_artifact_types validator does not enforce the frozen schema's uniqueItems, so a PolicyDecision whose payload its own schema rejects is accepted",
+   "reproduction": "env -u PYTHONPATH .venv-gate0/bin/python /tmp/f1_eh.py (section H2): PolicyDecision(..., allowed_artifact_types=('source_manifest','source_manifest'), ...) is accepted, then validate_instance({'record_id': ..., 'payload': decision.to_dict()}, schemas/gate0/policy_decisions.json) is called via scripts/verify-gate0.py.",
+   "expected": "schemas/gate0/policy_decisions.json declares payload.allowed_artifact_types with minItems 1 and uniqueItems true; a duplicates-only sequence should be rejected by PolicyDecision.__post_init__ as well as by the schema.",
+   "observed": "Construction succeeds; the schema validator reports exactly [\"$.payload.allowed_artifact_types[1]: duplicate item violates uniqueItems\"]. Note PolicyDecision.to_dict() is currently only digested by preflight (_result -> decision_digests), so no in-tree writer persists an invalid policy_decisions payload today - impact is a validator/schema divergence that will emit an invalid artifact as soon as the payload is materialized.",
+   "affected_paths": [
+    "src/gate0/policy.py"
+   ],
+   "classification": "REAL_DEFECT",
+   "proposed_bounded_repair": "In _validate_allowed_artifact_types, after the non-empty check, add `if len(set(value)) != len(value): raise ValueError(\"allowed_artifact_types must not contain duplicates\")`. This mirrors the schema's uniqueItems and the existing revision_scope uniqueness check."
+  },
+  {
+   "id": "F1-006",
+   "severity": "COSMETIC",
+   "title": "policy: closed-vocabulary membership uses `value not in frozenset`, which a str subclass with a lying __hash__/__eq__ defeats",
+   "reproduction": "env -u PYTHONPATH .venv-gate0/bin/python /tmp/f1_eh.py (section H): define class LyingStr(str) with __hash__ = lambda self: hash('source_manifest') and __eq__ = lambda self, other: True, then PolicyDecision(..., allowed_artifact_types=(LyingStr('not_a_real_type'),)).",
+   "expected": "The closed vocabulary should be enforced on the value, independent of the caller's class.",
+   "observed": "ACCEPTED; decision.allowed_artifact_types == ('not_a_real_type',), a value outside ALLOWED_ARTIFACT_TYPES (and outside the schema enum). A plain str subclass is correctly accepted, so this only affects a hostile class definition; it is a Python set-membership hazard, not a reachable input in the current in-tree callers.",
+   "affected_paths": [
+    "src/gate0/policy.py"
+   ],
+   "classification": "DESIGN_LIMITATION",
+   "proposed_bounded_repair": "Normalize before validating: coerce members with `type(member) is str` (rejecting subclasses) or compare `str(member)`. Combined with F1-005 this makes the validation exactly equivalent to the schema enum + uniqueItems."
+  },
+  {
+   "id": "F1-007",
+   "severity": "MATERIAL",
+   "title": "cli preflight persists EGRESS_BLOCKED ledger events that the frozen runtime_and_failure_ledger schema rejects (decision/outcome/timestamp unexpected); pre-existing and partially recorded by lane G1, with `timestamp` not enumerated",
+   "reproduction": "env -u PYTHONPATH .venv-gate0/bin/python /tmp/f1_d.py (any accepted case, e.g. d1_synthetic), which validates the run's runtime_and_failure_ledger.json against schemas/gate0/runtime_and_failure_ledger.json via scripts/verify-gate0.py::validate_instance.",
+   "expected": "A Gate-0 run artifact must satisfy its own registered schema (GAP-I-001's whole point); the DENY/deny-boundary events must be representable.",
+   "observed": "12 errors: for each of the 4 sentinel events, $.events[i] reports unexpected property 'decision', 'outcome' and 'timestamp' (additionalProperties is false). The value-level invariants DO hold: every event has event_type EGRESS_BLOCKED, decision DENY, attempted_bytes 1, transmitted_bytes 0, payload null. Lane G1 already recorded the decision/outcome conflict against src/gate0/contracts/validator.py (which requires them) and the unreachable if/then clause; `timestamp` is an additional redundant key (occurred_at is also written) that was not enumerated. The events are produced by sentinel_ledger_events + the cli loop, both unchanged by lane G5, so this is pre-existing rather than a G5 regression.",
+   "affected_paths": [
+    "src/gate0/cli.py",
+    "src/gate0/launcher_attestation.py",
+    "schemas/gate0/runtime_and_failure_ledger.json"
+   ],
+   "classification": "DESIGN_LIMITATION",
+   "proposed_bounded_repair": "Either (a) declare decision/outcome/timestamp in the ledger event schema and make the EGRESS_BLOCKED if/then clause reachable (drop additionalProperties:false inside the `if`), which makes the DENY/zero-byte/no-payload invariant schema-enforced, or (b) stop writing `timestamp` in cli's row update and align the schema with the validator. Prefer (a): it turns the recorded non-fatal SCHEMA_WARN into a real enforced invariant."
+  }
+ ],
+ "weak_tests": [
+  {
+   "test": "test_mapping_refs_are_unique_across_revision_and_frame_pairs and test_target_ids_are_unique_across_revision_window_and_tick_tuples (the lane's injectivity proof)",
+   "file": "tests/gate0/unit/test_temporal_identifier_conformance.py",
+   "mutation_that_fails_to_break_it": "Change src/gate0/temporal.py::_encode_component to emit a raw '-' for char '-' (drop the '_d' escape). The encoder becomes non-injective for the 2-part mapping_ref domain: _opaque_id('a-b','c') and _opaque_id('a','b-c') both become 'a-b-c'. The whole file still passes: 13 passed in 0.02s. The test data only contains isolated 'a_b'/'a_b_c' shapes, so the exact collision the escape prevents is never constructed. (For the 3-part target_id the int window/tick keep the tuple recoverable, so that call site is not at risk from this mutation.) Evidence: env -u PYTHONPATH .venv-gate0/bin/python /tmp/f1_weak.py -> 'COLLISION: True', 'test file result: (0, \\'13 passed in 0.02s\\')'"
+  },
+  {
+   "test": "test_cli_refuses_never_observed_binary_identity_marker and test_cli_synthetic_attestation_keeps_frozen_exit_code_and_status (the G5 refusal contract)",
+   "file": "tests/gate0/integration/test_preflight_attestation_equality.py",
+   "mutation_that_fails_to_break_it": "Swap the order of the two guards in src/gate0/cli.py::_binary_identity_refusal so the NOT_OBSERVED check runs before the 'synthetic' short-circuit - i.e. apply the fix for F1-001. All 11 tests still pass (11 passed in 0.41s), so no test pins the vulnerable ordering and no test exercises a mixed synthetic/NOT_OBSERVED attestation. The same file also passes unmutated for the F1-001 attack input. Evidence: env -u PYTHONPATH .venv-gate0/bin/python /tmp/f1_weak.py -> 'test file result: (0, \\'11 passed in 0.41s\\')'"
+  },
+  {
+   "test": "test_runtime_only_observations_do_not_break_equality",
+   "file": "tests/gate0/integration/test_repeat_measured.py",
+   "mutation_that_fails_to_break_it": "In src/gate0/stages/report.py::compare_replay_projections replace `compare_replays(repeat_projection(expected), repeat_projection(observed))` with `compare_replays(expected, observed)`, removing the production runtime-exclusion the test names. All 12 tests still pass (12 passed in 0.01s) because the test's own `_projection()` helper already applies repeat_projection to its fixtures, so the assertion can never observe the production behaviour. Evidence: env -u PYTHONPATH .venv-gate0/bin/python /tmp/f1_mut_run.py (M2) and /tmp/f1_weak.py -> 'test file result: (0, \\'12 passed in 0.01s\\')'"
+  },
+  {
+   "test": "test_bare_string_allowed_artifact_types_is_rejected",
+   "file": "tests/gate0/unit/test_policy_fields.py",
+   "mutation_that_fails_to_break_it": "Remove the `isinstance(value, (str, bytes))` guard from src/gate0/policy.py::_validate_allowed_artifact_types, leaving only the Sequence check - the guard the test's name and docstring credit. All 19 tests still pass (19 passed in 0.02s) because a bare str is a Sequence and its characters fail the closed-vocabulary check one by one, raising the same ValueError message the test matches. The test therefore does not pin the guard it names. Evidence: env -u PYTHONPATH .venv-gate0/bin/python /tmp/f1_mut_run.py (M3) and /tmp/f1_weak.py -> 'test file result: (0, \\'19 passed in 0.02s\\')'"
+  }
+ ],
+ "not_observed": [
+  "No live Linux/ELF/aarch64/riscv/ppc64 host was available; the F1-004 architecture results come from the real /usr/bin/file(1) run against minimal crafted ELF headers and the exact documented file(1) strings, not from a live non-Darwin Gate-0 run.",
+  "No end-to-end `scripts/verify-gate0.py --schemas` run against a real candidate root; all schema verdicts come from the verifier's own validate_instance, which is the same routine --schemas uses.",
+  "The worktree is a moving target: scripts/verify-gate0.py carries +916 uncommitted lines and tests/gate0/integration/test_verifier_flags.py is untracked (mtimes 18:37, after HEAD 18:31). All F1 results reflect that working tree state; the committed validator from 19dfe49 is what validate_instance used.",
+  "config.sandbox declares bwrap_path=/usr/bin/bwrap and interpreter_path=/usr/bin/python3.11, neither of which exists on this host, so the fully-real happy path (both configured binaries observed and matching) could not be exercised end-to-end; the equivalent path was exercised with self-consistent substitutes (F1-002).",
+  "Tool_environment_digest collision search covered ~60k tuples plus targeted adversarial cases; it is not an exhaustive proof of injectivity. The 2-part fallback seed was reasoned about (unambiguous length-prefixed encoding) but not brute-forced.",
+  "tests/vip_fvs cannot be collected without PYTHONPATH (37 collection errors: 'No module named gate0'), so G8's self-containment is scoped to tests/gate0 only; this is outside lane G8's declared Gate-0 claim.",
+  "No network, provider, model, download or state-mutating git command was used; no subagents were spawned; no repository file was written by F1."
+ ],
+ "confidence": "HIGH"
+}

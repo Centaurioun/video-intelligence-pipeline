@@ -1,0 +1,305 @@
+{
+  "lane": "V1",
+  "base_sha": "74c478e807fb98255674c3c1342b38919d41c39d",
+  "previous_base": "19dfe49f63e880575e08265f25807018a777e4f5",
+  "status": "COMPLETE",
+  "read_only": true,
+  "files_written": [
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/verify/V1.json"
+  ],
+  "repairs": [
+    {
+      "defect": "R1 SHELL_INJECTION - launcher_attestation used os.popen(f\"{path} --version 2>/dev/null\"), so a config-declared path containing shell metacharacters executed a shell command",
+      "original_attack": "Create a marker via shell metacharacters embedded in the config-declared bwrap/interpreter path passed to the version probe.",
+      "command": "grep -rnE 'os\\.popen|shell=True|os\\.system|subprocess\\.Popen|check_output|/bin/sh|sh -c|eval\\(' src/gate0/ ; /tmp/v1/r1_inject.py ; /tmp/v1/r1_final.py ; /tmp/v1/main/run_main.py",
+      "observed": "Static: zero occurrences of os.popen/shell=True/os.system/command-string construction anywhere in src/gate0; all 6 subprocess call sites (launcher_attestation.py:143, stages/preflight.py:95/112/113, adapters/decoder.py:235/344/556) pass a list argv. Live: 10 payloads (';', '&&', '|', '$()', backticks, single/double quote, newline, leading '-', pure $()) through the REAL public entrypoint probe_binary_command_identity produced NO side-effect file (no PWNED* anywhere) and executed only the named payload binary; NOT_OBSERVED+digest was the worst outcome. launch() with a fully self-consistent config handed execv exactly the frozen 61-token ARGV_TEMPLATE with argv[0]='/usr/bin/bwrap' - never the config-declared payload path - and main() (src/gate0/launcher_attestation.py:386) reads the same route, writing no marker (only the payload itself ran, as the intended --version probe).",
+      "verdict": "REFUTED_CLOSED"
+    },
+    {
+      "defect": "R1/F1-001 - one 'synthetic' version marker disarmed host re-probe of BOTH declared binaries, so an all-zero-digest + NOT_OBSERVED attestation was accepted and persisted as sandbox evidence",
+      "original_attack": "CLI preflight with GATE0_SANDBOX_ATTESTATION_JSON = SandboxAttestation(bwrap_version='synthetic', bwrap_digest='0'*64, interpreter_version='NOT_OBSERVED', interpreter_digest='0'*64) where the fake bwrap's real --version prints 'Python 9.9.9'.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python -m gate0.cli preflight --run <tmp>/run-1 --config config/gate0/default.json ... with GATE0_SANDBOX_ATTESTATION_JSON set (/tmp/v1/r1_binding.py cases F1-001 and F1-001b)",
+      "observed": "Both variants (fake path, and bwrap_path == config's /usr/bin/bwrap) return rc=20, stdout {\"command\":\"preflight\",\"reason\":\"SANDBOX_BINARY_PATH\",\"status\":\"BLOCKED_PREREQUISITE\"}, manifest has NO 'sandbox' key and 0 ledger events. The synthetic marker is now scoped to the ONE binary that carries it, and the interpreter role's real config version '3.11.9' refuses the NOT_OBSERVED declaration before any persistence.",
+      "verdict": "REFUTED_CLOSED"
+    },
+    {
+      "defect": "R1/F1-002 - the re-probe proved only self-consistency; bwrap_path/interpreter_path were never compared with config.sandbox, so an attestation naming arbitrary binaries was accepted and persisted (and the persisted block validates against $defs.sandbox)",
+      "original_attack": "CLI preflight with an attestation naming /usr/bin/git as bwrap_path (bwrap_version = first line of `/usr/bin/git --version`, bwrap_digest = sha256(/usr/bin/git)) and sys.executable as interpreter with its true version and digest.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python -m gate0.cli preflight ... (/tmp/v1/r1_binding.py case F1-002; sharpened substitute case /tmp/v1/r1_sharp.py)",
+      "observed": "STILL REPRODUCIBLE, with the identical observable outcome F1-002 reported. rc=20, stdout {\"command\":\"preflight\",\"evidence_state\":\"NOT_OBSERVED\",\"status\":\"NOT_OBSERVED\"}, manifest.sandbox.bwrap_path == '/usr/bin/git' (config declares '/usr/bin/bwrap'), 4 EGRESS_BLOCKED ledger events appended. Cause: R5 made path binding conditional on Path(config.sandbox.<role>_path).is_file(); the shipped config declares /usr/bin/bwrap and /usr/bin/python3.11, NEITHER of which exists on this host, so path_binds is False for both roles and a declaration that merely reproduces its own re-observed version+digest is accepted. Sharper form: two attacker-authored executables placed in the sandbox's writable OUTPUT_ROOT (one a script printing 'Python 3.11.9') are persisted as bwrap_path/interpreter_path with their real digests and 4 EGRESS_BLOCKED events.",
+      "verdict": "STILL_REPRODUCIBLE"
+    },
+    {
+      "defect": "R1/F4-001 - GAP-I-005's exact zero-digest sandbox fail-open still reproduced in the unretired duplicate stages.preflight.preflight()",
+      "original_attack": "preflight(revision_id='rev_1', <ALLOW PROCESS decision>, expected_egress_manifest_digest='a'*64, sandbox=SandboxAttestation.from_mapping(config['sandbox']), sandbox_expected=config['sandbox']) where the attestation carries bwrap_version='NOT_OBSERVED' and 64-zero digests for both binaries.",
+      "command": "/tmp/v1/r1_binding.py case F4-001",
+      "observed": "exit 20, preflight_status 'BLOCKED_PREREQUISITE', failure_refs ('SANDBOX_ATTESTATION',) - the zero-digest acceptance path is gone. Residual (not this defect, see V1-008): the same duplicate returns SUCCEEDED for a NOT_OBSERVED identity carrying NON-placeholder digests, and it has no production caller (only tests import it).",
+      "verdict": "REFUTED_CLOSED"
+    },
+    {
+      "defect": "R3 REGEX_FALSE_PASS (a) - a trailing newline satisfied an anchored `pattern` because Python `$` matches before a final newline",
+      "original_attack": "candidate root with source_manifest.record_digest / run_manifest.config_digest = 'a'*64 + '\\n'; expect exit 0 schemas=PASS.",
+      "command": "<venv>/python scripts/verify-gate0.py --schemas --candidate-root /tmp/v1/r3/nl/candidate",
+      "observed": "exit 30, stderr: SCHEMA_INVALID: run_manifest.json $.config_digest: 'aaaa...aaaa\\n' does not match pattern '^[0-9a-f]{64}$'. The `$`->`\\Z` translation is applied and the well-formed 64-hex value still passes (baseline run: exit 0, stdout 'schema_not_machine_readable=gate_decision.md / schema_instances_validated=12 / schemas=PASS').",
+      "verdict": "REFUTED_CLOSED"
+    },
+    {
+      "defect": "R3 REGEX_FALSE_PASS (b) - Unicode (Arabic-Indic) digits satisfied `\\d` because Python re is Unicode-aware by default",
+      "original_attack": "split_manifest.payload.frozen_at = '2026-01-01T00:00:00Z'.translate(arabic_indic) against pattern '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?Z$'; expect exit 0 schemas=PASS.",
+      "command": "<venv>/python scripts/verify-gate0.py --schemas --candidate-root /tmp/v1/r3b/candidate",
+      "observed": "exit 30, stderr: SCHEMA_INVALID: split_manifest.json $.payload.frozen_at: '٢٠٢٦-٠١-٠١T٠٠:٠٠:٠٠Z' does not match pattern '^\\d{4}-...'. re.ASCII is applied at _compile_json_pattern, so \\d/\\w/\\s/\\b are ASCII-only.",
+      "verdict": "REFUTED_CLOSED"
+    },
+    {
+      "defect": "R3 VERIFIER_REJECTS_FROZEN_PRODUCER - the schema rejected the frozen producer's own ArtifactEnvelope artifact_type vocabulary (registry filenames contain a dot) while $defs.id rejects dots",
+      "original_attack": "Validate a candidate run_manifest carrying real gate0.contracts.types.ArtifactEnvelope.create(...) output, and a valid candidate root end-to-end.",
+      "command": "/tmp/v1/r3_candidate.py cases G/F/I; <venv>/python scripts/verify-gate0.py --schemas --candidate-root <valid candidate>",
+      "observed": "Fixed. $defs.artifact_type enum == schemas/gate0/registry.json artifacts EXACTLY (13 members, asserted equal); real ArtifactEnvelope.create('source_manifest.json', {...}).to_dict() is accepted (case G: exit 0 sc hemas=PASS); $defs.envelope.artifact_type and $defs.ref.artifact_type both point at it; a dotless 'source_manifest' is now REJECTED by the enum (case F: exit 30). $defs.id is unchanged and still ACCEPTS the dotless opaque id 'source_manifest' while REJECTING 'a.b'. A fully valid candidate root still exits 0 with 'schemas=PASS'. Residual in the sibling ledger schema: see V1-003.",
+      "verdict": "REFUTED_CLOSED"
+    },
+    {
+      "defect": "R3 SELF_CONTRADICTION - contracts/validator.py:293 REQUIRES pooling=='MEAN_TARGET_SLOTS' while run_manifest.json $defs.representation forbade it (the verifier's two halves were mutually unsatisfiable)",
+      "original_attack": "Compare the frozen validator's representation rule against the schema enum and against the frozen producer (src/gate0/arms/semantic.py).",
+      "command": "/tmp/v1/r3_candidate.py case H; /tmp/v1/r3_acc2.py; /tmp/v1/r3_producer.py; inspection of src/gate0/contracts/validator.py:291-296",
+      "observed": "Unsatisfiability closed: $defs.representation.pooling enum is now exactly ['MEAN_TARGET_SLOTS'] and dtype/normalization/metric/representation_status were narrowed to exactly what src/gate0/arms/semantic.py emits ('float64'/'L2'/'COSINE'/'SUCCEEDED'|'FAILED'). No ZERO_VECTOR/NON_FINITE producer exists (they are failure_reason values). Residual asymmetries on the SAME rule: see V1-006 (accumulation_order unconstrained in the schema) and V1-007 (producer FAILED record rejected).",
+      "verdict": "REFUTED_CLOSED"
+    },
+    {
+      "defect": "R3 DEAD_EGRESS_BLOCKED_CONDITIONAL - the EGRESS_BLOCKED if/then was unsatisfiable, so its 'then' never constrained a real event",
+      "original_attack": "Validate an EGRESS_BLOCKED ledger event that violates the deny-boundary (transmitted_bytes>0, decision ALLOW, outcome TRANSMITTED, protocol not in enum, or missing egress fields) and validate the real emitter rows.",
+      "command": "/tmp/v1/r3_ledger.py; /tmp/v1/r3_candidate.py case C/C2",
+      "observed": "The conditional now fires with precise JSON paths: transmitted_bytes=5 -> exit 30 'SCHEMA_INVALID: $.events[0].allOf[0].then.transmitted_bytes: expected const 0, got 5'; decision='ALLOW' -> then.decision expected const 'DENY'; outcome='TRANSMITTED' -> then.outcome expected const 'BLOCKED'; protocol='SMTP' -> $.events[0].protocol not in enum; an egress event missing the 9 required fields -> then: missing required property per field. Real rows conform with 0 errors: all 4 gate0.launcher_attestation.sentinel_ledger_events rows (DNS/HTTP_PROXY/PROVIDER/LOOPBACK) as wrapped by cli._preflight_binding, plus failure.invalidation_event and failure.rollback_event.",
+      "verdict": "REFUTED_CLOSED"
+    },
+    {
+      "defect": "R3 STUB_SAFETY_FLAGS - --deny-network / --no-provider were string stubs that exited 0 without doing their named work",
+      "original_attack": "Mutation-test both flags on a /tmp copy: remove '--unshare-net' from the real ARGV_TEMPLATE; add real socket/ssl/http.client provider-shaped imports under src/gate0.",
+      "command": "/tmp/v1/m1..m5 (cp of src/scripts/config/schemas) + <venv>/python scripts/verify-gate0.py --deny-network --no-provider",
+      "observed": "Both flags do real work. --deny-network inspects: the AST of src/gate0/launcher_attestation.py for a LITERAL module-level ARGV_TEMPLATE (flat str tuple) whose [0] == '/usr/bin/bwrap', containing '--unshare-net','--die-with-parent','--clearenv','GATE0_CHILD_NETWORK_SENTINEL' and no '--share-net'; a literal non-empty MOUNT_POLICY whose entries use mode in {ro,rw,dev,proc}; and scripts/gate0-run.sh mentioning gate0.launcher_attestation. Removing --unshare-net -> exit 30 'VERIFY_INVALID: launcher ARGV_TEMPLATE does not carry the required --unshare-net token'; a non-literal template -> exit 30 'not a literal (refused)'. --no-provider AST-parses every src/gate0/**/*.py and flags any import/importfrom/__import__/importlib.import_module/attribute naming a module in NETWORK_MODULE_PREFIXES (socket, ssl, http.client, http.server, urllib.request, requests, aiohttp, httpx, boto3, botocore, smtplib, ftplib, telnetlib, openai, anthropic, google.generativeai, google.genai, googleapiclient, vertexai, twelvelabs, cohere, mistralai, litellm, replicate), allowlisting urllib.parse; adding socket+ssl+http.client to src/gate0/egress.py -> exit 30 with one line per import. Both flags PASS on the real tree. Residuals: V1-010, V1-011.",
+      "verdict": "REFUTED_CLOSED"
+    },
+    {
+      "defect": "R2/F1-003 - an unmeasurable architecture converted a MEASURED tool into a full-absence record, so a tool whose content AND version changed produced an IDENTICAL tool_environment_digest",
+      "original_attack": "Write a shell-script 'tool' that ignores -version, observe it twice through tool_environment_records after rewriting its content and version, and compare the digests.",
+      "command": "<venv>/python /tmp/v1/r2.py section 1",
+      "observed": "Digests now differ: content/version 'wrapper v1' -> 359f6f2c22f65f4e0bfa238e6a2eea17f219325fccac5c5682c3107db47b8a22; rewritten to 'wrapper v2-DIFFERENT' -> 1598c8b65bb45220dc0238b85a74c7f729f34882f6f0ce38e784363de7f94a17 ('CONTENT+VERSION CHANGED BUT DIGEST IDENTICAL: False'). The record is no longer a full absence: it keeps resolved_path/version_line/content_digest and sets architecture='NOT_OBSERVED' with architecture_absence={code,reason,detail}; observe_tool_identity re-raises TOOL_ARCHITECTURE_UNOBSERVED carrying the measured facts.",
+      "verdict": "REFUTED_CLOSED"
+    },
+    {
+      "defect": "R2/F1-004 - architecture measurement mis-parsed real file(1) output (first token after the file-type word), collapsing 32-bit ARM and aarch64 to 'ARM', returning vendor words ('Intel','UCB'), and refusing ppc64",
+      "original_attack": "Feed controlled file(1) descriptions to the architecture parser and require distinct machines to stay distinct, including x86_64 vs i386, aarch64 vs armhf, riscv64/riscv32, ppc64/ppc64le and a fat Mach-O.",
+      "command": "<venv>/python /tmp/v1/r2.py sections 2-3; /tmp/v1/r2mut host-fallback mutation; grep -rn 'platform.machine' src/gate0",
+      "observed": "17 controlled descriptions, 0 collapses among the required pairs: x86_64 -> 'x86_64' (ELF + Mach-O + PE32+ x86-64 agree), i386 -> 'i386' (i686 stays distinct), aarch64_elf/Mach-O arm64 -> 'aarch64', armhf_elf/armv7 -> 'armv7' (distinct from aarch64), riscv64 -> 'riscv64', riscv32 -> 'riscv32', ppc64 -> 'ppc64', ppc64le -> 'ppc64le', ppc32 -> 'ppc', fat Mach-O -> 'universal[aarch64,x86_64]' with order-independent slices. Unrecognised 'POSIX shell script text executable, ASCII text' -> None -> explicit TOOL_ARCHITECTURE_UNOBSERVED, never a guess. No host-architecture fallback exists on the path (grep finds no platform.machine; platform use is limited to _host_platform_system for the OS-release digest); injecting a host fallback into a /tmp copy is caught by tests/gate0/unit/test_tool_identity.py (21 failed). Claim-fidelity note: see V1-009.",
+      "verdict": "REFUTED_CLOSED"
+    },
+    {
+      "defect": "R2/F2-006 - blas_thread_control_digest was a pure function of the declared integer (and silently defaulted an undeclared backend to 'openblas'), so it was invariant under the measured host BLAS thread environment",
+      "original_attack": "Set OPENBLAS/OMP/MKL_NUM_THREADS to 1, 17 and 64 in three child interpreters and compare the digest; compare _blas_thread_control_digest({},4) with _blas_thread_control_digest({'blas_backend':'openblas'},4).",
+      "command": "<venv>/python /tmp/v1/r2_blas.py",
+      "observed": "Three distinct digests for the three measured environments: 611f1a566b27.../7d4200508eb5.../cfc5302e13bc... . An undeclared backend now differs from a declared 'openblas' (7d2b22ae... vs 7a7b27ae...), and unset variables are recorded with the explicit absence marker instead of a silent default.",
+      "verdict": "REFUTED_CLOSED"
+    },
+    {
+      "defect": "R2 build_runtime_identity must still emit EXACTLY the 7 declared $defs.runtime keys",
+      "original_attack": "Call build_runtime_identity with a validated-config-shaped mapping and compare its keys to schemas/gate0/run_manifest.json $defs.runtime.required/additionalProperties.",
+      "command": "<venv>/python /tmp/v1/r2b.py",
+      "observed": "keys == ['python_version','os_release_digest','runtime_executable_digest','dependency_lock_digest','config_digest','blas_thread_control_digest','tool_environment_digest']; count 7; set and ORDER equal to the schema's required list; every digest is 64 lowercase hex and python_version is a string. additionalProperties:false is therefore honoured.",
+      "verdict": "REFUTED_CLOSED"
+    },
+    {
+      "defect": "R4/F4-009 - mapping_ref encoded the literal text 'None' as a frame reference for SUCCEEDED rows ('rev__1-_x00004eone')",
+      "original_attack": "sample_targets(RevisionRef('rev_1',...), [DecodedFrame(0,1,25,7,3,None,b'',dts_ticks=0,frame_index=0)], window_count=1) and inspect mapping_ref.",
+      "command": "<venv>/python /tmp/v1/r4.py section R4-1",
+      "observed": "mapping_ref is None and is ABSENT from the wire row ('mapping_ref' in to_dict() == False); no produced identifier encodes the literal text 'None'. Reachability confirmed live: the None-identity row is SUCCEEDED/VALID (1 of 8 rows) through the public sample_targets API, so the defect was live, not latent. Repair-induced consequence: see V1-002.",
+      "verdict": "REFUTED_CLOSED"
+    },
+    {
+      "defect": "R4/F4-010 - sample_targets emitted a caller-supplied interval_id without opaque-id validation ('interval:0' reached the manifest)",
+      "original_attack": "sample_targets(..., interval_id='interval:0') and validate every produced row against schemas/gate0/window_sample_manifest.json.",
+      "command": "<venv>/python /tmp/v1/r4.py section R4-2",
+      "observed": "All 12 invalid values ('interval:0','', ' interval_0','interval_0 ','interval.0','-interval_0','_interval_0','AAAAA','interval_0\\n','a'*129,None,5) raise the named IdentifierContractError at the boundary before any row is built; valid ids ('interval_0','interval-1','a'*128) are preserved verbatim; the default is unchanged.",
+      "verdict": "REFUTED_CLOSED"
+    },
+    {
+      "defect": "R4 strongest claim - the repaired temporal.py is numerically IDENTICAL to git show 72c71b7474968fa2dc88ecf9145489226a4cc986:src/gate0/temporal.py on wire payload fields (excluding identifier strings)",
+      "original_attack": "Load the frozen module source read-only from git and compare every SampleTarget wire field except target_id/window_id/interval_id/mapping_ref across catalog fixtures and crafted edge cases.",
+      "command": "git show 72c71b7474968fa2dc88ecf9145489226a4cc986:src/gate0/temporal.py > /tmp/v1/old_temporal.py ; <venv>/python /tmp/v1/r4.py section R4-3",
+      "observed": "Method: importlib loads /tmp/v1/old_temporal.py (frozen 72c71b7 source) as a module alongside gate0.temporal; 14 cases (single/two-tick frames, decreasing PTS, empty, no-ordinal tie, mixed time base, duplicate identity, 1e12 ticks, two windows, duration bound, no PTS, zero time base, negative PTS, None identity) are run through both; per row the compared dict is SampleTarget.to_dict() minus {target_id, window_id, interval_id, mapping_ref}. Result: cases=14, wire-payload rows compared=128, mismatches=0. Identifier-only changes are as reported (target_id 'rev_1:0:0' -> 'rev__1-0-0'; mapping_ref 'rev_1:f0' -> 'rev__1-f0').",
+      "verdict": "REFUTED_CLOSED"
+    }
+  ],
+  "new_findings": [
+    {
+      "id": "V1-001",
+      "severity": "MATERIAL",
+      "title": "R5's conditional config path binding reopens the original F1-002 defect whenever config.sandbox.<role>_path is absent (the shipped config on this host), so an attestation naming attacker-authored binaries is accepted and persisted",
+      "reproduction": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python -m gate0.cli preflight --run <tmp>/run-1 --config config/gate0/default.json --input-root <tmp> --output-root <tmp> --run-id run-1 with GATE0_SANDBOX_ATTESTATION_JSON=encode_attestation(attestation). Scripts: /tmp/v1/r1_binding.py (case F1-002) and /tmp/v1/r1_sharp.py. F1-002 variant: bwrap_path=/usr/bin/git with its true version+digest, interpreter_path=sys.executable with its true version+digest. Sharp variant: bwrap_path=<writable output root>/bwrap and interpreter_path=<writable output root>/python3.11 (a script printing 'Python 3.11.9'), both with their real sha256.",
+      "expected": "The G5/R5 contract as tested (test_cli_refuses_a_different_existing_binary_when_the_config_path_is_checkable): a different existing binary may never stand in for the configured launcher, and the F1-002 defect expected 'an attestation that names different launcher binaries should be refused as a sandbox-attestation mismatch'. Nothing should be persisted.",
+      "observed": "rc=20 with stdout {\"command\":\"preflight\",\"evidence_state\":\"NOT_OBSERVED\",\"status\":\"NOT_OBSERVED\"} - the frozen successful-binding path - and manifest['sandbox'] persisted with bwrap_path='/usr/bin/git' (or the attacker-authored OUTPUT_ROOT script) plus its digest, and 4 EGRESS_BLOCKED ledger events appended. _bind_declared_binary skips path binding because Path('/usr/bin/bwrap').is_file() and Path('/usr/bin/python3.11').is_file() are both False on this host, and version_declared/digest_declared are False for the bwrap role (config bwrap_version='NOT_OBSERVED', bwrap_digest='0'*64). Because the sandbox's OUTPUT_ROOT is the only writable mount, a compromised child can author the very executable it then declares, satisfy the self-evidence re-probe, and have the parent persist it as launcher evidence. The 'borrow a declared version/digest without reproducing it' probe was correctly refused (SANDBOX_BINARY_PATH), so the hole is specifically the self-evidencing substitute.",
+      "affected_paths": [
+        "src/gate0/launcher_attestation.py:215-251 (_bind_declared_binary path_binds/self_evidenced logic)",
+        "src/gate0/cli.py:100-119 (_preflight_binding persists the accepted attestation)",
+        "config/gate0/default.json (sandbox.bwrap_path=/usr/bin/bwrap, interpreter_path=/usr/bin/python3.11 - both absent on this host)"
+      ],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Separate the hermetic-test affordance from the production boundary instead of weakening path binding: keep the unconditional config-path comparison in the CLI/attestation-transport path (a declaration whose path differs from config.sandbox.<role>_path is always SANDBOX_BINARY_PATH), and give the test-only stand-in path an explicit, non-production channel (e.g. an explicit sandbox.allow_substitute_binary_paths flag that is absent/false in config/gate0/default.json, or a dedicated testObserver injection used only by tests/gate0). Alternative bounded option: require that the declared path be resolvable by the PARENT before the sandbox (and reject any declared path under writable_mounts/OUTPUT_ROOT), so a child cannot attest a file it authored. If instead the accepting behaviour is judged intentional, the load-bearing claim must be restated as 'the attestation is self-consistent, not config-bound' and the R5 record's `different_existing_binary_refused: true` / security-property claim qualified."
+    },
+    {
+      "id": "V1-002",
+      "severity": "MATERIAL",
+      "title": "R4's mapping_ref repair MOVED F4-009: the now-absent mapping_ref makes a genuine SUCCEEDED producer row invalid against the frozen schema (normalized_pts present, mapping_ref absent)",
+      "reproduction": "<venv>/python /tmp/v1/r3_more2.py : rows = gate0.temporal.sample_targets(RevisionRef('rev_1',None,None,0,'SELECTED'), [DecodedFrame(0,1,25,7,3,None,b'',dts_ticks=0,frame_index=0)], window_count=1); take the SUCCEEDED row and validate {'record_id':'sample_target_1','record_type':'sample_target','record_schema_version':'gate0.v1','record_digest':'a'*64,'payload':row.to_dict()} against schemas/gate0/window_sample_manifest.json.",
+      "expected": "A Gate-0-produced artifact instance must validate against its own registry schema (GAP-I-001 mechanism, now enforced by --schemas).",
+      "observed": "['$.payload.allOf[0].then: missing required property \\'mapping_ref\\''] - the frozen schema's bidirectional conditional ('if normalized_pts then mapping_ref' and vice versa) rejects the real row the repaired producer emits. Before the repair the row carried a fabricated-but-conformant mapping_ref, so this is a trade of one defect for another rather than a closed defect: the false reference is gone, the schema-validity is broken. R4 recorded this honestly as an open problem; it is listed here because it is a real, reproducible producer/schema contradiction with a live producer path, not a mere tension.",
+      "affected_paths": [
+        "src/gate0/temporal.py:39-50 (_mapping_ref) and :222 (row construction)",
+        "schemas/gate0/window_sample_manifest.json (payload.allOf if normalized_pts -> then required mapping_ref)"
+      ],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Adjudicate the frozen pairing once, explicitly: either (a) amend the schema so mapping_ref is required only when normalized_pts AND selected_frame_id are present (an identity-less observed frame legitimately has coordinates but no mapping), or (b) keep the schema and mark such a row's coverage_status/pts_status as a non-SUCCEEDED disposition in temporal.py (a selection-semantics change R4 was forbidden to make). Option (a) is the bounded, semantics-preserving repair; it must be recorded as a frozen-contract amendment, not a silent schema edit."
+    },
+    {
+      "id": "V1-003",
+      "severity": "MATERIAL",
+      "title": "Incomplete R3 repair: the ledger schema's $defs.ref.artifact_type still uses the dot-rejecting $defs.id, so a ledger payload_ref carrying the frozen ArtifactRef shape is rejected while run_manifest's identical ref is accepted",
+      "reproduction": "<venv>/python scripts/verify-gate0.py --schemas --candidate-root <candidate with runtime_and_failure_ledger.json events=[{'event_id':'event_1','event_type':'FAILURE','attempt_id':'attempt_preflight','affected_refs':[],'reason':'x','occurred_at':'1970-01-01T00:00:00Z','payload_ref':{'artifact_id':'artifact_1','payload_digest':'a'*64,'artifact_type':'source_manifest.json'}}]> (script /tmp/v1/r3_candidate.py case D; dotless control case D2).",
+      "expected": "The frozen artifact-reference contract: src/gate0/contracts/types.py ArtifactRef.to_dict() emits artifact_type from ARTIFACT_TYPES (registry filenames WITH dots), and R3's fix established $defs.artifact_type precisely because 'registry filenames contain a dot'. Both schemas that declare the same three-field reference should accept the same vocabulary.",
+      "observed": "run_manifest path: exit 0 schemas=PASS. Ledger path: exit 30 'SCHEMA_INVALID: runtime_and_failure_ledger.json $.events[0].payload_ref: does not match any of the 3 anyOf branches ($.events[0].payload_ref.artifact_type: \\'source_manifest.json\\' does not match pattern \\'^[a-z0-9][a-z0-9_-]{0,127}$\\' ...)'. The dotless form 'source_manifest' is accepted, i.e. the ledger still speaks the pre-repair vocabulary. Currently LATENT because no producer in src/ emits an object payload_ref (gate0.failure.FailureEvent.payload_ref is typed str|None), but the schema's own $defs.ref is the frozen ArtifactRef shape and the falsification finding that produced R3 was exactly this class.",
+      "affected_paths": [
+        "schemas/gate0/runtime_and_failure_ledger.json ($defs.ref.properties.artifact_type -> #/$defs/id)"
+      ],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Add the same 13-member $defs.artifact_type to runtime_and_failure_ledger.json and point $defs.ref.properties.artifact_type at it (leaving $defs.id untouched), mirroring the run_manifest.json repair, and add an end-to-end --schemas case that validates a ledger event carrying a real ArtifactRef payload_ref."
+    },
+    {
+      "id": "V1-004",
+      "severity": "MATERIAL",
+      "title": "New regex-fidelity escape: Python-only constructs are silently compiled with non-ECMA semantics, so inline flags (?i)/(?m)/(?s) yield FALSE PASS on an anchored pattern",
+      "reproduction": "<venv>/python /tmp/v1/r3_probes.py. schema={'type':'object','required':['v'],'properties':{'v':{'type':'string','pattern':P}}} for P in ('(?i)^abc$' with 'ABC'), ('(?m)^abcdef$' with 'zzz\\nabcdef'), ('(?s)^a.b$' with 'a\\nb'), ('^a*+$' with 'aaa'), ('^(?>a)b$' with 'ab'), ('^(?P<n>a)b$' with 'ab'), ('^a\\1$' with 'aa'); validate_instance(...) returns [] for every one.",
+      "expected": "JSON Schema patterns are ECMA-262 regexes (no /i,/m,/s flags and no inline-flag, atomic-group, possessive-quantifier or Python-named-group syntax). A schema this subset cannot execute faithfully must be refused by name (SchemaError, the documented contract at scripts/verify-gate0.py:97-105), never silently executed with different semantics.",
+      "observed": "Patterns compile and match. (?i)^abc$ accepts 'ABC'; (?m)^abcdef$ accepts an embedded-newline value that the whole point of the $->\\Z translation was meant to exclude (^ becomes line-anchored while \\Z stays absolute); (?s)^a.b$ accepts 'a\\nb'. Possessive quantifiers/atomic groups/Python named groups are also accepted although they are syntax errors in ECMA-262. Because the pattern text comes from the checked-in schemas, this is latent today (no shipped schema uses any of these constructs) but it is a direct false-PASS channel on the validator's advertised fidelity, in the same family as the two closed escapes.",
+      "affected_paths": [
+        "scripts/verify-gate0.py:55-95 (_translate_json_pattern / _compile_json_pattern)"
+      ],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Refuse non-ECMA constructs at compile time: raise SchemaError for any group beginning '(?' that is not '(?:', '(?=', '(?!' or a lookbehind, for possessive quantifiers ('*+','++','?+','{m,n}+'), and for atomic groups; and assert at compile time that the translated pattern still contains no Python-only escape (\\A, \\Z introduced by the translation is the only permitted one)."
+    },
+    {
+      "id": "V1-005",
+      "severity": "COSMETIC",
+      "title": "Regex fidelity in the other direction: ECMA-262 \\s is Unicode-aware but is compiled ASCII-only, so a conforming instance is falsely rejected",
+      "reproduction": "<venv>/python /tmp/v1/r3_probes.py : validate_instance({'v':'a\\u00a0b'}, {'type':'object','required':['v'],'properties':{'v':{'type':'string','pattern':'^a\\\\sb$'}}}) returns [\"$.v: 'a\\\\xa0b' does not match pattern ...\"].",
+      "expected": "ECMA-262 WhiteSpace (which \\s denotes) includes U+00A0, U+FEFF and the Zs category, so ^a\\sb$ matches 'a\u00a0b'. A faithful validator must accept it.",
+      "observed": "re.ASCII makes \\s narrow to [ \\t\\n\\r\\f\\v] -> FALSE FAIL for Unicode whitespace. \\d/\\w/\\b being ASCII-only is correct (ECMA \\d/\\w are ASCII), so this is specific to \\s. Latent: no shipped schema uses \\s.",
+      "affected_paths": [
+        "scripts/verify-gate0.py:84-95 (_compile_json_pattern)"
+      ],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Replace \\s with an explicit ECMA-262 WhiteSpace+LineTerminator class ([\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]) during _translate_json_pattern (respecting character classes and escapes as the $ translation already does), leaving \\d/\\w/\\b ASCII."
+    },
+    {
+      "id": "V1-006",
+      "severity": "MATERIAL",
+      "title": "Schema/validator divergence in the repaired pooling rule: accumulation_order is an unconstrained optional string while the frozen validator requires exactly 'target_tick_ascending_serial', so --schemas PASSES a representation the frozen validator REFUSES",
+      "reproduction": "<venv>/python /tmp/v1/r3_acc2.py : (a) frozen oracle - copy tests/gate0/fixtures/semantic-closure (which passes validate_artifact_set), append run_manifest.representations=[{...,'pooling':'MEAN_TARGET_SLOTS','accumulation_order':'bogus_order'}], call gate0.contracts.validator.validate_artifact_set -> ContractError 'representation target-slot declaration mismatch'; (b) schema oracle - the same representation in the fully valid candidate root, <venv>/python scripts/verify-gate0.py --schemas --candidate-root ... -> exit 0 'schema_instances_validated=12 schemas=PASS'.",
+      "expected": "The two halves of the verifier that R3 was reconciling should agree on the same frozen representation contract (contracts/validator.py:291-296).",
+      "observed": "The verifier's schema check is strictly more permissive than the frozen semantic-closure validator for this field, and also permits OMITTING accumulation_order entirely - which is exactly what the frozen producer does on its FAILED path (src/gate0/arms/semantic.py:131/134/140 pass only `common`, so accumulation_order is dropped by to_dict()). The mutual unsatisfiability R3 fixed is gone, but the asymmetry remains and the frozen producer's FAILED record is refused by the frozen validator.",
+      "affected_paths": [
+        "schemas/gate0/run_manifest.json ($defs.representation.properties.accumulation_order and .required)",
+        "src/gate0/contracts/validator.py:291-296",
+        "src/gate0/arms/semantic.py:124-145"
+      ],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Pin the field in the schema the same way pooling was pinned: add 'accumulation_order' to $defs.representation.required and set {'const':'target_tick_ascending_serial'}; then align the producer so the FAILED path emits the same declared accumulation_order (or make the frozen validator require it only when representation_status=='SUCCEEDED')."
+    },
+    {
+      "id": "V1-007",
+      "severity": "MATERIAL",
+      "title": "The verifier's schema still rejects the frozen producer's own FAILED representation record (dimension=0) - the R3 'verifier rejects frozen producer' defect class is not fully closed on the failure path",
+      "reproduction": "<venv>/python /tmp/v1/r3_producer.py : call gate0.arms.semantic.embed_windows with a failing adapter (or missing pixels) so no vector is produced; record = recs[0].to_dict() -> {...'dimension':0,...,'representation_status':'FAILED','failure_reason':'ZERO_VECTOR'...}; validate it inside a valid run_manifest document with the verifier's validate_instance.",
+      "expected": "A Gate-0-produced artifact instance must satisfy its registry schema; a failed representation is an ordinary, expected outcome of the frozen arm.",
+      "observed": "['$.representations[0].dimension: 0 is not above exclusiveMinimum 0']. The producer sets dimension=len(vectors[0]) if vectors else 0 and the schema requires dimension > 0, so every first-sample failure (MISSING_PIXELS/SAMPLE_FAILED/ZERO_VECTOR) emits a record the verifier fails. Pre-existing rather than introduced by the repair, but it is the same defect family R3 was chartered to close (''the schema rejected the frozen producer's own output''), it is end-to-end reproducible, and no lane's record claims it.",
+      "affected_paths": [
+        "src/gate0/arms/semantic.py:127-131 (dimension=0 on the empty-vector failure path)",
+        "schemas/gate0/run_manifest.json ($defs.representation.dimension exclusiveMinimum:0)"
+      ],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Make dimension conditionally required to be positive only for a SUCCEEDED representation (e.g. minimum:0 plus an if/then on representation_status=='SUCCEEDED' -> exclusiveMinimum:0), or have the producer emit dimension=0 with a separate optional failed_dimension field; either way add a producer-driven end-to-end --schemas fixture for the FAILED path so the acceptance surface is exercised with real producer output."
+    },
+    {
+      "id": "V1-008",
+      "severity": "COSMETIC",
+      "title": "The unretired duplicate stages.preflight.preflight() still returns SUCCEEDED for a NOT_OBSERVED binary identity when the digest is not a placeholder",
+      "reproduction": "/tmp/v1/r1_binding.py case F4-001b : preflight(revision_id='rev_1', <ALLOW DISCOVER + PROCESS decisions>, expected_egress_manifest_digest='a'*64, sandbox=SandboxAttestation('/usr/bin/bwrap','NOT_OBSERVED','a'*64,'/usr/bin/python3.11','NOT_OBSERVED','b'*64,<config mounts>,True,True,True,argv_digest,mount_digest)) with no sandbox_expected.",
+      "expected": "GAP-I-005 remediation and the G5 contract: a never-observed binary identity is not an observation and must fail closed with a named refusal.",
+      "observed": "exit_code=0, preflight_status='SUCCEEDED', failure_refs=(). unobserved_identity_claim() only fires for version=='NOT_OBSERVED' AND digest in ('', ZERO), so a NOT_OBSERVED identity carrying a real (non-placeholder) digest passes. This is consistent with 'file present but version probe failed' being a real measured state, so it is only a fail-open relative to the G5 wording; the duplicate has no production caller (grep: only tests/gate0 call stages.preflight.preflight) and the CLI path refuses the same attestation via attestation_identity_refusal. Reported as a limitation, not as a live defect, to avoid inflating severity.",
+      "affected_paths": [
+        "src/gate0/stages/preflight.py:185-192",
+        "src/gate0/launcher_attestation.py:289-300 (unobserved_identity_claim)"
+      ],
+      "classification": "DESIGN_LIMITATION",
+      "proposed_bounded_repair": "Either retire the duplicate preflight() path so there is one acceptance surface, or extend the guard to refuse any version=='NOT_OBSERVED' declaration in the duplicate path too (the CLI already behaves that way), and add a test that the two entrypoints agree on every attestation shape."
+    },
+    {
+      "id": "V1-009",
+      "severity": "COSMETIC",
+      "title": "Claim fidelity: two statements in the repair records do not reproduce (arm64e collapse; R4's arity-1 fallback collision)",
+      "reproduction": "(a) <venv>/python /tmp/v1/r2.py : _extract_architecture('Mach-O 64-bit executable arm64e') == 'aarch64'; (b) <venv>/python -c \"import sys;sys.path.insert(0,'src');import gate0.temporal as T;a=T._opaque_id('x'*200);print(a,T._opaque_id('id-'+a[3:]),a==T._opaque_id('id-'+a[3:]))\"",
+      "expected": "problems/repair-R2.json asserts \"'arm64e' is NOT collapsed\"; problems/repair-R4.json open_problems asserts _opaque_id('x'*200) == _opaque_id('id-' + _opaque_id('x'*200)[3:]) == 'id_dbb06b65ac611c7432c0d0441a8a0a16'.",
+      "observed": "(a) arm64e is NOT preserved: the machine phrase contains no 'aarch64'/'arm64(?!e)' match, but the measured 64-bit width routes it to 'aarch64', i.e. it IS collapsed - consistent with R2's own armhf->armv7 ABI rule, so the code is defensible and only the claim is wrong. (b) Does not reproduce: a='id_dbb06b65ac611c7432c0d0441a8a0a16' and _opaque_id('id-'+a[3:])='id_ddbb06b65ac611c7432c0d0441a8a0a16' (the '-' escapes to '_d' in addition to the hash's leading 'd'), so no collision exists and no bounded repair is needed. No code consequence either way; recorded so the parent does not schedule work for a non-issue or rely on an inaccurate claim.",
+      "affected_paths": [
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/problems/repair-R2.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/problems/repair-R4.json",
+        "src/gate0/adapters/decoder.py:270-310 (_canonical_architecture)"
+      ],
+      "classification": "NOT_A_DEFECT",
+      "proposed_bounded_repair": "Correct the two claims in the repair records (R2: state that arm64e canonicalizes to aarch64 by the measured bit width, matching the armhf->armv7 ABI rule; R4: drop the arity-1 collision from open_problems, or restate it as a hypothetical guard rather than a reproduced collision)."
+    },
+    {
+      "id": "V1-010",
+      "severity": "COSMETIC",
+      "title": "--deny-network's static check inspects only the literal ARGV_TEMPLATE/MOUNT_POLICY and gate0-run.sh, not the code that materialises the executed argv",
+      "reproduction": "cp -R src scripts config schemas /tmp/v1/m2 ; in /tmp/v1/m2/src/gate0/launcher_attestation.py change build_bwrap_argv's return to `tuple(values.get(token, token) for token in ARGV_TEMPLATE) + (\"--share-net\",)` ; <venv>/python scripts/verify-gate0.py --deny-network --no-provider -> exit 0 'deny_network=PASS'.",
+      "expected": "A network-enabling token in the materialised launcher argv should be refused by the deny-network check.",
+      "observed": "The check passes. Mitigation that keeps this non-load-bearing: the runtime guard validate_launch_policy -> normalize_actual_argv requires len(actual)==len(ARGV_TEMPLATE) and token-for-token equality, so the mutated launcher still fails closed with ValueError('SANDBOX_ATTESTATION') before execv. The static check is therefore defence-in-depth over the declaration, not over the binding; a mutation that ALSO weakened normalize_actual_argv would not be caught statically.",
+      "affected_paths": [
+        "scripts/verify-gate0.py:1500-1559 (check_deny_network)",
+        "src/gate0/launcher_attestation.py:49-59 (build_bwrap_argv), :61-92 (normalize_actual_argv)"
+      ],
+      "classification": "DESIGN_LIMITATION",
+      "proposed_bounded_repair": "Extend check_deny_network to also assert the binding functions: parse build_bwrap_argv's source for a bare `ARGV_TEMPLATE`-derived tuple (no concatenation/insertion), and assert that validate_launch_policy/normalize_actual_argv enforce exact-length, token-for-token equality and re-derive the mount policy from the same literal."
+    },
+    {
+      "id": "V1-011",
+      "severity": "COSMETIC",
+      "title": "--no-provider only inspects src/gate0/**/*.py, so a provider-shaped import elsewhere in the repository passes",
+      "reproduction": "cp -R src scripts config schemas /tmp/v1/m4 ; write src/vip_fvs/provider_client.py containing 'import socket' and 'import requests' ; <venv>/python scripts/verify-gate0.py --deny-network --no-provider -> exit 0 'no_provider=PASS'.",
+      "expected": "If the flag is read as a repository-wide provider check, any provider-shaped import surface should fail it.",
+      "observed": "check_no_provider scans only root/'src'/'gate0' (**/*.py). Its own docstring states the scope explicitly ('under src/gate0'), and no src/gate0 module imports src/vip_fvs, so the scope is defensible for the Gate-0 runtime boundary; the risk is only that a future gate0 import of non-gate0 code carrying a provider client would not be flagged. Non-Python files, non-import dynamic strings and exec of an external network binary are outside a static AST check by construction.",
+      "affected_paths": [
+        "scripts/verify-gate0.py:1481-1499 (check_no_provider)"
+      ],
+      "classification": "DESIGN_LIMITATION",
+      "proposed_bounded_repair": "Either rename/document the flag as gate0-scoped (it already documents this) or widen the scan to every module reachable from src/gate0 by import (a small BFS over the AST import graph) so the check covers exactly the code Gate 0 can execute, without flagging unrelated repository packages."
+    }
+  ],
+  "regression_sweep": {
+    "suite": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider -> 478 passed in 8.16s (0 failed, 0 skipped, 0 errors), reproduced on a second consecutive run. One earlier identical invocation reported '1 failed, 477 passed': tests/gate0/integration/test_verifier_flags.py::test_frozen_static_flag_outputs_are_unchanged failed with 'VERIFY_INVALID: tracked secret pattern found' because the tracked .orchestration/.../falsify/F3.json still contained the falsification lane's fake Google-API-key literal (AIzaSyA1b2...). The parent's concurrent edit replaced it with REDACTED-FAKE-TEST-LITERAL (git status showed 'M ' on that path during this lane); all runs after that edit are 478/0. This is a true positive of the --secrets check, not a repair regression. NOTE: the worktree is being written concurrently by the parent (.orchestration/handoff.json appeared untracked mid-lane), so suite totals must be re-confirmed at the frozen SHA before any closure claim.",
+    "scope_creep": "git diff --name-only 19dfe49f 74c478e8 = 26 files, every one inside a declared repair lease: 5 src/gate0 files (adapters/decoder.py, cli.py, launcher_attestation.py, stages/preflight.py, temporal.py), 2 schemas (run_manifest.json, runtime_and_failure_ledger.json), scripts/verify-gate0.py, 6 test files, and 11 .orchestration records (falsify/F1-F4 + FALSIFICATION_LEDGER, lanes/G2.json, problems/repair-R1..R5). No new src file, no dependency/lockfile change, no other package (vip_fvs, experiments, prototypes, reference-pack) touched, no media or generated artifact added. No leftover debug code: no breakpoint()/pdb, no TODO/FIXME/XXX added, and every print() in the changed code is one of the verifier's declared machine-readable channels (PASS/SCHEMA_*/VERIFY_*/T0x_*/METRICS_WARN/SCHEMA_WARN). No check whose result is discarded was found; the one dropped value is cosmetic (src/gate0/stages/preflight.py:177 discards observe_sandbox()'s named reason and reports the module's own SANDBOX_ATTESTATION failure_ref instead). The schema diff also NARROWED representation enums (pooling/dtype/normalization/metric/representation_status) - verified against src/gate0/arms/semantic.py, which emits exactly the narrowed values, so this is reconciliation and not creep; the omissions it left (V1-006, V1-007) are recorded above.",
+    "evidence_classes_held": true,
+    "evidence_classes_evidence": "The only enum that names evidence classes anywhere under schemas/gate0 is gold_events.json $.properties.payload.properties.evidence_class and it is exactly ['MEASURED','MATCHED','VISUALLY_OBSERVED','AUDIO_OBSERVED','EDITORIAL_INFERENCE'] (asserted set-equal to the five). NOT_OBSERVED never appears inside an evidence-class enum; it remains a status/absence marker (source_status/availability in source_manifest.json, decision/consent in discovery_authorizations.json and policy_decisions.json, leakage_status in split_manifest.json, and every NOT_OBSERVED_* refusal/absence code). The already-recorded DEFERRED_BOUNDED labels.py:65 default ('evidence_class': event.get('evidence_class','VISUALLY_OBSERVED')) is unchanged and still synthesizes a class for an omission; a supplied NOT_OBSERVED is copied into the class slot and then rejected by the gold_events enum, so no sixth class exists. Not re-counted as a new finding because it is already ledgered as F2-003.",
+    "provider_network_activity": "NONE",
+    "provider_network_evidence": "scripts/verify-gate0.py --no-provider and --deny-network both PASS on the frozen tree; a static AST scan of every changed .py file finds no import of socket/ssl/http.client/urllib.request/requests/aiohttp/httpx/boto3/openai/anthropic/google*/vertexai/twelvelabs (the only urllib use in the changed set is unchanged urllib.parse in gate0/egress.py, allowlisted). No network call, provider SDK, model download, credential or protected-media access was performed by this lane: every attack ran against a /tmp copy or the local filesystem, and the only subprocesses spawned were the declared local binaries (file/0, git via the verifier's own uses, and the /tmp payload scripts created for the injection test).",
+    "source_media_unmutated": true,
+    "source_media_evidence": "None of the changed source files opens any media/input path for writing: the diff adds no write/unlink/rename/chmod against INPUT_ROOT or any medium. cli.py's only writes are the atomic run_manifest.json / runtime_and_failure_ledger.json publication under the run directory (temp file + os.replace, restoring the original manifest on failure), and decoder.py/preflight.py only read tool bytes and run read-only --version/--brief probes. All mutation experiments were performed on /tmp copies; the worktree files were never modified by this lane."
+  },
+  "not_observed": [
+    "Whether /usr/bin/bwrap and /usr/bin/python3.11 exist on the production Linux host. Both are absent on this macOS host, which is exactly the condition that makes V1-001/F1-002 reachable here. If both paths exist in production, R5's conditional path binding fires (path_binds True) and the substitute is refused there; the residual risk is any deployment whose configured interpreter path differs from the executed one.",
+    "Real bwrap execution / a real sandboxed child run. /usr/bin/bwrap is absent, so the deny-boundary was verified statically (ARGV_TEMPLATE/MOUNT_POLICY literals), through execv substitution (exactly the 61-token frozen template reached execv), and through the sentinel ledger rows - never by launching a real namespace.",
+    "Real Gate-0 media/model/provider execution. No media, model, provider or cloud path was exercised; all fixtures and candidates were local/synthetic, and no network access occurred.",
+    "End-to-end reproduction of the four load-bearing REGEX/ledger attacks on the pre-repair tree was not re-run from git (the RED evidence is the falsification lanes'); this lane re-ran every attack on the repaired tree and reported the current observable outcome.",
+    "labels.py:65 evidence_class defaulting (F2-003) and the widened-but-unemitted PTS enum values NON_MONOTONE/DISCONTINUOUS/OUT_OF_RANGE (F2-005) remain unfixed; both are already recorded as DEFERRED_BOUNDED in the falsification ledger and were not re-counted."
+  ],
+  "confidence": "HIGH",
+  "method_notes": "Read-only. No repository file was modified; the only write is this report. All mutation experiments (deny-network/no-provider, host-architecture fallback) ran on /tmp copies of src/scripts/config/schemas/tests. Python = /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python (3.11.9, pytest 8.3.3). No installs, no downloads, no providers, no network, no state-mutating git (only `git show`, `git diff`, `git status`, `git log`, `git ls-files`). Repro artifacts under /tmp/v1/: r1_inject.py, r1_binding.py, r1_sharp.py, r1_final.py, main/run_main.py, r3_candidate.py, r3_probes.py, r3_ledger.py, r3_more2.py, r3_acc2.py, r3_producer.py, r2.py, r2b.py, r2_blas.py, r4.py, old_temporal.py, mut/, m1..m5/, r2mut/."
+}

@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 
@@ -52,7 +53,16 @@ class SandboxAttestation:
                    str(value["argv_digest"]), str(value["mount_policy_digest"]))
 
     def matches(self, expected: dict[str, Any]) -> bool:
-        return self.to_dict() == {key: expected[key] for key in self.to_dict()}
+        """Fail closed unless *expected* is exactly the 13-field contract shape.
+
+        A partial (or non-mapping) ``expected`` is a named refusal, never an
+        uncaught ``KeyError``; a full mapping keeps the previous equality
+        semantics.
+        """
+        observed = self.to_dict()
+        if not isinstance(expected, Mapping) or set(expected) != set(observed):
+            raise ValueError("SANDBOX_ATTESTATION")
+        return observed == {key: expected[key] for key in observed}
 
     def to_dict(self) -> dict[str, Any]:
         return {"bwrap_path": self.bwrap_path, "bwrap_version": self.bwrap_version,
@@ -65,18 +75,80 @@ class SandboxAttestation:
 
 
 def _sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    """Stream a file's SHA-256 so no size of binary is ever held in memory.
+
+    ``path.read_bytes()`` slurped the whole config-nominated file into memory
+    before hashing it; the streaming form is byte-identical and bounded.
+    """
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+#: Bound for every host-observation ``--version`` probe (F-SANDBOX-003).  The
+#: observed path comes from config (untrusted data); a binary that never returns
+#: must fail closed into the existing "not observed" outcome instead of stalling
+#: the preflight boundary forever.
+BINARY_PROBE_TIMEOUT_SECONDS = 30.0
+
+
+def probe_binary_identity(path: Path) -> tuple[str, str]:
+    """Re-observe one declared binary's version marker and digest on this host.
+
+    Absence, an unreadable path, a non-executable path, a failing ``--version``
+    probe, or a probe that exceeds ``BINARY_PROBE_TIMEOUT_SECONDS`` is reported
+    as ``NOT_OBSERVED`` rather than guessed, so callers compare against a real
+    observation and fail closed on any mismatch.
+
+    V-ST-001: the probe is bounded in BYTES as well as in TIME -- the capture is
+    capped at ``BINARY_PROBE_OUTPUT_LIMIT_BYTES`` -- so a config-nominated binary
+    that floods stdout cannot inflate the caller's memory or the persisted
+    ``sandbox.<role>_version``.
+    """
+    from gate0.launcher_attestation import probe_stdout_bounded
+
+    try:
+        digest = _sha256_file(path)
+    except OSError:
+        return "NOT_OBSERVED", ""
+    if not os.access(path, os.X_OK):
+        return "NOT_OBSERVED", digest
+    output = probe_stdout_bounded([str(path), "--version"],
+                                  timeout_seconds=BINARY_PROBE_TIMEOUT_SECONDS)
+    if output is None:
+        return "NOT_OBSERVED", digest
+    lines = output.decode("utf-8", "replace").strip().splitlines()
+    if not lines:
+        return "NOT_OBSERVED", digest
+    return lines[0].strip().removeprefix("Python "), digest
 
 
 def observe_sandbox(config: dict[str, Any], *, argv: tuple[str, ...] = (), mount_policy: tuple[str, ...] = ()) -> tuple[SandboxAttestation | None, str | None]:
-    """Observe the launcher boundary; absence is a block, never a fallback."""
+    """Observe the launcher boundary; absence is a block, never a fallback.
+
+    Both version probes are bounded by ``BINARY_PROBE_TIMEOUT_SECONDS``; an
+    unresponsive configured binary is the same "not observed" outcome as an
+    absent one and yields the named ``SANDBOX_ATTESTATION`` refusal.  They are
+    also bounded in BYTES (V-ST-001), so neither probe can persist an unbounded
+    ``<role>_version`` line into the manifest.
+    """
+    from gate0.launcher_attestation import probe_stdout_bounded
+
     bwrap = Path(str(config.get("bwrap_path", "/usr/bin/bwrap")))
     interpreter = Path(str(config.get("interpreter_path", "/usr/bin/python3.11")))
     if not (bwrap.is_file() and interpreter.is_file()):
         return None, "SANDBOX_ATTESTATION"
     try:
-        bwrap_version = subprocess.run([str(bwrap), "--version"], check=True, capture_output=True, text=False).stdout.decode("utf-8", "replace").strip()
-        interpreter_version = subprocess.run([str(interpreter), "--version"], check=True, capture_output=True, text=False).stdout.decode("utf-8", "replace").strip().removeprefix("Python ")
+        bwrap_output = probe_stdout_bounded([str(bwrap), "--version"],
+                                            timeout_seconds=BINARY_PROBE_TIMEOUT_SECONDS)
+        interpreter_output = probe_stdout_bounded([str(interpreter), "--version"],
+                                                  timeout_seconds=BINARY_PROBE_TIMEOUT_SECONDS)
+        if bwrap_output is None or interpreter_output is None:
+            return None, "SANDBOX_ATTESTATION"
+        bwrap_version = bwrap_output.decode("utf-8", "replace").strip()
+        interpreter_version = interpreter_output.decode("utf-8", "replace").strip().removeprefix("Python ")
         ro = tuple(config.get("read_only_mounts", ()))
         writable = tuple(config.get("writable_mounts", ()))
         policy = tuple(mount_policy) or ro + writable
@@ -150,8 +222,19 @@ def preflight(*, revision_id: str, discovery_decision: PolicyDecision | None,
             return _result("BLOCKED_PREREQUISITE", 20, ("SANDBOX_ATTESTATION",), discovery_decision, processing_decision, None, attempt_id)
     if sandbox is None or not (sandbox.clearenv and sandbox.net_unshared and sandbox.child_network_sentinel):
         return _result("BLOCKED_PREREQUISITE", 20, ("SANDBOX_ATTESTATION",), discovery_decision, processing_decision, sandbox, attempt_id)
-    if sandbox_expected is not None and not sandbox.matches(sandbox_expected):
+    # A declaration that a binary was never observed, carrying a placeholder
+    # all-zero digest, is not an observation and must fail closed even when it
+    # matches the expected shape exactly (DEFECT 3 fail-open).
+    from gate0.launcher_attestation import unobserved_identity_claim
+    if unobserved_identity_claim(sandbox):
         return _result("BLOCKED_PREREQUISITE", 20, ("SANDBOX_ATTESTATION",), discovery_decision, processing_decision, sandbox, attempt_id)
+    if sandbox_expected is not None:
+        try:
+            expected_matches = sandbox.matches(sandbox_expected)
+        except ValueError:
+            expected_matches = False
+        if not expected_matches:
+            return _result("BLOCKED_PREREQUISITE", 20, ("SANDBOX_ATTESTATION",), discovery_decision, processing_decision, sandbox, attempt_id)
     egress_events = ()
     if egress_guard is not None:
         try:

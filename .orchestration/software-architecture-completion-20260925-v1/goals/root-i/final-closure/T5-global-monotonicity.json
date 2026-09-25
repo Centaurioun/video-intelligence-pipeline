@@ -1,0 +1,123 @@
+{
+  "lane": "T5",
+  "task": "5",
+  "head": "810ac15a0b6c1a6eec74cbc0fbadc59e7e91f373",
+  "status": "COMPLETE",
+  "files_modified": [
+    "src/gate0/temporal.py",
+    "tests/gate0/unit/test_temporal_status_contract.py"
+  ],
+  "new_src_files_created": false,
+  "verifier_script_changed": false,
+  "v2_004_repro_before": {
+    "command": "cd <worktree> && git show HEAD:src/gate0/temporal.py > /tmp/t5_prefix_temporal.py && PYTHONPATH=src .venv-gate0/bin/python -c \"load /tmp/t5_prefix_temporal.py as a module; sample_targets(REV, DecodedFrame(t,1,2,i,i,f'f{t}_{i}') for t in list(range(16))+[7], window_count=2)\"",
+    "output": "A literal 0..7,3: ticks=[0, 1, 2, 3, 4, 5, 6, 7, 3] base=1/1 windows=2\n  rows=16 SELECTED=14 all_valid_selected=False\n  status_pairs=[('OUT_OF_RANGE', 'FAILED'), ('VALID', 'SELECTED')]\nB full coverage: ticks=[0..15, 7] base=1/2 windows=2\n  rows=16 SELECTED=16 all_valid_selected=True\n  status_pairs=[('VALID', 'SELECTED')]",
+    "all_valid_selected": true
+  },
+  "whole_sequence_helper": {
+    "name": "_presentation_sequence_non_monotone",
+    "presentation_pts_only": true,
+    "exact_rational": true,
+    "duplicates_not_decrease": true,
+    "dts_ignored": true
+  },
+  "no_new_status_names": true,
+  "frozen_namespace_preserved": true,
+  "global_precedence": {
+    "computed_once": true,
+    "stronger_states_preserved": true,
+    "missing_pts_does_not_erase_observable_decrease": true
+  },
+  "tests_added": [
+    "tests/gate0/unit/test_temporal_status_contract.py::test_cross_window_presentation_regression_fails_closed",
+    "tests/gate0/unit/test_temporal_status_contract.py::test_fully_covered_cross_window_regression_cannot_remain_all_selected",
+    "tests/gate0/unit/test_temporal_status_contract.py::test_within_window_presentation_regression_still_fails_closed",
+    "tests/gate0/unit/test_temporal_status_contract.py::test_duplicate_pts_without_strict_decrease_is_not_non_monotone",
+    "tests/gate0/unit/test_temporal_status_contract.py::test_monotone_vfr_rational_pts_remains_valid",
+    "tests/gate0/unit/test_temporal_status_contract.py::test_decode_order_inversion_with_monotone_presentation_pts_remains_valid",
+    "tests/gate0/unit/test_temporal_status_contract.py::test_missing_pts_does_not_erase_an_observable_strict_decrease",
+    "tests/gate0/unit/test_temporal_status_contract.py::test_mixed_time_base_stays_ambiguous_not_a_fabricated_global_comparison"
+  ],
+  "tests_superseded": [
+    {
+      "test": "tests/gate0/unit/test_temporal_status_contract.py::test_non_monotone_covering_sequence_is_non_monotone_failed",
+      "reason": "Expectation strengthened by design 9.2 global precedence: frames (0,3,1) on the 1/2s base are globally strictly decreasing, so ticks 2 and 3 (which previously stayed VALID/SELECTED because their own satisfying set held only f3) must now also fail closed as NON_MONOTONE/FAILED."
+    },
+    {
+      "test": "tests/gate0/unit/test_temporal_status_contract.py::test_strictly_decreasing_candidates_are_non_monotone_failed",
+      "reason": "Same global precedence: frames (0,4,3) on the 1/2s base are globally strictly decreasing, so tick 4 (previously VALID/SELECTED against the lone 2.0s frame) must now fail closed; ticks 5..7 keep their honest OUT_OF_RANGE/FAILED."
+    }
+  ],
+  "golden_fixture_impact": {
+    "file": "tests/gate0/fixtures/golden/temporal.json",
+    "must_change": "NO. All seven catalog fixture presentation sequences are globally NON-DECREASING in exact rational presentation PTS (cfr_4s [0,13,25,38,50,63,75,88]*1/25; vfr_nonunit [100,15100,30100,45100]*1001/30000; vfr_negative [-20,-10,0,7,19]*1/10; duplicate_pts [0,0,5,10]*1/10; missing_pts [0,None,10]*1/10; tie_oracle [0,0,5]*1/10; boundary_end [0,1,2,8]*1/2), so the new whole-sequence rule cannot change any expected row. The golden file was NOT edited. No golden/oracle fixture anywhere in the repository carries a strict presentation decrease, so the verifier temporal oracle does NOT need to learn the new global case and scripts/verify-gate0.py was NOT modified (0 lines changed).",
+    "verifier_sampling_exit": 0
+  },
+  "red_evidence": {
+    "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_temporal_status_contract.py -q -p no:cacheprovider",
+    "output": "E       AssertionError: [('OUT_OF_RANGE', 'FAILED'), ('VALID', 'SELECTED')]\nE       assert ('NON_MONOTONE', 'FAILED') in {('OUT_OF_RANGE', 'FAILED'), ('VALID', 'SELECTED')}\nE       AssertionError: [('VALID', 'SELECTED')]\nE       assert {('VALID', 'SELECTED')} == {('NON_MONOTONE', 'FAILED')}\nE       AssertionError: [('NON_MONOTONE', 'FAILED'), ('OUT_OF_RANGE', 'FAILED'), ('VALID', 'SELECTED')]\nE       assert ('VALID', 'SELECTED') not in {...}\nE       AssertionError: [('MISSING', 'FAILED'), ('VALID', 'SELECTED')]\nE       assert ('NON_MONOTONE', 'FAILED') in {('MISSING', 'FAILED'), ('VALID', 'SELECTED')}\nFAILED tests/gate0/unit/test_temporal_status_contract.py::test_cross_window_presentation_regression_fails_closed\nFAILED tests/gate0/unit/test_temporal_status_contract.py::test_fully_covered_cross_window_regression_cannot_remain_all_selected\nFAILED tests/gate0/unit/test_temporal_status_contract.py::test_within_window_presentation_regression_still_fails_closed\nFAILED tests/gate0/unit/test_temporal_status_contract.py::test_missing_pts_does_not_erase_an_observable_strict_decrease\n4 failed, 38 passed in 0.04s",
+    "failed_tests": [
+      "test_cross_window_presentation_regression_fails_closed",
+      "test_fully_covered_cross_window_regression_cannot_remain_all_selected",
+      "test_within_window_presentation_regression_still_fails_closed",
+      "test_missing_pts_does_not_erase_an_observable_strict_decrease"
+    ]
+  },
+  "green_evidence": {
+    "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_temporal_status_contract.py -q -p no:cacheprovider && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+    "result": "test_temporal_status_contract.py: 42 passed in 0.05s. Full suite tests/gate0: 654 passed, 0 failed in 9.38s (baseline 646 passed + 8 new tests). Must-stay-green subset (test_temporal_identifier_conformance.py, tests/gate0/media/**, test_arms.py, test_producer_schema_coherence.py, test_schema_validator_fidelity.py): 130 passed."
+  },
+  "verifier_flags": {
+    "--sampling": {
+      "exit": 0,
+      "result": "sampling=PASS"
+    },
+    "--target-conservation": {
+      "exit": 0,
+      "result": "target-conservation=PASS"
+    },
+    "--selected-stream": {
+      "exit": 0,
+      "result": "selected-stream=PASS"
+    },
+    "--schemas": {
+      "exit": 0,
+      "result": "schemas=PASS"
+    }
+  },
+  "full_suite": {
+    "passed": 654,
+    "failed": 0,
+    "skipped": 0,
+    "errors": 0,
+    "measured_on": "HEAD 810ac15a + lane-T5 changes only (git status --porcelain at that moment listed only src/gate0/temporal.py and tests/gate0/unit/test_temporal_status_contract.py; no other lane had written yet)",
+    "failures_outside_my_lease": [
+      {
+        "context": "combined-tree re-run a few minutes later, after concurrent lanes modified three files I do not own",
+        "totals": "19 failed, 653 passed in 10.99s",
+        "files": {
+          "tests/gate0/unit/test_sandbox_path_binding.py": 13,
+          "tests/gate0/integration/test_preflight_attestation_equality.py": 5,
+          "tests/gate0/integration/test_cli_repeatability.py": 1
+        },
+        "temporal_related": false,
+        "evidence_of_independence": "grep -c 'gate0.temporal|sample_targets|NON_MONOTONE' over the full failure output = 0; the failing tests are preflight/sandbox/repeatability tests in files whose diffs are +404/-30 from other lanes and which were still clean (unmodified) at the moment the 654-passed run was taken.",
+        "note": "These are other lanes' in-flight TDD states (V2-002 sandbox path binding, repeat provenance/preflight attestation) inside the same shared worktree, NOT regressions from lane T5. Counts shifted between two re-runs (19 vs 19 with different per-file splits) as those lanes kept editing."
+      }
+    ]
+  },
+  "network_provider_activity": "NONE",
+  "git_status_porcelain": [
+    " M src/gate0/cli.py",
+    " M src/gate0/temporal.py",
+    " M tests/gate0/integration/test_cli_repeatability.py",
+    " M tests/gate0/integration/test_preflight_attestation_equality.py",
+    " M tests/gate0/unit/test_sandbox_path_binding.py",
+    " M tests/gate0/unit/test_temporal_status_contract.py",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/final-closure/T5-global-monotonicity.json"
+  ],
+  "notes": "Implementation is confined to one private helper and one precedence condition: _presentation_sequence_non_monotone(sequence) walks the observed presentation sequence in presentation order, skips frames with raw_pts_ticks is None or non-positive time base, builds Rational(raw_pts_ticks*time_base_num, time_base_den) and returns True on the first adjacent pair compared by cross-multiplication (previous.numerator*current.denominator > current.numerator*previous.denominator). The global fact is computed once before the window/target loops as `global_non_monotone = not mixed_time_base and _presentation_sequence_non_monotone(sequence)`, and the pre-existing per-target success arm becomes `if non_monotone or global_non_monotone: -> NON_MONOTONE/FAILED`. No float is ever formed; no seconds x nominal FPS inference is used; DTS/decode order is never read. Mixed time base is deliberately excluded from the global computation so no comparison is fabricated across bases, and the existing AMBIGUOUS/FAILED early return still outranks it. missing_pts/uncovered rows keep MISSING or OUT_OF_RANGE, so stronger refusal states are preserved. SampleTarget field set/order/types, all function signatures, Rational, build_windows, normalized_pts, target_in_window, pool_target_slots, target_conservation, aggregate_target_slots and the mapping_ref closure are byte-identical to HEAD (git diff shows only the helper plus two comment/condition edits). Emitted status literals in temporal.py remain a subset of the frozen vocabulary: {VALID, MISSING, NON_MONOTONE, OUT_OF_RANGE, AMBIGUOUS, SELECTED, FAILED, OMITTED, QUARANTINED}; zero new names, no new file under src/. The task's phrase 'the final 3 lands in a later window' was read against the literal per-target predicate: with one declared time base the only inversion invisible to every target is one whose earlier-presented, LARGER value sits in a LATER window and whose later-presented, smaller value falls back into an EARLIER window; the literal 0..7,3 pattern on a 1s base puts the 7 in window 1 and the final 3 in window 0, and the scaled 0..15,7 pattern on the 1/2s base is the same defect arranged so that all 16 slots were covered pre-fix (16/16 VALID/SELECTED). CONCURRENCY OBSERVATION: this worktree is shared with other active lanes. Immediately after the verified 654-passed run, git status --porcelain listed only the two T5 files; minutes later three files I do not own (tests/gate0/unit/test_sandbox_path_binding.py, tests/gate0/integration/test_preflight_attestation_equality.py, tests/gate0/integration/test_cli_repeatability.py) had appeared as modified by those lanes, and a re-run showed 19 failures confined to them with zero temporal references. Lane T5 touched none of them.",
+  "open_problems": [
+    "OPTIONAL (not required by Task 5, owner decision): no golden fixture currently exercises a cross-window strict decrease, so the verifier temporal oracle does not itself pin the new global case. If the owner wants the oracle to pin it, a new fixture with a strictly decreasing presentation PTS would have to be added to the catalog plus tests/gate0/fixtures/golden/temporal.json - both OUTSIDE this lane's lease; not done and not required, since design 9.2 only requires the global condition be observable in the serialized/validated result, which it now is as NON_MONOTONE/FAILED rows inside the frozen enum."
+  ]
+}

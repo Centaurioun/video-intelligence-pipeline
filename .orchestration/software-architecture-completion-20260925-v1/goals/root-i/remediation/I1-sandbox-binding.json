@@ -1,0 +1,134 @@
+{
+ "lane": "I1",
+ "family": "I-R1",
+ "continuation_start_sha": "acd875a1b3a945885034d212fc88ff31fdd0332a",
+ "status": "COMPLETE",
+ "files_created": [
+  "tests/gate0/unit/test_sandbox_path_binding.py",
+  ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/remediation/I1-sandbox-binding.json"
+ ],
+ "files_modified": [
+  "src/gate0/launcher_attestation.py",
+  "src/gate0/contracts/validator.py",
+  "tests/gate0/integration/test_cli_repeatability.py",
+  "tests/gate0/integration/test_preflight_attestation_equality.py"
+ ],
+ "v1_001_repro": {
+  "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/i1_v1_001_repro.py  # builds the canonical transport attestation (bwrap_path=/usr/bin/git with its true observed version+digest, interpreter_path=/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python with its true 3.11.9 version+digest, mounts/argv/mount digests copied from config/gate0/default.json), writes the run-1 skeleton, then executes: PYTHONPATH=/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i/src GATE0_CHILD_NETWORK_SENTINEL=1 GATE0_SANDBOX_ATTESTATION_JSON=<attestation> /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m gate0.cli preflight --run <tmp>/run-1 --config config/gate0/default.json --input-root <tmp> --output-root <tmp> --run-id run-1 (cwd=<worktree>). Case B (two attacker-authored executables under the writable --output-root, one printing `Python 3.11.9`): /tmp/i1_v1_001_repro_b.py",
+  "output": "PRE-REPAIR (defect reproduced, both cases): EXIT: 20 | STDOUT: {\"command\": \"preflight\", \"evidence_state\": \"NOT_OBSERVED\", \"status\": \"NOT_OBSERVED\"} | PERSISTED_SANDBOX.bwrap_path=\"/usr/bin/git\" (config declares \"/usr/bin/bwrap\") | PERSISTED_SANDBOX.interpreter_path=\"<venv>/bin/python\" (config declares \"/usr/bin/python3.11\") | LEDGER_EVENTS: 4 [DNS, HTTP_PROXY, PROVIDER, LOOPBACK] outcomes [\"BLOCKED\"]. Case B: PERSISTED_SANDBOX_BWRAP=<tmp>/attacker-bwrap, PERSISTED_SANDBOX_INTERPRETER=<tmp>/attacker-python, OUTPUT_ROOT_IS_WRITABLE_MOUNT: True, LEDGER_EVENTS: 4. POST-REPAIR (same two invocations): EXIT: 20 | STDOUT: {\"command\": \"preflight\", \"reason\": \"SANDBOX_CONFIGURED_BINARY_UNAVAILABLE\", \"status\": \"BLOCKED_PREREQUISITE\"} | PERSISTED_SANDBOX: \"ABSENT\" | LEDGER_EVENTS: 0 []. Durable reproductions: tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_a_substitute_when_the_configured_path_cannot_be_witnessed and ::test_cli_refuses_output_root_authored_executables_on_the_shipped_config."
+ },
+ "ruling_implemented": {
+  "unconditional_config_path_identity": true,
+  "uncheckable_binary_fail_closed": true,
+  "named_refusal_code": "SANDBOX_CONFIGURED_BINARY_UNAVAILABLE",
+  "hermetic_seam_isolated_from_production": true,
+  "seam_mechanism": "Primary: a test-specific config (the ruling's sanctioned mechanism) passed through the existing --config argument; declared paths must still EQUAL the configured paths, so the substitute hole is untouched. Secondary, for fixtures that cannot materialise executables: the explicit keyword-only, default-None parameter `attestation_identity_refusal(attestation, config, *, hermetic_binary_probe=None)` in src/gate0/launcher_attestation.py, which only replaces the host observation primitive. Isolation proof (tests/gate0/unit/test_sandbox_path_binding.py): the parameter is KEYWORD_ONLY with default None; the only production call site (gate0.cli::_binary_identity_refusal) contains no such keyword and calls exactly `attestation_identity_refusal(attestation, sandbox_config)` (asserted by source inspection of the whole gate0.cli module); and JSON config is data, so a config that literally carries a `hermetic_binary_probe` key is inert (CLI-level test test_cli_cannot_activate_the_hermetic_seam_from_configuration). Path equality against the configured path is enforced before and independently of any observation, so even a witnessing seam cannot admit a substitute path (test_hermetic_seam_cannot_weaken_the_production_path_binding).",
+  "writable_output_cannot_become_launcher_identity": true
+ },
+ "frozen_test_changed": {
+  "test": "tests/gate0/integration/test_cli_repeatability.py::test_cli_preflight_binds_attestation_and_four_child_sentinels",
+  "what_changed": "The test no longer drives the CLI with `SandboxAttestation.synthetic('0'*64)` against the SHIPPED config. It now writes a test-specific temp config derived from config/gate0/default.json whose sandbox block names two marker binaries created in tmp_path with the explicit local/synthetic transport marker (`bwrap_version='synthetic'`, `interpreter_version='synthetic'`, placeholder digests), builds the attestation from that config, and runs the same CLI preflight with --config <temp config>. Nothing else in the file changed; `argv_digest`/`mount_policy_digest` are the shipped ones, so the persisted argv_digest is byte-identical.",
+  "contract_assertions_preserved": [
+   "exit 20",
+   "status NOT_OBSERVED",
+   "argv_digest 5034e67ec47676b9dcb85dfa9595cc91a2687a1bdea0f8a4d776f77a80e0fa8e",
+   "exactly 4 sentinels"
+  ],
+  "justification": "The ruling explicitly permits a test-specific config for hermetic fixtures, and the test's only barrier is the attester. Under the unconditional config-path-identity binding a transport attestation is meaningful only against a config that can name its binaries; the rewrite keeps the frozen contract (exit 20, NOT_OBSERVED, the exact argv digest, exactly the {DNS,HTTP_PROXY,PROVIDER,LOOPBACK} sentinel set) and makes the hermetic affordance explicit instead of relying on the shipped config's uncheckable /usr/bin paths. No assertion was weakened or deleted, and the shipped-config NOT_OBSERVED transport remains covered unchanged by test_preflight_attestation_equality.py::test_cli_synthetic_attestation_keeps_frozen_exit_code_and_status and test_sandbox_identity_binding.py::test_frozen_synthetic_attestation_is_still_accepted_and_persisted."
+ },
+ "validator_delta": {
+  "change": "src/gate0/contracts/validator.py::_validate_semantic_closure, the representation loop at former line 293: `rep.get('pooling') != 'MEAN_TARGET_SLOTS' or rep.get('accumulation_order') != 'target_tick_ascending_serial'` required accumulation_order on EVERY representation row, including representation_status == 'FAILED'. The frozen producer (src/gate0/arms/semantic.py:130-131) emits a legitimate FAILED row with dimension=0 and no accumulation_order, so the producer's own FAILED shape was --schemas-ACCEPTED (schema now gates the field through $defs.representation/allOf/if-then on representation_status == 'SUCCEEDED') but validate_artifact_set-REFUSED. Delta: the accumulation_order requirement is now scoped to rows whose representation_status == 'SUCCEEDED'. Nothing else in validator.py changed: pooling == 'MEAN_TARGET_SLOTS' and the sampling_manifest_digest equality still apply to every row, and a SUCCEEDED row missing or mis-stating accumulation_order is still refused.",
+  "consumers": [
+   "gate0.contracts.validator.validate_artifact_set (the cross-artifact verifier entry point)",
+   "scripts/verify-gate0.py --foreign-keys / --manifest-closure (validate_artifact_set(candidate) at line 1715 and load_candidate_root at 1735)",
+   "tests/gate0/unit/test_sandbox_path_binding.py (new red/green regression: the real producer FAILED row must pass validate_artifact_set; a SUCCEEDED row without accumulation_order must still be refused)",
+   "tests/gate0/integration/test_verifier_semantic_closure.py, tests/gate0/unit/test_schemas.py, tests/gate0/unit/test_schema_validator_fidelity.py, tests/gate0/unit/test_producer_schema_coherence.py (lane I3)"
+  ],
+  "compatibility_impact": "Strict relaxation on one row class only: no candidate that validate_artifact_set accepted before is now refused (the FAILED branch merely stops requiring a field the schema and producer both omit), and the SUCCEEDED branch keeps the exact previous requirement, so producer compliance is unchanged for successful arms. validator.py is an admin frozen_ref (shared-contract blob 0a93a822...), so this is a recorded PRODUCED_CONTRACT_DELTA, sanctioned by the owner rule 'no producer may emit an artifact its own verifier necessarily rejects' and by the I3 schema conditional it now mirrors."
+ },
+ "red_evidence": {
+  "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_sandbox_path_binding.py tests/gate0/integration/test_preflight_attestation_equality.py tests/gate0/integration/test_cli_repeatability.py -q -p no:cacheprovider",
+  "output": "Pre-implementation (chronological RED, captured before any src/ edit): \"12 failed, 35 passed in 1.24s\" with the 12 node ids below; the CLI-level failures show the defect itself ('AssertionError: assert \\'NOT_OBSERVED\\' == \\'BLOCKED_PREREQUISITE\\'' with manifest.sandbox persisted), the seam tests fail with TypeError (no such keyword argument exists), the isolation proofs fail with AssertionError, and the validator regression fails with gate0.contracts.validator.ContractError: representation target-slot declaration mismatch raised from src/gate0/contracts/validator.py:294. An earlier pre-implementation run reported 14 failed / 34 passed; 2 of those were my own test-expectation errors (a borrowed-identity case that is IDENTITY rather than PATH, and a schema-shape fixture mismatch) corrected before implementation, so the operative RED for the shipped test set is the 12-failure run. All four refusal-path CLI tests additionally assert 'sandbox' not in run_manifest and ledger events == [].",
+  "failed_tests": [
+   "tests/gate0/unit/test_sandbox_path_binding.py::test_self_evidencing_substitute_for_an_unwitnessable_config_path_is_refused",
+   "tests/gate0/unit/test_sandbox_path_binding.py::test_writable_output_root_executable_cannot_become_launcher_identity",
+   "tests/gate0/unit/test_sandbox_path_binding.py::test_shipped_config_refuses_the_self_evidencing_substitute",
+   "tests/gate0/unit/test_sandbox_path_binding.py::test_hermetic_seam_positive_control_accepts_a_test_specific_config",
+   "tests/gate0/unit/test_sandbox_path_binding.py::test_hermetic_seam_cannot_weaken_the_production_path_binding",
+   "tests/gate0/unit/test_sandbox_path_binding.py::test_hermetic_seam_is_keyword_only_and_defaults_to_none",
+   "tests/gate0/unit/test_sandbox_path_binding.py::test_production_cli_call_site_never_passes_the_hermetic_seam",
+   "tests/gate0/unit/test_sandbox_path_binding.py::test_shipped_config_cannot_supply_a_callable_seam",
+   "tests/gate0/unit/test_sandbox_path_binding.py::test_validate_artifact_set_accepts_the_real_producer_failed_representation",
+   "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_a_substitute_when_the_configured_path_cannot_be_witnessed",
+   "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_output_root_authored_executables_on_the_shipped_config",
+   "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_cannot_activate_the_hermetic_seam_from_configuration"
+  ]
+ },
+ "green_evidence": {
+  "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+  "result": "565 passed, 0 failed, 0 skipped, 0 errors, 0 warnings in 8.57s (baseline was 545 passed; +20 new test items: 17 in the new unit file, +3 net CLI-level)"
+ },
+ "frozen_group": {
+  "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/integration/test_cli_repeatability.py tests/gate0/integration/test_preflight_egress.py tests/gate0/unit/test_launcher_attestation.py tests/gate0/unit/test_schemas.py tests/gate0/integration/test_sandbox_identity_binding.py tests/gate0/unit/test_schema_validator_fidelity.py -q -p no:cacheprovider",
+  "result": "105 passed",
+  "per_file": {
+   "tests/gate0/integration/test_cli_repeatability.py": "12 passed",
+   "tests/gate0/integration/test_preflight_egress.py": "12 passed",
+   "tests/gate0/unit/test_launcher_attestation.py": "11 passed",
+   "tests/gate0/unit/test_schemas.py": "20 passed",
+   "tests/gate0/integration/test_sandbox_identity_binding.py": "16 passed",
+   "tests/gate0/unit/test_schema_validator_fidelity.py": "34 passed"
+  }
+ },
+ "exit_matrix": {
+  "command_prefix": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py",
+  "--schemas": {
+   "exit": 0,
+   "stdout_tail": "schemas=PASS"
+  },
+  "--schemas --candidate-root tests/gate0/fixtures/semantic-closure": {
+   "exit": 30,
+   "stderr_tail": "schema_not_machine_readable=gate_decision.md"
+  },
+  "--foreign-keys --candidate-root tests/gate0/fixtures/semantic-closure": {
+   "exit": 0,
+   "stdout_tail": "foreign_keys=PASS"
+  },
+  "--manifest-closure --candidate-root tests/gate0/fixtures/semantic-closure": {
+   "exit": 0,
+   "stdout_tail": "manifest_closure=PASS"
+  }
+ },
+ "full_suite": {
+  "passed": 565,
+  "failed": 0,
+  "skipped": 0,
+  "errors": 0
+ },
+ "network_provider_activity": "NONE",
+ "new_src_files_created": false,
+ "git_status_porcelain": [
+  " M schemas/gate0/run_manifest.json",
+  " M schemas/gate0/runtime_and_failure_ledger.json",
+  " M src/gate0/contracts/validator.py",
+  " M src/gate0/labels.py",
+  " M src/gate0/launcher_attestation.py",
+  " M src/gate0/repeat.py",
+  " M src/gate0/stages/report.py",
+  " M tests/gate0/integration/test_cli_repeatability.py",
+  " M tests/gate0/integration/test_preflight_attestation_equality.py",
+  " M tests/gate0/integration/test_repeat_measured.py",
+  " M tests/gate0/unit/test_split_labels.py",
+  "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/BOUNDED_REMEDIATION_RECORD.json",
+  "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/remediation/",
+  "?? tests/gate0/unit/test_evidence_class_discipline.py",
+  "?? tests/gate0/unit/test_producer_schema_coherence.py",
+  "?? tests/gate0/unit/test_sandbox_path_binding.py"
+ ],
+ "notes": "Lane I1, sole active writer. Only the leased paths were touched; src/gate0/stages/preflight.py needed no change (observe_sandbox's 'SANDBOX_ATTESTATION' reason for a missing configured binary is frozen by tests/gate0/integration/test_preflight_egress.py::test_missing_runtime_sandbox_is_blocked_without_fallback, and the preflight() duplicate has no production caller), so it is untouched. The pre-existing dirty state (schemas/gate0/*.json, labels.py, repeat.py, stages/report.py, test_repeat_measured.py, test_split_labels.py, the I2/I3 test files and .orchestration records) was present at CONTINUATION_START_SHA and belongs to the other lanes of this continuation; lane I1 did not modify it. Implementation of the ruling lives in `_bind_declared_binary`: the `path_binds = Path(configured_path).is_file()` conditional bypass is deleted; declared path != configured path is now resolved as SANDBOX_BINARY_PATH when the config path is resolvable or the declaration borrows an unwitnessed config identity, as SANDBOX_CONFIGURED_BINARY_UNAVAILABLE (BLOCKED_PREREQUISITE) when the substitute is self-evidencing and the config path cannot be resolved here, and otherwise falls through to the unchanged identity / never-observed refusals; the local/synthetic transport marker keeps its path-equality-only binding and claims no host identity. Ordering in combine_binding_outcomes is extended with BIND_UNWITNESSABLE last so the pre-existing named refusals keep their precedence and names (SANDBOX_BINARY_PATH / SANDBOX_BINARY_IDENTITY / SANDBOX_BINARY_IDENTITY_NOT_OBSERVED / SANDBOX_BINARY_IDENTITY_MIXED all remain distinct). The former conditional-bypass test test_cli_skips_path_binding_only_when_the_config_path_is_absent was replaced by its inverse (a substitute for an unwitnessable configured path is now a named refusal), and the old hermetic-acceptance test became the test-specific-config positive control.",
+ "open_problems": [
+  "RULING READING / RESIDUAL (needs owner or verifier confirmation): the identity-free local/synthetic transport marker is still accepted when its declared paths EQUAL the configured paths even though those configured paths cannot be resolved on this Darwin host (shipped config -> exit 20, status NOT_OBSERVED, attestation persisted with the CONFIG paths and placeholder digests, exactly 4 sentinels). It carries no host identity whatsoever, so no substitute path can be laundered into launcher identity, and it is pinned by the frozen assertions tests/gate0/integration/test_sandbox_identity_binding.py::test_frozen_synthetic_attestation_is_still_accepted_and_persisted (outside lane I1's lease) and test_preflight_attestation_equality.py::test_cli_synthetic_attestation_keeps_frozen_exit_code_and_status. If the owner intends UNCHECKABLE_CONFIGURED_BINARY to block even that identity-free transport, those two frozen tests must be re-leased to a lane; the strict reading cannot be implemented without turning the suite red.",
+  "RULING RULE 5 RESIDUAL (not reachable with the shipped config): a CONFIG that itself declared a path inside the writable OUTPUT_ROOT with a placeholder identity (NOT_OBSERVED / zero digest) could still have a runtime-authored binary at exactly that path re-observed and accepted as launcher identity, because the binding function only knows the symbolic writable_mounts token ('OUTPUT_ROOT') and not its expansion; the resolved --output-root is known only to src/gate0/cli.py, which is reserved for lane I5b. This is not the V1-001 defect (the shipped config declares /usr/bin paths and the attacker-named path is now refused unconditionally), and it requires a hostile config rather than a hostile transport, but it is the literal residue of rule 5 and should be closed by wiring the resolved writable roots into the binding when cli.py is next leased.",
+  "V1-008 (deferred elsewhere): the unretired duplicate gate0.stages.preflight.preflight() does not consult attestation_identity_refusal at all; it observes the config directly and has no production caller. Left unchanged to keep this lane's delta minimal."
+ ]
+}

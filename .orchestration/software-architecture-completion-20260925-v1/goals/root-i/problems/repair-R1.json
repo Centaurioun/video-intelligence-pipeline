@@ -1,0 +1,116 @@
+{
+  "lane": "R1",
+  "base_sha": "19dfe49f63e880575e08265f25807018a777e4f5",
+  "status": "COMPLETE",
+  "files_created": [
+    "tests/gate0/unit/test_launcher_command_safety.py",
+    "tests/gate0/integration/test_sandbox_identity_binding.py"
+  ],
+  "files_modified": [
+    "src/gate0/launcher_attestation.py",
+    "src/gate0/cli.py",
+    "src/gate0/stages/preflight.py"
+  ],
+  "defect_1": {
+    "repro_before": "cd /tmp/r1evidence && env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python before_after_d1.py -> '[BEFORE] src/gate0/launcher_attestation.py:198 verbatim: version observed: --version | marker file created: True' (stderr '/bin/sh: x: command not found'), i.e. a config/attestation-supplied path containing ';' caused /bin/sh to run 'touch PWNED_LAUNCHER'. Also reproduced through the production call chain: prepare_validated_launch(..., bwrap_path='<tmp>/not-bwrap') (before) ran the shell; after the repair the same call raises OSError /usr/bin/python3.11 with 'side-effect file exists: False'.",
+    "repair": "Removed the os.popen(f\"{path} --version 2>/dev/null\") expression entirely (static guard test asserts 'os.popen'/'shell=True'/'os.system'/'subprocess.getoutput'/'subprocess.call(' are absent and 'subprocess.run(' is present). Added public launcher_attestation.probe_binary_command_identity(path) using subprocess.run([str(path), \"--version\"], shell=False, capture_output=True, text=False). Semantics preserved: missing file -> OSError(str(path)); non-executable -> marker NOT_OBSERVED; otherwise first stdout line, stripped, 'Python ' prefix removed; digest = sha256 of file bytes. New deterministic handling: non-zero returncode, OSError/SubprocessError, UnicodeDecodeError, or empty stdout all -> NOT_OBSERVED (never an uncaught IndexError). launcher_attestation.main() now passes probe_binary_command_identity directly as binary_probe, so no nested shell-string probe exists.",
+    "shell_removed": true,
+    "test": "tests/gate0/unit/test_launcher_command_safety.py (31 tests): 8 metacharacter payloads (';', '&&', '$(...)', backticks, single/double quotes, '|', embedded newline) individually assert no INJECTED_* side-effect file is created anywhere for executable, real-probe and non-executable cases; a subprocess.run recorder asserts argv == [[<full payload path>, '--version']] with shell=False and that the payload is never split; plus OSError-on-missing, deterministic NOT_OBSERVED-on-failure, 'Python ' prefix stripping, mixed-claim combinator, and the static no-shell guard. test_the_removed_shell_expression_would_have_executed_the_injection is a permanent RED witness: it runs the removed verbatim expression as data and asserts the marker IS created, proving the removed expression really injected."
+  },
+  "defect_2": {
+    "per_binary_scope": true,
+    "paths_bound_to_config": true,
+    "mixed_attestation_refused": true,
+    "frozen_synthetic_path_preserved": true,
+    "test": "tests/gate0/integration/test_sandbox_identity_binding.py::test_mixed_synthetic_and_unobserved_zero_digest_on_shipped_config_is_refused, ::test_mixed_synthetic_and_not_observed_zero_digest_is_refused_and_persists_nothing, ::test_both_declared_not_observed_is_refused_as_never_observed, ::test_declared_bwrap_path_must_equal_the_config_value, ::test_real_declared_bwrap_path_must_equal_the_config_value, ::test_declared_interpreter_path_must_equal_the_config_value, ::test_declared_identity_must_equal_the_config_identity, ::test_declared_real_binary_is_re_observed_and_matching_identity_is_accepted, ::test_re_observation_of_a_declared_real_binary_mismatch_is_refused, ::test_declared_real_binary_absent_from_the_host_is_refused, ::test_frozen_synthetic_attestation_is_still_accepted_and_persisted; plus tests/gate0/unit/test_launcher_command_safety.py::test_mixed_synthetic_and_real_outcomes_are_refused, ::test_an_explicit_refusal_keeps_its_specific_reason.",
+    "mechanism": "New launcher_attestation.attestation_identity_refusal(attestation, config) binds EACH declared binary independently via _bind_declared_binary, which returns (named_refusal, mode) with modes bound/synthetic/shape_bound/not_observed/observed. Per binary: path must equal config.sandbox.<role>_path; a 'synthetic' declared-or-configured version binds that ONE binary by shape only; otherwise declared version+digest must equal the config values before any host probe; NOT_OBSERVED is refused; a real declaration is re-observed with probe_binary_command_identity and version+digest must match. combine_binding_outcomes applies a deterministic fail-closed priority (config-binding mismatch, then host re-observation mismatch, then never-observed) and returns SANDBOX_BINARY_IDENTITY_MIXED when one side is synthetic and the other fully re-observed. cli._binary_identity_refusal(attestation, sandbox_config) now delegates to it and still returns the refusal from inside _preflight_binding before any manifest['sandbox'] or ledger mutation. Named reasons: SANDBOX_BINARY_PATH, SANDBOX_BINARY_IDENTITY, SANDBOX_BINARY_IDENTITY_NOT_OBSERVED, SANDBOX_BINARY_IDENTITY_MIXED.",
+    "defect_2a_repro_before": "cd <worktree> && env -u PYTHONPATH .venv-gate0/bin/python /tmp/r1repro/d2.py -> exit 20, stdout status NOT_OBSERVED, 'PERSISTED sandbox: {... \"bwrap_version\": \"synthetic\", \"interpreter_version\": \"NOT_OBSERVED\", \"bwrap_digest\": \"000...0\", \"interpreter_digest\": \"000...0\" ...} | ledger_events: 4' (accepted, persisted, 4 sentinels).",
+    "defect_2b_repro_before": "cd <worktree> && env -u PYTHONPATH .venv-gate0/bin/python /tmp/r1repro/d2b.py -> bwrap_path='/usr/bin/git' while config declares '/usr/bin/bwrap' was accepted and persisted. (The sibling lane's falsification reproduced the same acceptance with matching identities.) After repair the same shapes return {'reason': 'SANDBOX_BINARY_PATH', 'status': 'BLOCKED_PREREQUISITE'} with no manifest sandbox key and zero ledger events."
+  },
+  "defect_3": {
+    "repro_before": "cd <worktree> && env -u PYTHONPATH .venv-gate0/bin/python /tmp/r1repro/d3b.py -> 'DEFECT 3: exit_code = 0 | status = SUCCEEDED | failure_refs = ()' for an attestation byte-identical to config.sandbox (bwrap_version NOT_OBSERVED, interpreter_version 3.11.9, both digests 64 zeros) passed as both sandbox and sandbox_expected.",
+    "repair": "gate0.stages.preflight.preflight now imports launcher_attestation.unobserved_identity_claim and, after the clearenv/net_unshared/child_network_sentinel check and before the sandbox_expected comparison, returns _result('BLOCKED_PREREQUISITE', 20, ('SANDBOX_ATTESTATION',), ...) whenever a declared binary carries version NOT_OBSERVED with an empty or all-zero digest. unobserved_identity_claim is declared once in launcher_attestation so the CLI and preflight cannot diverge.",
+    "test": "tests/gate0/integration/test_sandbox_identity_binding.py::test_preflight_refuses_config_shaped_never_observed_zero_digest_claim (asserts failure_refs == ('SANDBOX_ATTESTATION',), exit 20, BLOCKED_PREREQUISITE; was exit 0 SUCCEEDED) and ::test_preflight_refuses_declared_real_binary_that_was_never_observed; controls ::test_preflight_synthetic_attestation_matching_full_expectation_still_succeeds and ::test_preflight_unauthorized_synthetic_digest_claim_still_blocks."
+  },
+  "red_evidence": {
+    "command": "rm -rf /tmp/r1red && mkdir -p /tmp/r1red && cd <worktree> && git archive 19dfe49f63e880575e08265f25807018a777e4f5 src config | tar -x -C /tmp/r1red && cp tests/gate0/unit/test_launcher_command_safety.py tests/gate0/integration/test_sandbox_identity_binding.py /tmp/r1red/ && cd /tmp/r1red && PYTHONPATH=/tmp/r1red/src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest test_launcher_command_safety.py test_sandbox_identity_binding.py -q -p no:cacheprovider",
+    "output": "39 failed, 8 passed in 0.82s against BASE source 19dfe49f (per file: test_sandbox_identity_binding.py 9 failed / 7 passed; test_launcher_command_safety.py 30 failed / 1 passed). Representative assertions: \"E AssertionError: assert 'NOT_OBSERVED' == 'BLOCKED_PREREQUISITE'\" (defect-2a mixed attestation accepted, defect-3 preflight fail-open), \"E AssertionError: assert 0 == 20\" (defect 3 preflight returned SUCCEEDED), \"E AssertionError: assert () == ('SANDBOX_ATTESTATION',)\" (defect 3 failure_refs empty), \"E AssertionError: assert 'SANDBOX_BINARY_IDENTITY' == 'SANDBOX_BINARY_PATH'\" (defect 2b path never compared to config), \"E AttributeError: module 'gate0.launcher_attestation' has no attribute 'probe_binary_command_identity'\" / \"E TypeError: 'PosixPath' object has no attribute 'is_file'\" for the defect-1 probes. The one unit RED pass is the deliberate permanent witness test_the_removed_shell_expression_would_have_executed_the_injection, which asserts the removed os.popen expression DOES create its marker side-effect.",
+    "failed_tests": [
+      "test_launcher_command_safety.py::test_declared_path_payload_is_never_shell_interpreted (x8 payloads)",
+      "test_launcher_command_safety.py::test_real_probe_executes_the_exact_declared_path_element (x8 payloads)",
+      "test_launcher_command_safety.py::test_non_executable_payload_reports_not_observed_without_executing_anything (x8 payloads)",
+      "test_launcher_command_safety.py::test_missing_declared_path_raises_oserror",
+      "test_launcher_command_safety.py::test_failed_probe_is_deterministically_not_observed",
+      "test_launcher_command_safety.py::test_launcher_module_contains_no_shell_execution_primitive",
+      "test_launcher_command_safety.py::test_probe_version_marker_strips_python_prefix",
+      "test_launcher_command_safety.py::test_mixed_synthetic_and_real_outcomes_are_refused",
+      "test_launcher_command_safety.py::test_an_explicit_refusal_keeps_its_specific_reason",
+      "test_sandbox_identity_binding.py::test_mixed_synthetic_and_unobserved_zero_digest_on_shipped_config_is_refused",
+      "test_sandbox_identity_binding.py::test_mixed_synthetic_and_not_observed_zero_digest_is_refused_and_persists_nothing",
+      "test_sandbox_identity_binding.py::test_both_declared_not_observed_is_refused_as_never_observed",
+      "test_sandbox_identity_binding.py::test_declared_bwrap_path_must_equal_the_config_value",
+      "test_sandbox_identity_binding.py::test_declared_interpreter_path_must_equal_the_config_value",
+      "test_sandbox_identity_binding.py::test_real_declared_bwrap_path_must_equal_the_config_value",
+      "test_sandbox_identity_binding.py::test_declared_identity_must_equal_the_config_identity",
+      "test_sandbox_identity_binding.py::test_re_observation_of_a_declared_real_binary_mismatch_is_refused",
+      "test_sandbox_identity_binding.py::test_declared_real_binary_absent_from_the_host_is_refused",
+      "test_sandbox_identity_binding.py::test_preflight_refuses_config_shaped_never_observed_zero_digest_claim",
+      "test_sandbox_identity_binding.py::test_preflight_refuses_declared_real_binary_that_was_never_observed",
+      "test_sandbox_identity_binding.py::test_preflight_unauthorized_synthetic_digest_claim_still_blocks"
+    ]
+  },
+  "green_evidence": {
+    "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_launcher_command_safety.py tests/gate0/integration/test_sandbox_identity_binding.py -q -p no:cacheprovider",
+    "result": "47 passed in 0.87s (was 39 failed / 8 passed against the same test files on base source 19dfe49f)."
+  },
+  "full_suite": {
+    "passed": 469,
+    "failed": 5,
+    "skipped": 0,
+    "errors": 0,
+    "failures_outside_my_lease": [
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_real_observed_attestation_with_mismatched_binary_digest (expects reason SANDBOX_BINARY_IDENTITY, now gets SANDBOX_BINARY_PATH because the substitute bwrap path is not config.sandbox.bwrap_path)",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_real_observed_attestation_with_mismatched_binary_version (same cause)",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_real_observed_attestation_when_declared_binary_is_absent (same cause)",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_never_observed_binary_identity_marker (same cause)",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_accepts_real_observed_attestation_matching_on_disk_binary (asserts a substituted tmp fake-binary bwrap is accepted; the mandated config path-binding now refuses it with SANDBOX_BINARY_PATH and persists nothing)"
+    ],
+    "note": "The 5 failures are a direct, unavoidable consequence of the mandated DEFECT-2 repair (bwrap_path/interpreter_path and declared version/digest bound to config.sandbox before any probe). Their helper _real_attestation deliberately builds attestations whose bwrap_path is a tmp fake binary while config/gate0/default.json declares /usr/bin/bwrap, so they assert the pre-repair substitute-a-different-binary behaviour the defect report requires removing. That file is outside my exclusive lease, so I did not modify it. The suite baseline was 327 passed; the worktree now collects 474 because concurrent sibling lanes added test_verifier_flags.py, test_schema_validator_fidelity.py and other tests in this shared worktree. All 5 failures are attributable to my DEFECT-2 change; none are attributable to the sibling lanes' files."
+  },
+  "frozen_tests_reverified": {
+    "tests/gate0/integration/test_cli_repeatability.py": "12 passed",
+    "tests/gate0/integration/test_cli_repeatability.py::test_cli_preflight_binds_attestation_and_four_child_sentinels": "1 passed (exit 20, status NOT_OBSERVED, argv_digest 5034e67ec47676b9dcb85dfa9595cc91a2687a1bdea0f8a4d776f77a80e0fa8e, exactly 4 ledger events DNS/HTTP_PROXY/PROVIDER/LOOPBACK)",
+    "tests/gate0/integration/test_preflight_egress.py": "12 passed",
+    "tests/gate0/unit/test_launcher_attestation.py": "11 passed",
+    "tests/gate0/unit/test_schemas.py": "20 passed",
+    "combined_command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/integration/test_cli_repeatability.py tests/gate0/integration/test_preflight_egress.py tests/gate0/unit/test_launcher_attestation.py tests/gate0/unit/test_schemas.py -q -p no:cacheprovider -> 55 passed in 0.47s"
+  },
+  "network_provider_activity": "NONE",
+  "new_src_files_created": false,
+  "git_status_porcelain": [
+    " M schemas/gate0/run_manifest.json",
+    " M schemas/gate0/runtime_and_failure_ledger.json",
+    " M scripts/verify-gate0.py",
+    " M src/gate0/adapters/decoder.py",
+    " M src/gate0/cli.py",
+    " M src/gate0/launcher_attestation.py",
+    " M src/gate0/stages/preflight.py",
+    " M src/gate0/temporal.py",
+    " M tests/gate0/unit/test_temporal_identifier_conformance.py",
+    " M tests/gate0/unit/test_tool_identity.py",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/falsify/",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/lanes/G2.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/problems/repair-R2.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/problems/repair-R3.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/problems/repair-R4.json",
+    "?? tests/gate0/integration/test_sandbox_identity_binding.py",
+    "?? tests/gate0/integration/test_verifier_flags.py",
+    "?? tests/gate0/unit/test_launcher_command_safety.py",
+    "?? tests/gate0/unit/test_schema_validator_fidelity.py"
+  ],
+  "notes": "Only my lease files (src/gate0/launcher_attestation.py, src/gate0/cli.py, src/gate0/stages/preflight.py, tests/gate0/unit/test_launcher_command_safety.py, tests/gate0/integration/test_sandbox_identity_binding.py) were written; no new file under src/ was created and nothing was installed. Other entries in git status belong to concurrent sibling lanes (scripts/verify-gate0.py and test_verifier_flags.py are the pre-existing dirty sibling work I was told not to touch). Header comment in launcher_attestation.main removed its local 'import os/sys/hashlib' because those are module imports now. DEFECT-2 binding interpretation that preserves the frozen synthetic transport while honouring path/identity binding: (1) path is always compared to config; (2) a 'synthetic' declared-or-configured version binds that ONE binary by shape only (path-bound, no re-observation) - this is what keeps SandboxAttestation.synthetic()/config's NOT_OBSERVED bwrap_version working; (3) otherwise declared version+digest are compared to config BEFORE any probe; (4) NOT_OBSERVED is refused; (5) a real declaration is re-observed and version+digest must match. Mixed synthetic+real-observed is refused by combine_binding_outcomes. TDD note: the defect-1 repro was first recorded as the standalone before/after probe (marker file created = True, then False); the RED replay against a pristine base-source copy from git archive 19dfe49f then proved every new test fails on pre-implementation code without mutating worktree git state.",
+  "open_problems": [
+    "PROB-R1-001: tests/gate0/integration/test_preflight_attestation_equality.py (sibling lane G5, outside my lease) has 5 tests that are mutually exclusive with the mandated DEFECT-2 config path-binding. Two of them can never both hold: test_cli_accepts_real_observed_attestation_matching_on_disk_binary requires accepting an attestation whose bwrap_path is a tmp fake binary while config declares /usr/bin/bwrap, and the defect report requires that same attestation to be a NAMED fail-closed refusal. Resolution requires either redefining G5's helper to build attestations whose declared paths match the config, or amending the config to name binaries the tests actually use; I could not do either under my lease. Not a blocker for the three defect repairs themselves.",
+    "PROB-R1-002 (informational, out of scope): the shipped config/gate0/default.json declares /usr/bin/bwrap and /usr/bin/python3.11, neither of which exists on this macOS host, so an end-to-end real-observation acceptance path is only reachable with an environment-specific config. The new integration test builds such a config in tmp_path and proves the accept path green."
+  ]
+}

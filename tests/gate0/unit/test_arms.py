@@ -33,8 +33,8 @@ def test_fake_embedding_is_local_and_never_falls_back_to_provider():
 
 def test_semantic_pooling_is_target_tick_ordered_and_digest_is_float64_le():
     rows = (
-        SampleTarget("t1", "w", "i", 1, Rational(1, 2), None, None, "VALID", "SUCCEEDED", "f1"),
-        SampleTarget("t0", "w", "i", 0, Rational(0, 1), None, None, "VALID", "SUCCEEDED", "f0"),
+        SampleTarget("t1", "w", "i", 1, Rational(1, 2), None, None, "VALID", "SELECTED", "f1"),
+        SampleTarget("t0", "w", "i", 0, Rational(0, 1), None, None, "VALID", "SELECTED", "f0"),
     )
     adapter = FakeEmbeddingAdapter({b"f0": (1.0, 0.0), b"f1": (0.0, 1.0)})
     records = embed_windows(rows, adapter, pixels_by_frame={"f0": b"f0", "f1": b"f1"},
@@ -50,8 +50,8 @@ def test_semantic_pooling_is_target_tick_ordered_and_digest_is_float64_le():
 
 def test_semantic_normalizes_each_frame_before_pooling():
     rows = (
-        SampleTarget("t0", "w", "i", 0, Rational(0, 1), None, None, "VALID", "SUCCEEDED", "f0"),
-        SampleTarget("t1", "w", "i", 1, Rational(1, 2), None, None, "VALID", "SUCCEEDED", "f1"),
+        SampleTarget("t0", "w", "i", 0, Rational(0, 1), None, None, "VALID", "SELECTED", "f0"),
+        SampleTarget("t1", "w", "i", 1, Rational(1, 2), None, None, "VALID", "SELECTED", "f1"),
     )
     adapter = FakeEmbeddingAdapter({b"f0": (10.0, 0.0), b"f1": (0.0, 1.0)})
     record = embed_windows(rows, adapter, pixels_by_frame={"f0": b"f0", "f1": b"f1"},
@@ -62,7 +62,7 @@ def test_semantic_normalizes_each_frame_before_pooling():
 
 
 def test_missing_pixels_are_explicit_status_rows_without_fake_fallback():
-    rows = (SampleTarget("t0", "w", "i", 0, Rational(0, 1), None, None, "VALID", "SUCCEEDED", "f0"),)
+    rows = (SampleTarget("t0", "w", "i", 0, Rational(0, 1), None, None, "VALID", "SELECTED", "f0"),)
     adapter = FakeEmbeddingAdapter({"pixels": (1.0, 0.0)})
     record = embed_windows(rows, adapter, pixels_by_frame={}, revision_id="rev",
                            sampling_manifest_digest="a" * 64, generation_attempt_id="attempt_1")[0]
@@ -72,7 +72,7 @@ def test_missing_pixels_are_explicit_status_rows_without_fake_fallback():
 
 
 def test_failed_embedding_is_status_only_without_vector_digest():
-    rows = (SampleTarget("t0", "w", "i", 0, Rational(0, 1), None, None, "VALID", "SUCCEEDED", "f0"),)
+    rows = (SampleTarget("t0", "w", "i", 0, Rational(0, 1), None, None, "VALID", "SELECTED", "f0"),)
     adapter = FakeEmbeddingAdapter({"pixels": (0.0, 0.0)})
     record = embed_windows(rows, adapter, pixels_by_frame={"f0": b"f0"}, revision_id="rev",
                            sampling_manifest_digest="a" * 64, generation_attempt_id="attempt_1")[0]

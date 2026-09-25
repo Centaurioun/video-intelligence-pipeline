@@ -1,0 +1,61 @@
+{
+  "record_id": "ROOT_I_BOUNDED_REMEDIATION_SCHEDULER_STATE",
+  "continuation_start_sha": "acd875a1b3a945885034d212fc88ff31fdd0332a",
+  "updated": "2026-09-25",
+  "process_correction": {
+    "observed": "Wave 1 was initially dispatched with THREE simultaneous writer lanes (I2/I3/I5) in the same worktree. Lane I2 correctly detected that this violates resource-policy-v4 root_writers.same_branch_writer_roots = 1 and produced confounded live totals (uncollectable suite, transient schema failures) that each lane had to attribute away.",
+    "impact": "No product defect resulted — each lane proved its own attribution against a clean HEAD copy — but the shared-tree totals were unreliable while the lanes overlapped.",
+    "correction": "From wave 1 completion onward, Root I runs EXACTLY ONE active writer lane at a time in this worktree. Read-only lanes may still run concurrently. This is recorded so the next root does not repeat the mistake.",
+    "root_owned_followup": "Lane I2 returned BLOCKED with a precise, verified, out-of-lease fixture defect: tests/gate0/unit/test_split_labels.py omitted evidence_class at 3 sites and relied on the removed silent default. No lane owned that file, so the ROOT applied the 3-explicit-value fixture fix itself. After that fix plus the settled wave-1 product changes the suite is 545 passed / 0 failed / 0 skipped / 0 errors."
+  },
+  "wave_1_settled": [
+    {
+      "lane": "I2",
+      "family": "I-R2",
+      "status": "COMPLETE_AS_PRODUCT",
+      "product": "src/gate0/labels.py (+50/-1), tests/gate0/unit/test_evidence_class_discipline.py (new, 29 tests)",
+      "contract": "Single frozen authority CANONICAL_EVIDENCE_CLASSES = the five canonical classes; named EvidenceClassError; missing / NOT_OBSERVED / unknown / non-str all fail closed; no default to VISUALLY_OBSERVED; five classes emitted byte-identical; determinism and mapping-order independence proven.",
+      "red": "21 failed / 8 passed (18 DID NOT RAISE, 2 missing named error, 1 missing vocabulary)",
+      "mutations_verified": 5,
+      "note": "Lane self-reported BLOCKED only because GATE0_SUITE=PASS was unmet by the out-of-lease fixture; the product contract itself is complete and needs no rework. Root applied the fixture fix."
+    },
+    {
+      "lane": "I3",
+      "family": "I-R3",
+      "status": "COMPLETE",
+      "product": "schemas/gate0/run_manifest.json, schemas/gate0/runtime_and_failure_ledger.json, tests/gate0/unit/test_producer_schema_coherence.py (new, 19 tests)",
+      "closed": {
+        "V1-006": "accumulation_order pinned to const target_tick_ascending_serial and required via a closed allOf[0] if/then when representation_status == SUCCEEDED (unconditional would reject the producer's legitimate FAILED row)",
+        "V1-007": "dimension exclusiveMinimum:0 -> minimum:0; the SUCCEEDED branch additionally requires dimension>0; negative still refused. Branch taken: SCHEMA_ACCEPTS_DIMENSION_ZERO, justified by spec 9.2 typing dimension as I (non-negative)",
+        "V1-003": "ledger $defs gained artifact_type = the exact 13 registry.json filenames; $defs.ref.properties.artifact_type now $refs it; $defs.id left strict so genuine opaque ids still reject dots"
+      },
+      "e2e": "--schemas --candidate-root (real producer shapes: SUCCEEDED dim=4 + FAILED dim=0 + dotted ArtifactRef payload_ref) exits 0 with schema_instances_validated=12; four mutated roots each exit 30 with named SCHEMA_INVALID",
+      "v1_002_analysis": "OVER_CONSTRAINED_PAIRING. Reproduced an identity-less SUCCEEDED row (normalized_pts + decoder_ordinal present, no selected_frame_id, no mapping_ref) rejected by window_sample_manifest's bidirectional allOf[0]. Recommendation: drop only the normalized_pts => mapping_ref direction and key the requirement on frame-identity evidence, keeping mapping_ref => normalized_pts; record as an explicit frozen-contract amendment; unmatched coordinate rows become INVALID_PROTOCOL per 9.3. PRODUCER_MUST_REFUSE was rejected because it would discard a real observed coordinate and reopen the fabricated-reference defect R4 closed.",
+      "open_for_followup": "validator.py:293 still required accumulation_order on FAILED rows, making the real FAILED shape --schemas-accepted but validate_artifact_set-refused. Assigned to lane I1 as a narrow, single-issue frozen_ref delta."
+    },
+    {
+      "lane": "I5",
+      "family": "I-R5",
+      "status": "COMPLETE_FOR_CLOSURE_FUNCTIONS_AND_BOUNDARY",
+      "product": "src/gate0/repeat.py, src/gate0/stages/report.py, tests/gate0/integration/test_repeat_measured.py (extended to 31 tests)",
+      "delivered": {
+        "identity_split": "IDENTITY_BEARING_RUNTIME_KEYS = exactly the declared $defs.runtime (python_version, os_release_digest, runtime_executable_digest, dependency_lock_digest, config_digest, blas_thread_control_digest, tool_environment_digest); OBSERVATION_ONLY_RUNTIME_KEYS = host, rss, timing, timing_ms, thermal, temperature. repeat_projection no longer drops the runtime subtree wholesale. A test binds the constant to the schema so drift is caught.",
+        "closure_api": "gate0.stages.report.measure_repeat_comparison(...) -> sealed ReplayComparisonOutcome + MeasuredRepeatEvidence. Both input identities are RE-DERIVED via frozen_input_digest over persisted frozen_input bytes. A caller literal raises RepeatComparisonForgeryError; EQUAL is impossible without both present mappings, compared=True, identical 64-hex projection digests and equal re-derived input identities.",
+        "decision_boundary": "repeat_status_from_measured_outcome is the only outcome->status translation; decide_gate_measured requires the outcome object and raises UnmeasuredRepeatStatusError on a bare string; DIFFERENT maps to INVALID_PROTOCOL (blocks PASS) and COMPARISON_NOT_PERFORMED maps to NOT_RUN. decide_gate/report/render_gate_decision widened to str | ReplayComparisonOutcome and mark ReportResult.repeat_provenance MEASURED vs UNPROVEN."
+      },
+      "red": "projection dropped runtime wholesale; tool_environment_digest a vs b compared equal=True; a literal EQUAL outcome was constructible; decide_gate(repeat_status='EQUAL') returned PASS",
+      "residual": "The bare-string PASS in decide_gate/report is hard-pinned by scripts/verify-gate0.py:1087-1115 (outside the lane lease), and cli.py:199-211 still writes the literals. I-R5 is NOT closed end-to-end until the cli.py wiring lands (reserved lane I5b). The lane supplied the exact wiring contract.",
+      "cli_wiring_contract_for_I5b": "replace cli.py:199-211 literals with outcome = measure_repeat_comparison(mode, manifest, <persisted replay record>, claimed_input_digest=args.frozen_input_digest); emit equal/expected_input_digest/observed_input_digest from the measured evidence; rc 20 whenever outcome.state != EQUAL with no record/attempt/transition appended; keep the stored-record shape validation and one-record-per-mode rule; replace the stored-record return-0 short-circuit with a fresh measurement because a persisted equal:true record is itself an assertion; pass the outcome OBJECT (never a bare string) to report/render_gate_decision."
+    }
+  ],
+  "root_owned_fixes": [
+    {"path": "tests/gate0/unit/test_split_labels.py", "change": "3x explicit \"evidence_class\": \"VISUALLY_OBSERVED\" added to the reviewer-declared events", "reason": "The repo's ONLY build_gold_events caller omitted evidence_class and relied on the removed silent default. The omission was a genuine fixture defect; adding an explicit reviewer-declared class is the honest fix and does not weaken the I-R2 contract.", "verified_by": "suite 545 passed / 0 failed after the fix"}
+  ],
+  "wave_2_pending": [
+    {"lane": "I4", "family": "I-R4", "lease": ["src/gate0/temporal.py", "schemas/gate0/window_sample_manifest.json", "tests/gate0/unit/test_temporal_status_contract.py"], "must_apply": "the frozen vocabulary restoration AND the I3 V1-002 amendment decision"},
+    {"lane": "I5b", "family": "I-R5", "lease": ["src/gate0/cli.py"], "depends_on": ["I1 (cli.py reservation released)", "I5 (closure API)"]}
+  ],
+  "wave_1_active_writer": {"lane": "I1", "family": "I-R1", "lease": ["src/gate0/launcher_attestation.py", "src/gate0/stages/preflight.py", "src/gate0/contracts/validator.py (one narrow fix)", "tests/gate0/integration/test_cli_repeatability.py (one test, test-specific config)", "tests/gate0/unit/test_sandbox_path_binding.py", "tests/gate0/integration/test_preflight_attestation_equality.py"], "sole_active_writer": true},
+  "suite_at_this_record": "545 passed, 0 failed, 0 skipped, 0 errors",
+  "invariants": {"provider_activity": "NONE", "model_download": "NONE", "protected_media": "NONE", "gate_promotion": "NONE", "main_mutated": "NO", "force_push": "NONE"}
+}

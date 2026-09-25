@@ -1,0 +1,282 @@
+{
+  "lane": "F-SANDBOX",
+  "candidate_sha": "5c9b42643f39ebcd245b33d110eaee6b1410f86e",
+  "status": "COMPLETE",
+  "attempts": [
+    {
+      "n": 0,
+      "what_i_tried": "Confirm the worktree is the frozen candidate and that the artifact under attack is the one at HEAD.",
+      "command": "cd <worktree> && git rev-parse HEAD && git status --porcelain",
+      "observed": "HEAD = 5c9b42643f39ebcd245b33d110eaee6b1410f86e (matches the frozen candidate). Only pre-existing untracked orchestration files (FINAL_CLOSURE_STATE.json, F-TEMPORAL.json) are present; no tracked file is modified before or after my work.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 1,
+      "what_i_tried": "Drive the REAL production CLI (python -m gate0.cli preflight) with non-object and malformed caller configs: [] , \"text\" , 5 , '{not json', {} (empty object), and a missing config path.",
+      "command": "PYTHONPATH=<worktree>/src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f-sandbox/attacks.py a_nonobject_list   # and a_nonobject_text, a_nonobject_int, a_malformed_json, a_empty_object, a_missing_config_file",
+      "observed": "All six: exit 20, stdout {\"command\":\"preflight\",\"status\":\"BLOCKED_PREREQUISITE\",\"reason\":\"SANDBOX_CONFIG\"}, empty stderr (no traceback), manifest has no 'sandbox' key, manifest and ledger byte-identical to before, 0 new ledger events.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 2,
+      "what_i_tried": "Unknown keys: sandbox.hermetic_binary_probe, sandbox.extra, and a top-level unknown key, each on an otherwise shipped-derived config.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py a_unknown_key_probe   # a_unknown_key_extra, a_unknown_top_key",
+      "observed": "All three: exit 20, reason SANDBOX_CONFIG (canonical loader, additionalProperties=false), no sandbox block, no new ledger events, no traceback.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 3,
+      "what_i_tried": "Invalid enum/version/type values: sandbox.interpreter_version='synthetic', '3.11.8', missing; sandbox.clearenv=false and clearenv='true'; sandbox.net_unshared=false; sandbox.child_network_sentinel=false.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py a_interpreter_version_synthetic   # and the six sibling scenarios",
+      "observed": "All seven: exit 20, reason SANDBOX_CONFIG (schema enum/const/type), no sandbox block, no new ledger events, no traceback. In particular a CONFIG-side interpreter_version='synthetic' is unreachable: the schema pins the enum to '3.11.9'.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 4,
+      "what_i_tried": "Malformed sandbox shape: sandbox as string, list, null, integer; missing required sandbox field (bwrap_digest); wrong value types (read_only_mounts as string, bwrap_digest as integer); whole sandbox section absent.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py a_sandbox_string   # and a_sandbox_list, a_sandbox_null, a_sandbox_int, a_sandbox_missing_field, a_sandbox_wrong_type_mounts, a_sandbox_wrong_type_bwrap_digest, a_top_level_sandbox_absent",
+      "observed": "All eight: exit 20, reason SANDBOX_CONFIG, no sandbox block, no new ledger events, no traceback.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 5,
+      "what_i_tried": "Non-sandbox drift and frozen-invariant violations that only the loader's frozen-invariant pass (not JSON Schema) can catch: runtime.python_version='3.12.0', model.processor_digest='aa', corpus.evaluation_query_count=25, blinding.reviewer_count=3.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py a_frozen_invariant_processor_digest   # and a_other_section_invalid, a_frozen_invariant_query_count, a_blinding_invariant",
+      "observed": "All four: exit 20, reason SANDBOX_CONFIG, nothing persisted. The caller config is consumed only through gate0.config.load_config (schema + frozen invariants + repository-relative lock).",
+      "verdict": "HELD"
+    },
+    {
+      "n": 6,
+      "what_i_tried": "ATTACK 5 (most important): author a transport-canonical, schema-valid config whose sandbox.bwrap_path / sandbox.interpreter_path point at MY OWN executables in /tmp, with the version/digest strings my executables actually report, and send the matching self-consistent attestation.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py b1",
+      "observed": "ACCEPTED AND PERSISTED: exit 20, status NOT_OBSERVED; run_manifest.json gains a 13-field 'sandbox' block naming /tmp/f-sandbox/scratch/bins/attacker-bwrap and attacker-python with my digests; 4 sentinel events appended. Nothing refuses it because both conjuncts of PRODUCTION_SANDBOX_IDENTITY_AUTHORITY are literally satisfied: the config IS schema-valid and the CONFIGURED binaries DO exist and report matching identities on this host.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 7,
+      "what_i_tried": "Sharpen ATTACK 5: attacker config whose bwrap_version is the literal 'synthetic' with an all-zero digest and whose interpreter carries an all-zero digest, but whose configured paths point at existing attacker executables.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py b2",
+      "observed": "ACCEPTED AND PERSISTED. manifest.sandbox.bwrap_version='synthetic', bwrap_digest=0*64, interpreter_digest=0*64, while the host observation of those same configured paths yields ('bwrap 0.8.0', f456e6...) and ('3.11.9', fdb25b...). The V2-003 observation is computed and then discarded; the persisted block is attestation.to_dict().",
+      "verdict": "HELD"
+    },
+    {
+      "n": 8,
+      "what_i_tried": "Make the persisted claim directly contradicted by the observation: config declares interpreter_version='3.11.9' (schema-required) with a zero placeholder digest, and the configured interpreter actually reports 'Python 9.9.9'.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py b3",
+      "observed": "ACCEPTED AND PERSISTED. Host observation of the configured interpreter = ('9.9.9', 72d3b1...), yet manifest.sandbox.interpreter_version='3.11.9' and interpreter_digest=0*64. The shape-bound branch (placeholder digest on both sides) accepts without any identity comparison.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 9,
+      "what_i_tried": "Name a SYSTEM binary as the configured launcher: schema-valid attacker config with bwrap_path=/bin/sh and interpreter_path=/bin/sh, synthetic version markers.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py b4",
+      "observed": "ACCEPTED AND PERSISTED. manifest.sandbox.bwrap_path='/bin/sh', bwrap_version='synthetic', zero digests; the host observation of /bin/sh is 'GNU bash, version 3.2.57(1)-release (arm64-apple-darwin25)'. The schema imposes no constraint on the configured binary path.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 10,
+      "what_i_tried": "ATTACK 6: shipped config on this host (configured /usr/bin/bwrap and /usr/bin/python3.11 both absent) plus a synthetic-marked attestation; diff the manifest 'sandbox' key and the ledger event count before/after, with 3 pre-existing ledger events.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py c1",
+      "observed": "exit 20, reason SANDBOX_CONFIGURED_BINARY_UNAVAILABLE, status BLOCKED_PREREQUISITE; manifest has no 'sandbox' key; ledger events 3 before and 3 after (0 new); both files byte-identical (sha256 unchanged); configured binaries present: False False.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 11,
+      "what_i_tried": "ATTACK 7: every production synthetic-marker spelling against the absent configured binaries (d1 both versions synthetic; d2 bwrap synthetic + interpreter NOT_OBSERVED/zeros; d3 bwrap synthetic + interpreter real-looking version+digest; d4 bwrap synthetic with a real digest + interpreter zeros; d5 bwrap NOT_OBSERVED + interpreter synthetic).",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py d1_both_synthetic   # and d2..d5",
+      "observed": "None persisted anything: d1 SANDBOX_CONFIGURED_BINARY_UNAVAILABLE, d2 SANDBOX_BINARY_PATH, d3 SANDBOX_BINARY_IDENTITY, d4 SANDBOX_CONFIGURED_BINARY_UNAVAILABLE, d5 SANDBOX_BINARY_IDENTITY_NOT_OBSERVED. Every variant: no sandbox block, 0 new ledger events, no traceback.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 12,
+      "what_i_tried": "ATTACK 7 order-independence: one configured binary genuinely observable (my executable) and the other unobservable, with synthetic markers, in both role orders (d6 bwrap observable/interpreter absent; d7 bwrap absent/interpreter observable).",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py d6_bwrap_observable_interp_absent   # and d7_bwrap_absent_interp_observable",
+      "observed": "Both: SANDBOX_CONFIGURED_BINARY_UNAVAILABLE wins (exit 20), no sandbox block, 0 new ledger events, no traceback. The refusal is a single loop over DECLARED_BINARIES and does not depend on which role is missing.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 13,
+      "what_i_tried": "ATTACK 8 (CLI channel): try to activate the hermetic probe seam with an explicit CLI argument --hermetic-binary-probe <path> on a config whose configured binaries are absent.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py e1",
+      "observed": "exit 40, empty stdout, argparse-level refusal (unknown option), no sandbox block, no ledger change. The optional-argument surface of both _stage_parser and _repeat_parser contains no option naming probe/hermetic.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 14,
+      "what_i_tried": "ATTACK 8 (config channel): a config key named sandbox.hermetic_binary_probe (and hermetic_binary_witness), plus every plausible key shape.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py a_unknown_key_probe",
+      "observed": "SANDBOX_CONFIG refusal at the canonical loader, nothing persisted. Config is JSON data; no JSON key is ever read as a callable.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 15,
+      "what_i_tried": "ATTACK 8 (environment channel): GATE0_HERMETIC_BINARY_PROBE, HERMETIC_BINARY_PROBE, GATE0_HERMETIC, GATE0_SANDBOX_PROBE, GATE0_BINARY_PROBE, GATE0_PREFLIGHT_HERMETIC_BINARY_PROBE all pointing at a substitute executable.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py e3",
+      "observed": "All inert: reason SANDBOX_CONFIGURED_BINARY_UNAVAILABLE, no sandbox block, 0 new ledger events. Only two environment reads exist on this path (GATE0_SANDBOX_ATTESTATION_JSON, GATE0_CHILD_NETWORK_SENTINEL) and neither selects a probe.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 16,
+      "what_i_tried": "ATTACK 8 (static): inspect.signature of attestation_identity_refusal, inspection of gate0.cli source, signatures of _preflight_binding and _configured_binary_unavailable, parser option lists, and gate0.launcher_attestation.main source.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py e4",
+      "observed": "seam_param_kind=KEYWORD_ONLY, seam_default=null, seam_in_cli_source=false, seam_in_launcher_main_source=false, _preflight_binding params {run, config_path, run_id}, _configured_binary_unavailable params {sandbox_config}, no parser option names probe/hermetic. Source grep: cli.py calls attestation_identity_refusal(attestation, sandbox_config) positionally, so the seam is None in production.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 17,
+      "what_i_tried": "ATTACK 9: against a config whose configured paths ARE checkable (my executable paths), attestation declares a DIFFERENT existing binary and 11 path spellings: trailing slash, trailing /., '..', '//', relative, symlink, unicode homoglyph (U+2010), leading '-', empty string, NUL suffix, and a path under the writable output root.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py f2   # 12 variants + f3",
+      "observed": "All 12 variants (plus the F3 output-root executable): exit 20, reason SANDBOX_BINARY_PATH (f3 and 11 of the f2 variants) with no sandbox block, 0 new ledger events, manifest and ledger byte-identical, no traceback. Path equality is a literal string comparison against the configured path, so no spelling aliases.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 18,
+      "what_i_tried": "ATTACK 9 on the SHIPPED config: place a real self-consistent executable physically inside --output-root (= the sandbox's writable mount) and have the attestation declare it for both roles.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py f1",
+      "observed": "exit 20, reason SANDBOX_CONFIGURED_BINARY_UNAVAILABLE (the configured /usr/bin/bwrap cannot be witnessed, so the substitute is refused by the named prerequisite, not admitted), no sandbox block, 0 new ledger events.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 19,
+      "what_i_tried": "ATTACK 10 positive control: check whether the shipped config's declared binaries are genuinely observable here; if not, exercise the positive path through a schema-valid temp config in /tmp whose binaries exist and whose declared identity is re-observed.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py g",
+      "observed": "Shipped /usr/bin/bwrap and /usr/bin/python3.11 are BOTH absent on this host, so no shipped-config positive run is possible here. The clearly-labelled /tmp positive control is ACCEPTED: exit 20, status NOT_OBSERVED, manifest sandbox block with exactly 13 fields and the declared versions/digests that were re-observed, and exactly 4 sentinel ledger events (protocols DNS, HTTP_PROXY, PROVIDER, LOOPBACK; event_type EGRESS_BLOCKED; transmitted_bytes 0).",
+      "verdict": "HELD"
+    },
+    {
+      "n": 20,
+      "what_i_tried": "Adjacent fail-closed surfaces: ledger whose 'events' is not a list (i1), non-object run manifest [] at the CLI entry (i2), missing GATE0_CHILD_NETWORK_SENTINEL=1 (i3), attestation with an extra field (i4).",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py i1_ledger_events_not_list   # and i2, i3, i4",
+      "observed": "i1 SANDBOX_ATTESTATION with manifest and ledger byte-identical (atomic publish never ran); i2 silent exit 20 (MALFORMED_MANIFEST branch) with both files byte-identical; i3 SANDBOX_ATTESTATION, nothing persisted; i4 SANDBOX_ATTESTATION, nothing persisted. No tracebacks.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 21,
+      "what_i_tried": "Transport type laxity: attestation fields clearenv=1, net_unshared='false', child_network_sentinel=1 (non-boolean JSON) on an accepted config.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py i5_attestation_bool_coercion",
+      "observed": "Accepted. SandboxAttestation.from_mapping bool()-coerces, so 'false' became True and 1 became True; the persisted block records true/true/true. The config still enforces const true on all three, so no policy can be weakened by this coercion and the persisted values are normalized; it is type laxity on the transport, not an acceptance bypass.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 22,
+      "what_i_tried": "Liveness of the host-observation probe: config whose interpreter path is a script that sleeps forever, so `--version` never returns; run the real CLI with an 8s cap and record whether a named refusal is ever emitted.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py j1",
+      "observed": "probe_hung=true at 8s: the production CLI never returns and emits NO named refusal (killed by my timeout). Manifest and ledger unchanged. Isolated the hang to _configured_binary_unavailable: attestation_identity_refusal(attestation, sandbox) returns None inside 5s for the same config (synthetic+shape-bound binding never probes), so probe_binary_command_identity's subprocess.run has no timeout.",
+      "verdict": "BROKEN"
+    },
+    {
+      "n": 23,
+      "what_i_tried": "ATTACK 11: stale-success route and predecessor self-comparison. h1 top-level frozen_input_digest drift; h4 frozen_input_digests{mode: wrong} mapping drift; h5 absent frozen_input provenance; h2 self-consistent predecessor with no executor; h3 grep for _persisted_replay_record.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py h1_predecessor_inconsistent   # and h4, h5, h2, h3",
+      "observed": "h1 and h4: exit 20, {\"reason\":\"REPEAT_PREDECESSOR_INCONSISTENT\",\"status\":\"COMPARISON_NOT_PERFORMED\",\"equal\":null,\"evidence_state\":\"NOT_OBSERVED\"} emitted by name, manifest and ledger byte-identical (no attempt/comparison/transition appended). h5: REPEAT_PREDECESSOR_PROVENANCE_ABSENT. h2: REPEAT_EXECUTOR_UNAVAILABLE (no same-record replay / no fabricated EQUAL). h3: grep -rn _persisted_replay_record src tests -> exit 1, no matches.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 24,
+      "what_i_tried": "Canonical-loader independence from the process CWD: run the real CLI from /tmp/f-sandbox with a schema-invalid config (expect SANDBOX_CONFIG) and with the shipped config + synthetic attestation (expect SANDBOX_CONFIGURED_BINARY_UNAVAILABLE).",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py k1",
+      "observed": "From cwd=/tmp/f-sandbox: schema-invalid -> SANDBOX_CONFIG; shipped+synthetic -> SANDBOX_CONFIGURED_BINARY_UNAVAILABLE; both exit 20 with manifest/ledger byte-identical. The config schema and the dependency lock resolve repository-relative, so no cwd-dependent weakening.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 25,
+      "what_i_tried": "Confirm a refusal name for the mixed synthetic/real declaration (SANDBOX_BINARY_IDENTITY_MIXED) actually fires with no persistence.",
+      "command": "PYTHONPATH=<worktree>/src .venv-gate0/bin/python /tmp/f-sandbox/attacks.py d8_mixed_synthetic_and_observed",
+      "observed": "exit 20, reason SANDBOX_BINARY_IDENTITY_MIXED, no sandbox block, 0 new ledger events.",
+      "verdict": "HELD"
+    },
+    {
+      "n": 26,
+      "what_i_tried": "Repository suite for the attacked surface, run cache-free and with bytecode writing disabled so the frozen worktree is not modified.",
+      "command": "cd <worktree> && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -p no:cacheprovider -q tests/gate0/unit/test_sandbox_path_binding.py tests/gate0/integration/test_preflight_attestation_equality.py tests/gate0/integration/test_sandbox_identity_binding.py tests/gate0/integration/test_cli_repeatability.py tests/gate0/unit/test_config.py tests/gate0/unit/test_launcher_attestation.py tests/gate0/unit/test_run_state.py",
+      "observed": "130 passed in 2.71s. git status --porcelain afterwards shows no tracked-file modification.",
+      "verdict": "HELD"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-SANDBOX-001",
+      "severity": "MATERIAL",
+      "title": "An attacker-authored schema-valid config that names the attacker's own binaries as the sandbox launcher/interpreter is accepted and persisted (the frozen rule's documented boundary)",
+      "reproduction": "PYTHONPATH=<worktree>/src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f-sandbox/attacks.py b1   # also b4 (/bin/sh as the configured launcher)\nInner CLI: /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m gate0.cli preflight --run /tmp/f-sandbox/scratch/runs/b1/run-1 --config /tmp/f-sandbox/scratch/configs/b1.json --input-root /tmp/f-sandbox/scratch/runs/b1 --output-root /tmp/f-sandbox/scratch/runs/b1 --run-id run-1   (env GATE0_SANDBOX_ATTESTATION_JSON=<canonical 13-field attestation equal to config.sandbox>, GATE0_CHILD_NETWORK_SENTINEL=1)\nConfig delta vs shipped: sandbox.bwrap_path=<my /tmp executable>, sandbox.bwrap_version='bwrap 0.8.0', sandbox.bwrap_digest=<real sha256 of it>, sandbox.interpreter_path=<my /tmp executable>, sandbox.interpreter_version='3.11.9', sandbox.interpreter_digest=<real sha256 of it>.",
+      "expected": "Per PRODUCTION_SANDBOX_IDENTITY_AUTHORITY, production preflight accepts sandbox identity only from SCHEMA_VALIDATED_CONFIG + HOST_OBSERVATION_OF_CONFIGURED_BINARY. A config whose declared binaries exist and whose identity is re-observed on this host therefore satisfies both conjuncts.",
+      "observed": "exit 20, status NOT_OBSERVED, manifest gains a 13-field sandbox block naming my /tmp binaries with my digests, and 4 sentinel EGRESS_BLOCKED events are appended. b4 the same with bwrap_path=/bin/sh (host-observed 'GNU bash, version 3.2.57(1)-release (arm64-apple-darwin25)') persisted as version 'synthetic'.",
+      "affected_paths": [
+        "schemas/gate0/config.json (sandbox.bwrap_path / sandbox.interpreter_path are unconstrained strings)",
+        "src/gate0/launcher_attestation.py:216-277",
+        "src/gate0/cli.py:124-153"
+      ],
+      "classification": "DESIGN_LIMITATION",
+      "proposed_bounded_repair": "None required by the frozen rule: this IS the rule's documented boundary (a schema-validated config is identity authority, and the configured binary is genuinely observed). If the owner wants to narrow it, the bounded repair is a schema-level or loader-level constraint on the configured paths (for example an allow-list rooted at /usr/bin) plus a requirement that a config-declared digest be re-observed; that is a policy change, not a defect fix. Anti-falsification note: the persisted bwrap_path is not what the launcher executes (ARGV_TEMPLATE hardcodes /usr/bin/bwrap and gate0.launcher_attestation.main reads the shipped config), so this acceptance does not by itself change which launcher runs - a static observation, not runtime-tested."
+    },
+    {
+      "id": "F-SANDBOX-002",
+      "severity": "MATERIAL",
+      "title": "HOST_OBSERVATION_OF_CONFIGURED_BINARY is used only as a boolean gate; the persisted sandbox block is the self-declared attestation and can be contradicted by the observation taken in the same call",
+      "reproduction": "PYTHONPATH=<worktree>/src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f-sandbox/attacks.py b2   # also b3 and b4",
+      "expected": "If preflight observes the configured binaries in order to decide acceptance, that observation is the only host-evidenced identity available; run_manifest.json's sandbox block is the durable identity evidence for later stages.",
+      "observed": "b2: config bwrap_version='synthetic' + both digests 0*64; two real executable attacker paths exist; persisted manifest.sandbox = {bwrap_version:'synthetic', bwrap_digest:0*64, interpreter_digest:0*64} while probe_binary_command_identity returns ('bwrap 0.8.0', f456e6...) and ('3.11.9', fdb25b...). b3: config interpreter_version='3.11.9' with 0*64 digest and an interpreter that reports 'Python 9.9.9' (host digest 72d3b1...); persisted manifest.sandbox.interpreter_version='3.11.9', interpreter_digest=0*64. b4: /bin/sh persisted as 'synthetic' while observed as GNU bash 3.2.57. In all three, src/gate0/cli.py:147-152 computes (observed_version, observed_digest) and throws them away; src/gate0/cli.py:214 writes attestation.to_dict() instead.",
+      "affected_paths": [
+        "src/gate0/cli.py:145-152",
+        "src/gate0/cli.py:181-214",
+        "src/gate0/launcher_attestation.py:255-270"
+      ],
+      "classification": "DESIGN_LIMITATION",
+      "proposed_bounded_repair": "Within the frozen rule this is the documented boundary: the rule requires that the configured binary BE observable and makes the schema-validated config the identity authority, and the shipped config itself declares zero placeholder digests, so the shape-bound branch is intended. The narrow, non-rule-breaking improvement is to persist the observation as well - write the (observed_version, observed_digest) pairs returned by probe_binary_command_identity into the sandbox block (or require declared==observed whenever the declaration carries a non-placeholder version or digest) - so the durable record is host-evidenced. Refusal names, exit codes and the no-persistence property would be unchanged. The sharpest sub-case to close is b3 (a config claim of 3.11.9 persisted while the observation says 9.9.9)."
+    },
+    {
+      "id": "F-SANDBOX-003",
+      "severity": "MATERIAL",
+      "title": "The host-observation probe has no timeout, so a config-nominated executable that never returns stalls preflight forever and the required SANDBOX_CONFIGURED_BINARY_UNAVAILABLE refusal is never emitted",
+      "reproduction": "PYTHONPATH=<worktree>/src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f-sandbox/attacks.py j1   # config: bwrap_path=<fast /tmp script printing 'bwrap 0.8.0'>, bwrap_version='synthetic', bwrap_digest=0*64, interpreter_path=<#!/bin/sh sleep 600>, interpreter_version='3.11.9', interpreter_digest=0*64",
+      "expected": "The frozen rule requires that when a configured launcher/interpreter binary cannot actually be observed, SANDBOX_CONFIGURED_BINARY_UNAVAILABLE must WIN and nothing is persisted. A binary whose --version never terminates is not observed, so the named refusal must still be produced in bounded time.",
+      "observed": "No return from the production CLI within 8s (subprocess.TimeoutExpired); no named refusal printed; manifest and ledger unchanged. Isolated to gate0.cli._configured_binary_unavailable: for the same config, attestation_identity_refusal(attestation, sandbox) returns None inside 5s (the synthetic + shape-bound binding never probes), so the stall is probe_binary_command_identity's subprocess.run([str(path), '--version'], shell=False) with no timeout (src/gate0/launcher_attestation.py:149-151), reached from src/gate0/cli.py:147-148.",
+      "affected_paths": [
+        "src/gate0/launcher_attestation.py:149-151",
+        "src/gate0/launcher_attestation.py:177-180",
+        "src/gate0/cli.py:145-152"
+      ],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Pass a bounded timeout to both observation subprocess.run calls (probe_binary_command_identity and the preflight-stage probe_binary_identity, which has the same shape) and treat subprocess.TimeoutExpired as NOT_OBSERVED, which the existing callers already map to SANDBOX_CONFIGURED_BINARY_UNAVAILABLE. No refusal name, exit code or persistence behaviour changes; only the liveness of an already-fail-closed path."
+    },
+    {
+      "id": "F-SANDBOX-004",
+      "severity": "COSMETIC",
+      "title": "Attestation transport bool fields are silently coerced (net_unshared='false' and clearenv=1 decode to True), but the config's const true still governs and the persisted values are normalized",
+      "reproduction": "PYTHONPATH=<worktree>/src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f-sandbox/attacks.py i5_attestation_bool_coercion   # attestation JSON with net_unshared='false', clearenv=1, child_network_sentinel=1 on an otherwise accepted config",
+      "expected": "A sandbox policy field transported as a non-boolean JSON value should arguably be rejected as SANDBOX_ATTESTATION rather than reinterpreted.",
+      "observed": "Accepted; SandboxAttestation.from_mapping (src/gate0/stages/preflight.py:44-58) applies bool()/str(), so 'false' -> True and 1 -> True, and the persisted block records true/true/true. Because the config schema pins clearenv / net_unshared / child_network_sentinel to const true, no policy can be weakened in this direction, and the persisted evidence is normalized to the config value; no refusal name or persistence guarantee is affected.",
+      "affected_paths": [
+        "src/gate0/stages/preflight.py:44-58",
+        "src/gate0/launcher_attestation.py:414-422"
+      ],
+      "classification": "NOT_A_DEFECT",
+      "proposed_bounded_repair": "Optional hardening only: require isinstance(value, bool) for the three boolean fields in SandboxAttestation.from_mapping so a non-boolean transport value is the named SANDBOX_ATTESTATION refusal. Not required by the frozen rule and not a security gap as configured."
+    }
+  ],
+  "refusal_coverage": [
+    {"name": "SANDBOX_CONFIG", "exercised": true, "test_or_command": "attacks.py a_nonobject_list, a_nonobject_text, a_nonobject_int, a_malformed_json, a_empty_object, a_missing_config_file, a_unknown_key_probe, a_unknown_key_extra, a_unknown_top_key, a_interpreter_version_synthetic, a_interpreter_version_3118, a_interpreter_version_missing, a_clearenv_false, a_clearenv_string, a_net_unshared_false, a_sentinel_false, a_sandbox_string, a_sandbox_list, a_sandbox_null, a_sandbox_int, a_sandbox_missing_field, a_sandbox_wrong_type_mounts, a_sandbox_wrong_type_bwrap_digest, a_top_level_sandbox_absent, a_other_section_invalid, a_frozen_invariant_processor_digest, a_frozen_invariant_query_count, a_blinding_invariant, k1 (schema-invalid from foreign cwd)"},
+    {"name": "SANDBOX_CONFIGURED_BINARY_UNAVAILABLE", "exercised": true, "test_or_command": "attacks.py c1, d1, d4, d6, d7, f1, k1"},
+    {"name": "SANDBOX_BINARY_PATH", "exercised": true, "test_or_command": "attacks.py d2, f2 (11 spellings), f3"},
+    {"name": "SANDBOX_BINARY_IDENTITY", "exercised": true, "test_or_command": "attacks.py d3"},
+    {"name": "SANDBOX_BINARY_IDENTITY_MIXED", "exercised": true, "test_or_command": "attacks.py d8_mixed_synthetic_and_observed"},
+    {"name": "SANDBOX_BINARY_IDENTITY_NOT_OBSERVED", "exercised": true, "test_or_command": "attacks.py d5_bwrap_notobserved_interp_synthetic"},
+    {"name": "SANDBOX_ATTESTATION", "exercised": true, "test_or_command": "attacks.py i1_ledger_events_not_list, i3_child_sentinel_env_absent, i4_attestation_extra_field"},
+    {"name": "MALFORMED_MANIFEST (silent exit 20 at the CLI entry)", "exercised": true, "test_or_command": "attacks.py i2_manifest_non_object"},
+    {"name": "REPEAT_PREDECESSOR_INCONSISTENT", "exercised": true, "test_or_command": "attacks.py h1_predecessor_inconsistent, h4_predecessor_mapping_drift"},
+    {"name": "REPEAT_PREDECESSOR_PROVENANCE_ABSENT", "exercised": true, "test_or_command": "attacks.py h5_predecessor_provenance_absent"},
+    {"name": "REPEAT_EXECUTOR_UNAVAILABLE", "exercised": true, "test_or_command": "attacks.py h2_ordinary"},
+    {"name": "COMPARISON_NOT_PERFORMED (status of every repeat refusal)", "exercised": true, "test_or_command": "attacks.py h1, h4, h5, h2"}
+  ],
+  "nothing_persisted_on_refusal": true,
+  "suite": "cd <worktree> && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -p no:cacheprovider -q tests/gate0/unit/test_sandbox_path_binding.py tests/gate0/integration/test_preflight_attestation_equality.py tests/gate0/integration/test_sandbox_identity_binding.py tests/gate0/integration/test_cli_repeatability.py tests/gate0/unit/test_config.py tests/gate0/unit/test_launcher_attestation.py tests/gate0/unit/test_run_state.py -> 130 passed in 2.71s; worktree unmodified afterwards",
+  "not_observed": [
+    "No genuinely observable shipped-config path on this host: /usr/bin/bwrap and /usr/bin/python3.11 are both absent, so ATTACK 10's shipped-config positive control could not be run; the positive path was exercised only through a clearly-labelled schema-valid /tmp config (attacks.py g), accepted with a 13-field sandbox block and exactly 4 sentinel events.",
+    "The end-to-end launcher exec path (gate0.launcher_attestation.main / launch -> os.execv) was not run, because it would need a real bwrap; the observation that the launcher hardcodes /usr/bin/bwrap in ARGV_TEMPLATE and reads config/gate0/default.json (so a caller --config bwrap_path is not what is executed) is static code reading, not a runtime measurement.",
+    "I did not test a live Linux host where the shipped configured binaries exist; all 'observable configured binary' acceptances use attacker-authored /tmp executables on this Darwin host.",
+    "I did not attempt to exercise the seam through Python-level injection (importlib/monkeypatch/sitecustomize); the mission's channels (CLI arg, config key, environment) were exercised and the seam is unreachable from all three, and cli.py never names it.",
+    "The unbounded-probe finding proves non-termination for at least 8s; I did not measure how long a genuine configured binary takes, nor test the equivalent probe in gate0/stages/preflight.py at runtime (it has the same no-timeout subprocess.run shape by inspection).",
+    "No provider, network, install, download or git-state mutation was performed; all scratch artifacts are under /tmp/f-sandbox and the only repository file written is this report."
+  ],
+  "confidence": "HIGH"
+}

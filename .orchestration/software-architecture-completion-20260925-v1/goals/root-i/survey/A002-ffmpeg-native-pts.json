@@ -1,0 +1,205 @@
+{
+  "lane": "A002",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "scope": {
+    "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i",
+    "invariant_under_test": "Exact temporal work uses source-native PTS/timebase; never infer VFR exact frames from seconds x nominal FPS",
+    "read_only": true,
+    "historical_ref": "fbe5b0ca6670aae527ec2fa120eee929ca17ef4d (branch execution/execution-portfolio-20260924-v1/g0-rev18*; NOT an ancestor of base_sha)",
+    "answer_q6_classification": "NEWLY_REQUIRED",
+    "answer_q6_qualifier": "NEWLY_REQUIRED as the missing source-native PTS producer for any non-synthetic media; the artifact itself must be taken as REUSABLE_WITH_ADAPTATION (two contract deviations, see gaps G2..G4). Current main already closes the *prohibition* half of the invariant (no seconds x nominal-fps path exists anywhere in src/gate0) but does NOT close the *source* half (the only DecodedFrame producer is a test double; nothing in gate0 reads a real source or the frozen runtime.ffprobe_path).",
+    "answers": {
+      "q1_difference": "Historical ffmpeg_native.py is PURELY ADDITIVE w.r.t. current main. It is neither a superset nor incompatible in type: it imports DecodedFrame and DecoderAdapter from src/gate0/adapters/decoder.py (hist ffmpeg_native.py:16,168) and adds a second DecoderAdapter implementation plus tool identity/probe plumbing (hist:20-196). decoder.py itself, temporal.py, stages/extract.py, adapters/__init__.py and all four tests/gate0/media tests are byte-identical between fbe5b0ca and base_sha (0 diff lines each). There are NO deletions of ffmpeg_native.py in HEAD history: it simply never existed on main. Contract-level differences (not import-level): (a) hist:161 derives source_frame_identity from PTS ticks (stream{N}_pts{ticks}); (b) hist:153,156,164 raises hard errors instead of emitting named per-target coverage failures; (c) hist:148 silently `continue`s wrong-stream frames; (d) hist:162 sets decoder_ordinal=presentation_order=enumeration ordinal with no monotonicity verification.",
+      "q2_temporal_model": "YES, the temporal model carries source-native PTS/timebase exactly, with integer rational arithmetic only. DecodedFrame carries raw_pts_ticks + time_base_num/time_base_den (decoder.py:16-18) plus dts_ticks/frame_index/source_frame_identity (decoder.py:24-26). extract.py:10-11 passes revision.selected_stream_index to decoder.iter_frames and forwards frames to sample_targets. temporal.normalized_pts (41-44) computes Rational((raw_pts - origin) * tb_num, tb_den); Rational.__post_init__ (17-22) reduces by gcd with an integer-only denominator>0 guard. Origin = valid[0].raw_pts_ticks (98-100). Window-relative conversion is exact (114). Selection is by cross-multiplication (47-52: target_offset.num*rel.den <= rel.num*target_offset.den and rel.num < 4*rel.den) with no float, no rounding (zero `round(` hits in src/gate0). SampleTarget (59-78) and to_dict (80-90) serialize raw_pts{ticks,time_base_num,time_base_den}, normalized_pts, decoder_ordinal, presentation_order, dts_ticks, frame_index, source_frame_identity, stream_index. Two gaps: the window end literal `4` in target_in_window:52 is not derived from build_windows(window_seconds=4) (temporal.py:32,38), and the serialized status vocabulary does not match the frozen schema (see G5/G6).",
+      "q3_seconds_x_fps": "NO prohibited inference exists in src/gate0. Exhaustive grep of `fps|nominal|round(|int(|* fps|/ fps` in src/gate0 returns only: config.py:43 (field names target_fps_num/target_fps_den = the 2/1 *target sampling schedule*, i.e. 8 ticks of tick/2 s per 4 s window, not a source frame derivation) -> NO_INFERENCE; config.py:127-128 (invariant that the target schedule is exactly 2/1) -> NO_INFERENCE; adapters/decoder.py:4 (docstring stating frames are NOT inferred from a nominal frame rate) -> PROHIBITION_DOCUMENTED; temporal.py:37 `int(duration // window_seconds)` -> seconds-domain *window count* floor for the spec's [origin+4i, origin+4(i+1)) windows, never frames -> SPEC_CONFORMANT; labels.py:34-35 (_rational int() coercion) -> NOT_FPS; labels.py:65, evaluation.py:131/194/196/202/207, inventory.py:61/65, cli.py:163/203/234/239/241 (the last five are false positives on `print(`) -> NOT_FPS/NON_TEMPORAL. `round(` -> zero hits. `* fps` / `/ fps` -> zero hits. `nominal` -> one hit, the decoder.py:4 prohibition.",
+      "q4_vfr_fail_closed": "YES for PTS-absent and timebase-ambiguous input. Absent PTS: temporal.py:109-110 skips frames with raw_pts_ticks None, 128-130 emits pts_status=MISSING_PTS + coverage_status=FAILED for every uncovered target (test_sampler.py:46-47). Unusable/missing timebase: temporal.py:95-96/111-112 exclude such frames from both `valid` and `time_bases`, so selection cannot match on them; result is a FAILED coverage row (named NO_COVERAGE/MISSING_PTS, not a timebase-specific name - see G7). Mixed/ambiguous timebase: temporal.py:96-97 computes the set of (num,den) pairs, 122-124 emits MIXED_TIME_BASE + FAILED (test_sampler.py:50-52). `valid` empty => origin falls back to 0 (98-100) and no frame can ever satisfy the predicate => FAILED rows, never a synthetic frame. Verified: the raw H.264 file generated for this lane yields ffprobe frames with NO pts and NO best_effort_timestamp at all.",
+      "q5_monotonic_timebase": "PARTIAL. Mixed timebase: DETECTED and rejected (temporal.py:96-97,122-124, pts_status MIXED_TIME_BASE, coverage FAILED). Missing/invalid timebase: NOT named - DecodedFrame has no timebase validation in __post_init__ (decoder.py:28-30) and temporal.py:111-112 silently skips those frames; normalized_pts:42-43 raises ValueError only for direct callers (exercised by test_pts.py:18-20) and is unreachable from sample_targets because of the guard, so the failure surfaces as NO_COVERAGE/MISSING_PTS instead of a named timebase failure. Non-monotonic / discontinuous / out-of-range PTS: NOT DETECTED AT ALL - there is no monotonicity, continuity or range check anywhere in src/gate0 (grep for NON_MONOTONE/DISCONTINUOUS/OUT_OF_RANGE finds hits only in schemas/gate0/window_sample_manifest.json's enum, never in code). Equal-PTS ties ARE handled deterministically (first frame in supplied presentation order wins, temporal.py:116-120; a frame with neither decoder_ordinal nor source_frame_identity yields MISSING_TIE_EVIDENCE/FAILED, 125-127).",
+      "q7_tools": "AVAILABLE. /opt/homebrew/bin/ffprobe => 'ffprobe version 9.0.1 Copyright (c) 2007-2026 the FFmpeg developers'; /opt/homebrew/bin/ffmpeg => 'ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers'; interpreter Python 3.11.9 (venv-gate0, pytest 8.3.3). tests/gate0/media: 14 passed."
+    }
+  },
+  "evidence": [
+    {
+      "claim": "Current main's temporal core is byte-identical to historical A; the only delta touching this invariant is the absent adapter module and its two tests.",
+      "evidence": "git diff of fbe5b0ca vs HEAD (base 72c71b7) for src/gate0/adapters/decoder.py, src/gate0/adapters/__init__.py, src/gate0/temporal.py, src/gate0/stages/extract.py, tests/gate0/media/test_pts.py, test_sampler.py, test_windows.py, test_ffprobe_adapter.py, schemas/gate0/source_manifest.json => all '(identical)', 0 diff lines; line counts 46/2/152/12/20/58/37/10/30 match on both sides.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "ffmpeg_native.py is absent from HEAD and never existed in HEAD's history; it lives only on the g0-rev18 execution branches.",
+      "evidence": "git ls-tree -r --name-only HEAD -- src/gate0/adapters => __init__.py, decoder.py, embedding.py, siglip_local.py (no ffmpeg_native.py). git log --all --diff-filter=D -- src/gate0/adapters/ffmpeg_native.py => empty. git merge-base --is-ancestor fbe5b0ca HEAD => false. git branch -a --contains fbe5b0ca => only execution/execution-portfolio-20260924-v1/g0-rev18* (local + origin). git log --oneline HEAD -- src/gate0/adapters/ => 4c4d224a, 1a60a4d4, d5c12cfe only.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Current main's decoder seam is an interface plus a test double with no I/O and no real-media path.",
+      "evidence": "src/gate0/adapters/decoder.py:1-5 docstring ('does not infer frames from a nominal frame rate or reorder by PTS'); :33-35 DecoderAdapter.iter_frames raises NotImplementedError; :38-45 SyntheticDecoder yields a pre-supplied tuple and raises ValueError('SELECTED_STREAM_MISMATCH') when stream_index != source.selected_stream_index. grep shows SyntheticDecoder referenced only from tests/gate0/media/test_ffprobe_adapter.py:1,8 and test_sampler.py:1.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Historical ffmpeg_native.py adds tool identity, probe argv, timebase parsing, ffprobe-JSON-to-DecodedFrame conversion and a subprocess-backed DecoderAdapter - all additive over the unchanged seam.",
+      "evidence": "hist src/gate0/adapters/ffmpeg_native.py:16 imports DecodedFrame, DecoderAdapter from gate0.adapters.decoder; :20-22 FFmpegNativeError; :24-33 FFmpegToolIdentity; :36-42 _validate_tool (TOOL_MISSING/TOOL_NOT_EXECUTABLE); :45-50 sha256 digest; :53-61 version line; :64-86 measured architecture (never host-inferred); :89-96 observe_ffmpeg_tools; :99-109 parse_time_base (positive rational only); :112-124 build_ffprobe_argv (-select_streams <int> -show_streams -show_frames -show_entries stream=index,codec_type,time_base:frame=stream_index,best_effort_timestamp,pts,pkt_dts,pict_type -of json); :127-137 _stream (SELECTED_STREAM_MISSING_OR_AMBIGUOUS / NOT_VIDEO); :140-165 frames_from_ffprobe_json; :168-187 FFmpegDecoderAdapter.iter_frames; :190-196 _int_or_none.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "No seconds x nominal-FPS inference exists in src/gate0; the only fps-named fields are the frozen 2/1 target sampling schedule.",
+      "evidence": "grep -rni 'fps' src/gate0 --include=*.py => config.py:43 ('target_fps_num','target_fps_den','target_ticks','origin_policy'), config.py:127-128 ('target FPS invariant failed', requires 2/1). grep -rni 'nominal' src/gate0 => adapters/decoder.py:4 only. grep -rn 'round(' src/gate0 => zero hits. temporal.py:104-105 target = Rational(tick,2) for tick in range(8) is a *target schedule*, and frames are matched by cross-multiplied PTS comparison (47-52), never generated.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "PTS/timebase are carried as exact integer rationals through extract -> windows -> sampler; no binary floating point participates in selection.",
+      "evidence": "temporal.py:13-22 Rational (int numerator/denominator, denominator>0 guard, gcd reduction); :41-44 normalized_pts = Rational((raw_pts-origin)*tb_num, tb_den) with tb positivity guard; :95-100 valid-frame filter and origin = valid[0].raw_pts_ticks; :113-115 window-relative conversion by integer subtraction/multiplication; :47-52 half-open predicate by cross-multiplication; :134 raw wire form {ticks,time_base_num,time_base_den}; :135 provenance fields (decoder_ordinal, presentation_order, dts_ticks, frame_index, source_frame_identity); :80-90 conditional serialization. tests/gate0/media/test_pts.py:8-15 asserts nonzero origin + non-unit timebase exactness (normalized_pts(110,100,1,10)==Rational(1,1)) and half-open non-rounding.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "extract is the single wiring point and it derives the stream purely from RevisionRef, not from any frame-rate hint.",
+      "evidence": "src/gate0/stages/extract.py:9-11 -> decoder.iter_frames(revision, revision.selected_stream_index) -> sample_targets(..., origin_pts_ticks=..., interval_id=...). RevisionRef (inventory.py:32-39) has no fps field at all (revision_id, content_id, locator, selected_stream_index, selection_source).",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Fail-closed behavior for missing PTS, mixed timebase and unimplementable ties is implemented and test-covered in current main.",
+      "evidence": "temporal.py:109-110 (skip frames without raw_pts), :111-112 (skip non-positive timebase), :122-124 MIXED_TIME_BASE+FAILED, :125-127 MISSING_TIE_EVIDENCE+FAILED, :128-130 'MISSING_PTS' if any frame lacks PTS else 'NO_COVERAGE', all with coverage_status FAILED. tests/gate0/media/test_sampler.py:21-27 (tie), :46-47 (MISSING_PTS), :50-52 (MIXED_TIME_BASE). tests/gate0/media: 14 passed under venv-gate0.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Frame selection follows the supplied (declared presentation) order and takes the first satisfying frame, never a minimum-PTS or nearest substitute.",
+      "evidence": "temporal.py:108-120 iterates `sequence` in order and breaks at the first frame satisfying target_in_window; a frame with neither decoder_ordinal nor source_frame_identity forces MISSING_TIE_EVIDENCE (116-118) rather than an arbitrary pick. tests/gate0/media/test_sampler.py:13-18 proves f3 (pts=3, ordinal 1) is selected for tick 1 and not f1 (pts=1, ordinal 2) in the declared sequence [f0,f3,f1]. Spec docs/implementation-spec-v1.1.md:162-165 requires exactly this ('first decoded frame in declared presentation order ... adapter that reorders frames must record that ordering').",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "The frozen window_sample_manifest schema's pts_status vocabulary is disjoint from what temporal.py emits, and nothing in gate0 validates either side.",
+      "evidence": "schemas/gate0/window_sample_manifest.json pts_status enum = [VALID, MISSING, NON_MONOTONE, DISCONTINUOUS, OUT_OF_RANGE, WRONG_STREAM, AMBIGUOUS]; coverage_status enum = [PLANNED, SELECTED, FAILED, OMITTED, QUARANTINED, EMPTY]. temporal.py emits VALID (135), MIXED_TIME_BASE (123), MISSING_TIE_EVIDENCE (126), MISSING_PTS / NO_COVERAGE (129) - four of which are absent from the enum, while NON_MONOTONE/DISCONTINUOUS/OUT_OF_RANGE/WRONG_STREAM are never emitted anywhere (grep across src+tests+schemas finds them only in the schema file). The emitted values are also frozen into tests/gate0/fixtures/golden/temporal.json (lines 19,35,41,46,52). src/gate0/contracts/validator.py:277-286 checks only duplicate target slots; scripts/verify-gate0.py checks artifact count/filenames; no pts_status or payload-closedness check exists (jsonschema is not installed in venv-gate0).",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Current main's own sample_target serialization cannot satisfy the frozen 13-artifact contract: it emits four properties the closed schema forbids and IDs containing ':' that the verifier rejects.",
+      "evidence": "Schema payload properties = [coverage_status, decoder_ordinal, duplicate_reason, interval_id, mapping_ref, normalized_pts, presentation_order, pts_status, raw_pts, selected_frame_id, target_id, target_offset, tick, window_id] with additionalProperties:false; temporal.py:80-90 emits in addition stream_index, dts_ticks, frame_index, source_frame_identity. Schema id pattern ^[a-z0-9][a-z0-9_-]{0,127}$; temporal.py:121 builds target_id = f'{revision.revision_id}:{window.index}:{tick}' and :135 sets mapping_ref = f'{revision.revision_id}:{frame.selected_frame_id}'. Executed: gate0.contracts.validator._id('rev_1:0:0','target_id') and _id('rev_1:0:0_mapping','target_id') both raise ContractError('invalid target_id') (validator.py:37,87-90). Spec docs/implementation-spec-v1.1.md:165-168 nonetheless requires DTS/frame index/source-frame identity to be recorded.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "No code in gate0 writes window_sample_manifest.jsonl; extract's return value is never persisted, and the CLI never dispatches the extract stage.",
+      "evidence": "grep -rn 'window_sample_manifest' src/gate0 => contracts/validator.py:25,277,290, contracts/types.py:15, stages/preflight.py:164 (policy use-context label only). grep for a writer of sample rows => none. cli.py:209 lists 'extract' among legal commands but :241 returns {'status':'NOT_OBSERVED'} with exit 20 for every non-repeat/non-preflight stage.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "gate0 freezes runtime.ffmpeg_path / runtime.ffprobe_path in config and schema, but no gate0 code reads or attests them.",
+      "evidence": "config.py:46 requires ffmpeg_path and ffprobe_path; config/gate0/default.json:7 sets them to 'ffmpeg'/'ffprobe'; schemas/gate0/config.json:11 makes them required strings. grep -rn 'ffmpeg_path|ffprobe_path' across src/ and tests/ returns only those config/schema sites - no consumer. stages/preflight.py:71-88 attests only bwrap and the python interpreter (no ffmpeg/ffprobe tool identity), so the historical adapter's observe_ffmpeg_tools (:89-96) has no mainline caller.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "ffprobe/ffmpeg are present and the historical adapter's exact argv works unchanged on this toolchain; its recorded integration oracle reproduces.",
+      "evidence": "which => /opt/homebrew/bin/ffprobe, /opt/homebrew/bin/ffmpeg; 'ffprobe version 9.0.1 Copyright (c) 2007-2026 the FFmpeg developers'; 'ffmpeg version 9.0.1 Copyright (c) 2000-2026 the FFmpeg developers'. Generated /tmp/a002/cfr.mkv with hist test's own recipe (tests/gate0/integration/test_ffmpeg_native_pts.py:19: ffmpeg -f lavfi -i testsrc=size=32x32:rate=5 -t 0.8 -c:v ffv1) and ran the hist argv (ffmpeg_native.py:119-124): exit 0, stream time_base '1/1000', frames best_effort_timestamp == pts == pkt_dts == [0,200,400,600] - exactly the oracle frozen at test_ffmpeg_native_pts.py:33-41. So '-select_streams <int>' and the frame entry list are still valid ffmpeg 9 syntax and the hist integration test would pass in this environment (not executed as written because the module is absent from the worktree).",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "ffprobe emits frames in presentation order for a reordered (B-frame) stream, so the hist adapter's presentation_order=ordinal is empirically consistent for that case - but it is an unchecked assumption.",
+      "evidence": "/tmp/a002/bframes.mkv (mpeg4 -bf 2 -g 10): pict_type sequence I,B,B,P,B,B,P,... while best_effort_timestamp is monotonically non-decreasing [0,40,80,...] => enumeration order is presentation order, not decode order. hist ffmpeg_native.py:162 sets decoder_ordinal=presentation_order=ordinal unconditionally with no verification of monotonicity, and hist has no negative/non-monotone/discontinuous status path at all.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "For a real source whose frames carry no PTS at all, the historical adapter fails closed by raising (aborting the whole stream) whereas current temporal.py's contract is per-target named coverage failure.",
+      "evidence": "/tmp/a002/raw.h264 (libx264 elementary stream): stream time_base '1/1200000' and every frame entry is {stream_index, pict_type} with neither 'pts' nor 'best_effort_timestamp' => hist ffmpeg_native.py:150-156 would raise FFmpegNativeError('MISSING_PTS_EVIDENCE') at :164, yielding zero DecodedFrame and therefore zero SampleTarget rows. Current main's equivalent condition is temporal.py:129 MISSING_PTS per target with coverage_status FAILED, which target_conservation (temporal.py:143-147) requires ('every planned slot has one terminal disposition', test_sampler.py:30-36).",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Real ffprobe/ffmpeg execution exists on main, but in src/vip_fvs (a different milestone surface), not in gate0.",
+      "evidence": "src/vip_fvs/local_preview.py:361 ffprobe -show_streams -show_format; :394 ffmpeg -copyts -fps_mode passthrough -video_track_timescale; :376-377 and :421-422 'timebase mismatch'/'output timebase mismatch' refusals; :310-311 refuses when the refinement timebase != source timebase; src/vip_fvs/real_source_service.py:237-242 exact-rationally equivalent locator/probe timebase with no nominal-FPS conversion; src/vip_fvs/coordinator.py:124 records 'nominal_fps_shortcut_used': False. These operate on FVS preview/refinement mapping, not on gate0 DecodedFrame target sampling, and they supply no DecodedFrame/DecoderAdapter for gate0.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Nothing in the current authority documents names ffmpeg_native.py, yet spec section 5 requires source-native PTS frame provenance and explicitly forbids seconds x FPS frame derivation.",
+      "evidence": "grep -rn 'ffmpeg_native' docs/ => no hits. docs/implementation-spec-v1.1.md:162-169: 'Select the first decoded frame in declared presentation order whose presentation PTS satisfies target <= PTS < end from the declared stream/time base ... Record decoder ordinal, presentation order, raw and normalized PTS, DTS/frame index when available, source-frame identity, time base, and reason. Equal-PTS frames use decoder ordinal first, then deterministic bytewise source identity ... No source frame is derived from seconds x FPS.' docs/implementation-spec-v1.1.md:129: 'Inventory captures pinned ffprobe JSON, selected stream/time bases, and failures.' The historical branch's copy of this spec is byte-identical to base_sha's copy (diff empty), so the spec did not change when the adapter was dropped.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Classification judgment (Q6): ffmpeg_native.py is NEWLY_REQUIRED, not mainline-obsolete and not conflicting with the current authority contract.",
+      "evidence": "It is not ALREADY_MAINLINE (git ls-tree HEAD src/gate0/adapters has no ffmpeg_native.py and no equivalent real-media DecoderAdapter exists anywhere in gate0; the only implementation is SyntheticDecoder, decoder.py:38-45). It is not OBSOLETE (nothing replaced its function; gate0 has no ffprobe invocation at all, whereas the spec at docs/implementation-spec-v1.1.md:129 assumes pinned ffprobe JSON and :162-169 requires recorded source-native PTS provenance). It does not CONFLICT_WITH_CURRENT_AUTHORITY at the design level (it implements the frozen DecoderAdapter seam and its docstring at :2-5 states the same prohibition as docs/implementation-spec-v1.1.md:168 'No source frame is derived from seconds x FPS'). It is not REUSABLE_AS_IS because of G2/G3/G4. Therefore: NEWLY_REQUIRED as capability, REUSABLE_WITH_ADAPTATION as artifact, with the scope caveat that the current revision-18 envelope is local/synthetic only.",
+      "class": "EDITORIAL_INFERENCE"
+    }
+  ],
+  "current_main_capabilities": [
+    "Exact integer-rational PTS normalization from raw ticks + source timebase with a nonzero-origin policy (temporal.py:41-44, 98-100).",
+    "Half-open 4-second windows built from origin with incomplete-final-window omission (temporal.py:32-38; tests/gate0/media/test_windows.py:32-37).",
+    "Deterministic first-satisfying-frame selection in declared presentation order, no min/nearest substitution, cross-multiplied comparison with no float and no rounding (temporal.py:47-52, 108-120).",
+    "Named fail-closed dispositions for missing PTS, mixed/ambiguous timebase, and unhonourable equal-PTS ties, with target-slot conservation (temporal.py:122-131, 143-147).",
+    "Frame provenance fields for decoder ordinal, presentation order, DTS ticks, frame index, source-frame identity, stream index, raw and normalized PTS (decoder.py:14-30; temporal.py:59-90, 134-135).",
+    "A frozen decoder seam (DecoderAdapter) that a real native adapter can implement without touching extract/temporal (decoder.py:33-35; extract.py:9-11).",
+    "Frozen config/schema slots for ffmpeg_path and ffprobe_path (config.py:46; schemas/gate0/config.json:11) - declared but unused.",
+    "A frozen window_sample_manifest schema that already enumerates NON_MONOTONE/DISCONTINUOUS/OUT_OF_RANGE/WRONG_STREAM/AMBIGUOUS statuses (schemas/gate0/window_sample_manifest.json) - declared but never emitted or validated."
+  ],
+  "gaps": [
+    {
+      "gap": "G1: gate0 has no source-native PTS producer for real media. The only DecodedFrame producer is SyntheticDecoder (test-only), extract's output is never persisted, and the frozen runtime.ffmpeg_path/ffprobe_path have no consumer.",
+      "severity": "HIGH",
+      "classification": "NEWLY_REQUIRED",
+      "rationale": "The invariant 'exact temporal work uses source-native PTS/timebase' is satisfied only vacuously: no gate0 code path can obtain PTS from a real source. ffmpeg_native.py is the only artifact (on fbe5b0ca, and nowhere in HEAD's history) that implements DecoderAdapter against an actual source, so it is newly required for any non-synthetic media. Scope caveat: the authorized Gate-0 revision-18 envelope is local/synthetic T00-T11, so this is required at the moment a real source enters extract - it is not required by the existing synthetic acceptance fixtures."
+    },
+    {
+      "gap": "G2: The historical adapter derives source_frame_identity from PTS ticks (stream{N}_pts{ticks}), so two distinct frames with equal PTS collapse to one identity and are misreported as REPEATED_SOURCE_FRAME.",
+      "severity": "MEDIUM",
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "hist ffmpeg_native.py:161. Current main treats duplicate PTS as legitimate (fixtures duplicate_pts/tie_oracle in tests/gate0/fixtures/catalog.json) and derives duplicate_reason by counting equal source_frame_identity (temporal.py:133), while the spec requires distinguishing 'repeated pixels at different PTS from the same source frame' and using 'deterministic bytewise source identity' (docs/implementation-spec-v1.1.md:165-168). A PTS-only identity inverts that contract, so the adapter must not be dropped in as-is."
+    },
+    {
+      "gap": "G3: The historical adapter raises one process-level exception for missing/absent PTS instead of emitting per-target named coverage failures.",
+      "severity": "MEDIUM",
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "hist ffmpeg_native.py:153,156,164 vs temporal.py:128-130 and target_conservation (143-147). A raise inside iter_frames yields zero SampleTarget rows, so planned target slots lose their terminal disposition - exactly the 'unaccounted coverage' condition the spec treats as a protocol failure (docs/implementation-spec-v1.1.md:197-200). Also hist:148 silently `continue`s frames whose stream_index does not match, which cannot be reported as WRONG_STREAM."
+    },
+    {
+      "gap": "G4: The historical adapter asserts presentation_order = enumeration ordinal without verifying monotonic PTS, and never detects non-monotonic, discontinuous or out-of-range PTS.",
+      "severity": "MEDIUM",
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "hist ffmpeg_native.py:162 hard-codes decoder_ordinal=presentation_order=ordinal; measured on ffmpeg 9.0.1 this is true for a B-frame-reordered mkv, but the spec requires that an adapter that reorders must record that ordering and that non-monotone/discontinuous/out-of-range PTS produce named failures (docs/implementation-spec-v1.1.md:155-165). Current main equally lacks any such check, so re-adding the adapter alone closes nothing here."
+    },
+    {
+      "gap": "G5: Emitted pts_status values (MIXED_TIME_BASE, MISSING_TIE_EVIDENCE, MISSING_PTS, NO_COVERAGE) are absent from the frozen schema enum, while the enum's NON_MONOTONE/DISCONTINUOUS/OUT_OF_RANGE/WRONG_STREAM/AMBIGUOUS statuses are never emitted.",
+      "severity": "MEDIUM",
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "schemas/gate0/window_sample_manifest.json enum vs temporal.py:123,126,129; the same non-conforming vocabulary is frozen into tests/gate0/fixtures/golden/temporal.json. This is a pre-existing main defect that a re-added adapter would inherit, and it means the 'named coverage failure' contract is currently unenforceable. Which side is authority (frozen schema vs implementation+golden fixture) requires an owner decision before integrating any adapter work."
+    },
+    {
+      "gap": "G6: Current main's sample_target serialization cannot pass the repository's own 13-artifact contract: four payload properties are outside the closed schema, and target_id/mapping_ref contain ':' which validator._id rejects.",
+      "severity": "HIGH",
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "temporal.py:80-90,121,135 vs schemas/gate0/window_sample_manifest.json (additionalProperties:false; id pattern ^[a-z0-9][a-z0-9_-]{0,127}$) and validator.py:37,87-90 - executed _id('rev_1:0:0','target_id') raises ContractError. Any end-to-end exact-temporal artifact produced by extract therefore fails contract validation today, independent of whether ffmpeg_native.py returns. Restoring the adapter without fixing this does not make the invariant end-to-end verifiable."
+    },
+    {
+      "gap": "G7: Missing/invalid per-frame timebase is silently skipped rather than reported as a named timebase failure; normalized_pts' explicit ValueError guard is unreachable from sample_targets.",
+      "severity": "LOW",
+      "classification": "DEFECT_IN_CURRENT_MAIN",
+      "rationale": "temporal.py:95-96,111-112 skip frames with time_base_num<=0 or time_base_den<=0, and :129 then classifies the target as NO_COVERAGE (or MISSING_PTS) because it only inspects raw_pts_ticks. Fail-closed is preserved (FAILED), but the failure reason is misattributed; DecodedFrame.__post_init__ (decoder.py:28-30) validates nothing, so an adapter could supply an invalid timebase and the pipeline would report the wrong cause."
+    },
+    {
+      "gap": "G8: No stage persists window_sample_manifest.jsonl; extract is unreachable from the CLI, so the invariant has no executed end-to-end path.",
+      "severity": "HIGH",
+      "classification": "NEWLY_REQUIRED (adjacent, blocking closure)",
+      "rationale": "grep shows window_sample_manifest referenced only by validator/registry/policy-label sites; cli.py:241 returns NOT_OBSERVED for 'extract'. Restoring ffmpeg_native.py would supply the decoder half only; the probe half (ProbeEvidence.ffprobe_json for inventory, inventory.py:24-29) and the manifest writer are also missing."
+    },
+    {
+      "gap": "G9: target_in_window hard-codes the window length literal 4 while build_windows takes window_seconds as a parameter.",
+      "severity": "LOW",
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "temporal.py:32,38 (window_seconds=4) vs temporal.py:52 (rel.num < 4*rel.den). A non-default window_seconds would silently desynchronize window boundaries from the selection predicate; the frozen config makes 4 the only current value (config.py:125), so impact is latent."
+    }
+  ],
+  "not_observed": [
+    "No real-archive media was processed; all probes were synthetic files generated under /tmp/a002. Real-archive temporal behavior is NOT_OBSERVED.",
+    "The historical integration test tests/gate0/integration/test_ffmpeg_native_pts.py and unit test tests/gate0/unit/test_ffmpeg_native.py were NOT executed as written (the module is absent from this worktree); only their argv and frozen oracle values were reproduced manually.",
+    "No fixture with genuinely non-monotonic or discontinuous source PTS was constructed, so ffprobe's behavior on such a container is NOT_OBSERVED.",
+    "Whether any gate or CI step would reject the non-conforming pts_status vocabulary is NOT_OBSERVED: no JSON-Schema validator is wired (jsonschema is not installed in venv-gate0; scripts/verify-gate0.py checks artifact count/filenames only).",
+    "Historical A's adapter was never adapted to the frozen schema, so whether A's own emitted rows conform is NOT_OBSERVED (its byte-identical temporal.py core carries the same G5/G6 defects).",
+    "No authority document names ffmpeg_native.py; whether the historical branch had an approved plan requiring it is NOT_OBSERVED from docs/ (grep of docs/ returns no occurrence).",
+    "Gate-0 real-source tool-identity attestation (sha256/version/architecture of ffmpeg/ffprobe) is NOT_OBSERVED in main: observe_ffmpeg_tools has no caller and preflight attests only bwrap + interpreter."
+  ],
+  "confidence": {
+    "diff_and_grep_findings": "HIGH - all claims are reproducible from git and line-level reads at the recorded base SHA; the media tests pass (14 passed) in the pinned venv.",
+    "tool_compatibility_finding": "HIGH - measured with the exact historical argv on ffmpeg/ffprobe 9.0.1 in /tmp.",
+    "q6_classification": "MEDIUM - NEWLY_REQUIRED follows from the measured absence of any real-source PTS producer in gate0; the residual judgment is whether non-synthetic media is in scope for the current revision-18 envelope, which this lane cannot decide.",
+    "overall": "MEDIUM-HIGH"
+  },
+  "open_questions": [
+    "Is any non-synthetic media in scope for the current Gate-0 revision (docs/audits authorize only local/synthetic T00-T11)? If not, NEWLY_REQUIRED should be scheduled for the gate revision that admits real sources rather than this one.",
+    "Which artifact is the authority for the pts_status vocabulary: schemas/gate0/window_sample_manifest.json (MISSING/NON_MONOTONE/.../AMBIGUOUS) or temporal.py + tests/gate0/fixtures/golden/temporal.json (MISSING_PTS/NO_COVERAGE/MIXED_TIME_BASE/MISSING_TIE_EVIDENCE)? An owner adjudication is needed before any adapter or extract work lands, because G5/G6 block end-to-end contract validation today.",
+    "Is a real probe (ffprobe -> ProbeEvidence.ffprobe_json for inventory, inventory.py:24-29) also required, or only the decoder half? ffmpeg_native.py supplies the decoder half plus tool identity; it does not construct ProbeEvidence, so the source-native path stays incomplete without a probe owner.",
+    "What is the canonical source-frame identity that distinguishes genuinely distinct frames with equal PTS (bytewise packet/frame payload digest, PTS+ordinal pair, or container frame index)? Without it, G2's duplicate-PTS misreporting cannot be fixed and the schema's AMBIGUOUS/NON_MONOTONE statuses remain unassignable.",
+    "Should decoder_ordinal/presentation_order be verified (monotonic best_effort_timestamp check) at the adapter boundary, or should temporal.py derive/validate presentation order itself? The spec permits either but forbids silent substitution; current main trusts the producer entirely (temporal.py:108-120)."
+  ]
+}

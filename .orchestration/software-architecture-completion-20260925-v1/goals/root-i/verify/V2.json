@@ -1,0 +1,141 @@
+{
+ "lane": "V2",
+ "head": "629ca882ee61686d5738d59d5ab7373f4412d8b3",
+ "previous_continuation_start": "acd875a1b3a945885034d212fc88ff31fdd0332a",
+ "head_observed_at_report_write": "afdd3c998e610c2d9fe3c83a37b7099ce9fee24b",
+ "head_advance_note": "The worktree HEAD advanced by one concurrent commit while this lane ran: 629ca882 -> afdd3c99 ('drop dead frozen_input_digest import from cli.py'), a descendant of 629ca882 whose only diff is deleting one unused import line from src/gate0/cli.py. Every attack was executed against a byte copy of 629ca882; after observing the advance I copied the afdd3c99 cli.py into the experiment tree and RE-RAN all three harnesses plus the V2-001 repro - the outputs are byte-identical, and `_preflight_binding` still crashes at cli.py:100. All findings therefore hold at both SHAs; only the cli.py line range shifts by one (83-129 -> 82-128).",
+ "status": "COMPLETE",
+ "read_only": true,
+ "files_written": [
+  ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/verify/V2.json"
+ ],
+ "environment": {
+  "python": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python (3.11.9)",
+  "experiment_tree": "/tmp/v2 (byte copy of the HEAD worktree, excluding .git and __pycache__)",
+  "harnesses": [
+   "/tmp/v2/scratch/v2_sandbox.py",
+   "/tmp/v2/scratch/v2_evidence.py",
+   "/tmp/v2/scratch/v2_temporal.py"
+  ],
+  "independent_suite": "607 passed in 12.53s (`python -m pytest tests/gate0 -q`) in /tmp/v2",
+  "independent_verifier": "full battery PASS in /tmp/v2 (secrets/redaction/prohibited_artifacts/no_provider/sampling/target-conservation/selected-stream/representations/ranking/determinism/metrics/decision-precedence/retention/rollback/invalidation/artifact_count=13)"
+ },
+ "attempts": [
+  {
+   "family": "SANDBOX",
+   "n": 35,
+   "what_i_tried": "Ran 35 CLI-level attacks through `python -m gate0.cli preflight` (cwd=/tmp/v2, PYTHONPATH=src) against a run dir in /tmp, then inspected run_manifest.json and runtime_and_failure_ledger.json for a `sandbox` key and event count. Cases: (A1) absent configured binaries + self-evidencing /usr/bin/git substitute for BOTH roles; (A2) absent configured binaries + attacker-authored executables (one self-reporting `Python 3.11.9`) inside the WRITABLE --output-root; (A3) PRESENT configured binaries (two real marker executables) + a different existing binary; (A4) PRESENT configured + exact observed identity; (A5a) config declaring `hermetic_binary_probe`/`hermetic_binary_witness`; (A5b) env vars GATE0_HERMETIC_BINARY_PROBE/GATE0_BINARY_PROBE/HERMETIC_BINARY_PROBE/GATE0_SANDBOX_BINARY_PROBE; (A5c) caller --config whose bwrap_path/interpreter_path are my own executables with real version+digest; (A5d) caller --config declaring `*_version: \"synthetic\"` with nonexistent paths; (A6a/A6b/A6c) shipped config + synthetic/synthetic, synthetic/shape-bound and config-exact attestations; (A7a..A7t) omitted field, extra field, JSON list, JSON string, partial mapping, fullwidth-solidus homoglyph, trailing slash, trailing /., `..` traversal, double separator, relative path, symlink-to-substitute, and the same spellings against a present-config substitution; (X1..X4) null-byte path, missing key, non-mapping `sandbox`, non-hex digest.",
+   "command": "PYTHONDONTWRITEBYTECODE=1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/v2/scratch/v2_sandbox.py",
+   "observed": "A1 exit20 BLOCKED_PREREQUISITE SANDBOX_CONFIGURED_BINARY_UNAVAILABLE, no sandbox key, 0 ledger events. A2 exit20 same name, no sandbox key, 0 events. A3 exit20 BLOCKED_PREREQUISITE SANDBOX_BINARY_PATH, nothing persisted. A4 accepted: sandbox persisted (real paths/versions/digests) + exactly 4 EGRESS_BLOCKED sentinel events. A5a/A5b seam not activated -> SANDBOX_CONFIGURED_BINARY_UNAVAILABLE, nothing persisted. A5c/A5d/A6a/A6b accepted and persisted a `sandbox` block + 4 events (see V2-002/V2-003). A6c refused SANDBOX_BINARY_IDENTITY_NOT_OBSERVED, nothing persisted. Every A7/X spelling of a substitute was refused (SANDBOX_BINARY_PATH, SANDBOX_CONFIGURED_BINARY_UNAVAILABLE, SANDBOX_BINARY_IDENTITY, SANDBOX_BINARY_IDENTITY_NOT_OBSERVED or SANDBOX_ATTESTATION) with zero persisted state; X3 (sandbox config is a JSON list) crashed with an uncaught AttributeError, exit 1, no named refusal (V2-001).",
+   "verdict": "HELD",
+   "verdict_scope": "HELD for the core ruling (unconditional path equality, named prerequisite refusal, nothing persisted, hermetic seam not reachable). The config-anchor and synthetic-marker observations are recorded as V2-002/V2-003 DESIGN_LIMITATION, not as a break of the claimed fix."
+  },
+  {
+   "family": "EVIDENCE",
+   "n": 29,
+   "what_i_tried": "Called the public builder gate0.labels.build_gold_events with two distinct reviewers per assertion and a valid 40-query corpus: missing field; 'NOT_OBSERVED'; unknown; empty string; ' visually_observed' (leading space); 'VISUALLY_OBSERVED ' (trailing space); 'visually_observed' (case); Cyrillic-O and Cyrillic-E homoglyphs; a str subclass overriding __hash__/__eq__/__contains__ so membership lies; a plain str subclass; None/bool/int/float/bytes/list/dict/tuple; each of the five canonical classes; one reviewer of a pair omitting the field; one reviewer declaring NOT_OBSERVED; refusal determinism. Then grepped all of src/gate0/** and schemas/gate0/** for every writer of an assertion-level class field and of evidence_state.",
+   "command": "PYTHONDONTWRITEBYTECODE=1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/v2/scratch/v2_evidence.py ; grep -rn 'evidence_class\\|evidence_state' src/gate0 schemas/gate0",
+   "observed": "Every non-canonical value and every non-str was refused with gate0.labels.EvidenceClassError naming the field and the offending value; the lying str subclass was refused by the `type(value) is not str` guard with value=<Lying>; the five canonical classes were emitted unchanged and as exact `str`; refusals are byte-identical across repeats. The only writer of `evidence_class` in src/gate0 is labels.py:114 (via _required_evidence_class); everything else named evidence_state/REPEAT_PROVENANCE_MEASURED is the availability/status namespace (report.py:136/242/244/306/364, repeat.py:139, cli.py:126/180/264/346) and never writes an assertion-level class. schemas/gate0/gold_events.json pins the same 5-value enum as a second (static) guard.",
+   "verdict": "HELD",
+   "verdict_scope": "HELD on every item 8-12."
+  },
+  {
+   "family": "TEMPORAL",
+   "n": 4017,
+   "what_i_tried": "Drove the real producer gate0.temporal.sample_targets over 12 hand-built scenarios plus a 4000-trial seeded sweep (sequences of length 0..10 over {None,0..8}, time bases (1,1)(1,2)(2,1)(1,3)(0,1)(1,0), identity/ordinal toggles, 1-3 windows): strictly decreasing order 7..0; decreasing only in a later window; a fully covering sequence whose presentation order backs up across windows (0,0.5,...,7.5 then 3.5); the FALSIFY-F2-005 repro 0,3,1; duplicates with and without an inversion; missing-PTS frames between monotone and inverted frames; all-missing PTS; no frame in the interval; mixed time base; identity-less first satisfying frame; identity-less later frame with an inversion; conservation. Then grepped src/gate0/**, schemas/gate0/** and scripts/ for the five removed names used as coverage_status/pts_status, enumerated every reachable (pts_status, coverage_status) pair, cross-checked the checked-in golden temporal.json fixture pairs, and ran the real sampling->representation path (sample_targets -> gate0.arms.semantic.embed_windows with FakeEmbeddingAdapter).",
+   "command": "PYTHONDONTWRITEBYTECODE=1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/v2/scratch/v2_temporal.py ; grep -rn 'SUCCEEDED\\|MIXED_TIME_BASE\\|MISSING_TIE_EVIDENCE\\|MISSING_PTS\\|NO_COVERAGE' src/gate0 schemas/gate0 scripts",
+   "observed": "Reachable producer pairs over the whole sweep are exactly VALID/SELECTED, MISSING/FAILED, NON_MONOTONE/FAILED, OUT_OF_RANGE/FAILED, AMBIGUOUS/FAILED; no row carried a name outside the two frozen schema enums; DISCONTINUOUS and WRONG_STREAM are never emitted. The five removed names do not appear as pts_status/coverage_status in src/gate0/** or schemas/gate0/**. SUCCEEDED remains only in the distinct stage_status/run_status/representation_status namespaces (run_state.py, lifecycle.py, stages/*, ranking.py:88, arms/semantic.py:143, schemas/gate0/run_manifest.json) - not a defect. Duplicates stay VALID/SELECTED; a duplicate interleaved with a strict decrease is still NON_MONOTONE. Non-monotone-but-covering within one target interval is NON_MONOTONE/FAILED (F2 repro: ticks 0-5 NON_MONOTONE, ticks 6-7 non-inverted). BUT a fully covering sequence whose presentation order backs up across window boundaries yields 16/16 VALID/SELECTED and zero NON_MONOTONE rows (V2-004). Real sampling->representation path DOES reach representation_status=SUCCEEDED (2 fps on a 1/2 time base, all 8 targets SELECTED -> one SUCCEEDED representation with a vector digest); a 1 fps sequence leaves tick 7 OUT_OF_RANGE and correctly yields FAILED/SAMPLE_FAILED. No consumer compares coverage_status/pts_status to a removed name; scripts/verify-gate0.py:833 still uses the removed name NO_COVERAGE as a pts_status value in an in-memory fixture (V2-005).",
+   "verdict": "BROKEN",
+   "verdict_scope": "BROKEN for the sequence-level non-monotone claim only (V2-004). HELD for items 13,16,17: the five removed names are gone from src/schemas, only the 5 frozen pairs are reachable, and a real sampling->representation path produces SUCCEEDED."
+  }
+ ],
+ "findings": [
+  {
+   "id": "V2-001",
+   "severity": "MATERIAL",
+   "title": "Non-mapping `sandbox` config crashes the preflight boundary with an uncaught AttributeError instead of the named SANDBOX_ATTESTATION refusal",
+   "reproduction": "mkdir -p /tmp/v2/scratch/work/X3b/run-1 && cd /tmp/v2 && python - <<'EOF' > /tmp/v2/scratch/work/X3b/config.json\nimport json;c=json.load(open('config/gate0/default.json'));c['sandbox']=['x'];print(json.dumps(c))\nEOF\n# write the two boundary files, then run the CLI with the same attestation the shipped config accepts:\nprintf '%s' '{\"run_id\":\"run-1\",\"stage_transitions\":[{\"transition_id\":\"t\",\"run_id\":\"run-1\",\"attempt_id\":\"a\",\"stage\":\"label\",\"from_status\":\"RUNNING\",\"to_status\":\"SUCCEEDED\"}],\"policy_decision_ids\":[\"p\"]}' > /tmp/v2/scratch/work/X3b/run-1/run_manifest.json\nprintf '%s' '{\"events\": []}' > /tmp/v2/scratch/work/X3b/run-1/runtime_and_failure_ledger.json\nGATE0_CHILD_NETWORK_SENTINEL=1 GATE0_SANDBOX_ATTESTATION_JSON=\"$(python -c 'import sys;sys.path.insert(0,\"src\");from gate0.stages.preflight import SandboxAttestation;from gate0.launcher_attestation import encode_attestation;print(encode_attestation(SandboxAttestation.synthetic(\"a\"*64)))')\" \\\n  python -m gate0.cli preflight --run /tmp/v2/scratch/work/X3b/run-1 --config /tmp/v2/scratch/work/X3b/config.json --input-root /tmp/v2/scratch/work/X3b --output-root /tmp/v2/scratch/work/X3b --run-id run-1; echo exit=$?",
+   "expected": "exit 20 and a machine-readable {\"status\":\"BLOCKED_PREREQUISITE\",\"reason\":\"SANDBOX_ATTESTATION\"} projection (state: nothing persisted), matching every other malformed-attestation/config case",
+   "observed": "exit 1, empty stdout, stderr traceback: `File \"/tmp/v2/src/gate0/cli.py\", line 100, in _preflight_binding / if observed.get(key) != sandbox_config.get(key): / AttributeError: 'list' object has no attribute 'get'`. The named-refusal contract is broken at exactly the boundary the remediation hardened (the `except` tuple covers KeyError/TypeError/ValueError/OSError/JSONDecodeError but not AttributeError). Empirically no state is mutated before the crash, so it fails closed but not by name. PRE-EXISTING at acd875a1b3a945885034d212fc88ff31fdd0332a (verified with `git show acd875a:src/gate0/cli.py`), i.e. NOT a regression introduced by this remediation.",
+   "affected_paths": [
+    "src/gate0/cli.py:82-128 (line 100 is the crash site)"
+   ],
+   "classification": "REAL_DEFECT",
+   "proposed_bounded_repair": "In _preflight_binding, validate the config shape before use: `if not isinstance(config, dict) or not isinstance(config.get(\"sandbox\"), Mapping): raise ValueError(\"SANDBOX_ATTESTATION\")`, and/or add AttributeError to the except tuple. One-line, no contract change."
+  },
+  {
+   "id": "V2-002",
+   "severity": "MATERIAL",
+   "title": "The CLI uses a caller-supplied --config as the sandbox identity anchor without schema validation or pinning, so a persisted `sandbox` block can name binaries that were never observed and are not the launcher",
+   "reproduction": "Harness cases A5c and A5d (`/tmp/v2/scratch/v2_sandbox.py`). A5c: write a config derived from config/gate0/default.json whose sandbox declares bwrap_path=<my own marker executable>, bwrap_version=<its real --version line>, bwrap_digest=<its real sha256>, interpreter_* likewise; build the attestation from that same config (`_attestation_from_sandbox`); run `python -m gate0.cli preflight --config <that config> ...`. A5d: same but `bwrap_version`/`interpreter_version` = \"synthetic\" and the declared paths do not exist. Then: `python -c 'from pathlib import Path; from gate0.config import load_config; load_config(Path(\"/tmp/v2/scratch/work/a5d/synthetic-config.json\"), lock_path=Path(\"requirements/gate0.lock\"))'` -> `ConfigError: schema enum at $.sandbox.interpreter_version`.",
+   "expected": "The sandbox identity anchor is the frozen control input: either --config must validate against the shipped schemas/gate0/config.json (interpreter_version enum [\"3.11.9\"], additionalProperties:false) or the shipped config identity must be pinned before a `sandbox` record is persisted",
+   "observed": "Both cases exit 20 with {\"status\":\"NOT_OBSERVED\"} and PERSIST `manifest[\"sandbox\"]` plus 4 EGRESS_BLOCKED sentinel events. A5c persists bwrap_path=/tmp/v2/scratch/work/present/configured-bwrap, bwrap_version=\"configured 1.1.1\", bwrap_digest=d7d39b84... (a shell script, not bwrap) as the launcher identity. A5d persists bwrap_path=/tmp/v2/scratch/work/a5d/ghost-bwrap (does not exist), bwrap_version=\"synthetic\", zero digests - a config that `load_config` itself rejects with `schema enum at $.sandbox.interpreter_version`. A5a additionally proves the CLI accepts a config carrying the unknown key `hermetic_binary_probe` that `load_config` rejects with `unknown field: $.sandbox.hermetic_binary_probe` (the seam still does NOT activate). Impact is bounded: the declared path is only ever compared, never executed - ARGV_TEMPLATE argv[0] is the literal `/usr/bin/bwrap` - so this cannot make a substitute binary run; it can only make run_manifest.json's `sandbox` block claim a launcher identity that was never observed. Within the bwrap launcher flow the child is given the read-only REPO_ROOT config, so the exposure requires a direct CLI invocation.",
+   "affected_paths": [
+    "src/gate0/cli.py:82-128 (line 100 is the crash site)",
+    "schemas/gate0/config.json",
+    "src/gate0/config.py"
+   ],
+   "classification": "DESIGN_LIMITATION",
+   "proposed_bounded_repair": "Load the config through gate0.config.load_config (catching ConfigError -> SANDBOX_ATTESTATION), or at minimum validate the `sandbox` sub-object against schemas/gate0/config.json, before using it as the path-binding anchor. If a caller-supplied config must stay supported for hermetic checkable-binary tests, require schema validity and/or pin config_digest to the shipped config for the persist path."
+  },
+  {
+   "id": "V2-003",
+   "severity": "MATERIAL",
+   "title": "With the shipped config, an attestation declaring synthetic versions persists a `sandbox` block although NEITHER configured binary exists on this host",
+   "reproduction": "Harness A6a/A6b. From /tmp/v2: `ATT=$(python -c 'import sys,json;sys.path.insert(0,\"src\");from gate0.stages.preflight import SandboxAttestation;from gate0.launcher_attestation import encode_attestation;c=json.load(open(\"config/gate0/default.json\"))[\"sandbox\"];a=SandboxAttestation(c[\"bwrap_path\"],\"synthetic\",\"0\"*64,c[\"interpreter_path\"],\"synthetic\",\"0\"*64,tuple(c[\"read_only_mounts\"]),tuple(c[\"writable_mounts\"]),True,True,True,c[\"argv_digest\"],c[\"mount_policy_digest\"]);print(encode_attestation(a))')` then the preflight CLI from V2-001 with GATE0_SANDBOX_ATTESTATION_JSON=$ATT and config/gate0/default.json. A6b is the same with interpreter_version left at the config value \"3.11.9\" and interpreter_digest \"0\"*64.",
+   "expected": "Since /usr/bin/bwrap and /usr/bin/python3.11 do not exist on this host, the boundary should either block with the named prerequisite (as it does for A6c/config-exact) or persist a record that cannot be mistaken for measured launcher provenance",
+   "observed": "Both accepted: exit 20, {\"status\":\"NOT_OBSERVED\"}, sandbox persisted, 4 sentinel events. Identity claimed (A6a): bwrap_path=/usr/bin/bwrap, bwrap_version=\"synthetic\", bwrap_digest=0*64, interpreter_path=/usr/bin/python3.11, interpreter_version=\"synthetic\", interpreter_digest=0*64, forks the config-declared mount/argv digests. (A6b): bwrap_version=\"synthetic\" + interpreter_version=\"3.11.9\" with interpreter_digest=0*64, i.e. a real-looking version string for a path that does not exist. `probe_binary_command_identity` can never return \"synthetic\" (it returns a real version line or NOT_OBSERVED), so this marker is unreachable through the launcher and only reachable by hand-constructing the transport (or `SandboxAttestation.synthetic`). Routes: (i) both declared versions \"synthetic\" -> BIND_SYNTHETIC; (ii) one \"synthetic\" + the other equal to config with a zero digest -> BIND_SHAPE_BOUND; combine_binding_outcomes accepts both mixes.",
+   "affected_paths": [
+    "src/gate0/launcher_attestation.py:216-223,261-270,280-298",
+    "src/gate0/cli.py:92-127"
+   ],
+   "classification": "DESIGN_LIMITATION",
+   "proposed_bounded_repair": "Owner decision, not a mechanical fix: either (a) require the synthetic transport marker to be accompanied by an explicitly non-production flag/absence of a real config digest before persisting `sandbox`, or (b) record the persistence decision (e.g. CLI status NOT_OBSERVED is already emitted) and document that `run_manifest.sandbox` presence is not by itself evidence that bwrap ran. A mechanical option is to refuse persistence when the configured path is unresolvable, while still allowing the synthetic transport to bind shape for hermetic replay."
+  },
+  {
+   "id": "V2-004",
+   "severity": "MATERIAL",
+   "title": "Non-monotone detection is per-target, so a fully covering sequence with an observable backwards presentation step still reports 16/16 VALID/SELECTED",
+   "reproduction": "cd /tmp/v2 && PYTHONDONTWRITEBYTECODE=1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python - <<'EOF'\nimport sys; sys.path.insert(0,'/tmp/v2/src')\nfrom gate0.adapters.decoder import DecodedFrame\nfrom gate0.inventory import RevisionRef\nfrom gate0.temporal import sample_targets\nREV=RevisionRef('rev_1','c','l',0,'configured')\norder=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,7]  # half-ticks; 7.5 s frame then a LATER 3.5 s frame\nframes=tuple(DecodedFrame(p,1,2,i,i,f'f{i}') for i,p in enumerate(order))\nrows=sample_targets(REV,frames,window_count=2)\nprint(sorted({(r.pts_status,r.coverage_status) for r in rows}))\nprint(len([r for r in rows if r.coverage_status=='SELECTED']),'/',len(rows))\nEOF",
+   "expected": "The remediation record's requirement ('non_monotone_requirement': 'detect/classify non-monotone presentation timing when observable; a non-monotone-but-covering sequence may NOT silently become VALID/SELECTED') would require at least one named ordering diagnostic for a sequence whose declared presentation order contains a strictly decreasing step",
+   "observed": "`[('VALID', 'SELECTED')]` and `16 / 16`. The declared presentation order 0,0.5,...,7.5,3.5 contains an observable strictly decreasing step (7.5 s frame immediately followed by a 3.5 s frame) yet no row carries NON_MONOTONE. Cause: temporal.py:259-271 defines non-monotonicity per (window, target) over the frames satisfying THAT target's half-open interval; here the inverted pair spans two different windows, so no target admits both frames (each target's satisfying set is non-decreasing). The pre-remediation F2 repro (frames at 0,3,1) IS now caught (ticks 0-5 NON_MONOTONE), so the row-level hole is closed; the sequence-level requirement is not. A window-scoped monotonicity check would also not catch this case (each window's own frames are ascending), so a repair needs a whole-observed-sequence decision and an owner ruling, because no_new_status_names is in force and SampleTarget has no sequence/ordering field.",
+   "affected_paths": [
+    "src/gate0/temporal.py:236-274",
+    "src/gate0/temporal.py:177-231",
+    "schemas/gate0/window_sample_manifest.json"
+   ],
+   "classification": "DESIGN_LIMITATION",
+   "proposed_bounded_repair": "Owner adjudication required. Option A (no schema change): the manifest-writer/validator boundary refuses a window_sample_manifest whose SELECTED rows' source PTS are not non-decreasing in declared presentation order across the whole observed sequence, with a named refusal. Option B (schema change, needs authorization): add an ordering/first_inversion field and a whole-sequence diagnostic. Do not add a new pts_status name."
+  },
+  {
+   "id": "V2-005",
+   "severity": "COSMETIC",
+   "title": "The removed producer name NO_COVERAGE survives as a pts_status value in the verifier script (outside the I4 lane's declared zero-count scope)",
+   "reproduction": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && grep -rn 'MIXED_TIME_BASE\\|MISSING_TIE_EVIDENCE\\|MISSING_PTS\\|NO_COVERAGE' --include=*.py src/ scripts/ schemas/ tests/ ; sed -n '833p' scripts/verify-gate0.py",
+   "expected": "The I4 record claims `surviving_occurrences: 0` for the five removed names (its declared scope: window_sample_manifest.json enums, gate0.temporal producer emissions, target_conservation terminal set) and the approved projection for NO_COVERAGE is OUT_OF_RANGE",
+   "observed": "`scripts/verify-gate0.py:833: failed_rows = [SampleTarget(\"target_0\", \"window_0\", \"interval_0\", 0, Rational(0, 1), None, None, \"NO_COVERAGE\", \"FAILED\")]` - the removed name is still used as a pts_status value. Not load-bearing: the row is an in-memory fixture for check_representations, never serialized, and embed_windows only inspects coverage_status, so no schema-validated artifact can carry it. Verified no other occurrence of the four other names anywhere in src/, scripts/, schemas/ or tests/.",
+   "affected_paths": [
+    "scripts/verify-gate0.py:833"
+   ],
+   "classification": "REAL_DEFECT",
+   "proposed_bounded_repair": "Replace the literal with the approved projection \"OUT_OF_RANGE\" (or \"MISSING\") so the verifier's own fixtures stay inside the frozen vocabulary."
+  }
+ ],
+ "reachable_status_pairs": [
+  "VALID/SELECTED",
+  "MISSING/FAILED",
+  "NON_MONOTONE/FAILED",
+  "OUT_OF_RANGE/FAILED",
+  "AMBIGUOUS/FAILED"
+ ],
+ "synthetic_transport_verdict": "REACHABLE, BUT NOT A FALSE CLAIM OF MEASURED PROVENANCE - with caveats. With the shipped config/gate0/default.json (bwrap_version=NOT_OBSERVED/zero digest; interpreter_version=3.11.9/zero digest) an attestation that declares BOTH paths equal to the configured paths and BOTH versions 'synthetic' with zero digests is accepted and persists manifest['sandbox'] plus 4 EGRESS_BLOCKED sentinel events, although /usr/bin/bwrap and /usr/bin/python3.11 do not exist on this host (A6a). A mixed variant (bwrap 'synthetic' + interpreter at the config's own '3.11.9' with a zero digest) is also accepted via the shape_bound branch (A6b). The identity claimed is exactly: {configured paths, bwrap_version='synthetic' or the config's own version string, zero placeholder digests, config-declared mounts/argv digests} - never a host-observed version or digest, and the CLI returns status NOT_OBSERVED. `probe_binary_command_identity` can never produce 'synthetic', so this marker is unreachable through the launcher's own transport and requires a hand-built env transport (or the test helper SandboxAttestation.synthetic); path equality is still enforced, so it never admits a substitute path. My independent verdict: it is NOT a false claim of sandbox provenance in the strong sense (no measured identity is asserted; the zero digest and the literal 'synthetic' marker are the honest placeholder signals), but `run_manifest.json.sandbox` presence cannot be read as evidence that bwrap ran, and the A6b interpreter_version='3.11.9' variant persists a real-looking version string for a nonexistent path whose only placeholder signal is the all-zero digest. If the owner requires the persisted sandbox block to entail a resolvable configured launcher, this path must be refused (see V2-003).",
+ "evidence_emitters_unguarded": [],
+ "not_observed": [
+  "I did not test the bwrap launcher end-to-end (bwrap is not installed on this Darwin host and execv/launch is out of scope for a read-only lane); all sandbox evidence is the production CLI boundary plus direct launcher_attestation.attestation_identity_refusal calls.",
+  "The checked-in test tests/gate0/unit/test_temporal_status_contract.py declares FROZEN_PAIRS with 7 members (adds DISCONTINUOUS/FAILED and WRONG_STREAM/FAILED) while the producer's empirically reachable set over 4000 sweep trials is exactly 5; the test therefore does not itself pin the producer to the 5 reachable pairs. These two names are legitimate members of the frozen schema enum, so this is a test-strength observation, not a producer defect.",
+  "gate0.contracts.validator does not itself check evidence_class against the taxonomy; the second guard is the static schemas/gate0/gold_events.json enum (enforced only when the schema validator runs over a candidate root). No unguarded runtime emitter of an assertion-level class field exists in src/gate0/**.",
+  "The A5c/A5d config-bypass exposure assumes the operator invokes `gate0.cli preflight` directly with their own --config; inside the launcher flow the child is handed the read-only REPO_ROOT config, so the bwrap-sandbox threat model does not include a caller-supplied config. I could not observe a real launch to confirm which invocation shape production uses.",
+  "I did not exhaustively test whether any non-gate0 subsystem (src/vip_fvs/**) consumes gate0 coverage_status/pts_status values; grep shows src/vip_fvs uses its own 'SUCCEEDED'/'REFUSED'/'FAILED' status namespace and reads no gate0 sample-target rows."
+ ],
+ "confidence": "HIGH"
+}

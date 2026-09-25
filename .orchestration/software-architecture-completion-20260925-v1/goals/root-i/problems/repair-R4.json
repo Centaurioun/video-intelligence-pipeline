@@ -1,0 +1,100 @@
+{
+  "lane": "R4",
+  "base_sha": "19dfe49f63e880575e08265f25807018a777e4f5",
+  "status": "COMPLETE",
+  "files_modified": [
+    "src/gate0/temporal.py",
+    "tests/gate0/unit/test_temporal_identifier_conformance.py"
+  ],
+  "defect_1": {
+    "repro_before": "cd <worktree> && .venv-gate0/bin/python /tmp/r4_repro.py -> \"== DEFECT 1 ==\\n coverage_status: SUCCEEDED pts_status: VALID\\n selected_frame_id: None\\n mapping_ref: 'rev__1-_x00004eone'\\n encoded-None in mapping_ref: True\\n pattern-valid mapping_ref: True\". Exact F4-009 construction: DecodedFrame(0, 1, 25, 7, 3, None, b'', dts_ticks=0, frame_index=0) with RevisionRef('rev_1',...). Pre-repair code line: _opaque_id(revision.revision_id, frame.selected_frame_id).",
+    "reachability": "LIVE",
+    "repair": "Added _mapping_ref(revision_id, frame_identity) in src/gate0/temporal.py: returns None when frame.selected_frame_id is None, otherwise _opaque_id(revision_id, identity). The SUCCEEDED row now carries mapping_ref=None (absent from to_dict()) instead of the fabricated '_x00004eone' reference. Reachability proven by test_a_selected_frame_without_identity_is_reachable: the selection loop accepts a frame whose identity is absent because decoder_ordinal is not None (the tie guard only refuses decoder_ordinal is None AND not source_frame_identity), so a SUCCEEDED/VALID row with selected_frame_id=None and normalized_pts present is reachable through the public sample_targets API - the defect was live, not latent.",
+    "test": "tests/gate0/unit/test_temporal_identifier_conformance.py::test_mapping_ref_is_absent_when_the_selected_frame_has_no_identity (RED: \"AssertionError: assert 'rev__1-_x00004eone' is None\"), plus ::test_a_selected_frame_without_identity_is_reachable, ::test_no_produced_identifier_encodes_the_literal_text_none, ::test_identifiers_match_the_frozen_pattern_for_every_interval_id_state, and ::test_mapping_ref_still_references_the_selected_frame_when_an_identity_is_present (role preservation: a present identity still yields a unique, _id-valid reference)."
+  },
+  "defect_2": {
+    "repro_before": "cd <worktree> && .venv-gate0/bin/python /tmp/r4_repro.py -> \"== DEFECT 2 ==\\n interval_id: 'interval:0'\\n pattern-valid: False\\n raises on invalid input: no exception raised\"; every produced row carried the colon form on all 8 ticks (F4-010).",
+    "repair": "src/gate0/temporal.py now defines the named error IdentifierContractError(ValueError) and _require_opaque_id(value, label), and sample_targets validates its caller-supplied interval_id as the first statement (before the frame iterable is consumed or any row is formed), reusing the repository's own authority gate0.identity.validate_opaque_id / OPAQUE_ID_PATTERN. An invalid or non-string interval_id raises IdentifierContractError('interval_id violates the frozen opaque-id contract: ...'). The default 'interval_0' is unchanged and valid values are copied verbatim - no silent rewriting.",
+    "callers_checked": [
+      "src/gate0/stages/extract.py:9,11 - the only production pass-through of interval_id (default 'interval_0'); extract() itself has zero callers in src/, tests/, scripts/, experiments/ (grep 'extract(' / 'stages.extract')",
+      "scripts/verify-gate0.py:657 - calls sample_targets(revision, frames, window_count=1) with no interval_id (sibling-owned file, read-only inspection)",
+      "tests/gate0/media/test_windows.py:26 - no interval_id",
+      "tests/gate0/media/test_sampler.py:15,22,25,31,40,46,51,56 - no interval_id",
+      "tests/gate0/unit/test_temporal_identifier_conformance.py - default plus 7 new valid ids (see tests)",
+      "tests/gate0/fixtures/** - grep for '\"interval_id\"\\s*:\\s*\"...\"' returns zero matches, so no fixture asserts a non-default interval_id",
+      "repo-wide grep 'interval_id\\s*=' --include=*.py returns only src/gate0/stages/extract.py:11 (pass-through) and the new validation line",
+      "unaffected colon-form producers outside this module: src/vip_fvs/refinement_adapter.py:60 f'interval:{attempt_id}' and src/vip_fvs/coordinator.py:129 'interval:1' feed the vip_fvs/gate3 candidate-ingress artifact, never sample_targets; if they are ever wired to sample_targets they will now fail closed, which is the intended repair"
+    ],
+    "test": "tests/gate0/unit/test_temporal_identifier_conformance.py::test_invalid_interval_id_is_rejected_with_a_named_error (12 invalid values, each RED as 'DID NOT RAISE'), ::test_interval_id_is_validated_at_the_boundary_before_any_row_is_built, ::test_non_string_interval_id_is_rejected_with_the_same_named_error, ::test_default_interval_id_is_unchanged, ::test_valid_interval_ids_are_preserved_verbatim, ::test_every_produced_identifier_matches_the_frozen_pattern_for_valid_interval_ids (parametrized: target_id, window_id, interval_id and mapping_ref must match the pattern extracted from schemas/gate0/window_sample_manifest.json and be accepted by gate0.contracts.validator._id)."
+  },
+  "defect_3": {
+    "collision_demonstrated": "Mutation _encode_component -> identity applied in the /tmp copy changed nothing for the pre-R4 test file (13 passed) but is caught by the strengthened file: \"AssertionError: ('a-b-c', ('a-b', 'c'), ('a', 'b-c'))\" from test_mapping_refs_are_unique_across_hyphen_bearing_identities and \"AssertionError: ('a-b-c', ('a', 'b-c'), ('a-b', 'c'))\" from test_opaque_id_is_injective_over_escape_sensitive_components -> 2 failed, 51 passed, while the unmutated /tmp control is 53 passed. The named real collision mapping_ref('a-b','c') == mapping_ref('a','b-c') == 'a-b-c' is therefore now caught end-to-end at the artifact surface and at the encoder surface. Added coverage: hyphen, underscore, colon, uppercase, non-ASCII (e-acute), empty component, a component that already looks like the id_<sha256> fallback, and 128-char components.",
+    "mutation_copy_path": "/tmp/r4_mut/mutated (unmutated control: /tmp/r4_mut/clean; pre-R4 control test file: /tmp/r4_mut/mutated/tests/gate0/unit/test_temporal_identifier_base.py from git show HEAD)",
+    "tests_now_catch_it": true,
+    "length_bound_checked": true,
+    "fallback_checked": true
+  },
+  "semantics_unchanged": {
+    "compared_against": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "cases": 14,
+    "mismatches": 0
+  },
+  "red_evidence": {
+    "command": "cd /tmp/r4_red && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_temporal_identifier_conformance.py -q -p no:cacheprovider   # /tmp/r4_red = clean base_sha tree (git show HEAD:src/gate0/temporal.py) + the extended test file",
+    "output": "17 failed, 36 passed in 0.12s. Defect 1: \"AssertionError: assert 'rev__1-_x00004eone' is None\" (test_mapping_ref_is_absent_when_the_selected_frame_has_no_identity) and \"AssertionError: rev__1-_x00004eone\" (test_no_produced_identifier_encodes_the_literal_text_none). Defect 2: 12x \"Failed: DID NOT RAISE IdentifierContractError\" (invalid values: 'interval:0', 'Interval_0', '', ' interval_0', 'interval_0 ', 'interval.0', 'interval/0', 'interval_0\\n', '-interval_0', '_interval_0', dotless-i, 'a'*129) plus test_interval_id_is_validated_at_the_boundary_before_any_row_is_built and test_non_string_interval_id_is_rejected_with_the_same_named_error; and \"AssertionError: assert ('mapping_ref' in {... 'mapping_ref': 'rev__1-f0'} and 'mapping_ref' not in {...}) - \" (test_identifiers_match_the_frozen_pattern_for_every_interval_id_state). Defect 3: the pre-R4 file passes 13/13 under the non-injective-mutated encoder, so the added injectivity tests are required; on the repaired code the mutated encoder makes them fail with the 'a-b-c' collision.",
+    "failed_tests": [
+      "test_mapping_ref_is_absent_when_the_selected_frame_has_no_identity",
+      "test_no_produced_identifier_encodes_the_literal_text_none",
+      "test_invalid_interval_id_is_rejected_with_a_named_error[12 param cases]",
+      "test_interval_id_is_validated_at_the_boundary_before_any_row_is_built",
+      "test_non_string_interval_id_is_rejected_with_the_same_named_error",
+      "test_identifiers_match_the_frozen_pattern_for_every_interval_id_state"
+    ]
+  },
+  "green_evidence": {
+    "command": "cd <worktree> && .venv-gate0/bin/python -m pytest tests/gate0/unit/test_temporal_identifier_conformance.py -q -p no:cacheprovider ; and isolated: cd /tmp/r4_isolated (clean HEAD + ONLY my two leased files) && .venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+    "result": "leased file: 53 passed (was 13, +40 new). Isolated full suite on the clean base tree with only my two files: 337 passed, 0 failed, 0 skipped, 0 errors (297 base + 40 new) - my change alone keeps the suite fully green. Worktree-level runs are red only because sibling lanes are writing the same worktree concurrently (see full_suite/notes)."
+  },
+  "full_suite": {
+    "passed": 466,
+    "failed": 6,
+    "skipped": 0,
+    "errors": 0,
+    "failures_outside_my_lease": [
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_real_observed_attestation_with_mismatched_binary_digest",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_real_observed_attestation_with_mismatched_binary_version",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_real_observed_attestation_when_declared_binary_is_absent",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_never_observed_binary_identity_marker",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_accepts_real_observed_attestation_matching_on_disk_binary",
+      "tests/gate0/integration/test_sandbox_identity_binding.py::test_declared_interpreter_path_must_equal_the_config_value"
+    ]
+  },
+  "media_tests": "cd <worktree> && .venv-gate0/bin/python -m pytest tests/gate0/media -q -p no:cacheprovider -> 14 passed (temporal semantics guard: half-open window selection, presentation order, PTS/timebase, target accounting untouched)",
+  "network_provider_activity": "NONE",
+  "new_src_files_created": false,
+  "git_status_porcelain": [
+    " M schemas/gate0/run_manifest.json",
+    " M schemas/gate0/runtime_and_failure_ledger.json",
+    " M scripts/verify-gate0.py",
+    " M src/gate0/adapters/decoder.py",
+    " M src/gate0/cli.py",
+    " M src/gate0/launcher_attestation.py",
+    " M src/gate0/stages/preflight.py",
+    " M src/gate0/temporal.py",
+    " M tests/gate0/unit/test_temporal_identifier_conformance.py",
+    " M tests/gate0/unit/test_tool_identity.py",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/falsify/",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/lanes/G2.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/problems/repair-R2.json",
+    "?? tests/gate0/integration/test_sandbox_identity_binding.py",
+    "?? tests/gate0/integration/test_verifier_flags.py",
+    "?? tests/gate0/unit/test_launcher_command_safety.py",
+    "?? tests/gate0/unit/test_schema_validator_fidelity.py"
+  ],
+  "notes": "SCOPE: only src/gate0/temporal.py and tests/gate0/unit/test_temporal_identifier_conformance.py were written by this lane; every other porcelain entry is concurrent sibling-lane work in the shared worktree (schemas/**, scripts/verify-gate0.py, adapters/decoder.py, cli.py, launcher_attestation.py, stages/preflight.py, tests/gate0/unit/test_tool_identity.py, untracked sibling test files) and was left untouched. BASELINE/DRIFT: the lane-start worktree baseline was 327 passed / 0 failed (matching the task statement); during the lane the same worktree produced 36 -> 20 -> 10 -> 8 -> 8 -> 7 -> 6 failures across 7 consecutive runs (18:47-18:49) as sibling lanes rewrote files in place, so the worktree total is a moving target. No currently failing test file imports or exercises gate0.temporal (checked by grepping each failing file for 'temporal|sample_targets'); the two failing files are preflight/launcher/attestation surfaces outside my lease. The deterministic isolation proof is the clean base_sha tree + only my two files: 337 passed / 0 failed. SEMANTICS: reproduced F2's own parity method (found at /tmp/f2/parity.py - 7 catalog fixtures + 7 crafted edge cases: decreasing PTS, 1e12 ticks, two windows, empty, no-ordinal tie, mixed timebase, duplicate identity; compare every SampleTarget wire field except target_id/window_id/mapping_ref) via /tmp/r4_parity.py, which loads the pre-change module with `git show 72c71b7...:src/gate0/temporal.py` (read-only) and both HEAD (G3) and my repaired tree: G3@HEAD vs 72c71b7 = 14 cases / 0 payload mismatches (F2's claim independently reproduced) and R4-repaired vs 72c71b7 = 14 cases / 0 payload mismatches (no regression). No temporal semantics, SampleTarget field set/order/types or function signature changed. LENGTH BOUND/FALLBACK: a 495-input sweep over revision lengths 0..200, identity lengths 0..200 and escape characters produced 0 non-conformant or over-128 ids and 495 distinct ids; at exactly 128 encoded characters the direct candidate is kept, at 129 the id_<sha256[:32]> fallback (35 chars, pattern-conformant, _id-valid) is used, 40 distinct over-long tuples gave 40 distinct fallbacks, and for the arities sample_targets uses (2 and 3) every direct candidate contains the '-' join separator while no fallback does, so the namespaces are disjoint - asserted by test_fallback_ids_are_disjoint_from_direct_two_and_three_component_ids. TDD NOTE: the defect-2 RED used a documented try/except placeholder for the not-yet-existing IdentifierContractError so the tests failed on 'DID NOT RAISE' instead of a collection ImportError; the placeholder was removed and replaced by the direct import after GREEN, and the file was re-run green (53 passed). Reproducible artifacts: /tmp/r4_repro.py, /tmp/r4_parity.py, /tmp/r4_red (verbatim RED transcript /tmp/r4_red_output.txt), /tmp/r4_mut/{clean,mutated}, /tmp/r4_isolated.",
+  "open_problems": [
+    "Schema-pairing tension from the mandated Defect-1 repair: for a SUCCEEDED row whose selected frame has no identity, the wire row now retains normalized_pts (a real observation) while omitting mapping_ref (truthful absence), and schemas/gate0/window_sample_manifest.json's bidirectional allOf ('if normalized_pts then mapping_ref' and vice versa) would reject exactly that combination. The alternatives - downgrading the row's coverage_status or dropping normalized_pts - change selection/observation semantics, which this lane's hard constraints forbid. Consumer src/gate0/arms/semantic.py:98 already skips SUCCEEDED rows with selected_frame_id None, so the practical consumer impact is contained; owner-level adjudication of the frozen conditional is needed if such rows must validate as artifacts.",
+    "src/gate0/temporal.py::_opaque_id's sha256 fallback is collision-free among fallbacks and disjoint from direct candidates for the arities sample_targets uses (2 and 3), but an arity-1 direct/fallback collision exists: _opaque_id('x'*200) == _opaque_id('id-' + _opaque_id('x'*200)[3:]) == 'id_dbb06b65ac611c7432c0d0441a8a0a16' (reproduced; the '-' escapes to '_d' and the hash begins with 'd'). It is unreachable from this module (both call sites are arity 2/3) so it was reported rather than fixed to keep the repair bounded; a reserved-namespace guard (route any direct candidate matching ^id_[0-9a-f]{32}$ through the hash branch too) would close it without changing any currently-produced value if the owner wants it.",
+    "A frame with selected_frame_id == '' (empty string, not None) still yields a mapping_ref such as '<rev>-' and an artifact field selected_frame_id that the frozen pattern rejects. DecodedFrame id conformance is owned by the decoder/adapters lane, and the mandated defect is the None case; recorded for that owner."
+  ]
+}

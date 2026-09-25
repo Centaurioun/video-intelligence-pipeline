@@ -1,0 +1,185 @@
+{
+  "lane": "G2",
+  "gap_id": "GAP-I-002",
+  "base_sha": "19dfe49f63e880575e08265f25807018a777e4f5",
+  "status": "COMPLETE",
+  "files_created": ["tests/gate0/integration/test_verifier_flags.py"],
+  "files_modified": ["scripts/verify-gate0.py"],
+  "flags": [
+    {
+      "flag": "--sampling",
+      "disposition": "IMPLEMENTED",
+      "what_it_checks": "Re-derives all seven checked-in temporal fixtures from catalog.json PTS/time-base sequences through the production gate0.temporal.sample_targets and compares every declared expected row (tick, pts_status, coverage_status, selected_frame_id, raw_pts, normalized_pts), plus the frozen target_schedule tick/numerator/denominator plan, selection_rule and aggregation.",
+      "pass_exit": 0,
+      "fail_exit": 30,
+      "refusal_prefix": "SAMPLING_INVALID:"
+    },
+    {
+      "flag": "--target-conservation",
+      "disposition": "IMPLEMENTED",
+      "what_it_checks": "Requires each temporal fixture to classify each of the eight planned ticks exactly once with a terminal coverage_status, re-checks those rows with production target_conservation(planned=8) and conserve_targets, and requires both predicates to reject a non-conserving plan.",
+      "pass_exit": 0,
+      "fail_exit": 30,
+      "refusal_prefix": "TARGET_CONSERVATION_INVALID:"
+    },
+    {
+      "flag": "--selected-stream",
+      "disposition": "IMPLEMENTED",
+      "what_it_checks": "Exercises production build_inventory stream selection against golden/inventory.json: configured index resolves to 'config', a single video stream to 'unique_probe', two video streams to AMBIGUOUS_STREAM; also requires config windows.selected_stream_policy to stay configured_single_video_stream.",
+      "pass_exit": 0,
+      "fail_exit": 30,
+      "refusal_prefix": "SELECTED_STREAM_INVALID:"
+    },
+    {
+      "flag": "--representations",
+      "disposition": "IMPLEMENTED",
+      "what_it_checks": "Runs production embed_windows over eight covered target slots with deterministic synthetic vectors, requires MEAN_TARGET_SLOTS/L2/COSINE/float64/target_tick_ascending_serial/float64_le_row_major/SHA-256 to match golden/arms.json, recomputes the pooled L2 vector and its float64-LE row-major SHA-256 independently, and requires an uncovered slot to stay FAILED/SAMPLE_FAILED with no fabricated vector digest.",
+      "pass_exit": 0,
+      "fail_exit": 30,
+      "refusal_prefix": "REPRESENTATIONS_INVALID:"
+    },
+    {
+      "flag": "--ranking",
+      "disposition": "IMPLEMENTED",
+      "what_it_checks": "Drives production rank_candidates with tied synthetic vectors and asserts descending finite rank order, the frozen revision-bytes/window-start/window-bytes/candidate-bytes tie sequence, repeat determinism, status-only failed rows with no score or rank, gold_accessed false, refusal of a non-normalized vector, and that golden/ranking.json mirrors config tie_rules.",
+      "pass_exit": 0,
+      "fail_exit": 30,
+      "refusal_prefix": "RANKING_INVALID:"
+    },
+    {
+      "flag": "--determinism",
+      "disposition": "IMPLEMENTED",
+      "what_it_checks": "Reproduces the config digest, dependency-lock digest and declared python version against golden/config.json (runtime_feasibility must stay NOT_OBSERVED), requires frozen_input_digest to be stable and equal to golden/replay.json, and re-verifies canonical JSON key order/idempotence/finite-only plus canonical JSONL record ordering and byte normalization.",
+      "pass_exit": 0,
+      "fail_exit": 30,
+      "refusal_prefix": "DETERMINISM_INVALID:"
+    },
+    {
+      "flag": "--metrics",
+      "disposition": "IMPLEMENTED",
+      "what_it_checks": "Verifies every golden metric record against the production gate0.evaluation Metric.to_dict field set, membership in the decision-required metric ids from gate0.stages.report, integer conserved ratios, validity/benchmark_status consistency, and the declared positive evaluation population; cross-checks family denominator x family count against config and the labels golden populations.",
+      "pass_exit": 0,
+      "fail_exit": 30,
+      "refusal_prefix": "METRICS_INVALID:"
+    },
+    {
+      "flag": "--decision-precedence",
+      "disposition": "IMPLEMENTED",
+      "what_it_checks": "Drives production decide_gate/report through seven precedence cases asserting INVALID_PROTOCOL over BLOCKED_PREREQUISITE (NOT_RUN) over repeatability failure over the quality PASS/FAIL verdict, and asserts the (gate_decision, benchmark_status, stop_reason) projection of each decision class.",
+      "pass_exit": 0,
+      "fail_exit": 30,
+      "refusal_prefix": "DECISION_PRECEDENCE_INVALID:"
+    },
+    {
+      "flag": "--retention",
+      "disposition": "IMPLEMENTED",
+      "what_it_checks": "Requires the five frozen retention classes to agree across gate0.failure.RETENTION_CLASSES, gate0.policy retention vocabulary, config/gate0/default.json and golden/lifecycle.json, and checks each class's fixed cleanup_action, UTC time zone, rebuildability and retained post-expiry audit fields against the normative assignment.",
+      "pass_exit": 0,
+      "fail_exit": 30,
+      "refusal_prefix": "RETENTION_INVALID:"
+    },
+    {
+      "flag": "--rollback",
+      "disposition": "IMPLEMENTED",
+      "what_it_checks": "Verifies the five frozen rollback states and the complete AVAILABLE to QUARANTINED to CLEANUP_PENDING to CLEANED/TOMBSTONED guard table by exercising production retention_transition/rollback_status/rollback_event, including that rollback never restores a quarantined artifact in place, that failed cleanup stays CLEANUP_PENDING, and that rebuildable bytes are CLEANED while non-rebuildable bytes are TOMBSTONED.",
+      "pass_exit": 0,
+      "fail_exit": 30,
+      "refusal_prefix": "ROLLBACK_INVALID:"
+    },
+    {
+      "flag": "--invalidation",
+      "disposition": "IMPLEMENTED",
+      "what_it_checks": "Verifies production membership_digest equals an independently computed SHA-256 of the LF-joined sorted artifact IDs, that it refuses duplicate members, that an invalidation event closes and bytewise-sorts its affected set and moves AVAILABLE to QUARANTINED, that skipped rollback transitions are refused, and (with --candidate-root) that every ledger INVALIDATION/ROLLBACK event names known artifacts, carries the matching membership digest, and leaves no affected artifact AVAILABLE.",
+      "pass_exit": 0,
+      "fail_exit": 30,
+      "refusal_prefix": "INVALIDATION_INVALID:"
+    },
+    {
+      "flag": "--manifest-closure",
+      "disposition": "IMPLEMENTED",
+      "what_it_checks": "Requires --candidate-root and verifies the declared artifact dependency closure: exactly one envelope per each of the 13 owners, every typed reference resolving by artifact_id, artifact_type and payload_digest, every producer_attempt_id joined to a declared run_manifest attempt, no reference into a later-or-equal stage of the declared revision-to-metrics chain, and an acyclic graph. The flag's pre-existing semantic-closure validation (validate_artifact_set) is retained after the closure verification.",
+      "pass_exit": 0,
+      "fail_exit": 30,
+      "refusal_prefix": "MANIFEST_CLOSURE_INVALID: (T01_INVALID: exit 30 when --candidate-root is absent; VERIFY_UNIMPLEMENTED: exit 31 if the check cannot be executed at all)"
+    }
+  ],
+  "before_state": [
+    {"flag": "--manifest-closure", "exit": 0, "output": ""},
+    {"flag": "--sampling", "exit": 0, "output": ""},
+    {"flag": "--target-conservation", "exit": 0, "output": ""},
+    {"flag": "--selected-stream", "exit": 0, "output": ""},
+    {"flag": "--representations", "exit": 0, "output": ""},
+    {"flag": "--ranking", "exit": 0, "output": ""},
+    {"flag": "--determinism", "exit": 0, "output": ""},
+    {"flag": "--metrics", "exit": 0, "output": ""},
+    {"flag": "--decision-precedence", "exit": 0, "output": ""},
+    {"flag": "--retention", "exit": 0, "output": ""},
+    {"flag": "--rollback", "exit": 0, "output": ""},
+    {"flag": "--invalidation", "exit": 0, "output": ""}
+  ],
+  "frozen_behaviours_reverified": {
+    "foreign_keys_semantic_closure_exit": 0,
+    "manifest_closure_semantic_closure_exit": 0,
+    "schemas_exit": 0,
+    "schemas_candidate_root_exit": 30
+  },
+  "red_evidence": {
+    "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/integration/test_verifier_flags.py -q -p no:cacheprovider",
+    "output": "FFFFFFFFFFFFFFFFFFFFFFFFF....  [100%]  ==>  25 failed, 4 passed in 1.45s. Representative failure: test_implemented_flag_performs_its_named_check[sampling] -- AssertionError: --sampling exited 0 without reporting its check; assert 'sampling=PASS' in '' where '' = CompletedProcess(..., returncode=0, stdout='', stderr='').stdout. Every one of the twelve flags was independently measured pre-fix as exit=0 with empty stdout AND empty stderr.",
+    "failed_tests": [
+      "tests/gate0/integration/test_verifier_flags.py::test_implemented_flag_performs_its_named_check[sampling]",
+      "tests/gate0/integration/test_verifier_flags.py::test_implemented_flag_performs_its_named_check[target-conservation]",
+      "tests/gate0/integration/test_verifier_flags.py::test_implemented_flag_performs_its_named_check[selected-stream]",
+      "tests/gate0/integration/test_verifier_flags.py::test_implemented_flag_performs_its_named_check[representations]",
+      "tests/gate0/integration/test_verifier_flags.py::test_implemented_flag_performs_its_named_check[ranking]",
+      "tests/gate0/integration/test_verifier_flags.py::test_implemented_flag_performs_its_named_check[determinism]",
+      "tests/gate0/integration/test_verifier_flags.py::test_implemented_flag_performs_its_named_check[metrics]",
+      "tests/gate0/integration/test_verifier_flags.py::test_implemented_flag_performs_its_named_check[decision-precedence]",
+      "tests/gate0/integration/test_verifier_flags.py::test_implemented_flag_performs_its_named_check[retention]",
+      "tests/gate0/integration/test_verifier_flags.py::test_implemented_flag_performs_its_named_check[rollback]",
+      "tests/gate0/integration/test_verifier_flags.py::test_implemented_flag_performs_its_named_check[invalidation]",
+      "tests/gate0/integration/test_verifier_flags.py::test_manifest_closure_verifies_the_candidate_dependency_closure",
+      "tests/gate0/integration/test_verifier_flags.py::test_manifest_closure_without_a_candidate_root_refuses_by_name",
+      "tests/gate0/integration/test_verifier_flags.py::test_no_declared_flag_exits_zero_without_printing_its_check",
+      "tests/gate0/integration/test_verifier_flags.py::test_sampling_detects_a_wrong_golden_selection",
+      "tests/gate0/integration/test_verifier_flags.py::test_target_conservation_detects_a_dropped_planned_tick",
+      "tests/gate0/integration/test_verifier_flags.py::test_selected_stream_detects_a_wrong_ambiguity_contract",
+      "tests/gate0/integration/test_verifier_flags.py::test_representations_detects_a_wrong_pooling_declaration",
+      "tests/gate0/integration/test_verifier_flags.py::test_ranking_detects_a_gold_leak_declaration",
+      "tests/gate0/integration/test_verifier_flags.py::test_determinism_detects_a_wrong_declared_config_digest",
+      "tests/gate0/integration/test_verifier_flags.py::test_metrics_detects_a_numerator_above_its_denominator",
+      "tests/gate0/integration/test_verifier_flags.py::test_retention_detects_a_mutated_lifecycle_class_list",
+      "tests/gate0/integration/test_verifier_flags.py::test_rollback_detects_a_mutated_rollback_state_list",
+      "tests/gate0/integration/test_verifier_flags.py::test_invalidation_detects_a_wrong_ledger_membership_digest",
+      "tests/gate0/integration/test_verifier_flags.py::test_manifest_closure_detects_a_wrong_digest_reference"
+    ]
+  },
+  "green_evidence": {
+    "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/integration/test_verifier_flags.py -q -p no:cacheprovider",
+    "result": "30 passed in 2.14s (0 failed, 0 skipped, 0 errors). Positive contract: 11 flags exit 0 printing '<flag>=PASS'; --manifest-closure exits 0 printing 'manifest_closure=PASS' with --candidate-root and refuses with T01_INVALID exit 30 without it. Fail-closed efficacy: each of the twelve flags fails closed with its own <FLAG>_INVALID: prefix on a mutated throw-away fixture/candidate copy, and an unexecutable check refuses with VERIFY_UNIMPLEMENTED: exit 31."
+  },
+  "full_suite": {
+    "passed": 327,
+    "failed": 0,
+    "skipped": 0,
+    "errors": 0,
+    "failures_outside_my_lease": []
+  },
+  "network_provider_activity": "NONE",
+  "new_src_files_created": false,
+  "git_status_porcelain": [
+    " M scripts/verify-gate0.py",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/falsify/",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/lanes/G2.json",
+    "?? tests/gate0/integration/test_verifier_flags.py"
+  ],
+  "notes": "TDD: RED first (25 failed / 4 passed, all twelve flags measured exit=0 with empty stdout+stderr), then GREEN (30 passed). Baseline full suite at my start was 297 passed; final is 327 passed = 297 + 30 new tests, 0 failed/skipped/errors; no failure outside my lease. HEAD is still BASE_SHA 19dfe49f63e880575e08265f25807018a777e4f5; no commit, rebase, reset or state-mutating git command was run. All twelve flags chose disposition IMPLEMENTED because each could be verified honestly and deterministically from checked-in material: production source under src/gate0 (gate0.temporal.sample_targets/target_conservation/conserve_targets, gate0.inventory.build_inventory, gate0.arms.semantic.embed_windows, gate0.ranking.rank_candidates, gate0.canonical_json, gate0.repeat.frozen_input_digest, gate0.evaluation.Metric, gate0.stages.report.decide_gate/report, gate0.failure membership/transition/event records), checked-in fixtures (tests/gate0/fixtures/catalog.json, golden/*.json, semantic-closure/*), frozen config invariants (config/gate0/default.json) and the normative implementation spec annex. No flag was given a NAMED_REFUSAL disposition because none was needed: no no-op, no vacuous assertion, and each has at least one falsifiable assertion proven by a mutation test. Violations report one '<FLAG>_INVALID:' line per finding and exit 30; a check whose inputs cannot be executed at all reports 'VERIFY_UNIMPLEMENTED:' and exits 31, so an unexecutable check can never be confused with a pass or with a violation. Frozen behaviour preserved exactly: test_verifier.py and test_verifier_semantic_closure.py stay green; --foreign-keys and --manifest-closure keep exiting 0 on tests/gate0/fixtures/semantic-closure and are not coupled to schema validation; --config/--digests/--schemas/--artifact-count/--repeatability/--repeat-comparison-closure/--synthetic-only/--deny-network/--secrets/--redaction/--prohibited-artifacts/--no-provider keep their output and exit codes; CONFIG_INVALID:/T01_INVALID:/VERIFY_INVALID:/SCHEMA_INVALID:/SCHEMA_REFUSAL:/SCHEMA_WARN: and exits 0/2/30 all preserved. New option --fixtures-root (default tests/gate0/fixtures, resolved against the repository root) makes the mutation tests possible without touching tests/gate0/fixtures/**. No install, download, provider/network call, subagent spawn, or new file under src/ was made; only the two leased files plus this report were written.",
+  "open_problems": [
+    "tests/gate0/fixtures/golden/metrics.json populates query_version_digest/gold_version_digest/judgment_version_digest/ranking_digest with 64-character placeholders ('qqqq...', 'gggg...', 'jjjj...', 'rrrr...') that violate the checked-in schema pattern ^[0-9a-f]{64}$ in schemas/gate0/metrics.json. --metrics surfaces this as a non-fatal 'METRICS_WARN:' line per field instead of failing, because the same placeholder convention is used across the golden fixtures (golden/replay.json 'aaa...', golden/policy.json 'aaa...') and --schemas only validates candidate instances, never golden/. Fixtures and schemas are outside my lease: this needs an owner decision to either fix the golden digests or relax/annotate the schema.",
+    "All twelve checks are static/synthetic contract and invariant checks. They perform no runtime, media, decoder, model or provider observation; --representations and --ranking additionally use deterministic in-memory synthetic vectors (reported explicitly via '<flag>_basis=SYNTHETIC_VECTORS_PLUS_PRODUCTION_INVARIANTS'), so runtime_feasibility remains NOT_OBSERVED. A future measured run is still required before any real-media claim.",
+    "--manifest-closure now requires --candidate-root. Without it the flag refuses with T01_INVALID and exit 30 rather than exiting 0 (previously a silent 0); this is deliberate and covered by test_manifest_closure_without_a_candidate_root_refuses_by_name, but any caller that invoked --manifest-closure without a candidate root and relied on exit 0 must now pass the candidate root.",
+    "Exit 31 (VERIFY_UNIMPLEMENTED) is a new code outside the frozen 0/2/30 set. It is used only when a declared check cannot be executed at all, so that such a state is never reported as either a success or a data violation.",
+    "--fixtures-root resolves relative paths against the repository root, whereas the pre-existing --config-path/--lock-path remain relative to the current working directory (behaviour intentionally unchanged). Running the six config-dependent flags (--selected-stream/--ranking/--determinism/--metrics/--decision-precedence/--retention) from outside the repository root therefore fails closed with CONFIG_INVALID rather than resolving config/gate0/default.json; the documented test entrypoint (cwd = repository root) is unaffected.",
+    "The git_status_porcelain entry '?? .orchestration/.../root-i/falsify/' is NOT mine: it appeared during my run from a concurrent lane in this shared worktree. I did not touch, delete or add it."
+  ]
+}

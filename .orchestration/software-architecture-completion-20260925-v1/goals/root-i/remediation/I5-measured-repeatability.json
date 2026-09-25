@@ -1,0 +1,120 @@
+{
+  "lane": "I5",
+  "family": "I-R5",
+  "continuation_start_sha": "acd875a1b3a945885034d212fc88ff31fdd0332a",
+  "status": "COMPLETE",
+  "files_modified": [
+    "src/gate0/repeat.py",
+    "src/gate0/stages/report.py",
+    "tests/gate0/integration/test_repeat_measured.py"
+  ],
+  "identity_bearing_runtime_keys": [
+    "python_version",
+    "os_release_digest",
+    "runtime_executable_digest",
+    "dependency_lock_digest",
+    "config_digest",
+    "blas_thread_control_digest",
+    "tool_environment_digest"
+  ],
+  "observation_only_runtime_keys": [
+    "host",
+    "rss",
+    "timing",
+    "timing_ms",
+    "thermal",
+    "temperature"
+  ],
+  "closure_api": {
+    "name": "gate0.stages.report.measure_repeat_comparison",
+    "signature": "measure_repeat_comparison(*, mode: str, expected_record: Any, observed_record: Any, claimed_input_digest: str | None = None, projection_keys: Sequence[str] = REPEAT_IDENTITY_KEYS) -> ReplayComparisonOutcome",
+    "cannot_forge_equal": true,
+    "forge_guard": "ReplayComparisonOutcome is a frozen dataclass sealed with a module-private token (_MEASURED_REPEAT_SEAL) and validated in __post_init__. A caller literal such as ReplayComparisonOutcome(state=EQUAL, equal=True, compared=True, evidence=None) raises gate0.stages.report.RepeatComparisonForgeryError (a named ValueError). EQUAL additionally requires evidence.compared=True, both sides present, both 64-hex projection digests present and identical, no difference locus, and equal re-derived input identities; only _outcome() inside report.py can mint one.",
+    "evidence_actually_used": "outcome.evidence (MeasuredRepeatEvidence) records the compared projection digests, the RE-DERIVED expected/observed input digests, the caller claim as a claim (never as an observed identity), the difference locus (INPUT_DIGEST / CLAIMED_DIGEST / DECLARED_VS_PERSISTED / PROJECTION / NOT_PERFORMED) and the first differing path.",
+    "re_derived_identities": "Both input identities come from gate0.repeat.frozen_input_digest(mode, record) over the persisted frozen_input bytes. The record's own persisted frozen_input_digests[mode] claim, its declared top-level identity fields versus the persisted frozen_input sub-record, the caller's claimed_input_digest, and the spec section-6 identity projection (repeat_identity_projection) are each MEASURED; a disagreement is DIFFERENT, an absent/malformed record is the named refusal COMPARISON_NOT_PERFORMED, and EQUAL needs all of them to agree."
+  },
+  "decision_boundary": {
+    "mechanism": "Three-layer, provenance-carrying boundary. (1) repeat_status_from_measured_outcome(outcome) is the only translation from a sealed outcome to the reducer vocabulary: EQUAL->EQUAL, DIFFERENT->DIFFERENT (the reducer maps DIFFERENT to INVALID_PROTOCOL, so it blocks PASS), COMPARISON_NOT_PERFORMED->NOT_RUN; a non-outcome argument raises UnmeasuredRepeatStatusError. (2) decide_gate_measured(result, *, validity, policy_status, repeat_comparison, thresholds=None) requires the outcome OBJECT, derives the status inside via (1), and reuses the pinned decide_gate reducer; passing a bare string raises UnmeasuredRepeatStatusError. (3) decide_gate and report/render_gate_decision now accept 'str | ReplayComparisonOutcome'; when given the object they route through (1)/(2) and report() records ReportResult.repeat_provenance='MEASURED', while the legacy bare-string path records 'UNPROVEN'. The legacy string path is untouched in value (pinned), so a bare 'EQUAL' still yields PASS from decide_gate/report and is now OBSERVABLY marked UNPROVEN.",
+    "bare_string_alone_cannot_pass": true,
+    "bare_string_alone_cannot_pass_scope": "True on the measured boundary: decide_gate_measured / repeat_status_from_measured_outcome reject any bare string with UnmeasuredRepeatStatusError, and every measured non-EQUAL outcome (DIFFERENT -> INVALID_PROTOCOL, COMPARISON_NOT_PERFORMED -> NOT_RUN) is PASS-blocking. The legacy decide_gate/report bare-string path is deliberately retained because scripts/verify-gate0.py::check_decision_precedence (outside this lane's lease) pins decide_gate(..., repeat_status='EQUAL')=='PASS' and report(..., repeat_status='EQUAL')==('PASS','VALID','NONE'); that path is now marked repeat_provenance='UNPROVEN' and is not the production boundary. Wiring the CLI through the outcome object removes it from production."
+  },
+  "cli_wiring_required_for": {
+    "functions": [
+      "gate0.repeat.repeat_projection",
+      "gate0.repeat.repeat_identity_projection",
+      "gate0.repeat.FROZEN_INPUT_IDENTITY_KEYS",
+      "gate0.stages.report.measure_repeat_comparison",
+      "gate0.stages.report.repeat_status_from_measured_outcome",
+      "gate0.stages.report.decide_gate_measured",
+      "gate0.stages.report.report",
+      "gate0.stages.report.render_gate_decision"
+    ],
+    "note": "cli.py is another lane's lease (I5b). In cli._repeat (src/gate0/cli.py:199-211) stop writing the literals equal=True / observed_input_digest=args.frozen_input_digest / evidence_state='MEASURED' / first_difference=None. Instead call: outcome = measure_repeat_comparison(mode=args.mode, expected_record=manifest, observed_record=<the persisted replay record>, claimed_input_digest=args.frozen_input_digest), then emit comparison['equal']=outcome.equal, comparison['expected_input_digest']=outcome.evidence.expected_input_digest, comparison['observed_input_digest']=outcome.evidence.observed_input_digest, comparison['evidence_state']=outcome.evidence_state, comparison['first_difference']=outcome.first_difference, and return rc 20 (no record, no attempt, no transition appended) whenever outcome.state != EQUAL. For a genuine two-replay run, expected_record is the predecessor run record and observed_record is the fresh replay record; measure_repeat_comparison also catches a tampered top-level identity versus the persisted frozen_input sub-record and a stale/wrong persisted frozen_input_digests[mode] claim, so the ad-hoc checks at cli.py:168-183 can be replaced by that one call. The existing stored-record shape validation (comparison_required field set) and the one-record-per-mode rule remain I5b's responsibility; the frozen test test_repeat_cli_rejects_partial_mode_comparison_map depends on them. Do not pass a bare status string to report/render_gate_decision: pass the outcome object (or repeat_status_from_measured_outcome(outcome)) so ReportResult.repeat_provenance == 'MEASURED'. Replacing the early return-0 short-circuit for an already-stored matching record with a fresh measurement is required for 'a caller assertion alone can never create EQUAL' (a persisted equal:true record is itself an assertion)."
+  },
+  "red_evidence": {
+    "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python - <<'PY' ... (direct API probe) ... PY && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/integration/test_repeat_measured.py -q -p no:cacheprovider",
+    "output": "PRE-IMPLEMENTATION DIRECT PROBE (exact):\nD1 tool-identity-blind repeat_projection:\n   projection(left) = {'candidate_id': 'c'}\n   compare_replays(left,right).equal = True (must be False)\nD2 ReplayComparisonOutcome forgeable by literal:\n   forged = ReplayComparisonOutcome(state='EQUAL', equal=True, first_difference=None, reason='', compared=True, evidence_state='MEASURED')\nD3 unmeasured caller status alone -> PASS:\n   decide_gate(..., repeat_status='EQUAL') = PASS\nD4 closure API present? measure_repeat_comparison: False | decide_gate_measured: False | UnmeasuredRepeatStatusError: False\n\nPRE-IMPLEMENTATION PYTEST (only the extended file):\nE   ImportError: cannot import name 'IDENTITY_BEARING_RUNTIME_KEYS' from 'gate0.repeat'\ntests/gate0/integration/test_repeat_measured.py:32: in <module>\n1 error in 0.05s\n(after the repeat.py layer landed and before report.py landed, the same command failed with:\nE   ImportError: cannot import name 'NOT_RUN' from 'gate0.stages.report'\n1 error in 0.05s)\n\nPOST-IMPLEMENTATION RE-PROBE OF THE SAME FOUR DEFECTS:\nD1 projection(left) = {'candidate_id': 'c', 'runtime': {'tool_environment_digest': 'aaaa...aaaa'}}\nD1 compare_replays(left, right).equal = False\nD2 literal forged EQUAL refused: RepeatComparisonForgeryError\nD3 bare string refused by measured boundary: UnmeasuredRepeatStatusError\nD4 closure API: True",
+    "failed_tests": [
+      "test_identity_and_observation_runtime_vocabularies_are_explicit_and_disjoint",
+      "test_identity_runtime_keys_are_bound_to_the_declared_schema_definition",
+      "test_tool_environment_digest_difference_is_different_not_equal",
+      "test_timing_rss_thermal_and_host_are_excluded_observations",
+      "test_equal_outcome_carries_measured_evidence",
+      "test_different_outcome_carries_the_digests_it_actually_compared",
+      "test_literal_outcome_construction_is_refused_by_name",
+      "test_absent_projection_never_yields_equal",
+      "test_closure_api_measures_equal_from_two_persisted_records",
+      "test_closure_api_absent_record_is_a_named_refusal_never_equal",
+      "test_closure_api_rejects_a_tampered_frozen_input",
+      "test_closure_api_rejects_a_self_inconsistent_record",
+      "test_closure_api_measures_the_callers_claimed_digest_and_never_trusts_it",
+      "test_bare_status_string_is_refused_by_the_measured_decision_boundary",
+      "test_measured_equal_outcome_is_the_only_measured_route_to_pass",
+      "test_measured_different_outcome_cannot_reach_pass",
+      "test_unperformed_comparison_stays_not_run_at_the_boundary",
+      "test_report_publisher_records_provenance_and_only_a_measured_equal_passes",
+      "test_report_publisher_accepts_the_measured_object_and_refuses_different"
+    ]
+  },
+  "green_evidence": {
+    "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/integration/test_repeat_measured.py -q -p no:cacheprovider",
+    "result": "31 passed in 0.04s (12 pre-existing + 19 new tests in this file; 0 failed)"
+  },
+  "frozen_tests": {
+    "test_cli_repeatability": "12 passed unchanged (git diff for the file is empty; run: pytest tests/gate0/integration/test_cli_repeatability.py -q -p no:cacheprovider -> 12 passed in 0.40s)",
+    "test_report_determinism": "4 passed (run: pytest tests/gate0/unit/test_report_determinism.py -q -p no:cacheprovider -> 4 passed in 0.03s); pinned decided_at epoch behaviour untouched"
+  },
+  "full_suite": {
+    "passed": 543,
+    "failed": 2,
+    "skipped": 0,
+    "errors": 0,
+    "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+    "failures_outside_my_lease": [
+      "tests/gate0/unit/test_split_labels.py::test_gold_join_is_typed_and_ranking_inputs_are_blinded",
+      "tests/gate0/unit/test_split_labels.py::test_gold_requires_exactly_two_reviewers_per_typed_assertion_and_adjudication"
+    ],
+    "note": "Both failures are pre-existing and OUTSIDE this lane's lease: they raise gate0.labels.EvidenceClassError('missing evidence_class') from src/gate0/labels.py:47. src/gate0/labels.py is modified in this shared worktree by a different, concurrently running lane (lane I2 per .orchestration/.../remediation/I2-evidence-class.json), together with schemas/gate0/run_manifest.json and schemas/gate0/runtime_and_failure_ledger.json and the new tests/gate0/unit/test_evidence_class_discipline.py + test_producer_schema_coherence.py. The worktree baseline observed before this lane wrote anything was already 505 passed / 2 failed (507 collected) - NOT the 478 stated in the task brief - so the stale 478 figure predates other lanes' test additions."
+  },
+  "network_provider_activity": "NONE",
+  "new_src_files_created": false,
+  "git_status_porcelain": [
+    " M schemas/gate0/run_manifest.json            (another lane)",
+    " M schemas/gate0/runtime_and_failure_ledger.json (another lane)",
+    " M src/gate0/labels.py                        (another lane)",
+    " M src/gate0/repeat.py                        (LANE I5)",
+    " M src/gate0/stages/report.py                 (LANE I5)",
+    " M tests/gate0/integration/test_repeat_measured.py (LANE I5)",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/BOUNDED_REMEDIATION_RECORD.json (pre-existing, not mine)",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/remediation/ (other lanes' I2/I3 reports + this lane's I5 report)",
+    "?? tests/gate0/unit/test_evidence_class_discipline.py (another lane)",
+    "?? tests/gate0/unit/test_producer_schema_coherence.py (another lane)"
+  ],
+  "notes": "DELIVERABLE A: repeat.py now declares IDENTITY_BEARING_RUNTIME_KEYS (exactly the declared $defs.runtime required/properties of schemas/gate0/run_manifest.json: python_version, os_release_digest, runtime_executable_digest, dependency_lock_digest, config_digest, blas_thread_control_digest, tool_environment_digest) and OBSERVATION_ONLY_RUNTIME_KEYS (host, rss, timing, timing_ms, thermal, temperature). repeat_projection() no longer deletes the runtime subtree wholesale: observation-only names are dropped wherever they appear (spec section 6), runtime identity fields are retained, and a runtime mapping collapses away only when nothing identity-bearing is left. A test binds the constant to the schema definition so future drift is caught. Two replays differing only in tool_environment_digest are DIFFERENT with first_difference '$.runtime.tool_environment_digest'; differing only in timing_ms/rss/thermal/temperature/host remain EQUAL.\n\nDELIVERABLE B: named closure API measure_repeat_comparison (see closure_api) returns the tri-state ReplayComparisonOutcome plus MeasuredRepeatEvidence. OUTCOME SEALING: ReplayComparisonOutcome gained a private _seal field; __post_init__ rejects any construction that does not carry the module-private _MEASURED_REPEAT_SEAL with RepeatComparisonForgeryError and enforces per-state invariants (EQUAL requires both projections present + compared + identical 64-hex projection digests + equal re-derived input identities; DIFFERENT requires both present + compared + a named difference locus; COMPARISON_NOT_PERFORMED requires compared=False, equal=None and a named reason). compare_replay_projections kept its positional signature (added keyword-only mode) so the G7 tests are untouched.\n\nDELIVERABLE C: see decision_boundary. Public signatures remain backward compatible: decide_gate/report/render_gate_decision now accept 'str | ReplayComparisonOutcome' (widening only); ReportResult gained a trailing defaulted field repeat_provenance (positional construction inside report.py still works). Consumers checked for the widened types and the new field: src/gate0/stages/report.py (sole constructor), tests/gate0/unit/test_metrics_decision.py, tests/gate0/unit/test_report_determinism.py, tests/gate0/integration/test_verifier_semantic_closure.py, scripts/verify-gate0.py::check_decision_precedence. No existing call site was changed; tests/gate0/unit/test_metrics_decision.py and test_report_determinism.py were NOT edited and stay green.\n\nWORKSPACE VERIFIER: PYTHONPATH=src python scripts/verify-gate0.py --decision-precedence -> decision-precedence=PASS (exit 0); --repeatability -> repeatability=PASS (exit 0). The normative pinned reducer precedence (including decide_gate(..., repeat_status='EQUAL')=='PASS' on the legacy string path) is unchanged.\n\nTDD: chronological RED observed pre-implementation (direct probe D1-D4 above) and by running only the extended file (collection ImportError, twice: before any src change and after the repeat.py layer). GREEN: 31/31 in the extended file, 543/2 in the full suite with both failures outside the lease."
+  ,
+  "open_problems": [
+    "RESIDUAL BY LEASE, NOT BY DESIGN: decide_gate and report still return PASS for a bare caller string ('EQUAL'/'VALID'), because scripts/verify-gate0.py::check_decision_precedence hard-pins that pure-reducer behaviour at lines 1087/1097 (decide_gate) and 1107/1112-1115 (report) and is outside this lane's lease. The remediation is therefore the boundary, not the reducer: the CLI must be wired through the sealed outcome object (decide_gate_measured / report(repeat_status=outcome)), and the legacy string path is now marked ReportResult.repeat_provenance='UNPROVEN'. Lane I5b should make the CLI the only production caller and should not pass bare strings. If the owner wants the reducer itself to refuse an unmeasured PASS, scripts/verify-gate0.py lines 1087-1120 must be amended under a separate lease.",
+    "cli.py (lane I5b) still contains the literal equal:True / echoed frozen-input digest at src/gate0/cli.py:199-211 and the return-0 short-circuit over a stored matching record; the frozen CLI tests stay green with the current code but the I-R5 defect is not closed end-to-end until that wiring lands. Exact wiring instructions are in cli_wiring_required_for.",
+    "SHARED-WORKTREE CHURN: src/gate0/labels.py plus schemas/gate0/run_manifest.json and schemas/gate0/runtime_and_failure_ledger.json are being modified concurrently by another lane in this same worktree, which is the source of the 2 pre-existing failures reported in full_suite (not caused by this lane and not fixable under this lease)."
+  ]
+}

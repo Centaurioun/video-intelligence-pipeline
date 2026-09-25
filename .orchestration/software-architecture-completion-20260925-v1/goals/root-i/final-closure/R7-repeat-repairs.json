@@ -1,0 +1,172 @@
+{
+  "lane": "R7",
+  "candidate_sha": "5c9b42643f39ebcd245b33d110eaee6b1410f86e",
+  "status": "COMPLETE",
+  "files_modified": [
+    "src/gate0/repeat.py",
+    "src/gate0/stages/report.py",
+    "src/gate0/cli.py",
+    "scripts/verify-gate0.py",
+    "tests/gate0/integration/test_repeat_measured.py",
+    "tests/gate0/integration/test_cli_repeatability.py",
+    "tests/gate0/unit/test_schema_validation.py"
+  ],
+  "defect1": [
+    {
+      "repro_before": "python /tmp/r7_repro.py -> DEFECT 1: injected honest executor, rc=0, repeat row expected_observation_id='predecessor:run-1'; embedded validator (scripts/verify-gate0.py validate_instance) vs {\"$defs\": run_manifest.$defs, **$defs.repeat} -> [\"$.expected_observation_id: 'predecessor:run-1' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'\"]; no test validated a PRODUCED row so suite and bare --schemas stayed green.",
+      "repair": "cli.py now emits _predecessor_observation_id(run_id) = opaque_id('predecessor', {'run_id': run_id}) (e.g. predecessor_923135756928e8f394c6f67aac4b80ee) at both emit sites; deterministic for a given predecessor so mode-scoped idempotency still matches. Added _repeat_row_refusal_reason guard that refuses (rc 20, REPEAT_OBSERVATION_ID_NOT_SCHEMA_CONFORMANT) before any row is persisted. $defs.id pattern NOT loosened.",
+      "opaque_id_used": true,
+      "produced_row_validates": true,
+      "test": "tests/gate0/integration/test_repeat_measured.py::test_cli_produced_repeat_row_validates_against_its_own_registered_schema; ::test_predecessor_identity_is_opaque_and_deterministic_across_real_cli_processes (real `python -m gate0.cli` harness with injected executor); tests/gate0/integration/test_cli_repeatability.py::test_repeat_cli_honest_independent_executor_measures_equal; tests/gate0/unit/test_schema_validation.py::test_repeat_row_colon_bearing_identity_still_fails_the_registered_id_pattern; ::test_cli_repeat_row_guard_refuses_a_colon_bearing_or_short_identity"
+    }
+  ],
+  "defect2": {
+    "repro_before": "python /tmp/r7_repro.py -> DEFECT 2: hand-forged manifest, ZERO prior runs; row claimed equal=true/MEASURED with expected_projection_digest == observed_projection_digest == digest_bytes(canonical_bytes(repeat_identity_projection(manifest))) and observed_observation_id naming a forged SUCCEEDED repeat attempt; cli._repeat(..., repeat_executor=counting) returned rc=0 status=EQUAL evidence_state=MEASURED with executor invocations == [] (no observation ever consulted).",
+    "repair": "The repeat attempt now PERSISTS the observed projection identity it was produced from (attempt row output_artifact_refs entry, artifact_type='run_manifest.json', artifact_id=opaque_id('observation',{'attempt_id':...}), payload_digest=observed_projection_digest). _sealed_comparison additionally requires _attempt_observation_digest(attempt) to exist and to equal the row's observed_projection_digest. A forged row with no corresponding persisted observation identity is not returned, so the CLI falls through to a fresh measurement (rc 0 after a real EQUAL) or the named REPEAT_EXECUTOR_UNAVAILABLE refusal (rc 20) - never a forged EQUAL. All existing checks retained: distinct observation ids, matching projection digests, baseline re-derivation, bound SUCCEEDED repeat attempt, same input/config/tool identity. Re-measurement now replaces the stale attempt row so the persisted observation identity can never lag the newest row.",
+    "forged_row_refused": true,
+    "genuine_sealed_row_still_idempotent": true,
+    "test": "tests/gate0/integration/test_repeat_measured.py::test_cli_forged_sealed_row_without_a_persisted_observation_is_refused; ::test_cli_forged_sealed_row_without_an_executor_never_returns_equal; ::test_cli_genuine_sealed_row_stays_idempotent_and_is_not_re_executed; ::test_cli_attempt_record_carries_the_observed_projection_identity; tests/gate0/integration/test_cli_repeatability.py::test_repeat_cli_idempotency_does_not_trust_a_row_without_the_persisted_observation"
+  },
+  "defect3": {
+    "repro_before": "python /tmp/r7_repro.py -> DEFECT 3: build_repeat_observation(attempt_id='attempt-a', ..., frozen_input_digest_value='0'*64, produced_record=rec) and the same with attempt_id='attempt-b' both ACCEPTED the arbitrary digest (obs_a.frozen_input_digest == '0'*64 while the derived value was a8cdd6b2...); measure_repeat_comparison observed EQUAL/MEASURED with distinct attempt ids.",
+    "repair": "build_repeat_observation now DERIVES the mode-bound frozen-input digest from produced_record via frozen_input_digest(mode, produced_record). The kept frozen_input_digest_value parameter is a checked echo only: a mismatch raises ValueError('repeat observation frozen-input digest mismatch'). All existing call sites already passed the matching derived value and are unchanged in behaviour; no call site passes an authoritative digest. CLI call sites still re-derive before building (not regressed) and now build the predecessor side from _predecessor_observation_id.",
+    "digest_derived_not_accepted": true,
+    "test": "tests/gate0/integration/test_repeat_measured.py::test_repeat_observation_derives_the_frozen_input_digest_and_refuses_a_forged_one; ::test_differing_frozen_input_digests_are_different_at_the_frozen_input_path (rewritten to derive from two genuinely different records)"
+  },
+  "defect4": {
+    "repro_before": "python /tmp/r7_repro.py -> DEFECT 4: measure_repeat_comparison(mode='frozen-index', expected_record=dict(m), observed_record=dict(m)) returned state=EQUAL equal=True evidence_state=MEASURED (independence was tested only by object identity `is`).",
+    "repair": "The RECORD route can no longer measure EQUAL: after record presence, claimed-digest validity, named pre-condition differences (declared-vs-persisted identity, re-derived input-digest disagreement, claimed-digest disagreement) it returns _refuse(COMPARISON_NOT_PERFORMED, REPEAT_OBSERVATIONS_NOT_INDEPENDENT). A detectable pre-condition disagreement is still honestly reported as MEASURED DIFFERENT (fail-closed, can never reach PASS) so a real defect is not hidden; only EQUAL - which requires DISTINCT_REPEAT_ATTEMPT_OBSERVATION - is impossible without two provenance-bearing RepeatObservations.",
+    "record_route_can_no_longer_measure_equal": true,
+    "test": "tests/gate0/integration/test_repeat_measured.py::test_closure_api_measures_equal_from_two_persisted_records (superseded); ::test_record_route_alone_can_never_measure_equal; ::test_record_route_still_reports_a_genuine_pre_condition_difference; ::test_same_persisted_record_cannot_be_both_sides_of_measured_repeat"
+  },
+  "defect5": {
+    "coverage_added": "Deterministic coverage of PERSISTED repeat rows: (1) tests/gate0/integration/test_repeat_measured.py validates a REAL CLI-produced repeat row (injected honest executor, both in-process and via a real `python -m gate0.cli` subprocess harness) against schemas/gate0/run_manifest.json $defs.repeat using the repo's own embedded stdlib validator; (2) tests/gate0/unit/test_schema_validation.py pins the $defs.repeat instance, the un-loosened $defs.id pattern and the write-side guard; (3) scripts/verify-gate0.py gained check_persisted_repeat_rows(), wired into --repeat-comparison-closure/--repeatability when --candidate-root is supplied, which refuses (exit 30) a schema-violating row and a MEASURED EQUAL row with no persisted attempt-side observation identity. Tests: ::test_persisted_repeat_rows_verifier_accepts_a_real_cli_produced_row, ::test_persisted_repeat_rows_verifier_rejects_a_forged_sealed_row, ::test_repeat_comparison_closure_flag_runs_with_and_without_a_candidate_root.",
+    "verify_gate0_changed": true
+  },
+  "superseded_tests": [
+    {
+      "test": "test_closure_api_measures_equal_from_two_persisted_records",
+      "old_expectation": "state EQUAL / equal True / MEASURED for two equal copies of one persisted record via the record route",
+      "new_expectation": "state COMPARISON_NOT_PERFORMED / equal None / reason REPEAT_OBSERVATIONS_NOT_INDEPENDENT, with the re-derived identities still carried as evidence",
+      "why_superseded": "C2_DESIGN 6.1/6.7: MEASURED_EQUAL requires DISTINCT_REPEAT_ATTEMPT_OBSERVATION; the same bytes copied to another path are not independent repeat provenance. The EQUAL it pinned is preserved on the observation route by test_byte_identical_projections_with_distinct_attempts_are_measured_equal."
+    },
+    {
+      "test": "test_same_persisted_record_cannot_be_both_sides_of_measured_repeat",
+      "old_expectation": "refusal produced by the `expected_record is observed_record` identity shortcut",
+      "new_expectation": "same state/reason, now produced because the record route can never measure EQUAL at all",
+      "why_superseded": "The two-copies-of-one-record falsification showed the identity shortcut was insufficient; the refusal is now structural. Not deleted: the fail-closed assertion is retained and strengthened."
+    },
+    {
+      "test": "test_closure_api_rejects_a_self_inconsistent_record",
+      "old_expectation": "DIFFERENT / equal False / first_difference not None (detected only via the projection comparison)",
+      "new_expectation": "same DIFFERENT result, now reached through the declared-vs-persisted pre-condition check; additionally asserts state != EQUAL",
+      "why_superseded": "No assertion was weakened or removed; the test was folded into the explicit record-route contract tests (test_record_route_still_reports_a_genuine_pre_condition_difference) which also pin the new never-EQUAL behaviour."
+    },
+    {
+      "test": "test_closure_api_measures_the_callers_claimed_digest_and_never_trusts_it",
+      "old_expectation": "honest claimed digest -> EQUAL; forged claimed digest -> DIFFERENT",
+      "new_expectation": "honest claim -> COMPARISON_NOT_PERFORMED/REPEAT_OBSERVATIONS_NOT_INDEPENDENT (claim still echoed in evidence); forged claim -> not EQUAL",
+      "why_superseded": "The honest branch measured EQUAL from one record. The never-trust property is strengthened and preserved; the measured claimed-digest path is pinned on the observation route in test_cli_cannot_forge_equal_with_a_matching_digest_argument_alone."
+    },
+    {
+      "test": "test_gate_decision_cannot_reach_pass_from_an_unmeasured_repeat_status",
+      "old_expectation": "record route produced DIFFERENT for a ranked_candidates mutation to prove DIFFERENT blocks PASS",
+      "new_expectation": "an independently produced observation pair measures the ranked_candidates mutation as DIFFERENT and still blocks PASS",
+      "why_superseded": "The record route cannot report candidate-level differences under APPROACH_A; the blocking property is unchanged and now pinned on the route that can attest it."
+    },
+    {
+      "test": "test_differing_frozen_input_digests_are_different_at_the_frozen_input_path",
+      "old_expectation": "same record on both sides with a caller-supplied observed digest '2'*64 produced DIFFERENT at $.frozen_input",
+      "new_expectation": "two records whose DERIVED frozen-input digests genuinely differ produce DIFFERENT at $.frozen_input",
+      "why_superseded": "R7 DEFECT 3 repair: the observed digest is derived from the record, so the caller-digest construction is no longer possible; the pinned first-difference path is unchanged."
+    },
+    {
+      "test": "test_repeat_cli_injected_executor_is_idempotent_and_keeps_one_record (test_cli_repeatability.py)",
+      "old_expectation": "record['expected_observation_id'] == 'predecessor:run-1' (the schema-violating literal)",
+      "new_expectation": "expected_observation_id startswith 'predecessor_' and contains no ':'",
+      "why_superseded": "R7 DEFECT 1: that literal fails $defs.id. The remaining assertions (one comparison, one attempt, two transitions, single executor invocation, idempotent re-run) are unchanged."
+    },
+    {
+      "test": "test_repeat_cli_honest_independent_executor_measures_equal (test_cli_repeatability.py)",
+      "old_expectation": "record['expected_observation_id'] == 'predecessor:run-1'",
+      "new_expectation": "expected_observation_id startswith 'predecessor_' and contains no ':'",
+      "why_superseded": "Same R7 DEFECT 1 literal; all other measured-EQUAL assertions are unchanged."
+    },
+    {
+      "test": "test_cli_measured_outcome_is_not_a_literal_assignment (test_repeat_measured.py)",
+      "old_expectation": "evidence.expected_attempt_id == 'predecessor:run-1' and record['expected_observation_id'] == 'predecessor:run-1'",
+      "new_expectation": "evidence.expected_attempt_id starts with 'predecessor_', has no ':', and equals the persisted row's expected_observation_id",
+      "why_superseded": "Same R7 DEFECT 1 literal; the sealed-outcome-follows-measurement property is unchanged."
+    }
+  ],
+  "red_evidence": {
+    "command": "TDD RED (product files reverted to HEAD via `git stash push -- src/gate0/cli.py src/gate0/repeat.py src/gate0/stages/report.py scripts/verify-gate0.py`, tests kept): /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/integration/test_repeat_measured.py tests/gate0/integration/test_cli_repeatability.py tests/gate0/unit/test_schema_validation.py -q -p no:cacheprovider",
+    "output": "18 failed, 104 passed in 1.81s. Key messages: (D1) \"AssertionError: [\\\"$.expected_observation_id: 'predecessor:run-1' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'\\\"] == []\"; (D4) test_closure_api_measures_equal_from_two_persisted_records / test_record_route_alone_can_never_measure_equal failed (record route measured EQUAL); (D3) test_repeat_observation_derives_the_frozen_input_digest_and_refuses_a_forged_one failed (no ValueError raised); (D2) test_cli_forged_sealed_row_without_a_persisted_observation_is_refused failed (executor not invoked); (D5) the two check_persisted_repeat_rows tests failed (helper absent). Independent BEFORE measurements via `python /tmp/r7_repro.py`: D1 validator errors non-empty; D2 rc=0/EQUAL/MEASURED with executor invocations []; D3 arbitrary '0'*64 digest accepted, EQUAL/MEASURED; D4 record route EQUAL/MEASURED; D5 verifier validated persisted repeat provenance fields = False.",
+    "failed_tests": [
+      "test_closure_api_measures_equal_from_two_persisted_records",
+      "test_record_route_alone_can_never_measure_equal",
+      "test_closure_api_measures_the_callers_claimed_digest_and_never_trusts_it",
+      "test_cli_measured_outcome_is_not_a_literal_assignment",
+      "test_gate_decision_cannot_reach_pass_from_an_unmeasured_repeat_status",
+      "test_cli_produced_repeat_row_validates_against_its_own_registered_schema",
+      "test_predecessor_identity_is_opaque_and_deterministic_across_real_cli_processes",
+      "test_cli_forged_sealed_row_without_a_persisted_observation_is_refused",
+      "test_cli_genuine_sealed_row_stays_idempotent_and_is_not_re_executed",
+      "test_cli_attempt_record_carries_the_observed_projection_identity",
+      "test_repeat_observation_derives_the_frozen_input_digest_and_refuses_a_forged_one",
+      "test_persisted_repeat_rows_verifier_accepts_a_real_cli_produced_row",
+      "test_persisted_repeat_rows_verifier_rejects_a_forged_sealed_row",
+      "test_repeat_comparison_closure_flag_runs_with_and_without_a_candidate_root",
+      "test_repeat_cli_injected_executor_is_idempotent_and_keeps_one_record",
+      "test_repeat_cli_honest_independent_executor_measures_equal",
+      "test_repeat_cli_idempotency_does_not_trust_a_row_without_the_persisted_observation",
+      "test_cli_repeat_row_guard_refuses_a_colon_bearing_or_short_identity"
+    ]
+  },
+  "green_evidence": {
+    "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+    "result": "707 passed, 0 failed, 0 errors, 0 skipped in 10.62s. Focused files: tests/gate0/integration/test_repeat_measured.py + test_cli_repeatability.py + tests/gate0/unit/test_schema_validation.py -> 116 passed (later 122 with the Defect 5 additions). Post-repair /tmp/r7_repro.py: DEFECT1_PRESENT=False (validator errors []), DEFECT2_PRESENT=False (executor invoked), DEFECT3_PRESENT=False (ValueError on caller digest), DEFECT4_PRESENT=False (COMPARISON_NOT_PERFORMED/REPEAT_OBSERVATIONS_NOT_INDEPENDENT), verifier provenance coverage=True."
+  },
+  "verifier_flags": {
+    "--schemas": "rc=0 schemas=PASS",
+    "--repeatability": "rc=0 repeatability=PASS",
+    "--repeat-comparison-closure": "rc=0 repeat_comparison_closure=PASS",
+    "--decision-precedence": "rc=0 decision-precedence=PASS",
+    "--metrics": "rc=0 metrics=PASS (12 pre-existing METRICS_WARN placeholder-digest warnings in the checked-in metrics fixture; unchanged by this lane)"
+  },
+  "full_suite": {
+    "passed": 707,
+    "failed": 0,
+    "skipped": 0,
+    "errors": 0,
+    "failures_outside_my_lease": []
+  },
+  "network_provider_activity": "NONE",
+  "new_src_files_created": false,
+  "git_status_porcelain": [
+    " M scripts/verify-gate0.py",
+    " M src/gate0/cli.py",
+    " M src/gate0/launcher_attestation.py",
+    " M src/gate0/repeat.py",
+    " M src/gate0/stages/preflight.py",
+    " M src/gate0/stages/report.py",
+    " M src/gate0/temporal.py",
+    " M tests/gate0/integration/test_cli_repeatability.py",
+    " M tests/gate0/integration/test_repeat_measured.py",
+    " M tests/gate0/unit/test_launcher_attestation.py",
+    " M tests/gate0/unit/test_sandbox_path_binding.py",
+    " M tests/gate0/unit/test_schema_validation.py",
+    " M tests/gate0/unit/test_temporal_status_contract.py",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/final-closure/F-REPEAT.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/final-closure/F-SANDBOX.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/final-closure/F-TEMPORAL.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/final-closure/FINAL_CLOSURE_STATE.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/final-closure/FRESH_FALSIFICATION_RESULT.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/final-closure/R8-sandbox-temporal-repairs.json"
+  ],
+  "notes": "Lease respected: only src/gate0/repeat.py, src/gate0/stages/report.py, src/gate0/cli.py, scripts/verify-gate0.py (explicitly authorized for Defect 5), and the three leased test files were modified. src/gate0/launcher_attestation.py, src/gate0/stages/preflight.py, src/gate0/temporal.py, tests/gate0/unit/test_launcher_attestation.py, tests/gate0/unit/test_sandbox_path_binding.py and tests/gate0/unit/test_temporal_status_contract.py are lane R8's concurrent edits and were not touched by this lane. The worktree started the turn with 676 passed + 1 R8-owned timing failure (test_launcher_attestation.py::test_probe_binary_command_identity_times_out_to_not_observed, an R8 monkeypatched 0.25s probe timeout that lost its race); that failure disappeared on later runs as R8 continued editing, and the final whole-suite run was 707 passed / 0 failed with no failure outside this lane's lease. One incidental product refinement beyond the literal brief: a re-measured repeat now REPLACES the stale attempt row for the same attempt id (instead of keeping the first row), which is required so the persisted attempt-side observation identity can never lag the newest sealed row; stage transitions remain append-only and unchanged (2 per attempt). Hard constraints re-verified green: no-executor refusal rc 20 / COMPARISON_NOT_PERFORMED / NOT_OBSERVED / REPEAT_EXECUTOR_UNAVAILABLE / nothing appended; the keyword-only default-None executor seam is still absent from main() and unreachable from argv/config/env; the 15-field comparison record is unchanged; mode-scoped idempotency preserved; REPEAT_PREDECESSOR_INCONSISTENT and REPEAT_PREDECESSOR_PROVENANCE_ABSENT paths untouched; ranked_candidates is NOT in frozen_input_digest.",
+  "open_problems": [
+    "The observed-attempt-side provenance is persisted inside the attempt's existing `output_artifact_refs` slot (schema-shaped ref: artifact_type='run_manifest.json', artifact_id=opaque observation id, payload_digest=observed projection digest). A dedicated manifest/schema field would be more self-documenting but would require editing schemas/gate0/run_manifest.json and/or src/gate0/failure.py, both outside this lane's lease, so the schema-conformant convention was used instead and is documented in cli.py and scripts/verify-gate0.py.",
+    "Pre-existing verifier METRICS_WARN placeholder-digest warnings in the checked-in metrics fixture are unrelated to this lane and were left unchanged."
+  ]
+}

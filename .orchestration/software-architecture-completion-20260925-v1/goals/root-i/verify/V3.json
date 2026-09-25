@@ -1,0 +1,299 @@
+{
+ "lane": "V3",
+ "head": "629ca882ee61686d5738d59d5ab7373f4412d8b3",
+ "status": "COMPLETE",
+ "head_drift_note": "The worktree advanced to afdd3c99 while this lane ran (afdd3c99 = 629ca882 minus the dead `from gate0.repeat import frozen_input_digest` import in cli.py; 1 file changed, 1 deletion). Every claim below was re-reproduced against a pristine read-only export of 629ca882 at /tmp/v3/tree629 (`git archive 629ca882 | tar -x -C /tmp/v3/tree629`). The suite was also run at 629ca882 before the drift (607 passed) and again at afdd3c99 (607 passed).",
+ "attempts": [
+  {
+   "family": "SCHEMA",
+   "n": 1,
+   "what_i_tried": "Build candidate roots from the REAL producers for the SUCCEEDED and FAILED representation paths plus a real ArtifactRef payload_ref and run --schemas --candidate-root",
+   "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --schemas --candidate-root /tmp/v3/rootB",
+   "observed": "rc=0; 'schema_not_machine_readable=gate_decision.md', 'schema_instances_validated=12', 'schemas=PASS'; validate_artifact_set on the same documents rejects for an unrelated fixture reason (discovery policy must be DISCOVER/ALLOW)",
+   "verdict": "HELD"
+  },
+  {
+   "family": "SCHEMA",
+   "n": 2,
+   "what_i_tried": "Smuggle a SUCCEEDED representation past the accumulation_order requirement (missing, wrong value, wrong case, null, empty string, int, bool, nested object, repr)",
+   "command": "V3_ROOT=/tmp/v3/tree629 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/v3/a2_acc_dim.py",
+   "observed": "Every smuggle REJECTED by the stdlib subset validator, including the nested-object form (const compares structurally). Real producer SUCCEEDED accepted; real producer FAILED (no accumulation_order, dimension 0) accepted",
+   "verdict": "HELD"
+  },
+  {
+   "family": "SCHEMA",
+   "n": 3,
+   "what_i_tried": "dimension 0 / -1 / 1 / 4 / 4.0 / 4.5 / '4' / '0' / true / false / 10**30 / null / list / object / missing, on BOTH the SUCCEEDED and FAILED paths",
+   "command": "V3_ROOT=/tmp/v3/tree629 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/v3/a2_acc_dim.py",
+   "observed": "SUCCEEDED rejects 0, -1, 4.5, '4', true, false, null, list, object and missing; accepts 1, 4, 4.0, 10**30. FAILED accepts 0 and 4 and 10**30, rejects -1, 4.5, '4', true, null, missing. Producer cannot emit SUCCEEDED with dimension<=0 (gate0/adapters/embedding.py:normalize_vector raises NON_FINITE on empty and ZERO_VECTOR on zero), so the schema is the stricter side only for unreachable states",
+   "verdict": "HELD"
+  },
+  {
+   "family": "SCHEMA",
+   "n": 4,
+   "what_i_tried": "Ledger payload_ref.artifact_type: 13 registered dotted filenames, unregistered dotted name, dotless legacy name, opaque id, empty string, trailing dot, case variants, null/int/bool/list; plus $defs.id dot rejection for artifact_id/affected_refs/TOMBSTONE artifact_id",
+   "command": "V3_ROOT=/tmp/v3/tree629 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/v3/a4_ledger.py",
+   "observed": "All 13 registered filenames ACCEPT; every non-registered name (including 'source_manifest' dotless, 'source_manifest.json.', 'SOURCE_MANIFEST.JSON', '', opaque id, null, int, bool, list) REJECT. $defs.id still REJECTS dots for artifact_id, affected_refs and TOMBSTONE artifact_id while accepting plain opaque ids",
+   "verdict": "HELD"
+  },
+  {
+   "family": "SCHEMA",
+   "n": 5,
+   "what_i_tried": "window_sample_manifest amendment: (a) normalized_pts without mapping_ref, (b) mapping_ref without normalized_pts, (c) frame identity without mapping_ref, (d) non-opaque mapping_ref values; plus the REAL producer rows emitted by gate0.temporal.sample_targets",
+   "command": "V3_ROOT=/tmp/v3/tree629 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/v3/a5_sample.py ; V3_ROOT=/tmp/v3/tree629 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/v3/a5d_isolated.py",
+   "observed": "(a) ACCEPT, (b) REJECT, (c) synthetic-only rows REJECT as intended, (d) non-opaque REJECT. BUT the real producer row {'coverage_status':'SELECTED','pts_status':'VALID','source_frame_identity':'frame_alpha','normalized_pts':{...}, 'decoder_ordinal':7, ...} (no selected_frame_id) is REFUSED by the schema while validate_artifact_set ACCEPTS it -> V3-001",
+   "verdict": "BROKEN"
+  },
+  {
+   "family": "SCHEMA",
+   "n": 6,
+   "what_i_tried": "--schemas alone; --schemas/--foreign-keys/--manifest-closure with --candidate-root tests/gate0/fixtures/semantic-closure; the 11-flag T01 battery",
+   "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py <flags>",
+   "observed": "--schemas rc=0; --schemas --candidate-root semantic-closure rc=30 (145 SCHEMA_INVALID lines); --foreign-keys rc=0; --manifest-closure rc=0; battery rc=0 with 11 '=PASS' lines (sampling, target-conservation, selected-stream, representations, ranking, determinism, metrics, decision-precedence, retention, rollback, invalidation) plus 12 METRICS_WARN placeholder-digest warnings",
+   "verdict": "HELD"
+  },
+  {
+   "family": "SCHEMA",
+   "n": 7,
+   "what_i_tried": "Golden temporal oracle vocabulary + prove --sampling is non-vacuous by mutating /tmp copies of the golden fixture and the catalog",
+   "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && cp -R tests/gate0/fixtures /tmp/v3/fx && <mutate golden/temporal.json> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --sampling --fixtures-root /tmp/v3/fx",
+   "observed": "All expected_rows statuses are inside the frozen vocabulary; zero occurrences of SUCCEEDED/MIXED_TIME_BASE/MISSING_TIE_EVIDENCE/MISSING_PTS/NO_COVERAGE in temporal.json. --sampling rc=0 on the pristine copy and rc=30 with SAMPLING_INVALID lines for a mutated expected_row, a truncated expected_rows list, a mutated selection_rule, and a mutated catalog pts input (the production sampler re-derived different bytes)",
+   "verdict": "HELD"
+  },
+  {
+   "family": "REPEATABILITY",
+   "n": 8,
+   "what_i_tried": "Identical measured replay via the real CLI, and prove expected/observed_input_digest are re-derived rather than echoed (mutate a persisted identity field, re-derive, compare emitted digests)",
+   "command": "V3_ROOT=/tmp/v3/tree629 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/v3/a8_repeat.py",
+   "observed": "rc=0 EQUAL, evidence_state MEASURED; comparisons/attempts/transitions 0/0/0 -> 1/1/2. After rewriting ranking_digest and re-deriving, the emitted digest changed a8cdd6b2...->f7691f34... and equals the newly re-derived value; a wrong caller digest with unchanged bytes yields DIFFERENT at $.frozen_input_digest with the RE-DERIVED digest in observed_input_digest",
+   "verdict": "HELD"
+  },
+  {
+   "family": "REPEATABILITY",
+   "n": 9,
+   "what_i_tried": "Tamper the persisted frozen_input sub-record while passing the stale, previously-correct --frozen-input-digest",
+   "command": "V3_ROOT=/tmp/v3/tree629 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/v3/a8_repeat.py",
+   "observed": "rc=20, stdout empty, and the manifest record/attempt/transition counts and byte size are unchanged. Fail-closed, but the refusal is SILENT (no measured payload) -> V3-005",
+   "verdict": "HELD"
+  },
+  {
+   "family": "REPEATABILITY",
+   "n": 10,
+   "what_i_tried": "Produce DIFFERENT with a real first_difference path (CLI caller-digest mismatch; library genuinely differing observed projections)",
+   "command": "V3_ROOT=/tmp/v3/tree629 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/v3/a8_repeat.py",
+   "observed": "CLI: rc=20, status DIFFERENT, first_difference='$.frozen_input_digest', evidence_state MEASURED. Library compare_replay_projections on differing candidate lists: state DIFFERENT, first_difference='$.candidates[0].candidate_id'. The CLI structurally cannot produce a differing OBSERVED record (both sides read the same file) -> V3-002",
+   "verdict": "HELD"
+  },
+  {
+   "family": "REPEATABILITY",
+   "n": 11,
+   "what_i_tried": "Missing / malformed comparison evidence: frozen_input removed, frozen_input null, frozen_input with an extra key, frozen_input with a mismatched mode, manifest not an object",
+   "command": "V3_ROOT=/tmp/v3/tree629 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/v3/a8_repeat.py",
+   "observed": "extra key -> rc=20 status COMPARISON_NOT_PERFORMED reason 'frozen input provenance fields mismatch'; mode mismatch -> rc=20 COMPARISON_NOT_PERFORMED reason 'mode mismatch'; frozen_input removed/null -> rc=20 silent (V3-005); manifest = JSON [] -> uncaught AttributeError, rc=1 (V3-003). Never EQUAL",
+   "verdict": "BROKEN"
+  },
+  {
+   "family": "REPEATABILITY",
+   "n": 12,
+   "what_i_tried": "Caller-forged EQUAL: matching --frozen-input-digest alone against an untrustworthy body (top-level identity tampered; ranked_candidates tampered; metrics_digest tampered; representation_digests emptied)",
+   "command": "V3_ROOT=/tmp/v3/tree629 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/v3/a8_repeat.py",
+   "observed": "3 of 4 bodies refused rc=20 with nothing appended. The 4th (identity-bearing ranked_candidates rewritten while frozen_input_digest stayed valid) returned rc=0, status EQUAL, and APPENDED a comparison record -> refutes item 12 as stated; same root cause as the single-record limitation V3-002",
+   "verdict": "BROKEN"
+  },
+  {
+   "family": "REPEATABILITY",
+   "n": 13,
+   "what_i_tried": "Persisted record that SAYS equal:true (full COMPARISON_RECORD_FIELDS) while its bytes no longer match its own claim",
+   "command": "V3_ROOT=/tmp/v3/tree629 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/v3/a8_repeat.py",
+   "observed": "rc=20, no append, counts unchanged. The persisted assertion is never trusted; the short-circuit is gone",
+   "verdict": "HELD"
+  },
+  {
+   "family": "REPEATABILITY",
+   "n": 14,
+   "what_i_tried": "Reach a PASS gate decision from an unmeasured repeat status on the production path (code reading + direct calls to decide_gate/decide_gate_measured/report/render_gate_decision)",
+   "command": "V3_ROOT=/tmp/v3/tree629 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/v3/a14_report.py",
+   "observed": "decide_gate(repeat_status='EQUAL') -> PASS; report(repeat_status='EQUAL') -> PASS with repeat_provenance=UNPROVEN; render_gate_decision(repeat_status='EQUAL') -> benchmark_status VALID. decide_gate_measured('EQUAL' string) raises UnmeasuredRepeatStatusError and a forged ReplayComparisonOutcome literal raises RepeatComparisonForgeryError. No CLI command reaches any of these (cli.py only imports measure_repeat_comparison/COMPARISON_NOT_PERFORMED/DIFFERENT/EQUAL); every non-repeat CLI stage is a NOT_OBSERVED stub",
+   "verdict": "INCONCLUSIVE"
+  },
+  {
+   "family": "REPEATABILITY",
+   "n": 15,
+   "what_i_tried": "Static residue in src/gate0/cli.py: import/call of frozen_input_digest and any 'equal' literal assignment (AST scan + grep)",
+   "command": "grep -n frozen_input_digest /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i/src/gate0/cli.py; AST scan in /tmp/v3/a14_report.py",
+   "observed": "At 629ca882 line 11 still had 'from gate0.repeat import frozen_input_digest' with ZERO calls (dead import); no '\"equal\"' subscript is ever assigned a literal (both writes are outcome.equal). At afdd3c99 the dead import is gone",
+   "verdict": "BROKEN"
+  },
+  {
+   "family": "REPEATABILITY",
+   "n": 16,
+   "what_i_tried": "Single-record limitation: rewrite every identity field and every digest claim mutually-consistently and pass the attacker-re-derived --frozen-input-digest",
+   "command": "V3_ROOT=/tmp/v3/tree629 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/v3/a8_repeat.py",
+   "observed": "rc=0, status EQUAL, evidence_state MEASURED, comparison/attempt/transitions appended. Indistinguishable from a genuine replay",
+   "verdict": "BROKEN"
+  },
+  {
+   "family": "REPEATABILITY",
+   "n": 17,
+   "what_i_tried": "Full suite",
+   "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+   "observed": "607 passed in 10.23s at 629ca882 (before the drift); 607 passed in 11.94s at afdd3c99",
+   "verdict": "HELD"
+  }
+ ],
+ "findings": [
+  {
+   "id": "V3-001",
+   "severity": "LOAD_BEARING",
+   "title": "gate0.temporal.sample_targets emits a VALID/SELECTED row whose source_frame_identity has no mapping_ref, and the amended window_sample_manifest schema necessarily refuses it",
+   "reproduction": "V3_ROOT=/tmp/v3/tree629 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/v3/a5d_isolated.py   (equivalently /tmp/v3/a5b_producer_row.py). Produces the row with gate0.temporal.sample_targets(RevisionRef('rev_1','content_1','locator_1',0,'config'), [DecodedFrame(raw_pts_ticks=0, time_base_num=1, time_base_den=25, decoder_ordinal=7, presentation_order=3, selected_frame_id=None, pixels=b'', dts_ticks=0, frame_index=0, source_frame_identity='frame_alpha')], window_count=1)[0].to_dict() == {'target_id':'rev__1-0-0','window_id':'window_0','interval_id':'interval_0','tick':0,'target_offset':{'numerator':0,'denominator':1},'pts_status':'VALID','coverage_status':'SELECTED','raw_pts':{'ticks':0,'time_base_num':1,'time_base_den':25},'normalized_pts':{'numerator':0,'denominator':1},'decoder_ordinal':7,'presentation_order':3,'stream_index':0,'source_frame_identity':'frame_alpha'}; wrap it in the record envelope and run cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --schemas --candidate-root /tmp/v3/rootD",
+   "expected": "Every producer-driven SUCCEEDED shape is either accepted by --schemas or refused by the producer before it becomes an artifact (owner rule). A row that declares source_frame_identity must carry mapping_ref, so the producer must derive mapping_ref from the identity it actually declares.",
+   "observed": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --schemas --candidate-root /tmp/v3/rootD -> rc=30 and exactly one line: \"SCHEMA_INVALID: window_sample_manifest.jsonl[0] $.payload.allOf[1].then: missing required property 'mapping_ref'\". On the SAME record, gate0.contracts.validator.validate_artifact_set ACCEPTS (printed 'SAME INPUT: validate_artifact_set -> ACCEPT'). Root cause: src/gate0/temporal.py:277 passes _mapping_ref(revision.revision_id, frame.selected_frame_id), and _mapping_ref returns None when frame_identity is None (temporal.py:39-49); the amended schema's second conditional (schemas/gate0/window_sample_manifest.json payload.allOf[1], if anyOf[required selected_frame_id, required source_frame_identity] then required mapping_ref) keys on BOTH identity fields. DecodedFrame.__post_init__ only back-fills source_frame_identity FROM selected_frame_id, so selected_frame_id=None + source_frame_identity='frame_alpha' is a first-class DecodedFrame, and sample_targets' own tie guard (temporal.py:208 'frame.decoder_ordinal is None and not frame.source_frame_identity') treats source_frame_identity as sufficient disambiguating identity evidence. Existing tests only cover the fully identity-less case (test_temporal_identifier_conformance.test_mapping_ref_is_absent_when_the_selected_frame_has_no_identity, test_temporal_status_contract.identityless_selected_row) where source_frame_identity is None, so the gap is untested.",
+   "affected_paths": [
+    "schemas/gate0/window_sample_manifest.json",
+    "src/gate0/temporal.py",
+    "tests/gate0/unit/test_temporal_status_contract.py",
+    "tests/gate0/unit/test_temporal_identifier_conformance.py"
+   ],
+   "classification": "REAL_DEFECT",
+   "proposed_bounded_repair": "In src/gate0/temporal.py:277 derive the reference from the identity the row actually carries: _mapping_ref(revision.revision_id, frame.selected_frame_id or frame.source_frame_identity). Alternatively key the schema's identity=>mapping_ref conditional on selected_frame_id only, but that would leave a declared source_frame_identity unreferenced, so the producer-side derivation is the coherent repair. Add a regression that feeds DecodedFrame(selected_frame_id=None, source_frame_identity='frame_alpha', decoder_ordinal=7) through sample_targets and asserts the emitted row is accepted by --schemas."
+  },
+  {
+   "id": "V3-002",
+   "severity": "MATERIAL",
+   "title": "Single-record repeat: expected and observed sides are the same file, so identity-bearing fields outside frozen_input_digest (notably ranked_candidates) can be rewritten while the CLI still reports measured EQUAL and persists a comparison record",
+   "reproduction": "V3_ROOT=/tmp/v3/tree629 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/v3/a8_repeat.py (sections 12 and 16). Section 12: take the standard run-1 manifest with a correct frozen_input_digest, replace ranked_candidates with [{'candidate_id':'forged','score':9.9}], then run PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m gate0.cli repeat --run /tmp/v3/repeat/a12/run-1 --config config/gate0/default.json --input-root /tmp/v3/repeat/a12 --output-root /tmp/v3/repeat/a12 --run-id run-1 --mode frozen-index --predecessor-run-id run-1 --frozen-input-digest <persisted digest>. Section 16: rewrite all six frozen-input fields plus frozen_input/frozen_input_digests/frozen_input_digest consistently and pass the re-derived digest.",
+   "expected": "An unmeasured/never-replayed body must not reach EQUAL, and an EQUAL comparison record should be evidence that two independent replay observations were compared.",
+   "observed": "Section 12: rc=0, {\"status\": \"EQUAL\", \"equal\": true, \"evidence_state\": \"MEASURED\", \"expected_input_digest\": \"a8cdd6b2...\", \"observed_input_digest\": \"a8cdd6b2...\"} and the comparison was APPENDED. Section 16: rc=0 status EQUAL with digest \"8ad47730...\" and the comparison appended. Root cause: src/gate0/cli.py::_repeat builds expected_record = dict(manifest) plus the caller's digest and observed_record = _persisted_replay_record(manifest_path) — a second read of the SAME file — so the only measurable disagreement is the caller's claim versus the persisted frozen_input-derived digest. ranked_candidates is in gate0.repeat.REPEAT_IDENTITY_KEYS but is not covered by frozen_input_digest's six FROZEN_INPUT_IDENTITY_KEYS, and nothing recomputes ranking_digest.",
+   "affected_paths": [
+    "src/gate0/cli.py",
+    "src/gate0/stages/report.py",
+    "src/gate0/repeat.py"
+   ],
+   "classification": "DESIGN_LIMITATION",
+   "proposed_bounded_repair": "Either (a) require the observed replay to be supplied independently (e.g. --observed-run/--observed-input-root) and refuse when it resolves to the same directory as --run's root, so EQUAL means two observations were compared; or (b) if the single-record design is retained, record it explicitly as a limitation in the I5b remediation record and make the emitted comparison record say so (e.g. evidence_state SINGLE_RECORD_SELF_CONSISTENCY) instead of MEASURED, so the persisted artifact cannot be read as a replay measurement. The owner's narrower rule ('no public production path may manufacture EQUAL by literal assignment') is NOT violated: the EQUAL is computed by the sealed closure, so this is a design limitation rather than a literal-assignment defect."
+  },
+  {
+   "id": "V3-003",
+   "severity": "MATERIAL",
+   "title": "`python -m gate0.cli repeat` crashes with an uncaught AttributeError (exit 1) when run_manifest.json is valid JSON that is not an object",
+   "reproduction": "rm -rf /tmp/v3/mal629 && mkdir -p /tmp/v3/mal629/run-1 && printf '[]' > /tmp/v3/mal629/run-1/run_manifest.json && cd /tmp/v3/tree629 && PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m gate0.cli repeat --run /tmp/v3/mal629/run-1 --config config/gate0/default.json --input-root /tmp/v3/mal629 --output-root /tmp/v3/mal629 --run-id run-1 --mode frozen-index --predecessor-run-id run-1 --frozen-input-digest 0000000000000000000000000000000000000000000000000000000000000000",
+   "expected": "A malformed manifest is a named refusal on the documented exit vocabulary (20/40 for a bad input artifact), as every other cli.py command does through _load_json -> ValueError('MALFORMED_MANIFEST').",
+   "observed": "rc=1 with a Python traceback: \"AttributeError: 'list' object has no attribute 'get'\" at src/gate0/cli.py:209 (manifest.get('run_id')). Reproduced identically for '\"text\"' and '5'. Syntactically invalid JSON still returns rc=20, so only the non-object case escapes.",
+   "affected_paths": [
+    "src/gate0/cli.py"
+   ],
+   "classification": "REAL_DEFECT",
+   "proposed_bounded_repair": "Replace the inline json.loads in _repeat with the module's own _load_json(manifest_path) helper (which raises ValueError('MALFORMED_MANIFEST')), keeping the existing `except ... return 20` behaviour."
+  },
+  {
+   "id": "V3-004",
+   "severity": "COSMETIC",
+   "title": "Dead import of frozen_input_digest in src/gate0/cli.py at 629ca882",
+   "reproduction": "grep -n frozen_input_digest /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i/src/gate0/cli.py   (at 629ca882) and an AST Name-usage scan: zero calls",
+   "expected": "Item 15 asks that nothing in cli.py still imports/calls frozen_input_digest; a call would be the real risk.",
+   "observed": "At 629ca882 line 11 was 'from gate0.repeat import frozen_input_digest' with 0 call sites (the digest is never recomputed in the CLI; that is delegated to measure_repeat_comparison). No '\"equal\"' subscript is ever assigned a literal — the two writes are outcome.equal. The dead import is already removed at afdd3c99 (diff 629ca882..afdd3c99 = 1 file, 1 deletion).",
+   "affected_paths": [
+    "src/gate0/cli.py"
+   ],
+   "classification": "REAL_DEFECT",
+   "proposed_bounded_repair": "Already fixed upstream at afdd3c99; no further action."
+  },
+  {
+   "id": "V3-005",
+   "severity": "COSMETIC",
+   "title": "The repeat CLI's pre-measurement consistency check refuses silently (rc=20, empty stdout), suppressing the measured refusal payload the closure would emit",
+   "reproduction": "V3_ROOT=/tmp/v3/tree629 /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/v3/a8_repeat.py (sections 9 and 11): tamper only frozen_input.ranking_digest, or delete/null frozen_input, then run the repeat CLI with the previously-correct --frozen-input-digest",
+   "expected": "The CLI's own output contract is that a refused comparison still emits a machine-readable payload (status/reason/evidence_state); the code comment at cli.py:236 states that deciding the claimed-digest comparison here 'would suppress the measured evidence for a refused comparison'.",
+   "observed": "rc=20 with EMPTY stdout for 'frozen_input removed', 'frozen_input is null', and the tampered-frozen_input case. The same condition reaches DIFFERENT (DECLARED_VS_PERSISTED with '$.<key>') or COMPARISON_NOT_PERFORMED inside measure_repeat_comparison, so the measured evidence exists but is discarded by the earlier `return 20`. Fail-closed (never EQUAL, never appended), so it is an observability defect rather than an escape.",
+   "affected_paths": [
+    "src/gate0/cli.py"
+   ],
+   "classification": "REAL_DEFECT",
+   "proposed_bounded_repair": "Delete the pre-measurement source_revision_ids/... equality loop and let measure_repeat_comparison produce the DIFFERENT/COMPARISON_NOT_PERFORMED payload (the CLI already returns 20 for every non-EQUAL state), or emit _outcome_payload for that refusal instead of returning bare 20."
+  },
+  {
+   "id": "V3-006",
+   "severity": "COSMETIC",
+   "title": "Exit-matrix asymmetry on the checked-in semantic-closure fixture (--schemas rc=30 vs --foreign-keys/--manifest-closure rc=0 on the SAME root) is a fixture-encoding property, not a structural unsatisfiability",
+   "reproduction": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --schemas --candidate-root tests/gate0/fixtures/semantic-closure ; /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --foreign-keys --candidate-root tests/gate0/fixtures/semantic-closure ; /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --manifest-closure --candidate-root tests/gate0/fixtures/semantic-closure",
+   "expected": "Item 2 asks whether validate_artifact_set and --schemas agree on the same input; a disagreement in either direction would be a defect.",
+   "observed": "rc=30 / rc=0 / rc=0. The fixture stores flat payloads (no record envelopes) and an artifact_envelopes list, so the schema validator rejects 12 of 13 artifacts while the semantic validator accepts the same bytes. This is frozen by tests (test_verifier_flags.test_frozen_schema_instance_enforcement_still_fails_closed_on_the_fixture, test_verifier_semantic_closure.test_complete_candidate_is_semantically_closed) and already recorded in .orchestration/.../root-i/handoff.json:191 and problems/repair-R3.json:100-102. I proved the two validators are not mutually unsatisfiable by constructing a single candidate root that ALL THREE flags accept (/tmp/v3/rootDual: --schemas rc=0 'schema_instances_validated=12 schemas=PASS', --foreign-keys rc=0, --manifest-closure rc=0), built from real producer representations plus 13 resolvable ArtifactEnvelopes. The remaining genuine same-input disagreements are (i) the producer row in V3-001 and (ii) dimension, where the schema is strictly stricter than the semantic validator for states the producer cannot emit (SUCCEEDED dimension<=0 and FAILED dimension<0 both ACCEPT under validate_artifact_set while --schemas REJECTS; see /tmp/v3/dual.py).",
+   "affected_paths": [
+    "tests/gate0/fixtures/semantic-closure",
+    "scripts/verify-gate0.py",
+    "src/gate0/contracts/validator.py"
+   ],
+   "classification": "NOT_A_DEFECT",
+   "proposed_bounded_repair": "No repair required for the checked-in fixture (frozen by tests, documented in the preceding review record). Optional clarity improvement only: state in the fixture README that it is a foreign-key/closure fixture and is deliberately not schema-conformant."
+  }
+ ],
+ "producer_artifacts_verdict": {
+  "representation_SUCCEEDED_path": "PASS - the real gate0.arms.semantic.embed_windows SUCCEEDED record (pooling MEAN_TARGET_SLOTS, dimension 4, accumulation_order target_tick_ascending_serial, vector_digest/vector_length present) is accepted by --schemas in a fully populated candidate root (schema_instances_validated=12, schemas=PASS) and by validate_artifact_set in /tmp/v3/rootDual",
+  "representation_FAILED_path": "PASS - the real FAILED record (dimension 0, failure_reason set, no accumulation_order, no vector fields) is accepted by both validators; negative dimension is refused by both",
+  "ledger_ArtifactRef_payload_ref": "PASS - gate0.contracts.types.ArtifactRef() with artifact_type='source_manifest.json' is accepted by the amended runtime_and_failure_ledger schema; ArtifactRef itself refuses a dotless or unregistered type before it becomes an artifact",
+  "temporal_SELECTED_row": "FAIL (V3-001) - a producer VALID/SELECTED row that declares source_frame_identity without selected_frame_id is REFUSED by --schemas (rc=30, missing required property 'mapping_ref') and ACCEPTED by validate_artifact_set",
+  "temporal_FAILED_rows": "PASS - AMBIGUOUS/MISSING/OUT_OF_RANGE + FAILED rows carry no mapping_ref and validate",
+  "overall": "ONE LOAD-BEARING PRODUCER/SCHEMA INCOHERENCE (V3-001); the accumulation_order, dimension and ledger ArtifactRef claims all hold"
+ },
+ "exit_matrix": {
+  "--schemas": "exit 0, stdout 'schemas=PASS'",
+  "--schemas --candidate-root tests/gate0/fixtures/semantic-closure": "exit 30, stdout 'schema_not_machine_readable=gate_decision.md', stderr 145 SCHEMA_INVALID lines (12 of 13 artifacts)",
+  "--foreign-keys --candidate-root tests/gate0/fixtures/semantic-closure": "exit 0, stdout 'foreign_keys=PASS'",
+  "--manifest-closure --candidate-root tests/gate0/fixtures/semantic-closure": "exit 0, stdout 'manifest_closure=PASS'",
+  "--sampling --target-conservation --selected-stream --representations --ranking --metrics --decision-precedence --retention --rollback --invalidation --determinism": "exit 0; 11 '=PASS' lines (sampling, target-conservation, selected-stream, representations, ranking, determinism, metrics, decision-precedence, retention, rollback, invalidation) plus representations_basis/ranking_basis SYNTHETIC_VECTORS_PLUS_PRODUCTION_INVARIANTS and 12 METRICS_WARN placeholder-digest warnings on stderr",
+  "dual_valid_root_/tmp/v3/rootDual": "--schemas exit 0 (schema_instances_validated=12, schemas=PASS); --foreign-keys exit 0 (foreign_keys=PASS); --manifest-closure exit 0 (manifest_closure=PASS)"
+ },
+ "changed_paths": [
+  ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/BOUNDED_REMEDIATION_RECORD.json (A)",
+  ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/remediation/I1-sandbox-binding.json (A)",
+  ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/remediation/I2-evidence-class.json (A)",
+  ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/remediation/I3-producer-schema.json (A)",
+  ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/remediation/I4-temporal-status.json (A)",
+  ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/remediation/I5-measured-repeatability.json (A)",
+  ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/remediation/I5b-cli-repeat-wiring.json (A)",
+  ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/remediation/SCHEDULER_STATE.json (A)",
+  "schemas/gate0/run_manifest.json (M)",
+  "schemas/gate0/runtime_and_failure_ledger.json (M)",
+  "schemas/gate0/window_sample_manifest.json (M)",
+  "scripts/verify-gate0.py (M)",
+  "src/gate0/arms/semantic.py (M)",
+  "src/gate0/cli.py (M)",
+  "src/gate0/contracts/validator.py (M)",
+  "src/gate0/labels.py (M)",
+  "src/gate0/launcher_attestation.py (M)",
+  "src/gate0/repeat.py (M)",
+  "src/gate0/stages/report.py (M)",
+  "src/gate0/temporal.py (M)",
+  "tests/gate0/fixtures/golden/temporal.json (M)",
+  "tests/gate0/integration/test_cli_repeatability.py (M)",
+  "tests/gate0/integration/test_preflight_attestation_equality.py (M)",
+  "tests/gate0/integration/test_repeat_measured.py (M)",
+  "tests/gate0/media/test_sampler.py (M)",
+  "tests/gate0/unit/test_arms.py (M)",
+  "tests/gate0/unit/test_evidence_class_discipline.py (A)",
+  "tests/gate0/unit/test_producer_schema_coherence.py (A)",
+  "tests/gate0/unit/test_sandbox_path_binding.py (A)",
+  "tests/gate0/unit/test_schema_validation.py (M)",
+  "tests/gate0/unit/test_schema_validator_fidelity.py (M)",
+  "tests/gate0/unit/test_split_labels.py (M)",
+  "tests/gate0/unit/test_temporal_identifier_conformance.py (M)",
+  "tests/gate0/unit/test_temporal_status_contract.py (A)"
+ ],
+ "scope_creep_verdict": "NO SCOPE CREEP OUTSIDE ROOT I AUTHORITY. Every changed source/schema path maps to an enumerated lane lease in BOUNDED_REMEDIATION_RECORD.json writer_ownership_and_serialization (labels.py=I2; run_manifest.json+runtime_and_failure_ledger.json=I3; repeat.py+stages/report.py=I5; temporal.py+window_sample_manifest.json=I4; launcher_attestation.py=I1; cli.py=I5b). scripts/verify-gate0.py (8 lines: SUCCEEDED->SELECTED in check_target_conservation/check_representations) and the test files test_sampler.py, test_arms.py, test_split_labels.py, test_temporal_identifier_conformance.py, test_schema_validation.py, test_schema_validator_fidelity.py, test_preflight_attestation_equality.py are not individually enumerated but are a mechanical cascade of the frozen-vocabulary rename and the preflight/sandbox lease changes; no change touches a surface outside Gate-0 verification (no product/runtime/provider/UI/gate-promotion surface).",
+ "safety_verdict": {
+  "provider_or_network_surface": "NONE REACHABLE. None of the changed modules import socket/urllib.request/http.client/requests/httpx/aiohttp/ssl/openai/anthropic/boto3 or any model runtime; src/gate0/contracts/validator.py, repeat.py, stages/report.py, temporal.py, arms/semantic.py and labels.py have no I/O sinks at all. launcher_attestation.py's only subprocess call is the local version probe subprocess.run([str(path),'--version'], shell=False) on a config-bound binary. The only provider-shaped string in changed code is the sentinel destination literal 'https://provider.invalid' (launcher_attestation.py:429) used to record EGRESS_BLOCKED evidence, never fetched. Confirmed by --deny-network --no-provider --secrets --redaction --prohibited-artifacts --repeatability --repeat-comparison-closure --synthetic-only -> rc=0 with all flags =PASS.",
+  "source_media_mutation": "NONE. The changed code's only writes are inside the run directory: cli.py::_atomic_publish and the _repeat publish step write run_manifest.json / runtime_and_failure_ledger.json (and .tmp siblings) under the resolved run root via os.replace. No media, source, or input path is opened for writing, unlinked, canonicalized, demoted or excluded anywhere in the changed files.",
+  "network_calls_made_by_this_lane": "NONE - no install, download, provider request, subagent spawn, or state-mutating git command was executed."
+ },
+ "single_record_verdict": "CONFIRMED as an indistinguishable-from-genuine replay: a manifest whose six frozen-input identity fields and whose frozen_input/frozen_input_digests/frozen_input_digest claims are all rewritten mutually-consistently yields rc=0, status EQUAL, evidence_state MEASURED, and an appended repeat_comparisons record (V3-002, section 16). The same mechanism lets an identity-bearing field outside frozen_input_digest (ranked_candidates) be rewritten while still measuring EQUAL (section 12). Judgment: this is NOT a violation of the owner's stated rule, which forbids manufacturing EQUAL 'by literal assignment' — the CLI never assigns an equal literal, builds the outcome only through the sealed closure, and genuinely re-derives both input identities from the persisted bytes. It IS a MATERIAL design limitation against the ordinary reading of 'measured repeatability', because the emitted comparison record is MEASURED evidence for a manifest that was never independently replayed; the CLI cannot construct a differing observed record at all, so the only CLI-reachable non-EQUAL states are the caller-digest claim (DIFFERENT at $.frozen_input_digest) and unusable provenance (COMPARISON_NOT_PERFORMED). Recommend either requiring an independent observed replay root or labelling the persisted record as single-record self-consistency rather than MEASURED.",
+ "suite": "607 passed, 0 failed, 0 skipped, 0 errors (10.23s at 629ca882; 11.94s at afdd3c99) for `python -m pytest tests/gate0 -q -p no:cacheprovider`",
+ "not_observed": [
+  "No real-archive execution, decoder, model, provider, or network path was exercised (Gate-0 Revision-18 restrictions); the DecodedFrame(selected_frame_id=None, source_frame_identity='frame_alpha') shape behind V3-001 is producible through the frozen public producer API and DecodedFrame contract but no in-repo DecoderAdapter implementation exists that emits it.",
+  "Whether an operator would ever supply --frozen-input-digest without also rewriting the manifest is untested (the threat model for V3-002).",
+  "I did not evaluate the I-R1 sandbox-path-binding family or the I-R2 evidence-class family in depth; item 18 covered them only for provider/network/media/scope.",
+  "Coverage measurement (pytest-cov) was not run; the 607-test suite is the only suite evidence.",
+  "The exit-matrix disagreement on the checked-in semantic-closure fixture was verified as previously documented, but I did not adjudicate whether the fixture should be brought into schema conformance."
+ ],
+ "confidence": "HIGH"
+}

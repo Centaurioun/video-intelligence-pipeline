@@ -8,9 +8,10 @@
   },
   "$defs": {
     "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,127}$"},
+    "artifact_type": {"enum": ["source_manifest.json", "discovery_authorizations.jsonl", "policy_decisions.jsonl", "split_manifest.json", "queries.jsonl", "gold_events.jsonl", "window_judgments.jsonl", "window_sample_manifest.jsonl", "run_manifest.json", "ranked_candidates.jsonl", "runtime_and_failure_ledger.json", "metrics.json", "gate_decision.md"]},
     "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "at": {"type": "string", "format": "date-time"},
-    "ref": {"type": "object", "additionalProperties": false, "required": ["artifact_id", "payload_digest", "artifact_type"], "properties": {"artifact_id": {"$ref": "#/$defs/id"}, "payload_digest": {"$ref": "#/$defs/digest"}, "artifact_type": {"$ref": "#/$defs/id"}}},
+    "ref": {"type": "object", "additionalProperties": false, "required": ["artifact_id", "payload_digest", "artifact_type"], "properties": {"artifact_id": {"$ref": "#/$defs/id"}, "payload_digest": {"$ref": "#/$defs/digest"}, "artifact_type": {"$ref": "#/$defs/artifact_type"}}},
     "event": {
       "type": "object", "additionalProperties": false,
       "required": ["event_id", "event_type", "attempt_id", "affected_refs", "reason", "occurred_at"],
@@ -23,14 +24,21 @@
         "before_status": {"type": ["string", "null"]}, "after_status": {"type": ["string", "null"]},
         "authority": {"type": ["string", "null"]}, "idempotency_key": {"type": ["string", "null"]},
         "membership_digest": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
-        "payload_ref": {"anyOf": [{"$ref": "#/$defs/ref"}, {"type": "null"}]},
+        "payload_ref": {"anyOf": [{"$ref": "#/$defs/ref"}, {"type": "string"}, {"type": "null"}]},
         "policy_decision_id": {"anyOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
         "tool_identity": {"type": ["string", "null"]}, "destination": {"type": ["string", "null"]},
         "protocol": {"enum": ["DNS", "HTTP_PROXY", "PROVIDER", "LOOPBACK"]},
         "attempted_bytes": {"type": "integer", "minimum": 0}, "transmitted_bytes": {"type": "integer", "minimum": 0},
-        "payload": {"type": ["object", "array", "string", "number", "boolean", "null"]}
+        "payload": {"type": ["object", "array", "string", "number", "boolean", "null"]},
+        "artifact_id": {"$ref": "#/$defs/id"},
+        "decision": {"enum": ["DENY", "ALLOW", "BLOCKED"]},
+        "outcome": {"enum": ["BLOCKED", "TRANSMITTED", "DENY"]},
+        "timestamp": {"$ref": "#/$defs/at"},
+        "trigger": {"type": ["string", "null"]}, "quarantine_destination": {"type": ["string", "null"]},
+        "actor": {"type": ["string", "null"]},
+        "errors": {"type": "array", "items": {"type": "string"}}
       },
-      "allOf": [{"if": {"type": "object", "additionalProperties": false, "required": ["event_type"], "properties": {"event_type": {"const": "EGRESS_BLOCKED"}}}, "then": {"type": "object", "additionalProperties": false, "required": ["policy_decision_id", "tool_identity", "destination", "protocol", "attempted_bytes", "transmitted_bytes", "payload"], "properties": {"transmitted_bytes": {"const": 0}, "payload": {"type": "null"}}}}]
+      "allOf": [{"if": {"type": "object", "additionalProperties": false, "required": ["event_type"], "properties": {"event_id": {}, "event_type": {"const": "EGRESS_BLOCKED"}, "attempt_id": {}, "affected_refs": {}, "reason": {}, "occurred_at": {}, "before_status": {}, "after_status": {}, "authority": {}, "idempotency_key": {}, "membership_digest": {}, "payload_ref": {}, "policy_decision_id": {}, "tool_identity": {}, "destination": {}, "protocol": {}, "attempted_bytes": {}, "transmitted_bytes": {}, "payload": {}, "artifact_id": {}, "decision": {}, "outcome": {}, "timestamp": {}, "trigger": {}, "quarantine_destination": {}, "actor": {}, "errors": {}}}, "then": {"type": "object", "additionalProperties": false, "required": ["policy_decision_id", "tool_identity", "destination", "protocol", "attempted_bytes", "transmitted_bytes", "payload", "decision", "outcome"], "properties": {"event_id": {}, "event_type": {}, "attempt_id": {}, "affected_refs": {}, "reason": {}, "occurred_at": {}, "before_status": {}, "after_status": {}, "authority": {}, "idempotency_key": {}, "membership_digest": {}, "payload_ref": {}, "policy_decision_id": {}, "tool_identity": {}, "destination": {}, "protocol": {}, "attempted_bytes": {}, "transmitted_bytes": {"const": 0}, "payload": {"type": "null"}, "artifact_id": {}, "decision": {"const": "DENY"}, "outcome": {"const": "BLOCKED"}, "timestamp": {}, "trigger": {}, "quarantine_destination": {}, "actor": {}, "errors": {}}}}]
     }
   }
 }

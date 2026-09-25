@@ -1,0 +1,179 @@
+{
+  "lane": "T23",
+  "tasks": [
+    "2",
+    "3"
+  ],
+  "head": "b2f13d62f897f738e6156b2950835b9262c9bcf3",
+  "status": "COMPLETE",
+  "files_modified": [
+    "src/gate0/repeat.py",
+    "src/gate0/stages/report.py",
+    "src/gate0/cli.py",
+    "tests/gate0/integration/test_repeat_measured.py",
+    "tests/gate0/integration/test_cli_repeatability.py",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/final-closure/T23-repeat-provenance.json"
+  ],
+  "new_src_files_created": false,
+  "repeat_observation": {
+    "added": true,
+    "re_derives_projection_digest": true,
+    "rejects_caller_digest": true
+  },
+  "independence_rules": {
+    "same_object_refused": true,
+    "same_attempt_id_refused": true,
+    "reason_string": "REPEAT_OBSERVATIONS_NOT_INDEPENDENT",
+    "distinct_dicts_still_equal": true
+  },
+  "executor_boundary": {
+    "protocol_defined": true,
+    "keyword_only": true,
+    "default_none": true,
+    "absent_from_main": true,
+    "not_activatable_by_args_config_env": true
+  },
+  "production_without_executor": {
+    "exit": 20,
+    "status": "COMPARISON_NOT_PERFORMED",
+    "equal": null,
+    "evidence_state": "NOT_OBSERVED",
+    "reason": "REPEAT_EXECUTOR_UNAVAILABLE",
+    "nothing_appended": true
+  },
+  "idempotency": {
+    "mode_scoped": true,
+    "stored_equal_literal_insufficient": true
+  },
+  "comparison_record_fields_added": [
+    "expected_observation_id",
+    "observed_observation_id",
+    "expected_projection_digest",
+    "observed_projection_digest"
+  ],
+  "superseded_tests": [
+    {
+      "test": "tests/gate0/integration/test_cli_repeatability.py::test_repeat_cli_accepts_fresh_process_replay",
+      "old_expectation": "rc 0, one repeat_comparison/attempt and two stage_transitions from a second read of the SAME persisted manifest",
+      "new_expectation": "renamed test_repeat_cli_without_executor_cannot_replay_predecessor_bytes: rc 20, status COMPARISON_NOT_PERFORMED, equal null, evidence_state NOT_OBSERVED, reason REPEAT_EXECUTOR_UNAVAILABLE, nothing appended",
+      "why_superseded": "It encoded the V3-002 single-record self-comparison that APPROACH_A rejects: one persisted file is not an independently produced repeat attempt."
+    },
+    {
+      "test": "tests/gate0/integration/test_cli_repeatability.py::test_repeat_cli_supports_full_pipeline_against_same_reported_manifest",
+      "old_expectation": "rc 0 and a persisted full-pipeline comparison derived from the same manifest",
+      "new_expectation": "renamed test_repeat_cli_full_pipeline_without_executor_also_fails_closed: rc 20, mode full-pipeline, reason REPEAT_EXECUTOR_UNAVAILABLE, nothing appended; the honest full-pipeline EQUAL is pinned through the injected executor",
+      "why_superseded": "Same rejected single-record semantics for the second mode; both modes share the one production refusal and are exercised through the executor seam."
+    },
+    {
+      "test": "tests/gate0/integration/test_cli_repeatability.py::test_repeat_cli_is_idempotent_and_re_measures_a_stored_record",
+      "old_expectation": "two production CLI runs return rc 0 and keep exactly one comparison/attempt/2 transitions",
+      "new_expectation": "renamed test_repeat_cli_injected_executor_is_idempotent_and_keeps_one_record: same assertions driven in-process through repeat_executor, plus the second run does NOT invoke the executor and does not change the sealed rows",
+      "why_superseded": "The measured software path is now the injected executor route; the production CLI cannot measure at all. The idempotency property is preserved and strengthened (executor call count pinned)."
+    },
+    {
+      "test": "tests/gate0/integration/test_cli_repeatability.py::test_repeat_cli_refusal_appends_no_comparison_attempt_or_transition",
+      "old_expectation": "rc 20, equal is False, nothing appended",
+      "new_expectation": "same assertions driven in-process through the injected mutation executor: rc 20, equal is False, status DIFFERENT, first_difference $.ranked_candidates[0].candidate_id, nothing appended",
+      "why_superseded": "A DIGEST-claim mismatch can no longer be measured on the production path (no executor means no measurement), so the non-EQUAL measured refusal is driven through the mutation executor instead."
+    },
+    {
+      "test": "tests/gate0/integration/test_repeat_measured.py::test_cli_equal_replay_emits_re_derived_identity_and_measured_evidence",
+      "old_expectation": "production CLI rc 0 with status EQUAL, MEASURED evidence and a persisted 11-field comparison record from one persisted manifest",
+      "new_expectation": "renamed test_cli_equal_replay_cannot_measure_equal_from_one_persisted_record: rc 20 named refusal and no repeat_comparisons; the re-derived-identity and MEASURED claims are re-pinned on two independently identified observations",
+      "why_superseded": "It pinned the production single-record MEASURED EQUAL that the owner-approved architecture prohibits."
+    },
+    {
+      "test": "tests/gate0/integration/test_repeat_measured.py::test_cli_cannot_forge_equal_with_a_matching_digest_argument_alone",
+      "old_expectation": "rc != 0 with payload equal is False and observed_input_digest equal to the re-derived digest",
+      "new_expectation": "rc != 0 with equal null and reason REPEAT_EXECUTOR_UNAVAILABLE (never True), plus a DIFFERENT/$.frozen_input_digest measured refusal of the forged claim on the observation route",
+      "why_superseded": "The production CLI no longer echoes or measures a caller digest; the anti-forgery property is preserved at the sealed observation boundary."
+    },
+    {
+      "test": "tests/gate0/integration/test_repeat_measured.py::test_cli_persisted_equal_true_record_is_re_measured_not_trusted",
+      "old_expectation": "rc != 0, payload equal is False, stored row untouched",
+      "new_expectation": "renamed test_cli_persisted_equal_true_record_is_never_trusted_without_an_executor: rc != 0, payload equal null, stored row neither rewritten nor duplicated, no attempts/transitions",
+      "why_superseded": "The production path no longer re-measures a single persisted record. A stored equal:true remains non-authority, now via the unconditional named refusal; the stale-sealed-row re-measurement is pinned through the executor seam."
+    },
+    {
+      "test": "tests/gate0/integration/test_repeat_measured.py::test_cli_measures_the_outcome_instead_of_a_stored_record_shortcut",
+      "old_expectation": "rc 0 and measure_repeat_comparison called for a manifest carrying a stored equal:true row",
+      "new_expectation": "renamed test_cli_stored_record_shortcut_cannot_reach_a_measured_success: rc 20, zero measurement calls, stored row untouched",
+      "why_superseded": "The old assertion required the now-removed single-record production measurement route; the anti-shortcut property is preserved (a stored row can never produce success)."
+    },
+    {
+      "test": "tests/gate0/integration/test_repeat_measured.py::test_cli_measured_outcome_is_not_a_literal_assignment",
+      "old_expectation": "production CLI rc 0 and sealed outcome state EQUAL from one persisted manifest",
+      "new_expectation": "same test re-driven in-process with an honest injected executor: rc 0, sealed EQUAL, distinct observation identities, persisted provenance row",
+      "why_superseded": "It asserted the removed single-record production route; the measured-not-literal property is preserved on the executor route."
+    }
+  ],
+  "mutation_detection": {
+    "ranked_candidates": true,
+    "score": true,
+    "order": true,
+    "tool_environment": true,
+    "observation_only_excluded": true
+  },
+  "red_evidence": {
+    "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/integration/test_repeat_measured.py tests/gate0/integration/test_cli_repeatability.py -q -p no:cacheprovider",
+    "output": "8 failed, 60 passed in 1.18s (run at HEAD b2f13d62, before any product-code change). Representative failures: test_same_persisted_record_cannot_be_both_sides_of_measured_repeat -> AssertionError: assert 'EQUAL' == 'COMPARISON_NOT_PERFORMED'; test_repeat_observation_re_derives_its_own_projection_identity -> ImportError: cannot import name 'RepeatObservation' from 'gate0.repeat'; test_production_repeat_without_executor_fails_closed_with_named_refusal -> AssertionError: assert 0 == 20 where 0 = CompletedProcess(... returncode=0) with stdout {\"command\": \"repeat\", \"equal\": true, \"evidence_state\": \"MEASURED\", ... \"status\": \"EQUAL\"}; test_repeat_executor_seam_is_keyword_only_default_none_and_absent_from_main -> assert 'repeat_executor' in mappingproxy(OrderedDict([('argv', ...)]))",
+    "failed_tests": [
+      "tests/gate0/integration/test_repeat_measured.py::test_same_persisted_record_cannot_be_both_sides_of_measured_repeat",
+      "tests/gate0/integration/test_repeat_measured.py::test_two_observations_of_the_same_attempt_cannot_be_measured_equal",
+      "tests/gate0/integration/test_repeat_measured.py::test_ranked_candidates_mutation_is_detected_against_an_independent_observation",
+      "tests/gate0/integration/test_repeat_measured.py::test_byte_identical_projections_with_distinct_attempts_are_measured_equal",
+      "tests/gate0/integration/test_repeat_measured.py::test_tool_environment_identity_difference_is_detected_with_independent_provenance",
+      "tests/gate0/integration/test_repeat_measured.py::test_repeat_observation_re_derives_its_own_projection_identity",
+      "tests/gate0/integration/test_cli_repeatability.py::test_production_repeat_without_executor_fails_closed_with_named_refusal",
+      "tests/gate0/integration/test_cli_repeatability.py::test_repeat_executor_seam_is_keyword_only_default_none_and_absent_from_main"
+    ]
+  },
+  "green_evidence": {
+    "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+    "result": "646 passed in 9.40s"
+  },
+  "verifier_flags": {
+    "repeatability": {
+      "exit": 0,
+      "output": "repeatability=PASS"
+    },
+    "repeat-comparison-closure": {
+      "exit": 0,
+      "output": "repeat_comparison_closure=PASS"
+    },
+    "decision-precedence": {
+      "exit": 0,
+      "output": "decision-precedence=PASS"
+    },
+    "schemas": {
+      "exit": 0,
+      "output": "schemas=PASS"
+    },
+    "sampling": {
+      "exit": 0,
+      "output": "sampling=PASS"
+    },
+    "metrics": {
+      "exit": 0,
+      "output": "metrics=PASS (12 pre-existing METRICS_WARN placeholder-digest lines, unchanged by this lane)"
+    },
+    "combined_battery": {
+      "exit": 0,
+      "output": "repeatability/repeat_comparison_closure/synthetic_only/deny_network/secrets/redaction/prohibited_artifacts/no_provider/sampling/metrics/decision-precedence/schemas all PASS"
+    }
+  },
+  "full_suite": {
+    "passed": 646,
+    "failed": 0,
+    "skipped": 0,
+    "errors": 0,
+    "failures_outside_my_lease": []
+  },
+  "network_provider_activity": "NONE",
+  "git_status_porcelain": [],
+  "notes": "Lane commits on the root-i worktree branch (no rebase/reset/push; canonical main untouched): b2f13d62 (base, Task-1 RED contract) -> a511a64d (Tasks 2+3 code+tests) -> the report commit that carries this JSON (git log --oneline -1). Scope stayed inside the exclusive lease; no new file was created under src/; scripts/verify-gate0.py was not needed. Design precedence note: the record route refuses a same-object self-comparison ONLY, because the prompt's backward-compatibility constraint (test_closure_api_measures_equal_from_two_persisted_records, two distinct _record() dicts -> EQUAL) overrides the 'identical run_id' clause; run_id cannot distinguish two independently constructed records. REPEAT_IDENTITY_KEYS gained the identity-bearing `runtime` container (design section 6.6 lists identity-bearing runtime/tool fields); observation-only members remain stripped by repeat_projection, which is what makes the tool_environment mutation detectable and the timing/rss/host mutation EQUAL. The predecessor-consistency gate in cli.py now also rejects a predecessor whose own persisted mode-bound frozen_input_digests claim disagrees with its bytes; this kept test_cli_differing_observed_replay_is_different_with_first_difference green (DIFFERENT/$.frozen_input_digest, nothing appended) without reintroducing a production single-record measured route. Red evidence is chronological: the slice was run at b2f13d62 before any product-code edit. git_status_porcelain below is the post-commit tree state of this lane.",
+  "open_problems": [
+    "SCHEMA DRIFT (outside this lane's lease, needs an owner with schemas/ authority): the CLI now persists the four mandated provenance fields in each repeat_comparisons row, but schemas/gate0/run_manifest.json $defs.repeat is additionalProperties:false with only the 11 original properties. Verified with the repo validator: validate_instance(<15-field row>, $defs.repeat) -> [\"$: unexpected property 'expected_observation_id' ...\", '... observed_observation_id ...', '... expected_projection_digest ...', '... observed_projection_digest ...']; the old 11-field row validates clean. No current test or verifier flag validates a CLI-written manifest against that subschema, so the suite and the battery stay green, but any candidate-root schema validation of a repeat-writing run would fail closed. Required follow-up: add the four properties to $defs.repeat (and to required, now that the writer always emits them).",
+    "The legacy record route of measure_repeat_comparison is retained for backward compatibility with the decision-boundary tests, but it is no longer reachable from the production CLI. If a later lane removes it, the record-route tests in test_repeat_measured.py must be re-pointed at the observation route."
+  ]
+}

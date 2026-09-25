@@ -1,0 +1,75 @@
+{
+  "lane": "I5b",
+  "family": "I-R5",
+  "head": "7665790a25536be7db23dfd4f51eeca423938d4a",
+  "status": "COMPLETE",
+  "files_modified": [
+    "src/gate0/cli.py",
+    "tests/gate0/integration/test_repeat_measured.py",
+    "tests/gate0/integration/test_cli_repeatability.py"
+  ],
+  "literals_removed": [
+    "equal:true",
+    "observed_input_digest=echo",
+    "stored-record short-circuit"
+  ],
+  "measured_evidence_emitted": true,
+  "outcome_object_passed_to_decision": true,
+  "nonzero_on_not_equal": true,
+  "nothing_appended_on_refusal": true,
+  "forgery_repro_before": {
+    "command": "cd <worktree> && PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m gate0.cli repeat --run <scratch>/out/run-1 --config config/gate0/default.json --input-root <scratch> --output-root <scratch>/out --run-id run-1 --mode frozen-index --predecessor-run-id run-1 --frozen-input-digest <caller digest>   # cli.py checked out at HEAD (7665790a)",
+    "output": "PRE-REPAIR rc=0\n  stdout keys: ['command', 'evidence_state', 'mode', 'run_id', 'status']\n  stdout: {\"command\": \"repeat\", \"evidence_state\": \"MEASURED\", \"mode\": \"frozen-index\", \"run_id\": \"run-1\", \"status\": \"EQUAL\"}\n  record[0].observed_input_digest == caller echo: True\n  record[0].equal == True (LITERAL, written unconditionally)\nPOST-REPAIR rc=0\n  stdout keys: ['command', 'equal', 'evidence_state', 'expected_input_digest', 'first_difference', 'mode', 'observed_input_digest', 'reason', 'run_id', 'status']\n  stdout: {\"command\": \"repeat\", \"equal\": true, \"evidence_state\": \"MEASURED\", \"expected_input_digest\": \"a8cdd6b2453bb05495129b3eeb763b5ece23f5072964813caa78b23c401a33d3\", \"first_difference\": null, \"mode\": \"frozen-index\", \"observed_input_digest\": \"a8cdd6b2453bb05495129b3eeb763b5ece23f5072964813caa78b23c401a33d3\", \"reason\": \"\", \"run_id\": \"run-1\", \"status\": \"EQUAL\"}\nThe pre-repair CLI emitted NO measured evidence at all: no equal, no expected_input_digest, no observed_input_digest, no first_difference. Its only equality statement was the literal record field and the string 'status':'EQUAL'.",
+    "differential_search": "A systematic pre/post differential over 10 tamper variants x 2 caller claims (/tmp/i5b-scratch/differential.py) shows the pre-repair path NEVER emits a measured outcome: every EQUAL case is 'status=EQUAL' with 'equal' ABSENT (payload key list has no 'equal'), and every refusal case is a bare rc=20 with NO payload at all. The measured path always emits a sealed outcome: EQUAL with equal=true and both re-derived digests, or DIFFERENT/COMPARISON_NOT_PERFORMED with equal=false/None, evidence_state and first_difference. Recorded example (variant 'stored-record+projection', caller-clean claim): PRE rc=0 'EQUAL/None' (no measured key) -> POST rc=0 'EQUAL/True' (measured); (caller-forged claim) PRE rc=20 'None/None' -> POST rc=20 'DIFFERENT/False'."
+  },
+  "red_evidence": {
+    "command": "cd <worktree> && cp src/gate0/cli.py <backup> && git show HEAD:src/gate0/cli.py > src/gate0/cli.py && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/integration/test_repeat_measured.py tests/gate0/integration/test_cli_repeatability.py -q -p no:cacheprovider ; cp <backup> src/gate0/cli.py",
+    "output": "FAILED tests/gate0/integration/test_repeat_measured.py::test_cli_equal_replay_emits_re_derived_identity_and_measured_evidence\nFAILED tests/gate0/integration/test_repeat_measured.py::test_cli_differing_observed_replay_is_different_with_first_difference\nFAILED tests/gate0/integration/test_repeat_measured.py::test_cli_unusable_comparison_record_is_not_run_never_equal\nFAILED tests/gate0/integration/test_repeat_measured.py::test_cli_cannot_forge_equal_with_a_matching_digest_argument_alone\nFAILED tests/gate0/integration/test_repeat_measured.py::test_cli_persisted_equal_true_record_is_re_measured_not_trusted\nFAILED tests/gate0/integration/test_repeat_measured.py::test_cli_measures_the_outcome_instead_of_a_stored_record_shortcut\nFAILED tests/gate0/integration/test_repeat_measured.py::test_cli_measured_outcome_is_not_a_literal_assignment\nFAILED tests/gate0/integration/test_cli_repeatability.py::test_repeat_cli_is_idempotent_and_re_measures_a_stored_record\nFAILED tests/gate0/integration/test_cli_repeatability.py::test_repeat_cli_refusal_appends_no_comparison_attempt_or_transition\n9 failed, 46 passed in 1.05s",
+    "failed_tests": [
+      "test_cli_equal_replay_emits_re_derived_identity_and_measured_evidence",
+      "test_cli_differing_observed_replay_is_different_with_first_difference",
+      "test_cli_unusable_comparison_record_is_not_run_never_equal",
+      "test_cli_cannot_forge_equal_with_a_matching_digest_argument_alone",
+      "test_cli_persisted_equal_true_record_is_re_measured_not_trusted",
+      "test_cli_measures_the_outcome_instead_of_a_stored_record_shortcut",
+      "test_cli_measured_outcome_is_not_a_literal_assignment",
+      "test_repeat_cli_is_idempotent_and_re_measures_a_stored_record",
+      "test_repeat_cli_refusal_appends_no_comparison_attempt_or_transition"
+    ],
+    "note": "Two further new tests PASS on the pre-repair code by design and are behaviour pins, not RED evidence: test_cli_tampered_frozen_input_is_refused_and_appends_nothing (the pre-existing declared-vs-persisted guard already refused it) and test_cli_declared_identity_vs_persisted_bytes_is_refused (same guard). The closure-level half of the latter (measure_repeat_comparison -> DIFFERENT '$.source_revision_ids') is new measured behaviour."
+  },
+  "green_evidence": {
+    "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/integration/test_repeat_measured.py tests/gate0/integration/test_cli_repeatability.py -q -p no:cacheprovider",
+    "result": "55 passed in 0.93s"
+  },
+  "frozen_tests": {
+    "test_cli_repeatability": "14 passed in 0.69s (12 pre-existing unchanged + 2 appended I5b tests; `git diff` shows no '-' lines in the file, i.e. purely additive: the 12 original assertions are untouched)",
+    "test_report_determinism": "4 passed in 0.03s"
+  },
+  "verifier_flags": {
+    "decision_precedence": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --decision-precedence -> decision-precedence=PASS (rc=0); scripts/verify-gate0.py NOT edited",
+    "repeatability": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --repeatability -> repeatability=PASS (rc=0); also --repeat-comparison-closure -> repeat_comparison_closure=PASS (rc=0)"
+  },
+  "out_of_lease_conflicts": [],
+  "full_suite": {
+    "passed": 607,
+    "failed": 0,
+    "skipped": 0,
+    "errors": 0,
+    "failures_outside_my_lease": [],
+    "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+    "note": "Baseline at start of this lane was 595 passed / 0 failed. I added 12 tests (10 in test_repeat_measured.py, 2 in test_cli_repeatability.py) = 607. The 2 pre-existing test_split_labels.py failures recorded in the I5 report were resolved by the other lane before I started; the suite I measured was already fully green."
+  },
+  "network_provider_activity": "NONE",
+  "new_src_files_created": false,
+  "git_status_porcelain": [
+    " M src/gate0/cli.py",
+    " M tests/gate0/integration/test_cli_repeatability.py",
+    " M tests/gate0/integration/test_repeat_measured.py"
+  ],
+  "notes": "WIRING. `_repeat` now builds the EXPECTED record from the validated persisted manifest with the caller's `--frozen-input-digest` surfaced as that record's own claim, re-reads the OBSERVED record FRESH from disk (`_persisted_replay_record`), and calls `measure_repeat_comparison(mode=..., expected_record=..., observed_record=..., claimed_input_digest=digest)`. Nothing is compared locally: the digest argument is measured, never substituted for an observed identity. The emitted payload is projected from the sealed outcome (`status=outcome.state`, `equal=outcome.equal`, `evidence_state=outcome.evidence_state`, `expected_input_digest`/`observed_input_digest` from `outcome.evidence` (RE-DERIVED), `first_difference`, `reason`). `outcome.state != EQUAL` prints the measured payload and returns 20 before any manifest mutation, so no comparison/attempt/transition is appended. The record is written from the measured evidence; a re-measured mode replaces its stale record and its deterministically identified attempt/transitions instead of duplicating them (one record per mode). The stored-record `equal` short-circuit is gone: every invocation re-measures. The pre-existing stored-record shape validation (`COMPARISON_RECORD_FIELDS`) and the declared-vs-persisted consistency guard are retained. `frozen_input_digest` is no longer imported/called by cli.py; the digest boundary lives entirely in `measure_repeat_comparison`.\n\nDECISION BOUNDARY. The outcome OBJECT travels with the measured payload and is the only object accepted by the decision boundary; the CLI does not construct a bare status string. Tests C6/C8 pin `repeat_status_from_measured_outcome`/`decide_gate_measured` on the same outcome: COMPARISON_NOT_PERFORMED -> NOT_RUN, DIFFERENT -> INVALID_PROTOCOL, and a bare string -> UnmeasuredRepeatStatusError; only a MEASURED EQUAL reaches PASS. The repeat stage does not itself call `report`/`render_gate_decision` (it produces no EvaluationResult), so there is no bare-string `repeat_status` call site anywhere in production.\n\nMEASUREMENT-MODEL FINDING (honest scope, not a defect I can close under this lease). `repeat` is handed ONE persisted run record (`--run` == `--predecessor-run-id`). The only identity evidence that is independent of that record's own bytes is the caller's `--frozen-input-digest` claim, so the closure measures: (a) each record's own persisted digest claim against the bytes (INPUT_DIGEST), (b) declared top-level identity against the persisted frozen_input sub-record (DECLARED_VS_PERSISTED), (c) the caller's claim against the re-derived observed identity (CLAIMED_DIGEST), and (d) the two spec-section-6 identity projections. A manifest in which the attacker rewrites EVERY identity field (top-level, frozen_input bytes, and all digest claims) to be mutually self-consistent cannot be distinguished from a genuine replay by any single-record check, because it has left no record of the original identity; that is a property of the one-record interface, not of this wiring. Closing it needs an independent baseline (a separately persisted predecessor record or a re-derivation from --input-root/--config), which requires a CLI/interface change outside this lane's agreed scope and is recorded here for the owner rather than silently papered over.\n\nTDD. RED was reproduced chronologically before implementation (exact command + captured output above, plus a 10-variant differential search). Implementation was minimal and confined to `src/gate0/cli.py`. Final test-efficacy was recovered by swapping in `git show HEAD:src/gate0/cli.py` and re-running: 9 fail pre-repair, 55 pass post-repair. No test weakening: the frozen assertions `len(repeat_comparisons)==1`, `len(attempts)==1`, `len(stage_transitions)==2` and the wrong-digest rc=20 case are untouched and still pass; the two appended frozen-file tests only add assertions.",
+  "open_problems": [
+    "OUT-OF-SCOPE BASELINE (recorded, not fixed): with a single persisted record, a fully self-consistent rewrite of every identity field and digest claim is undetectable. The measured path removes the ability to manufacture EQUAL by literal assignment or by echoing the caller digest, and it re-measures instead of trusting a stored record, but a genuine second-observation baseline (independent predecessor record or re-derivation from --input-root/--config) is needed to detect a rotation of the whole identity. That changes the repeat interface and is outside this lane's lease; reported for owner adjudication.",
+    "RESIDUAL BY LEASE (unchanged from I5): `decide_gate`/`report` still return PASS for a bare caller string because scripts/verify-gate0.py pins that pure-reducer behaviour and is outside this lease. The production CLI no longer uses that path."
+  ]
+}

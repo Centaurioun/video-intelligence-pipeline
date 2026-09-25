@@ -8,6 +8,54 @@ from gate0.identity import digest_bytes, digest_json, opaque_id
 FAMILIES = {"APPEARANCE", "VISIBLE_ACTION", "INTERACTION", "SCENE_COMPOSITION_CAMERA_MOVEMENT"}
 PRESENCE = {"POSITIVE", "ABSENT"}
 
+# Single frozen authority for the assertion-level evidence-class vocabulary
+# (AGENTS.md items 6/13, schemas/gate0/gold_events.json evidence_class enum).
+# NOT_OBSERVED is an availability/STATUS marker and is NEVER an evidence class,
+# so it is deliberately absent here and is refused by name below.
+CANONICAL_EVIDENCE_CLASSES = frozenset({
+    "MEASURED",
+    "MATCHED",
+    "VISUALLY_OBSERVED",
+    "AUDIO_OBSERVED",
+    "EDITORIAL_INFERENCE",
+})
+
+# Status marker that the field is not allowed to carry; named so the refusal is
+# self-describing rather than a bare "invalid value".
+NOT_OBSERVED_STATUS = "NOT_OBSERVED"
+
+
+class EvidenceClassError(ValueError):
+    """A gold event carried no usable assertion-level evidence class."""
+
+
+def _required_evidence_class(event: Mapping) -> str:
+    """Fail closed on a missing/unknown/status evidence class; never default one.
+
+    ``build_gold_events`` must not fabricate an observation the reviewer never
+    made, so there is no default: an absent field is a refusal, not a class.
+    The refusal is deterministic for a given input (it depends only on the
+    field's presence and value, never on mapping order or wall-clock) and names
+    both the field and the offending value.
+    """
+    permitted = sorted(CANONICAL_EVIDENCE_CLASSES)
+    tail = (
+        f"permitted assertion-level evidence classes are exactly {permitted}; "
+        f"{NOT_OBSERVED_STATUS} is an availability/status marker, never an evidence class"
+    )
+    if "evidence_class" not in event:
+        raise EvidenceClassError(f"missing evidence_class: field='evidence_class' value=None; {tail}")
+    value = event["evidence_class"]
+    if type(value) is not str:
+        # Non-str values are reported by type, not repr, so the message cannot
+        # vary with object identity/address for the same input.
+        raise EvidenceClassError(
+            f"unsupported evidence_class: field='evidence_class' value=<{type(value).__name__}>; {tail}"
+        )
+    if value not in CANONICAL_EVIDENCE_CLASSES:
+        raise EvidenceClassError(f"unsupported evidence_class: field='evidence_class' value={value!r}; {tail}")
+    return value
+
 def label_version_digest(records: Iterable[Mapping]) -> str:
     return digest_bytes(canonical_bytes(sorted((dict(row) for row in records), key=lambda row: str(row.get("query_id", row.get("assertion_id", ""))))))
 
@@ -62,7 +110,8 @@ def build_gold_events(events: Iterable[Mapping], queries: Iterable[dict], label_
         if query is None: raise ValueError("typed query/gold join failed")
         if query["split"] != "EVALUATION": raise ValueError("gold labels require evaluation query")
         if event["grade"] not in (0, 1, 2): raise ValueError("invalid grade")
-        payload = {"assertion_id": opaque_id("assertion", event), "interval_id": opaque_id("interval", {"query_id": event["query_id"], "revision_id": event["revision_id"], "start": event["start"], "end": event["end"]}), "query_id": event["query_id"], "revision_id": event["revision_id"], "reviewer_id": event["reviewer_id"], "grade": int(event["grade"]), "rationale": str(event["rationale"]), "label_version": label_version, "review_status": event.get("review_status", "UNREVIEWED"), "evidence_class": event.get("evidence_class", "VISUALLY_OBSERVED"), "stream_index": int(event["stream_index"]), "time_domain": event.get("time_domain", "SOURCE_PTS"), "origin": _rational(event.get("origin", (0, 1))), "start": _rational(event["start"]), "end": _rational(event["end"]), "time_base": event.get("time_base", {"numerator": 1, "denominator": 1}), "endpoint_semantics": "HALF_OPEN", "precision": event.get("precision", "semantic-interval"), "producer_attempt_id": event.get("producer_attempt_id", opaque_id("attempt", label_version)), "refinement_eligibility": event.get("refinement_eligibility", "INELIGIBLE")}
+        evidence_class = _required_evidence_class(event)
+        payload = {"assertion_id": opaque_id("assertion", event), "interval_id": opaque_id("interval", {"query_id": event["query_id"], "revision_id": event["revision_id"], "start": event["start"], "end": event["end"]}), "query_id": event["query_id"], "revision_id": event["revision_id"], "reviewer_id": event["reviewer_id"], "grade": int(event["grade"]), "rationale": str(event["rationale"]), "label_version": label_version, "review_status": event.get("review_status", "UNREVIEWED"), "evidence_class": evidence_class, "stream_index": int(event["stream_index"]), "time_domain": event.get("time_domain", "SOURCE_PTS"), "origin": _rational(event.get("origin", (0, 1))), "start": _rational(event["start"]), "end": _rational(event["end"]), "time_base": event.get("time_base", {"numerator": 1, "denominator": 1}), "endpoint_semantics": "HALF_OPEN", "precision": event.get("precision", "semantic-interval"), "producer_attempt_id": event.get("producer_attempt_id", opaque_id("attempt", label_version)), "refinement_eligibility": event.get("refinement_eligibility", "INELIGIBLE")}
         if event.get("adjudication_ref") is not None:
             payload["adjudication_ref"] = str(event["adjudication_ref"])
         rows.append(_record("gold_event", payload, "gold"))

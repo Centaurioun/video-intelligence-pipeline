@@ -1,0 +1,335 @@
+{
+  "lane": "A005",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "scope": "READ-ONLY survey of Gate-0 restart / repeatability / rollback software in worktree root-i at base 72c71b7: base Gate-0 suite execution, line-level reading of repeat.py, run_state.py, stages/lifecycle.py, stages/report.py, stages/evaluate.py, evaluation.py, ranking.py, cli.py, failure.py, schemas/gate0/run_manifest.json, and the repeatability/rollback/retention/synthetic-acceptance tests. No repo writes except this report.",
+  "suite_result": {
+    "collected": 179,
+    "passed": 179,
+    "failed": 0,
+    "errored": 0,
+    "skipped": 0,
+    "failures": [],
+    "note": "Clean green at base SHA. No skips, no xfail, no xpass (re-run with -rsxX reported none). Runtime ~0.94-1.03s."
+  },
+  "command_used": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && PYTHONPATH=$PWD/src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider 2>&1 | tail -40   =>  '179 passed in 0.94s'. Supplementary read-only probes: (-rsxX run), (--collect-only -q => 179 collected), (same command WITHOUT PYTHONPATH => 'Interrupted: 20 errors during collection / 20 errors in 0.07s'), and inline `python -` harnesses importing gate0.run_state and gate0.stages.report.",
+  "evidence": [
+    {
+      "claim": "The base Gate-0 suite passes cleanly: 179 collected, 179 passed, 0 failed, 0 errored, 0 skipped.",
+      "evidence": "`PYTHONPATH=$PWD/src .venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider` -> '179 passed in 0.94s'; `--collect-only -q` -> '179 tests collected in 0.03s'; `-rsxX` produced no skip/xfail lines.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "`compare_replays` (the only replay-comparison implementation) has NO production call site; it is referenced only by src/gate0/repeat.py itself (definition) and tests/gate0/integration/test_cli_repeatability.py.",
+      "evidence": "Repo-wide grep for `compare_replays` over src/ and tests/ returns src/gate0/repeat.py:64 (def) and tests/gate0/integration/test_cli_repeatability.py:5,42 only. src/gate0/cli.py imports only `frozen_input_digest` (cli.py:11).",
+      "class": "MATCHED"
+    },
+    {
+      "claim": "The `repeat` CLI never observes a replay. It compares the caller-supplied `--frozen-input-digest` against a digest recomputed from the manifest the caller itself wrote, then records `observed_input_digest` = the same digest and `equal: True` as literals.",
+      "evidence": "src/gate0/cli.py:144 `expected = frozen_input_digest(args.mode, manifest)`; cli.py:151 `if digest != expected or canonical_digest != digest: return 20`; cli.py:171-172 `\"expected_input_digest\": digest, \"observed_input_digest\": digest, \"equal\": True`. No candidate/observed run output is read anywhere in `_repeat` (cli.py:114-204).",
+      "class": "MATCHED"
+    },
+    {
+      "claim": "Repeatability today is a frozen-manifest self-consistency check over six top-level identity fields, not a same-input -> same-output determinism proof; the spec-required comparison fields (selected frame identity/PTS, vector hashes, candidate identity/order, finite scores, failure/omission ledger, metrics) are never compared by any executed path.",
+      "evidence": "src/gate0/cli.py:138-141 checks only source_revision_ids, sample_manifest_digest, representation_digests, ranking_digest, metrics_digest, config_digest against `manifest['frozen_input']`; src/gate0/repeat.py:83 digests exactly the same six fields. docs/implementation-spec-v1.1.md:200-203 requires projections that compare 'source/window/target mapping, selected frame identity/PTS, vector hashes or canonical values, complete candidate identity/order, exact finite scores, failure/omission ledger, and primary and secondary metrics'.",
+      "class": "MATCHED"
+    },
+    {
+      "claim": "`repeat_projection`/`_first_difference` are the only real comparison machinery and they are correct-but-unwired: they strip host-observation keys at every depth and return the first differing JSON path.",
+      "evidence": "src/gate0/repeat.py:25 `_RUNTIME_ONLY = frozenset({\"runtime\",\"host\",\"rss\",\"timing\",\"timing_ms\",\"thermal\",\"temperature\"})`; repeat.py:28-34 recursive projection; repeat.py:37-54 `_first_difference` with stable `sorted(..., key=str)` traversal; repeat.py:64-67 `compare_replays`. Reachable only from tests.",
+      "class": "MATCHED"
+    },
+    {
+      "claim": "Stage predecessor gating (fail-closed restart *admission*) IS implemented as a pure decision function, but restart/resume-after-crash execution is NOT implemented: no stage body exists, and a stage that ever reached a terminal status can never be re-entered within the same run.",
+      "evidence": "src/gate0/run_state.py:70-71 `if any(row['stage'] == stage and row['to_status'] in _TERMINAL_STATUSES ...): return _blocked(..., 'STAGE_REENTRY')`; run_state.py:64-68 blocks `prepare` whenever any transition history exists ('STAGE_HISTORY'); run_state.py:44-62 fail-closed on malformed/duplicate/cross-run transitions. src/gate0/cli.py:241 returns `{\"status\":\"NOT_OBSERVED\"}` and exit 20 for every non-repeat/non-preflight stage (prepare|inventory|split|label|extract|embed|rank|evaluate|report). Repo-wide grep for resume|restart|crash|checkpoint under src/gate0 returns nothing.",
+      "class": "MATCHED"
+    },
+    {
+      "claim": "Resume-after-interruption is documented as a specification obligation, but the spec itself labels the CLI matrix as not-yet-executed; there is no plan/spec statement making it future Gate-2 work.",
+      "evidence": "docs/implementation-spec-v1.1.md:411 'interrupted stage -> PARTIAL plus sealed failure ledger and resumable new attempt'; docs/implementation-spec-v1.1.md:412 'These rules are future test obligations, not executed tests.'",
+      "class": "MATCHED"
+    },
+    {
+      "claim": "Retry eligibility (`can_retry`) and idempotency-key derivation are implemented as pure predicates and are ALSO unwired: no production code path constructs a retry attempt or applies the one-transient-I/O-retry rule.",
+      "evidence": "src/gate0/repeat.py:13-18 `idempotency_key`, repeat.py:21-22 `can_retry`; grep for `can_retry` finds only repeat.py:21 and tests/gate0/unit/test_failure_retention.py:14,20,21,23. src/gate0/cli.py never imports `can_retry`.",
+      "class": "MATCHED"
+    },
+    {
+      "claim": "Rollback is implemented as audit RECORDS plus a pure state machine; there is no rollback execution against a real artifact store, and no production call site for the record constructors.",
+      "evidence": "src/gate0/failure.py:20-24 `retention_transition`, failure.py:27-38 `rollback_status`, failure.py:97-101 `invalidation_event`, failure.py:103-108 `rollback_event`, failure.py:145-181 `Tombstone`. Grep over src/ shows these symbols appear ONLY at their definitions; callers exist only in tests/gate0/unit/test_rollback.py and tests/gate0/unit/test_failure_retention.py. `rollback_event` state pairs are closed to the four legal edges (failure.py:104).",
+      "class": "MATCHED"
+    },
+    {
+      "claim": "Partial-state hazard: `_atomic_publish` restores only the manifest, not the ledger, and the manifest is replaced BEFORE the ledger, so a failure between the two `os.replace` calls (or a kill) leaves a new manifest paired with a stale ledger that a later reader can consume as the run's durable truth.",
+      "evidence": "src/gate0/cli.py:40 `os.replace(temp_manifest, manifest_path); temp_manifest = None` then cli.py:41 `os.replace(temp_ledger, ledger_path)`; cli.py:42-49 `except OSError:` restores only `manifest_path.write_bytes(original_manifest)` (and swallows the restore failure). The two files may be in different directories (cli.py:34 uses manifest_path.parent, cli.py:37 uses ledger_path.parent), so the pair is not a single atomic transaction.",
+      "class": "MATCHED"
+    },
+    {
+      "claim": "The manifest restore path is itself non-atomic and lossy: it rewrites via `write_bytes` (truncate-then-write), so a crash during restore can leave a truncated run_manifest.json, while the already-replaced ledger remains new.",
+      "evidence": "src/gate0/cli.py:46 `manifest_path.write_bytes(original_manifest)` inside the `except OSError` handler, with cli.py:47-48 `except OSError: pass` swallowing a failed restore.",
+      "class": "MATCHED"
+    },
+    {
+      "claim": "Verified broken cross-module interaction: after a successful `repeat`, the run manifest contains two `stage: \"repeat\"` transition rows, and the read-side validator rejects EVERY subsequent stage admission (including a valid one) with MALFORMED_TRANSITION, because `repeat` is not in STAGE_ORDER. This is not covered by any test.",
+      "evidence": "Writer: src/gate0/cli.py:190 appends running/terminal `advance_stage(..., 'repeat', ...)` rows. Reader: src/gate0/run_state.py:54 `if row['run_id'] != run_id or row['stage'] not in STAGE_ORDER: return _blocked(..., 'MALFORMED_TRANSITION')`; src/gate0/stages/lifecycle.py:16-19 STAGE_ORDER excludes 'repeat'. Executed probe over a post-repeat manifest: prepare/inventory/report all -> allowed=False reason=MALFORMED_TRANSITION, while the same two-stage control manifest returned StageOrderDecision(allowed=True, predecessor='prepare').",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Verified wall-clock nondeterminism in the sole gate-decision publisher: with `decided_at` defaulted, the rendered payload embeds `datetime.now(timezone.utc)` and the returned payload digest therefore differs between two identical calls one second apart.",
+      "evidence": "src/gate0/stages/report.py:60 `when = decided_at or datetime.now(timezone.utc).isoformat().replace(\"+00:00\", \"Z\")`; report.py:64 embeds `decided_at: {when}` into `lines`; report.py:65-66 returns `digest_bytes(payload)`. Executed probe: two identical `render_gate_decision(...)` calls 1.1s apart -> 'same inputs, default decided_at -> payload digests equal: False'.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "The suite is only reproducible with an externally supplied PYTHONPATH; there is no conftest.py and no pytest configuration, so a bare `pytest tests/gate0` fails collection entirely.",
+      "evidence": "No conftest.py at repo root, tests/, or tests/gate0/; no pytest.ini, setup.cfg, tox.ini, or pyproject.toml (checked; all absent). Bare run: '/Users/.../.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider' -> '!!!!! Interrupted: 20 errors during collection !!!!!  20 errors in 0.07s'.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "`_repeat` is NOT read-only despite its docstring and the spec's 'repeat is read-only' rule: it rewrites run_manifest.json in place, adding an attempt, two transitions, and a comparison row to the already-REPORTED run.",
+      "evidence": "src/gate0/cli.py:1 docstring 'Minimal Gate-0 command boundary, including read-only repeat'; cli.py:189-198 mutates `manifest['attempts']`, `manifest['stage_transitions']`, `manifest['repeat_comparisons']` and `os.replace(temporary, manifest_path)`. docs/implementation-spec-v1.1.md:43 'repeat is read-only'.",
+      "class": "MATCHED"
+    },
+    {
+      "claim": "Unwired retention/tombstone machinery: `Tombstone`, `rollback_status`, and `retention_transition` implement the five retention classes and the rollback ladder, but nothing in the executed pipeline reads retention class or availability status, so no partial artifact can actually be marked QUARANTINED by running software.",
+      "evidence": "src/gate0/failure.py:9 RETENTION_CLASSES; failure.py:145-181 Tombstone; src/gate0/cli.py:28-49 `_atomic_publish` imports none of them; grep confirms zero production callers. schemas/gate0/run_manifest.json:28 models availability_status/retention_class on artifact envelopes only.",
+      "class": "MATCHED"
+    },
+    {
+      "claim": "`evaluate()` recomputes `judgment_version_digest` from the caller's judgment tuple order (`_digest(js)`), so the same logical judgment set supplied in a different row order produces a different metric identity while numerators/denominators stay equal.",
+      "evidence": "src/gate0/evaluation.py:195 `js = tuple(judgments); jdigest = _digest(js)`; evaluation.py:22-23 `_digest` = sha256 of canonical_bytes (order-preserving for sequences); evaluation.py:195 then threads jdigest into every `Metric.judgment_version_digest` via `args`. Contrast with the deliberately order-insensitive `by_q` map at evaluation.py:196.",
+      "class": "MATCHED"
+    },
+    {
+      "claim": "Ranking is deterministic for a fixed input: non-finite/zero/unnormalised vectors and duplicate candidate keys are rejected, and a total tie order over bytes is enforced before sorting.",
+      "evidence": "src/gate0/ranking.py:28-38 `_finite_vector` (non-finite, empty, ZERO_VECTOR, not-normalised all raise RankingError); ranking.py:85-87 duplicate candidate key rejection; ranking.py:99-101 tie_key = (-score, revision_id bytes, start, window_id bytes, candidate_id bytes) with the comment 'Python's Unicode ordering is not the contract'; ranking.py:105-106 rejects collisions in the total key; ranking.py:107 total-order sort.",
+      "class": "MATCHED"
+    },
+    {
+      "claim": "`accumulation_order` is modelled in the representation schema but never enforced or populated by ranking code, so float accumulation-order identity is a declared-not-verified property.",
+      "evidence": "schemas/gate0/run_manifest.json:33 lists `accumulation_order` in the representation definition (not in the required list); src/gate0/ranking.py contains no reference to it; the cosine sum at ranking.py:57 is a bare ordered `sum(left * right for left, right in zip(query, vector))`.",
+      "class": "MATCHED"
+    }
+  ],
+  "current_main_capabilities": [
+    "Gate-0 base suite is green: 179 passed / 0 failed / 0 errored / 0 skipped at base SHA 72c71b7 (MEASURED).",
+    "Deterministic canonical JSON + SHA-256 identity layer (canonical_json.py, identity.py) used by every digest in the repeat/rollback/evaluation paths.",
+    "A closed, executable stage dependency graph with a single authority (stages/lifecycle.py:16-31 STAGE_ORDER / STAGE_PREDECESSOR) and legal-transition enforcement (lifecycle.py:12 LEGAL, lifecycle.py:66-67).",
+    "Fail-closed restart ADMISSION decisioning: stage_order_decision() rejects unknown/malformed/duplicate/cross-run transitions, blocks re-entry into a terminally-recorded stage, and requires the immediate predecessor SUCCEEDED (run_state.py:27-74).",
+    "Duplicate-terminal-transition prevention in the stateful controller (stages/lifecycle.py:55-63 StageLifecycle.advance raises LifecycleError).",
+    "CLI predecessor gating wired for real: cli.py:229-236 blocks a stage and exits 20 with reason STAGE_PREDECESSOR, tested end-to-end by subprocess.",
+    "Frozen-input identity over six declared fields with mode binding (frozen-index vs full-pipeline) and provenance-field closure (repeat.py:70-89); CLI rejects digest/identity tampering with exit 20 (cli.py:135-152).",
+    "An idempotent repeat record: a second identical repeat invocation short-circuits and returns the prior EQUAL projection without writing a second comparison row (cli.py:157-165).",
+    "Host-observation-excluding replay projection and first-difference localization (repeat.py:25-67) - implemented, correct, but not wired to any production caller.",
+    "Attempt identity with idempotency key and retry_of linkage (failure.py:42-71 AttemptRecord.create) and a one-transient-I/O retry predicate (repeat.py:21-22 can_retry) - implemented but unwired.",
+    "Rollback/retention as a closed idempotent state machine plus auditable event records carrying actor, trigger, membership digest, quarantine destination, errors, and idempotency key (failure.py:20-24, 27-38, 97-108).",
+    "Tombstone constructor that structurally refuses raw media, locators, and provenance leaking query text/secrets (failure.py:145-181, sanitize_provenance at 129-142).",
+    "Deterministic local cosine ranking with total tie ordering, zero/non-finite/unnormalised rejection, and no label or network access (ranking.py:63-112).",
+    "Blinded post-ranking evaluation behind a label firewall with mapping/input digest binding, two-token/two-reviewer closure, and adjudication requirements (evaluation.py:97-152).",
+    "Sole gate-decision publisher with fail-closed validity/policy/repeat-status precedence and metrics-digest binding (stages/report.py:23-49).",
+    "Atomic single-file publication with fsync + os.replace on the repeat path and on each of the two preflight artifacts individually (cli.py:34-41, 193-198)."
+  ],
+  "gaps": [
+    {
+      "gap": "Repeatability is not measured: the `repeat` CLI records `observed_input_digest` and `equal: True` as literals and compares only a caller-supplied digest against a digest recomputed from the same self-written manifest. No replayed output, projection, or artifact is ever observed, so a run can report EQUAL while producing entirely different outputs.",
+      "severity": "high",
+      "classification": "INVALID_PROTOCOL-capable defect / specification non-conformance (self-attestation presented as MEASURED)",
+      "rationale": "cli.py:144,151,171-172; compare_replays has zero production callers. A gate decision can be driven to PASS by repeat_status EQUAL (stages/report.py:28) on the strength of a hard-coded boolean. This defeats the repeatability evidence the Gate-0 contract exists to provide.",
+      "scope_owner": "ROOT_I"
+    },
+    {
+      "gap": "The spec-required repeatability projection surface (frame identity/PTS, vector digests, complete candidate identity/order, finite scores, failure/omission ledger, primary+secondary metrics) is never compared; only source_revision_ids, sample_manifest_digest, representation_digests, ranking_digest, metrics_digest, config_digest are considered.",
+      "severity": "high",
+      "classification": "contract coverage gap (Gate-0 spec section 6 unmet)",
+      "rationale": "cli.py:138-141 and repeat.py:83 define the compared set; docs/implementation-spec-v1.1.md:200-203 enumerates the required comparison fields. Whole classes of output drift (a changed ranking order with an unchanged ranking_digest declaration, a changed candidate score) are invisible because the digests are declared, not derived.",
+      "scope_owner": "ROOT_I"
+    },
+    {
+      "gap": "Resume-after-crash is not implemented at any level: no stage body exists, stage re-entry within a run is unconditionally blocked (STAGE_REENTRY), `prepare` is blocked by any prior history (STAGE_HISTORY), and there is no PARTIAL-attempt resumption, checkpoint, or attempt-scoped restart mechanism.",
+      "severity": "high",
+      "classification": "unimplemented documented capability (Gate-0 spec CLI matrix, explicitly future test obligation)",
+      "rationale": "run_state.py:64-71; cli.py:241 returns NOT_OBSERVED for every stage but repeat/preflight; spec line 411 requires 'interrupted stage -> PARTIAL plus sealed failure ledger and resumable new attempt'. Note the split: the ADMISSION decision is Gate-0 (ROOT_I); real crash-safe resume orchestration is Gate-2 (ROOT_L).",
+      "scope_owner": "ROOT_I"
+    },
+    {
+      "gap": "Cross-file publication is not atomic as a pair: manifest is replaced before the ledger, rollback restores only the manifest via a non-atomic write_bytes, and restore failures are swallowed. A crash or OSError between the two replaces leaves a new manifest with a stale ledger, or a truncated manifest, both readable as durable run truth.",
+      "severity": "high",
+      "classification": "partial-state / crash-consistency defect",
+      "rationale": "cli.py:40-49. The spec requires 'Stage writes and artifact publication are atomic' (docs/implementation-spec-v1.1.md:42) and rollback that 'preserves required manifests/failure records' (GATE_0_EXPERIMENT_CONTRACT.md:145).",
+      "scope_owner": "ROOT_I"
+    },
+    {
+      "gap": "Unwired reliability primitives: `can_retry`, `idempotency_key`, `rollback_status`, `rollback_event`, `invalidation_event`, `Tombstone`, and retention classes have no production caller, so retry, quarantine, invalidation, and retention behaviour cannot occur by running software.",
+      "severity": "medium",
+      "classification": "dead code / unexercised contract surface",
+      "rationale": "grep over src/ resolves each symbol only to its own definition (repeat.py:13,21; failure.py:27,97,103,146). The one unchanged-transient-I/O retry rule (spec section 6) and the AVAILABLE->QUARANTINED->CLEANUP_PENDING ladder (spec section 7) are therefore declarative only.",
+      "scope_owner": "ROOT_I"
+    },
+    {
+      "gap": "Post-repeat manifests permanently poison read-side stage admission: any `stage: \"repeat\"` transition row makes stage_order_decision return MALFORMED_TRANSITION for every stage, because `repeat` is absent from STAGE_ORDER. Repeated-ness is treated as manifest corruption.",
+      "severity": "medium",
+      "classification": "cross-module contract inconsistency (verified by execution, untested)",
+      "rationale": "Writer cli.py:190 vs reader run_state.py:54 and lifecycle.py:16-19. Probe output: prepare/inventory/report -> allowed=False reason=MALFORMED_TRANSITION while the control manifest admitted `inventory`. Silent, fail-closed, and undiagnosed: the operator sees 'malformed transition', not 'repeat rows are not modelled'.",
+      "scope_owner": "ROOT_I"
+    },
+    {
+      "gap": "The gate-decision artifact digest is wall-clock dependent by default: report.render_gate_decision embeds datetime.now() in the signed payload unless the caller passes decided_at, so two identical gate decisions produce different published digests.",
+      "severity": "medium",
+      "classification": "non-determinism defect in the sole gate-decision publisher",
+      "rationale": "stages/report.py:60,64,66; probe measured unequal digests across identical calls. Directly undermines 'same-input -> same-output' for the one artifact that authorizes gate promotion. The rest of the codebase already pins time (cli.py:78,81 use 1970-01-01T00:00:00Z), so this is an inconsistency, not an accepted design.",
+      "scope_owner": "ROOT_I"
+    },
+    {
+      "gap": "`repeat` mutates the run it claims to read: it appends attempts/transitions/comparisons into the already-REPORTED run_manifest.json, contradicting its own docstring and the spec's 'repeat is read-only' rule.",
+      "severity": "low",
+      "classification": "documentation/contract inconsistency (behaviour may be intended; the claim is not)",
+      "rationale": "cli.py:1 vs cli.py:189-198; docs/implementation-spec-v1.1.md:43. Consequence: a 'read-only' verification step can alter the artifact it verified, which matters for any later provenance argument.",
+      "scope_owner": "ROOT_I"
+    },
+    {
+      "gap": "No repository test configuration: the suite is not runnable without an externally exported PYTHONPATH (20 collection errors otherwise), and every subprocess-based test inherits that ambient environment with no timeout.",
+      "severity": "medium",
+      "classification": "reproduction/environment fragility",
+      "rationale": "Absent conftest.py/pytest.ini/pyproject.toml (verified); bare pytest run measured as 20 collection errors. For a repeatability survey this is load-bearing: 'the suite is green' is true only under a specific undeclared environment.",
+      "scope_owner": "ROOT_I"
+    },
+    {
+      "gap": "Judgment-set identity is order-sensitive: evaluate() derives judgment_version_digest from the caller's tuple order, so a semantically identical judgment set in a different order yields different metric identities and a different gate-decision digest while the reported numerators are equal.",
+      "severity": "low",
+      "classification": "determinism-of-identity risk",
+      "rationale": "evaluation.py:195 vs the deliberately order-insensitive by_q at evaluation.py:196. No test covers reordered-input equivalence, so the property is neither guaranteed nor falsified.",
+      "scope_owner": "ROOT_I"
+    },
+    {
+      "gap": "Real crash-recovery, durable scheduling, cross-run retry/backoff policy, on-disk quarantine/cleanup execution and GC, and long-run resource reliability are absent - and are correctly out of Gate-0's authorized scope.",
+      "severity": "medium",
+      "classification": "deferred to later gate (boundary, not a Gate-0 defect)",
+      "rationale": "AGENTS.md item 17 forbids a durable scheduler in Gate 0; there is no artifact store to quarantine (no output/outputs/runtime_artifacts directory exists, verified). Root I must not build this; Root L owns Gate-2 reliability.",
+      "scope_owner": "ROOT_L"
+    }
+  ],
+  "weak_tests": [
+    {
+      "test": "test_repeat_cli_accepts_fresh_process_replay",
+      "file_line": "tests/gate0/integration/test_cli_repeatability.py:63",
+      "why": "Name promises a 'fresh-process replay' and the test is the canonical acceptance for repeatability, but it never replays or compares anything. It fabricates the manifest with `_run`, writes the expected frozen_input_digest into that same manifest itself (lines 65-68), passes that same digest on the CLI, and asserts only counts: 1 comparison, 1 attempt, 2 transitions (lines 76-78). The equality it 'proves' is the hard-coded `equal: True` from cli.py:172; the test would pass identically if the pipeline produced different output or no output at all. Circular and self-attesting."
+    },
+    {
+      "test": "test_repeat_projection_ignores_runtime_observations_but_keeps_identity",
+      "file_line": "tests/gate0/integration/test_cli_repeatability.py:38",
+      "why": "Exercises only a top-level `runtime` key and one differing scalar; never tests the recursive/nested exclusion that the docstring at repeat.py:29 claims, never tests the list-length difference branch (repeat.py:53), and never reaches the wired-through comparison path. It also legitimizes `compare_replays` as tested while that function has zero production callers, giving false assurance about the repeatability feature."
+    },
+    {
+      "test": "test_frozen_input_digest_is_ordered_and_mode_bound",
+      "file_line": "tests/gate0/integration/test_cli_repeatability.py:45",
+      "why": "Name claims 'ordered'; the body asserts only that the two mode digests differ (line 49). Ordering, key-insertion-order insensitivity, stability across repeated calls, and the provenance-field closure checks at repeat.py:85-88 are all untested. Behaviour/name mismatch."
+    },
+    {
+      "test": "test_cli_rejects_unknown_or_out_of_order_stage",
+      "file_line": "tests/gate0/integration/test_cli_repeatability.py:145",
+      "why": "Only the unknown stage 'bogus' is passed (line 146); no out-of-order stage is exercised despite the name, and the assertion is a single returncode == 40. The out-of-order half of the name is covered (differently) elsewhere, so this test's stated behaviour is not what it tests."
+    },
+    {
+      "test": "test_rollback_is_idempotent_and_cleanup_failure_stays_blocked",
+      "file_line": "tests/gate0/unit/test_rollback.py:9",
+      "why": "Name asserts idempotence but the test never calls `rollback_status` twice with the same input; it only checks five distinct (status, flag) transitions. Idempotence - the one property the spec calls out ('Rollback is idempotent', implementation-spec-v1.1.md:224) - is asserted in prose only. It also only tests the pure state function: no artifact, cleanup, or quarantine path exists to exercise."
+    },
+    {
+      "test": "test_duplicate_terminal_transition_is_rejected_and_rollback_receipt_is_complete",
+      "file_line": "tests/gate0/unit/test_rollback.py:26",
+      "why": "'receipt is complete' reduces to echoing back three constructor arguments and a truthiness check `assert event.idempotency_key` (line 37). It never asserts the membership digest equals a recomputed value, never populates `errors` with real errors, never checks the affected-refs closure, and never checks that the receipt is actually written to the failure ledger. Most of the rollback-receipt contract at failure.py:93-108 is unverified. Also note the inconsistent 12-space indent at line 38."
+    },
+    {
+      "test": "test_retention_has_exact_five_classes_and_expiry_preserves_audit_fields",
+      "file_line": "tests/gate0/unit/test_failure_retention.py:47",
+      "why": "Name claims 'expiry preserves audit fields'; the body asserts the RETENTION_CLASSES tuple literal, two legal transition values, and one illegal transition. No expiry event, no clock, and no audit-field-preservation behaviour is exercised anywhere in the suite. The named half of the test is vacuous."
+    },
+    {
+      "test": "test_acceptance_receipt_preserves_unobserved_runtime_boundaries",
+      "file_line": "tests/gate0/integration/test_synthetic_acceptance.py:85",
+      "why": "Efficacy-weak by construction: three substring assertions ('NOT_OBSERVED', 'real'+'model', '13') against a markdown file (lines 88-90). Any document containing those tokens passes, including one that contradicts the boundary it is supposed to preserve. No structure, no completeness, no correspondence to the actual artifact inventory."
+    },
+    {
+      "test": "test_run_result_contract_is_exactly_thirteen_and_policy_json_is_not_an_artifact (guard loop only)",
+      "file_line": "tests/gate0/integration/test_synthetic_acceptance.py:80-82",
+      "why": "Silently trivial: the loop iterates (ROOT/output, ROOT/outputs, ROOT/runtime_artifacts) and asserts inside `if root.exists()`, but none of those directories exists in this worktree (verified), so the guard body never executes. It reads like an output-root guard while providing zero coverage. The `ARTIFACT_FILENAMES` length-13 assertion on line 73 is real."
+    },
+    {
+      "test": "test_policy_json_is_rejected_under_a_synthetic_run_output_root / test_second_policy_control_file_is_rejected",
+      "file_line": "tests/gate0/integration/test_synthetic_acceptance.py:93 and :101",
+      "why": "Both tests exercise only the test-local helper `_assert_no_forbidden_policy_paths` against `tmp_path` fixtures they create themselves (lines 94-98, 102-106). They assert that a predicate they wrote raises on input they constructed - testing the test, not the production pipeline. Production code is never invoked."
+    },
+    {
+      "test": "tests/gate0/unit/test_run_state.py (file-level coverage gap)",
+      "file_line": "tests/gate0/unit/test_run_state.py:1-66",
+      "why": "The whole file tests only the pure decision function in isolation. No test combines the writer (cli.py:190 appends `stage: \"repeat\"` rows) with the reader (run_state.py:54 requires every row's stage to be in STAGE_ORDER), which is exactly the untested seam where the verified MALFORMED_TRANSITION defect lives. It also never asserts the positive case with a full multi-stage SUCCEEDED chain except the single-predecessor case."
+    }
+  ],
+  "nondeterminism_risks": [
+    {
+      "risk": "Wall-clock time embedded in a published, digested artifact.",
+      "file_line": "src/gate0/stages/report.py:60,64,66",
+      "detail": "`datetime.now(timezone.utc)` is the default for `decided_at`; `when` is interpolated into the payload at line 64 and the payload digest is returned at line 66. MEASURED: two identical calls 1.1s apart give different digests. Repeating the gate decision does not reproduce the gate-decision digest unless the caller pins decided_at."
+    },
+    {
+      "risk": "Ambient PYTHONPATH dependency; no in-repo test configuration.",
+      "file_line": "tests/gate0/integration/test_cli_repeatability.py:59,73,88,101,113,127,141,146,154,171 (all subprocess.run calls)",
+      "detail": "Subprocesses inherit os.environ, so they only import gate0 if PYTHONPATH=src was exported by the caller. No conftest.py, pytest.ini, setup.cfg, tox.ini, or pyproject.toml exists. MEASURED: bare `pytest tests/gate0` -> 20 errors during collection. Result reproducibility depends on undeclared ambient state."
+    },
+    {
+      "risk": "Unbounded subprocess execution in tests.",
+      "file_line": "tests/gate0/integration/test_cli_repeatability.py:59,73,88,101,113,127,141,146,154,171",
+      "detail": "No `timeout=` on any subprocess.run call. A hang (e.g. a future stage that blocks on I/O) turns a deterministic test into an unbounded wait, with no diagnostic and no cacheprovider to blame."
+    },
+    {
+      "risk": "Random temp-file names can persist into the run directory and are never swept.",
+      "file_line": "src/gate0/cli.py:34-39 (`.manifest-*`/`.ledger-*`), src/gate0/cli.py:193-194 (`.repeat-*`)",
+      "detail": "`tempfile.NamedTemporaryFile` generates a nondeterministic suffix; cleanup happens only on the OSError paths (cli.py:43-44, 200-201). A SIGKILL or power loss leaves randomly-named debris inside the run root, making the run directory's byte content nondeterministic across otherwise identical runs, and giving a later 'is this run complete?' check an ambiguous surface."
+    },
+    {
+      "risk": "Inconsistent time discipline across modules.",
+      "file_line": "src/gate0/cli.py:78,81 and src/gate0/cli.py:185-186 vs src/gate0/stages/report.py:60",
+      "detail": "The CLI pins every event to '1970-01-01T00:00:00Z' (and advance_stage defaults to the same epoch at lifecycle.py:65), while the report publisher uses the live clock. Two artifacts of the same run therefore follow different reproducibility rules; only the report is non-reproducible."
+    },
+    {
+      "risk": "Order-sensitive judgment identity over an order-insensitive metric computation.",
+      "file_line": "src/gate0/evaluation.py:195 vs src/gate0/evaluation.py:196",
+      "detail": "`jdigest = _digest(js)` hashes the caller's tuple order, and jdigest becomes every Metric.judgment_version_digest; the numerator/denominator map `by_q` is order-insensitive. The same logical judgments supplied in a different row order produce equal numerators with unequal metric identities and hence a different gate-decision digest. No test asserts reorder-equivalence."
+    },
+    {
+      "risk": "Float accumulation order declared but not enforced.",
+      "file_line": "src/gate0/ranking.py:57 and schemas/gate0/run_manifest.json:33",
+      "detail": "The cosine score is a bare ordered `sum(...)` in Python; `accumulation_order` is a schema property with no producer, consumer, or validation. Any future move to a vectorised/BLAS path would change low-order score bits and thus the tie_key at ranking.py:99 with no guard - the schema field would not detect it."
+    },
+    {
+      "risk": "Worktree-depth-coupled test root resolution.",
+      "file_line": "tests/gate0/integration/test_synthetic_acceptance.py:15 and tests/gate0/integration/test_cli_repeatability.py:59 etc.",
+      "detail": "`ROOT = Path(__file__).resolve().parents[3]` and `cwd=__file__.split(\"/tests/\")[0]` both encode the current directory layout. Relocating tests (or running from a path containing another '/tests/' segment) silently retargets the resolved repository root. Layout-dependent rather than machine-specific, but it is an unasserted assumption about the environment."
+    },
+    {
+      "risk": "No randomness, network, provider, ffmpeg, or model dependency observed in the surveyed tests.",
+      "file_line": "tests/gate0/integration/test_cli_repeatability.py, tests/gate0/unit/test_run_state.py, tests/gate0/unit/test_rollback.py, tests/gate0/unit/test_failure_retention.py, tests/gate0/integration/test_synthetic_acceptance.py",
+      "detail": "Explicitly checked: no `random`, no seeding, no socket/urllib/requests, no ffmpeg/subprocess-to-media, no model download, no API key, no absolute user path literal in the five surveyed test files (tmp_path is used throughout). The `GATE0_CHILD_NETWORK_SENTINEL` env var at test_cli_repeatability.py:170 is a sentinel value, not a network call. This is a positive finding, not a risk."
+    }
+  ],
+  "not_observed": [
+    "Any real (non-synthetic) archive execution, media decode, or model inference - the entire suite is fixture/synthetic-only by construction (test_synthetic_acceptance.py:1-5).",
+    "Execution of any pipeline stage body: cli.py:241 returns status NOT_OBSERVED and exit 20 for prepare, inventory, split, label, extract, embed, rank, evaluate, and report. Only `repeat` and `preflight` reach real code, and preflight only writes attestation/egress-sentinel rows (it never extracts).",
+    "A genuine replay comparison: no code path in the repository reads a second run's outputs and compares them; compare_replays has no production caller.",
+    "Crash/kill recovery behaviour: no test sends SIGKILL, no test interrupts a write between the two os.replace calls at cli.py:40-41, and no test truncates a manifest mid-restore. The partial-state hazard is derived from reading cli.py, not from an induced crash.",
+    "Any real artifact to quarantine, reclaim, or tombstone: no artifact store, and the directories guarded at test_synthetic_acceptance.py:80 (output/, outputs/, runtime_artifacts/) do not exist. Quarantine is therefore NOT_OBSERVED at runtime.",
+    "Concurrent or multi-process runs against the same run directory; no locking, lease, or single-writer enforcement was read or exercised.",
+    "bwrap/sandbox execution and the four child network sentinels under a real sandbox - only the synthetic attestation path (cli.py:52-91) is exercised, and it always returns NOT_OBSERVED/BLOCKED_PREREQUISITE.",
+    "Redemption of the spec's 'same terminal digest -> return prior output without a new stage attempt' rule and the 'interrupted stage -> PARTIAL ... resumable new attempt' rule; neither is implemented nor tested (spec line 411-412 itself calls these future test obligations).",
+    "Behaviour under a different Python patch version, OS, or filesystem: only .venv-gate0 Python 3.11.9 on this macOS host was measured."
+  ],
+  "confidence": "high",
+  "confidence_rationale": "The suite result is directly MEASURED (179/179, reproduced with -rsxX and --collect-only, plus the bare-PYTHONPATH failure). Every code-level claim is a line-cited MATCHED reading, and the three load-bearing findings were independently confirmed by executed read-only probes: (a) repeat-after-manifest poisons run_state with MALFORMED_TRANSITION while the control manifest admits the stage, (b) identical gate decisions produce different payload digests under the default clock, (c) the suite does not collect without PYTHONPATH. Residual uncertainty is confined to (i) the ROOT_I vs ROOT_L ownership split, which is an owner-authority judgment rather than an observation, and (ii) intent behind the read-only-repeat contradiction, where I report the contradiction without claiming which side is authoritative.",
+  "open_questions": [
+    "Root I vs Root L boundary: the spec (implementation-spec-v1.1.md:411) explicitly requires 'interrupted stage -> PARTIAL plus sealed failure ledger and resumable new attempt' as a Gate-0 obligation, yet AGENTS.md item 17 forbids a durable scheduler in Gate 0. Which owner closes 'resume a stage interrupted by process death' - ROOT_I (contract conformance) or ROOT_L (Gate-2 reliability)? My survey assigns admission decisioning to ROOT_I and crash-safe resume orchestration to ROOT_L, but this needs explicit owner adjudication.",
+    "Is the hard-coded `equal: True` at cli.py:172 an accepted placeholder pending the frozen-index/full-pipeline replay implementation, or an unrecognized defect? Either way it is currently reachable by a PASS gate decision through stages/report.py:28.",
+    "Should `repeat` transitions be added to STAGE_ORDER, or excluded from run_state validation, or written to the failure ledger rather than stage_transitions? The current combination is verified-broken and has no test expressing the intended behaviour.",
+    "Is mutating the REPORTED run's manifest during `repeat` intended? The docstring (cli.py:1) and spec (implementation-spec-v1.1.md:43) both say repeat is read-only, so either the write is deliberate and the documentation is wrong, or the write is a defect.",
+    "Should the gate-decision publisher pin `decided_at` to a run-bound value (as the CLI does with the 1970 epoch) so the published decision digest is reproducible, or is a decided_at timestamp deliberately outside the identity surface? Currently it is inside the digest.",
+    "Does the evaluation judgment_version_digest need canonical ordering of judgment rows to make identity order-insensitive, or is row order intended to be identity-bearing?",
+    "Was the vacuous guard at test_synthetic_acceptance.py:80 written expecting an output root to exist at some point, and if so what was supposed to create it?"
+  ]
+}

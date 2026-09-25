@@ -1,0 +1,79 @@
+{
+  "lane": "G4",
+  "gap_id": "GAP-I-004",
+  "base_sha": "444e0841c05577d6493cdf49c07ca06eb75e7126",
+  "status": "COMPLETE",
+  "files_created": ["tests/gate0/unit/test_tool_identity.py"],
+  "files_modified": ["src/gate0/adapters/decoder.py"],
+  "public_api": [
+    {"name": "observe_tool_identity", "kind": "function", "signature": "observe_tool_identity(path, *, version_args=('-version',), file_command=Path('/usr/bin/file'), timeout=30.0) -> ToolIdentity"},
+    {"name": "tool_environment_records", "kind": "function", "signature": "tool_environment_records(tools, *, version_args=('-version',), file_command=Path('/usr/bin/file'), timeout=30.0) -> tuple[str, tuple[dict, ...]]"},
+    {"name": "build_runtime_identity", "kind": "function", "signature": "build_runtime_identity(config, *, ffmpeg_path=None, ffprobe_path=None, blas_thread_count=None, interpreter_path=None, file_command=Path('/usr/bin/file'), version_args=('-version',), timeout=30.0, platform_system=None) -> dict[str, str]"},
+    {"name": "ToolIdentity", "kind": "frozen dataclass", "signature": "ToolIdentity(tool_name, requested_path, resolved_path, version_line, content_digest, architecture, architecture_mechanism, architecture_output) with to_dict()"},
+    {"name": "ToolIdentityError", "kind": "exception", "signature": "ToolIdentityError(code, detail=None) with .code and .detail"},
+    {"name": "ABSENCE_MARKER", "kind": "constant", "signature": "ABSENCE_MARKER = 'NOT_OBSERVED'"},
+    {"name": "NAMED_REFUSAL_CODES", "kind": "constant", "signature": "NAMED_REFUSAL_CODES = (TOOL_PATH_MISSING, TOOL_NOT_EXECUTABLE, TOOL_VERSION_PROBE_FAILED, TOOL_ARCHITECTURE_UNOBSERVED, TOOL_UNREADABLE)"},
+    {"name": "RUNTIME_KEYS", "kind": "constant", "signature": "RUNTIME_KEYS = the seven $defs.runtime key names in schema order"}
+  ],
+  "runtime_keys_emitted": [
+    "python_version",
+    "os_release_digest",
+    "runtime_executable_digest",
+    "dependency_lock_digest",
+    "config_digest",
+    "blas_thread_control_digest",
+    "tool_environment_digest"
+  ],
+  "architecture_measurement": {
+    "mechanism": "subprocess exec of an already-present local `file --brief <resolved-binary>` (default /usr/bin/file); the architecture token is parsed out of the measured description (universal/fat Mach-O reports its architecture set, e.g. `[x86_64:...] [arm64:...]`). Failure to execute, non-zero exit, or a description carrying no architecture evidence raises TOOL_ARCHITECTURE_UNOBSERVED with the explicit NOT_OBSERVED marker.",
+    "never_inferred_from_host": true
+  },
+  "named_refusal_codes": [
+    "TOOL_PATH_MISSING",
+    "TOOL_NOT_EXECUTABLE",
+    "TOOL_VERSION_PROBE_FAILED",
+    "TOOL_ARCHITECTURE_UNOBSERVED",
+    "TOOL_UNREADABLE"
+  ],
+  "determinism_verified": true,
+  "red_evidence": {
+    "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_tool_identity.py -q -p no:cacheprovider",
+    "output": "ImportError while importing test module 'tests/gate0/unit/test_tool_identity.py': `E ImportError: cannot import name 'ABSENCE_MARKER' from 'gate0.adapters.decoder'` -> `ERROR tests/gate0/unit/test_tool_identity.py`, `1 error in 0.07s`. The failure is missing behaviour (the observer/materializer symbols do not exist in the leased file), not a typo or an environment problem. An intermediate RED for the same file after the first (incomplete) implementation showed the behaviour failures rather than collection failures: 23 failed / 10 passed, with `E gate0.adapters.decoder.ToolIdentityError: TOOL_ARCHITECTURE_UNOBSERVED` for the positive-path tests, i.e. the measurement path itself was still missing.",
+    "failed_tests": [
+      "collection error: cannot import name 'ABSENCE_MARKER' from 'gate0.adapters.decoder' (all 36 tests in the file were un-collectable)"
+    ]
+  },
+  "green_evidence": {
+    "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_tool_identity.py -q -p no:cacheprovider",
+    "result": "36 passed in 0.97s (0 failed, 0 skipped, 0 errors). Verbose run confirms all 36 execute, including the 4 real-ffmpeg/ffprobe tests (no skip). Whole suite: 297 passed in 2.70s."
+  },
+  "full_suite": {
+    "passed": 297,
+    "failed": 0,
+    "skipped": 0,
+    "errors": 0,
+    "failures_outside_my_lease": []
+  },
+  "network_provider_activity": "NONE",
+  "git_status_porcelain": [
+    " M schemas/gate0/policy_decisions.json",
+    " M schemas/gate0/ranked_candidates.json",
+    " M schemas/gate0/window_sample_manifest.json",
+    " M scripts/verify-gate0.py",
+    " M src/gate0/adapters/decoder.py",
+    " M src/gate0/stages/report.py",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/lanes/G7.json",
+    "?? tests/gate0/integration/test_repeat_measured.py",
+    "?? tests/gate0/unit/test_report_determinism.py",
+    "?? tests/gate0/unit/test_schema_validation.py",
+    "?? tests/gate0/unit/test_tool_identity.py"
+  ],
+  "notes": "Changes are confined to the lease: +555/-2 lines in src/gate0/adapters/decoder.py (the pre-existing DecodedFrame/SyntheticDecoder bodies are byte-identical, only their import lines moved into an expanded import block) and the new tests/gate0/unit/test_tool_identity.py. No new file under src/, no install, no download, no provider/cloud call, no state-mutating git command, no subagent. The observer resolves bare names and absolute paths to a realpath, refuses by name when absent/non-executable/version-probe-failed/architecture-unmeasurable, and hashes artifact bytes in 1 MiB chunks. The version probe takes the first non-empty stdout line and falls back to stderr (covered by its own test), which suits the configured -version convention. The materializer consumes the validated ConfigDigest (unwrapped via .config) or the raw config mapping, validates its closed runtime section, and hashes a canonical (sorted-key, compact, UTF-8) JSON serialization of the per-tool records for tool_environment_digest; an unobservable tool becomes a record with version_line=null, content_digest=null, architecture='NOT_OBSERVED' and absence.code=<named refusal>, so absence is deterministic and no version/digest is fabricated. Verified directly against the real host: build_runtime_identity(...) over /opt/homebrew/bin/ffmpeg + /opt/homebrew/bin/ffprobe emits exactly the 7 schema keys with all six digests matching ^[0-9a-f]{64}$ from schemas/gate0/run_manifest.json $defs.digest, two calls are byte-identical, and no runtime/default.json or schemas/** file was touched. os_release_digest uses /etc/os-release on Linux, sw_vers + uname -r on Darwin, and an explicit platform=...|release=NOT_OBSERVED constant otherwise; dependency_lock_digest re-hashes the resolved lock file when readable and otherwise falls back to the ConfigDigest value; blas_thread_control_digest hashes {thread_count, variables} for the declared BLAS backend.",
+  "open_problems": [
+    "The configured runtime.python_path is /usr/bin/python3.11, which does not exist on this host, so runtime_executable_digest is measured from the live interpreter (sys.executable unless interpreter_path/python_path is supplied). Under the real launcher/sandbox the interpreter is expected to exist at the configured path, so this only changes which artifact is measured; the fallback order is observation -> runtime.interpreter_path -> runtime.python_path -> sys.executable.",
+    "os_release_digest is host-derived rather than config-declared, so it changes with the host OS release. That is intended (it is an observed host fact), but it means a run manifest built on a different OS build legitimately has a different runtime block; the schema's run_manifest producer (still absent repository-wide, outside this lease) should record the host that produced it.",
+    "$defs.runtime is a closed 7-key object, so the observed tool records themselves (version lines, per-tool digests, measured architectures) are not persisted in the manifest -- only tool_environment_digest is. tool_environment_records() is exported so a future manifest producer can persist the canonical records alongside the digest for AGENTS.md item 10 provenance without changing the contract; wiring that producer is outside this lease (src/gate0/cli.py is not mine).",
+    "The architecture parser is a closed grammar over `file --brief` output (Mach-O/ELF/PE32/MS-DOS). An unfamiliar `file` wording for a known container would return None and refuse with TOOL_ARCHITECTURE_UNOBSERVED (fail-closed) rather than misreport an architecture; on this host the real ffmpeg/ffprobe arm64 case is measured and asserted.",
+    "Other lanes were concurrently modifying files in this worktree during my run (schemas/gate0/policy_decisions.json, schemas/gate0/ranked_candidates.json, schemas/gate0/window_sample_manifest.json, scripts/verify-gate0.py, src/gate0/stages/report.py, tests/gate0/unit/test_report_determinism.py, tests/gate0/unit/test_schema_validation.py, tests/gate0/integration/test_repeat_measured.py, lanes/G7.json). I did not create, modify or delete any of them. The 297-passed total was green at the moment it was measured and can change as those lanes land further edits; my own file's contribution is 36 of those tests."
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "problem_id": "PROB-ROOT-I-001",
+  "title": "Root H source-boundary resolver authorizes only the historical g0-rev18 root branch; the 2026-09-25 software-completion branches are unresolvable, so NEW files under src/ are classified UNAUTHORIZED",
+  "class": "PRODUCED_CONTRACT_DELTA",
+  "severity": "MATERIAL",
+  "load_bearing": false,
+  "status": "OPEN_RECORDED",
+  "measured_on": "2026-09-25",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "reproduction": {
+    "command": "cd .worktrees/software-architecture-completion-20260925-v1/root-i && echo '# probe' > src/gate0/_zz_probe_tmp.py && bash scripts/verify-workspace.sh",
+    "observed": [
+      "SOURCE-AUTH current-root-identity=NOT_OBSERVED",
+      "SOURCE-AUTH current-write-root=NONE",
+      "SOURCE-AUTH path=\"src/gate0/_zz_probe_tmp.py\" class=UNAUTHORIZED",
+      "SOURCE-AUTH unauthorized-count=1",
+      "FAIL  unexpected source file exists outside authorized paths: \"src/gate0/_zz_probe_tmp.py\""
+    ],
+    "cleanup": "probe file removed; src/ tree restored to base blob state"
+  },
+  "root_cause": {
+    "mechanism": "scripts/verify-workspace.sh embeds the Root H resolver. Handler current_root() matches git branch --show-current against manifest.root_slots[].root_branch (scripts/verify-workspace.sh ~line 543-553). The manifest authoritative at CANONICAL_REF=execution/execution-portfolio-20260924-v1/bootstrap contains eight root_slots whose branches are all execution/execution-portfolio-20260924-v1/*. root-expansion-authorization-20260925-v2.json holds IMPLEMENTATION_AUTHORIZED=false and names only Roots G and H. No root_slots entry names the 2026-09-25 software-architecture-completion branches.",
+    "consequence": "For branch execution/software-architecture-completion-20260925-v1/root-i-gate0-runtime-closure: current_root() returns NOT_OBSERVED; classify() ( ~line 738-750) falls through so a path not in the frozen or post-baseline authority sets yields class=UNAUTHORIZED; main() returns 1 whenever unauthorized is non-empty, so verify-workspace.sh increments failures."
+  },
+  "empirically_confirmed_boundaries": {
+    "modify_existing_tracked_src_path": "AUTHORIZED_HISTORICAL (safe) - classify() short-circuits any tracked path present in the frozen or post-baseline sets to AUTHORIZED_HISTORICAL without re-checking blob identity. Confirmed: src/gate0/cli.py, src/gate0/stages/preflight.py and every other src/gate0 path emit class=AUTHORIZED_HISTORICAL.",
+    "add_new_file_under_src": "UNAUTHORIZED (fails) - measured unauthorized-count=1 for a probe file.",
+    "add_new_file_outside_src": "EMITTED VERDICT: NOT EVIDENCE OF AUTHORIZATION - enumerate_sources() runs git ls-files --cached --others --exclude-standard -- src, so paths outside src/ are never enumerated and never classified. tests/gate0/**, schemas/gate0/**, config/gate0/** changes therefore produce unauthorized-count=0. This is an unclassified hole (A007 gap 1), NOT a positive authorization grant; Root I must not treat absence-of-check as permission."
+  },
+  "design_consequence_for_root_i": "Root I can complete within existing src/gate0/** module boundaries by modifying tracked files plus adding files only under tests/gate0/**, schemas/gate0/**, config/gate0/** (its declared write authority). Adding a NEW module under src/gate0/ would require a Root H-owned authorization-manifest delta. Root I therefore avoids new top-level src/gate0 modules unless a genuine single-responsibility module boundary is needed, in which case it records this PROBLEM as a load-bearing blocker rather than editing scripts/verify-workspace.sh.",
+  "consumers": [
+    "scripts/verify-workspace.sh (Root H owner) - would need a root_slots/expansion delta to authorize new src paths",
+    "all 2026-09-25 software-completion roots (I, J, K, M) sharing this authority shape",
+    "Roots N/O when reconciling cross-root integration"
+  ],
+  "compatibility_impact": "No runtime impact on Gate-0 software. Impact is confined to repository process authority: without a delta, any new src/ file in any 2026-09-25 root fails the workspace verifier; existing-file modification and non-src additions are unaffected.",
+  "root_i_action_taken": "Do NOT edit scripts/verify-workspace.sh (explicitly forbidden by root-h-test-path-allocation-20260925-v1.json and root-expansion-authorization-20260925-v2.json: 'no changing branch==main check merely to make execution branches green'). Record the delta, keep all new files inside declared non-src write authority, and continue.",
+  "owner_return_required": false,
+  "note": "The two other observed verify-workspace.sh failures are environmental and pre-existing, not caused by Root I: 'reference-pack source/map integrity check failed' (external/ checkouts absent) and 'prototype .env.local is absent or not ignored'. FAIL 'local branch is not main' is by design for execution branches (the verifier is a main-checkout instrument)."
+}

@@ -1,0 +1,106 @@
+{
+  "record_id": "ROOT_I_FINAL_CLOSURE_STATE",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-i-gate0-runtime-software-closure",
+  "FINAL_CLOSURE_START_SHA": "ca1666b21614589ef8d50a07418489490bf201b2",
+  "authority": {
+    "prompt": "docs/handoffs/software-architecture-completion-20260925-v1/prompts/ROOT_I_FINAL_TRUE_REPLAY_SANDBOX_TEMPORAL_CLOSURE_CONTINUATION.md",
+    "prompt_blob": "f652cde5c7fa83a8d215e7a5fb27b7d47fd0494b",
+    "approved_design": "docs/superpowers/specs/2026-09-25-root-i-repeatability-sandbox-temporal-final-closure-design.md",
+    "design_blob": "92302098a6dd2b7adce81fe7d278d1b0a89d1e40",
+    "approved_plan": "docs/superpowers/plans/2026-09-25-root-i-final-repeatability-sandbox-temporal-closure-plan.md",
+    "plan_blob": "70716839297ee8ae368f20791c8112aa9cb5b7ac",
+    "master_design_blob": "bd82a8a878ff28771ff57f98ad617655869c1df7",
+    "master_plan_blob": "54a882314f2abcb3e9dacb18c0fd478837591373",
+    "atomic_authority_order": ["owner prompt", "approved design", "approved plan", "master design/plan", "Root I task/handoff records", "child implementation choices"],
+    "design_wins_over_plan": true
+  },
+  "fail_closed_checks_at_start": {
+    "root_i_remote_head_equals_authorized_start": true,
+    "canonical_main_equals_frozen_main": true,
+    "design_blob_matches": true,
+    "plan_blob_matches": true,
+    "master_design_and_plan_blobs_match": true,
+    "worktree_clean": true,
+    "baseline_suite": "623 passed, 0 failed"
+  },
+  "APPROVED_ARCHITECTURE": {
+    "APPROACH_A": "TRUE_TWO-SIDE_REPLAY_ATTEMPT + CANONICAL_PROJECTION_COMPARISON",
+    "MEASURED_EQUAL_REQUIRES": "DISTINCT_PREDECESSOR_AUTHORITY AND DISTINCT_REPEAT_ATTEMPT_OBSERVATION",
+    "supersedes": "the single-record self-comparison model; same file, same attempt, same observation identity, or the same bytes copied to another path are NOT independent repeat provenance"
+  },
+  "process_correction_enforced": {
+    "rule": "ONE_ACTIVE_WRITER_PER_SHARED_BRANCH_PATH_SET=MANDATORY",
+    "how_enforced": "Tasks 1-3 and 6 were executed by the root or by a single writer lane. Task 5 (temporal.py + its test only) and Task 4 (cli.py + sandbox tests only) ran with provably disjoint file leases; Task 4's lane was additionally granted a documented lease extension for tests/gate0/integration/test_sandbox_identity_binding.py after it correctly reported the gap."
+  },
+  "task_status": {
+    "Task_1_pin_true_repeat_RED_contract": {
+      "status": "COMPLETE",
+      "commit": "b2f13d62f897f738e6156b2950835b9262c9bcf3",
+      "red_evidence": "8 failed, 60 passed exactly as mandated (6 in test_repeat_measured.py, 2 in test_cli_repeatability.py)"
+    },
+    "Task_2_independent_repeat_observation_provenance": {
+      "status": "COMPLETE",
+      "commit": "a511a64d (lane T23), report 7b7a66c8",
+      "delivered": [
+        "frozen RepeatObservation whose projection digest is always re-derived and whose caller-authored digest is refused",
+        "build_repeat_observation(attempt_id, predecessor_run_id, mode, frozen_input_digest_value, produced_record)",
+        "MeasuredRepeatEvidence extended additively with expected/observed attempt_id and predecessor_run_id",
+        "measure_repeat_comparison now consumes two provenance-bearing observations; same attempt id -> COMPARISON_NOT_PERFORMED / REPEAT_OBSERVATIONS_NOT_INDEPENDENT; distinct predecessor -> DIFFERENT / $.predecessor_run_id; frozen-input mismatch -> DIFFERENT / $.frozen_input; forged claim -> DIFFERENT / $.frozen_input_digest",
+        "REPEAT_IDENTITY_KEYS gained the identity-bearing runtime container; observation-only members still stripped"
+      ],
+      "root_verification": "independently reproduced: same object -> COMPARISON_NOT_PERFORMED / REPEAT_OBSERVATIONS_NOT_INDEPENDENT; same attempt id -> the same refusal; independent observations -> EQUAL"
+    },
+    "Task_3_mode_specific_executor_boundary_and_CLI": {
+      "status": "COMPLETE",
+      "commit": "a511a64d (lane T23)",
+      "delivered": [
+        "RepeatExecutor Protocol returning a RECORD only (never equal/status/projection digest)",
+        "cli._repeat(argv, *, repeat_executor=None); main() calls _repeat(values[1:]) and never passes the seam",
+        "production with no executor -> exit 20, status COMPARISON_NOT_PERFORMED, equal null, evidence_state NOT_OBSERVED, reason REPEAT_EXECUTOR_UNAVAILABLE, nothing appended",
+        "COMPARISON_RECORD_FIELDS extended with expected_observation_id, observed_observation_id, expected_projection_digest, observed_projection_digest",
+        "mode-scoped idempotency keyed on (predecessor, mode, frozen input, config, tool environment) with revalidated attempt/projection identities; a stored equal:true literal is never sufficient"
+      ],
+      "superseded_tests": 9,
+      "supersession_reason": "each encoded the rejected single-record production-success expectation; each was converted to the named refusal or re-driven through the injected test executor"
+    },
+    "Task_4_sandbox_config_and_host_observation_closure": {
+      "status": "COMPLETE",
+      "commit": "b6178263e0a5c71ff62b6cc57c5504d82b547035",
+      "v2_002": "raw _load_json(config_path) authority replaced by the canonical gate0.config.load_config with a REPOSITORY-RELATIVE lock path; unknown sandbox key, interpreter_version(synthetic), non-mapping sandbox, non-object config and unknown top-level key all -> exit 20 / BLOCKED_PREREQUISITE / SANDBOX_CONFIG with no sandbox block and zero ledger events",
+      "v2_003": "production acceptance now requires HOST observation of the configured binaries; the shipped config plus a synthetic-marker attestation -> SANDBOX_CONFIGURED_BINARY_UNAVAILABLE with nothing persisted. The synthetic marker can no longer bypass binary existence/observation.",
+      "seam": "keyword-only, default None, absent from cli.py source, not activatable by any CLI arg, config key or environment variable",
+      "refusal_coverage": {"SANDBOX_CONFIG": 7, "SANDBOX_CONFIGURED_BINARY_UNAVAILABLE": 8, "SANDBOX_BINARY_PATH": 8, "SANDBOX_BINARY_IDENTITY": 5, "SANDBOX_BINARY_IDENTITY_NOT_OBSERVED": 3, "SANDBOX_BINARY_IDENTITY_MIXED": "1 (NEW coverage)", "SANDBOX_ATTESTATION": "2 (NEW coverage)"},
+      "superseded_tests": 7,
+      "recorded_boundary": "A caller-authored config whose configured binaries EXIST and whose version/digest the host reproduces is still accepted. That is the frozen rule verbatim (SCHEMA_VALIDATED_CONFIG + HOST_OBSERVATION). Closing it would need an authorized path allow-list or a new schema field; the lane did NOT widen the schema. Handed to fresh falsification as an explicit attack."
+    },
+    "Task_5_global_presentation_monotonicity": {
+      "status": "COMPLETE",
+      "commit": "b397c8057c3782a141c45b15ec8fbe6b44286a70",
+      "v2_004": "closed. Added _presentation_sequence_non_monotone(sequence): presentation PTS only, exact Rational(raw_pts_ticks * time_base_num, time_base_den), strict decrease by cross-multiplication, skips absent-PTS and non-positive timebase frames, never reads DTS. The fact is computed ONCE before the window/target loops; a would-be success row becomes the frozen pts_status=NON_MONOTONE / coverage_status=FAILED projection.",
+      "no_new_status_names": true,
+      "root_verification": "independently reproduced: cross-window decrease -> NON_MONOTONE/FAILED with 0 selected; monotone control -> 16/16 VALID/SELECTED; duplicates -> not NON_MONOTONE; DTS inversion with monotone presentation PTS -> 8/8 VALID/SELECTED",
+      "golden_impact": "NONE. All seven catalog sequences are globally non-decreasing in exact rational PTS, so tests/gate0/fixtures/golden/temporal.json needed no change and was not edited; --sampling still exits 0.",
+      "recorded_open_note": "No golden fixture pins a cross-window strict decrease. Not required by design 9.2 because the condition is already observable in serialized NON_MONOTONE/FAILED rows; recorded as optional hardening rather than a blocker."
+    },
+    "Task_6_decision_report_convergence_and_stale_path_deletion": {
+      "status": "COMPLETE",
+      "commit": "5c9b42643f39ebcd245b33d110eaee6b1410f86e",
+      "delivered": [
+        "_persisted_replay_record and its only caller deleted: the last same-record production route is gone",
+        "a self-inconsistent predecessor is refused DIRECTLY by name (REPEAT_PREDECESSOR_INCONSISTENT, or REPEAT_PREDECESSOR_PROVENANCE_ABSENT when no persisted provenance exists) instead of being routed through the comparison API as both sides",
+        "two tests superseded from MEASURED DIFFERENT to the named COMPARISON_NOT_PERFORMED / NOT_OBSERVED refusal; no assertion deleted or weakened",
+        "the remaining equal:True literal is _sealed_payload re-emitting a stored row only AFTER _sealed_comparison re-derived the baseline projection digest from the manifest bytes and revalidated both distinct observation identities, the matching projection digests and the bound SUCCEEDED repeat attempt"
+      ],
+      "bookkeeping_note": "The commit body lost the names _persisted_replay_record, measure_repeat_comparison, _sealed_payload and _sealed_comparison to unintended bash backtick command substitution inside the heredoc. The message text is otherwise intact and the code changes are correct; this record preserves the intended wording. No product impact."
+    },
+    "Task_7_fresh_adversarial_falsification": {"status": "IN_PROGRESS", "lanes": ["F-REPEAT", "F-SANDBOX", "F-TEMPORAL"], "candidate_sha": "5c9b42643f39ebcd245b33d110eaee6b1410f86e"},
+    "Task_8_final_verification_and_handoff": {"status": "PENDING"}
+  },
+  "verification_at_candidate": {
+    "suite": "676 passed, 0 failed, 0 skipped, 0 errors, stable across two consecutive runs",
+    "verifier_battery": "23 flags, zero non-zero exits",
+    "exit_matrix": {"--schemas": 0, "--schemas --candidate-root semantic-closure": 30, "--foreign-keys --candidate-root semantic-closure": 0, "--manifest-closure --candidate-root semantic-closure": 0}
+  },
+  "invariants": {"PROVIDER_ACTIVITY": "NONE", "MODEL_DOWNLOAD": "NONE", "PROTECTED_MEDIA_ACTIVITY": "NONE", "GATE_PROMOTION": "NONE", "MAIN_MUTATED": "NO", "FORCE_PUSH_USED": "NO", "INSTALLS_PERFORMED": "NONE", "NEW_SRC_FILES_CREATED": "NONE"}
+}

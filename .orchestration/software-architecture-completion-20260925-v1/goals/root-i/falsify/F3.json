@@ -1,0 +1,304 @@
+{
+  "lane": "F3",
+  "base_sha": "19dfe49f63e880575e08265f25807018a777e4f5",
+  "status": "COMPLETE",
+  "attempts": [
+    {
+      "surface": "1",
+      "keyword_or_flag": "type, enum, const, required, properties, additionalProperties, items, $ref, minLength, minimum, exclusiveMinimum, minItems, uniqueItems, allOf, anyOf, if/then, format",
+      "what_i_tried": "Built 30 crafted (schema, instance) pairs, one per supported keyword, including type lists, bool-vs-number identity, enum/const with true vs 1, additionalProperties in bool and schema form, local $ref, an unreachable-then and a satisfiable-then control, and date-time. Executed the verifier's own validate_instance() in-process (same call path as the CLI).",
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f3/harness.py",
+      "observed": "All 27 assertion cases reported exactly the expected verdict. Samples: type list ['integer','null'] vs 'x' -> invalid; type 'integer' vs true -> invalid; enum [1] vs true -> invalid; enum [1] vs 1.0 -> valid; const 1 vs true -> invalid; additionalProperties:false with extra key -> invalid; additionalProperties schema form -> invalid; items -> invalid; $ref '#/$defs/i' -> invalid; minLength/minimum/exclusiveMinimum/minItems/uniqueItems/allOf/anyOf/pattern/format all -> invalid on violation; format date-time '2024-02-30T00:00:00Z' -> invalid. No false PASS except `pattern` (see separate attempt).",
+      "verdict": "HELD"
+    },
+    {
+      "surface": "1",
+      "keyword_or_flag": "pattern (ECMA-262 vs Python re fidelity)",
+      "what_i_tried": "Exploited Python regex semantics that differ from JSON Schema's required ECMA-262 semantics: (a) Python `$` matches before a trailing newline, JS `$` does not; (b) Python `\\d`/`\\w` are Unicode-aware, ECMA-262 `\\d` is ASCII. Then applied both to a candidate root that otherwise passes, using the registered schemas and the real --schemas command.",
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f3/falsepass_regex.py   # and /tmp/f3/harness.py SECTION 5",
+      "observed": "clean root -> exit 0 schemas=PASS; record_digest = 'a'*64 + '\\n' against pattern '^[a-f0-9]{64}$' -> exit 0 schemas=PASS (FALSE PASS); split_manifest payload.frozen_at = '٢٠٢٤-01-01T00:00:00Z' (Arabic-Indic digits) against pattern '^\\d{4}-\\d{2}-\\d{2}T...' -> exit 0 schemas=PASS (FALSE PASS); harness also showed pattern '^[a-z0-9][a-z0-9_-]{0,127}$' accepts 'abc\\n'.",
+      "verdict": "BROKEN"
+    },
+    {
+      "surface": "1",
+      "keyword_or_flag": "type: integer (JSON number with zero fractional part)",
+      "what_i_tried": "Validated JSON 1.0 against {\"type\":\"integer\"} and {\"type\":[\"integer\",\"null\"]}; JSON Schema 2020-12 counts a number with zero fractional part as an integer.",
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f3/harness.py SECTION 1 (type:scalar/type:list probes) + inline probe",
+      "observed": "validate_instance(1.0, {\"type\":\"integer\"}) -> [\"$: expected type 'integer', got number\"] i.e. REJECTED; the specification requires ACCEPT. Same for 2.0 against [\"integer\",\"null\"].",
+      "verdict": "BROKEN"
+    },
+    {
+      "surface": "1",
+      "keyword_or_flag": "format: date-time",
+      "what_i_tried": "RFC-3339 permits second=60 (leap second). Validated '2024-01-01T23:59:60Z'; also checked 9-digit fraction and +02:00 offsets.",
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f3/harness.py + inline probe",
+      "observed": "'2024-01-01T23:59:60Z' -> INVALID (datetime.fromisoformat rejects); '2024-01-01T00:00:00.123456789Z' -> VALID; '2024-01-01T00:00:00+02:00' -> VALID; '2024-02-30T00:00:00Z' -> correctly INVALID.",
+      "verdict": "BROKEN"
+    },
+    {
+      "surface": "2",
+      "keyword_or_flag": "not, oneOf, patternProperties, dependentRequired, contains, prefixItems, $dynamicRef, multipleOf, maxLength, maximum, maxItems, minProperties, maxProperties, propertyNames, unevaluatedProperties, $anchor, else, minContains, contentEncoding, deprecated, external $ref URI",
+      "what_i_tried": "For each of 21 unsupported keywords: ran check_schema() statically and validate_instance() on an instance that VIOLATES the intended constraint, then injected 'not' and a bad '$ref' into a /tmp copy of the schema tree and ran the real CLI (no repo mutation).",
+      "command": "cd /tmp/f3 && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python harness.py SECTION 2 ; cd /tmp/f3/fake && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --schemas",
+      "observed": "All 21 keywords -> check_schema returns a named refusal ($.not: unsupported keyword 'not' (refused, never silently skipped)) and validate_instance raises SchemaError; CLI prints SCHEMA_REFUSAL and exits 30. External $ref URI -> \"unsupported $ref 'https://...': only local '#/...' references are supported\", exit 30. No case silently passed.",
+      "verdict": "HELD"
+    },
+    {
+      "surface": "3",
+      "keyword_or_flag": "additionalProperties: false (bool form) and schema form",
+      "what_i_tried": "Seven smuggling attempts: plain false; inside allOf; via $ref indirection to a strict $defs; extra property nested in a sub-object; schema-form additionalProperties with an anyOf inside; schema-form with $ref; parent with additionalProperties:false and no 'properties'.",
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f3/harness.py SECTION 3",
+      "observed": "All smuggling attempts were correctly rejected: 3b allOf -> '$.allOf[0]: unexpected property b'; 3c $ref indirection -> unexpected property; 3e nested -> '$.a: unexpected property y'; 3f schema form -> '$.k: does not match any of the 2 anyOf branches'; 3g schema form -> '$.k: expected type integer, got string'; 3h -> unexpected property. One experiment (3d) that I expected to pass also correctly failed, because `additionalProperties` legitimately only sees the local `properties`.",
+      "verdict": "HELD"
+    },
+    {
+      "surface": "4",
+      "keyword_or_flag": "if / then",
+      "what_i_tried": "Control schema with a satisfiable `if` (mode=STRICT) requiring `proof` in `then`; a control `allOf[0].if` requiring normalized_pts -> then requires mapping_ref; then the registered runtime_and_failure_ledger allOf[0] whose `if` carries additionalProperties:false, at function level and end-to-end through the CLI with a tampered EGRESS_BLOCKED event.",
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f3/harness.py SECTION 1b ; /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f3/falsefail.py",
+      "observed": "if/then ITSELF IS CORRECT: {'mode':'STRICT'} -> '$.then: missing required property proof'; {'mode':'STRICT','proof':1} -> valid; {'mode':'LOOSE'} -> valid; allOf-if/then -> '$.allOf[0].then: missing required property mapping_ref'. The registered ledger `then` is unreachable (SCHEMA_WARN printed) and enforcement is dead: an EGRESS_BLOCKED event with transmitted_bytes=999, payload={'leaked':'egress'}, decision=ALLOW produced NO violation for those fields at function level or at CLI level (only unrelated additionalProperties complaints), while the declared `then` requires transmitted_bytes const 0, payload null and six required properties.",
+      "verdict": "BROKEN"
+    },
+    {
+      "surface": "5",
+      "keyword_or_flag": "exit-code contract",
+      "what_i_tried": "clean schema check; violating candidate root; unsupported keyword; unresolvable $ref; cyclic $ref at instance level under `timeout 25`; cyclic $ref at static (`--schemas` without candidate root) level; --deny-network with the launcher absent.",
+      "command": "cd /tmp/f3/fake && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --schemas [--candidate-root ...]; timeout 25 ... ; cd /tmp/f3/head && ...",
+      "observed": "clean -> exit 0; violation -> exit 30 (169 SCHEMA_INVALID); unsupported keyword -> exit 30 + 'SCHEMA_REFUSAL: queries.jsonl: $.not: unsupported keyword' (no traceback); bad pointer -> exit 30 + 'SCHEMA_REFUSAL: ... unresolved $ref ...' (no traceback); traversed cyclic $ref -> exit 30 + \"SCHEMA_REFUSAL: queries.jsonl: $.record_id: cyclic $ref '#/$defs/a'\" with no hang (timeout not reached). ANOMALIES: (a) `--schemas` WITHOUT a candidate root prints `schemas=PASS` and exits 0 for a self-cyclic schema that the validator cannot execute; (b) `--deny-network` with scripts/gate0-run.sh absent raises an uncaught FileNotFoundError traceback and exits 1 instead of a named exit 30; (c) when an instance-level SchemaError fires, previously collected violations are discarded (report loses them).",
+      "verdict": "BROKEN"
+    },
+    {
+      "surface": "6",
+      "keyword_or_flag": "--schemas --candidate-root tests/gate0/fixtures/semantic-closure",
+      "what_i_tried": "Reproduced the claimed count and exit code against the HEAD-extracted verifier and against the current workspace file; then hand-read eight reported violations against the schema and the producing code to decide 'genuine fixture defect' vs 'validator wrong'.",
+      "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --schemas --candidate-root tests/gate0/fixtures/semantic-closure",
+      "observed": "exit=30, exactly 169 SCHEMA_INVALID lines, 0 SCHEMA_REFUSAL, plus 1 SCHEMA_WARN (ledger unreachable then) and schema_not_machine_readable=gate_decision.md on stdout. The claim is literally true. By-class: 107 missing required property, 47 unexpected property, 14 pattern, 1 enum. Independent adjudication: 23 of the 169 lines (14 artifact_type pattern + 1 pooling enum + 8 decision/outcome) are the validator faithfully applying schemas that CONTRADICT the frozen producers/foreign-key validator, i.e. VALIDATOR_IS_WRONG; the other 146 are genuine fixture non-conformance (legacy flat payloads with no record_id/payload envelope, empty thresholds/runtime/blinding, stub attempts/representations/envelopes, split_id instead of split_version, revision_ids instead of relation_ids, flat metrics).",
+      "verdict": "HELD"
+    },
+    {
+      "surface": "7",
+      "keyword_or_flag": "false FAIL",
+      "what_i_tried": "Independently constructed instances using ONLY the frozen producer/contract constructors (gate0.contracts.types.ArtifactEnvelope/ArtifactRef, gate0.arms.semantic RepresentationRecord values, gate0.failure invalidation/rollback events, gate0.launcher_attestation.sentinel_ledger_events) and validated them against the registered subschemas; then built a full candidate root from the G1 test's own 'fully valid' builder, changed ONLY run_manifest artifact_envelopes/representations to those frozen-contract values, and ran --schemas. Also tried every tests/gate0/fixtures/golden/*.json against all 13 registered schemas.",
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f3/falsefail.py ; /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f3/e2e.py",
+      "observed": "FALSE FAIL CONFIRMED end-to-end: baseline 'valid' root -> exit 0 schemas=PASS; adding only frozen-contract values -> exit 30 with 'run_manifest.json $.artifact_envelopes[0].artifact_type: source_manifest.json does not match pattern'; '$.representations[0].pooling: MEAN_TARGET_SLOTS is not one of [mean,max,none]'; '$.representations[0].normalization: L2 ...'; '$.representations[0].metric: COSINE ...'. ArtifactRef suffers the same artifact_type failure; real failure.py INVALIDATION/ROLLBACK events fail on trigger/quarantine_destination/actor/errors; real preflight sentinel rows fail on decision/outcome/timestamp. Golden fixtures: accepted_by=none for all 12 (they are internal oracles, not artifact instances, so no false FAIL is demonstrable there).",
+      "verdict": "BROKEN"
+    },
+    {
+      "surface": "8",
+      "keyword_or_flag": "--secrets, --redaction, --deny-network, --no-provider",
+      "what_i_tried": "Ran all four on the real tree (baseline) and then injected violations ONLY into a /tmp copy of the verifier tree (fake AIza key in a tracked vs untracked file; bwrap boundary stripped; provider import added to src/gate0 and to the excluded egress.py; git made unavailable; launcher deleted).",
+      "command": "cd /tmp/f3/fake && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --secrets|--redaction|--deny-network|--no-provider",
+      "observed": "Real tree: all four exit 0 with *_=PASS. Injected: tracked secret -> exit 30 'VERIFY_INVALID: tracked secret pattern found' (same for --redaction); stripped bwrap boundary -> exit 30 'launcher lacks bwrap no-network boundary'; provider import in src/gate0 -> exit 30 'provider/network call surface found'. GAPS: secret in an UNTRACKED file -> exit 0 secrets=PASS (false pass); with .git removed so `git ls-files` fails -> exit 0 secrets=PASS (false pass on tool failure); provider import placed in the excluded egress.py -> exit 0 no_provider=PASS; launcher absent -> uncaught traceback exit 1.",
+      "verdict": "BROKEN"
+    },
+    {
+      "surface": "8",
+      "keyword_or_flag": "--manifest-closure and the other eleven declared T01-T11 flags",
+      "what_i_tried": "Ran each declared flag alone, and ran --manifest-closure with a candidate root that does not exist, against the HEAD-extracted verifier (sha256 6c9f85a6, 611 lines).",
+      "command": "cd /tmp/f3/head && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --manifest-closure --candidate-root /tmp/f3/does-not-exist",
+      "observed": "exit=0 with completely empty output for --manifest-closure, --metrics, --determinism, --retention, --sampling, --representations, --ranking, --decision-precedence, --rollback, --invalidation, --target-conservation, --selected-stream. --manifest-closure --candidate-root <nonexistent> also exit=0 with no output: a declared check reported success for work it did not do. CONCURRENT-LANE NOTE: the working-tree file was edited under me by lane G2 during this run (611 -> 1517 lines, sha256 d4de5251); the twelve check_* functions are now defined AND wired and --manifest-closure on a nonexistent root now exits 30 with MANIFEST_CLOSURE_INVALID. So this finding is real at BASE_SHA and already addressed in the uncommitted working tree.",
+      "verdict": "BROKEN"
+    },
+    {
+      "surface": "6",
+      "keyword_or_flag": "gate_decision.md (13th artifact)",
+      "what_i_tried": "Checked whether all 13 registered artifacts are actually schema-validated by --schemas --candidate-root.",
+      "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --schemas --candidate-root tests/gate0/fixtures/semantic-closure",
+      "observed": "Stdout prints 'schema_not_machine_readable=gate_decision.md'; schemas/gate0/gate_decision.md is prose (Markdown), not JSON Schema, so instances of gate_decision.md are never machine-validated by --schemas. The skip is NAMED, so it is honest, but only 12 of the 13 declared artifacts get instance enforcement.",
+      "verdict": "HELD"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F3-001",
+      "severity": "LOAD_BEARING",
+      "title": "`pattern` is executed with Python re semantics, not ECMA-262, so violating digests/timestamps are accepted (false PASS)",
+      "reproduction": "1) /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f3/falsepass_regex.py -> builds the G1 test's otherwise-valid candidate root and sets source_manifest.record_digest = 'a'*64 + '\\n' (pattern '^[a-f0-9]{64}$') and split_manifest.payload.frozen_at = '٢٠٢٤-01-01T00:00:00Z' (pattern '^\\d{4}-...'); both runs print exit 0 / schemas=PASS. 2) Function level: validate_instance('abc\\n', {'type':'string','pattern':'^[a-z0-9][a-z0-9_-]{0,127}$'}) -> [].",
+      "expected": "A candidate whose record_digest has a trailing newline, or whose timestamp uses non-ASCII digits, must be rejected as SCHEMA_INVALID with exit 30 (ECMA-262 `$` does not match before a trailing newline and `\\d` is ASCII-only).",
+      "observed": "record_digest 'a'*64+'\\n' -> exit 0 schemas=PASS; frozen_at with Arabic-Indic digits -> exit 0 schemas=PASS; 'abc\\n' accepted by the opaque-id pattern. The digest/id/timestamp patterns are the primary integrity anchor of the artifact envelope, so this is a genuine false green.",
+      "affected_paths": ["scripts/verify-gate0.py"],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "In the `pattern` branch of _validate_node, compile with re.ASCII and translate end-anchors to absolute end-of-string before matching (e.g. pattern = re.sub(r'(?<!\\\\)\\$', r'\\\\Z', pattern) after verifying no registered pattern uses '$' inside a character class, then re.search(pattern, instance, re.ASCII)); keep re.search (JSON Schema pattern is a partial match). Add a regression test with a trailing-newline digest and a Unicode-digit timestamp asserting exit 30."
+    },
+    {
+      "id": "F3-002",
+      "severity": "LOAD_BEARING",
+      "title": "run_manifest `artifact_type` schema contradicts the frozen contract, so every real run manifest is rejected (false FAIL)",
+      "reproduction": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f3/falsefail.py (probe S7-A/S7-A2) and /tmp/f3/e2e.py (end-to-end CLI): create the envelope with src/gate0/contracts/types.py ArtifactEnvelope.create('source_manifest.json', ...) - the only constructor - and add it to run_manifest.artifact_envelopes of an otherwise-valid candidate root; run --schemas.",
+      "expected": "An artifact envelope produced by the frozen contract type must satisfy the registered run_manifest schema.",
+      "observed": "exit 30: \"run_manifest.json $.artifact_envelopes[0].artifact_type: 'source_manifest.json' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'\". ArtifactRef.to_dict() fails identically ('window_judgments.jsonl'). src/gate0/contracts/types.py ARTIFACT_TYPES holds dotted filenames and ArtifactRef.__post_init__ rejects anything else, src/vip_fvs/source_adapter.py:113 emits one, and contracts/validator.py:152 normalizes/requires filenames - so no real envelope can ever satisfy $defs.id. This is 14 of the 169 semantic-closure SCHEMA_INVALID lines.",
+      "affected_paths": ["schemas/gate0/run_manifest.json", "scripts/verify-gate0.py", "src/gate0/contracts/types.py"],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Split the identity vocabulary in schemas/gate0/run_manifest.json: give $defs.ref / $defs.envelope an artifact_type pattern that admits the 13 dotted ARTIFACT_TYPES members (e.g. '^[a-z0-9][a-z0-9_-]*\\.(json|jsonl|md)$' plus an enum of the exact 13 names), and leave $defs.id unchanged for artifact_id/attempt_id/policy_decision_id. Regenerate/verify against ArtifactEnvelope.create so the schema and the frozen type cannot drift again."
+    },
+    {
+      "id": "F3-003",
+      "severity": "LOAD_BEARING",
+      "title": "run_manifest representation enums are mutually unsatisfiable with the verifier's own foreign-key check (false FAIL on any real representations row)",
+      "reproduction": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f3/falsefail.py (S7-B); confirmed end-to-end by /tmp/f3/e2e.py which adds the src/gate0/arms/semantic.py:124-127 values to an otherwise-valid candidate root.",
+      "expected": "The representation values the pipeline emits (and that --foreign-keys demands) must validate against schemas/gate0/run_manifest.json $defs.representation.",
+      "observed": "exit 30 with three violations: pooling 'MEAN_TARGET_SLOTS' not in ['mean','max','none']; normalization 'L2' not in ['none','l2']; metric 'COSINE' not in ['cosine','euclidean']. src/gate0/arms/semantic.py:127 emits exactly MEAN_TARGET_SLOTS/L2/COSINE, tests/gate0/unit/test_ranking.py:15-17 asserts them, and src/gate0/contracts/validator.py:293-295 FAILS unless rep['pooling'] == 'MEAN_TARGET_SLOTS'. The two halves of the same verifier therefore cannot both pass for any candidate containing representations. A ZERO_VECTOR representation additionally emits dimension=0, which the schema rejects via exclusiveMinimum 0.",
+      "affected_paths": ["schemas/gate0/run_manifest.json", "src/gate0/arms/semantic.py", "src/gate0/contracts/validator.py"],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Reconcile the three enums to the single frozen producer vocabulary: pooling ['MEAN_TARGET_SLOTS'], normalization ['L2'], metric ['COSINE'] (or change arms/semantic.py and validator.py together and update tests/gate0/unit/test_ranking.py). Relax $defs.representation.dimension to minimum 0 for FAILED/ZERO_VECTOR rows, or make dimension conditional on representation_status. Add a test that feeds embed_windows() output through validate_instance against the registered representation schema."
+    },
+    {
+      "id": "F3-004",
+      "severity": "MATERIAL",
+      "title": "runtime ledger schema forbids `decision`/`outcome` that the preflight sentinel producer emits and the foreign-key validator requires (false FAIL)",
+      "reproduction": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python : import gate0.launcher_attestation.sentinel_ledger_events(...), apply the cli.py:127-131 row.update({event_type,affected_refs,reason,occurred_at}), then validate_instance(row, ledger['$defs']['event']).",
+      "expected": "The four EGRESS_BLOCKED sentinel rows written by scripts/gate0-run.sh preflight must satisfy the registered ledger schema.",
+      "observed": "All four rows are INVALID with 3 violations each (12 lines for a real run): unexpected property 'timestamp', 'decision', 'outcome' (additionalProperties is false). src/gate0/launcher_attestation.py:181-182 emits decision/outcome/timestamp, and src/gate0/contracts/validator.py:329 FAILS unless e['decision'] in {DENY,BLOCKED} and e['outcome'] in {DENY,BLOCKED}. 8 of the 169 semantic-closure lines are exactly this.",
+      "affected_paths": ["schemas/gate0/runtime_and_failure_ledger.json", "src/gate0/launcher_attestation.py", "src/gate0/contracts/validator.py"],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Add decision, outcome (enums), and either occurred_at or timestamp to $defs.event.properties to match the producer, or make the producer emit occurred_at only; then re-run --foreign-keys and --schemas on one real preflight ledger to prove both halves agree."
+    },
+    {
+      "id": "F3-005",
+      "severity": "MATERIAL",
+      "title": "runtime ledger schema omits four fields that src/gate0/failure.py emits on every invalidation/rollback event (false FAIL)",
+      "reproduction": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python : gate0.failure.invalidation_event(...)/rollback_event(...).to_dict() validated against ledger['$defs']['event'].",
+      "expected": "The canonical FailureEvent serialization must satisfy the registered ledger schema.",
+      "observed": "Both event kinds are INVALID with four violations: unexpected property 'trigger', 'quarantine_destination', 'actor', 'errors'. src/gate0/failure.py:94 emits them via FailureEvent.to_dict(). Any real INVALIDATION/ROLLBACK row therefore fails --schemas with 4 SCHEMA_INVALID lines.",
+      "affected_paths": ["schemas/gate0/runtime_and_failure_ledger.json", "src/gate0/failure.py"],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Declare trigger, quarantine_destination, actor and errors (array of string) in $defs.event.properties, or trim FailureEvent.to_dict() to the schema; add a test that validates invalidation_event()/rollback_event() output against the registered schema."
+    },
+    {
+      "id": "F3-006",
+      "severity": "MATERIAL",
+      "title": "The ledger EGRESS_BLOCKED `then` clause is dead, so its declared constraints are never enforced (false PASS; the verifier only warns)",
+      "reproduction": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && cp -R tests/gate0/fixtures/semantic-closure /tmp/cand2 && set events[2].transmitted_bytes=999, events[2].payload={'leaked':'egress'}, events[2].decision='ALLOW', events[3].transmitted_bytes=12345 && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --schemas --candidate-root /tmp/cand2",
+      "expected": "An EGRESS_BLOCKED event with transmitted_bytes != 0 or a non-null payload must be rejected (the schema declares transmitted_bytes const 0 and payload type null).",
+      "observed": "No violation is reported for transmitted_bytes or payload; exit 30 comes only from the unrelated 'unexpected property decision' lines. Function level: validate_instance({'event_type':'EGRESS_BLOCKED',...,'transmitted_bytes':4096}, ledger['$defs']['event']) -> VALID. Root cause: the `if` declares additionalProperties:false with only event_type, so it can never match a full event; and the `then` is itself unsatisfiable because it requires six properties while forbidding all but two. The verifier detects this and prints SCHEMA_WARN, but SCHEMA_WARN is non-fatal (stdout, exit 0 when there is no other violation), so the declared constraint is enforced by nothing.",
+      "affected_paths": ["schemas/gate0/runtime_and_failure_ledger.json", "scripts/verify-gate0.py"],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Rewrite allOf[0] as a real conditional: `if`: {'properties': {'event_type': {'const': 'EGRESS_BLOCKED'}}, 'required': ['event_type']} with no additionalProperties, and `then`: {'required': ['policy_decision_id','tool_identity','destination','protocol','attempted_bytes','transmitted_bytes','payload'], 'properties': {'transmitted_bytes': {'const': 0}, 'payload': {'type': 'null'}}} with no additionalProperties:false. Separately, consider promoting SCHEMA_WARN to a failure (exit 30) for the registered schema set, or at least make the unreachable-then condition a SCHEMA_REFUSAL."
+    },
+    {
+      "id": "F3-007",
+      "severity": "MATERIAL",
+      "title": "At BASE_SHA twelve declared check flags exited 0 with empty output (a declared check reported success for work it did not do)",
+      "reproduction": "cd /tmp/f3/head && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --manifest-closure --candidate-root /tmp/f3/does-not-exist ; echo $?   # /tmp/f3/head/scripts/verify-gate0.py is `git show 19dfe49f:scripts/verify-gate0.py` (sha256 6c9f85a6, 611 lines)",
+      "expected": "--manifest-closure is a declared Gate-0 check; with a candidate root that does not exist (or with no root at all) it must fail closed with a named violation and exit 30, as --foreign-keys does.",
+      "observed": "exit 0 and completely empty output. The same for --metrics, --determinism, --retention, --sampling, --representations, --ranking, --decision-precedence, --rollback, --invalidation, --target-conservation, --selected-stream. Cause: main() hits `if not (args.schemas or args.foreign_keys or args.artifact_count is not None): return 0` before the `if args.manifest_closure:` block. CONCURRENT-LANE NOTE: lane G2 edited scripts/verify-gate0.py in the working tree while I ran this (611 -> 1517 lines, sha256 d4de5251179...); the twelve check_* functions are now defined AND wired, and --manifest-closure on a nonexistent root now exits 30 with MANIFEST_CLOSURE_INVALID. Treat this finding as real at the assigned base SHA and already remediated in the uncommitted working tree.",
+      "affected_paths": ["scripts/verify-gate0.py"],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "None required at base+working tree (G2 wiring landed). When G2 commits, re-run every declared flag against a bad input and require a nonzero exit plus a machine-readable line; add a test that every flag name in the argparse list produces either <FLAG>_INVALID:/VERIFY_UNIMPLEMENTED: or a substantive PASS line."
+    },
+    {
+      "id": "F3-008",
+      "severity": "MATERIAL",
+      "title": "--secrets/--redaction only scan git-tracked files and pass silently when git ls-files fails",
+      "reproduction": "cd /tmp/f3/fake && echo REDACTED-FAKE-TEST-LITERAL > leaked.txt && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --secrets ; mv .git /tmp/g && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --secrets",
+      "expected": "A secret-pattern match anywhere in the reviewed tree, and any inability to enumerate the tree, must produce a named violation and exit 30.",
+      "observed": "(a) Untracked leaked.txt containing a Google-API-key pattern -> exit 0 'secrets=PASS' (the subprocess runs `git ls-files` and only reads tracked paths). (b) With .git removed so `git ls-files` fails (check=False), stdout is empty, the tracked list is empty, and the check reports exit 0 'secrets=PASS'. Also --redaction is byte-identical to --secrets (no separate redaction assertion), and --no-provider excludes src/gate0/egress.py, so a real provider import placed only in that file reports no_provider=PASS.",
+      "affected_paths": ["scripts/verify-gate0.py"],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Capture the subprocess CompletedProcess, refuse by name (exit 30) when returncode != 0, and enumerate candidate files with Path.rglob over the tree (excluding .git and known generated dirs) so untracked-but-present files are scanned; if tracked-only scanning is intentional, print the scan scope explicitly and make the scope a documented limitation rather than a silent PASS."
+    },
+    {
+      "id": "F3-009",
+      "severity": "MATERIAL",
+      "title": "--deny-network crashes with an uncaught FileNotFoundError instead of failing closed when the launcher is absent",
+      "reproduction": "cd /tmp/f3/fake && mv scripts/gate0-run.sh /tmp/gate0-run.sh.bak && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --deny-network ; echo $?",
+      "expected": "A missing or unreadable deny-boundary launcher is a violation: named VERIFY_INVALID (or a refusal) and exit 30.",
+      "observed": "Traceback ending 'FileNotFoundError: [Errno 2] No such file or directory: .../scripts/gate0-run.sh' and exit 1. `(root / \"scripts/gate0-run.sh\").read_text(...)` at the top of the --deny-network block is outside any try/except, so the verifier crashes rather than refusing. The stripped-boundary case is handled correctly (exit 30).",
+      "affected_paths": ["scripts/verify-gate0.py"],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Wrap the launcher read in try/except OSError and append 'launcher unavailable' to failures so the check exits 30 with VERIFY_INVALID; do the same for any other direct read_text() on a checked-in file inside a flag block (the --no-provider rglob and the secrets loop already guard with is_file)."
+    },
+    {
+      "id": "F3-010",
+      "severity": "MATERIAL",
+      "title": "Cyclic $ref is only detected at instance time: `--schemas` alone prints schemas=PASS for a schema the validator cannot execute",
+      "reproduction": "cd /tmp/f3/fake && python -c \"import json,pathlib;p=pathlib.Path('schemas/gate0/queries.json');s=json.loads(p.read_text());s['$defs']={'a':{'$ref':'#/$defs/b'},'b':{'$ref':'#/$defs/a'}};s['properties']['record_id']={'$ref':'#/$defs/a'};p.write_text(json.dumps(s))\" && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --schemas ; echo $?",
+      "expected": "check_schema's docstring states it is raised for 'unresolvable or cyclic $ref targets'; a registered schema that cannot be executed should be refused by the static compile stage (exit 30, SCHEMA_REFUSAL).",
+      "observed": "exit 0 with 'schema_*_validated' / 'schemas=PASS' (only the unrelated SCHEMA_WARN appears). check_schema() returns [] for both a mutual and a self cycle. When a candidate root IS supplied and an instance actually traverses the cycle, the refusal fires correctly and immediately (exit 30, SCHEMA_REFUSAL: cyclic $ref '#/$defs/a', no hang under timeout 25) - so there is no infinite recursion, only a silent static PASS. Related design limitation: legitimately recursive schemas (e.g. a tree node referencing itself) are refused, because a $ref may not repeat along one instance path.",
+      "affected_paths": ["scripts/verify-gate0.py"],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Add a cycle-detection pass to check_schema: walk the reachable $ref graph from the root schema and append a named refusal for every reference cycle (DFS with a visiting set). Keep the instance-time guard as defence in depth. If recursive schemas are to be supported later, replace the per-path `active_refs` tuple with an instance-depth-aware rule."
+    },
+    {
+      "id": "F3-011",
+      "severity": "COSMETIC",
+      "title": "`type: integer` and `format: date-time` are stricter than their specifications (false FAIL)",
+      "reproduction": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f3/harness.py SECTION 1 + inline probe: validate_instance(1.0, {'type':'integer'}); validate_instance('2024-01-01T23:59:60Z', {'type':'string','format':'date-time'})",
+      "expected": "JSON Schema 2020-12 counts a number with zero fractional part as an integer, so 1.0 must be ACCEPTED; RFC-3339 permits second=60, so a leap-second timestamp must be ACCEPTED.",
+      "observed": "1.0 -> INVALID ('expected type integer, got number'); 2.0 against ['integer','null'] -> INVALID; '2024-01-01T23:59:60Z' -> INVALID ('is not an RFC-3339 date-time'). Both are false FAILs, though JSON producers rarely emit 1.0 for an integer field or leap seconds.",
+      "affected_paths": ["scripts/verify-gate0.py"],
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "In _type_ok, treat float values with value.is_integer() as 'integer'; in _date_time_ok, accept a ':60' seconds field (validate the other components) before calling datetime.fromisoformat."
+    },
+    {
+      "id": "F3-012",
+      "severity": "COSMETIC",
+      "title": "Only 12 of the 13 registered artifacts receive instance-level schema enforcement; gate_decision.md is skipped",
+      "reproduction": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --schemas --candidate-root tests/gate0/fixtures/semantic-closure | head -2",
+      "expected": "The claim is that the 13 registered Gate-0 artifact schemas are enforced; a candidate's gate_decision.md instance should be validated against schemas/gate0/gate_decision.md or the gap should be explicit.",
+      "observed": "Stdout prints 'schema_not_machine_readable=gate_decision.md' and the file is not validated (schemas/gate0/gate_decision.md is prose describing nine logical fields and their domains). The skip is NAMED on stdout, so it is honest rather than silent, but a candidate could carry a nonsense gate_decision.md and still get schemas=PASS while schema_instances_validated=12.",
+      "affected_paths": ["schemas/gate0/gate_decision.md", "scripts/verify-gate0.py"],
+      "classification": "DESIGN_LIMITATION",
+      "proposed_bounded_repair": "Either express the gate_decision.md logical record as an embedded JSON sub-schema that the verifier applies to the parsed Markdown key/value block, or add a one-line explicit refusal (not a skip) so the 13/13 claim is not implied."
+    }
+  ],
+  "unsupported_keywords_silently_passing": [],
+  "fixture_violation_independent_verdicts": [
+    {
+      "artifact": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+      "field": "artifact_envelopes[0].artifact_type = 'source_manifest.json' (14 lines: envelopes 0-12 plus an input_artifact_ref)",
+      "validator_says": "SCHEMA_INVALID: does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'",
+      "my_verdict": "VALIDATOR_IS_WRONG"
+    },
+    {
+      "artifact": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+      "field": "representations[0].pooling = 'MEAN_TARGET_SLOTS' (1 line)",
+      "validator_says": "SCHEMA_INVALID: not one of the enum values ['mean','max','none']",
+      "my_verdict": "VALIDATOR_IS_WRONG"
+    },
+    {
+      "artifact": "tests/gate0/fixtures/semantic-closure/runtime_and_failure_ledger.json",
+      "field": "events[2..5].decision / .outcome (8 lines)",
+      "validator_says": "SCHEMA_INVALID: unexpected property 'decision'/'outcome' (additionalProperties is false)",
+      "my_verdict": "VALIDATOR_IS_WRONG"
+    },
+    {
+      "artifact": "tests/gate0/fixtures/semantic-closure/source_manifest.json",
+      "field": "flat payload: missing record_id/record_type/record_schema_version/record_digest/payload; unexpected 'revision_ids'",
+      "validator_says": "SCHEMA_INVALID: missing required property 'record_id' ... unexpected property 'revision_ids'",
+      "my_verdict": "GENUINE_FIXTURE_DEFECT"
+    },
+    {
+      "artifact": "tests/gate0/fixtures/semantic-closure/metrics.json",
+      "field": "{\"metric_id\":\"metric_1\",\"value\":1.0} vs required {schema_version, metrics[]}",
+      "validator_says": "SCHEMA_INVALID: missing required property 'schema_version'/'metrics'; unexpected 'metric_id'/'value'",
+      "my_verdict": "GENUINE_FIXTURE_DEFECT"
+    },
+    {
+      "artifact": "tests/gate0/fixtures/semantic-closure/split_manifest.json",
+      "field": "unexpected property 'split_id' (frozen producer split.py:50 and the schema both use split_version)",
+      "validator_says": "SCHEMA_INVALID: unexpected property 'split_id' (additionalProperties is false)",
+      "my_verdict": "GENUINE_FIXTURE_DEFECT"
+    },
+    {
+      "artifact": "tests/gate0/fixtures/semantic-closure/run_manifest.json",
+      "field": "thresholds = {} (6 missing required keys), runtime = {}, blinding = {}",
+      "validator_says": "SCHEMA_INVALID: missing required property 'semantic_hit_at_10_num' (etc.)",
+      "my_verdict": "GENUINE_FIXTURE_DEFECT"
+    },
+    {
+      "artifact": "tests/gate0/fixtures/semantic-closure/window_sample_manifest.jsonl",
+      "field": "flat payload rows with no record_id/record_type/record_schema_version/record_digest/payload envelope",
+      "validator_says": "SCHEMA_INVALID: missing required property 'record_id' etc.",
+      "my_verdict": "GENUINE_FIXTURE_DEFECT"
+    }
+  ],
+  "not_observed": [
+    "No conformant-vs-jsonschema cross-check was possible: jsonschema is not installed and installing it is forbidden, so ECMA-262 conformance verdicts (trailing newline, Unicode \\d, integer 1.0, leap second) rest on the JSON Schema 2020-12 and RFC-3339 text, not on a second implementation.",
+    "Whether the checked-in tests/gate0/fixtures/semantic-closure candidate is INTENDED to be schema-valid is not stated anywhere I could find: tests/gate0/integration/test_verifier_semantic_closure.py only asserts exit 0 for --foreign-keys/--manifest-closure/--synthetic-only (no --schemas), while tests/gate0/unit/test_schema_validation.py:300 asserts --schemas exits 30 on it. Both currently pass.",
+    "Whether lane G2's in-flight edits to scripts/verify-gate0.py (working-tree sha256 d4de5251179..., 1517 lines, not committed) will be committed as-is; at base SHA 19dfe49f the twelve check_* flags were no-ops, and in the current working tree they are wired.",
+    "Real media/model/provider behaviour is out of scope and was not exercised; nothing here is a runtime feasibility observation.",
+    "tests/gate0/fixtures/golden/*.json are internal oracles (arms/temporal/ranking/lifecycle/replay/...), not instances of any of the 13 registered artifacts; none is accepted by any registered schema, which is expected and is not treated as a false FAIL."
+  ],
+  "confidence": "HIGH"
+}

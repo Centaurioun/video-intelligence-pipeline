@@ -1,0 +1,71 @@
+{
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-i-gate0-runtime-software-closure",
+  "cycle": "3_BUILD",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "scheduler_state": "ROLLING_FRONTIER",
+  "child_dispositions": [
+    {
+      "lane": "A001..A008",
+      "type": "READ_ONLY_SURVEY",
+      "status": "TERMINAL_INACTIVE",
+      "disposition": "ACCEPTED",
+      "verification": "All 8 lane reports re-parsed as valid JSON by the root; the three load-bearing A002 claims (colon target_id rejected by validator._id, no window_sample_manifest producer, no fps-derived frame inference) and the three load-bearing A006 claims (12 no-op flags, --schemas is file-existence only, schema enum contradictions) were independently reproduced by the root.",
+      "artifacts": "survey/A001..A008.json, survey/GAP_MAP.json"
+    },
+    {
+      "lane": "G8",
+      "gap_id": "GAP-I-008",
+      "status": "TERMINAL_INACTIVE",
+      "disposition": "ACCEPTED",
+      "product": "tests/gate0/conftest.py (new)",
+      "verified_by_root": {
+        "red": "20 collection errors, 0 collected under env -u PYTHONPATH",
+        "green": "179 passed in ~1.2s under env -u PYTHONPATH with no install",
+        "independent_check": "Root re-ran the suite with env -u PYTHONPATH after all wave-1 writers landed; collection succeeds (no PYTHONPATH errors) and the only failures were the concurrent G3 lane's in-flight RED tests."
+      },
+      "root_notes": "conftest.py derives src/ from Path(__file__).resolve().parents[2], never os.getcwd(), and also exports PYTHONPATH so integration tests that spawn `python -m gate0.cli` resolve gate0. No install, no new src/ file."
+    },
+    {
+      "lane": "G6",
+      "gap_id": "GAP-I-006",
+      "status": "TERMINAL_INACTIVE",
+      "disposition": "ACCEPTED_WITH_RECORDED_CONTRACT_DELTA",
+      "product": "src/gate0/policy.py (modified, +51 lines, no deletions), tests/gate0/unit/test_policy_fields.py (new, 19 tests)",
+      "verified_by_root": {
+        "method": "Root read the full diff and independently confirmed the interface-safety claim against the ACTUAL foreign consumer.",
+        "interface_safety_evidence": "src/vip_fvs/coordinator.py:94 constructs PolicyDecision positionally with sensitivity_consent='SYNTHETIC' and provider_model_boundary='LOCAL_ONLY'. G6's accepted vocabulary includes both, so Root K's live call is NOT broken. Rejecting them would have broken Root K. The 12 PolicyDecision fields were not added, removed, reordered or renamed; validation was added inside __post_init__ only.",
+        "no_regression": "Root independently observed the suite at 203 passed with only G3's in-flight tests failing; no pre-existing test regressed from G6."
+      },
+      "produced_contract_delta": {
+        "delta_id": "DELTA-ROOT-I-001",
+        "surface": "schemas/gate0/policy_decisions.json sensitivity_consent enum",
+        "issue": "Root K's live coordinator.py:94 emits sensitivity_consent='SYNTHETIC', which is NOT a member of the schema enum. G6 must accept it to avoid breaking Root K.",
+        "consumers": ["src/vip_fvs/coordinator.py (Root K, read-only to Root I)", "src/gate0/policy.py"],
+        "compatibility_impact": "Once GAP-I-001 schema validation is wired, the schema-as-written and Root K's live producer disagree. One side must be reconciled; Root I will reconcile the SCHEMA (the stale side) rather than break Root K.",
+        "root_i_action": "Reconcile inside GAP-I-001 (schemas/gate0 is in Root I write authority). Recorded for Roots N/O."
+      },
+      "root_notes": "Also accepted 'LOCAL_ONLY' alongside canonical 'local_only'. That dual spelling is a genuine Root-K normalization debt, recorded but NOT fixed here because src/vip_fvs/** is read-only to Root I."
+    }
+  ],
+  "new_gaps_found_during_build": [
+    {
+      "id": "GAP-I-012",
+      "title": "Gate-0 integration tests are cwd-dependent (verify-gate0.py invoked by relative path with no cwd=)",
+      "severity": "LOW",
+      "load_bearing": false,
+      "classification": "NEWLY_REQUIRED",
+      "evidence": "tests/gate0/integration/test_verifier.py shells out to the cwd-relative 'scripts/verify-gate0.py' without cwd=, so running the suite from any cwd other than the worktree root fails 2 tests. Reported independently by lane G8 and reproduced by the root's own suite invocation from other directories.",
+      "disposition": "DEFERRED_NON_BLOCKING",
+      "rationale": "The declared acceptance command runs from the worktree root, where the suite is green. Fixing it would edit a frozen-ish integration test for a cosmetic robustness gain and risks colliding with G1/G2 which own scripts/verify-gate0.py. Recorded, not fixed."
+    }
+  ],
+  "authority_and_safety_invariants_held": {
+    "install_network_provider_model_activity": "NONE",
+    "new_files_under_src": "NONE (avoids the measured UNAUTHORIZED classification)",
+    "frozen_ref_edits_so_far": ["src/gate0/policy.py (recorded as DELTA-ROOT-I-001)"],
+    "sibling_root_mutation": "NONE",
+    "canonical_main_mutation": "NONE",
+    "git_commits_made": "NONE yet (worktree only; root integrates and checkpoints)"
+  }
+}
