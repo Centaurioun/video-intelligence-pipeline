@@ -820,6 +820,29 @@ def _fl2d1_snapshot(root: Path) -> set[str]:
     return {str(path.relative_to(root)) for path in root.rglob("*")}
 
 
+#: Trees under the repository CWD that OTHER processes legitimately write while
+#: this suite runs: git itself, concurrently-running sibling root worktrees, and
+#: byte-code / pytest caches.  They are excluded ONLY from the CWD leak snapshot
+#: because their churn is not attributable to the code under test, and including
+#: them made this node intermittently red in a multi-root session for reasons
+#: unrelated to confinement.  Nothing under the sandbox, the index root, the
+#: generations tree or the symlink targets is excluded -- those are the trees the
+#: node actually polices.
+_FL2D1_CWD_VOLATILE_PARTS = frozenset({".git", ".worktrees", "__pycache__", ".pytest_cache"})
+
+
+def _fl2d1_cwd_snapshot(root: Path) -> set[str]:
+    """CWD leak snapshot with only the non-attributable volatile trees removed."""
+    root = Path(root)
+    if not root.exists():
+        return set()
+    return {
+        str(path.relative_to(root))
+        for path in root.rglob("*")
+        if not (_FL2D1_CWD_VOLATILE_PARTS & set(path.relative_to(root).parts))
+    }
+
+
 @pytest.mark.parametrize("label", sorted(_fl2d1_forms(Path("/nonexistent")).keys()))
 def test_fl2d1_index_inputs_prelock_join_creates_no_artifact(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, label: str
@@ -829,17 +852,30 @@ def test_fl2d1_index_inputs_prelock_join_creates_no_artifact(
     The snapshot covers the whole sandbox tree, the PARENT of the intended index
     root and the CWD, so an absolute id that replaces the whole join cannot hide
     outside the snapshot boundary.  The refused call must leave ``created == []``.
+
+    The test runs from its OWN private, freshly-created CWD.  Snapshotting the
+    repository root instead made this node intermittently red for reasons that had
+    nothing to do with confinement: in a multi-root session other processes
+    legitimately write into the repository tree while this suite runs, so any
+    unrelated churn looked like a leaked artifact.  A private CWD keeps the leak
+    assertion exactly as strong -- arguably stronger, because everything that
+    appears there is attributable to the call under test -- while making the node
+    deterministic.  Nothing about the sandbox, the index root or the escape
+    targets is relaxed.
     """
     sandbox = tmp_path / "sandbox"
     media = sandbox / "media"
     media.mkdir(parents=True)
     index_root = sandbox / "index"
     index_root.mkdir(parents=True)
+    private_cwd = tmp_path / "private-cwd"
+    private_cwd.mkdir()
+    monkeypatch.chdir(private_cwd)
     form = _fl2d1_forms(sandbox)[label]
 
     before_sandbox = _fl2d1_snapshot(sandbox)
     before_parent = _fl2d1_snapshot(tmp_path)
-    before_cwd = _fl2d1_snapshot(Path.cwd())
+    before_cwd = _fl2d1_cwd_snapshot(Path.cwd())
 
     with pytest.raises(ValueError):
         index_inputs(media, index_root, _fl2d1_duck_spec(form), make_image_embedder())
@@ -847,7 +883,8 @@ def test_fl2d1_index_inputs_prelock_join_creates_no_artifact(
     created = sorted(_fl2d1_snapshot(sandbox) - before_sandbox)
     assert created == [], f"escaping id {label!r} created {created}"
     assert _fl2d1_snapshot(tmp_path) == before_parent, "artifact outside the sandbox"
-    assert _fl2d1_snapshot(Path.cwd()) == before_cwd, "artifact in the CWD"
+    cwd_created = sorted(_fl2d1_cwd_snapshot(Path.cwd()) - before_cwd)
+    assert cwd_created == [], f"escaping id {label!r} created {cwd_created} in the CWD"
 
 
 @pytest.mark.parametrize("label", sorted(_fl2d1_forms(Path("/nonexistent")).keys()))
