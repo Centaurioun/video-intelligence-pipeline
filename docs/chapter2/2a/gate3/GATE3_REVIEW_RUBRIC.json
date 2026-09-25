@@ -2,9 +2,9 @@
   "schema_role": "chapter2a_gate3_scientific_review_rubric",
   "program_id": "chapter2-empirical-program-20260925-v1",
   "root_id": "root-s",
-  "stage": "03",
-  "stage_slug": "temporal-technical-qc",
-  "version": "v2",
+  "stage": "04",
+  "stage_slug": "visual-audio-interrater-blinding",
+  "version": "v3",
   "status": "FROZEN_SCIENTIFIC_CORE",
   "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
   "evidence_rules": {
@@ -19,12 +19,20 @@
       "semantic_or_provider_seconds->exact_source_boundary",
       "dts_or_decode_order->presentation_pts",
       "packet_order->presentation_pts",
-      "self_declared_qc_or_receipt_flag->MEASURED"
+      "self_declared_qc_or_receipt_flag->MEASURED",
+      "missing_visual_or_audio_field->no_defect_observed",
+      "visual_observation->audio_observation",
+      "audio_observation->visual_observation",
+      "single_reviewer_observation->inter_rater_agreement",
+      "adjudicated_consensus->pre_adjudication_agreement"
     ],
     "temporal_exactness_evidence_class": "MEASURED",
     "visual_defect_human_observation_evidence_class": "VISUALLY_OBSERVED",
     "audio_defect_human_observation_evidence_class": "AUDIO_OBSERVED",
-    "technical_acceptability_or_editorial_acceptability_judgment_evidence_class": "EDITORIAL_INFERENCE"
+    "technical_acceptability_or_editorial_acceptability_judgment_evidence_class": "EDITORIAL_INFERENCE",
+    "no_comment_or_missing_modality_infers_absence": false,
+    "observed_negative_claim_must_be_coverage_scoped": true,
+    "single_reviewer_may_support_inter_rater_claim": false
   },
   "allowed_responses": [
     "ACCEPTABLE",
@@ -63,7 +71,7 @@
       "id": "artifact_acceptability",
       "required": true,
       "decision_state": "FROZEN_SCIENTIFIC_CORE",
-      "definition": "Whether known visible/audible/editorial defects available to the reviewer make the target unsuitable; detailed observation rules are deferred."
+      "definition": "Whether attributable modality-specific observations and editorial evidence identify visible/audible/editorial defects that make the target unsuitable."
     },
     {
       "id": "revision_burden",
@@ -122,6 +130,23 @@
       "source_to_render_mapping_reference_when_exact_timing_matters",
       "render_stream_identity_when_relevant",
       "technical_qc_measurement_artifact_reference_when_applicable"
+    ],
+    "human_observation": [
+      "immutable_review_event_identity",
+      "reviewer_identity_or_approved_pseudonymous_reference",
+      "reviewer_role_or_qualification_category",
+      "exact_target_identity_and_revision",
+      "assessed_modality",
+      "declared_observation_question_or_condition_family",
+      "coverage_interval_segment_set_or_whole_target_declaration",
+      "observation_response_state",
+      "rubric_or_protocol_version",
+      "review_package_version",
+      "presentation_assignment_and_order_reference",
+      "conflict_or_familiarity_state",
+      "blinding_or_unblinding_state",
+      "uncertainty_abstention_or_invalid_package_reason_when_applicable",
+      "perception_environment_details_when_scientifically_material"
     ]
   },
   "response_semantics": {
@@ -159,7 +184,44 @@
       "policy_or_safety_restrictions",
       "artifact_type_and_current_revision"
     ],
-    "unblinding_requires_recorded_reason": true
+    "unblinding_requires_recorded_reason": true,
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "presentation_rules": {
+      "neutral_labels_when_blinded": true,
+      "randomized_or_counterbalanced_when_multiple_targets_and_useful_safe": true,
+      "fixed_order_requires_recorded_scientific_safety_accessibility_or_provenance_reason": true,
+      "paired_comparison_only_for_declared_comparative_construct": true,
+      "prior_reviewer_responses_hidden_until_primary_rating_lock": true,
+      "repeated_variant_revealing_sequence_should_be_avoided_or_recorded": true
+    },
+    "required_assignment_provenance": [
+      "presentation_assignment_identity",
+      "order_position",
+      "session_or_block_identity_when_applicable",
+      "randomization_or_counterbalancing_procedure_identity",
+      "unblinding_state_and_reason_when_applicable"
+    ],
+    "order_effects": {
+      "order_position_must_be_retained": true,
+      "carryover_or_fatigue_relevant_metadata_must_not_be_discarded": true,
+      "exact_order_effect_analysis": "COORDINATE_WITH_ROOT_T_WHEN_MATERIAL"
+    },
+    "unblinding": {
+      "permitted_reasons": [
+        "safety",
+        "attribution_validation",
+        "protocol_defined_adjudication",
+        "package_defect_investigation"
+      ],
+      "record_reason_scope_timing_and_information_revealed": true,
+      "unplanned_pre_rating_unblinding_invalidates_blinded_status": true
+    },
+    "deferred_bindings": [
+      "exact_randomization_algorithm",
+      "exact_seed_serialization",
+      "assignment_software",
+      "final_form_field_names"
+    ]
   },
   "overall_outcome_semantics": {
     "ACCEPT_LIKE": "Usable without a required new target revision.",
@@ -263,7 +325,11 @@
       "audio_observed_requires_exact_artifact_revision_and_coverage": true,
       "machine_measurement_cannot_be_relabelled_as_human_observation": true,
       "human_observation_cannot_be_relabelled_as_measured": true,
-      "editorial_acceptability_remains": "EDITORIAL_INFERENCE"
+      "editorial_acceptability_remains": "EDITORIAL_INFERENCE",
+      "missing_visual_observation_is": "NOT_OBSERVED",
+      "missing_audio_observation_is": "NOT_OBSERVED",
+      "no_comment_does_not_mean_no_defect": true,
+      "editorial_inference_is_separate_field": true
     },
     "self_certification_rule": "A receipt/verifier/QC flag may summarize evidence but cannot substitute for underlying artifact-bound measurement.",
     "deferred_bindings": {
@@ -281,5 +347,128 @@
     "TECHNICALLY_CONFORMANT_LIKE": "All applicable frozen technical criteria are supported by attributable evidence with no unresolved load-bearing defect.",
     "TECHNICAL_REVISION_REQUIRED_LIKE": "An attributable technical defect requires a new plan/render/output revision before positive validation.",
     "TECHNICAL_BLOCKED_LIKE": "Required identity, source-native timing, mapping, or measurement evidence is insufficient to make a valid technical disposition."
+  },
+  "human_observation_fields": {
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "visual_observation": {
+      "expected_evidence_class_when_observed": "VISUALLY_OBSERVED",
+      "allowed_states": [
+        "CONDITION_OBSERVED",
+        "NO_SPECIFIED_CONDITION_OBSERVED_WITHIN_COVERAGE",
+        "UNCERTAIN",
+        "ABSTAIN",
+        "NOT_APPLICABLE",
+        "NOT_OBSERVED",
+        "INVALID_PACKAGE"
+      ],
+      "required_provenance_reference": "required_provenance.human_observation",
+      "missing_behavior": "NOT_OBSERVED; missing/empty/no-comment never means visual absence",
+      "negative_claim_scope": "Only the exact reviewed target revision, declared construct, and recorded coverage"
+    },
+    "audio_observation": {
+      "expected_evidence_class_when_observed": "AUDIO_OBSERVED",
+      "allowed_states": [
+        "CONDITION_OBSERVED",
+        "NO_SPECIFIED_CONDITION_OBSERVED_WITHIN_COVERAGE",
+        "UNCERTAIN",
+        "ABSTAIN",
+        "NOT_APPLICABLE",
+        "NOT_OBSERVED",
+        "INVALID_PACKAGE"
+      ],
+      "required_provenance_reference": "required_provenance.human_observation",
+      "missing_behavior": "NOT_OBSERVED; missing/empty/no-comment/visual-only review never means audio absence",
+      "negative_claim_scope": "Only the exact reviewed target revision, declared construct, and recorded coverage"
+    },
+    "editorial_acceptability_inference": {
+      "evidence_class": "EDITORIAL_INFERENCE",
+      "allowed_states": [
+        "ACCEPTABLE",
+        "MODIFICATION_NEEDED",
+        "UNACCEPTABLE",
+        "UNCERTAIN",
+        "NOT_APPLICABLE",
+        "ABSTAIN"
+      ],
+      "missing_behavior": "No editorial inference may be supplied from visual/audio observation by substitution",
+      "support_rule": "May reference measured, matched, visual, or audio evidence without changing their evidence classes"
+    },
+    "modality_substitution_forbidden": true
+  },
+  "reviewer_replication": {
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "agreement_claim_minimum_eligible_pre_adjudication_reviewers": 2,
+    "same_target_revision_same_construct_same_rubric_required": true,
+    "primary_ratings_must_be_independent_before_lock": true,
+    "other_reviewer_responses_hidden_until_primary_lock": true,
+    "repeat_same_reviewer_is_intra_rater_not_independent_inter_rater": true,
+    "prior_target_exposure_must_be_recorded": true,
+    "single_reviewer_generalization_forbidden": true
+  },
+  "inter_rater_methodology": {
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "analysis_unit": "reviewer x immutable_target_revision x declared_construct x rubric_version",
+    "nominal_or_categorical": {
+      "requirement": "Use a chance-aware categorical agreement/reliability method when applicable; raw percent agreement may be descriptive but is not sufficient alone.",
+      "exact_named_statistic": "NOT_SELECTED_IN_ROOT_S_STAGE04"
+    },
+    "ordinal": {
+      "requirement": "Use an order-sensitive/weighted agreement approach when weighting is scientifically justified, with weighting prespecified.",
+      "exact_named_statistic": "NOT_SELECTED_IN_ROOT_S_STAGE04",
+      "exact_weighting_rule": "NOT_SELECTED_IN_ROOT_S_STAGE04"
+    },
+    "exact_statistic_selection_coordination": "ROOT_T_AND_2A_CONVERGENCE_BEFORE_SCORED_EXECUTION",
+    "exact_uncertainty_and_multiplicity_coordination": "ROOT_T_AND_2A_CONVERGENCE_BEFORE_SCORED_EXECUTION",
+    "denominator_accounting_required": [
+      "total_assigned_review_opportunities",
+      "completed_eligible_substantive_ratings",
+      "uncertain",
+      "abstain",
+      "not_applicable",
+      "not_observed_or_not_assessed",
+      "invalid_package_or_blocked",
+      "pre_adjudication_disagreement"
+    ],
+    "statistic_specific_analyzable_subset_must_be_reported_with_full_assignment_accounting": true,
+    "agreement_never_upgrades_underlying_evidence_class": true
+  },
+  "disagreement_and_adjudication": {
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "raw_pre_adjudication_responses_immutable": true,
+    "recognized_states": [
+      "SUBSTANTIVE_DISAGREEMENT",
+      "UNCERTAIN",
+      "ABSTAIN",
+      "NOT_OBSERVED_OR_NOT_ASSESSED",
+      "NOT_APPLICABLE",
+      "INVALID_PACKAGE"
+    ],
+    "adjudication_only_after_primary_lock": true,
+    "adjudication_must_record": [
+      "adjudicator_identity_and_role",
+      "review_events_adjudicated",
+      "additional_evidence_exposed",
+      "rationale",
+      "resulting_decision",
+      "treatment_provider_or_system_identity_revealed"
+    ],
+    "adjudication_does_not_retroactively_create_agreement": true,
+    "forced_substantive_judgment_forbidden": true
+  },
+  "human_observation_protocol": {
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "claim_scope": "reviewer + exact target revision + modality + construct + recorded coverage",
+    "observation_requires_actual_human_modality_access": true,
+    "not_observed_is_availability_state_not_evidence_class": true,
+    "not_applicable_distinct_from_not_observed": true,
+    "machine_measurement_cannot_create_visual_or_audio_observation": true,
+    "human_observation_cannot_create_measured_evidence": true,
+    "negative_observation_requires_actual_review": true,
+    "protected_or_real_media_observation_current_state": "NOT_OBSERVED"
+  },
+  "deferred_stage04_statistical_binding": {
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "rule": "Root S freezes the design requirements; Root T/2A convergence selects the exact coefficient, weighting, uncertainty, and multiplicity conventions before scored execution.",
+    "exact_named_statistic_selected": false
   }
 }
