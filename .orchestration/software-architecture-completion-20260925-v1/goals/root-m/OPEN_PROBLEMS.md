@@ -254,3 +254,41 @@ manifest's own per-module records remain the derivation authority for suite comp
 - The top-level `attestation["observed_evidence_ref"]` is not part of the evidence projection and is
   consumed nowhere (only the per-observation field is bound), so mutating it neither refuses nor
   changes a PASS.
+
+---
+
+# Final A-prime continuation — authoritative subject binding
+
+Owner authority: prompt blob `00d3de2c3233f76d2271dab84ae990fef70ff7fb`; approved design blob
+`1b09a5361ca4efc18654d4a22e3045d64a01177c`; approved plan blob `829dce4682cf2eb4abf92ae96057f1556a305068`;
+authorized start `32a587a0e1e00ecedc213a4b51afb6a9629efb42`. Full record: `CONTINUATION4.md`.
+
+M3-OPEN-2 is INSIDE final closure and is closed by this continuation. M3-OPEN-3 remains
+`NON_LOAD_BEARING_SHARED_IDENTITY_CONTRACT_DEBT` routed to N/O cold review and is NOT bundled.
+
+## Parent adjudication A-prime-1 — kind-specific proofs in the neutral primitive
+
+The prompt requires the neutral primitive to prove the record is a MEASURED refinement-like support record
+(§8 item 1) while also requiring QC's public `may_consume_for_binding_origin` to become a thin wrapper over
+it with all accepted QC positive/negative semantics UNCHANGED (§9, plan Task 3 Steps 3–4). Those are
+mutually exclusive read literally, because `tests/gate3/test_qc_observed_evidence_ref_binding.py` holds an
+ACCEPTED MATCHED positive control through both the predicate AND `QCReport.status == "PASS"`, and
+`evidence.may_consume_for_pass` admits `evidence_class in ("MEASURED","MATCHED")`.
+
+**Ruling:** `authoritative_observation_binding` performs KIND-SPECIFIC proofs. For `MEASURED` it enforces all
+nine §8 proofs (kind admission, source digest, evidence identity + declared cross-check,
+`expected_subject_ref`, canonical subject-ID rederivation, `may_consume_for_binding` byte authority,
+exactly-one observation, exact interval identity, exact evidence-ref equality). For `MATCHED` it preserves
+today's MATCHED semantics exactly and applies NO interval/canonical-ID/byte-binding proofs, because a MATCHED
+record carries no byte-bound interval. Consequently MATCHED can never be receipt subject authority (the
+receipt lane additionally requires `evidence_class == "MEASURED"`), QC semantics are byte-for-byte unchanged,
+and there is exactly ONE interval/evidence-ref implementation.
+
+## Accepted closures that must not regress
+
+M3-R1 attestation evidence digest; M3-R2 observed-evidence-ref equality; M-R1 named-byte/stream binding;
+M-R2 endpoint-membership rederivation; subject-set equality; verifier-attempt binding; named-input digest
+binding; exact stream identity; stream-tail rederivation; suite-completeness derivation; resource-evidence
+substance; discriminating-VFR evidence; run-manifest identity/inventory checks; the five-class evidence
+vocabulary; fail-closed malformed-input behaviour; source-native PTS/timebase authority; Root-G protected
+product behaviour.
