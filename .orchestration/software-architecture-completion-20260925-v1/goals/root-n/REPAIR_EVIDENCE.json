@@ -1,0 +1,111 @@
+{
+  "schema": "software-architecture-completion.root-n-repair-evidence.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-n-software-torrent-integrator",
+  "goal_id": "goal-20260925-root-n-software-torrent-integrator",
+  "execution_branch": "execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
+  "repairs": [
+    {
+      "id": "DEF-8",
+      "title": "Root-G prepared real source -> Gate-0 inventory/policy -> K SourceBinding cross-binding bridge",
+      "target_file": "src/vip_fvs/source_adapter.py",
+      "authorized_writer": "Root N (approved implementation plan Task 7)",
+      "red": {
+        "chronological_red": "PENDING",
+        "note": "Populated at Task 7 Step 2 when the new focused test file exists and the helper does not."
+      },
+      "green": {
+        "status": "PENDING"
+      }
+    },
+    {
+      "id": "A-PRIME-COORDINATOR-CONVERGENCE",
+      "title": "Bind the existing coordinator receipt call to the authoritative refinement record it already holds",
+      "target_file": "src/vip_fvs/coordinator.py",
+      "authorized_change": "authoritative_subject_record=authoritative",
+      "authorized_writer": "Root N (approved implementation plan Task 8)",
+      "pre_repair_candidate_sha": "e346ebce66a7dc1655b9a1c5d4a447b66174e028",
+      "pre_repair_checkpoint": "AFTER_M_PRE_REPAIR_UNION",
+      "cfr_nodes": [
+        "tests/vip_fvs/integration/test_cli_acceptance.py::test_cli_run_emits_success_summary_and_artifacts[cfr_4s_shape]",
+        "tests/vip_fvs/integration/test_vertical_slice.py::test_cfr_vertical_slice_preserves_provenance_and_digest_stability",
+        "tests/vip_fvs/integration/test_vertical_slice.py::test_receipt_readback_is_independent_of_in_process_coordinator"
+      ],
+      "exact_command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -p no:cacheprovider 'tests/vip_fvs/integration/test_cli_acceptance.py::test_cli_run_emits_success_summary_and_artifacts[cfr_4s_shape]' tests/vip_fvs/integration/test_vertical_slice.py::test_cfr_vertical_slice_preserves_provenance_and_digest_stability tests/vip_fvs/integration/test_vertical_slice.py::test_receipt_readback_is_independent_of_in_process_coordinator",
+      "chronological_red": "OBSERVED",
+      "red": {
+        "exit_code": 1,
+        "result": "3 failed in 5.16s",
+        "failed": 3,
+        "passed": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0,
+        "collection_errors": 0,
+        "import_errors": 0,
+        "environment_errors": 0,
+        "passed_or_skipped_or_xfailed_mismatch": false,
+        "combined_log": "/tmp/rootn-prerepair-red.log",
+        "per_node_logs": [
+          "/tmp/rootn-red-node1.log",
+          "/tmp/rootn-red-node2.log",
+          "/tmp/rootn-red-node3.log"
+        ],
+        "failure_reason_excerpts": {
+          "gate1_cli_acceptance": "assert 1 == 0 where 1 = CompletedProcess(...).returncode; the emitted receipt carries \"gate3_non_claimability_reason\":\"SUBJECT_AUTHORITY_NOT_BOUND\", \"m3_blocked_by\":\"SUBJECT_AUTHORITY_NOT_BOUND\", \"m3_would_be_claimable\":false, \"receipt_status\":\"FAIL\", \"subject_authority_errors\":[\"SUBJECT_AUTHORITY_NOT_BOUND\"]",
+          "vertical_slice_provenance": "assert result.get(\"all_checks_passed\") is True -> AssertionError: assert False is True; run_vertical_slice returned {'all_checks_passed': False, ...}",
+          "vertical_slice_readback": "assert result.get(\"all_checks_passed\") is True -> AssertionError: assert False is True; run_vertical_slice returned {'all_checks_passed': False, ...}"
+        },
+        "causal_path_proof": {
+          "method": "Direct pre-repair invocation of the same public coordinator boundary used by all three nodes: run_vertical_slice(materialize_fixture('cfr_4s_shape', ...), 'target phrase', ..., fake_embedder=True, scenario='cfr_4s_shape').",
+          "observed": {
+            "all_checks_passed": false,
+            "receipt_status": "FAIL",
+            "local_slice_status": "FAIL",
+            "gate3_claimability_status": "NOT_CLAIMABLE",
+            "gate3_non_claimability_reason": "SUBJECT_AUTHORITY_NOT_BOUND",
+            "gate3_receipt.m3_would_be_claimable": false,
+            "gate3_receipt.m3_blocked_by": "SUBJECT_AUTHORITY_NOT_BOUND",
+            "gate3_receipt.subject_authority_errors": [
+              "SUBJECT_AUTHORITY_NOT_BOUND"
+            ],
+            "gate3_receipt.subject_authority_advisory_errors": [],
+            "fresh_process_readback_ok": false,
+            "failures": []
+          },
+          "source_evidence": "src/vip_fvs/coordinator.py line 643 local_temporal_pass requires scenario == 'vfr_nonuniform'; all three nodes use 'cfr_4s_shape', so local_slice_passed reduces exactly to gate3_receipt['m3_would_be_claimable'], which the pre-repair state reports as false with m3_blocked_by = SUBJECT_AUTHORITY_NOT_BOUND.",
+          "conclusion": "All three frozen nodes fail on the single documented causal path ending in SUBJECT_AUTHORITY_NOT_BOUND. There is no other failing cause, no collection/import/environment failure, and no pass/skip/xfail."
+        }
+      },
+      "baseline_around_red": {
+        "gate3_suite": {
+          "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 -q -p no:cacheprovider",
+          "exit_code": 0,
+          "passed": 1628,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfail": 0,
+          "xpass": 0,
+          "duration_s": 65.34
+        },
+        "root_g_132_protected_regression": {
+          "exit_code": 0,
+          "passed": 132,
+          "failed": 0,
+          "exact_expected_count_matched": true
+        }
+      },
+      "green": {
+        "status": "PENDING"
+      }
+    }
+  ],
+  "unrelated_historical_failures_claim": "NONE. This ledger does not claim that any unrelated historical failure was reproduced.",
+  "out_of_lease_residuals": [
+    {
+      "problem_id": "PROB-ROOT-N-001",
+      "note": "Four inherited tests/vip_fvs failures from the accepted Root-I head are recorded in PROBLEMS.json, not in this repair ledger, because they are not Root-N repairs."
+    }
+  ]
+}

@@ -272,6 +272,46 @@
           "reproduction_reference": "MERGE_CHECKPOINTS.pre_merge_evidence.workspace_verifier_premerge.reproduced_on_frozen_main"
         }
       }
+    },
+    {
+      "name": "AFTER_M_PRE_REPAIR_UNION",
+      "sha": "e346ebce66a7dc1655b9a1c5d4a447b66174e028",
+      "kind": "history_preserving_merge_of_exact_durable_head__pre_repair_state",
+      "merged_input": "b6265e3d758b7d66937852165f7432f78b22a170",
+      "merge_method": "git merge --no-ff --no-edit b6265e3d758b7d66937852165f7432f78b22a170",
+      "merge_conflict": false,
+      "note": "This SHA is the exact pre-repair union and is the fixed reference for the protected read-only path proof in Task 9 and the Task 8 Step 8 functional-prototype diff proof.",
+      "evidence": {
+        "exact_three_frozen_cfr_nodes_red": {
+          "exit_code": 1,
+          "failed": 3,
+          "passed": 0,
+          "skipped": 0,
+          "xfail": 0,
+          "xpass": 0,
+          "collection_errors": 0,
+          "import_errors": 0,
+          "causal_path": "SUBJECT_AUTHORITY_NOT_BOUND",
+          "detail": "REPAIR_EVIDENCE.json repairs[A-PRIME-COORDINATOR-CONVERGENCE].red"
+        },
+        "gate3_suite_baseline": {
+          "exit_code": 0,
+          "passed": 1628,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfail": 0,
+          "xpass": 0,
+          "duration_s": 65.34
+        },
+        "root_g_132_protected_regression": {
+          "exit_code": 0,
+          "passed": 132,
+          "failed": 0,
+          "exact_expected_count_matched": true
+        },
+        "product_code_changed_before_this_checkpoint": false
+      }
     }
   ],
   "pre_merge_evidence": {
