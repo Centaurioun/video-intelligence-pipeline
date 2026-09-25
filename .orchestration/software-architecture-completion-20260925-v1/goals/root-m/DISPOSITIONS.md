@@ -19,6 +19,11 @@ conditions, then records an explicit disposition before integration.
 | A1 consistency audit | none (read-only) | `7f2be3d6` | ACCEPTED as evidence | committed in `60f793ab` |
 | W7 harness exit gate | `agent/root-m/W7-exit-gate` | `9e44d514` | ACCEPTED (closes the reproduced M-F1 fail-open) | cherry-picked as `539c8d99` |
 | W10 authority hardening | `agent/root-m/W10-authority-repair` | `32567dd1` | ACCEPTED (repairs F1-A1/A2/B4 + A1-19) | cherry-picked as `c27a34d4` |
+| F3 preview receipt falsification | `agent/root-m/F3-receipt-falsify` | `470ff83d` | ACCEPTED (15 locks / 66 tests; 6 findings routed) | cherry-picked as `6c5511a4` |
+| F2 render/exit-gate falsification | `agent/root-m/F2-render-falsify` | `f05a956a` | ACCEPTED (locks; 4 fail-open findings routed) | cherry-picked as `6d49b0da` |
+| W12 admission repair | `agent/root-m/W12-admission-repair` | `8ab5b208` | ACCEPTED (repairs F2-F1..F2-F5; parent-authorized rewrite of 6 F2 params that pinned fail-open behaviour as OBSERVED) | cherry-picked as `f06159eb` + `929ed0d8` |
+
+All child lanes are now TERMINAL_INACTIVE. A child completion was never treated as acceptance: every candidate's referenced commit was inspected, its changed-path set checked against its assigned exclusive write set, its base verified, and the full `tests/gate3 tests/vip_fvs` suite re-run by the parent inside the integrated tree before integration.
 
 ## W6 rejection rationale (recorded, not silently dropped)
 

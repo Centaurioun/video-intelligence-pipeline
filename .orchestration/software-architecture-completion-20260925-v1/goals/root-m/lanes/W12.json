@@ -1,0 +1,144 @@
+{
+  "lane": "W12-admission-repair",
+  "lane_title": "Repair the four F2 MEDIUM_LOW fail-opens at the Gate-3 render-admission and conformance boundaries (exact-type admission)",
+  "parent": "session-eba6202e-8885-4e95-8521-f4da85f74bd3",
+  "base_sha": "42362d93ea27abe2e293dbe65838f7b7b7085348",
+  "base_sha_note": "The task expected 6d49b0da. The execution branch head had already advanced by one DOCS-ONLY commit (42362d93 'docs(root-m): record cycle-5 repair dispositions and cycle-4 falsification handoffs'), whose entire diff against 6d49b0da is goals/root-m/{DISPOSITIONS.md,lanes/F2.json,lanes/F3.json,lanes/W7.json,lanes/W10.json} -- no src/ or tests/ change. This lane therefore branched from the CURRENT integrated head 42362d93 (strict superset of 6d49b0da, stale-base-free) as STEP 1 directs.",
+  "base_ref": "execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/W12-admission-repair",
+  "branch": "agent/root-m/W12-admission-repair",
+  "head_sha": "8ab5b20893793bd52c91786da91ad0d045e7d1a6",
+  "commit_subjects": [
+    "d33bd4f484cf64811ad6771d90da38124fc426cd fix(gate3): refuse coerced or self-certified admission at the render and conformance boundaries",
+    "8ab5b20893793bd52c91786da91ad0d045e7d1a6 test(gate3): convert the F2 composed-gap locks into refusal locks (W12 repair)"
+  ],
+  "pushed": false,
+  "changed_paths": [
+    "src/gate3/render_adapter.py",
+    "src/gate3/functional_prototype.py",
+    "tests/gate3/test_admission_type_hardening.py",
+    "tests/gate3/test_harness_render_safety.py",
+    "tests/gate3/test_render_exit_gate_adversarial.py"
+  ],
+  "changed_paths_note": "The first four are the lane's original writable set. tests/gate3/test_render_exit_gate_adversarial.py was READ-ONLY in the original task; the parent explicitly AUTHORIZED edits to it for exactly the 6 params that pinned the pre-repair fail-open as OBSERVED (message from session-eba6202e-8885-4e95-8521-f4da85f74bd3). No other path was touched; git status --porcelain is clean after both commits. No push.",
+
+  "red_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_admission_type_hardening.py -q -p no:cacheprovider",
+    "cwd": "W12 worktree at 42362d93, BEFORE any source edit",
+    "observed": "28 failed, 10 passed in 0.12s (full stdout saved at /tmp/w12-red.txt, 935 lines)",
+    "red_by_finding": {
+      "F2-F1": "test_plan_scope_admission_is_closed_over_str_subclasses -- ValueError NOT raised for Liar('real') (admitted and stamped SYNTHETIC_FIXTURE) nor for Liar(SYNTHETIC_SCOPE)",
+      "F2-F2": "6 params of test_inline_placement_id_must_be_an_exact_non_empty_string (''/None/7/7.0/True/b'x' admitted as parents ''/\"None\"/\"7\"/\"7.0\"/\"True\"/\"b'x'\"); test_duplicate_inline_placement_id_is_refused_before_the_first_write (parents ('<digest>','dup','dup')); 4 params of test_module_level_render_synthetic_requires_a_usable_placement_id (no id, '', None, 7 all accepted and written)",
+      "F2-F3": "4 params of test_conformance_refuses_non_exact_interval_bounds (float bounds truncated to 15360 and CONFORMING; string bounds int()-coerced; bool bound truncated to expected_duration_ticks 16383); string_timescale, string_frame_count, string_duration, string_media_timescale accepted via Fraction(str); 3 params of test_conformance_refuses_non_exact_ticks_in_the_enumeration (int() coercion); 2 params of test_conformance_refuses_non_exact_source_pts_enumeration",
+      "F2-F4": "test_conformance_default_refuses_an_uncounted_frame_binding (a 1-frame render of the 30-frame interval CONFORMED with expected_frame_count 1); test_conformance_opt_in_evaluates_duration_only (TypeError: the opt-in keyword did not exist)",
+      "F2-F5": "test_adapter_refuses_a_segment_without_exact_timeline_ticks_canonically -- raw KeyError leaked from the mapping projection (not the canonical ValueError). NOTE: the string/float/bool segment-tick params of test_adapter_segment_ticks_must_be_exact_integers already PASSED at 42362d93 because W5's _checked_placement refuses them first; only the projection's own int() coercion and the raw-KeyError shape were still open (see notes.f2_f5_reachability)"
+    },
+    "already_closed_at_base": "10 of the 38 cases passed before any edit: 4 adapter segment-tick params (W5's _checked_placement) + 6 float/bool measurement-integer params. Recorded honestly; not claimed as RED."
+  },
+
+  "green_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_admission_type_hardening.py -q -p no:cacheprovider",
+    "cwd": "W12 worktree at the committed head 8ab5b208",
+    "observed": "38 passed in 0.03s (0 failed, 0 skipped)"
+  },
+
+  "regression": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+    "cwd": "W12 worktree at the committed head 8ab5b208",
+    "observed": "825 passed in 9.08s (0 failed, 0 skipped)",
+    "arithmetic": "base_at_42362d93 = 785 passed (measured by this lane before any edit) + 38 new cases in tests/gate3/test_admission_type_hardening.py + 2 extra collected cases from the authorized split of test_conformance_documented_gaps_are_locked_as_observed_findings into 3 refusal/positive-control tests = 825. The parent's 823 target did not account for that authorized split (1 test -> 3 tests); every case is a lock, none deleted.",
+    "named_lock_files": {
+      "tests/gate3/test_render_exit_gate_adversarial.py": "134 passed in 1.11s (was 132 collected at base; 132 - 1 split source + 3 split targets = 134). All 132 predecessor locks are still present and pass; the 6 params that previously asserted the fail-open as OBSERVED are now refusal locks.",
+      "tests/gate3/test_render_path_safety.py": "6 passed",
+      "tests/gate3/test_render_admission_safety.py": "6 passed",
+      "tests/gate3/test_harness_render_safety.py": "33 passed (one authorized CALL-SHAPE-only update, see interface_notes)"
+    },
+    "stale_base_check": "git diff 6d49b0da..42362d93 is docs-only (5 orchestration JSON/MD files), so nothing in the executed test set differs between the expected and actual base."
+  },
+
+  "chain_probe": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -c \"from gate3.functional_prototype import run_chain; s=run_chain(out_dir='<fresh /tmp/w12-final-chain-PID>', scenario='F1', source_kind='real', attempt_id='w12-final'); print(s['all_checks_passed'], s['verifier']['verdict'], s['checks']['rendered_media_interval_conformance'], s['rendered_media_interval_conformance']['conforms'])\"",
+    "cwd": "W12 worktree (repository-root checkout is on a sibling branch and would execute unedited gate3 modules)",
+    "observed": "all_checks_passed = True; verifier_verdict = PASS; check in checks = True; check in required_checks = True; conformance detail conforms=True duration_match=True frame_count_match=True frames_bind_to_source_pts=True rendered/expected frames 30/30 (exact source PTS positions 1024..15872); failed_checks = None",
+    "matrix": "F1 real 30/30 True/required | F2 real 36/36 True/required | F3 real 30/30 True/required | F1/F2/F3 recipe all_checks_passed True with the check present-but-False and NOT required -- byte-for-byte the same matrix W4 recorded, so F2-F4's fail-closed default did not disturb the integrated chain (run_chain always supplies source_presentation_pts_ticks)",
+    "reproduction_probe": "The exact F2 reproductions were re-run post-fix (/tmp/w12-probe-post.txt): Liar('real') -> ValueError; Liar(SYNTHETIC_FIXTURE) -> ValueError; genuine str -> ADMITTED; ''/None/7/7.0/True/b'x' -> ValueError; duplicate inline -> ValueError; render_synthetic with no/empty id -> ValueError; [(1024.9,16384.9)] -> conforms False expected_duration_ticks None; absent source enumeration without opt-in -> conforms False with a named reason; with opt-in -> duration-only True; key present 1-frame -> conforms False expected_frame_count 30"
+  },
+
+  "tests_added": [
+    "tests/gate3/test_admission_type_hardening.py (NEW, 38 collected cases / 13 test functions, each refusal paired with a guard-satisfying positive control):",
+    "::test_plan_scope_admission_is_closed_over_str_subclasses",
+    "::test_inline_placement_id_must_be_an_exact_non_empty_string[6 params: empty_string, none, int, float, bool, bytes]",
+    "::test_duplicate_inline_placement_id_is_refused_before_the_first_write",
+    "::test_module_level_render_synthetic_requires_a_usable_placement_id[4 params: id_key_absent, id_empty, id_none, id_int]",
+    "::test_adapter_segment_ticks_must_be_exact_integers[4 params: string_tick, float_tick, bool_tick, numeric_string_end]",
+    "::test_adapter_refuses_a_segment_without_exact_timeline_ticks_canonically",
+    "::test_conformance_refuses_non_exact_interval_bounds[4 params: float_bounds, float_end_only, string_bounds, bool_lower_bound]",
+    "::test_conformance_refuses_non_exact_source_timescale[3 params: float_timescale, string_timescale, bool_timescale]",
+    "::test_conformance_refuses_non_exact_measurement_integers[6 params: float/string frame_count, float/string duration, float/string media_timescale]",
+    "::test_conformance_refuses_non_exact_ticks_in_the_enumeration[3 params: float_tick, string_tick, bool_tick]",
+    "::test_conformance_refuses_non_exact_source_pts_enumeration[2 params: float_source_tick, string_source_tick]",
+    "::test_conformance_default_refuses_an_uncounted_frame_binding",
+    "::test_conformance_opt_in_evaluates_duration_only",
+    "::test_conformance_with_the_source_enumeration_keeps_the_exact_count_behaviour",
+    "AUTHORIZED REWRITES in tests/gate3/test_render_exit_gate_adversarial.py (6 params, refusal locks now): ::test_plan_scope_allowlist_is_closed_to_str_subclasses (renamed), ::test_module_level_render_synthetic_refuses_a_segment_without_a_usable_placement_id[empty_placement_id|none_placement_id|non_string_placement_id] (plus the missing-id param, whole set refusal), ::test_duplicate_placement_id_across_inline_segments_is_refused (renamed), ::test_conformance_documented_gaps_are_locked_as_observed_findings -> SPLIT into ::test_conformance_refuses_a_non_exact_interval_bound_without_truncating_it + ::test_conformance_refuses_an_absent_source_enumeration_by_default_and_permits_a_duration_only_opt_in + ::test_conformance_binds_the_frame_count_to_the_source_enumeration"
+  ],
+
+  "repaired_findings": {
+    "F2-F1": {
+      "surface": "src/gate3/render_adapter.py SyntheticRenderAdapter.render plan_scope allowlist",
+      "fix": "Admission is TYPE-exact: _require(type(scope) is str and scope==SYNTHETIC_SCOPE, ...). The short-circuit means a str subclass's reflected __eq__ is never consulted. Verified: Liar('real') and Liar('SYNTHETIC_FIXTURE') both raise ValueError and leave no output file; a genuine builtin str scope still renders, is stamped SYNTHETIC_FIXTURE and re-measures True."
+    },
+    "F2-F2": {
+      "surface": "src/gate3/render_adapter.py _segment_placement_id, _checked_placement, new _unique_segment_ids, render_synthetic",
+      "fix": "(1) _segment_placement_id now requires type(pid) is str and a non-empty value, replacing the str() coercion; (2) _checked_placement calls _segment_placement_id, so every checked placement (inline segment AND render_synthetic's placement argument, which now also calls it explicitly) carries an exact non-empty string id; (3) new _unique_segment_ids refuses a duplicate id across the inline segment set BEFORE the first write, with the same message the L4 record path already used ('ambiguous duplicate placement_id is refused'). All refusals are ValueError and leave no output file (the projection runs before mkdir/write)."
+    },
+    "F2-F3": {
+      "surface": "src/gate3/functional_prototype.py _exact + verify_rendered_interval_conformance",
+      "fix": "Exact types only, no numeric coercion anywhere in the function: _exact now returns Fraction only for type(value) is int (bool/float/str return None); interval bounds are validated with type(start) is int and type(end) is int before any arithmetic (the int() conversion is gone); both PTS enumerations are materialised with list() and type-checked element-wise before use; int(position)/int(rendered_frames)/int(expected_frames) are replaced by exact .numerator access. A refused request computes no expectation (expected_duration_ticks/expected_frame_count stay None). Refusal form is the function's locked CLOSED refusal (conforms False + named reason), NOT a raise -- see interface_notes.f3_refusal_form."
+    },
+    "F2-F4": {
+      "surface": "src/gate3/functional_prototype.py verify_rendered_interval_conformance signature + frame-count branch",
+      "fix": "New keyword-only argument allow_producer_declared_frame_count=False. When source_presentation_pts_ticks is ABSENT the default is a closed refusal naming the missing source enumeration; the producer's own enumeration can no longer certify a frame count. With the explicit opt-in the certified verdict is DURATION-ONLY (conforms == duration_match) while frame_count_match still reports the producer's own self-consistency for continuity, and frames_bind_to_source_pts stays None. With the key PRESENT the predecessor exact-count behaviour is bit-for-bit unchanged. run_chain always supplies the key, so the integrated chain is unaffected (verified end-to-end)."
+    },
+    "F2-F5": {
+      "surface": "src/gate3/render_adapter.py mapping tick projection",
+      "fix": "New _segment_tick requires the named key to be present and _is_int(exact int, never bool), replacing int(seg['timeline_start_ticks'])/int(seg['timeline_end_ticks']). The projection and _checked_placement now agree about the input domain; a shape the projection cannot own is the canonical ValueError instead of a raw KeyError (pre-write either way, so no orphan artifact). See notes.f2_f5_reachability for what was still reachable at base."
+    },
+    "F2-F1..F2-F4 test-rewrite": {
+      "surface": "tests/gate3/test_render_exit_gate_adversarial.py",
+      "fix": "The 6 params that asserted the pre-repair fail-open as OBSERVED are now refusal locks (exactly the rewrite the F2 handoff itself said would be required once repaired), so the falsification file no longer pins any fail-open. Every existing positive control was kept; the conformance gap test was split into three so the duration-only opt-in and the source-bound exact-count behaviour are both locked positively as well. The module header narration was updated to record the repair (documentation only; no other lock changed). No assertion was weakened and no lock was deleted."
+    }
+  },
+
+  "documented_residuals": {
+    "F2-F6": {
+      "surface": "src/gate3/render_adapter.py _refuse_source_output_alias docstring",
+      "action": "NOT a behaviour change, as instructed. The helper's docstring now records its ACTUAL semantics: it is an IDENTITY refusal only (the source inode is never the render target) and is explicitly NOT an output-root containment or path-escape guarantee; pathlib treats a leading-slash out_path as relative, so a distinct file is correctly admitted and its parents are created under that interpretation, exactly as run_chain's unconstrained out_dir already behaves (W4-R5)."
+    },
+    "W12-R1": "render_plan (render_adapter.SyntheticRenderAdapter.render_plan) still carries its old plan_scope DENYLIST and still does not forward 'plan' to render(), so it raises TypeError before any write and has no callers in src/, tests/ or experiments/. It is therefore NOT a reachable fail-open; left untouched deliberately (minimal, TDD-gated change set) and flagged as optional follow-up, matching W5's note.",
+    "W12-R2": "resolve_output_frame (the reverse-resolution seam) still int()-coerces segment ticks and the frame argument. It consumes segments that have already passed admission and is a lookup over checked data, not an admission seam; outside the assigned defect set (F2-F5 names the admission projection).",
+    "W12-R3": "_checked_placement accepts the minimal legacy `start`/`end` interval shape while the mapping projection only owns the plan-segment `timeline_*_ticks` fields, so a legacy-shape segment is refused by the projection (now with the canonical ValueError instead of a raw KeyError) rather than rendered. Strictly non-widening: no input that rendered before is refused, and no previously-erroring input is newly admitted. Making the legacy shape genuinely renderable would add an admission path, which is outside this repair's scope.",
+    "W12-R4": "The chosen refusal form for verify_rendered_interval_conformance is a CLOSED (conforms=False + reason) result rather than a raised ValueError -- see interface_notes.f3_refusal_form.",
+    "W12-R5": "The producer-declared count is still REPORTED in frame_count_match when the duration-only opt-in is used (so the predecessor test_harness_render_safety lock keeps its asserted outcome). It is not frame-count binding and does not gate the verdict; my new test locks the duration-only semantics by making frame_count_match False while conforms True for a deliberately self-inconsistent producer count."
+  },
+
+  "interface_notes": [
+    "NEW interface surface (the only one): keyword-only verify_rendered_interval_conformance(..., *, source_timescale, allow_producer_declared_frame_count=False). Default preserves fail-closed behaviour; run_chain does not pass it (it passes the source enumeration instead). No public name was removed or renamed; no result key was added or removed; _exact, _segment_placement_id, _checked_placement, render_synthetic, verify_rendered_output, SyntheticRenderAdapter.render and its return shape are unchanged apart from their documented checks.",
+    "f3_refusal_form (deliberate, evidence-backed deviation from the task's 'clear ValueError' wording): the task asked for a ValueError, but the function's LOCKED contract -- asserted by 31 params of tests/gate3/test_render_exit_gate_adversarial.py::test_conformance_fails_closed_on_malformed_input and 7 params of tests/gate3/test_harness_render_safety.py::test_conformance_fails_closed_on_malformed_request, both strict (not lenient) locks -- is 'conforms False with a named reason, never raises' for bool/str/None/absent/negative inputs, and those locks include bool ticks, bool frame count, bool timescale and a string timescale. Raising for float while returning for bool would be incoherent, and raising for all of them would break ~13 strict locked params. The repair therefore implements the exact-type requirement as a CLOSED refusal and my test helper `_refused` accepts EITHER a raised ValueError or a closed result, while asserting conforms is not True and that no truncated expectation was computed. Every float/str case named in the task is refused and no truncation can produce a conforming result.",
+    "test_harness_render_safety.py call-shape update (one lock only): test_conformance_accepts_matching_measurement_across_different_timescales builds a measurement with NO source enumeration and asserts conforms True. The authorized CALL-SHAPE-only change adds allow_producer_declared_frame_count=True to the CONFORMING call; every asserted outcome is preserved (conforms True, rendered_timescale 3x, duration_match True, frame_count_match True, frames_bind_to_source_pts None). The sibling lying call was left with the DEFAULT (no opt-in), so its 'conforms is False' outcome is preserved by the new fail-closed default; the count-lie check itself remains locked where the source enumeration is provided (test_conformance_frame_count_is_exact_pt_enumeration_not_nominal_fps, and the new ::test_conformance_binds_the_frame_count_to_the_source_enumeration).",
+    "authorized_test_rewrite: the parent authorized edits to tests/gate3/test_render_exit_gate_adversarial.py for exactly the 6 params that pinned pre-repair behaviour; the module header paragraph that narrated those gaps as committed-observed locks was updated in the same edit (documentation only) because it would otherwise state something false. Disclosed here for parent verification.",
+    "No change to: the render filter graph (still float trim seconds at 9 decimals, W4-R1), the alias guard's behaviour, the exit gate, evaluate_exit_gate/verifier_verdict_passed/build_technical_qc_*, the non-overwrite guards, schemas, or any read-only surface (src/vip_fvs/**, src/gate3/verify.py, receipt.py, qc.py, plan.py).",
+    "caller_check: the only src callers of the touched seams are src/vip_fvs/coordinator.py:183 (single inline placement id 'placement-1', plan_scope SYNTHETIC_FIXTURE -> renders and verifies; tests/vip_fvs integration all green) and src/gate3/functional_prototype.py run_chain (plan.to_record() with unique ids + placement_records; all 6 chain combos pass)."
+  ],
+
+  "blockers": [],
+
+  "notes": {
+    "f2_f5_reachability": "At base 42362d93 the F2-F5 reproduction ('string ticks admitted by the int() projection') was NO LONGER reachable: W5's _checked_placement refuses a non-int interval before the projection runs, so 4 of the 6 test_adapter_segment_ticks_must_be_exact_integers params already passed at base. What was still open was the projection's own int() coercion (dead coercion, and inconsistent with the seam it shares) and the raw KeyError it leaked for a shape _checked_placement accepts but the projection does not own. The fix removes both and the panel is locked honestly with the already-green params labelled as such in red_evidence.already_closed_at_base.",
+    "tdd_order": "Tests were written and the RED captured at 42362d93 BEFORE any source edit (28 failed / 10 passed). Source edits followed; no test was edited to accommodate an implementation surprise except the one authorized call-shape update, and the authorized 6-param falsification rewrite (both after the fix was green).",
+    "scope_compliance": "Synthetic only. Every fixture is a literal in-temp-path ISO-BMFF blob; decodable media in the chain probe is generated locally by /opt/homebrew/bin/ffmpeg under a fresh /tmp out_dir. No protected/archive media, no network, no provider/model call, no production render/export, no model download, no Gate promotion, no push, no destructive git.",
+    "integration_guidance": "Cherry-pick d33bd4f4 and 8ab5b208 onto the Root-M execution branch, or replay the two commits. Re-run BOTH commands from the integrating worktree (the tests import the edited gate3 modules; the repository-root checkout resolves a different revision). 8ab5b208 is only meaningful together with d33bd4f4: the rewritten locks assert the repaired refusals.",
+    "handoff_path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W12.json (written in ROOT_M_WORKTREE, outside this lane's worktree, per the task's explicit handoff path).",
+    "reported_to_parent": "Early flag sent at RED time with the exact 6 conflicting node ids and the proposed rewrites; the parent replied with explicit authorization, which is why the file is in changed_paths."
+  }
+}
