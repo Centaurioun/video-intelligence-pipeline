@@ -2,9 +2,9 @@
   "schema_role": "chapter2a_gate3_scientific_review_rubric",
   "program_id": "chapter2-empirical-program-20260925-v1",
   "root_id": "root-s",
-  "stage": "04",
-  "stage_slug": "visual-audio-interrater-blinding",
-  "version": "v3",
+  "stage": "05",
+  "stage_slug": "falsification-rubric-evidence",
+  "version": "v4",
   "status": "FROZEN_SCIENTIFIC_CORE",
   "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
   "evidence_rules": {
@@ -24,7 +24,14 @@
       "visual_observation->audio_observation",
       "audio_observation->visual_observation",
       "single_reviewer_observation->inter_rater_agreement",
-      "adjudicated_consensus->pre_adjudication_agreement"
+      "adjudicated_consensus->pre_adjudication_agreement",
+      "machine_or_producer_assertion->VISUALLY_OBSERVED",
+      "machine_or_producer_assertion->AUDIO_OBSERVED",
+      "receipt_internal_consistency->independent_primitive_qc_evidence",
+      "generated_or_synthetic_media_review->real_population_validation",
+      "source_or_render_friendly_name_match->identity_or_lineage_proof",
+      "later_favorable_revision->erase_prior_review_or_defect",
+      "post_outcome_criteria_change->original_preregistered_criteria"
     ],
     "temporal_exactness_evidence_class": "MEASURED",
     "visual_defect_human_observation_evidence_class": "VISUALLY_OBSERVED",
@@ -410,12 +417,12 @@
     "analysis_unit": "reviewer x immutable_target_revision x declared_construct x rubric_version",
     "nominal_or_categorical": {
       "requirement": "Use a chance-aware categorical agreement/reliability method when applicable; raw percent agreement may be descriptive but is not sufficient alone.",
-      "exact_named_statistic": "NOT_SELECTED_IN_ROOT_S_STAGE04"
+      "exact_named_statistic": "DEFERRED_TO_ROOT_T_AND_2A_CONVERGENCE"
     },
     "ordinal": {
       "requirement": "Use an order-sensitive/weighted agreement approach when weighting is scientifically justified, with weighting prespecified.",
-      "exact_named_statistic": "NOT_SELECTED_IN_ROOT_S_STAGE04",
-      "exact_weighting_rule": "NOT_SELECTED_IN_ROOT_S_STAGE04"
+      "exact_named_statistic": "DEFERRED_TO_ROOT_T_AND_2A_CONVERGENCE",
+      "exact_weighting_rule": "DEFERRED_TO_ROOT_T_AND_2A_CONVERGENCE"
     },
     "exact_statistic_selection_coordination": "ROOT_T_AND_2A_CONVERGENCE_BEFORE_SCORED_EXECUTION",
     "exact_uncertainty_and_multiplicity_coordination": "ROOT_T_AND_2A_CONVERGENCE_BEFORE_SCORED_EXECUTION",
@@ -470,5 +477,127 @@
     "decision_state": "FROZEN_SCIENTIFIC_CORE",
     "rule": "Root S freezes the design requirements; Root T/2A convergence selects the exact coefficient, weighting, uncertainty, and multiplicity conventions before scored execution.",
     "exact_named_statistic_selected": false
-  }
+  },
+  "criteria_versioning": {
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "freeze_before_scored_outcome_visibility": true,
+    "review_event_binds_exact_rubric_and_protocol_version": true,
+    "category_definitions_and_inclusion_exclusion_logic_are_versioned": true,
+    "reviewer_assignment_and_primary_interpretation_are_versioned": true,
+    "post_outcome_change_requires_new_immutable_version": true,
+    "back_application_as_original_preregistration_forbidden": true,
+    "outcome_informed_reanalysis_label": "POST_HOC_OR_EXPLORATORY_UNLESS_NEW_PREREGISTERED_RUN",
+    "prior_results_and_governing_criteria_remain_immutable": true
+  },
+  "falsification_closure": {
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "positive_disposition_requires_primitive_attributable_evidence": true,
+    "receipt_internal_consistency_is_sufficient": false,
+    "producer_assertion_is_sufficient_technical_qc": false,
+    "human_observation_without_human_provenance_is_valid": false,
+    "exact_timing_without_source_native_presentation_evidence_is_valid": false,
+    "generated_media_review_is_real_population_validation": false,
+    "later_favorable_revision_erases_prior_evidence": false,
+    "forced_substantive_judgment_is_permitted": false,
+    "required_attack_ids": [
+      "G3-F01",
+      "G3-F02",
+      "G3-F03",
+      "G3-F04",
+      "G3-F05",
+      "G3-F06",
+      "G3-F07",
+      "G3-F08",
+      "G3-F09",
+      "G3-F10",
+      "G3-F11",
+      "G3-F12"
+    ],
+    "exact_timing_gate": {
+      "required": [
+        "immutable_source_identity_and_revision",
+        "exact_source_stream_identity",
+        "source_native_presentation_pts",
+        "source_stream_rational_time_base",
+        "endpoint_or_inclusion_semantics",
+        "deterministic_mapping_for_non_source_coordinates"
+      ],
+      "semantic_or_provider_seconds_sufficient": false,
+      "display_seconds_sufficient": false,
+      "dts_decode_or_packet_order_sufficient": false,
+      "seconds_times_nominal_fps_sufficient": false,
+      "missing_or_ambiguous_presentation_evidence": "BLOCKED"
+    },
+    "technical_qc_non_substitution": {
+      "receipt_or_qc_flag_may_summarize_evidence": true,
+      "receipt_or_qc_flag_may_create_missing_evidence": false,
+      "required_artifact_bound_concepts": [
+        "exact_artifact_identity_and_revision",
+        "relevant_stream_identity",
+        "measurement_or_inspection_method_identity",
+        "observed_values_or_failure_facts",
+        "cross_artifact_mapping_when_claim_spans_source_plan_render"
+      ]
+    },
+    "human_provenance_gate": {
+      "actual_human_modality_access_required": true,
+      "exact_target_revision_required": true,
+      "modality_construct_and_coverage_required": true,
+      "reviewer_identity_or_approved_pseudonymous_reference_required": true,
+      "empty_or_no_comment_means_negative_observation": false,
+      "missing_qualifying_observation_state": "NOT_OBSERVED"
+    },
+    "lineage_gate": {
+      "source_render_roles_must_remain_distinct_and_attributable": true,
+      "wrong_stream_blocks_affected_claim": true,
+      "stale_revision_evidence_cannot_validate_new_revision": true,
+      "later_revision_cannot_overwrite_prior_evidence": true,
+      "friendly_name_path_or_label_is_identity_proof": false
+    },
+    "reviewer_integrity_gate": {
+      "unplanned_pre_rating_identity_leak_cannot_be_labeled_blinded": true,
+      "primary_rating_lock_is_immutable": true,
+      "adjudication_is_downstream_not_pre_adjudication_agreement": true,
+      "uncertainty_abstain_not_applicable_not_observed_invalid_states_must_remain_available": true
+    }
+  },
+  "implementation_dependency_audit": {
+    "decision_state": "DEFERRED_INTERFACE_BINDING",
+    "stage04_input_scan": {
+      "src_path_bindings_observed": 0,
+      "ffmpeg_command_bindings_observed": 0,
+      "ffprobe_command_bindings_observed": 0,
+      "python_command_or_import_bindings_observed": 0,
+      "concrete_current_api_class_function_invocation_bindings_observed": 0,
+      "result": "NO_CURRENT_IMPLEMENTATION_OR_TOOL_COMMAND_BINDING_OBSERVED"
+    },
+    "exact_chapter1_and_tool_bindings": "CHAPTER_2B_ONLY_AFTER_IMMUTABLE_ACCEPTED_SOFTWARE_CANDIDATE"
+  },
+  "convergence_findings": [
+    {
+      "id": "S-T-IRR-01",
+      "state": "OPEN_FOR_2A_CONVERGENCE",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "frozen_in_root_s": [
+        "independent_pre_adjudication_replication",
+        "full_assignment_denominator_accounting",
+        "raw_rating_immutability",
+        "chance_aware_categorical_analysis_when_applicable",
+        "order_sensitive_ordinal_analysis_when_applicable",
+        "criteria_version_integrity"
+      ],
+      "reconcile_with_root_t_before_scored_execution": [
+        "exact_named_agreement_coefficient",
+        "ordinal_weighting_rule",
+        "uncertainty_or_interval_procedure",
+        "small_sample_behavior",
+        "multiplicity_treatment"
+      ]
+    }
+  ],
+  "decision_states_used": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ]
 }

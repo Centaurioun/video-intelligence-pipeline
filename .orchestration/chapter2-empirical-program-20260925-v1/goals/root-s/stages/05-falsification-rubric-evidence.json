@@ -1,0 +1,36 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-s",
+  "stage": "05",
+  "stage_slug": "falsification-rubric-evidence",
+  "status": "COMPLETE",
+  "consumed_artifacts": [
+    "blob:bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "blob:50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "blob:5a4f6a0e664d50c7d5808c5f33654fd026f10e73",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-s/stages/04-visual-audio-interrater-blinding.json",
+    "blob:fdda7e0f7e3a43d083af6b74428d4015dd7a8b17",
+    "blob:3334b1dbf6ecc495e494f2a0d67372223a04cd5f",
+    "blob:22cf2672e25adfb7130e0571d2349d509ed18e1b"
+  ],
+  "produced_artifacts": [
+    "docs/chapter2/2a/gate3/GATE3_EDITORIAL_QC_PROTOCOL.md",
+    "docs/chapter2/2a/gate3/GATE3_REVIEW_RUBRIC.json",
+    "docs/chapter2/2a/gate3/GATE3_FALSIFICATION_MATRIX.md",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-s/stages/05-falsification-rubric-evidence.json"
+  ],
+  "open_findings": [
+    "S-T-IRR-01: exact named agreement coefficient, ordinal weighting rule, uncertainty/interval procedure, small-sample behavior, and multiplicity treatment remain to be reconciled with Root T at Chapter-2A convergence before scored execution."
+  ],
+  "decision_states_used": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "main_mutated": false
+}

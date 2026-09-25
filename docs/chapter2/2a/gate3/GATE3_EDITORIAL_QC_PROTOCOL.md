@@ -1,10 +1,10 @@
-# Gate 3 Editorial / QC Validation Protocol — Stage 04 Human Observation / Inter-Rater Core
+# Gate 3 Editorial / QC Validation Protocol — Stage 05 Falsification / Evidence Discipline Core
 
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-s`  
 **Chapter:** `2A_NOW_CHATGPT`  
-**Stage:** `04-visual-audio-interrater-blinding`  
-**Status:** Stage-01 frame, Stage-02 editorial/reviewer core, and Stage-03 source-native temporal/technical-QC core retained; Stage-04 human visual/audio observation, inter-rater, disagreement/adjudication, and blinding core frozen. Stage 05 and later Root-S stages remain unexecuted.  
+**Stage:** `05-falsification-rubric-evidence`  
+**Status:** Stage-01 through Stage-04 scientific cores retained; Stage-05 adversarial falsification, rubric integrity, criteria versioning, and evidence discipline frozen. Stage 06 remains unexecuted.  
 **Chapter-1 interface dependency:** `NONE_FOR_FROZEN_CORE`
 
 ## 1. Authority and scope
@@ -66,7 +66,7 @@ Every material Root-S decision is assigned exactly one Chapter-2A decision state
 | Detailed editorial usefulness rubric and source-attribution review fields | `DEFERRED_INTERFACE_BINDING` | Root-S Stage 02 will define protocol details without binding current code symbols. |
 | Detailed temporal-boundary and technical render/QC rules | `DEFERRED_INTERFACE_BINDING` | Root-S Stage 03 will define them. |
 | Detailed visual/audio review, inter-rater analysis, and blinding rules | `DEFERRED_INTERFACE_BINDING` | Root-S Stage 04 will define them. |
-| Detailed falsification thresholds and rubric/evidence closure rules | `DEFERRED_INTERFACE_BINDING` | Root-S Stage 05 will define them. |
+| Detailed falsification thresholds and rubric/evidence closure rules | `FROZEN_SCIENTIFIC_CORE` | Stage 05 freezes interface-independent falsification and closure rules in Sections 52–60; exact executable bindings remain deferred to Chapter 2B. |
 
 ## 5. Editorial usefulness
 
@@ -239,7 +239,7 @@ Deferred within later Root-S 2A stages:
 - Stage 02: editorial usefulness, source attribution, human-decision review, reviewer protocol;
 - Stage 03: temporal-boundary QC, technical render/QC, source-native PTS rules;
 - Stage 04: visual/audio observation, inter-rater analysis, and blinding are frozen in Sections 41–51 below; exact software serialization remains deferred to Chapter 2B;
-- Stage 05: adversarial falsification, detailed rubric closure, evidence-discipline checks;
+- Stage 05: adversarial falsification, rubric integrity, criteria versioning, and evidence-discipline rules are frozen in Sections 52–60 below; exact executable bindings remain deferred to Chapter 2B;
 - Stage 06: final Root-S reconciliation and handoff.
 
 No later stage is executed by this Stage-01 artifact.
@@ -933,4 +933,110 @@ As of Stage 04:
 - production render/export: none;
 - Gate promotion: none.
 
-Stage 05 and later are not executed. The next safe action is to wait for the owner to send the Stage-05 launcher.
+At Stage-04 closeout, Stage 05 and later were not executed. Sections 52–60 below now supersede that historical stop boundary. Stage 06 remains unexecuted.
+
+## 52. Stage-05 falsification and positive-disposition rule
+
+Stage 05 attacks any path by which a review package, receipt, render, or reviewer record could appear valid without the primitive attributable evidence required by the frozen protocol.
+
+A positive Gate-3 validation disposition may be supported only when every applicable load-bearing claim is backed by the required evidence class and provenance for the exact target revision. Internal consistency, successful serialization, a producer-authored assertion, a receipt status, or a verifier summary may summarize evidence but cannot create evidence that is otherwise absent.
+
+A falsification hit is either **claim-blocking** (the claim cannot pass until attributable evidence resolves the defect) or **revision-requiring** (the affected decision, plan, render, reviewer package, rubric, or analysis requires a new immutable version). Negative, null, uncertain, abstained, blocked, and revision-required outcomes remain valid. The protocol must not be relaxed merely to make a target pass.
+
+## 53. Human-provenance falsification gate
+
+No visual or audio observation claim survives without human provenance.
+
+For `VISUALLY_OBSERVED` or `AUDIO_OBSERVED`, the package must establish an actual eligible human review event bound to the exact immutable target revision, modality actually assessed, declared construct, and recorded coverage. Reviewer identity may use an approved pseudonymous reference, but the governance layer retains the attributable linkage required by policy.
+
+The following cannot create human-observation evidence: a machine/model assertion; an unattributed producer note saying an output was watched or heard; stream-presence, decode-success, waveform, timing, or other machine measurements; an editorial acceptability judgment without a separate modality observation; or an empty field/no-comment/absence-of-defect note. If qualifying human provenance is missing, the modality remains `NOT_OBSERVED`/not assessed rather than becoming an observed negative.
+
+## 54. Technical-QC evidence versus self-certification
+
+Technical QC is not satisfied by producer assertion or receipt self-certification.
+
+A producer, renderer, runner, or verifier may emit a status or receipt, but a positive technical claim still requires attributable artifact-bound evidence appropriate to that claim: exact artifact/revision and relevant stream, inspection or measurement method identity, observed values or failure facts, and any cross-artifact mapping needed for a source/plan/render claim.
+
+A receipt may be cryptographically or internally consistent and still be scientifically insufficient if the primitive evidence it cites is absent, mismatched, stale, or incapable of supporting the asserted claim. A forged but internally consistent receipt cannot replace underlying evidence. Where a later protocol requires an independent reviewer/verifier, that requirement also applies; Stage 05 does not let summary assertions self-create their own evidence.
+
+## 55. Exact temporal falsification gate
+
+An exact timing claim is claim-blocked unless it survives source-native presentation-evidence review.
+
+An exact source boundary requires immutable source identity/revision, exact source stream identity, source-native presentation PTS for the relevant presentation unit(s), that stream's rational timebase, explicit endpoint/inclusion semantics, and deterministic mapping provenance for any proxy/timeline/render/match/other non-source coordinate.
+
+Semantic/model/provider timestamps, display/UI seconds, matched offsets without deterministic source-native mapping, unmapped render/timeline/proxy coordinates, DTS, decode order, packet order, unlabeled packet time, and seconds multiplied by nominal FPS (including rounded variants) cannot independently support an exact source boundary. Missing, ambiguous, stale, or wrong-stream/revision presentation evidence makes the exact claim `BLOCKED`, not approximate.
+
+No exact FFmpeg, ffprobe, API, CLI, class, function, or command-line binding is frozen here. Those bindings remain Chapter-2B work against the accepted immutable software candidate.
+
+## 56. Identity, aliasing, stream, and revision falsification
+
+Identity roles do not collapse merely because names, paths, labels, or bytes appear similar.
+
+A positive disposition is blocked by source/render aliasing that prevents role/revision proof; wrong or unresolved source revision; wrong or unresolved source/render stream; a decision/edit plan/render/review bound to a stale or superseded revision without valid lineage; a mutable filename/UI/export/treatment label or receipt status substituted for immutable identity; or a later favorable revision used to erase an earlier defect, disagreement, or review record.
+
+Byte identity alone does not erase provenance roles: a pass-through or byte-identical derivative may be valid only when lineage and declared role are explicit. Every new revision is a new attributable target. Earlier evidence remains historical evidence only for the revision it actually assessed.
+
+## 57. Reviewer leakage, forced judgment, and primary-rating integrity
+
+Bias-relevant treatment/provider/model/system identity, prior scores/rankings, unrelated cost/latency results, and producer/operator identity remain hidden when nonessential. Any unplanned pre-rating exposure is recorded and the affected review cannot be represented as blinded.
+
+Identity leakage does not authorize deleting the record. Eligibility for a blinded primary analysis follows the frozen analysis rule; any retained non-blinded use must be explicitly labeled.
+
+The rubric must never force a substantive favorable or unfavorable response when the scientifically correct state is `UNCERTAIN`, `ABSTAIN`, `NOT_APPLICABLE`, `NOT_OBSERVED`/not assessed, invalid-package, or blocked. Primary ratings remain immutable after lock. Adjudication is downstream and cannot retroactively manufacture agreement.
+
+## 58. Generated-media and outcome-selected-criteria falsification
+
+Generated or synthetic media may support rehearsal, software validation, and reviewer-form mechanics, but cannot be represented as real protected/archive-population validation, production-readiness evidence, or real-population visual/audio observation merely because a human reviewed it.
+
+The applicable rubric version, review criteria, category definitions, inclusion/exclusion logic, reviewer-assignment rule, and primary analysis interpretation must be frozen before scored outcome visibility for the protocol version.
+
+After scored candidate quality or reviewer outcomes become visible, a criterion may change only through a new immutable protocol/rubric version with an attributable reason and effective boundary. The new version must not be back-applied and represented as the original preregistered rule. Outcome-informed analyses are post-hoc/exploratory unless a newly preregistered run executes under the new version. Prior results and their governing criteria remain preserved.
+
+A reviewer criterion changed after seeing candidate quality without versioning is a falsification failure, not a repair of the original run.
+
+## 59. Frozen-core implementation-dependency audit and convergence finding
+
+Stage 05 audited the Stage-04 Root-S frozen-core documents for accidental current implementation or tool-command dependencies.
+
+Observed in the Stage-04 inputs:
+
+- `src/` path bindings: none;
+- FFmpeg command bindings: none;
+- ffprobe command bindings: none;
+- Python command/import bindings: none;
+- concrete current API/class/function invocation bindings: none.
+
+Generic references to future API/CLI/schema/tool bindings are explicitly deferred and are not current dependencies. Therefore `CHAPTER1_INTERFACE_DEPENDENCY=NONE_FOR_FROZEN_CORE` remains valid.
+
+One cross-root statistical/inter-rater convergence item remains open:
+
+- **S-T-IRR-01:** Root S freezes independent pre-adjudication replication, denominator preservation, raw-rating immutability, chance-aware categorical analysis, order-sensitive ordinal analysis when applicable, and criterion-version integrity. The exact named agreement coefficient, ordinal weighting rule, uncertainty/interval procedure, small-sample behavior, and multiplicity treatment remain to be selected consistently with Root T at 2A convergence before scored execution.
+
+This finding does not weaken Root-S evidence/falsification rules and does not authorize Root S to write sibling/common artifacts.
+
+## 60. Stage-05 decision-state closure, adversarial answers, and stop boundary
+
+| Material decision | Decision state |
+| --- | --- |
+| Receipt/verifier/producer summaries cannot substitute for primitive attributable evidence | `FROZEN_SCIENTIFIC_CORE` |
+| Visual/audio observation requires actual human provenance for the exact target/modality/coverage | `FROZEN_SCIENTIFIC_CORE` |
+| Exact timing cannot survive without source-native presentation PTS/timebase/stream evidence and required mapping | `FROZEN_SCIENTIFIC_CORE` |
+| Source/render roles, stream identity, revision lineage, and stale-target handling remain explicit | `FROZEN_SCIENTIFIC_CORE` |
+| Uncertainty/abstention/not-observed/invalid states cannot be forced into substantive judgments | `FROZEN_SCIENTIFIC_CORE` |
+| Generated/synthetic review cannot become real-population validation evidence | `FROZEN_SCIENTIFIC_CORE` |
+| Rubric/review criteria are version-frozen before scored outcome visibility; outcome-informed changes require a new version | `FROZEN_SCIENTIFIC_CORE` |
+| Exact named inter-rater statistic/weighting/uncertainty/multiplicity convention is reconciled with Root T before scored execution | `FROZEN_SCIENTIFIC_CORE` |
+| Exact final API/CLI/schema/tool commands, validators, field names, and serialization | `DEFERRED_INTERFACE_BINDING` |
+| Candidate eligibility and any production-readiness conclusion | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` |
+
+Stage-05 adversarial answers:
+
+1. **Can a forged or internally consistent receipt replace independent underlying evidence?** No. It may only summarize evidence that independently satisfies the applicable claim.
+2. **Could an exact timing claim survive without source-native presentation evidence?** No. The claim is blocked rather than inferred from semantic seconds, nominal FPS, decode order, or unmapped derivative coordinates.
+3. **Could a reviewer criterion change after seeing candidate quality without versioning?** No. The changed criterion cannot be represented as the original preregistered rule.
+
+As of Stage 05, real Gate-3 editorial validation, real visual/audio observation, real technical/render QC execution, real-media inter-rater results, and production-readiness evidence remain `NOT_OBSERVED`. Provider/model activity, model download, protected-media activity, scored execution, and production render/export remain none; no Gate promotion occurred.
+
+Stage 06 is not executed. The next safe action is to wait for the owner to send the Stage-06 launcher.
+
