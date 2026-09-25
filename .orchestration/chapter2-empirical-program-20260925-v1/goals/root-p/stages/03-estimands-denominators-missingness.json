@@ -1,0 +1,36 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-p",
+  "stage": "03",
+  "stage_slug": "estimands-denominators-missingness",
+  "status": "COMPLETE",
+  "consumed_artifacts": [
+    "blob:d6af3bd2c61fa91f11049f95c67ef7ed26968fe7",
+    "blob:bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "blob:50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "blob:5a4f6a0e664d50c7d5808c5f33654fd026f10e73",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-p/stages/02-population-baseline-queries-labels.json@417095135bdd95b63aab588926f251b75d1ff735",
+    "docs/chapter2/2a/gate0/GATE0_DIAGNOSTIC_PROTOCOL.md@3005067b1ee8579da7754a1362c7c9a49cbc2cb8"
+  ],
+  "produced_artifacts": [
+    "docs/chapter2/2a/gate0/GATE0_DIAGNOSTIC_PROTOCOL.md",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-p/stages/03-estimands-denominators-missingness.json"
+  ],
+  "open_findings": [
+    "Stage 04 owns final machine-readable preregistration serialization, protocol/analysis version fields, bootstrap seed, and final diagnostic decision thresholds/status names without changing the Stage-03 primary estimand.",
+    "Root T / 2A convergence may reconcile common multiplicity, reporting, identity, and analysis-versioning conventions only through explicit conflict handling; it may not silently override Gate-0's primary estimand, denominator, or paired query dependence unit.",
+    "Exact metric code, RNG/library behavior, API/CLI/schema paths, runner/adapter bindings, and executable artifact wiring remain deferred to 2B.",
+    "Actual evaluation source identities, protected-media access, model execution, and scored outcomes remain unselected/unobserved and require later separate authorization."
+  ],
+  "decision_states_used": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "main_mutated": false
+}
