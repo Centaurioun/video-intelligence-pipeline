@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import tempfile
 from typing import Any, Mapping
 
@@ -150,11 +151,16 @@ def to_gate3_editorial_decision(decision: HumanDecisionArtifact) -> EditorialDec
 def _construct_real_plan(*, plan_id: str, plan_revision: int, placement: TimelinePlacement,
                          refinement_id: str, refinement: Mapping[str, Any],
                          projected: EditorialDecision, source_revision_ids: list[str],
-                         evidence_digest: str) -> EditPlanRevision:
+                         evidence_digest: str,
+                         supersedes: str | None = None,
+                         derived_from_refs: list[str] | None = None,
+                         prior_revision: Any | None = None) -> EditPlanRevision:
     """Construct a REAL plan using Gate-3's imported production predicate."""
     return EditPlanRevision(
         plan_id, plan_revision, [placement], {refinement_id: refinement},
         {refinement_id: projected}, source_revision_ids, plan_scope="REAL",
+        supersedes=supersedes, derived_from_refs=list(derived_from_refs or ()),
+        prior_revision=prior_revision,
         pinned_evidence_digests={refinement_id: evidence_digest},
     )
 
@@ -193,12 +199,27 @@ def _load_authoritative_refinement(summary: Mapping[str, Any], source: Mapping[s
 
 def build_real_edit_plan(bundle: ReviewBundle, decision: HumanDecisionArtifact, *, plan_id: str,
                          plan_revision: int, pinned_evidence_digests: Mapping[str, str] | None = None,
-                         policy_decision_ref: str | None = None) -> RealPlanArtifacts:
+                         policy_decision_ref: str | None = None,
+                         prior_revision: EditPlanRevision | None = None) -> RealPlanArtifacts:
     bp = _validate_pins(bundle, decision)
     if not isinstance(plan_id, str) or not plan_id.strip() or isinstance(plan_revision, bool) or not isinstance(plan_revision, int) or plan_revision < 1:
         raise ValueError("plan identity is invalid")
     if policy_decision_ref is not None:
         raise ValueError("Task 5 cannot fabricate policy authority")
+    if prior_revision is not None and not isinstance(prior_revision, EditPlanRevision):
+        raise ValueError("PRIOR_REVISION_MUST_BE_AN_EDIT_PLAN_REVISION")
+    if plan_revision == 1:
+        if prior_revision is not None:
+            raise ValueError("PLAN_REVISION_1_CANNOT_HAVE_PRIOR_REVISION")
+    elif prior_revision is None:
+        raise ValueError("PLAN_REVISION_AFTER_1_REQUIRES_IMMEDIATE_PRIOR_REVISION")
+    else:
+        if prior_revision.plan_revision != plan_revision - 1:
+            raise ValueError("PRIOR_REVISION_MUST_IMMEDIATELY_PRECEDE_THIS_REVISION")
+        if prior_revision.plan_id != plan_id:
+            raise ValueError("PRIOR_REVISION_MUST_SHARE_PLAN_ID")
+        if prior_revision.plan_scope != "REAL":
+            raise ValueError("PRIOR_REVISION_MUST_HAVE_COMPATIBLE_PLAN_SCOPE")
     summary = bp["refinement"]
     full_ref = _load_authoritative_refinement(summary, bp["source"])
     if full_ref.get("source_content_digest") != bp["source"]["source_sha256"]:
@@ -227,15 +248,37 @@ def build_real_edit_plan(bundle: ReviewBundle, decision: HumanDecisionArtifact, 
                                     TimelineDomain(plan_id + "-timeline", TimeBase(ref["timebase"]["num"], ref["timebase"]["den"])),
                                     -start, 1, 1)
     projected = to_gate3_editorial_decision(decision)
+    # D-REALPLAN-1: the newly supplied decision must target this exact revision.
+    # Gate-3's own bound is `1 <= decided_on_revision <= plan_revision` and stays
+    # untouched because it is correct for decisions INHERITED through prior-plan
+    # lineage; it cannot substitute for this exact predicate, and an older-target
+    # decision must never be newly supplied as the authority for a higher revision.
+    if projected.decided_on_revision != plan_revision:
+        raise ValueError("PLAN_REVISION_MUST_MATCH_DECISION_REVISION")
     placement = TimelinePlacement("placement-" + plan_id, plan_id, plan_revision, rid, projected.decision_id,
                                   "V1", 0, 0, end - start, mapping.mapping_id, mapping.timeline_domain)
     placement_digest = _digest(placement.to_record())
-    plan = _construct_real_plan(
-        plan_id=plan_id, plan_revision=plan_revision, placement=placement,
-        refinement_id=rid, refinement=ref, projected=projected,
-        source_revision_ids=[ref["source_revision_id"]],
-        evidence_digest=ref["evidence_digest"],
-    )
+    if prior_revision is None:
+        plan = _construct_real_plan(
+            plan_id=plan_id, plan_revision=plan_revision, placement=placement,
+            refinement_id=rid, refinement=ref, projected=projected,
+            source_revision_ids=[ref["source_revision_id"]],
+            evidence_digest=ref["evidence_digest"],
+        )
+    else:
+        # An explicit prior revision advances through Gate-3's own constructor so
+        # that supersedes/derived_from_refs/prior_revision and the plan_id and
+        # revision continuity are enforced by Gate-3 rather than re-implemented.
+        from gate3.plan import new_revision
+
+        plan = new_revision(
+            prior_revision,
+            placements=[placement],
+            pinned_refinements={rid: ref},
+            pinned_decisions={rid: projected},
+            source_revision_ids=[ref["source_revision_id"]],
+            pinned_evidence_digests={rid: ref["evidence_digest"]},
+        )
     return RealPlanArtifacts(plan, placement, mapping, projected, plan.digest, placement_digest, mapping.record_digest)
 
 
@@ -296,12 +339,32 @@ def load_real_plan(path: str | os.PathLike[str]) -> RealPlanArtifacts:
     placement = TimelinePlacement(p["placement_id"], p["plan_id"], p["plan_revision"], p["source_interval_ref"], p["editorial_decision_ref"], p["track"], p["order_index"], p["timeline_start_ticks"], p["timeline_end_ticks"], p["mapping_artifact_ref"], TimelineDomain(p["timeline_domain"]["domain_id"], TimeBase(ptb["num"], ptb["den"]), p["timeline_domain"].get("domain_name", "timeline_time")))
     d = record["projected_decision"]; projected = EditorialDecision(d["decision_id"], d["principal_kind"], d["principal_ref"], d["decided_on_refinement"], d["decided_on_revision"], d["decision_class"], d["rationale"], d.get("options_considered", []), accepted_sub_interval_ref=d.get("accepted_sub_interval_ref"))
     pr = record["plan"]; rid = next(iter(pr["pinned_refinements"]))
+    # D-REALPLAN-1: classify the RAW sealed lineage before constructing anything.
+    # gate3.plan.EditPlanRevision.__post_init__ already rejects a malformed
+    # `supersedes` with its own generic message, so constructing first would let a
+    # Gate-3 constructor error mask the frozen Root-G refusal code.  This check
+    # also necessarily precedes the plan-digest comparison below, because
+    # `plan.digest` is computed over `supersedes`.
+    raw_revision = pr.get("plan_revision")
+    raw_supersedes = pr.get("supersedes")
+    raw_derived = list(pr.get("derived_from_refs", []))
+    if raw_revision == 1:
+        if raw_supersedes is not None or raw_derived:
+            raise ValueError("REAL_PLAN_LINEAGE_READBACK_MISMATCH")
+    elif isinstance(raw_revision, int) and not isinstance(raw_revision, bool) and raw_revision > 1:
+        if (not isinstance(raw_supersedes, str)
+                or re.fullmatch(r"[0-9a-f]+", raw_supersedes) is None
+                or raw_derived != [raw_supersedes]):
+            raise ValueError("REAL_PLAN_LINEAGE_READBACK_MISMATCH")
+    else:
+        raise ValueError("REAL_PLAN_LINEAGE_READBACK_MISMATCH")
     plan = _construct_real_plan(
         plan_id=pr["plan_id"], plan_revision=pr["plan_revision"],
         placement=placement, refinement_id=rid,
         refinement=pr["pinned_refinements"][rid], projected=projected,
         source_revision_ids=pr["source_revision_ids"],
         evidence_digest=pr["pinned_evidence_digests"][rid],
+        supersedes=raw_supersedes, derived_from_refs=raw_derived,
     )
     if plan.to_record() != record["plan"]: raise ValueError("plan readback mismatch")
     if record["plan_digest"] != plan.digest: raise ValueError("plan digest mismatch")
