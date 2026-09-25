@@ -407,30 +407,52 @@ def write_run(
             f"missing={sorted(expected - set(payloads))}, extra={sorted(set(payloads) - expected)}",
         )
     destination = Path(destination)
-    if destination.exists() and any(destination.iterdir()):
+    try:
+        occupied = destination.exists() and any(destination.iterdir())
+    except OSError as exc:
+        _fail("ARTIFACT_CLOSURE", f"{destination}: destination is not a usable directory ({exc})")
+    if occupied:
         _fail("ARTIFACT_CLOSURE", f"{destination}: destination must not already contain artifacts")
     # Encode and validate every payload BEFORE writing anything, so a bad payload cannot
     # leave a partially written run root behind (Task-9 review finding T9-3).
     encoded: dict[str, bytes] = {}
     for path in sorted(expected):
         encoded[path] = _encode(registry.spec_for(path), payloads[path], path)
-    destination.mkdir(parents=True, exist_ok=True)
     entries: list[Mapping[str, Any]] = []
     for path in sorted(expected):
         spec = registry.spec_for(path)
-        raw = encoded[path]
-        (destination / path).write_bytes(raw)
         entries.append({
             "path": path,
             "kind": spec.kind,
             "schema_version": spec.schema_version,
             "producer": spec.producer,
-            "digest": hashlib.sha256(raw).hexdigest(),
+            "digest": hashlib.sha256(encoded[path]).hexdigest(),
         })
     manifest = ArtifactManifest(registry.digest, registry.run_shape, tuple(entries))
-    (destination / ARTIFACT_MANIFEST_PATH).write_bytes(
-        canonical_json_bytes(manifest.to_canonical_projection())
-    )
+    manifest_bytes = canonical_json_bytes(manifest.to_canonical_projection())
+    # Build the whole run root in a staging directory and move it into place only once it
+    # is complete, so a filesystem failure mid-write cannot leave a partial run root that
+    # looks like an artifact of a benchmark. Any OS-level failure is a typed refusal.
+    staging = destination.parent / (destination.name + ".staging")
+    if staging.exists():
+        _fail("ARTIFACT_CLOSURE", f"{staging}: stale staging directory must be removed first")
+    try:
+        staging.mkdir(parents=True)
+        for path in sorted(expected):
+            (staging / path).write_bytes(encoded[path])
+        (staging / ARTIFACT_MANIFEST_PATH).write_bytes(manifest_bytes)
+        if destination.exists():
+            destination.rmdir()
+        staging.rename(destination)
+    except OSError as exc:
+        try:
+            if staging.is_dir():
+                for child in sorted(staging.rglob("*"), reverse=True):
+                    child.rmdir() if child.is_dir() else child.unlink()
+                staging.rmdir()
+        except OSError:
+            pass
+        _fail("ARTIFACT_CLOSURE", f"{destination}: could not write the run root ({exc})")
     return manifest
 
 
