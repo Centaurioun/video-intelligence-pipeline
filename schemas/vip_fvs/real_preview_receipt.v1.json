@@ -37,7 +37,7 @@
     },
     "preview": {
       "type": "object", "additionalProperties": false,
-      "required": ["output_ref", "output_sha256", "output_byte_count", "source_sha256_before", "source_sha256_after", "source_byte_count_before", "source_byte_count_after", "source_start_pts", "source_end_pts", "preview_digest"],
+      "required": ["output_ref", "output_sha256", "output_byte_count", "source_sha256_before", "source_sha256_after", "source_byte_count_before", "source_byte_count_after", "source_start_pts", "source_end_pts", "preview_digest", "producer_attempt_id"],
       "properties": {
         "output_ref": {"type": "string", "minLength": 1},
         "output_sha256": {"$ref": "#/$defs/digest"},
@@ -48,7 +48,8 @@
         "source_byte_count_after": {"type": "integer", "minimum": 0},
         "source_start_pts": {"type": "integer", "minimum": 0},
         "source_end_pts": {"type": "integer", "minimum": 0},
-        "preview_digest": {"$ref": "#/$defs/digest"}
+        "preview_digest": {"$ref": "#/$defs/digest"},
+        "producer_attempt_id": {"type": "string", "minLength": 1}
       }
     },
     "verifier": {"$ref": "#/$defs/attestation"},
@@ -75,7 +76,7 @@
     },
     "digested_refs": {
       "type": "object", "additionalProperties": false,
-      "required": ["review_bundle_ref", "review_bundle_digest", "review_bundle_dependency_digest", "decision_ref", "decision_digest", "plan_ref", "plan_digest", "placement_digest", "mapping_digest"],
+      "required": ["review_bundle_ref", "review_bundle_digest", "review_bundle_dependency_digest", "decision_ref", "decision_digest", "plan_ref", "plan_digest", "placement_digest", "mapping_digest", "refinement_id", "refinement_evidence_digest", "plan_revision"],
       "properties": {
         "review_bundle_ref": {"type": "string", "minLength": 1},
         "review_bundle_digest": {"$ref": "#/$defs/digest"},
@@ -85,7 +86,10 @@
         "plan_ref": {"type": "string", "minLength": 1},
         "plan_digest": {"$ref": "#/$defs/digest"},
         "placement_digest": {"$ref": "#/$defs/digest"},
-        "mapping_digest": {"$ref": "#/$defs/digest"}
+        "mapping_digest": {"$ref": "#/$defs/digest"},
+        "refinement_id": {"type": "string", "minLength": 1},
+        "refinement_evidence_digest": {"$ref": "#/$defs/digest"},
+        "plan_revision": {"type": "integer", "minimum": 1}
       }
     },
     "attestation": {
