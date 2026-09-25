@@ -41,6 +41,19 @@ _PRE_EVALUATION_ARTIFACTS = (
     "ranked_outputs.jsonl",
 )
 _LABEL_TERMS = ("gold", "label", "judgment", "judgement", "reviewer", "adjudication", "metric", "report")
+# Closed payload shapes taken from the shipped schemas; the verifier enforces them on the
+# read path so an artifact's own declared closure has force independently of the manifest digest.
+_FROZEN_POPULATION_SCHEMA_VERSION = "gate1.frozen_population.v1"
+_FROZEN_POPULATION_KEYS = frozenset(
+    {"schema_version", "quality_unit_ids", "operational_unit_ids", "digest"}
+)
+_UNIT_DISPOSITION_KEYS = frozenset(
+    {"unit_id", "disposition", "attempts", "terminal_attempt_id", "reason"}
+)
+_UNIT_DISPOSITION_REQUIRED = frozenset(
+    {"unit_id", "disposition", "attempts", "terminal_attempt_id"}
+)
+_ATTEMPT_KEYS = frozenset({"attempt_id", "execution_status", "reason"})
 _REAL_CLAIM_TERMS = ("real_performance", "provider_result", "superiority", "winner", "promotion")
 _CLAIM_TERMS = ("winner", "promoted", "promotion", "superior")
 # Verifier-owned conclusion text: a persisted free-text conclusion must match the
@@ -203,10 +216,18 @@ def _verify_split(projection: Mapping[str, Any]) -> None:
 
 
 def _frozen_population(projection: Mapping[str, Any]) -> FrozenPopulation:
-    quality = tuple(UnitId(value) for value in projection.get("quality_unit_ids", []))
-    operational = tuple(UnitId(value) for value in projection.get("operational_unit_ids", []))
+    # The shipped frozen_population.v1 schema is closed: additionalProperties is false and
+    # required equals properties. Enforce that declared shape here, so an undeclared key
+    # cannot ride into a verified run on the manifest digest alone.
+    if set(projection) != _FROZEN_POPULATION_KEYS:
+        _fail("INVALID_ARTIFACT_PAYLOAD",
+              "frozen_population.json keys must be exactly " + repr(sorted(_FROZEN_POPULATION_KEYS)))
+    if projection.get("schema_version") != _FROZEN_POPULATION_SCHEMA_VERSION:
+        _fail("UNSUPPORTED_SCHEMA_VERSION", "frozen_population.json schema_version")
+    quality = _unit_members(projection.get("quality_unit_ids"), "quality_unit_ids")
+    operational = _unit_members(projection.get("operational_unit_ids"), "operational_unit_ids")
     digest = sha256_hex({
-        "schema_version": "gate1.frozen_population.v1",
+        "schema_version": _FROZEN_POPULATION_SCHEMA_VERSION,
         "quality_unit_ids": [unit.value for unit in quality],
         "operational_unit_ids": [unit.value for unit in operational],
     })
@@ -216,25 +237,76 @@ def _frozen_population(projection: Mapping[str, Any]) -> FrozenPopulation:
     return FrozenPopulation(ids, digest, quality, operational, len(quality), len(operational))
 
 
+def _unit_members(value: object, name: str) -> tuple[UnitId, ...]:
+    """A frozen membership list must be a JSON array of non-empty strings."""
+    if not isinstance(value, list):
+        _fail("INVALID_ARTIFACT_PAYLOAD", f"frozen_population.json {name} must be an array")
+    members = []
+    for member in value:
+        if not isinstance(member, str) or not member:
+            _fail("INVALID_ARTIFACT_PAYLOAD", f"frozen_population.json {name} members must be non-empty strings")
+        members.append(UnitId(member))
+    return tuple(members)
+
+
+def _attempt_rows(value: object, name: str) -> tuple[AttemptRecord, ...]:
+    """Parsed attempt history: every malformed shape is a typed refusal, never a raw error."""
+    if not isinstance(value, list):
+        _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: attempts must be an array")
+    attempts = []
+    for attempt in value:
+        if not isinstance(attempt, Mapping):
+            _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: each attempt must be an object")
+        if set(attempt) - _ATTEMPT_KEYS:
+            _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: attempt has an undeclared key")
+        attempt_id = attempt.get("attempt_id")
+        if not isinstance(attempt_id, str) or not attempt_id:
+            _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: attempt_id must be a non-empty string")
+        status = attempt.get("execution_status")
+        if not isinstance(status, str):
+            _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: execution_status must be a string")
+        try:
+            execution_status = ExecutionStatus(status)
+        except ValueError:
+            _fail("INVALID_EXECUTION_STATUS", f"{name}: {status!r}")
+        reason = attempt.get("reason")
+        if reason is not None and (not isinstance(reason, str) or not reason):
+            _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: attempt reason must be a non-empty string")
+        attempts.append(AttemptRecord(AttemptId(attempt_id), execution_status, reason))
+    return tuple(attempts)
+
+
 def _disposition_rows(rows: object, name: str) -> tuple[UnitDisposition, ...]:
     if not isinstance(rows, list):
         _fail("INVALID_ARTIFACT_PAYLOAD", f"{name} must be JSONL rows")
     parsed = []
     for row in rows:
-        if not isinstance(row, Mapping) or "unit_id" not in row or "disposition" not in row or "terminal_attempt_id" not in row:
+        if not isinstance(row, Mapping):
+            _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: each row must be an object")
+        # unit_disposition.v1 declares additionalProperties: false with exactly these keys.
+        if set(row) - _UNIT_DISPOSITION_KEYS:
+            _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: row has an undeclared key")
+        if set(row) < _UNIT_DISPOSITION_REQUIRED:
             _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: row is missing required keys")
+        unit_id = row.get("unit_id")
+        if not isinstance(unit_id, str) or not unit_id:
+            _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: unit_id must be a non-empty string")
+        raw_disposition = row.get("disposition")
+        if not isinstance(raw_disposition, str):
+            _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: disposition must be a string")
         try:
-            disposition = Disposition(row["disposition"])
-        except (ValueError, TypeError):
-            _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: {row['disposition']!r} is not a valid disposition")
-        attempts = tuple(
-            AttemptRecord(AttemptId(attempt["attempt_id"]),
-                          ExecutionStatus(attempt["execution_status"]), attempt.get("reason"))
-            for attempt in row.get("attempts", [])
-        )
+            disposition = Disposition(raw_disposition)
+        except ValueError:
+            _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: {raw_disposition!r} is not a valid disposition")
+        terminal = row.get("terminal_attempt_id")
+        if not isinstance(terminal, str) or not terminal:
+            _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: terminal_attempt_id must be a non-empty string")
+        reason = row.get("reason")
+        if reason is not None and (not isinstance(reason, str) or not reason):
+            _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: reason must be a non-empty string")
         parsed.append(UnitDisposition(
-            UnitId(row["unit_id"]), disposition, attempts,
-            AttemptId(row["terminal_attempt_id"]), row.get("reason"),
+            UnitId(unit_id), disposition, _attempt_rows(row.get("attempts"), name),
+            AttemptId(terminal), reason,
         ))
     return tuple(parsed)
 

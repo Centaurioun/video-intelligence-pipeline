@@ -386,3 +386,81 @@ def test_comparison_document_extra_key_is_rejected(tmp_path):
     rewrite(root, "comparison.json", payload)
     with pytest.raises(Gate1Error, match="INVALID_COMPARISON_SPEC"):
         verify_run(root)
+
+
+# --- Root-J Cycle-5 repairs: closed machine-readable failures on the verify read path ---
+
+@pytest.mark.parametrize("attempts", [
+    5,                                        # not iterable
+    "x",                                      # iterating yields characters
+    [[1, 2]],                                 # element is not a mapping
+    [7],                                      # element is not a mapping
+    ["x"],                                    # element is not a mapping
+    [{"attempt_id": "a-u1"}],                 # missing execution_status
+    [{"execution_status": "SUCCEEDED"}],      # missing attempt_id
+    [{"attempt_id": "a-u1", "execution_status": 7}],   # non-string status
+])
+def test_malformed_disposition_attempts_fail_closed_with_a_typed_error(tmp_path, attempts):
+    """Every malformed persisted row must raise ``Gate1Error``, never a raw Python error.
+
+    The closed machine-readable error vocabulary is a frozen Gate-1 contract; a
+    ``TypeError`` or ``KeyError`` escaping the read path is not a typed refusal and
+    cannot be dispatched on by a consumer.
+    """
+    root = build(tmp_path / "malformed")
+    rows = payloads()["unit_dispositions.jsonl"]
+    rows[0] = {**rows[0], "attempts": attempts}
+    rewrite(root, "unit_dispositions.jsonl", rows)
+    with pytest.raises(Gate1Error):
+        verify_run(root)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("quality_unit_ids", 7),                  # non-iterable membership
+    ("operational_unit_ids", 7),
+    ("quality_unit_ids", [1, 2]),             # non-string members
+])
+def test_malformed_frozen_population_members_fail_closed(tmp_path, field, value):
+    root = build(tmp_path / "badpop")
+    payload = payloads()["frozen_population.json"]
+    payload[field] = value
+    rewrite(root, "frozen_population.json", payload)
+    with pytest.raises(Gate1Error):
+        verify_run(root)
+
+
+def test_frozen_population_undeclared_key_is_rejected(tmp_path):
+    """The shipped schema sets ``additionalProperties: false``; the verifier must enforce it.
+
+    Without key closure the artifact's own declared shape has no force, and the only
+    thing refusing this tamper is the outer manifest digest. Contrast
+    ``test_comparison_document_extra_key_is_rejected``, which proves the project already
+    treats undeclared payload keys as a rejection class.
+    """
+    root = build(tmp_path / "popkeys")
+    payload = payloads()["frozen_population.json"]
+    payload["smuggled_extra_field"] = 1
+    rewrite(root, "frozen_population.json", payload)
+    with pytest.raises(Gate1Error):
+        verify_run(root)
+
+
+def test_disposition_undeclared_key_is_rejected(tmp_path):
+    """``unit_disposition.v1.json`` also declares ``additionalProperties: false``."""
+    root = build(tmp_path / "dispkeys")
+    rows = payloads()["unit_dispositions.jsonl"]
+    rows[0] = {**rows[0], "undeclared_field": 123}
+    rewrite(root, "unit_dispositions.jsonl", rows)
+    with pytest.raises(Gate1Error):
+        verify_run(root)
+
+
+@pytest.mark.parametrize("reason", [5, True, ["x"]])
+def test_non_string_reason_is_rejected(tmp_path, reason):
+    """The schema requires ``reason`` to be a non-empty string where it is present."""
+    root = build(tmp_path / "reason")
+    rows = payloads()["unit_dispositions.jsonl"]
+    rows[0] = {**rows[0], "disposition": "FAILED", "reason": reason}
+    rewrite(root, "unit_dispositions.jsonl", rows)
+    with pytest.raises(Gate1Error):
+        verify_run(root)
