@@ -3,7 +3,7 @@
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-r` — Gate-2 Reliability / Scale Empirical Architecture  
 **Chapter:** 2A — ChatGPT-now, interface-independent protocol design  
-**Stages completed:** 01–04 — bootstrap/scope; workload tiers/resource metrics; restart/recovery/contention/idempotency; mechanism eligibility/decision rules  
+**Stages completed:** 01–05 — bootstrap/scope; workload tiers/resource metrics; restart/recovery/contention/idempotency; mechanism eligibility/decision rules; adversarial falsification/no-premature-infrastructure  
 **Authority class:** protocol/scientific design only; no empirical execution or infrastructure adoption  
 **Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`
 
@@ -914,4 +914,122 @@ Stage 04 freezes the evidence prerequisites for reproducible Gate-2 deficits, or
 
 No real reliability/scale deficit, real failure incidence, mechanism-class superiority, mechanism adoption need, or infrastructure requirement was measured or selected. No provider/model call, model download, protected-media activity, scored execution, production render/export, infrastructure adoption, Gate promotion, or canonical-main mutation is authorized or implied.
 
-Stage 05 remains separately launcher-gated. Do not execute falsification/no-premature-infrastructure work from this stage.
+At the Stage-04 freeze, Stage 05 remained separately launcher-gated. The owner has now supplied the Stage-05 launcher; Sections 56–64 record that bounded falsification pass without reopening Stage 04.
+
+
+## 56. Stage 05 extension — adversarial falsification and no-premature-infrastructure closure
+
+Stage 05 attacks the ways a superficially correct Gate-2 result could still be manufactured by accounting, state-condition, fault-construction, contention, tier-selection, or mechanism-adoption leakage. It adds no empirical observations and selects no infrastructure.
+
+The Stage-05 falsification target is a **decision-bearing cohort**: the prospectively frozen set of planned workload units, their attempt/retry/recovery lineage, and the scenario/state conditions whose outcomes are eligible to support a Gate-2 conclusion. A decision-bearing result is invalid or insufficient if the cohort cannot be closed without silently dropping planned units, launched attempts, failures, metric-unavailable attempts, or scenario-validity evidence.
+
+The detailed adversarial findings and residual classifications are recorded in `GATE2_FALSIFICATION_MATRIX.md`. The machine-readable projection is in `GATE2_WORKLOAD_MATRIX.json`.
+
+## 57. Closed-cohort accounting and hidden-attempt defense
+
+A planned workload unit receives its scientific identity before any eligible launch. Every planned unit must close in exactly one auditable way:
+
+- no eligible launch occurred and the preregistered prerequisite/non-launch state is preserved; or
+- one or more uniquely identified attempts were launched and every launched attempt remains in immutable lineage through a terminal or explicitly unresolved state.
+
+The primary decision cohort cannot be summarized as complete while a planned unit, launch state, retry relation, recovery attempt, or required metric/validation state is dangling.
+
+A launch-status ambiguity is not permission to relabel an attempt as “not launched.” If execution may have started but the protocol cannot determine whether it did, the ambiguity remains explicit. A proven accounting/identity loss is `INVALID_PROTOCOL`; an otherwise valid run whose required launch observation is unavailable routes to `INSUFFICIENT_EVIDENCE`. Exact transactional/serialization mechanics for reserving an attempt identity and observing launch remain `DEFERRED_INTERFACE_BINDING`.
+
+Decision-bearing summaries must therefore be reconstructable from the frozen workload plan to every terminal attempt record. Side effects or outputs that cannot be attributed to a planned unit and attempt identity are not silently ignored; they are a protocol-validity finding until reconciled by prospectively valid evidence.
+
+## 58. Survivor-only throughput and retry-masking attacks
+
+`effective_throughput_units_per_second` remains a completed-work estimand, but it cannot stand alone as a reliability conclusion. Every decision-bearing throughput report must preserve the full cohort alongside:
+
+- planned workload-unit count;
+- launched-attempt count;
+- first-attempt terminal outcomes;
+- total attempts including retries/recoveries;
+- valid completed work units;
+- failed/timed-out/interrupted/invalid or metric-unavailable attempts;
+- retry/recovery burden; and
+- the frozen run/cohort wall-clock boundary.
+
+A retry never creates a fresh primary denominator or restarts the primary cohort clock merely because the retry succeeds. Eventual completion may be reported as a separate episode-level property, but it cannot replace first-attempt outcome, attempt-level failure accounting, or retry burden.
+
+Success-conditioned latency/throughput remains secondary. It may describe successful service behavior, but it cannot be substituted for the all-attempt/cohort result when making a reliability or mechanism-eligibility decision.
+
+Exact censoring estimators and cross-attempt statistical aggregation remain a Root-T convergence matter rather than a Root-R-local numeric rule.
+
+## 59. Cold/warm boundary falsification
+
+A warm result is scientifically valid only when the preconditioning episode and the reusable state it created are attributable. Each warm measured attempt must link to a prospectively declared preconditioning identity or explicitly declare why no separate preconditioning episode is applicable.
+
+Warm steady-state latency/throughput may exclude the preconditioning window only when it is labeled as a steady-state estimand. The preconditioning work and its durable/resource effects remain separately recorded; a warm steady-state result cannot be presented as total operational cost.
+
+Cold-versus-warm comparisons require the same application-state semantics, workload role, and prospectively declared comparison rule. Uncontrolled operating-system/filesystem/device/hardware cache state remains uncontrolled or `NOT_OBSERVED`; it cannot be used to claim a stronger cold-state reset than was actually established.
+
+Outcome-selected preconditioning, post-hoc reset changes, or a warm/cold label changed after seeing performance makes the affected comparison `INVALID_PROTOCOL`.
+
+## 60. Constructed-fault validity and recovery false-positive defense
+
+A constructed-fault recovery episode is eligible only when the scientific fault condition itself is valid. Before outcome interpretation, the frozen scenario must identify the intended interruption window relative to workload progress/durability semantics and the evidence needed to establish that the constructed interruption actually occurred in that window.
+
+For a decision-bearing constructed-fault episode, the record must distinguish:
+
+- intended fault/interruption condition;
+- whether the eligible target condition/window was reached;
+- whether fault delivery/interruption was actually observed;
+- the attributable interruption event;
+- the frozen pre-interruption durability frontier when applicable; and
+- recovery-validation availability.
+
+If the fault was not delivered, happened outside the eligible window, or cannot be distinguished from an ordinary completion, the episode cannot be counted as a successful recovery-under-fault observation. It remains preserved as an invalid/insufficient constructed scenario according to the cause. Exact signals, process controls, hooks, or fault-injection commands remain `DEFERRED_INTERFACE_BINDING`.
+
+Recovery success also cannot be established solely by command success, exit zero, self-reported resume state, or eventual output existence. The applicable frozen completeness/integrity checks against the durability frontier and required-effect set must be available and pass. Missing load-bearing validation evidence routes to `INSUFFICIENT_EVIDENCE`, not validated recovery success.
+
+## 61. Contention ambiguity and scale-tier outcome selection
+
+An intended contention condition is not evidence that contention actually occurred. A decision-bearing contention contrast requires a prospectively frozen method capable of establishing the realized overlap condition and the relevant shared-resource/state relationship at the scientific level. If realized overlap is absent or required overlap evidence is unavailable, the result cannot be interpreted as “no contention effect.”
+
+The paired isolated reference and contention arm must retain the same workload/profile and state semantics except for the prospectively declared contention dimension(s). Material unplanned differences are confounding evidence, not a clean contention contrast.
+
+For scale/tier conclusions:
+
+- every preregistered profile in the frozen decision scope remains reportable regardless of result;
+- the worst-performing tier cannot be selected post hoc to manufacture a representative deficit;
+- the best-performing tier cannot be selected post hoc to manufacture adequacy;
+- stress-only results remain stress-only unless representativeness was prospectively established;
+- null results do not authorize escalation beyond the frozen maximum envelope merely to find a deficit; and
+- a new scientifically justified post-outcome workload question requires a new prospective matrix version and cannot retroactively confirm the original decision.
+
+Exact representative values and activation of conditional dimensions remain `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE`.
+
+## 62. No-premature-infrastructure audit
+
+Stage 05 distinguishes **deficit evidence**, **abstract functional mechanism-class eligibility**, **later comparative evaluation**, **product/implementation selection**, and **adoption authority**.
+
+A valid deficit can make an abstract functional class eligible for separately authorized study. It does not authorize implementation work, deployment, production-architecture change, infrastructure hardening, or Gate promotion. A successful later mechanism comparison likewise does not by itself create adoption authority unless a separately governed decision explicitly does so.
+
+Named infrastructure references in the Root-R artifacts are permitted only as prohibitions, nonbinding illustrations, or examples of choices that are **not** frozen. They may not appear as required architecture, default implementation, or implied future winner. Current implementation symbols and infrastructure choices remain outside the frozen scientific core.
+
+The Stage-05 changed-file scan found no provider/model commitment, protected-media assumption, real-observation claim, or exact Chapter-1/Chapter-2 API binding introduced by this stage.
+
+## 63. Residual classification and decision states
+
+Residual classification is orthogonal to the three decision states. It tells the next owner **where** an unresolved item belongs; it does not create a fourth decision state.
+
+| Residual | Classification | Decision state | Disposition |
+| --- | --- | --- | --- |
+| Survivor-only throughput, hidden attempts, retry masking, warm/cold semantic leakage, constructed-fault validity, recovery false positives, contention ambiguity, tier cherry-picking, and eligibility→adoption leakage. | `ROOT_R_CLOSED` | `FROZEN_SCIENTIFIC_CORE` | Closed by Sections 57–62 and the machine-readable Stage-05 contract. |
+| Exact numerical materiality thresholds, repeat counts, censoring/uncertainty estimators, multiplicity, and common cross-gate statistical treatment. | `CROSS_GATE_CONVERGENCE_REQUIRED` | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` | Root-T/common statistical contract must bind prospectively before scored execution. |
+| Exact attempt-ledger fields, transactional launch reservation, cache reset/preconditioning commands, fault-delivery controls, overlap collectors, validators, APIs, paths, and reducer wiring. | `DEFERRED_INTERFACE_BINDING` | `DEFERRED_INTERFACE_BINDING` | Bind in Chapter 2B/R2 against accepted final software without weakening the frozen semantics. |
+| Representative workload values, target-population construction, applicability of optional dimensions/scenarios, and evidence-backed stress envelope. | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` | Freeze prospectively from authorized prior-gate/population evidence before scored Gate-2 execution. |
+
+No Root-R-owned scientific defect identified by the Stage-05 falsification matrix remains open.
+
+## 64. Stage 05 disposition and stop boundary
+
+Stage 05 closes the Root-R-local falsification surface for all-attempt accounting, retry masking, state-condition semantics, constructed-fault validity, recovery completeness, contention validity, scale-tier selection, and no-premature-infrastructure rules.
+
+No real workload was measured. No real reliability/scale deficit or naturally occurring failure incidence was observed. No mechanism class was shown superior. No named infrastructure, provider, model, product, queue, scheduler, database, service, or persistence implementation was selected or adopted.
+
+Provider/model activity: `NONE`. Model download: `NONE`. Protected-media activity: `NONE`. Scored execution: `NONE`. Canonical main mutation by this stage: `NO`.
+
+Stage 06 remains separately launcher-gated. Stop here.

@@ -1,10 +1,10 @@
 {
-  "schema_version": "gate2-workload-matrix-2a-stage04-v1",
+  "schema_version": "gate2-workload-matrix-2a-stage05-v1",
   "program_id": "chapter2-empirical-program-20260925-v1",
   "root_id": "root-r",
-  "stage": "04",
-  "stage_slug": "mechanism-eligibility-decision-rules",
-  "purpose": "Interface-independent Gate-2 workload, resource, reliability, recovery, contention, deficit reproducibility, mechanism-eligibility, and evidence-gated decision contract.",
+  "stage": "05",
+  "stage_slug": "falsification-no-premature-infra",
+  "purpose": "Interface-independent Gate-2 workload, resource, reliability, recovery, contention, deficit reproducibility, mechanism-eligibility, adversarial-falsification, and no-premature-infrastructure decision contract.",
   "authority": {
     "empirical_execution_authorized": false,
     "provider_or_model_activity_authorized": false,
@@ -170,12 +170,17 @@
     "COLD_DECLARED_APPLICATION_STATE": {
       "meaning": "Named reusable application-level state is not preconditioned by a prior eligible measured attempt or is prospectively reset to the declared cold condition.",
       "lower_level_cache_claim": "NOT_IMPLIED",
-      "exact_reset_procedure": "DEFERRED_INTERFACE_BINDING"
+      "exact_reset_procedure": "DEFERRED_INTERFACE_BINDING",
+      "outcome_selected_reset_or_relabel_allowed": false
     },
     "WARM_DECLARED_APPLICATION_STATE": {
       "meaning": "Preregistered preconditioning workload completed and its reusable application-level state is intentionally retained.",
       "preconditioning_in_measured_window": false,
-      "exact_preconditioning_procedure": "DEFERRED_INTERFACE_BINDING"
+      "exact_preconditioning_procedure": "DEFERRED_INTERFACE_BINDING",
+      "preconditioning_identity_required": true,
+      "preconditioning_cost_and_persistent_effects_recorded_separately": true,
+      "steady_state_metric_may_exclude_preconditioning_only_when_explicitly_labeled": true,
+      "steady_state_metric_is_total_operational_cost": false
     },
     "uncontrolled_os_filesystem_device_hardware_cache": "RECORD_AS_UNCONTROLLED_OR_NOT_OBSERVED"
   },
@@ -308,7 +313,13 @@
       "eventual_recovery_success_never_erases_prior_recovery_failures": true,
       "constructed_interruption_never_relabelled_observed_unplanned": true,
       "decision_state": "FROZEN_SCIENTIFIC_CORE"
-    }
+    },
+    "planned_unit_identity_required_before_launch": true,
+    "decision_bearing_cohort_closure_required": true,
+    "unknown_launch_status_cannot_be_reclassified_as_not_launched": true,
+    "primary_cohort_clock_cannot_restart_on_retry": true,
+    "unattributed_side_effect_or_output_is_protocol_validity_finding": true,
+    "launch_observation_failure_routes_to_invalid_or_insufficient_evidence_by_cause": true
   },
   "conditional_dependencies": [
     {
@@ -389,7 +400,15 @@
     "NO_OUTCOME_DRIVEN_WORKLOAD_ESCALATION_TO_HUNT_FOR_A_DEFICIT",
     "STRESS_ONLY_DEFICIT_NEVER_BECOMES_REPRESENTATIVE_WITHOUT_PROSPECTIVE_REPRESENTATIVENESS",
     "ELIGIBLE_FOR_LATER_EVALUATION_NEVER_MEANS_ADOPTION_AUTHORITY",
-    "POST_OUTCOME_MATRIX_VERSION_NEVER_BACKFILLS_THE_ORIGINAL_CONFIRMATORY_DECISION"
+    "POST_OUTCOME_MATRIX_VERSION_NEVER_BACKFILLS_THE_ORIGINAL_CONFIRMATORY_DECISION",
+    "decision_bearing_summary_requires_closed_planned_unit_to_attempt_lineage",
+    "unknown_launch_status_never_silently_becomes_not_launched",
+    "retry_success_never_resets_primary_cohort_clock_or_denominator",
+    "warm_steady_state_result_never_hides_preconditioning_identity_or_cost",
+    "constructed_fault_recovery_claim_requires_observed_valid_fault_delivery",
+    "intended_contention_without_realized_overlap_evidence_never_supports_no_effect_claim",
+    "post_outcome_best_or_worst_tier_selection_never_defines_primary_representative_conclusion",
+    "mechanism_eligibility_never_creates_implementation_or_adoption_authority"
   ],
   "scenario_origin_markers": [
     {
@@ -606,7 +625,10 @@
     "eventual_success_never_overwrites_failed_recovery_attempts": true,
     "episode_level_and_attempt_level_estimands_are_distinct": true,
     "exact_cross_gate_serialization": "DEFERRED_INTERFACE_BINDING",
-    "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "constructed_fault_delivery_validity_required": true,
+    "process_exit_or_self_report_alone_is_validated_recovery_success": false,
+    "missing_required_integrity_or_completeness_validation_routes_to": "INSUFFICIENT_EVIDENCE"
   },
   "contention_scenario_classes": [
     {
@@ -665,7 +687,11 @@
     "uncontrolled_background_load": "RECORD_AS_UNCONTROLLED_OR_NOT_OBSERVED",
     "infrastructure_adoption_inference_authorized": false,
     "exact_process_thread_worker_lock_queue_launcher_bindings": "DEFERRED_INTERFACE_BINDING",
-    "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "realized_overlap_evidence_required_for_decision_bearing_contention_claim": true,
+    "intended_overlap_without_realized_overlap_evidence": "INSUFFICIENT_EVIDENCE",
+    "absent_realized_overlap_cannot_be_interpreted_as_no_contention_effect": true,
+    "paired_reference_must_match_noncontention_material_dimensions": true
   },
   "mechanism_eligibility_decision_contract": {
     "outcomes": [
@@ -893,7 +919,10 @@
     ],
     "stress_only_never_implies_representative_without_prospective_representativeness": true,
     "workload_choice_may_depend_on_preferred_mechanism_or_vendor": false,
-    "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "all_profiles_in_frozen_decision_scope_remain_reportable": true,
+    "post_outcome_best_or_worst_tier_selection_for_primary_claim_allowed": false,
+    "stress_only_result_requires_prospective_representativeness_to_generalize": true
   },
   "mechanism_evaluation_authority_boundary": {
     "eligible_for_later_evaluation_means": [
@@ -916,7 +945,11 @@
     "provider_or_model_activity_authorized": false,
     "protected_media_activity_authorized": false,
     "scored_execution_authorized": false,
-    "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "eligibility_creates_implementation_authority": false,
+    "later_comparison_success_creates_adoption_authority": false,
+    "named_infrastructure_may_be_required_or_default": false,
+    "named_infrastructure_mentions_allowed_only_as_nonbinding_illustrations_or_prohibitions": true
   },
   "stage04_decision_state_projection": [
     {
@@ -949,6 +982,137 @@
     },
     {
       "material_decision": "actual_mechanism_evaluation_product_adoption_infrastructure_hardening_and_gate_promotion",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    }
+  ],
+  "stage05_falsification_contract": {
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "decision_bearing_cohort": {
+      "prospective_planned_unit_identity_required": true,
+      "every_planned_unit_must_close": true,
+      "every_launched_attempt_must_remain_in_lineage": true,
+      "unresolved_launch_state_must_remain_explicit": true,
+      "dangling_attempt_or_required_validation_blocks_decision_bearing_closure": true,
+      "proven_accounting_or_identity_loss": "INVALID_PROTOCOL",
+      "otherwise_valid_missing_required_observation": "INSUFFICIENT_EVIDENCE",
+      "exact_transactional_and_serialization_binding": "DEFERRED_INTERFACE_BINDING"
+    },
+    "survivor_and_retry_guards": {
+      "success_conditioned_metrics_are_secondary": true,
+      "primary_report_preserves_planned_units_launches_first_attempt_outcomes_total_attempts_failures_completed_units_retry_burden_and_cohort_time": true,
+      "eventual_success_cannot_replace_first_attempt_or_attempt_level_failure_accounting": true,
+      "retry_cannot_restart_primary_cohort_clock_or_denominator": true,
+      "exact_censoring_and_statistical_aggregation": "CROSS_GATE_CONVERGENCE_REQUIRED"
+    },
+    "state_condition_guards": {
+      "warm_attempt_links_preconditioning_identity": true,
+      "preconditioning_cost_and_persistent_effects_recorded_separately": true,
+      "warm_steady_state_not_total_operational_cost": true,
+      "cold_warm_comparison_requires_same_application_state_semantics": true,
+      "uncontrolled_lower_level_cache_state": "UNCONTROLLED_OR_NOT_OBSERVED",
+      "outcome_selected_preconditioning_reset_or_relabel": "INVALID_PROTOCOL"
+    },
+    "constructed_fault_guards": {
+      "intended_window_relative_to_progress_or_durability_frozen_before_outcome": true,
+      "eligible_target_condition_reached_must_be_observed": true,
+      "fault_delivery_or_interruption_must_be_observed": true,
+      "interruption_event_attributable": true,
+      "fault_not_delivered_or_outside_window_cannot_count_as_recovery_under_fault_success": true,
+      "exact_fault_control": "DEFERRED_INTERFACE_BINDING"
+    },
+    "recovery_false_positive_guards": {
+      "exit_zero_or_self_report_alone_sufficient": false,
+      "required_effect_set_and_durability_frontier_validation_required_when_applicable": true,
+      "missing_load_bearing_validation": "INSUFFICIENT_EVIDENCE"
+    },
+    "contention_guards": {
+      "realized_overlap_evidence_required": true,
+      "intended_overlap_alone_sufficient": false,
+      "missing_realized_overlap_evidence": "INSUFFICIENT_EVIDENCE",
+      "paired_reference_matches_noncontention_material_dimensions": true,
+      "confounded_material_difference_blocks_clean_contention_contrast": true,
+      "exact_overlap_collector": "DEFERRED_INTERFACE_BINDING"
+    },
+    "tier_selection_guards": {
+      "all_frozen_decision_scope_profiles_remain_reportable": true,
+      "post_hoc_worst_tier_selection_for_representative_deficit": false,
+      "post_hoc_best_tier_selection_for_adequacy": false,
+      "stress_only_never_generalizes_without_prospective_representativeness": true,
+      "null_result_does_not_expand_frozen_envelope": true
+    },
+    "no_premature_infrastructure_guards": {
+      "deficit_is_not_mechanism_selection": true,
+      "class_eligibility_is_not_implementation_authority": true,
+      "later_comparison_is_not_adoption_authority": true,
+      "named_product_or_infrastructure_cannot_be_frozen_requirement_or_default": true,
+      "current_implementation_symbols_are_not_frozen_science": true
+    }
+  },
+  "stage05_residual_classification": [
+    {
+      "id": "ROOT_R_LOCAL_FALSIFICATION_SURFACE",
+      "classification": "ROOT_R_CLOSED",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "COMMON_NUMERIC_STATISTICS",
+      "classification": "CROSS_GATE_CONVERGENCE_REQUIRED",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "id": "EXACT_RUNTIME_AND_SERIALIZATION_BINDINGS",
+      "classification": "DEFERRED_INTERFACE_BINDING",
+      "decision_state": "DEFERRED_INTERFACE_BINDING"
+    },
+    {
+      "id": "REPRESENTATIVE_VALUES_AND_CONDITIONAL_SCENARIO_ACTIVATION",
+      "classification": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    }
+  ],
+  "stage05_decision_state_projection": [
+    {
+      "material_decision": "closed_decision_cohort_and_launch_ambiguity_fail_closed_accounting",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "material_decision": "retry_never_resets_primary_denominator_or_erases_first_attempt_failure",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "material_decision": "warm_preconditioning_identity_cost_and_state_semantics_preserved",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "material_decision": "constructed_fault_requires_valid_observed_delivery_before_recovery_under_fault_claim",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "material_decision": "recovery_requires_completeness_and_integrity_not_exit_or_self_report",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "material_decision": "contention_requires_realized_overlap_evidence_and_matched_reference",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "material_decision": "all_frozen_profiles_reported_and_no_post_hoc_tier_cherry_picking",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "material_decision": "eligibility_comparison_and_adoption_authority_remain_separate",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "material_decision": "exact_numeric_statistics_and_common_censoring_multiplicity_rules",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "material_decision": "exact_attempt_fault_cache_overlap_validator_api_path_and_reducer_bindings",
+      "decision_state": "DEFERRED_INTERFACE_BINDING"
+    },
+    {
+      "material_decision": "representative_profile_values_and_conditional_scenario_activation",
       "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
     }
   ]

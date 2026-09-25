@@ -1,0 +1,46 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-r",
+  "stage": "05",
+  "stage_slug": "falsification-no-premature-infra",
+  "status": "COMPLETE",
+  "consumed_artifacts": [
+    "prompt_blob:605d24ed57241381451e32d4b5cb612ef2b1774c",
+    "frozen_2a_anchor:e292e4ea966526a2ceec974454e26c40435f6f1f",
+    "stage04_head:0ab357ed69e465bc5f79a05786a3f1c02ac869d4",
+    "stage04_receipt_blob:c98361eb984cba90aa347d118a333f97d8a70b99",
+    "stage04_protocol_blob:931232ee79122ed3c75d6a2007ae98e9bee315fe",
+    "stage04_workload_matrix_blob:16bed320173309eff9f9b25a92af4d2c53da6b25",
+    "design_blob:bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "plan_blob:50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "prompt_decomposition_blob:5a4f6a0e664d50c7d5808c5f33654fd026f10e73"
+  ],
+  "produced_artifacts": [
+    "docs/chapter2/2a/gate2/GATE2_FALSIFICATION_MATRIX.md",
+    "docs/chapter2/2a/gate2/GATE2_SCALE_RELIABILITY_PROTOCOL.md",
+    "docs/chapter2/2a/gate2/GATE2_WORKLOAD_MATRIX.json",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-r/stages/05-falsification-no-premature-infra.json"
+  ],
+  "open_findings": [
+    "CROSS_GATE_CONVERGENCE_REQUIRED: exact numerical materiality thresholds, repeat counts, censoring/uncertainty estimators, multiplicity, and common statistical treatment remain prospectively bindable by Root-T/common convergence before scored execution.",
+    "DEFERRED_INTERFACE_BINDING: exact attempt-ledger/launch reservation fields, reset/warm-up controls, fault-delivery controls, realized-overlap collectors, validation commands, APIs, paths, and reducer wiring remain Chapter-2B/R2 bindings.",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE: representative workload/profile values, target-population construction, optional scenario applicability, and the evidence-backed stress envelope remain unbound until authorized prior-gate/population evidence exists."
+  ],
+  "residual_classifications": [
+    "ROOT_R_CLOSED",
+    "CROSS_GATE_CONVERGENCE_REQUIRED",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "decision_states_used": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "main_mutated": false
+}
