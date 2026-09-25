@@ -1,8 +1,8 @@
-# Gate 2 Falsification Matrix — Stage 05
+# Gate 2 Falsification Matrix — Stages 05–06
 
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-r`  
-**Stage:** 05 — adversarial falsification and no-premature-infrastructure audit  
+**Stage:** 05 falsification + 06 final reconciliation/terminal handoff  
 **Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`  
 **Stage-04 input head:** `0ab357ed69e465bc5f79a05786a3f1c02ac869d4`  
 **Prompt blob:** `605d24ed57241381451e32d4b5cb612ef2b1774c`  
@@ -90,4 +90,53 @@ Stage-05 authored content contains no:
 - canonical-main mutation;
 - exact Chapter-1/Chapter-2 implementation binding.
 
-The Stage-05 terminal boundary is Stage 05 only. Stage 06 is not executed.
+The historical Stage-05 boundary was Stage 05 only. Stage 06 has now been separately launched and reconciled below; the Stage-05 rows remain preserved as the pre-reconciliation record.
+
+
+## 7. Stage 06 final reconciliation — common-method conflict tests
+
+Stage 06 does not erase the Stage-05 residual register. It tests whether each residual was routed to the correct owner after reading the current Root-T common-method snapshot.
+
+| ID | Reconciliation attack | Finding | Root-R terminal treatment | Convergence obligation |
+| --- | --- | --- | --- | --- |
+| `R06-CM-01` | Treat every unresolved numeric choice as Root-T-owned. | **Falsified.** Current Root T explicitly leaves Gate-specific practical thresholds and estimands with the Gate roots. | Gate-2 materiality thresholds and repeat/confirmation rules remain Gate-2-owned, `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE`, and prospectively frozen. | Confirm against terminal Root T; common defaults remain T-owned. |
+| `R06-CM-02` | Count retries/recovery attempts as independent repeated evidence. | **Falsified.** Current Root T states retries are not independent replicates by default. | Retry/recovery attempts stay in lineage but never silently increase independent replicate count; an independent repeat after eligible success defaults to a new run. | Freeze terminal shared run/attempt vocabulary and serialization split. |
+| `R06-CM-03` | Interpret “excluded attempts remain in denominator ledger” as compulsory numerical inclusion in every estimand denominator. | **Falsified.** Audit retention and analysis denominator are distinct. | Preserve every disposition in lineage; apply only prospectively frozen Gate-2 exclusion/estimand consequences to the numerical denominator. | Confirm common exclusion/disposition semantics. |
+| `R06-CM-04` | Use `NOT_OBSERVED` as a substitute for Root-T missingness/disposition taxonomy. | **Falsified.** `NOT_OBSERVED` is an availability/state marker, not an evidence class or universal disposition category. | Preserve Gate-2 validity outcomes and explicit unavailability; require a convergence crosswalk to terminal T categories. | Mechanical crosswalk required before freeze. |
+| `R06-CM-05` | Let Root R invent a competing interval/multiplicity default. | **Rejected.** No Root-R numeric common default is introduced. | Bind terminal Root-T common defaults unless Gate 2 prospectively justifies a versioned override. | Terminal Root-T blob binding required. |
+| `R06-CM-06` | Assume Root T owns every censoring algorithm or that a workload-matrix bump alone can legalize a material scientific change. | **Falsified.** Current T imposes no universal censoring algorithm and requires protocol/analysis versioning for material scientific changes. | Gate 2 owns decision-bearing censoring treatment under common governance; matrix-only versioning cannot substitute for a required scientific protocol/analysis version. | Confirm terminal versioning/censoring governance. |
+
+## 8. Stage 06 adversarial decision-state check
+
+The terminal Root-R contract must let a coordinator distinguish three different situations without inference:
+
+1. **Valid no deficit:** the frozen decision scope was executed validly with sufficient evidence and the Gate-2 material-deficit criterion was not satisfied → `VALID_NO_DEFICIT` / no mechanism justified for that scope.
+2. **Invalid protocol:** a load-bearing frozen rule was violated, such as outcome-driven threshold/workload mutation, denominator/lineage loss, invalid fault construction, or non-preregistered exclusion → `INVALID_PROTOCOL`; no deficit/no-deficit/mechanism conclusion is allowed from the invalid result.
+3. **Insufficient evidence:** the protocol is otherwise valid but required observations, replication, uncertainty, overlap, completeness, or integrity evidence is unavailable/inadequate → `INSUFFICIENT_EVIDENCE`; missing evidence is not converted to adequacy or deficit.
+
+A real scale deficit is therefore neither presumed nor required for Root-R completion.
+
+## 9. Stage 06 exact-binding / no-adoption scan
+
+Residuals that require accepted final API fields, attempt-ledger serialization, cache/reset controls, fault-delivery hooks, overlap collectors, validator commands, reducer wiring, paths, or implementation symbols remain `DEFERRED_INTERFACE_BINDING` for Chapter 2B/R2.
+
+Stage 06 adds no:
+
+- named mechanism or infrastructure adoption claim;
+- provider/model commitment or call;
+- model/checkpoint download;
+- real/archive workload observation;
+- protected/archive-media assumption or activity;
+- scored execution;
+- production render/export;
+- Gate promotion;
+- canonical-main mutation; or
+- exact final API/CLI/path binding.
+
+No placeholder value is being used as a future measurement. Representative workload/profile values, optional scenario applicability, and the evidence-backed stress envelope remain `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE`.
+
+## 10. Terminal Root-R falsification disposition
+
+All Root-R-local scientific falsification defects identified through Stage 06 are closed at the protocol level. The remaining items are explicit convergence conflicts, prior-evidence conditions, or Chapter-2B interface bindings; none is a measured reliability/scale finding and none authorizes mechanism adoption.
+
+Root-R stops after the Stage-06 handoff. Do not run 2A convergence from this branch.
