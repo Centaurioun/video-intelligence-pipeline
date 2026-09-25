@@ -257,11 +257,16 @@ CANONICAL_REF = "execution/execution-portfolio-20260924-v1/bootstrap"
 MANIFEST_REL = (
     ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json"
 )
+AUTHORITY_DIR = ".orchestration/portfolios/execution-portfolio-20260924-v1/authority"
 BASE_SCHEMA = "portfolio-authority-normalization.v1"
 BASE_TYPE = "OWNER_AUTHORIZED_PORTFOLIO_AUTHORITY_NORMALIZATION"
 BASE_STATUS = "OWNER_AUTHORIZED"
 AMEND_SCHEMA = "portfolio-authority-normalization-amendment.v1"
 AMEND_TYPE = "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT"
+PACKET_SCHEMA = "execution-root-task-packet.v1"
+EXPANSION_SCHEMA = "portfolio-root-expansion-authorization.v1"
+EXPANSION_TYPE = "OWNER_AUTHORIZED_ROOT_EXPANSION"
+EXPANSION_PORTFOLIO = "execution-portfolio-20260924-v1"
 
 
 class Deny(Exception):
@@ -526,6 +531,157 @@ def emit(key, value):
     sys.stdout.write("SOURCE-AUTH %s=%s\n" % (key, value))
 
 
+def current_branch():
+    p = _run(["branch", "--show-current"])
+    return p.stdout.strip() if p.returncode == 0 else ""
+
+
+def current_root(manifest):
+    branch = current_branch()
+    if not branch:
+        return "NOT_OBSERVED", None
+    matches = [s.get("root_id") for s in manifest.get("root_slots") or []
+               if s.get("root_branch") == branch]
+    if not matches:
+        return "NOT_OBSERVED", None
+    if len(matches) > 1:
+        return "AMBIGUOUS", None
+    return "RESOLVED", matches[0]
+
+
+def _hard_denied(record, root_id):
+    authority = record.get("current_implementation_write_authority") or {}
+    for entry in authority.get("roots") or []:
+        if entry.get("root_id") != root_id:
+            continue
+        if entry.get("implementation_authorized") is False:
+            return True
+        if entry.get("denial_class") == "HARD_DENIAL":
+            return True
+    return False
+
+
+def resolved_slot(manifest, root_id):
+    return next((s for s in manifest.get("root_slots") or []
+                 if s.get("root_id") == root_id), None)
+
+
+def load_validated_packet(slot, commit, *, require_domains=False):
+    """H-P2-4: the task packet must be the SAME root and SAME branch before its
+    domains or its witness may be used. Nothing is derived from a packet whose
+    identity disagrees with the resolved manifest slot."""
+    path = slot.get("task_packet")
+    if not isinstance(path, str) or not path:
+        raise Deny("resolved root has no task packet")
+    p = _run(["cat-file", "blob", "%s:%s" % (commit, path)])
+    if p.returncode != 0:
+        raise Deny("task packet unresolvable")
+    packet = load_json(p.stdout, "task packet")
+    if packet.get("schema_version") != PACKET_SCHEMA:
+        raise Deny("unsupported task packet schema")
+    if packet.get("root_id") != slot.get("root_id"):
+        raise Deny("task packet root_id mismatch")
+    if packet.get("root_branch") != slot.get("root_branch"):
+        raise Deny("task packet root_branch mismatch")
+    domains = packet.get("exclusive_write_paths_or_domains")
+    if require_domains:
+        if not isinstance(domains, (list, tuple)) or not domains:
+            raise Deny("task packet records no write domains")
+        for domain in domains:
+            if not isinstance(domain, str) or not domain:
+                raise Deny("task packet write domain is malformed")
+    return packet, list(domains or [])
+
+
+def _expansion_authorizes(refdoc, slot):
+    """H-P2-4: the expansion record must be the supported owner-expansion shape
+    AND contain the resolved root for this exact branch. A record authorizing
+    only another root never grants current write authority."""
+    if refdoc.get("schema_version") != EXPANSION_SCHEMA:
+        return False
+    if refdoc.get("record_type") != EXPANSION_TYPE:
+        return False
+    if refdoc.get("portfolio_id") != EXPANSION_PORTFOLIO:
+        return False
+    roots = refdoc.get("roots")
+    if not isinstance(roots, list):
+        return False
+    for entry in roots:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("root_id") != slot.get("root_id"):
+            continue
+        if entry.get("branch") != slot.get("root_branch"):
+            continue
+        if (entry.get("goal_id") and slot.get("goal_id")
+                and entry["goal_id"] != slot["goal_id"]):
+            continue
+        return True
+    return False
+
+
+def positive_current_witness(manifest, slot, commit):
+    """Prove a REAL positive owner implementation-authorization witness.
+
+    Supported archetypes, both present in current authority data:
+      (a) Gate-0: the trusted manifest root slot carries gate0_authority whose
+          owner_implementation_authorization_blob resolves as a blob AND appears
+          in the process authority index under
+          role OWNER_IMPLEMENTATION_AUTHORIZATION;
+      (b) owner expansion: the validated same-root task packet carries
+          authorized_by_owner_on plus an authorization_ref resolving to a
+          supported owner-expansion record that names THIS root and branch.
+    Anything else is NOT proven.
+    """
+    authority = slot.get("gate0_authority")
+    if isinstance(authority, dict):
+        witness = authority.get("owner_implementation_authorization_blob")
+        if isinstance(witness, str) and witness and blob_exists(witness):
+            index_path = f"{AUTHORITY_DIR}/process-authority-refs.json"
+            p = _run(["cat-file", "blob", "%s:%s" % (commit, index_path)])
+            if p.returncode == 0:
+                index = load_json(p.stdout, "process authority index")
+                for entries in index.values():
+                    if not isinstance(entries, list):
+                        continue
+                    for entry in entries:
+                        if not isinstance(entry, dict):
+                            continue
+                        if (entry.get("role") == "OWNER_IMPLEMENTATION_AUTHORIZATION"
+                                and entry.get("blob_sha") == witness):
+                            return True
+
+    packet, _ = load_validated_packet(slot, commit)
+    if packet.get("authorized_by_owner_on") and packet.get("authorization_ref"):
+        ref = packet["authorization_ref"]
+        q = _run(["cat-file", "blob", "%s:%s" % (commit, ref)])
+        if q.returncode != 0:
+            return False
+        return _expansion_authorizes(
+            load_json(q.stdout, "authorization reference"), slot)
+    return False
+
+
+def current_authorized(manifest, record, root_id, commit, path):
+    if not root_id:
+        return False
+    if _hard_denied(record, root_id):
+        return False
+    authority = record.get("current_implementation_write_authority") or {}
+    if authority.get("historical_presence_confers_write_authority") is not False:
+        return False
+    slot = resolved_slot(manifest, root_id)
+    if slot is None:
+        return False
+    try:
+        _, domains = load_validated_packet(slot, commit, require_domains=True)
+    except Deny:
+        return False
+    if not positive_current_witness(manifest, slot, commit):
+        return False
+    return any(_domain_matches(path, d) for d in domains)
+
+
 def main():
     try:
         commit = resolve_admin()
@@ -553,6 +709,10 @@ def main():
     emit("post-baseline-paths", len(post))
     emit("remote-freshness", "NOT_OBSERVED")
 
+    identity, root_id = current_root(manifest)
+    emit("current-root-identity", "RESOLVED:%s" % root_id if root_id else identity)
+    emit("current-write-root", root_id if root_id else "NONE")
+
     tracked = tracked_sources()
     unauthorized = []
     for path in enumerate_sources():
@@ -560,6 +720,8 @@ def main():
             classification = "UNAUTHORIZED"
         elif path in frozen or path in post:
             classification = "AUTHORIZED_HISTORICAL"
+        elif current_authorized(manifest, record, root_id, commit, path):
+            classification = "AUTHORIZED_CURRENT"
         else:
             classification = "UNAUTHORIZED"
         sys.stdout.write("SOURCE-AUTH path=%s class=%s\n"

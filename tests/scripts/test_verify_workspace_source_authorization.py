@@ -1132,11 +1132,20 @@ def test_positive_current_chain_authorizes_exact_domain_path():
     assert parse_report(out)["current-write-root"] == G0_ROOT
 
 def test_positive_chain_via_owner_marker_authorizes():
-    """The second supported archetype: authorized_by_owner_on + ref."""
+    """The second supported archetype: authorized_by_owner_on + ref.
+
+    The referenced expansion record must be COMMITTED with the authority tree,
+    so it is passed through `extra_files` rather than written and left
+    uncommitted.
+    """
     repo = make_repo()
     ref = f"{AUTH_DIR}/root-expansion-authorization-20260924-v1.json"
-    write_json_file(repo, ref, {"schema_version": "portfolio-root-expansion-authorization.v1",
-                                "roots": [{"root_id": H_ROOT, "base_sha": "0" * 40}]})
+    expansion = {
+        "schema_version": EXPANSION_SCHEMA,
+        "record_type": EXPANSION_TYPE,
+        "portfolio_id": EXPANSION_PORTFOLIO,
+        "roots": [{"root_id": H_ROOT, "branch": H_BRANCH}],
+    }
     slot, packet = positive_root_slot(
         H_ROOT, H_BRANCH, ["src/vip_fvs/**"],
         owner_on="2026-09-24", authorization_ref=ref)
@@ -1144,6 +1153,7 @@ def test_positive_chain_via_owner_marker_authorizes():
     build_authority(
         repo, baseline_files={"README.md": "r\n"},
         root_slots=[slot], task_packets={H_ROOT: packet},
+        extra_files={ref: expansion},
     )
     track(repo, "src/vip_fvs/example.py")
     run(repo, "checkout", "-q", "-b", H_BRANCH)
