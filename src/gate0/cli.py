@@ -12,6 +12,13 @@ from gate0.repeat import frozen_input_digest
 from gate0.identity import opaque_id
 from gate0.failure import AttemptRecord
 from gate0.stages.lifecycle import advance_stage
+from gate0.stages.report import (
+    COMPARISON_NOT_PERFORMED,
+    DIFFERENT,
+    EQUAL,
+    ReplayComparisonOutcome,
+    measure_repeat_comparison,
+)
 from gate0.run_state import stage_order_decision
 
 
@@ -142,6 +149,43 @@ def _stage_parser() -> argparse.ArgumentParser:
     return parser
 
 
+COMPARISON_RECORD_FIELDS = {"comparison_id", "attempt_id", "mode", "expected_input_digest",
+                            "observed_input_digest", "equal", "evidence_state",
+                            "source_revision_ids", "metrics_digest", "created_at",
+                            "first_difference"}
+
+
+def _persisted_replay_record(manifest_path: Path) -> dict | None:
+    """The persisted replay record: a FRESH read of the bytes on disk.
+
+    The repeat path re-observes the persisted record rather than trusting an
+    in-memory or previously written ``equal: true`` assertion; a record that is
+    no longer a readable mapping is simply absent.
+    """
+    try:
+        persisted = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return persisted if isinstance(persisted, dict) else None
+
+
+def _outcome_payload(mode: str, run_id: str, outcome: ReplayComparisonOutcome) -> dict[str, object]:
+    """Project a MEASURED outcome onto the CLI's machine-readable vocabulary."""
+    evidence = outcome.evidence
+    return {
+        "command": "repeat",
+        "mode": mode,
+        "run_id": run_id,
+        "status": outcome.state,
+        "equal": outcome.equal,
+        "evidence_state": outcome.evidence_state,
+        "expected_input_digest": None if evidence is None else evidence.expected_input_digest,
+        "observed_input_digest": None if evidence is None else evidence.observed_input_digest,
+        "first_difference": outcome.first_difference,
+        "reason": outcome.reason,
+    }
+
+
 def _repeat(argv: list[str]) -> int:
     # argparse accepts repeated options; the exact contract permits each once.
     names = {"--mode", "--predecessor-run-id", "--frozen-input-digest", "--run", "--config", "--input-root", "--output-root", "--run-id"}
@@ -165,46 +209,66 @@ def _repeat(argv: list[str]) -> int:
         return 20
     if manifest.get("run_id") != args.predecessor_run_id or manifest.get("status") != "REPORTED":
         return 20
+    # The persisted record must be internally consistent BEFORE it is measured:
+    # its declared top-level identity fields must agree with the persisted
+    # `frozen_input` provenance sub-record. A rewritten `frozen_input` alone
+    # (the attacker recomputes the digest claims to match their tampered bytes,
+    # but the declared identity still names the original artifacts) is a
+    # self-inconsistent record and is refused here. Consistency is still
+    # MEASURED below: this check establishes that the record is well-formed, not
+    # that it is repeatable.
     frozen = manifest.get("frozen_input")
     if not isinstance(frozen, dict) or any(manifest.get(key) != frozen.get(key) for key in
                                            ("source_revision_ids", "sample_manifest_digest",
                                             "representation_digests", "ranking_digest",
                                             "metrics_digest", "config_digest")):
         return 20
-    try:
-        expected = frozen_input_digest(args.mode, manifest)
-    except (TypeError, ValueError):
-        return 20
-    frozen_digests = manifest.get("frozen_input_digests", {})
-    canonical_digest = frozen_digests.get(args.mode) if isinstance(frozen_digests, dict) else None
-    if canonical_digest is None and args.mode == "frozen-index":
-        canonical_digest = manifest.get("frozen_input_digest")
-    if digest != expected or canonical_digest != digest:
-        return 20
     comparisons = manifest.get("repeat_comparisons", [])
     if not isinstance(comparisons, list):
         return 20
-    comparison_required = {"comparison_id", "attempt_id", "mode", "expected_input_digest", "observed_input_digest", "equal", "evidence_state", "source_revision_ids", "metrics_digest", "created_at", "first_difference"}
     for comparison in comparisons:
-        if not isinstance(comparison, dict) or set(comparison) != comparison_required:
+        if not isinstance(comparison, dict) or set(comparison) != COMPARISON_RECORD_FIELDS:
             return 20
-        if (comparison.get("mode") == args.mode and
-                comparison.get("expected_input_digest") == digest and
-                comparison.get("observed_input_digest") == digest):
-            print(json.dumps({"command": "repeat", "mode": args.mode, "run_id": args.run_id,
-                              "status": "EQUAL", "evidence_state": comparison.get("evidence_state", "MEASURED")}, sort_keys=True))
-            return 0
-    if not isinstance(comparisons, list):
+    # No digest comparison happens here: the caller's --frozen-input-digest is a
+    # CLAIM, and whether it agrees with the persisted bytes (or with the
+    # record's own persisted `frozen_input_digests` claim) is DECIDED by the
+    # measurement boundary below, which re-derives both identities from the
+    # persisted frozen_input bytes. Deciding it here would suppress the measured
+    # evidence for a refused comparison.
+    #
+    # MEASURED boundary: the outcome is produced only by the sealed closure.
+    # The persisted record is re-read from disk so its evidence is a fresh
+    # observation of the bytes, not a stored assertion. There is deliberately no
+    # "stored record already says equal" short-circuit: a persisted
+    # `equal: true` is an assertion, not a measurement, so every invocation
+    # re-measures.
+    expected_record = dict(manifest)
+    expected_record["frozen_input_digest"] = digest
+    observed_record = _persisted_replay_record(manifest_path)
+    outcome = measure_repeat_comparison(mode=args.mode, expected_record=expected_record,
+                                        observed_record=observed_record,
+                                        claimed_input_digest=digest)
+    payload = _outcome_payload(args.mode, args.run_id, outcome)
+    if outcome.state != EQUAL:
+        # A comparison that was not MEASURED EQUAL appends no comparison, no
+        # attempt and no stage transition; the evidence (including
+        # COMPARISON_NOT_PERFORMED / DIFFERENT) is still emitted.
+        print(json.dumps(payload, sort_keys=True))
         return 20
+    evidence = outcome.evidence
     comparison = {
         "comparison_id": opaque_id("comparison", {"run_id": args.run_id, "mode": args.mode, "digest": digest}),
         "attempt_id": opaque_id("attempt", {"run_id": args.run_id, "stage": "repeat", "digest": digest}),
-        "mode": args.mode, "expected_input_digest": digest, "observed_input_digest": digest,
-        "equal": True, "evidence_state": "MEASURED",
+        "mode": args.mode,
+        "expected_input_digest": evidence.expected_input_digest,
+        "observed_input_digest": evidence.observed_input_digest,
+        "equal": outcome.equal, "evidence_state": outcome.evidence_state,
         "source_revision_ids": manifest.get("source_revision_ids", []),
         "metrics_digest": manifest.get("metrics_digest", "0" * 64),
-        "created_at": "1970-01-01T00:00:00Z", "first_difference": None,
+        "created_at": "1970-01-01T00:00:00Z", "first_difference": outcome.first_difference,
     }
+    if set(comparison) != COMPARISON_RECORD_FIELDS:
+        return 20
     config_digest = manifest.get("config_digest")
     target_set_digest = manifest.get("sample_manifest_digest")
     tool_environment_digest = manifest.get("runtime", {}).get("tool_environment_digest", "0" * 64)
@@ -217,9 +281,20 @@ def _repeat(argv: list[str]) -> int:
         terminal = advance_stage(args.run_id, attempt.attempt_id, "repeat", "RUNNING", "SUCCEEDED", digest, config_digest)
     except ValueError:
         return 20
-    manifest["attempts"] = [*manifest.get("attempts", []), attempt.to_dict()]
-    manifest["stage_transitions"] = [*manifest.get("stage_transitions", []), running.to_dict(), terminal.to_dict()]
-    manifest["repeat_comparisons"] = [*comparisons, comparison]
+    # One measured record per mode: a re-measured mode replaces its stale
+    # record (and its deterministically identified attempt/transitions) instead
+    # of accumulating duplicates.
+    existing_comparisons = [row for row in comparisons if row.get("mode") != args.mode]
+    known_attempts = {row.get("attempt_id") for row in manifest.get("attempts", [])
+                      if isinstance(row, dict)}
+    known_transitions = {row.get("transition_id") for row in manifest.get("stage_transitions", [])
+                         if isinstance(row, dict)}
+    manifest["attempts"] = [*manifest.get("attempts", [])] if attempt.attempt_id in known_attempts \
+        else [*manifest.get("attempts", []), attempt.to_dict()]
+    manifest["stage_transitions"] = [*manifest.get("stage_transitions", []),
+                                     *[row.to_dict() for row in (running, terminal)
+                                       if row.transition_id not in known_transitions]]
+    manifest["repeat_comparisons"] = [*existing_comparisons, comparison]
     try:
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=run, prefix=".repeat-", suffix=".tmp", delete=False) as handle:
             temporary = Path(handle.name)
@@ -231,7 +306,7 @@ def _repeat(argv: list[str]) -> int:
         if "temporary" in locals():
             temporary.unlink(missing_ok=True)
         return 40
-    print(json.dumps({"command": "repeat", "mode": args.mode, "run_id": args.run_id, "status": "EQUAL", "evidence_state": "MEASURED"}, sort_keys=True))
+    print(json.dumps(payload, sort_keys=True))
     return 0
 
 

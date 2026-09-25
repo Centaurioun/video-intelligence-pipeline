@@ -509,3 +509,395 @@ def test_report_publisher_accepts_the_measured_object_and_refuses_different():
 
     assert projection.gate_decision != "PASS"
     assert projection.repeat_provenance == REPEAT_PROVENANCE_MEASURED
+
+
+# =========================================================================
+# Lane I5b (I-R5 completion): the PRODUCTION CLI path is measured.
+#
+# The tests below drive the real `python -m gate0.cli repeat ...` process. On
+# the pre-I5b code every refusal below was collapsed into the literal
+# `"equal": true` record, so they document the forgery the wiring removes:
+#
+#   HOLE 1  `comparison["equal"] = True` on a replay whose persisted input
+#           identity did not match the caller's claimed identity, returning 0.
+#   HOLE 2  the return-0 short-circuit over a stored `equal: true` record, so a
+#           persisted assertion was trusted instead of re-measured.
+#   HOLE 3  `observed_input_digest` echoed `--frozen-input-digest` verbatim
+#           rather than re-deriving it from the persisted frozen_input bytes.
+# =========================================================================
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from gate0.repeat import REPEAT_IDENTITY_KEYS
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+
+_MANIFEST_BASE = {
+    "run_id": "run-1",
+    "status": "REPORTED",
+    "source_revision_ids": ["rev-1"],
+    "sample_manifest_digest": "b" * 64,
+    "representation_digests": ["c" * 64],
+    "ranking_digest": "d" * 64,
+    "metrics_digest": "e" * 64,
+    "config_digest": "f" * 64,
+    "ranked_candidates": [{"candidate_id": "cand-1", "score": 1.0, "rank": 1}],
+    "runtime": {"python_version": "3.11.9", "tool_environment_digest": "1" * 64,
+                "timing_ms": 1, "host": "a"},
+}
+
+
+def _cli_manifest(*, revision_ids=("rev-1",), candidates=None, frozen_mode=None, **changes) -> dict:
+    """A self-consistent persisted run record, exactly as the CLI reads it.
+
+    ``frozen_mode`` is stashed inside the persisted ``frozen_input`` provenance
+    record *before* the digests are computed, so it is the mode the record's
+    identity actually binds.
+    """
+    manifest = json.loads(json.dumps(_MANIFEST_BASE))
+    manifest["source_revision_ids"] = list(revision_ids)
+    if candidates is not None:
+        manifest["ranked_candidates"] = candidates
+    manifest["frozen_input"] = {key: manifest[key] for key in (
+        "source_revision_ids", "sample_manifest_digest", "representation_digests",
+        "ranking_digest", "metrics_digest", "config_digest")}
+    if frozen_mode is not None:
+        manifest["frozen_input"]["mode"] = frozen_mode
+    manifest["frozen_input_digests"] = {
+        name: frozen_input_digest(name, manifest) for name in ("frozen-index", "full-pipeline")
+        if frozen_mode in (None, name)}
+    manifest["frozen_input_digest"] = manifest["frozen_input_digests"].get(
+        "frozen-index", "0" * 64)
+    manifest.update(changes)
+    return manifest
+
+
+def _persist(tmp_path: Path, manifest: dict) -> Path:
+    run = tmp_path / "out" / "run-1"
+    run.mkdir(parents=True, exist_ok=True)
+    (run / "run_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    return run
+
+
+def _repeat_cli(run: Path, digest: str, *, mode: str = "frozen-index") -> subprocess.CompletedProcess:
+    command = [sys.executable, "-m", "gate0.cli", "repeat", "--run", str(run),
+               "--config", "config/gate0/default.json", "--input-root", str(run.parents[1]),
+               "--output-root", str(run.parent), "--run-id", "run-1", "--mode", mode,
+               "--predecessor-run-id", "run-1", "--frozen-input-digest", digest]
+    # Same bootstrap as tests/gate0/conftest.py: prepend this worktree's src/.
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(
+        [str(_REPO_ROOT / "src"), *[p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]])}
+    return subprocess.run(command, cwd=_REPO_ROOT, text=True, capture_output=True, env=env)
+
+
+def _emit(result: subprocess.CompletedProcess) -> dict:
+    assert result.stdout.strip(), (result.returncode, result.stdout, result.stderr)
+    return json.loads(result.stdout)
+
+
+def _records(run: Path) -> dict:
+    return json.loads((run / "run_manifest.json").read_text(encoding="utf-8"))
+
+
+def _appended(run: Path) -> bool:
+    """True when the CLI persisted any comparison/attempt/transition evidence."""
+    record = _records(run)
+    return bool(record.get("repeat_comparisons") or record.get("attempts")
+                or record.get("stage_transitions"))
+
+
+def _forged_equal(result: subprocess.CompletedProcess) -> bool:
+    """The pre-repair forgery shape: rc 0 / status EQUAL / literal equal:true."""
+    if result.returncode != 0:
+        return False
+    try:
+        payload = json.loads(result.stdout)
+    except (ValueError, TypeError):
+        return False
+    return payload.get("status") == "EQUAL" and payload.get("equal") is True
+
+
+# --- C1: a genuinely identical measured replay -----------------------------
+
+def test_cli_equal_replay_emits_re_derived_identity_and_measured_evidence(tmp_path):
+    manifest = _cli_manifest()
+    run = _persist(tmp_path, manifest)
+    rederived = frozen_input_digest("frozen-index", manifest)
+
+    result = _repeat_cli(run, rederived)
+
+    assert result.returncode == 0, result.stderr
+    payload = _emit(result)
+    assert payload["status"] == EQUAL
+    assert payload["equal"] is True
+    assert payload["evidence_state"] == "MEASURED"
+    # Re-derived from the persisted frozen_input bytes, not the raw caller echo.
+    assert payload["expected_input_digest"] == rederived
+    assert payload["observed_input_digest"] == rederived
+    assert payload["first_difference"] is None
+
+    record = _records(run)["repeat_comparisons"]
+    assert len(record) == 1
+    assert record[0]["equal"] is True
+    assert record[0]["evidence_state"] == "MEASURED"
+    assert record[0]["expected_input_digest"] == rederived
+    assert record[0]["observed_input_digest"] == rederived
+    assert set(record[0]) == {"comparison_id", "attempt_id", "mode", "expected_input_digest",
+                              "observed_input_digest", "equal", "evidence_state",
+                              "source_revision_ids", "metrics_digest", "created_at",
+                              "first_difference"}
+
+
+# --- C2: a tampered persisted identity never yields EQUAL ------------------
+
+def test_cli_tampered_frozen_input_is_refused_and_appends_nothing(tmp_path):
+    clean = _cli_manifest()
+    clean_digest = clean["frozen_input_digest"]
+    # The attack: rewrite the persisted frozen_input identity bytes and
+    # recompute the record's OWN digest claims so they agree with the rewritten
+    # bytes, then pass that recomputed digest. The declared top-level identity
+    # still names the original artifacts, so the record is self-inconsistent:
+    # re-derived bytes never substitute for the declared identity.
+    tampered = json.loads(json.dumps(clean))
+    tampered["frozen_input"]["source_revision_ids"] = ["TAMPERED-frozen-input-bytes"]
+    tampered["frozen_input_digests"] = {
+        name: frozen_input_digest(name, tampered) for name in ("frozen-index", "full-pipeline")}
+    tampered["frozen_input_digest"] = tampered["frozen_input_digests"]["frozen-index"]
+    forged = tampered["frozen_input_digest"]
+    assert forged != clean_digest
+    assert tampered["source_revision_ids"] == clean["source_revision_ids"]
+    run = _persist(tmp_path, tampered)
+
+    result = _repeat_cli(run, forged)
+
+    assert not _forged_equal(result), f"the tampered replay was recorded equal: {result.stdout}"
+    assert result.returncode != 0
+    assert not _appended(run)
+    refused = measure_repeat_comparison(mode="frozen-index", expected_record=tampered,
+                                        observed_record=tampered, claimed_input_digest=forged)
+    assert refused.state == DIFFERENT
+    assert refused.first_difference == "$.source_revision_ids"
+
+
+def test_cli_declared_identity_vs_persisted_bytes_is_refused(tmp_path):
+    """Declared top-level identity that disagrees with the persisted bytes fails."""
+    manifest = _cli_manifest()
+    persisted_digest = frozen_input_digest("frozen-index", manifest)
+    manifest["source_revision_ids"] = ["declared-but-not-persisted"]
+    run = _persist(tmp_path, manifest)
+
+    result = _repeat_cli(run, persisted_digest)
+
+    assert not _forged_equal(result), f"a self-inconsistent record was recorded equal: {result.stdout}"
+    assert result.returncode != 0
+    assert not _appended(run)
+    # The same record is refused by the closure with a named declared-vs-
+    # persisted difference: the CLI does not get to decide this locally.
+    refused = measure_repeat_comparison(mode="frozen-index", expected_record=manifest,
+                                        observed_record=manifest,
+                                        claimed_input_digest=persisted_digest)
+    assert refused.state == DIFFERENT
+    assert refused.equal is False
+    assert refused.first_difference == "$.source_revision_ids"
+
+
+def test_cli_differing_observed_replay_is_different_with_first_difference(tmp_path):
+    """A persisted replay record whose own recorded identity drifted is DIFFERENT.
+
+    The record stays internally consistent (its declared identity agrees with
+    its persisted `frozen_input`), but its persisted mode claim no longer
+    matches the identity those bytes carry. The re-measurement names that
+    difference and refuses; the caller's claim is the pre-drift identity.
+    """
+    clean = _cli_manifest()
+    run = _persist(tmp_path, clean)
+    drifted = json.loads(json.dumps(clean))
+    drifted["frozen_input_digests"]["frozen-index"] = "d" * 64  # stale bytes claim
+    (run / "run_manifest.json").write_text(json.dumps(drifted), encoding="utf-8")
+    rederived = frozen_input_digest("frozen-index", drifted)
+
+    result = _repeat_cli(run, clean["frozen_input_digest"])
+
+    assert result.returncode != 0
+    payload = _emit(result)
+    assert payload["status"] == DIFFERENT
+    assert payload["equal"] is False
+    assert isinstance(payload["first_difference"], str) and payload["first_difference"].startswith("$")
+    assert payload["first_difference"] == "$.frozen_input_digest"
+    # The emitted observed identity is the RE-DERIVED one from the persisted
+    # bytes -- not the caller's echo, and not the record's stale stored claim.
+    assert payload["observed_input_digest"] == rederived
+    assert payload["observed_input_digest"] != "d" * 64
+    assert not _appended(run)
+
+
+# --- C3: a comparison that was not performed stays NOT_RUN ----------------
+
+def test_cli_unusable_comparison_record_is_not_run_never_equal(tmp_path):
+    # The persisted frozen_input declares a different mode, so its identity
+    # cannot be re-derived for the mode under test: the comparison is refused.
+    manifest = _cli_manifest(frozen_mode="full-pipeline")
+    run = _persist(tmp_path, manifest)
+
+    result = _repeat_cli(run, manifest["frozen_input_digests"]["full-pipeline"])
+
+    assert result.returncode != 0
+    payload = _emit(result)
+    assert payload["status"] == COMPARISON_NOT_PERFORMED
+    assert payload["equal"] is None
+    assert payload["evidence_state"] == "NOT_OBSERVED"
+    assert not _appended(run)
+
+
+# --- C4: no caller assertion alone can manufacture EQUAL ------------------
+
+def test_cli_cannot_forge_equal_with_a_matching_digest_argument_alone(tmp_path):
+    manifest = _cli_manifest()
+    run = _persist(tmp_path, manifest)
+    rederived = frozen_input_digest("frozen-index", manifest)
+    other = _cli_manifest(revision_ids=["rev-2"])
+    forged = other["frozen_input_digests"]["frozen-index"]
+    assert forged != rederived
+
+    result = _repeat_cli(run, forged)
+
+    assert not _forged_equal(result), f"a bare digest argument forged EQUAL: {result.stdout}"
+    assert result.returncode != 0
+    payload = _emit(result)
+    assert payload["equal"] is False
+    assert payload["observed_input_digest"] == rederived
+    assert payload["observed_input_digest"] != forged
+    assert not _appended(run)
+
+
+def test_cli_persisted_equal_true_record_is_re_measured_not_trusted(tmp_path):
+    """A persisted `equal: true` record is an assertion, not a measurement."""
+    clean = _cli_manifest()
+    clean_digest = clean["frozen_input_digest"]
+    # The stale record asserts equality over the OLD bytes; the persisted bytes
+    # have since changed to another self-consistent identity, so the fresh
+    # measurement must not agree with the stored assertion.
+    manifest = _cli_manifest(revision_ids=["TAMPERED-after-the-record"])
+    manifest["repeat_comparisons"] = [{
+        "comparison_id": "comparison-stale", "attempt_id": "attempt-stale",
+        "mode": "frozen-index", "expected_input_digest": clean_digest,
+        "observed_input_digest": clean_digest, "equal": True, "evidence_state": "MEASURED",
+        "source_revision_ids": ["rev-1"], "metrics_digest": "e" * 64,
+        "created_at": "1970-01-01T00:00:00Z", "first_difference": None,
+    }]
+    run = _persist(tmp_path, manifest)
+
+    result = _repeat_cli(run, clean_digest)
+
+    assert not _forged_equal(result), f"the return-0 short-circuit trusted the record: {result.stdout}"
+    assert result.returncode != 0
+    payload = _emit(result)
+    assert payload["equal"] is False
+    # The stored record was not rewritten or duplicated by a refused comparison.
+    records = _records(run)["repeat_comparisons"]
+    assert len(records) == 1 and records[0]["comparison_id"] == "comparison-stale"
+    assert not _records(run).get("attempts")
+    assert not _records(run).get("stage_transitions")
+
+
+# --- C5: the measurement cannot be bypassed by a stored-record shortcut ----
+
+def test_cli_measures_the_outcome_instead_of_a_stored_record_shortcut(tmp_path, monkeypatch):
+    """Even a record that looks stored-and-matching must go through measurement."""
+    import gate0.cli as cli
+
+    calls = []
+    from gate0.stages import report as report_module
+
+    real = report_module.measure_repeat_comparison
+
+    def recording_measure(*args, **kwargs):
+        calls.append(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(cli, "measure_repeat_comparison", recording_measure, raising=False)
+    manifest = _cli_manifest()
+    digest = manifest["frozen_input_digest"]
+    manifest["repeat_comparisons"] = [{
+        "comparison_id": "comparison-stale", "attempt_id": "attempt-stale",
+        "mode": "frozen-index", "expected_input_digest": digest,
+        "observed_input_digest": digest, "equal": True, "evidence_state": "MEASURED",
+        "source_revision_ids": ["rev-1"], "metrics_digest": "e" * 64,
+        "created_at": "1970-01-01T00:00:00Z", "first_difference": None,
+    }]
+    run = _persist(tmp_path, manifest)
+
+    rc = cli._repeat(["--run", str(run), "--config", "config/gate0/default.json",
+                      "--input-root", str(tmp_path), "--output-root", str(tmp_path / "out"),
+                      "--run-id", "run-1", "--mode", "frozen-index",
+                      "--predecessor-run-id", "run-1", "--frozen-input-digest", digest])
+
+    assert rc == 0
+    assert calls, "the stored-record short-circuit bypassed measure_repeat_comparison"
+    assert calls[0]["mode"] == "frozen-index"
+    assert calls[0]["claimed_input_digest"] == digest
+    assert isinstance(calls[0]["observed_record"], dict)
+    # A stored record is replaced, never duplicated: still exactly one record.
+    assert len(_records(run)["repeat_comparisons"]) == 1
+
+
+def test_cli_measured_outcome_is_not_a_literal_assignment(tmp_path, monkeypatch):
+    """The emitted equality follows the MEASURED outcome, not a literal."""
+    import gate0.cli as cli
+
+    seen = {}
+    from gate0.stages import report as report_module
+    real = report_module.measure_repeat_comparison
+
+    def observe_measure(**kwargs):
+        outcome = real(**kwargs)
+        seen["state"] = outcome.state
+        return outcome
+
+    monkeypatch.setattr(cli, "measure_repeat_comparison", observe_measure, raising=False)
+    manifest = _cli_manifest()
+    run = _persist(tmp_path, manifest)
+
+    rc = cli._repeat(["--run", str(run), "--config", "config/gate0/default.json",
+                      "--input-root", str(tmp_path), "--output-root", str(tmp_path / "out"),
+                      "--run-id", "run-1", "--mode", "frozen-index",
+                      "--predecessor-run-id", "run-1",
+                      "--frozen-input-digest", manifest["frozen_input_digest"]])
+
+    assert rc == 0
+    assert seen["state"] == EQUAL
+    assert "ranked_candidates" in REPEAT_IDENTITY_KEYS
+
+
+# --- C6: the decision cannot reach PASS from an unmeasured status ----------
+
+def test_gate_decision_cannot_reach_pass_from_an_unmeasured_repeat_status():
+    result = _StubResult()
+
+    # An unperformed CLI comparison maps to NOT_RUN and can never PASS.
+    refusal = measure_repeat_comparison(mode="frozen-index", expected_record=None,
+                                        observed_record=None)
+    assert refusal.state == COMPARISON_NOT_PERFORMED
+    assert report(result, run_id="run-1", authority="owner", reviewers=("reviewer-1",),
+                  validity="VALID", policy_status="ALLOW",
+                  repeat_status=refusal).gate_decision == NOT_RUN
+
+    # A measured DIFFERENT comparison blocks PASS through INVALID_PROTOCOL.
+    different = measure_repeat_comparison(
+        mode="frozen-index", expected_record=_record(), observed_record=_record(
+            ranked_candidates=[{"candidate_id": "cand-999", "score": 1.0, "rank": 1}]))
+    assert different.state == DIFFERENT
+    assert report(result, run_id="run-1", authority="owner", reviewers=("reviewer-1",),
+                  validity="VALID", policy_status="ALLOW",
+                  repeat_status=different).gate_decision == "INVALID_PROTOCOL"
+
+    # The bare-string assertion path is refused outright by the measured boundary.
+    with pytest.raises(UnmeasuredRepeatStatusError):
+        decide_gate_measured(result, validity="VALID", policy_status="ALLOW",
+                             repeat_comparison="EQUAL")
+    assert decide_gate(result, validity="VALID", policy_status="ALLOW",
+                       repeat_status="EQUAL") == "PASS"

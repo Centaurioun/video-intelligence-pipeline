@@ -142,6 +142,55 @@ def test_repeat_cli_rejects_partial_mode_comparison_map(tmp_path):
     assert result.returncode == 20
 
 
+# --- I5b additions: the production repeat path is MEASURED -----------------
+
+def test_repeat_cli_is_idempotent_and_re_measures_a_stored_record(tmp_path):
+    """I5b: a stored record is re-measured, and one mode keeps exactly one record.
+
+    The pre-I5b CLI short-circuited on the stored record and echoed the caller's
+    `--frozen-input-digest`; the measured path re-derives the identity on every
+    invocation and never appends a duplicate record for the same mode.
+    """
+    run = _run(tmp_path)
+    digest = json.loads((run / "run_manifest.json").read_text())["frozen_input_digest"]
+    command = [sys.executable, "-m", "gate0.cli", "repeat", "--run", str(run),
+               "--config", "config/gate0/default.json", "--input-root", str(tmp_path),
+               "--output-root", str(tmp_path), "--run-id", "run-1", "--mode", "frozen-index",
+               "--predecessor-run-id", "run-1", "--frozen-input-digest", digest]
+    first = subprocess.run(command, cwd=__file__.split("/tests/")[0], text=True, capture_output=True)
+    assert first.returncode == 0, first.stderr
+    second = subprocess.run(command, cwd=__file__.split("/tests/")[0], text=True, capture_output=True)
+    assert second.returncode == 0, second.stderr
+    updated = json.loads((run / "run_manifest.json").read_text())
+    assert len(updated["repeat_comparisons"]) == 1
+    assert len(updated["attempts"]) == 1
+    assert len(updated["stage_transitions"]) == 2
+    emitted = json.loads(second.stdout)
+    assert emitted["equal"] is True
+    assert emitted["evidence_state"] == "MEASURED"
+    record = updated["repeat_comparisons"][0]
+    # The emitted identity is the re-derived one, not a bare caller echo.
+    assert record["observed_input_digest"] == digest
+    assert record["expected_input_digest"] == digest
+
+
+def test_repeat_cli_refusal_appends_no_comparison_attempt_or_transition(tmp_path):
+    """I5b: a non-EQUAL measurement refuses without mutating the record."""
+    run = _run(tmp_path)
+    manifest = json.loads((run / "run_manifest.json").read_text())
+    command = [sys.executable, "-m", "gate0.cli", "repeat", "--run", str(run),
+               "--config", "config/gate0/default.json", "--input-root", str(tmp_path),
+               "--output-root", str(tmp_path), "--run-id", "run-1", "--mode", "frozen-index",
+               "--predecessor-run-id", "run-1", "--frozen-input-digest", "0" * 64]
+    result = subprocess.run(command, cwd=__file__.split("/tests/")[0], text=True, capture_output=True)
+    assert result.returncode == 20
+    unchanged = json.loads((run / "run_manifest.json").read_text())
+    assert not unchanged.get("repeat_comparisons")
+    assert not unchanged.get("attempts")
+    assert not unchanged.get("stage_transitions")
+    assert json.loads(result.stdout)["equal"] is False
+
+
 def test_cli_rejects_unknown_or_out_of_order_stage():
     result = subprocess.run([sys.executable, "-m", "gate0.cli", "bogus"],
                             cwd=__file__.split("/tests/")[0], text=True, capture_output=True)
