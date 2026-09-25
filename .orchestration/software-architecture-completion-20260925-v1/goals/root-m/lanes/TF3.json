@@ -1,0 +1,507 @@
+{
+  "lane": "TF3-composition",
+  "lane_role": "FRESH non-author falsification lane TF-3 for the Root-M FINAL A-prime continuation, Task 6 threat family 3 (COMPOSITION + REGRESSION ASSERTIONS). This lane did not author the A-prime repair.",
+  "status": "TERMINAL_CANDIDATE_PENDING_PARENT_DISPOSITION",
+  "base_sha": "be7fc35e0069d68943403bcac8b6afe923b91b8b",
+  "base_sha_role": "CURRENT integrated execution-branch head at lane start (execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure)",
+  "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/TF3-composition",
+  "branch": "agent/root-m/TF3-composition",
+  "head_sha": "9885ded67aea06fefe4dbc24310800982edbf3c5",
+  "commits": [
+    {
+      "sha": "9885ded67aea06fefe4dbc24310800982edbf3c5",
+      "message": "test(gate3): falsify A-prime composition and accepted-family regressions",
+      "kind": "test-only",
+      "paths": [
+        "tests/gate3/test_aprime_composition_falsification.py"
+      ]
+    }
+  ],
+  "changed_paths": [
+    "tests/gate3/test_aprime_composition_falsification.py"
+  ],
+  "changed_paths_audit": {
+    "vs_base": "git diff --name-only be7fc35e HEAD -> exactly [tests/gate3/test_aprime_composition_falsification.py]",
+    "src_untouched": "git diff --stat be7fc35e HEAD -- src/ -> EMPTY",
+    "protected_required_check": "git diff --stat 72c71b74 HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py -> EMPTY",
+    "nothing_else_written": true,
+    "pushed": false,
+    "pushed_reason": "lane brief: 'Do not push'"
+  },
+  "green_evidence": {
+    "focused_module": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3/test_aprime_composition_falsification.py -q -p no:cacheprovider",
+      "observed": "98 passed in 7.29s (post-commit at 9885ded6)"
+    },
+    "locks_committed": 24,
+    "lock_tests_green": 98,
+    "fail_open_survived": 0,
+    "false_refusals_on_honest_paths": 0
+  },
+  "regression": {
+    "tests_gate3": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3 -q -p no:cacheprovider",
+      "observed": "1312 passed in 50.39s (baseline 1214 + 98 new), 0 failed"
+    },
+    "gate3_vip_fvs": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "observed": "3 failed, 1869 passed in 73.95s (baseline 3 failed / 1771 passed + 98 new)"
+    },
+    "full_tree": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests -q -p no:cacheprovider",
+      "observed": "3 failed, 2115 passed in 119.00s (baseline 3 failed / 2017 passed + 98 new)"
+    },
+    "root_g_subset": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py -q -p no:cacheprovider",
+      "observed": "132 passed in 0.28s"
+    },
+    "cross_root_failures_unchanged": true,
+    "cross_root_failure_node_ids": [
+      "tests/vip_fvs/integration/test_cli_acceptance.py::test_cli_run_emits_success_summary_and_artifacts[cfr_4s_shape]",
+      "tests/vip_fvs/integration/test_vertical_slice.py::test_cfr_vertical_slice_preserves_provenance_and_digest_stability",
+      "tests/vip_fvs/integration/test_vertical_slice.py::test_receipt_readback_is_independent_of_in_process_coordinator"
+    ],
+    "cross_root_classification": "The SAME three documented Root-N delta node ids recorded by lanes/W2_aprime_receipt.json and goals/root-m/root_n_receipt_authority_wiring.json (K-owned src/vip_fvs/coordinator.py omits authoritative_subject_record). NOT touched, NOT re-classified, NOT weakened."
+  },
+  "locks": [
+    {
+      "id": "LOCK-01-M3R1-digest-axis",
+      "property": "A missing/None/non-string/63/65/non-hex/uppercase/'0'*64/lying-str-subclass attestation evidence_digest is refused on its OWN receipt axis, the receipt is nonclaimable, and QC status is BLOCKED; the honest producer declaration is accepted and QC PASSes.",
+      "locked_by_test": "test_m3r1_digest_declaration_refused_with_its_own_axis_and_qc_blocked (+ test_m3r1_digest_exact_type_attacks_are_refused_at_both_seams)",
+      "positive_control": "test_m3r1_honest_producer_digest_is_accepted_and_pass; every parametrized case also asserts verify_verifier_report(honest)==(att,[]) and subject_authority_errors==[] and may_consume_for_binding_origin(forged)==recomputed identity (the digest declaration is the only broken variable)"
+    },
+    {
+      "id": "LOCK-02-M3R2-evidence-ref",
+      "property": "observed_evidence_ref must BE the recomputed consumed-support evidence identity: an arbitrary 64-lowercase-hex ref is BLOCKED at QC and refused at the A-prime receipt seam on SUBJECT_AUTHORITY_EVIDENCE_REF_MISMATCH; the exact recomputed identity PASSes; a 64-char NON-hex value, a lying str subclass, absence and non-strings are BLOCKED.",
+      "locked_by_test": "test_m3r2_arbitrary_hex_ref_is_blocked_and_exact_identity_passes (+ test_m3r2_non_hex_and_lying_subclass_reference_is_blocked)",
+      "positive_control": "same tests: the honest fixture QC==PASS and the pinned exact identity PASSes both seams and reaches m3_would_be_claimable=True"
+    },
+    {
+      "id": "LOCK-03-MR1-named-byte-stream",
+      "property": "Named-byte/stream identity is measured from the attestation's own named bytes: a self-consistently rehashed observation claiming stream 1 over bytes that measure stream 0 is refused (NAMED_BYTE_STREAM_IDENTITY_MISMATCH + MEASUREMENT_STREAM_INDEX_MISMATCH); a rehashed attestation over alternate same-shaped bytes is refused (NAMED_BYTE_DIGEST_NOT_THE_DECLARED_INPUT_IDENTITY + NAMED_INPUT_DIGEST_MISMATCH).",
+      "locked_by_test": "test_mr1_stream_identity_forgery_is_refused_with_honest_positive (+ test_mr1_alternate_named_bytes_is_refused_with_honest_positive)",
+      "positive_control": "both tests first assert the honest receipt is claimable with evidence_errors==[] and verify_verifier_report(honest)==(att,[])"
+    },
+    {
+      "id": "LOCK-04-MR2-endpoint-membership",
+      "property": "Endpoint MEMBERSHIP is rederived from measured named-byte presentation PTS, never from the endpoints_are_pts_members boolean: non-member end/start, a tail end that the byte-bound tail primitive does not rederive, and non-admitted/lying-subclass time domains are refused.",
+      "locked_by_test": "test_mr2_endpoint_membership_forgery_is_refused_with_honest_positive (5 rows)",
+      "positive_control": "each row first asserts the honest receipt claimable; the forgery deliberately leaves endpoints_are_pts_members=True; test_mr2_tail_end_rederivation_honest_positive proves a real stream-tail refinement reaches FULL receipt claimability"
+    },
+    {
+      "id": "LOCK-05-subject-set-equality",
+      "property": "Declared subject_assertion_refs must BE the observed subject set (order-insensitive, no duplicates): ghost append, duplicate declared entry and omitted observed subject are refused; honest and shuffled-order declarations are accepted.",
+      "locked_by_test": "test_subject_set_equality_refuses_ghost_duplicate_and_omission",
+      "positive_control": "same test: the honest one-subject fixture is claimable and the honest two-subject attestation (real producer over the same bytes) reaches m3_would_be_claimable=True, as does the shuffled-order declaration"
+    },
+    {
+      "id": "LOCK-06-verifier-attempt-binding",
+      "property": "verifier_attempt_id must equal the expected run attempt.",
+      "locked_by_test": "test_verifier_attempt_binding_is_relocked",
+      "positive_control": "honest verify_verifier_report == (att,[]) asserted in the same test; _assert_honest_claimable"
+    },
+    {
+      "id": "LOCK-07-named-input-digest-binding",
+      "property": "named_input_digest must survive the named-input byte re-hash and equal the receipt-resolved source digest, including a self-consistently rehashed retarget to another byte source.",
+      "locked_by_test": "test_named_input_digest_binding_is_relocked",
+      "positive_control": "_assert_honest_claimable + honest seam acceptance in the same test"
+    },
+    {
+      "id": "LOCK-08-verifier-producer-disjointness",
+      "property": "verifier_entry_point_id may not appear in producing_entry_point_ids.",
+      "locked_by_test": "test_verifier_producer_disjointness_is_relocked",
+      "positive_control": "_assert_honest_claimable"
+    },
+    {
+      "id": "LOCK-09-agreement",
+      "property": "agreement must be AGREE (and mandatory self-checks pass).",
+      "locked_by_test": "test_agreement_is_relocked",
+      "positive_control": "_assert_honest_claimable"
+    },
+    {
+      "id": "LOCK-10-precedence-absent-authority",
+      "property": "With the authority ABSENT and exactly one pre-existing axis broken, m3_blocked_by names the PRE-EXISTING gate for all 10 constructible blockers while SUBJECT_AUTHORITY_NOT_BOUND co-reports in subject_authority_errors and evidence_errors; the receipt is nonclaimable in every combination.",
+      "locked_by_test": "test_preexisting_blocker_wins_over_absent_authority (10 rows)",
+      "positive_control": "the same test asserts the row-free control (authority absent, everything else honest) names SUBJECT_AUTHORITY_NOT_BOUND, and _assert_honest_claimable asserts the all-green row is claimable with m3_blocked_by=None"
+    },
+    {
+      "id": "LOCK-11-precedence-valid-authority",
+      "property": "With a valid authority supplied and exactly one pre-existing axis broken, the pre-existing gate still owns m3_blocked_by and the receipt is nonclaimable.",
+      "locked_by_test": "test_preexisting_blocker_wins_over_valid_authority (10 rows)",
+      "positive_control": "_assert_honest_claimable"
+    },
+    {
+      "id": "LOCK-12-claimability-invariant",
+      "property": "m3_would_be_claimable is True ONLY when the authority is present+valid AND every pre-existing axis passes; authority absent, authority present-but-invalid and each of the 10 broken pre-existing axes (with valid authority) are False.",
+      "locked_by_test": "test_claimability_requires_valid_authority_and_all_preexisting_axes",
+      "positive_control": "same test: the honest row is True/None with subject_authority_errors==[]; 8 of the 10 pre-existing rows additionally report subject_authority_errors==[] proving the authority term was valid"
+    },
+    {
+      "id": "LOCK-13-advisory-default",
+      "property": "Default subject_authority_advisory=False is NOT advisory: a non-frozen per-cause axis gates claimability and appears in subject_authority_errors, with subject_authority_advisory_errors==[].",
+      "locked_by_test": "test_advisory_default_gates_per_cause_axes",
+      "positive_control": "_assert_honest_claimable(advisory=True) and _assert_honest_claimable() in the sibling advisory tests"
+    },
+    {
+      "id": "LOCK-14-advisory-demotion",
+      "property": "subject_authority_advisory=True demotes ONLY non-frozen per-cause axes into subject_authority_advisory_errors; the gating list becomes empty and claimability is restored.",
+      "locked_by_test": "test_advisory_demotes_only_non_frozen_per_cause_axes",
+      "positive_control": "_assert_honest_claimable(ap, advisory=True)"
+    },
+    {
+      "id": "LOCK-15-advisory-frozen-interval",
+      "property": "SUBJECT_AUTHORITY_INTERVAL_MISMATCH always gates, in advisory mode and by default.",
+      "locked_by_test": "test_advisory_frozen_interval_axis_always_gates",
+      "positive_control": "the honest fixture is claimable at both flag values before the mutation; the mutation (end_ticks=40, rehashed) is shown to be ACCEPTED by the verifier seam, so the frozen authority axis is the only refusal"
+    },
+    {
+      "id": "LOCK-16-advisory-frozen-absence",
+      "property": "SUBJECT_AUTHORITY_NOT_BOUND always gates, in advisory mode and by default.",
+      "locked_by_test": "test_advisory_frozen_absence_axis_always_gates",
+      "positive_control": "_assert_honest_claimable"
+    },
+    {
+      "id": "LOCK-17-advisory-mixed-axes",
+      "property": "A frozen axis gates while a coexisting non-frozen per-cause axis is demoted within ONE receipt.",
+      "locked_by_test": "test_advisory_frozen_and_non_frozen_axes_coexist",
+      "positive_control": "_assert_honest_claimable"
+    },
+    {
+      "id": "LOCK-18-advisory-undiagnosed",
+      "property": "Advisory mode never turns an UNEXPLAINED primitive refusal (no derived per-cause axis) into a claim.",
+      "locked_by_test": "test_advisory_cannot_demote_an_undiagnosed_primitive_refusal",
+      "positive_control": "_assert_honest_claimable(advisory=True)"
+    },
+    {
+      "id": "LOCK-19-determinism-repeat",
+      "property": "Identical inputs produce byte-identical receipts across repeated calls, for the claimable, absent-authority and present-but-invalid authority states.",
+      "locked_by_test": "test_receipt_is_byte_identical_across_repeated_calls",
+      "positive_control": "the claimable receipt is asserted True/None first; absent and invalid authority receipts are asserted nonclaimable and identical"
+    },
+    {
+      "id": "LOCK-20-determinism-persisted-roundtrip",
+      "property": "The receipt written to out_dir/receipt.json re-reads to the same object and to byte-identical canonical JSON, and a second persisted build over the same inputs is byte-identical on disk; the absent-authority receipt round-trips too.",
+      "locked_by_test": "test_receipt_persisted_json_round_trip_is_byte_identical",
+      "positive_control": "the persisted claimable build is asserted m3_would_be_claimable=True before the round-trip comparison"
+    },
+    {
+      "id": "LOCK-21-never-raise-authority-records",
+      "property": "ZERO uncaught exceptions over 37 fuzzed authority records (garbage types, lying subclasses, NaN/Inf, bytes, malformed projection entries, exploding Mapping); every identity-bearing mutation refuses closed and an irrelevant extra key keeps honest parity.",
+      "locked_by_test": "test_never_raise_on_fuzzed_authority_records",
+      "positive_control": "_assert_honest_claimable at the top; the honest-parity row asserts claimability is preserved rather than spuriously refused"
+    },
+    {
+      "id": "LOCK-22-never-raise-receipt-inputs",
+      "property": "ZERO uncaught exceptions over 20 fuzzed receipt inputs (directories/non-JSON paths, None/NaN/object/negative pass counts, non-string candidate/subject/attempt ids, null control paths, non-dict authority/advisory values); each returns a nonclaimable receipt object.",
+      "locked_by_test": "test_never_raise_on_fuzzed_receipt_inputs",
+      "positive_control": "_assert_honest_claimable at the top of every parametrized case"
+    },
+    {
+      "id": "LOCK-23-never-raise-attestation-pairs",
+      "property": "ZERO uncaught exceptions over 9 malformed attestations at the primitive, verifier-seam, receipt-verdict and persisted-receipt levels.",
+      "locked_by_test": "test_never_raise_on_fuzzed_authority_attestation_pairs",
+      "positive_control": "_assert_honest_claimable at the top; the primitive returns None and the verdict returns a named SUBJECT_AUTHORITY axis for each"
+    },
+    {
+      "id": "LOCK-24-receipt-totality-on-mapping-subclasses",
+      "property": "The receipt's own authority verdict stays total (refuses closed with SUBJECT_AUTHORITY_INVALID) even for a dict SUBCLASS whose accessors raise, for both the record and the attestation position.",
+      "locked_by_test": "test_never_raise_on_adversarial_mapping_subclasses",
+      "positive_control": "_assert_honest_claimable"
+    }
+  ],
+  "precedence_matrix": [
+    {
+      "broken_preexisting_axis": "NO_VERIFIER_REPORT",
+      "authority_state": "ABSENT",
+      "m3_blocked_by": "NO_VERIFIER_REPORT",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND present in subject_authority_errors AND evidence_errors"
+    },
+    {
+      "broken_preexisting_axis": "NO_CONTAINER_MEASUREMENT",
+      "authority_state": "ABSENT",
+      "m3_blocked_by": "NO_CONTAINER_MEASUREMENT",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND present in subject_authority_errors AND evidence_errors"
+    },
+    {
+      "broken_preexisting_axis": "NO_RESOURCE_EVIDENCE",
+      "authority_state": "ABSENT",
+      "m3_blocked_by": "NO_RESOURCE_EVIDENCE",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND present in subject_authority_errors AND evidence_errors"
+    },
+    {
+      "broken_preexisting_axis": "RESOURCE_FAILURE",
+      "authority_state": "ABSENT",
+      "m3_blocked_by": "RESOURCE_FAILURE",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND present in subject_authority_errors AND evidence_errors"
+    },
+    {
+      "broken_preexisting_axis": "RESOURCE_EVIDENCE_NOT_SUBSTANTIVE",
+      "authority_state": "ABSENT",
+      "m3_blocked_by": "RESOURCE_EVIDENCE_NOT_SUBSTANTIVE",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND present in subject_authority_errors AND evidence_errors"
+    },
+    {
+      "broken_preexisting_axis": "SUITE_COMPLETENESS_NOT_DERIVED",
+      "authority_state": "ABSENT",
+      "m3_blocked_by": "SUITE_COMPLETENESS_NOT_DERIVED",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND present in subject_authority_errors AND evidence_errors"
+    },
+    {
+      "broken_preexisting_axis": "CANDIDATE_IDENTITY_UNBOUND",
+      "authority_state": "ABSENT",
+      "m3_blocked_by": "CANDIDATE_IDENTITY_UNBOUND",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND present in subject_authority_errors AND evidence_errors"
+    },
+    {
+      "broken_preexisting_axis": "NO_TESTS_PASSED",
+      "authority_state": "ABSENT",
+      "m3_blocked_by": "NO_TESTS_PASSED",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND present in subject_authority_errors AND evidence_errors"
+    },
+    {
+      "broken_preexisting_axis": "VERIFIER_REPORT_INVALID",
+      "authority_state": "ABSENT",
+      "m3_blocked_by": "VERIFIER_REPORT_INVALID",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND present in subject_authority_errors AND evidence_errors"
+    },
+    {
+      "broken_preexisting_axis": "NO_DISCRIMINATING_VFR",
+      "authority_state": "ABSENT",
+      "m3_blocked_by": "NO_DISCRIMINATING_VFR",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND present in subject_authority_errors AND evidence_errors"
+    },
+    {
+      "broken_preexisting_axis": "NO_VERIFIER_REPORT",
+      "authority_state": "PRESENT_VALID",
+      "m3_blocked_by": "NO_VERIFIER_REPORT",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND absent; only NO_VERIFIER_REPORT/NO_CONTAINER_MEASUREMENT also diagnose non-frozen subject-authority axes because the PRESENTED attestation is unavailable"
+    },
+    {
+      "broken_preexisting_axis": "NO_CONTAINER_MEASUREMENT",
+      "authority_state": "PRESENT_VALID",
+      "m3_blocked_by": "NO_CONTAINER_MEASUREMENT",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND absent; only NO_VERIFIER_REPORT/NO_CONTAINER_MEASUREMENT also diagnose non-frozen subject-authority axes because the PRESENTED attestation is unavailable"
+    },
+    {
+      "broken_preexisting_axis": "NO_RESOURCE_EVIDENCE",
+      "authority_state": "PRESENT_VALID",
+      "m3_blocked_by": "NO_RESOURCE_EVIDENCE",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND absent; only NO_VERIFIER_REPORT/NO_CONTAINER_MEASUREMENT also diagnose non-frozen subject-authority axes because the PRESENTED attestation is unavailable"
+    },
+    {
+      "broken_preexisting_axis": "RESOURCE_FAILURE",
+      "authority_state": "PRESENT_VALID",
+      "m3_blocked_by": "RESOURCE_FAILURE",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND absent; only NO_VERIFIER_REPORT/NO_CONTAINER_MEASUREMENT also diagnose non-frozen subject-authority axes because the PRESENTED attestation is unavailable"
+    },
+    {
+      "broken_preexisting_axis": "RESOURCE_EVIDENCE_NOT_SUBSTANTIVE",
+      "authority_state": "PRESENT_VALID",
+      "m3_blocked_by": "RESOURCE_EVIDENCE_NOT_SUBSTANTIVE",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND absent; only NO_VERIFIER_REPORT/NO_CONTAINER_MEASUREMENT also diagnose non-frozen subject-authority axes because the PRESENTED attestation is unavailable"
+    },
+    {
+      "broken_preexisting_axis": "SUITE_COMPLETENESS_NOT_DERIVED",
+      "authority_state": "PRESENT_VALID",
+      "m3_blocked_by": "SUITE_COMPLETENESS_NOT_DERIVED",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND absent; only NO_VERIFIER_REPORT/NO_CONTAINER_MEASUREMENT also diagnose non-frozen subject-authority axes because the PRESENTED attestation is unavailable"
+    },
+    {
+      "broken_preexisting_axis": "CANDIDATE_IDENTITY_UNBOUND",
+      "authority_state": "PRESENT_VALID",
+      "m3_blocked_by": "CANDIDATE_IDENTITY_UNBOUND",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND absent; only NO_VERIFIER_REPORT/NO_CONTAINER_MEASUREMENT also diagnose non-frozen subject-authority axes because the PRESENTED attestation is unavailable"
+    },
+    {
+      "broken_preexisting_axis": "NO_TESTS_PASSED",
+      "authority_state": "PRESENT_VALID",
+      "m3_blocked_by": "NO_TESTS_PASSED",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND absent; only NO_VERIFIER_REPORT/NO_CONTAINER_MEASUREMENT also diagnose non-frozen subject-authority axes because the PRESENTED attestation is unavailable"
+    },
+    {
+      "broken_preexisting_axis": "VERIFIER_REPORT_INVALID",
+      "authority_state": "PRESENT_VALID",
+      "m3_blocked_by": "VERIFIER_REPORT_INVALID",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND absent; only NO_VERIFIER_REPORT/NO_CONTAINER_MEASUREMENT also diagnose non-frozen subject-authority axes because the PRESENTED attestation is unavailable"
+    },
+    {
+      "broken_preexisting_axis": "NO_DISCRIMINATING_VFR",
+      "authority_state": "PRESENT_VALID",
+      "m3_blocked_by": "NO_DISCRIMINATING_VFR",
+      "claimable": false,
+      "new_gate_co_reports": "SUBJECT_AUTHORITY_NOT_BOUND absent; only NO_VERIFIER_REPORT/NO_CONTAINER_MEASUREMENT also diagnose non-frozen subject-authority axes because the PRESENTED attestation is unavailable"
+    }
+  ],
+  "advisory_mode": {
+    "default_false_gates_per_cause_axes": "test_advisory_default_gates_per_cause_axes: MATCHED record -> subject_authority_errors=['SUBJECT_AUTHORITY_INVALID','SUBJECT_AUTHORITY_KIND_NOT_ADMITTED'], advisory_errors=[], m3_blocked_by='SUBJECT_AUTHORITY_INVALID', claimable False",
+    "advisory_true_demotes_only_non_frozen": "test_advisory_demotes_only_non_frozen_per_cause_axes: gating=[], advisory=['SUBJECT_AUTHORITY_INVALID','SUBJECT_AUTHORITY_KIND_NOT_ADMITTED'], m3_blocked_by=None, claimable True",
+    "frozen_axes_always_gate": "test_advisory_frozen_interval_axis_always_gates (INTERVAL_MISMATCH: gating contains INVALID+INTERVAL and advisory excludes INTERVAL, for advisory False AND True; the mutated observation is first shown ACCEPTED by the verifier seam); test_advisory_frozen_absence_axis_always_gates (NOT_BOUND: gating==[NOT_BOUND] for advisory False AND True, advisory==[])",
+    "mixed_frozen_and_non_frozen": "test_advisory_frozen_and_non_frozen_axes_coexist: gating contains INTERVAL+INVALID while a non-frozen source/byte-bound axis appears only in the advisory list",
+    "undiagnosed_refusal_never_demoted": "test_advisory_cannot_demote_an_undiagnosed_primitive_refusal: gating==['SUBJECT_AUTHORITY_INVALID'] for advisory False AND True",
+    "finding": "OBS-TF3-01 (INFO) - advisory=True with a non-MEASURED record restores claimability; default is False so no default caller is affected"
+  },
+  "invariant_matrix": [
+    {
+      "term": "authority_present_valid && all_pre_existing_pass",
+      "authority_state": "PRESENT_VALID",
+      "pre_existing": "ALL_PASS",
+      "m3_would_be_claimable": true,
+      "m3_blocked_by": null
+    },
+    {
+      "term": "authority_absent",
+      "authority_state": "ABSENT",
+      "pre_existing": "ALL_PASS",
+      "m3_would_be_claimable": false,
+      "m3_blocked_by": "SUBJECT_AUTHORITY_NOT_BOUND"
+    },
+    {
+      "term": "authority_present_but_non_MEASURED (MATCHED)",
+      "authority_state": "PRESENT_INVALID",
+      "pre_existing": "ALL_PASS",
+      "m3_would_be_claimable": false,
+      "m3_blocked_by": "SUBJECT_AUTHORITY_INVALID"
+    },
+    {
+      "term": "authority_present_valid && NO_VERIFIER_REPORT broken",
+      "authority_state": "PRESENT_VALID",
+      "pre_existing": "NO_VERIFIER_REPORT",
+      "m3_would_be_claimable": false,
+      "m3_blocked_by": "NO_VERIFIER_REPORT"
+    },
+    {
+      "term": "authority_present_valid && NO_CONTAINER_MEASUREMENT broken",
+      "authority_state": "PRESENT_VALID",
+      "pre_existing": "NO_CONTAINER_MEASUREMENT",
+      "m3_would_be_claimable": false,
+      "m3_blocked_by": "NO_CONTAINER_MEASUREMENT"
+    },
+    {
+      "term": "authority_present_valid && NO_RESOURCE_EVIDENCE broken",
+      "authority_state": "PRESENT_VALID",
+      "pre_existing": "NO_RESOURCE_EVIDENCE",
+      "m3_would_be_claimable": false,
+      "m3_blocked_by": "NO_RESOURCE_EVIDENCE"
+    },
+    {
+      "term": "authority_present_valid && RESOURCE_FAILURE broken",
+      "authority_state": "PRESENT_VALID",
+      "pre_existing": "RESOURCE_FAILURE",
+      "m3_would_be_claimable": false,
+      "m3_blocked_by": "RESOURCE_FAILURE"
+    },
+    {
+      "term": "authority_present_valid && RESOURCE_EVIDENCE_NOT_SUBSTANTIVE broken",
+      "authority_state": "PRESENT_VALID",
+      "pre_existing": "RESOURCE_EVIDENCE_NOT_SUBSTANTIVE",
+      "m3_would_be_claimable": false,
+      "m3_blocked_by": "RESOURCE_EVIDENCE_NOT_SUBSTANTIVE"
+    },
+    {
+      "term": "authority_present_valid && SUITE_COMPLETENESS_NOT_DERIVED broken",
+      "authority_state": "PRESENT_VALID",
+      "pre_existing": "SUITE_COMPLETENESS_NOT_DERIVED",
+      "m3_would_be_claimable": false,
+      "m3_blocked_by": "SUITE_COMPLETENESS_NOT_DERIVED"
+    },
+    {
+      "term": "authority_present_valid && CANDIDATE_IDENTITY_UNBOUND broken",
+      "authority_state": "PRESENT_VALID",
+      "pre_existing": "CANDIDATE_IDENTITY_UNBOUND",
+      "m3_would_be_claimable": false,
+      "m3_blocked_by": "CANDIDATE_IDENTITY_UNBOUND"
+    },
+    {
+      "term": "authority_present_valid && NO_TESTS_PASSED broken",
+      "authority_state": "PRESENT_VALID",
+      "pre_existing": "NO_TESTS_PASSED",
+      "m3_would_be_claimable": false,
+      "m3_blocked_by": "NO_TESTS_PASSED"
+    },
+    {
+      "term": "authority_present_valid && VERIFIER_REPORT_INVALID broken",
+      "authority_state": "PRESENT_VALID",
+      "pre_existing": "VERIFIER_REPORT_INVALID",
+      "m3_would_be_claimable": false,
+      "m3_blocked_by": "VERIFIER_REPORT_INVALID"
+    },
+    {
+      "term": "authority_present_valid && NO_DISCRIMINATING_VFR broken",
+      "authority_state": "PRESENT_VALID",
+      "pre_existing": "NO_DISCRIMINATING_VFR",
+      "m3_would_be_claimable": false,
+      "m3_blocked_by": "NO_DISCRIMINATING_VFR"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-TF3-01",
+      "kind": "NON_LOAD_BEARING_NEVER_RAISE_CONTRACT_GAP (in-process only)",
+      "surface": "src/gate3/evidence.py:296 (authoritative_observation_binding -> _observation_binding_identity `attestation.get(...)`); pre-existing root cause also in src/gate3/evidence.py:69-80 (is_verifier_produced) and observed_support_origin (QC seam)",
+      "evidence": "REPRODUCED: with a real MEASURED refinement record, `authoritative_observation_binding(record, Boom(), source_content_digest=<resolved>)` raises RuntimeError('boom.get') where `class Boom(dict): def get(self,k,d=None): raise RuntimeError('boom.get')`. The same class raises out of `gate3.evidence.is_verifier_produced(Boom())` and `gate3.evidence.observed_support_origin(record, Boom(), ...)`. Plain malformed values (None/str/list/int/bytes), garbage observation lists and lying str subclasses are all handled (return None / named axis).",
+      "reproduction": "PYTHONPATH=src:experiments:. .venv/bin/python -c \"from gate3.evidence import is_verifier_produced; is_verifier_produced(type('Boom',(dict,),{'get':lambda s,k,d=None:(_ for _ in ()).throw(RuntimeError('boom.get'))})())\"  # RuntimeError; the A-prime primitive inherits the same access pattern",
+      "expected": "The owner-approved A-prime contract (prompt section 8) states malformed adversarial inputs must NOT raise: any refusal is a fail-closed None/axis.",
+      "observed": "Raised for an adversarial `dict` SUBCLASS whose `.get` raises. NOT reachable from any persisted input (json.loads normalizes subclasses to plain dicts) and NOT reachable through the receipt seam: src/gate3/receipt.py::_subject_authority_diagnosis wraps the property read AND the primitive call, so build_receipt returns a diagnostic nonclaimable receipt (SUBJECT_AUTHORITY_INVALID) - locked by test_never_raise_on_adversarial_mapping_subclasses. Therefore this is a primitive-level robustness gap, not a claimability fail-open.",
+      "severity": "LOW",
+      "proposed_action": "ROUTE to N/O cold review with the pre-existing is_verifier_produced/observed_support_origin access pattern; the TF-3 lane is read-only for src/** and did not widen. A minimal repair would be an exact-type/guarded property read (`type(attestation) is dict`) or a try/except around the attestation read in _observation_binding_identity, mirroring the guard already present in receipt._subject_authority_diagnosis."
+    },
+    {
+      "id": "OBS-TF3-01",
+      "kind": "ADVISORY_MODE_SEMANTICS_OBSERVATION",
+      "surface": "src/gate3/receipt.py::_subject_authority_verdict advisory split + SUBJECT_AUTHORITY_AXES/SUBJECT_AUTHORITY_FROZEN_AXES",
+      "evidence": "REPRODUCED and locked: build_receipt(..., authoritative_subject_record={'evidence_class':'MATCHED'}, subject_authority_advisory=True) yields m3_would_be_claimable=True, m3_blocked_by=None, subject_authority_errors=[], subject_authority_advisory_errors=['SUBJECT_AUTHORITY_INVALID','SUBJECT_AUTHORITY_KIND_NOT_ADMITTED']. With the default advisory=False the same record yields m3_blocked_by='SUBJECT_AUTHORITY_INVALID' and claimable False.",
+      "reproduction": "tests/gate3/test_aprime_composition_falsification.py::test_advisory_demotes_only_non_frozen_per_cause_axes",
+      "expected": "Owner-approved advisory semantics: non-frozen per-cause axes are demoted; the two frozen axes (NOT_BOUND, INTERVAL_MISMATCH) always gate.",
+      "observed": "Exactly as specified: KIND_NOT_ADMITTED is a non-frozen per-cause axis, so an explicit opt-in to advisory mode makes the receipt claimable while the supplied 'authority' is a MATCHED (non-MEASURED) record and NO authoritative refinement is bound. The default is False, so no default caller can reach this, and the absence/interval frozen axes still gate under advisory mode. Flagged because it is the one configuration in which m3_would_be_claimable=True does not mean 'an authoritative refinement was canonically revalidated'.",
+      "severity": "INFO",
+      "proposed_action": "NONE required inside TF-3 (locked as the specified behaviour). OWNER AWARENESS ONLY: if advisory mode is ever wired from a production caller, consider also freezing SUBJECT_AUTHORITY_KIND_NOT_ADMITTED (or documenting that advisory mode intentionally relaxes the MEASURED-kind requirement)."
+    }
+  ],
+  "efficacy_notes": [
+    "Every lock carries an in-test POSITIVE CONTROL on the SAME fixture: _assert_honest_claimable asserts m3_blocked_by is None, m3_would_be_claimable is True, subject_authority_errors==[], evidence_errors==[] and QC status PASS.",
+    "The M3-R1 receipt locks additionally assert receipt['subject_authority_errors']==[] for every forged declaration, so the digest axis is demonstrably the ONLY broken variable rather than a stand-in.",
+    "The M3-R1 QC locks additionally assert may_consume_for_binding_origin(record, forged, digest)==recomputed identity, so the QC BLOCKED status is caused by the digest gate and not by a vacuous always-BLOCKED status.",
+    "The M-R2 forgery rows deliberately leave endpoints_are_pts_members=True, proving the producer summary boolean is not the authority.",
+    "The M-R2 honest tail positive reaches FULL receipt claimability (m3_would_be_claimable=True) through a real stream-tail refinement over the same measured bytes, not merely at the helper level.",
+    "The precedence rows assert BOTH gates co-report: the pre-existing gate owns m3_blocked_by while SUBJECT_AUTHORITY_NOT_BOUND is present in subject_authority_errors AND evidence_errors - i.e. the new gate was appended last and did not reorder diagnosis.",
+    "All fixtures are built from real in-repo producers (fixturegen/container/PtsTable/TimeBase/refine/run_verification/build_discriminating_report/measurement_record/runmanifest); no evidence digest is hand-authored and no positive control uses a fabricated identity.",
+    "The only non-producer ingredient is the accepted synthetic repository root that the FR-07/FR-08 manifest and inventory cross-checks resolve against (same scaffold as the accepted W1/W2 receipt fixtures)."
+  ],
+  "not_observed": [
+    "Real (non-synthetic) containers/media: NOT_OBSERVED. All media is locally generated synthetic ISO-BMFF under tmp_path.",
+    "Protected/archive media, provider/cloud calls, model download, production render/export, Gate promotion: NONE (no such path was executed).",
+    "Root-G compatibility was verified ONLY through the frozen 8-file/132-test subset named in the lane brief; no wider Root-G root suite was run.",
+    "The 3 cross-root failures were NOT re-run at the base SHA inside this lane; their identity and counts were matched against the parent's recorded node ids in lanes/W2_aprime_receipt.json and root_n_receipt_authority_wiring.json.",
+    "A full 12-axis advisory-demotion matrix was NOT enumerated: advisory demotion was locked for SUBJECT_AUTHORITY_KIND_NOT_ADMITTED (pure demotion), for a frozen INTERVAL + non-frozen SOURCE/BYTE-BOUND combination, for frozen ABSENCE and for the undiagnosed-refusal case. The implementation's demotion is axis-generic, so the remaining non-frozen axes were not each separately enumerated.",
+    "src/gate3/discriminating.py's narrow (OSError,ValueError) control-container catch (recorded pre-existing M-OPEN-15) was NOT probed to failure in this lane; the receipt input fuzz used directory/non-JSON discriminating paths only.",
+    "No coverage measurement (line/branch) was performed."
+  ],
+  "blockers": [],
+  "notes": [
+    "Base assertion: git rev-parse execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure == be7fc35e0069d68943403bcac8b6afe923b91b8b, as expected.",
+    "The lane ran SERIALLY (one pytest invocation at a time) and re-ran the only failing lock in isolation before repairing it (the M-R1 alternate-named-bytes axis expectation was over-specified; corrected to the receipt-side DECLARED axis that the forgery actually breaks; no product change and no assertion weakening of a product behaviour).",
+    "F-TF3-01's lock was converted, not weakened: the failing primitive-level assertion was replaced by (a) a passing receipt-totality lock for the same adversarial Mapping and (b) an explicit in-test note recording that the primitive itself raises, plus the finding record here.",
+    "Root M's A-prime change is NOT regressed by this lane: all 24 lock families are green and the full tests/gate3 suite remains fully green with the additions.",
+    "This lane did not build or run the Root-G 8-file subset at the base SHA for comparison, but 132 == the recorded baseline exactly."
+  ]
+}

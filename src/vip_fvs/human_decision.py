@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import copy
+from functools import lru_cache
 import hashlib
 import json
 import os
@@ -28,6 +29,10 @@ _PAYLOAD_FIELDS = {
     "plan_action", "evidence_class", "requested_modification", "accepted_sub_interval_ref",
     "supersedes",
 }
+# The checked-in schema is the declarative half of this contract.  It is resolved
+# from the repository root derived from this module's own location, never from
+# the process working directory, so a caller's cwd cannot redirect validation.
+_SCHEMA_PATH = Path(__file__).resolve().parents[2] / "schemas" / "vip_fvs" / "human_decision.json"
 
 
 def _canonical(value: Any) -> bytes:
@@ -49,6 +54,33 @@ def _closed(value: Mapping[str, Any], expected: set[str], name: str) -> None:
         raise ValueError(f"{name} keys mismatch")
 
 
+@lru_cache(maxsize=1)
+def _payload_schema() -> dict[str, Any]:
+    """Load the checked-in ``$defs.payload`` subschema.
+
+    This fails CLOSED: an unreadable or structurally absent checked-in schema is
+    a hard error, never a silently skipped validation step.
+    """
+    try:
+        document = json.loads(_SCHEMA_PATH.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"human decision schema is unavailable: {_SCHEMA_PATH}") from exc
+    payload = document.get("$defs", {}).get("payload") if isinstance(document, Mapping) else None
+    if not isinstance(payload, dict):
+        raise ValueError(f"human decision schema declares no payload subschema: {_SCHEMA_PATH}")
+    return payload
+
+
+def _validate_against_schema(payload: Mapping[str, Any]) -> None:
+    try:
+        from gate3.schema_subset import validate as _schema_validate
+    except ImportError as exc:  # pragma: no cover - deployment-shape guard
+        raise ValueError("gate3.schema_subset is unavailable, so the human decision cannot be validated") from exc
+    errors = _schema_validate(payload, _payload_schema())
+    if errors:
+        raise ValueError("payload violates the human decision schema: " + "; ".join(errors))
+
+
 def _validate_payload(payload: Mapping[str, Any], *, reviewed_refinement_id: str | None = None) -> None:
     if not isinstance(payload, Mapping):
         raise ValueError("payload must be an object")
@@ -61,7 +93,15 @@ def _validate_payload(payload: Mapping[str, Any], *, reviewed_refinement_id: str
             raise ValueError(f"{field} must be a SHA-256 hex digest")
     if payload["principal_kind"] != "human":
         raise ValueError("only a real human principal is admitted")
-    if payload["principal_ref"].lower().startswith(("fixture:", "synthetic:", "model:", "tool:")):
+    # F1-B4: prefix denial must survive ALL-whitespace and case lookalikes.  The earlier
+    # `.strip().lower()` guard closed leading/trailing-whitespace and case variants but admitted
+    # INTERNAL-whitespace spellings ("fixture :human", "f ixture:human", "model :x"), and it used a
+    # prefix set that omitted `SYNTHETIC_FIXTURE`, which `gate3/plan.py::_FIXTURE_REF_PREFIXES`
+    # (and `gate3/editorial.py`) already declare a fixture prefix.  Normalize by removing every
+    # whitespace character and lowercasing, then test the normalized ref; the raw ref is preserved
+    # in the payload so the artifact still records exactly what the principal submitted.
+    normalized_ref = "".join(str(payload["principal_ref"]).split()).lower()
+    if normalized_ref.startswith(("fixture:", "fixture://", "synthetic_fixture", "synthetic:", "model:", "tool:")):
         raise ValueError("principal_ref must identify a non-fixture human")
     revision = payload["target_plan_revision"]
     if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:
@@ -96,6 +136,9 @@ def _validate_payload(payload: Mapping[str, Any], *, reviewed_refinement_id: str
         raise ValueError("accepted_sub_interval_ref must equal the reviewed refinement_id")
     if payload["supersedes"] is not None and not _digest(payload["supersedes"]):
         raise ValueError("supersedes must be a decision digest or null")
+    # The declarative coupling in the checked-in schema is load-bearing: it is
+    # enforced here so a hand-forged record cannot rely on Python-only checks.
+    _validate_against_schema(payload)
 
 
 @dataclass(frozen=True)
@@ -135,6 +178,12 @@ def create_human_decision(*, bundle: ReviewBundle, decision_id: str, principal_k
     if not isinstance(bundle, ReviewBundle):
         raise TypeError("bundle must be a ReviewBundle")
     bp = bundle.payload
+    # The public constructors validate this predicate, but ReviewBundle is a
+    # plain frozen dataclass, so the factory re-checks it rather than trusting
+    # whatever bundle object it was handed.
+    if (bp.get("review_status") != "AWAITING_EDITORIAL_DECISION" or
+            bp.get("decision") is not None):
+        raise ValueError("ReviewBundle must await an editorial decision and have null decision")
     payload = {
         "decision_id": decision_id, "bundle_record_digest": bundle.record_digest,
         "bundle_dependency_digest": bundle.dependency_digest, "principal_kind": principal_kind,

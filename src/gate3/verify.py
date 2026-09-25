@@ -40,6 +40,11 @@ def _re_derive(refinement,container_path):
                 "declared_source_digest":None,"measured_source_digest":m["source_bytes_sha256"],
                 "claimed_stream_index":None,"measured_stream_index":m.get("stream_index"),
                 "derived_tail_end_ticks":None,"tail_matches_measured_tail":False,
+                # M-R2 (additive): the SUBJECT ENDPOINT IDENTITY, so a receipt can REDERIVE
+                # membership from measured named-byte presentation evidence instead of trusting
+                # the `endpoints_are_pts_members` summary boolean.  An unmeasurable subject has no
+                # attributable endpoints, so these stay explicitly absent.
+                "time_domain":None,"start_ticks":None,"end_ticks":None,"end_is_stream_tail":False,
                 "producer_entry_point_id":None,"unmeasurable_subject":True,
                 "observed_evidence_ref":None,}
     start=refinement["start_ticks"];end=refinement["end_ticks"]
@@ -58,7 +63,14 @@ def _re_derive(refinement,container_path):
         except ValueError:derived_tail=None
         tail_match=derived_tail==end and derived_tail is not None;endpoints=start in pts
     else:endpoints=start in pts and end in pts
-    return {"endpoints_are_pts_members":endpoints,"source_bytes_match":digest_ok,"stream_identity_matches":stream_ok,"declared_source_digest":refinement.get("source_content_digest"),"measured_source_digest":m["source_bytes_sha256"],"claimed_stream_index":refinement.get("stream_index"),"measured_stream_index":m.get("stream_index"),"derived_tail_end_ticks":derived_tail,"tail_matches_measured_tail":tail_match,"producer_entry_point_id":refinement.get("producer_entry_point_id"),"observed_evidence_ref":_evidence_ref(refinement)}
+    return {"endpoints_are_pts_members":endpoints,"source_bytes_match":digest_ok,"stream_identity_matches":stream_ok,"declared_source_digest":refinement.get("source_content_digest"),"measured_source_digest":m["source_bytes_sha256"],"claimed_stream_index":refinement.get("stream_index"),"measured_stream_index":m.get("stream_index"),"derived_tail_end_ticks":derived_tail,"tail_matches_measured_tail":tail_match,
+            # M-R2 (additive): the measured subject endpoint identity, recorded verbatim from the
+            # subject refinement so a receipt can rederive membership against the named bytes'
+            # measured presentation PTS.  The `endpoints_are_pts_members` computation above is
+            # unchanged.
+            "time_domain":refinement.get("time_domain"),"start_ticks":refinement.get("start_ticks"),
+            "end_ticks":refinement.get("end_ticks"),"end_is_stream_tail":bool(refinement.get("end_is_stream_tail")),
+            "producer_entry_point_id":refinement.get("producer_entry_point_id"),"observed_evidence_ref":_evidence_ref(refinement)}
 
 def _declares_same_producer(r):
     """A subject that names the verifier itself as its producer is not independently verified."""

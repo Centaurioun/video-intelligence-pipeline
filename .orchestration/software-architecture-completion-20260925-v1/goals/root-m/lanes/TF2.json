@@ -1,0 +1,224 @@
+{
+  "lane": "TF2-byte-authority",
+  "lane_role": "FRESH non-author falsification lane TF-2 (Task 6, threat family 2: BYTE-AUTHORITY BYPASS / CROSS-SUBJECT) against the integrated A-prime candidate. The lane did not author the A-prime repair. READ-ONLY on src/** and every other test file; the ONLY writable path was the new module below.",
+  "base_sha": "be7fc35e0069d68943403bcac8b6afe923b91b8b",
+  "base_sha_role": "resolved current integrated head of execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure (matches the brief's expected be7fc35e)",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/TF2-byte-authority",
+  "branch": "agent/root-m/TF2-byte-authority",
+  "head_sha": "875ced48eb7d2610c73e1bddf79b81f331314a3a",
+  "commits": [
+    {
+      "sha": "875ced48eb7d2610c73e1bddf79b81f331314a3a",
+      "message": "test(gate3): falsify A-prime byte-authority binding",
+      "kind": "test-only (NEW file)",
+      "paths": [
+        "tests/gate3/test_aprime_byte_authority_falsification.py"
+      ]
+    }
+  ],
+  "changed_paths": [
+    "tests/gate3/test_aprime_byte_authority_falsification.py"
+  ],
+  "changed_paths_audit": {
+    "vs_base": "git diff --name-only be7fc35e0069d68943403bcac8b6afe923b91b8b 875ced48eb7d2610c73e1bddf79b81f331314a3a -> exactly ['tests/gate3/test_aprime_byte_authority_falsification.py']",
+    "src_untouched": "git diff --name-only be7fc35e0069d68943403bcac8b6afe923b91b8b 875ced48eb7d2610c73e1bddf79b81f331314a3a -- src/ -> EMPTY (0 paths)",
+    "other_tests_untouched": "no pre-existing test file was added, deleted or modified (git status --porcelain clean after commit)",
+    "insertions": "1190 insertions, 1 file changed",
+    "pushed": false,
+    "pushed_reason": "lane brief: 'Do not push'"
+  },
+  "green_evidence": {
+    "module": {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_aprime_byte_authority_falsification.py -q -p no:cacheprovider",
+      "observed": "41 passed in 2.74s",
+      "nodes": 41
+    },
+    "audit_scope_note": "Every fixture is a real producer chain: gate3.fixturegen bytes -> parse_iso_bmff_timing -> PtsTable/TimeBase -> refinement.refine -> verify.run_verification (real cwd, real contract-blob and gate3-source self-checks) -> receipt.measurement_record -> discriminating.build_discriminating_report -> runmanifest. No evidence digest, refinement identity or declared byte digest is hand-authored in the module."
+  },
+  "regression": {
+    "tests_gate3": {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 -q -p no:cacheprovider",
+      "observed": "1255 passed in 45.10s",
+      "baseline_at_base": "1214 passed",
+      "arithmetic": "1214 + 41 new = 1255 passed / 0 failed",
+      "new_failures": "NONE"
+    },
+    "gate3_vip_fvs": {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "observed": "3 failed, 1812 passed in 68.34s",
+      "baseline_at_base": "3 failed / 1771 passed",
+      "arithmetic": "1771 + 41 new = 1812 passed; the SAME 3 failures",
+      "new_failures": "NONE"
+    },
+    "full_tree": {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests -q -p no:cacheprovider",
+      "observed": "3 failed, 2058 passed in 114.40s",
+      "baseline_at_base": "3 failed / 2017 passed",
+      "arithmetic": "2017 + 41 new = 2058 passed; the SAME 3 failures",
+      "new_failures": "NONE"
+    },
+    "root_g_subset": {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py -q -p no:cacheprovider",
+      "observed": "132 passed in 0.33s",
+      "baseline_at_base": "132 passed",
+      "delta": "NONE (ROOT_G_COMPATIBILITY preserved)"
+    },
+    "cross_root_failures_unchanged": true,
+    "cross_root_failure_node_ids": [
+      "tests/vip_fvs/integration/test_cli_acceptance.py::test_cli_run_emits_success_summary_and_artifacts[cfr_4s_shape]",
+      "tests/vip_fvs/integration/test_vertical_slice.py::test_cfr_vertical_slice_preserves_provenance_and_digest_stability",
+      "tests/vip_fvs/integration/test_vertical_slice.py::test_receipt_readback_is_independent_of_in_process_coordinator"
+    ],
+    "cross_root_failure_classification": "the documented K-owned Root-N wiring delta (coordinator.py omits authoritative_subject_record); NOT touched, NOT fixed, NOT re-reported as a new finding",
+    "serial_execution": "all five command groups were run one pytest process at a time with sibling roots active; no interference failure occurred and no re-run in isolation was needed"
+  },
+  "locks": [
+    {
+      "id": "TF2-L01a",
+      "node": "test_tf2_01a_structural_shape_naming_unmeasurable_bytes_is_not_authority",
+      "attack": "attack 1a: a self-consistent MEASURED declaration whose named byte source is not an ISO-BMFF container",
+      "refusal_observed": "is_structurally_eligible True; is_binding_eligible False; axes exactly [SUBJECT_AUTHORITY_INVALID, SUBJECT_AUTHORITY_NOT_BYTE_BOUND]; claimable False",
+      "positive_control_in_same_test": "same test asserts the honest refine() record is binding-eligible and reaches claimable True / None / []"
+    },
+    {
+      "id": "TF2-L01b",
+      "node": "test_tf2_01b_real_producer_refusal_record_is_not_authority",
+      "attack": "attack 1b: the real producer's _non_binding_record refusal (declared digest contradicts the named bytes) presented as authority",
+      "refusal_observed": "produced_by_gate3_refinement_attempt False; both predicates False; NOT_BYTE_BOUND reported; claimable False",
+      "positive_control_in_same_test": "same test: honest authority claimable"
+    },
+    {
+      "id": "TF2-L02",
+      "node": "test_tf2_02_stripped_byte_authority_refuses_on_the_byte_authority_arm[removed|empty|nulled]",
+      "attack": "attack 2: byte_authority entry removed / emptied / both declared byte sources nulled",
+      "refusal_observed": "is_structurally_eligible True (shape intact); is_binding_eligible False; axes exactly [INVALID, NOT_BYTE_BOUND]; no KeyError; claimable False",
+      "positive_control_in_same_test": "restoring the byte authority restores binding authority (round trip, no other change) AND the honest record is claimable in the same test"
+    },
+    {
+      "id": "TF2-L03",
+      "node": "test_tf2_03_tampered_named_bytes_are_remeasured_not_trusted",
+      "attack": "attack 3: byte authority repointed at different bytes with an identical shape (same PTS/timescale/frame count, different digest); plus a nonexistent path",
+      "refusal_observed": "is_structurally_eligible True while is_binding_eligible False; axes exactly [INVALID, NOT_BYTE_BOUND]; claimable False",
+      "positive_control_in_same_test": "same test proves the predicate tracks the BYTES: restore the honest path -> binding True; absent path -> False; honest main and alt receipts both claimable"
+    },
+    {
+      "id": "TF2-L04",
+      "node": "test_tf2_04_stale_persisted_measurement_artifact_is_refused[pts_ticks|media_timescale|nb_frames|duration_ts|stream_index|duration_consistency]",
+      "attack": "attack 4: a refinement produced from a persisted measurement_artifact, then ONE declared artifact fact mutated on disk after production",
+      "refusal_observed": "each mutation makes is_binding_eligible False (verified_measurement_artifact re-measures the declared bytes) and the receipt names SUBJECT_AUTHORITY_NOT_BYTE_BOUND; claimable False",
+      "positive_control_in_same_test": "same test first asserts the INTACT artifact route is binding-eligible and reaches claimable True, and restores the artifact at the end"
+    },
+    {
+      "id": "TF2-L05",
+      "node": "test_tf2_05_cross_container_authority_is_refused",
+      "attack": "attack 5: a genuine refinement over container A supplied as authority for a receipt whose named bytes are container B",
+      "refusal_observed": "isolated gate verdict is exactly [INVALID, SOURCE_DIGEST_MISMATCH]; receipt claimable False with SUBJECT_AUTHORITY_SOURCE_DIGEST_MISMATCH; m3_blocked_by SUBJECT_AUTHORITY_INVALID",
+      "positive_control_in_same_test": "same test: the same record evaluated against its OWN digest yields []; the B receipt with B authority is claimable"
+    },
+    {
+      "id": "TF2-L06a",
+      "node": "test_tf2_06a_audio_first_sole_video_ordinal_1_is_claimable",
+      "attack": "positive control (prompt sec.13 / design sec.19): audio-first container, sole video timing trak ordinal 1",
+      "refusal_observed": "stream_index 1, stream_count 2, is_binding_eligible True, m3_would_be_claimable True / None / []",
+      "positive_control_in_same_test": "n/a (this IS the guard control for TF2-06b)"
+    },
+    {
+      "id": "TF2-L06b",
+      "node": "test_tf2_06b_wrong_stream_authority_is_refused",
+      "attack": "attack 6: the same bytes re-declared under the 0-ordinal video trak of the audio-first container (canonical id + evidence digest recomputed so only the stream arm can refuse)",
+      "refusal_observed": "parse_iso_bmff_timing(sel=0) raises ValueError (the 0-ordinal video counterpart is NOT constructible); structural True / binding False; axes include SUBJECT_AUTHORITY_STREAM_MISMATCH; claimable False",
+      "positive_control_in_same_test": "same test: the honest ordinal-1 record and receipt stay claimable"
+    },
+    {
+      "id": "TF2-L06c",
+      "node": "test_tf2_06c_same_bytes_two_video_ordinals_isolate_the_stream_arm",
+      "attack": "attack 6 (isolated): two GENUINE binding-eligible refinements over byte-identical container bytes differing only by video stream ordinal 0 vs 1",
+      "refusal_observed": "identical digest, different canonical ids, both binding-eligible; ordinal-0 evaluated against measured ordinal 1 is exactly [INVALID, STREAM_MISMATCH]; both ordinals against their own measured stream are []",
+      "positive_control_in_same_test": "same test: honest audio-first receipt claimable"
+    },
+    {
+      "id": "TF2-L07",
+      "node": "test_tf2_07_cross_byte_source_identity_collision",
+      "attack": "attack 7: two refinements over different bytes with otherwise identical attempt/revision/interval/stream spelling",
+      "refusal_observed": "canonical_refinement_id values differ; stored refinement_ids differ; both binding-eligible; cross-use refused by authoritative_observation_binding (None) and by the receipt",
+      "positive_control_in_same_test": "same test: the honest record still binds to its own attestation and the main/alt receipts are claimable"
+    },
+    {
+      "id": "TF2-L08",
+      "node": "test_tf2_08_no_attack_path_writes_a_source_container",
+      "attack": "attack 8: source immutability across the whole battery (10 adversarial authorities through build_receipt plus the authority gate and the sanctioned predicate)",
+      "refusal_observed": "every watched source container hash AND byte size is identical before/after; a deliberately mutated artifact is not repaired or rewritten by the re-measurement path; no attack raised",
+      "positive_control_in_same_test": "the honest fixture is rebuilt inside this test and is claimable elsewhere in the module; the battery includes the honest records as the non-refusing controls"
+    },
+    {
+      "id": "TF2-L09",
+      "node": "test_tf2_09_adversarial_authority_refuses_deterministically_without_raising[15 payloads]",
+      "attack": "attack 9: non-serializable/adversarial values inside the authority record and inside byte_authority (raising dict.get, object()/bytes()/list() byte authority, int paths, NaN/Inf ticks, bytes attempt/digest, set time_domain, ...)",
+      "refusal_observed": "ZERO uncaught exceptions through build_receipt; claimable False; a SUBJECT_AUTHORITY axis is always reported; two consecutive calls are byte-identical in claimability/blocked_by/axes/evidence_errors",
+      "positive_control_in_same_test": "same test: authoritative_subject_errors is total on the same object and the honest record is claimable"
+    },
+    {
+      "id": "TF2-L09b",
+      "node": "test_tf2_09b_finding_the_refusal_boundary_is_the_frozen_identity_projection",
+      "attack": "attack 9 boundary (FINDING TF2-F1 lock): adversarial junk OUTSIDE the frozen whitelist evidence projection",
+      "refusal_observed": "the identity projection is byte-identical to the honest authority's; subject_authority_errors == []; claimable True -- documented, non-load-bearing",
+      "positive_control_in_same_test": "same test: the same adversarial shape INSIDE a projected field (set time_domain, object evidence_digest, NaN start) is refused, and the honest record is claimable"
+    },
+    {
+      "id": "TF2-L10",
+      "node": "test_tf2_10_honest_authoritative_refinement_reaches_claimability",
+      "attack": "attack 10: the exact honest refine(...) record over the bytes the attestation names",
+      "refusal_observed": "is_binding_eligible True; authoritative_observation_binding returns the recomputed evidence identity; m3_would_be_claimable True; m3_blocked_by None; evidence_errors == []; subject_authority_errors == []",
+      "positive_control_in_same_test": "this IS the required positive control"
+    },
+    {
+      "id": "TF2-L10b",
+      "node": "test_tf2_10b_honest_byte_authority_matrix_is_binding_and_bound[6 honest shapes]",
+      "attack": "honest byte-authority matrix: CFR half-open, VFR, audio-first ordinal 1, rational 30000/1001, duplicate presentation PTS, stream tail",
+      "refusal_observed": "each real refine() record is binding-eligible, the real verifier attests AGREE, and the byte-bound primitive returns the real recomputed evidence identity; the stream-tail end equals the measured duration tick",
+      "positive_control_in_same_test": "these ARE the guard controls for the negative locks"
+    }
+  ],
+  "findings": [
+    {
+      "id": "TF2-F1",
+      "severity": "NON_LOAD_BEARING",
+      "kind": "A_PRIME_REFUSAL_BOUNDARY_IS_THE_FROZEN_WHITELIST_PROJECTION",
+      "node": "test_tf2_09b_finding_the_refusal_boundary_is_the_frozen_identity_projection",
+      "observed": "A refinement record carrying a non-serializable/adversarial value in an UNPROJECTED field (uncertainty=[object()], method.tool=object(), extent_state=object(), a new top-level key, or an extra non-C2 validation entry) is NOT refused: subject_authority_errors == [] and m3_would_be_claimable is True.",
+      "why_not_load_bearing": "authority.refinement_evidence_projection is a WHITELIST _pick over _REFINEMENT_EVIDENCE_FIELDS plus the C2 binding entry, so an unprojected field cannot change the recomputed evidence identity; the canonical subject preimage fields, the projected evidence fields, the C2 binding entry and the named-byte re-measurement are all byte-identical to the honest authority's. The record therefore IS the same genuine authority for the same subject, interval, stream and bytes -- no forgery is gained. The lock also proves the boundary is real: the same adversarial shape inside a PROJECTED field (set time_domain, object evidence_digest, NaN start_ticks) is refused.",
+      "does_it_trigger_GOAL_BLOCKED_ARCHITECTURE_DECISION": "NO. It depends on no already-blocked field, it forges no byte source / interval / stream / subject, and every identity-bearing adversarial value is deterministically refused. It is adjacent to the already-dispositioned M3_OPEN_3 shared persisted-identity-contract debt (NON_LOAD_BEARING; route N/O cold review).",
+      "required_action": "NONE (recorded for the parent; no repair requested, no source change made)"
+    },
+    {
+      "id": "TF2-F2",
+      "severity": "NON_LOAD_BEARING",
+      "kind": "INTERFACE_TOTALITY_BOUNDARY (NOT an attack success)",
+      "observed": "is_binding_eligible itself raises RuntimeError when the supplied record is a dict SUBCLASS whose get() raises (payload dict_get_raises); the task-9 contract is nevertheless satisfied because build_receipt never raises (refuses with SUBJECT_AUTHORITY_INVALID) and the receipt-side authority gate is also total on the same object.",
+      "why_not_load_bearing": "evidence._observation_binding_identity wraps may_consume_for_binding in try/except and receipt._subject_authority_diagnosis wraps it too, so every in-repo consumer of the predicate refuses closed. The prompt's never-raise contract for the NEUTRAL primitive (evidence.authoritative_observation_binding) holds -- it was exercised over all 15 adversarial payloads and on non-record/non-attestation inputs in the author lane.",
+      "required_action": "NONE (recorded for completeness; no repair requested)"
+    }
+  ],
+  "efficacy_notes": [
+    "Efficacy probe plugin lives OUTSIDE the repository (/tmp/tf2/tf2_efficacy.py, never committed) and patches gate3 in memory only; src/** was never written by this lane (git diff -- src/ is EMPTY).",
+    "TF2_EFFICACY=binding_always_true (gate3.refinement.is_binding_eligible -> lambda r: True, which also governs evidence.may_consume_for_binding at call time): 13 failed / 28 passed -- the byte-authority locks (TF2-01a/01b, all three TF2-02, TF2-03, all six TF2-04, TF2-06b) go RED. The locks are load-bearing against the byte-authority arm.",
+    "TF2_EFFICACY=structural_only (is_binding_eligible replaced by is_structurally_eligible): 12 failed / 29 passed -- the same family minus TF2-01b. This is the FR-01 'shape is not authority' substitution the design forbids.",
+    "TF2_EFFICACY=gate_absent (receipt._subject_authority_verdict neutered): 33 failed / 8 passed -- absence, cross-binding and adversarial authority locks all go RED; only the positive controls and the immutability battery survive, which is exactly the expected partition.",
+    "Positive controls are NOT vacuous: every negative test calls _assert_honest_claimable / _axes_for(...) == [] in the same fixture, so a blanket 'never claimable' regression would fail the module."
+  ],
+  "not_observed": [
+    "Multi-subject attestation with one exact selected authoritative subject (prompt sec.13) -- not exercised; outside the byte-authority threat family.",
+    "source_frame (0-based retained presentation ordinal) byte-authority positives/attacks -- not exercised; the byte-authority predicate is domain-generic but the ordinal enumeration rule is its own axis.",
+    "VFR-case RECEIPT-level claimability: VFR is exercised at the predicate level in the honest matrix only.",
+    "Full-receipt claimability for stream-tail / 30000-1001 / duplicate-PTS: predicate + real-attestation level only.",
+    "src/vip_fvs/coordinator.py wiring: READ-ONLY and untouched; the 3 cross-root failures were classified from the documented delta only (no independent causal re-derivation performed in this lane)."
+  ],
+  "blockers": [],
+  "notes": [
+    "Discipline: this lane wrote exactly one NEW test module and no other path. No push, no force push, no canonical-main mutation, no worktree/branch removal, no protected/archive media, no provider/model/network call, no dependency change, no production render/export, no Gate promotion.",
+    "Every failure reported by the brief was reproduced as expected and none was re-interpreted: the 3 cross-root failures are byte-for-byte the documented Root-N delta and were NOT treated as findings.",
+    "The ambiguous two-video container cannot be re-derived end-to-end by verify.run_verification (the real walker requires an explicit selected_stream_index when two video timing traks exist). TF2-06c therefore isolates the stream arm through the receipt's own authority gate with an attestation whose observed_evidence_ref is computed by the real authority.evidence_digest producer; the end-to-end receipt-level stream attack (TF2-06b) uses the audio-first container instead.",
+    "The receipt fixture deliberately does NOT acquire the process-global heavy lease (a concurrent sibling root shares /tmp/gate3-heavy-lease.lock); it uses the documented lease.Lease.evidence() resource shape, exactly as the accepted full-receipt scaffolds do.",
+    "Re-run entrypoints: PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_aprime_byte_authority_falsification.py -q -p no:cacheprovider"
+  ]
+}

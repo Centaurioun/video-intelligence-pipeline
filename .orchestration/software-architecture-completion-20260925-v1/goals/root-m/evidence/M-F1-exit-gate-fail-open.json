@@ -1,0 +1,40 @@
+{
+  "evidence_id": "M-F1-EXIT-GATE-FAIL-OPEN",
+  "kind": "REPRODUCED_FAIL_OPEN",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "surface": "src/gate3/functional_prototype.py",
+  "anchor": "docs/audits/2026-09-15-gate3-functional-prototype-completion-reconciliation.md limitation F-1",
+  "reproduction": {
+    "cwd": "/tmp/m-f1-nonroot (NOT the repository root)",
+    "python": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python (3.14.7)",
+    "command": "PYTHONPATH=<root-m-worktree>/src:<root-m-worktree>/experiments:<root-m-worktree> python -c \"from gate3.functional_prototype import run_chain; s=run_chain(out_dir='/tmp/m-f1-nonroot/out', scenario='F1', source_kind='real', attempt_id='m-f1-check'); ...\"",
+    "observed": {
+      "all_checks_passed": true,
+      "verifier_verdict": "FAIL",
+      "verifier_mandatory_checks_passed": false,
+      "verifier_agreement": "AGREE",
+      "failed_required_checks": [],
+      "technical_qc_status": "PASS"
+    }
+  },
+  "mechanism": [
+    "src/gate3/functional_prototype.py:71-79 BASE_CHECKS requires only 'verifier_completed' and 'verifier_agreement_agree'.",
+    "src/gate3/functional_prototype.py:577 '\"verifier_completed\": bool(report.get(\"checks\"))' is satisfied by any non-empty check list, including all-FAIL.",
+    "src/gate3/functional_prototype.py:578 '\"verifier_agreement_agree\"' reads only attestation.agreement, which src/gate3/verify.py:123 derives from re-derivation alone.",
+    "src/gate3/verify.py:182 resolves the contract path RELATIVE to the process cwd (CONTRACT_REL='docs/architecture/CANONICAL_CONTRACTS.md'). From a non-repo-root cwd the read fails, contract_ok=False, verification_verdict='FAIL' (verify.py:190-195).",
+    "src/gate3/functional_prototype.py:597 all_ok = all(checks.get(name, False) for name in required) therefore ignores the verdict, and main() (line 659) returns 0.",
+    "src/gate3/qc.py:108-150 likewise derives PASS from the attestation + per-item admission and never sees the verifier verdict."
+  ],
+  "severity": "HIGH — a producer can exit 0 with 'all_checks_passed: true' while its own independent verifier says FAIL. Consumer-facing QC status is PASS.",
+  "in_authority": true,
+  "m_writable_surface": "src/gate3/functional_prototype.py, tests/gate3/**",
+  "must_not": "Do NOT change the frozen verifier semantics in src/gate3/verify.py to hide the cwd sensitivity; the M-owned fix is the harness exit gate consuming the verdict.",
+  "recorded_at": "cycle-1 survey (parent)",
+  "provenance": {
+    "protected_media_activity": "NONE",
+    "production_render_activity": "NONE",
+    "provider_activity": "NONE",
+    "model_download": "NONE",
+    "media_used": "locally generated ffmpeg testsrc2 synthetic source only"
+  }
+}

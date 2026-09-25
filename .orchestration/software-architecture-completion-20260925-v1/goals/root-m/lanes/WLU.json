@@ -1,0 +1,505 @@
+{
+  "lane": "WLU-lock-update",
+  "role": "LOCK-UPDATE lane W-LU - mechanical, non-weakening fixture update authorized by the parent's adjudication of WA-B3 (M3-R1 closure overrides the pre-M3-R1 'no declaration required' fixture contract)",
+  "problem_ids": [
+    "M-OPEN-12",
+    "M3-R1",
+    "WA-B1",
+    "WA-B2",
+    "WA-B3"
+  ],
+  "authorization": {
+    "owner_prompt": "/tmp/ROOT_M_CONT3.md (section 3 M3-R1: persisted evidence_digest must be PRESENT, exact 64-lowercase-hex and equal to recomputation, refusing closed on absent/malformed/mismatched)",
+    "owner_adjudication": "/tmp/ROOT_M_ADJ3.md (M3-R1 lines 34-91 CONFIRMED_LOAD_BEARING_PROVENANCE_BLOCKER)",
+    "parent_adjudication": "50 WA-B1 + 1 WA-B2 failures are hand-authored pre-M3-R1 fixtures encoding a shape the honest producer can never emit; making them self-consistent STRENGTHENS the locks"
+  },
+  "base_sha": "8bb6e46d4146c216a6a7f34b812f6a81984fef50",
+  "base_note": "W-A head; already contains the M3-R1 receipt fix (src/gate3/receipt.py +62/-0) and tests/gate3/test_receipt_attestation_digest_binding.py (29 tests)",
+  "worktree": ".worktrees/software-architecture-completion-20260925-v1/root-m-lanes/WLU-lock-update",
+  "branch": "agent/root-m/WLU-lock-update",
+  "head_sha": "2c18baa66097b115210e3625494dd1677fde67c2",
+  "commit_message": "test(gate3): make pre-M3-R1 hand-authored attestation fixtures self-consistent",
+  "pushed": false,
+  "changed_paths": [
+    "tests/gate3/test_receipt_binding_falsification.py",
+    "tests/gate3/test_receipt_named_byte_binding.py",
+    "tests/gate3/test_receipt_honest_path_preservation.py"
+  ],
+  "diff_shape": "+25/-1; 3 additions are the digest declaration (2 helpers + 1 honest-path rehash), the single -1 is `return {` -> `att = {` in the second helper so the digest can be set after every field. No assertion, test def, parametrize marker, signature, axis string or expected outcome changed.",
+  "src_untouched": true,
+  "qc_adversarial_file_untouched": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py - NOT modified: it stayed green at W-A's head and after this update (0 failures), so no change was required.",
+  "lock_updates": [
+    {
+      "file": "tests/gate3/test_receipt_binding_falsification.py",
+      "helper_or_test": "_att (shared hand-authored attestation helper)",
+      "change": "added `from gate3 import authority`; added, immediately before `return att` and AFTER all other fields (including the named_inputs/named_input_digest overrides): att[\"evidence_digest\"] = authority.evidence_digest(authority.RECORD_KIND_ATTESTATION, att)",
+      "justification": "The honest producer gate3.verify.build_verifier_attestation_from_re_derivation ALWAYS declares this identity, so a producer-faithful positive control must too. The helper previously emitted a shape the honest producer can never emit, which is exactly the pre-M3-R1 'no declaration required' contract the owner adjudication overrides. Purely additive: no assertion touched; tests that attack the digest axis mutate/delete the key explicitly on the returned dict."
+    },
+    {
+      "file": "tests/gate3/test_receipt_named_byte_binding.py",
+      "helper_or_test": "_attestation (same role)",
+      "change": "added `from gate3 import authority`; converted `return { ... }` to `att = { ... }` then, after the observation_overrides merge and after every field is populated: att[\"evidence_digest\"] = authority.evidence_digest(authority.RECORD_KIND_ATTESTATION, att); return att",
+      "justification": "Identical to the above. The `return {` -> `att = {` rewrite is mechanically forced so the digest is computed AFTER every other field; the dict literal's contents are byte-identical."
+    },
+    {
+      "file": "tests/gate3/test_receipt_honest_path_preservation.py",
+      "helper_or_test": "test_named_inputs_arity_and_byte_identity_make_the_first_input_faithful (WA-B2)",
+      "change": "added `from gate3 import authority`; after `same_bytes[\"named_inputs\"] = [str(container), str(identical)]` added same_bytes[\"evidence_digest\"] = authority.evidence_digest(authority.RECORD_KIND_ATTESTATION, same_bytes). The `other_bytes` negative branch was deliberately left UNREHASHED.",
+      "justification": "named_inputs IS inside the attestation evidence projection, so the reassignment was literal case-A drift and is now correctly refused (observed: ['ATTESTATION_EVIDENCE_DIGEST_MISMATCH:3b96...'] != []). Re-declaring the identity after the reshape keeps the lock proving exactly what it was written to prove - that the M-R1 first-input named-byte measurement is FAITHFUL for an arity-1-equivalent named_inputs (both names carry byte-identical content) - with its original assertion `assert errors == []` and `assert accepted is not None` intact. The unrehashed `other_bytes` branch still asserts its original refusal (`accepted is None`, ATTESTATION_INVALID) and is the explicit case-A negative."
+    }
+  ],
+  "assertions_changed": [],
+  "assertion_equality_proof": "Mechanical: for all three files, the set/sequence of lines containing `assert`, the `def test_*` lines and the `parametrize` markers are IDENTICAL between 8bb6e46d and HEAD (180/117/92 assertion lines, 25/27/16 test defs, equal marker counts).",
+  "wa_b1_nodes_all_green": {
+    "evidence": "All 50 WA-B1 node ids from WA.json run at HEAD 2c18baa6: `50 passed, 0 failed, 0 skipped` (programmatic pytest run over the exact node-id list, including the id with a trailing space in its param).",
+    "non_weakening_proof": "Replayed the SAME 50 node ids against the PRE-M3-R1 module (git show be2fdf1e:src/gate3/receipt.py, exec'd as gate3.receipt) with an error-list recorder on both runs: the set of NON-digest axes is IDENTICAL for all 50 nodes (0 differences), and 45 still REFUSE / 5 still ACCEPT exactly as before. The only new axis family (ATTESTATION_EVIDENCE_DIGEST_*) fired on 0 of the 50 nodes, i.e. the fixtures are now genuinely self-consistent and no pre-existing refusal axis was displaced.",
+    "refused_count": 45,
+    "accepted_positive_controls": 5,
+    "intended_axes_fire": [
+      {
+        "nodeid": "tests/gate3/test_receipt_binding_falsification.py::test_fm01_real_stream_1_forged_stream_0_is_refused_and_cannot_reach_claimability",
+        "intended_axis": "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index / :measured_stream_index",
+        "refusal_outcome": "REFUSED",
+        "observed_axes": [
+          "MEASUREMENT_STREAM_INDEX_NOT_THE_NAMED_BYTE_STREAM",
+          "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref-fm-1",
+          "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-fm-1"
+        ]
+      },
+      {
+        "nodeid": "tests/gate3/test_receipt_binding_falsification.py::test_fm02_real_stream_0_with_coercible_stream_identity_is_refused[0]",
+        "intended_axis": "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index (+ MEASUREMENT_STREAM_INDEX_MISMATCH, MANDATORY_CHECK_NOT_PASS stream_identity_matches)",
+        "refusal_outcome": "REFUSED",
+        "observed_axes": [
+          "ATTESTATION_OBSERVATION_INCONSISTENT:STREAM_IDENTITY_NOT_VERIFIED:ref-fm-1",
+          "MANDATORY_CHECK_NOT_PASS:attestation.observations[ref-fm-1].stream_identity_matches: NOT_VERIFIED",
+          "MEASUREMENT_STREAM_INDEX_MISMATCH:ref-fm-1",
+          "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref-fm-1",
+          "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-fm-1"
+        ]
+      },
+      {
+        "nodeid": "tests/gate3/test_receipt_binding_falsification.py::test_fm03_wrong_named_input_digest_and_measurement_record_disagreement_are_refused",
+        "intended_axis": "NAMED_INPUT_DIGEST_MISMATCH + NAMED_BYTE_DIGEST_NOT_THE_DECLARED_INPUT_IDENTITY",
+        "refusal_outcome": "REFUSED",
+        "observed_axes": [
+          "NAMED_BYTE_DIGEST_NOT_THE_DECLARED_INPUT_IDENTITY",
+          "NAMED_INPUT_DIGEST_MISMATCH"
+        ]
+      },
+      {
+        "nodeid": "tests/gate3/test_receipt_binding_falsification.py::test_fm04_missing_and_unresolvable_named_bytes_all_fail_closed",
+        "intended_axis": "ATTESTATION_INVALID + NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE + ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED",
+        "refusal_outcome": "REFUSED",
+        "observed_axes": [
+          "ATTESTATION_INVALID",
+          "ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED",
+          "MANDATORY_CHECK_NOT_PASS:attestation.named_input_digest: MISSING",
+          "NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE"
+        ]
+      },
+      {
+        "nodeid": "tests/gate3/test_receipt_binding_falsification.py::test_fm08_endpoint_outside_measured_pts_with_self_declared_true_is_refused",
+        "intended_axis": "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER",
+        "refusal_outcome": "REFUSED",
+        "observed_axes": [
+          "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref-fm-1"
+        ]
+      },
+      {
+        "nodeid": "tests/gate3/test_receipt_binding_falsification.py::test_fm12_malformed_endpoint_types_are_refused[7]",
+        "intended_axis": "ENDPOINT_MEMBERSHIP_IDENTITY_INVALID",
+        "refusal_outcome": "REFUSED",
+        "observed_axes": [
+          "ENDPOINT_MEMBERSHIP_IDENTITY_INVALID:ref-fm-1"
+        ]
+      },
+      {
+        "nodeid": "tests/gate3/test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named[source_frame]",
+        "intended_axis": "ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED (endpoint-absent axis on the sibling case)",
+        "refusal_outcome": "REFUSED",
+        "observed_axes": [
+          "ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:ref-fm-1:source_frame"
+        ]
+      },
+      {
+        "nodeid": "tests/gate3/test_receipt_binding_falsification.py::test_fm16_forged_stream_tail_end_is_refused_and_honest_tail_is_accepted",
+        "intended_axis": "ENDPOINT_MEMBERSHIP_TAIL_END_NOT_REDERIVED",
+        "refusal_outcome": "REFUSED",
+        "observed_axes": [
+          "ENDPOINT_MEMBERSHIP_TAIL_END_NOT_REDERIVED:ref-fm-1"
+        ]
+      },
+      {
+        "nodeid": "tests/gate3/test_receipt_binding_falsification.py::test_fm18_absent_endpoint_axes_are_reported_exactly_once_on_the_full_report",
+        "intended_axis": "ATTESTATION_OBSERVATION_ENDPOINT_{TIME_DOMAIN,START_TICKS,END_TICKS,END_IS_STREAM_TAIL}_ABSENT, each exactly once",
+        "refusal_outcome": "REFUSED",
+        "observed_axes": [
+          "ATTESTATION_OBSERVATION_ENDPOINT_END_IS_STREAM_TAIL_ABSENT:ref-fm-1",
+          "ATTESTATION_OBSERVATION_ENDPOINT_END_TICKS_ABSENT:ref-fm-1",
+          "ATTESTATION_OBSERVATION_ENDPOINT_START_TICKS_ABSENT:ref-fm-1",
+          "ATTESTATION_OBSERVATION_ENDPOINT_TIME_DOMAIN_ABSENT:ref-fm-1"
+        ]
+      },
+      {
+        "nodeid": "tests/gate3/test_receipt_binding_falsification.py::test_fm21_pre_existing_axes_co_report_alongside_the_new_axes",
+        "intended_axis": "VERIFIER_DID_NOT_AGREE + ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER + NAMED_BYTE_STREAM_IDENTITY_MISMATCH + MEASUREMENT_STREAM_INDEX_NOT_THE_NAMED_BYTE_STREAM + ATTESTATION_OBSERVATION_INCONSISTENT:ENDPOINTS_NOT_PTS_MEMBERS + ATTESTATION_INVALID",
+        "refusal_outcome": "REFUSED",
+        "observed_axes": [
+          "ATTESTATION_INVALID",
+          "ATTESTATION_OBSERVATION_INCONSISTENT:ENDPOINTS_NOT_PTS_MEMBERS:ref-fm-1",
+          "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref-fm-1",
+          "MANDATORY_CHECK_NOT_PASS:attestation.agreement: DISAGREE",
+          "MANDATORY_CHECK_NOT_PASS:attestation.observations[ref-fm-1].endpoints_are_pts_members: NOT_TRUE",
+          "MEASUREMENT_STREAM_INDEX_NOT_THE_NAMED_BYTE_STREAM",
+          "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref-fm-1",
+          "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-fm-1",
+          "VERIFIER_DID_NOT_AGREE"
+        ]
+      },
+      {
+        "nodeid": "tests/gate3/test_receipt_binding_falsification.py::test_fm22_efficacy_stream_binding_check_is_load_bearing",
+        "intended_axis": "NAMED_BYTE_STREAM_IDENTITY_MISMATCH",
+        "refusal_outcome": "REFUSED",
+        "observed_axes": [
+          "MEASUREMENT_STREAM_INDEX_NOT_THE_NAMED_BYTE_STREAM",
+          "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref-fm-1",
+          "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-fm-1"
+        ]
+      },
+      {
+        "nodeid": "tests/gate3/test_receipt_named_byte_binding.py::test_mr1_full_receipt_with_forged_stream_identity_is_not_claimable",
+        "intended_axis": "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index -> VERIFIER_REPORT_INVALID",
+        "refusal_outcome": "REFUSED",
+        "observed_axes": [
+          "MEASUREMENT_STREAM_INDEX_NOT_THE_NAMED_BYTE_STREAM",
+          "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref-wm-1",
+          "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-wm-1"
+        ]
+      },
+      {
+        "nodeid": "tests/gate3/test_receipt_named_byte_binding.py::test_mr2_full_receipt_with_endpoint_only_defect_is_not_claimable",
+        "intended_axis": "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER -> VERIFIER_REPORT_INVALID",
+        "refusal_outcome": "REFUSED",
+        "observed_axes": [
+          "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref-wm-1"
+        ]
+      },
+      {
+        "nodeid": "tests/gate3/test_receipt_named_byte_binding.py::test_wm3_f1_build_receipt_blocks_instead_of_raising_on_parser_fault[stts-error]",
+        "intended_axis": "NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE:error + ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED",
+        "refusal_outcome": "REFUSED",
+        "observed_axes": [
+          "ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED",
+          "NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE:error",
+          "NAMED_INPUT_DIGEST_MISMATCH"
+        ]
+      },
+      {
+        "nodeid": "tests/gate3/test_receipt_named_byte_binding.py::test_wm3_f4_named_bytes_are_parsed_exactly_once_on_every_path",
+        "intended_axis": "NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE + ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED (honest branch stays errors == [])",
+        "refusal_outcome": "REFUSED",
+        "observed_axes": [
+          "ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED",
+          "NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE"
+        ]
+      }
+    ],
+    "per_node_observed_axes": {
+      "test_receipt_binding_falsification.py::test_fm01_real_stream_1_forged_stream_0_is_refused_and_cannot_reach_claimability": [
+        "MEASUREMENT_STREAM_INDEX_NOT_THE_NAMED_BYTE_STREAM",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref-fm-1",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm02_real_stream_0_with_coercible_stream_identity_is_refused[0.0]": [
+        "ATTESTATION_OBSERVATION_INCONSISTENT:STREAM_IDENTITY_NOT_VERIFIED:ref-fm-1",
+        "MANDATORY_CHECK_NOT_PASS:attestation.observations[ref-fm-1].stream_identity_matches: NOT_VERIFIED",
+        "MEASUREMENT_STREAM_INDEX_MISMATCH:ref-fm-1",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref-fm-1",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm02_real_stream_0_with_coercible_stream_identity_is_refused[0]": [
+        "ATTESTATION_OBSERVATION_INCONSISTENT:STREAM_IDENTITY_NOT_VERIFIED:ref-fm-1",
+        "MANDATORY_CHECK_NOT_PASS:attestation.observations[ref-fm-1].stream_identity_matches: NOT_VERIFIED",
+        "MEASUREMENT_STREAM_INDEX_MISMATCH:ref-fm-1",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref-fm-1",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm02_real_stream_0_with_coercible_stream_identity_is_refused[1.0]": [
+        "ATTESTATION_OBSERVATION_INCONSISTENT:STREAM_IDENTITY_NOT_VERIFIED:ref-fm-1",
+        "MANDATORY_CHECK_NOT_PASS:attestation.observations[ref-fm-1].stream_identity_matches: NOT_VERIFIED",
+        "MEASUREMENT_STREAM_INDEX_MISMATCH:ref-fm-1",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref-fm-1",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm02_real_stream_0_with_coercible_stream_identity_is_refused[False]": [
+        "ATTESTATION_OBSERVATION_INCONSISTENT:STREAM_IDENTITY_NOT_VERIFIED:ref-fm-1",
+        "MANDATORY_CHECK_NOT_PASS:attestation.observations[ref-fm-1].stream_identity_matches: NOT_VERIFIED",
+        "MEASUREMENT_STREAM_INDEX_MISMATCH:ref-fm-1",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref-fm-1",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm02_real_stream_0_with_coercible_stream_identity_is_refused[True]": [
+        "ATTESTATION_OBSERVATION_INCONSISTENT:STREAM_IDENTITY_NOT_VERIFIED:ref-fm-1",
+        "MANDATORY_CHECK_NOT_PASS:attestation.observations[ref-fm-1].stream_identity_matches: NOT_VERIFIED",
+        "MEASUREMENT_STREAM_INDEX_MISMATCH:ref-fm-1",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref-fm-1",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm03_wrong_named_input_digest_and_measurement_record_disagreement_are_refused": [
+        "NAMED_BYTE_DIGEST_NOT_THE_DECLARED_INPUT_IDENTITY",
+        "NAMED_INPUT_DIGEST_MISMATCH"
+      ],
+      "test_receipt_binding_falsification.py::test_fm04_missing_and_unresolvable_named_bytes_all_fail_closed": [
+        "ATTESTATION_INVALID",
+        "ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED",
+        "MANDATORY_CHECK_NOT_PASS:attestation.named_input_digest: MISSING",
+        "NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE"
+      ],
+      "test_receipt_binding_falsification.py::test_fm05_ambiguous_multiple_video_traks_is_refused_not_silently_selected": [
+        "ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED",
+        "NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE"
+      ],
+      "test_receipt_binding_falsification.py::test_fm06_selector_discipline_parse_is_never_steered_by_caller_stream_index": [
+        "ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED",
+        "NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE"
+      ],
+      "test_receipt_binding_falsification.py::test_fm08_endpoint_outside_measured_pts_with_self_declared_true_is_refused": [
+        "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm09_decode_order_only_tick_is_not_a_presentation_endpoint": [
+        "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm10_packet_only_tick_analogue_is_refused": [
+        "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm11_nominal_fps_derived_endpoint_is_refused": [
+        "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm12_malformed_endpoint_types_are_refused[7.0]": [
+        "ENDPOINT_MEMBERSHIP_IDENTITY_INVALID:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm12_malformed_endpoint_types_are_refused[7]": [
+        "ENDPOINT_MEMBERSHIP_IDENTITY_INVALID:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm12_malformed_endpoint_types_are_refused[True]": [
+        "ENDPOINT_MEMBERSHIP_IDENTITY_INVALID:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm12_malformed_endpoint_types_are_refused[forged3]": [
+        "ENDPOINT_MEMBERSHIP_IDENTITY_INVALID:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm12_malformed_endpoint_types_are_refused[forged4]": [
+        "ENDPOINT_MEMBERSHIP_IDENTITY_INVALID:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm13_absent_endpoint_fields_fail_closed_on_their_own_axis[end_is_stream_tail]": [
+        "ATTESTATION_OBSERVATION_ENDPOINT_END_IS_STREAM_TAIL_ABSENT:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm13_absent_endpoint_fields_fail_closed_on_their_own_axis[end_ticks]": [
+        "ATTESTATION_OBSERVATION_ENDPOINT_END_TICKS_ABSENT:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm13_absent_endpoint_fields_fail_closed_on_their_own_axis[start_ticks]": [
+        "ATTESTATION_OBSERVATION_ENDPOINT_START_TICKS_ABSENT:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm13_absent_endpoint_fields_fail_closed_on_their_own_axis[time_domain]": [
+        "ATTESTATION_OBSERVATION_ENDPOINT_TIME_DOMAIN_ABSENT:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named[True]": [
+        "ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:ref-fm-1:True"
+      ],
+      "test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named[rendered_output]": [
+        "ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:ref-fm-1:rendered_output"
+      ],
+      "test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named[semantic_seconds]": [
+        "ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:ref-fm-1:semantic_seconds"
+      ],
+      "test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named[source_frame]": [
+        "ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:ref-fm-1:source_frame"
+      ],
+      "test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named[source_pts ]": [
+        "ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:ref-fm-1:source_pts "
+      ],
+      "test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named[timeline_time]": [
+        "ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:ref-fm-1:timeline_time"
+      ],
+      "test_receipt_binding_falsification.py::test_fm15_str_subclass_domain_carrying_a_non_admitted_value_is_refused[DomainStr-rendered_output]": [
+        "ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:ref-fm-1:rendered_output"
+      ],
+      "test_receipt_binding_falsification.py::test_fm15_str_subclass_domain_carrying_a_non_admitted_value_is_refused[DomainStr2-source_frame]": [
+        "ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:ref-fm-1:source_frame"
+      ],
+      "test_receipt_binding_falsification.py::test_fm16_forged_stream_tail_end_is_refused_and_honest_tail_is_accepted": [
+        "ENDPOINT_MEMBERSHIP_TAIL_END_NOT_REDERIVED:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm17_honest_measured_presentation_endpoints_start_and_end_are_accepted": [
+        "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm18_absent_endpoint_axes_are_reported_exactly_once_on_the_full_report": [
+        "ATTESTATION_OBSERVATION_ENDPOINT_END_IS_STREAM_TAIL_ABSENT:ref-fm-1",
+        "ATTESTATION_OBSERVATION_ENDPOINT_END_TICKS_ABSENT:ref-fm-1",
+        "ATTESTATION_OBSERVATION_ENDPOINT_START_TICKS_ABSENT:ref-fm-1",
+        "ATTESTATION_OBSERVATION_ENDPOINT_TIME_DOMAIN_ABSENT:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm19_public_signatures_are_unchanged_and_the_coordinator_call_path_fits": [],
+      "test_receipt_binding_falsification.py::test_fm20_new_axis_only_refusal_yields_verifier_report_invalid": [
+        "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm21_pre_existing_axes_co_report_alongside_the_new_axes": [
+        "ATTESTATION_INVALID",
+        "ATTESTATION_OBSERVATION_INCONSISTENT:ENDPOINTS_NOT_PTS_MEMBERS:ref-fm-1",
+        "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref-fm-1",
+        "MANDATORY_CHECK_NOT_PASS:attestation.agreement: DISAGREE",
+        "MANDATORY_CHECK_NOT_PASS:attestation.observations[ref-fm-1].endpoints_are_pts_members: NOT_TRUE",
+        "MEASUREMENT_STREAM_INDEX_NOT_THE_NAMED_BYTE_STREAM",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref-fm-1",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-fm-1",
+        "VERIFIER_DID_NOT_AGREE"
+      ],
+      "test_receipt_binding_falsification.py::test_fm22_efficacy_stream_binding_check_is_load_bearing": [
+        "MEASUREMENT_STREAM_INDEX_NOT_THE_NAMED_BYTE_STREAM",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref-fm-1",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm23_efficacy_named_byte_measurement_itself_is_load_bearing": [
+        "MEASUREMENT_STREAM_INDEX_NOT_THE_NAMED_BYTE_STREAM",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref-fm-1",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm24_efficacy_endpoint_membership_check_is_load_bearing": [
+        "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref-fm-1"
+      ],
+      "test_receipt_binding_falsification.py::test_fm25_efficacy_no_selector_rule_is_load_bearing": [
+        "ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED",
+        "NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE"
+      ],
+      "test_receipt_named_byte_binding.py::test_absent_axis_positive_control_reports_none_of_the_ten_absent_axes": [],
+      "test_receipt_named_byte_binding.py::test_mr1_full_receipt_with_forged_stream_identity_is_not_claimable": [
+        "MEASUREMENT_STREAM_INDEX_NOT_THE_NAMED_BYTE_STREAM",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref-wm-1",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-wm-1"
+      ],
+      "test_receipt_named_byte_binding.py::test_mr1_honest_positive_control_is_accepted": [],
+      "test_receipt_named_byte_binding.py::test_mr1_named_bytes_are_measured_once_with_no_caller_stream_selector": [],
+      "test_receipt_named_byte_binding.py::test_mr2_full_receipt_with_endpoint_only_defect_is_not_claimable": [
+        "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref-wm-1"
+      ],
+      "test_receipt_named_byte_binding.py::test_mr2_honest_member_and_stream_tail_endpoints_are_accepted": [],
+      "test_receipt_named_byte_binding.py::test_wm3_f1_build_receipt_blocks_instead_of_raising_on_parser_fault[ctts-IndexError]": [
+        "ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED",
+        "NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE:IndexError",
+        "NAMED_INPUT_DIGEST_MISMATCH"
+      ],
+      "test_receipt_named_byte_binding.py::test_wm3_f1_build_receipt_blocks_instead_of_raising_on_parser_fault[stts-error]": [
+        "ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED",
+        "NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE:error",
+        "NAMED_INPUT_DIGEST_MISMATCH"
+      ],
+      "test_receipt_named_byte_binding.py::test_wm3_f4_named_bytes_are_parsed_exactly_once_on_every_path": [
+        "ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED",
+        "NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE"
+      ]
+    }
+  },
+  "wa_b2": {
+    "change": "tests/gate3/test_receipt_honest_path_preservation.py::test_named_inputs_arity_and_byte_identity_make_the_first_input_faithful - rehash after the named_inputs reshape (see lock_updates[2]).",
+    "evidence": "node passes at HEAD; instrumented observation of its two verify_verifier_report calls: call[0] (byte-identical second name, REHASHED) accepted=True errors=[]; call[1] (different bytes, deliberately UNREHASHED) accepted=False errors=['ATTESTATION_INVALID'] - both original assertion intents preserved."
+  },
+  "regression": {
+    "gate3": {
+      "command": "pytest tests/gate3 -q -p no:cacheprovider",
+      "observed": "462 passed, 0 failed"
+    },
+    "vip_fvs": {
+      "command": "pytest tests/vip_fvs -q -p no:cacheprovider",
+      "observed": "560 passed, 0 failed"
+    },
+    "gate3_vip_fvs": {
+      "command": "pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "observed": "1022 passed, 0 failed",
+      "at_wa_head": "51 failed / 971 passed"
+    },
+    "full_tree": {
+      "command": "pytest tests -q -p no:cacheprovider",
+      "observed": "1268 passed, 0 failed",
+      "at_wa_head": "51 failed / 1217 passed"
+    },
+    "root_g_subset": {
+      "command": "pytest <the 8 Root-G files> -q -p no:cacheprovider",
+      "observed": "132 passed, 0 failed (unchanged from W-A head)"
+    }
+  },
+  "count_reconciliation": {
+    "observed": {
+      "gate3": 462,
+      "vip_fvs": 560,
+      "gate3_plus_vip_fvs": 1022,
+      "full_tree": 1268,
+      "root_g_subset": 132
+    },
+    "expected": {
+      "gate3_plus_vip_fvs": "993 baseline + 29 W-A tests = 1022",
+      "full_tree": "1239 baseline + 29 W-A tests = 1268"
+    },
+    "verdict": "EXACT MATCH on both; no test added and none removed by this lane (test-def/parametrize equality proof above)."
+  },
+  "co_report_demo": {
+    "script": "/tmp/wlu_co_report_demo.py (scratch, not committed; loads the REAL _att helper from the updated lock file)",
+    "case": "honest self-consistent fixture from _att, then a CASE-A mutation of a projection field WITHOUT re-declaring evidence_digest",
+    "results": [
+      {
+        "mutation": "observations[0].end_ticks",
+        "case_a_axes": [
+          "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref-fm-1",
+          "ATTESTATION_EVIDENCE_DIGEST_MISMATCH:3e1f140e4fa500bd399df62e2115046b955a3ca0f0e766868caa4d8b81917e1c"
+        ],
+        "case_b_rehashed_axes": [
+          "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref-fm-1"
+        ]
+      },
+      {
+        "mutation": "observations[0].measured_stream_index",
+        "case_a_axes": [
+          "MANDATORY_CHECK_NOT_PASS:attestation.observations[ref-fm-1].stream_identity_matches: NOT_VERIFIED",
+          "ATTESTATION_OBSERVATION_INCONSISTENT:STREAM_IDENTITY_NOT_VERIFIED:ref-fm-1",
+          "MEASUREMENT_STREAM_INDEX_MISMATCH:ref-fm-1",
+          "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-fm-1",
+          "ATTESTATION_EVIDENCE_DIGEST_MISMATCH:ed4d576b0ae262cfeeed852ab9bf49d14fee24ce670b4b0d2e94dd3b27b177ad"
+        ],
+        "case_b_rehashed_axes": [
+          "MANDATORY_CHECK_NOT_PASS:attestation.observations[ref-fm-1].stream_identity_matches: NOT_VERIFIED",
+          "ATTESTATION_OBSERVATION_INCONSISTENT:STREAM_IDENTITY_NOT_VERIFIED:ref-fm-1",
+          "MEASUREMENT_STREAM_INDEX_MISMATCH:ref-fm-1",
+          "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-fm-1"
+        ]
+      },
+      {
+        "mutation": "subject_assertion_refs",
+        "case_a_axes": [
+          "SUBJECT_NOT_COVERED",
+          "ATTESTATION_EVIDENCE_DIGEST_MISMATCH:bf236d1571ab13c0883af08e503bb4ac570f413106555cccdb04538d7859a26d"
+        ],
+        "case_b_rehashed_axes": [
+          "SUBJECT_NOT_COVERED"
+        ]
+      }
+    ],
+    "axes": "Intended axis and ATTESTATION_EVIDENCE_DIGEST_MISMATCH CO-REPORT on the unrehashed (case-A) drift; after a rehash the intended axis STILL fires and only the digest axis drops - the check is compositional, never a substitute for the bindings. Positive control: the honest fixture is accepted with errors==[] and its declared 64-hex digest equals authority.evidence_digest(RECORD_KIND_ATTESTATION, att)."
+  },
+  "blockers": [],
+  "notes": [
+    "Scope discipline: exactly the 3 exclusive test paths were written (src/gate3/receipt.py and tests/gate3/test_receipt_attestation_digest_binding.py were READ-ONLY to this lane and are untouched; `git diff --name-only 8bb6e46d..HEAD` = the 3 test files only, src = 0).",
+    "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py left UNCHANGED as instructed: it needed no change (green at W-A head and at HEAD).",
+    "No assertion deleted/renamed/relaxed/re-scoped; no 'refused'->'accepted' or 'accepted'->'refused' conversion; no expected axis string changed; no exact whole-error-list or total-count expectation needed editing (the digest axis fires on 0 of the 50 WA-B1 nodes once the fixtures are producer-faithful, so no extra axis had to be admitted anywhere).",
+    "All suites were run SERIALLY (no concurrent pytest), so the process-global lease lock never collided.",
+    "No push performed (parent/integrator owns durability). Nothing written under src/**; no provider/model/media/render/gate activity; all containers are locally generated synthetic ISO-BMFF under tmp_path.",
+    "Parent should note: `is_verifier_produced` (receipt.py:320) still early-returns ATTESTATION_INVALID for an unresolvable named_inputs, so on THAT specific path the digest axis does not co-report. Pre-existing behaviour, outside this lane's writable scope, and not something M3-R1 requires."
+  ],
+  "scratch_artifacts": [
+    "/tmp/wlu_wa_b1_nodes.txt",
+    "/tmp/wlu_probe.py",
+    "/tmp/wlu_probe_out.json",
+    "/tmp/wlu_base2.py",
+    "/tmp/wlu_probe_base.json",
+    "/tmp/wlu_co_report_demo.py"
+  ],
+  "next_safe_action": "PARENT: verify head 2c18baa6, then integrate with W-A 8bb6e46d (this lane is a direct child of it) and re-run the five mandates on the integrated head."
+}

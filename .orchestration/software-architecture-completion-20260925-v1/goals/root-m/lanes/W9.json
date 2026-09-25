@@ -1,0 +1,106 @@
+{
+  "lane": "W9",
+  "lane_title": "non-production preview RECEIPT provenance binding",
+  "base_sha": "9df03fae0bbc3e84d01a524e8387b99a5322f9bb",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/W9-receipt-provenance",
+  "branch": "agent/root-m/W9-receipt-provenance",
+  "head_sha": "cba8d1387aa93fe13fda754b43603e0bdbe6cee6",
+  "changed_paths": [
+    "schemas/vip_fvs/real_preview_receipt.v1.json",
+    "src/vip_fvs/real_preview_receipt.py",
+    "tests/vip_fvs/unit/test_real_preview_receipt.py"
+  ],
+  "changed_paths_note": "tests/vip_fvs/integration/test_real_preview_cli.py was in the exclusive writable set but required no edit; it passes unmodified.",
+  "survey_findings_addressed": ["S4-F01", "S4-F03", "S4-F04", "S4-F12"],
+  "red_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/unit/test_real_preview_receipt.py tests/vip_fvs/integration/test_real_preview_cli.py -q -p no:cacheprovider",
+    "observed": "17 failed, 19 passed (pre-implementation code + new tests). Representative causes: keyerror_refinement_id (record[\"lifecycle\"][\"refinement_id\"] -> KeyError: 'refinement_id'); missing_named_error (ValueError: lifecycle fields mismatch from _required_map at real_preview_receipt.py:41 instead of the required PREVIEW_LINEAGE_IDENTITY_* codes); digest_preimage (mutation of any identity field did not reach the sealed record digest because the field did not exist). First failure traceback captured: '> assert record[\"lifecycle\"][\"refinement_id\"] == expected[\"lifecycle.refinement_id\"]  E  KeyError: refinement_id'.",
+    "efficacy_confirmation": "After GREEN, reverting ONLY src/vip_fvs/real_preview_receipt.py to HEAD while keeping the new tests gives: 30 failed, 2 passed (the 2 passes are schema-validation tests that already consume the updated schema file). Restoration verified by git diff --stat."
+  },
+  "green_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/unit/test_real_preview_receipt.py tests/vip_fvs/integration/test_real_preview_cli.py -q -p no:cacheprovider",
+    "observed": "37 passed in 0.36s"
+  },
+  "regression": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+    "observed": "390 passed in 2.89s",
+    "base_count": 372,
+    "base_count_evidence": "Same command on the untouched worktree before any edit: 372 passed in 3.80s",
+    "delta": 18,
+    "failures": 0
+  },
+  "tests_added": [
+    "test_builder_persists_refinement_plan_and_attempt_identity",
+    "test_lineage_identity_is_inside_the_record_digest_preimage (4 params)",
+    "test_create_refuses_lineage_identity_contradicting_the_plan",
+    "test_create_refuses_stale_refinement_evidence_digest",
+    "test_create_refuses_absent_lineage_identity_with_named_error (4 params)",
+    "test_create_refuses_malformed_lineage_identity_with_named_error (4 params)",
+    "test_lineage_identity_is_revalidated_on_load",
+    "test_builder_produced_record_schema_and_runtime_field_sets_agree",
+    "test_create_refuses_plan_artifacts_without_lineage_identity"
+  ],
+  "tests_added_count": 18,
+  "public_interfaces_changed": [
+    {
+      "surface": "RealPreviewReceipt.create",
+      "change": "ADDED optional keyword-only `plan_artifacts: Any | None = None`. Backward compatible; when supplied, the persisted lineage identity is cross-checked against the plan artifacts and PREVIEW_LINEAGE_IDENTITY_MISMATCH:<field> is raised on contradiction.",
+      "breaking": false
+    },
+    {
+      "surface": "load_real_preview_receipt",
+      "change": "ADDED optional keyword-only `plan_artifacts: Any | None = None`, forwarded to create, enabling the load-time lineage re-verification S4-F01 asked for. Backward compatible.",
+      "breaking": false
+    },
+    {
+      "surface": "build_real_preview_receipt",
+      "change": "Signature unchanged; now persists lifecycle.{refinement_id, refinement_evidence_digest, plan_revision} and preview.producer_attempt_id, folds them into preview_digest, and passes plan_artifacts to create.",
+      "breaking": false
+    },
+    {
+      "surface": "real_preview_receipt record contract (schema + runtime _FIELDS-adjacent key sets)",
+      "change": "lifecycle gains 3 required keys and preview gains 1 required key. This is a CONTRACT-WIDENING that is breaking for hand-authored records (they must now carry the identity block) but is a fail-closed tightening by design: RealPreviewReceipt.create refuses absent identity with PREVIEW_LINEAGE_IDENTITY_REQUIRED:<field> and malformed identity with PREVIEW_LINEAGE_IDENTITY_MALFORMED:<field>.",
+      "breaking": true,
+      "breaking_scope": "hand-authored / callers constructing records directly; builder output is unaffected"
+    },
+    {
+      "surface": "new module-level helper vocabulary",
+      "change": "Added private helpers _require_lineage_identity, _plan_lineage_identity, _verify_lineage_identity and private key-set constants (_LINEAGE_FIELDS, _LINEAGE_STRING_FIELDS, _ATTEMPT_FIELDS, _SOURCE_FIELDS, _LIFECYCLE_FIELDS, _AUTHORIZATION_FIELDS, _PREVIEW_FIELDS, _ATTESTATION_FIELDS, _TOOLING_FIELDS). __all__ unchanged; no new public export.",
+      "breaking": false
+    }
+  ],
+  "produced_contract_deltas": [
+    {
+      "surface": "schemas/vip_fvs/real_preview_receipt.v1.json",
+      "delta": "$defs.digested_refs.required/properties += refinement_id (string, minLength 1), refinement_evidence_digest (digest), plan_revision (integer, minimum 1); properties.preview.required/properties += producer_attempt_id (string, minLength 1).",
+      "verified_agreement": "test asserts set(record.lifecycle) == set($defs.digested_refs.required) and set(record.preview) == set(properties.preview.required) against a builder-produced record, and gate3.schema_subset.validate(record) == []."
+    },
+    {
+      "surface": "src/vip_fvs/real_preview_receipt.py",
+      "delta": "runtime _LIFECYCLE_FIELDS and _PREVIEW_FIELDS now equal the schema-declared sets exactly.",
+      "verified_agreement": "same test as above."
+    },
+    {
+      "surface": "_FORBIDDEN vocabulary scan",
+      "delta": "NONE. Deliberate decision recorded: the new names (refinement_id, refinement_evidence_digest, plan_revision, producer_attempt_id) collide with no _FORBIDDEN member, so the scan is unchanged. Asserted in-test via module._FORBIDDEN.isdisjoint(record[\"lifecycle\"]) and isdisjoint(record[\"preview\"])."
+    }
+  ],
+  "invariants_preserved": [
+    "production_eligible and export_eligible remain hard False (unchanged code path; existing tests still green).",
+    "verifier/technical_qc evidence_class remains forced to MEASURED (unchanged).",
+    "No scope widening: SCOPE and authorization.scope are untouched; no Gate promotion, no production/export authority, no provider/model call.",
+    "No evidence-class change anywhere.",
+    "src/vip_fvs/real_preview_verifier.py, real_preview_qc.py and local_preview.py were NOT modified (read-only respected).",
+    "All fixtures are locally generated synthetic bytes under tmp_path; every refinement/probe evidence fixture carries source_bytes_sha256 so the concurrently tightened verifier integrates cleanly."
+  ],
+  "sibling_lane_integration_note": "The W9 fixture helper _lineage_chain builds its evidence through the existing tests.vip_fvs.unit.test_real_plan._bundle() path, whose probe artifact already carries source_bytes_sha256, source_content_digest and _binding_eligible=True. No W9 fixture relies on the verifier's conditional (S4-F09) evidence checks, so the sibling verifier tightening should not conflict.",
+  "blockers": [],
+  "notes": [
+    "Changed paths is 3 of the 4 authorized; tests/vip_fvs/integration/test_real_preview_cli.py needed no change and was left byte-identical.",
+    "Digest binding proof is two-layered: (a) all four identity fields are members of the record's _FIELDS, so receipt_digest() covers them; (b) preview_digest's preimage now includes the lineage block and producer_attempt_id, so the measured-output digest also binds lineage identity. Test 2 proves (a) by mutation; test 1 asserts the persisted values equal the plan/refinement values, and test 8 asserts the builder-produced record validates against the schema.",
+    "Error taxonomy is deliberately three-way: PREVIEW_LINEAGE_IDENTITY_REQUIRED (absent field, or plan artifacts that cannot name a refinement), PREVIEW_LINEAGE_IDENTITY_MALFORMED (present but empty/wrong type/non-positive plan revision/non-digest evidence digest), PREVIEW_LINEAGE_IDENTITY_MISMATCH (persisted value contradicts the supplied plan artifacts). _require_lineage_identity runs BEFORE the exact-key _required_map checks so a missing lineage field yields the named lineage error rather than a generic 'lifecycle fields mismatch'.",
+    "Not claimed: this lane does not re-parse the referenced verifier.json/technical-qc.json CONTENTS (S4-F03's stronger half) and does not make load re-resolve the lifecycle file refs (S4-F01's other half). It binds and re-verifies the refinement/plan/attempt identity block, which is the S4-F04 scope. S4-F01's load-time re-resolution and S4-F03's attestation re-parsing remain open and should be dispositioned by the parent.",
+    "Uncommitted worktree state: none. git status --porcelain is empty after commit.",
+    "Not pushed, per lane instructions."
+  ]
+}

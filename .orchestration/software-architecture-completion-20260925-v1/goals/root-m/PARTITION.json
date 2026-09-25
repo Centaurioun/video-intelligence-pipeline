@@ -1,0 +1,66 @@
+{
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-m-editorial-render-qc-software-closure",
+  "cycle": "2-PARTITION",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "sync_observation": {
+    "local_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "origin_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "main_advanced": false,
+    "root_m_remote_head_at_start": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "correction": "Lane S6 reported 'canonical main advanced to cafb54b7'. Independently re-verified with `git fetch --prune origin`, `git rev-parse origin/main` and `git ls-remote origin refs/heads/main`: origin/main is 72c71b7474968fa2dc88ecf9145489226a4cc986. cafb54b7 is a commit on the sibling root-k execution branch, not canonical main. S6's stale-base claim is NOT REPRODUCED."
+  },
+  "parent_adjudications": [
+    {
+      "id": "A1",
+      "question": "May Root M edit schemas/vip_fvs/human_decision.json given Root G design 'NO DELTA'?",
+      "ruling": "YES. Root G's table row declares what ROOT G produces; Root G's own plan lists that path under 'Never edit' for Root G, and G design line 474 records the owner requirement for a human-decision plan-identity delta as 'unauthorized here'. The Root-M owner task packet grants the path. HARD LIMIT: the closed payload property set is unchanged; only conditional coupling plus a runtime validator call site may be added. Contract delta: NONE required.",
+      "evidence": "docs/superpowers/specs/2026-09-25-root-g-real-source-temporal-revision-closure-design.md:341,474; docs/superpowers/plans/2026-09-25-root-g-real-source-temporal-revision-closure-implementation-plan.md:31"
+    },
+    {
+      "id": "A2",
+      "question": "Close the missing absolute revision predicate in src/gate3/plan.py?",
+      "ruling": "NO. src/gate3/plan.py is a shared contract with the protected src/vip_fvs/real_plan.py. Recorded as PRODUCED_CONTRACT_DELTA M-DELTA-01 (Gate-3 EditPlanRevision enforces only 1 <= decided_on_revision <= plan_revision; an absolute equality predicate is absent). Root M closes the same hole at its own M-writable bridge (src/vip_fvs/editorial_plan.py) only.",
+      "produced_contract_delta": "M-DELTA-01"
+    },
+    {
+      "id": "A3",
+      "question": "Is the plan_scope denylist -> allowlist tightening in src/gate3/render_adapter.py authorized?",
+      "ruling": "YES. It is a fail-closed tightening inside the M-writable surface; the allowlist is exactly the module's own SYNTHETIC_SCOPE constant. Legitimate callers (src/vip_fvs/coordinator.py:183 passing plan.to_record()) must keep working; any legitimate regression is a blocker, not a reason to widen.",
+      "evidence": "S3-06"
+    },
+    {
+      "id": "A4",
+      "question": "Introduce an authoritative allowed non-production output root for src/gate3 render writers?",
+      "ruling": "NO in this closure. There is no such concept in src/gate3, and inventing a mandatory output-root parameter would add a new public contract across the Gate-3 render surface without a design basis. The destructive-source risk is closed by the alias guard. Recorded as OPEN_PROBLEM M-OPEN-02 and DEFERRED to N/O.",
+      "evidence": "S3-05"
+    },
+    {
+      "id": "A5",
+      "question": "Root-M write boundary inside src/gate3/** given S5-F02 (G invariant enforcement lives there)?",
+      "ruling": "SELF-RESTRICTION ACCEPTED. Root M writes ONLY src/gate3/render_adapter.py and src/gate3/functional_prototype.py. All G-enforcing Gate-3 modules (plan, refinement, temporal, authority, evidence, verify, container, pts, rational, mapping, placement, receipt, runmanifest, lease, relations, discriminating, ingress, ordinal, schema_subset, gate_guard, engine surfaces) are treated as READ-ONLY for Root M regardless of the nominal writable glob. No lane was dispatched against them."
+    },
+    {
+      "id": "A6",
+      "question": "Reject D4 (editorial-plan prior_revision) as a second revision authority (S5-F11)?",
+      "ruling": "ACCEPTED WITH SCOPE LIMIT. The synthetic bridge may gain decision/revision binding and predecessor lineage, but it must not become a REAL-plan authority, must not change the REAL refusal codes, and must not relax real_plan.py. Recorded contract deltas: M-DELTA-02 (REAL plan_revision>1 unreachable from the K-owned CLI: cli.py:235 passes no prior_revision) and M-DELTA-03 (two revision-chain implementations coexist: protected real_plan.py and the synthetic bridge)."
+    },
+    {
+      "id": "A7",
+      "question": "Ownership of src/vip_fvs/real_source_probe.py (S5-F04)?",
+      "ruling": "UNASSIGNED in every root's packet. Root M did not modify it. Recorded as UNPLANNED_SHARED_SURFACE for N/O."
+    }
+  ],
+  "writer_ownership_matrix": [
+    {"lane": "W1", "base": "72c71b74", "branch": "agent/root-m/W1-render-alias", "head": "ce015ac70b2e5041dba5686c57d37bb946a79a67", "paths": ["src/gate3/render_adapter.py", "tests/gate3/test_render_path_safety.py"], "status": "INTEGRATED as 9df03fae on root-m"},
+    {"lane": "W2", "base": "72c71b74", "branch": "agent/root-m/W2-editorial-revision", "paths": ["src/vip_fvs/editorial_plan.py", "tests/vip_fvs/unit/test_editorial_plan_revision.py", "tests/vip_fvs/unit/test_editorial_plan.py"], "status": "DISPATCHED", "depends_on": []},
+    {"lane": "W3", "base": "72c71b74", "branch": "agent/root-m/W3-decision-binding", "paths": ["schemas/vip_fvs/human_decision.json", "src/vip_fvs/human_decision.py", "tests/vip_fvs/unit/test_human_decision_schema.py", "tests/vip_fvs/unit/test_human_decision.py"], "status": "DISPATCHED", "depends_on": []},
+    {"lane": "W4", "base": "9df03fae", "branch": "agent/root-m/W4-harness-render", "paths": ["src/gate3/functional_prototype.py", "tests/gate3/test_harness_render_safety.py"], "status": "DISPATCHED", "depends_on": ["W1"]},
+    {"lane": "W5", "base": "9df03fae", "branch": "agent/root-m/W5-render-admission", "paths": ["src/gate3/render_adapter.py", "tests/gate3/test_render_admission_safety.py"], "status": "DISPATCHED", "depends_on": ["W1"], "serialized_on": "render_adapter.py after W1"},
+    {"lane": "W6", "base": "9df03fae", "branch": "agent/root-m/W6-preview-qc", "paths": ["src/vip_fvs/real_preview_qc.py", "src/vip_fvs/real_preview_verifier.py", "tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py"], "status": "DISPATCHED", "depends_on": []},
+    {"lane": "W7", "base": "pending W4 integration", "paths": ["src/gate3/functional_prototype.py", "tests/gate3/test_harness_exit_gate.py"], "status": "PLANNED (serialized on functional_prototype.py after W4)", "depends_on": ["W4"], "scope": "exit gate must consume the verifier verdict (reproduced fail-open M-F1-EXIT-GATE-FAIL-OPEN) + derive QC check results from measured facts instead of literal PASS"}
+  ],
+  "no_write_confidence": {
+    "protected_paths_untouched": ["src/vip_fvs/real_source_service.py", "src/vip_fvs/real_plan.py", "src/vip_fvs/review_bundle.py", "src/vip_fvs/cli.py", "src/vip_fvs/local_semantic.py", "src/vip_fvs/retrieval_adapter.py", "src/vip_fvs/source_adapter.py", "src/vip_fvs/coordinator.py", "src/gate3/plan.py", "src/gate3/refinement.py", "src/gate3/temporal.py", "src/gate3/authority.py", "src/gate3/verify.py", "src/gate3/evidence.py", "src/gate3/receipt.py", "src/gate3/runmanifest.py", "src/gate3/mapping.py", "src/gate3/placement.py", "Root-H verifier", "Gate-0/1/2 product families", "master design/plan"]
+  }
+}

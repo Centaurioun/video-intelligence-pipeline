@@ -1,0 +1,133 @@
+{
+  "lane": "W-B2",
+  "lane_title": "REPAIR: QCReport.status M3-R1 attestation-evidence-identity gate must fail CLOSED (BLOCKED) instead of raising when the identity is uncomputable",
+  "program": "software-architecture-completion-20260925-v1",
+  "goal": "root-m THIRD NARROW PROVENANCE REMEDIATION CONTINUATION",
+  "base_sha": "7606e4fafab8957e72b36f0c525d33c4f8328e66",
+  "base_sha_description": "lane W-B head (predecessor candidate, M3-R1 + M3-R2 QC-side), itself a child of authorized continuation start be2fdf1e9a4d293765578db5980d7a075a2ff4a6",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/WB2-qc-raise-safe",
+  "branch": "agent/root-m/WB2-qc-raise-safe",
+  "head_sha": "d2b78c6977978d8cd91a20047868b8f1233ac1d6",
+  "write_scope": {
+    "authorized": [
+      "src/gate3/qc.py",
+      "tests/gate3/test_qc_observed_evidence_ref_binding.py"
+    ],
+    "changed_paths_actual": [
+      "src/gate3/qc.py",
+      "tests/gate3/test_qc_observed_evidence_ref_binding.py"
+    ],
+    "untouched_read_only": [
+      "src/gate3/receipt.py",
+      "src/gate3/authority.py",
+      "src/gate3/evidence.py",
+      "src/gate3/verify.py",
+      "tests/gate3/test_receipt_attestation_digest_binding.py",
+      "all lock files owned by other lanes"
+    ],
+    "scope_audit": "git status --porcelain is CLEAN after the single commit; git show --stat HEAD lists exactly the two authorized paths (132 insertions, 2 deletions). No other path was created, edited, or deleted. No push performed."
+  },
+  "defect": {
+    "statement": "QCReport.status ended the PASS path with an UNGUARDED call to authority.assert_evidence_digest(RECORD_KIND_ATTESTATION, self.verifier_attestation). The primitive reaches authority.canonical_json, which refuses NaN/Infinity (ValueError) and cannot serialize bytes/sets/arbitrary objects (TypeError). An attestation whose evidence-bearing projection carries such a value therefore made the status property RAISE a traceback instead of failing closed.",
+    "contract_violated": "fail closed, never raise (already enforced in this module for the named-byte measurement path, FM-F1)",
+    "owning_lane": "W-B (head 7606e4fa); candidate not yet integrated",
+    "constraint_source": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/continuation3/RA_m3r1_reproduction.json (M3-R1 open question R2: 'authority.assert_evidence_digest RAISES on adversarial-but-JSON-serializable evidence fields ... The fix MUST normalize these to a named refusal')"
+  },
+  "red_evidence": {
+    "command": "cd <WB2 worktree> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_qc_observed_evidence_ref_binding.py -q -p no:cacheprovider   # against UNMODIFIED src/gate3/qc.py at 7606e4fa",
+    "observed": "8 failed, 34 passed in 0.21s",
+    "failed_nodes": [
+      "test_m3r1_uncomputable_evidence_identity_is_refused_closed_never_raises[configuration_digest_nan]",
+      "test_m3r1_uncomputable_evidence_identity_is_refused_closed_never_raises[configuration_digest_pos_inf]",
+      "test_m3r1_uncomputable_evidence_identity_is_refused_closed_never_raises[method_pos_inf]",
+      "test_m3r1_uncomputable_evidence_identity_is_refused_closed_never_raises[method_neg_inf]",
+      "test_m3r1_uncomputable_evidence_identity_is_refused_closed_never_raises[observation_tolerance_nan]",
+      "test_m3r1_uncomputable_evidence_identity_is_refused_closed_never_raises[observed_result_bytes]",
+      "test_m3r1_uncomputable_evidence_identity_is_refused_closed_never_raises[tool_and_runtime_identity_set]",
+      "test_m3r1_uncomputable_evidence_identity_is_refused_closed_never_raises[tool_and_runtime_identity_object]"
+    ],
+    "red_failure_mode": "each failed node raised ValueError('canonical_json refuses NaN/Infinity') or TypeError('Object of type bytes/_Unserializable is not JSON serializable') out of QCReport.status instead of returning a status string",
+    "guard_satisfying_control_in_red_run": "test_wb2_the_sanctioned_primitive_itself_raises_on_uncomputable_evidence and test_wb2_honest_producer_positive_control_still_passes both PASSED in the same RED run, proving the fixtures reach the defect and that the honest baseline already yields PASS"
+  },
+  "green_evidence": {
+    "command": "cd <WB2 worktree> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_qc_observed_evidence_ref_binding.py -q -p no:cacheprovider",
+    "observed": "42 passed in 0.09s (was 32 passed in the predecessor lane; +10 new tests, 0 failures, 0 existing tests removed/weakened/renumbered/re-scoped)"
+  },
+  "regression": {
+    "execution_note": "All suites run SERIALLY (single pytest process at a time); no count below came from a concurrent run.",
+    "command_1_gate3": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3 -q -p no:cacheprovider",
+    "observed_1_gate3": "475 passed in 8.78s",
+    "command_2_vip_fvs": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/vip_fvs -q -p no:cacheprovider",
+    "observed_2_vip_fvs": "560 passed in 9.33s / 9.81s / 10.19s (three consecutive clean runs)",
+    "command_3_gate3_vip_fvs": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+    "observed_3_gate3_vip_fvs": "1035 passed in 18.47s and 18.98s (baseline 1025 + 10 new; 0 failures)",
+    "command_4_full_tests": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests -q -p no:cacheprovider",
+    "observed_4_full_tests": "1281 passed in 55.33s and 1281 passed in 56.92s (baseline 1271 + 10 new; 0 failures)",
+    "command_5_root_g_eight_file_subset": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py -q -p no:cacheprovider",
+    "observed_5_root_g_eight_file_subset": "132 passed in 0.23s (matches the stated baseline exactly)",
+    "out_of_band_single_flake": {
+      "node": "tests/vip_fvs/integration/test_vertical_slice.py::test_cfr_vertical_slice_preserves_provenance_and_digest_stability",
+      "observed_once": "1 failed, 559 passed in 9.34s on the FIRST isolated tests/vip_fvs run",
+      "assessment": "NOT attributable to this change and NOT reproducible: the node passed in isolation (3 passed), passed in the combined tests/gate3+tests/vip_fvs run, passed in both full tests runs, and passed in three further isolated tests/vip_fvs runs (560 passed each). Consistent with the lane protocol's known process-global lease-lock / temp-root interference from a concurrent pytest process in a sibling lane. Recorded, not dismissed, and not used to weaken any assertion."
+    },
+    "baseline_at_7606e4fa": "tests/gate3 tests/vip_fvs = 1025 passed; tests = 1271 passed; Root-G 8-file subset = 132 passed"
+  },
+  "raise_probe": {
+    "before": {
+      "command": "cd <WB2 worktree> && PYTHONPATH=src:experiments:. <venv>/python /tmp/wb2probe/probe.py   # at unmodified 7606e4fa",
+      "observed": {
+        "honest_control": "status='PASS'",
+        "configuration_digest=float('nan')": "RAISED ValueError: canonical_json refuses NaN/Infinity",
+        "method=float('inf')": "RAISED ValueError: canonical_json refuses NaN/Infinity",
+        "method=float('-inf')": "RAISED ValueError: canonical_json refuses NaN/Infinity",
+        "observations[0]['tolerance']=float('nan')": "RAISED ValueError: canonical_json refuses NaN/Infinity",
+        "observed_result=b'raw'": "RAISED TypeError: Object of type bytes is not JSON serializable",
+        "tool_and_runtime_identity={'s': {1, 2}}": "RAISED TypeError: Object of type set is not JSON serializable"
+      }
+    },
+    "after": {
+      "command": "cd <WB2 worktree> && PYTHONPATH=src:experiments:. <venv>/python /tmp/wb2probe/probe.py   # at HEAD d2b78c69",
+      "observed": {
+        "honest_control": "status='PASS'",
+        "configuration_digest=float('nan')": "status='BLOCKED'",
+        "method=float('inf')": "status='BLOCKED'",
+        "method=float('-inf')": "status='BLOCKED'",
+        "observations[0]['tolerance']=float('nan')": "status='BLOCKED'",
+        "observed_result=b'raw'": "status='BLOCKED'",
+        "tool_and_runtime_identity={'s': {1, 2}}": "status='BLOCKED'"
+      }
+    },
+    "result": "ALL FOUR parent-reproduced adversarial values (NaN configuration_digest, +inf/-inf method, NaN observation tolerance, bytes observed_result) plus the nested set/object cases now yield 'BLOCKED' with NO exception; the honest producer control still yields 'PASS'."
+  },
+  "tests_added": [
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_wb2_the_sanctioned_primitive_itself_raises_on_uncomputable_evidence",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_uncomputable_evidence_identity_is_refused_closed_never_raises[configuration_digest_nan]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_uncomputable_evidence_identity_is_refused_closed_never_raises[configuration_digest_pos_inf]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_uncomputable_evidence_identity_is_refused_closed_never_raises[method_pos_inf]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_uncomputable_evidence_identity_is_refused_closed_never_raises[method_neg_inf]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_uncomputable_evidence_identity_is_refused_closed_never_raises[observation_tolerance_nan]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_uncomputable_evidence_identity_is_refused_closed_never_raises[observed_result_bytes]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_uncomputable_evidence_identity_is_refused_closed_never_raises[tool_and_runtime_identity_set]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_uncomputable_evidence_identity_is_refused_closed_never_raises[tool_and_runtime_identity_object]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_wb2_honest_producer_positive_control_still_passes"
+  ],
+  "interface_notes": [
+    "Behavioural delta is ONE property: QCReport.status no longer propagates an exception from the M3-R1 evidence-identity recomputation; it returns the existing 'BLOCKED'.",
+    "Gate position, gate scope and the gate vocabulary are UNCHANGED: the check still sits on the PASS path only, after every pre-existing gate, immediately before return 'PASS'. DRAFT (no checks) / REVISE (any non-PASS check) / editorial BLOCKED / earlier technical BLOCKED are all decided before it and are unaffected.",
+    "Discipline preserved verbatim: the SANCTIONED primitive gate3.authority.assert_evidence_digest(RECORD_KIND_ATTESTATION, att) is still the only recomputation used, `authority.is_refusal(verdict)` is still the refusal branch, and `type(verdict) is str` (exact type, not isinstance) still guards against a lying str subclass being returned as the declared value.",
+    "Only addition is `try: ... except Exception: return \"BLOCKED\"` plus a contract comment stating that a record whose evidence identity cannot be independently recomputed is not evidence, so it is refused closed rather than raising.",
+    "No public signature, dataclass field, helper, docstring-other-than-the-amended-gate-comment, or sibling gate changed. may_consume_for_binding_origin was NOT touched (it already wraps authority.evidence_digest in `except Exception: return None`).",
+    "No named refusal AXIS string was introduced at the QC seam: the QC status vocabulary is a fixed four-value enum (DRAFT/REVISE/BLOCKED, plus editorial BLOCKED), exactly as lane W-B delivered it; the refusal is NAMED at the primitive level (R_EVIDENCE_DIGEST_ABSENT / R_EVIDENCE_DIGEST_MISMATCH) and normalized to the existing 'BLOCKED' at the consumer. If the parent wants a diagnostic axis label for UNCOMPUTABLE, that is a receipt/QC contract change outside this lane's writable set.",
+    "The exception catch is deliberately broad (`except Exception`), matching the FM-F1 precedent in this same module and the RA M3-R1 mandatory constraint; it is not narrowed to ValueError/TypeError because the contract is 'never raise on adversarial evidence', and a future attacker-controlled value could raise a different type (e.g. RecursionError on a self-referential structure)."
+  ],
+  "blockers": [],
+  "notes": [
+    "TDD chronology is chronological RED -> GREEN, not test-efficacy recovery: the new tests were added and observed FAILING against the unmodified src/gate3/qc.py at 7606e4fa, then the minimal source change was made, then the same file passed 42/42.",
+    "No existing test in tests/gate3/test_qc_observed_evidence_ref_binding.py was deleted, weakened, renumbered or re-scoped: `git diff -U0 | grep '^-[^-]'` on the test file returns NOTHING (pure insertion of 116 lines). The M3-R1/M3-R2 locks and the PASS-path ordering lock are intact and green.",
+    "Synthetic local media only (gate3.fixturegen.build_mp4 under tmp_path); no protected/archive media, no provider/network, no model download, no production render, no Gate promotion, no destructive Git, no force push, no push at all.",
+    "canonical main not touched; src/gate3/receipt.py not touched; the sibling lane's tests/gate3/test_receipt_attestation_digest_binding.py not touched.",
+    "Blocker: NONE.",
+    "PRODUCT_TERMINAL_SHA for this lane = d2b78c6977978d8cd91a20047868b8f1233ac1d6 (single commit, source+test only; no docs-only handoff commit)."
+  ],
+  "handoff_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m/.orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/WB2.json"
+}

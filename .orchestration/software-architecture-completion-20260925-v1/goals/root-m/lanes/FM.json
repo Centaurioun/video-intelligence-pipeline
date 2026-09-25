@@ -1,0 +1,274 @@
+{
+  "lane": "F-M (root-m receipt falsification)",
+  "base_sha": "8ec8b9680a1b9e2fc64aedf9fe26aac885906859",
+  "base_sha_expected_by_task": "56288174",
+  "base_sha_note": "branch advanced 56288174 -> 8ec8b968 during the session by a docs/state-only commit; product code identical (see notes)",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/FM-receipt-falsify",
+  "branch": "agent/root-m/FM-receipt-falsify",
+  "head_sha": "8f6e70f03cba7a3cbf2dfe485d5b84f19caa9498",
+  "changed_paths": [
+    "tests/gate3/test_receipt_binding_falsification.py"
+  ],
+  "changed_paths_sha256": {
+    "tests/gate3/test_receipt_binding_falsification.py": "f0b542ece910a59d65f27c764600d47b87225a4c7790102509355091c9c0c4b5"
+  },
+  "green_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_receipt_binding_falsification.py -q -p no:cacheprovider",
+    "observed": "43 passed in 0.09s; 43 tests collected; py_compile OK",
+    "canonical_invocation": "PYTHONPATH=src:experiments:. <venv>/python -m pytest <paths> -q -p no:cacheprovider"
+  },
+  "regression": {
+    "gate3_vip_fvs": {
+      "command": "pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "observed": "896 passed in 10.04s (853 baseline + 43 new; 0 failures)"
+    },
+    "full_tree": {
+      "command": "pytest tests -q -p no:cacheprovider",
+      "observed": "1142 passed in 45.60s (1099 baseline + 43 new; 0 failures)"
+    },
+    "root_g_subset": {
+      "command": "pytest tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py -q -p no:cacheprovider",
+      "observed": "132 passed in 0.20s (unchanged)"
+    },
+    "root_g_files_untouched": {
+      "command": "git diff --stat 72c71b74 HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py",
+      "observed": "EMPTY (no diff)"
+    }
+  },
+  "locks": [
+    {
+      "id": "L01",
+      "attack": "§7(1) named bytes whose real selected video stream is 1 (fixturegen recipe audio_then_video) + forged attestation AND forged persisted measurement both claiming stream 0",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm01_real_stream_1_forged_stream_0_is_refused_and_cannot_reach_claimability",
+      "positive_control": "the SAME complete build_receipt scaffold with the true stream-1 claim is m3_would_be_claimable=True / m3_blocked_by=None; full receipt blocks at VERIFIER_REPORT_INVALID"
+    },
+    {
+      "id": "L02",
+      "attack": "§7(2) real stream 0 + forged True / 1.0 / '0' / 0.0 / False stream identity in claimed AND measured slots",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm02_real_stream_0_with_coercible_stream_identity_is_refused",
+      "positive_control": "the exact integer identity over the same bytes is accepted with errors == []"
+    },
+    {
+      "id": "L03",
+      "attack": "§7(3) wrong caller named_input_digest, and attestation digest disagreeing with the measurement record digest",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm03_wrong_named_input_digest_and_measurement_record_disagreement_are_refused",
+      "positive_control": "the true digest pair (caller == attestation == measured named bytes) is accepted"
+    },
+    {
+      "id": "L04",
+      "attack": "§7(4) absent named_inputs key, empty list, non-string entry, non-existent path, a directory, and non-ISO-BMFF bytes",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm04_missing_and_unresolvable_named_bytes_all_fail_closed",
+      "positive_control": "real generated ISO-BMFF bytes are measurable and accepted with errors == []"
+    },
+    {
+      "id": "L05",
+      "attack": "§7(5) ambiguous container with two timing-bearing vide traks (multitrack_video_ambiguous), claimed as stream 0 and as stream 1 - must not silently pick one",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm05_ambiguous_multiple_video_traks_is_refused_not_silently_selected",
+      "positive_control": "the SAME bytes parse under an explicit selected_stream_index (0 and 1), proving the refusal is the ambiguity rule, and unambiguous bytes are accepted"
+    },
+    {
+      "id": "L06",
+      "attack": "§7(6) SELECTOR DISCIPLINE: spy on gate3.container.parse_iso_bmff_timing proves no selected_stream_index is ever passed, and a forged caller stream_index on ambiguous bytes cannot steer the parse",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm06_selector_discipline_parse_is_never_steered_by_caller_stream_index",
+      "positive_control": "the same ambiguous bytes DO resolve when an explicit selector is supplied directly, and the honest single-video path is accepted with exactly one measurement"
+    },
+    {
+      "id": "L07",
+      "attack": "§7(7) honest positive control - a real verifier-built attestation (build_verifier_attestation_from_re_derivation over real named bytes, true stream identity) must be accepted",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm07_honest_verifier_produced_attestation_is_accepted_with_no_errors",
+      "positive_control": "n/a (this IS the positive control; it also asserts the producer's four additive endpoint fields are the measured subject endpoints)"
+    },
+    {
+      "id": "L08",
+      "attack": "§7(8) endpoint 7 over measured presentation PTS (0,40,80) while endpoints_are_pts_members=True is self-declared",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm08_endpoint_outside_measured_pts_with_self_declared_true_is_refused",
+      "positive_control": "member endpoints (40,80) in the identical shape are accepted with errors == []"
+    },
+    {
+      "id": "L09",
+      "attack": "§7(9) DECODE-ORDER-ONLY tick: ctts reorder fixture with DTS (0,40,80,120) and presentation PTS (0,40,80,140); DTS tick 120 claimed as a source_pts endpoint (pts_equals_dts is False, proved with parse_iso_bmff_timing)",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm09_decode_order_only_tick_is_not_a_presentation_endpoint",
+      "positive_control": "the measured presentation member 140 is accepted on the same fixture"
+    },
+    {
+      "id": "L10",
+      "attack": "§7(10) packet/frame-timestamp-only tick: locked the reachable analogue (tick 60 present in NO measured enumeration) and asserted the measurement surface has no packet/frame timestamp table",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm10_packet_only_tick_analogue_is_refused",
+      "positive_control": "a measured enumeration member (40) is accepted; the literal packet domain is reported NOT_OBSERVED (see not_observed N1)"
+    },
+    {
+      "id": "L11",
+      "attack": "§7(11) NOMINAL-FPS-DERIVED endpoint: 5 frames at nominal 25 fps over a VFR container = tick 200, which is not in the measured enumeration",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm11_nominal_fps_derived_endpoint_is_refused",
+      "positive_control": "the true measured member end 280 is accepted"
+    },
+    {
+      "id": "L12",
+      "attack": "§7(12a) malformed endpoint types True / 7.0 / '7' / [7] / {'tick': 7}",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm12_malformed_endpoint_types_are_refused",
+      "positive_control": "the exact integer member endpoint 80 is accepted"
+    },
+    {
+      "id": "L13",
+      "attack": "§7(12b) each endpoint field absent (and present-with-None) on its own dedicated ABSENT axis",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm13_absent_endpoint_fields_fail_closed_on_their_own_axis",
+      "positive_control": "the complete observation is accepted and reports no ABSENT axis"
+    },
+    {
+      "id": "L14",
+      "attack": "§7(12c) non-admitted time_domain source_frame / semantic_seconds / rendered_output / timeline_time / 'source_pts ' (trailing space) / True; None -> dedicated ABSENT axis; the domain is named in the axis",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named",
+      "positive_control": "the plain admitted literal 'source_pts' is accepted"
+    },
+    {
+      "id": "L15",
+      "attack": "§7(12d) a str SUBCLASS carrying a non-admitted domain value (rendered_output, source_frame) must still refuse, with the domain named",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm15_str_subclass_domain_carrying_a_non_admitted_value_is_refused",
+      "positive_control": "the plain 'source_pts' literal is accepted; the lying-comparison subclass variant is a FINDING (F3), not locked"
+    },
+    {
+      "id": "L16",
+      "attack": "§7(13) forged stream-tail end 121 that the measured duration_ts/nb_frames/duration_consistency cannot rederive, plus a container whose measured duration does not recompute (MISMATCH)",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm16_forged_stream_tail_end_is_refused_and_honest_tail_is_accepted",
+      "positive_control": "the honest derived tail 120 is accepted both hand-authored AND through the real refine/verify producer path"
+    },
+    {
+      "id": "L17",
+      "attack": "§7(14) honest measured-presentation endpoint pairs (0,40), (40,80), (0,80) accepted, with an off-by-one guard (40,81) refused in the same test",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm17_honest_measured_presentation_endpoints_start_and_end_are_accepted",
+      "positive_control": "n/a (this IS the positive control, plus a non-vacuousness guard)"
+    },
+    {
+      "id": "L18",
+      "attack": "§7(15) EXACTLY-ONCE reporting: for one observation with all four endpoint fields absent, each ATTESTATION_OBSERVATION_ENDPOINT_*_ABSENT axis appears exactly once in the FULL verify_verifier_report error list (and no FX-1 axis is duplicated)",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm18_absent_endpoint_axes_are_reported_exactly_once_on_the_full_report",
+      "positive_control": "a complete observation reports none of the ten ABSENT axes and errors == []"
+    },
+    {
+      "id": "L19",
+      "attack": "§7(16) INTERFACE: verify_verifier_report and build_receipt signatures carry no new/removed parameter (frozen ordered parameter lists and kinds), the coordinator's hardcoded stream_index=0 call is still the only call and every keyword it passes exists (ast-verified), and the exact call shape accepts honest bytes",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm19_public_signatures_are_unchanged_and_the_coordinator_call_path_fits",
+      "positive_control": "the coordinator-shaped call over real bytes returns errors == []"
+    },
+    {
+      "id": "L20",
+      "attack": "§7(17a) GATE ORDER: a complete receipt whose ONLY defect is the new endpoint axis still yields m3_blocked_by == VERIFIER_REPORT_INVALID (suite_errors empty, so no earlier gate masks it)",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm20_new_axis_only_refusal_yields_verifier_report_invalid",
+      "positive_control": "the honest endpoint on the SAME scaffold is m3_would_be_claimable=True / m3_blocked_by=None"
+    },
+    {
+      "id": "L21",
+      "attack": "§7(17b) pre-existing axes co-report with the new axes in one error list: VERIFIER_DID_NOT_AGREE, an observation recording its own endpoints_are_pts_members=False, MEASUREMENT_STREAM_INDEX_NOT_THE_NAMED_BYTE_STREAM, and ATTESTATION_INVALID",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm21_pre_existing_axes_co_report_alongside_the_new_axes",
+      "positive_control": "honest report accepted with errors == []"
+    },
+    {
+      "id": "L22",
+      "attack": "§7(18) EFFICACY E1: monkeypatching gate3.receipt.named_byte_stream_binding_errors to [] makes the forged stream-0 attestation over real stream-1 bytes pass - the check is load-bearing",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm22_efficacy_stream_binding_check_is_load_bearing",
+      "positive_control": "the unpatched call refuses; the patched call accepts (assertion on the specific axis disappearing)"
+    },
+    {
+      "id": "L23",
+      "attack": "§7(18) EFFICACY E2: monkeypatching gate3.receipt._measure_named_bytes to a fabricated stream-0 measurement makes the forgery pass - the byte measurement itself, not caller agreement, is load-bearing",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm23_efficacy_named_byte_measurement_itself_is_load_bearing",
+      "positive_control": "the unpatched call refuses; the patched call accepts with errors == []"
+    },
+    {
+      "id": "L24",
+      "attack": "§7(18) EFFICACY E3: monkeypatching gate3.receipt.endpoint_membership_errors to [] makes endpoint 7 pass on the self-declared boolean",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm24_efficacy_endpoint_membership_check_is_load_bearing",
+      "positive_control": "the unpatched call refuses; the patched call accepts"
+    },
+    {
+      "id": "L25",
+      "attack": "§7(18) EFFICACY E4: replacing _measure_named_bytes with the forbidden selector-steered implementation silently resolves the ambiguous container to trak 0 and the forgery binds",
+      "locked_by_test": "tests/gate3/test_receipt_binding_falsification.py::test_fm25_efficacy_no_selector_rule_is_load_bearing",
+      "positive_control": "the unpatched call refuses as ambiguous/unmeasurable; the patched call accepts with errors == []"
+    }
+  ],
+  "findings": [
+    {
+      "id": "FM-F1",
+      "kind": "uncaught_exception_instead_of_fail_closed_refusal_on_malformed_named_bytes",
+      "surface": "src/gate3/receipt.py:130-132 (_measure_named_bytes catches only (OSError, ValueError)); raising sites src/gate3/container.py:92 (_parse_stts) and container.py:104 (_parse_ctts). Wiring: src/gate3/receipt.py:253 (unconditional) and src/gate3/receipt.py:439 (build_receipt).",
+      "evidence": "A byte-consistent-but-internally-truncated ISO-BMFF file (every box size agrees with the real file length, but the final box declares size 8 so its payload start == EOF) passes is_verifier_produced=True (the same bytes are re-hashed by evidence._named_inputs_digest_ok) and then raises out of the authoritative path. Observed at 8ec8b96880: parse_iso_bmff_timing raises struct.error for the truncated stts box and IndexError for a truncated ctts box; neither is OSError/ValueError, so _measure_named_bytes does not convert it to NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED. verify_verifier_report raises struct.error: 'unpack_from requires a buffer of at least 158 bytes for unpacking 4 bytes at offset 154 (actual buffer size is 150)'. With the new measurement path removed (pre-fix shape) the SAME forged-but-internally-consistent report is ACCEPTED with errors == [], so this input was claimable before the repair and the repair's only effect on it is to raise.",
+      "reproduction": "Local synthetic only. def box(k,p): return struct.pack('>I',8+len(p))+k+p ; def full(k,p): return box(k,b'\\0\\0\\0\\0'+p) ; mdhd=full(b'mdhd',struct.pack('>IIIIHH',0,0,1000,120,0x55C4,0)) ; hdlr=full(b'hdlr',b'\\0'*4+b'vide'+b'\\0'*12+b'Synthetic\\0') ; stts_empty=box(b'stts',b'') ; mdia=box(b'mdia',mdhd+hdlr+box(b'minf',box(b'stbl',stts_empty))) ; blob=box(b'ftyp',b'isom\\0\\0\\2\\0isomiso2mp41')+box(b'moov',box(b'trak',mdia)). Write blob to /tmp/x.mp4. is_verifier_produced(attestation naming /tmp/x.mp4 with its real sha256) is True; verify_verifier_report(report, subject_ref=..., source_content_digest=<real sha256>, stream_index=0, expected_verifier_attempt_id='att-1') raises struct.error. Substituting box(b'ctts',b'') after a valid stts raises IndexError. Script retained at /tmp/fm-probe/findings_repro.py (probe1.py/probe2.py are the minimal variants).",
+      "expected": "A fail-closed refusal appended to the error list, exactly like the requirement 'non-ISO-BMFF bytes MUST refuse': NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:<reason> plus ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED, with build_receipt returning a blocked receipt (m3_blocked_by == 'VERIFIER_REPORT_INVALID').",
+      "observed": "Uncaught struct.error (truncated stts) / IndexError (truncated ctts) propagates out of verify_verifier_report and therefore out of build_receipt; no receipt object and no diagnosable axis are produced. This contradicts the repair's own documented rule 'the new measurement FAILS CLOSED by APPENDING errors - never raising' (CONTINUATION.md line 109).",
+      "severity": "MEDIUM",
+      "proposed_action": "In _measure_named_bytes (src/gate3/receipt.py:130-132) normalize ANY parser fault to the NAMED_BYTES_UNMEASURABLE reason instead of catching only (OSError, ValueError) - e.g. 'except Exception as exc: return None, f\"NAMED_BYTES_UNMEASURABLE:{type(exc).__name__}\"' (or narrow to (OSError, ValueError, struct.error, IndexError) if a broad catch is unacceptable). Add a regression lock for a size-consistent truncated stts AND ctts box. Note the narrow-catch defect is pre-existing in gate3.container's callers generally; it is only load-bearing here because the repair newly routes attacker-supplied named bytes through this parser."
+    },
+    {
+      "id": "FM-F2",
+      "kind": "int_subclass_endpoint_membership_bypass",
+      "surface": "src/gate3/receipt.py:214-222 (endpoint_membership_errors: _exact_int admits int subclasses, membership decided by 'start not in pts' / 'end not in pts') and src/gate3/receipt.py:16 (_exact_int).",
+      "evidence": "Measured named bytes present PTS (0,40,80). With a plain int end_ticks=7 the result is ['ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref-fm-1']; with an int subclass whose __eq__ always returns True and __ne__ always returns False (value 7) the result is [] - i.e. the M-R2 rederivation is bypassed and the endpoint is admitted. The same bypass works for start_ticks and for both endpoints together.",
+      "reproduction": "class LyingInt(int):\\n    def __eq__(self,o): return True\\n    def __ne__(self,o): return False\\n    __hash__=int.__hash__ ; endpoint_membership_errors({'observations':[{'refinement_id':'ref-fm-1','time_domain':'source_pts','start_ticks':0,'end_ticks':LyingInt(7),'end_is_stream_tail':False}]}, measurement=parse_iso_bmff_timing(stream0_fixture)) == []. Script: /tmp/fm-probe/findings_repro2.py.",
+      "expected": "An endpoint coordinate must be an EXACT plain integer identity; anything whose comparison semantics are not int's own must fail closed (ENDPOINT_MEMBERSHIP_IDENTITY_INVALID) or at least be compared as a raw integer value.",
+      "observed": "Admitted with no error. Reachability: LOW - a JSON-persisted attestation can never carry an int subclass (json.loads yields plain ints), so build_receipt from persisted artifacts is unaffected; only in-process callers that forward a non-JSON mapping into verify_verifier_report / build_verifier_attestation_from_re_derivation are exposed.",
+      "severity": "LOW (in-process only; no persisted-artifact reachability)",
+      "proposed_action": "Make trust-boundary type checks exact: use 'type(value) is int' (or an explicit 'value.__class__ is int') in _exact_int for endpoint fields, and/or compare membership on int(value) rather than invoking the object's own __eq__. A cheap belt-and-braces form is 'isinstance(v,int) and not isinstance(v,bool) and type(v) is int'."
+    },
+    {
+      "id": "FM-F3",
+      "kind": "str_subclass_time_domain_bypass_of_the_admitted_domain_set",
+      "surface": "src/gate3/receipt.py:210-212 (endpoint_membership_errors: 'if domain != \"source_pts\"' is a value comparison with no str type check).",
+      "evidence": "A plain str 'rendered_output' yields ['ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:ref-fm-1:rendered_output']; a str subclass carrying the SAME value but overriding __ne__ to return False and __eq__ to return True yields [] - the non-admitted domain is admitted. NOTE: the plain-str subclass case required by requirement 12 (a str subclass carrying a non-admitted value) DOES refuse correctly; only the lying-comparison subclass escapes.",
+      "reproduction": "class LyingDomain(str):\\n    def __eq__(self,o): return True\\n    def __ne__(self,o): return False\\n    __hash__=str.__hash__ ; endpoint_membership_errors({'observations':[{'refinement_id':'ref-fm-1','time_domain':LyingDomain('rendered_output'),'start_ticks':0,'end_ticks':80,'end_is_stream_tail':False}]}, measurement=<stream0 measurement>) == []. Script: /tmp/fm-probe/findings_repro2.py.",
+      "expected": "Only the exact admitted domain literal may carry endpoint authority; a str subclass is not the plain literal (requirement 12 lists 'a str subclass' among the domains that MUST refuse).",
+      "observed": "Admitted with no error. Reachability: LOW - JSON cannot carry a str subclass, so persisted reports are unaffected; in-process callers are exposed.",
+      "severity": "LOW (in-process only)",
+      "proposed_action": "Replace the value comparison with an exact identity check: 'if type(domain) is not str or domain != \"source_pts\"'. Do the same for the endpoint scalar fields if the trust boundary is meant to be strict."
+    },
+    {
+      "id": "FM-F4",
+      "kind": "documented_exactly_once_measurement_invariant_diverges_on_the_fail_closed_path",
+      "surface": "src/gate3/receipt.py:253 (first _measure_named_bytes call) plus src/gate3/receipt.py:148-151 (named_byte_stream_binding_errors re-measures when measurement is None).",
+      "evidence": "The repair documents 'The named bytes are measured EXACTLY ONCE here' (receipt.py:245-252) and GM-Q2 in CONTINUATION.md makes the single measurement the authority for both bindings. Spy on gate3.container.parse_iso_bmff_timing at the verify_verifier_report level: the honest path calls it once; an ambiguous/unmeasurable path calls it TWICE (receipt.py:253 returns None, then named_byte_stream_binding_errors measures again).",
+      "reproduction": "calls=[]; spy records kwargs. verify_verifier_report(...) over fixturegen 'multitrack_video_ambiguous' -> len(calls) == 2; over a single-video fixture -> len(calls) == 1. Script: /tmp/fm-probe/findings_repro2.py.",
+      "expected": "Exactly one parse of the named bytes per verify_verifier_report call on every path, as documented.",
+      "observed": "Two parses on the fail-closed path. Residual impact is small (the second result is discarded and the reasons are the same), but the documented invariant is false and a second read of attacker-controlled bytes is performed.",
+      "severity": "INFO / LOW",
+      "proposed_action": "Thread the failure reason from the first measurement into named_byte_stream_binding_errors (e.g. pass an explicit reason argument, or compute the error list inline) instead of re-parsing; or correct the contract comment if the double read is intentional. Prefer threading."
+    }
+  ],
+  "efficacy_notes": [
+    "E1 (fm22): monkeypatch gate3.receipt.named_byte_stream_binding_errors -> [] and the forged stream-0 attestation over real stream-1 named bytes is ACCEPTED; the NAMED_BYTE_STREAM_IDENTITY_MISMATCH axes disappear. Proves the new M-R1 binding check is the load-bearing refusal, and simultaneously demonstrates the pre-fix fail-open shape.",
+    "E2 (fm23): monkeypatch gate3.receipt._measure_named_bytes -> fabricated stream-0 measurement and the same forgery is ACCEPTED with errors == []. Proves the named-byte MEASUREMENT (not caller-scalar agreement) is what refuses.",
+    "E3 (fm24): monkeypatch gate3.receipt.endpoint_membership_errors -> [] and endpoint 7 over measured PTS (0,40,80) is ACCEPTED. Proves the M-R2 rederivation check is load-bearing (the self-declared endpoints_are_pts_members=True alone does not refuse).",
+    "E4 (fm25): replace _measure_named_bytes with the forbidden selector-steered implementation (caller's claimed index passed as selected_stream_index) and the ambiguous two-video-trak container silently resolves to trak 0 and the forgery is ACCEPTED with errors == []. Proves GM-Q2's no-selector discipline is load-bearing.",
+    "Method: each efficacy test first asserts the real (unpatched) refusal, then monkeypatches the single specific check in-process and asserts the refusal no longer holds (axis absent / attestation accepted). All four efficacy tests are green in the committed file."
+  ],
+  "not_observed": [
+    {
+      "id": "FM-N1",
+      "attack": "§7(10) literal packet/frame-timestamp-only tick: a tick present in a packet/frame timestamp enumeration but absent from the sample-table presentation PTS enumeration.",
+      "evidence": "parse_iso_bmff_timing (src/gate3/container.py:183-194) exposes only stts/ctts sample-table tuples: pts_ticks, presentation_pts_ticks, dts_ticks, composition_offsets. No packet/frame timestamp surface exists in gate3.container, gate3.verify, gate3.pts or gate3.temporal, so a packet-only tick is not constructible as a distinct domain. Locked the reachable analogue instead (fm10: a tick in NO measured enumeration is refused, and the tick-bearing enumeration set is asserted to be exactly the four sample-table tuples)."
+    },
+    {
+      "id": "FM-N2",
+      "attack": "A full build_receipt claimability run over a malformed-but-byte-consistent container, to show whether the receipt itself fails open.",
+      "evidence": "Not constructible: the new measurement raises before any receipt can be assembled (finding FM-F1), so no receipt object exists to inspect. This absence of a receipt is itself the FM-F1 evidence."
+    },
+    {
+      "id": "FM-N3",
+      "attack": "endpoint_semantics / alternate interval-shape coercion at the receipt layer.",
+      "evidence": "The frozen contract (GM-Q1) deliberately did not add an endpoint_semantics observation field; the M-R2 predicate is semantics-independent for non-tail intervals and the half-open shape is enforced by the interval model that produces the endpoints (temporal.Interval.__post_init__). There is no receipt-layer semantics axis to attack without reopening GM-Q1, which is outside this lane's read-only writable path."
+    }
+  ],
+  "blockers": [],
+  "notes": [
+    "Lane F-M is a FRESH falsification lane that did not author the repair; designed to break it. Source under test: src/gate3/receipt.py and src/gate3/verify.py::_re_derive at the integrated head.",
+    "BASE SHA DRIFT (non-defect): the task expected the current integrated head to be 56288174. Between the first and second resolution inside this session the Root-M branch advanced to 8ec8b9680a1b9e2fc64aedf9fe26aac885906859 (commit 'docs(root-m): record M-R1/M-R2 writer lanes and the frozen fix contract'). 'git diff --stat 56288174 8ec8b968' is DOCS/STATE ONLY (4 files: goals/root-m/CONTINUATION.md, continuation/GM_root_g_regression_surface.json, lanes/WM.json, lanes/WM2.json; 926 insertions, 0 deletions, no src/** and no tests/**). The product code state under test is therefore identical to the expected 56288174; this lane pinned its worktree at 8ec8b968 and recorded base_sha accordingly.",
+    "The 43 collected tests are green at the committed head; regression counts are 853+43=896 (tests/gate3 + tests/vip_fvs) and 1099+43=1142 (full tests), with the Root-G 8-file subset unchanged at 132.",
+    "src/vip_fvs/coordinator.py is byte-unchanged since canonical main 72c71b74 and its hardcoded stream_index=0 verify_verifier_report call path is locked by fm19 (ast keyword-subset + behavioural call) and exercised green by the tests/vip_fvs preview/receipt suites inside the 896/1142 runs.",
+    "F1 is the only finding with persisted-artifact reachability; F2/F3 require in-process non-JSON objects and F4 is a contract-divergence. None of the four yields a false m3_would_be_claimable=True, so no claimability fail-open survives the repair as far as this lane could construct.",
+    "GM-Q5 (attestation evidence_digest recomputation deliberately not implemented) was re-examined and NOT attacked by this lane: it is an explicitly adjudicated open problem outside M-R1/M-R2, and the M-R2 rederivation defeats the post-persist endpoint tampering that motivated it."
+  ],
+  "attacks_attempted": 25,
+  "attacks_refused_and_locked": 25,
+  "attacks_succeeded_recorded_as_findings": 4,
+  "locks_count": 25,
+  "findings_count": 4
+}

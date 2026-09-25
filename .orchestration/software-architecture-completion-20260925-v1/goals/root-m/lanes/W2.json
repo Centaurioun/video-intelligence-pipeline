@@ -1,0 +1,78 @@
+{
+  "lane": "W2",
+  "title": "editorial edit-plan revision/decision binding + predecessor lineage",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/W2-editorial-revision",
+  "branch": "agent/root-m/W2-editorial-revision",
+  "head_sha": "a2864155187a4d1c6ce41d15e6aa3c88ba0b58b1",
+  "write_mode": "CANDIDATE_WRITE (exclusive path set only; no push)",
+  "changed_paths": [
+    "src/vip_fvs/editorial_plan.py",
+    "tests/vip_fvs/unit/test_editorial_plan_revision.py"
+  ],
+  "untouched_assigned_path": "tests/vip_fvs/unit/test_editorial_plan.py (additive edits were permitted but not required; left byte-identical to base)",
+  "red_evidence": {
+    "command": "cd <lane-worktree> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/unit/test_editorial_plan_revision.py -q -p no:cacheprovider --tb=line",
+    "observed": "14 failed, 1 passed in 0.06s (pre-implementation, at base SHA 72c71b74)",
+    "attribution": [
+      "plan_revision=True / 1.0 -> 'Failed: DID NOT RAISE <class ValueError>'",
+      "plan_revision=0 / -1 -> 'Regex pattern did not match' (raised gate3/plan.py's range error, not a typed positive-int ValueError)",
+      "plan_revision='1' -> src/gate3/plan.py:94 TypeError: '<=' not supported between instances of 'int' and 'str' (not a ValueError)",
+      "stale decision pin (plan_revision=5, decision.decided_on_revision=1) -> 'Failed: DID NOT RAISE <class ValueError>' (the exact missing equality guard, S2-2)",
+      "all prior_revision cases -> TypeError: build_edit_plan() got an unexpected keyword argument 'prior_revision' (S2-3, no lineage route)",
+      "1 passed = the rev-1 positive control, which already worked (S2-11: rev-1 safety was incidental range collapse)"
+    ]
+  },
+  "green_evidence": {
+    "command": "cd <lane-worktree> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/unit/test_editorial_plan_revision.py -q -p no:cacheprovider",
+    "observed": "15 passed in 0.12s (post-commit, at head a2864155)"
+  },
+  "regression": {
+    "command": "cd <lane-worktree> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+    "observed": "381 passed in 2.34s = 366 baseline (CONTEXT.md/S2-17) + 15 new; 0 failed. No existing test broke; no other module edited."
+  },
+  "tests_added": [
+    "tests/vip_fvs/unit/test_editorial_plan_revision.py::test_plan_revision_must_be_a_positive_integer[True|1.0|0|-1|\"1\"] (5 params)",
+    "::test_revision_two_is_refused_when_the_decision_is_pinned_to_revision_one",
+    "::test_stale_decision_pin_cannot_be_smuggled_in_at_a_later_revision",
+    "::test_revision_one_cannot_declare_a_prior_revision",
+    "::test_revision_after_one_requires_the_immediate_prior_revision",
+    "::test_prior_revision_must_immediately_precede_the_requested_revision",
+    "::test_prior_revision_must_belong_to_the_same_plan",
+    "::test_prior_revision_scope_must_be_compatible_with_the_effective_scope",
+    "::test_scope_check_compares_against_the_post_downgrade_effective_scope (S2-12 ordering)",
+    "::test_revision_one_with_a_revision_one_decision_still_builds",
+    "::test_second_revision_binds_its_own_decision_and_carries_predecessor_lineage"
+  ],
+  "test_technique": "Reuses the repo's realistic seam from tests/vip_fvs/adversarial/test_editorial_authority.py: an autouse fixture does monkeypatch.setattr('gate3.plan.is_binding_eligible', lambda record: True) so shape-only synthetic refinements are admitted, while the REAL gate3.plan.EditPlanRevision.__post_init__ runs (unlike tests/vip_fvs/unit/test_editorial_plan.py, which substitutes FakePlan). The whole gate3.plan module is never replaced.",
+  "implementation": [
+    "build_edit_plan gained keyword-only prior_revision: Any | None = None.",
+    "Order (a-e): positive non-boolean int guard -> existing refinement/evidence/decision-refinement checks -> getattr(decision,'decided_on_revision',None) == plan_revision else ValueError('plan revision must match decision revision') -> chain block (rev1 forbids prior; rev>1 requires immediate prior with same plan_id and prior.plan_revision == plan_revision-1) -> existing effective_scope downgrade -> prior.plan_scope == effective_scope (post-downgrade, S2-12).",
+    "prior route calls gate3.plan.new_revision(prior_revision, ...) with this revision's complete pin maps, then ASSERTs revised.plan_id == plan_id and revised.plan_revision == plan_revision before returning. Assertion proven load-bearing by probe: with a stubbed new_revision that drifts the derived revision, the bridge fails closed with ValueError('derived revision must be the revision the decision pins').",
+    "Docstring records: a new revision carries the caller's complete pin set for that revision; Gate-3 lineage is REPLACEMENT not accumulation; predecessors remain reachable through supersedes/derived_from_refs/prior_revision; ancestor pins are deliberately not merged.",
+    "Call-site comment labelled M-DELTA-01 records that gate3.plan.EditPlanRevision.__post_init__ lacks the absolute decided_on_revision == plan_revision predicate and that editing it is out of lane."
+  ],
+  "produced_contract_deltas": [
+    {
+      "id": "M-DELTA-01",
+      "surface": "src/gate3/plan.py EditPlanRevision.__post_init__ (~line 94)",
+      "delta": "No absolute `d.decided_on_revision == self.plan_revision` predicate exists for freshly supplied decisions; only the range bound `1 <= decided_on_revision <= plan_revision` is enforced. Consequence (S2-1/S2-15, parent-verified): a rev-5 plan pinned to a rev-1 decision is ACCEPTED, is export_plan_structurally_valid True, and produces the IDENTICAL plan.digest as the correctly-bound plan (digest hashes only decision_id, not decided_on_revision). The range bound must STAY for decisions inherited through prior-plan lineage (real_plan.py:251-257).",
+      "proposed_action": "Gate-3 owner (lanes N/O) adds the equality predicate on the newly-supplied-decision path only; keep the <= bound for lineage-inherited decisions. NOT edited by W2 (shared contract with protected src/vip_fvs/real_plan.py).",
+      "mitigation_in_lane": "build_edit_plan now enforces the equality at the bridge for freshly supplied decisions, so the synthetic bridge can no longer mint a stale-pin plan."
+    },
+    {
+      "id": "M-DELTA-02 (informational, already recorded by S2-8/S2-10/S2-13)",
+      "surface": "src/gate3/plan.py digest preimage + new_revision pin semantics",
+      "delta": "plan.digest does not cover derived_from_refs/prior_revision, and new_revision REPLACES rather than merges the three pin maps, so a child revision's derived_from_refs is single-hop and ancestor pins are not visible from the child. Documented in the build_edit_plan docstring; no ancestor-pin accumulation was added (no current consumer reads ancestor pins).",
+      "proposed_action": "Accept replacement semantics unless Root M later requires a cumulative authority trail; that would be a new capability, not a D port."
+    }
+  ],
+  "blockers": [],
+  "notes": [
+    "Only the assigned exclusive paths were written. src/gate3/plan.py, src/vip_fvs/real_plan.py, src/vip_fvs/coordinator.py and src/vip_fvs/cli.py were read but NOT edited.",
+    "No push performed. No branch other than agent/root-m/W2-editorial-revision touched.",
+    "Behavior is intentionally narrowed (not widened): revision 1 without a prior and a rev-1 decision is unchanged and still works (positive control passes); revisions >= 2 that previously built with EMPTY lineage now require the immediate predecessor; every plan_revision that is not a positive non-boolean int is now refused with a typed ValueError.",
+    "The coordinator call site (coordinator.py:410-418, plan_revision=1) is unaffected and covered by the passing integration tests; no end-to-end synthetic revision-resume path was added (S2-16 stands: plan_revision>1 remains unreachable from the coordinator/CLI).",
+    "Probe scripts were executed inline only; no repository artifacts outside the two committed paths were created."
+  ]
+}

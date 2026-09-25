@@ -1,0 +1,330 @@
+{
+  "lane": "W-B",
+  "lane_title": "M3-R2 observed-evidence-ref binding on the QC consumption path + M3-R1 QC-side attestation evidence identity",
+  "base_sha": "be2fdf1e9a4d293765578db5980d7a075a2ff4a6",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/WB-qc-evidence-ref",
+  "branch": "agent/root-m/WB-qc-evidence-ref",
+  "head_sha": "7606e4fafab8957e72b36f0c525d33c4f8328e66",
+  "changed_paths": [
+    "src/gate3/qc.py",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py",
+    "tests/gate3/test_gate3_qc_receipt_negative_controls.py"
+  ],
+  "write_scope": {
+    "authorized": [
+      "src/gate3/qc.py",
+      "tests/gate3/test_qc_observed_evidence_ref_binding.py (NEW)"
+    ],
+    "third_path_justification": "tests/gate3/test_gate3_qc_receipt_negative_controls.py is declared READ-ONLY by the lane assignment, but STEP 5's TEST-REWRITE RULE explicitly authorizes converting a defect-pinning existing assertion and requires a recorded test_rewrite entry. The rewrite adds 7 lines (a re-seal) and removes/weakens NO assertion. Flagged for parent adjudication.",
+    "untouched_read_only": [
+      "src/gate3/receipt.py",
+      "src/gate3/verify.py",
+      "src/gate3/evidence.py",
+      "src/gate3/authority.py",
+      "all other test files"
+    ]
+  },
+  "red_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_qc_observed_evidence_ref_binding.py -q -p no:cacheprovider   # with src/gate3/qc.py reverted to be2fdf1e (git stash push -- src/gate3/qc.py)",
+    "observed": "19 failed, 13 passed in 0.18s",
+    "fail_open_at_head": [
+      "M3-R2 arbitrary 64-lowercase-hex observed_evidence_ref -> QCReport.status == PASS",
+      "M3-R2 'z'*64 (64 non-hex) -> PASS",
+      "M3-R2 'A'*64 (uppercase hex) -> PASS",
+      "M3-R2 str subclass with lying __eq__/__ne__ -> PASS",
+      "M3-R2 str subclass with lying __len__ (returns 64 for 1 char) -> PASS",
+      "M3-R2 MATCHED arbitrary ref -> PASS",
+      "M3-R2 MATCHED refinement-kind identity -> PASS (no kind discrimination enforced)",
+      "M3-R1 absent/None/int/list/63-char/65-char/non-hex/uppercase/'0'*64/lying-subclass attestation evidence_digest -> PASS",
+      "M3-R1 composition: rehashed wrong observed_evidence_ref -> PASS",
+      "M3-R1 ordering: missing digest on the PASS path -> PASS"
+    ]
+  },
+  "green_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_qc_observed_evidence_ref_binding.py -q -p no:cacheprovider",
+    "observed": "32 passed in 0.09s"
+  },
+  "regression": {
+    "command_1_new_tests": "pytest tests/gate3/test_qc_observed_evidence_ref_binding.py -q -p no:cacheprovider",
+    "observed_1_new_tests": "32 passed",
+    "command_2_seven_file_subset": "pytest tests/gate3/test_gate3_qc_receipt_negative_controls.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/gate3/test_receipt_binding_falsification.py tests/gate3/test_receipt_honest_path_preservation.py tests/gate3/test_receipt_named_byte_binding.py tests/gate3/test_harness_exit_gate.py tests/gate3/test_harness_render_safety.py -q -p no:cacheprovider",
+    "observed_2_seven_file_subset": "241 passed",
+    "command_3_gate3_vip_fvs": "pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+    "observed_3_gate3_vip_fvs": "1025 passed (baseline 993 + 32 new; 0 failures)",
+    "command_4_full_tests": "pytest tests -q -p no:cacheprovider",
+    "observed_4_full_tests": "1271 passed (baseline 1239 + 32 new; 0 failures)",
+    "command_5_root_g_eight_file_subset": "pytest tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py -q -p no:cacheprovider",
+    "observed_5_root_g_eight_file_subset": "132 passed (matches baseline exactly)",
+    "execution_note": "All suites were run SERIALLY (R-B reported that two concurrent pytest processes collide on the process-global lease lock); no count above came from a concurrent run.",
+    "baseline_confirmed_at_be2fdf1e": "tests/gate3 tests/vip_fvs = 993 passed"
+  },
+  "m3r2_matrix": [
+    {
+      "variant": "exact_recomputed_identity",
+      "observed_before": "PASS",
+      "observed_after": "PASS",
+      "seam_returns_none_before": false,
+      "seam_returns_none_after": false
+    },
+    {
+      "variant": "arbitrary_64_lower_hex",
+      "observed_before": "PASS",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": false,
+      "seam_returns_none_after": true
+    },
+    {
+      "variant": "absent_key",
+      "observed_before": "BLOCKED",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": true,
+      "seam_returns_none_after": true
+    },
+    {
+      "variant": "none",
+      "observed_before": "BLOCKED",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": true,
+      "seam_returns_none_after": true
+    },
+    {
+      "variant": "short_63",
+      "observed_before": "BLOCKED",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": true,
+      "seam_returns_none_after": true
+    },
+    {
+      "variant": "long_65",
+      "observed_before": "BLOCKED",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": true,
+      "seam_returns_none_after": true
+    },
+    {
+      "variant": "non_hex_64",
+      "observed_before": "PASS",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": false,
+      "seam_returns_none_after": true
+    },
+    {
+      "variant": "uppercase_hex_64",
+      "observed_before": "PASS",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": false,
+      "seam_returns_none_after": true
+    },
+    {
+      "variant": "int",
+      "observed_before": "BLOCKED",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": true,
+      "seam_returns_none_after": true
+    },
+    {
+      "variant": "list",
+      "observed_before": "BLOCKED",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": true,
+      "seam_returns_none_after": true
+    },
+    {
+      "variant": "bool",
+      "observed_before": "BLOCKED",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": true,
+      "seam_returns_none_after": true
+    },
+    {
+      "variant": "lying_str_subclass",
+      "observed_before": "PASS",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": false,
+      "seam_returns_none_after": true
+    },
+    {
+      "variant": "lying_len_str_subclass",
+      "observed_before": "PASS",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": false,
+      "seam_returns_none_after": true
+    },
+    {
+      "variant": "matched_exact_recomputed_identity",
+      "observed_before": "PASS",
+      "observed_after": "PASS",
+      "seam_returns_none_before": false,
+      "seam_returns_none_after": false
+    },
+    {
+      "variant": "matched_arbitrary_64_lower_hex",
+      "observed_before": "PASS",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": false,
+      "seam_returns_none_after": true
+    },
+    {
+      "variant": "matched_refinement_kind_identity",
+      "observed_before": "PASS",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": false,
+      "seam_returns_none_after": true
+    }
+  ],
+  "m3r1_qc_matrix": [
+    {
+      "variant": "honest_producer_valid_digest",
+      "observed_before": "PASS",
+      "observed_after": "PASS",
+      "seam_returns_none_before": null,
+      "seam_returns_none_after": null
+    },
+    {
+      "variant": "absent_key",
+      "observed_before": "PASS",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": null,
+      "seam_returns_none_after": null
+    },
+    {
+      "variant": "none",
+      "observed_before": "PASS",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": null,
+      "seam_returns_none_after": null
+    },
+    {
+      "variant": "int",
+      "observed_before": "PASS",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": null,
+      "seam_returns_none_after": null
+    },
+    {
+      "variant": "list",
+      "observed_before": "PASS",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": null,
+      "seam_returns_none_after": null
+    },
+    {
+      "variant": "short_63",
+      "observed_before": "PASS",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": null,
+      "seam_returns_none_after": null
+    },
+    {
+      "variant": "long_65",
+      "observed_before": "PASS",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": null,
+      "seam_returns_none_after": null
+    },
+    {
+      "variant": "non_hex_64",
+      "observed_before": "PASS",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": null,
+      "seam_returns_none_after": null
+    },
+    {
+      "variant": "uppercase_hex_64",
+      "observed_before": "PASS",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": null,
+      "seam_returns_none_after": null
+    },
+    {
+      "variant": "valid_shape_wrong",
+      "observed_before": "PASS",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": null,
+      "seam_returns_none_after": null
+    },
+    {
+      "variant": "lying_str_subclass",
+      "observed_before": "PASS",
+      "observed_after": "BLOCKED",
+      "seam_returns_none_before": null,
+      "seam_returns_none_after": null
+    }
+  ],
+  "pass_path_ordering": {
+    "evidence": {
+      "editorial_scope": "BLOCKED",
+      "no_checks": "DRAFT",
+      "missing_digest_with_FAIL_check": "REVISE",
+      "missing_digest_with_PASS_checks": "BLOCKED"
+    },
+    "statement": "DRAFT (no checks) / REVISE (any non-PASS check) / BLOCKED (earlier gates) are decided BEFORE the M3-R1 digest gate, so those outcomes are unchanged; the same missing-digest attestation is BLOCKED only on the path to PASS. tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py::test_qc_non_pass_is_not_promoted_by_a_valid_verifier (asserts REVISE) is green."
+  },
+  "interface_notes": [
+    "No public signature changed. QCReport field set, to_record(), bare_pass_is_insufficient(), may_consume_for_pass and _consumed_subject_identity_ok are untouched.",
+    "New private helpers in src/gate3/qc.py: module constant _LOWER_HEX and _is_evidence_ref(value) implementing type(value) is str AND len==64 AND set(value) <= lowercase-hex.",
+    "M3-R2: may_consume_for_binding_origin now requires observed[0]['observed_evidence_ref'] == authority.evidence_digest(kind, record) with the SINGLE kind-specific identity (RECORD_KIND_MATCHED for evidence_class=='MATCHED', else RECORD_KIND_REFINEMENT). No 'either kind' fallback.",
+    "M3-R2 preserves: the source_content_digest binding, the subject-identity binding, the single-kind selection, the declared-evidence_digest cross-check, and the duplicate-evidence set in QCReport.status.",
+    "M3-R1: QCReport.status calls the SANCTIONED primitive gate3.authority.assert_evidence_digest(gate3.authority.RECORD_KIND_ATTESTATION, self.verifier_attestation) via a function-local import, AFTER every existing gate and immediately BEFORE return 'PASS'; a gate3.authority.Refusal OR a non-exact-str declared value OR an empty value returns 'BLOCKED'.",
+    "The evidence projection/hash is NOT re-implemented; only the primitive is consulted. `type(verdict) is str` is deliberate: a str subclass can be handed back by the primitive's declared value (authority._is_hex64 uses isinstance and `computed != declared` consults the subclass's reflected __ne__), and the exact-type guard closes that at the consumer.",
+    "authority.py, evidence.py, verify.py and receipt.py are untouched (read-only); no sibling-lane surface was modified."
+  ],
+  "residuals": [
+    "MATCHED support with no declared evidence_digest is refused: gate3.verify._evidence_ref returns the record's DECLARED evidence_digest and otherwise falls back to the RECORD_KIND_REFINEMENT digest, which then mismatches the consumer's RECORD_KIND_MATCHED identity. No in-repo producer emits MATCHED support into QC today (confirmed by R-B and by this lane's reachability probe: the MATCHED branch is reachable only via a hand-built record). Route to N/O if a MATCHED producer is later added.",
+    "gate3.receipt.verify_verifier_report accepts an arbitrary/self-rehashed observed_evidence_ref. NOT an M3-R2 exposure on the receipt path: M3-R2's equality is conditioned on a CONSUMED SUPPORT RECORD (adjudication lines 87-88) and the receipt path consumes none; there the field is bound by M3-R1 in the attestation projection (sibling lane). Not touched by this lane."
+  ],
+  "tests_added": [
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r2_arbitrary_observed_evidence_ref_is_blocked",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r2_measured_exact_recomputed_identity_passes",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r2_matched_exact_recomputed_identity_passes",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r2_matched_arbitrary_observed_evidence_ref_is_blocked",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r2_matched_refinement_kind_identity_is_not_accepted",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r2_malformed_or_absent_reference_is_blocked[absent_key]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r2_malformed_or_absent_reference_is_blocked[none]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r2_malformed_or_absent_reference_is_blocked[short_63]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r2_malformed_or_absent_reference_is_blocked[long_65]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r2_malformed_or_absent_reference_is_blocked[non_hex_64]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r2_malformed_or_absent_reference_is_blocked[uppercase_hex_64]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r2_malformed_or_absent_reference_is_blocked[int]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r2_malformed_or_absent_reference_is_blocked[list]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r2_malformed_or_absent_reference_is_blocked[bool]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r2_malformed_or_absent_reference_is_blocked[lying_str_subclass]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r2_malformed_or_absent_reference_is_blocked[lying_len_str_subclass]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r2_duplicate_evidence_laundering_is_still_blocked",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r2_contradicted_declared_evidence_digest_is_still_blocked",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_attestation_with_absent_or_forged_evidence_digest_is_blocked[absent_key]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_attestation_with_absent_or_forged_evidence_digest_is_blocked[none]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_attestation_with_absent_or_forged_evidence_digest_is_blocked[int]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_attestation_with_absent_or_forged_evidence_digest_is_blocked[list]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_attestation_with_absent_or_forged_evidence_digest_is_blocked[short_63]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_attestation_with_absent_or_forged_evidence_digest_is_blocked[long_65]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_attestation_with_absent_or_forged_evidence_digest_is_blocked[non_hex_64]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_attestation_with_absent_or_forged_evidence_digest_is_blocked[uppercase_hex_64]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_attestation_with_absent_or_forged_evidence_digest_is_blocked[valid_shape_wrong]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_attestation_with_absent_or_forged_evidence_digest_is_blocked[lying_str_subclass]",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_honest_producer_attestation_with_valid_recomputed_digest_passes",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_rehashed_wrong_observed_evidence_ref_is_refused_by_the_independent_binding",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_rehashed_observation_stream_cannot_contradict_the_named_bytes",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py::test_m3r1_digest_gate_is_reachable_only_on_the_pass_path"
+  ],
+  "test_rewrites": [
+    {
+      "node_id": "tests/gate3/test_gate3_qc_receipt_negative_controls.py::test_qc_two_subjects_sharing_one_evidence_identity_are_blocked",
+      "before": "Lines 256-261 hand-mutate `attestation['observations']` and `attestation['subject_assertion_refs']` WITHOUT recomputing `attestation['evidence_digest']`, then assert (line 269-270) QCReport.status == 'PASS' for each subject individually and (line 275) 'BLOCKED' for both together.",
+      "after": "After the two mutations, `attestation['evidence_digest'] = authority.evidence_digest(authority.RECORD_KIND_ATTESTATION, attestation)` is added (7 lines incl. comment). Lines 269-270 and 275 are UNCHANGED: both individual PASSes and the combined BLOCKED still hold.",
+      "justification": "The test asserted PASS for a hand-built attestation whose declared evidence_digest no longer matched the recomputation -- exactly the class the TEST-REWRITE RULE describes (a defect-pinning PASS assertion). Re-sealing (rather than flipping 269-270 to 'BLOCKED') was chosen because flipping would delete the two individual positive controls and reduce this test to 'always BLOCKED', weakening the very ADJ-1 laundering differential it exists to measure; the re-sealed form keeps every assertion and makes the differential about per-evidence coverage only. ADJ-1 is additionally locked with honest, digest-carrying attestations and explicit positive controls in the new module (test_m3r2_duplicate_evidence_laundering_is_still_blocked).",
+      "assertions_removed_or_weakened": "NONE",
+      "only_existing_test_affected": true
+    }
+  ],
+  "blockers": [],
+  "notes": [
+    "R-B refinement applied exactly: (1) _is_evidence_ref requires type(ref) is str AND len(ref)==64 AND set(ref)<=lowercase-hex AND the equality, closing the lying-__len__ subclass, the lying-__eq__ subclass and the 64-non-hex/uppercase fail-opens; the qc.py docstring now states '64-character LOWERCASE-HEX evidence identity of EXACT type str' so code and docstring agree (the old docstring at line 54 claimed 64-hex while the code accepted any 64 chars).",
+    "(2) MATCHED: the STRICT single-kind equality is implemented; 'either kind' was rejected as a weakening. Residual recorded above.",
+    "(3) receipt.py was NOT edited.",
+    "(4) Already-BLOCKED shapes (absent/None/63/65/int/list/bool, duplicate-evidence laundering, contradicted declared evidence_digest) are now explicitly asserted in the new module as regression locks with positive controls.",
+    "(5) R-B's 'no existing test needs rewriting' was measured against an M3-R2-only in-process simulation. This lane also implements the M3-R1 QC-side gate (STEP 5b), and that gate is what invalidates the single hand-mutated, un-rehashed attestation in test_qc_two_subjects_sharing_one_evidence_identity_are_blocked. Exactly ONE existing test node was affected across `tests` (verified by a full serial run), and it was handled under the TEST-REWRITE RULE.",
+    "TDD chronology: RED at unmodified be2fdf1e -> minimal GREEN in src/gate3/qc.py only -> full serial regression. RED was re-verified against the FINAL test file (test-efficacy recovery) after the R-B refinements: 19 failed, 13 passed.",
+    "Synthetic local media only (gate3.fixturegen); no provider/model/network/protected media/production render activity; no push performed; canonical main untouched."
+  ]
+}

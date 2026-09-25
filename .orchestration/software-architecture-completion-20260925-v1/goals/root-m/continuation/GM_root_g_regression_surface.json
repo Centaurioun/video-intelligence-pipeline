@@ -1,0 +1,655 @@
+{
+  "lane": "G-M",
+  "lane_title": "Root-G protected measured temporal/evidence contract regression surface for the planned bounded receipt fix",
+  "write_mode": "READ_ONLY (single writable path: this report)",
+  "head_sha": "ab113cb9b70e97147a2689df786ecea3094c1522",
+  "head_verified": {
+    "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m",
+    "command": "git -C /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m rev-parse HEAD",
+    "observed": "ab113cb9b70e97147a2689df786ecea3094c1522",
+    "tracked_worktree_clean": true,
+    "note": "git status --porcelain shows only untracked .orchestration/.../goals/root-m/{CONTINUATION.md,continuation/} state that arrived from the docs-only remote commit 8308a466",
+    "analysis_basis_sha": "ab113cb9b70e97147a2689df786ecea3094c1522",
+    "head_observed_at_lane_end": "8308a466680c6d2d4a30a8acdb321be518d244e9",
+    "head_movement_during_lane": "A CONCURRENT WRITER in this shared worktree committed 8308a466 on top of ab113cb9 while this lane was running (git reflog: 8308a466 HEAD@{0} 'commit: docs(root-m): record bounded receipt remediation authority and M-R1/M-R2 reproductions'; ab113cb9 HEAD@{1}). The delta is DOCS/STATE ONLY (goals/root-m/CONTINUATION.md +77, continuation/R1_mr1_reproduction.json +443, continuation/R2_mr2_reproduction.json +800) and contains ZERO src/ or tests/ change, so every baseline count in this report remains valid and the PRODUCT_TERMINAL_SHA for the receipt fix is still ab113cb9. This lane wrote only its assigned report path and created no commit.",
+    "head_movement_evidence": "git reflog -6; git diff --stat ab113cb9b70e97147a2689df786ecea3094c1522 HEAD; git status --porcelain"
+  },
+  "base_authority": {
+    "prompt_path": "docs/handoffs/software-architecture-completion-20260925-v1/prompts/ROOT_M_BOUNDED_RECEIPT_REMEDIATION_CONTINUATION.md",
+    "prompt_blob": "796e8f8690ca09168106fd7951ce4bc8d6d785d0",
+    "adjudication_path": "docs/handoffs/software-architecture-completion-20260925-v1/reviews/ROOT_M_OWNER_COORDINATOR_REVIEW_BOUNDED_REMEDIATION_REQUIRED.md",
+    "adjudication_blob": "7ac57b739fd8f9ed8f433da95090b9668d7b4feb",
+    "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "root_m_remote_head_observed": "8308a466680c6d2d4a30a8acdb321be518d244e9",
+    "root_m_remote_advance_is_docs_only": true,
+    "root_m_remote_advance_paths": [
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/CONTINUATION.md",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/continuation/R1_mr1_reproduction.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/continuation/R2_mr2_reproduction.json"
+    ],
+    "product_terminal_sha_unchanged": "ab113cb9b70e97147a2689df786ecea3094c1522",
+    "evidence": "git fetch --prune origin; git rev-parse <planning-ref>:<prompt-path>; git rev-parse <planning-ref>:<adjudication-path>; git ls-remote origin refs/heads/main; git ls-remote origin refs/heads/execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure; git diff --stat ab113cb9..origin/<root-m-branch>"
+  },
+  "fix_state_facts": {
+    "gate3_verify_and_receipt_are_UNTOUCHED_at_head": true,
+    "evidence": "git diff --stat 72c71b7474968fa2dc88ecf9145489226a4cc986 HEAD -- src/gate3/verify.py src/gate3/receipt.py  ->  (empty)",
+    "root_m_gate3_delta_at_head": [
+      "src/gate3/functional_prototype.py | 417 ++++++++++++--",
+      "src/gate3/render_adapter.py | 127 ++++++-"
+    ],
+    "g_protected_files_unmodified": [
+      "src/vip_fvs/real_source_service.py",
+      "src/vip_fvs/real_plan.py",
+      "src/vip_fvs/real_source_probe.py"
+    ],
+    "evidence_g_protected": "git diff --stat 72c71b7474968fa2dc88ecf9145489226a4cc986 HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py src/vip_fvs/real_source_probe.py  ->  (empty)"
+  },
+  "planned_fix_touch_points": [
+    {
+      "path": "src/gate3/receipt.py",
+      "change": "new independent measurement of the attestation's named bytes via gate3.container.parse_iso_bmff_timing; new stream-identity and endpoint-membership DERIVATION errors appended inside verify_verifier_report",
+      "defined_at": "verify_verifier_report src/gate3/receipt.py:101-117; verifier_observation_errors src/gate3/receipt.py:40-95",
+      "root_g_relevance": "NOT consumed by any Root-G surface (proved below)"
+    },
+    {
+      "path": "src/gate3/verify.py",
+      "change": "PURELY ADDITIVE observation fields in _re_derive (time_domain, start_ticks, end_ticks, end_is_stream_tail) and nothing else",
+      "defined_at": "src/gate3/verify.py:30-61",
+      "root_g_relevance": "NOT consumed by any Root-G surface (proved below)"
+    }
+  ],
+  "root_g_interface_impact": [
+    {
+      "symbol": "_re_derive",
+      "defined_at": "src/gate3/verify.py:30",
+      "consumed_at": ["src/gate3/verify.py:111 (inside build_verifier_attestation_from_re_derivation) — sole caller"],
+      "root_g_consumer": "NONE",
+      "affected_by_observation_fields": "NO",
+      "evidence": "grep -rn --include=*.py -w _re_derive src tests  ->  only src/gate3/verify.py:30 (def) and :111 (call). Neither src/vip_fvs/real_source_service.py nor src/vip_fvs/real_plan.py imports gate3.verify.",
+      "reason": "The added fields land in the observation dict only. verify.py:119-121 reads only endpoints_are_pts_members / source_bytes_match / stream_identity_matches / tail_matches_measured_tail; no key iteration exists."
+    },
+    {
+      "symbol": "build_verifier_attestation_from_re_derivation",
+      "defined_at": "src/gate3/verify.py:108",
+      "consumed_at": ["src/gate3/verify.py:186 (run_verification)", "tests/gate3/test_gate3_qc_receipt_negative_controls.py:41,89,305"],
+      "root_g_consumer": "NONE",
+      "affected_by_observation_fields": "NO",
+      "evidence": "grep -rn --include=*.py -w build_verifier_attestation_from_re_derivation src tests; grep -n '^import \\|^from ' src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py",
+      "reason": "Attestation assembly reads o['refinement_id'] and the four summary booleans; it does not enumerate observation keys. att['evidence_digest'] at verify.py:135 changes VALUE (see additive_field_risk) but is consumed by nobody."
+    },
+    {
+      "symbol": "run_verification",
+      "defined_at": "src/gate3/verify.py:180",
+      "consumed_at": ["src/vip_fvs/coordinator.py:189-190 (K-OWNED, read-only to M)", "src/gate3/functional_prototype.py:655,774,812", "tests/gate3/test_gate3_qc_receipt_negative_controls.py:43,359,400", "tests/gate3/test_harness_exit_gate.py:232", "tests/gate3/test_render_exit_gate_adversarial.py:1023,1032"],
+      "root_g_consumer": "NONE",
+      "affected_by_observation_fields": "NO",
+      "evidence": "grep -rn --include=*.py -w run_verification src tests",
+      "reason": "run_verification's own behaviour term at verify.py:186 reads o['source_bytes_match'], o['stream_identity_matches'], o['tail_matches_measured_tail'] by name. No G file appears in the consumer list."
+    },
+    {
+      "symbol": "mandatory_checks_passed",
+      "defined_at": "src/gate3/verify.py:138",
+      "consumed_at": ["src/gate3/receipt.py:104-105 (verify_verifier_report)", "src/gate3/verify.py:193 (run_verification)", "field read at src/gate3/functional_prototype.py:576-583,986,1021", "tests/gate3/test_harness_exit_gate.py, tests/gate3/test_render_exit_gate_adversarial.py, tests/gate3/test_gate3_qc_receipt_negative_controls.py:362,402"],
+      "root_g_consumer": "NONE",
+      "affected_by_observation_fields": "NO",
+      "evidence": "grep -rn --include=*.py -w mandatory_checks_passed src tests",
+      "reason": "The attestation field check at verify.py:165-168 uses REQUIRED_ATTESTATION_FIELDS (verify.py:11), an ATTESTATION-level required set, never an observation key set. observation_identity_errors (verify.py:73-106) reads named fields only."
+    },
+    {
+      "symbol": "verify_verifier_report",
+      "defined_at": "src/gate3/receipt.py:101",
+      "consumed_at": ["src/gate3/receipt.py:299 (inside build_receipt)", "src/vip_fvs/coordinator.py:211-212 (K-OWNED, read-only to M)", "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py:11,69,118"],
+      "root_g_consumer": "NONE — this is the M-R1/M-R2 defect site itself, not a Root-G surface",
+      "affected_by_observation_fields": "NO",
+      "evidence": "grep -rn --include=*.py -w verify_verifier_report src tests",
+      "reason": "Appended derivation errors can only make the predicate STRICTER. The observation read path (receipt.py:64-95) reads the six ABSENT_TYPED_FIELD_AXES fields by name plus claimed/measured stream indices; it never enumerates o's keys."
+    },
+    {
+      "symbol": "build_receipt",
+      "defined_at": "src/gate3/receipt.py:296",
+      "consumed_at": ["src/vip_fvs/coordinator.py:223,300 (K-OWNED, read-only to M)", "src/gate3/functional_prototype.py:649,867", "tests/gate3/test_gate3_qc_receipt_negative_controls.py:454", "tests/vip_fvs/adversarial/test_real_cli_isolation.py:14"],
+      "root_g_consumer": "NONE",
+      "affected_by_observation_fields": "NO",
+      "evidence": "grep -rn --include=*.py -w build_receipt src tests",
+      "reason": "build_receipt copies att.get('attestation_id'/'named_input_digest'/'agreement'/...) and the persisted measurement digest/stream into the receipt record; it never reads an observation key set."
+    },
+    {
+      "symbol": "verification_verdict",
+      "defined_at": "src/gate3/verify.py:195 (produced field)",
+      "consumed_at": ["src/gate3/functional_prototype.py:576-583 (verifier_verdict_passed), :985, :1020", "tests/gate3/test_harness_exit_gate.py:39-89,227", "tests/gate3/test_render_exit_gate_adversarial.py:59-60,803-928,1027", "tests/gate3/test_gate3_qc_receipt_negative_controls.py:361,401"],
+      "root_g_consumer": "NONE",
+      "affected_by_observation_fields": "NO",
+      "evidence": "grep -rn --include=*.py -w verification_verdict src tests",
+      "reason": "A top-level literal 'PASS'/'FAIL' derived from mandatory_checks_passed; adding observation keys does not change the mandatory outcome on an honest subject."
+    },
+    {
+      "symbol": "observation_identity_errors",
+      "defined_at": "src/gate3/verify.py:73",
+      "consumed_at": ["src/gate3/verify.py:177 (mandatory_checks_passed)", "src/gate3/qc.py:126 (QCReport.status)", "tests/gate3/test_gate3_qc_receipt_negative_controls.py:42,261,284,326"],
+      "root_g_consumer": "NONE",
+      "affected_by_observation_fields": "NO",
+      "evidence": "grep -rn --include=*.py -w observation_identity_errors src tests",
+      "reason": "Reads source_bytes_match, declared/measured_source_digest, stream_identity_matches, claimed/measured_stream_index, endpoints_are_pts_members, tail_matches_measured_tail by name. The planned fix does NOT add errors here (it adds them to verify_verifier_report), so tests asserting observation_identity_errors(att)==[] at tests/gate3/test_gate3_qc_receipt_negative_controls.py:261,326 stay green."
+    },
+    {
+      "symbol": "verifier_observation_errors (supporting, same seam)",
+      "defined_at": "src/gate3/receipt.py:40",
+      "consumed_at": ["src/gate3/receipt.py:116 (inside verify_verifier_report)"],
+      "root_g_consumer": "NONE",
+      "affected_by_observation_fields": "NO",
+      "evidence": "grep -rn --include=*.py -w verifier_observation_errors src tests",
+      "reason": "absent_typed_field_names (receipt.py:37-39) is a CLOSED six-field enumeration keyed by ABSENT_TYPED_FIELD_AXES (receipt.py:29-36), not an exact-key-set assertion, so extra observation fields are ignored."
+    },
+    {
+      "symbol": "Root-G protected files' own verifier/attestation use",
+      "defined_at": "src/vip_fvs/real_source_service.py:17; src/vip_fvs/real_plan.py:18-24",
+      "consumed_at": [
+        "real_source_service.py:17 imports ONLY gate3.authority",
+        "real_source_service.py:472-478 gate3.authority.assert_evidence_digest(RECORD_KIND_REFINEMENT, refinement_record)",
+        "real_plan.py:18-24 imports gate3.{editorial,plan,placement,rational,timeline,refinement,authority}",
+        "real_plan.py:178-180 gate3.authority.assert_evidence_digest(RECORD_KIND_REFINEMENT, record)"
+      ],
+      "root_g_consumer": "SELF (this IS Root-G)",
+      "affected_by_observation_fields": "NO — neither file calls run_verification, build_verifier_attestation_from_re_derivation, verify_verifier_report, build_receipt, mandatory_checks_passed, verification_verdict, observation_identity_errors or _re_derive",
+      "evidence": "grep -rn --include=*.py -w '<each symbol>' src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py  ->  no matches; grep -n '^import \\|^from ' src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py",
+      "reason": "Root-G's evidence authority terminates in gate3.authority.evidence_digest over RECORD_KIND_REFINEMENT, whose projection (_REFINEMENT_EVIDENCE_FIELDS, authority.py:170-173) is untouched by the planned fix."
+    }
+  ],
+  "root_g_own_verifier_attestation_use_verdict": {
+    "answer": "src/vip_fvs/real_source_service.py does NOT use gate3.verify or gate3.receipt at all. Its only gate3 dependency is gate3.authority. The receipt/attestation subsystem is consumed exclusively by K-owned coordinator.py and by gate3.functional_prototype.py.",
+    "enforcing_lines_quoted": {
+      "D6_evidence_class_closure": {
+        "file_line": "src/vip_fvs/real_source_service.py:407-415",
+        "quote": "# D6: never upgrade an authoritative evidence class.  The adapter's / # `binding_eligible` flag is a caller-supplied wrapper claim and must not be / # trusted to promote a weaker class, so the authoritative class itself is / # required to be exactly MEASURED before any artifact or bundle is published. ... authoritative_evidence_class = authoritative.get(\"evidence_class\") [line 414] / if type(authoritative_evidence_class) is not str or authoritative_evidence_class != \"MEASURED\": [line 415] /     raise _refuse(\"AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH\") [line 416]",
+        "supporting": "src/vip_fvs/real_source_service.py:404-406 (empty or non-binding-eligible authoritative record refused)"
+      },
+      "D7_endpoint_non_use": {
+        "file_line": "src/vip_fvs/real_source_service.py:142-156 + :256",
+        "quote": "def _observed_pts(probe...) -> tuple[int, ...]: [line 142] / \"\"\"Return a broad observed-timestamp inventory for diagnostics only. ... It is **not** endpoint authority: exact source-PTS endpoints come only from :func:`_frame_presentation_pts` ... A tick that appears here only because a packet carried it must never become an exact edit boundary.\"\"\" [lines 143-150] / --- and the endpoint path: src/vip_fvs/real_source_service.py:256 'observed = _frame_presentation_pts(probe)' inside _source_pts_interval (never _observed_pts)",
+        "lock_test": "tests/vip_fvs/unit/test_real_source_temporal_authority.py:442-455 (\"D7 GUARD: exact endpoints must not depend on the diagnostic inventory\") monkeypatches _observed_pts to pytest.fail and asserts the interval is still (40, 80)"
+      }
+    },
+    "interface_consequence": "Adding observation fields to gate3.verify._re_derive cannot reach real_source_service.py or real_plan.py: there is no import edge from either file to gate3.verify or gate3.receipt (verified by the import listing and a per-symbol grep)."
+  },
+  "root_g_invariants": [
+    {
+      "invariant": "G-I1 source-native measured PTS/timebase selection (locator timebase exact-rational, integer cross-multiplication, no float/FPS/seconds; measured timebase must tuple-equal the probe timebase)",
+      "enforcing_file_line": [
+        "src/vip_fvs/real_source_service.py:237-251 (_locator_timebase; integer cross-multiplication at :250)",
+        "src/vip_fvs/real_source_service.py:254-265 (_source_pts_interval)",
+        "src/vip_fvs/real_source_service.py:268-299 (_measured_timebase)",
+        "src/vip_fvs/real_source_service.py:442 (measured_tb tuple-equal probe timebase)",
+        "src/vip_fvs/refinement_adapter.py:150 (PtsTable built from measured media_timescale, selected_stream_index forwarded)"
+      ],
+      "failing_test": [
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_locator_timebase_mismatch_refuses_before_reinterpretation",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_measured_timebase_mismatch_refuses_and_publishes_nothing",
+        "tests/vip_fvs/adversarial/test_temporal_authority.py::test_measured_timebase_wins_over_locator_timebase",
+        "tests/vip_fvs/adversarial/test_temporal_authority.py::test_nominal_fps_cannot_rewrite_nonuniform_source_pts"
+      ],
+      "fix_verdict": "CANNOT"
+    },
+    {
+      "invariant": "G-I3 persisted refinement evidence-digest binding (producer evidence_digest verified, never recomputed/replaced, over the canonicalized persisted projection, after all evidence-bearing normalization, before any byte is written)",
+      "enforcing_file_line": [
+        "src/vip_fvs/real_source_service.py:451-453 (evidence_digest must be a non-empty str)",
+        "src/vip_fvs/real_source_service.py:454-457 (validated plain time_base persisted)",
+        "src/vip_fvs/real_source_service.py:471-478 (assert_evidence_digest(RECORD_KIND_REFINEMENT) then exact equality; mismatch -> AUTHORITATIVE_REFINEMENT_EVIDENCE_DIGEST_MISMATCH)",
+        "src/vip_fvs/real_source_service.py:479,495-497 (serialize after validation; conflict check then write)",
+        "src/vip_fvs/real_plan.py:178-180 (re-derives the digest at plan-build time)",
+        "src/gate3/authority.py:170-173 (_REFINEMENT_EVIDENCE_FIELDS), :204-222 (projection), :274-287 (evidence_digest/assert_evidence_digest)"
+      ],
+      "failing_test": [
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_forged_evidence_digest_refuses_and_publishes_nothing",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_digest_is_verified_over_the_normalized_projection_before_any_write",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_missing_evidence_digest_refuses_before_any_artifact_write",
+        "tests/vip_fvs/adversarial/test_v4_refinement_evidence.py::test_build_rejects_forged_refinement_evidence_projection"
+      ],
+      "fix_verdict": "CANNOT",
+      "reason": "The fix does not touch gate3.authority._REFINEMENT_EVIDENCE_FIELDS / refinement_evidence_projection / evidence_digest / assert_evidence_digest, and does not mutate any refinement record. Only RECORD_KIND_ATTESTATION's projection is digest-visible to the change, and that digest is consumed by nobody."
+    },
+    {
+      "invariant": "G-I4 source/revision binding (exact-typed source_revision_id / stream_index / source_content_digest / start_ticks / end_ticks binding of the authoritative refinement to the sealed bundle and decision; NOTE source_revision_id and refinement_id are NOT in the evidence projection, so this rests entirely on explicit cross-checks)",
+      "enforcing_file_line": [
+        "src/vip_fvs/real_source_service.py:420-435 (exact-typed scope cross-checks; :428 stream, :431 digest, :434 interval)",
+        "src/vip_fvs/real_plan.py:119-138 (_validate_pins: bundle_record_digest, bundle_dependency_digest, refinement_id, refinement_evidence_digest, source_revision_id, source_sha256, accepted_sub_interval_ref)",
+        "src/vip_fvs/real_plan.py:186-196 (summary-vs-record refinement_id / source_revision_id / stream_index / start_ticks / end_ticks / time_base)",
+        "src/vip_fvs/real_plan.py:225-226 (record.source_content_digest vs bundle source_sha256)",
+        "src/vip_fvs/local_preview.py:301-302,311-312",
+        "src/vip_fvs/real_preview_receipt.py:229-243",
+        "src/gate3/authority.py:170-173 (absence of source_revision_id from the projection is why these checks are load-bearing)"
+      ],
+      "failing_test": [
+        "tests/vip_fvs/adversarial/test_real_plan_authority.py::test_mismatched_bundle_decision_pins_are_not_authority",
+        "tests/vip_fvs/adversarial/test_real_plan_authority.py::test_digest_valid_decision_with_unreviewed_subinterval_is_not_authority",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_scope_and_digest_fields_cannot_be_forged_by_equality_liars",
+        "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_rederives_source_authority_from_sealed_plan_and_evidence"
+      ],
+      "fix_verdict": "CANNOT"
+    },
+    {
+      "invariant": "G-I6 exact revision/plan authority (decided_on_revision == plan_revision exactly; N==1 forbids a prior; N>1 requires the immediate same-plan REAL-scoped prior and routes through gate3.plan.new_revision; raw sealed lineage classified before any Gate-3 construction)",
+      "enforcing_file_line": [
+        "src/vip_fvs/real_plan.py:205-222 (plan identity, no policy fabrication, prior type/revision/plan_id/scope guards)",
+        "src/vip_fvs/real_plan.py:257 (PLAN_REVISION_MUST_MATCH_DECISION_REVISION)",
+        "src/vip_fvs/real_plan.py:262-281 (rev-1 direct construction; rev>1 via gate3.plan.new_revision)",
+        "src/vip_fvs/real_plan.py:328 (exact envelope key set), :336-362 (raw-lineage classification), :377-378 (plan readback + digest)",
+        "src/gate3/plan.py:170 (new_revision)"
+      ],
+      "failing_test": [
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_mismatched_decision_revision_refuses",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_revision_1_with_prior_refuses",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_revision_2_without_prior_refuses",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_skipped_revision_refuses",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_forged_lineage_with_extra_derived_ref_refuses",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_export_eligibility_is_never_granted"
+      ],
+      "fix_verdict": "CANNOT",
+      "reason": "The exact-key-set assertion at real_plan.py:328 applies to the REAL plan envelope (_RECORD_FIELDS, real_plan.py:30-31), a record built from plan/placement/mapping/projected_decision/digests. Observations never enter it."
+    },
+    {
+      "invariant": "G-I7 D6 evidence-class closure (the authoritative refinement's evidence_class must be exactly the str 'MEASURED' by exact type, not __eq__; the adapter's binding_eligible wrapper flag can never promote a class)",
+      "enforcing_file_line": [
+        "src/vip_fvs/real_source_service.py:414-416 (type(...) is not str or != 'MEASURED' -> AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH)",
+        "src/vip_fvs/real_source_service.py:404-406 (empty/non-binding-eligible authoritative record refused)",
+        "src/gate3/refinement.py:240 (is_structurally_eligible requires evidence_class=='MEASURED')",
+        "src/gate3/refinement.py:384 (_non_binding_record carries produced_by_gate3_refinement_attempt=False)"
+      ],
+      "failing_test": [
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_authoritative_weaker_evidence_class_refuses_and_publishes_nothing",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_authoritative_missing_evidence_class_refuses_and_publishes_nothing",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_evidence_class_str_subclass_lying_about_equality_refuses",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_measured_evidence_class_positive_guard"
+      ],
+      "fix_verdict": "CANNOT"
+    },
+    {
+      "invariant": "G-I8 D7 endpoint non-use of the diagnostic inventory (exact endpoints never reach _observed_pts; endpoint authority comes only from measured frame-presentation evidence of the selected stream, multiplicity preserved, packets/top-level pts_ticks never endpoints)",
+      "enforcing_file_line": [
+        "src/vip_fvs/real_source_service.py:191-234 (_frame_presentation_pts; alias order best_effort_timestamp -> pts -> pkt_pts, one tick per frame, multiplicity preserved)",
+        "src/vip_fvs/real_source_service.py:256 (endpoint path calls _frame_presentation_pts only)",
+        "src/vip_fvs/real_source_service.py:258,261,264 (SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED / SOURCE_PTS_NOT_OBSERVED / SOURCE_PTS_INTERVAL_NOT_OBSERVED)",
+        "src/vip_fvs/real_source_service.py:142-151 (_observed_pts docstring: 'not endpoint authority')"
+      ],
+      "failing_test": [
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_endpoint_selection_does_not_call_the_diagnostic_observed_pts",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_endpoint_selection_consumes_the_multiplicity_preserving_projection",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_packet_only_hit_tick_is_not_admissible",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_top_level_pts_ticks_never_confers_endpoint_authority",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_duplicate_presentation_ticks_are_preserved_in_the_authoritative_projection"
+      ],
+      "fix_verdict": "CANNOT",
+      "reason": "D7 governs Root-G's producer-side endpoint derivation from ffprobe frame evidence. The planned fields are consumer-side observation metadata in gate3.verify; the M-R2 rule must ADD an independent presentation-PTS membership test, which strengthens rather than bypasses D7. NOTE: the receipt-side rederivation must use parse_iso_bmff_timing's own pts_ticks/presentation enumeration (container.py:181-185 'pts_ticks' / 'presentation_pts_ticks'), never a packet or decode-order (dts_ticks) field."
+    },
+    {
+      "invariant": "G-I9 byte-bound binding eligibility (only gate3.refinement.is_binding_eligible grants binding; is_structurally_eligible must never be substituted; real_plan.py re-runs it)",
+      "enforcing_file_line": [
+        "src/gate3/refinement.py:353-364 (is_binding_eligible = is_structurally_eligible AND _byte_authority_covers)",
+        "src/gate3/refinement.py:294-351 (_byte_authority_covers re-measures the entry's named bytes/artifact)",
+        "src/vip_fvs/real_plan.py:184-185",
+        "src/vip_fvs/refinement_adapter.py:168"
+      ],
+      "failing_test": [
+        "tests/vip_fvs/unit/test_refinement_adapter.py::test_semantic_hit_stays_non_binding_and_preserves_integer_pts",
+        "tests/vip_fvs/adversarial/test_temporal_authority.py::test_selected_stream_is_forwarded_and_cross_stream_binding_fails_closed",
+        "tests/vip_fvs/adversarial/test_v4_refinement_evidence.py::test_build_rejects_forged_refinement_evidence_projection"
+      ],
+      "fix_verdict": "CANNOT"
+    },
+    {
+      "invariant": "G-I5 source immutability and probe binding (source re-hashed before/after/publication; refinement pins probe artifact ref + probe digest; plan re-checks both)",
+      "enforcing_file_line": [
+        "src/vip_fvs/real_source_probe.py:154,190-192,205-207,225-232",
+        "src/vip_fvs/real_source_service.py:356,375 (assert_source_unchanged)",
+        "src/vip_fvs/real_source_service.py:458-459 (source_probe_artifact_ref / source_probe_digest pinned into the refinement record)",
+        "src/vip_fvs/real_source_service.py:510-512 (bundle probe ref/digest)",
+        "src/vip_fvs/real_plan.py:181-183 (probe authority cross-bind)"
+      ],
+      "failing_test": [
+        "tests/vip_fvs/adversarial/test_v4_refinement_evidence.py::test_build_rejects_mutated_source_probe_binding_fields",
+        "tests/vip_fvs/adversarial/test_provenance_authority.py::test_source_mutation_during_measurement_is_refused",
+        "tests/vip_fvs/adversarial/test_provenance_authority.py::test_forged_digest_is_not_authority_for_a_source_path"
+      ],
+      "fix_verdict": "CANNOT"
+    }
+  ],
+  "additive_field_risk": [
+    {
+      "pattern": "exact-key-set assertion — `set(record) != _RECORD_FIELDS` on the REAL plan envelope",
+      "file_line": "src/vip_fvs/real_plan.py:328 (with _RECORD_FIELDS at src/vip_fvs/real_plan.py:30-31)",
+      "safe": true,
+      "reason": "Applies to the sealed REAL plan envelope {schema_version, plan, placement, mapping, projected_decision, plan_digest, placement_digest, mapping_digest, record_digest}. It is not built from, and does not contain, gate3 verifier observations; the planned fix cannot add a key to it."
+    },
+    {
+      "pattern": "attestation evidence projection hashes EVERY observation key — `{k: o[k] for k in sorted(o)}`",
+      "file_line": "src/gate3/authority.py:240-241 (inside verifier_attestation_evidence_projection, :235-243)",
+      "safe": true,
+      "reason": "DIGEST-VISIBLE, NOT DIGEST-BREAKING. Measured: adding exactly the planned four fields changes the recomputed RECORD_KIND_ATTESTATION evidence_digest (4231e444... -> 52328a65...). But the attestation digest is never recomputed or compared anywhere in the tree: RECORD_KIND_ATTESTATION appears only at authority.py:167,:262 and verify.py:135 (production), and assert_evidence_digest is called only with RECORD_KIND_REFINEMENT (real_source_service.py:472, real_plan.py:178). Measured falsification: an attestation with a forged 64-hex evidence_digest AND an attestation with the key deleted are BOTH still accepted by verify_verifier_report (accepted=True, errors=[])."
+    },
+    {
+      "pattern": "closed-enumeration observation field check (not an exact-key-set assertion)",
+      "file_line": "src/gate3/receipt.py:29-39 (ABSENT_TYPED_FIELD_AXES, absent_typed_field_names) and src/gate3/receipt.py:64-95 (verifier_observation_errors)",
+      "safe": true,
+      "reason": "absent_typed_field_names iterates the SIX declared axis fields, not o's keys, so extra observation keys are invisible to it. The stated intent at receipt.py:55-58 is exactly three states per authority-required field, and the new fields are additive, not authority-required-by-this-module."
+    },
+    {
+      "pattern": "attestation-level required-field presence check",
+      "file_line": "src/gate3/verify.py:11 (REQUIRED_ATTESTATION_FIELDS) + src/gate3/verify.py:165-168",
+      "safe": true,
+      "reason": "The tuple enumerates ATTESTATION-level fields only (attestation_id ... NOT_OBSERVED); `observations` is required to be a non-empty list (:169-170) but its per-item keys are never enumerated. Adding observation keys cannot fail this check."
+    },
+    {
+      "pattern": "exact key-set assertions on unrelated M-owned records",
+      "file_line": "tests/gate0/unit/test_config.py:93; tests/vip_fvs/unit/test_human_decision.py:42; tests/vip_fvs/unit/test_review_bundle.py:46; tests/vip_fvs/unit/test_real_preview_receipt.py:386,389; tests/vip_fvs/adversarial/test_preview_receipt_adversarial.py:737,738,755",
+      "safe": true,
+      "reason": "All pin Gate-0 config, human-decision, review-bundle and REAL-preview-receipt envelopes. None is derived from a gate3 verifier observation."
+    },
+    {
+      "pattern": "JSON-Schema additionalProperties:false on the REAL preview receipt's attestation ref-shape",
+      "file_line": "schemas/vip_fvs/real_preview_receipt.v1.json $defs.attestation (required status/attempt_id/digest/artifact_ref/evidence_class)",
+      "safe": true,
+      "reason": "This is the M-owned receipt's own attestation REFERENCE shape, unrelated to a gate3 verifier observation. `grep -c observations schemas/vip_fvs/real_preview_receipt.v1.json` = 0, and no gate3 schema exists (grep -rln 'observations|attestation' schemas/ returns only this file)."
+    },
+    {
+      "pattern": "hand-built synthetic observation in an M-owned adversarial test omits the new fields AND names a non-container file",
+      "file_line": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py:15-45 (observation lacks start_ticks/end_ticks/time_domain/end_is_stream_tail); named_inputs[0] is a 6-byte source.bin",
+      "safe": "CONDITIONAL — SAFE AS WRITTEN, but it pins two implementation constraints",
+      "reason": "These two nodes (:64, :112) call verify_verifier_report against a named input that parse_iso_bmff_timing cannot parse (b'source' -> ValueError 'moov missing') and assert membership (`assert 'VERIFIER_DID_NOT_AGREE' in errors`, `assert 'ATTESTATION_INVALID' in errors`) plus `accepted is None`. Because the assertions are membership/None, ADDING a fail-closed derivation error keeps them green — provided the fix (a) FAILS CLOSED (returns an error, never raises) on unmeasurable named bytes, and (b) does not disturb the earlier is_verifier_produced early return at receipt.py:108. If the fix is placed before :108 or raises, these nodes break."
+    },
+    {
+      "pattern": "gate-ordering + named-error assertions on a receipt built from a failed verifier report",
+      "file_line": "tests/gate3/test_gate3_qc_receipt_negative_controls.py:469-471 (`m3_blocked_by == 'VERIFIER_REPORT_INVALID'`, `'ATTESTATION_INVALID' in evidence_errors`)",
+      "safe": "CONDITIONAL — SAFE IF the fix is purely additive to the error list",
+      "reason": "The new derivation errors must be APPENDED after receipt.py:108's ATTESTATION_INVALID early return and must not change the gates list at receipt.py:337 (VERIFIER_REPORT_INVALID is evaluated as `att is not None`). Any reordering that makes a different gate fire first breaks :469."
+    },
+    {
+      "pattern": "monkeypatch of the measurement primitive — import-time vs call-time binding",
+      "file_line": "tests/gate3/test_gate3_qc_receipt_negative_controls.py:351 (`monkeypatch.setattr('gate3.container.parse_iso_bmff_timing', _unmeasurable)`); tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py:86 (monkeypatch of 'gate3.qc._named_bytes_stream_index')",
+      "safe": "CONDITIONAL — REQUIRES a function-local import in the new receipt code",
+      "reason": "These monkeypatches replace the ATTRIBUTE on the gate3.container / gate3.qc module. A function-local `from gate3.container import parse_iso_bmff_timing` (the style already used at verify.py:31 and qc.py:16) resolves the patched attribute at call time; a module-top `from ... import` would bind the original function and silently defeat the patch. No in-repo assertion currently couples these patches to receipt.py, but the new code must follow the function-local style to keep the patch surface honest."
+    },
+    {
+      "pattern": "iteration over observation keys with a digest / stored-digest comparison",
+      "file_line": "(none) — searched: `set(o) ==`, `sorted(o.keys())`, `set(obs`, `_FIELDS ==`, `abs()`-style enumeration, attestation digest recomputation",
+      "safe": true,
+      "reason": "Only ONE key-iterating site exists in the whole tree for observations: authority.py:241 `sorted(o)`, and its output is fed only by verify.py:135 into a digest nobody consumes. `grep -rn --include=*.py -E \"set\\((o|obs|observation|att|report|record)[^)]*\\)\\s*==|==\\s*set\\(|sorted\\((o|obs|observation)[^)]*\\.keys\\(\\)\" src tests` returns zero observation-level hits."
+    }
+  ],
+  "digest_bound_records": [
+    {
+      "record": "gate3 verifier attestation (RECORD_KIND_ATTESTATION) — the ONLY record whose projection contains observation keys",
+      "digest_function": "gate3.authority.evidence_digest(RECORD_KIND_ATTESTATION, att) = sha256(canonical_json(verifier_attestation_evidence_projection(att)))",
+      "file_line": "produced at src/gate3/verify.py:135; projection at src/gate3/authority.py:235-243 (observations at :240-242); digest at src/gate3/authority.py:274-276; recompute+compare helper at :279-287",
+      "affected": "VALUE CHANGES, NO COMPARISON EXISTS",
+      "evidence": "RUNNABLE: PYTHONPATH=src:experiments:. <venv>/bin/python /tmp/gm_lane/gm_digest_probe.py  ->  PROBE-1 recomputed digest BEFORE 4231e444d740eec55f6155cb5a57fd33bd626dcf3e74ad6da1d17ea67d3e6224 / AFTER 52328a65d6584972994ea5c174f6236622de5daeaa3be1cd99fd9315137fa654 / DIGEST_CHANGES_ON_ADDITIVE_FIELDS = True; PROBE-2 honest accepted True [], forgery replaced with '0'*64 accepted True [], key deleted accepted True [].",
+      "reconciliation_required": "NONE for correctness. The new attestations are self-consistent (verify.py:135 hashes the assembled att, so the newly added keys are inside the digest they produce). Any OLDER persisted attestation JSON on disk would carry a digest that no longer recomputes, but nothing in the tree ever recomputes it, so no N/O reconciliation is load-bearing. Optional hardening (NOT required by the adjudication): add assert_evidence_digest(RECORD_KIND_ATTESTATION, att) to verify_verifier_report so post-persist observation tampering is detected — that WOULD make old persisted attestations fail, so it must be a deliberate contract decision."
+    },
+    {
+      "record": "gate3 refinement record (RECORD_KIND_REFINEMENT) — Root-G's load-bearing evidence identity",
+      "digest_function": "gate3.authority.evidence_digest(RECORD_KIND_REFINEMENT, record) over refinement_evidence_projection",
+      "file_line": "src/gate3/authority.py:170-173 (_REFINEMENT_EVIDENCE_FIELDS), :204-222 (projection), :274-287 (digest/assert); verified at src/vip_fvs/real_source_service.py:472-478 and src/vip_fvs/real_plan.py:178-180",
+      "affected": "NO",
+      "evidence": "The planned touch points are src/gate3/verify.py and src/gate3/receipt.py only. Neither mutates a refinement record, and _REFINEMENT_EVIDENCE_FIELDS is untouched. RUNNABLE: git diff --stat 72c71b74 HEAD -- src/gate3/authority.py src/gate3/refinement.py  ->  (empty).",
+      "reconciliation_required": "NONE"
+    },
+    {
+      "record": "persisted REAL plan envelope (real_plan.py _RECORD_FIELDS) and its plan/placement/mapping digests",
+      "digest_function": "real_plan.py:39 _digest(record) via _canonical (sha256 over canonical JSON); readback at :328-335",
+      "file_line": "src/vip_fvs/real_plan.py:30-31, 34-41, 328, 335",
+      "affected": "NO",
+      "evidence": "No observation field can enter this envelope; its exact key set is asserted at :328 and the record is built at :262-281/:285-307 from EditPlanRevision/TimelinePlacement/SourceTimelineMapping only.",
+      "reconciliation_required": "NONE"
+    },
+    {
+      "record": "M-owned REAL preview receipt (records exchanged between Root-M and the receipt chain)",
+      "digest_function": "real_preview_receipt.py receipt_digest / _FIELDS / _DIGEST_FIELDS",
+      "file_line": "src/vip_fvs/real_preview_receipt.py:22,23,31,32,35,164",
+      "affected": "NO",
+      "evidence": "The M-owned preview receipt binds refinement_evidence_digest (the RECORD_KIND_REFINEMENT digest, unaffected) and never carries a gate3 verifier observation. RUNNABLE: grep -rn --include=*.py 'observations' src/vip_fvs/real_preview_receipt.py  ->  no matches.",
+      "reconciliation_required": "NONE"
+    },
+    {
+      "record": "gate3 receipt record (build_receipt output) — verifier_report_digest / container_measurement_digest etc.",
+      "digest_function": "build_receipt `dig()` = sha256 of the named FILE bytes (receipt.py:339-341); plus verifier_report_digest",
+      "file_line": "src/gate3/receipt.py:339-341 and the record dict at :348",
+      "affected": "NO",
+      "evidence": "These are whole-file digests computed at build time from whatever file the caller names. A newly produced verification-report.json has a different byte content (and thus a different verifier_report_digest) than an old one, but the receipt never compares it to a stored expectation — it records it. No cross-run stored digest exists to reconcile.",
+      "reconciliation_required": "NONE (any previously persisted receipt + report pair remains internally consistent as a pair)"
+    }
+  ],
+  "duplication_check": [
+    {
+      "planned_call": "independent measurement of attestation named bytes to establish STREAM IDENTITY (M-R1)",
+      "existing_primitive": "gate3.container.parse_iso_bmff_timing(path) with NO selected_stream_index — derives stream_index from the sole timing-bearing video trak and raises on ambiguity (container.py:140-154 _select_stream)",
+      "file_line": "src/gate3/container.py:155-193 (primitive); the identical wrapper already exists at src/gate3/qc.py:5-21 _named_bytes_stream_index (calls parse_iso_bmff_timing(inputs[0]) with no selector at :17, exact-int guard at :20, returns (None, 'QC_NAMED_BYTES_UNMEASURABLE') on OSError/ValueError at :18)",
+      "verdict": "REUSE_OK — USE THE PRIMITIVE, PREFERABLY VIA THE EXISTING WRAPPER. Consuming gate3.container.parse_iso_bmff_timing is exactly the adjudication's instruction and does not duplicate a G guarantee; it consumes the same byte-bound measurement G's qc path already uses. Do NOT re-implement a parallel ISO-BMFF parser."
+    },
+    {
+      "planned_call": "container.verified_measurement_artifact as the M-R1 stream-identity authority",
+      "existing_primitive": "gate3.container.verified_measurement_artifact(artifact, require_resolved_bytes=True)",
+      "file_line": "src/gate3/container.py:195-273; the FR-01 resolution step re-measures with selected_stream_index=si at src/gate3/container.py:258",
+      "verdict": "NOT_SUFFICIENT_ALONE — DO NOT USE AS THE M-R1 AUTHORITY. It re-measures the named bytes but passes the DECLARED `stream_index` as the selector (:258), so it validates that the declared stream exists and its facts recompute; it cannot detect 'the bytes select stream 1 while the record claims stream 0' when stream 0 is also a timing-bearing video trak (it would raise only in the single-video-trak case). Using it here would duplicate the qc guarantee with a strictly weaker (declared-stream) input domain — the exact 'duplicate rather than consume' failure mode the adjudication warns about. It remains the right primitive for recompute-verifying an already-independently-established stream's facts (as gate3/refinement.py:78,82,290 already do). Confirmed independently by lane R1 (R1_mr1_reproduction.json open_questions)."
+    },
+    {
+      "planned_call": "endpoint membership rederivation over measured presentation PTS (M-R2)",
+      "existing_primitive": "gate3.container.parse_iso_bmff_timing -> 'pts_ticks'/'presentation_pts_ticks' (container.py:181-185) and gate3.temporal.tail_end for the stream-tail rule",
+      "file_line": "src/gate3/container.py:181-185; src/gate3/temporal.py:37 (tail_end); already consumed at src/gate3/verify.py:35 and :57, and src/gate3/refinement.py:120-125",
+      "verdict": "REUSE_OK. verify.py:_re_derive already builds PtsTable(TimeBase(1, m['media_timescale']), tuple(m['pts_ticks'])) and calls tail_end(t, container_facts=facts) — the M-R2 rederivation in receipt.py must consume these same values/enumerations and must NOT invent a seconds/FPS/decoded-frame derivation. CRITICAL selector discipline: pin the selector to the stream identity INDEPENDENTLY DERIVED in step 1 (or to parse_iso_bmff_timing's own no-selector result), NEVER to the caller-supplied `stream_index` argument that build_receipt reads from the persisted measurement record at receipt.py:298 — otherwise M-R2 inherits M-R1's fail-open."
+    },
+    {
+      "planned_call": "new receipt-side absent/malformed derivation error vocabulary",
+      "existing_primitive": "src/gate3/receipt.py:29-39 ABSENT_TYPED_FIELD_AXES / absent_typed_field_names, and the stable ATTESTATION_OBSERVATION_INCONSISTENT / MEASUREMENT_STREAM_INDEX_MISMATCH axes documented at receipt.py:55-63",
+      "file_line": "src/gate3/receipt.py:29-39, :55-63, :66-94",
+      "verdict": "REUSE_OK — extend the existing axis family rather than minting a parallel vocabulary, so the three-state (present-and-equal / present-and-unequal / ABSENT) discipline at receipt.py:55-58 stays single-sourced."
+    },
+    {
+      "planned_call": "independent named-byte stream derivation duplicated into receipt.py instead of consuming the qc helper",
+      "existing_primitive": "src/gate3/qc.py:5-21 _named_bytes_stream_index (module-private)",
+      "file_line": "src/gate3/qc.py:5-21; imported today only by tests/gate3/test_gate3_qc_receipt_negative_controls.py:37 and monkeypatched at tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py:86",
+      "verdict": "REUSE_PREFERRED_BUT_PRIVATE. Cross-module import of a leading-underscore symbol is a mild smell; the import graph is ACYCLIC (qc.py imports only gate3.evidence and gate3.verify; it does not import gate3.receipt), so `from gate3.qc import _named_bytes_stream_index` inside verify_verifier_report is safe. Cleanest is to promote the helper to a shared home (gate3.container or gate3.evidence) and alias it in gate3.qc, but that EDITS gate3/qc.py, a file outside the parent's stated touch list — so the bounded choice is either the function-local private import or a function-local parse_iso_bmff_timing call that mirrors qc.py:14-21 verbatim. Either way: function-local import (see additive_field_risk entry on monkeypatch binding)."
+    },
+    {
+      "planned_call": "must NOT add measured_pts_ticks / the producer's own presentation enumeration to the observation",
+      "existing_primitive": "n/a — anti-duplication constraint",
+      "file_line": "src/gate3/verify.py:30-61 (current honest observation set)",
+      "verdict": "DO_NOT_ADD. Recording the producer's own measured enumeration in the observation invites a future consumer to trust the producer's claim instead of re-measuring the named bytes — the same fail-open class as M-R1. The parent's four-field additive set (time_domain, start_ticks, end_ticks, end_is_stream_tail) respects this; lane R2 additionally recommends `endpoint_semantics` (a string, not an enumeration) and explicitly rejects measured_pts_ticks."
+    }
+  ],
+  "regression_entrypoints": [
+    {
+      "path": "tests/gate3 tests/vip_fvs",
+      "node_ids_or_scope": "WHOLE-DIRECTORY — the canonical Root-M suite named by continuation prompt §9",
+      "baseline_count": "825 passed in 10.34s (265 collected in tests/gate3 + 560 collected in tests/vip_fvs)",
+      "command": "cd <root-m> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider"
+    },
+    {
+      "path": "tests",
+      "node_ids_or_scope": "WHOLE TREE — the full-tree figure the adjudication quotes (1071)",
+      "baseline_count": "1071 passed in 55.43s",
+      "command": "cd <root-m> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests -q -p no:cacheprovider"
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py",
+      "node_ids_or_scope": "ROOT-G TEMPORAL/EVIDENCE/REVISION SUITE — the minimum G gate; per-file: 71 + 7 + 29 + 3 + 5 + 3 + 9 + 5",
+      "baseline_count": "132 passed in 0.24s",
+      "command": "cd <root-m> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py -q -p no:cacheprovider"
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "node_ids_or_scope": "71 nodes; locks G-I1, G-I3, G-I4, G-I5, G-I7, G-I8",
+      "baseline_count": "all 71 green; the 9 load-bearing invariant nodes below were individually re-run and each passed",
+      "command": "cd <root-m> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/unit/test_real_source_temporal_authority.py -q -p no:cacheprovider"
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "node_ids_or_scope": "EXACT NODES THAT FAIL IF AN INVARIANT IS REMOVED (verified present and passing at HEAD): ::test_locator_timebase_mismatch_refuses_before_reinterpretation (G-I1) ::test_measured_timebase_mismatch_refuses_and_publishes_nothing (G-I1) ::test_packet_only_hit_tick_is_not_admissible (G-I8/D7) ::test_top_level_pts_ticks_never_confers_endpoint_authority (G-I8/D7) ::test_endpoint_selection_does_not_call_the_diagnostic_observed_pts (G-I8/D7 LOCK) ::test_duplicate_presentation_ticks_are_preserved_in_the_authoritative_projection (G-I8) ::test_forged_evidence_digest_refuses_and_publishes_nothing (G-I3) ::test_digest_is_verified_over_the_normalized_projection_before_any_write (G-I3) ::test_authoritative_weaker_evidence_class_refuses_and_publishes_nothing (G-I7/D6) ::test_evidence_class_str_subclass_lying_about_equality_refuses (G-I7/D6) ::test_scope_and_digest_fields_cannot_be_forged_by_equality_liars (G-I4)",
+      "baseline_count": "11 nodes; 9 of them re-run together at HEAD -> 9 passed in 0.08s (the 2 D6 nodes are inside the same green file)",
+      "command": "cd <root-m> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_locator_timebase_mismatch_refuses_before_reinterpretation tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_measured_timebase_mismatch_refuses_and_publishes_nothing tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_packet_only_hit_tick_is_not_admissible tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_top_level_pts_ticks_never_confers_endpoint_authority tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_endpoint_selection_does_not_call_the_diagnostic_observed_pts tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_forged_evidence_digest_refuses_and_publishes_nothing -q -p no:cacheprovider"
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_real_plan_revision_binding.py",
+      "node_ids_or_scope": "29 nodes; locks G-I6 exact revision/plan authority. Key nodes: ::test_mismatched_decision_revision_refuses ::test_revision_1_with_prior_refuses ::test_revision_2_without_prior_refuses ::test_skipped_revision_refuses ::test_forged_lineage_missing_supersedes_link_refuses ::test_export_eligibility_is_never_granted",
+      "baseline_count": "29 passed (file within the 132-node G run)",
+      "command": "cd <root-m> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/unit/test_real_plan_revision_binding.py -q -p no:cacheprovider"
+    },
+    {
+      "path": "tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py",
+      "node_ids_or_scope": "22 nodes (5+3+9+5); the M-side G-locks. Key nodes: test_temporal_authority.py::test_nominal_fps_cannot_rewrite_nonuniform_source_pts ::test_measured_timebase_wins_over_locator_timebase ::test_selected_stream_is_forwarded_and_cross_stream_binding_fails_closed; test_v4_refinement_evidence.py::test_build_rejects_forged_refinement_evidence_projection; test_provenance_authority.py::test_forged_digest_is_not_authority_for_a_source_path ::test_source_mutation_during_measurement_is_refused",
+      "baseline_count": "22 passed (within the 132-node G run); a 5-node sample was re-run individually -> 5 passed",
+      "command": "cd <root-m> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py -q -p no:cacheprovider"
+    },
+    {
+      "path": "tests/gate3/test_gate3_qc_receipt_negative_controls.py",
+      "node_ids_or_scope": "16 nodes; M-R1/M-R2 receipt+QC negative controls AND the existing qc-side analogue of M-R1. Key nodes: ::test_qc_attestation_stream_claim_contradicting_the_named_bytes_is_blocked (uses build_recipe('audio_then_video') -> named bytes measure stream 1) ::test_qc_unmeasurable_named_bytes_are_blocked (uses build_recipe('multitrack_video_ambiguous')) ::test_qc_coerced_stream_identity_is_not_accepted ::test_receipt_from_a_failed_verifier_report_is_blocked ::test_run_verification_without_subjects_fails_closed",
+      "baseline_count": "16 passed",
+      "command": "cd <root-m> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_gate3_qc_receipt_negative_controls.py -q -p no:cacheprovider"
+    },
+    {
+      "path": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      "node_ids_or_scope": "5 nodes; the hand-built synthetic-attestation seam that the receipt fix must keep green. Key nodes: ::test_verifier_disagreement_cannot_be_consumed_as_receipt_evidence ::test_missing_not_observed_invalidates_verifier_attestation ::test_qc_non_pass_is_not_promoted_by_a_valid_verifier",
+      "baseline_count": "5 passed",
+      "command": "cd <root-m> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py -q -p no:cacheprovider"
+    },
+    {
+      "path": "tests/gate3/test_harness_exit_gate.py tests/gate3/test_render_exit_gate_adversarial.py",
+      "node_ids_or_scope": "153 nodes (19 + 134); consume run_verification/verification_verdict/mandatory_checks_passed through gate3.functional_prototype.evaluate_exit_gate — the fail-open-sensitive exit gate",
+      "baseline_count": "153 passed",
+      "command": "cd <root-m> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_harness_exit_gate.py tests/gate3/test_render_exit_gate_adversarial.py -q -p no:cacheprovider"
+    },
+    {
+      "path": "tests/vip_fvs/integration/test_vertical_slice.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_real_preview_cli.py",
+      "node_ids_or_scope": "14 nodes (3 + 2 + 4 + 5); the K-owned coordinator/CLI callers of run_verification and build_receipt that lane R2 measured as the honest-path blast radius of an over-strict fix",
+      "baseline_count": "14 passed",
+      "command": "cd <root-m> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/integration/test_vertical_slice.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_real_preview_cli.py -q -p no:cacheprovider"
+    },
+    {
+      "path": "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/vip_fvs/adversarial/test_preview_receipt_adversarial.py tests/vip_fvs/unit/test_local_preview.py",
+      "node_ids_or_scope": "130 nodes (27 + 32 + 66 + 5); M-owned consumption-time re-derivation surfaces (G-I10) that also parse named-byte evidence",
+      "baseline_count": "130 passed",
+      "command": "cd <root-m> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py tests/vip_fvs/unit/test_real_preview_receipt.py tests/vip_fvs/adversarial/test_preview_receipt_adversarial.py tests/vip_fvs/unit/test_local_preview.py -q -p no:cacheprovider"
+    },
+    {
+      "path": "tests/vip_fvs/adversarial/test_real_source_probe_boundaries.py tests/vip_fvs/unit/test_real_source_service.py",
+      "node_ids_or_scope": "17 nodes (11 + 6); source immutability / probe binding (G-I5)",
+      "baseline_count": "17 passed",
+      "command": "cd <root-m> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/adversarial/test_real_source_probe_boundaries.py tests/vip_fvs/unit/test_real_source_service.py -q -p no:cacheprovider"
+    }
+  ],
+  "commands_run": [
+    {
+      "purpose": "lane head + clean-tree verification",
+      "command": "git -C /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m rev-parse HEAD && git -C ... status --porcelain",
+      "observed": "ab113cb9b70e97147a2689df786ecea3094c1522; only untracked .orchestration/.../goals/root-m/{CONTINUATION.md,continuation/}"
+    },
+    {
+      "purpose": "authority blobs + remote SHAs",
+      "command": "git fetch --prune origin; git rev-parse origin/planning/software-architecture-torrent-completion-v1:docs/handoffs/software-architecture-completion-20260925-v1/prompts/ROOT_M_BOUNDED_RECEIPT_REMEDIATION_CONTINUATION.md; git rev-parse origin/.../reviews/ROOT_M_OWNER_COORDINATOR_REVIEW_BOUNDED_REMEDIATION_REQUIRED.md; git ls-remote origin refs/heads/main; git ls-remote origin refs/heads/execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure",
+      "observed": "796e8f8690ca09168106fd7951ce4bc8d6d785d0 (== expected); 7ac57b739fd8f9ed8f433da95090b9668d7b4feb (== expected); main 72c71b7474968fa2dc88ecf9145489226a4cc986; root-m branch 8308a466680c6d2d4a30a8acdb321be518d244e9"
+    },
+    {
+      "purpose": "remote advancement scope vs my base",
+      "command": "git log --oneline ab113cb9..origin/<root-m-branch>; git diff --stat ab113cb9 origin/<root-m-branch>",
+      "observed": "one docs/state-only commit 8308a466; paths: goals/root-m/CONTINUATION.md (+77), continuation/R1_mr1_reproduction.json (+443), continuation/R2_mr2_reproduction.json (+800). No src/ or tests/ change -> PRODUCT_TERMINAL_SHA is still ab113cb9."
+    },
+    {
+      "purpose": "prove the fix targets are UNTOUCHED at head and G files are UNTOUCHED vs base",
+      "command": "git diff --stat 72c71b7474968fa2dc88ecf9145489226a4cc986 HEAD -- src/gate3/verify.py src/gate3/receipt.py; git diff --stat 72c71b74 HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py src/vip_fvs/real_source_probe.py; git diff --stat 72c71b74 HEAD -- src/gate3/",
+      "observed": "empty; empty; only src/gate3/functional_prototype.py (+417) and src/gate3/render_adapter.py (+127)"
+    },
+    {
+      "purpose": "Root-G interface impact: enumerate every consumer of the nine symbols",
+      "command": "for s in _re_derive build_verifier_attestation_from_re_derivation run_verification mandatory_checks_passed verify_verifier_report build_receipt verification_verdict observation_identity_errors; do grep -rn --include=*.py --include=*.json --include=*.sh -w \"$s\" src tests scripts experiments schemas; done",
+      "observed": "Consumer sets recorded per symbol in root_g_interface_impact. NO match in src/vip_fvs/real_source_service.py or src/vip_fvs/real_plan.py for any symbol."
+    },
+    {
+      "purpose": "Root-G own dependency closure",
+      "command": "grep -n '^import \\|^from ' src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py",
+      "observed": "real_source_service.py imports gate3.authority only (line 17); real_plan.py imports gate3.{editorial,plan,placement,rational,timeline,refinement,authority} (18-24). Neither imports gate3.verify or gate3.receipt."
+    },
+    {
+      "purpose": "D6/D7 enforcing lines",
+      "command": "grep -n 'D6\\|D7' src/vip_fvs/real_source_service.py; grep -rn '_observed_pts' src/ tests/ | grep -v pyc; sed -n '142,156p' src/vip_fvs/real_source_service.py; sed -n '440,455p' tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "observed": "D6 comment at :407, check at :414-416; _observed_pts defined at :142 with only diagnostic callers in tests (:102 of test_real_source_service.py) and the D7 guard at test_real_source_temporal_authority.py:442-455; endpoint path uses _frame_presentation_pts at :256"
+    },
+    {
+      "purpose": "additive-field risk: exact-key-set / enumeration / digest-recompute sweep",
+      "command": "grep -rn --include=*.py -E \"set\\((o|obs|observation|att|report|record)[^)]*\\)\\s*==|==\\s*set\\(|sorted\\((o|obs|observation)[^)]*\\.keys\\(\\)|set\\([a-z_]*\\.keys\\(\\)\\)\\s*==|_FIELDS\\s*==|REQUIRED_ATTESTATION_FIELDS\" src tests; grep -rn 'additionalProperties' schemas/ src/; grep -rln 'observations\\|attestation' schemas/; grep -rn --include=*.py 'RECORD_KIND_ATTESTATION' src tests; grep -rn --include=*.py 'assert_evidence_digest' src tests",
+      "observed": "observation-level exact-key-set hits: ZERO. Envelope key-set hits: real_plan.py:328, test_human_decision.py:42, test_review_bundle.py:46, test_real_preview_receipt.py:386,389, test_preview_receipt_adversarial.py:737,738,755, test_config.py:93 — all unrelated records. schemas/: only real_preview_receipt.v1.json mentions attestation and it contains ZERO 'observations'. RECORD_KIND_ATTESTATION appears only at authority.py:167,262 and verify.py:135. assert_evidence_digest called only with RECORD_KIND_REFINEMENT (real_source_service.py:472, real_plan.py:178) + tests."
+    },
+    {
+      "purpose": "digest-bound record proof (runnable)",
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/gm_lane/gm_digest_probe.py   # builds a synthetic container via gate3.fixturegen.build_mp4, a binding refinement via gate3.refinement.refine, an attestation via build_verifier_attestation_from_re_derivation, then measures the digest delta and consumer behaviour",
+      "observed": "PROBE-1 observation keys 14 -> 18; recomputed attestation digest 4231e444... -> 52328a65... (DIGEST_CHANGES_ON_ADDITIVE_FIELDS=True). PROBE-2 verify_verifier_report accepted the honest, the forged-digest and the digest-deleted attestation alike (True / [] each) -> the attestation evidence_digest is consumed by nobody."
+    },
+    {
+      "purpose": "duplication check: existing byte-bound primitives and where they are already consumed",
+      "command": "grep -rn --include=*.py 'verified_measurement_artifact' src tests; grep -rn --include=*.py 'parse_iso_bmff_timing' src tests; grep -rn --include=*.py 'tail_end' src tests; sed -n '155,193p;195,273p' src/gate3/container.py; sed -n '1,25p;140,160p' src/gate3/qc.py",
+      "observed": "verified_measurement_artifact consumed only in gate3/refinement.py (:78,:82,:290), and its FR-01 resolution re-measures with selected_stream_index=si at container.py:258. parse_iso_bmff_timing consumed by qc.py:17 (no selector), verify.py:35, discriminating.py:12,15, functional_prototype.py:199-200, refinement.py:66-68,275-277, refinement_adapter.py:150, container.py:258. tail_end used by refinement.py:120-125 and verify.py:57. qc.py imports only gate3.evidence and gate3.verify -> receipt->qc is acyclic."
+    },
+    {
+      "purpose": "baseline counts and node existence for every regression entrypoint",
+      "command": "pytest <paths> -q -p no:cacheprovider and pytest <path> --collect-only -q -p no:cacheprovider (canonical PYTHONPATH=src:experiments:., venv python)",
+      "observed": "tests/gate3 tests/vip_fvs -> 825 passed in 10.34s; tests -> 1071 passed in 55.43s; G temporal/evidence/revision 8-file set -> 132 passed in 0.24s; per-file collect counts as recorded in regression_entrypoints; 9 load-bearing invariant nodes re-run -> 9 passed in 0.08s"
+    },
+    {
+      "purpose": "prove the fix must satisfy the existing qc-side M-R1 analogue",
+      "command": "grep -n 'build_recipe' src/gate3/fixturegen.py tests/gate3/test_gate3_qc_receipt_negative_controls.py; sed -n '294,355p' tests/gate3/test_gate3_qc_receipt_negative_controls.py",
+      "observed": "RECIPES at src/gate3/fixturegen.py:78; 'audio_then_video' at :88 (non-video trak first -> measured stream_index==1); 'multitrack_video_ambiguous' at :87 (parse raises 'ambiguous container'). tests/gate3/test_gate3_qc_receipt_negative_controls.py:294-329 is the qc-side M-R1 analogue: honest stream-1 PASS, forged pair stream-0-with-itself BLOCKED because the NAMED BYTES still measure 1."
+    },
+    {
+      "purpose": "read-only compliance check",
+      "command": "git status --porcelain (at end of lane)",
+      "observed": "no tracked file modified; only this report written under the assigned writable path"
+    },
+    {
+      "purpose": "detect and bound concurrent head movement in the shared worktree",
+      "command": "git reflog -6; git branch --show-current; git rev-parse HEAD; git diff --stat HEAD; git diff --stat ab113cb9b70e97147a2689df786ecea3094c1522 HEAD",
+      "observed": "HEAD moved ab113cb9 -> 8308a466 by a CONCURRENT writer's docs-only commit in this shared worktree (reflog HEAD@{0} 'commit: docs(root-m): record bounded receipt remediation authority and M-R1/M-R2 reproductions'). Working tree has no tracked modification. Delta is 3 docs/state paths only; no src/ or tests/ change. This lane created no commit."
+    }
+  ],
+  "open_questions": [
+    {
+      "id": "GM-Q1",
+      "question": "The parent's STEP 2 names FOUR additive observation fields (time_domain, start_ticks, end_ticks, end_is_stream_tail) but lane R2's own durable recommendation names FIVE (adds endpoint_semantics). Which set is authoritative?",
+      "impact": "The digest probe here added exactly the four; endpoint_semantics is additionally what lets the receipt refuse a non-half-open/unknown interval shape rather than assume it. Adding a fifth key is digest-visibility-equivalent (safe per additive_field_risk), but the parent must freeze ONE set so the falsification lane can enumerate the observation key set deterministically.",
+      "evidence": "This report planned_fix_touch_points vs .orchestration/.../goals/root-m/continuation/R2_mr2_reproduction.json .option_b_strengthening.proposed_fields"
+    },
+    {
+      "id": "GM-Q2",
+      "question": "Will the M-R2 endpoint rederivation pin parse_iso_bmff_timing's selector to the INDEPENDENTLY DERIVED stream, or to the caller-supplied `stream_index` argument (which build_receipt copies from the persisted measurement record at receipt.py:298)?",
+      "impact": "If it pins to the caller-supplied value, M-R2 inherits M-R1's fail-open: a forged persisted measurement stream would make the endpoint check evaluate against the wrong trak and could accept a non-member endpoint. The adjudication's own falsification list item 3 ('endpoint not in measured presentation PTS with self-declared endpoints_are_pts_members=True') is only closed if the selector is independently derived. This is the single highest-risk remaining design decision.",
+      "evidence": "src/gate3/receipt.py:298-299 (measured_sha / stream read from the caller-authored measurement record) and src/gate3/receipt.py:110 (att.named_input_digest compared to that same caller value); src/gate3/container.py:140-154 (_select_stream behaviour with and without a selector)"
+    },
+    {
+      "id": "GM-Q3",
+      "question": "Is the remote docs-only commit 8308a466680c6d2d4a30a8acdb321be518d244e9 the expected terminal state before the product fix, and is ab113cb9 still the PRODUCT_TERMINAL_SHA for naming the fixed state?",
+      "impact": "My baselines were measured at ab113cb9 (the parent-specified read basis). 8308a466 adds only goals/root-m CONTINUATION.md + R1/R2 reproduction JSON, so no test count can change, but the parent should confirm the product-fix commit will be a NEW commit whose HEAD I should re-baseline.",
+      "evidence": "git log --oneline ab113cb9..origin/<root-m-branch>; git diff --stat ab113cb9 origin/<root-m-branch>"
+    },
+    {
+      "id": "GM-Q4",
+      "question": "Should the receipt-side named-byte measurement import the module-private gate3.qc._named_bytes_stream_index, or call gate3.container.parse_iso_bmff_timing directly with the qc.py:14-21 discipline inlined?",
+      "impact": "Both keep the fix inside the declared two-file touch set (editing gate3/qc.py would widen it). The private import creates a receipt->qc edge that is acyclic today; the inline call duplicates ~8 lines of qc.py logic. Either way the import MUST be function-local so tests that monkeypatch gate3.container.parse_iso_bmff_timing (tests/gate3/test_gate3_qc_receipt_negative_controls.py:351) remain effective.",
+      "evidence": "src/gate3/qc.py:1-3 (import graph); src/gate3/verify.py:31 and src/gate3/qc.py:16 (existing function-local import style); additive_field_risk monkeypatch entry"
+    },
+    {
+      "id": "GM-Q5",
+      "question": "Should verify_verifier_report additionally recompute assert_evidence_digest(RECORD_KIND_ATTESTATION, att) so post-persist observation tampering is detected at all?",
+      "impact": "Measured today: a stale, forged or DELETED attestation evidence_digest is accepted (PROBE-2). Adding the recompute would be a genuine strengthening, but it would make every already-persisted attestation whose observation set changes fail closed, i.e. it is a real persisted-contract change and must be an explicit, owner-visible decision rather than a silent side effect of the additive fields. The planned four-field change does NOT require it.",
+      "evidence": "commands_run 'digest-bound record proof'; digest_bound_records[0]; R2_mr2_reproduction.json .recommendation.smallest_fix_shape item 4"
+    },
+    {
+      "id": "GM-Q6",
+      "question": "Do the hand-built synthetic attestations at tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py:15-45 need the new observation fields added before the fix lands?",
+      "impact": "These nodes assert membership ('X' in errors) and accepted is None, so as long as the new derivation FAILS CLOSED (returns an error, never raises) on the unparseable source.bin named input, they stay green. But if the fix requires an endpoint field to be PRESENT before it can even attempt the derivation and then raises/asserts instead of appending an error, these two nodes are the first to break. R2's recommendation item 5 says to mechanically add the fields to that helper without weakening its assertions.",
+      "evidence": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py:15-45,64-79,112-127; additive_field_risk entry 'hand-built synthetic observation'"
+    }
+  ],
+  "blocker": "NONE",
+  "root_g_verdict_summary": {
+    "root_g_interface_impact": "NO Root-G surface consumes gate3.verify or gate3.receipt. src/vip_fvs/real_source_service.py imports only gate3.authority (line 17); src/vip_fvs/real_plan.py imports gate3.editorial/plan/placement/rational/timeline/refinement/authority (lines 18-24). Zero of the nine named symbols appears in either file.",
+    "additive_field_safety": "SAFE. Exactly one key-iterating site exists (authority.py:240-241, which hashes every observation key into the attestation evidence_digest); the digest VALUE changes but is never recomputed or compared anywhere, measured by runnable probe. Every consumer reads named fields only. No observation-level exact-key-set assertion exists in src/ or tests/.",
+    "invariants_at_risk": "NONE of G-I1, G-I3, G-I4, G-I5, G-I6, G-I7/D6, G-I8/D7, G-I9 can be touched by the planned change (verdict CANNOT for all).",
+    "residual_risk": "The residual risk is NOT to Root-G; it is that an M-R2 rederivation pinned to the caller-supplied stream_index would inherit M-R1's fail-open (GM-Q2), and that the receipt-side measurement must fail closed rather than raise on unmeasurable named bytes (additive_field_risk conditional entries)."
+  }
+}

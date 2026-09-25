@@ -1,5 +1,12 @@
 from dataclasses import dataclass,field
 from gate3.evidence import _exact_int,is_verifier_produced,may_consume_for_pass,subject_identity
+# A-prime unification (M3-OPEN-2): the exact-type evidence-reference discipline and the exact
+# interval-identity predicate are imported from their single owner (`gate3.evidence`), and the
+# module-level names are deliberately kept and resolved at CALL time by the wrapper below, because
+# the accepted QC efficacy locks neutralize them through THIS module.
+from gate3.evidence import interval_identity_matches as _interval_identity_matches
+from gate3.evidence import is_evidence_ref as _is_evidence_ref
+from gate3.evidence import observed_support_origin
 from gate3.verify import observation_identity_errors
 
 def _named_bytes_stream_index(att):
@@ -26,6 +33,11 @@ def _consumed_subject_identity_ok(att,record,*,digest,named_stream):
     MAJOR-B: stream identity is compared TYPE-AWARE. A bare ``==``/``!=`` coerces, so ``0 == 0.0``
     and ``0 == False`` are ``True`` and a record/observation carrying a float or boolean "stream"
     would be accepted as identical to the named stream. Both sides must be EXACT integers.
+
+    W-C: the consumed subject's ENDPOINT INTERVAL is bound one step earlier, in
+    ``may_consume_for_binding_origin`` (the seam that already isolated the matched single
+    observation), so an observation interval that is not the consumed record's interval never
+    yields an identity here in the first place.
     """
     sid=subject_identity(record)
     if not sid:return False
@@ -40,47 +52,32 @@ def _consumed_subject_identity_ok(att,record,*,digest,named_stream):
     if record_stream!=named_stream:return False
     return True
 
+# M3-OPEN-2 / A-prime: the interval and evidence-reference disciplines are now owned by ONE
+# implementation in `gate3.evidence` and are imported above.  The module-level names stay bound
+# HERE because the accepted QC efficacy locks neutralize them through THIS module to prove the
+# consuming seam is load-bearing; `may_consume_for_binding_origin` resolves them at call time.
+
 def may_consume_for_binding_origin(record,attestation,*,source_content_digest):
     """The consumed item's own RECOMPUTED evidence identity, or None when it is not identified.
 
-    A support item that cannot name its own evidence cannot be consumed for a technical PASS: the
-    subject key is not an evidence identity (Spec §13.2 item 3).  This is the CONSUMING SEAM for
-    Task 10's ``observed_evidence_ref`` interface, so three properties are required beyond the
-    item's shape:
+    THIN DELEGATION (owner-approved A-prime plan, Task 3 Step 3).  The single binding implementation
+    lives in :func:`gate3.evidence.observed_support_origin`; this public QC seam keeps its name,
+    signature and semantics, and passes the two module-level seam predicates through so the accepted
+    QC efficacy locks (which neutralize ``gate3.qc._is_evidence_ref`` /
+    ``gate3.qc._interval_identity_matches`` to prove this seam is load-bearing) still govern it.
 
-    * the record must be bound to the same resolved bytes this report consumes
-      (``source_content_digest``), so the identity returned is an identity OF that byte source;
-    * the attestation must actually RECORD the evidence it observed for this item's subject -- an
-      observation bound to the subject whose ``observed_evidence_ref`` is a 64-hex evidence
-      identity.  An observation that names no evidence never supports consuming the item; and
-    * the identity returned is RECOMPUTED from the record's own evidence projection.  A
-      self-declared ``evidence_digest`` is a *check*, never an assertion (Spec §15.5): if it is
-      present it must equal the recomputation, otherwise the record is not evidence-identified
-      (§15.6).  Trusting the declaration would let a forger hand two copies of ONE evidence two
-      different identities and defeat the per-evidence coverage set outright.
+    Every accepted property is unchanged: the record must be bound to the same resolved bytes this
+    report consumes; the identity returned is RECOMPUTED from the record's own evidence projection
+    (a self-declared ``evidence_digest`` is a *check*, never an assertion, Spec §15.5/§15.6); the
+    declared reference must **BE** that identity, not merely look like a 64-character digest (M3-R2);
+    the matched observation's endpoint interval must **BE** the consumed REFINEMENT record's interval
+    (W-C, ADJ-3 §5); and the record's subject key, evidence-class admission and byte-authority
+    predicate are applied by the shared implementation.  There is no second divergent copy of the
+    interval or evidence-reference logic in this module.
     """
-    if not isinstance(record,dict):return None
-    from gate3 import authority
-    from gate3.evidence import subject_identity
-    if record.get("source_content_digest")!=source_content_digest:return None
-    sid=subject_identity(record)
-    if not sid:return None
-    observations=attestation.get("observations") if isinstance(attestation,dict) else None
-    if not isinstance(observations,list):return None
-    observed=[o for o in observations
-              if isinstance(o,dict) and o.get("refinement_id")==sid
-              and isinstance(o.get("observed_evidence_ref"),str)
-              and len(o["observed_evidence_ref"])==64]
-    if len(observed)!=1:return None
-    kind=(authority.RECORD_KIND_MATCHED
-          if record.get("evidence_class")=="MATCHED"
-          else authority.RECORD_KIND_REFINEMENT)
-    try:identity=authority.evidence_digest(kind,record)
-    except Exception:return None
-    if not identity:return None
-    declared=record.get("evidence_digest")
-    if declared is not None and declared!=identity:return None
-    return identity
+    return observed_support_origin(record,attestation,source_content_digest=source_content_digest,
+                                   is_evidence_reference=_is_evidence_ref,
+                                   interval_identity=_interval_identity_matches)
 
 @dataclass(frozen=True)
 class QCReport:
@@ -147,6 +144,34 @@ class QCReport:
             identity=origin
             if identity in admitted_evidence:return "BLOCKED"
             admitted_evidence.add(identity)
+        # M3-R1: the verifier attestation is load-bearing evidence for the WHOLE report, so its own
+        # declared evidence identity must survive an INDEPENDENT recomputation through the
+        # sanctioned primitive.  A self-consistent shape (or a forged '0'*64 value) is not
+        # evidence identity: missing/malformed/mismatched -> fail closed (ADJ-3 §M3-R1).
+        #
+        # PLACEMENT IS LOAD-BEARING.  This gate sits on the PASS path only -- after every existing
+        # gate above -- so DRAFT / REVISE / BLOCKED outcomes reached earlier are unchanged and a
+        # non-PASS report is never relabelled BLOCKED by the digest check.
+        #
+        # EXCEPTION-SAFE, FAIL CLOSED.  A record whose evidence identity cannot be INDEPENDENTLY
+        # RECOMPUTED is not evidence, so it is REFUSED CLOSED here rather than raising: the
+        # recomputation runs over an ATTACKER-CONTROLLED projection, and
+        # `authority.assert_evidence_digest` is not total on adversarial input (it reaches
+        # `authority.canonical_json`, which refuses NaN/Infinity with ValueError and cannot
+        # serialize bytes/sets/arbitrary objects with TypeError).  `status` is a property whose
+        # contract is a status string, so an uncomputable identity must normalize to BLOCKED
+        # exactly as the named-byte measurement path already does (FM-F1).  This is the same
+        # contract, not a weakening: a raising gate would leak a traceback in place of a named
+        # refusal, and an uncaught raise is not a fail-closed refusal.
+        from gate3 import authority
+        try:
+            verdict=authority.assert_evidence_digest(authority.RECORD_KIND_ATTESTATION,
+                                                     self.verifier_attestation)
+        except Exception:
+            return "BLOCKED"
+        # `type(verdict) is str` (not `isinstance`) is deliberate: a `str` subclass could otherwise
+        # be handed back by the primitive's declared value and lie its way past `!=`.
+        if authority.is_refusal(verdict) or type(verdict) is not str or not verdict:return "BLOCKED"
         return "PASS"
     def to_record(self):
         # A.9 does not declare support_records/source_content_digest (R-09.a): they are status

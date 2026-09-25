@@ -1,0 +1,114 @@
+{
+  "lane": "W6-preview-qc",
+  "lane_title": "non-production preview QC / verifier binding closure (S4-F02, S4-F09, S4-F07)",
+  "base_sha": "9df03fae0bbc3e84d01a524e8387b99a5322f9bb",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/W6-preview-qc",
+  "branch": "agent/root-m/W6-preview-qc",
+  "head_sha": "fb9aa29e60c34c2a385630ecea2311d8402bbf26",
+  "write_mode": "EXCLUSIVE: src/vip_fvs/real_preview_qc.py, src/vip_fvs/real_preview_verifier.py, tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py (new)",
+  "changed_paths": [
+    "src/vip_fvs/real_preview_qc.py",
+    "src/vip_fvs/real_preview_verifier.py",
+    "tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py (NEW, 175 lines, 8 tests)",
+    "src/vip_fvs/cli.py (ONE-LINE deletion: removes the now-nonexistent strict_artifact_digests=True kwarg from verify_preview; required to keep the public CLI path importable/runnable)",
+    "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py (ONE-LINE deletion: removes the same kwarg from test_verifier_rejects_malformed_authority_digests; no assertion changed)"
+  ],
+  "authorized_path_deviation": {
+    "paths_touched_outside_exclusive_set": ["src/vip_fvs/cli.py", "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py"],
+    "why": "STEP 4 option 6 said 'REMOVE the parameter and ... keep the public CLI path (src/vip_fvs/cli.py calls verify_preview ...) working'. Deleting the keyword-only parameter without removing the kwarg at its only production call site makes cli._preview_real raise TypeError at runtime. Each edit is exactly one deleted line; no behavior, assertion, or contract was changed. cli.py is otherwise untouched.",
+    "parent_action": "confirm or revert these two one-line edits during integration; if reverted, the param removal must also be reverted (they are atomic)."
+  },
+  "red_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py -q -p no:cacheprovider",
+    "observed": "5 failed, 3 passed in 0.11s",
+    "failed_before_implementation": [
+      "test_qc_blocks_caller_stream_count_that_contradicts_the_verifier_measurement - evaluate(verification(measured=3), measured_output_streams=1) returned PASS (S4-F02 confirmed)",
+      "test_qc_blocks_caller_supplied_measurement_the_verifier_never_observed - evaluate(verification(measured=None), measured_output_streams=1) returned PASS (S4-F02 confirmed)",
+      "test_verifier_refuses_evidence_that_omits_the_source_byte_identity - DID NOT RAISE: evidence without source_bytes_sha256 verified (S4-F09 confirmed)",
+      "test_verifier_refuses_malformed_source_byte_identity - raised SOURCE_DIGEST_MISMATCH ('not-a-digest' != auth digest) instead of a distinct not-observed code",
+      "test_verifier_has_no_dead_strict_artifact_digests_knob - 'strict_artifact_digests' still in inspect.signature(verify_preview); inspect.getsource also contained it (S4-F07 confirmed)"
+    ],
+    "passed_before_implementation": [
+      "test_qc_confirmation_matching_the_verifier_measurement_is_unchanged (positive control, unchanged behavior)",
+      "test_verifier_refuses_evidence_whose_source_byte_identity_disagrees (SOURCE_DIGEST_MISMATCH regression preserved)",
+      "test_verifier_accepts_observed_source_byte_identity (positive control, still PASS)"
+    ],
+    "note": "two harness fixture gaps were repaired during RED (synthetic tool stand-ins for the sealed path, and an explicit evidence payload in the omission test); each repair was followed by a RED re-run, so the final RED above is the chronological pre-implementation failure set."
+  },
+  "green_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py -q -p no:cacheprovider",
+    "observed": "8 passed in 0.06s"
+  },
+  "regression": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+    "observed": "2 failed, 378 passed in 2.91s",
+    "pre_change_baseline_at_base_sha": "372 passed in 2.91s (same command, same worktree, before any edit)",
+    "expected": "380 passed (372 baseline + 8 new)",
+    "failing_nodes": [
+      "tests/vip_fvs/integration/test_real_preview_cli.py::test_public_preview_real_executes_full_generated_fixture_chain",
+      "tests/vip_fvs/integration/test_real_preview_cli.py::test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch"
+    ],
+    "failure_output": "{\"all_checks_passed\": false, \"error\": \"SOURCE_BYTES_IDENTITY_NOT_OBSERVED\"} (cli.main returned 1, asserted == 0)",
+    "classification": "PRE-EXISTING-PRODUCER INCOMPATIBILITY, not weak-fix tolerance. Both tests are generated-fixture end-to-end CLI runs that encode NO old fail-open behavior; they fail only because the preview verifier now requires the evidence artifact to carry source_bytes_sha256 and the real probe publisher does not emit it.",
+    "root_cause": "src/vip_fvs/real_source_probe.py:194-202 canonicalizes the raw ffprobe payload (streams/format/frames/packets only) into probe-canonical.json and hashes it into probe_digest; src/vip_fvs/real_source_service.py:389+ pins that path as refinement['source_probe_artifact_ref'] with refinement['source_probe_digest']. The verifier reads exactly that file at src/vip_fvs/real_preview_verifier.py:246-252. Raw ffprobe JSON cannot contain source_bytes_sha256, so the mandated check is unsatisfiable on the production prepare -> preview path. Note the circularity: embedding source_bytes_sha256 in the canonical payload changes probe_digest, which is itself pinned into plan refinements, plans, and preview receipts.",
+    "were_tests_edited_to_pass": false,
+    "remediation_options": [
+      "A (recommended): add a source-byte identity carrier to the producer (src/vip_fvs/real_source_probe.py + real_source_service.py pinning + local_preview.py consumption) as a NEW pinned (ref, digest) pair, e.g. probe-identity.json carrying {source_bytes_sha256, source_byte_count, probe_digest}; the verifier then requires that pinned identity rather than a field inside the canonical payload. Avoids changing probe_digest.",
+      "B: relax STEP 4 to require source_bytes_sha256 only when the evidence declares an identity-bearing shape (rejected here: that is the same conditionality S4-F09 flags)."
+    ]
+  },
+  "tests_added": [
+    "tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py::test_qc_blocks_caller_stream_count_that_contradicts_the_verifier_measurement",
+    "tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py::test_qc_confirmation_matching_the_verifier_measurement_is_unchanged",
+    "tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py::test_qc_blocks_caller_supplied_measurement_the_verifier_never_observed",
+    "tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py::test_verifier_refuses_evidence_that_omits_the_source_byte_identity",
+    "tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py::test_verifier_refuses_evidence_whose_source_byte_identity_disagrees",
+    "tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py::test_verifier_refuses_malformed_source_byte_identity",
+    "tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py::test_verifier_accepts_observed_source_byte_identity",
+    "tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py::test_verifier_has_no_dead_strict_artifact_digests_knob"
+  ],
+  "strict_param_decision": {
+    "choice": "REMOVE the parameter (STEP 3 option 6, second branch).",
+    "justification": "There is no honest non-strict meaning whose removal would not be a fail-open regression. The only binding the parameter could plausibly gate is the artifact-digest-to-sealed-authority binding (real_preview_verifier.py:223-234). Relaxing it would accept a plan/placement/mapping/authorization-substituted artifact while still returning PASS - exactly the failure class the verifier exists to prevent. Its name ('artifact digests') cannot honestly describe tool-digest or evidence-digest relaxation, and the producer path always passed True anyway. So the knob was removed and the digest binding is now unconditional and documented as such in the docstring.",
+    "assertions_added": "'strict_artifact_digests' not in inspect.signature(verify_preview).parameters and not in inspect.getsource(verify_preview); plus a crafted forged plan_digest case that must still raise PLAN_DIGEST_MISMATCH with no switch available.",
+    "cli_compatibility": "cli.py updated by one deleted line; cli._preview_real now calls verify_preview without the kwarg and preserves strict behavior."
+  },
+  "interface_notes": [
+    "PUBLIC API DELTA (PRODUCED_CONTRACT_DELTA): verify_preview/verify_real_preview lost the keyword-only strict_artifact_digests parameter. Only in-repo caller was src/vip_fvs/cli.py:63 (edited). Any out-of-tree caller passing it must update; a TypeError is the failure mode, not silent behavior change.",
+    "PUBLIC Reason-code ADDITIONS (additive, non-breaking): TechnicalQC now emits OUTPUT_STREAM_MEASUREMENT_CONTRADICTION when a caller confirmation disagrees with the verifier's own measurement. verify_preview now emits SOURCE_BYTES_IDENTITY_NOT_OBSERVED when the evidence artifact's source_bytes_sha256 is absent or is not a 64-hex digest. SOURCE_DIGEST_MISMATCH retained for present-but-wrong values.",
+    "TechnicalQC.evaluate keeps its measured_output_streams kwarg for signature compatibility, but it is now a redundant CONFIRMATION only: verification.measured_output_streams is the single authority, a supplied value can never replace it, and a supplied value when the verifier observed None BLOCKs (OUTPUT_STREAM_NOT_OBSERVED + OUTPUT_STREAM_MEASUREMENT_CONTRADICTION).",
+    "Evidence-class discipline unchanged: technical QC stays MEASURED; no VISUALLY_OBSERVED/AUDIO_OBSERVED class is introduced or upgraded; NOT_OBSERVED remained a status only (TechnicalQCReport.to_record NOT_OBSERVED list untouched). Generated synthetic fixtures prove technical behavior only.",
+    "S4-F09 was closed only for source_bytes_sha256. The sibling conditional checks on evidence.stream_index/media_timescale (real_preview_verifier.py:252-255) were deliberately left as-is to keep the change bounded to the named finding; a follow-up should apply the same fail-closed treatment.",
+    "The two integration CLI tests are unowned (tests/vip_fvs/integration/** was not in this lane's write set), so they were not adjusted."
+  ],
+  "blockers": [
+    {
+      "id": "W6-B1",
+      "severity": "REQUIRES PARENT ADJUDICATION",
+      "state": "The mandated fail-closed check is implemented and proven by 8/8 new tests, but it makes the production prepare -> preview-real path refuse. tests/gate3 tests/vip_fvs is therefore 2 failed, 378 passed instead of 380 passed. The fix was NOT weakened and those two tests were NOT edited.",
+      "exact_nodes": [
+        "tests/vip_fvs/integration/test_real_preview_cli.py::test_public_preview_real_executes_full_generated_fixture_chain",
+        "tests/vip_fvs/integration/test_real_preview_cli.py::test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch"
+      ],
+      "exact_error": "{\"all_checks_passed\": false, \"error\": \"SOURCE_BYTES_IDENTITY_NOT_OBSERVED\"} from cli.main([...preview-real...]) returning 1",
+      "required_decision": "Either authorize remediation option A (producer-side pinned source-byte identity carrier: real_source_probe.py + real_source_service.py + local_preview.py, all outside this lane) or re-scope STEP 4's mandatory requirement. W6 cannot resolve it inside its exclusive path set.",
+      "not_a_weak_test_problem": "These two tests do not encode the old fail-open behavior; they are generated-fixture end-to-end runs whose producer does not emit the newly mandated identity field."
+    }
+  ],
+  "commands_run": [
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline rev-parse execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure -> 9df03fae0bbc3e84d01a524e8387b99a5322f9bb",
+    "git worktree add .worktrees/.../root-m-lanes/W6-preview-qc -b agent/root-m/W6-preview-qc 9df03fae0bbc3e84d01a524e8387b99a5322f9bb",
+    "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider -> 372 passed in 2.91s (baseline at base SHA, before edits)",
+    "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py -q -p no:cacheprovider -> 5 failed, 3 passed (RED)",
+    "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py -q -p no:cacheprovider -> 8 passed (GREEN)",
+    "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider -> 2 failed, 378 passed",
+    "grep -rn strict_artifact_digests --include=*.py . -> only the new negative test and its docstring (parameter gone)"
+  ],
+  "notes": [
+    "Worktree/branch are isolated from root-m; nothing was pushed.",
+    "Only locally generated synthetic media and in-memory dataclasses were used; no protected/archive media, no provider/model call, no production render.",
+    "The new test module imports the sealed-authority fixture helpers (_authority, _sealed_artifact) from tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py rather than duplicating them, per the task's reuse instruction.",
+    "Suite-ordering dependency observed at baseline and unchanged: tests/vip_fvs/integration/test_local_preview_real_tools_generated.py depends on the /tmp artifact written by tests/vip_fvs/unit/test_real_plan.py, so it passes under the full-suite ordering but not when run alone.",
+    "/opt/homebrew/bin/ffmpeg and /opt/homebrew/bin/ffprobe are present, so the real-tools integration tests actually executed rather than skipping."
+  ]
+}

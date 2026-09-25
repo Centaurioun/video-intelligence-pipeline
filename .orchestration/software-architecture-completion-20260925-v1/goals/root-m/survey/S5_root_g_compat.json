@@ -1,0 +1,861 @@
+{
+  "lane": "S5",
+  "question": "What exactly does Root M consume from the Root-G protected measured temporal/evidence contract, and can any M-side change (including D's salvaged deltas) weaken it?",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "root_m_worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m",
+  "read_scope": [
+    "src/vip_fvs/real_source_service.py",
+    "src/vip_fvs/real_plan.py",
+    "src/vip_fvs/refinement_adapter.py",
+    "src/vip_fvs/real_source_probe.py",
+    "src/vip_fvs/real_preview_verifier.py",
+    "src/vip_fvs/real_preview_receipt.py",
+    "src/vip_fvs/local_preview.py",
+    "src/vip_fvs/real_preview_qc.py",
+    "src/vip_fvs/editorial_plan.py",
+    "src/vip_fvs/human_decision.py",
+    "src/vip_fvs/cli.py",
+    "src/gate3/refinement.py",
+    "src/gate3/temporal.py",
+    "src/gate3/authority.py",
+    "src/gate3/render_adapter.py",
+    "src/gate3/functional_prototype.py",
+    "src/gate3/plan.py",
+    "src/gate3/AGENTS.md",
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    "tests/vip_fvs/unit/test_real_plan_revision_binding.py",
+    "tests/vip_fvs/unit/test_real_plan.py",
+    "tests/vip_fvs/unit/test_refinement_adapter.py",
+    "tests/vip_fvs/adversarial/test_temporal_authority.py",
+    "tests/vip_fvs/adversarial/test_v4_refinement_evidence.py",
+    "tests/vip_fvs/adversarial/test_real_plan_authority.py",
+    "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py",
+    "tests/vip_fvs/adversarial/test_provenance_authority.py",
+    "docs/superpowers/specs/2026-09-25-root-g-real-source-temporal-revision-closure-design.md",
+    "docs/superpowers/plans/2026-09-25-root-g-real-source-temporal-revision-closure-implementation-plan.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/CONTEXT.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/evidence/M-F1-exit-gate-fail-open.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/survey/survey.json (repo root, for cross-root ownership)",
+    "git diff b54f6e2d 332bce40 -- {schemas/vip_fvs/human_decision.json, src/gate3/render_adapter.py, src/gate3/functional_prototype.py, src/vip_fvs/editorial_plan.py, src/vip_fvs/human_decision.py}"
+  ],
+  "ownership_map_used": {
+    "G_PROTECTED_READ_ONLY_TO_M": [
+      "src/vip_fvs/real_source_service.py",
+      "src/vip_fvs/real_plan.py",
+      "src/vip_fvs/review_bundle.py",
+      "src/vip_fvs/real_source_probe.py (NOT enumerated by any root; see S5-F04)"
+    ],
+    "K_OWNED_READ_ONLY_TO_M": [
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/local_semantic.py",
+      "src/vip_fvs/retrieval_adapter.py",
+      "src/vip_fvs/source_adapter.py",
+      "src/vip_fvs/coordinator.py",
+      "experiments/persistent_local_index/**"
+    ],
+    "M_WRITABLE": [
+      "src/gate3/**",
+      "src/vip_fvs/{editorial_plan,human_decision,refinement_adapter,local_preview,real_preview_qc,real_preview_receipt,real_preview_verifier}.py",
+      "schemas/vip_fvs/{human_decision.json,real_preview_receipt.v1.json}",
+      "tests/gate3/**",
+      "editorial|human-decision|local-preview|real-preview|render|QC|receipt-specific tests/vip_fvs/** files"
+    ],
+    "evidence": [
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/CONTEXT.md:36-49",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/survey/survey.json:read_only_respected",
+      "src/gate3/AGENTS.md (Gate-3 subtree instructions: T1-T11 frozen)"
+    ]
+  },
+  "findings": [
+    {
+      "id": "S5-F01",
+      "kind": "OK",
+      "surface": "G->M consumption set",
+      "evidence": "src/vip_fvs/real_plan.py:200-203, src/vip_fvs/real_plan.py:108-116, src/vip_fvs/real_plan.py:321, src/vip_fvs/real_plan.py:285, src/vip_fvs/real_source_service.py:30-56, src/vip_fvs/real_source_service.py:335, src/vip_fvs/real_preview_verifier.py:188-201, src/vip_fvs/real_preview_receipt.py:103-108, src/vip_fvs/real_preview_receipt.py:200-204, src/vip_fvs/real_preview_receipt.py:164",
+      "detail": "M-owned code consumes G through exactly four seams: (a) real_preview_receipt.py imports load_real_plan (line 17) and calls it at line 215; (b) real_preview_verifier.py duck-types plan_artifacts/authorization (getattr, never isinstance) at lines 48-87 and 217-279; (c) local_preview.py imports RealPlanArtifacts (line 23) and reads artifacts.plan.digest / artifacts.placement.to_record() / artifacts.mapping.record_digest / artifacts.plan.pinned_refinements at lines 257-311, 443-446; (d) cli.py (K-owned, read-only to M) consumes prepare_real_source:219, build_real_edit_plan:235, save_real_plan:236, load_real_plan:48, verify_preview:58, build_real_preview_receipt:74, save_real_preview_receipt:79. No M-owned src module imports a G private helper; only the G-owned test files reach _source_pts_interval/_frame_presentation_pts/_observed_pts/_measured_timebase/_load_authoritative_refinement/_construct_real_plan/_validate_pins.",
+      "proposed_action": "Freeze this consumption set. Any new M module must consume G only through build_real_edit_plan/load_real_plan/save_real_plan plus the M-owned preview seams; it must not import G privates."
+    },
+    {
+      "id": "S5-F02",
+      "kind": "RISK",
+      "surface": "src/gate3/** is M-writable but hosts the enforcing code for G invariants",
+      "evidence": "src/gate3/refinement.py:353 is_binding_eligible, src/gate3/refinement.py:158-191 _binding_covers, src/gate3/refinement.py:294-351 _byte_authority_covers, src/gate3/refinement.py:388 refine, src/gate3/temporal.py:14-15 PRECISION_TOKENS, src/gate3/plan.py:170 new_revision, src/gate3/authority.py:170-173 _REFINEMENT_EVIDENCE_FIELDS, src/gate3/authority.py:274-287 evidence_digest/assert_evidence_digest; M writable surface per CONTEXT.md:44",
+      "detail": "CONTEXT.md grants M write access to the whole src/gate3/** subtree, yet that subtree contains the ONLY authoritative enforcement of G invariants 1, 3, 5, 7 and 9. gate3/AGENTS.md says 'T1-T11 are frozen', but that is a discipline statement, not a mechanical guard, and there is no test that would fail if e.g. _binding_covers stopped checking end-in-enumeration. A single M edit to is_binding_eligible / refine / _REFINEMENT_EVIDENCE_FIELDS silently weakens every REAL plan, bundle and preview downstream.",
+      "proposed_action": "Parent should declare src/gate3/{refinement,temporal,pts,rational,plan,ordinal,container,authority,evidence,ingress,placement,timeline}.py G-PROTECTED for the M cycle (writable only with an explicit G-equivalence regression), or require every M edit under src/gate3/** to carry a 'G invariant unchanged' proof (run the S5 regression entrypoints below before/after)."
+    },
+    {
+      "id": "S5-F03",
+      "kind": "RISK",
+      "surface": "src/gate3/functional_prototype.py: second REAL-chain producer, M-writable, shared with D delta 3 and with M-F1",
+      "evidence": "src/gate3/functional_prototype.py:138-158 measure_source/select_intervals, src/gate3/functional_prototype.py:338-345 PtsTable+refine+is_binding_eligible, src/gate3/functional_prototype.py:447-449 second refine, src/gate3/functional_prototype.py:564 refinement_is_binding_eligible, .orchestration/.../evidence/M-F1-exit-gate-fail-open.json:30 (m_writable_surface)",
+      "detail": "functional_prototype.run_chain is a second REAL producer that calls gate3.refinement.refine and is_binding_eligible directly and derives timescale/PtsTable/placements itself (lines 332-380). D's salvaged delta 3 and the recorded M-F1 exit-gate fix both target this same file. A change to measure_source, select_intervals, the timescale derivation, or the refine() kwargs would weaken G's measured-time contract in this producer without touching real_source_service.py at all.",
+      "proposed_action": "Constrain M edits in functional_prototype.py to (a) render_media_ffmpeg (D delta 3) and (b) the run_chain exit gate (M-F1); explicitly forbid touching lines 138-158, 332-350, 447-449, 564. Add a regression that line 344 still raises when is_binding_eligible is False."
+    },
+    {
+      "id": "S5-F04",
+      "kind": "RISK",
+      "surface": "src/vip_fvs/real_source_probe.py: unowned",
+      "evidence": "src/vip_fvs/real_source_probe.py:118-128, :154, :159-163 (-show_frames/-show_packets argv), :190-207 before/after/published digest, :225-232 assert_source_unchanged; CONTEXT.md:36-49 lists neither real_source_probe.py as READ-ONLY nor as M-writable; root-k survey read_only_respected omits it",
+      "detail": "real_source_probe.py is the single source of the measured frame-presentation evidence that G invariant 2 projects, and it enforces the source-digest immutability of G invariant 5. It appears in no root's writable or read-only enumeration, so an M-lane edit is neither explicitly permitted nor prohibited. Dropping -show_frames would make every REAL preparation fail closed (safe), but changing _read_source/assert_source_unchanged/_select_stream or the probe artifact publication would change G's source identity authority.",
+      "proposed_action": "Parent should assign real_source_probe.py explicitly to G-PROTECTED (READ-ONLY to M) or record a deliberate ownership decision. Do not treat silence as write authority."
+    },
+    {
+      "id": "S5-F05",
+      "kind": "RISK",
+      "surface": "src/vip_fvs/local_preview.py: duplicate, packet-inclusive, set-collapsing endpoint membership check",
+      "evidence": "src/vip_fvs/local_preview.py:313-348 (frames+packets union, sorted(set(values)) at :346, membership at :347), src/vip_fvs/real_source_service.py:191-234 (authoritative frame-only, multiplicity-preserving projection), src/vip_fvs/real_source_service.py:262-265 (least-greater-end rule)",
+      "detail": "local_preview.render_preview re-derives an endpoint-membership check from the probe artifact using frames AND packets and collapsing duplicates - precisely the shape G spec 3.2(6)/(7) forbids for endpoint authority. It is not a weakening of G today because the endpoints it validates were already produced by G (artifacts.mapping.source_start_pts/source_end_pts, cross-checked at lines 311-312 and the digest at 322), but it is a duplicated guarantee whose semantics are strictly weaker than G's. If G's frame-only rule were ever relaxed or bypassed, this check would NOT catch a packet-only endpoint.",
+      "proposed_action": "Either (a) replace the inline projection with the G-validated interval only (drop the independent PTS re-derivation), or (b) mark it explicitly as defence-in-depth and add a test that a packet-only endpoint present in the evidence artifact is still refused because G refused it upstream. Do not treat it as a G-equivalent guard."
+    },
+    {
+      "id": "S5-F06",
+      "kind": "RISK",
+      "surface": "src/vip_fvs/real_preview_verifier.py: duplicate measured-PTS projection",
+      "evidence": "src/vip_fvs/real_preview_verifier.py:100-132 _evidence_facts (frames+packets, sorted(set(values)) at :129), :266-277 start-membership + least-greater rule + STREAM_TAIL_NOT_SUPPORTED",
+      "detail": "The least-greater-end rule IS re-implemented correctly at lines 269-277, but independent_pts is built from a packet-inclusive, set-collapsing projection, so its admissibility set is a superset of G's authoritative set. It is a duplicate of G invariant 2 with a weaker input domain. Additionally the acceptance branch at :280-287 (expected_stream_index / expected_timebase / measured_source_pts) is a legacy non-bound path that must never become the REAL path: cli.py:58-63 always passes plan_artifacts+authorization, so strict_artifact_digests=True and the sealed-authority branch is taken.",
+      "proposed_action": "Keep, but pin that the sealed-authority branch (plan_artifacts+authorization) is mandatory whenever a REAL plan exists, and add a test asserting that omitting plan_artifacts while supplying measured_source_pts is refused once a sealed plan is available (currently only the CLI convention enforces it)."
+    },
+    {
+      "id": "S5-F07",
+      "kind": "RISK",
+      "surface": "src/vip_fvs/real_preview_receipt.py: duplicate bundle/decision/plan refinement-pin cross-check",
+      "evidence": "src/vip_fvs/real_preview_receipt.py:215-243 (sealed plan reload + digest equality + bundle/decision digest match + refinement_id/source_revision/evidence_digest/selected_stream_index/timebase lineage), src/vip_fvs/real_plan.py:119-138 _validate_pins, src/vip_fvs/real_plan.py:168-197 _load_authoritative_refinement",
+      "detail": "build_real_preview_receipt re-implements G's bundle<->decision<->plan refinement pin contract as a second predicate over the same objects. Two copies of the same lineage rule can drift: a future change to one list of checked fields would not fail any test tied to the other.",
+      "proposed_action": "Prefer calling a single shared verifier (or explicitly document that this copy is a consumption-time re-derivation) and add a parity test that mutating each of the fields listed at real_plan.py:127-137 makes BOTH real_plan and receipt construction refuse."
+    },
+    {
+      "id": "S5-F08",
+      "kind": "COMPATIBLE",
+      "surface": "D delta 1 - schemas/vip_fvs/human_decision.json allOf/if-then",
+      "evidence": "git diff b54f6e2d 332bce40 -- schemas/vip_fvs/human_decision.json (adds allOf if/then for ACCEPT/REJECT/MODIFY); src/vip_fvs/human_decision.py:76-90 already enforces the identical coupling; src/vip_fvs/real_plan.py:125 requires decision_class==ACCEPT and disposition==ACCEPTED_FOR_PLAN and plan_action==BUILD_REAL_PLAN",
+      "detail": "Touches no G surface. It is a schema mirror of the runtime invariant that already exists at human_decision.py:76-90 and is additionally required by G's _validate_pins:125. The schema is not loaded by any runtime code or existing test (grep over src/tests/scripts found only real_receipt.v1.json and real_preview_receipt.v1.json loaders), so the delta is currently inert until D's absent test_human_decision_schema.py is salvaged. It does NOT constrain target_plan_revision, so G's exact revision predicate remains the only enforcement of that rule.",
+      "proposed_action": "Salvage as-is. When salvaging, also port tests/vip_fvs/unit/test_human_decision_schema.py from D, and add an explicit note that the schema is a mirror, not an authority."
+    },
+    {
+      "id": "S5-F09",
+      "kind": "COMPATIBLE",
+      "surface": "D delta 2 - src/gate3/render_adapter.py _refuse_source_output_alias",
+      "evidence": "git diff b54f6e2d 332bce40 -- src/gate3/render_adapter.py (new _refuse_source_output_alias called at render_synthetic and SyntheticRenderAdapter.render); current main src/gate3/render_adapter.py:172-197 render_synthetic, :226-300 SyntheticRenderAdapter.render, :150-168 _plan_cross_bind",
+      "detail": "Purely additive refusal (source resolve()/samefile alias check). It does not modify _plan_cross_bind (:150-168), the checked synthetic admission at :180-183, or the byte-attributed output digest at :190-196. Adjacent to _plan_cross_bind but non-overlapping. G places no constraint on this file, and the delta cannot weaken a measured-temporal guarantee.",
+      "proposed_action": "Salvage as-is. Keep _plan_cross_bind unchanged: it is the render-hop attribution guard and must keep refusing a placement whose plan_id/plan_revision contradicts the plan record."
+    },
+    {
+      "id": "S5-F10",
+      "kind": "NEEDS_ADAPTATION",
+      "surface": "D delta 3 - src/gate3/functional_prototype.py alias guard + injectable runner=",
+      "evidence": "git diff b54f6e2d 332bce40 -- src/gate3/functional_prototype.py (render_media_ffmpeg gains runner=None and the alias guard; out=pathlib.Path(out_path) moved to the top); current main src/gate3/functional_prototype.py:192-235 render_media_ffmpeg has no guard and no runner; G-consumed code in the SAME file at :138-158, :338-345, :447-449",
+      "detail": "The patch is additive and ports cleanly onto current main (the pre-image matches byte-for-byte apart from the `out =` line move). The adaptation requirement is scope, not semantics: because this file also imports refine/is_binding_eligible/PtsTable and derives timescale and intervals itself, the salvaged delta must be restricted to render_media_ffmpeg. Note the existing render hop already converts ticks to float seconds for the ffmpeg filter (`float(_seconds(start_ticks, timescale))`, line 201-202): that is a render-time encoding, and must never become the source of edit authority.",
+      "proposed_action": "Salvage the two render_media_ffmpeg hunks verbatim; add a review gate that no hunk touches lines 138-158 / 332-350 / 447-449 / 564; pair with tests/gate3/test_render_path_safety.py from D. Keep the tick->seconds conversion confined to the ffmpeg argv."
+    },
+    {
+      "id": "S5-F11",
+      "kind": "NEEDS_ADAPTATION",
+      "surface": "D delta 4 - src/vip_fvs/editorial_plan.py prior_revision / positive-int plan_revision / decided_on_revision==plan_revision / revision-chain validation / new_revision route",
+      "evidence": "git diff b54f6e2d 332bce40 -- src/vip_fvs/editorial_plan.py (adds prior_revision kwarg, plan_revision positivity, decided_on_revision==plan_revision, N==1-no-prior / N>1-requires-prior / prior plan_id+revision match / prior plan_scope == effective_scope, then routes N>1 through gate3.plan.new_revision); contrast src/vip_fvs/real_plan.py:205-222, :256-257, :268-281",
+      "detail": "No G surface is edited: editorial_plan.py is M-writable (CONTEXT.md:45) and G spec 8 explicitly records editorial_plan.py as NO DELTA / not writable by Root G. The adaptation concern is that this is a SECOND implementation of G's revision-chain predicates: G spec 12 rejects 're-implementing the revision chain' as one-authority-per-predicate, and the D version diverges from real_plan.py in three ways: (1) it passes policy_decision_ref through to new_revision (:policy_decision_ref=policy_decision_ref) whereas real_plan.py:207-208 refuses any non-None policy_decision_ref and passes None; (2) its scope rule is exact equality against a locally computed effective_scope, whereas real_plan.py:221-222 requires prior.plan_scope == 'REAL'; (3) its guard messages are generic ('plan revision must match decision revision') rather than G's frozen refusal codes (real_plan.py:257 PLAN_REVISION_MUST_MATCH_DECISION_REVISION).",
+      "proposed_action": "Salvage but reduce: keep the synthetic/editorial bridge thin, reuse real_plan.py's predicates if reachable, or clearly document editorial_plan.build_edit_plan as a distinct synthetic bridge that must never be presented as the REAL revision authority. Do not let the D copy become the canonical chain. Do not port D's policy_decision_ref pass-through into real_plan.py."
+    },
+    {
+      "id": "S5-F12",
+      "kind": "COMPATIBLE",
+      "surface": "D delta 5 - src/vip_fvs/human_decision.py refuse non-AWAITING / already-decided bundle",
+      "evidence": "git diff b54f6e2d 332bce40 -- src/vip_fvs/human_decision.py (adds review_status != AWAITING_EDITORIAL_DECISION or decision is not None -> ValueError at create_human_decision); src/vip_fvs/real_source_service.py:509 publishes review_status AWAITING_EDITORIAL_DECISION and decision None; src/vip_fvs/real_plan.py:123-124 enforces the same invariant independently",
+      "detail": "Strengthens a precondition so it matches the bundle invariant G produces and real_plan independently re-checks. Touches no G surface and cannot weaken a measured-temporal guarantee. It is consistent with all current callers: tests/vip_fvs/unit/test_real_plan.py::_bundle creates the bundle via ReviewBundle.create with review_status AWAITING_EDITORIAL_DECISION and decision None (real_source_service.py:509 pattern), and every create_human_decision call site in tests/vip_fvs builds a decision from such a bundle.",
+      "proposed_action": "Salvage as-is. Keep real_plan.py:123-124 as the authority; the D check is a producer-side early refusal only."
+    },
+    {
+      "id": "S5-F13",
+      "kind": "CONFLICTS",
+      "surface": "REAL plan_revision > 1 is unreachable from the CLI because cli.py is K-owned and READ-ONLY to M",
+      "evidence": "src/vip_fvs/cli.py:235 build_real_edit_plan(bundle, decision, plan_id=plan_id, plan_revision=args.plan_revision) - no prior_revision; src/vip_fvs/real_plan.py:214-215 PLAN_REVISION_AFTER_1_REQUIRES_IMMEDIATE_PRIOR_REVISION; G spec 4.4 and 8 (src/vip_fvs/cli.py NO DELTA, 'intentional fail-closed limitation'); CONTEXT.md:37 lists cli.py READ-ONLY to M",
+      "detail": "This is a genuine, expected cross-root conflict (not a defect): exposing multi-revision REAL planning through the CLI requires editing either cli.py (K-owned, M READ-ONLY) or real_plan.py (G-protected). Root G explicitly froze this as fail-closed and recorded it as NOT a contract delta requiring CLI mutation. No M-side change can resolve it without stepping outside M's writable surface.",
+      "proposed_action": "Do NOT attempt to widen M's surface. Record PRODUCED_CONTRACT_DELTA (M-D-CLI-PRIOR-PLAN-UNREACHABLE) and, if multi-revision REAL planning is in M scope, route it through the M-owned Python API surface (build_real_edit_plan with prior_revision=load_real_plan(path).plan) rather than the CLI, and state the CLI limitation explicitly in the M report."
+    },
+    {
+      "id": "S5-F14",
+      "kind": "RISK",
+      "surface": "Bypassing is_binding_eligible by assembling a refinement mapping directly",
+      "evidence": "src/vip_fvs/real_plan.py:184-185 is the ONLY is_binding_eligible gate on the REAL plan path; src/vip_fvs/editorial_plan.py:114-124 constructs EditPlanRevision directly with no binding check at all; src/vip_fvs/real_plan.py:151-165 _construct_real_plan is module-private",
+      "detail": "The REAL chain's byte-bound authority rests on real_plan.py:184-185 inside _load_authoritative_refinement. Any M-owned path that builds an EditPlanRevision (or a RealPlanArtifacts-shaped object) without going through build_real_edit_plan can mint a plan whose pinned refinement was never re-measured - editorial_plan.build_edit_plan already does exactly that shape of construction (for the synthetic scope).",
+      "proposed_action": "Do not add a second REAL plan assembler. Any new M REAL path MUST call build_real_edit_plan (or load_real_plan) so that is_binding_eligible, the evidence-digest re-derivation and the probe cross-bind always run. If an M path must construct EditPlanRevision directly, it must be structurally SYNTHETIC_FIXTURE-scoped and fail closed for REAL."
+    },
+    {
+      "id": "S5-F15",
+      "kind": "RISK",
+      "surface": "Re-deriving intervals from seconds or nominal rate in M-writable surfaces",
+      "evidence": "src/vip_fvs/real_source_service.py:211-212 forbids r_frame_rate/avg_frame_rate/nb_frames/duration_ts in the G module; src/gate3/functional_prototype.py:200-202 float(_seconds(start_ticks, timescale)) in the render hop; src/vip_fvs/local_preview.py:393 trim=start_pts={start}:end_pts={end} (tick domain, correct) and :397 -video_track_timescale {tb.den}; src/vip_fvs/real_preview_verifier.py:323 expected_duration_ticks = source_end_pts - source_start_pts",
+      "detail": "The G module itself is protected from nominal-rate arithmetic and only durations are derived by exact integer subtraction elsewhere. The residual exposure is M-writable code that converts ticks to seconds: functional_prototype.render_media_ffmpeg (M-writable) does so for the ffmpeg filter, and any new M preview/render code could adopt that pattern to produce a *cut boundary* rather than a filter argument. local_preview.py correctly stays in the source-PTS domain (start_pts/end_pts).",
+      "proposed_action": "Add to the M review checklist: exact edit boundaries must remain integer source PTS ticks; tick->seconds conversion is allowed only inside an ffmpeg filter/argv and never as an interval identity, digest input, or verification input."
+    },
+    {
+      "id": "S5-F16",
+      "kind": "RISK",
+      "surface": "The refinement evidence digest does NOT cover source_revision_id",
+      "evidence": "src/gate3/authority.py:170-173 _REFINEMENT_EVIDENCE_FIELDS = (evidence_class, time_domain, precision, source_content_digest, stream_index, start_ticks, end_ticks, endpoint_semantics, end_is_stream_tail, time_base, frame_ordinal_basis) - source_revision_id and refinement_id are absent; src/vip_fvs/real_plan.py:187-194 summary cross-check; src/vip_fvs/real_source_service.py:425-429; src/vip_fvs/local_preview.py:301-302; src/vip_fvs/real_preview_receipt.py:233-239",
+      "detail": "Source/revision binding of a REAL plan is enforced ONLY by explicit cross-checks outside the digest: real_plan._load_authoritative_refinement (:187-194) compares record[source_revision_id] to summary[source_revision_id]; _validate_pins (:127-137) pins the decision's source_revision_id/source_sha256 to the bundle; real_source_service (:425-429) pins the authoritative record to the probe; the receipt (:233-239) re-pins the same. Because the digest is invariant under a source_revision_id edit, deleting or relaxing any one of these comparisons would NOT be caught by the digest machinery.",
+      "proposed_action": "Treat the source_revision_id cross-checks as load-bearing G guarantees, not as redundancy. Any M change that removes a comparison of source_revision_id between refinement/bundle/decision/authorization must be rejected even though no digest changes."
+    },
+    {
+      "id": "S5-F17",
+      "kind": "RISK",
+      "surface": "Measured time_base shape is exact and closed; schema extension is a hard refusal",
+      "evidence": "src/vip_fvs/real_source_service.py:280-299 _measured_timebase (set(normalized) != {'num','den'} -> AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED), :441-443 tuple equality vs probe, :457 persists the validated plain dict; tests/vip_fvs/unit/test_real_source_temporal_authority.py:376-389",
+      "detail": "The persisted authoritative timebase accepts exactly two keys. An M-side change that extends the time_base schema (e.g. adding a display_rate or a rational form) would be a refusal on every REAL preparation, not a graceful degradation. This is a deliberate compatibility decision point, not a silent tolerance.",
+      "proposed_action": "Any M timebase schema ambition must be raised as a G PRODUCED_CONTRACT_DELTA with a new G-side authorization; it cannot be delivered by M-side schema edits."
+    },
+    {
+      "id": "S5-F18",
+      "kind": "OK",
+      "surface": "Baseline reproduction",
+      "evidence": "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "detail": "366 passed in 2.25s at base 72c71b7474968fa2dc88ecf9145489226a4cc986, matching CONTEXT.md:25. The G contract is green at base; no pre-existing G regression exists to hide behind.",
+      "proposed_action": "Use this exact command as the M-cycle G regression gate."
+    }
+  ],
+  "g_interface_table": [
+    {
+      "symbol": "build_real_edit_plan",
+      "signature": "build_real_edit_plan(bundle: ReviewBundle, decision: HumanDecisionArtifact, *, plan_id: str, plan_revision: int, pinned_evidence_digests: Mapping[str,str]|None=None, policy_decision_ref: str|None=None, prior_revision: EditPlanRevision|None=None) -> RealPlanArtifacts",
+      "defined_at": "src/vip_fvs/real_plan.py:200-203",
+      "returns_record_keys": "RealPlanArtifacts(plan, placement, mapping, projected_decision, plan_digest, placement_digest, mapping_digest) - src/vip_fvs/real_plan.py:108-116",
+      "consumed_at": [
+        "src/vip_fvs/cli.py:235 (K-owned, revision-1 only)",
+        "tests/vip_fvs/unit/test_real_plan.py:114,134,153,171,195,197",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py:28,37,39,47,54,60,61,72,74,81,83,90,92,99,100,112,113,116,125,126,149,164,192,217,218,259,282,283",
+        "tests/vip_fvs/unit/test_local_preview.py:29",
+        "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py:94",
+        "tests/vip_fvs/integration/test_real_preview_cli.py:114",
+        "tests/vip_fvs/adversarial/test_real_plan_authority.py:21,39,58,66",
+        "tests/vip_fvs/adversarial/test_v4_refinement_evidence.py:40,58"
+      ],
+      "consumer_owner": "K-owned (cli.py) + M-owned tests (test_local_preview.py, test_v4_refinement_evidence.py, test_local_preview_real_tools_generated.py, test_real_preview_cli.py) + G-owned tests (test_real_plan.py, test_real_plan_revision_binding.py, test_real_plan_authority.py)"
+    },
+    {
+      "symbol": "load_real_plan",
+      "signature": "load_real_plan(path: str | os.PathLike[str]) -> RealPlanArtifacts",
+      "defined_at": "src/vip_fvs/real_plan.py:321",
+      "returns_record_keys": "RealPlanArtifacts; envelope keys exactly _RECORD_FIELDS = {schema_version, plan, placement, mapping, projected_decision, plan_digest, placement_digest, mapping_digest, record_digest} (src/vip_fvs/real_plan.py:30-31)",
+      "consumed_at": [
+        "src/vip_fvs/real_preview_receipt.py:17 (import), :215 (M-OWNED consumer)",
+        "src/vip_fvs/cli.py:40 (import), :48 (K-owned)",
+        "addressable by M callers as load_real_plan(path).plan for prior_revision (spec 4.3)",
+        "tests/vip_fvs/unit/test_real_plan.py:131,139,150,162,168,177",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py:103,115,173,181,201,236,252,307,317,327,337"
+      ],
+      "consumer_owner": "M-owned src (real_preview_receipt.py) + K-owned (cli.py) + G-owned tests"
+    },
+    {
+      "symbol": "save_real_plan",
+      "signature": "save_real_plan(artifacts: RealPlanArtifacts, path: str | os.PathLike[str]) -> Path",
+      "defined_at": "src/vip_fvs/real_plan.py:285",
+      "returns_record_keys": "Path (sealed canonical JSON + trailing newline)",
+      "consumed_at": [
+        "src/vip_fvs/cli.py:15,236 (K-owned)",
+        "tests/vip_fvs/unit/test_real_plan.py:131,138,150,154,168,172",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py:12,102,115,193,220,285",
+        "tests/vip_fvs/integration/test_real_preview_cli.py:68,116"
+      ],
+      "consumer_owner": "K-owned (cli.py) + M-owned tests + G-owned tests"
+    },
+    {
+      "symbol": "SourceTimelineMapping",
+      "signature": "SourceTimelineMapping(mapping_id, source_refinement_id, source_timebase_num, source_timebase_den, source_start_pts, source_end_pts, timeline_domain, offset_ticks, scale_num, scale_den, record_digest='')",
+      "defined_at": "src/vip_fvs/real_plan.py:49-105 (invariants at :69-79; only offset=-start, scale 1/1 admitted; exact timebase equality with the timeline domain)",
+      "returns_record_keys": "to_record() -> {mapping_id, source_refinement_id, source_timebase_num, source_timebase_den, source_start_pts, source_end_pts, timeline_domain{domain_id,domain_name,time_base{num,den}}, offset_ticks, scale_num, scale_den, record_digest}",
+      "consumed_at": [
+        "src/vip_fvs/local_preview.py:276 (authorization.mapping_digest vs artifacts.mapping.record_digest), :298 (mapping.source_refinement_id), :311 (mapping.source_timebase_num/den), :444 (artifacts.mapping.record_digest)",
+        "src/vip_fvs/real_preview_verifier.py:54 (source_refinement_id), :67-69 (to_record/record_digest), :77 (source_start_pts/source_end_pts)",
+        "src/vip_fvs/real_preview_receipt.py:227 (mapping.source_refinement_id)",
+        "tests/vip_fvs/unit/test_real_plan.py:78,80,91,99"
+      ],
+      "consumer_owner": "M-owned src (local_preview.py, real_preview_verifier.py, real_preview_receipt.py) + G-owned test"
+    },
+    {
+      "symbol": "RealPlanArtifacts (type itself)",
+      "signature": "@dataclass(frozen=True) RealPlanArtifacts(plan, placement, mapping, projected_decision, plan_digest, placement_digest, mapping_digest)",
+      "defined_at": "src/vip_fvs/real_plan.py:108-116",
+      "returns_record_keys": "n/a (dataclass); M reads .plan.digest/.plan.export_eligible/.plan.pinned_refinements/.plan.plan_id, .placement.to_record(), .mapping.*, .plan_digest/.placement_digest/.mapping_digest",
+      "consumed_at": [
+        "src/vip_fvs/local_preview.py:23 (import), :251, :257 (isinstance), :270-311, :443-446",
+        "src/vip_fvs/real_preview_verifier.py:52-87 (duck-typed getattr: mapping, plan, plan_digest, placement, placement_digest, mapping_digest)",
+        "src/vip_fvs/real_preview_receipt.py:216-218, :227-228, :270-271"
+      ],
+      "consumer_owner": "M-owned src"
+    },
+    {
+      "symbol": "to_gate3_editorial_decision",
+      "signature": "to_gate3_editorial_decision(decision: HumanDecisionArtifact) -> EditorialDecision",
+      "defined_at": "src/vip_fvs/real_plan.py:141-148",
+      "returns_record_keys": "EditorialDecision(decision_id, principal_kind='human', principal_ref, decided_on_refinement=payload.refinement_id, decided_on_revision=payload.target_plan_revision, decision_class='ACCEPT', rationale, accepted_sub_interval_ref)",
+      "consumed_at": ["src/vip_fvs/real_plan.py:250 (internal)", "src/vip_fvs/real_preview_receipt.py:242 (projected_decision.decision_id)"],
+      "consumer_owner": "G (internal) + M-owned (real_preview_receipt.py)"
+    },
+    {
+      "symbol": "prepare_real_source",
+      "signature": "prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResult",
+      "defined_at": "src/vip_fvs/real_source_service.py:335",
+      "returns_record_keys": "RealSourcePreparationResult(bundle: ReviewBundle, bundle_path: Path, probe: RealSourceProbeBinding) - src/vip_fvs/real_source_service.py:52-56; bundle.payload keys at :507-528 with refinement summary = {refinement_id, status, source_revision_id, selected_stream_index, source_pts_interval{start,end,time_domain,endpoint_semantics}, timebase{num,den}, attempt_id, evidence_class, evidence_artifact_ref, evidence_digest}",
+      "consumed_at": [
+        "src/vip_fvs/cli.py:18,219 (K-owned)",
+        "tests/vip_fvs/unit/test_real_source_service.py:24,129,151,182,206,226",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py:265,294",
+        "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py:14,46,72",
+        "tests/vip_fvs/integration/test_real_source_prepare.py:17,108,150",
+        "tests/vip_fvs/integration/test_real_preview_cli.py:65,101"
+      ],
+      "consumer_owner": "K-owned (cli.py) + G-owned tests + M-owned tests (test_real_preview_cli.py)"
+    },
+    {
+      "symbol": "RealSourceRequest",
+      "signature": "RealSourceRequest(source_path, query, authorization, runtime, index_root, output_root, run_dir, source_revision_id, attempt_id, selected_stream_index=None, top_k=1, policy_identity='real-source-local-only', probe_executable=Path('/usr/bin/ffprobe'), probe_runner=None, refinement_adapter=None)",
+      "defined_at": "src/vip_fvs/real_source_service.py:30-49",
+      "returns_record_keys": "n/a (frozen dataclass input)",
+      "consumed_at": [
+        "src/vip_fvs/cli.py:18,213 (K-owned; keyword construction)",
+        "tests/vip_fvs/unit/test_real_source_service.py:22,117,139,170,200,219",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py:265,287",
+        "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py:14,44,71",
+        "tests/vip_fvs/adversarial/test_v5_semantic_identity.py:16,32,54",
+        "tests/vip_fvs/integration/test_real_source_prepare.py:17,96,144",
+        "tests/vip_fvs/integration/test_real_preview_cli.py:65,101"
+      ],
+      "consumer_owner": "K-owned (cli.py) + tests"
+    },
+    {
+      "symbol": "RealSourcePreparationRefusal",
+      "signature": "class RealSourcePreparationRefusal(RuntimeError)",
+      "defined_at": "src/vip_fvs/real_source_service.py:26-27",
+      "returns_record_keys": "n/a; refusal-code vocabulary at :93,96,107,110,116,118,120,127,192,249,251,258,261,264,282,292,294,298,313,315,317,332,338,340,342,345,348,366,369,374,384,403,406,416,429,432,435,443,453,478,493,496",
+      "consumed_at": [
+        "src/vip_fvs/cli.py:219 (implicit; K-owned)",
+        "tests/vip_fvs/unit/test_real_source_service.py:21,128,150,181,205,225",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py:16,91,106,120,134,160,320,330,339,386,398,410,423,491,503,519,536,626,638,667,683,724,741,779,833,852,868",
+        "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py:14,45",
+        "tests/vip_fvs/integration/test_real_source_prepare.py:17,149"
+      ],
+      "consumer_owner": "tests + K-owned cli.py"
+    },
+    {
+      "symbol": "_source_pts_interval (G-private) / _frame_presentation_pts (G-private) / _observed_pts (G-private, diagnostic) / _measured_timebase (G-private)",
+      "signature": "_source_pts_interval(hit: Any, probe: RealSourceProbeBinding) -> dict[str,Any]; _frame_presentation_pts(probe) -> tuple[int,...]; _observed_pts(probe) -> tuple[int,...]; _measured_timebase(authoritative: Mapping[str,Any]) -> dict[str,int]",
+      "defined_at": "src/vip_fvs/real_source_service.py:254-265, :191-234, :142-188, :268-299",
+      "returns_record_keys": "_source_pts_interval -> {start:int, end:int, time_domain:'source_pts', endpoint_semantics:'half_open'}; _measured_timebase -> {num:int, den:int}",
+      "consumed_at": [
+        "src/vip_fvs/real_source_service.py:389 (_source_pts_interval, internal), :256 (_frame_presentation_pts, internal), :441 (_measured_timebase, internal)",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py:16,75,84,92,107,113,121,127,135,153,161,175,188,203,456; :170,174 (_frame_presentation_pts); :445,453,454 (_observed_pts non-authority guard)",
+        "tests/vip_fvs/unit/test_real_source_service.py:23,102 (_observed_pts diagnostic)"
+      ],
+      "consumer_owner": "G-owned tests only. No M-owned src module imports a G private - the boundary is respected."
+    },
+    {
+      "symbol": "refine_retrieval_candidate / refine_candidate alias",
+      "signature": "refine_retrieval_candidate(hit, *, source_path=None, source_revision_id: str, requested_pts: tuple[int,int], stream_index=0, attempt_id='fvs-refinement-attempt', stage_idempotency_key=None, tool_identity=None, selected_stream_index=None, declared_rate=None) -> RefinementResult",
+      "defined_at": "src/vip_fvs/refinement_adapter.py:101-113 (alias at :174)",
+      "returns_record_keys": "RefinementResult(candidate, measured_refinement, binding_eligible: bool, source_digest_before, source_digest_after) - src/vip_fvs/refinement_adapter.py:16-22; measured_refinement is gate3.refinement.refine() output (src/gate3/refinement.py:485-509)",
+      "consumed_at": [
+        "src/vip_fvs/coordinator.py:149-154 (K-owned)",
+        "src/vip_fvs/real_source_service.py:22 (import), :390 (G default adapter)",
+        "tests/vip_fvs/unit/test_refinement_adapter.py:9,58,76,87",
+        "tests/vip_fvs/unit/test_real_plan.py:26,30 (G-owned fixture: builds the REAL refinement used by every plan test)",
+        "tests/vip_fvs/adversarial/test_temporal_authority.py:15,95,113,132,155,175",
+        "tests/vip_fvs/adversarial/test_provenance_authority.py:17,77,90,102",
+        "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py:159"
+      ],
+      "consumer_owner": "M-WRITABLE producer (refinement_adapter.py itself) consumed by K-owned coordinator.py, G-owned real_source_service.py and G-owned test fixture test_real_plan.py. This is the one M-writable module inside the G authority path - see do_not_break B7."
+    },
+    {
+      "symbol": "RealSourceProbeBinding / probe_real_source / assert_source_unchanged",
+      "signature": "probe_real_source(source_path, *, executable, timeout_seconds=30.0, selected_stream_index=None, source_revision_id, policy_identity, run_dir=None, runner=None) -> RealSourceProbeBinding; assert_source_unchanged(binding) -> None",
+      "defined_at": "src/vip_fvs/real_source_probe.py:118-128, :225-232; binding dataclass :27-50",
+      "returns_record_keys": "RealSourceProbeBinding(source_path, source_revision_id, source_sha256, source_byte_count, selected_stream_index, timebase_num, timebase_den, ffprobe_json, probe_digest, probe_artifact_ref, raw_probe_artifact_ref, canonical_probe_artifact_ref, policy_identity); M/G read .ffprobe_json frames/packets (real_source_service.py:205-232), .timebase_num/.timebase_den (:442), .source_sha256 (:431), .canonical_probe_artifact_ref/.probe_digest (:458-459, :512)",
+      "consumed_at": [
+        "src/vip_fvs/real_source_service.py:21,56,123,142,191,237,254,350,356,375 (G)",
+        "src/vip_fvs/source_adapter.py:20 (K-owned re-export)",
+        "tests/vip_fvs/unit/test_real_source_probe.py:14,57,80,91,94,106,108,120,131",
+        "tests/vip_fvs/adversarial/test_real_source_probe_boundaries.py:18,58,110,130,162,181,199,211,230",
+        "tests/vip_fvs/unit/test_real_source_service.py:19,66,68,88",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py:15,30,43,141,194",
+        "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py:13,53",
+        "tests/vip_fvs/integration/test_real_source_prepare.py:16,52,134"
+      ],
+      "consumer_owner": "G-owned src + K-owned src (source_adapter re-export) + tests. File ownership unassigned - see S5-F04."
+    },
+    {
+      "symbol": "verify_preview / verify_real_preview alias",
+      "signature": "verify_preview(artifact: PreviewArtifact, *, source_path, attempt_id, expected_plan_digest=None, expected_placement_digest=None, expected_mapping_digest=None, expected_authorization_digest=None, expected_stream_index=None, expected_timebase=None, measured_source_pts=None, probe_runner=None, plan_artifacts=None, authorization=None, source_evidence_path=None, source_probe_runner=None, strict_artifact_digests=True) -> PreviewVerification",
+      "defined_at": "src/vip_fvs/real_preview_verifier.py:188-201 (alias :364)",
+      "returns_record_keys": "PreviewVerification(status, attempt_id, source_sha256, output_sha256, source_byte_count, output_byte_count, artifact_id, checks, reason_codes, independent_of_producer, production_eligible, export_eligible, measured_output_streams, measured_output_timebase, measured_output_duration_ticks, expected_output_duration_ticks) - src/vip_fvs/real_preview_verifier.py:154-185",
+      "consumed_at": [
+        "src/vip_fvs/cli.py:43 (import), :58-63 (K-owned; passes plan_artifacts, authorization, probe_runner, source_probe_runner, strict_artifact_digests=True)",
+        "src/vip_fvs/real_preview_qc.py:8 (imports PreviewVerification), :25 (isinstance)",
+        "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py:13,33,50,58,65,75,90,102,115,117,131,184,213,235"
+      ],
+      "consumer_owner": "K-owned (cli.py) + M-owned (real_preview_qc.py, its tests). The keyword set at cli.py:58-63 is a cross-root contract M must not break."
+    },
+    {
+      "symbol": "RealPreviewReceipt / build_real_preview_receipt / save_real_preview_receipt / load_real_preview_receipt / receipt_digest",
+      "signature": "build_real_preview_receipt(*, plan_artifacts, authorization, preview, verifier, technical_qc, run_id, attempt_id, plan_ref, verifier_ref='verifier.json', technical_qc_ref='technical-qc.json') -> RealPreviewReceipt; save_real_preview_receipt(receipt, path, *, authorized_output_root=None) -> Path; load_real_preview_receipt(path, *, authorized_output_root=None) -> RealPreviewReceipt; receipt_digest(record) -> str",
+      "defined_at": "src/vip_fvs/real_preview_receipt.py:200-204, :164, :188, :35-36; class :103-108; _FIELDS :22",
+      "returns_record_keys": "record keys exactly {schema, receipt_id, run_id, attempt_id, status, scope, source, lifecycle, authorization, preview, verifier, technical_qc, tooling, production_eligible, export_eligible, NOT_OBSERVED}; nested shapes at :121-132",
+      "consumed_at": [
+        "src/vip_fvs/cli.py:45 (import), :74-81 (K-owned; keyword construction and save)",
+        "tests/vip_fvs/unit/test_real_preview_receipt.py (all)",
+        "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py (all)"
+      ],
+      "consumer_owner": "M-WRITABLE module with a K-owned CLI consumer. The keyword argument names at cli.py:74-81 are a cross-root contract M must not break."
+    },
+    {
+      "symbol": "gate3 surface consumed by G/M (frozen by G spec 8: src/gate3/** NO DELTA)",
+      "signature": "gate3.plan.EditPlanRevision(...) / gate3.plan.new_revision(prev,*,placements,pinned_refinements,pinned_decisions,source_revision_ids=None,policy_decision_ref=None,pinned_evidence_digests=None); gate3.refinement.refine(table,requested,*,...) / is_binding_eligible(record) / is_structurally_eligible(record); gate3.authority.canonical_json/evidence_digest/assert_evidence_digest/RECORD_KIND_REFINEMENT; gate3.pts.PtsTable; gate3.rational.TimeBase; gate3.container.parse_iso_bmff_timing; gate3.ingress.validate_candidate; gate3.placement.TimelinePlacement; gate3.timeline.TimelineDomain; gate3.temporal.PRECISION_TOKENS",
+      "defined_at": "src/gate3/plan.py:52/:170; src/gate3/refinement.py:388/:353/:229; src/gate3/authority.py:90/:274/:279/:164; src/gate3/temporal.py:14-15; src/gate3/placement.py; src/gate3/container.py:155; src/gate3/ingress.py:147",
+      "returns_record_keys": "refine() -> dict with keys {refinement_id, attempt_id, source_revision_id, source_content_digest, stream_index, evidence_class='MEASURED', time_domain, precision, start_ticks, end_ticks, endpoint_semantics='half_open', end_is_stream_tail, time_base{num,den}, method{tool,derivation,retained_enumeration}, validation_results[], method_kind, replay_availability, frame_ordinal_basis, uncertainty[], produced_by_gate3_refinement_attempt, [extent_state,last_frame_extent,tail_measurement_ref], evidence_digest} - src/gate3/refinement.py:485-509",
+      "consumed_at": [
+        "gate3.plan: src/vip_fvs/real_plan.py:19,159,272-281; src/vip_fvs/editorial_plan.py:95,114 (M-writable)",
+        "gate3.refinement: src/vip_fvs/real_plan.py:23,184; src/vip_fvs/refinement_adapter.py:125,168; src/gate3/functional_prototype.py:344,448,564; src/gate3/evidence.py:90-91",
+        "gate3.authority: src/vip_fvs/real_source_service.py:472; src/vip_fvs/real_plan.py:178",
+        "gate3.pts/rational/container: src/vip_fvs/refinement_adapter.py:121-154; src/vip_fvs/coordinator.py:147-148 (K-owned)",
+        "gate3.ingress: src/vip_fvs/refinement_adapter.py:122,143; src/vip_fvs/coordinator.py:128-129 (K-owned)"
+      ],
+      "consumer_owner": "G-owned real_source_service.py/real_plan.py + M-WRITABLE refinement_adapter.py/editorial_plan.py/functional_prototype.py + K-owned coordinator.py"
+    }
+  ],
+  "g_invariants": [
+    {
+      "id": "G-I1",
+      "name": "Source-native measured PTS/timebase selection; locator timebase must be exactly rationally equivalent; no rescaling, no float, no nominal FPS",
+      "enforcing_code": [
+        "src/vip_fvs/real_source_service.py:237-251 _locator_timebase (integer cross-multiplication at :250)",
+        "src/vip_fvs/real_source_service.py:254-265 _source_pts_interval",
+        "src/vip_fvs/refinement_adapter.py:150-154 table built from measured media_timescale, never from the locator timebase",
+        "src/vip_fvs/real_source_service.py:268-299 + :441-444 measured timebase must tuple-equal the probe timebase"
+      ],
+      "failing_test_if_removed": [
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_locator_timebase_mismatch_refuses_before_reinterpretation",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_locator_timebase_invalid_refuses[6 params]",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_locator_timebase_rationally_equivalent_but_unreduced_is_admissible",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_measured_timebase_mismatch_refuses_and_publishes_nothing",
+        "tests/vip_fvs/adversarial/test_temporal_authority.py::test_measured_timebase_wins_over_locator_timebase",
+        "tests/vip_fvs/adversarial/test_temporal_authority.py::test_nominal_fps_cannot_rewrite_nonuniform_source_pts"
+      ]
+    },
+    {
+      "id": "G-I2",
+      "name": "Endpoint authority comes only from measured frame-presentation evidence of the selected stream (alias order best_effort_timestamp->pts->pkt_pts, first valid, one tick per frame, multiplicity preserved); packets and top-level pts_ticks are never endpoints; start must be a member and end the least member strictly greater",
+      "enforcing_code": [
+        "src/vip_fvs/real_source_service.py:191-234 _frame_presentation_pts (alias loop :229-233)",
+        "src/vip_fvs/real_source_service.py:256-265 (empty projection -> SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED; membership -> SOURCE_PTS_NOT_OBSERVED; least-greater -> SOURCE_PTS_INTERVAL_NOT_OBSERVED)",
+        "src/vip_fvs/real_source_service.py:142-188 _observed_pts retained but never called from _source_pts_interval (D7)"
+      ],
+      "failing_test_if_removed": [
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_packet_only_hit_tick_is_not_admissible",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_top_level_pts_ticks_never_confers_endpoint_authority",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_duplicate_presentation_ticks_are_preserved_in_the_authoritative_projection",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_alias_fallback_skips_malformed_earlier_alias",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_non_selected_stream_frames_are_ignored",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_no_authoritative_frame_evidence_refuses_distinctly",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_endpoint_selection_does_not_call_the_diagnostic_observed_pts",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_endpoint_selection_consumes_the_multiplicity_preserving_projection",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_no_rate_field_is_consulted_for_endpoint_selection"
+      ]
+    },
+    {
+      "id": "G-I3",
+      "name": "Persisted refinement evidence-digest binding: the producer's evidence_digest is verified (never recomputed/replaced) over the canonicalized persisted projection, after all evidence-bearing normalization, before any byte is written",
+      "enforcing_code": [
+        "src/vip_fvs/real_source_service.py:454-457 (persisted record carries the validated plain time_base)",
+        "src/vip_fvs/real_source_service.py:471-478 assert_evidence_digest over refinement_record; mismatch/absent -> AUTHORITATIVE_REFINEMENT_EVIDENCE_DIGEST_MISMATCH",
+        "src/vip_fvs/real_source_service.py:479 serialize after validation, :495-497 conflict check then write",
+        "src/vip_fvs/real_plan.py:178-180 re-derives the digest at plan-build time",
+        "src/gate3/authority.py:170-173 time_base and method.derivation are evidence-bearing; :204-222 projection; :274-287 digest/assert"
+      ],
+      "failing_test_if_removed": [
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_forged_evidence_digest_refuses_and_publishes_nothing",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_invalid_evidence_digest_shape_refuses_and_publishes_nothing",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_digest_is_verified_over_the_normalized_projection_before_any_write",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_digest_values_are_never_silently_replaced[7 params]",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_published_artifact_satisfies_gate3_evidence_digest",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_missing_evidence_digest_refuses_before_any_artifact_write",
+        "tests/vip_fvs/adversarial/test_v4_refinement_evidence.py::test_build_rejects_forged_refinement_evidence_projection"
+      ]
+    },
+    {
+      "id": "G-I4",
+      "name": "Source/revision/stream/interval binding of the authoritative refinement to the sealed bundle and to the human decision. NOTE: source_revision_id and refinement_id are NOT in the evidence projection, so this invariant rests entirely on explicit cross-checks",
+      "enforcing_code": [
+        "src/vip_fvs/real_source_service.py:420-435 exact-typed source_revision_id/stream_index/source_content_digest/start_ticks/end_ticks vs probe and selected interval",
+        "src/vip_fvs/real_plan.py:123-138 _validate_pins (bundle_record_digest, bundle_dependency_digest, refinement_id, refinement_evidence_digest, source_revision_id, source_sha256, accepted_sub_interval_ref)",
+        "src/vip_fvs/real_plan.py:186-196 summary-vs-record refinement_id/source_revision_id/stream_index/start_ticks/end_ticks/time_base",
+        "src/vip_fvs/real_plan.py:225-226 record.source_content_digest vs bundle source_sha256",
+        "src/vip_fvs/local_preview.py:301-302, :311-312",
+        "src/vip_fvs/real_preview_receipt.py:229-243",
+        "src/gate3/authority.py:170-173 (absence of source_revision_id from the projection is the reason these checks are load-bearing)"
+      ],
+      "failing_test_if_removed": [
+        "tests/vip_fvs/adversarial/test_real_plan_authority.py::test_exact_decision_pins_cannot_be_substituted[refinement_id|refinement_evidence_digest|source_revision_id|source_sha256]",
+        "tests/vip_fvs/adversarial/test_real_plan_authority.py::test_mismatched_bundle_decision_pins_are_not_authority",
+        "tests/vip_fvs/adversarial/test_real_plan_authority.py::test_digest_valid_decision_with_unreviewed_subinterval_is_not_authority",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_scope_and_digest_fields_cannot_be_forged_by_equality_liars[source_revision_id|source_content_digest]",
+        "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_rederives_source_authority_from_sealed_plan_and_evidence"
+      ]
+    },
+    {
+      "id": "G-I5",
+      "name": "Source immutability and probe binding: the source is re-hashed before, after and at publication; the refinement record pins the probe artifact ref and probe digest; the plan re-checks both",
+      "enforcing_code": [
+        "src/vip_fvs/real_source_probe.py:154, :190-192, :205-207, :225-232",
+        "src/vip_fvs/real_source_service.py:356, :375 assert_source_unchanged",
+        "src/vip_fvs/real_source_service.py:458-459 refinement_record[source_probe_artifact_ref/source_probe_digest]",
+        "src/vip_fvs/real_source_service.py:510-512 bundle source probe_artifact_ref/probe_digest",
+        "src/vip_fvs/real_plan.py:181-183 probe authority cross-bind",
+        "src/vip_fvs/local_preview.py:354-359, :430-432, :322"
+      ],
+      "failing_test_if_removed": [
+        "tests/vip_fvs/adversarial/test_v4_refinement_evidence.py::test_build_rejects_mutated_source_probe_binding_fields[source_probe_digest-*]",
+        "tests/vip_fvs/adversarial/test_v4_refinement_evidence.py::test_build_rejects_mutated_source_probe_binding_fields[source_probe_artifact_ref-*]",
+        "tests/vip_fvs/adversarial/test_real_source_probe_boundaries.py (source mutation / digest boundaries)",
+        "tests/vip_fvs/unit/test_real_source_service.py::(source mutation, line 181)",
+        "tests/vip_fvs/adversarial/test_provenance_authority.py::test_source_mutation_during_measurement_is_refused"
+      ]
+    },
+    {
+      "id": "G-I6",
+      "name": "Exact revision/plan authority: decided_on_revision == plan_revision exactly; N==1 forbids a prior; N>1 requires the immediate same-plan REAL-scoped prior and routes through gate3.plan.new_revision; raw sealed lineage is classified before any Gate-3 object is constructed",
+      "enforcing_code": [
+        "src/vip_fvs/real_plan.py:205-222 (plan identity, no policy fabrication, prior type/revision/plan_id/scope guards)",
+        "src/vip_fvs/real_plan.py:256-257 PLAN_REVISION_MUST_MATCH_DECISION_REVISION",
+        "src/vip_fvs/real_plan.py:262-281 (rev-1 direct construction; rev>1 via gate3.plan.new_revision)",
+        "src/vip_fvs/real_plan.py:336-362 raw-lineage classification before construction and before plan_digest comparison",
+        "src/vip_fvs/real_plan.py:377-378 plan readback + plan digest",
+        "src/gate3/plan.py:170 new_revision (unmodified)"
+      ],
+      "failing_test_if_removed": [
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_mismatched_decision_revision_refuses",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_revision_2_with_target_1_decision_refuses",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_revision_1_with_prior_refuses",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_revision_2_without_prior_refuses",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_skipped_revision_refuses",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_different_plan_id_refuses",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_incompatible_prior_plan_scope_refuses",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_invalid_prior_revision_type_refuses",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_forged_lineage_with_extra_derived_ref_refuses",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_forged_lineage_missing_supersedes_link_refuses",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_forged_lineage_missing_supersedes_key_refuses",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_forged_lineage_malformed_supersedes_refuses",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_raw_lineage_check_precedes_mapping_construction",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_raw_lineage_check_precedes_placement_construction",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_non_exact_plan_revision_type_refuses[5 params]",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_non_list_derived_from_refs_refuses[4 params]",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_save_load_preserves_lineage",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_load_then_extend_to_next_revision",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py::test_export_eligibility_is_never_granted"
+      ]
+    },
+    {
+      "id": "G-I7",
+      "name": "D6 evidence-class closure: the authoritative refinement's evidence_class must be exactly the str 'MEASURED' (exact type, not __eq__); the adapter's binding_eligible wrapper flag can never promote a class",
+      "enforcing_code": [
+        "src/vip_fvs/real_source_service.py:414-416 (type(...) is not str or != 'MEASURED' -> AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH)",
+        "src/vip_fvs/real_source_service.py:404-406 (empty/non-eligible authoritative record refused)",
+        "src/gate3/refinement.py:240 (is_structurally_eligible requires evidence_class=='MEASURED')",
+        "src/gate3/refinement.py:384 (_non_binding_record carries produced_by_gate3_refinement_attempt=False)"
+      ],
+      "failing_test_if_removed": [
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_authoritative_weaker_evidence_class_refuses_and_publishes_nothing",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_authoritative_missing_evidence_class_refuses_and_publishes_nothing",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_authoritative_other_evidence_classes_refuse[MATCHED|VISUALLY_OBSERVED|AUDIO_OBSERVED|measured|'']",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_evidence_class_str_subclass_lying_about_equality_refuses",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_measured_evidence_class_positive_guard"
+      ]
+    },
+    {
+      "id": "G-I8",
+      "name": "D7 endpoint non-use of the diagnostic inventory: exact endpoints never reach _observed_pts",
+      "enforcing_code": [
+        "src/vip_fvs/real_source_service.py:256 (endpoint path calls _frame_presentation_pts only)",
+        "src/vip_fvs/real_source_service.py:142-151 (_observed_pts docstring: 'not endpoint authority')",
+        "src/vip_fvs/real_source_service.py:386-389 (publish only measured frame-presentation endpoints)"
+      ],
+      "failing_test_if_removed": [
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_endpoint_selection_does_not_call_the_diagnostic_observed_pts",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_endpoint_selection_consumes_the_multiplicity_preserving_projection",
+        "tests/vip_fvs/unit/test_real_source_service.py::(diagnostic _observed_pts == (40,80,120), line 102)"
+      ]
+    },
+    {
+      "id": "G-I9",
+      "name": "Byte-bound binding eligibility: only gate3.refinement.is_binding_eligible grants binding, and the plan chain must consume it (is_structurally_eligible must never be substituted)",
+      "enforcing_code": [
+        "src/gate3/refinement.py:353-364 is_binding_eligible = is_structurally_eligible AND _byte_authority_covers",
+        "src/gate3/refinement.py:294-351 _byte_authority_covers re-measures the entry's named bytes/artifact",
+        "src/gate3/refinement.py:56-117 _resolve_byte_authority (digest/stream/enumeration/timebase/origin)",
+        "src/vip_fvs/real_plan.py:184-185",
+        "src/vip_fvs/refinement_adapter.py:168 binding = bool(is_binding_eligible(refinement))"
+      ],
+      "failing_test_if_removed": [
+        "tests/vip_fvs/unit/test_real_plan.py (all: every fixture builds a real binding-eligible refinement via refine_retrieval_candidate)",
+        "tests/vip_fvs/adversarial/test_v4_refinement_evidence.py (all 3)",
+        "tests/vip_fvs/adversarial/test_temporal_authority.py::test_selected_stream_is_forwarded_and_cross_stream_binding_fails_closed",
+        "tests/vip_fvs/unit/test_refinement_adapter.py::test_semantic_hit_stays_non_binding_and_preserves_integer_pts"
+      ]
+    },
+    {
+      "id": "G-I10",
+      "name": "Consumption-time re-derivation: the M-owned REAL preview verifier re-derives plan/placement/mapping/authorization digests and independently re-measures the source PTS and timebase before any PASS",
+      "enforcing_code": [
+        "src/vip_fvs/real_preview_verifier.py:48-87 _authority_from_plan (refinement from sealed plan, source revision, plan/placement/mapping digests, authorization digest, interval match)",
+        "src/vip_fvs/real_preview_verifier.py:217-279 (strict sealed-authority branch: artifact digests bound to re-derived values, evidence digest, independent PTS membership + least-greater end, independent ffprobe stream/timebase)",
+        "src/vip_fvs/real_preview_verifier.py:294-303 tool digest binding",
+        "src/vip_fvs/real_preview_verifier.py:314-319 INVALID_SCOPE / timing-domain guards"
+      ],
+      "failing_test_if_removed": [
+        "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_rederives_source_authority_from_sealed_plan_and_evidence",
+        "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_binds_artifact_digests_to_sealed_authority[plan_digest|placement_digest|mapping_digest|authorization_digest]",
+        "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_requires_sealed_authority_digests_by_default[4 params]",
+        "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_rejects_tampered_pinned_evidence_digest",
+        "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_rejects_producer_pts_when_pinned_sparse_evidence_disagrees",
+        "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_accepts_sparse_vfr_next_pts_without_integer_adjacency",
+        "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_refuses_stream_tail_without_explicit_tail_support",
+        "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_rejects_pts_rows_without_stream_scope",
+        "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_rejects_malformed_sealed_timebase"
+      ]
+    }
+  ],
+  "d_delta_assessment": [
+    {
+      "delta": "D1 schemas/vip_fvs/human_decision.json allOf/if-then",
+      "verdict": "COMPATIBLE",
+      "evidence": "git diff b54f6e2d 332bce40 -- schemas/vip_fvs/human_decision.json; src/vip_fvs/human_decision.py:76-90; src/vip_fvs/real_plan.py:125",
+      "reason": "No G surface touched. Mirrors the existing runtime invariant; the ACCEPT branch matches exactly what real_plan._validate_pins:125 already requires. Schema is not loaded at runtime today."
+    },
+    {
+      "delta": "D2 src/gate3/render_adapter.py _refuse_source_output_alias (render_synthetic + SyntheticRenderAdapter.render)",
+      "verdict": "COMPATIBLE",
+      "evidence": "git diff b54f6e2d 332bce40 -- src/gate3/render_adapter.py; current main src/gate3/render_adapter.py:150-168, :172-197, :226-300",
+      "reason": "Additive refusal only; _plan_cross_bind, checked synthetic admission and byte-attribution are untouched. No G measured-temporal constraint on this file."
+    },
+    {
+      "delta": "D3 src/gate3/functional_prototype.py alias guard + injectable runner=",
+      "verdict": "NEEDS_ADAPTATION",
+      "evidence": "git diff b54f6e2d 332bce40 -- src/gate3/functional_prototype.py; src/gate3/functional_prototype.py:138-158, :192-235, :338-345, :447-449, :564",
+      "reason": "Patch is additive and applies cleanly, but the target file is also a second REAL-chain producer that imports G's frozen binding predicate. Adaptation = strict scope limitation to render_media_ffmpeg plus a no-touch list for the G-adjacent regions."
+    },
+    {
+      "delta": "D4 src/vip_fvs/editorial_plan.py prior_revision / positive-int plan_revision / decided_on_revision==plan_revision / revision-chain validation / new_revision route",
+      "verdict": "NEEDS_ADAPTATION",
+      "evidence": "git diff b54f6e2d 332bce40 -- src/vip_fvs/editorial_plan.py; src/vip_fvs/real_plan.py:205-222, :256-257, :268-281; spec 8 (editorial_plan NO DELTA) and spec 12 (re-implementing the revision chain rejected)",
+      "reason": "No G surface is edited (editorial_plan.py is M-writable and explicitly outside Root G), but it creates a SECOND revision-chain implementation with divergent policy_decision_ref pass-through, a local effective_scope equality rule instead of prior.plan_scope=='REAL', and generic refusal messages instead of G's frozen codes. Must not be treated as the REAL revision authority."
+    },
+    {
+      "delta": "D5 src/vip_fvs/human_decision.py refuse non-AWAITING / already-decided bundle",
+      "verdict": "COMPATIBLE",
+      "evidence": "git diff b54f6e2d 332bce40 -- src/vip_fvs/human_decision.py; src/vip_fvs/real_source_service.py:509; src/vip_fvs/real_plan.py:123-124",
+      "reason": "Strengthens a producer-side precondition to match the bundle invariant G publishes and real_plan independently re-checks. Consistent with all current call sites."
+    }
+  ],
+  "do_not_break_checklist": [
+    {"id": "B1", "item": "Do not edit src/vip_fvs/real_source_service.py, src/vip_fvs/real_plan.py, src/vip_fvs/review_bundle.py (READ-ONLY to M).", "evidence": ".orchestration/.../root-m/CONTEXT.md:36-40"},
+    {"id": "B2", "item": "Do not edit src/vip_fvs/cli.py, local_semantic.py, retrieval_adapter.py, source_adapter.py, coordinator.py or experiments/persistent_local_index/** (K-owned, READ-ONLY to M).", "evidence": ".orchestration/.../root-m/CONTEXT.md:37-39; .orchestration/.../goals/root-k/survey/survey.json:classification.REUSABLE_WITH_ADAPTATION"},
+    {"id": "B3", "item": "Do not remove or relax _locator_timebase / the integer cross-multiplication; do not introduce any float, nominal-FPS or seconds->ticks conversion into endpoint selection.", "evidence": "src/vip_fvs/real_source_service.py:245-251; tests/vip_fvs/unit/test_real_source_temporal_authority.py:207-212 (forbids r_frame_rate/avg_frame_rate/nb_frames/duration_ts)"},
+    {"id": "B4", "item": "Do not let packets or a top-level pts_ticks key become endpoint authority, and do not collapse duplicate presentation ticks (no set(), no sorted(set(...))) inside the G boundary.", "evidence": "src/vip_fvs/real_source_service.py:203-204, :229-233; tests/vip_fvs/unit/test_real_source_temporal_authority.py:117-135, :164-176"},
+    {"id": "B5", "item": "Do not reimplement _frame_presentation_pts in an M-owned module and treat it as equivalent - the M-owned copies at local_preview.py:325-346 and real_preview_verifier.py:100-129 are packet-inclusive, set-collapsing and strictly weaker.", "evidence": "src/vip_fvs/local_preview.py:332-346; src/vip_fvs/real_preview_verifier.py:111-129"},
+    {"id": "B6", "item": "Do not recompute or replace evidence_digest; keep all authoritative reads/normalization before the first write. time_base is evidence-bearing and must be the validated plain {'num','den'} dict.", "evidence": "src/vip_fvs/real_source_service.py:280-299, :454-457, :471-479, :495-497; src/gate3/authority.py:170-173"},
+    {"id": "B7", "item": "If src/vip_fvs/refinement_adapter.py (M-writable) is touched, preserve: integer-pts refusal (:52-54), re-hash before refinement (:133-136), forwarded container_path + selected_stream_index to refine() (:157-164), unchanged-source re-hash after refinement (:165-167), and binding = bool(is_binding_eligible(refinement)) (:168). Never hard-code binding=True and never drop container_path/selected_stream_index.", "evidence": "src/vip_fvs/refinement_adapter.py:52-54, :133-136, :157-168; src/vip_fvs/real_source_service.py:404-406, :471-478"},
+    {"id": "B8", "item": "Do not edit gate3.render_adapter._plan_cross_bind or the render_synthetic byte-attribution digest; D delta 2 must remain an additive alias refusal.", "evidence": "src/gate3/render_adapter.py:150-168, :172-197, :199-224"},
+    {"id": "B9", "item": "Do not edit gate3.refinement.is_binding_eligible / _binding_covers / _byte_authority_covers / refine, gate3.authority._REFINEMENT_EVIDENCE_FIELDS, gate3.temporal.PRECISION_TOKENS, or gate3.plan.new_revision at all; if unavoidable, prove G-I1..G-I9 unchanged.", "evidence": "src/gate3/refinement.py:158-191, :294-364, :388; src/gate3/authority.py:170-173; src/gate3/temporal.py:14-15; src/gate3/plan.py:170; src/gate3/AGENTS.md ('T1-T11 are frozen')"},
+    {"id": "B10", "item": "Do not change measure_source / select_intervals / the timescale derivation / the refine(...) call sites in gate3/functional_prototype.py (lines 138-158, 332-350, 447-449, 564) while porting D delta 3 or the M-F1 exit-gate fix.", "evidence": "src/gate3/functional_prototype.py:138-158, :338-345, :447-449, :564"},
+    {"id": "B11", "item": "Do not break the cross-root keyword contracts that K-owned cli.py depends on: verify_preview(..., plan_artifacts=, authorization=, probe_runner=, source_probe_runner=, strict_artifact_digests=) and build_real_preview_receipt(plan_artifacts=, authorization=, preview=, verifier=, technical_qc=, run_id=, attempt_id=, plan_ref=, verifier_ref=, technical_qc_ref=) and save_real_preview_receipt(..., authorized_output_root=).", "evidence": "src/vip_fvs/cli.py:58-63, :74-81"},
+    {"id": "B12", "item": "Do not add a second REAL plan assembler: any new M REAL path must route through build_real_edit_plan/load_real_plan so is_binding_eligible (real_plan.py:184-185) always runs. Direct EditPlanRevision construction (the editorial_plan.py:114-124 shape) must stay SYNTHETIC_FIXTURE-scoped.", "evidence": "src/vip_fvs/real_plan.py:184-185; src/vip_fvs/editorial_plan.py:114-124"},
+    {"id": "B13", "item": "Do not remove any source_revision_id comparison between refinement / bundle / decision / authorization even though the evidence digest is invariant under it.", "evidence": "src/gate3/authority.py:170-173 (source_revision_id absent from the projection); src/vip_fvs/real_plan.py:127-137, :187-194; src/vip_fvs/real_source_service.py:425-429; src/vip_fvs/local_preview.py:301-302; src/vip_fvs/real_preview_receipt.py:233-239"},
+    {"id": "B14", "item": "Do not derive an interval identity from seconds or duration_ts. Tick->seconds conversion stays confined to an ffmpeg filter/argv; interval identity stays integer source PTS in a validated timebase.", "evidence": "src/gate3/functional_prototype.py:200-202; src/vip_fvs/local_preview.py:393-398; src/vip_fvs/real_preview_verifier.py:323; src/gate3/temporal.py:1"},
+    {"id": "B15", "item": "Do not extend the persisted time_base shape (extra keys are a hard refusal, not normalization) without an explicit G PRODUCED_CONTRACT_DELTA.", "evidence": "src/vip_fvs/real_source_service.py:293-294; tests/vip_fvs/unit/test_real_source_temporal_authority.py:376-389"},
+    {"id": "B16", "item": "Do not resolve the CLI multi-revision limitation from inside M: cli.py:235 is K-owned, and real_plan.py:214-215 fails closed by design.", "evidence": "src/vip_fvs/cli.py:235; src/vip_fvs/real_plan.py:214-215; spec 4.4"},
+    {"id": "B17", "item": "Run the G regression gate before and after any M change that touches src/gate3/**, refinement_adapter.py, editorial_plan.py, human_decision.py, local_preview.py, real_preview_verifier.py or real_preview_receipt.py.", "evidence": "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider -> 366 passed at base"}
+  ],
+  "regression_entrypoints": {
+    "authoritative_gate": {
+      "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "observed_at_base": "366 passed in 2.25s"
+    },
+    "full_test_path": "tests/vip_fvs/unit/test_real_source_temporal_authority.py (G-owned; locks G-I1..G-I5, G-I7, G-I8)",
+    "node_ids_g_side_locks": [
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_locator_timebase_equal_to_probe_is_admissible",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_locator_timebase_rationally_equivalent_but_unreduced_is_admissible",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_locator_timebase_mismatch_refuses_before_reinterpretation",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_locator_timebase_invalid_refuses",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_packet_only_tick_cannot_be_an_endpoint",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_packet_only_hit_tick_is_not_admissible",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_same_tick_in_frame_and_packet_is_eligible_via_frame",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_top_level_pts_ticks_never_confers_endpoint_authority",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_alias_fallback_skips_malformed_earlier_alias",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_no_authoritative_frame_evidence_refuses_distinctly",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_duplicate_presentation_ticks_are_preserved_in_the_authoritative_projection",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_endpoint_selection_consumes_the_multiplicity_preserving_projection",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_non_selected_stream_frames_are_ignored",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_no_rate_field_is_consulted_for_endpoint_selection",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_missing_measured_timebase_refuses_and_publishes_nothing",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_invalid_measured_timebase_refuses_and_publishes_nothing",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_measured_timebase_mismatch_refuses_and_publishes_nothing",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_matching_measured_timebase_is_published_as_authority",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_measured_timebase_with_extra_keys_refuses_and_publishes_nothing",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_authoritative_weaker_evidence_class_refuses_and_publishes_nothing",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_authoritative_missing_evidence_class_refuses_and_publishes_nothing",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_authoritative_other_evidence_classes_refuse",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_measured_evidence_class_positive_guard",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_endpoint_selection_does_not_call_the_diagnostic_observed_pts",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_timebase_mapping_lying_about_keys_refuses",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_evidence_class_str_subclass_lying_about_equality_refuses",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_missing_evidence_digest_refuses_before_any_artifact_write",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_unsafe_refinement_id_refuses_without_publishing",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_iter_lying_timebase_mapping_cannot_persist_a_divergent_timebase",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_get_lying_timebase_mapping_refuses_instead_of_contradicting_the_artifact",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_unserializable_authoritative_mapping_refuses_before_any_write",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_timebase_values_are_persisted_exactly_as_validated",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_artifact_reference_length_refuses_before_the_write",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_scope_and_digest_fields_cannot_be_forged_by_equality_liars",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_forged_evidence_digest_refuses_and_publishes_nothing",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_invalid_evidence_digest_shape_refuses_and_publishes_nothing",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_digest_is_verified_over_the_normalized_projection_before_any_write",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_published_artifact_satisfies_gate3_evidence_digest",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_digest_values_are_never_silently_replaced",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_unserializable_evidence_projection_refuses_with_the_named_code",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py::test_unserializable_projected_fields_refuse_with_the_named_code"
+    ],
+    "node_ids_m_side_locks_on_g": [
+      "tests/vip_fvs/adversarial/test_v4_refinement_evidence.py::test_build_rejects_forged_refinement_evidence_projection",
+      "tests/vip_fvs/adversarial/test_v4_refinement_evidence.py::test_build_rejects_mutated_source_probe_binding_fields[source_probe_digest-ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff]",
+      "tests/vip_fvs/adversarial/test_v4_refinement_evidence.py::test_build_rejects_mutated_source_probe_binding_fields[source_probe_artifact_ref-/tmp/forged-source-probe.json]",
+      "tests/vip_fvs/adversarial/test_temporal_authority.py::test_nominal_fps_cannot_rewrite_nonuniform_source_pts",
+      "tests/vip_fvs/adversarial/test_temporal_authority.py::test_measured_timebase_wins_over_locator_timebase",
+      "tests/vip_fvs/adversarial/test_temporal_authority.py::test_selected_stream_is_forwarded_and_cross_stream_binding_fails_closed",
+      "tests/vip_fvs/adversarial/test_temporal_authority.py::test_semantic_locator_cannot_be_promoted_by_synthetic_exact_endpoints",
+      "tests/vip_fvs/adversarial/test_temporal_authority.py::test_non_integer_requested_timestamp_is_refused_before_refinement",
+      "tests/vip_fvs/unit/test_refinement_adapter.py::test_semantic_hit_stays_non_binding_and_preserves_integer_pts",
+      "tests/vip_fvs/unit/test_refinement_adapter.py::test_replaced_or_mutated_source_is_refused",
+      "tests/vip_fvs/unit/test_refinement_adapter.py::test_nonuniform_pts_are_used_verbatim_never_nominal_fps",
+      "tests/vip_fvs/adversarial/test_provenance_authority.py::test_replaced_path_cannot_reuse_an_old_inventory_digest",
+      "tests/vip_fvs/adversarial/test_provenance_authority.py::test_forged_digest_is_not_authority_for_a_source_path",
+      "tests/vip_fvs/adversarial/test_provenance_authority.py::test_source_mutation_during_measurement_is_refused",
+      "tests/vip_fvs/adversarial/test_provenance_authority.py::test_logical_revision_and_content_digest_are_distinct_authority_fields",
+      "tests/vip_fvs/adversarial/test_provenance_authority.py::test_digest_shaped_revision_id_is_rejected_instead_of_becoming_logical_identity",
+      "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_rederives_source_authority_from_sealed_plan_and_evidence",
+      "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_binds_artifact_digests_to_sealed_authority[plan_digest-PLAN_DIGEST_MISMATCH]",
+      "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_binds_artifact_digests_to_sealed_authority[placement_digest-PLACEMENT_DIGEST_MISMATCH]",
+      "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_binds_artifact_digests_to_sealed_authority[mapping_digest-MAPPING_DIGEST_MISMATCH]",
+      "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_binds_artifact_digests_to_sealed_authority[authorization_digest-AUTHORIZATION_DIGEST_MISMATCH]",
+      "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_rejects_tampered_pinned_evidence_digest",
+      "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_rejects_producer_pts_when_pinned_sparse_evidence_disagrees",
+      "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_accepts_sparse_vfr_next_pts_without_integer_adjacency",
+      "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_refuses_stream_tail_without_explicit_tail_support",
+      "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_rejects_malformed_sealed_timebase",
+      "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_requires_sealed_authority_digests_by_default[plan_digest]",
+      "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_requires_sealed_authority_digests_by_default[placement_digest]",
+      "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_requires_sealed_authority_digests_by_default[mapping_digest]",
+      "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py::test_verifier_requires_sealed_authority_digests_by_default[authorization_digest]",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py::test_refinement_rejects_source_digest_change_after_refinement",
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py::test_adapter_real_tools_generated_media_lifecycle",
+      "tests/vip_fvs/integration/test_real_preview_cli.py::test_preview_real_dispatches_to_sealed_preview_chain",
+      "tests/vip_fvs/integration/test_real_preview_cli.py::test_preview_real_is_not_synthetic_run",
+      "tests/vip_fvs/integration/test_real_preview_cli.py::test_preview_real_implementation_uses_distinct_receipt_and_no_synthetic_claims",
+      "tests/vip_fvs/integration/test_real_preview_cli.py::test_public_preview_real_executes_full_generated_fixture_chain",
+      "tests/vip_fvs/integration/test_real_preview_cli.py::test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch",
+      "tests/vip_fvs/integration/test_real_source_prepare.py::test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_probe",
+      "tests/vip_fvs/integration/test_real_source_prepare.py::test_prepare_real_source_fails_closed_on_retrieval_error",
+      "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py::test_prepare_rejects_opaque_authorization_before_probe",
+      "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py::test_prepare_calls_refinement_adapter_and_persists_full_record",
+      "tests/vip_fvs/unit/test_local_preview.py::test_preview_uses_source_pts_and_publishes_hash_bound_nonproduction_artifact",
+      "tests/vip_fvs/unit/test_local_preview.py::test_missing_or_stale_authorization_refuses_before_subprocess",
+      "tests/vip_fvs/adversarial/test_local_preview_authority.py::test_duplicate_selected_stream_records_fail_closed",
+      "tests/vip_fvs/unit/test_real_preview_receipt.py::test_preview_receipt_rejects_malformed_timebase"
+    ],
+    "node_ids_g_side_revision_locks": "see g_invariants[G-I6].failing_test_if_removed (tests/vip_fvs/unit/test_real_plan_revision_binding.py, 18 test functions / 45+ parametrized node ids) and tests/vip_fvs/adversarial/test_real_plan_authority.py (11 node ids)"
+  },
+  "produced_contract_deltas": [
+    {
+      "id": "G-REALPLAN-LINEAGE-INPUT-1",
+      "status": "OBSERVED_IMPLEMENTED_AT_BASE",
+      "surface": "vip_fvs.real_plan.build_real_edit_plan",
+      "detail": "Optional keyword-only prior_revision: EditPlanRevision | None plus N>1 lineage semantics (spec 5.1). Present in current main at src/vip_fvs/real_plan.py:200-203 and covered by tests/vip_fvs/unit/test_real_plan_revision_binding.py. M consumes it read-only."
+    },
+    {
+      "id": "M-D-CLI-PRIOR-PLAN-UNREACHABLE",
+      "status": "BLOCKED_CROSS_ROOT",
+      "surface": "src/vip_fvs/cli.py:235",
+      "detail": "Exposing REAL plan_revision > 1 through the CLI requires editing cli.py (K-owned, M READ-ONLY) or real_plan.py (G-protected). Root G froze this as intentional fail-closed (spec 4.4, 8). M must record it and, if needed, use the M-reachable Python API instead."
+    },
+    {
+      "id": "M-D1-HUMAN-DECISION-SCHEMA-COUPLING",
+      "status": "PROPOSED",
+      "surface": "schemas/vip_fvs/human_decision.json",
+      "detail": "D's allOf/if-then coupling. Mirrors human_decision.py:76-90. Requires salvaging D's tests/vip_fvs/unit/test_human_decision_schema.py to have any effect."
+    },
+    {
+      "id": "M-D2-RENDER-SOURCE-OUTPUT-ALIAS-REFUSAL",
+      "status": "PROPOSED",
+      "surface": "src/gate3/render_adapter.py",
+      "detail": "D's additive source/output alias refusal in render_synthetic and SyntheticRenderAdapter.render. Requires salvaging D's tests/gate3/test_render_path_safety.py."
+    },
+    {
+      "id": "M-D3-PROTOTYPE-RENDER-RUNNER-SEAM",
+      "status": "PROPOSED_NEEDS_SCOPE_LIMIT",
+      "surface": "src/gate3/functional_prototype.py:render_media_ffmpeg",
+      "detail": "D's alias guard + injectable runner=. Must be limited to render_media_ffmpeg; see S5-F10 and checklist B10."
+    },
+    {
+      "id": "M-D4-EDITORIAL-PLAN-REVISION-CHAIN",
+      "status": "PROPOSED_NEEDS_ADAPTATION",
+      "surface": "src/vip_fvs/editorial_plan.py",
+      "detail": "D's prior_revision/positive-int/decided_on_revision/new_revision route. A second revision-chain implementation that must not become the REAL authority; see S5-F11."
+    },
+    {
+      "id": "M-D5-HUMAN-DECISION-AWAITING-BUNDLE",
+      "status": "PROPOSED",
+      "surface": "src/vip_fvs/human_decision.py",
+      "detail": "D's producer-side refusal of a non-AWAITING or already-decided bundle. Consistent with real_source_service.py:509 and real_plan.py:123-124."
+    }
+  ],
+  "open_questions": [
+    "Who owns src/vip_fvs/real_source_probe.py? It is enumerated by neither CONTEXT.md's READ-ONLY list nor its M-writable list, nor by root-k's read_only_respected, yet it enforces source identity/digest and produces the frame evidence G projects.",
+    "Is src/gate3/** genuinely M-writable for G-relevant modules (refinement/temporal/authority/plan/ordinal/container/evidence/ingress), or does gate3/AGENTS.md 'T1-T11 are frozen' plus G spec 8 'src/gate3/** NO DELTA' narrow M's write set to functional_prototype.py/render_adapter.py and the non-G gate3 modules?",
+    "Does the M cycle intend to fix M-F1 (functional_prototype exit gate) in the same commit as the D delta 3 port? If yes, a single scoped review gate is needed for gate3/functional_prototype.py.",
+    "Should local_preview.py and real_preview_verifier.py stop re-deriving packet-inclusive PTS sets and instead consume only G-validated endpoints, or should the duplication be kept as documented defence-in-depth?",
+    "Is the M cycle expected to deliver any REAL plan_revision > 1 path at all? If yes, it must be Python-API-only because the CLI is K-owned and read-only to M.",
+    "Does the M cycle require a new/widened schema for time_base (which G refuses by exact key set) or for human_decision (which G spec 8 records as NO DELTA)?",
+    "Are D's three ABSENT test files (tests/gate3/test_render_path_safety.py, tests/vip_fvs/unit/test_editorial_plan_revision.py, tests/vip_fvs/unit/test_human_decision_schema.py) inside M's writable test surface? Names suggest render/specific, editorial, human-decision - all listed families in CONTEXT.md:47-48."
+  ],
+  "commands_run": [
+    {
+      "command": "git rev-parse HEAD; git status --short",
+      "observed": "72c71b7474968fa2dc88ecf9145489226a4cc986; only untracked .orchestration/software-architecture-completion-20260925-v1/"
+    },
+    {
+      "command": "git diff b54f6e2d 332bce40 --stat -- src/vip_fvs/editorial_plan.py src/vip_fvs/human_decision.py schemas/vip_fvs/human_decision.json src/gate3/render_adapter.py src/gate3/functional_prototype.py",
+      "observed": "editorial_plan.py +35/-3; human_decision.py +3; human_decision.json +27/-1; render_adapter.py +16; functional_prototype.py +12/-3. real_plan.py and real_source_service.py are NOT in D's touched-path list."
+    },
+    {
+      "command": "git diff --name-status b54f6e2d 332bce40",
+      "observed": "M paths are exactly: schemas/vip_fvs/human_decision.json, src/gate3/functional_prototype.py, src/gate3/render_adapter.py, src/vip_fvs/editorial_plan.py, src/vip_fvs/human_decision.py + A tests/gate3/test_render_path_safety.py, M tests/vip_fvs/unit/test_editorial_plan.py, A tests/vip_fvs/unit/test_editorial_plan_revision.py, M tests/vip_fvs/unit/test_human_decision.py, A tests/vip_fvs/unit/test_human_decision_schema.py"
+    },
+    {
+      "command": "grep -rn --include=*.py -w <symbol> src tests (per-symbol consumer sweep; see g_interface_table)",
+      "observed": "All consumer call sites enumerated with exact file:line; no M-owned src module imports a G-private helper."
+    },
+    {
+      "command": "grep -rn \"schemas/vip_fvs|human_decision.json|real_preview_receipt.v1.json\" src tests scripts experiments",
+      "observed": "Only tests/vip_fvs/unit/test_real_receipt.py:82,119 and tests/vip_fvs/unit/test_real_preview_receipt.py:57 load schemas. schemas/vip_fvs/human_decision.json is loaded by nothing at base."
+    },
+    {
+      "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "observed": "366 passed in 2.25s (matches CONTEXT.md:25 baseline)"
+    },
+    {
+      "command": "pytest --collect-only -q on the G and M regression files",
+      "observed": "132 tests collected across test_real_source_temporal_authority/test_real_plan_revision_binding/test_real_plan/test_v4_refinement_evidence/test_temporal_authority/test_real_plan_authority/test_refinement_adapter/test_provenance_authority; 64 tests collected across the M preview/receipt/QC/render-only files."
+    }
+  ],
+  "read_only_compliance": {
+    "repository_files_edited": "NONE",
+    "files_written": [".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S5_root_g_compat.json"],
+    "commits": "NONE",
+    "pushes": "NONE"
+  }
+}

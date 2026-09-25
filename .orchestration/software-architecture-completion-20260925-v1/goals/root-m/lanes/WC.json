@@ -1,0 +1,180 @@
+{
+  "lane": "W-C (Root-M THIRD NARROW PROVENANCE REMEDIATION CONTINUATION — repair lane for two composition seams whose independent counterpart is already available to the consumer)",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-m-editorial-render-qc-software-closure",
+  "base_sha": "a1a1b007ad58d2939eb77c03a547fc4dda0b4241",
+  "base_sha_verification": "git rev-parse execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure == a1a1b007ad58d2939eb77c03a547fc4dda0b4241 (expected)",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/WC-interval-binding",
+  "branch": "agent/root-m/WC-interval-binding",
+  "head_sha": "920d4b98092449c75c95f2235930f5d59c4d6470",
+  "commit_subject": "fix(gate3): bind the consumed support interval and the declared subject set",
+  "changed_paths": [
+    "src/gate3/qc.py",
+    "src/gate3/receipt.py",
+    "tests/gate3/test_interval_and_subject_set_binding.py"
+  ],
+  "changed_paths_verification": "git diff --name-only a1a1b007 HEAD is EXACTLY the three authorised paths; git status --short is EMPTY at head; git diff --stat 72c71b74 HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py is EMPTY (Root-G protected files untouched).",
+  "no_push": true,
+  "media_used": "gate3.fixturegen.build_mp4 synthetic ISO-BMFF only, written under pytest tmp_path; no protected/archive media, provider, model, network or production render path.",
+
+  "red_evidence": {
+    "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3/test_interval_and_subject_set_binding.py -q -p no:cacheprovider   # at unmodified head a1a1b007",
+    "observed": "15 failed, 3 passed in 0.08s. Full output at /tmp/wc_red_output.txt. The 3 passes are exactly the in-test POSITIVE CONTROLS (absent-end_is_stream_tail-key record, MATCHED exemption, declared==observed two-subject), so the negatives are genuinely RED and the positives are not vacuous. Representative failures: 'AssertionError: assert \"PASS\" == \"BLOCKED\"' for every interval variant; 'AssertionError: other_admitted_domain'; 'AssertionError: true' (end_is_stream_tail); 'AssertionError: start_false_coerces_to_zero'; 'AssertionError: []' for the ghost append (receipt accepted with errors==[]).",
+    "f3_own_reproduction_a_full_receipt": {
+      "command": "<venv>/python /tmp/f3probe/probe4.py   # F3's own reproduction, unmodified head",
+      "observed": "HONEST claimable: True None []  |  FORGED (record says 0..120, attestation says 40..80): claimable= True blocked_by= None errors= [] verifier_attestation_id= att_dd3347a83270b124  — i.e. F3's reported m3_would_be_claimable=True reproduction is CONFIRMED at the unmodified head."
+    },
+    "f3_own_reproduction_a_qc_seam": {
+      "command": "<venv>/python /tmp/f3probe/probe2.py   # F3's own reproduction, unmodified head",
+      "observed": "HONEST QC: PASS | QC caseB start40_end80: status=PASS may_consume=True obs_ok=True | QC caseB start0_end40: status=PASS may_consume=True obs_ok=True"
+    },
+    "f3_own_reproduction_b_ghost_append": {
+      "command": "probe in-lane (receipt seam, case B rehash)",
+      "observed": "verify_verifier_report(...) -> (att, []) i.e. accepted with errors == []"
+    },
+    "f3_falsification_file": {
+      "not_runnable_on_base": true,
+      "reason": "tests/gate3/test_third_continuation_falsification.py exists only on branch agent/root-m/F3-third-falsify and is ABSENT at this lane's base a1a1b007 (ls: No such file or directory). Per parent correction the mandated command was SKIPPED in-tree, the file was NOT created/copied/edited in the worktree, and the parent will re-run it on the integrated head.",
+      "out_of_tree_de_risking_run": {
+        "command": "PYTHONPATH=src:experiments:.:tests <venv>/python -m pytest /tmp/wc_f3check/test_third_continuation_falsification.py -q -p no:cacheprovider",
+        "file_sha256": "3dc9651da790d95b1f12b87bfb63296f4c5be515b3f075ad853193099816a2ca",
+        "file_sha256_matches_f3_handoff": true,
+        "observed": "106 passed in 0.16s against THIS lane's MODIFIED src (run from a temp copy outside the worktree, so no prohibited worktree write)."
+      }
+    }
+  },
+
+  "green_evidence": {
+    "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3/test_interval_and_subject_set_binding.py -q -p no:cacheprovider   # at committed head 920d4b98",
+    "observed": "18 passed in 0.03s",
+    "new_test_file_sha256": "a6851c52d2c959e453821d508a174e90e2717486b7da63f76a22daca8f60604a",
+    "new_test_file_bytes": 29258,
+    "new_test_file_lines": 591,
+    "new_test_functions": 12,
+    "new_test_node_ids": 18
+  },
+
+  "regression": {
+    "new_file": {"command": "pytest tests/gate3/test_interval_and_subject_set_binding.py -q", "observed": "18 passed", "expected": "18", "failures": 0},
+    "gate3": {"command": "pytest tests/gate3 -q", "observed": "522 passed in 10.53s", "expected": "504 + 18", "failures": 0},
+    "vip_fvs": {"command": "pytest tests/vip_fvs -q", "observed": "560 passed in 11.75s", "expected": "560", "failures": 0},
+    "gate3_vip_fvs": {"command": "pytest tests/gate3 tests/vip_fvs -q", "observed": "1082 passed in 21.85s", "expected": "1064 + 18", "failures": 0},
+    "full_tree": {"command": "pytest tests -q", "observed": "1328 passed in 59.95s", "expected": "1310 + 18", "failures": 0},
+    "root_g_subset": {"command": "pytest <the 8 handoff-listed Root-G entrypoints> -q", "observed": "132 passed in 0.25s", "expected": "132", "failures": 0},
+    "falsification_file_unchanged": {
+      "observed": "NOT PRESENT at base a1a1b007, therefore not runnable in this lane and not created/copied/edited here. Its exact committed bytes (sha256 3dc9651da790d95b1f12b87bfb63296f4c5be515b3f075ad853193099816a2ca) were run from an out-of-tree temp copy against this lane's modified src: 106 passed. Parent must re-run on the integrated head.",
+      "not_runnable_on_base": true
+    },
+    "all_suites_run_serially": "Yes — one pytest process at a time; no concurrent pytest was started by this lane. No transient failures were observed in any of the reported runs (the known shared-$TMPDIR/A-concurrent-lane race in tests/vip_fvs/adversarial/test_local_preview_authority.py did not appear)."
+  },
+
+  "interval_matrix": [
+    {"variant": "honest observation interval == consumed record (0,120)", "seam": "qc", "before": "PASS", "after": "PASS"},
+    {"variant": "honest stream-tail record (0,160,end_is_stream_tail=True) == observation", "seam": "qc", "before": "PASS", "after": "PASS"},
+    {"variant": "honest NON-TAIL record whose `end_is_stream_tail` KEY IS ABSENT (declared digest removed), observation carries False", "seam": "qc", "before": "PASS", "after": "PASS", "note": "parent-requested shape; compared as bool(record.get(...)) so absent == False and NO false refusal"},
+    {"variant": "honest MATCHED support record retargeted (record carries NO interval fields)", "seam": "qc", "before": "PASS", "after": "PASS", "note": "REFINEMENT-only guard: _interval_identity_matches(observation, MATCHED record) is asserted False in-test, so the exemption is load-bearing; without it this honest MATCHED path would be refused"},
+    {"variant": "start_ticks 0 -> 40 (different VALID PTS member)", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "end_ticks 120 -> 40 (different VALID PTS member)", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "start 0->40, end 120->80 (F3-F1 exact)", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "start 0, end 120->40 (F3-F1 second instance)", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "time_domain -> 'source_frame'", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "time_domain -> 'rendered_output'", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "time_domain -> 7 (exact-int non-str)", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "time_domain -> lying str subclass", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "time_domain key ABSENT in observation", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "end_is_stream_tail False -> True", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "end_is_stream_tail False -> 0 (== False under bare ==)", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "end_is_stream_tail False -> 1", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "end_is_stream_tail False -> 'yes'", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "end_is_stream_tail False -> None", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "end_is_stream_tail False -> 0.0", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "start_ticks 0 -> False (coerces to 0)", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "end_ticks 120 -> 120.0 (coerces to 120)", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "end_ticks 120 -> '120'", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "start/end -> lying int subclass", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "start_ticks -> None", "seam": "qc", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "start 40 / end 80, consumed by the EXIT-GATE QC consumer (gate3.functional_prototype.build_technical_qc_report -> technical_qc_pass)", "seam": "qc-consuming full path", "before": "PASS", "after": "BLOCKED"},
+    {"variant": "start 40 / end 80, RECEIPT seam (verify_verifier_report / build_receipt)", "seam": "receipt", "before": "accepted, errors == []", "after": "accepted, errors == [] (UNCHANGED)", "note": "PARENT-RECORDED RESIDUAL (ROOT_M_CONT3 STEP 2(b)): the receipt has no subject refinement and no origin resolver, so binding the observation interval there needs a NEW input contract and is explicitly NOT closed in this lane. Deliberately NOT asserted in either direction in the test file (asserting acceptance would enshrine the residual)."}
+  ],
+
+  "subject_set_matrix": [
+    {"variant": "honest single-subject: declared == observed", "before": "accepted, errors == []", "after": "accepted, errors == []"},
+    {"variant": "honest two-subject: declared == observed (both subjects selectable)", "before": "accepted, errors == []", "after": "accepted, errors == []"},
+    {"variant": "declared list ORDER SHUFFLED (same set)", "before": "accepted, errors == []", "after": "accepted, errors == []", "note": "comparison is an order-insensitive exact set"},
+    {"variant": "GHOST subject APPENDED (case B rehash)", "before": "accepted, errors == []", "after": "refused: ['ATTESTATION_SUBJECT_SET_NOT_OBSERVED']"},
+    {"variant": "declared list carries a DUPLICATE entry (case B rehash)", "before": "accepted, errors == []", "after": "refused: ['ATTESTATION_SUBJECT_SET_NOT_OBSERVED']"},
+    {"variant": "declared OMITS an observed subject, caller selects the KEPT subject", "before": "accepted, errors == []", "after": "refused: ['ATTESTATION_SUBJECT_SET_NOT_OBSERVED']"},
+    {"variant": "declared OMITS an observed subject, caller selects the DROPPED subject", "before": "refused: ['SUBJECT_NOT_COVERED']", "after": "refused: ['SUBJECT_NOT_COVERED', 'ATTESTATION_SUBJECT_SET_NOT_OBSERVED']", "note": "pre-existing axis preserved AND co-reports — the new axis is APPENDED LAST, never an early return, never a reorder"},
+    {"variant": "declared = ['ghost-subject'] only (consumed subject dropped)", "before": "refused: ['SUBJECT_NOT_COVERED']", "after": "refused: ['SUBJECT_NOT_COVERED', 'ATTESTATION_SUBJECT_SET_NOT_OBSERVED']"},
+    {"variant": "declared = [] (empty)", "before": "refused early: ['MANDATORY_CHECK_NOT_PASS:attestation.subject_assertion_refs: MISSING', 'ATTESTATION_INVALID']", "after": "UNCHANGED (the pre-existing is_verifier_produced early return at the same line fires first; no new axis, no behaviour change)"}
+  ],
+
+  "honest_controls": {
+    "cfr_claimable": {
+      "node_id": "tests/gate3/test_receipt_honest_path_preservation.py::test_vertical_slice_cfr_claimability_path_still_reaches_claimable",
+      "status": "PASS (green in the tests/gate3 and full-tree runs)",
+      "asserts": "m3_would_be_claimable is True, m3_blocked_by is None, evidence_errors == [], gate3_claimability_status == CLAIMABLE, qc status PASS"
+    },
+    "audio_first_claimable": {
+      "node_id": "tests/gate3/test_receipt_honest_path_preservation.py::test_sole_non_zero_video_trak_ordinal_still_reaches_a_claimable_receipt",
+      "status": "PASS",
+      "asserts": "audio_then_video sole video trak ordinal 1 -> a COMPLETE claimable receipt (m3_would_be_claimable True, m3_blocked_by None, evidence_errors == [])"
+    },
+    "other_honest_controls_green": [
+      "tests/gate3/test_receipt_honest_path_preservation.py::test_multi_subject_attestation_over_one_container_is_fully_satisfiable",
+      "tests/gate3/test_receipt_honest_path_preservation.py::test_stream_tail_and_half_open_endpoints_stay_accepted",
+      "tests/gate3/test_receipt_honest_path_preservation.py::test_mixed_tail_and_half_open_subjects_share_one_attestation",
+      "tests/gate3/test_receipt_honest_path_preservation.py::test_honest_chain_scenarios_stay_accepted (F1/F2/F3 x real/recipe, 6 params)"
+    ],
+    "mr1_mr2_m3_locks_green": {
+      "status": "PASS",
+      "observed": "pytest tests/gate3/test_receipt_named_byte_binding.py tests/gate3/test_qc_observed_evidence_ref_binding.py tests/gate3/test_receipt_attestation_digest_binding.py tests/gate3/test_receipt_binding_falsification.py -q -> 150 passed",
+      "covers": "M-R1 named-byte stream binding, M-R2 endpoint-membership rederivation, M3-R1 attestation evidence-digest axes (ABSENT/MALFORMED/MISMATCH), M3-R2 observed_evidence_ref equality, duplicate-evidence laundering refusals, and the M3-R1 PASS-path placement locks",
+      "plus": "extended F3 falsification file (exact committed bytes) 106 passed against this lane's modified src"
+    }
+  },
+
+  "tests_added": [
+    "tests/gate3/test_interval_and_subject_set_binding.py::test_wc_qc_observation_interval_must_equal_the_consumed_record[start_differs|end_differs|start_and_end_differ|shorter_interval]",
+    "tests/gate3/test_interval_and_subject_set_binding.py::test_wc_qc_observation_time_domain_must_equal_the_consumed_record",
+    "tests/gate3/test_interval_and_subject_set_binding.py::test_wc_qc_observation_end_is_stream_tail_must_equal_the_consumed_record",
+    "tests/gate3/test_interval_and_subject_set_binding.py::test_wc_qc_stream_tail_interval_positive_control",
+    "tests/gate3/test_interval_and_subject_set_binding.py::test_wc_qc_end_is_stream_tail_absent_key_matches_false",
+    "tests/gate3/test_interval_and_subject_set_binding.py::test_wc_qc_endpoint_exact_type_discipline",
+    "tests/gate3/test_interval_and_subject_set_binding.py::test_wc_qc_matched_support_is_not_subject_to_the_interval_equality",
+    "tests/gate3/test_interval_and_subject_set_binding.py::test_wc_interval_forgery_blocks_the_qc_consuming_claimability_path",
+    "tests/gate3/test_interval_and_subject_set_binding.py::test_wc_efficacy_qc_interval_equality_is_load_bearing",
+    "tests/gate3/test_interval_and_subject_set_binding.py::test_wc_receipt_ghost_appended_subject_is_refused",
+    "tests/gate3/test_interval_and_subject_set_binding.py::test_wc_receipt_duplicate_declared_subject_is_refused",
+    "tests/gate3/test_interval_and_subject_set_binding.py::test_wc_receipt_declared_set_must_equal_the_observed_set",
+    "tests/gate3/test_interval_and_subject_set_binding.py::test_wc_receipt_subject_set_axis_is_appended_not_a_replacement",
+    "tests/gate3/test_interval_and_subject_set_binding.py::test_wc_receipt_subject_set_positive_control",
+    "tests/gate3/test_interval_and_subject_set_binding.py::test_wc_efficacy_subject_set_axis_is_load_bearing"
+  ],
+
+  "interface_notes": [
+    "(a) QC: new module-level predicate `gate3.qc._interval_identity_matches(observation, record) -> bool`, called from INSIDE the EXISTING `may_consume_for_binding_origin` using the observation match it already isolated (`observed[0]`) — NO second observation lookup. A mismatch takes the existing not-identified contract (`return None`), so `QCReport.status` becomes BLOCKED on the PASS path. The predicate is also directly callable, which is what makes the EFFICACY lock possible.",
+    "(a) comparison semantics, exactly as `gate3.verify._re_derive` derives it: `time_domain` exact-`str` on both sides and equal; `start_ticks`/`end_ticks` exact-`int` (`type(...) is int`) on both sides and equal; observation `end_is_stream_tail` a real `bool` equal to `bool(record.get(\"end_is_stream_tail\"))`. No coercion anywhere.",
+    "(a) REFINEMENT-ONLY guard: `if record.get(\"evidence_class\") != \"MATCHED\"`. CONFIRMED that a MATCHED support record is NOT subject to the interval equality, so no honest MATCHED path is refused. The test additionally asserts `_interval_identity_matches(observation, MATCHED record) is False`, proving the exemption is load-bearing rather than vacuous.",
+    "(a) The new check sits BEFORE the `authority.evidence_digest` recomputation inside `may_consume_for_binding_origin`; the pre-existing declared-`evidence_digest` cross-check and the M3-R2 equality are not reached on the interval-mismatch path, but BOTH paths return `None` (a refusal), so there is no fail-open and no behavioural weakening. F3's contradicted-declared-support-digest lock still refuses (106/106 green).",
+    "(a) UNCHANGED: `may_consume_for_pass`, `_is_evidence_ref`, the duplicate-evidence (`admitted_evidence`) set, the declared-`evidence_digest` cross-check, `_consumed_subject_identity_ok`'s body, `QCReport.status` gate order, and the PASS-path placement of the M3-R1 QC gate. `_consumed_subject_identity_ok` gained only a docstring note.",
+    "(b) receipt: new module-level constant `receipt.ATTESTATION_SUBJECT_SET_NOT_OBSERVED` and function `receipt.attestation_subject_set_errors(att) -> list[str]`, appended LAST inside `verify_verifier_report` via one `errors.extend(...)` after the M3-R1 digest axis. No early return, no reorder, no existing axis string or refusal condition changed. `SUBJECT_NOT_COVERED` keeps its exact position and meaning and co-reports with the new axis.",
+    "(b) semantics: order-insensitive EXACT SET equality between the declared `subject_assertion_refs` list and the observations' `refinement_id` values; a repeated declared entry is refused by `len(declared_set) != len(declared)`; unhashable/non-`dict` entries return the axis instead of raising (the module's fail-closed-by-appending contract).",
+    "RECEIPT-SEAM INTERVAL ASYMMETRY (explicitly recorded per parent request): the interval equality NOW refuses at the QC seam while the RECEIPT seam remains interval-agnostic. Concretely, for a rehashed observation interval of (40,80) against a consumed record asserting (0,120): QC status PASS -> BLOCKED, `may_consume_for_binding_origin` identity -> None, and the QC-consuming exit-gate fact `technical_qc_pass` PASS -> BLOCKED; but `verify_verifier_report` and therefore `build_receipt`'s `m3_would_be_claimable` are UNCHANGED (accepted, errors == [], claimable True). That is the parent-recorded STAGE 2(b) residual, not a blocker for this lane.",
+    "STEP 5's literal expectation 'the (a) interval forgery must now be BLOCKED with the full receipt NON-claimable' is only partially achievable inside the authorised write scope: `gate3.receipt.build_receipt` never consumes a QC report, and `verify_verifier_report` has no subject refinement/origin resolver, so a QC-only fix cannot make that function's `m3_would_be_claimable` False without a NEW input contract — which STEP 2(b) explicitly forbids. The ambiguity is reported rather than papered over; the QC-consuming claimability route IS non-claimable and is locked by test."
+  ],
+
+  "blockers": [],
+
+  "notes": [
+    "Lane discipline: authored ONLY src/gate3/qc.py, src/gate3/receipt.py and tests/gate3/test_interval_and_subject_set_binding.py. All other paths read-only. No push. All suites run serially.",
+    "TDD: the test file was written and run RED (15 failed / 3 passed, the 3 being the in-test positive controls) BEFORE any src change; GREEN after; then the source restructured (interval binding moved from `_consumed_subject_identity_ok` into `may_consume_for_binding_origin` to honour the 'return None, the existing not-identified contract' and 'reuse the existing match' instructions) and the whole regression re-run.",
+    "Every negative lock carries a guard-satisfying POSITIVE CONTROL in the same test (honest PASS / honest accepted errors==[] asserted first), so no lock can rot into 'the surface refuses everything'.",
+    "Two EFFICACY locks prove each new check is load-bearing by neutralising it in-process: monkeypatching `qc._interval_identity_matches` to True re-opens QC PASS, and monkeypatching `receipt.attestation_subject_set_errors` to [] re-opens the ghost append. Both use `raising=False` so the same test file is runnable at the pre-fix head.",
+    "Efficacy-4 style independent-recomputation assurance: the new QC check never consults the attestation's own declaration; it compares the observation against the CONSUMED record obtained from `support_records`.",
+    "F3's exact committed falsification file (sha256 3dc9651da790d95b1f12b87bfb63296f4c5be515b3f075ad853193099816a2ca) is fully green (106 passed) against this lane's modified src when run from an out-of-tree temp copy; the parent still owns the in-tree integrated re-run.",
+    "Self-hash discipline preserved: every forgery used in the new locks is CASE B (mutated AND the attestation `evidence_digest` correctly recomputed, asserted via `_case_b_precondition`), so only an INDEPENDENT binding can refuse. The new interval locks are exactly such an independent binding; the new subject-set lock is self-contained within the same attestation.",
+    "No new external input, no shared-contract change, no signature change, no new axis on an existing condition. `authority.verifier_attestation_evidence_projection` was deliberately NOT enlarged (F3-F3 remains a parent-recorded residual, STEP 2(d)).",
+    "Do NOT merge to main; the parent owns integration and the integrated-head re-run of the falsification file."
+  ]
+}

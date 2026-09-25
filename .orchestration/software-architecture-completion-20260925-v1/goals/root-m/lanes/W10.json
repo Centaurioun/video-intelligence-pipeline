@@ -1,0 +1,91 @@
+{
+  "lane": "W10-authority-repair",
+  "title": "bounded REPAIR of F1-A1/F1-A2/F1-B4 (editorial predecessor identity + principal-ref normalization) plus A1-19 comment hygiene",
+  "base_sha": "ac8c451e8b0ece61a500d6b77797568580ae67d6",
+  "base_sha_note": "Instructed base is the exact SHA ac8c451e (F1 lock integration commit). The execution branch tip has since advanced to 60f793ab ('docs(root-m): record cycle-4/5 dispositions...'), which is DOCS-ONLY: `git diff --stat ac8c451e 60f793ab -- src tests schemas` is EMPTY, so both candidates are source- and test-identical. Branched from the exact instructed SHA as required.",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/W10-authority-repair",
+  "branch": "agent/root-m/W10-authority-repair",
+  "head_sha": "32567dd1789def7a74abed9032dd91abe28d89a1",
+  "pushed": false,
+  "write_mode": "three exclusive writable paths only; no push; src/gate3/**, src/vip_fvs/real_plan.py and schemas/** read-only",
+  "changed_paths": [
+    "src/vip_fvs/editorial_plan.py",
+    "src/vip_fvs/human_decision.py",
+    "tests/vip_fvs/adversarial/test_editorial_authority_hardening.py"
+  ],
+  "red_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/adversarial/test_editorial_authority_hardening.py -q -p no:cacheprovider",
+    "observed": "13 failed, 12 passed in 0.13s — captured BEFORE any source edit. Re-confirmed after implementation by `git stash push -- src/vip_fvs/editorial_plan.py src/vip_fvs/human_decision.py` (identical 13 failed / 12 passed), proving the locks are causal rather than vacuous. Failing: test_F1_A2_duck_typed_predecessor_is_refused, test_F1_A2_duck_typed_predecessor_digest_is_never_baked_into_lineage, test_F1_A2_dataclass_shaped_predecessor_is_refused, test_F1_A1_factory_result_with_unrelated_supersedes_is_refused, test_F1_A1_factory_result_with_wrong_derived_from_refs_is_refused, test_F1_A1_factory_result_with_extra_derived_from_refs_is_refused, test_F1_B4_fixture_shaped_and_lookalike_principals_are_refused[fixture :human|f ixture:human|SYNTHETIC_FIXTURE:human|synthetic_fixture:human|model :x|tool :x], test_F1_B4_denied_prefix_set_stays_refused_at_the_payload_validator_layer. Representative observed failure: 'Failed: DID NOT RAISE <class ValueError>' (F1-B4) and, for F1-A2, the duck predecessor building a child whose supersedes was the forged 'a'*64 digest. The 12 passing tests at RED are the positive controls (genuine EditPlanRevision predecessor, honest factory result, 'human:editor'/'reviewer:alice' admission), confirming no always-raising implementation can satisfy the file."
+  },
+  "green_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/adversarial/test_editorial_authority_hardening.py -q -p no:cacheprovider",
+    "observed": "25 passed in 0.06s (0 failures, 0 errors)"
+  },
+  "regression": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+    "observed": "568 passed in 5.81s (0 failures). Baseline measured on this exact base SHA before any edit: 543 passed. 543 + 25 new = 568, exactly monotone. The 40 locks in tests/vip_fvs/adversarial/test_editorial_revision_adversarial.py all pass (separately re-run: 40 passed in 0.06s)."
+  },
+  "tests_added": [
+    "tests/vip_fvs/adversarial/test_editorial_authority_hardening.py (NEW, 371 lines, 25 test items / 12 unique test functions)"
+  ],
+  "repaired_findings": {
+    "F1-A1": {
+      "status": "FIXED",
+      "surface": "src/vip_fvs/editorial_plan.py build_edit_plan, post-new_revision re-check",
+      "change": "After the pre-existing plan_id/plan_revision equality check, the bridge now also requires `getattr(revised,'supersedes',None) == prior_revision.digest` and `list(getattr(revised,'derived_from_refs',None) or []) == [prior_revision.digest]`, raising 'supersedes must equal the prior revision digest' / 'derived_from_refs must equal the prior revision digest'. The `or []` keeps a None derived_from_refs (missing attribute) a clean ValueError instead of a list(None) TypeError.",
+      "locked_by": [
+        "test_F1_A1_factory_result_with_unrelated_supersedes_is_refused",
+        "test_F1_A1_factory_result_with_wrong_derived_from_refs_is_refused",
+        "test_F1_A1_factory_result_with_extra_derived_from_refs_is_refused (exact equality, so an ACCUMULATING derived_from_refs is refused too)"
+      ],
+      "positive_control": "test_F1_A1_honest_factory_result_still_succeeds (a real EditPlanRevision factory result naming prev.digest is admitted), plus an unpatched _rev2_build(prior) assertion inside every negative test."
+    },
+    "F1-A2": {
+      "status": "FIXED",
+      "surface": "src/vip_fvs/editorial_plan.py build_edit_plan, predecessor admission",
+      "change": "The bridge now defers-imports EditPlanRevision and refuses any non-None prior_revision that is not an instance of it with ValueError('PRIOR_REVISION_MUST_BE_AN_EDIT_PLAN_REVISION'), matching the protected REAL surface (src/vip_fvs/real_plan.py:210). The attacker-controlled `digest` can no longer be baked into supersedes/derived_from_refs.",
+      "placement_note": "The isinstance refusal is placed AFTER the pre-existing plan_id/plan_revision chain comparison, not before it. Reason: an F1 lock integrated at the base SHA (test_editorial_revision_adversarial.py::test_A8_dict_shaped_predecessor_is_refused) asserts the dict-shaped predecessor is refused with match='same plan_id'. A dict exposes no plan_id attribute, so the pre-existing getattr chain already raises the 'same plan_id' ValueError on that path; hoisting the type guard would have changed that message and broken an existing lock that the task forbids editing. Ordering preserves the existing message for absent-attribute shapes while still refusing every duck-typed shape that would otherwise be ADMITTED (the F1-A2 attack) — the forged and dataclass predecessors both pass the chain (plan_id='plan-1', plan_revision=1) and are then refused by the new typed guard.",
+      "locked_by": [
+        "test_F1_A2_duck_typed_predecessor_is_refused",
+        "test_F1_A2_duck_typed_predecessor_digest_is_never_baked_into_lineage",
+        "test_F1_A2_dataclass_shaped_predecessor_is_refused"
+      ],
+      "positive_control": "test_F1_A2_real_predecessors_of_both_scopes_remain_admitted (genuine SYNTHETIC_FIXTURE and genuine REAL EditPlanRevision predecessors still build revision 2 with supersedes == prior.digest), plus test_F1_A2_duck_typed_predecessor_is_refused's in-test unpatched _rev2_build assertion."
+    },
+    "F1-B4": {
+      "status": "FIXED",
+      "surface": "src/vip_fvs/human_decision.py _validate_payload",
+      "change": "principal_ref is normalized with `''.join(str(payload['principal_ref']).split()).lower()` (removes ALL whitespace, including internal, then lowercases) before the prefix test, and the denied prefix tuple is extended to ('fixture:', 'fixture://', 'synthetic_fixture', 'synthetic:', 'model:', 'tool:') — 'synthetic_fixture' being the SYNTHETIC_FIXTURE fixture-scope prefix declared by src/gate3/plan.py::_FIXTURE_REF_PREFIXES and mirrored in src/gate3/editorial.py. The raw (un-normalized) ref is still what is stored in the payload, so the artifact records exactly what the principal submitted.",
+      "preserved_guards": "principal_kind must still be exactly 'human' (checked BEFORE the ref guard, so whitespace normalization cannot become a principal_kind bypass) and the ref must still be a non-empty string (pre-existing loop over decision_id/principal_ref/refinement_id/source_revision_id).",
+      "locked_by": [
+        "test_F1_B4_fixture_shaped_and_lookalike_principals_are_refused (12 parametrized cases: 'fixture :human', 'f ixture:human', 'SYNTHETIC_FIXTURE:human', 'synthetic_fixture:human', 'model :x', 'tool :x', '  fixture:human', 'FIXTURE:x', 'fixture://human', '\\tfixture:editor', 'synthetic:model', 'TOOL:renderer')",
+        "test_F1_B4_normalization_does_not_relax_the_non_human_principal_kind_guard",
+        "test_F1_B4_denied_prefix_set_stays_refused_at_the_payload_validator_layer"
+      ],
+      "positive_control": "test_F1_B4_genuine_human_principals_are_admitted ('human:editor' and 'reviewer:alice' admitted), plus an in-test create_human_decision(...) admission assertion inside every negative case.",
+      "authority_scope_note": "This is an authority-LABEL defect, not an export hole. export_eligible remains False on every path because gate3.editorial.EditorialDecision.principal_authority_evidence is hard-None. No export bypass was created or closed by this change."
+    },
+    "A1-19": {
+      "status": "FIXED (comment only)",
+      "surface": "src/vip_fvs/editorial_plan.py module tail",
+      "change": "Replaced '# Descriptive aliases used by the coordinator and downstream tests.' with an accurate comment stating that NO in-repo caller uses the aliases (the coordinator and tests import editorial_decision/build_edit_plan directly) and that they are retained only as descriptive spellings. The aliases create_editorial_decision/create_edit_plan and __all__ were NOT deleted or changed."
+    }
+  },
+  "interface_notes": [
+    "NEW public behavior on src/vip_fvs/editorial_plan.build_edit_plan: a non-None prior_revision that is not a gate3.plan.EditPlanRevision now raises ValueError('PRIOR_REVISION_MUST_BE_AN_EDIT_PLAN_REVISION'). This is the same commitment the REAL surface already makes at src/vip_fvs/real_plan.py:210; the synthetic bridge previously accepted any duck-typed object.",
+    "NEW failure modes on the new_revision route: ValueError('supersedes must equal the prior revision digest') and ValueError('derived_from_refs must equal the prior revision digest'). Both are reachable only by patching gate3.plan.new_revision in-process (a genuine factory cannot produce them, because EditPlanRevision.__post_init__ already refuses a supersedes that disagrees with prior_revision.digest). This is deliberately defence-in-depth.",
+    "Message-compatibility preserved: every pre-existing ValueError message on the predecessor path ('revision 1 cannot have a prior revision', 'revision after 1 requires the immediate prior revision', 'prior revision must have the same plan_id and immediately precede this revision', 'derived revision must be the revision the decision pins') is unchanged and still fires in its original precedence order.",
+    "Behavior-preserving detail: the previously separate `from gate3.plan import EditPlanRevision` at what was line 132 was consolidated into a single deferred import placed before the chain check. Module-level imports are still absent from this module, matching its existing deferred-import style.",
+    "src/vip_fvs/human_decision.py: no signature, payload key, record-shape, or schema change. Only the principal_ref predicate in _validate_payload changed. The decoded/loaded artifact still carries the caller's raw principal_ref string.",
+    "NO change to src/gate3/plan.py, src/vip_fvs/real_plan.py, src/gate3/schema_subset.py or schemas/vip_fvs/human_decision.json — all four remain READ-ONLY as instructed. The Gate-3-owned findings F1-A3 (digest preimage excludes derived_from_refs), F1-A4 (shared constructor range-only decision<->revision bound), F1-B2 ($ref/anyOf no-op in gate3.schema_subset) and F1-B3 (schema minLength cannot express non-whitespace) remain OPEN PRODUCED_CONTRACT_DELTA items for the Gate-3/shared-validator owner and were deliberately not touched."
+  ],
+  "blockers": [],
+  "notes": [
+    "TDD sequence observed chronologically: (1) baseline regression on the unmodified base SHA = 543 passed; (2) new test file written and run pre-implementation = 13 failed / 12 passed (RED captured); (3) minimal source edits; (4) new file 25 passed, then full suite 568 passed; (5) RED re-confirmed by stashing only the two source files (13 failed / 12 passed again) and restored via `git stash pop`; (6) committed at clean head 32567dd1 with `git status --porcelain` empty.",
+    "Two positive-control assertions in the NEW test file were adjusted during GREEN (`derived_from_refs`/`tuple` comparison): gate3.plan._freeze converts the list to a tuple, so `x.derived_from_refs == [d]` is False while `list(x.derived_from_refs) == [d]` is True. No assertion was weakened or removed — the comparison was corrected to match the frozen representation, and each affected test still carries a real guard-satisfying positive control.",
+    "No pre-existing test file was edited, weakened, or deleted; in particular tests/vip_fvs/adversarial/test_editorial_revision_adversarial.py is byte-identical to the base SHA and all 40 of its locks pass.",
+    "Seams used are identical in kind to the F1 reference files: the autouse `monkeypatch.setattr('gate3.plan.is_binding_eligible', lambda record: True)` byte-measurement isolation (proven load-bearing by test_shape_only_refinement_is_not_actually_binding_eligible, which uses the REAL predicate captured before patching) and the autouse `_payload_schema.cache_clear()` guard around the process-global lru_cache. gate3.plan is never replaced wholesale, so EditPlanRevision.__post_init__ genuinely executes.",
+    "Not pushed, as instructed. Worktree intentionally left in place at head 32567dd1 for parent verification and disposition.",
+    "Recommended parent action: verify head 32567dd1, confirm the three-path scope and the 568/40/25 counts, then integrate (cherry-pick or merge) onto execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure. Note for integration: the execution branch tip is now 60f793ab, source-identical to the W10 base ac8c451e, so integration is a fast-forward-safe content-apply with no expected conflict."
+  ]
+}

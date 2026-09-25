@@ -1,0 +1,525 @@
+{
+  "lane": "F3 (third-continuation fresh falsification lane; did NOT author the repair)",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-m-editorial-render-qc-software-closure",
+  "base_sha": "a1a1b007ad58d2939eb77c03a547fc4dda0b4241",
+  "base_sha_verification": "git rev-parse execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure == a1a1b007... (expected)",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/F3-third-falsify",
+  "branch": "agent/root-m/F3-third-falsify",
+  "head_sha": "61222d8db7f944025e1eb2109a4594025865c42c",
+  "base_sha_of_head": "a1a1b007ad58d2939eb77c03a547fc4dda0b4241",
+  "changed_paths": [
+    "tests/gate3/test_third_continuation_falsification.py"
+  ],
+  "changed_paths_verification": "git status --short at head 61222d8d is EMPTY; the only commit on the lane branch is the new test file (git log --oneline: 61222d8d test(gate3): falsify attestation evidence identity and observed-evidence-ref binding, a1a1b007 fix(gate3): fail closed ...).",
+  "new_test_file_sha256": "3dc9651da790d95b1f12b87bfb63296f4c5be515b3f075ad853193099816a2ca",
+  "new_test_file_bytes": 60354,
+  "handoff_path_note": "CORRECTED by parent bookkeeping message: the brief named goals/root-m/lanes/F3.json, but that path is already committed provenance for a DIFFERENT earlier lane (round-2 preview-receipt falsification, base c27a34d4 / head 470ff83d). This handoff was written to goals/root-m/lanes/F3_third_continuation.json instead, and lanes/F3.json was left byte-identical (sha256 8918e33ea63ab232b228d58712f9faddf1e7c42814a638aa36c96d3749d90ac3 before and after).",
+  "no_push": true,
+  "media_used": "gate3.fixturegen.build_mp4 / build_recipe SYNTHETIC ISO-BMFF only, written under pytest tmp_path; no protected/archive media, provider, model, network or production render path.",
+  "green_evidence": [
+    {
+      "command": "git worktree add .worktrees/software-architecture-completion-20260925-v1/root-m-lanes/F3-third-falsify -b agent/root-m/F3-third-falsify a1a1b007ad58d2939eb77c03a547fc4dda0b4241",
+      "observed": "HEAD is now at a1a1b007 fix(gate3): fail closed when the QC attestation evidence identity cannot be recomputed"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider  (BEFORE adding the new file)",
+      "observed": "1064 passed in 21.81s (matches the brief's stated baseline exactly)"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3/test_third_continuation_falsification.py -q -p no:cacheprovider",
+      "observed": "106 passed in 0.21s (28 test functions / 106 parametrized locks; every negative lock carries its guard-satisfying positive control in the same test)"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py -q -p no:cacheprovider",
+      "observed": "132 passed in 0.24s (Root-G 8-file subset, unchanged)"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider (at committed head 61222d8d)",
+      "observed": "1170 passed in 24.11s (1064 baseline + 106 new, 0 failures)"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests -q -p no:cacheprovider (at committed content, serial; no concurrent pytest process: pgrep -fl pytest was empty)",
+      "observed": "1416 passed in 60.91s (0 failures)"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests -q -p no:cacheprovider --ignore=tests/gate3/test_third_continuation_falsification.py",
+      "observed": "1310 passed in 63.06s (the true full-tests baseline at a1a1b007; see not_observed[0] about the brief's stated 1281)"
+    },
+    {
+      "command": "git diff --stat 72c71b7474968fa2dc88ecf9145489226a4cc986 HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py",
+      "observed": "EMPTY (no output; both Root-G protected files untouched)"
+    },
+    {
+      "command": "per-directory collection: pytest tests/<dir> --collect-only -q",
+      "observed": "tests/gate0=179, tests/gate3=610 (504 + 106 new), tests/scripts=67, tests/vip_fvs=560"
+    }
+  ],
+  "regression": {
+    "root_g_8_file_subset": {
+      "command": "pytest <the 8 handoff-listed Root-G entrypoints> -q -p no:cacheprovider",
+      "observed": "132 passed",
+      "expected_baseline": 132
+    },
+    "gate3_plus_vip_fvs": {
+      "command": "pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "observed": "1170 passed",
+      "expected": "1064 + 106 new",
+      "failures": 0
+    },
+    "full_tests": {
+      "command": "pytest tests -q -p no:cacheprovider",
+      "observed": "1416 passed",
+      "expected": "1310 + 106 new",
+      "failures": 0
+    },
+    "protected_root_g_diff": {
+      "command": "git diff --stat 72c71b74 HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py",
+      "observed": "EMPTY"
+    },
+    "one_transient_non_reproducing_failure": "see not_observed[1]: tests/vip_fvs/adversarial/test_local_preview_authority.py::test_duplicate_selected_stream_records_fail_closed failed exactly once in the first full-tree run and passed in isolation, in the pairwise run with the new file, and in two subsequent full-tree runs plus a fresh-TMPDIR tests/vip_fvs run. It reads a SHARED system-temp fixture (tests/vip_fvs/adversarial/test_local_preview_authority.py:33 reads $TMPDIR/vip-fvs-v3-plan-fixture.mp4, written by tests/vip_fvs/unit/test_real_plan.py:27) that is worktree-independent, so a concurrent lane's pytest process can race it. The new lane file cannot reach that surface."
+  },
+  "locks": [
+    {
+      "id": "F3-L01",
+      "attack": "evidence_digest key deleted / value None -> own ABSENT axis",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_receipt_absent_declaration_axis",
+      "positive_control": "producer attestation accepted with errors==[] in the same test; QC BLOCKED for the same forgery",
+      "seam": "receipt+QC"
+    },
+    {
+      "id": "F3-L02",
+      "attack": "non-string evidence_digest (int/bool/list/dict/tuple/bytes64) -> MALFORMED",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_receipt_non_string_declaration_is_malformed",
+      "positive_control": "same-test producer attestation accepted; QC BLOCKED",
+      "seam": "receipt+QC"
+    },
+    {
+      "id": "F3-L03",
+      "attack": "malformed 64-shapes (63/65/non-hex/empty/upper/spaces/padded/mixed-case) -> MALFORMED; valid-shape wrong ('0'*64) -> MISMATCH with the computed identity in the detail",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_receipt_malformed_and_wrong_identity_declarations",
+      "positive_control": "same-test producer attestation accepted (asserted value != honest digest); QC BLOCKED",
+      "seam": "receipt+QC"
+    },
+    {
+      "id": "F3-L04",
+      "attack": "str SUBCLASS whose __eq__/__ne__/__len__ lie used as evidence_digest (3 classes x correct/zero/short content) -> MALFORMED (exact-type)",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_receipt_str_subclass_declaration_is_malformed",
+      "positive_control": "positive control asserted first; type(forged) is not str asserted",
+      "seam": "receipt"
+    },
+    {
+      "id": "F3-L05",
+      "attack": "QC seam: absent/None/int/bool/list/dict/63/65/non-hex/empty/upper/spaces/padded/wrong-identity evidence_digest -> BLOCKED",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_qc_absent_or_forged_declaration_is_blocked",
+      "positive_control": "QC PASS on the honest producer attestation in the same test; is_verifier_produced and observation_identity_errors asserted green for each forgery",
+      "seam": "QC"
+    },
+    {
+      "id": "F3-L06",
+      "attack": "QC seam: lying str subclass evidence_digest including one carrying the CORRECT hex -> BLOCKED (type(verdict) is str discipline)",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_qc_str_subclass_declaration_is_blocked",
+      "positive_control": "QC PASS on the honest attestation asserted first",
+      "seam": "QC"
+    },
+    {
+      "id": "F3-L07",
+      "attack": "non-finite (nan/inf) or non-JSON-serializable (bytes/set/arbitrary object) value in configuration_digest / method / an observation field / tool_and_runtime_identity / observed_result -> named MISMATCH:UNCOMPUTABLE:<ExcType> at the receipt seam, BLOCKED at the QC seam, NEVER raises",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_uncomputable_evidence_value_fails_closed_at_both_seams",
+      "positive_control": "both honest positive controls asserted in the same test; companion guard test_f3_uncomputable_primitive_really_raises_guard pins that the sanctioned primitive itself raises on the same values",
+      "seam": "receipt+QC"
+    },
+    {
+      "id": "F3-L08",
+      "attack": "case A (mutate WITHOUT rehash) of observation / method / configuration_digest / tool_and_runtime_identity / observed_result / subject_assertion_refs / observed_evidence_ref -> MISMATCH axis fires; QC BLOCKED",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_case_a_mutation_without_rehash_is_refused_by_the_digest_axis",
+      "positive_control": "honest digest captured and asserted unchanged (case A must not rehash) + same-test producer positive control; co-firing axes are named in the failure message",
+      "seam": "receipt+QC"
+    },
+    {
+      "id": "F3-L09",
+      "attack": "case B (mutate AND rehash) refused by an INDEPENDENT binding: subject_assertion_refs (subject dropped), verifier_attempt_id, named_inputs->other bytes, named_input_digest, claimed_stream_index, measured_stream_index, end_ticks non-member, start_ticks non-member, time_domain non-admitted, verifier id in producing_entry_point_ids",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_case_b_refused_by_an_independent_binding",
+      "positive_control": "each parametrized case asserts the declaration IS valid again (digest axis cannot fire) AND the receipt/QC positive controls pass; each case names the axis that must fire",
+      "seam": "receipt+QC"
+    },
+    {
+      "id": "F3-L10",
+      "attack": "rehashed attestation that puts the verifier id into producing_entry_point_ids -> refused (disjointness)",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_rehashed_non_disjoint_producers_is_refused",
+      "positive_control": "same-test positive controls at both seams; is_verifier_produced asserted False; rehash precondition asserted",
+      "seam": "receipt+QC"
+    },
+    {
+      "id": "F3-L11",
+      "attack": "observed_evidence_ref != recomputed support identity (arbitrary 64-lowercase-hex) -> may_consume_for_binding_origin None and QC BLOCKED",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_qc_arbitrary_observed_evidence_ref_is_blocked",
+      "positive_control": "QC PASS on the honest attestation first; rehash + is_verifier_produced + observation_identity_errors asserted green so only the M3-R2 equality can refuse",
+      "seam": "QC"
+    },
+    {
+      "id": "F3-L12",
+      "attack": "observed_evidence_ref missing/None/63/65/non-hex/uppercase/spaces/non-string/lying str subclass (eq, len, eq+len) -> BLOCKED",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_qc_malformed_or_absent_observed_evidence_ref_is_blocked",
+      "positive_control": "QC PASS on the honest attestation first; every forgery is rehashed so the M3-R1 gate cannot be the refusing axis",
+      "seam": "QC"
+    },
+    {
+      "id": "F3-L13",
+      "attack": "exact recomputed observed_evidence_ref -> PASS (REFINEMENT), including with the record's own declared evidence_digest REMOVED so the recomputation is the only identity source",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_qc_exact_recomputed_identity_passes_for_refinement",
+      "positive_control": "the assertion IS the positive control; also asserts may_consume_for_binding_origin returns the exact recomputed identity",
+      "seam": "QC"
+    },
+    {
+      "id": "F3-L14",
+      "attack": "exact recomputed MATCHED identity -> PASS; arbitrary 64-hex -> BLOCKED; REFINEMENT-kind identity on a MATCHED record -> BLOCKED (kind-specific, no either-kind fallback)",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_qc_matched_exact_identity_passes_and_arbitrary_is_blocked",
+      "positive_control": "the MATCHED exact-identity PASS is the in-test positive control; identity != refinement_identity asserted",
+      "seam": "QC"
+    },
+    {
+      "id": "F3-L15",
+      "attack": "duplicate-evidence laundering over ONE recomputed identity via two refs",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_qc_duplicate_evidence_two_refs_is_blocked",
+      "positive_control": "each alias individually PASSes in the same test before the two-ref combination is asserted BLOCKED",
+      "seam": "QC"
+    },
+    {
+      "id": "F3-L16",
+      "attack": "duplicate-evidence laundering over ONE identity via two SUBJECTS (records differing only in the non-projected refinement_id)",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_qc_duplicate_evidence_two_subjects_one_identity_is_blocked",
+      "positive_control": "either subject alone reaches PASS in the same test; rehash precondition asserted",
+      "seam": "QC"
+    },
+    {
+      "id": "F3-L17",
+      "attack": "support record whose own declared evidence_digest contradicts the recomputation",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_qc_contradicted_declared_support_digest_is_blocked",
+      "positive_control": "an AGREEING declaration still reaches PASS in the same test",
+      "seam": "QC"
+    },
+    {
+      "id": "F3-L18",
+      "attack": "M3-R1 QC gate is reachable ONLY on the PASS path and never reorders outcomes: DRAFT (no checks), REVISE (FAIL check), editorial BLOCKED, FAIL check + missing digest stays REVISE",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_qc_gate_is_reachable_only_on_the_pass_path",
+      "positive_control": "honest and missing-digest variants both asserted for each ordering case; the PASS-path BLOCKED assertion is the reachability guard",
+      "seam": "QC"
+    },
+    {
+      "id": "F3-L19",
+      "attack": "M-R1 regression re-locked: real stream-1 container with a rehashed stream-0 forgery and ALL caller-authored scalars (caller stream_index=0) agreeing with it -> refused by the measured named bytes",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_regression_mr1_stream_forgery_is_still_refused",
+      "positive_control": "honest stream-1 attestation with caller stream_index=1 accepted with errors==[] in the same test",
+      "seam": "receipt"
+    },
+    {
+      "id": "F3-L20",
+      "attack": "M-R1 regression re-locked: coercible bool/float/string stream identities (True/1.0/'0'/0.0/False)",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_regression_mr1_coercible_stream_identity_is_refused",
+      "positive_control": "same-test positive control",
+      "seam": "receipt"
+    },
+    {
+      "id": "F3-L21",
+      "attack": "M-R2 regression re-locked: endpoint not a PTS member (start and end), non-admitted time_domain, each in case A (co-reports with the digest axis) and case B (endpoint axis alone)",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_regression_mr2_endpoint_forgeries_are_still_refused",
+      "positive_control": "same-test positive controls; case A asserts the summary boolean endpoints_are_pts_members is still True so only the rederivation can refuse",
+      "seam": "receipt"
+    },
+    {
+      "id": "F3-L22",
+      "attack": "honest end-to-end positive control: producer attestation accepted at both seams, run_verification report valid, and a COMPLETE build_receipt reaches m3_would_be_claimable True / m3_blocked_by None",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_honest_producer_is_accepted_at_both_seams",
+      "positive_control": "this lock IS the module-wide positive control",
+      "seam": "receipt+QC"
+    },
+    {
+      "id": "F3-L23",
+      "attack": "complete-receipt negative: only the persisted declaration is deleted -> m3_would_be_claimable False, m3_blocked_by VERIFIER_REPORT_INVALID, ABSENT axis present",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_receipt_refuses_a_missing_declaration_end_to_end",
+      "positive_control": "the full-scaffold honest receipt is asserted claimable in F3-L22 with the identical scaffold",
+      "seam": "receipt"
+    },
+    {
+      "id": "F3-L24",
+      "attack": "EFFICACY 1: disable receipt.attestation_evidence_digest_errors in-process -> the ABSENT forgery is accepted again",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_efficacy_receipt_digest_check_is_load_bearing",
+      "positive_control": "the same forgery is refused before the patch inside the same test",
+      "seam": "receipt"
+    },
+    {
+      "id": "F3-L25",
+      "attack": "EFFICACY 2: stub authority.assert_evidence_digest to a total accepting value -> a missing declaration reaches QC PASS",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_efficacy_qc_digest_gate_is_load_bearing",
+      "positive_control": "BLOCKED before the patch inside the same test",
+      "seam": "QC"
+    },
+    {
+      "id": "F3-L26",
+      "attack": "EFFICACY 3: revert qc._is_evidence_ref to the pre-repair shape-only predicate -> a lying str subclass carrying a WRONG reference reaches QC PASS",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_efficacy_qc_evidence_ref_exact_type_is_load_bearing",
+      "positive_control": "BLOCKED before the patch inside the same test",
+      "seam": "QC"
+    },
+    {
+      "id": "F3-L27",
+      "attack": "EFFICACY 4: make the support-identity recomputation depend on the declaration (scoped authority.evidence_digest override) -> an arbitrary reference reaches QC PASS",
+      "locked_by_test": "tests/gate3/test_third_continuation_falsification.py::test_f3_efficacy_qc_ref_equality_recomputation_is_load_bearing",
+      "positive_control": "None/BLOCKED before the patch inside the same test",
+      "seam": "QC"
+    }
+  ],
+  "case_b_matrix": [
+    {
+      "mutation": "subject_assertion_refs -> consumed subject DROPPED/replaced",
+      "seam": "receipt (and QC)",
+      "refused": true,
+      "binding_that_fired": "SUBJECT_NOT_COVERED (receipt.py:321)"
+    },
+    {
+      "mutation": "subject_assertion_refs -> ghost subject APPENDED",
+      "seam": "receipt",
+      "refused": false,
+      "binding_that_fired": null,
+      "note": "FINDING F3-F2: accepted with errors==[]; the receipt persists the inflated set as verifier_subject_refs (receipt.py:583). Inert for consumption (no observation backs it; may_consume_for_binding_origin still needs exactly one observation and the M3-R2 equality)."
+    },
+    {
+      "mutation": "verifier_attempt_id -> forged",
+      "seam": "receipt",
+      "refused": true,
+      "binding_that_fired": "VERIFIER_ATTEMPT_ID_NOT_BOUND_TO_RUN_ATTEMPT (receipt.py:326-327, external expected_verifier_attempt_id)"
+    },
+    {
+      "mutation": "named_inputs -> a DIFFERENT existing container",
+      "seam": "receipt",
+      "refused": true,
+      "binding_that_fired": "ATTESTATION_INVALID via evidence._named_inputs_digest_ok re-hash of the named bytes (receipt.py:320 early return)"
+    },
+    {
+      "mutation": "named_inputs -> a BYTE-IDENTICAL copy at another path",
+      "seam": "receipt",
+      "refused": false,
+      "binding_that_fired": null,
+      "note": "not a defect: the named-byte identity is the CONTENT digest, which is unchanged; the path string is not bound anywhere by design"
+    },
+    {
+      "mutation": "named_input_digest -> '0'*64",
+      "seam": "receipt",
+      "refused": true,
+      "binding_that_fired": "ATTESTATION_INVALID via the named-byte re-hash (receipt.py:320)"
+    },
+    {
+      "mutation": "claimed_stream_index -> 1 (wrong stream)",
+      "seam": "receipt",
+      "refused": true,
+      "binding_that_fired": "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index (receipt.py:188-191)"
+    },
+    {
+      "mutation": "measured_stream_index -> 1 (wrong stream)",
+      "seam": "receipt",
+      "refused": true,
+      "binding_that_fired": "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index (receipt.py:188-191)"
+    },
+    {
+      "mutation": "claimed+measured -> 1 (wrong stream)",
+      "seam": "receipt",
+      "refused": true,
+      "binding_that_fired": "both NAMED_BYTE_STREAM_IDENTITY_MISMATCH axes + MEASUREMENT_STREAM_INDEX_MISMATCH against the caller stream index"
+    },
+    {
+      "mutation": "end_ticks -> 12345 (NOT a PTS member)",
+      "seam": "receipt",
+      "refused": true,
+      "binding_that_fired": "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER (receipt.py:248)"
+    },
+    {
+      "mutation": "start_ticks -> 7 (NOT a PTS member)",
+      "seam": "receipt",
+      "refused": true,
+      "binding_that_fired": "ENDPOINT_MEMBERSHIP_START_NOT_A_PTS_MEMBER (receipt.py:243)"
+    },
+    {
+      "mutation": "time_domain -> 'rendered_output' (non-admitted)",
+      "seam": "receipt",
+      "refused": true,
+      "binding_that_fired": "ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED (receipt.py:238-239)"
+    },
+    {
+      "mutation": "start_ticks=40, end_ticks=80 (BOTH are DIFFERENT VALID PTS members of (0,40,80,120))",
+      "seam": "receipt AND QC",
+      "refused": false,
+      "binding_that_fired": null,
+      "note": "FINDING F3-F1: receipt errors==[], QC status PASS, full build_receipt m3_would_be_claimable True / m3_blocked_by None while the consumed record asserts 0..120. SECOND INSTANCE: start=0,end=40 also accepted. No binding exists for the observation's endpoint interval."
+    },
+    {
+      "mutation": "observed_evidence_ref -> arbitrary 64-lowercase-hex",
+      "seam": "receipt seam",
+      "refused": false,
+      "binding_that_fired": null,
+      "note": "not a defect: the field is not consumed at the receipt seam at all; the binding owner is the QC seam"
+    },
+    {
+      "mutation": "observed_evidence_ref -> arbitrary 64-lowercase-hex",
+      "seam": "QC",
+      "refused": true,
+      "binding_that_fired": "M3-R2 equality observed_evidence_ref == authority.evidence_digest(kind, consumed record) (qc.py:108)"
+    },
+    {
+      "mutation": "observed_result -> forged value",
+      "seam": "receipt+QC",
+      "refused": false,
+      "binding_that_fired": null,
+      "note": "documented residual: not consumed by any Gate-3 consumer (only truthiness via evidence.is_verifier_produced); mutation is functionally inert"
+    },
+    {
+      "mutation": "method -> forged value",
+      "seam": "receipt+QC",
+      "refused": false,
+      "binding_that_fired": null,
+      "note": "documented residual: not consumed (only truthiness/presence)"
+    },
+    {
+      "mutation": "configuration_digest -> forged value",
+      "seam": "receipt+QC",
+      "refused": false,
+      "binding_that_fired": null,
+      "note": "documented residual: not consumed"
+    },
+    {
+      "mutation": "tool_and_runtime_identity -> forged value",
+      "seam": "receipt+QC",
+      "refused": false,
+      "binding_that_fired": null,
+      "note": "documented residual: not consumed beyond being a non-empty dict"
+    },
+    {
+      "mutation": "producing_entry_point_ids -> different producer names (verifier NOT added)",
+      "seam": "receipt",
+      "refused": false,
+      "binding_that_fired": null,
+      "note": "not a defect: field is outside the evidence projection and no consumer reads the names; the LOAD-BEARING direction (verifier id ADDED) IS refused"
+    },
+    {
+      "mutation": "producing_entry_point_ids -> verifier id ADDED",
+      "seam": "receipt+QC",
+      "refused": true,
+      "binding_that_fired": "ATTESTATION_INVALID + MANDATORY_CHECK_NOT_PASS:verifier_entry_point_id: NOT_DISJOINT_FROM_PRODUCING_ENTRY_POINTS (verify.py:172-173, evidence.py:78)"
+    },
+    {
+      "mutation": "verifier_entry_point_id -> foreign id in BOTH the attestation and the report top level",
+      "seam": "receipt",
+      "refused": true,
+      "binding_that_fired": "MANDATORY_CHECK_NOT_PASS:verifier_entry_point_id: MISSING_OR_UNEXPECTED (verify.py:158-159)"
+    },
+    {
+      "mutation": "attestation_id -> forged label, case A (NO rehash)",
+      "seam": "receipt AND QC",
+      "refused": false,
+      "binding_that_fired": null,
+      "note": "FINDING F3-F3: accepted with errors==[] (attestation_id is outside authority._ATTESTATION_EVIDENCE_FIELDS, so the digest cannot cover it) and the QC record persists the forged label as verifier_attestation_ref (qc.py:122). Reproduced through a persisted JSON verification-report round trip."
+    },
+    {
+      "mutation": "expected_total_tests -> 99999, case A (NO rehash)",
+      "seam": "receipt",
+      "refused": false,
+      "binding_that_fired": null,
+      "note": "FINDING F3-F3 (same class): outside the projection; consumed only as a non-load-bearing upper bound in receipt.suite_completeness_errors, so inflating it relaxes a cross-check without manufacturing claimability"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F3-F1",
+      "kind": "fail_open_provenance_identity (case B: mutation survives a correct self-rehash)",
+      "surface": "gate3.qc.QCReport.status (consuming seam) and gate3.receipt.verify_verifier_report / build_receipt",
+      "evidence": "receipt: verify_verifier_report(report, subject_ref=<ref>, source_content_digest=<sha>, stream_index=0, expected_verifier_attempt_id=<attempt>) -> (att, []) ; QC: QCReport(...).status == 'PASS' ; full build_receipt -> m3_would_be_claimable True, m3_blocked_by None, evidence_errors []. Probe scripts /tmp/f3probe/probe2.py (both seams) and /tmp/f3probe/probe4.py (full claimable receipt over a PERSISTED verification-report.json).",
+      "reproduction": "container = build_mp4(media_timescale=1000, sample_deltas=(40,40,40,40))  # PTS (0,40,80,120)\nrecord  = refine(PtsTable(TimeBase(1,1000), (0,40,80,120)), (0,120), ...)          # consumed support: 0..120\natt     = build_verifier_attestation_from_re_derivation(subjects=[record], container_path=..., attempt_id=...)\nforged  = copy.deepcopy(att)\nforged['observations'][0]['start_ticks'] = 40      # a DIFFERENT VALID PTS member\nforged['observations'][0]['end_ticks']   = 80      # a DIFFERENT VALID PTS member\nforged['observed_result'] = [dict(forged['observations'][0])]\nforged['evidence_digest'] = authority.evidence_digest(authority.RECORD_KIND_ATTESTATION, forged)  # attacker rehash\nassert authority.is_refusal(authority.assert_evidence_digest(authority.RECORD_KIND_ATTESTATION, forged)) is False\n# -> accepted with errors == [] ; QC PASS ; receipt claimable",
+      "expected": "Per ADJ-3 \u00a75 a rehashed mutation that breaks endpoint identity must still fail, and the M-R2 family binds 'the SUBJECT ENDPOINT IDENTITY it measured' (receipt.endpoint_membership_errors docstring). The observation's declared interval must equal the consumed support record's interval, so this forgery must be refused (and, at minimum, QC must not report PASS).",
+      "observed": "Accepted at BOTH seams: start=40/end=80 and start=0/end=40 both yield errors==[] and QC PASS, and a complete receipt reports m3_would_be_claimable True with evidence_errors [] while the consumed support record asserts 0..120. Only NON-membership (12345) is refused.",
+      "severity": "MEDIUM-HIGH",
+      "responsible_file_line": [
+        "src/gate3/qc.py:23-41 (_consumed_subject_identity_ok compares measured_source_digest and stream indices but never start_ticks/end_ticks/end_is_stream_tail)",
+        "src/gate3/receipt.py:240-249 (endpoint_membership_errors rederives MEMBERSHIP only)",
+        "src/gate3/verify.py:71-73 (the producer records those fields verbatim, so honest records satisfy the missing equality)"
+      ],
+      "proposed_action": "In qc._consumed_subject_identity_ok additionally require, for the exactly-one matching observation, observation['start_ticks'] == record['start_ticks'] and observation['end_is_stream_tail'] == record['end_is_stream_tail'] and (when not a stream tail) observation['end_ticks'] == record['end_ticks'], all with EXACT types; on the receipt seam either pass the subject's endpoint identity into verify_verifier_report or record that seam explicitly as interval-agnostic and route the residual to N/O. Do NOT lock the observed behaviour in a test.",
+      "locked": false
+    },
+    {
+      "id": "F3-F2",
+      "kind": "claim_inflation (no converse coverage check)",
+      "surface": "gate3.receipt.verify_verifier_report (coverage membership only) / build_receipt persisted verifier_subject_refs",
+      "evidence": "probe: att['subject_assertion_refs'] += ['ghost-subject']; rehash -> verify_verifier_report returns (att, []).",
+      "reproduction": "forged = copy.deepcopy(att)\nforged['subject_assertion_refs'] = list(forged['subject_assertion_refs']) + ['ghost-subject']\nforged['evidence_digest'] = authority.evidence_digest(authority.RECORD_KIND_ATTESTATION, forged)\n# -> accepted with errors == [] ; build_receipt['verifier_subject_refs'] names ghost-subject",
+      "expected": "A persisted attestation should not be able to declare verification coverage over a subject it has no observation for (the receipt's verifier_subject_refs is a coverage claim).",
+      "observed": "Accepted. Only the converse direction fails: with the consumed subject DROPPED the receipt refuses SUBJECT_NOT_COVERED. The appended ref is inert for consumption (no observation; may_consume_for_binding_origin still requires exactly one observation and the M3-R2 equality), so no support item is admitted on it.",
+      "severity": "LOW",
+      "responsible_file_line": [
+        "src/gate3/receipt.py:321 (membership test only)",
+        "src/gate3/receipt.py:583 (verifier_subject_refs persisted verbatim)"
+      ],
+      "proposed_action": "Require the declared subject set to equal the observed-subject set (or state the residual explicitly and route to N/O). Do NOT lock the observed behaviour.",
+      "locked": false
+    },
+    {
+      "id": "F3-F3",
+      "kind": "undetected_case_A_drift_on_declared_but_unprojected_metadata + forged persisted reference label",
+      "surface": "authority.verifier_attestation_evidence_projection / receipt digest axis / qc verifier_attestation_ref",
+      "evidence": "/tmp/f3probe/probe5.py and probe6.py: a NO-REHASH mutation of att['attestation_id'] leaves attestation_evidence_digest_errors() == [] and is accepted at both seams (QC PASS), and the QC record persists the forged label as verifier_attestation_ref; verified through a json.dumps/json.loads persisted verification-report round trip.",
+      "reproduction": "forged = copy.deepcopy(att)\nforged['attestation_id'] = 'att_forged_label'      # NO rehash needed: the field is not projected\nattestation_evidence_digest_errors(forged) == []    # the digest axis cannot see the drift\n# -> verify_verifier_report(...) accepted with errors == [] ; QCReport(...).status == 'PASS'\n#    QCReport(...).to_record()['verifier_attestation_ref'] == 'att_forged_label'\n# same class, also accepted without rehash: producing_entry_point_ids rewritten to other (non-verifier) producer names;\n# expected_total_tests raised to 99999.",
+      "expected": "The producer declares attestation_id (A.10) as the attestation's identity and the QC record uses it as verifier_attestation_ref, so a post-persistence rewrite of it should be detected by the evidence-identity check like any other declared identity.",
+      "observed": "Not detected: authority._ATTESTATION_EVIDENCE_FIELDS omits attestation_id, verifier_attempt_id, verifier_entry_point_id, producing_entry_point_ids, residual, expected_total_tests and NOT_OBSERVED. verifier_attempt_id and verifier_entry_point_id DO have independent bindings (expected run attempt, verifier-id equality + disjointness) and the load-bearing disjointness direction is refused; attestation_id has none.",
+      "severity": "LOW",
+      "responsible_file_line": [
+        "src/gate3/authority.py:182-185 (_ATTESTATION_EVIDENCE_FIELDS)",
+        "src/gate3/authority.py:235-243 (verifier_attestation_evidence_projection)",
+        "src/gate3/qc.py:122 (persists the declared label as verifier_attestation_ref)"
+      ],
+      "proposed_action": "Either include the declared attestation identity in the attestation evidence projection (a frozen-surface change: it invalidates every persisted attestation digest and the existing honest fixtures), or make attestation_id a derived-and-rechecked value, or record it as an explicit residual routed to N/O. No consumer resolves the label today, so impact is limited to the persisted reference name.",
+      "locked": false
+    }
+  ],
+  "efficacy_notes": [
+    {
+      "id": "EFF-1",
+      "lock": "F3-L24 (receipt digest axis)",
+      "method": "monkeypatch.setattr(gate3.receipt, 'attestation_evidence_digest_errors', lambda att: [])",
+      "observed": "unpatched: an attestation with a deleted evidence_digest is refused with ATTESTATION_EVIDENCE_DIGEST_ABSENT; patched: accepted with errors==[] -> the appended axis is what closes the drift seam."
+    },
+    {
+      "id": "EFF-2",
+      "lock": "F3-L25 (QC digest gate)",
+      "method": "monkeypatch.setattr(gate3.authority, 'assert_evidence_digest', lambda kind, record: '0'*64)",
+      "observed": "unpatched: the same forgery is BLOCKED; patched: PASS -> qc.py's PASS-path recomputation gate is load-bearing."
+    },
+    {
+      "id": "EFF-3",
+      "lock": "F3-L26 (QC exact-type evidence-ref discipline)",
+      "method": "monkeypatch.setattr(gate3.qc, '_is_evidence_ref', lambda v: isinstance(v, str) and len(v) == 64)  (the pre-repair shape-only predicate)",
+      "observed": "unpatched: a _LyingEq str subclass carrying an arbitrary reference is BLOCKED; patched: the subclass passes the shape filter, its __ne__ lie satisfies the equality, and the report reaches PASS -> the exact-type rule in _is_evidence_ref is load-bearing."
+    },
+    {
+      "id": "EFF-4",
+      "lock": "F3-L27 (QC M3-R2 independent recomputation)",
+      "method": "monkeypatch.setattr(gate3.authority, 'evidence_digest', dependent) where dependent returns the DECLARED reference when (kind, record) is the consumed support record and delegates to the real function otherwise (the record has no declared evidence_digest, so only the recomputation is defeated)",
+      "observed": "unpatched: may_consume_for_binding_origin returns None and QC is BLOCKED; patched: returns the arbitrary reference and QC reaches PASS -> the independence of the recomputation, not the shape check, is what refuses an arbitrary reference."
+    }
+  ],
+  "not_observed": [
+    "The brief's stated full-`tests` baseline of 1281 passed. MEASURED at a1a1b007: 1310 passed (tests/gate0=179, tests/gate3=504, tests/scripts=67, tests/vip_fvs=560; collection totals per directory). The origin of 1281 is NOT_OBSERVED and no baseline was adjusted to fit it. tests/gate3 tests/vip_fvs = 1064 is reproduced exactly.",
+    "Exact failure detail of the ONE transient full-tree failure (tests/vip_fvs/adversarial/test_local_preview_authority.py::test_duplicate_selected_stream_records_fail_closed) in the first full-tree run; only the pytest summary line was retained and the failure did NOT reproduce afterwards (isolation: passed; new file + that file together: passed; tests/vip_fvs with a fresh TMPDIR: 560 passed; two later full-tree runs: 1416 passed / 1310 passed with --ignore). Root cause is NOT_PROVEN; the concrete mechanism is that that test reads a SHARED, worktree-independent system-temp fixture ($TMPDIR/vip-fvs-v3-plan-fixture.mp4, read at tests/vip_fvs/adversarial/test_local_preview_authority.py:33, written by tests/vip_fvs/unit/test_real_plan.py:27), so a concurrent lane's pytest process can race it. The new lane file imports no tempfile and writes only under pytest tmp_path, so it cannot reach that surface.",
+    "Reachability of the F3-F1/F3-F2/F3-F3 attacks through the harness exit gate (gate3.functional_prototype) as a distinct consumer; only the two mandated seams (gate3.receipt.verify_verifier_report/build_receipt and gate3.qc.QCReport) plus authority.evidence_digest/assert_evidence_digest were exercised.",
+    "Any provider/model/network/protected-media/production-render path: NONE was invoked (all media is gate3.fixturegen synthetic ISO-BMFF under pytest tmp_path)."
+  ],
+  "blockers": [],
+  "notes": [
+    "Lane discipline: this lane did not author the repair; it authored ONLY tests/gate3/test_third_continuation_falsification.py. src/** and every other test file were read-only. No push. Suites were run serially (no concurrent pytest process observed via pgrep during the reported runs).",
+    "Every negative lock carries a guard-satisfying POSITIVE CONTROL in the same test (honest producer attestation accepted with errors==[] at the receipt seam and QC PASS at the QC seam, per lock).",
+    "Attacks that HOLD are committed as passing locks (106 cases in 28 functions). Attacks that SUCCEED are recorded here as findings only: no red test was committed, and no test asserts the defect's observed behaviour (that would enshrine it). The file docstring documents F3-F1/F3-F2 and the case-B matrix inline so the findings travel with the commit.",
+    "Case-B (mutate AND rehash) non-refusals that are NOT defects: method / configuration_digest / tool_and_runtime_identity / observed_result are projection-only and are not consumed by any Gate-3 consumer (only presence/truthiness via evidence.is_verifier_produced), so a rehashed mutation of one is functionally inert; observed_evidence_ref is not consumed at the receipt seam at all and its binding owner is the QC seam, where it IS refused. Named-input identity is the CONTENT digest, so repointing named_inputs at a byte-identical copy is not a broken fact.",
+    "The M3-R1 axes are APPENDED and co-report: in case A every pre-existing axis that also fires is named in the assertion failure message (e.g. observation_end_ticks -> ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER + ATTESTATION_EVIDENCE_DIGEST_MISMATCH).",
+    "test_efficacy: four locks were proven load-bearing by in-process disabling of the specific check (EFF-1..EFF-4 above).",
+    "Do NOT merge to main; no push was performed from this lane (the parent owns integration)."
+  ],
+  "new_test_file_lines": 1183
+}

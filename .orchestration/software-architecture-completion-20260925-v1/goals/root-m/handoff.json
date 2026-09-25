@@ -1,0 +1,944 @@
+{
+  "STATUS": "GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS",
+  "PROGRAM_ID": "software-architecture-completion-20260925-v1",
+  "ROOT_ID": "root-m-editorial-render-qc-software-closure",
+  "GOAL_ID": "goal-905e274c-209f-4ee6-88bb-65dada22f0ab",
+  "EXECUTION_BRANCH": "execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure",
+  "BASE_SHA": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "TERMINAL_SHA": "ecc802d588520afc3fd1b4115b1b02ce8a85c7b5",
+  "TERMINAL_SHA_NOTE": "Content terminal head: all source, schema, test and evidence changes. The handoff.json commit is a docs-only child that introduces no source/test change; N should integrate the pushed execution-branch head.",
+  "HANDOFF_COMMIT_SHA": "docs-only child of TERMINAL_SHA (a commit cannot cite its own identity)",
+  "REMOTE_DURABILITY": {
+    "remote": "origin",
+    "ref": "refs/heads/execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure",
+    "local_head_equals_remote_head": true,
+    "force_push_used": false,
+    "canonical_main_sha_observed": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "canonical_main_sha_local": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "base_is_ancestor_of_main": true
+  },
+  "CHANGED_PATHS": {
+    "count": 55,
+    "source_and_schema": [
+      "schemas/vip_fvs/human_decision.json",
+      "schemas/vip_fvs/real_preview_receipt.v1.json",
+      "src/gate3/functional_prototype.py",
+      "src/gate3/render_adapter.py",
+      "src/vip_fvs/editorial_plan.py",
+      "src/vip_fvs/human_decision.py",
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "src/vip_fvs/real_preview_verifier.py"
+    ],
+    "tests": [
+      "tests/gate3/test_admission_type_hardening.py",
+      "tests/gate3/test_gate3_qc_receipt_negative_controls.py",
+      "tests/gate3/test_gate3_runmanifest_inventory.py",
+      "tests/gate3/test_harness_exit_gate.py",
+      "tests/gate3/test_harness_render_safety.py",
+      "tests/gate3/test_render_admission_safety.py",
+      "tests/gate3/test_render_exit_gate_adversarial.py",
+      "tests/gate3/test_render_path_safety.py",
+      "tests/vip_fvs/adversarial/test_editorial_authority_hardening.py",
+      "tests/vip_fvs/adversarial/test_editorial_revision_adversarial.py",
+      "tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py",
+      "tests/vip_fvs/adversarial/test_preview_receipt_adversarial.py",
+      "tests/vip_fvs/unit/test_editorial_plan_revision.py",
+      "tests/vip_fvs/unit/test_human_decision.py",
+      "tests/vip_fvs/unit/test_human_decision_schema.py",
+      "tests/vip_fvs/unit/test_real_preview_receipt.py"
+    ],
+    "orchestration": [
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/CONTEXT.md",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/DISPOSITIONS.md",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/GAP_MAP.md",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/OPEN_PROBLEMS.md",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/PARTITION.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/evidence/A1_consistency.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/evidence/M-F1-exit-gate-fail-open.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/F1.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/F2.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/F3.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W1.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W10.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W12.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W2.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W3.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W4.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W5.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W6.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W6b.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W7.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W8.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W9.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S1_human_decision.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S1_human_decision.md",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S2_editorial_plan.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S3_render_safety.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S4_qc_receipt.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S5_root_g_compat.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S6_historical_d.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S6_historical_d.md"
+    ],
+    "all": [
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/CONTEXT.md"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/DISPOSITIONS.md"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/GAP_MAP.md"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/OPEN_PROBLEMS.md"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/PARTITION.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/evidence/A1_consistency.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/evidence/M-F1-exit-gate-fail-open.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/F1.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/F2.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/F3.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W1.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W10.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W12.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W2.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W3.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W4.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W5.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W6.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W6b.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W7.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W8.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W9.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S1_human_decision.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S1_human_decision.md"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S2_editorial_plan.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S3_render_safety.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S4_qc_receipt.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S5_root_g_compat.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S6_historical_d.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S6_historical_d.md"
+      },
+      {
+        "status": "M",
+        "path": "schemas/vip_fvs/human_decision.json"
+      },
+      {
+        "status": "M",
+        "path": "schemas/vip_fvs/real_preview_receipt.v1.json"
+      },
+      {
+        "status": "M",
+        "path": "src/gate3/functional_prototype.py"
+      },
+      {
+        "status": "M",
+        "path": "src/gate3/render_adapter.py"
+      },
+      {
+        "status": "M",
+        "path": "src/vip_fvs/editorial_plan.py"
+      },
+      {
+        "status": "M",
+        "path": "src/vip_fvs/human_decision.py"
+      },
+      {
+        "status": "M",
+        "path": "src/vip_fvs/real_preview_qc.py"
+      },
+      {
+        "status": "M",
+        "path": "src/vip_fvs/real_preview_receipt.py"
+      },
+      {
+        "status": "M",
+        "path": "src/vip_fvs/real_preview_verifier.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/gate3/test_admission_type_hardening.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/gate3/test_gate3_qc_receipt_negative_controls.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/gate3/test_gate3_runmanifest_inventory.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/gate3/test_harness_exit_gate.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/gate3/test_harness_render_safety.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/gate3/test_render_admission_safety.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/gate3/test_render_exit_gate_adversarial.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/gate3/test_render_path_safety.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/vip_fvs/adversarial/test_editorial_authority_hardening.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/vip_fvs/adversarial/test_editorial_revision_adversarial.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/vip_fvs/adversarial/test_preview_receipt_adversarial.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/vip_fvs/unit/test_editorial_plan_revision.py"
+      },
+      {
+        "status": "M",
+        "path": "tests/vip_fvs/unit/test_human_decision.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/vip_fvs/unit/test_human_decision_schema.py"
+      },
+      {
+        "status": "M",
+        "path": "tests/vip_fvs/unit/test_real_preview_receipt.py"
+      }
+    ]
+  },
+  "PUBLIC_INTERFACES_CHANGED": [
+    {
+      "surface": "src/vip_fvs/editorial_plan.py",
+      "delta": "build_edit_plan gained keyword-only `prior_revision`; new refusal messages including 'plan revision must match decision revision' and PRIOR_REVISION_MUST_BE_AN_EDIT_PLAN_REVISION; a predecessor must now be a real gate3.plan.EditPlanRevision; post-new_revision lineage assertions (supersedes / derived_from_refs)."
+    },
+    {
+      "surface": "src/vip_fvs/human_decision.py",
+      "delta": "create_human_decision now refuses a ReviewBundle that is not awaiting an editorial decision; principal_ref normalized (all whitespace removed, lowercased) against an extended fixture/synthetic/model/tool prefix denylist; _validate_payload now runs gate3.schema_subset.validate against the checked-in schema (first runtime consumer in the repository)."
+    },
+    {
+      "surface": "src/gate3/render_adapter.py",
+      "delta": "new module-private _refuse_source_output_alias (identity-only, not output-root containment); plan_scope admission tightened from a denylist to a TYPE-EXACT allowlist; placement_id must be an exact non-empty str; duplicate inline placement ids refused before the first write; no numeric coercion of segment ticks."
+    },
+    {
+      "surface": "src/gate3/functional_prototype.py",
+      "delta": "render_media_ffmpeg and the source generators refuse output that aliases the immutable source; new public helpers verify_rendered_interval_conformance (with keyword-only allow_producer_declared_frame_count=False), verifier_verdict_passed, build_technical_qc_checks, build_technical_qc_report, evaluate_exit_gate; BASE_CHECKS gained verifier_verdict_pass; summary gained failed_required_checks; technical QC check results are now derived from measured facts."
+    },
+    {
+      "surface": "src/vip_fvs/real_preview_verifier.py",
+      "delta": "verify_preview now INDEPENDENTLY measures the named source bytes and requires equality with authorization.source_sha256 (new codes SOURCE_BYTES_IDENTITY_MISMATCH / SOURCE_BYTES_IDENTITY_NOT_MEASURABLE); the evidence-declared source_bytes_sha256 became an additional cross-check. No parameter added or removed (strict_artifact_digests deliberately retained, still dead)."
+    },
+    {
+      "surface": "src/vip_fvs/real_preview_qc.py",
+      "delta": "TechnicalQC.evaluate treats verification.measured_output_streams as the only authority; a caller value may only confirm it; new reason code OUTPUT_STREAM_MEASUREMENT_CONTRADICTION."
+    },
+    {
+      "surface": "src/vip_fvs/real_preview_receipt.py + schemas/vip_fvs/real_preview_receipt.v1.json",
+      "delta": "persisted lineage identity block (lifecycle.refinement_id / lifecycle.refinement_evidence_digest / lifecycle.plan_revision / preview.producer_attempt_id) bound into the record digest and preview_digest preimage; optional keyword-only plan_artifacts= on create/load; new named errors PREVIEW_LINEAGE_IDENTITY_REQUIRED / _MALFORMED / _MISMATCH; the four identity keys are now REQUIRED (breaking for hand-authored records, not builder output)."
+    },
+    {
+      "surface": "schemas/vip_fvs/human_decision.json",
+      "delta": "added $defs.payload.allOf/if-then coupling decision_class -> disposition/plan_action/requested_modification. The closed payload property set (18 props), required list, additionalProperties and the top-level property set are BYTE-FOR-BYTE UNCHANGED (parent-verified)."
+    }
+  ],
+  "CONSUMED_CONTRACT_REFS": [
+    {
+      "ref": "docs/superpowers/specs/2026-09-25-software-architecture-torrent-completion-design.md",
+      "blob": "bd82a8a878ff28771ff57f98ad617655869c1df7",
+      "use": "binding master design; section 9 Root M"
+    },
+    {
+      "ref": "docs/superpowers/plans/2026-09-25-software-architecture-torrent-completion-execution-plan.md",
+      "blob": "54a882314f2abcb3e9dacb18c0fd478837591373",
+      "use": "binding plan; Task 5 Root M"
+    },
+    {
+      "ref": "docs/superpowers/specs/2026-09-25-root-g-real-source-temporal-revision-closure-design.md",
+      "use": "Root-G protected measured temporal/evidence contract; its section 8 NO-DELTA table adjudicated as Root-G-scoped (A1)"
+    },
+    {
+      "ref": "docs/superpowers/plans/2026-09-25-root-g-real-source-temporal-revision-closure-implementation-plan.md",
+      "use": "Root-G 'never edit' list honored verbatim"
+    },
+    {
+      "ref": "docs/audits/2026-09-15-gate3-functional-prototype-completion-reconciliation.md",
+      "use": "recorded known limitations F-1, F-2, F-3 closed or bounded here"
+    },
+    {
+      "ref": "execution/execution-portfolio-20260924-v1/editorial-pipeline @ 332bce40bae94a636d32e02f82b8467d8ae41645",
+      "use": "read-only historical D salvage; merge base b54f6e2d19cb8b080477669705c115865553034c"
+    },
+    {
+      "ref": "docs/architecture/CANONICAL_CONTRACTS.md blob c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "use": "Gate-3 canonical contract blob self-check; unchanged by Root M"
+    }
+  ],
+  "PRODUCED_CONTRACT_DELTAS": [
+    {
+      "id": "M-DELTA-01",
+      "severity": "MEDIUM",
+      "surface": "src/gate3/plan.py:94,163",
+      "summary": "EditPlanRevision enforces only a range bound on decided_on_revision and hashes only decision_id; a stale-pin plan is accepted and digest-collides. Closed at the M bridge only."
+    },
+    {
+      "id": "M-DELTA-02",
+      "severity": "MEDIUM",
+      "surface": "src/vip_fvs/cli.py:235 (K-owned)",
+      "summary": "REAL plan_revision>1 unreachable from the CLI; no prior_revision is threaded."
+    },
+    {
+      "id": "M-DELTA-03",
+      "severity": "LOW",
+      "surface": "src/vip_fvs/real_plan.py + src/vip_fvs/editorial_plan.py",
+      "summary": "Two revision-chain implementations coexist; the synthetic bridge must not become a REAL authority."
+    },
+    {
+      "id": "M-DELTA-04",
+      "severity": "HIGH",
+      "surface": "src/gate3/receipt.py:101-117,296-300",
+      "summary": "verify_verifier_report accepts an attestation whose claimed/measured stream index contradicts the named bytes (container.verified_measurement_artifact never called) reaching m3_would_be_claimable==True. Gate-3 promotion machinery; outside Root M's mission; NOT repaired."
+    },
+    {
+      "id": "M-DELTA-05",
+      "severity": "MEDIUM",
+      "surface": "src/gate3/schema_subset.py:26-51",
+      "summary": "validator ignores $ref/anyOf/pattern/maxLength, so those constraints in four schemas are no-ops. human_decision.json was made load-bearing and its $ref-free coupling is enforced."
+    },
+    {
+      "id": "M-DELTA-06",
+      "severity": "MEDIUM",
+      "surface": "absent paths referenced by M-owned code and src/gate3/AGENTS.md",
+      "summary": "scripts/run-gate3-suite.sh, scripts/verify-gate3.py, scripts/make-gate3-receipt.py, docs/gates/gate3/SELECTED_CANDIDATE_EXECUTION_CONTRACT.md, docs/gate3/evidence/receipt.json, schemas/gate3 and several tests/gate3 module names do not exist (11 references)."
+    },
+    {
+      "id": "M-DELTA-07",
+      "severity": "MEDIUM",
+      "surface": "src/gate3/receipt.py:40-95",
+      "summary": "endpoints_are_pts_members consumed as an unattributable self-declared boolean."
+    },
+    {
+      "id": "M-DELTA-08",
+      "severity": "LOW-MEDIUM",
+      "surface": "src/gate3/plan.py:163",
+      "summary": "derived_from_refs/prior_revision are outside the plan-digest preimage."
+    },
+    {
+      "id": "M-DELTA-09",
+      "severity": "LOW",
+      "surface": "src/vip_fvs/real_source_probe.py",
+      "summary": "Unowned in every root packet while enforcing source identity; Root M did not modify it."
+    },
+    {
+      "id": "M-DELTA-10",
+      "severity": "LOW",
+      "surface": "src/gate3/qc.py:92 vs src/gate3/ingress.py:13 vs src/vip_fvs/pilot_report.py:11",
+      "summary": "Evidence-class vocabulary declared three times instead of once."
+    }
+  ],
+  "UNPLANNED_SHARED_SURFACES": [
+    {
+      "path": "src/vip_fvs/real_source_probe.py",
+      "status": "unowned in every root task packet; READ-ONLY to Root M; not modified"
+    },
+    {
+      "path": "scripts/**",
+      "status": "outside Root M write authority; three referenced Gate-3 runner/verifier/receipt scripts are absent"
+    },
+    {
+      "path": "docs/gates/gate3/** and docs/gate3/**",
+      "status": "outside Root M write authority; referenced but absent"
+    },
+    {
+      "path": "src/gate3/{plan,refinement,temporal,authority,evidence,verify,container,pts,rational,mapping,placement,receipt,runmanifest,lease,relations,discriminating,ingress,ordinal,schema_subset,gate_guard,fixturegen,attestation}.py",
+      "status": "nominally inside the src/gate3/** glob but self-restricted READ-ONLY by adjudication A5; verified unchanged"
+    }
+  ],
+  "TEST_ENTRYPOINTS": [
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "result": "825 passed"
+    },
+    {
+      "command": "... pytest tests -q -p no:cacheprovider",
+      "result": "1071 passed"
+    },
+    {
+      "command": "... pytest tests/gate3 -q",
+      "result": "265 passed"
+    },
+    {
+      "command": "... pytest tests/vip_fvs/unit -q",
+      "result": "287 passed"
+    },
+    {
+      "command": "... pytest tests/vip_fvs/adversarial -q",
+      "result": "247 passed"
+    },
+    {
+      "command": "... pytest tests/vip_fvs/integration -q",
+      "result": "26 passed"
+    },
+    {
+      "command": "bash scripts/verify-workspace.sh",
+      "result": "3 pre-existing failures, identical at base"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. ... -m compileall -q src/gate3 src/vip_fvs tests/gate3 tests/vip_fvs",
+      "result": "OK"
+    }
+  ],
+  "VERIFICATION_RESULTS": {
+    "m_suite_base": "366 passed",
+    "m_suite_terminal": "825 passed",
+    "m_suite_delta": "+459 tests, 0 failures",
+    "full_tree_base": "612 passed",
+    "full_tree_terminal": "1071 passed",
+    "full_tree_delta": "+459 tests, 0 failures",
+    "baseline_provenance": "clean detached worktree at BASE_SHA 72c71b74 (sibling root-i worktree was REJECTED as a baseline because Root I has advanced it to 19dfe49f with uncommitted changes)",
+    "workspace_verifier_terminal": "3 failures: 'local branch is not main', 'reference-pack source/map integrity check failed', 'prototype .env.local is absent or not ignored' -- all three reproduce identically in the clean base worktree, so they are pre-existing worktree/environment conditions, not Root M regressions",
+    "fail_open_closures": [
+      {
+        "id": "F-1",
+        "before": "all_checks_passed True and exit 0 while the independent verifier reported FAIL (reproduced from a non-repo-root cwd)",
+        "after": "non-repo-root: exit 1, all_checks_passed False, failed_checks ['verifier_verdict_pass','technical_qc_pass']; repo-root: exit 0, verdict PASS, qc PASS",
+        "evidence": "parent-run CLI probe both directions"
+      },
+      {
+        "id": "F-2",
+        "after": "produced decodable media is re-measured and its duration and frame positions are bound to the requested source-native intervals as exact rationals; conforming 30/30 frames on F1/real and 36/36 on F2/real, and 1-frame/30-frame self-certification is refused by default"
+      },
+      {
+        "id": "F-3",
+        "after": "technical QC check results are derived from measured facts (derived checks, all evidence_class MEASURED); a FAIL verifier verdict now yields technical_qc REVISE instead of PASS"
+      }
+    ],
+    "protected_paths_changed": "NONE (verified by name-level audit against the protected list)",
+    "binary_cache_large_files": "NONE",
+    "secret_scan": "NO_SECRET_PATTERNS on every changed path",
+    "changed_path_audit": "every changed path is inside the Root-M writable authority"
+  },
+  "OPEN_PROBLEM_IDS": [
+    "M-OPEN-01",
+    "M-OPEN-02",
+    "M-OPEN-03",
+    "M-OPEN-04",
+    "M-OPEN-05",
+    "M-OPEN-06",
+    "M-OPEN-07",
+    "M-OPEN-08",
+    "M-OPEN-09",
+    "M-OPEN-10",
+    "M-OPEN-11"
+  ],
+  "OPEN_PROBLEMS_DETAIL_PATH": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/OPEN_PROBLEMS.md",
+  "DEFERRED_EMPIRICAL_WORK": [
+    "Real (non-generated) media execution and any protected/archive media processing: NOT_AUTHORIZED, NOT_OBSERVED.",
+    "Visual and audio editorial quality observation: NOT_OBSERVED. No Root-M artifact claims VISUALLY_OBSERVED or AUDIO_OBSERVED; generated-media checks are technical MEASURED assertions only.",
+    "Production render and export authorization: NONE.",
+    "Real human editorial authority remains unreachable by construction (principal_authority_evidence is hard None), so export_eligible is False on every surface Root M touched.",
+    "Gate-3 promotion and the M-DELTA-04 receipt-gate repair."
+  ],
+  "HISTORICAL_D_SHA": "332bce40bae94a636d32e02f82b8467d8ae41645",
+  "HISTORICAL_D_RESULT": {
+    "d_merge_base": "b54f6e2d19cb8b080477669705c115865553034c",
+    "finding": "D's ENTIRE source/schema delta was absent from current main (never merged); its 10 product/schema/test paths are all inside the Root-M writable surface.",
+    "reused_from_historical_d": [
+      "render_adapter _refuse_source_output_alias + its test file (superset)",
+      "render_media_ffmpeg source/output alias guard",
+      "human_decision create-time awaiting/undecided-bundle refusal",
+      "human_decision.json decision_class coupling (plus a runtime consumer D never had)",
+      "editorial_plan prior_revision route, positive-int plan_revision and decided_on_revision binding (adapted to current Gate-3 pin semantics)"
+    ],
+    "obsolete_historical_d": [
+      "D-era variants that would let a synthetic/fixture principal reach plan_scope REAL or export_eligible",
+      "D's test_editorial_plan_revision.py as written (superseded by test_real_plan_revision_binding.py)",
+      "D's adapter alias test verbatim (dies with KeyError: placement_id)",
+      "D's blanket constructor-level revision equality (conflicts with the protected REAL lineage rule)",
+      "D's pinned_evidence_digests inheritance on the prior route (drops ancestor pins)",
+      "D state/lane JSONs (out-of-scope salvage, 19 paths)"
+    ],
+    "overclaims_recorded": [
+      "D's schema does NOT reject whitespace-only MODIFY requested_modification (minLength 1 admits '  '); D's test case was a false discriminator",
+      "D's 'ROOT_D_FRONTIER_COMPLETE' claim covers only the dispatched lane set: the QC/receipt/verifier half had zero changed artifacts and heavy ffmpeg was never run",
+      "D's 'numpy absent' NOT_OBSERVED no longer holds (numpy 2.5.3 present; 366 passed at base)"
+    ]
+  },
+  "ROOT_G_COMPATIBILITY": {
+    "verdict": "PASS - NO Root-G surface touched or weakened",
+    "protected_files_unchanged": [
+      "src/vip_fvs/real_source_service.py",
+      "src/vip_fvs/real_plan.py"
+    ],
+    "protected_diff": "git diff --stat 72c71b74 HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py is EMPTY",
+    "verify_py": "src/gate3/verify.py was NOT touched by this continuation (its +13/-1 versus BASE is the already-accepted M-R2 additive endpoint fields from the second continuation)",
+    "root_g_regression": "8-file subset 132 passed (identical baseline) at every lane and at the final product state",
+    "exit_gate": "closed transitively through the QC consumer (technical_qc_pass) rather than by editing src/gate3/verify.py, which is outside this continuation's expected surfaces"
+  },
+  "PROTECTED_MEDIA_ACTIVITY": "NONE",
+  "PRODUCTION_RENDER_ACTIVITY": "NONE",
+  "PROVIDER_ACTIVITY": "NONE",
+  "MODEL_DOWNLOAD": "NONE",
+  "GATE_PROMOTION": "NONE",
+  "MAIN_MUTATED": "NO",
+  "FORCE_PUSH_USED": "NO",
+  "MEDIA_USED": "locally generated synthetic ffmpeg testsrc2 / committed fixture recipes only",
+  "STATE_PATH": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/",
+  "SUPPORTING_ARTIFACTS": {
+    "gap_map": "GAP_MAP.md",
+    "partition": "PARTITION.json",
+    "dispositions": "DISPOSITIONS.md",
+    "open_problems": "OPEN_PROBLEMS.md",
+    "survey": "survey/S1..S6",
+    "lane_handoffs": "lanes/",
+    "evidence": "evidence/"
+  },
+  "BLOCKER": "NONE",
+  "NEXT_SAFE_ACTION": "OWNER_COORDINATOR_REVIEW_TERMINAL_HANDOFF; DO_NOT_MERGE_MAIN",
+  "AUTHORITY": {
+    "continuation_prompt_blob": "796e8f8690ca09168106fd7951ce4bc8d6d785d0",
+    "adjudication_blob": "7ac57b739fd8f9ed8f433da95090b9668d7b4feb",
+    "authorized_continuation_start_sha": "ab113cb9b70e97147a2689df786ecea3094c1522",
+    "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "authorization_condition": "PASSED - remote Root-M head was exactly the authorized start SHA and every binding blob matched"
+  },
+  "M_R1_NAMED_BYTE_STREAM_BINDING": {
+    "verdict": "PASS",
+    "defect": "gate3.receipt.verify_verifier_report accepted internally self-consistent producer/verifier stream claims without independently binding them to the attestation's NAMED BYTES; named bytes really selecting video stream 1 were accepted with a forged claim of stream 0 and reached m3_would_be_claimable=True / m3_blocked_by=None / evidence_errors=[].",
+    "fix": "receipt.py now measures att['named_inputs'][0] with the existing byte-bound primitive gate3.container.parse_iso_bmff_timing and NO selected_stream_index (one measurement), and requires the measured digest to be both the declared input identity and the attestation input identity, every claimed/measured stream index to be an EXACT int equal to the measured stream, and the caller-supplied stream_index (when present) to equal it. Any parser fault refuses closed; nothing raises.",
+    "files": [
+      "src/gate3/receipt.py:109-165",
+      "tests/gate3/test_receipt_named_byte_binding.py",
+      "tests/gate3/test_receipt_binding_falsification.py",
+      "tests/gate3/test_receipt_honest_path_preservation.py"
+    ],
+    "reproduced_before": {
+      "m3_would_be_claimable": true,
+      "m3_blocked_by": null,
+      "evidence_errors": []
+    },
+    "verified_after": {
+      "m3_would_be_claimable": false,
+      "m3_blocked_by": "VERIFIER_REPORT_INVALID",
+      "axes": [
+        "MEASUREMENT_STREAM_INDEX_NOT_THE_NAMED_BYTE_STREAM",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:<ref>",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:<ref>"
+      ]
+    },
+    "honest_control": "real stream 0 (and the audio-first container whose sole video trak ordinal is 1) stays accepted with errors==[]; coordinator CFR stays claimable True",
+    "selector_discipline": "the caller/claimed stream index is NEVER used as the parse selector (locked by a spy test)"
+  },
+  "M_R2_ENDPOINT_MEMBERSHIP": {
+    "verdict": "PASS",
+    "defect": "receipt.py consumed endpoints_are_pts_members as a self-certified boolean; an endpoint 7 was accepted over measured presentation PTS (0,40,80) and reached claimability, BOTH when the observation omitted endpoint identity and when it carried start=0/end=7.",
+    "fix": "src/gate3/verify.py::_re_derive additively records the subject endpoint identity (time_domain, start_ticks, end_ticks, end_is_stream_tail) in both branches; receipt.py rederives membership from the SAME single no-selector measurement's presentation PTS (start must be a member; end must be a member unless end_is_stream_tail, in which case the tail is recomputed through the existing temporal.tail_end primitive and must be binding_eligible and equal). Non-source_pts domains refuse closed under their own named axis. Exact types only; never seconds, nominal FPS, frame counts or decode-order DTS.",
+    "additive_field_set": "FROZEN AT FOUR (adjudication GM-Q1); endpoint_semantics deliberately not added",
+    "files": [
+      "src/gate3/verify.py:30-75 (additive fields only; the module's own endpoints_are_pts_members computation is untouched)",
+      "src/gate3/receipt.py:166-205"
+    ],
+    "reproduced_before": {
+      "m3_would_be_claimable": true,
+      "m3_blocked_by": null,
+      "evidence_errors": []
+    },
+    "verified_after": {
+      "m3_would_be_claimable": false,
+      "m3_blocked_by": "VERIFIER_REPORT_INVALID",
+      "axes": [
+        "ATTESTATION_OBSERVATION_ENDPOINT_*_ABSENT:<ref>",
+        "ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:<ref>:<domain>",
+        "ENDPOINT_MEMBERSHIP_IDENTITY_INVALID:<ref>",
+        "ENDPOINT_MEMBERSHIP_START_NOT_A_PTS_MEMBER:<ref>",
+        "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:<ref>",
+        "ENDPOINT_MEMBERSHIP_TAIL_END_NOT_REDERIVED:<ref>",
+        "ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED"
+      ]
+    },
+    "honest_control": "member endpoints, half-open and stream-tail, CFR/VFR/duplicate-PTS/rational 30000-1001 and audio-first all accepted",
+    "interface": "verify_verifier_report and build_receipt signatures are UNCHANGED; the K-owned coordinator's hardcoded stream_index=0 call path is green",
+    "reporting": "the four endpoint absent axes are single-sourced in endpoint_membership_errors and reported EXACTLY ONCE; the six pre-existing FX-1 axes are byte-behaviour-identical to pre-continuation (differential over 22 cases: 0 deltas)"
+  },
+  "PRODUCT_TERMINAL_SHA": "ead6206a449c39ed8396220f1a6340ba56dc4f87",
+  "PRODUCT_TERMINAL_SHA_NOTE": "ead6206a is the last source/test-changing product commit of the final A-prime continuation (lane W3). All commits after it are orchestration-only docs commits, so the product terminal is byte-identical at the final branch tip. FINAL_REMOTE_ROOT_M_SHA is the tip (exact hex in the terminal response); a commit cannot cite its own identity, so it is reported there rather than embedded here.",
+  "FINAL_REMOTE_ROOT_M_SHA": "the final branch tip: a docs-only descendant of PRODUCT_TERMINAL_SHA (exact hex in the terminal response)",
+  "PRODUCT_DELTA_PATH_COUNT": 45,
+  "FINAL_BRANCH_DELTA_PATH_COUNT": 105,
+  "PATH_COUNT_DEFINITIONS": {
+    "PRODUCT_DELTA_PATH_COUNT": "paths under src/, schemas/ or tests/ changed from BASE_SHA to PRODUCT_TERMINAL_SHA",
+    "FINAL_BRANCH_DELTA_PATH_COUNT": "all paths (product + orchestration) changed from BASE_SHA to the final pushed branch tip",
+    "CHANGED_PATHS_THIS_CONTINUATION": "paths changed from THIRD_CONTINUATION_START_SHA to the final pushed branch tip (exact count in the terminal response)"
+  },
+  "CHANGED_PATHS_THIS_CONTINUATION": [
+    "src/gate3/qc.py",
+    "src/gate3/receipt.py",
+    "tests/gate3/test_receipt_attestation_digest_binding.py",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py",
+    "tests/gate3/test_third_continuation_falsification.py",
+    "tests/gate3/test_third_continuation_honest_path.py",
+    "tests/gate3/test_interval_and_subject_set_binding.py",
+    "tests/gate3/test_gate3_qc_receipt_negative_controls.py (1 authorized re-seal)",
+    "tests/gate3/test_receipt_binding_falsification.py",
+    "tests/gate3/test_receipt_honest_path_preservation.py",
+    "tests/gate3/test_receipt_named_byte_binding.py",
+    "(plus Root-M orchestration: CONTINUATION3.md, continuation3/**, lanes/{WA,WB,WB2,WLU,F3_third_continuation,H3_third_continuation,WC}.json, OPEN_PROBLEMS.md, handoff.json)"
+  ],
+  "ROOT_G_REGRESSION": {
+    "verdict": "PASS",
+    "interface": "NO Root-G surface consumes gate3.verify or gate3.receipt; real_source_service.py imports only gate3.authority and real_plan.py imports editorial/plan/placement/rational/timeline/refinement/authority. Zero matches for any of the nine receipt/verifier symbols in either file.",
+    "invariants": "G-I1 source-native measured PTS/timebase, G-I3 persisted refinement evidence-digest binding, G-I4 source/revision binding, G-I5 source immutability/probe binding, G-I6 exact revision/plan authority, G-I7-D6 evidence-class closure, G-I8-D7 endpoint non-use and G-I9 binding eligibility are all CANNOT-be-affected.",
+    "protected_files_unchanged": [
+      "src/vip_fvs/real_source_service.py",
+      "src/vip_fvs/real_plan.py"
+    ],
+    "protected_file_diff": "git diff --stat 72c71b74 HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py is EMPTY",
+    "digest_bound_records": "the attestation evidence projection is the ONLY key-iterating site (authority.py:240-241) and its digest is consumed by nobody; the refinement record, the REAL plan envelope, the M-owned REAL preview receipt and the gate3 receipt record are all unaffected. No N/O reconciliation required.",
+    "regression_entrypoints": [
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "tests/vip_fvs/unit/test_real_plan.py",
+      "tests/vip_fvs/unit/test_real_plan_revision_binding.py",
+      "tests/vip_fvs/unit/test_refinement_adapter.py",
+      "tests/vip_fvs/adversarial/test_temporal_authority.py",
+      "tests/vip_fvs/adversarial/test_v4_refinement_evidence.py",
+      "tests/vip_fvs/adversarial/test_real_plan_authority.py",
+      "tests/vip_fvs/adversarial/test_provenance_authority.py"
+    ],
+    "regression_result": "132 passed (baseline 132, unchanged) at both the pre-fix and post-fix product states"
+  },
+  "FRESH_FALSIFICATION_RESULT": {
+    "verdict": "PASS - every enumerated attestation-digest and observed-evidence-ref axis holds; no false refusal; no uncaught exception",
+    "lane_F3": "fresh forgery (did not author the repair): 106 locks / 28 functions. Locked absent/None, non-string, 63/65/non-hex/empty/uppercase/spaces, valid-shape-wrong, lying str subclass, uncomputable nan/inf/bytes/set/object (never raises), case-A drift, the case-B refused-by-independent-binding matrix, non-disjoint producers, QC arbitrary/malformed refs, exact-ref positives for both kinds, laundering, contradicted support digest, kind-specific MATCHED, M-R1/M-R2 re-locks, PASS-path ordering, and 4 efficacy probes.",
+    "lane_H3": "fresh honest-path/over-tightening (did not author the repair): 465 locks, 0 findings. Producer attestation digest == recompute, observed_evidence_ref == recompute, receipt errors==[], QC PASS, run_chain F1/F2/F3 x {real,recipe} all_checks_passed (blocked only on the pre-existing SUITE_COMPLETENESS_NOT_DERIVED), CFR claimable, VFR unchanged, audio-first sole-video-trak-ordinal-1 complete claimable receipt, 3-subject per-observation refs, tail + half-open, duplicate PTS, rational 30000/1001, 65+ fuzz variants with ZERO uncaught exceptions, signatures byte-identical, coordinator stream_index=0 path green, Root-G 132, M-R1/M-R2 falsifications still refuse.",
+    "findings_found_and_fixed": [
+      "M3-R1 not consumed anywhere (R-A/R-B): fixed at the receipt and QC seams",
+      "M3-R2 ref never compared and 64-non-hex admitted (R-B): fixed",
+      "the QC digest gate RAISED on non-finite/non-serializable projected values (parent + R-A): fixed to fail closed (W-B2)",
+      "50 accepted locks pinned the pre-M3-R1 shape (W-A blocker WA-B1): fixtures made producer-faithful by W-LU with a byte-identical non-digest axis proof and ZERO assertions changed",
+      "the observation endpoint interval and the declared subject set were unbound in case B (F3-F1/F3-F2): closed at the QC seam and the receipt seam respectively (W-C)"
+    ],
+    "recorded_residuals": [
+      "F3-F3 attestation metadata outside the shared evidence projection -> M3-OPEN-3",
+      "receipt-seam endpoint-interval identity -> M3-OPEN-2"
+    ]
+  },
+  "OPEN_LOAD_BEARING_SOFTWARE_BLOCKERS": "NONE",
+  "REMAINING_N_O_RESIDUALS": [
+    "M3-OPEN-2 receipt-seam endpoint-interval identity (needs the subject refinement or an origin resolver: the M-OPEN-01/M-OPEN-02 external plan-artifact readback family)",
+    "M3-OPEN-3 attestation metadata outside the shared evidence projection in src/gate3/authority.py",
+    "M-OPEN-13 source_frame/tick-domain verifier asymmetry (NON_LOAD_BEARING)",
+    "M-OPEN-14 persisted measurement-record byte-source naming redesign (NON_LOAD_BEARING_CONTRACT_DEBT)",
+    "M-OPEN-15 malformed discriminating-control exception normalization (NON_LOAD_BEARING_FAIL_CLOSED_ROBUSTNESS_DEBT)",
+    "M3-OPEN-1 composition limit of the attestation digest (superseded in part by W-C at the QC seam)",
+    "prior M-DELTA-01/02/03/05/06/08/09/10 and M-OPEN-01..11",
+    "generalized output-root architecture; cross-root revision-resume caller integration"
+  ],
+  "CONTINUATION_SYNOPSIS": "Owner continuation authority 7ac57b73 promoted M-DELTA-04 (HIGH) and M-DELTA-07 (MEDIUM) to CONFIRMED_LOAD_BEARING_ROOT_M_BLOCKERS and overruled Root-M's self-imposed read-only classification of src/gate3/receipt.py. Two independent read-only lanes reproduced both defects (both reached m3_would_be_claimable=True), one read-only lane proved the planned fix cannot weaken Root-G, writer lanes closed both defects with TDD, a bounded repair closed a reporting duplication the parent itself introduced, and two fresh independent lanes then attacked the fix (forgery) and the honest path (over-tightening) with 132 new locks.",
+  "CONTINUATION_LANES": {
+    "R1": "read-only M-R1 reproduction + byte-bound primitive inventory (continuation/R1_mr1_reproduction.json)",
+    "R2": "read-only M-R2 reproduction + honest record-contract mapping; recommended Option B (continuation/R2_mr2_reproduction.json)",
+    "GM": "read-only Root-G compatibility/regression surface (continuation/GM_root_g_regression_surface.json)",
+    "WM": "writer: M-R1+M-R2 implementation (src/gate3/receipt.py, src/gate3/verify.py, 25 tests)",
+    "WM2": "repair: single-source the endpoint-absent axes (parent-found duplication)",
+    "WM3": "repair: parser-fault fail-closed + exact types + single parse (FM-F1..F4)",
+    "FM": "fresh falsification of the fix (43 items, 4 findings)",
+    "HM": "fresh honest-path/over-tightening falsification (89 items, 0 findings)"
+  },
+  "THIRD_CONTINUATION_START_SHA": "be2fdf1e9a4d293765578db5980d7a075a2ff4a6",
+  "THIRD_CONTINUATION_START_BASELINE": {
+    "tests_gate3_vip_fvs": "993 passed",
+    "full_tests": "1239 passed",
+    "root_g_8_file_subset": "132 passed"
+  },
+  "THIRD_CONTINUATION_AUTHORITY": {
+    "continuation_prompt_blob": "4d03be8ca050d0d3193c728f842da73057bf1a6e",
+    "adjudication_blob": "1880a6f4d8fba5fa137a41a809da55167e8816be",
+    "authorized_continuation_start_sha": "be2fdf1e9a4d293765578db5980d7a075a2ff4a6",
+    "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "authorization_condition": "PASSED - the remote Root-M head was exactly the authorized start SHA and both binding blobs matched"
+  },
+  "M3_R1_ATTESTATION_EVIDENCE_DIGEST": {
+    "verdict": "PASS",
+    "defect": "The producer writes att['evidence_digest'] = authority.evidence_digest(RECORD_KIND_ATTESTATION, att) over the evidence projection, but no consumer recomputed it, so a missing, malformed, forged or post-persist-mutated digest was accepted. Reproduced by two independent read-only lanes: deleted / None / non-string / malformed / '0'*64 / unrehashed method-mutation all reached accepted=att, errors==[] and (via build_receipt) m3_would_be_claimable=True, and QCReport.status PASS.",
+    "fix": "src/gate3/receipt.py gained attestation_evidence_digest_errors (named axes ATTESTATION_EVIDENCE_DIGEST_ABSENT / _MALFORMED / _MISMATCH) appended after the accepted M-R1/M-R2 axes, delegating the recomputation to the sanctioned authority.assert_evidence_digest(RECORD_KIND_ATTESTATION, att) with exact-type 64-lowercase-hex discipline and an exception-safe UNCOMPUTABLE normalization so nothing raises. src/gate3/qc.py gained the same gate on the PASS path only (after every existing gate, so DRAFT/REVISE/earlier BLOCKED outcomes are unchanged) and, after a bounded repair, fails CLOSED on any recomputation exception instead of raising.",
+    "files": [
+      "src/gate3/receipt.py (attestation_evidence_digest_errors + append)",
+      "src/gate3/qc.py (PASS-path gate, raise-safe)"
+    ],
+    "verified": {
+      "receipt_seam": "absent/malformed/mismatch/uncomputable all refused with their own axis; honest producer accepted with errors==[]",
+      "qc_seam": "all of the above BLOCKED; honest producer PASS",
+      "exit_gate": "forged/missing digest -> QC BLOCKED -> technical_qc_pass False -> evaluate_exit_gate (False, ['technical_qc_pass']); honest -> (True, [])",
+      "verify_py_untouched": true
+    },
+    "self_hash_honesty": "Content-addressed tamper-EVIDENCE, not authenticity. An attacker who rewrites AND recomputes the digest can restate fields that have no external binding (method, configuration_digest, tool_and_runtime_identity, observed_result, and a different-but-valid endpoint interval). The property is the COMPOSITION of independent bindings, which the fresh falsification lane measured: subject_assertion_refs, verifier_attempt_id, named_inputs/named_input_digest, stream identity, non-member endpoints, verifier/producer disjointness, agreement, and the M3-R2 ref equality ALL still refuse under case B."
+  },
+  "M3_R2_OBSERVED_EVIDENCE_REF": {
+    "verdict": "PASS",
+    "defect": "gate3.qc.may_consume_for_binding_origin required observed_evidence_ref to be a 64-length string, recomputed the support record's evidence identity, and never compared the two (and the length-only filter admitted 64 NON-hex characters). Reproduced: an arbitrary 64-hex value yielded QC PASS while the consumed record's recomputed identity differed.",
+    "fix": "src/gate3/qc.py now requires the matched observation's observed_evidence_ref to EQUAL the kind-specific recomputed support identity, with exact-type (type(ref) is str), exact 64 length and lowercase-hex discipline; the docstring/code drift is fixed. The equality is REFINEMENT- or MATCHED-kind specific with no either-kind fallback.",
+    "files": [
+      "src/gate3/qc.py (_is_evidence_ref + the equality inside may_consume_for_binding_origin)"
+    ],
+    "verified": {
+      "before": "arbitrary 64-hex / 'z'*64 / uppercase / lying str subclass -> QC PASS",
+      "after": "all BLOCKED; exact matching ref -> PASS for both RECORD_KIND_REFINEMENT and RECORD_KIND_MATCHED; duplicate-evidence laundering and a contradicted declared support digest still refused"
+    },
+    "residual": "A MATCHED support record that declares NO evidence_digest is refused (verify._evidence_ref then falls back to the refinement-kind digest). No in-repo producer emits MATCHED support into QC; the honest MATCHED direction is unreachable today and its predicate-level positive control passes."
+  },
+  "M3_R2B_COMPOSITION_SEAMS_CLOSED": {
+    "defect": "Fresh falsification found two case-B seams whose independent counterpart was ALREADY available to the consumer: the observation's endpoint interval was bound to nothing (a rehashed different-but-valid PTS member interval was accepted by the receipt AND left QC at PASS while the consumed record asserted a different interval) and a ghost subject appended to subject_assertion_refs was accepted.",
+    "fix": "src/gate3/qc.py now requires the matched observation's time_domain/start_ticks/end_ticks/end_is_stream_tail to BE the consumed support record's (exact types, bool(record.get(...)) normalization, REFINEMENT-only so an honest MATCHED record is not falsely refused, reusing the single existing observation match). src/gate3/receipt.py now appends ATTESTATION_SUBJECT_SET_NOT_OBSERVED unless the declared subject list is exactly the observed subject set (order-insensitive, duplicate declared entries refused, appended last so SUBJECT_NOT_COVERED still co-reports).",
+    "verified": {
+      "interval": "every interval forgery PASS->BLOCKED at the QC seam; honest, stream-tail, absent-end_is_stream_tail-key and MATCHED all still PASS",
+      "subject_set": "ghost append / duplicate entry / omitted observed subject all refused; honest and shuffled-order still errors==[]",
+      "honest_controls": "CFR claimable True/None/[]; audio-first sole-video-trak-ordinal-1 still reaches a complete claimable receipt"
+    },
+    "receipt_seam_residual": "M3-OPEN-2: the RECEIPT seam remains interval-agnostic (no subject refinement / origin resolver available), so build_receipt.m3_would_be_claimable is unchanged for the interval forgery while the QC-consuming exit-gate fact technical_qc_pass does go BLOCKED. Promoted, not papered over."
+  },
+  "M_R1_RECEIPT_NAMED_BYTE_STREAM_BINDING": "PASS (unchanged, accepted; re-locked independently by the fresh falsification lane)",
+  "M_R2_RECEIPT_ENDPOINT_MEMBERSHIP": "PASS (unchanged, accepted; the endpoint-interval composition seam was additionally bound at the QC seam and independently re-locked)",
+  "THIRD_CONTINUATION_LANES": {
+    "R-A": "read-only M3-R1 reproduction + 15-consumer inventory + exit-gate probe (continuation3/RA_m3r1_reproduction.json)",
+    "R-B": "read-only M3-R2 reproduction + kind/exact-type/impact analysis (continuation3/RB_m3r2_reproduction.json)",
+    "W-A": "writer: M3-R1 receipt seam (29 tests)",
+    "W-B": "writer: M3-R1 QC seam + M3-R2 (32 tests, 1 authorized test re-seal)",
+    "W-LU": "lock update: pre-M3-R1 fixtures made producer-faithful (0 assertions changed)",
+    "W-B2": "repair: QC digest gate fails closed instead of raising (10 tests)",
+    "F3": "fresh forgery falsification (106 locks)",
+    "H3": "fresh honest-path/Root-G regression (465 locks, 0 findings)",
+    "W-C": "repair: QC interval binding + receipt subject-set equality (18 tests)"
+  },
+  "THIRD_CONTINUATION_TEST_DELTA": {
+    "base_be2fdf1e": {
+      "tests_gate3_vip_fvs": 993,
+      "full_tests": 1239
+    },
+    "final_product": {
+      "tests_gate3_vip_fvs": 1653,
+      "full_tests": 1899,
+      "failures": 0
+    },
+    "added_locks": 660,
+    "breakdown": {
+      "W-A": 29,
+      "W-B": 32,
+      "W-B2": 10,
+      "F3": 106,
+      "H3": 465,
+      "W-C": 18
+    },
+    "root_g_8_file_subset": "132 passed (unchanged)"
+  },
+  "THIRD_CONTINUATION_WORKSPACE_VERIFIER": "3 failures ('local branch is not main', 'reference-pack source/map integrity check failed', 'prototype .env.local is absent or not ignored'), reproduced identically in a pristine detached worktree at the previous product state and unchanged by this continuation",
+  "THIRD_CONTINUATION_CROSS_LANE_NOTE": "Two transient suite failures were observed while sibling lanes ran pytest + ffmpeg concurrently in the shared repository (a lease-lock RuntimeError and one test_vertical_slice run). Both pass 3/3 in isolation on the final head and are cross-lane lease/temp-root interference, not regressions.",
+  "FOURTH_CONTINUATION_ID": "root-m-final-a-prime-authoritative-subject-binding",
+  "FOURTH_CONTINUATION_AUTHORITY": {
+    "continuation_prompt_blob": "00d3de2c3233f76d2271dab84ae990fef70ff7fb",
+    "approved_design_blob": "1b09a5361ca4efc18654d4a22e3045d64a01177c",
+    "approved_plan_blob": "829dce4682cf2eb4abf92ae96057f1556a305068",
+    "master_design_blob": "bd82a8a878ff28771ff57f98ad617655869c1df7",
+    "master_plan_blob": "54a882314f2abcb3e9dacb18c0fd478837591373",
+    "authorized_continuation_start_sha": "32a587a0e1e00ecedc213a4b51afb6a9629efb42",
+    "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "authorization_condition": "PASSED - local and remote Root-M head were exactly the authorized start SHA, canonical main was unchanged, and all three required blobs matched their expected digests",
+    "tracked_paths_at_start": 0,
+    "local_product_changes_at_start": 0
+  },
+  "FOURTH_AUTHORITATIVE_SUBJECT_BINDING": {
+    "verdict": "PASS",
+    "architecture": "A_PRIME = CANONICALLY_REVALIDATED . BYTE_BOUND . AUTHORITATIVE_REFINEMENT . CROSS_BOUND_TO_ATTESTATION",
+    "defect_closed": "M3-OPEN-2: the receipt accepted an attestation interval made of real measured presentation-PTS members that was NOT the interval of the authoritative refinement subject, and m3_would_be_claimable drove local_slice_passed / receipt_status / gate3_claimability_status in the K-owned coordinator",
+    "final_contract": "build_receipt(authoritative_subject_record=...) requires an explicit MEASURED, canonically revalidated, byte-bound authoritative refinement whose subject, interval, source, stream and evidence identity exactly match the verifier observation; absence is diagnostic-but-nonclaimable",
+    "new_primitives": [
+      "gate3.refinement.canonical_refinement_id",
+      "gate3.evidence.authoritative_observation_binding",
+      "gate3.evidence.observed_support_origin (QC seam over the same single implementation)",
+      "gate3.receipt.authoritative_subject_errors / _subject_authority_diagnosis",
+      "build_receipt(authoritative_subject_record=..., subject_authority_advisory=False)"
+    ],
+    "error_axes": [
+      "SUBJECT_AUTHORITY_NOT_BOUND (always gating)",
+      "SUBJECT_AUTHORITY_INVALID (gate)",
+      "SUBJECT_AUTHORITY_KIND_NOT_ADMITTED",
+      "SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH",
+      "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+      "SUBJECT_AUTHORITY_NOT_BYTE_BOUND",
+      "SUBJECT_AUTHORITY_SOURCE_DIGEST_MISMATCH",
+      "SUBJECT_AUTHORITY_STREAM_MISMATCH",
+      "SUBJECT_AUTHORITY_SUBJECT_MISMATCH",
+      "SUBJECT_AUTHORITY_OBSERVATION_MISSING",
+      "SUBJECT_AUTHORITY_OBSERVATION_AMBIGUOUS",
+      "SUBJECT_AUTHORITY_INTERVAL_MISMATCH (always gating)",
+      "SUBJECT_AUTHORITY_EVIDENCE_REF_MISMATCH"
+    ],
+    "gate_ordering": "the subject-authority gate is APPENDED LAST in the gates list and the claimability invariant carries an explicit conjunct, so every pre-existing blocker still names m3_blocked_by first (verified across 20 precedence rows)"
+  },
+  "FOURTH_RESULT_FLAGS": {
+    "AUTHORITATIVE_SUBJECT_BINDING": "PASS",
+    "CANONICAL_SUBJECT_REVALIDATION": "PASS",
+    "BYTE_AUTHORITY_REVALIDATION": "PASS",
+    "RECEIPT_INTERVAL_IDENTITY_CROSS_BINDING": "PASS",
+    "RECEIPT_SOURCE_STREAM_CROSS_BINDING": "PASS",
+    "MISSING_SUBJECT_AUTHORITY_FAIL_CLOSED": "PASS (diagnostic receipt, m3_would_be_claimable=False, SUBJECT_AUTHORITY_NOT_BOUND, no raise)"
+  },
+  "FOURTH_CHANGED_PATHS": [
+    "src/gate3/refinement.py",
+    "src/gate3/evidence.py",
+    "src/gate3/qc.py",
+    "src/gate3/receipt.py",
+    "tests/gate3/test_receipt_authoritative_subject_binding.py (new)",
+    "tests/gate3/test_aprime_subject_identity_falsification.py (new)",
+    "tests/gate3/test_aprime_byte_authority_falsification.py (new)",
+    "tests/gate3/test_aprime_composition_falsification.py (new)",
+    "tests/gate3/test_aprime_honest_path.py (new)",
+    "tests/gate3/test_aprime_totality_and_evidence_identity.py (new)",
+    "tests/gate3/test_receipt_attestation_digest_binding.py",
+    "tests/gate3/test_receipt_binding_falsification.py",
+    "tests/gate3/test_receipt_honest_path_preservation.py",
+    "tests/gate3/test_receipt_named_byte_binding.py",
+    "tests/gate3/test_third_continuation_falsification.py",
+    "tests/gate3/test_third_continuation_honest_path.py"
+  ],
+  "FOURTH_UNTOUCHED": [
+    "src/vip_fvs/coordinator.py",
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/real_source_service.py",
+    "src/vip_fvs/real_plan.py",
+    "src/gate3/functional_prototype.py",
+    "src/gate3/verify.py",
+    "src/gate3/authority.py",
+    "schemas/**"
+  ],
+  "FOURTH_TEST_SUMMARY": {
+    "tests_gate3": "1628 passed / 0 failed",
+    "gate3_vip_fvs": "3 failed / 2185 passed",
+    "full_tree": "3 failed / 2431 passed",
+    "root_g_8_file_subset": "132 passed",
+    "compileall": "OK",
+    "aprime_modules": "121+109+41+98+112+54 = 535 passed",
+    "start_baseline": {
+      "tests_gate3": 1214,
+      "gate3_vip_fvs_passed": 1771,
+      "full_tree_passed": 2017,
+      "root_g_subset": 132
+    }
+  },
+  "FOURTH_WORKSPACE_VERIFIER": "3 failures ('local branch is not main', 'reference-pack source/map integrity check failed', 'prototype .env.local is absent or not ignored') - pre-existing worktree/environment conditions, unchanged across every Root-M product state",
+  "FOURTH_FRESH_FALSIFICATION": "4 independent non-author read-only lanes (TF1 subject identity 109 locks, TF2 byte authority 41, TF3 composition/regression 98, TF4 honest path 112) + 1 bounded repair lane (54). NO false claimability in ~36 attack families; NO honest false refusal; 2 findings repaired (totality; declared-evidence-identity); 2 pre-existing totality gaps proved pre-existing at base and routed to N/O; 1 INFO advisory-mode note recorded",
+  "FOURTH_UNRESOLVED": [
+    "M3-OPEN-3 shared identity-contract debt (not bundled; no concrete forgery found)",
+    "pre-existing QCReport.status per-item totality gap on adversarial Mapping subclasses (proved present at base)",
+    "pre-existing verify_verifier_report sensitivity to a raising __eq__ on subject_ref (byte-identical at base)"
+  ],
+  "ROOT_N_M_RECEIPT_AUTHORITY_WIRING": "FROZEN_PENDING_ROOT_N - add authoritative_subject_record=authoritative at src/vip_fvs/coordinator.py:300-308, no_new_resolver: true; machine-readable in root_n_receipt_authority_wiring.json. A SECOND unwired M-owned caller (src/gate3/functional_prototype.py:867) is recorded there and deliberately unedited (outside the approved plan's file list; fail-closed on the pre-existing SUITE_COMPLETENESS_NOT_DERIVED axis).",
+  "FOURTH_CROSS_ROOT_DELTA": {
+    "count": 3,
+    "nodes": [
+      "tests/vip_fvs/integration/test_cli_acceptance.py::test_cli_run_emits_success_summary_and_artifacts[cfr_4s_shape]",
+      "tests/vip_fvs/integration/test_vertical_slice.py::test_cfr_vertical_slice_preserves_provenance_and_digest_stability",
+      "tests/vip_fvs/integration/test_vertical_slice.py::test_receipt_readback_is_independent_of_in_process_coordinator"
+    ],
+    "classification": "INTENTIONAL_CROSS_ROOT_CONVERGENCE_DELTA - authorized by prompt Sec.17 / plan Task 7 Step 2, causal and fail-closed, never weakened or test-hidden"
+  },
+  "CHANGED_PATHS_THIS_CONTINUATION_COUNT": 27,
+  "POST_PRODUCT_DOCS_COMMITS": [
+    "51ba8122 docs(root-m): record A-prime falsification cycle, finding dispositions and M3-OPEN-2 closure",
+    "7d5f18ae docs(root-m): emit final A-prime authoritative-subject-binding handoff"
+  ]
+}

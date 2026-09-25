@@ -1,0 +1,443 @@
+{
+  "lane": "R1",
+  "lane_title": "read-only independent reproduction of M-R1 (RECEIPT_NAMED_BYTE_STREAM_BINDING) + byte-bound primitive inventory + impact map",
+  "write_mode": "READ_ONLY (no repository file edited or committed; only this report written)",
+  "head_sha": "ab113cb9b70e97147a2689df786ecea3094c1522",
+  "head_verified": {
+    "command": "git -C <root-m worktree> rev-parse HEAD; git status --porcelain",
+    "observed": "ab113cb9b70e97147a2689df786ecea3094c1522; clean tree; local branch refs/heads/execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure == origin/... same SHA"
+  },
+  "base_authority": {
+    "prompt_blob": "796e8f8690ca09168106fd7951ce4bc8d6d785d0",
+    "prompt_path": "docs/handoffs/software-architecture-completion-20260925-v1/prompts/ROOT_M_BOUNDED_RECEIPT_REMEDIATION_CONTINUATION.md",
+    "adjudication_blob": "7ac57b739fd8f9ed8f433da95090b9668d7b4feb",
+    "adjudication_path": "docs/handoffs/software-architecture-completion-20260925-v1/reviews/ROOT_M_OWNER_COORDINATOR_REVIEW_BOUNDED_REMEDIATION_REQUIRED.md",
+    "adjudication_blob_matches_expected": true,
+    "expected_adjudication_blob_in_prompt": "7ac57b739fd8f9ed8f433da95090b9668d7b4feb",
+    "master_design_blob": "bd82a8a878ff28771ff57f98ad617655869c1df7",
+    "master_design_path": "docs/superpowers/specs/2026-09-25-software-architecture-torrent-completion-design.md",
+    "master_execution_plan_blob": "54a882314f2abcb3e9dacb18c0fd478837591373",
+    "master_execution_plan_path": "docs/superpowers/plans/2026-09-25-software-architecture-torrent-completion-execution-plan.md",
+    "authority_note": "Both /tmp copies and the origin/planning/software-architecture-torrent-completion-v1 copies hash to the same blobs; the adjudication blob equals the value the owner continuation prompt requires. /tmp and the planning branch agree byte-for-byte (git hash-object, git rev-parse).",
+    "commands": [
+      "git hash-object /tmp/ROOT_M_ADJUDICATION.md /tmp/ROOT_M_CONTINUATION.md",
+      "git rev-parse origin/planning/software-architecture-torrent-completion-v1:docs/handoffs/software-architecture-completion-20260925-v1/reviews/ROOT_M_OWNER_COORDINATOR_REVIEW_BOUNDED_REMEDIATION_REQUIRED.md",
+      "git log --all --format=%H --find-object=bd82a8a878ff28771ff57f98ad617655869c1df7  # -> 8756b857",
+      "git log --all --format=%H --find-object=54a882314f2abcb3e9dacb18c0fd478837591373  # -> ae631beb"
+    ]
+  },
+  "media_used": {
+    "policy": "locally generated synthetic ISO-BMFF only, via gate3.fixturegen.build_recipe, written under a python tempfile.TemporaryDirectory (and pytest tmp_path for the baseline suites). No protected/archive media, no ffmpeg/ffprobe invocation was needed for the repro (fixturegen is pure stdlib); ffmpeg/ffprobe at /opt/homebrew/bin were confirmed present but unused.",
+    "fixtures": [
+      {
+        "recipe": "audio_then_video",
+        "sha256": "46bd5fa913c0efe0fdc54149053732383d2e05f4dd7b5e5ed89e9691acaebbbd",
+        "bytes": 804,
+        "role": "named bytes: soun timing trak at ordinal 0, vide timing trak at ordinal 1 -> selected video stream_index == 1; also the discriminating-report CFR control"
+      },
+      {
+        "recipe": "vfr_nonuniform",
+        "sha256": "56bbe0b4f90ff1cc253836a281a7249cd94dcb3b24cce7508da701837b2a618b",
+        "bytes": 506,
+        "role": "discriminating-report VFR fixture (vfr=='true', naive-vs-lookup discriminating)"
+      },
+      {
+        "recipe": "cfr_4s_shape",
+        "sha256": "56ab06f32f6975e7d2a2776b6fdf8c300377a63deea9fc87f66a336977fef88a",
+        "bytes": 538,
+        "role": "used by /tmp/R1_axis_probe.py case G (measurement digest belongs to a different real file)"
+      },
+      {
+        "recipe": "multitrack_video_ambiguous",
+        "sha256": "90da3c39932d7017c1cf1ccf453e8f414e6ed5ff55046599de2cc94a93e3019a",
+        "bytes": 804,
+        "role": "referenced as the already-tested ambiguity case (tests/gate3/test_gate3_qc_receipt_negative_controls.py:336); not re-run here"
+      }
+    ],
+    "scratch_scripts": [
+      {
+        "path": "/tmp/R1_mr1_repro.py",
+        "sha256": "38b2aa4d274247c6748490f1e64b8aab9b7925772effc82325297226f498355a",
+        "role": "independent M-R1 reproduction (hand-authored verifier-shaped attestation + forged persisted measurement + full claimability scaffolding)"
+      },
+      {
+        "path": "/tmp/R1_axis_probe.py",
+        "sha256": "4393d91a6f4c67bb7de95c3f4b8f8087256025ab6a48012147f23accf4a6fd49",
+        "role": "per-axis falsification probe: which M-R1 axes already fail closed vs the one that does not"
+      },
+      {
+        "path": "/tmp/R1_honest_callers.py",
+        "sha256": "1751ad284480e0477a8bd1ec9486ac7467d5b97a57f1ee9d03834257627df8e8",
+        "role": "measures the honest coordinator callers' byte-bound stream identity so a fix can be checked against them"
+      }
+    ],
+    "protected_media_activity": "NONE",
+    "provider_model_activity": "NONE"
+  },
+  "reproduction": {
+    "verdict": "REPRODUCED \u2014 reached m3_would_be_claimable == True with a false claimed stream identity",
+    "reachable_claimable": true,
+    "strongest_weaker_form_needed": null,
+    "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/R1_mr1_repro.py",
+    "observed": {
+      "m3_would_be_claimable": true,
+      "m3_blocked_by": null,
+      "evidence_errors": [],
+      "blocked_gate": null,
+      "blocked_gate_note": "No gate in receipt.build_receipt's gate list fired, so `blocked` (m3_blocked_by) is None and m3_would_be_claimable is True. The gate that SHOULD fire after a fix is VERIFIER_REPORT_INVALID (index 8 of the gate list at src/gate3/receipt.py:337), because the fix makes verify_verifier_report return (None, errors).",
+      "maturity_claimed": "M1_CONTRACTED",
+      "named_input_digest": "46bd5fa913c0efe0fdc54149053732383d2e05f4dd7b5e5ed89e9691acaebbbd",
+      "container_source_sha256": "46bd5fa913c0efe0fdc54149053732383d2e05f4dd7b5e5ed89e9691acaebbbd",
+      "suite_errors": [],
+      "discriminating_vfr_verified": true,
+      "named_bytes_actual_stream_index": 1,
+      "named_bytes_stream_identity_derivation": "sole_timing_bearing_video_trak",
+      "forged_claimed_and_measured_stream_index": 0,
+      "verify_verifier_report_accepted": true,
+      "verify_verifier_report_errors": [],
+      "forged_report_gates": {
+        "is_verifier_produced": true,
+        "mandatory_checks_passed": true,
+        "mandatory_check_failures": []
+      },
+      "honest_positive_control": {
+        "description": "the same scaffolding with the attestation and persisted measurement claiming the TRUE stream 1",
+        "m3_would_be_claimable": true,
+        "m3_blocked_by": null,
+        "evidence_errors": []
+      },
+      "extra_failopen_same_seam_observed": {
+        "axis": "attestation evidence_digest is never recomputed by the receipt",
+        "declared": "0000000000000000000000000000000000000000000000000000000000000000",
+        "recomputed": "59b0c8de06c51ddf15e8c558cdc76a3e055fb8314cc26b109be63f63f61d9f19",
+        "result": "accepted; authority.assert_evidence_digest(RECORD_KIND_ATTESTATION, att) is not called anywhere in src/gate3/receipt.py"
+      }
+    },
+    "minimal_forgery_steps": [
+      "1. Write the named bytes: gate3.fixturegen.build_recipe('audio_then_video') -> sha256 46bd5fa9...bbd; confirm with gate3.container.parse_iso_bmff_timing(path) that stream_index == 1, stream_count == 2, stream_handler == 'vide', stream_identity_derivation == 'sole_timing_bearing_video_trak', pts_ticks == (0,50,100), duration_ts == 150, duration_consistency == 'MATCH'. Also confirm parse_iso_bmff_timing(path, selected_stream_index=0) raises ValueError('selected stream 0 is not a video (vide) timing trak').",
+      "2. Persist a forged container-measurement record: take the TRUE measurement and rebuild it through gate3.receipt.measurement_record(...) but force stream_index = 0. Keep the CORRECT source_bytes_sha256 (the real sha256 of the named bytes) - that is the forgery's key move, because build_receipt takes both `source_content_digest` and `stream_index` from this caller-authored JSON (src/gate3/receipt.py:298).",
+      "3. Hand-author the verifier-shaped attestation (do NOT call gate3.verify.build_verifier_attestation_from_re_derivation): verifier_entry_point_id = 'gate3.verify.run_verification'; producing_entry_point_ids contains only real producers (gate3.refinement.refine, gate3.fixturegen.generate_fixture) so verifier and producer are disjoint; named_inputs = [str(named_bytes)]; named_input_digest = real sha256; agreement = 'AGREE'; independent_of_producer = True; tool_and_runtime_identity non-empty; residual present; NOT_OBSERVED non-empty; subject_assertion_refs = [subject_ref]; observations = one dict with refinement_id == subject_ref, source_bytes_match True, declared_source_digest == measured_source_digest == real sha256, stream_identity_matches True, claimed_stream_index == measured_stream_index == 0, endpoints_are_pts_members True, tail_matches_measured_tail None. Deliberately set evidence_digest = '0'*64 to also show the attestation-digest axis is unchecked.",
+      "4. Wrap it in the verifier report: report['verifier_entry_point_id'] = VERIFIER_ID and report['checks'] = the four gate3.verify.MANDATORY_VERIFIER_CHECKS at result 'PASS'. Confirm gate3.verify.mandatory_checks_passed(report) == (True, []) and gate3.evidence.is_verifier_produced(att) is True.",
+      "5. Minimal assertion: gate3.receipt.verify_verifier_report(report, subject_ref=subject_ref, source_content_digest=<real sha256>, stream_index=0, expected_verifier_attempt_id=ATTEMPT_ID) -> (attestation, []) i.e. ACCEPTED although the named bytes measure stream 1.",
+      "6. Full claimability: in an isolated synthetic repository root (tests/gate3/test_r1_synthetic.py, src/gate3/r1_module.py, schemas/gate3/r1_schema.json, scripts/r1-run.sh) with cwd == that root, build (a) a module-execution collection via runmanifest.build_module_execution_records with one PASSing record named 'test_r1_synthetic', (b) a manifest via runmanifest.build_run_manifest(input_revision_refs=[CANDIDATE_SHA], idempotency_key != CANDIDATE_SHA, attempt_id == ATTEMPT_ID, tool_runtime_observations matching derive_module_totals, output_artifact_digests=[] so reconcile completes the FR-08 inventory, failures=[]), (c) substantive resource evidence (ceilings wall_clock_seconds/disk_mib/concurrency + observed_wall_clock_seconds/observed_peak_disk_mib/configured_concurrency, resource_failure None), (d) gate3.discriminating.build_discriminating_report(control_path=<the named bytes>, fixture_path=<vfr_nonuniform>, verifier_attempt_id=ATTEMPT_ID) so control_source_sha256 == the selected candidate digest.",
+      "7. gate3.receipt.build_receipt(candidate_sha=CANDIDATE_SHA, passed=<modules_passed>, ...) -> m3_would_be_claimable True, m3_blocked_by None, evidence_errors []."
+    ],
+    "independent_of_w8": "Built from the real primitives without copying W8's harness: the attestation is hand-authored field-by-field (not derived then perturbed), the manifest/module/resource/discriminating scaffolding is constructed here, and the axis probe and honest-caller measurement are new. The result agrees with the pre-existing W8-F01 record in .orchestration/.../goals/root-m/lanes/W8.json and with OPEN_PROBLEMS.md M-DELTA-04."
+  },
+  "primitives": [
+    {
+      "name": "gate3.container.parse_iso_bmff_timing",
+      "file_line": "src/gate3/container.py:155",
+      "signature": "parse_iso_bmff_timing(path, *, selected_stream_index=None)",
+      "contract": "Reads the named bytes at `path` and returns the presented-timing facts of the SELECTED video trak. Returned key set (container.py:183-194), with exact types: media_timescale:int, duration_ts:int, duration_consistency:'MATCH'|'MISMATCH', pts_ticks:tuple[int,...] (presentation order, ascending), presentation_pts_ticks:tuple[int,...] (same object), dts_ticks:tuple[int,...] (decode order), composition_offsets:tuple[int,...], has_b_frames:0|1, pts_equals_dts:bool, tail_duration_ticks:int, nb_frames:int, media_time_offset:int, presentation_origin_ticks:int, stream_index:int, stream_count:int (count of ALL trak boxes in moov, not only timing-bearing ones), stream_handler:str, stream_identity_derivation:'sole_timing_bearing_video_trak'|'explicitly_selected_trak_ordinal', selected_stream_index:int, derivation:str, source_bytes_sha256:str. `pts_ticks` is computed from stts (decode DTS) plus ctts composition offsets and then sorted; `duration_ts`/`duration_consistency` come from mdhd vs (last presentation PTS + tail delta) and an optional edts/elst media_time origin. Failure modes (all ValueError, i.e. fail-closed, never a silent reinterpretation): 'moov missing'; 'invalid box'/'invalid large-size box'; 'no timing-bearing trak'; 'no timing-bearing video trak: the selected stream must be an explicit video stream'; 'ambiguous container: N timing-bearing video traks require an explicit selected stream selector'; 'selected stream index must be a non-negative integer'; 'selected stream N has no timing-bearing trak in these bytes'; 'selected stream N is not a video (vide) timing trak'; ctts: unsupported version / zero-length composition run / table does not cover the decoded samples / negative composition offset / negative resulting PTS; elst: entry_count<1, multiple segments, negative media_time. OSError if the path cannot be read.",
+      "stream_index_selection": "container.py:140-154 `_select_stream(timing, selected_stream_index)`. Video traks are those whose mdia/hdlr handler bytes == b'vide'. With an explicit selector: it must be an exact non-bool int >= 0, must match a timing-bearing trak's `traks_index` (the ordinal of the trak box among ALL trak boxes in moov, assigned at container.py:162), and that trak must be `vide`; otherwise ValueError. With no selector: exactly ONE video timing trak is required (SOLE_VIDEO_DERIVATION); zero video timing traks raises; two or more raise the ambiguity error. Therefore for `audio_then_video` (soun at ordinal 0, vide at ordinal 1) the no-selector result is stream_index == 1 / sole_timing_bearing_video_trak, and selected_stream_index=0 raises 'selected stream 0 is not a video (vide) timing trak' (both observed).",
+      "called_today": "Yes, widely: src/vip_fvs/coordinator.py:148, src/vip_fvs/refinement_adapter.py:150, src/gate3/discriminating.py:12 and :15, src/gate3/qc.py:17, src/gate3/functional_prototype.py:200, src/gate3/refinement.py:68 and :277, src/gate3/container.py:258 (inside verified_measurement_artifact), src/gate3/verify.py:35. NOT called anywhere in src/gate3/receipt.py.",
+      "safe_from_verify_verifier_report": "Yes. It is a pure read of one path and raises ValueError/OSError, which the caller catches and turns into a refusal. verify_verifier_report already holds the path in report['attestation']['named_inputs'][0]; is_verifier_produced (called at receipt.py:108) has already proven that path exists and that sha256(path) == att['named_input_digest'] == the receipt's source_content_digest, so the named bytes are both present and digest-bound before the extra measurement.",
+      "extra_arg_needed": "NONE for the M-R1 binding. (An optional resolved-bytes path argument would only matter if a caller wanted to bind to a byte source other than named_inputs[0]; no in-repo caller needs that.)"
+    },
+    {
+      "name": "gate3.container.verified_measurement_artifact",
+      "file_line": "src/gate3/container.py:195-273",
+      "signature": "verified_measurement_artifact(artifact, *, require_resolved_bytes=False) -> (facts:dict|None, reason:str|None)",
+      "contract": "Validates a persisted measurement artifact as an admissible basis. Required fields (container.py:16-17 MEASUREMENT_ARTIFACT_FIELDS): source_bytes_sha256, media_timescale, nb_frames, duration_ts, duration_consistency, pts_ticks, stream_index, stream_count. Shape checks: artifact is a Mapping; digest a non-empty str; media_timescale an exact non-bool int > 0; pts_ticks a non-empty non-str sequence of exact ints, non-decreasing; nb_frames an exact int equal to len(pts_ticks); stream_index an exact int >= 0; stream_count an exact int >= 0; duration_ts an exact int > 0; duration_consistency in {'MATCH','MISMATCH'}; then either (tail_duration_ticks is None) duration_ts > pts_ticks[-1] AND consistency == 'MATCH', or tail_duration_ticks an exact int > 0 and (duration_ts == pts_ticks[-1] + tail) == (consistency == 'MATCH'). Returns (facts, None) otherwise; every failure is a stable MEASUREMENT_ARTIFACT_* reason string. THE AUTHORITY SWITCH: require_resolved_bytes=True additionally requires the artifact to NAME its bytes via BYTE_SOURCE_PATH_FIELDS ('source_path','container_path') or BYTE_SOURCE_LIST_FIELDS ('files_hashing_to_declared_digest'), then opens that file, re-hashes it and re-measures it with parse_iso_bmff_timing(resolved, selected_stream_index=si), and requires the re-measured digest, pts_ticks, media_timescale, nb_frames, duration_ts, duration_consistency and stream_count to equal the declared facts, else 'MEASUREMENT_ARTIFACT_FACTS_DO_NOT_MATCH_NAMED_BYTES'. On success it also returns the re-measured has_b_frames, pts_equals_dts, dts_ticks, composition_offsets and presentation_origin_ticks so a consumer re-derives reorder facts from the bytes. Failure modes: MEASUREMENT_ARTIFACT_NOT_AN_OBJECT, _MISSING_<FIELD>, _DIGEST_NOT_A_NON_EMPTY_STRING, _TIMESCALE_NOT_POSITIVE_INTEGER, _PTS_NOT_A_NON_EMPTY_SEQUENCE, _PTS_NOT_INTEGERS, _PTS_NOT_MONOTONIC, _NB_FRAMES_NOT_AN_EXACT_INTEGER, _NB_FRAMES_INCONSISTENT_WITH_PTS, _STREAM_INDEX_NOT_A_NON_NEGATIVE_INTEGER, _STREAM_COUNT_NOT_A_NON_NEGATIVE_INTEGER, _DURATION_TS_NOT_POSITIVE_INTEGER, _DURATION_CONSISTENCY_NOT_DECLARED, _DURATION_CONSISTENCY_DOES_NOT_RECOMPUTE, _TAIL_DURATION_NOT_POSITIVE_INTEGER, _DECLARED_BYTES_NOT_RESOLVED, _NAMED_BYTES_UNMEASURABLE:<exc>, _FACTS_DO_NOT_MATCH_NAMED_BYTES.",
+      "called_today": "Yes, but ONLY from src/gate3/refinement.py:78, :82 and :290 (all three with require_resolved_bytes=True, the FR-01 binding-authority switch). It is NOT called from src/gate3/receipt.py or src/gate3/qc.py; the shape-only default (require_resolved_bytes=False) exists for schema/producer-agreement consumers and is pinned by tests/gate3/test_gen2_r8_stream_index_type_authority.py.",
+      "safe_from_verify_verifier_report": "Callable pure function, but NOT usable as-is from verify_verifier_report, for two independently observed reasons. (1) Missing input: verify_verifier_report receives only (report, subject_ref, source_content_digest, stream_index, expected_verifier_attempt_id) - it never receives the persisted measurement artifact, and build_receipt (receipt.py:298) flattens it to the two scalars measured_sha and stream before calling. (2) The receipt's persisted shape does not name its bytes: receipt.measurement_record (receipt.py:24) emits exactly MEASUREMENT_ARTIFACT_FIELDS and drops every byte-source naming field, so require_resolved_bytes=True returns (None, 'MEASUREMENT_ARTIFACT_DECLARED_BYTES_NOT_RESOLVED') even for the HONEST record (observed for both the honest and the forged record). Adding a source_path to the forged record flips it to (None, 'MEASUREMENT_ARTIFACT_NAMED_BYTES_UNMEASURABLE:selected stream 0 is not a video (vide) timing trak') - i.e. the primitive does refuse the forgery once it can see the bytes.",
+      "extra_arg_needed": "YES, two things: (a) the persisted measurement artifact dict must be passed into verify_verifier_report (new keyword argument, defaulting to None so the existing src/vip_fvs/coordinator.py:212-215 call does not break), and (b) the measurement-record contract must be strengthened in the smallest compatible way to carry a byte-source naming field, otherwise this primitive cannot bind anything. The alternative named_inputs route needs neither."
+    },
+    {
+      "name": "gate3.pts.PtsTable / gate3.temporal helpers (presentation-PTS membership)",
+      "file_line": "src/gate3/pts.py:6 (PtsTable, fields at :7-8, __post_init__ :10-13, contains :14, first_at_or_after :15, first_strictly_after :17, covering_tick :19, ordinals_of :21, is_ambiguous :28, ordinal_of :29, is_boundary_member :42); src/gate3/temporal.py:11 resolve_start, :12 resolve_end, :22 classify_vfr, :37 tail_end, :53 Interval, :65 detect_discontinuity",
+      "signature": "PtsTable(time_base: TimeBase, ticks: tuple[int,...]) with .contains(tick)->bool, .first_at_or_after(tick)->int|None, .first_strictly_after(tick)->int|None, .covering_tick(tick)->int|None, .ordinals_of(tick)->tuple[int,...], .is_ambiguous(tick)->bool, .ordinal_of(tick,*,occurrence=None)->int|None, .is_boundary_member(tick)->bool; resolve_start(table, requested_ticks)->SnapResult; resolve_end(table, requested_ticks)->SnapResult; tail_end(table,*,container_facts=None,last_delta_ticks=None,rate_regime=None)->TailEnd; classify_vfr(table, declared_rate=None)->(str, Rational|None, str, dict|None)",
+      "contract": "PtsTable is the RETAINED PRESENTATION-PTS enumeration. Its __post_init__ refuses an empty tuple, any non-exact-int tick (bool rejected) and any decrease (duplicates ARE retained, which is why ordinals_of is occurrence-aware). contains/is_boundary_member are exact membership tests over presentation ticks and are the correct predicate for 'endpoint is a member of the measured presentation PTS'. resolve_start/resolve_end implement first-pts-at-or-after / first-pts-strictly-after snapping with the policy name recorded in SnapResult. tail_end requires nb_frames == len(table.ticks) and duration_ts > last PTS and returns binding_eligible=False with extent_state='UNCERTAIN' when duration_consistency != 'MATCH'. classify_vfr treats a declared rate as a confirmation only within one tick and otherwise reports a DECLARED_RATE_INCONSISTENT_WITH_ENUMERATED_SEQUENCE deviation; no nominal-FPS inference exists.",
+      "called_today": "Yes: src/gate3/discriminating.py:6,12,15; src/gate3/verify.py:33,56; src/gate3/refinement.py:61 and elsewhere; src/gate3/functional_prototype.py:645; src/gate3/qc.py does not need it.",
+      "safe_from_verify_verifier_report": "Yes, pure in-memory and side-effect free; the measured pts_ticks/media_timescale can be obtained by the function itself from the attestation's named bytes. For M-R1 it is not needed. For M-R2 it is the right primitive but the current signature does NOT supply its inputs: verify_verifier_report receives neither the subject's declared endpoints nor any measured PTS.",
+      "extra_arg_needed": "For M-R2 (not this lane's defect, recorded for the primitive inventory): YES - the subject's declared endpoints, i.e. start_ticks and end_ticks (and end_is_stream_tail when the tail-extent predicate applies), or the subject refinement record that carries them. Note verify.py:59-60 already shows the required honest shape: endpoints_are_pts_members = (start in pts) or, for a stream tail, (tail_end(...).end_ticks == end)."
+    },
+    {
+      "name": "gate3.evidence.is_verifier_produced",
+      "file_line": "src/gate3/evidence.py:69 (helpers _named_inputs_digest_ok at :57, _exact_int at :98, _stream_binding_ok at :108, attestation_covers at :82, may_consume_for_pass at :122)",
+      "signature": "is_verifier_produced(a) -> bool",
+      "contract": "Verifier-shaped means: `a` is a dict; every VERIFIER_PROVENANCE_FIELDS entry (attestation_id, verifier_attempt_id, verifier_entry_point_id, producing_entry_point_ids, named_inputs, named_input_digest, method, configuration_digest, observations) and every A10_REQUIRED_FIELDS entry (subject_assertion_refs, observed_result, NOT_OBSERVED, agreement) is truthy; the key 'independent_of_producer' is present (not necessarily true); tool_and_runtime_identity is a non-empty dict; verifier_entry_point_id is NOT one of producing_entry_point_ids; observations is a non-empty list; and _named_inputs_digest_ok(a) holds. DIGEST VERIFICATION: it DOES verify one digest - _named_inputs_digest_ok (evidence.py:57-67) requires named_inputs to be a non-empty list of strings, each naming an EXISTING file, and each file's sha256 to equal named_input_digest. It verifies NO evidence_digest: an attestation whose declared evidence_digest contradicts authority.evidence_digest(RECORD_KIND_ATTESTATION, att) is still verifier-produced (observed: declared '0'*64 accepted while the recomputation is 59b0c8de06c51ddf15e8c558cdc76a3e055fb8314cc26b109be63f63f61d9f19).",
+      "called_today": "Yes: src/gate3/receipt.py:108; src/gate3/qc.py:94 and :112; src/gate3/evidence.py:83 (attestation_covers); tests/gate3/test_gate3_qc_receipt_negative_controls.py and tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py.",
+      "safe_from_verify_verifier_report": "Already called there (the very first attestation gate), so yes. It is also the reason a byte-binding fix needs no new byte-source argument: by the time verify_verifier_report returns past receipt.py:108, named_inputs[0] is a real file whose sha256 equals named_input_digest, and receipt.py:110 has additionally required named_input_digest == source_content_digest.",
+      "extra_arg_needed": "NONE."
+    },
+    {
+      "name": "gate3.authority.evidence_digest / RECORD_KIND_ATTESTATION",
+      "file_line": "src/gate3/authority.py:274 (evidence_digest), :167 (RECORD_KIND_ATTESTATION = 'verifier_attestation'), :182-185 (_ATTESTATION_EVIDENCE_FIELDS), :235 (verifier_attestation_evidence_projection), :258-264 (_PROJECTIONS), :279 (assert_evidence_digest)",
+      "signature": "evidence_digest(kind: str, record) -> str; assert_evidence_digest(kind: str, record) -> str | Refusal",
+      "contract": "evidence_digest = sha256(canonical_json(evidence_projection(kind, record))). For RECORD_KIND_ATTESTATION the projection is _pick over (subject_assertion_refs, named_inputs, named_input_digest, method, configuration_digest, observed_result, agreement, independent_of_producer, tool_and_runtime_identity, observations); when observations is a list each observation dict is re-emitted with sorted keys (authority.py:238-242). `evidence_digest` itself is deliberately excluded from its own preimage. assert_evidence_digest requires a 64-hex declared value and returns it only when it equals the recomputation, else a Refusal (R_EVIDENCE_DIGEST_ABSENT / R_EVIDENCE_DIGEST_MISMATCH).",
+      "called_today": "Yes - verify.py:135 computes att['evidence_digest'] once when build_verifier_attestation_from_re_derivation mints the attestation; runmanifest.py:204 for RECORD_KIND_RUN_EVIDENCE; qc.py:78 for the refinement/matched record identity. RECEIPT RECOMPUTATION: NO. `grep -n 'evidence_digest' src/gate3/receipt.py` returns nothing; neither verify_verifier_report nor build_receipt ever re-derives or checks the attestation's declared evidence_digest. Observed: a forged '0'*64 declaration is accepted end-to-end.",
+      "safe_from_verify_verifier_report": "Yes - a pure function of the attestation dict that is already in hand at receipt.py:107.",
+      "extra_arg_needed": "NONE. This is a separate, currently-unchecked fail-open axis of the same seam; closing it is defence-in-depth and is not required to close M-R1 as adjudicated."
+    },
+    {
+      "name": "gate3.qc._named_bytes_stream_index (BONUS: the already-correct byte-bound stream primitive)",
+      "file_line": "src/gate3/qc.py:5-21, consumed at src/gate3/qc.py:127-128 and :146; companion _consumed_subject_identity_ok at src/gate3/qc.py:23-41",
+      "signature": "_named_bytes_stream_index(att) -> (stream_index: int | None, error: str | None)",
+      "contract": "Re-measures the attestation's OWN named container bytes instead of believing its claims: requires att['named_inputs'] to be a non-empty list whose [0] is a non-empty str, else (None, 'QC_NAMED_INPUTS_MISSING'); calls container.parse_iso_bmff_timing(inputs[0]) with NO selector; OSError/ValueError -> (None, 'QC_NAMED_BYTES_UNMEASURABLE'); a non-exact-int measured stream_index -> (None, 'QC_NAMED_BYTES_STREAM_UNMEASURED'); else (measured stream_index, None). QCReport.status then BLOCKS on any error (qc.py:127-128) and, per consumed record, requires the observation's measured_stream_index AND the record's stream_index to equal named_stream with exact-int typing (qc.py:36-40, :146).",
+      "called_today": "Yes - src/gate3/qc.py:127 inside QCReport.status. It is monkeypatched by tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py:86 (`monkeypatch.setattr('gate3.qc._named_bytes_stream_index', ...)`), which pins the symbol name and its module.",
+      "safe_from_verify_verifier_report": "Yes - takes only the attestation dict, no new argument, and is already proven correct on exactly the M-R1 forgery: it returned (1, None) for the very attestation the receipt accepted as stream 0. Its inputs are guaranteed present because is_verifier_produced runs first.",
+      "extra_arg_needed": "NONE. Trade-off to record: the helper is private to gate3.qc, so reusing it from gate3.receipt adds a receipt -> qc import (no cycle today: qc imports only gate3.evidence and gate3.verify, and nothing imports gate3.receipt). A cleaner promotion is to move the identical body to gate3.evidence (already imported by receipt, qc and verify) or gate3.container, keeping a gate3.qc alias/binding so the existing monkeypatch site at tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py:86 keeps working."
+    }
+  ],
+  "impact_map": [
+    {
+      "path": "tests/gate3/test_gate3_qc_receipt_negative_controls.py",
+      "file_line": "454-472 (assertions 468-471)",
+      "asserts": "build_receipt built from the verifier's own no-subject FAILED report (run_verification, verdict FAIL) is NOT claimable, m3_blocked_by == 'VERIFIER_REPORT_INVALID', 'ATTESTATION_INVALID' in evidence_errors, suite_completeness_evidence.suite_errors == [] and maturity_claimed == 'M1_CONTRACTED'. This is the ONLY existing build_receipt end-to-end test. Stream axis: the honesty scaffolding uses a single-video-trak build_mp4 (stream 0) and never perturbs the stream identity; it asserts a REFUSAL that arrives through the same VERIFIER_REPORT_INVALID gate a stream fix will use, so it must keep passing unchanged.",
+      "honest_or_failopen": "refusal_must_keep_passing"
+    },
+    {
+      "path": "tests/gate3/test_gate3_qc_receipt_negative_controls.py",
+      "file_line": "294-329",
+      "asserts": "QC-side counterpart of exactly the M-R1 forgery: named bytes are build_recipe('audio_then_video') measuring stream 1, the honest attestation is PASS, then the attestation and refinement record are forged to agree with each other on stream 0 and QCReport.status must be 'BLOCKED'. It explicitly asserts observation_identity_errors(forged_attestation) == [] (i.e. it DOCUMENTS that observation-internal checks alone cannot catch this) and re-measures the named bytes to 1 at line 328. It never calls verify_verifier_report or build_receipt, so a receipt-side fix does not disturb it; it is the template the new receipt-side RED should mirror.",
+      "honest_or_failopen": "refusal_must_keep_passing (documents the fail-open at the receipt seam)"
+    },
+    {
+      "path": "tests/gate3/test_gate3_qc_receipt_negative_controls.py",
+      "file_line": "76-92 (fixture `bound`), :333-353",
+      "asserts": "honest baseline: parse_iso_bmff_timing over a single-video build_mp4 -> stream 0; build_verifier_attestation_from_re_derivation attestation is verifier-produced and QCReport PASSes; and _named_bytes_stream_index returns (None, 'QC_NAMED_BYTES_UNMEASURABLE') for the ambiguous multi-video container (monkeypatch-free real fixture at :339-342). Stream axis: honest stream is 0 and the unmeasurable case fails closed.",
+      "honest_or_failopen": "honest (QC); unaffected by a receipt-only fix"
+    },
+    {
+      "path": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      "file_line": "15-45 (_attestation), :64-79",
+      "asserts": "verify_verifier_report on a HAND-AUTHORED attestation whose named_inputs is a NON-BMFF file (tmp_path/'source.bin' containing b'source') with claimed/measured stream 0, agreement 'DISAGREE': accepted is None AND 'VERIFIER_DID_NOT_AGREE' in errors AND a 'MANDATORY_CHECK_NOT_PASS:attestation.agreement' entry. Stream axis: the fixture is not a measurable container at all. IMPACT: after a byte-binding fix the refusal must still be a refusal AND the pre-existing error strings must still be present, so the new term must be APPENDED to the accumulated `errors` list (like receipt.py:109-116 does) and must NOT early-return from the function - an early `return None, errors+['NAMED_BYTES_...']` placed before receipt.py:111 would drop VERIFIER_DID_NOT_AGREE and break line 78.",
+      "honest_or_failopen": "refusal_must_keep_passing (fixture is not a measurable container; ordering-sensitive)"
+    },
+    {
+      "path": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      "file_line": "112-127",
+      "asserts": "verify_verifier_report with NOT_OBSERVED deleted from the same hand-authored attestation -> accepted is None and 'ATTESTATION_INVALID' in errors. That path early-returns at receipt.py:108, so it is insensitive to where a byte-binding term is inserted.",
+      "honest_or_failopen": "refusal_must_keep_passing"
+    },
+    {
+      "path": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      "file_line": "86",
+      "asserts": "monkeypatch.setattr('gate3.qc._named_bytes_stream_index', lambda _att: (0, None)) - pins the private helper's module and name inside gate3.qc. IMPACT: if a fix MOVES or RENAMES that helper, this monkeypatch silently stops affecting QCReport and the test's premise changes; keep the qc-module binding (alias) if the body is promoted.",
+      "honest_or_failopen": "refusal_must_keep_passing (symbol-pinning)"
+    },
+    {
+      "path": "tests/vip_fvs/integration/test_cli_acceptance.py",
+      "file_line": "67 (parametrized :18 over cfr_4s_shape and vfr_nonuniform)",
+      "asserts": "subprocess CLI: summary['all_checks_passed'] is True for BOTH recipes. For cfr_4s_shape that requires gate3_receipt['m3_would_be_claimable'] is True (src/vip_fvs/coordinator.py:330). For vfr_nonuniform it requires the separate local_temporal_pass branch, which requires verifier_ok from verify_verifier_report (coordinator.py:212-215,327-329). Measured at this head: named bytes are the coordinator's single-video-trak source-native.mp4 -> stream_index 0, claim 0, hardcoded stream_index arg 0; CFR claimable True / blocked None / 0 evidence errors; VFR not claimable by design (CANDIDATE_IDENTITY_UNBOUND) but verifier_ok True and all_checks_passed True.",
+      "honest_or_failopen": "HONEST_CLAIMABLE_MUST_KEEP_PASSING"
+    },
+    {
+      "path": "tests/vip_fvs/integration/test_vertical_slice.py",
+      "file_line": "39-54 (_run, assertion :53), :108",
+      "asserts": "run_vertical_slice(cfr_4s_shape) -> all_checks_passed is True (and, at :108, receipt['receipt_status'] == 'PASS'); the VFR branch likewise needs verifier_ok. Same byte-bound honest path as the CLI test.",
+      "honest_or_failopen": "HONEST_CLAIMABLE_MUST_KEEP_PASSING"
+    },
+    {
+      "path": "tests/gate3/test_harness_render_safety.py",
+      "file_line": "462, :472, :484",
+      "asserts": "functional_prototype harness summary['all_checks_passed'] is True on three honest CFR scenarios; the harness reaches build_receipt (src/gate3/functional_prototype.py:867-878) over its own honest single-video source container. Measured at this head: 45 passed with test_gate3_runmanifest_inventory.py.",
+      "honest_or_failopen": "HONEST_CLAIMABLE_MUST_KEEP_PASSING"
+    },
+    {
+      "path": "tests/gate3/test_gate3_runmanifest_inventory.py",
+      "file_line": "module (172, :184, and the receipt-builder cases)",
+      "asserts": "runmanifest/receipt inventory derivations, module-execution error axes and manifest inventory completeness; green at this head (33 passed when run with the negative controls, 45 with harness_render_safety). It builds the same receipt scaffolding (manifest + module-execution records) the M-R1 RED will need.",
+      "honest_or_failopen": "honest scaffolding (receipt-adjacent); must keep passing"
+    },
+    {
+      "path": "tests/vip_fvs/adversarial/test_closure_blockers.py",
+      "file_line": "21-29",
+      "asserts": "the coordinator's persisted gate3_receipt has verifier_report_ref / container_measurement_ref / resource_evidence_ref / module_execution_ref / discriminating_report_ref / gate0_suite_executed is False - i.e. it runs the honest build_receipt path end-to-end through the coordinator.",
+      "honest_or_failopen": "HONEST (receipt reference wiring); must keep passing"
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_coordinator.py",
+      "file_line": "14-23",
+      "asserts": "all_checks_passed is True, but through the INJECTED FunctionalVerticalSliceServices stub (source is a non-media 'source.bin' and no Gate-3 receipt is built at all; coordinator.py:415-425 short-circuits on _services). NOT a Gate-3 claimability test and unaffected by a receipt-only fix.",
+      "honest_or_failopen": "honest but receipt-independent (unaffected)"
+    },
+    {
+      "path": "src/vip_fvs/coordinator.py",
+      "file_line": "211-215",
+      "asserts": "production caller: verify_verifier_report(persisted_verifier, subject_ref=..., source_content_digest=attestation['named_input_digest'], stream_index=0, expected_verifier_attempt_id='fvs:verify'). The stream index is a HARDCODED literal 0, not re-measured. IMPACT: (a) a fix must not add a REQUIRED parameter, or this call raises TypeError; (b) measured at this head, both honest scenarios' named bytes measure stream 0, so a byte-binding term agrees with the hardcoded 0 and this caller survives unchanged.",
+      "honest_or_failopen": "HONEST_CALLER_MUST_KEEP_WORKING (hardcoded 0 == measured 0)"
+    },
+    {
+      "path": "src/vip_fvs/coordinator.py",
+      "file_line": "300-308 (and :193-196, :330, :336-338)",
+      "asserts": "production honest build_receipt call; CFR is claimable only if m3_would_be_claimable is True, VFR is non-claimable by design and reports gate3_non_claimability_reason. Also writes verification/container-measurement.json from receipt.measurement_record(measured) where `measured` IS the real parse_iso_bmff_timing result (stream 0).",
+      "honest_or_failopen": "HONEST_CALLER_MUST_KEEP_WORKING"
+    },
+    {
+      "path": "src/gate3/functional_prototype.py",
+      "file_line": "867-878 (build_receipt), :649 (import), :776 (attestation), :841 (staging)",
+      "asserts": "the honest Gate-3 harness chain; its receipt feeds all_checks_passed at :951 and :1028-1029 (receipt_claimable / receipt_blocked_by). Its source container is a single-video-trak synthetic mp4 (stream 0), so a byte-binding fix must leave it claimable.",
+      "honest_or_failopen": "HONEST_CALLER_MUST_KEEP_WORKING"
+    },
+    {
+      "path": "src/gate3/receipt.py",
+      "file_line": "296-300 (build_receipt), :101-117 (verify_verifier_report), :24 (measurement_record)",
+      "asserts": "THE DEFECT LOCUS. build_receipt takes measured_sha and stream exclusively from the caller-authored persisted container-measurement JSON (receipt.py:298) and passes them as scalars; verify_verifier_report then treats them as measurement authority without ever re-measuring the attestation's named bytes. measurement_record (receipt.py:24) persists only MEASUREMENT_ARTIFACT_FIELDS, which is why the byte-bound artifact route cannot bind today.",
+      "honest_or_failopen": "failopen_source_path (to be repaired)"
+    },
+    {
+      "path": "src/gate3/qc.py",
+      "file_line": "5-21, :127-128, :146",
+      "asserts": "the already-correct byte-bound stream binding for the QC consumption path. Reusable as-is; must not be weakened or duplicated by a weaker parallel parser (adjudication and M-DELTA-04 both point here).",
+      "honest_or_failopen": "honest (existing correct primitive to REUSE)"
+    },
+    {
+      "path": "src/gate3/refinement.py",
+      "file_line": "78, :82, :290",
+      "asserts": "the only current verified_measurement_artifact(require_resolved_bytes=True) callers - the FR-01 byte-bound measurement-authority pattern a receipt fix should follow. Tests that pin this surface include tests/gate3/test_gen2_r8_stream_index_type_authority.py (per the container.py docstring at :210-213).",
+      "honest_or_failopen": "honest (reference pattern)"
+    }
+  ],
+  "impact_counts": {
+    "honest_claimable_tests_that_must_keep_passing": 5,
+    "honest_claimable_tests_detail": [
+      "tests/vip_fvs/integration/test_cli_acceptance.py (2 params)",
+      "tests/vip_fvs/integration/test_vertical_slice.py",
+      "tests/gate3/test_harness_render_safety.py (3 assertions)",
+      "tests/vip_fvs/adversarial/test_closure_blockers.py",
+      "tests/gate3/test_gate3_runmanifest_inventory.py"
+    ],
+    "existing_tests_that_assert_the_m_r1_failopen": 0,
+    "existing_tests_that_assert_a_refusal_at_this_seam": 4,
+    "honest_source_callers_that_must_keep_working": 3,
+    "conclusion": "No committed test asserts the M-R1 fail-open (it is currently UNTESTED): the receipt-side RED regression must be NEW. Four existing tests assert refusals at the same seam and must keep passing, and five honest-claimable tests plus three honest source callers must remain claimable."
+  },
+  "proposed_minimal_fix_shape": {
+    "summary": "Reuse the existing byte-bound primitive inside receipt.verify_verifier_report so the accepted stream identity must be true of the attestation's own named bytes; add the refusal to the ACCUMULATED error list so it routes through the existing VERIFIER_REPORT_INVALID gate.",
+    "steps": [
+      "1. In src/gate3/receipt.py verify_verifier_report, after `att` is accepted as verifier-produced (:108) and after the digest/attempt terms (:110-115), add a byte-bound stream term derived ONLY from the attestation's own named bytes - never from the `stream_index` scalar, which is exactly the caller-authored claim under attack.",
+      "2. Resolve the named bytes from att['named_inputs'][0]. This is safe and requires no new argument: is_verifier_produced (:108) already proved the file exists and that sha256(file) == att['named_input_digest'], and (:110) already proved named_input_digest == source_content_digest.",
+      "3. REUSE the existing primitive instead of writing a parser: either `from gate3.qc import _named_bytes_stream_index` and require its returned stream (exact int) to equal the claimed/observed stream, or promote that identical body to gate3.evidence/gate3.container as a public helper and keep a gate3.qc binding so tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py:86's monkeypatch still works. RECOMMENDED strengthening within the same call: also try parse_iso_bmff_timing(named_path, selected_stream_index=claimed) so an ordinal that is not a video timing trak refuses; note that for the audio-first case the no-selector call already returns 1, and passing selected_stream_index=0 raises - so either form refuses this forgery.",
+      "4. Treat unmeasurability as a refusal: catch (OSError, ValueError) and add e.g. 'NAMED_BYTES_STREAM_IDENTITY_NOT_VERIFIED:<detail>'. Require the measured stream to be an exact non-bool int and to equal the claimed stream, the observation measured_stream_index and the passed stream_index argument. Fail closed on: unresolvable/missing named bytes, non-measurable/ambiguous named bytes, a claimed ordinal that is not a video timing trak, and any disagreement.",
+      "5. APPEND to the `errors` list and return it (never early-return before :111). This keeps 'VERIFIER_DID_NOT_AGREE' (asserted at tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py:78) and the accumulated-axis style. Because the new term makes att None, the existing gate at receipt.py:337 ('VERIFIER_REPORT_INVALID', att is not None) fires and build_receipt reports m3_blocked_by == 'VERIFIER_REPORT_INVALID' with m3_would_be_claimable False.",
+      "6. NO signature change is required, which is important: src/vip_fvs/coordinator.py:214 passes a hardcoded stream_index=0 and would break on a new REQUIRED parameter. If an optional argument is added anyway (e.g. measurement_artifact=None for the stronger route in step 7), it must default to None and the receipt must behave fail-closed when it is absent but the byte binding is still achievable from named_inputs.",
+      "7. OPTIONAL stronger route (NOT minimal): pass the persisted measurement artifact into verify_verifier_report and call container.verified_measurement_artifact(artifact, require_resolved_bytes=True). This is blocked today because receipt.measurement_record (receipt.py:24) drops every byte-source naming field, so require_resolved_bytes refuses even the honest record with MEASUREMENT_ARTIFACT_DECLARED_BYTES_NOT_RESOLVED (observed). Choosing this route requires ALSO strengthening the persisted record contract with source_path/container_path or files_hashing_to_declared_digest - a schema-visible change to the receipt's own artifact, hence larger than the adjudicated minimum.",
+      "8. Add the NEW behavioral RED first (TDD): mirror tests/gate3/test_gate3_qc_receipt_negative_controls.py:294-329 at the receipt seam - audio_then_video named bytes (measured stream 1) + forged container-measurement.json stream 0 + forged attestation stream 0 -> assert verify_verifier_report returns (None, errors) and, end-to-end, build_receipt reports m3_blocked_by == 'VERIFIER_REPORT_INVALID'. Keep the honest positive control (claim 1 == measured 1, and the existing stream-0 honest scaffolding) GREEN.",
+      "9. Do NOT touch or weaken gate3.qc._named_bytes_stream_index, the discriminating/report gates, or the exact-int typing rules; they already fail closed (see fail_closed_axes_required)."
+    ],
+    "predicted_post_fix_observations": {
+      "forged_repro": {
+        "m3_would_be_claimable": false,
+        "m3_blocked_by": "VERIFIER_REPORT_INVALID",
+        "new_evidence_error_example": "NAMED_BYTES_STREAM_IDENTITY_NOT_VERIFIED:...",
+        "all_other_gates_and_evidence_errors_unchanged": true
+      },
+      "honest_positive_control": {
+        "m3_would_be_claimable": true,
+        "m3_blocked_by": null,
+        "evidence_errors": []
+      }
+    }
+  },
+  "fail_closed_axes_required": [
+    {
+      "axis": "named bytes actual stream 1 / forged attestation+measurement stream 0 with a CORRECT digest",
+      "status_at_head": "FAILS OPEN (reproduced claimable)",
+      "evidence": "/tmp/R1_mr1_repro.py and /tmp/R1_axis_probe.py case A_actual_stream_1_claim_0 -> accepted true, errors []"
+    },
+    {
+      "axis": "named bytes cannot be resolved / named_inputs absent or non-string",
+      "status_at_head": "already fails closed",
+      "evidence": "axis probe H_named_inputs_absent -> ATTESTATION_INVALID (is_verifier_produced false); a missing file -> F_named_bytes_missing -> ATTESTATION_INVALID"
+    },
+    {
+      "axis": "named bytes digest does not match the attestation input identity",
+      "status_at_head": "already fails closed",
+      "evidence": "axis probe E_named_input_digest_mismatch -> ATTESTATION_INVALID (_named_inputs_digest_ok re-hashes); G_measurement_digest_is_other_file -> NAMED_INPUT_DIGEST_MISMATCH"
+    },
+    {
+      "axis": "claimed/measured stream identity uses a coercible bool or float lookalike",
+      "status_at_head": "already fails closed",
+      "evidence": "axis probe B (persisted measurement stream_index=False) -> MEASUREMENT_STREAM_INDEX_MISMATCH; C (measured_stream_index=0.0) and D (False) -> MANDATORY_CHECK_NOT_PASS + ATTESTATION_OBSERVATION_INCONSISTENT:STREAM_IDENTITY_NOT_VERIFIED + MEASUREMENT_STREAM_INDEX_MISMATCH; I (stream_identity_matches=False) -> refused"
+    },
+    {
+      "axis": "named bytes are unmeasurable or the stream identity is ambiguous (multi-video)",
+      "status_at_head": "already fails closed on the QC path and via parse; NOT reached on the receipt path at all",
+      "evidence": "tests/gate3/test_gate3_qc_receipt_negative_controls.py:333-353; parse_iso_bmff_timing('multitrack_video_ambiguous') raises 'ambiguous container'; receipt.py never calls the parser"
+    },
+    {
+      "axis": "measurement cannot be independently established (persisted artifact names no bytes)",
+      "status_at_head": "NOT TESTED / not consulted by the receipt; verified_measurement_artifact(require_resolved_bytes=True) refuses even the honest receipt record",
+      "evidence": "/tmp/R1_mr1_repro.py -> verified_measurement_artifact_honest_no_path == (None, 'MEASUREMENT_ARTIFACT_DECLARED_BYTES_NOT_RESOLVED') and _forged_no_path the same"
+    },
+    {
+      "axis": "attestation evidence_digest contradicts authority.evidence_digest(RECORD_KIND_ATTESTATION, att)",
+      "status_at_head": "FAILS OPEN (separate axis of the same seam; not required for M-R1)",
+      "evidence": "/tmp/R1_mr1_repro.py -> declared '0'*64 vs recomputed 59b0c8de..., accepted end-to-end"
+    }
+  ],
+  "open_questions": [
+    "Which route does the parent choose: named_inputs re-measurement (zero new arguments, reuses gate3.qc._named_bytes_stream_index, closes M-R1 exactly) or container.verified_measurement_artifact(require_resolved_bytes=True) (needs a new measurement_artifact argument AND a byte-source naming field added to receipt.measurement_record, i.e. a persisted-record contract change)? The adjudication names verified_measurement_artifact, but that primitive cannot bind anything from the receipt's current persisted shape; the named_inputs route is the smaller change and is the one the QC path already proved.",
+    "If the named_inputs route is chosen, should the helper stay private to gate3.qc (receipt imports a private symbol) or be promoted to gate3.evidence/gate3.container with a gate3.qc alias? Promotion is cleaner but must preserve the symbol tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py:86 monkeypatches.",
+    "Should the fix require EVERY named_inputs entry to resolve to the same selected stream, or only [0] (what gate3.qc._named_bytes_stream_index does, and what the honest producer emits - build_verifier_attestation_from_re_derivation sets exactly one entry)?",
+    "Should the fix ALSO bind the persisted measurement record to its own named bytes (closing the residual that build_receipt:298 still adopts measured_sha/stream from a caller-authored JSON), or is binding attestation -> bytes sufficient for M-R1 as adjudicated? Binding the measurement is strictly stronger and would make verified_measurement_artifact usable, at the cost of a record-contract change.",
+    "Should the attestation evidence_digest axis be closed in the same repair (defence in depth, zero new arguments) or routed as its own Problem? It is currently unchecked and currently untested.",
+    "M-R2 (not this lane): verify_verifier_report receives no subject endpoints, so the endpoint-membership rederivation needs either start_ticks/end_ticks (plus end_is_stream_tail) as new arguments or the subject refinement record. The byte side is obtainable from named_inputs; only the subject side is missing."
+  ],
+  "commands_run": [
+    {
+      "command": "ls -la /tmp/ROOT_M_CONTINUATION.md /tmp/ROOT_M_ADJUDICATION.md",
+      "result": "both present"
+    },
+    {
+      "command": "git -C <root-m worktree> rev-parse HEAD; git status --porcelain",
+      "result": "ab113cb9b70e97147a2689df786ecea3094c1522; clean"
+    },
+    {
+      "command": "git hash-object /tmp/ROOT_M_ADJUDICATION.md /tmp/ROOT_M_CONTINUATION.md",
+      "result": "7ac57b739fd8f9ed8f433da95090b9668d7b4feb (== expected), 796e8f8690ca09168106fd7951ce4bc8d6d785d0"
+    },
+    {
+      "command": "git rev-parse origin/planning/software-architecture-torrent-completion-v1:<adjudication path> ; ... :<prompt path>",
+      "result": "same two blobs (7ac57b73..., 796e8f86...)"
+    },
+    {
+      "command": "git log --all --format=%H --find-object=bd82a8a878ff28771ff57f98ad617655869c1df7",
+      "result": "8756b857 -> docs/superpowers/specs/2026-09-25-software-architecture-torrent-completion-design.md"
+    },
+    {
+      "command": "git log --all --format=%H --find-object=54a882314f2abcb3e9dacb18c0fd478837591373",
+      "result": "ae631beb -> docs/superpowers/plans/2026-09-25-software-architecture-torrent-completion-execution-plan.md"
+    },
+    {
+      "command": "grep -rn 'verified_measurement_artifact|parse_iso_bmff_timing' src/ tests/ scripts/ experiments/",
+      "result": "verified_measurement_artifact called only at src/gate3/refinement.py:78,82,290; parse_iso_bmff_timing never called from src/gate3/receipt.py"
+    },
+    {
+      "command": "grep -rn 'build_receipt|verify_verifier_report|build_verifier_attestation_from_re_derivation' tests/ src/ scripts/ experiments/",
+      "result": "call sites listed in impact_map"
+    },
+    {
+      "command": "grep -n 'evidence_digest|RECORD_KIND_ATTESTATION' src/gate3/receipt.py src/gate3/qc.py",
+      "result": "no RECORD_KIND_ATTESTATION and no evidence_digest usage in receipt.py; qc.py:78 recomputes the record identity"
+    },
+    {
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:. <venv>/python /tmp/R1_mr1_repro.py",
+      "result": "forged m3_would_be_claimable True / m3_blocked_by None / evidence_errors []; honest control also True; qc._named_bytes_stream_index(forged) == (1, None); verified_measurement_artifact(forged+source_path) == (None, '...NAMED_BYTES_UNMEASURABLE:selected stream 0 is not a video (vide) timing trak'); honest measurement_record artifact == (None, '...DECLARED_BYTES_NOT_RESOLVED')"
+    },
+    {
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:. <venv>/python /tmp/R1_axis_probe.py",
+      "result": "only case A (correct digest, false stream identity) is accepted; cases B-I all refuse"
+    },
+    {
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:. <venv>/python /tmp/R1_honest_callers.py",
+      "result": "cfr_4s_shape: named bytes stream 0, claim 0, hardcoded arg 0, m3_would_be_claimable True, blocked None, 0 evidence errors. vfr_nonuniform: named bytes stream 0, claim 0, verifier_ok True, all_checks_passed True, m3_would_be_claimable False with m3_blocked_by CANDIDATE_IDENTITY_UNBOUND (by design)"
+    },
+    {
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3/test_gate3_qc_receipt_negative_controls.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/gate3/test_gate3_runmanifest_inventory.py -q -p no:cacheprovider",
+      "result": "33 passed"
+    },
+    {
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_vertical_slice.py -q -p no:cacheprovider",
+      "result": "5 passed in 6.50s"
+    },
+    {
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3/test_harness_render_safety.py tests/gate3/test_gate3_runmanifest_inventory.py -q -p no:cacheprovider",
+      "result": "45 passed in 0.81s"
+    }
+  ],
+  "blocker": "NONE"
+}

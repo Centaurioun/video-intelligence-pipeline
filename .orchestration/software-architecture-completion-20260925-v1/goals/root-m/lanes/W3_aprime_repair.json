@@ -1,0 +1,529 @@
+{
+  "lane": "W3-aprime-repair",
+  "lane_role": "REPAIR writer lane for the Root-M FINAL A-prime continuation (bounded, parent-adjudicated findings TF1-F1/F-TF3-01 and TF1-F2)",
+  "status": "TERMINAL_CANDIDATE_PENDING_PARENT_DISPOSITION",
+  "base_sha": "70974e09867c47770c76378a0ff3cdada3825599",
+  "base_sha_role": "current integrated Root-M head; execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure",
+  "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/W3-aprime-repair",
+  "branch": "agent/root-m/W3-aprime-repair",
+  "head_sha": "c0d2680be1d7ef4b3c0ce6b9eccc47ac66a9d59f",
+  "commits": [
+    "c0d2680be1d7ef4b3c0ce6b9eccc47ac66a9d59f fix(gate3): make A-prime binding total and require declared refinement evidence identity"
+  ],
+  "changed_paths": [
+    "src/gate3/evidence.py",
+    "src/gate3/receipt.py",
+    "tests/gate3/test_aprime_totality_and_evidence_identity.py"
+  ],
+  "changed_paths_audit": {
+    "exclusive_writable_paths_respected": true,
+    "anything_else_touched": false,
+    "existing_tf_or_test_files_edited": false,
+    "src_vip_fvs_touched": false,
+    "src_vip_fvs_diff_vs_canonical_main": "EMPTY: git diff --stat 72c71b74 HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py == EMPTY; git diff --stat HEAD -- src/vip_fvs == EMPTY; src/vip_fvs/coordinator.py byte-identical to base",
+    "src_gate3_qc_py_touched": false,
+    "qc_report_status_per_item_loop_untouched": true,
+    "pushed": false,
+    "file_sha256": {
+      "src/gate3/evidence.py": "b9ccda4649dc19c0ed4b73703e940f57bf76e125f83cd8bf7b149daa13d928e4",
+      "src/gate3/receipt.py": "9b44874ab01b68e35d8c79cdcc9fd0cac50e51194148fdc77ab928cd5b1d03e8",
+      "tests/gate3/test_aprime_totality_and_evidence_identity.py": "bcaade7a30361fe497d0e18a4b0e2bc53791ff9bcf6a01f0c0e7a47d53f4e8aa"
+    }
+  },
+  "red_evidence": {
+    "finding1": {
+      "finding": "TF1-F1 / F-TF3-01: the A-prime binding surfaces were not total (attribute access on a dict SUBCLASS whose .get raises propagated an arbitrary traceback)",
+      "command": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/gate3/test_aprime_totality_and_evidence_identity.py -q -p no:cacheprovider  # run with src/gate3/{evidence,receipt}.py at base 70974e09",
+      "observed": "CHRONOLOGICAL RED (base src, before any implementation change): 15 failed / 36 passed on the pre-restructure revision of this test module, then 12 failed / 39 passed after only the FINDING-1 source change. FINAL-ARTIFACT RED (test-efficacy recovery, final test module vs base src): 18 failed / 36 passed. 9 of the failures are exactly the raise-propagation rows: 'RuntimeError: w3: raising dict.get' escaped authoritative_observation_binding, observed_support_origin AND qc.may_consume_for_binding_origin for both the record position and the attestation position, and 'RuntimeError: w3: raising __eq__' escaped all three seams from an object smuggled into attestation['observations'][0]['refinement_id']. Node ids: test_f1_hostile_record_is_total_at_every_seam[authoritative_observation_binding|observed_support_origin|qc.may_consume_for_binding_origin], test_f1_hostile_attestation_is_total_at_every_seam[same three], test_f1_raising_dunder_objects_are_total_at_every_seam[same three], test_f1_hostile_observation_identity_is_total_at_every_seam[same three].",
+      "exact_first_exception": "RuntimeError: w3: raising dict.get at src/gate3/evidence.py line 246 (record.get('evidence_class')) and line 296 (attestation.get('observations'))",
+      "final_artifact_red_node_ids": [
+        "tests/gate3/test_aprime_totality_and_evidence_identity.py::test_f1_hostile_record_is_total_at_every_seam[authoritative_observation_binding]",
+        "tests/gate3/test_aprime_totality_and_evidence_identity.py::test_f1_hostile_record_is_total_at_every_seam[observed_support_origin]",
+        "tests/gate3/test_aprime_totality_and_evidence_identity.py::test_f1_hostile_record_is_total_at_every_seam[qc.may_consume_for_binding_origin]",
+        "tests/gate3/test_aprime_totality_and_evidence_identity.py::test_f1_hostile_attestation_is_total_at_every_seam[authoritative_observation_binding]",
+        "tests/gate3/test_aprime_totality_and_evidence_identity.py::test_f1_hostile_attestation_is_total_at_every_seam[observed_support_origin]",
+        "tests/gate3/test_aprime_totality_and_evidence_identity.py::test_f1_hostile_attestation_is_total_at_every_seam[qc.may_consume_for_binding_origin]",
+        "tests/gate3/test_aprime_totality_and_evidence_identity.py::test_f1_raising_dunder_objects_are_total_at_every_seam[authoritative_observation_binding]",
+        "tests/gate3/test_aprime_totality_and_evidence_identity.py::test_f1_raising_dunder_objects_are_total_at_every_seam[observed_support_origin]",
+        "tests/gate3/test_aprime_totality_and_evidence_identity.py::test_f1_raising_dunder_objects_are_total_at_every_seam[qc.may_consume_for_binding_origin]",
+        "tests/gate3/test_aprime_totality_and_evidence_identity.py::test_f1_hostile_observation_identity_is_total_at_every_seam[authoritative_observation_binding]",
+        "tests/gate3/test_aprime_totality_and_evidence_identity.py::test_f1_hostile_observation_identity_is_total_at_every_seam[observed_support_origin]",
+        "tests/gate3/test_aprime_totality_and_evidence_identity.py::test_f1_hostile_observation_identity_is_total_at_every_seam[qc.may_consume_for_binding_origin]"
+      ]
+    },
+    "finding2": {
+      "finding": "TF1-F2: the declared refinement evidence identity was not enforced on the RECEIPT authority path (owner-approved design section 10), so a record with a MISSING/None declared evidence_digest was admitted as subject authority while authority.assert_evidence_digest refused it",
+      "command": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/gate3/test_aprime_totality_and_evidence_identity.py -q -p no:cacheprovider  # run with src/gate3/{evidence,receipt}.py at base 70974e09",
+      "observed": "RED (base src, and also with only the FINDING-1 change applied): on the complete honest full-receipt scaffold, record without an 'evidence_digest' key -> build_receipt(subject_authority_advisory default False) returned m3_would_be_claimable=True, m3_blocked_by=None, subject_authority_errors=[] and evidence_errors=[], while authority.assert_evidence_digest(RECORD_KIND_REFINEMENT, record) == Refusal(reason='AUTHORITY_EVIDENCE_DIGEST_ABSENT'); identical for evidence_digest=None. Failing node ids: test_f2_receipt_authority_refuses_every_absent_or_malformed_declared_identity[absent|none], test_f2_delegated_front_door_and_the_total_receipt_agree_per_case[absent|none], test_f2_qc_consuming_seam_still_tolerates_an_absent_declared_digest, test_f2_qc_seam_tolerates_none_declared_digest.",
+      "measured_pre_fix": {
+        "absent": {
+          "axis": null,
+          "claimable": true,
+          "front_door": "refusal"
+        },
+        "none": {
+          "axis": null,
+          "claimable": true,
+          "front_door": "refusal"
+        }
+      },
+      "post_fix": {
+        "absent": {
+          "axis": "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+          "claimable": false
+        },
+        "none": {
+          "axis": "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+          "claimable": false
+        }
+      }
+    }
+  },
+  "green_evidence": {
+    "command_1_new_module": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/gate3/test_aprime_totality_and_evidence_identity.py -q -p no:cacheprovider -> 54 passed in 3.34s",
+    "command_2_tf_locks": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/gate3/test_aprime_subject_identity_falsification.py tests/gate3/test_aprime_byte_authority_falsification.py tests/gate3/test_aprime_composition_falsification.py tests/gate3/test_aprime_honest_path.py tests/gate3/test_receipt_authoritative_subject_binding.py -q -p no:cacheprovider -> 481 passed in 25.11s (FULLY GREEN; all files byte-unmodified)",
+    "command_3_tests_gate3": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/gate3 -q -p no:cacheprovider -> 1628 passed in 71.06s (0 failures; baseline 1574 + 54 new)",
+    "command_4_gate3_plus_vip_fvs": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider -> 3 failed / 2185 passed in 88.96s (baseline 3 failed / 2131 passed; +54 = exactly the new tests)",
+    "command_5_full_tree": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests -q -p no:cacheprovider -> 3 failed / 2431 passed in 132.11s",
+    "command_6_root_g_subset": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py -q -p no:cacheprovider -> 132 passed in 0.23s",
+    "serial": true,
+    "all_commands_run_at_committed_head": "c0d2680be1d7ef4b3c0ce6b9eccc47ac66a9d59f"
+  },
+  "regression": {
+    "tests_gate3": "1628 passed / 0 failed (baseline at 70974e09: 1574 passed; delta = +54 = exactly the new module)",
+    "tests_vip_fvs": "557 passed / 3 failed (baseline identical: 557 / 3)",
+    "gate3_vip_fvs": "2185 passed / 3 failed (baseline at 70974e09: 2131 passed / 3 failed)",
+    "full_tree": "2431 passed / 3 failed (delta vs baseline = +54 = exactly the new module)",
+    "root_g_subset": "132 passed (8-file Root-G compatibility subset, unchanged)",
+    "cross_root_failures_unchanged": true,
+    "cross_root_failure_node_ids": [
+      "tests/vip_fvs/integration/test_cli_acceptance.py::test_cli_run_emits_success_summary_and_artifacts[cfr_4s_shape]",
+      "tests/vip_fvs/integration/test_vertical_slice.py::test_cfr_vertical_slice_preserves_provenance_and_digest_stability",
+      "tests/vip_fvs/integration/test_vertical_slice.py::test_receipt_readback_is_independent_of_in_process_coordinator"
+    ],
+    "cross_root_note": "These three are the documented K-owned Root-N convergence delta (read-only coordinator omits authoritative_subject_record). NOT touched, NOT weakened, NOT 'fixed'; no new failure appeared anywhere.",
+    "tf_locks_unchanged": "True: the five TF/A-prime lock files and the A-prime RED module are byte-unmodified (they are not in changed_paths) and fully green (481 passed)."
+  },
+  "totality_matrix": [
+    {
+      "adversarial_input": "dict_subclass_raising_get [record]",
+      "seam": "authoritative_observation_binding",
+      "observed": "None",
+      "observed_pre_fix": "RAISED RuntimeError: w3: raising dict.get",
+      "repaired": true
+    },
+    {
+      "adversarial_input": "dict_subclass_raising_getitem [record]",
+      "seam": "authoritative_observation_binding",
+      "observed": "None",
+      "observed_pre_fix": "None",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "dict_subclass_raising_contains [record]",
+      "seam": "authoritative_observation_binding",
+      "observed": "None",
+      "observed_pre_fix": "None",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "dict_subclass_raising_eq_len [record]",
+      "seam": "authoritative_observation_binding",
+      "observed": "IDENTITY",
+      "observed_pre_fix": "IDENTITY",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "attestation_dict_subclass_raising_get [attestation]",
+      "seam": "authoritative_observation_binding",
+      "observed": "None",
+      "observed_pre_fix": "RAISED RuntimeError: w3: raising dict.get",
+      "repaired": true
+    },
+    {
+      "adversarial_input": "attestation_dict_subclass_raising_eq_len [attestation]",
+      "seam": "authoritative_observation_binding",
+      "observed": "IDENTITY",
+      "observed_pre_fix": "IDENTITY",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "non_mapping_raising_eq_len [record]",
+      "seam": "authoritative_observation_binding",
+      "observed": "None",
+      "observed_pre_fix": "None",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "non_mapping_raising_eq_len [attestation]",
+      "seam": "authoritative_observation_binding",
+      "observed": "None",
+      "observed_pre_fix": "None",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "non_mapping_raising_eq_len [resolved_digest]",
+      "seam": "authoritative_observation_binding",
+      "observed": "None",
+      "observed_pre_fix": "None",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "non_mapping_raising_eq_len [observation.refinement_id]",
+      "seam": "authoritative_observation_binding",
+      "observed": "None",
+      "observed_pre_fix": "RAISED RuntimeError: w3: raising __eq__",
+      "repaired": true
+    },
+    {
+      "adversarial_input": "non_mapping_raising_eq_len [observation.observed_evidence_ref]",
+      "seam": "authoritative_observation_binding",
+      "observed": "None",
+      "observed_pre_fix": "None",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "HONEST_POSITIVE_CONTROL",
+      "seam": "authoritative_observation_binding",
+      "observed": "IDENTITY",
+      "observed_pre_fix": "IDENTITY",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "dict_subclass_raising_get [record]",
+      "seam": "observed_support_origin",
+      "observed": "None",
+      "observed_pre_fix": "RAISED RuntimeError: w3: raising dict.get",
+      "repaired": true
+    },
+    {
+      "adversarial_input": "dict_subclass_raising_getitem [record]",
+      "seam": "observed_support_origin",
+      "observed": "None",
+      "observed_pre_fix": "None",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "dict_subclass_raising_contains [record]",
+      "seam": "observed_support_origin",
+      "observed": "None",
+      "observed_pre_fix": "None",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "dict_subclass_raising_eq_len [record]",
+      "seam": "observed_support_origin",
+      "observed": "IDENTITY",
+      "observed_pre_fix": "IDENTITY",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "attestation_dict_subclass_raising_get [attestation]",
+      "seam": "observed_support_origin",
+      "observed": "None",
+      "observed_pre_fix": "RAISED RuntimeError: w3: raising dict.get",
+      "repaired": true
+    },
+    {
+      "adversarial_input": "attestation_dict_subclass_raising_eq_len [attestation]",
+      "seam": "observed_support_origin",
+      "observed": "IDENTITY",
+      "observed_pre_fix": "IDENTITY",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "non_mapping_raising_eq_len [record]",
+      "seam": "observed_support_origin",
+      "observed": "None",
+      "observed_pre_fix": "None",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "non_mapping_raising_eq_len [attestation]",
+      "seam": "observed_support_origin",
+      "observed": "None",
+      "observed_pre_fix": "None",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "non_mapping_raising_eq_len [resolved_digest]",
+      "seam": "observed_support_origin",
+      "observed": "None",
+      "observed_pre_fix": "None",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "non_mapping_raising_eq_len [observation.refinement_id]",
+      "seam": "observed_support_origin",
+      "observed": "None",
+      "observed_pre_fix": "RAISED RuntimeError: w3: raising __eq__",
+      "repaired": true
+    },
+    {
+      "adversarial_input": "non_mapping_raising_eq_len [observation.observed_evidence_ref]",
+      "seam": "observed_support_origin",
+      "observed": "None",
+      "observed_pre_fix": "None",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "HONEST_POSITIVE_CONTROL",
+      "seam": "observed_support_origin",
+      "observed": "IDENTITY",
+      "observed_pre_fix": "IDENTITY",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "dict_subclass_raising_get [record]",
+      "seam": "qc.may_consume_for_binding_origin",
+      "observed": "None",
+      "observed_pre_fix": "RAISED RuntimeError: w3: raising dict.get",
+      "repaired": true
+    },
+    {
+      "adversarial_input": "dict_subclass_raising_getitem [record]",
+      "seam": "qc.may_consume_for_binding_origin",
+      "observed": "None",
+      "observed_pre_fix": "None",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "dict_subclass_raising_contains [record]",
+      "seam": "qc.may_consume_for_binding_origin",
+      "observed": "None",
+      "observed_pre_fix": "None",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "dict_subclass_raising_eq_len [record]",
+      "seam": "qc.may_consume_for_binding_origin",
+      "observed": "IDENTITY",
+      "observed_pre_fix": "IDENTITY",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "attestation_dict_subclass_raising_get [attestation]",
+      "seam": "qc.may_consume_for_binding_origin",
+      "observed": "None",
+      "observed_pre_fix": "RAISED RuntimeError: w3: raising dict.get",
+      "repaired": true
+    },
+    {
+      "adversarial_input": "attestation_dict_subclass_raising_eq_len [attestation]",
+      "seam": "qc.may_consume_for_binding_origin",
+      "observed": "IDENTITY",
+      "observed_pre_fix": "IDENTITY",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "non_mapping_raising_eq_len [record]",
+      "seam": "qc.may_consume_for_binding_origin",
+      "observed": "None",
+      "observed_pre_fix": "None",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "non_mapping_raising_eq_len [attestation]",
+      "seam": "qc.may_consume_for_binding_origin",
+      "observed": "None",
+      "observed_pre_fix": "None",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "non_mapping_raising_eq_len [resolved_digest]",
+      "seam": "qc.may_consume_for_binding_origin",
+      "observed": "None",
+      "observed_pre_fix": "None",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "non_mapping_raising_eq_len [observation.refinement_id]",
+      "seam": "qc.may_consume_for_binding_origin",
+      "observed": "None",
+      "observed_pre_fix": "RAISED RuntimeError: w3: raising __eq__",
+      "repaired": true
+    },
+    {
+      "adversarial_input": "non_mapping_raising_eq_len [observation.observed_evidence_ref]",
+      "seam": "qc.may_consume_for_binding_origin",
+      "observed": "None",
+      "observed_pre_fix": "None",
+      "repaired": false
+    },
+    {
+      "adversarial_input": "HONEST_POSITIVE_CONTROL",
+      "seam": "qc.may_consume_for_binding_origin",
+      "observed": "IDENTITY",
+      "observed_pre_fix": "IDENTITY",
+      "repaired": false
+    }
+  ],
+  "evidence_identity_matrix": [
+    {
+      "case": "absent",
+      "axis": "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+      "claimable": false,
+      "front_door_assert_evidence_digest": "refusal",
+      "claimable_pre_fix": true
+    },
+    {
+      "case": "none",
+      "axis": "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+      "claimable": false,
+      "front_door_assert_evidence_digest": "refusal",
+      "claimable_pre_fix": true
+    },
+    {
+      "case": "non_string_int",
+      "axis": "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+      "claimable": false,
+      "front_door_assert_evidence_digest": "refusal",
+      "claimable_pre_fix": false
+    },
+    {
+      "case": "non_string_bytes",
+      "axis": "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+      "claimable": false,
+      "front_door_assert_evidence_digest": "refusal",
+      "claimable_pre_fix": false
+    },
+    {
+      "case": "non_string_object",
+      "axis": "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+      "claimable": false,
+      "front_door_assert_evidence_digest": "refusal",
+      "claimable_pre_fix": false
+    },
+    {
+      "case": "hex_63",
+      "axis": "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+      "claimable": false,
+      "front_door_assert_evidence_digest": "refusal",
+      "claimable_pre_fix": false
+    },
+    {
+      "case": "hex_65",
+      "axis": "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+      "claimable": false,
+      "front_door_assert_evidence_digest": "refusal",
+      "claimable_pre_fix": false
+    },
+    {
+      "case": "non_hex_64",
+      "axis": "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+      "claimable": false,
+      "front_door_assert_evidence_digest": "refusal",
+      "claimable_pre_fix": false
+    },
+    {
+      "case": "uppercase_hex_64",
+      "axis": "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+      "claimable": false,
+      "front_door_assert_evidence_digest": "refusal",
+      "claimable_pre_fix": false
+    },
+    {
+      "case": "empty_string",
+      "axis": "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+      "claimable": false,
+      "front_door_assert_evidence_digest": "refusal",
+      "claimable_pre_fix": false
+    },
+    {
+      "case": "wrong_hex_64",
+      "axis": "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+      "claimable": false,
+      "front_door_assert_evidence_digest": "refusal",
+      "claimable_pre_fix": false
+    },
+    {
+      "case": "other_hex_64",
+      "axis": "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+      "claimable": false,
+      "front_door_assert_evidence_digest": "refusal",
+      "claimable_pre_fix": false
+    },
+    {
+      "case": "lying_str_correct",
+      "axis": "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+      "claimable": false,
+      "front_door_assert_evidence_digest": "accepted(_LyingStr)",
+      "claimable_pre_fix": false
+    },
+    {
+      "case": "lying_str_zeros",
+      "axis": "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+      "claimable": false,
+      "front_door_assert_evidence_digest": "accepted(_LyingStr)",
+      "claimable_pre_fix": false
+    },
+    {
+      "case": "raising_len_str_correct",
+      "axis": "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+      "claimable": false,
+      "front_door_assert_evidence_digest": "RAISED RuntimeError",
+      "claimable_pre_fix": false
+    }
+  ],
+  "qc_seam_absence_semantics_preserved": {
+    "requirement": "The declared-digest PRESENCE requirement is the RECEIPT AUTHORITY proof only. evidence.authoritative_observation_binding, evidence.observed_support_origin, qc.may_consume_for_binding_origin and QCReport.status must keep tolerating an ABSENT declared digest on a support/consumed record (accepted M3-R2 semantics).",
+    "evidence": {
+      "record": "the exact honest full-receipt authority record with the 'evidence_digest' KEY REMOVED (probe, post-fix)",
+      "authoritative_observation_binding": "returns the independently recomputed identity (NOT None) -> absent declaration tolerated",
+      "observed_support_origin": "returns the independently recomputed identity (NOT None) -> absent declaration tolerated",
+      "qc.may_consume_for_binding_origin": "returns the independently recomputed identity (NOT None) -> absent declaration tolerated",
+      "QCReport_status": "PASS",
+      "receipt_authority_proof_same_record": "m3_would_be_claimable=False with SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID (the new, deliberately narrower requirement)",
+      "same_for_explicit_None_declaration": true,
+      "mechanism": "the presence requirement lives in receipt._subject_authority_diagnosis ONLY; gate3.evidence._observation_binding_identity was NOT made digest-presence-requiring (its 'declared identity is a CHECK when present' branch is byte-unchanged apart from the totality re-indent).",
+      "total_lock_node_ids": [
+        "tests/gate3/test_aprime_totality_and_evidence_identity.py::test_f2_qc_consuming_seam_still_tolerates_an_absent_declared_digest",
+        "tests/gate3/test_aprime_totality_and_evidence_identity.py::test_f2_qc_seam_tolerates_none_declared_digest"
+      ],
+      "accepted_locks_re_verified_green": [
+        "tests/gate3/test_qc_observed_evidence_ref_binding.py",
+        "tests/gate3/test_interval_and_subject_set_binding.py",
+        "tests/gate3/test_third_continuation_falsification.py",
+        "tests/gate3/test_aprime_composition_falsification.py",
+        "tests/gate3/test_aprime_byte_authority_falsification.py",
+        "tests/gate3/test_aprime_honest_path.py"
+      ]
+    }
+  },
+  "evidence_identity_front_door_equivalence": {
+    "honest_record": {
+      "identity": "8b5267b6a7e81f55bed29d65c5e45ac5105b8fd1743c6e69bbf6dbdf9101b742",
+      "declared": "8b5267b6a7e81f55bed29d65c5e45ac5105b8fd1743c6e69bbf6dbdf9101b742",
+      "authority.assert_evidence_digest(RECORD_KIND_REFINEMENT, record)": "8b5267b6a7e81f55bed29d65c5e45ac5105b8fd1743c6e69bbf6dbdf9101b742",
+      "receipt_claimable": true,
+      "receipt_evidence_errors": [],
+      "conclusion": "front-door verdict == declared == independently recomputed identity; honest refine(...) receipt still m3_would_be_claimable=True with evidence_errors=[]"
+    },
+    "front_door_liability_measured": "authority.assert_evidence_digest alone ACCEPTS a str SUBCLASS wrapping the correct identity AND one wrapping a WRONG '0'*64 value (its != is lied past by the subclass __ne__), and RAISES on a str SUBCLASS whose __len__ raises. The receipt therefore type-checks type(declared) is str FIRST and wraps the delegation in try/except; both closures are locked by test_f2_delegated_front_door_and_the_total_receipt_agree_per_case[...]."
+  },
+  "tests_added": [
+    "tests/gate3/test_aprime_totality_and_evidence_identity.py (NEW, 54 nodes): 33 totality nodes (hostile record / hostile attestation / raising-dunder objects / hostile resolved-digest / hostile expected_subject_ref x 3 seams + honest positive control per seam), 15 evidence-identity nodes, 2 QC-seam-absence nodes, 1 shared-primitive contract node, plus 3 supporting F2 nodes."
+  ],
+  "interface_notes": [
+    "No public signature changed. build_receipt keyword set, authoritative_observation_binding signature, observed_support_origin signature, qc.may_consume_for_binding_origin signature and every existing axis string are unchanged.",
+    "No new refusal CONDITION was introduced: gate3.evidence._observation_binding_identity keeps every existing predicate verbatim; only a totality boundary (try/except Exception -> None) was added around the whole body. Consequence: a dict SUBCLASS with raising .get/.getitem/__contains__ or a raising-__eq__/__len__ object smuggled into an observation field now yields the documented None instead of a traceback; content-honest protocol subclasses whose dunders are never consulted remain admitted exactly as before (no exact-dict purge).",
+    "gate3.receipt._subject_authority_diagnosis STEP (3) now requires the declared refinement evidence identity on the RECEIPT authority path: exact str, delegated to gate3.authority.assert_evidence_digest(RECORD_KIND_REFINEMENT, record) with a Refusal treated as a refusal and the delegation wrapped so it can never raise; failure emits the existing per-cause axis SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID. The axis vocabulary, the frozen axes (NOT_BOUND / INTERVAL_MISMATCH), the advisory split, the MATCHED kind semantics and the primitive's kind-specific proofs are unchanged.",
+    "QCReport.status's own per-item loop was NOT touched (src/gate3/qc.py is not in changed_paths); its crash path for a hostile support-record .get remains the PRE-EXISTING, separately recorded residual (base 32a587a0) and is deliberately NOT bundled.",
+    "src/vip_fvs/** untouched, including the read-only coordinator; no resolver, no path lookup, no persistence service was added."
+  ],
+  "blockers": [],
+  "handoff_path_note": "PARENT BOOKKEEPING CORRECTION APPLIED: this handoff is written to lanes/W3_aprime_repair.json, NOT lanes/W3.json. lanes/W3.json is the committed handoff of a different earlier lane (round-2 explicit human-decision binding, base 72c71b74 / head 67c0fda1) and was NOT modified, deleted or overwritten. Verified: sha256(lanes/W3.json) == b7fdd20c74614b7c2f52052f1cc4ad3573afc2c4b6ac2073336be1eb30894b97 before and after this lane's writes.",
+  "not_observed": [
+    "No attempt/revision rename, no protected/archive media, no provider/model/network, no model download, no production render, no Gate promotion, no push, no destructive Git, no canonical-main integration by this lane.",
+    "The QCReport.status per-item-loop crash path (F-TF4-01 / pre-existing at base 32a587a0) is NOT repaired here and remains a separate residual.",
+    "The non-load-bearing advisory-mode observation OBS-TF3-01 and TF2-F1/TF2-F2 remain untouched."
+  ],
+  "notes": [
+    "TDD: chronological RED was observed on the base src BEFORE any source edit (15 failed / 36 passed on this module's pre-restructure revision; the FINDING-1 raise-propagation rows and the FINDING-2 absent/None claimable=True rows were both measured). The FINAL test module's RED against base src is a test-efficacy recovery (18 failed / 36 passed) because the test module was refined (narrowing one over-specified expectation, see below) after the FINDING-1 source change; both are recorded above.",
+    "One brief expectation was refined against measurement, honestly: a dict SUBCLASS whose __eq__/__len__ raise but whose CONTENT is the honest authority is NOT refused by the implementation, because none of those dunders is consulted on the admitted path. Asserting None there would require an exact-dict purge, which is a NEW refusal condition and a QC-seam behaviour change that this repair's own scope forbids. The lock is therefore 'no raise, and never anything other than the independently recomputed honest identity'; the brief's 'object with a raising __eq__/__len__' is exercised as a NON-mapping object (refused by isinstance) and as a value smuggled into an observation identity field (which IS consulted and was a genuine RED row). Both shapes are in the totality_matrix.",
+    "Single-owner factoring preserved: exactly ONE implementation of the binding logic (gate3.evidence._observation_binding_identity), ONE interval predicate, ONE evidence-reference predicate; receipt imports them function-locally as before.",
+    "PRODUCT_TERMINAL_SHA for this lane = c0d2680be1d7ef4b3c0ce6b9eccc47ac66a9d59f (single commit, source+test only; no docs-only handoff commit; no push)."
+  ],
+  "next_safe_action": "Parent independently verifies c0d2680b against base 70974e09 (stale-base check), re-runs the 6 STEP-4 commands, confirms lanes/W3.json is untouched, then dispositions and integrates onto execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure. This lane is then terminal (no further tasks)."
+}

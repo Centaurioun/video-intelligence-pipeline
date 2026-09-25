@@ -1,0 +1,146 @@
+{
+  "lane": "TF1-subject-identity",
+  "lane_role": "FRESH NON-AUTHOR falsification (Task 6, threat family 1: AUTHORITATIVE SUBJECT IDENTITY FORGERY). Read-only against src/**; single writable path is the new test file.",
+  "status": "COMPLETE_WITH_2_FINDINGS",
+  "base_sha": "be7fc35e0069d68943403bcac8b6afe923b91b8b",
+  "base_sha_role": "current integrated head of execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure at lane start",
+  "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/TF1-subject-identity",
+  "branch": "agent/root-m/TF1-subject-identity",
+  "head_sha": "9cc78c8c7555f26a42c02346f8bd0d62ccba0181",
+  "commits": [
+    "9cc78c8c test(gate3): falsify A-prime authoritative subject identity"
+  ],
+  "changed_paths": [
+    "tests/gate3/test_aprime_subject_identity_falsification.py"
+  ],
+  "changed_paths_audit": {
+    "src_paths_touched": [],
+    "other_test_paths_touched": [],
+    "handoff_path": "/.orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/TF1.json (untracked orchestration state, written per lane contract)",
+    "pushed": false
+  },
+  "green_evidence": {
+    "focused": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/gate3/test_aprime_subject_identity_falsification.py -q -p no:cacheprovider -> 109 passed in 6.62s",
+    "tests_gate3": "1323 passed in 57.35s (baseline 1214 + 109 new, zero regressions)",
+    "gate3_vip_fvs": "3 failed, 1880 passed in 75.43s (baseline 3 failed / 1771 passed; the 3 are exactly the documented K-owned coordinator cross-root delta)",
+    "full_tree": "3 failed, 2126 passed in 113.14s (same 3 cross-root failures, no others)",
+    "root_g_subset": "132 passed in 0.26s",
+    "serial_execution": "all suites run in the TF1 worktree, serially, canonical invocation, -p no:cacheprovider"
+  },
+  "regression": {
+    "tests_gate3": "1323 passed / 0 failed",
+    "gate3_vip_fvs": "1880 passed / 3 failed",
+    "full_tree": "2126 passed / 3 failed",
+    "root_g_subset": "132 passed / 0 failed",
+    "cross_root_failures_unchanged": true,
+    "cross_root_failure_names": [
+      "tests/vip_fvs/integration/test_cli_acceptance.py::test_cli_run_emits_success_summary_and_artifacts[cfr_4s_shape]",
+      "tests/vip_fvs/integration/test_vertical_slice.py::test_cfr_vertical_slice_preserves_provenance_and_digest_stability",
+      "tests/vip_fvs/integration/test_vertical_slice.py::test_receipt_readback_is_independent_of_in_process_coordinator"
+    ],
+    "cross_root_cause": "src/vip_fvs/coordinator.py is K-owned and READ-ONLY; it omits authoritative_subject_record, so its receipt is non-claimable by construction. Not touched by this lane and not a product defect.",
+    "baseline_matches_brief": true
+  },
+  "locks": [
+    {
+      "id": "TF1-L1",
+      "attack": "STALE canonical ID: refinement interval rewritten, the refinement's own evidence digest recomputed, stored refinement_id left stale.",
+      "locked_by_test": "tests/gate3/test_aprime_subject_identity_falsification.py::test_l1_stale_canonical_subject_id_is_refused_by_canonical_rederivation",
+      "positive_control": "same test: honest record -> m3_would_be_claimable True, m3_blocked_by None, evidence_errors []; axis isolation proves canonical rederivation is the SOLE cause via an attestation rebuilt for the forged record (errors == [SUBJECT_AUTHORITY_INVALID, SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH])."
+    },
+    {
+      "id": "TF1-L2",
+      "attack": "CANONICAL-LOOKING RECOMPUTED ID: interval rewrite plus correctly recomputed ref_<16hex> id and recomputed evidence digest, while caller subject_ref and the attestation still select the ORIGINAL subject.",
+      "locked_by_test": "tests/gate3/test_aprime_subject_identity_falsification.py::test_l2_recomputed_canonical_id_is_blocked_by_the_immutable_caller_subject",
+      "positive_control": "same test: honest record claimable True; plus the counterfactual (caller AND attestation select the alternate) yields authoritative_subject_errors == [] proving the alternate IS authority once selected -- so the immutable caller selection is the exact block; SUBJECT_AUTHORITY_SUBJECT_MISMATCH is the named axis."
+    },
+    {
+      "id": "TF1-L3",
+      "attack": "ALTERNATE SUBJECT impersonation: a second fully valid refinement over the SAME bytes with a different interval, enumerated against every caller subject / authority record / attestation subject combination.",
+      "locked_by_test": "tests/gate3/test_aprime_subject_identity_falsification.py::test_l3_receipt_alternate_subject_impersonation_is_impossible AND tests/gate3/test_aprime_subject_identity_falsification.py::test_l3_helper_seam_no_authority_for_a_subject_the_attestation_did_not_verify",
+      "positive_control": "same tests: honest A/att_a and B/att_b claimable True; a multi-subject attestation honestly covering both reaches claimability for either; invariant 'claimability implies the presented attestation really verified the presented record' plus an explicit assertion that a merely NAMED subject never obtains authority (the frozen SUBJECT_AUTHORITY_INTERVAL_MISMATCH axis is the catch when the evidence ref is present but the interval is not)."
+    },
+    {
+      "id": "TF1-L4",
+      "attack": "ALIAS / NON-CANONICAL subject key at the receipt seam (both a non-ref-shaped alias and a canonical-looking wrong ref_<16hex> id).",
+      "locked_by_test": "tests/gate3/test_aprime_subject_identity_falsification.py::test_l4_non_canonical_alias_subject_is_receipt_refused_and_qc_consumed[non_ref_shape_alias] AND [canonical_looking_wrong_id]",
+      "positive_control": "same test: honest canonical record reaches receipt claimability True AND QC Report status PASS; the QC seam still consumes the alias record (may_consume_for_binding_origin == recomputed identity, QCReport PASS) exactly as the accepted test_f3_qc_duplicate_evidence_two_subjects_one_identity_is_blocked lock requires, while the receipt-side primitive refuses -- the canonical proof is the only difference."
+    },
+    {
+      "id": "TF1-L5",
+      "attack": "CROSS-BYTE-SOURCE subject reuse: the same PTS interval / attempt / revision spelling over DIFFERENT container bytes (a variant_tag free box changes the bytes but not the timing), plus reusing A's stored subject id over B's digest.",
+      "locked_by_test": "tests/gate3/test_aprime_subject_identity_falsification.py::test_l5_cross_byte_source_subject_reuse_is_refused",
+      "positive_control": "same test: the honest receipt is claimable True; the alternate record over its OWN bytes/digest is authority (authoritative_subject_errors == []) and the isolated refusal against the first receipt is exactly [SUBJECT_AUTHORITY_INVALID, SUBJECT_AUTHORITY_SOURCE_DIGEST_MISMATCH]."
+    },
+    {
+      "id": "TF1-L6",
+      "attack": "MATCHED substitution: a MATCHED support record with an attributable match supplied as the authoritative refinement subject.",
+      "locked_by_test": "tests/gate3/test_aprime_subject_identity_falsification.py::test_l6_matched_record_is_not_refinement_authority_but_qc_still_consumes_it",
+      "positive_control": "same test: honest record/attestation claimable True and QC PASS; the same MATCHED record is still consumed by the QC seam (identity returned, QCReport PASS) and the primitive is proven KIND-SPECIFIC, which is exactly why the receipt's MEASURED-only admission (SUBJECT_AUTHORITY_KIND_NOT_ADMITTED) is the load-bearing half."
+    },
+    {
+      "id": "TF1-L7",
+      "attack": "Malformed authority shapes: None, non-dict str/int/float/bool/list/tuple/set/object, {}, evidence_class as bool/int/str-subclass/wrong-case/not-admitted, evidence_class=MEASURED with every other key missing, and forged/non-hex/uppercase/short/int/str-subclass declared evidence_digest.",
+      "locked_by_test": "tests/gate3/test_aprime_subject_identity_falsification.py::test_l7_malformed_authority_shapes_are_refused_deterministically[15 ids] AND tests/gate3/test_aprime_subject_identity_falsification.py::test_l7_forged_or_wrong_declared_evidence_digest_is_refused[6 ids] AND tests/gate3/test_aprime_subject_identity_falsification.py::test_l7_absent_authority_is_not_bound_and_not_invalid",
+      "positive_control": "same tests: honest record claimable True / errors []; every refusal is deterministic across two calls, in-vocabulary (SUBJECT_AUTHORITY_AXES + SUBJECT_AUTHORITY_INVALID), non-claimable, and raises nothing; absence is its own frozen NOT_BOUND gate while every malformed present record names INVALID."
+    },
+    {
+      "id": "TF1-L8",
+      "attack": "authoritative_subject_ref mismatches: wrong value, non-str (int/bool), empty string, a str subclass with a lying __eq__, and an absent/bad caller subject_ref while the record demands one.",
+      "locked_by_test": "tests/gate3/test_aprime_subject_identity_falsification.py::test_l8_authoritative_subject_ref_mismatches_are_refused[5 ids] AND tests/gate3/test_aprime_subject_identity_falsification.py::test_l8_absent_or_bad_caller_subject_is_refused_while_the_record_demands_one[3 ids]",
+      "positive_control": "same tests: the exact declared value yields [] and the primitive returns the identity; every mismatch is refused with a named axis and the primitive returns None (never raises)."
+    },
+    {
+      "id": "TF1-L9",
+      "attack": "Determinism / never-raise fuzz of the whole build_receipt(authoritative_subject_record=...) input, including adversarial non-serializable values (NaN/Infinity/bytes/set/arbitrary object) nested in the refinement evidence projection, lying scalar subclasses, a lying dict subclass whose .get raises, and absent byte authority.",
+      "locked_by_test": "tests/gate3/test_aprime_subject_identity_falsification.py::test_l9_build_receipt_fuzz_is_fail_closed_and_never_raises[36 ids] AND tests/gate3/test_aprime_subject_identity_falsification.py::test_l9_primitive_never_raises_and_returns_none_for_fail_closed_inputs[35 ids]",
+      "positive_control": "same test: honest record claimability True; for all 36 adversarial records build_receipt raises nothing, m3_would_be_claimable is False, m3_blocked_by is non-None, the authority errors are non-empty, deterministic across repeated calls and identical to the direct helper result; the primitive returns None for the 35 cases where it is contractually total."
+    }
+  ],
+  "findings": [
+    {
+      "id": "TF1-F1",
+      "kind": "FAIL_CLOSED_CONTRACT_VIOLATION_UNCAUGHT_RAISE",
+      "surface": "src/gate3/evidence.py::_observation_binding_identity (and therefore evidence.authoritative_observation_binding / evidence.observed_support_origin) and src/gate3/qc.py::may_consume_for_binding_origin -> gate3.qc.QCReport.status",
+      "evidence": "The primitive's own docstring states it 'NEVER raises on malformed/adversarial input'; qc.py's M3-R1 gate explicitly states 'a raising gate would leak a traceback in place of a named refusal, and an uncaught raise is not a fail-closed refusal'. A dict SUBCLASS whose .get raises makes _observation_binding_identity's first accessor (record.get('evidence_class'), line 246) raise, and the same happens for an attestation subclass whose .get raises (line 296). Observed: may_consume_for_binding_origin and authoritative_observation_binding propagate RuntimeError, and QCReport.status (a property whose contract is a status string) propagates it instead of returning BLOCKED. build_receipt DOES contain the raise (receipt._subject_authority_diagnosis wraps its whole body in try/except and returns present/axes=[]/primitive_bound=False -> SUBJECT_AUTHORITY_INVALID), so the receipt seam stays fail-closed.",
+      "reproduction": "PYTHONPATH=src:experiments:. .venv/bin/python -c \"class D(dict):\\n def get(self,*a,**k): raise RuntimeError('x')\\nimport gate3.qc as q; from gate3.qc import QCReport; from gate3.evidence import authoritative_observation_binding as AOB; ...\" -- or, with the lane fixture: build the honest record/attestation from tests/gate3/test_aprime_subject_identity_falsification.py and call may_consume_for_binding_origin(D(record), att, source_content_digest=digest) / authoritative_observation_binding(D(record), att, source_content_digest=digest) / QCReport(..., support_records={id: D(record)}).status.",
+      "expected": "None / 'BLOCKED' -- a fail-closed refusal, never an exception (prompt section 8; the implementation's own docstring; qc.py's stated fail-closed contract).",
+      "observed": "RuntimeError (any caller-supplied exception) propagates out of the primitive, the QC seam, and QCReport.status.",
+      "severity": "MEDIUM",
+      "proposed_action": "Wrap the whole _observation_binding_identity body (or at least every record/attestation accessor) in the same defensive try/except receipt._subject_authority_diagnosis already uses so the primitive returns None, and wrap QCReport.status's per-item consumption loop so a hostile record normalises to BLOCKED. NOT LOAD-BEARING for identity forgery: no false claimability was produced and a persisted JSON artifact is always a plain dict; src/** is READ-ONLY for this lane, so the parent owns any repair. Classified separately from the A-prime subject-identity architecture -- no new architecture requirement."
+    },
+    {
+      "id": "TF1-F2",
+      "kind": "OWNER_APPROVED_REQUIREMENT_DIVERGENCE_MISSING_MANDATED_CHECK",
+      "surface": "src/gate3/receipt.py::_subject_authority_diagnosis / authoritative_subject_errors / build_receipt(authoritative_subject_record=...) -- the authoritative refinement evidence-identity step",
+      "evidence": "Owner-approved design section 10 states: 'The authoritative subject record must independently pass the sanctioned refinement evidence identity check. Required: authority.assert_evidence_digest(authority.RECORD_KIND_REFINEMENT, authoritative_subject_record) must not refuse. This is necessary but not sufficient.' gate3.receipt never calls assert_evidence_digest for the refinement kind: the diagnosis only cross-checks a declared evidence_digest WHEN IT IS NOT None. Observed on the complete honest receipt scaffold: authority.assert_evidence_digest(RECORD_KIND_REFINEMENT, undeclared) == Refusal('AUTHORITY_EVIDENCE_DIGEST_ABSENT') while authoritative_subject_errors(undeclared, honest_attestation, ...) == [] and build_receipt(..., authoritative_subject_record=undeclared) returns m3_would_be_claimable=True, m3_blocked_by=None, evidence_errors=[]. Identical for evidence_digest explicitly None.",
+      "reproduction": "With the lane's honest receipt fixture (tests/gate3/test_aprime_subject_identity_falsification.py module-level helpers): undeclared = {k:v for k,v in ap['record'].items() if k != 'evidence_digest'}; authority.assert_evidence_digest(authority.RECORD_KIND_REFINEMENT, undeclared) -> Refusal(AUTHORITY_EVIDENCE_DIGEST_ABSENT); _with_authority(ap, undeclared) -> m3_would_be_claimable True. The removed lock was DIGEST_AUTHORITY_CASES id 'declared_digest_none' plus a key-removal case (both deleted as attacks that SUCCEED).",
+      "expected": "Refused. Prompt Task-6 attack 7 requires 'a record whose declared evidence_digest is forged/missing/wrong' to be refused; design section 10 requires the sanctioned check not to refuse.",
+      "observed": "Admitted as authoritative subject authority (errors [], claimable True on an otherwise honest receipt).",
+      "severity": "MEDIUM",
+      "proposed_action": "In receipt._subject_authority_diagnosis require the declared evidence_digest to be PRESENT and exactly 64-lowercase-hex (design section 10's assert_evidence_digest for RECORD_KIND_REFINEMENT), mapping absence/malformation to the existing SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID axis. Apply at the receipt authority input ONLY: the primitive/QC seam must keep the accepted M3-R2 'a declared digest is a check, the identity is independently recomputed' semantics that tests/gate3/test_receipt_authoritative_subject_binding.py::test_authoritative_binding_returns_the_recomputed_refinement_identity and the accepted M3-R2 locks require. src/** is READ-ONLY for this lane; parent owns the repair and must re-run tests/gate3. NOT DEMONSTRATED AS A FORGERY: the identity is still independently recomputed and the matching attestation observation must still carry the recomputed identity, so no false claimability beyond an honest verifier attestation was produced."
+    }
+  ],
+  "efficacy_notes": [
+    "Every negative lock satisfies a guard-satisfying POSITIVE CONTROL in the SAME test (honest record -> claimable True / errors []; honest QC -> PASS).",
+    "No lock asserts a product behavior that is not reachable from real in-repo producers: every honest fixture comes from gate3.fixturegen + parse_iso_bmff_timing + refine + run_verification/build_verifier_attestation_from_re_derivation + measurement_record + runmanifest; the only producer-formula transcription is the labelled TEST-LOCAL _producer_identity used to EXPRESS attacks and to prove a recomputed id is canonical.",
+    "The kernel of A-prime survived every attack in the assigned family: caller-subject / canonical-rederived / stored / attestation-observation subject identity, evidence identity, exact interval identity, byte-source+stream cross-binding, KIND admission and fail-closed absence all refuse the forgeries, and the QC seam stays semantically unified and unchanged.",
+    "L3 additionally proves a NEGATIVE invariant (no authority for a subject the presented attestation did not verify) over an exhaustive helper matrix, so a future relaxing edit cannot silently admit a merely-named subject.",
+    "L4 locks BOTH halves of the deliberate receipt-vs-QC canonical difference against the accepted QC duplicate-evidence lock, so neither side can be 'fixed' into disagreement with the other without breaking a lock."
+  ],
+  "not_observed": [
+    "No false claimability (forged positive receipt) was produced by ANY of the nine attack families or by the L9 fuzz.",
+    "No attempt_id / source_revision_id rename over an UNCHANGED evidence projection is reported as a forgery: the verifier's _re_derive independently re-measures interval/stream/bytes, so a record with the same evidence projection is the same honest evidence claim and its own verifier attestation is the same document modulo attestation_id. No false claimability observed; recorded here rather than as a finding.",
+    "No protected/archive media, real-archive execution, provider/model call, model download, network egress, production render/export, gate promotion, force push or canonical-main mutation was performed. Local synthetic fixturegen media only.",
+    "M3-OPEN-3 load-bearing status: no concrete claimability forgery depending on attestation_id / expected_total_tests / producing_entry_point_ids was demonstrated."
+  ],
+  "blockers": [],
+  "notes": [
+    "Two attacks SUCCEEDED and were removed from the lock file as required (no RED tests committed): TF1-F1 (primitive/QC seam raises instead of returning the documented fail-closed None / BLOCKED on a dict subclass whose .get raises) and TF1-F2 (design section 10's mandated authority.assert_evidence_digest for the refinement kind is not applied, so an authoritative record with a missing/None declared evidence_digest is admitted and can reach m3_would_be_claimable True on an otherwise honest receipt).",
+    "Neither finding demonstrates an identity forgery; both are fail-closed/contract divergences. Both require src/** edits, which are READ-ONLY for this lane, so they are routed to the parent for a bounded repair decision (and, for TF1-F1, for the QC seam specifically).",
+    "The lane file's module docstring records both findings durably in-repo (clearly marked as findings, not accepted-behaviour locks) so a future reader cannot mistake the current behaviour for an intended lock.",
+    "Reproduction for both findings is deterministic and fixture-based; the parent can re-derive them from the lane file's honest receipt fixture without any new media."
+  ],
+  "next_safe_action": "PARENT: adjudicate TF1-F1/TF1-F2 (bounded repair in receipt.py/evidence.py/qc.py under owner authority), then re-run tests/gate3 + the focused lane file; the lane file itself is disposition-ready as committed."
+}

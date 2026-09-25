@@ -1,0 +1,51 @@
+{
+  "lane": "W5",
+  "lane_title": "Gate-3 render admission tightening (S3-06 fail-open scope + S3-04 side effect before validation)",
+  "base_sha": "9df03fae0bbc3e84d01a524e8387b99a5322f9bb",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/W5-render-admission",
+  "branch": "agent/root-m/W5-render-admission",
+  "head_sha": "47bafb50a5acd4de4be3635f6e61f7dc71c5c3e4",
+  "commit_subject": "fix(gate3): allowlist the synthetic render scope and validate before writing",
+  "changed_paths": [
+    "src/gate3/render_adapter.py",
+    "tests/gate3/test_render_admission_safety.py"
+  ],
+  "red_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_render_admission_safety.py -q -p no:cacheprovider",
+    "observed": "4 failed, 2 passed in 0.04s -- RED on the 4 new-behavior tests: test_missing_plan_scope_is_refused_before_any_write / test_lowercase_real_plan_scope_is_refused_before_any_write / test_unknown_plan_scope_is_refused_before_any_write all 'Failed: DID NOT RAISE <class ValueError>'; test_segment_without_placement_id_is_refused_before_any_write raised 'KeyError: placement_id' at src/gate3/render_adapter.py:295 (post-write). Positive control (checked SYNTHETIC_FIXTURE renders) and alias regression already passed at base -- documented, not claimed as RED.",
+    "side_effect_probe": "Pre-fix probe (PYTHONPATH=src:experiments:.) over the same fixtures observed: plan_scope missing -> ADMITTED, artifact stamped scope='SYNTHETIC_FIXTURE', orphan_artifact_exists=True; plan_scope='real' -> same; plan_scope='REAL_ARCHIVE' -> same; inline segment without placement_id -> KeyError 'placement_id' with orphan_artifact_exists=True, bytes=260 written before the raise."
+  },
+  "green_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_render_admission_safety.py -q -p no:cacheprovider",
+    "observed": "6 passed in 0.02s"
+  },
+  "regression": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+    "observed": "378 passed in 3.80s (0 failures). Base count verified at this lane base SHA by re-running with --ignore=tests/gate3/test_render_admission_safety.py: '372 passed in 3.90s' = CONTEXT BASE_SHA 366 + 6 from the predecessor alias-guard lane (tests/gate3/test_render_path_safety.py); 372 + 6 new tests = 378.",
+    "output_identity_check": "Admitted-input identity vs base module (git show 9df03fa:src/gate3/render_adapter.py, exec'd separately): digest equal (4dff338f050e50a9...) and MappingArtifact.parents equal for a 2-segment admitted plan -> output identical for admitted inputs. A.6 id-resolution path (string placements + A.7 placement_records, the plan.to_record() seam) still renders and verify_rendered_output == True.",
+    "caller_check": "Only two src call sites: src/vip_fvs/coordinator.py:183 (plan record with plan_scope='SYNTHETIC_FIXTURE'; exercised by tests/vip_fvs/integration, 26 passed) and src/gate3/functional_prototype.py:395 (plan.to_record() of an EditPlanRevision built with plan_scope='SYNTHETIC_FIXTURE'). No legitimate caller was broken."
+  },
+  "tests_added": [
+    "tests/gate3/test_render_admission_safety.py::test_missing_plan_scope_is_refused_before_any_write",
+    "tests/gate3/test_render_admission_safety.py::test_lowercase_real_plan_scope_is_refused_before_any_write",
+    "tests/gate3/test_render_admission_safety.py::test_unknown_plan_scope_is_refused_before_any_write",
+    "tests/gate3/test_render_admission_safety.py::test_checked_synthetic_scope_still_renders",
+    "tests/gate3/test_render_admission_safety.py::test_segment_without_placement_id_is_refused_before_any_write",
+    "tests/gate3/test_render_admission_safety.py::test_source_path_output_alias_is_still_refused"
+  ],
+  "interface_notes": [
+    "S3-06 closed: SyntheticRenderAdapter.render admission is now an ALLOWLIST -- _require(plan.get('plan_scope')==SYNTHETIC_SCOPE, ...) with an explicit ValueError naming the checked scope. No public name, constant, or return-shape change; PRODUCTION_SCOPES is still used by _checked_placement and is unchanged.",
+    "S3-04 closed: the MappingArtifact projection (placement-id tuple + tick tuple) moved before the first filesystem write via new module-private helper _segment_placement_id(segment), which raises the canonical ValueError ('rendered segment must carry a placement_id') instead of letting a raw KeyError escape after a write. _checked_placement and render_synthetic's existing checks are unchanged; a present placement_id keeps its previous str() coercion so admitted input renders byte-identically.",
+    "Refused admissions now leave no artifact: no output file, and no parent-directory creation, because the mkdir/write pair is still the first filesystem mutation.",
+    "Residual, untouched by design: SyntheticRenderAdapter.render_plan (src/gate3/render_adapter.py) keeps its own plan_scope denylist pre-check and -- unchanged from base -- does not forward 'plan' to render(), so it raises TypeError before any write. It has no callers in src/, tests/, or experiments/. Left as-is to keep this lane minimal; flagged for the parent as optional follow-up.",
+    "EditPlanRevision itself still allowlists ('REAL','SYNTHETIC_FIXTURE'); the synthetic adapter now refuses anything that is not SYNTHETIC_SCOPE, so a REAL-scoped typed plan can no longer be materialized as a SYNTHETIC_FIXTURE artifact."
+  ],
+  "blockers": [],
+  "notes": [
+    "No push performed; work is durable on agent/root-m/W5-render-admission at 47bafb50 only. Worktree left in place for parent verification.",
+    "Written paths were exactly the two exclusive paths; tests/gate3/test_render_path_safety.py and src/gate3/functional_prototype.py were read (and git-showed) read-only and not modified.",
+    "Synthetic-only fixtures: FIXTURE_BYTES = b'\\x00\\x00\\x00\\x08ftypisom' for the alias regression; no production render, no protected/archive media, no provider/model calls.",
+    "Relevant survey findings closed: S3-06 (RISK, fail-open denylist scope) and S3-04 (GAP, write-before-validation).",
+    "Handoff path: .orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W5.json (written in ROOT_M_WORKTREE, outside this lane's own worktree)."
+  ]
+}

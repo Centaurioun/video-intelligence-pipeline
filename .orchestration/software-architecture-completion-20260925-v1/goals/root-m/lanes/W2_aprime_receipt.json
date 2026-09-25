@@ -1,0 +1,690 @@
+{
+  "lane": "W2-a-prime-receipt",
+  "lane_role": "WRITER lane W2: Task 4 (receipt claimability bound to authoritative refinement) + Task 5 Step 4 (Root-N call-shape direct-call positive integration test) of the OWNER-APPROVED Root-M A-prime implementation plan",
+  "status": "TERMINAL_CANDIDATE_PENDING_PARENT_DISPOSITION",
+  "handoff_path_note": "PARENT BOOKKEEPING CORRECTION applied: the brief named lanes/W2.json, but that path is the committed handoff of an EARLIER, different lane (round-2 editorial-plan revision binding, base 72c71b74 / head a2864155). This lane's handoff is lanes/W2_aprime_receipt.json. lanes/W2.json was NOT modified: verified byte-identical (sha256 f08f8860b71212d03b98e01db7839d70c73389a16f494240090ae3796028cc1a, mtime 18:20 unchanged).",
+  "base_sha": "c8b6d2165ff3823e8d96ffaf4e76438189ff7a73",
+  "base_sha_role": "current integrated execution-branch head at lane start (== execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure)",
+  "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/W2-a-prime-receipt",
+  "branch": "agent/root-m/W2-a-prime-receipt",
+  "head_sha": "b9d86cd73bc6ac59a7b2977734a5a55039ed6402",
+  "commits": [
+    {
+      "task": 4,
+      "sha": "e454ab9092a31e2fb1157febb5b11e3274d5037f",
+      "message": "fix(gate3): bind receipt claimability to authoritative refinement",
+      "kind": "product+test",
+      "paths": [
+        "src/gate3/receipt.py",
+        "tests/gate3/test_receipt_attestation_digest_binding.py",
+        "tests/gate3/test_receipt_binding_falsification.py",
+        "tests/gate3/test_receipt_honest_path_preservation.py",
+        "tests/gate3/test_receipt_named_byte_binding.py",
+        "tests/gate3/test_third_continuation_falsification.py",
+        "tests/gate3/test_third_continuation_honest_path.py"
+      ]
+    },
+    {
+      "task": "5-step-4",
+      "sha": "b9d86cd73bc6ac59a7b2977734a5a55039ed6402",
+      "message": "test(gate3): prove authoritative receipt claimability through the Root-N call shape",
+      "kind": "test-only",
+      "paths": [
+        "tests/gate3/test_receipt_authoritative_subject_binding.py"
+      ]
+    }
+  ],
+  "changed_paths": [
+    "src/gate3/receipt.py",
+    "tests/gate3/test_receipt_authoritative_subject_binding.py",
+    "tests/gate3/test_receipt_attestation_digest_binding.py",
+    "tests/gate3/test_receipt_binding_falsification.py",
+    "tests/gate3/test_receipt_honest_path_preservation.py",
+    "tests/gate3/test_receipt_named_byte_binding.py",
+    "tests/gate3/test_third_continuation_falsification.py",
+    "tests/gate3/test_third_continuation_honest_path.py"
+  ],
+  "changed_paths_audit": {
+    "vs_base": "git diff --name-only c8b6d2165ff3823e8d96ffaf4e76438189ff7a73 HEAD -> exactly the 8 paths above",
+    "src_gate3_receipt_is_the_only_product_file": "git diff --name-only c8b6d216 HEAD -- src/ | grep -v '^src/gate3/receipt.py$' -> EMPTY",
+    "src_vip_fvs_untouched_by_this_lane": "git diff --name-only c8b6d216 HEAD -- src/vip_fvs/ tests/vip_fvs/ -> EMPTY",
+    "protected_required_check": "git diff --stat 72c71b74 HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py -> EMPTY (as required)",
+    "hard_readonly_files_untouched": [
+      "src/gate3/functional_prototype.py",
+      "src/gate3/evidence.py",
+      "src/gate3/refinement.py",
+      "src/gate3/qc.py",
+      "src/gate3/verify.py",
+      "src/gate3/authority.py",
+      "src/vip_fvs/**",
+      "tests/vip_fvs/**"
+    ],
+    "candidate_files_NOT_touched": [
+      "tests/gate3/test_gate3_qc_receipt_negative_controls.py",
+      "tests/gate3/test_interval_and_subject_set_binding.py",
+      "tests/gate3/test_harness_exit_gate.py",
+      "tests/gate3/test_render_exit_gate_adversarial.py"
+    ],
+    "pushed": false,
+    "pushed_reason": "lane brief: 'Do not push'"
+  },
+  "red_evidence": {
+    "task4": {
+      "state": "captured at base c8b6d216 BEFORE any product change",
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_receipt_authoritative_subject_binding.py -q -p no:cacheprovider",
+      "observed": [
+        "6 failed, 114 passed in 2.19s",
+        "5 nodes: TypeError: build_receipt() got an unexpected keyword argument 'authoritative_subject_record'",
+        "test_receipt_missing_authority_is_not_claimable: AssertionError on `assert receipt[\"m3_would_be_claimable\"] is False` -- the honest fixture WAS claimable with evidence_errors == [] at the unmodified head, so the absent M3-OPEN-2 subject-authority gate is the ONLY variable",
+        "RED node ids: test_receipt_missing_authority_is_not_claimable, test_receipt_wrong_valid_member_interval_with_attestation_rehash_is_refused, test_receipt_refinement_interval_rewrite_with_stale_subject_id_is_refused, test_receipt_recomputed_alternate_subject_cannot_impersonate_the_selected_subject, test_receipt_alternate_byte_source_authority_is_refused, test_receipt_honest_authoritative_record_reaches_claimability"
+      ],
+      "matches_w1_handoff_red_node_ids": true
+    },
+    "task4_full_gate3_before_adaptations": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3 -q -p no:cacheprovider",
+      "observed": "25 failed, 1188 passed in 37.28s -- 6 = the T1 A-prime RED locks (closed by the product change) and 19 = pre-existing Gate-3 locks that assert positive M3 claimability or the pre-repair build_receipt signature, all closed truthfully in Task 4 Step 5 / the adaptation set below"
+    }
+  },
+  "green_evidence": {
+    "task4_focused_module": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3/test_receipt_authoritative_subject_binding.py -q -p no:cacheprovider",
+      "observed": "121 passed in 2.51s (120 at commit e454ab90; 121 after the Task-5 Step-4 test); the 6 T1 RED node ids above are all GREEN"
+    },
+    "task4_gate3": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3 -q -p no:cacheprovider",
+      "observed": "1214 passed in 46.45s -- 0 failures"
+    },
+    "subject_authority_axes_green": [
+      "SUBJECT_AUTHORITY_NOT_BOUND (absent -> diagnostic non-claimable)",
+      "SUBJECT_AUTHORITY_INVALID + per-cause axes (present-but-refused)",
+      "SUBJECT_AUTHORITY_INTERVAL_MISMATCH (FROZEN, asserted verbatim by T1 node 2)",
+      "never-raises on malformed/attacker input"
+    ],
+    "required_axis_set_verbatim": [
+      "SUBJECT_AUTHORITY_NOT_BOUND",
+      "SUBJECT_AUTHORITY_KIND_NOT_ADMITTED",
+      "SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH",
+      "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+      "SUBJECT_AUTHORITY_NOT_BYTE_BOUND",
+      "SUBJECT_AUTHORITY_SOURCE_DIGEST_MISMATCH",
+      "SUBJECT_AUTHORITY_STREAM_MISMATCH",
+      "SUBJECT_AUTHORITY_SUBJECT_MISMATCH",
+      "SUBJECT_AUTHORITY_OBSERVATION_MISSING",
+      "SUBJECT_AUTHORITY_OBSERVATION_AMBIGUOUS",
+      "SUBJECT_AUTHORITY_INTERVAL_MISMATCH",
+      "SUBJECT_AUTHORITY_EVIDENCE_REF_MISMATCH"
+    ]
+  },
+  "regression": {
+    "gate3": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3 -q -p no:cacheprovider",
+      "observed": "1214 passed in 46.45s",
+      "baseline_at_base": "6 failed, 1207 passed (the 6 = T1 A-prime RED)",
+      "arithmetic": "1207 passed + 6 flipped GREEN + 1 new Task-5 Step-4 test = 1214 passed / 0 failed",
+      "new_failures_vs_baseline": "NONE",
+      "fully_green": true
+    },
+    "vip_fvs": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/vip_fvs -q -p no:cacheprovider",
+      "observed": "3 failed, 557 passed in 13.28s",
+      "baseline_at_base": "560 passed",
+      "new_failures_vs_baseline": "3 -- ALL THREE are the authorized intentional cross-root Root-N convergence delta (see readonly_caller_delta); total node count is unchanged (560)"
+    },
+    "gate3_vip_fvs": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "observed": "3 failed, 1771 passed in 49.84s",
+      "baseline_at_base": "6 failed, 1767 passed",
+      "arithmetic": "1767 + 6 flipped GREEN + 1 new test - 3 Root-N delta = 1771 passed / 3 failed"
+    },
+    "full_tree": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests -q -p no:cacheprovider",
+      "observed": "3 failed, 2017 passed in 90.01s (0:01:30)",
+      "baseline_at_base": "6 failed, 2013 passed",
+      "arithmetic": "2013 + 6 flipped GREEN + 1 new test - 3 Root-N delta = 2017 passed / 3 failed",
+      "unexplained_failures": "NONE -- no failure outside the three cross-root nodes"
+    },
+    "root_g_subset": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py -q -p no:cacheprovider",
+      "observed": "132 passed in 0.24s",
+      "baseline_at_base": "132 passed",
+      "delta": "NONE (ROOT_G_COMPATIBILITY preserved)"
+    },
+    "serial_execution": "every suite was run SEQUENTIALLY, one pytest process at a time, with sibling roots active in the shared repository; no interference failure was observed and no re-run was needed"
+  },
+  "readonly_caller_delta": [
+    {
+      "node_id": "tests/vip_fvs/integration/test_cli_acceptance.py::test_cli_run_emits_success_summary_and_artifacts[cfr_4s_shape]",
+      "failing_assertion": "line 62: `assert completed.returncode == 0, completed.stderr or completed.stdout`",
+      "causal_proof": "The K-owned READ-ONLY coordinator (src/vip_fvs/coordinator.py:300-308) is unchanged by this lane (git diff --name-only c8b6d216 HEAD -- src/vip_fvs/ -> EMPTY; AST check: its build_receipt keyword set has 14 names and does NOT contain authoritative_subject_record). Its call shape therefore omits the new semantic input, and `vip_fvs.cli run` exits 1 solely on `all_checks_passed` (== `local_slice_passed`, coordinator.py:330, `bool(gate3_receipt[\"m3_would_be_claimable\"] or local_temporal_pass)`; local_temporal_pass is False for the cfr_4s_shape scenario).",
+      "fail_closed_proof": "Observed in the node's own stdout JSON: gate3_receipt.m3_would_be_claimable=false; gate3_receipt.m3_blocked_by=\"SUBJECT_AUTHORITY_NOT_BOUND\"; gate3_receipt.evidence_errors==[\"SUBJECT_AUTHORITY_NOT_BOUND\"]; subject_authority_errors==[\"SUBJECT_AUTHORITY_NOT_BOUND\"]; subject_authority_advisory_errors==[]; gate3_claimability_status=\"NOT_CLAIMABLE\"; gate3_non_claimability_reason=\"SUBJECT_AUTHORITY_NOT_BOUND\"; local_slice_status=\"FAIL\"; receipt_status=\"FAIL\"; export_eligible=false; failures==[]; stderr==\"\"; returncode=1. The receipt IS produced, the JSON summary is well-formed, and no exception or CLAIMABLE state is raised. Every other axis still PASSes: verifier verdict PASS, agreement AGREE, authoritative_rederivation.verifier_errors==[], qc.status PASS, technical_qc.status PASS, manifest_status PASS.",
+      "likely_fix": "Root N: at src/vip_fvs/coordinator.py:300-308 add the single keyword `authoritative_subject_record=authoritative` (the local variable already passed into QCReport.support_records at line 207); no new resolver."
+    },
+    {
+      "node_id": "tests/vip_fvs/integration/test_vertical_slice.py::test_cfr_vertical_slice_preserves_provenance_and_digest_stability",
+      "failing_assertion": "line 53 (helper `_run`, called from line 58): `assert result.get(\"all_checks_passed\") is True`",
+      "causal_proof": "Same causal path as above: run_vertical_slice returns all_checks_passed == local_slice_passed, derived from the unchanged coordinator's build_receipt call which omits authoritative_subject_record; the scene recipe is cfr_4s_shape so local_temporal_pass is False.",
+      "fail_closed_proof": "Reproduced by direct run: all_checks_passed=False, failures==[], local_slice_status=FAIL, receipt_status=FAIL, gate3_claimability_status=NOT_CLAIMABLE, gate3_non_claimability_reason=SUBJECT_AUTHORITY_NOT_BOUND, m3_would_be_claimable=False, m3_blocked_by=SUBJECT_AUTHORITY_NOT_BOUND, evidence_errors==[\"SUBJECT_AUTHORITY_NOT_BOUND\"], subject_authority_errors==[\"SUBJECT_AUTHORITY_NOT_BOUND\"], subject_authority_advisory_errors==[], maturity_claimed=M1_CONTRACTED, export_eligible=False, persisted receipt.json is valid JSON; no exception. technical_qc.status PASS, qc.status PASS, verifier agreement AGREE/PASS, authoritative_rederivation.verifier_errors==[] and manifest_status PASS are all unchanged.",
+      "likely_fix": "Root N: add `authoritative_subject_record=authoritative` at the coordinator build_receipt call (coordinator.py:300-308)."
+    },
+    {
+      "node_id": "tests/vip_fvs/integration/test_vertical_slice.py::test_receipt_readback_is_independent_of_in_process_coordinator",
+      "failing_assertion": "line 53 (helper `_run`, called from line 153): `assert result.get(\"all_checks_passed\") is True`; the node additionally asserts a fresh-process readback of the PERSISTED receipt with `r['receipt_status']=='PASS'`",
+      "causal_proof": "Same causal path. The failure lands on the shared `_run` helper before the readback subprocess; the readback assertion is a downstream consequence of the same `receipt_status`, which coordinator.py:331 sets to \"PASS\" only when `local_slice_passed` (itself derived from m3_would_be_claimable) is true.",
+      "fail_closed_proof": "A fresh process reading the persisted receipt.json observed `receipt_status=FAIL` and `m3_blocked_by=SUBJECT_AUTHORITY_NOT_BOUND` with exit code 0 (the readback script itself never crashes; it simply reads a valid, non-claimable receipt). No false CLAIMABLE state is persisted anywhere.",
+      "likely_fix": "Root N: add `authoritative_subject_record=authoritative` at the coordinator build_receipt call (coordinator.py:300-308)."
+    }
+  ],
+  "test_adaptations": [
+    {
+      "file": "tests/gate3/test_receipt_attestation_digest_binding.py",
+      "node_id": "_full_receipt (shared scaffold helper)",
+      "before": "def _full_receipt(tmp_path, monkeypatch, *, container, attestation, measurement, subject_ref) -- build_receipt(...) with no authority input",
+      "after": "added keyword-only `authoritative_subject_record=None` and passed it through to build_receipt",
+      "preserved_purpose": "fixture plumbing only: the scaffold is the SAME otherwise-honest receipt, and the new input is the task's one authorized addition"
+    },
+    {
+      "file": "tests/gate3/test_receipt_attestation_digest_binding.py",
+      "node_id": "test_m3r1_full_honest_build_receipt_is_unaffected",
+      "before": "receipt was expected claimable True / blocked None with NO authority supplied",
+      "after": "passes `authoritative_subject_record=record` (the file's own REAL gate3.refinement.refine record from `_producer_attestation`); assertions UNCHANGED (claimable True, blocked None, no M3R1 axis, verifier_attestation_id equality)",
+      "preserved_purpose": "M3-R1's new axis is confined to the verifier seam and the complete honest receipt is otherwise untouched -- now with the A-prime authority present too"
+    },
+    {
+      "file": "tests/gate3/test_receipt_attestation_digest_binding.py",
+      "node_id": "test_m3r1_full_build_receipt_refuses_an_absent_and_a_forged_declaration",
+      "before": "honest call claimable True with no authority; absent/forged calls with no authority",
+      "after": "all three calls pass the SAME `authoritative_subject_record=record`; assertions UNCHANGED (honest True; absent/forged False + VERIFIER_REPORT_INVALID + AXIS_ABSENT/AXIS_MISMATCH present)",
+      "preserved_purpose": "the only variable between the three receipts is the persisted declaration (the docstring's own claim), so the refusal stays attributable to the declaration alone"
+    },
+    {
+      "file": "tests/gate3/test_receipt_binding_falsification.py",
+      "node_id": "_full_receipt (shared scaffold helper)",
+      "before": "hardcoded subject_ref=SUBJECT, no authority input",
+      "after": "added keyword-only `subject_ref=SUBJECT` and `authoritative_subject_record=None`",
+      "preserved_purpose": "fixture plumbing only; default behaviour is byte-identical for the forged cases"
+    },
+    {
+      "file": "tests/gate3/test_receipt_binding_falsification.py",
+      "node_id": "test_fm01_real_stream_1_forged_stream_0_is_refused_and_cannot_reach_claimability",
+      "before": "honest control built a HAND-authored attestation with the constant subject 'ref-fm-1' and expected claimable True / blocked None",
+      "after": "the honest control now builds the REAL producer record `_honest_record(path, measurement, request=(0,100))` and an attestation bound to that record's own refinement_id/interval/recomputed evidence identity (`_authority_attestation`), passed with subject_ref=record['refinement_id'] and authoritative_subject_record=record; assertions UNCHANGED (blocked None, claimable True). Forged direction untouched",
+      "preserved_purpose": "guard-satisfying positive control: the SAME full scaffold with the TRUE stream claim still reaches claimability, so the forged-stream refusal is attributable to the stream disagreement and not to a broken scaffold"
+    },
+    {
+      "file": "tests/gate3/test_receipt_binding_falsification.py",
+      "node_id": "test_fm20_new_axis_only_refusal_yields_verifier_report_invalid",
+      "before": "honest control hand-authored (stream 0, interval (0,80)) expecting claimable True / blocked None",
+      "after": "honest control uses the REAL `_honest_record(path, measurement, request=(0,80))` + `_authority_attestation` + subject_ref/authority; assertions UNCHANGED; forged (0,7) direction untouched",
+      "preserved_purpose": "guard-satisfying positive control: a measured member endpoint still claims, so the endpoint-only refusal is attributable to the endpoint axis"
+    },
+    {
+      "file": "tests/gate3/test_receipt_binding_falsification.py",
+      "node_id": "test_fm19_public_signatures_are_unchanged_and_the_coordinator_call_path_fits",
+      "before": "asserted the build_receipt parameter list ended at module_execution_path",
+      "after": "expected list extended by the two plan-authorized keyword-only names authoritative_subject_record / subject_authority_advisory, PLUS new assertions on their defaults (None / False) and keyword-only kinds; the verify_verifier_report parameter list/kind/default assertions are UNCHANGED, and the coordinator keyword-subset + stream_index==0 AST assertions are UNCHANGED. Docstring updated to say 'no parameter REMOVED ... gains exactly the two Root-M A-prime inputs'",
+      "preserved_purpose": "no parameter removed, no kind/default changed on any pre-existing parameter, and the in-repo coordinator's kwargs still fit the signature"
+    },
+    {
+      "file": "tests/gate3/test_receipt_named_byte_binding.py",
+      "node_id": "_authoritative_record / _authority_attestation (new helpers) and _full_receipt",
+      "before": "no authority helpers; _full_receipt hardcoded subject_ref=SUBJECT with no authority input",
+      "after": "added two helpers that build the REAL refine(...) record over the named bytes and bind the hand-authored observation to that record's own refinement_id / exact interval / recomputed refinement evidence identity; _full_receipt gained `subject_ref=SUBJECT` and `authoritative_subject_record=None`",
+      "preserved_purpose": "keeps the file's hand-authored-attestation idiom while supplying REAL producer authority, never a fabricated dictionary or digest literal"
+    },
+    {
+      "file": "tests/gate3/test_receipt_named_byte_binding.py",
+      "node_id": "test_mr1_full_receipt_with_forged_stream_identity_is_not_claimable",
+      "before": "honest control (stream 1, interval (0,150) tail) expected claimable True / blocked None with no authority",
+      "after": "honest control now uses the REAL `_authoritative_record(path, honest, request=(0,150))` (asserted end_is_stream_tail True) + `_authority_attestation` + subject_ref=record['refinement_id'] + authority; assertions UNCHANGED; forged stream-0 direction untouched",
+      "preserved_purpose": "guard-satisfying positive control on the SAME scaffold: the true stream is claimable, so the M-R1 forged-stream refusal is discriminating"
+    },
+    {
+      "file": "tests/gate3/test_receipt_named_byte_binding.py",
+      "node_id": "test_mr2_full_receipt_with_endpoint_only_defect_is_not_claimable",
+      "before": "honest control (stream 0, interval (0,80)) expected claimable True / blocked None with no authority",
+      "after": "honest control uses the REAL `_authoritative_record(path, measurement, request=(0,80))` + authority; assertions UNCHANGED; forged end_ticks=7 direction untouched",
+      "preserved_purpose": "guard-satisfying positive control: a measured member endpoint stays claimable, so the M-R2 endpoint-only refusal is discriminating"
+    },
+    {
+      "file": "tests/gate3/test_receipt_named_byte_binding.py",
+      "node_id": "test_wm3_f1_build_receipt_blocks_instead_of_raising_on_parser_fault[stts-error] and [ctts-IndexError]",
+      "before": "honest control over the well-formed control container expected claimable True / blocked None with no authority",
+      "after": "honest control uses the REAL `_authoritative_record(control, measurement, request=(0,80))` + authority; the `not any(e.startswith(\"NAMED_BYTE\") ...)` assertion is UNCHANGED; the malformed-named-bytes direction is untouched",
+      "preserved_purpose": "FM-F1: malformed named bytes block through a full build_receipt instead of raising, while the byte-measurable control stays claimable"
+    },
+    {
+      "file": "tests/gate3/test_third_continuation_falsification.py",
+      "node_id": "_full_receipt (shared scaffold helper)",
+      "before": "build_receipt(...) with subject_ref=bundle['record']['refinement_id'] but no authority input",
+      "after": "added keyword-only `authoritative_subject_record=None` that DEFAULTS to the fixture's own `bundle['record']` -- the exact real refine(...) record subject_ref is already taken from -- and passes it through",
+      "preserved_purpose": "this file's scaffold is documented as 'nothing is hand-attested'; every call is now bound to real producer authority, so the M3-R1 receipt negative locks stay discriminating"
+    },
+    {
+      "file": "tests/gate3/test_third_continuation_falsification.py",
+      "node_id": "test_f3_honest_producer_is_accepted_at_both_seams",
+      "before": "asserted claimable True / blocked None / no M3R1 axis through the unmodified _full_receipt",
+      "after": "assertions UNCHANGED; the helper now supplies the real authority so the positive control still reaches claimability",
+      "preserved_purpose": "POSITIVE CONTROL for the whole module: producer output plus a claimable receipt"
+    },
+    {
+      "file": "tests/gate3/test_receipt_honest_path_preservation.py",
+      "node_id": "_full_honest_receipt (shared helper)",
+      "before": "build_receipt(...) with subject_ref=subject_ref['record']['refinement_id'] and no authority input",
+      "after": "added `authoritative_subject_record=subject_ref['record']` -- the fixture's own real refine(...) record",
+      "preserved_purpose": "fixes test_sole_non_zero_video_trak_ordinal_still_reaches_a_claimable_receipt with its assertions UNCHANGED (audio-first sole video trak ordinal 1 stays fully claimable)"
+    },
+    {
+      "file": "tests/gate3/test_receipt_honest_path_preservation.py",
+      "node_id": "test_vertical_slice_cfr_claimability_path_still_reaches_claimable",
+      "before": "assert result['all_checks_passed'] is True; m3_would_be_claimable True; m3_blocked_by None; evidence_errors == []; gate3_claimability_status == 'CLAIMABLE'",
+      "after": "assert all_checks_passed is False; m3_would_be_claimable False; m3_blocked_by == 'SUBJECT_AUTHORITY_NOT_BOUND'; evidence_errors == ['SUBJECT_AUTHORITY_NOT_BOUND']; gate3_claimability_status == 'NOT_CLAIMABLE'; ADDED gate3_non_claimability_reason == 'SUBJECT_AUTHORITY_NOT_BOUND'; verifier_errors == [] and qc.status == 'PASS' kept unchanged",
+      "preserved_purpose": "the CFR honest chain's receipt axes (verifier rederivation, QC) stay clean and are still asserted; the A-prime claimable direction of the SAME chain is proven by the Task-5-Step-4 direct-call positive test (test_root_n_call_shape_direct_call_reaches_claimability). This node's call site is the READ-ONLY K-owned coordinator, so the real authority record cannot be supplied here and the assertion must state the fail-closed contract instead; the assertion was strengthened from an empty-list equality to an exact single-axis equality. NO assertion was deleted and no refusal became an acceptance."
+    },
+    {
+      "file": "tests/gate3/test_receipt_honest_path_preservation.py",
+      "node_id": "test_vertical_slice_vfr_stays_temporal_only_without_a_new_axis",
+      "before": "evidence_errors == ['DISCRIMINATING_CONTROL_DIGEST_NOT_SELECTED_CANDIDATE']",
+      "after": "evidence_errors == ['DISCRIMINATING_CONTROL_DIGEST_NOT_SELECTED_CANDIDATE', 'SUBJECT_AUTHORITY_NOT_BOUND'] (order-exact); all other assertions unchanged (all_checks_passed True, m3_blocked_by 'CANDIDATE_IDENTITY_UNBOUND', no M-R1/M-R2 axis, qc PASS)",
+      "preserved_purpose": "VFR stays locally PASS and Gate-3 non-claimable on its OWN pre-existing axis; the A-prime gates are appended LAST so m3_blocked_by is untouched, and the exact list remains exact"
+    },
+    {
+      "file": "tests/gate3/test_third_continuation_honest_path.py",
+      "node_id": "_full_honest_receipt (shared helper)",
+      "before": "build_receipt(...) with subject_ref=record['refinement_id'] and no authority input",
+      "after": "added `authoritative_subject_record=record` -- the fixture's own real refine(...) record",
+      "preserved_purpose": "fixes test_audio_first_sole_video_trak_ordinal_1_reaches_a_complete_claimable_receipt with its assertions UNCHANGED"
+    },
+    {
+      "file": "tests/gate3/test_third_continuation_honest_path.py",
+      "node_id": "test_run_chain_all_checks_pass_and_block_only_on_the_suite_axis[F1-real|F1-recipe|F2-real|F2-recipe|F3-real|F3-recipe]",
+      "before": "assert all(str(e).startswith(('MODULE_EXECUTION_RECORD','SUITE_COMPLETENESS_NOT_DERIVED')) for e in receipt['evidence_errors'])",
+      "after": "allowlist extended with 'SUBJECT_AUTHORITY' and ADDED `receipt['evidence_errors'].count('SUBJECT_AUTHORITY_NOT_BOUND') == 1`; all other assertions unchanged (all_checks_passed True, m3_would_be_claimable False, m3_blocked_by 'SUITE_COMPLETENESS_NOT_DERIVED', no M-R1/M-R2 axis)",
+      "preserved_purpose": "the chain blocks FIRST on the suite axis and reports no M-R1/M-R2 axis. The chain's own build_receipt caller (src/gate3/functional_prototype.py:867) is HARD READ-ONLY for this lane, so its receipt is also fail-closed on the absent authority; the allowlist now admits exactly that one diagnostic and asserts it occurs exactly once."
+    },
+    {
+      "file": "tests/gate3/test_third_continuation_honest_path.py",
+      "node_id": "test_vertical_slice_cfr_reaches_claimable_with_no_evidence_errors",
+      "before": "assert result['all_checks_passed'] is True; m3_would_be_claimable True; m3_blocked_by None; evidence_errors == []",
+      "after": "assert all_checks_passed is False; m3_would_be_claimable False; m3_blocked_by == 'SUBJECT_AUTHORITY_NOT_BOUND'; evidence_errors == ['SUBJECT_AUTHORITY_NOT_BOUND']; _new_axis_errors == []; verifier_errors == [] and qc PASS unchanged",
+      "preserved_purpose": "the honest chain's receipt axes stay clean (now asserted as EXACTLY the single A-prime authority diagnostic, which is stronger than the previous empty-list equality); the claimable direction is proven by the Task-5-Step-4 direct-call positive test. READ-ONLY K-owned call site. No assertion deleted; no refusal turned into an acceptance."
+    },
+    {
+      "file": "tests/gate3/test_third_continuation_honest_path.py",
+      "node_id": "test_vertical_slice_vfr_stays_non_claimable_only_on_its_pre_existing_axis",
+      "before": "evidence_errors == ['DISCRIMINATING_CONTROL_DIGEST_NOT_SELECTED_CANDIDATE']",
+      "after": "evidence_errors == ['DISCRIMINATING_CONTROL_DIGEST_NOT_SELECTED_CANDIDATE', 'SUBJECT_AUTHORITY_NOT_BOUND'] (order-exact); m3_blocked_by 'CANDIDATE_IDENTITY_UNBOUND' and all other assertions unchanged",
+      "preserved_purpose": "same as the sibling VFR lock in the honest-path-preservation file: locally PASS, non-claimable on its own pre-existing axis, with the exact list still exact"
+    },
+    {
+      "file": "tests/gate3/test_third_continuation_honest_path.py",
+      "node_id": "test_honest_matched_support_direction_is_not_observable_from_any_in_repo_producer",
+      "before": "assert slice_result['receipt']['gate3_receipt']['m3_would_be_claimable'] is True",
+      "after": "assert m3_would_be_claimable is False; m3_blocked_by == 'SUBJECT_AUTHORITY_NOT_BOUND'; evidence_errors == ['SUBJECT_AUTHORITY_NOT_BOUND']; the MATCHED-candidate assertions (evidence_class MATCHED, no evidence_digest) and the predicate-level MATCHED positive/negative controls are UNCHANGED",
+      "preserved_purpose": "the honest vertical slice's MATCHED ingress candidate is never the consumed support record and never receipt authority; the new block is the absent REFINEMENT subject-authority input, not the MATCHED candidate"
+    },
+    {
+      "file": "tests/gate3/test_third_continuation_honest_path.py",
+      "node_id": "test_receipt_public_signatures_are_unchanged",
+      "before": "expected build_receipt signature string ended at module_execution_path=None",
+      "after": "expected string extended with ', authoritative_subject_record=None, subject_authority_advisory=False'; the verify_verifier_report signature assertion is UNCHANGED; docstring updated to state that verify_verifier_report is byte-for-byte unchanged while build_receipt gains exactly the two keyword-only A-prime inputs",
+      "preserved_purpose": "no pre-existing name/kind/default changed; verify_verifier_report keeps its exact pre-repair signature (a hard Root-M requirement)"
+    },
+    {
+      "file": "tests/gate3/test_third_continuation_honest_path.py",
+      "node_id": "test_coordinator_stream_index_zero_path_still_accepts",
+      "before": "assert receipt_status == 'PASS'; assert gate3_receipt['m3_blocked_by'] is None",
+      "after": "assert receipt_status == 'FAIL'; ADDED m3_would_be_claimable is False and m3_blocked_by == 'SUBJECT_AUTHORITY_NOT_BOUND'; the verifier_report_status/verifier_errors/qc_status/manifest_status assertions are UNCHANGED",
+      "preserved_purpose": "the coordinator's own verifier/QC/manifest seams all still accept; only the receipt-authority status is updated to the fail-closed contract of the unwired READ-ONLY K-owned caller"
+    },
+    {
+      "file": "tests/gate3/test_receipt_authoritative_subject_binding.py",
+      "node_id": "test_root_n_call_shape_direct_call_reaches_claimability (ADDED, Task 5 Step 4)",
+      "before": "n/a (new node; no existing assertion changed)",
+      "after": "new direct-call positive integration test: the coordinator's own build_receipt keyword shape + the single frozen `authoritative_subject_record=authoritative` keyword reaches m3_would_be_claimable True / m3_blocked_by None / evidence_errors == []; the SAME shape without that keyword is asserted non-claimable with the authority gate named; static AST assertions prove the coordinator's keyword set is a subset of the new signature, that it does NOT yet pass the new input, that it already holds the record as local `authoritative` and already supplies it to QCReport.support_records",
+      "preserved_purpose": "separates 'the Root-M API works' from 'Root N has not wired the K-owned caller yet' (plan Task 5 Step 4), and is the relocated home of the two coordinator-path positive claimability assertions adapted above"
+    }
+  ],
+  "adaptation_summary": {
+    "files_touched_for_adaptation": 6,
+    "candidate_files_not_needing_adaptation": [
+      "tests/gate3/test_gate3_qc_receipt_negative_controls.py",
+      "tests/gate3/test_interval_and_subject_set_binding.py",
+      "tests/gate3/test_harness_exit_gate.py",
+      "tests/gate3/test_render_exit_gate_adversarial.py"
+    ],
+    "real_authority_supplied_for": 11,
+    "fail_closed_contract_adaptations": 6,
+    "signature_lock_adaptations": 2,
+    "allowlist_adaptation": 1,
+    "fabricated_records_or_digest_literals_used": 0,
+    "assertions_deleted": 0,
+    "refusals_converted_to_acceptances": 0
+  },
+  "subject_authority_axis_matrix": [
+    {
+      "case": "absent_none",
+      "axis": [],
+      "gate": "SUBJECT_AUTHORITY_NOT_BOUND",
+      "claimable": false,
+      "advisory": false,
+      "advisory_axes": [],
+      "gating_axes": [
+        "SUBJECT_AUTHORITY_NOT_BOUND"
+      ]
+    },
+    {
+      "case": "matched_kind_substitution",
+      "axis": [
+        "SUBJECT_AUTHORITY_KIND_NOT_ADMITTED"
+      ],
+      "gate": "SUBJECT_AUTHORITY_INVALID",
+      "claimable": false,
+      "advisory": false,
+      "advisory_axes": [],
+      "gating_axes": [
+        "SUBJECT_AUTHORITY_INVALID",
+        "SUBJECT_AUTHORITY_KIND_NOT_ADMITTED"
+      ]
+    },
+    {
+      "case": "non_dict_record",
+      "axis": [
+        "SUBJECT_AUTHORITY_KIND_NOT_ADMITTED"
+      ],
+      "gate": "SUBJECT_AUTHORITY_INVALID",
+      "claimable": false,
+      "advisory": false,
+      "advisory_axes": [],
+      "gating_axes": [
+        "SUBJECT_AUTHORITY_INVALID",
+        "SUBJECT_AUTHORITY_KIND_NOT_ADMITTED"
+      ]
+    },
+    {
+      "case": "attestation_interval_rewrite_rehash",
+      "axis": [
+        "SUBJECT_AUTHORITY_INTERVAL_MISMATCH"
+      ],
+      "gate": "SUBJECT_AUTHORITY_INVALID",
+      "claimable": false,
+      "advisory": false,
+      "advisory_axes": [],
+      "gating_axes": [
+        "SUBJECT_AUTHORITY_INVALID",
+        "SUBJECT_AUTHORITY_INTERVAL_MISMATCH"
+      ]
+    },
+    {
+      "case": "refinement_interval_rewrite_stale_id",
+      "axis": [
+        "SUBJECT_AUTHORITY_INTERVAL_MISMATCH",
+        "SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH",
+        "SUBJECT_AUTHORITY_EVIDENCE_REF_MISMATCH"
+      ],
+      "gate": "SUBJECT_AUTHORITY_INVALID",
+      "claimable": false,
+      "advisory": false,
+      "advisory_axes": [],
+      "gating_axes": [
+        "SUBJECT_AUTHORITY_INVALID",
+        "SUBJECT_AUTHORITY_INTERVAL_MISMATCH",
+        "SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH",
+        "SUBJECT_AUTHORITY_EVIDENCE_REF_MISMATCH"
+      ]
+    },
+    {
+      "case": "recomputed_alternate_subject",
+      "axis": [
+        "SUBJECT_AUTHORITY_SUBJECT_MISMATCH",
+        "SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH",
+        "SUBJECT_AUTHORITY_OBSERVATION_MISSING"
+      ],
+      "gate": "SUBJECT_AUTHORITY_INVALID",
+      "claimable": false,
+      "advisory": false,
+      "advisory_axes": [],
+      "gating_axes": [
+        "SUBJECT_AUTHORITY_INVALID",
+        "SUBJECT_AUTHORITY_SUBJECT_MISMATCH",
+        "SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH",
+        "SUBJECT_AUTHORITY_OBSERVATION_MISSING"
+      ]
+    },
+    {
+      "case": "alternate_byte_source_authority",
+      "axis": [
+        "SUBJECT_AUTHORITY_SUBJECT_MISMATCH",
+        "SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH",
+        "SUBJECT_AUTHORITY_SOURCE_DIGEST_MISMATCH",
+        "SUBJECT_AUTHORITY_OBSERVATION_MISSING"
+      ],
+      "gate": "SUBJECT_AUTHORITY_INVALID",
+      "claimable": false,
+      "advisory": false,
+      "advisory_axes": [],
+      "gating_axes": [
+        "SUBJECT_AUTHORITY_INVALID",
+        "SUBJECT_AUTHORITY_SUBJECT_MISMATCH",
+        "SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH",
+        "SUBJECT_AUTHORITY_SOURCE_DIGEST_MISMATCH",
+        "SUBJECT_AUTHORITY_OBSERVATION_MISSING"
+      ]
+    },
+    {
+      "case": "record_stream_mismatch",
+      "axis": [
+        "SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH",
+        "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+        "SUBJECT_AUTHORITY_STREAM_MISMATCH",
+        "SUBJECT_AUTHORITY_NOT_BYTE_BOUND",
+        "SUBJECT_AUTHORITY_EVIDENCE_REF_MISMATCH"
+      ],
+      "gate": "SUBJECT_AUTHORITY_INVALID",
+      "claimable": false,
+      "advisory": false,
+      "advisory_axes": [],
+      "gating_axes": [
+        "SUBJECT_AUTHORITY_INVALID",
+        "SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH",
+        "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+        "SUBJECT_AUTHORITY_STREAM_MISMATCH",
+        "SUBJECT_AUTHORITY_NOT_BYTE_BOUND",
+        "SUBJECT_AUTHORITY_EVIDENCE_REF_MISMATCH"
+      ]
+    },
+    {
+      "case": "record_source_digest_mismatch",
+      "axis": [
+        "SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH",
+        "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+        "SUBJECT_AUTHORITY_SOURCE_DIGEST_MISMATCH",
+        "SUBJECT_AUTHORITY_NOT_BYTE_BOUND",
+        "SUBJECT_AUTHORITY_EVIDENCE_REF_MISMATCH"
+      ],
+      "gate": "SUBJECT_AUTHORITY_INVALID",
+      "claimable": false,
+      "advisory": false,
+      "advisory_axes": [],
+      "gating_axes": [
+        "SUBJECT_AUTHORITY_INVALID",
+        "SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH",
+        "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+        "SUBJECT_AUTHORITY_SOURCE_DIGEST_MISMATCH",
+        "SUBJECT_AUTHORITY_NOT_BYTE_BOUND",
+        "SUBJECT_AUTHORITY_EVIDENCE_REF_MISMATCH"
+      ]
+    },
+    {
+      "case": "honest_authoritative_record",
+      "axis": [],
+      "gate": null,
+      "claimable": true,
+      "advisory": false,
+      "advisory_axes": [],
+      "gating_axes": []
+    },
+    {
+      "case": "default_non_frozen_cause",
+      "axis": [
+        "SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH"
+      ],
+      "gate": "SUBJECT_AUTHORITY_INVALID",
+      "claimable": false,
+      "advisory": false,
+      "advisory_axes": [],
+      "gating_axes": [
+        "SUBJECT_AUTHORITY_INVALID",
+        "SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH"
+      ]
+    },
+    {
+      "case": "advisory_non_frozen_cause",
+      "axis": [],
+      "gate": null,
+      "claimable": true,
+      "advisory": true,
+      "advisory_axes": [
+        "SUBJECT_AUTHORITY_INVALID",
+        "SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH"
+      ],
+      "gating_axes": []
+    },
+    {
+      "case": "advisory_frozen_interval_axis",
+      "axis": [
+        "SUBJECT_AUTHORITY_INTERVAL_MISMATCH"
+      ],
+      "gate": "SUBJECT_AUTHORITY_INVALID",
+      "claimable": false,
+      "advisory": true,
+      "advisory_axes": [],
+      "gating_axes": [
+        "SUBJECT_AUTHORITY_INVALID",
+        "SUBJECT_AUTHORITY_INTERVAL_MISMATCH"
+      ]
+    },
+    {
+      "case": "advisory_frozen_absence_axis",
+      "axis": [],
+      "gate": "SUBJECT_AUTHORITY_NOT_BOUND",
+      "claimable": false,
+      "advisory": true,
+      "advisory_axes": [],
+      "gating_axes": [
+        "SUBJECT_AUTHORITY_NOT_BOUND"
+      ]
+    }
+  ],
+  "advisory_mode_evidence": {
+    "keyword": "subject_authority_advisory=False (default; build_receipt only)",
+    "always_gating_frozen_axes": [
+      "SUBJECT_AUTHORITY_NOT_BOUND",
+      "SUBJECT_AUTHORITY_INTERVAL_MISMATCH"
+    ],
+    "default_mode": "every admitted per-cause axis gates claimability (default = NOT advisory)",
+    "advisory_true_mode": "non-frozen per-cause axes are recorded in the separate receipt field `subject_authority_advisory_errors` and do NOT gate; frozen axes still gate; an unexplained primitive refusal with no derived axis ALWAYS gates (fail-closed)",
+    "observed": {
+      "default_non_frozen_cause": {
+        "record": "honest record with attempt_id drift + recomputed evidence digest",
+        "gating_axes": [
+          "SUBJECT_AUTHORITY_INVALID",
+          "SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH"
+        ],
+        "advisory_axes": [],
+        "m3_blocked_by": "SUBJECT_AUTHORITY_INVALID",
+        "m3_would_be_claimable": false
+      },
+      "advisory_non_frozen_cause": {
+        "record": "same",
+        "gating_axes": [],
+        "advisory_axes": [
+          "SUBJECT_AUTHORITY_INVALID",
+          "SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH"
+        ],
+        "m3_blocked_by": null,
+        "m3_would_be_claimable": true
+      },
+      "advisory_frozen_interval_axis": {
+        "record": "honest record + attestation interval rewrite + attestation rehash, advisory=True",
+        "gating_axes": [
+          "SUBJECT_AUTHORITY_INVALID",
+          "SUBJECT_AUTHORITY_INTERVAL_MISMATCH"
+        ],
+        "advisory_axes": [],
+        "m3_blocked_by": "SUBJECT_AUTHORITY_INVALID",
+        "m3_would_be_claimable": false
+      },
+      "advisory_frozen_absence_axis": {
+        "record": null,
+        "advisory": true,
+        "gating_axes": [
+          "SUBJECT_AUTHORITY_NOT_BOUND"
+        ],
+        "advisory_axes": [],
+        "m3_blocked_by": "SUBJECT_AUTHORITY_NOT_BOUND",
+        "m3_would_be_claimable": false
+      }
+    },
+    "callers_using_advisory_mode": "NONE -- no production caller passes subject_authority_advisory; the shipped receipt path is the default (all axes gate)",
+    "probe": "PYTHONPATH=src:experiments:. <venv>/python -m pytest /tmp/w2_axis_matrix_probe.py -q -p no:cacheprovider -s  -> 9 passed (1 matrix node + 8 malformed-never-raise nodes); the matrix JSON above is that run's stdout parsed with stdlib json"
+  },
+  "direct_call_positive": {
+    "node_id": "tests/gate3/test_receipt_authoritative_subject_binding.py::test_root_n_call_shape_direct_call_reaches_claimability",
+    "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest \"tests/gate3/test_receipt_authoritative_subject_binding.py::test_root_n_call_shape_direct_call_reaches_claimability\" -q -p no:cacheprovider",
+    "observed": "1 passed in 0.08s",
+    "exact_assertions": [
+      "receipt['m3_would_be_claimable'] is True",
+      "receipt['m3_blocked_by'] is None",
+      "_evidence_errors(receipt) == []",
+      "receipt['subject_authority_errors'] == []",
+      "receipt['subject_authority_advisory_errors'] == []"
+    ],
+    "efficacy": "with the frozen keyword neutralised to authoritative_subject_record=None in a temporary copy, the same node FAILS with AssertionError: ['SUBJECT_AUTHORITY_NOT_BOUND'] at the positive assertion; restored -> 121 passed. The positive assertion is therefore load-bearing, not vacuous.",
+    "frozen_wiring": {
+      "caller": "src/vip_fvs/coordinator.py",
+      "call": "gate3.receipt.build_receipt(...) at coordinator.py:300-308",
+      "add": "authoritative_subject_record=authoritative",
+      "no_new_resolver": true
+    }
+  },
+  "nonclaimable_diagnostic": {
+    "evidence": "For the honest CFR coordinator slice, the receipt is produced (valid persisted receipt.json) with: m3_would_be_claimable=false; m3_blocked_by='SUBJECT_AUTHORITY_NOT_BOUND'; evidence_errors==['SUBJECT_AUTHORITY_NOT_BOUND']; subject_authority_errors==['SUBJECT_AUTHORITY_NOT_BOUND']; subject_authority_advisory_errors==[]; gate3_claimability_status='NOT_CLAIMABLE'; gate3_non_claimability_reason='SUBJECT_AUTHORITY_NOT_BOUND'; local_slice_status='FAIL'; receipt_status='FAIL'; export_eligible=false; failures==[]; no exception; maturity_claimed='M1_CONTRACTED'.",
+    "no_regression_to_other_axes": {
+      "verifier_agreement": "AGREE",
+      "verifier_verdict": "PASS",
+      "authoritative_rederivation.verifier_errors": [],
+      "authoritative_rederivation.qc_status": "PASS",
+      "authoritative_rederivation.manifest_status": "PASS",
+      "technical_qc.status": "PASS",
+      "qc.status": "PASS",
+      "discriminating_vfr_verified": true,
+      "suite_completeness_evidence.suite_errors": []
+    },
+    "probe": "PYTHONPATH=src:experiments:. <venv>/python /tmp/w2_root_n_delta_proof.py"
+  },
+  "interface_notes": [
+    "build_receipt keyword-only signature gain is EXACTLY two names, both defaulted and both keyword-only: authoritative_subject_record=None (the one semantic authority input, prompt \u00a710) and subject_authority_advisory=False (the plan-sanctioned advisory flag). No parameter was removed or reordered; every pre-existing name/kind/default is asserted verbatim by two independent locks.",
+    "verify_verifier_report is byte-for-byte unchanged: same body, same signature string asserted by tests/gate3/test_third_continuation_honest_path.py::test_receipt_public_signatures_are_unchanged and by the parameter-list/kind/default assertions in tests/gate3/test_receipt_binding_falsification.py::test_fm19. No M3-R1/M3-R2/M-R1/M-R2 logic was touched.",
+    "New receipt keys (additive only): subject_authority_errors (the gating per-cause list, first element naming the frozen gate when gating) and subject_authority_advisory_errors (non-frozen diagnostics under advisory mode). The authority errors are ALSO appended to the pre-existing accumulated evidence_errors key, as the plan requires; no new error key was invented for the accumulated list.",
+    "Gate ordering is preserved by construction: the two subject-authority gates are APPENDED LAST in the gates list, so every pre-existing blocker still wins m3_blocked_by. Verified: the VFR coordinator receipts keep m3_blocked_by='CANDIDATE_IDENTITY_UNBOUND' and the run_chain receipts keep 'SUITE_COMPLETENESS_NOT_DERIVED'.",
+    "m3_would_be_claimable now reads `blocked is None and not module_errs and not subject_authority_errors` -- the explicit authority conjunct is local and independent of gate ordering.",
+    "The authority cross-binding is evaluated against the PRESENTED attestation (report['attestation']) rather than the verifier seam's accepted value, so an authority refusal stays causally attributable even when the verifier seam refused first for an unrelated reason. This is not a fail-open: the independent VERIFIER_REPORT_INVALID gate is earlier in the gates list.",
+    "authoritative_subject_errors() returns list[str] (gating errors) and accepts authoritative_subject_ref, so the caller may assert the canonical refinement ID explicitly; build_receipt passes authoritative_subject_ref=subject_ref, which makes the check 'caller subject == stored authoritative subject == canonical rederivation == attestation subject' explicit rather than implied. It never raises: a lying dict subclass whose .get raises is caught and refused closed.",
+    "No canonical hashing or interval logic was re-implemented in receipt.py: canonical_refinement_id (gate3.refinement), interval_identity_matches / is_evidence_ref / may_consume_for_binding / subject_identity / authoritative_observation_binding (gate3.evidence) and evidence_digest (gate3.authority) are all imported function-locally from their single owners.",
+    "SECOND READ-ONLY UNWIRED CALLER (new finding for the parent): src/gate3/functional_prototype.py:867 also calls build_receipt with subject_ref but WITHOUT authoritative_subject_record. It is in this lane's HARD READ-ONLY set, and it already holds the record as the local variable `rec` (surfaced at functional_prototype.py:892 as evidence['refinement']). Its receipt is blocked first by SUITE_COMPLETENESS_NOT_DERIVED, so the omission is fail-closed and only adds the SUBJECT_AUTHORITY_NOT_BOUND diagnostic. If the owner wants the functional-prototype harness receipt to be claimable, that call site needs the same one-keyword wiring; it is NOT part of the frozen Root-N (coordinator-only) delta and is reported here rather than edited.",
+    "tests/gate3/test_receipt_authoritative_subject_binding.py grew two helper functions for the Task-5 node (_coordinator_call_facts, _root_n_call) and one new test; no pre-existing node in that module was modified."
+  ],
+  "blockers": [],
+  "notes": [
+    "TDD discipline: the Task-4 product change was preceded by the observed 6-node RED at the base SHA; the exact command and failure text are in red_evidence.task4. No product change was made before that RED.",
+    "Task-4 adaptations were driven empirically: after the product change the full tests/gate3 run reported 25 failures, each of which was traced to either (a) a positive-claimability assertion whose fixture already builds a real refine() record (11 sites -> real authority supplied), (b) a coordinator/functional-prototype call site that is READ-ONLY for this lane (6 sites -> truthful fail-closed contract asserted and recorded), (c) the two build_receipt signature locks (2 sites), or (d) the run_chain evidence-error allowlist (1 site).",
+    "No fabricated dictionaries and no digest literals were introduced. Where a fixture had no real record (the hand-authored-attestation files), the real producer gate3.refinement.refine was called over the fixture's own synthetic bytes, and the attestation's observed_evidence_ref was computed by authority.evidence_digest -- never written by hand.",
+    "Minimum-set discipline: 6 of the 10 candidate test files needed adaptation; tests/gate3/test_gate3_qc_receipt_negative_controls.py, test_interval_and_subject_set_binding.py, test_harness_exit_gate.py and test_render_exit_gate_adversarial.py are byte-identical to the base (their receipt assertions never asserted positive M3 claimability, or they use synthetic receipt dicts rather than build_receipt).",
+    "The T1 A-prime locks are unmodified except for the Task-5 addition: git diff c8b6d216 HEAD -- tests/gate3/test_receipt_authoritative_subject_binding.py shows only insertions (152 lines) at the end of the file.",
+    "No push, no force push, no canonical-main mutation, no worktree/branch removal, no protected media, no provider/model call, no render/export, no Gate promotion, no dependency change.",
+    "Extraction for review: git -C <worktree> diff c8b6d216..b9d86cd7 -- src/gate3/receipt.py tests/gate3",
+    "Probe scripts used for evidence live OUTSIDE the repository (/tmp/w2_axis_matrix_probe.py, /tmp/w2_root_n_delta_proof.py) and are NOT committed; the handoff records their exact invocation so the parent can re-run them."
+  ],
+  "next_safe_action": "PARENT: verify this handoff against commits e454ab90 and b9d86cd7, then either (1) integrate the lane into execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure, or (2) freeze it as the A-prime receipt candidate for the fresh Task-6 falsification lanes. Root-N wiring remains PENDING and is fail-closed."
+}

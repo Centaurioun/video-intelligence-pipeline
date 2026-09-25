@@ -1,0 +1,59 @@
+{
+  "lane": "W7",
+  "title": "Gate-3 harness exit-gate fail-open closure (F-1) + derived technical-QC results (F-3)",
+  "base_sha": "ac8c451e8b0ece61a500d6b77797568580ae67d6",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/W7-exit-gate",
+  "branch": "agent/root-m/W7-exit-gate",
+  "head_sha": "9e44d51434c9e31c0d4541559c7ad735c9eadfd5",
+  "changed_paths": [
+    "src/gate3/functional_prototype.py",
+    "tests/gate3/test_harness_exit_gate.py"
+  ],
+  "pushed": false,
+  "red_evidence": {
+    "command": "cd <W7 worktree> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_harness_exit_gate.py -q -p no:cacheprovider",
+    "observed": "18 failed, 1 passed in 0.28s. Failures were AttributeError on the absent fp.evaluate_exit_gate (10 exit-gate cases), absent fp.BASE_CHECKS member 'verifier_verdict_pass', absent fp.build_technical_qc_checks / fp.build_technical_qc_report (4 QC cases), main() returning 0 under a FAIL verdict, and the end-to-end case asserting 'the FAIL verifier verdict is not named in the failed required checks: []' (all_checks_passed was still True). The single pre-implementation pass is the positive control test_main_exits_zero_on_a_genuine_pass."
+  },
+  "green_evidence": {
+    "command": "cd <W7 worktree> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_harness_exit_gate.py -q -p no:cacheprovider",
+    "observed": "19 passed in 0.14s (0 failures, 0 skips; ffmpeg/ffprobe present so the end-to-end case really ran)"
+  },
+  "regression": {
+    "command": "cd <W7 worktree> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+    "observed": "562 passed in 6.76s (0 failures) = current integrated 543 + 19 new tests"
+  },
+  "closure_probe": {
+    "command": "cd $(mktemp -d /tmp/w7-nonroot2.XXXXXX) && PYTHONPATH=<W7>/src:<W7>/experiments:<W7> /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m gate3.functional_prototype --scenario F1 --source-kind real --out-dir <fresh tmp out>/cli --attempt-id w7-cli",
+    "observed": "exit code 1; stdout {\"verifier_agreement\": \"AGREE\", \"technical_qc\": \"REVISE\", \"all_checks_passed\": false, \"failed_checks\": [\"verifier_verdict_pass\", \"technical_qc_pass\"], \"receipt_claimable\": false}. The independent verifier genuinely FAILs from a non-repo-root cwd (its canonical-contract blob self-check and its src/gate3 source scan both resolve relative to the process cwd), so the reproduced fail-open is closed. Repo-root positive control on the same head: all_checks_passed=true, verifier_verdict=PASS, mandatory_checks_passed=true, technical_qc_status=PASS, failed_required_checks=[] -- canonical repo-root runs are unchanged."
+  },
+  "tests_added": [
+    "tests/gate3/test_harness_exit_gate.py::test_base_checks_require_the_verifier_verdict",
+    "tests/gate3/test_harness_exit_gate.py::test_exit_gate_accepts_a_pass_verdict_with_every_required_check_true",
+    "tests/gate3/test_harness_exit_gate.py::test_exit_gate_refuses_a_fail_verdict_even_when_every_named_check_is_true",
+    "tests/gate3/test_harness_exit_gate.py::test_exit_gate_refuses_anything_short_of_a_pass_verdict_with_mandatory_pass (8 params)",
+    "tests/gate3/test_harness_exit_gate.py::test_exit_gate_names_a_false_required_check",
+    "tests/gate3/test_harness_exit_gate.py::test_exit_gate_treats_an_absent_required_check_as_failed",
+    "tests/gate3/test_harness_exit_gate.py::test_main_exits_nonzero_when_the_verifier_verdict_is_fail",
+    "tests/gate3/test_harness_exit_gate.py::test_main_exits_zero_on_a_genuine_pass",
+    "tests/gate3/test_harness_exit_gate.py::test_technical_qc_derives_every_result_from_a_computed_fact",
+    "tests/gate3/test_harness_exit_gate.py::test_technical_qc_names_the_unverified_render_attribution",
+    "tests/gate3/test_harness_exit_gate.py::test_technical_qc_status_is_not_pass_when_the_verifier_verdict_is_fail",
+    "tests/gate3/test_harness_exit_gate.py::test_non_repo_root_chain_run_no_longer_exits_the_gate_open"
+  ],
+  "interface_notes": [
+    "src/gate3/functional_prototype.py new public surface: TECHNICAL_QC_CHECKS (name/fact table); verifier_verdict_passed(verifier_report) -> bool (True only for verification_verdict == 'PASS' AND mandatory_checks_passed is True); build_technical_qc_checks(facts) -> list of {check,result,evidence_class}; build_technical_qc_report(*, report_id, artifact_id, verifier_report, render_attribution_verified, source_native_temporal_measurement, refinement, source_content_digest) -> gate3.qc.QCReport; evaluate_exit_gate(checks, required, verifier_report) -> (ok, failed_names).",
+    "BASE_CHECKS gained the required check 'verifier_verdict_pass'; it is therefore required for every scenario/source-kind combination (required_checks output).",
+    "run_chain now also accepts/reports 'verifier_verdict_pass' in summary['checks'] and 'failed_required_checks' (list) in the summary/chain-summary.json; summary['all_checks_passed'] and main()'s exit status are both produced by evaluate_exit_gate, so they cannot disagree. main()'s stdout 'all_checks_passed' is now bool(ok) and 'failed_checks' is the gate helper's failed list.",
+    "The technical-QC record now carries THREE derived checks ('rendered_output_attribution', 'source_native_temporal_measurement', 'verifier_verdict'), all evidence_class='MEASURED'. supporting_evidence_refs / support_records / source_content_digest are unchanged, so gate3.qc.QCReport.status keeps its per-item admission rigor. New observable consequence: when verification FAILs, consumer-facing technical_qc.status becomes 'REVISE' instead of 'PASS'.",
+    "Read-only surfaces untouched: src/gate3/verify.py, src/gate3/qc.py, src/gate3/receipt.py, src/gate3/render_adapter.py. The verifier's cwd-relative contract/source resolution is deliberately NOT repaired -- the harness consumes the verdict. No PRODUCED_CONTRACT_DELTA.",
+    "No change to the render mechanism or to the predecessor lane's conformance logic / non-overwriting source guard (fresh out_dir per chain run still required)."
+  ],
+  "blockers": [],
+  "notes": [
+    "Only the two authorized paths were modified (git status --porcelain: M src/gate3/functional_prototype.py, A tests/gate3/test_harness_exit_gate.py).",
+    "F-1/F-3 evidence provenance: docs/audits/2026-09-15-gate3-functional-prototype-completion-reconciliation.md §6 limitations F-1 (exit gate ignores the verdict) and F-3 (literal 'PASS' QC labels); reproduction in .orchestration/.../goals/root-m/evidence/M-F1-exit-gate-fail-open.json.",
+    "Synthetic/local only: the single end-to-end case generates its own decodable media with local ffmpeg under pytest tmp_path (testsrc2 64x48@30, 2.0s). No protected/archive media, no provider/model/network activity, no production render.",
+    "The e2e case asserts the reproduction precondition too (verifier verdict really is FAIL from the non-repo-root cwd), so it cannot silently rot into a vacuous pass.",
+    "GAP_MAP G-3 / M-F1-EXIT-GATE-FAIL-OPEN is closed on this head; no other lane's ownership was touched."
+  ]
+}

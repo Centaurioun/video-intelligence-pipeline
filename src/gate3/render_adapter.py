@@ -43,14 +43,99 @@ def _require(cond,msg):
     if not cond:raise ValueError(msg)
 
 
+def _refuse_source_output_alias(source_path,out_path):
+    """Fail closed when an output path names the source file itself.
+
+    SOURCE MEDIA IS IMMUTABLE, so a render must never be able to write onto its own source. The
+    guard runs BEFORE the first byte is written, because ``Path.write_bytes`` follows a symlink: a
+    check performed after the write would already have destroyed the source it is meant to protect.
+
+    Identity is established by resolved-path comparison, and, when both paths exist, by inode
+    identity (``Path.samefile``) which also catches a hard link -- a second name for the same inode
+    that no path comparison can distinguish. When identity cannot be verified at all, this raises
+    ``ValueError`` rather than ``OSError`` so the caller fails closed on the same checked contract.
+
+    SCOPE OF THIS GUARD (recorded so it is not misread as more than it is -- F2-F6): it is an
+    IDENTITY refusal ONLY. It answers exactly one question -- "would this output path name the source
+    file itself?" -- and it guarantees exactly one thing: the source inode is never the render target.
+    It is NOT an output-root containment check and it makes NO path-escape claim. ``pathlib.Path``
+    treats a leading-slash spelling as RELATIVE to the process working directory, so a caller-supplied
+    ``out_path`` such as ``"/private/var/x/o.bin"`` can resolve to a genuinely distinct file, which
+    is correctly ADMITTED here and whose parent directories the writer then creates under that
+    interpretation. Where output may be written is the caller's responsibility (``run_chain``'s
+    ``out_dir`` is unconstrained in the same way); the guard's single promise is source identity.
+    """
+    source=pathlib.Path(source_path)
+    output=pathlib.Path(out_path)
+    try:
+        aliases=source.resolve()==output.resolve()
+        if not aliases and source.exists() and output.exists():
+            aliases=source.samefile(output)
+    except OSError as exc:
+        raise ValueError("could not verify source/output identity") from exc
+    _require(not aliases,"source media cannot be the render output")
+
+
+def _segment_placement_id(segment):
+    """The placement id a rendered segment is attributed to, or a checked refusal.
+
+    S3-04: the mapping's ``parents`` projection is part of ADMISSION. Indexing ``segment['placement_id']``
+    let a segment without an id reach the renderer and raise a raw ``KeyError`` only after the output
+    bytes had already been written. The projection is therefore validated here -- before the first
+    filesystem write -- with the canonical ``ValueError``.
+
+    F2-F2: attribution is BY ID, so the id must be an EXACT non-empty builtin ``str``. The former
+    ``str()`` coercion admitted ``""``, ``None``, ``7``, ``7.0``, ``True`` and even ``b"x"`` and
+    projected them into the mapping parents as ``""``/``"None"``/``"7"``/``"7.0"``/``"True"``/
+    ``"b'x'"`` -- references that identify nothing -- and it also admitted a ``str`` SUBCLASS whose
+    ``__eq__``/``__hash__`` this adapter cannot trust. ``type(value) is str`` rejects the subclass
+    (a subclass is not the checked type) while every genuine string id is unaffected.
+    """
+    _require("placement_id" in segment,"rendered segment must carry a placement_id")
+    pid=segment["placement_id"]
+    _require(type(pid) is str,"rendered segment placement_id must be exactly a string")
+    _require(pid,"rendered segment placement_id must be non-empty")
+    return pid
+
+
+def _unique_segment_ids(placements):
+    """The rendered segments' placement ids, refusing an ambiguous duplicate BEFORE any write (F2-F2).
+
+    A rendered segment is attributed to its placement id, and ``MappingArtifact.parents`` projects
+    those ids, so the same id twice makes the projection ambiguous. The L4 RECORD-resolution path
+    already refuses a duplicate (``_placement_records_index``); the INLINE segment set must fail
+    closed the same way, and before the first filesystem write.
+    """
+    segment_ids=tuple(_segment_placement_id(segment) for segment in placements)
+    _require(len(set(segment_ids))==len(segment_ids),"ambiguous duplicate placement_id is refused")
+    return segment_ids
+
+
+def _segment_tick(segment,name):
+    """One timeline tick of an already-CHECKED rendered segment, with no coercion (F2-F5).
+
+    ``_checked_placement`` refuses a non-integer interval, but the mapping projection re-derived the
+    ticks with ``int()``: the two adjacent seams of the SAME admission disagreed about the input
+    domain (a string tick was refused by one and coerced by the other), and any other shape leaked a
+    raw ``KeyError`` from the projection instead of the canonical checked ``ValueError``. The
+    projection therefore demands the same exact integer, and fails closed canonically.
+    """
+    _require(name in segment,"rendered segment must carry "+name)
+    value=segment[name]
+    _require(_is_int(value),"rendered segment timeline ticks must be exact integers")
+    return value
+
+
 def _checked_placement(placement):
-    """Checked admission for a placement: a mapping with a well-formed, non-production interval.
+    """Checked admission for a placement: a mapping with an identifiable id and a well-formed interval.
 
     Accepts both the Task-35 plan-segment shape (`timeline_start_ticks`/`timeline_end_ticks`) and the
-    minimal legacy shape (`start`/`end`); a non-mapping or a degenerate/inverted/production-scoped
-    placement is refused.
+    minimal legacy shape (`start`/`end`) for the INTERVAL; a non-mapping, a placement whose
+    ``placement_id`` is not an exactly-typed non-empty string (``_segment_placement_id``, F2-F2), or
+    a degenerate/inverted/production-scoped placement is refused.
     """
     _require(isinstance(placement,dict),"unrecognized placement shape")
+    _segment_placement_id(placement)
     _require(placement.get("scope") not in PRODUCTION_SCOPES,"production-scoped placement is refused")
     start=placement.get("timeline_start_ticks",placement.get("start"))
     end=placement.get("timeline_end_ticks",placement.get("end"))
@@ -171,11 +256,15 @@ def _plan_cross_bind(plan,identity):
 
 def render_synthetic(*,source_path,out_path,placement,mapping_artifact_ref,producer_attempt_id):
     """Render a synthetic artifact and attribute it by its own measured output bytes."""
+    _refuse_source_output_alias(source_path,out_path)
     _require(isinstance(mapping_artifact_ref,str) and mapping_artifact_ref.strip(),
              "mapping_artifact_ref must be a non-empty provenance ref")
     _require(isinstance(producer_attempt_id,str) and producer_attempt_id.strip(),
              "producer_attempt_id must be a non-empty provenance ref")
     _checked_placement(placement)
+    # The id projection is ADMISSION, not a convenience: it is validated explicitly here too so the
+    # module-level writer can never write an unattributed artifact (F2-F2).
+    _segment_placement_id(placement)
     src=pathlib.Path(source_path).read_bytes()
     # Checked synthetic admission: only named synthetic fixture bytes (ISO-BMFF) are admitted.
     _require(len(src)>=8 and src[4:8]==b"ftyp","non-fixture source bytes are not admitted")
@@ -239,15 +328,36 @@ class SyntheticRenderAdapter:
         ``timeline_start_ticks``/``timeline_end_ticks`` needs no external resolution. Resolution never
         weakens admission -- every resolved segment passes ``_checked_placement``, and an id that
         resolves to nothing is still refused as an unrecognized placement shape.
+
+        Admission to this adapter is an ALLOWLIST over the checked synthetic scope (S3-06): only
+        ``plan_scope`` that IS exactly the builtin string ``SYNTHETIC_SCOPE`` is rendered, so a
+        missing, differently-cased, unknown, or production scope fails closed instead of being
+        stamped ``SYNTHETIC_FIXTURE`` downstream. The comparison is TYPE-exact (F2-F1): ``==`` alone
+        gave CPython's reflected ``__eq__`` priority, so an in-process ``str`` SUBCLASS could declare
+        itself equal to the checked scope -- including one self-declaring ``"real"`` -- and be
+        admitted under that false scope. Every check that can fail -- the scope allowlist, the
+        placement-id projection (S3-04/F2-F2), the duplicate-id refusal (F2-F2) and the exact-integer
+        tick projection (F2-F5) -- runs BEFORE the first filesystem write, so a refused admission
+        leaves no artifact and no parent directory behind.
         """
         _require(isinstance(plan,dict),"unrecognized plan shape")
-        _require(plan.get("plan_scope") not in PRODUCTION_SCOPES,
-                 "production-scoped plan is refused by the synthetic adapter")
+        scope=plan.get("plan_scope")
+        _require(type(scope) is str and scope==SYNTHETIC_SCOPE,
+                 "plan_scope must be the checked synthetic scope "+SYNTHETIC_SCOPE+
+                 "; a missing, unknown, or production scope is refused by the synthetic adapter")
         placements=self._plan_placements(plan,kwargs)
+        # Admission is complete before the first write: the projections below cannot fail later.
+        segment_ids=_unique_segment_ids(placements)
+        ticks=tuple(sorted({_segment_tick(seg,"timeline_start_ticks") for seg in placements}|
+                           {_segment_tick(seg,"timeline_end_ticks") for seg in placements}))
         out_path=kwargs.get("out_path")
         if out_path is None:
             import tempfile
             out_path=str(pathlib.Path(tempfile.mkdtemp(prefix="fr15-render-"))/"rendered.bin")
+        # A caller-supplied source is the artifact's immutable input; the resolved output must never
+        # be that same file. Checked before the write for the same symlink reason as render_synthetic.
+        if kwargs.get("source_path") is not None:
+            _refuse_source_output_alias(kwargs["source_path"],out_path)
         payload={"adapter_id":ADAPTER_ID,"render_kind":RENDER_KIND,"scope":SYNTHETIC_SCOPE,"plan":plan}
         blob=b"G3RENDER\0"+json.dumps(payload,sort_keys=True,default=str).encode()
         p=pathlib.Path(out_path);p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(blob)
@@ -258,13 +368,12 @@ class SyntheticRenderAdapter:
                   "production_renderer_selected":False,"plan":plan,"segments":list(placements),
                   "time_domain":"rendered_output","path":str(p)}
         # The rendered timeline hop is expressed as an exact-rational identity over the enumerated
-        # rendered ticks, so T10 status is computed (never declared) by FR-04's rule.
+        # rendered ticks, so T10 status is computed (never declared) by FR-04's rule. ``ticks`` and
+        # ``segment_ids`` were projected from the CHECKED segments before the write above.
         from gate3.mapping import HOP_TIMELINE_TO_RENDERED,MappingArtifact
-        ticks=tuple(sorted({int(seg["timeline_start_ticks"]) for seg in placements}|
-                           {int(seg["timeline_end_ticks"]) for seg in placements}))
         mapping=MappingArtifact(mapping_id="map_"+digest[:12],artifact_type="mapping_artifact",
                                 digest=digest,
-                                parents=(digest,)+tuple(str(seg["placement_id"]) for seg in placements),
+                                parents=(digest,)+segment_ids,
                                 retention="RETAIN",availability="AVAILABLE",
                                 hop=HOP_TIMELINE_TO_RENDERED,method="identity",params={},
                                 validated_sample=ticks,residual=0,producer_attempt_id=ARTIFACT_ATTEMPT)

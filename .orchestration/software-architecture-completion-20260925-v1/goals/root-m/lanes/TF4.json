@@ -1,0 +1,243 @@
+{
+  "lane": "TF4-honest-path",
+  "lane_title": "Root-M FINAL A-prime Task 6 / threat family 4: HONEST-PATH PRESERVATION + frozen cross-root delta",
+  "write_mode": "CANDIDATE_WRITE (single new path tests/gate3/test_aprime_honest_path.py; no push; src/** and all other test files READ-ONLY)",
+  "base_sha": "be7fc35e0069d68943403bcac8b6afe923b91b8b",
+  "base_provenance": {
+    "resolved_from": "git -C /Users/yusuf/Repos/video-intelligence-pipeline rev-parse execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure",
+    "observed": "be7fc35e0069d68943403bcac8b6afe923b91b8b",
+    "matches_expected": true,
+    "a_prime_continuation_start_sha": "32a587a0e1e00ecedc213a4b51afb6a9629efb42",
+    "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "remote_root_m_head_observed_at_lane_start": "32a587a0e1e00ecedc213a4b51afb6a9629efb42",
+    "remote_note": "local execution branch is AHEAD of origin (A-prime commits 11673a72, c9edbd02, c8b6d216, 093418f9, be7fc35e are local-only at lane start); no fetch/advance detected on this ref during the lane"
+  },
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/TF4-honest-path",
+  "branch": "agent/root-m/TF4-honest-path",
+  "head_sha": "d5b85e5393effa41e916479380a862575193cb4a",
+  "head_commit_message": "test(gate3): lock A-prime honest claimability and the frozen cross-root delta",
+  "changed_paths": [
+    "tests/gate3/test_aprime_honest_path.py"
+  ],
+  "changed_paths_note": "ONE new file, 938 lines, 112 collected nodes, all PASSING. `git status --porcelain` is clean after the commit. No src/**, schema, fixture or other test file touched. The handoff JSON in this lane worktree is intentionally NOT committed (STEP 3: commit ONLY the new test file).",
+  "green_evidence": {
+    "new_file": {
+      "command": "cd <worktree> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_aprime_honest_path.py -q -p no:cacheprovider",
+      "observed": "112 passed in 6.78s (112 collected)",
+      "at_head": "d5b85e5393effa41e916479380a862575193cb4a"
+    },
+    "test_authoring_note": "The file was authored after the baseline runs below and re-verified at the committed head. All 112 nodes build their honest shapes from REAL producers (gate3.refinement.refine, gate3.verify.run_verification / build_verifier_attestation_from_re_derivation, gate3.container.parse_iso_bmff_timing, gate3.discriminating.build_discriminating_report, gate3.receipt.measurement_record, gate3.runmanifest.*, gate3.functional_prototype.run_chain). No evidence identity is hand-authored. The only non-producer ingredient is the accepted synthetic repository root the FR-07/FR-08 cwd-relative cross-checks require."
+  },
+  "regression": {
+    "tests_gate3": {
+      "command": "cd <worktree> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 -q -p no:cacheprovider",
+      "baseline_at_base_before_new_file": "1214 passed in 40.78s",
+      "with_new_file": "1326 passed in 60.47s",
+      "delta": "+112 = exactly the new nodes; 0 existing tests broken",
+      "transient_note": "A first full tests/gate3 run produced 2 failures (test_third_continuation_honest_path.py::test_run_chain_all_checks_pass_and_block_only_on_the_suite_axis[F3-real] and ::test_audio_first_sole_video_trak_ordinal_1_reaches_a_complete_claimable_receipt). Both PASSED in isolation (2 passed in 2.35s) and in the repeated full run (1326 passed). Classified as concurrent sibling-root load, NOT a finding, NOT caused by the new file."
+    },
+    "gate3_vip_fvs": {
+      "command": "cd <worktree> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "baseline_at_base_before_new_file": "3 failed, 1771 passed in 51.56s",
+      "with_new_file": "3 failed, 1883 passed in 73.72s",
+      "delta": "exactly the same 3 failures; +112 passed",
+      "failing_node_ids": [
+        "tests/vip_fvs/integration/test_cli_acceptance.py::test_cli_run_emits_success_summary_and_artifacts[cfr_4s_shape]",
+        "tests/vip_fvs/integration/test_vertical_slice.py::test_cfr_vertical_slice_preserves_provenance_and_digest_stability",
+        "tests/vip_fvs/integration/test_vertical_slice.py::test_receipt_readback_is_independent_of_in_process_coordinator"
+      ],
+      "other_vip_fvs_failures": "NONE. The failing count is EXACTLY 3 and the three node ids are the frozen cross-root delta."
+    },
+    "full_tree": {
+      "command": "cd <worktree> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests -q -p no:cacheprovider",
+      "with_new_file_run1": "4 failed, 2128 passed in 105.72s",
+      "with_new_file_run2": "3 failed, 2129 passed in 102.43s",
+      "observed": "run2 is the reproducible result: EXACTLY the 3 cross-root node ids above.",
+      "transient_note": "run1 additionally failed tests/gate3/test_third_continuation_honest_path.py::test_vertical_slice_vfr_stays_non_claimable_only_on_its_pre_existing_axis; that node PASSES in isolation (1 passed in 1.66s), in `tests/gate3` alone and in the repeated full-tree run. Classified NOT_OBSERVED as a non-reproducible load artifact, not a finding.",
+      "a_prime_start_baseline_for_reference": "CONTINUATION4.md records full `tests` = 1899 passed at 32a587a0 (before the A-prime test additions)."
+    },
+    "root_g_subset": {
+      "command": "cd <worktree> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py -q -p no:cacheprovider",
+      "observed": "132 passed in 0.24s",
+      "matches_expected": true
+    },
+    "root_g_files_untouched": {
+      "command": "cd <worktree> && git diff --stat 72c71b74 HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py",
+      "observed": "(empty output, exit 0)",
+      "verdict": "EMPTY == untouched"
+    },
+    "falsification_families_still_refuse": {
+      "command": "cd <worktree> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_receipt_binding_falsification.py tests/gate3/test_third_continuation_falsification.py tests/gate3/test_interval_and_subject_set_binding.py -q -p no:cacheprovider",
+      "observed": "167 passed in 0.26s",
+      "per_file": {
+        "tests/gate3/test_receipt_binding_falsification.py": "43 passed",
+        "tests/gate3/test_third_continuation_falsification.py": "106 passed",
+        "tests/gate3/test_interval_and_subject_set_binding.py": "18 passed"
+      },
+      "m3r1_m3r2_mr1_mr2": "all still refuse; no falsification lock weakened"
+    }
+  },
+  "preserved": [
+    {
+      "id": "P1-DIRECT-CALL-CLAIMABLE",
+      "honest_shape": "ordinary CFR synthetic ISO-BMFF; the exact honest gate3.refinement.refine record the attestation names, passed as authoritative_subject_record",
+      "observed": "m3_would_be_claimable is True; m3_blocked_by is None; evidence_errors == []; subject_authority_errors == []; subject_authority_advisory_errors == []; container_source_sha256 == measured source digest; claimed_subject_ref == record refinement_id"
+    },
+    {
+      "id": "P2-OMISSION-DIAGNOSTIC-FAIL-CLOSED",
+      "honest_shape": "the SAME call with authoritative_subject_record omitted (the current unwired caller shape)",
+      "observed": "complete receipt dict returned, NO exception; m3_would_be_claimable False; m3_blocked_by SUBJECT_AUTHORITY_NOT_BOUND; evidence_errors == ['SUBJECT_AUTHORITY_NOT_BOUND']; subject_authority_errors == ['SUBJECT_AUTHORITY_NOT_BOUND']; every non-authority axis still empty"
+    },
+    {
+      "id": "P3-FROZEN-ROOT-N-CALL-SHAPE",
+      "honest_shape": "build_receipt with the coordinator's EXACT keyword shape (AST-parsed from src/vip_fvs/coordinator.py:300-308) plus the single frozen delta authoritative_subject_record=authoritative; canonical_refinement_id(...) independently rederived",
+      "observed": "canonical_refinement_id(**identity_preimage) == record['refinement_id']; 'authoritative_subject_record' NOT in the coordinator keyword set; coordinator keywords are a subset of the build_receipt signature; support_records already consumes the local variable `authoritative`; the Root-N shape reaches m3_would_be_claimable True, m3_blocked_by None, evidence_errors []"
+    },
+    {
+      "id": "P4-MULTI-SUBJECT-3-EACH-CLAIMABLE",
+      "honest_shape": "3 distinct subjects over ONE container in ONE honest attestation (3 observations, agreement AGREE); each subject's OWN refinement supplied as authority in turn (3 parametrizations)",
+      "observed": "each in turn: m3_would_be_claimable True, m3_blocked_by None, evidence_errors [], claimed_subject_ref == that subject"
+    },
+    {
+      "id": "P5-MULTI-SUBJECT-CROSS-SUBJECT-REFUSED",
+      "honest_shape": "the same 3-subject attestation, selected subject A with another COVERED subject B's otherwise-honest record as authority (3 ordered pairs)",
+      "observed": "m3_would_be_claimable False; SUBJECT_AUTHORITY_SUBJECT_MISMATCH and SUBJECT_AUTHORITY_INVALID present; gate3.evidence.authoritative_observation_binding(B, attestation, expected_subject_ref=A) is None; B is itself is_binding_eligible True and declared in subject_assertion_refs (so the refusal is non-trivial)"
+    },
+    {
+      "id": "P6-MIXED-TAIL-AND-HALF-OPEN-MULTI-SUBJECT",
+      "honest_shape": "one container, one attestation, one half-open subject (end_is_stream_tail False) + one stream-tail subject (end_is_stream_tail True)",
+      "observed": "both subjects claimable in turn with their own record (m3_blocked_by None, evidence_errors []); the SIBLING's record is refused for the selected subject (SUBJECT_AUTHORITY_INVALID)"
+    },
+    {
+      "id": "P7-CFR-HALF-OPEN",
+      "honest_shape": "build_mp4 CFR, interval (pts[0], pts[1]) both real presentation-PTS members",
+      "observed": "observation interval identity == record interval exactly; endpoints_are_pts_members True; claimable (m3_blocked_by None, evidence_errors [])"
+    },
+    {
+      "id": "P8-CFR-STREAM-TAIL",
+      "honest_shape": "build_mp4 CFR, interval (pts[0], measured duration_ts) so end_is_stream_tail is True",
+      "observed": "end_is_stream_tail True on both record and observation; claimable (m3_blocked_by None, evidence_errors [])"
+    },
+    {
+      "id": "P9-CFR-RATIONAL-30000-1001",
+      "honest_shape": "fixturegen recipe cfr_30000_1001 (media_timescale 30000, uniform 1001-tick deltas)",
+      "observed": "media_timescale == 30000, presentation deltas == {1001}; claimable (m3_blocked_by None, evidence_errors [])"
+    },
+    {
+      "id": "P10-CFR-B-FRAME-COMPOSITION-OFFSET",
+      "honest_shape": "fixturegen recipe ctts_reorder_signed (has_b_frames 1, pts_equals_dts False, signed ctts offsets)",
+      "observed": "claimable (m3_blocked_by None, evidence_errors [])"
+    },
+    {
+      "id": "P11-VFR-NONUNIFORM-NOT-REFUSED-BY-AUTHORITY",
+      "honest_shape": "fixturegen recipe vfr_nonuniform with a CFR discriminating control (the only shape build_discriminating_report admits)",
+      "observed": "honest authority ACCEPTED: subject_authority_errors == [] and _authority_axes == [] with the authority supplied; non-claimable ONLY on the pre-existing CANDIDATE_IDENTITY_UNBOUND (DISCRIMINATING_CONTROL_DIGEST_NOT_SELECTED_CANDIDATE), which is byte-identical with and without the authority; without the authority the sole added error is SUBJECT_AUTHORITY_NOT_BOUND"
+    },
+    {
+      "id": "P12-DUPLICATE-PRESENTATION-PTS-NOT-REFUSED-BY-AUTHORITY",
+      "honest_shape": "fixturegen recipe duplicate_pts_retained (repeated presentation PTS retained; classified VFR)",
+      "observed": "identical to P11: authority accepted (subject_authority_errors == []), non-claimable only on the pre-existing discriminating-control axis"
+    },
+    {
+      "id": "P13-AUDIO-FIRST-SOLE-VIDEO-TRAK-ORDINAL-1",
+      "honest_shape": "fixturegen recipe audio_then_video; sole video timing trak at trak ordinal 1 (stream_handler vide)",
+      "observed": "measured stream_index == 1; record stream_index == 1; COMPLETE claimable receipt (m3_would_be_claimable True, m3_blocked_by None, evidence_errors [], container_source_sha256 == measured digest); the stream-tampered copy (stream_index 0) is refused with SUBJECT_AUTHORITY_STREAM_MISMATCH"
+    },
+    {
+      "id": "P14-RUN-CHAIN-F1-F2-F3-REAL-RECIPE-UNCHANGED",
+      "honest_shape": "gate3.functional_prototype.run_chain for F1/F2/F3 x {real, recipe} (6 parametrizations), cwd = repository root",
+      "observed": "all_checks_passed True and failed_required_checks empty for all 6; verifier agreement AGREE / verdict PASS; technical_qc status PASS; receipt m3_would_be_claimable False with m3_blocked_by == SUITE_COMPLETENESS_NOT_DERIVED (pre-existing) and subject_authority_errors == ['SUBJECT_AUTHORITY_NOT_BOUND']; the authority-axis set is EXACTLY {SUBJECT_AUTHORITY_NOT_BOUND} and every non-authority error belongs to the pre-existing derivative families SUITE_COMPLETENESS_NOT_DERIVED / MODULE_EXECUTION_RECORD_MISSING / MODULE_EXECUTION_RECORD_NOT_IN_INVENTORY (no other error axis added)"
+    },
+    {
+      "id": "P15-HARNESS-IS-THE-SECOND-UNWIRED-CALLER-AND-IS-UNCHANGED",
+      "honest_shape": "src/gate3/functional_prototype.py:867 build_receipt call site (AST) + file bytes",
+      "observed": "'authoritative_subject_record' NOT in the harness call keywords; the harness keyword set is a subset of the build_receipt signature; sha256(src/gate3/functional_prototype.py) == 44f09386a55931f1df896a43b852a3d6a786bfb052ecb34f76766f5a9f82f85f == the blob at the A-prime base 32a587a0 (it differs from canonical main acf6413b..., which is the pre-A-prime Root-M state, as expected). SECOND UNWIRED CALLER RECORDED."
+    },
+    {
+      "id": "P16-FUZZ-BUILD-RECEIPT-TOTAL",
+      "honest_shape": "28 adversarial/wrong-typed/non-serializable authoritative_subject_record values (None, 0/1/True/False, 1.5, nan, inf, str, str-subclass with lying __eq__, int-subclass with lying __eq__, bytes, bytearray, list, tuple, set, {}, blocked dict, dict-subclass whose .get raises, object with raising __eq__, non-serializable object, object exposing a raising .get, 10**40, complex, object(), type, lambda)",
+      "observed": "ZERO uncaught exceptions from build_receipt; every case returns a dict with m3_would_be_claimable False and a non-empty SUBJECT_AUTHORITY family diagnosis (SUBJECT_AUTHORITY_NOT_BOUND or SUBJECT_AUTHORITY_INVALID)"
+    },
+    {
+      "id": "P17-FUZZ-AUTHORITY-RECORD-FIELDS-TOTAL",
+      "honest_shape": "34 field-level mutations of the HONEST record (attempt_id, source_revision_id, stream_index, start_ticks, end_ticks, time_domain, source_content_digest, refinement_id, evidence_digest, evidence_class, end_is_stream_tail, plus an unknown extra key), including bool/float/str-subclass/int-subclass coercion attacks",
+      "observed": "ZERO uncaught exceptions from build_receipt, verify_verifier_report and QCReport.status; every identity-destroying mutation refuses (m3_would_be_claimable False with a non-empty authority error list); the two non-identity mutations (evidence_digest=None, unknown extra key) stay receipts and do not crash -- a DECLARED evidence_digest is a CHECK on an independently RECOMPUTED identity, so a missing declaration is not authority and its absence is not a false refusal"
+    },
+    {
+      "id": "P18-FUZZ-QC-AND-VERIFIER-SEAMS-TOTAL",
+      "honest_shape": "the same adversarial corpus (minus the two hostile-PROTOCOL objects, see findings F-TF4-01/F-TF4-02) driven through verify_verifier_report and QCReport.status",
+      "observed": "ZERO uncaught exceptions; QCReport.status always returns one of PASS/BLOCKED/REVISE/DRAFT; verify_verifier_report always returns an error list"
+    }
+  ],
+  "cross_root_delta": [
+    {
+      "node_id": "tests/vip_fvs/integration/test_cli_acceptance.py::test_cli_run_emits_success_summary_and_artifacts[cfr_4s_shape]",
+      "causal_path": "src/vip_fvs/coordinator.py:300-308 contains the ONLY receipt construction and omits the new semantic input `authoritative_subject_record`; the frozen Root-N delta is exactly `add: authoritative_subject_record=authoritative` (`no_new_resolver: true`) using the local variable `authoritative` that ALREADY exists at coordinator.py:161 (`authoritative = dict(refined.measured_refinement)`) and is ALREADY passed to QCReport.support_records at coordinator.py:207, and whose `refinement_id` is ALREADY the receipt `subject_ref` at coordinator.py:304. coordinator.py:330 `local_slice_passed = bool(gate3_receipt['m3_would_be_claimable'] or local_temporal_pass)`; coordinator.py:327-329 makes `local_temporal_pass` require `scenario == 'vfr_nonuniform'`, so for this CFR scenario it is False and local_slice_passed == m3_would_be_claimable. `src/vip_fvs/coordinator.py` is byte-identical to the A-prime base 32a587a0 AND to canonical main 72c71b74 (sha256 5fc247d45a97c18d688d9c89288a73a7870092629df9d10edc9a16297c7f7107).",
+      "fail_closed_proof": "The CLI exits 1 with EMPTY stderr (no traceback) and emits a complete `all_checks_passed: false` summary. The embedded receipt shows: gate3_receipt.m3_would_be_claimable false; m3_blocked_by SUBJECT_AUTHORITY_NOT_BOUND; evidence_errors == ['SUBJECT_AUTHORITY_NOT_BOUND'] (the SOLE error); subject_authority_errors == ['SUBJECT_AUTHORITY_NOT_BOUND']; local_slice_status FAIL; receipt_status FAIL; gate3_claimability_status NOT_CLAIMABLE; gate3_non_claimability_reason SUBJECT_AUTHORITY_NOT_BOUND. Every OTHER axis is still PASS: technical_qc.status PASS, authoritative_rederivation {verifier_report_status PASS, verifier_errors [], qc_status PASS, manifest_status PASS}, suite_completeness_evidence.suite_errors []. No false CLAIMABLE state is surfaced.",
+      "likely_fix": "one line: src/vip_fvs/coordinator.py:308 add `authoritative_subject_record=authoritative,` (no new resolver, no path lookup, no persistence read)"
+    },
+    {
+      "node_id": "tests/vip_fvs/integration/test_vertical_slice.py::test_cfr_vertical_slice_preserves_provenance_and_digest_stability",
+      "causal_path": "same as above: this node drives vip_fvs.run_vertical_slice over the cfr_4s_shape fixture, which reaches the same single build_receipt call at coordinator.py:300-308 (input omitted) and the same coordinator.py:330 derivation; scenario is cfr_4s_shape so local_temporal_pass is False. Source immutability assertions PASS first; the node fails only at test_vertical_slice.py:53 `assert result.get('all_checks_passed') is True`.",
+      "fail_closed_proof": "Direct run of vip_fvs.run_vertical_slice(cfr_4s_shape, fake_embedder=True) returns all_checks_passed false, receipt_status FAIL, local_slice_status FAIL, gate3_claimability_status NOT_CLAIMABLE, gate3_non_claimability_reason SUBJECT_AUTHORITY_NOT_BOUND, gate3_receipt.m3_would_be_claimable false, m3_blocked_by SUBJECT_AUTHORITY_NOT_BOUND, evidence_errors == ['SUBJECT_AUTHORITY_NOT_BOUND'], subject_authority_errors == ['SUBJECT_AUTHORITY_NOT_BOUND'], with technical_qc.status PASS, authoritative_rederivation {verifier_report_status PASS, verifier_errors [], qc_status PASS, manifest_status PASS} and suite_errors []. NO exception: all_checks_passed is False, the call returns normally.",
+      "likely_fix": "same one line at src/vip_fvs/coordinator.py:308"
+    },
+    {
+      "node_id": "tests/vip_fvs/integration/test_vertical_slice.py::test_receipt_readback_is_independent_of_in_process_coordinator",
+      "causal_path": "same as above; the node additionally performs an independent in-process readback of the persisted receipt and asserts on the SAME coordinator-produced `all_checks_passed`/receipt. The readback reads a receipt whose only non-PASS content is the missing authority, so the readback itself stays consistent (no exception, no divergent second implementation).",
+      "fail_closed_proof": "identical receipt evidence to the previous node (m3_would_be_claimable false, m3_blocked_by SUBJECT_AUTHORITY_NOT_BOUND, evidence_errors == ['SUBJECT_AUTHORITY_NOT_BOUND'], every other axis PASS, no exception; failure is the same test_vertical_slice.py:53 assertion `result.get('all_checks_passed') is True`).",
+      "likely_fix": "same one line at src/vip_fvs/coordinator.py:308"
+    }
+  ],
+  "cross_root_delta_summary": {
+    "failing_count": 3,
+    "exact_match": true,
+    "verified_by": "full `tests/gate3 tests/vip_fvs` run at base (3 failed / 1771 passed) and at head with the new file (3 failed / 1883 passed), plus each node re-run in ISOLATION (each still fails with the same assertion) and every failure re-checked in isolation before classification",
+    "no_other_vip_fvs_failure": true,
+    "independence": "This lane did not author the A-prime repair; it re-derived the delta from the read-only source AST + bytes, from a direct run of the coordinator path, and from the independent direct-call positive proof in the new test file."
+  },
+  "findings": [
+    {
+      "id": "F-TF4-01",
+      "kind": "CRASH",
+      "shape": "QCReport.status is NOT total over an adversarial support record: a `dict` SUBCLASS whose own `.get` raises (e.g. `class D(dict): def get(self,*a,**k): raise RuntimeError`) raises RuntimeError out of the status property instead of returning a status string.",
+      "reproduction": "PYTHONPATH=src:experiments:. .venv/bin/python -c: build an honest refinement+attestation, then QCReport(report_id='q', artifact_id='x', qc_scope='technical', checks=[{'check':'c','result':'PASS','evidence_class':'MEASURED'}], supporting_evidence_refs=[ref], verifier_attestation=att, source_content_digest=<measured digest>, support_records={ref: HostileGet({'evidence_class':'MEASURED'})}).status -> RuntimeError('hostile get') at src/gate3/qc.py:133 -> gate3/evidence.py:246 (record.get('evidence_class')).",
+      "expected": "status returns one of PASS/BLOCKED/REVISE/DRAFT (the contract the module's own FM-F1 comment states: an uncomputable identity must normalise to BLOCKED, never leak a traceback)",
+      "observed": "RuntimeError propagates out of QCReport.status",
+      "severity": "LOW",
+      "responsible_file_line": "src/gate3/qc.py:133 (delegating to src/gate3/evidence.py:246); PRE-EXISTING at the A-prime base: exec of `git show 32a587a0:src/gate3/qc.py` raises from `may_consume_for_binding_origin`'s own first record access `if record.get(\"source_content_digest\")!=source_content_digest` (32a587a0:src/gate3/qc.py:142), i.e. before any new A-prime primitive is reached. NOT introduced by A-prime; adversarial-hostile-protocol input only; NOT reachable from an honest producer (all in-repo callers pass real dicts).",
+      "classification_note": "CRASH finding against the lane's zero-uncaught-exception fuzz requirement. Deliberately NOT asserted away in the committed test: the seam fuzz corpus excludes this value and names it in a comment pointing here."
+    },
+    {
+      "id": "F-TF4-02",
+      "kind": "CRASH",
+      "shape": "verify_verifier_report is NOT total over a `subject_ref` object whose `__eq__` raises (e.g. `class E: def __eq__(self,o): raise RuntimeError`).",
+      "reproduction": "verify_verifier_report({'verifier_entry_point_id': ..., 'checks': [], 'attestation': <honest attestation>, 'mandatory_checks_passed': False}, subject_ref=ExplodingEq(), source_content_digest=<digest>, stream_index=0, expected_verifier_attempt_id=<attempt>) -> RuntimeError('hostile eq') at src/gate3/receipt.py:355 (`if subject_ref not in att['subject_assertion_refs']`).",
+      "expected": "a normalised error list (the function's contract is (attestation_or_None, errors) and never raises on caller input)",
+      "observed": "RuntimeError propagates",
+      "severity": "LOW",
+      "responsible_file_line": "src/gate3/receipt.py:355; that exact line is BYTE-IDENTICAL at the A-prime base (`git show 32a587a0:src/gate3/receipt.py` line 355), and the crashing value is a `subject_ref` input, NOT the A-prime authority input. `build_receipt` IS total over the same value when it is supplied as `authoritative_subject_record` (locked by P16). Pre-existing; not introduced by A-prime; adversarial-hostile-protocol input only.",
+      "classification_note": "CRASH finding; same handling as F-TF4-01."
+    }
+  ],
+  "false_refusals_found": [],
+  "not_observed": [
+    "NO honest shape was found that A-prime now wrongly refuses: across the required positive controls (ordinary CFR, VFR, audio-first sole video trak ordinal 1, stream-tail, half-open, B-frame/composition-offset, duplicate presentation PTS, rational 30000/1001, multi-subject with one exact selected authoritative subject, the frozen Root-N call shape) every accepted path stays claimable-or-accepted and no new error axis appears.",
+    "MATCHED-kind record as receipt subject AUTHORITY is NOT reachable as an honest shape and is correctly refused: is_binding_eligible(MATCHED) is False and the receipt's kind admission requires evidence_class exactly 'MEASURED' (prompt §12 G / design §18.6). The accepted MATCHED QC positives live on the QC path and remain green inside the 1326-passed tests/gate3 run.",
+    "`source_frame` time domain is NOT reachable as an accepted receipt subject (the honest verifier producer records endpoints_are_pts_members False); re-confirmed, pre-existing, unchanged by A-prime.",
+    "A duplicate-subject attestation (the SAME refinement passed twice: run_verification(subjects=[rec, rec]) yields producer agreement AGREE with 2 observations) is refused by the PRE-EXISTING ATTESTATION_SUBJECT_SET_NOT_OBSERVED check, which exists at the A-prime base 32a587a0. NOT an A-prime false refusal.",
+    "The Task-5 durable machine-readable Root-N wiring record is NOT present at the base head: `.orchestration/software-architecture-completion-20260925-v1/goals/root-m/root_n_receipt_authority_wiring.json` does not exist, and `handoff.json` at be7fc35e contains no `ROOT_N_M_RECEIPT_AUTHORITY_WIRING` key (grep observed empty). The frozen delta text IS recorded in CONTINUATION4.md prose; the exact patch contract and this lane's cross_root_delta[] should be promoted into handoff.json by the parent (Task 5 Step 3 / Task 7). The task-referenced lane files `lanes/W1_aprime_core.json` and `lanes/W2_aprime_receipt.json` likewise do not exist at this head (the head carries the earlier W1.json/W2.json only).",
+    "`authoritative_subject_ref=canonical_refinement_id(...)` is NOT a public `build_receipt` keyword (inspect.signature confirms only `authoritative_subject_record` and `subject_authority_advisory` were added). The canonical-subject cross-binding is performed INSIDE build_receipt via the private `authoritative_subject_ref=subject_ref` argument of `_subject_authority_verdict`. The lane therefore replicated the call shape with the real API and separately proved `canonical_refinement_id(...) == record['refinement_id']` (P3).",
+    "One full-tree run showed a 4th transient failure (tests/gate3/test_third_continuation_honest_path.py::test_vertical_slice_vfr_stays_non_claimable_only_on_its_pre_existing_axis) and one full tests/gate3 run showed 2 transient failures (test_third_continuation_honest_path.py F3-real run_chain; audio-first claimable receipt). All re-ran GREEN in isolation and in repeated full runs. NOT_OBSERVED as reproducible defects; attributed to concurrent sibling-root pytest+ffmpeg load, not to A-prime and not to this lane's new file."
+  ],
+  "blockers": [],
+  "notes": [
+    "Scope: this lane wrote exactly ONE file (tests/gate3/test_aprime_honest_path.py, 938 lines, 112 nodes) and committed exactly that file at d5b85e5393effa41e916479380a862575193cb4a. No push. No src/**, schema, fixture or other test edit. Synthetic media only (gate3.fixturegen.build_mp4/build_recipe under tmp_path); no protected/archive media, provider, model, network or production-render activity.",
+    "Cross-root delta count is EXACTLY 3 and the three node ids are the ones listed in regression.gate3_vip_fvs.failing_node_ids; the full-tree run reproduces exactly those 3 (2129 passed).",
+    "REACHABILITY NOTE for the parent: `gate3.functional_prototype.run_chain`'s expected module inventory is derived from `runmanifest.load_bearing_digests(pathlib.Path.cwd())`, so ADDING any `tests/gate3/test_*.py` module adds a `MODULE_EXECUTION_RECORD_MISSING:<new module>` entry to the harness receipt's evidence_errors (observed: `MODULE_EXECUTION_RECORD_MISSING:test_aprime_honest_path`). `m3_blocked_by` (SUITE_COMPLETENESS_NOT_DERIVED) and `all_checks_passed` are unaffected, and the two accepted harness honest-path tests assert error PREFIX allowlists plus `count('SUBJECT_AUTHORITY_NOT_BOUND') == 1`, so they tolerate the extra membership. No test asserts the exact inventory membership; the whole tests/gate3 suite is green with the new module present (1326 passed).",
+    "The committed file intentionally contains a byte-identity freeze: `HARNESS_BASE_SHA256 == sha256(src/gate3/functional_prototype.py)` at the A-prime base 32a587a0 (44f09386...). If the parent or a later lane legitimately edits that M-owned harness file, that single test node must be re-baselined deliberately (it exists to prove the harness caller was not part of the A-prime repair).",
+    "Method independence: this lane did not author the A-prime repair; it read the product source, the prompts/design/plan at the expected blobs, and it re-built every honest shape through the real producers. Every failure was re-run in isolation before classification.",
+    "Falsification families (item 10) were RE-RUN and still refuse: 43 + 106 + 18 = 167 passed (M3-R1 attestation digest, M3-R2 observed evidence ref, M-R1 named-byte stream binding, M-R2 endpoint membership, interval/subject-set binding).",
+    "Root-G: 132 passed on the frozen 8-file subset and `git diff --stat 72c71b74 HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py` is EMPTY."
+  ]
+}
