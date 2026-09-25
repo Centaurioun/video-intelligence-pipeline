@@ -1,0 +1,97 @@
+{
+  "schema_version": "portfolio-authority-normalization-amendment.v1",
+  "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+  "record_id": "root-n-bounded-certification-amendment-20260926-v1",
+  "status": "OWNER_AUTHORIZED",
+  "recorded_on": "2026-09-26",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_base_sha": "da477b047d6e3904437479ba4772fbff6581c54d",
+  "amendment_ordinal": 1,
+  "scope_statement": "Additive, exact-path, purpose-limited Root-N certification amendment. It ratifies two already-existing test-only assertion corrections caused by the previously owner-authorized coordinator wiring, newly authorizes one stale VIP-FVS fixture-literal correction, and amends the whole-tree verification command without authorizing conftest/package edits or any product-scope expansion.",
+  "owner_authorization_source": {
+    "authority_class": "EXPLICIT_OWNER_DIRECTION",
+    "description": "Owner explicitly approved 'Root-N bounded certification amendment' in the coordinator session on 2026-09-26 after independent adjudication.",
+    "adjudication_mirror": {
+      "branch": "planning/software-architecture-torrent-completion-v1",
+      "commit": "76fa21e711a1319eb5e686f2dc4e9e67c400ee89",
+      "path": "docs/handoffs/software-architecture-completion-20260925-v1/ROOT_N_BLOCKER_ADJUDICATION_AND_BOUNDED_CONTINUATION_DESIGN.md",
+      "blob_sha": "a610a0b102f2361a714c2542f609243b71d1fca5"
+    }
+  },
+  "amends": {
+    "root_n_authorization_record": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-n-software-torrent-integrator-authorization-20260926-v1.json",
+    "root_n_task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260925-root-n-software-torrent-integrator/task-packet.json",
+    "root_n_manifest_slot": "manifest.root_slots[root_id=root-n-software-torrent-integrator]",
+    "amendment_type": "ADDITIVE_EXACT_PATH_CERTIFICATION_SCOPE_EXTENSION",
+    "prior_records_rewritten": false,
+    "historical_violation_retroactively_erased": false
+  },
+  "ratification": {
+    "classification": "EXACT_EXISTING_DIFF_RATIFICATION_ONLY",
+    "paths": [
+      "tests/gate3/test_aprime_honest_path.py",
+      "tests/gate3/test_third_continuation_honest_path.py"
+    ],
+    "existing_diff_anchor": {
+      "root_n_candidate_sha": "d0548b6a39c37e62e692394c3b6ec07bc4df449e",
+      "meaning": "Only the exact test-only diffs already present at this candidate are ratified. No further edits to these files are authorized by this ratification."
+    },
+    "rationale": "The owner-authorized coordinator change makes the historical 'coordinator is unwired / SUBJECT_AUTHORITY_NOT_BOUND' test premises false. The existing corrections update only those premises while preserving A-prime and Lane-D protections."
+  },
+  "newly_authorized_test_fix": {
+    "path": "tests/vip_fvs/adversarial/test_local_semantic_identity.py",
+    "allocation_class": "PURPOSE_LIMITED_CURRENT_TEST_FIX",
+    "exact_change": "Change only the SampleTarget fixture coverage_status positional literal from SUCCEEDED to SELECTED. Do not change the later RepresentationRecord representation_status assertion SUCCEEDED.",
+    "product_code_authorized": false,
+    "unrelated_refactor_authorized": false
+  },
+  "verification_command_amendment": {
+    "plan_item": "Task 9 Step 5 whole-tree combined invocation",
+    "diagnostic_first": true,
+    "command": "PYTHONPATH=src:experiments:experiments/persistent_local_index/tests:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/ experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
+    "pre_fix_expected": "Collection succeeds with no duplicate-basename or bare-conftest import error; only the four known PROB-ROOT-N-001 failures may remain.",
+    "post_fix_required": "0 failed/errors; all skips/xfails/xpasses reconciled.",
+    "conftest_edits_authorized": false,
+    "package_init_edits_authorized": false,
+    "fallback_if_hypothesis_falsified": "STOP with BLOCKED_VERIFICATION or BLOCKED_AUTHORITY_SCOPE as appropriate; do not self-authorize test-infrastructure changes."
+  },
+  "exact_write_scope_added": [
+    "tests/gate3/test_aprime_honest_path.py",
+    "tests/gate3/test_third_continuation_honest_path.py",
+    "tests/vip_fvs/adversarial/test_local_semantic_identity.py"
+  ],
+  "prohibited_scope": [
+    "any new product-code mutation",
+    "tests/gate1/conftest.py edit",
+    "experiments/persistent_local_index/tests/conftest.py edit",
+    "any package __init__.py addition",
+    "scripts/verify-workspace.sh edit",
+    "canonical-main mutation or merge",
+    "provider/cloud/model activity",
+    "model/dependency download or installation",
+    "protected/archive media",
+    "production render/export",
+    "Gate promotion",
+    "Root-O cold review",
+    "destructive Git or force push"
+  ],
+  "continuation_requirements": [
+    "Reverify Root-N remote head, admin head and canonical main before continuation.",
+    "Run the amended whole-tree command read-only before any new test fix; stop if the command hypothesis is falsified.",
+    "Preserve the two ratified Gate-3 diffs exactly; no new edits under their ratification.",
+    "Reproduce PROB-ROOT-N-001, apply only the SELECTED fixture correction, and prove module plus full tests/vip_fvs green.",
+    "Rerun the complete Root-N final certification battery on a new exact candidate SHA.",
+    "Reprove K digest, Root-G 132-node surface, SOURCE-AUTH, protected/read-only diff, exact changed-path scope, canonical main, and remote durability.",
+    "Issue terminal ROOT_N_COMPLETE_CANDIDATE_READY_FOR_ROOT_O only if every mandatory proof is present."
+  ],
+  "non_effects": {
+    "product_scope_expansion": "NONE",
+    "canonical_main_mutation": "NONE",
+    "gate_promotion": "NONE",
+    "provider_model_activity": "NONE",
+    "protected_media": "NONE",
+    "root_o_authorization": "NONE",
+    "historical_scope_violation_erasure": "NONE"
+  }
+}

@@ -3540,7 +3540,10 @@
         ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/REPAIR_EVIDENCE.json",
         ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/VERIFICATION_LEDGER.json",
         ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/PROBLEMS.json",
-        ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/handoff.json"
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/handoff.json",
+        "tests/gate3/test_aprime_honest_path.py",
+        "tests/gate3/test_third_continuation_honest_path.py",
+        "tests/vip_fvs/adversarial/test_local_semantic_identity.py"
       ],
       "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY; IMPLEMENTATION_PHASE",
       "exclusive_write_paths_or_domains_semantics": "EXACT_PATHS_ONLY. Wildcards (src/**, tests/**) are prohibited. No 'whatever exists is authorized' rule. No branch-is-main weakening.",
@@ -3566,7 +3569,10 @@
       "expected_test_entrypoints": [
         "tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py",
         "tests/gate3/test_receipt_authoritative_subject_binding.py",
-        "tests/gate3/test_receipt_honest_path_preservation.py"
+        "tests/gate3/test_receipt_honest_path_preservation.py",
+        "tests/gate3/test_aprime_honest_path.py",
+        "tests/gate3/test_third_continuation_honest_path.py",
+        "tests/vip_fvs/adversarial/test_local_semantic_identity.py"
       ],
       "expected_test_entrypoints_state": "AUTHORIZED_IMPLEMENTATION_PHASE",
       "goal_id": "goal-20260925-root-n-software-torrent-integrator",
@@ -3670,7 +3676,9 @@
         "PROB-ROOT-I-001",
         "J-DELTA-1",
         "J-DELTA-2",
-        "DELTA-L-3"
+        "DELTA-L-3",
+        "PROB-ROOT-N-001",
+        "PROB-ROOT-N-002"
       ],
       "reserved_source_presence_authority_paths": [
         "src/gate1/schema_validator.py",
@@ -3694,7 +3702,13 @@
       "substantive_goal_started": false,
       "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260925-root-n-software-torrent-integrator/task-packet.json",
       "terminal_success_state": "ROOT_N_COMPLETE_CANDIDATE_READY_FOR_ROOT_O",
-      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-n"
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-n",
+      "bounded_certification_amendment": {
+        "status": "OWNER_AUTHORIZED",
+        "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-n-bounded-certification-amendment-20260926-v1.json",
+        "scope": "EXACT_PATHS_ONLY; two existing Gate-3 diffs ratified, one stale VIP-FVS fixture correction newly authorized; no product expansion",
+        "amended_whole_tree_proof": "--import-mode=importlib + experiments/persistent_local_index/tests on PYTHONPATH; no conftest/package edits authorized"
+      }
     }
   ],
   "root_topology": [
