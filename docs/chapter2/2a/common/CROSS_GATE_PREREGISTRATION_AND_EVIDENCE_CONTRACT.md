@@ -464,3 +464,262 @@ It does **not** execute:
 - any provider/model call, download, protected/archive-media activity, scored execution, render/export, or Gate promotion.
 
 The next safe action is to wait for the owner to send the Stage 03 launcher.
+
+
+---
+
+## 18. Stage-03 preregistration freeze and outcome visibility
+
+Stage 03 freezes the cross-Gate rules that determine when scientific choices become immutable and how missing, invalid, unavailable, not-assessed, and excluded observations remain visible in the empirical record. These are common governance defaults. They do not replace Gate-specific primary estimands owned by P/Q/R/S.
+
+### 18.1 Outcome-visibility boundary
+
+For one protocol/run lineage, the **outcome-visibility boundary** is crossed when a person or agent able to change the scientific protocol, estimand, denominator, exclusion rule, treatment definition, or analysis procedure first gains access to information that can reveal a scored empirical outcome or materially reveal its direction, availability, failure incidence, or comparative performance.
+
+Outcome-bearing information includes, when applicable:
+
+- primary or secondary outcome values;
+- per-unit scored labels or result values;
+- arm/treatment comparisons;
+- aggregate metrics derived from scored units;
+- missingness, failure, or availability patterns when those patterns are themselves an endpoint, a component of an endpoint, or sufficiently informative about comparative performance;
+- human-review observations used in the empirical claim.
+
+Administrative or technical information remains outside the outcome-visibility boundary only when the protocol has already classified it as non-outcome-bearing and it cannot reasonably reveal scored performance. If that distinction is uncertain, the conservative default is to treat the information as outcome-bearing.
+
+A Gate-specific protocol may permit a blinded operational inspector to see bounded technical information without crossing the scientific decision-maker's outcome-visibility boundary only when all of the following were fixed beforehand:
+
+1. the inspector cannot change the scientific protocol or analysis;
+2. the accessible information is explicitly bounded;
+3. the accessible information cannot reveal the scored outcome under that protocol;
+4. the access and its purpose are durably recorded.
+
+Absent those controls, access counts as outcome visibility.
+
+Outcome visibility is irreversible for the affected protocol/run lineage. A later independent run may be prospectively registered under a new protocol version, but earlier visible outcomes remain part of the provenance and may not be erased from the design history.
+
+### 18.2 What must be frozen before scored outcomes are visible
+
+Before the outcome-visibility boundary for a scored run is crossed, the following must be fixed for that protocol/run as applicable:
+
+- protocol identity and protocol version;
+- population, sampling, eligibility, and unit-of-analysis rules;
+- primary estimand;
+- denominator rule for the primary estimand;
+- exclusion criteria and how each criterion affects the denominator;
+- treatment/arm definition and the rule for assigning or determining treatment availability;
+- missingness/failure disposition semantics needed to interpret the estimand;
+- analysis identity/version when a defined analysis procedure is required to produce the scored claim;
+- any prior-Gate conditional rule that can activate, block, or select a downstream preregistered branch.
+
+Stage 03 freezes these scientific semantics, not final executable field names, schemas, APIs, file formats, or code bindings. Exact machine-readable and Chapter-1 interface bindings remain `DEFERRED_INTERFACE_BINDING` for later Root-T/Chapter-2B work.
+
+A scientific choice that was not frozen by this boundary cannot later be represented as though it had been part of the original preregistration.
+
+## 19. Missingness, failure, invalidity, availability, assessment, and exclusion
+
+### 19.1 Required semantic categories
+
+For each affected protocol version and analysis opportunity, the empirical record must preserve enough information to distinguish at least these categories:
+
+| Category | Frozen cross-Gate meaning | What it does **not** mean automatically |
+| --- | --- | --- |
+| `NO_RESULT` | A planned/eligible opportunity yields no eligible result for the target analysis, without being more specifically attributable to a runtime failure, protocol invalidity, unavailable arm, or unperformed assessment. | It does not automatically remove the unit from the denominator. |
+| `RUNTIME_FAILURE` | Execution, measurement, transport, process, tool, or other technical failure prevents an eligible result from being produced or completed. | It is not evidence that the unit was scientifically ineligible or excluded. |
+| `INVALID_PROTOCOL` | A run, attempt, observation, or result cannot support the intended protocol claim because a frozen protocol or integrity requirement was violated. | It is not permission to delete the underlying attempt/artifact or silently shrink the denominator. |
+| `UNAVAILABLE_ARM` | A planned treatment/capability arm cannot be instantiated for that unit/run under the protocol's recorded availability/eligibility conditions. | It is not synonymous with runtime failure and does not by itself define the Gate's estimand. |
+| `NOT_ASSESSED` | An otherwise relevant planned assessment was not performed or recorded, such as a human review that never occurred. | It is not a negative outcome and is not the same as exclusion. |
+| `EXCLUDED` | A unit is outside a particular analysis population because a recorded exclusion/eligibility rule valid for that protocol version applies. | It is not a generic label for missing, failed, unavailable, invalid, or inconvenient outcomes. |
+
+A Gate may record finer-grained reasons beneath these categories, and one execution lineage may contain several event facts, but the final analysis disposition must preserve the distinctions above rather than collapsing them into one generic missing bucket.
+
+### 19.2 Missingness is not exclusion
+
+`NO_RESULT`, `RUNTIME_FAILURE`, `INVALID_PROTOCOL`, `UNAVAILABLE_ARM`, and `NOT_ASSESSED` are not automatically exclusions. They remain observable disposition states and must be counted/reported according to the Gate-specific frozen estimand and denominator rule.
+
+`EXCLUDED` affects an analysis denominator only when an exclusion/eligibility rule applicable to that analysis was frozen prospectively or is otherwise represented through an explicit later version as required below.
+
+Therefore:
+
+- a missing or failed unit may remain inside a frozen denominator;
+- an unavailable arm may or may not change eligibility depending on the Gate-specific estimand;
+- a protocol-invalid attempt remains in lineage even when it cannot support the target claim;
+- an unperformed human assessment remains `NOT_ASSESSED`, not a negative rating;
+- no category silently authorizes complete-case analysis or any other denominator reduction.
+
+Root T deliberately does not choose one universal denominator or missing-data estimand for all Gates.
+
+## 20. Exclusion timing, reason provenance, and denominator integrity
+
+### 20.1 Required exclusion provenance
+
+Every exclusion applied to a scientific analysis must be attributable to a durable reason record that preserves, conceptually:
+
+- the affected unit/attempt/observation/artifact identity or frozen unit set;
+- the protocol version;
+- the exclusion rule or eligibility rule that authorized the disposition;
+- the factual reason/evidence supporting the rule's application;
+- who or what made the determination;
+- when the determination was made;
+- whether the relevant scored outcome was visible at determination time;
+- the effect on the named estimand/denominator;
+- any supersession, correction, or amendment relation.
+
+Exact field names and serialization remain Chapter 2B work.
+
+### 20.2 Prospective exclusion
+
+An exclusion is prospective when both the rule and its denominator consequence were frozen before outcome visibility for the affected protocol/run lineage.
+
+The factual condition may be discovered before or after execution. What controls preregistration integrity is whether the rule existed prospectively and whether the later determination can be made without using the observed outcome to decide that the rule applies.
+
+### 20.3 Late discovery of a preregistered exclusion condition
+
+A preregistered exclusion condition discovered only after outcome visibility may still be applied under the original protocol when:
+
+1. the exclusion rule itself was frozen prospectively;
+2. its denominator consequence was frozen prospectively;
+3. the factual determination does not depend on whether the observed outcome is favorable or unfavorable;
+4. the late discovery and its timing are explicitly recorded;
+5. the original run/attempt/artifact history remains retained.
+
+This is a late discovery of an existing rule, not a new exclusion criterion.
+
+### 20.4 New post-outcome exclusion criteria
+
+A new exclusion rule invented or materially broadened after outcome visibility may not silently alter the original preregistered population or denominator.
+
+Such a change requires a new protocol and/or analysis version as applicable. The original frozen analysis remains reconstructable under its original rule set. Any analysis using the new rule must be explicitly represented as a post-outcome amended, secondary, sensitivity, exploratory, or later prospective analysis according to its actual status; it may not masquerade as the original preregistered primary analysis.
+
+Unfavorable or inconvenient results are never, by themselves, an exclusion reason.
+
+### 20.5 No deletion as a substitute for disposition
+
+Excluded, invalid, failed, aborted, unavailable, missing, or not-assessed units remain in provenance. The analysis view may omit an eligible `EXCLUDED` unit according to the frozen rule, but the historical object and the reason for its disposition are retained.
+
+## 21. Protocol and analysis amendment/versioning rules
+
+### 21.1 Changes before outcome visibility
+
+Before outcome visibility:
+
+- a material scientific change to population, sample rule, estimand, denominator, exclusion rule, treatment definition, decision threshold, or analysis requirement creates a new protocol version;
+- a material change to the result-bearing analysis procedure creates a new analysis identity/version as defined in Stage 02;
+- a previously issued run whose object-defining bindings are affected is not mutated in place; it must be closed/aborted as appropriate and a new run must bind the new protocol version;
+- a non-scientific correction that does not change object-defining scientific semantics may be represented as an append-only correction rather than a new scientific version.
+
+All superseded versions remain retained.
+
+### 21.2 Changes after outcome visibility
+
+After outcome visibility, a material scientific or result-bearing analysis change cannot preserve the fiction that the original preregistration was unchanged.
+
+The amended record must preserve:
+
+- the prior protocol/analysis identity and version;
+- the new identity/version;
+- the amendment reason;
+- the time of amendment;
+- the outcome-visibility state;
+- the affected runs/analyses;
+- the effect on the interpretation of preregistered versus later analyses.
+
+The original preregistered analysis remains reproducible under the original frozen rules whenever its inputs remain valid. A later analysis may be scientifically useful, but its later status is part of the evidence and may not be hidden.
+
+### 21.3 No return to a pre-visibility state
+
+Once outcome-bearing information has been seen by the scientific decision process, the affected protocol/run lineage does not return to `pre-outcome` merely because files are hidden, a different operator takes over, or a new analysis script is created.
+
+A genuinely independent later study/run can be preregistered prospectively under a new protocol version, but the design record must preserve that prior outcomes existed and were visible before the later design was frozen.
+
+## 22. Conditional-on-prior-Gate evidence without retroactive preregistration rewrite
+
+A downstream rule whose applicability depends on a real prior-Gate empirical outcome is `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` until the required prior evidence exists and is valid.
+
+Where a downstream protocol preregisters alternative branches, it must freeze:
+
+- the condition to be evaluated;
+- the acceptable prior-Gate evidence source/type;
+- the permitted branch alternatives;
+- the effect of each branch on downstream eligibility, treatment, or analysis;
+- the rule for unresolved/invalid prior evidence.
+
+When the prior-Gate evidence becomes available, the resolution is an append-only decision event. It records the immutable prior evidence reference, the condition evaluated, the branch selected, the time/source of resolution, and the downstream protocol/run identity it activates or blocks.
+
+Resolving a preregistered conditional branch does **not** rewrite the earlier preregistration and does not change the meaning of the earlier Gate's run.
+
+If the observed prior-Gate evidence motivates an action that was not among the frozen alternatives, that action requires a new downstream protocol version before downstream outcome visibility. The old preregistration remains historical truth.
+
+If the required prior-Gate evidence is absent, invalid, or insufficient, the conditional state remains unresolved; it must not be silently treated as satisfied.
+
+## 23. Gate-specific override procedure for Stage-03 defaults
+
+Section 6 remains the governing cross-Gate override mechanism. For a Stage-03 deviation, the Gate-specific record must additionally identify:
+
+1. the exact common missingness/exclusion/freeze default being replaced;
+2. the Gate-specific replacement rule;
+3. the scientific reason the replacement is necessary for that Gate's estimand;
+4. the affected population, denominator, category mapping, exclusion logic, or amendment rule;
+5. whether the replacement was frozen before or after outcome visibility;
+6. the protocol/analysis version consequence;
+7. exactly one allowed Chapter-2A decision state;
+8. a conflict identifier when cross-root convergence is required.
+
+An override does not permit Root T to edit P/Q/R/S artifacts. A post-outcome override cannot retroactively relabel the original preregistered analysis as though the override had always existed.
+
+## 24. Stage-03 decision-state classification
+
+| Material decision | State |
+| --- | --- |
+| Outcome-visibility boundary and irreversibility for an affected protocol/run lineage | `FROZEN_SCIENTIFIC_CORE` |
+| Population/sample rule, primary estimand, denominator, exclusion rule, treatment definition, and applicable analysis identity must be frozen before scored outcome visibility | `FROZEN_SCIENTIFIC_CORE` |
+| Missing/no-result, runtime failure, protocol invalidity, unavailable arm, not assessed, and excluded are semantically distinct | `FROZEN_SCIENTIFIC_CORE` |
+| Missingness/failure categories do not silently shrink a denominator | `FROZEN_SCIENTIFIC_CORE` |
+| Exclusions require durable reason/timing provenance and historical retention | `FROZEN_SCIENTIFIC_CORE` |
+| New post-outcome exclusion criteria or result-bearing analysis changes require explicit versioning and cannot rewrite original preregistration | `FROZEN_SCIENTIFIC_CORE` |
+| Exact record field names, enums, timestamps, schema grammar, registry, storage layout, API/CLI bindings, and executable validators | `DEFERRED_INTERFACE_BINDING` |
+| Exact Chapter-1 software/harness bindings used to enforce these rules | `DEFERRED_INTERFACE_BINDING` |
+| Actual resolution of a downstream branch that depends on valid prior-Gate empirical evidence | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` |
+
+## 25. Stage-03 adversarial check
+
+### 25.1 Can an exclusion be created after seeing an unfavorable outcome without a new analysis/version label?
+
+No. A new or materially broadened exclusion rule after outcome visibility requires a new protocol and/or analysis version and cannot alter the historical identity of the original preregistered analysis. A late-discovered **pre-existing** exclusion rule may be applied only when its application is outcome-independent and the late discovery is recorded.
+
+### 25.2 Can missing and excluded be conflated?
+
+No. Section 19 distinguishes missing/no-result, runtime failure, protocol invalidity, unavailable arm, not assessed, and excluded. Missing/failure states do not automatically remove units from a frozen denominator.
+
+### 25.3 Can a prior-Gate outcome retroactively alter the preregistered meaning of an earlier run?
+
+No. A prior-Gate result may resolve a previously frozen conditional branch through an append-only decision event. It cannot rewrite the earlier Gate's protocol, run, estimand, or analysis identity.
+
+### 25.4 Placeholder, drift, hidden-exclusion, evidence, and 2B-binding scan
+
+- No unresolved placeholder marker is used as a scientific rule.
+- Outcome-visible analysis drift cannot retain the original frozen analysis identity.
+- Hidden exclusions and silent denominator shrinkage are prohibited.
+- Missing/failure states and exclusions remain visible in provenance.
+- No identity, missingness, or exclusion status upgrades an assertion-level evidence class.
+- No Chapter-1 function/class/CLI/API/product schema is bound as frozen science.
+- Exact machine-readable enforcement remains later Root-T/Chapter-2B work.
+- Stage 04 statistical/uncertainty/multiplicity defaults are not executed here.
+
+## 26. Stage-03 boundary
+
+Stage 03 ends with the preregistration-freeze, outcome-visibility, missingness, exclusion, amendment, conditional-resolution, and override rules above plus the companion statistical-conventions document and durable stage receipt.
+
+It does **not** execute:
+
+- Stage 04 statistical/uncertainty/multiplicity default selection;
+- Stage 05 evidence-class/analysis-versioning falsification;
+- Stage 06 final reconciliation/handoff;
+- Chapter 2B executable schema/API binding;
+- provider/model calls or downloads;
+- protected/archive-media access;
+- scored empirical execution;
+- production render/export;
+- Gate promotion.
+
+The next safe action is to wait for the owner to send the Stage 04 launcher.
