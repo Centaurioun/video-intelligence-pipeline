@@ -3,26 +3,30 @@
   "root_id": "root-p",
   "gate": "gate0",
   "contract_kind": "diagnostic_preregistration",
-  "protocol_version": "gate0-diagnostic-preregistration-v1.0.0",
+  "protocol_version": "gate0-diagnostic-preregistration-v1.1.0",
   "analysis_version": "gate0-primary-analysis-v1.0.0",
   "design_state": "FROZEN_SCIENTIFIC_CORE",
   "protocol_version_semantics": {
     "state": "FROZEN_SCIENTIFIC_CORE",
-    "frozen_by_stage": "04",
-    "scope": "Scientific protocol and diagnostic decision semantics only; no scored run is instantiated by this document.",
+    "frozen_by_stage": "05",
+    "scope": "Stage-05-repaired scientific protocol and diagnostic decision semantics only; no scored run is instantiated by this document.",
     "execution_instance_status": "NOT_INSTANTIATED",
     "change_rule": "Any material change to population, query set, arm scientific definition, primary estimand, denominator, exclusion/missingness rule, bootstrap method/seed, or diagnostic thresholds requires a new version frozen before scored execution. Prior versions remain immutable provenance.",
-    "outcome_visible_change_rule": "A change made after scored outcomes are visible cannot be represented as part of this preregistered analysis version."
+    "outcome_visible_change_rule": "A change made after scored outcomes are visible cannot be represented as part of this preregistered analysis version.",
+    "supersedes_protocol_version": "gate0-diagnostic-preregistration-v1.0.0",
+    "stage05_change_reason": "Pre-execution falsification repairs query-intent uniqueness, query-origin leakage control, arm-fair candidate-opportunity semantics, evidence-provenance no-upgrade semantics, and semantic-arm treatment-selection classification without changing the primary analysis.",
+    "outcome_visibility_at_supersession": "NONE_NO_SCORED_EXECUTION"
   },
   "freeze_timing": {
     "state": "FROZEN_SCIENTIFIC_CORE",
     "required_order_before_scored_ranking": [
       "Freeze eligible source identities/revisions, source-relation clusters, and development/evaluation allocation.",
       "Freeze the eligible metadata-field inventory and deterministic baseline scientific configuration.",
-      "Freeze development/evaluation query banks, reserve order, query wording, families, tags, and versions.",
-      "Freeze the semantic-arm selection/configuration using development-only evidence.",
+      "Freeze development/evaluation query banks, reserve order, query-intent clusters, query-origin provenance, query wording, families, tags, and versions.",
+      "Freeze the semantic-arm treatment configuration using development-only/non-held-out evidence under the frozen one-arm selection rule.",
+      "Freeze the candidate-opportunity contract for both arms, including rank-slot identity, top-K construction, duplicate/overlap handling, common review-exposure budget, and any content-neutral baseline source-to-candidate conversion.",
       "Freeze the evaluation gold-label version after independent human review and complete any reserve substitutions under the preregistered rule.",
-      "Freeze the final evaluation query-set version and content digest.",
+      "Freeze the final evaluation query-set version and content digest, proving at most one scored query per query-intent cluster.",
       "Freeze this protocol version, analysis version, primary bootstrap seed, and all execution-instance scientific inputs.",
       "Only then may held-out scored ranking begin."
     ],
@@ -70,7 +74,9 @@
       "source revisions",
       "repeated manifestations of one event",
       "individual human judgments before adjudication"
-    ]
+    ],
+    "query_intent_cluster_rule": "Every final scored evaluation query occupies a distinct query-intent cluster. Near-duplicate, translation-equivalent, or paraphrase variants cannot occupy multiple scored slots, and no query-intent cluster may cross development/evaluation.",
+    "rank_slot_scientific_contract": "One top-K rank slot is one prospectively defined review opportunity under a frozen candidate-opportunity contract. Candidate rows/windows remain subordinate and cannot be multiplied or resampled as independent primary units."
   },
   "arms": {
     "state": "FROZEN_SCIENTIFIC_CORE",
@@ -90,7 +96,9 @@
         "semantic-arm timestamps/windows/features",
         "reviewer comments created for this evaluation"
       ],
-      "sparse_or_no_signal_rule": "Remain visible as coverage/outcome states; never justify post-outcome source/query removal."
+      "sparse_or_no_signal_rule": "Remain visible as coverage/outcome states; never justify post-outcome source/query removal.",
+      "candidate_opportunity_rule": "If a lexical source-level hit lacks a native temporal locus, conversion to a reviewable candidate must use a prospectively frozen deterministic content-neutral rule using only eligible metadata/provenance and non-semantic technical coordinates. Gold labels, held-out visual inspection, semantic-arm outputs, generated semantic descriptions, and post-outcome information cannot choose the presented region.",
+      "review_budget_rule": "The baseline receives the same frozen rank-depth and arm-neutral candidate-review evidence budget as the semantic arm; it cannot be handicapped by an undefined or convenience-only candidate construction."
     },
     "semantic_visual_arm": {
       "role": "Exactly one bounded local text-to-visual semantic retrieval arm.",
@@ -105,7 +113,11 @@
         "baseline-only catalog text as a fusion feature",
         "the other arm's scores or candidate list"
       ],
-      "temporal_claim_rule": "Semantic/model times identify candidate regions only and do not establish exact edit boundaries."
+      "temporal_claim_rule": "Semantic/model times identify candidate regions only and do not establish exact edit boundaries.",
+      "selection_rule_state": "FROZEN_SCIENTIFIC_CORE",
+      "execution_instance_selection_rule": "Exactly one semantic treatment configuration must be selected using only protocol-permitted development/non-held-out evidence and frozen before held-out ranking. The selection rule is frozen; the exact model/checkpoint/representation/windowing/pooling values are not selected by Stage 05.",
+      "actual_model_provider_checkpoint": "NOT_SELECTED_OR_OBSERVED_BY_STAGE_05",
+      "software_realization": "DEFERRED_INTERFACE_BINDING"
     }
   },
   "primary_estimand": {
@@ -234,7 +246,10 @@
       "Neither arm consumes the other arm's scores/candidates.",
       "Neither arm consumes human labels.",
       "Query wording/family/tags are frozen before held-out ranking and are not rewritten because outcomes are weak or unfavorable.",
-      "Outcome-visible label corrections create a new label version and do not rewrite prior confirmatory provenance."
+      "Outcome-visible label corrections create a new label version and do not rewrite prior confirmatory provenance.",
+      "Every final scored evaluation query occupies a distinct query-intent cluster; near-duplicate, translation-equivalent, or paraphrase variants cannot occupy multiple scored denominator slots.",
+      "Evaluation query wording carries independent editor-intent provenance and is not copied or optimized from held-out semantic outputs or held-out baseline metadata after evaluation-source allocation; gold review may validate status and invoke the frozen reserve rule but may not rewrite wording from observed media details.",
+      "The candidate-opportunity and arm-neutral review-exposure contract is frozen before held-out ranking so neither arm gains an undisclosed top-K review-budget advantage."
     ]
   },
   "diagnostic_thresholds": {
@@ -353,5 +368,43 @@
     "protected_media_activity": "NONE",
     "scored_execution": "NONE",
     "real_human_observation": "NONE"
-  }
+  },
+  "evidence_provenance_rule": {
+    "state": "FROZEN_SCIENTIFIC_CORE",
+    "synthetic_to_real_upgrade_forbidden": true,
+    "rule": "Design artifacts, generated fixtures, synthetic labels, synthetic rehearsals, and non-scored technical validation support claims only about their own population and provenance. Evidence-class labels do not erase provenance; synthetic measurements or labels cannot be represented as real held-out retrieval outcomes or real human observations.",
+    "real_scored_claim_requirement": "Requires separately authorized future execution with exact source/run/label provenance. Until then real held-out retrieval, real human observation, protected-media observation, scored Gate-0 outcome, and Gate promotion remain NOT_OBSERVED or unauthorized as applicable."
+  },
+  "stage05_falsification": {
+    "state": "FROZEN_SCIENTIFIC_CORE",
+    "matrix_artifact": "docs/chapter2/2a/gate0/GATE0_FALSIFICATION_MATRIX.md",
+    "root_p_repairs": [
+      "query_origin_and_one_scored_query_per_intent_cluster",
+      "arm_fair_candidate_opportunity_contract",
+      "semantic_treatment_selection_separated_from_software_binding",
+      "synthetic_to_real_evidence_upgrade_forbidden"
+    ],
+    "primary_estimand_changed": false,
+    "primary_denominator_changed": false,
+    "bootstrap_method_or_seed_changed": false,
+    "diagnostic_thresholds_changed": false,
+    "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE"
+  },
+  "stage05_residuals": [
+    {
+      "classification": "CROSS_GATE_CONVERGENCE_REQUIRED",
+      "item": "residual_dependence_among_distinct_query_intents_sharing_events_sessions_or_sources",
+      "rule": "Root T / 2A convergence may add an explicit dependence diagnostic or sensitivity through conflict handling, but may not silently replace Gate-0's frozen query-level primary estimand, denominator, or paired query bootstrap."
+    },
+    {
+      "classification": "DEFERRED_INTERFACE_BINDING",
+      "item": "exact_software_realization",
+      "rule": "Exact Python/module/CLI/schema/runner/adapter bindings, metric/bootstrap code, RNG-library realization, candidate-opportunity implementation, and review UI/serialization bind in 2B without changing the frozen science."
+    },
+    {
+      "classification": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE",
+      "item": "broader_follow_on_studies_or_gate_promotion",
+      "rule": "Broader representation/provider/capability study, stronger comparator/fusion study, Gate promotion, or production claims require valid prior evidence and separate later authority."
+    }
+  ]
 }
