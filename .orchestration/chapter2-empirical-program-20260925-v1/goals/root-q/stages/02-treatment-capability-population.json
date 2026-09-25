@@ -1,0 +1,35 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-q",
+  "stage": "02",
+  "stage_slug": "treatment-capability-population",
+  "status": "COMPLETE",
+  "consumed_artifacts": [
+    "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-q/02_TREATMENT_CAPABILITY_AND_POPULATION_MODEL.md@e8577809fbabadcb2cd81fc351e386a95ce6109c",
+    "docs/superpowers/specs/2026-09-25-chapter2-chatgpt-first-empirical-program-design.md@bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "docs/superpowers/plans/2026-09-25-chapter2-chatgpt-first-empirical-program-orchestration-plan.md@50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/2a-prompt-series/2A_PROMPT_DECOMPOSITION_BRAINSTORMING_AND_SIX_CYCLE.md@5a4f6a0e664d50c7d5808c5f33654fd026f10e73",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-q/stages/01-bootstrap-scope-question.json@11ed9bf09c0e6dde79e96d35444419f038876cbb",
+    "docs/chapter2/2a/gate1/GATE1_BENCHMARK_PROTOCOL.md@f1801114cf7d969a32bdb1e2c4927c3166521c1b"
+  ],
+  "produced_artifacts": [
+    "docs/chapter2/2a/gate1/GATE1_BENCHMARK_PROTOCOL.md",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-q/stages/02-treatment-capability-population.json"
+  ],
+  "open_findings": [
+    "Concrete treatment-matrix rows and final machine-readable arm availability/eligibility tokens remain for later Root-Q stages.",
+    "Exact primary/secondary estimand formulas, failure/missingness treatment, latency/cost/resource boundaries, uncertainty, and multiplicity remain to be frozen before scored execution.",
+    "The exact validity-bearing Gate-0 terminal milestone/receipt sufficient for any later scored Gate-1 execution remains conditional on governing evidence and separate owner authorization."
+  ],
+  "decision_states_used": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "main_mutated": false
+}
