@@ -1,0 +1,38 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-q",
+  "stage": "01",
+  "stage_slug": "bootstrap-scope-question",
+  "status": "COMPLETE",
+  "frozen_anchor": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+  "assigned_branch": "planning/chapter2-empirical-program-20260925-v1/root-q-gate1-benchmark-protocol",
+  "consumed_artifacts": [
+    "docs/superpowers/specs/2026-09-25-chapter2-chatgpt-first-empirical-program-design.md@bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "docs/superpowers/plans/2026-09-25-chapter2-chatgpt-first-empirical-program-orchestration-plan.md@50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/2a-prompt-series/2A_PROMPT_DECOMPOSITION_BRAINSTORMING_AND_SIX_CYCLE.md@5a4f6a0e664d50c7d5808c5f33654fd026f10e73",
+    "docs/audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md@f898b9bb8c70b75e44b9a9d968f4a1e3ce3d7572",
+    "docs/architecture/ASTRA_DECISION_REGISTER.md@de9f658355a37c07300575e7a4e2aa4c2ba4e2b7",
+    "docs/architecture/CANONICAL_CONTRACTS.md@c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "docs/project/00_PROJECT_CHARTER.md@fd024bb7e05312f33a467f9eea8154401c1f2f5d"
+  ],
+  "produced_artifacts": [
+    "docs/chapter2/2a/gate1/GATE1_BENCHMARK_PROTOCOL.md",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-q/stages/01-bootstrap-scope-question.json"
+  ],
+  "open_findings": [
+    "Concrete treatment-matrix rows and exact availability tokens remain for later Root-Q stages.",
+    "Exact estimand formulas, thresholds, uncertainty, multiplicity, population strata, and cost normalization remain to be frozen before scored execution.",
+    "Scored Gate-1 execution remains conditional on valid prerequisite Gate evidence, preregistration, and separate owner authorization."
+  ],
+  "decision_states_used": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "main_mutated": false
+}
