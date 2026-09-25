@@ -36,8 +36,8 @@ CHAPTER 2B — CHATGPT AFTER CHAPTER 1
   bind 2A protocols to exact final interfaces; author harnesses/run packets
         |
         v
-2B-V — LOCAL VERIFICATION BRIDGE (only where required)
-  verify harness/runtime behavior before scored execution; no empirical outcome run
+2B-CLOSURE — DEEPSEEK TECHNICAL CLOSURE PASS
+  close all remaining local-verification/runtime/bounded implementation gaps from 2A+2B; no scored empirical outcome run
         |
         v
 CHAPTER 2C — REAL/LOCAL EXECUTION (executor-agnostic)
@@ -57,9 +57,9 @@ The refinement over the simple A/B/C split is important:
 4. **ChatGPT returns after every 2C batch** for artifact audit, statistical analysis, anomaly analysis, and rerun adjudication.
 5. Evidence-dependent Gate transitions remain hard gates; preparatory work may overlap, but measured outcomes are never assumed.
 
-This is named **Model 4R-V — Two-Wave ChatGPT First, Verification Bridge, Execution Last, Audit Return**.
+This is named **Model 4R-C — Two-Wave ChatGPT First, DeepSeek Closure Pass, Execution Last, Audit Return**.
 
-A narrow **2B-V local verification bridge** is part of 2B, not a fourth scientific phase. It is used only when ChatGPT/GitHub cannot truthfully execute the synthetic/runtime verification needed to prove a ChatGPT-authored 2B harness before real/scored execution. 2B-V is not a benchmark, creates no empirical outcome evidence, and cannot change the preregistered protocol.
+A single **2B-CLOSURE DeepSeek technical-closure pass** sits after all 2A and 2B ChatGPT work and before scored/real 2C execution. It is not a fourth scientific phase. Its purpose is to collect and close the remaining work that ChatGPT could not truthfully finish or verify from GitHub alone: local harness verification, environment-specific runtime checks, bounded technical remediation, and other explicitly recorded 2A/2B implementation gaps. It is not a benchmark, creates no scored empirical outcome evidence, and cannot change the preregistered protocol.
 
 ---
 
@@ -185,15 +185,15 @@ Chapter 2 is a scientific/empirical program layered on top of final software, no
 
 **Accepted in principle.**
 
-### Model 4R-V — selected refinement
+### Model 4R-C — selected refinement
 
-Model 4R-V keeps A/B/C and adds three controls:
+Model 4R-C keeps A/B/C and adds three controls:
 
 1. 2A Gate-specific roots share a coordinator-frozen common empirical kernel but own disjoint artifacts on separate root branches.
-2. 2B uses a narrow 2B-V local verification bridge only when ChatGPT/GitHub cannot truthfully execute the verification needed for a ChatGPT-authored harness.
+2. After 2A and 2B are exhausted, one bounded DeepSeek technical-closure pass closes the remaining local/runtime/verification gaps before any scored 2C execution.
 3. 2C returns each completed run batch to ChatGPT for independent audit/statistics before any targeted rerun or downstream evidence-dependent decision.
 
-This reduces DeepSeek reasoning, prevents unverified harness code from entering scored empirical runs, avoids one-shot execution overreach, and preserves human/ChatGPT review between expensive local runs.
+This reduces DeepSeek reasoning, prevents unverified or locally incomplete ChatGPT-authored work from entering scored empirical runs, avoids fragmenting local verification into many tiny handoffs, and preserves human/ChatGPT review between expensive local runs.
 
 ---
 
@@ -273,25 +273,34 @@ The controlling question is:
 
 If yes, prefer 2A or 2B.
 
-### 4.4 2B-V — local verification bridge inside 2B
+### 4.4 2B-CLOSURE — one DeepSeek technical-closure pass before 2C
 
-2B-V is **not** a fourth task class. The work remains 2B, but completion is gated by local verification when GitHub/ChatGPT cannot execute the required tests or runtime checks truthfully.
+2B-CLOSURE is **not** a fourth scientific task class. It is a single bounded technical pass after the ChatGPT 2A and 2B waves have been taken as far as they can truthfully go.
 
-2B-V may:
+Its input is the union of explicitly recorded unresolved 2A/2B items such as:
+
+- local harness/runtime verification that ChatGPT/GitHub could not execute;
+- environment-specific integration failures;
+- bounded implementation defects discovered during local verification;
+- exact technical gaps that require the user's local machine or DeepSeek tooling but do not yet constitute the scored empirical experiment.
+
+2B-CLOSURE may:
 
 - run exact frozen synthetic/generated/non-protected verification commands;
-- reproduce harness/runtime defects;
-- perform bounded implementation remediation under separate explicit authority;
-- return machine-readable verification evidence to the ChatGPT 2B coordinator.
+- reproduce local/runtime defects;
+- perform bounded technical remediation under explicit owner authority;
+- use DeepSeek subagents aggressively for independent verification/debugging;
+- return machine-readable closure evidence to the Chapter-2 coordinator.
 
-2B-V may not:
+2B-CLOSURE may not:
 
-- run the scored/real benchmark;
+- run the scored/real Chapter-2 benchmark or validation;
 - use protected/archive media unless separately authorized;
-- call providers/models unless separately authorized;
-- change the estimand, metric, denominator, exclusion rule, treatment arm, threshold, or population.
+- call providers/models unless separately authorized for a non-scored prerequisite;
+- change the estimand, metric, denominator, exclusion rule, treatment arm, threshold, population, or preregistered analysis;
+- silently widen Chapter-1 product authority.
 
-A 2B artifact that requires 2B-V is not `2B_COMPLETE` until the bridge passes.
+A 2A/2B technical item may remain provisionally incomplete until this pass. **2C cannot start until the closure pass has either closed it or explicitly classified it as non-blocking/deferred under the frozen protocol.**
 
 ---
 
@@ -676,22 +685,33 @@ U2 integrates common + gate-specific harnesses, checks interface drift, runs rep
 
 U2 is not permitted to execute real empirical work.
 
-### 7.6 2B-V — verification bridge
+### 7.6 2B-CLOSURE — aggregated DeepSeek technical closure
 
-After U2, every execution-relevant 2B harness is classified:
+After U2, the coordinator creates a single closure ledger over all remaining 2A/2B technical gaps.
+
+Every execution-relevant artifact is classified:
 
 ```
-VERIFIED_IN_CHATGPT_GITHUB_ENVIRONMENT
-LOCAL_VERIFICATION_REQUIRED
+CHATGPT_VERIFIED
+DEEPSEEK_LOCAL_CLOSURE_REQUIRED
+NON_BLOCKING_DEFERRED
 ```
 
-Only the second class enters 2B-V.
+The second class is collected into one bounded DeepSeek closure Goal rather than dispatched piecemeal during 2B.
 
-2B-V receives exact frozen commands, candidate SHA, expected artifacts, and refusal conditions. It performs verification only; it does not choose or redesign the experiment.
+That Goal receives:
 
-Any behavior defect returns to bounded 2B remediation and must be reverified before 2C.
+- exact frozen candidate/interface SHAs;
+- exact unresolved-item IDs;
+- exact verification commands;
+- permitted write surfaces;
+- expected artifacts;
+- refusal/stop conditions;
+- explicit prohibition on scored 2C execution.
 
-No scored empirical packet may execute from an unverified harness candidate.
+It may repair bounded technical defects under explicit authority, then rerun the required verification. It does not choose or redesign the experiment.
+
+No scored empirical packet may execute until every load-bearing closure item is closed.
 
 ---
 
@@ -912,8 +932,8 @@ Only when:
 - common harness contract is implemented;
 - gate-specific harnesses bind exact final interfaces;
 - synthetic rehearsals/validators pass in the available ChatGPT/GitHub environment;
-- every harness requiring additional local verification has passed 2B-V;
-- no unverified harness is eligible for scored 2C execution;
+- the aggregated 2B-CLOSURE DeepSeek pass has closed every load-bearing local/runtime/verification gap left by 2A and 2B;
+- no unresolved load-bearing technical gap is eligible for scored 2C execution;
 - every 2C packet is deterministic and authority-bounded;
 - no silent product-code widening occurred.
 
@@ -995,7 +1015,7 @@ T2 common binding
              U2 integration
                  |
                  v
-       2B-V where local verification is required
+       one 2B-CLOSURE DeepSeek technical pass
                  |
                  v
        frozen Chapter-2C run packets
@@ -1174,7 +1194,7 @@ Material changes produced by that review:
 - T remains parallel in 2A rather than becoming a serial prerequisite;
 - 2A decisions gained `FROZEN_SCIENTIFIC_CORE / DEFERRED_INTERFACE_BINDING / CONDITIONAL_ON_PRIOR_GATE_EVIDENCE`;
 - `SOFTWARE_OBSERVABILITY_GAP` became the explicit response when final software cannot support a frozen estimand;
-- a narrow 2B-V local verification bridge was added so unexecuted ChatGPT-authored harness code cannot enter scored empirical runs;
+- the earlier per-artifact 2B-V bridge was later consolidated by owner refinement into one post-2B DeepSeek technical-closure pass, so unresolved ChatGPT/local gaps are closed together before scored empirical execution;
 - 2C became executor-agnostic rather than synonymous with DeepSeek;
 - preregistered analysis code identity must be frozen before scored outcomes are observed.
 
@@ -1182,19 +1202,50 @@ Rejected alternatives and reconsideration triggers are preserved in the six-cycl
 
 ---
 
+## 18B. Owner refinement — consolidate local verification into one pre-2C DeepSeek closure pass
+
+After reviewing Model 4R-V, the owner simplified the local-verification topology:
+
+> Instead of sending scattered local-verification work to DeepSeek during 2B, first let ChatGPT exhaust 2A and 2B. Then run one DeepSeek pass that closes the remaining technical/local gaps, and only after that begin the real/scored 2C work.
+
+This refinement is adopted.
+
+The resulting architecture is **Model 4R-C**:
+
+```
+2A ChatGPT
+  -> Chapter-1 O final candidate
+  -> 2B ChatGPT
+  -> 2B-CLOSURE DeepSeek technical closure
+  -> 2C real/scored execution
+  -> ChatGPT post-run audit/statistics/falsification
+```
+
+Why this is preferable:
+
+- fewer fragmented ChatGPT↔DeepSeek handoffs;
+- DeepSeek receives a consolidated closure ledger rather than isolated verification requests;
+- 2A/2B can truthfully remain “as complete as ChatGPT can make them” without pretending every local property is already verified;
+- the boundary between **software/harness closure** and **scientific empirical execution** becomes clearer;
+- the 2C executor starts from a technically closed packet set rather than discovering preventable harness defects during scored runs.
+
+The closure pass is allowed to repair bounded technical issues only under explicit write authority. It may not redesign the protocol or consume scored real outcomes.
+
+---
+
 ## 19. Design acceptance checklist
 
 Before writing the Chapter-2 orchestration plan, the owner should confirm:
 
-- Model 4R-V is the desired architecture;
+- Model 4R-C is the desired architecture;
 - 2A uses five concurrent ChatGPT roots P/Q/R/S/T;
 - each 2A root uses a separate branch with disjoint ownership;
 - 2A remains product-code-free;
 - 2A protocol decisions distinguish frozen scientific core from deferred interface binding;
 - 2B waits for an immutable accepted O candidate;
 - T2 precedes gate-specific 2B harness roots;
-- 2B-V is used only for local harness verification that ChatGPT/GitHub cannot truthfully execute;
-- no unverified harness enters scored 2C execution;
+- after 2A+2B, one DeepSeek 2B-CLOSURE Goal closes remaining local verification/runtime/bounded technical gaps;
+- no unresolved load-bearing technical gap enters scored 2C execution;
 - 2C is packetized, executor-agnostic, and separately authorized;
 - post-run ChatGPT audit is mandatory before outcome synthesis;
 - DeepSeek is reserved primarily for machine-local execution rather than experiment design;
@@ -1218,7 +1269,7 @@ After owner approval, the next artifact should be a detailed plan that freezes:
 - 2A decision-state vocabulary and software-observability-gap handling;
 - 2B transition packet;
 - T2/P2/Q2/R2/S2/U2 topology;
-- 2B-V eligibility, local verification packet, and return semantics;
+- the aggregated 2B-CLOSURE ledger, DeepSeek closure Goal, write authority, verification packet, and return semantics;
 - 2C actor/authority packet semantics;
 - remote durability/handoff formats;
 - validation/verification commands appropriate to planning artifacts.
