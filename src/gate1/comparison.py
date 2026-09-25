@@ -155,10 +155,18 @@ def validate_comparison(spec: ComparisonSpec, arms: Any) -> None:
     for index, projection in enumerate(projections):
         if not projection[axis].get("present"):
             _fail("TREATMENT_LEVEL_ABSENT", f"{axis}@{spec.arm_ids[index]}")
-    actual_treatments = {_canonical(projection[axis]["value"]) for projection in projections}
-    declared_treatments = {_canonical(value) for value in spec.treatment.values}
-    if actual_treatments != declared_treatments:
-        _fail("TREATMENT_VALUES_MISMATCH", axis)
+    # Arm identity and treatment level must stay index-bound. Comparing the treatment
+    # levels as a set would accept a descriptor-row swap or an arm_ids reorder, letting a
+    # run certify a false "this arm used that configuration" attribution.
+    actual_treatments = [_canonical(projection[axis]["value"]) for projection in projections]
+    declared_treatments = [_canonical(value) for value in spec.treatment.values]
+    if len(declared_treatments) != len(projections):
+        _fail("TREATMENT_VALUES_MISMATCH",
+              f"{axis}: {len(declared_treatments)} declared levels for {len(projections)} arms")
+    for index, (actual, declared) in enumerate(zip(actual_treatments, declared_treatments)):
+        if actual != declared:
+            _fail("TREATMENT_VALUES_MISMATCH",
+                  f"{axis}@{spec.arm_ids[index]}: declared {declared!r}, arm records {actual!r}")
 
     expected_pins = MATERIAL_DESCRIPTOR_FIELDS - {axis}
     supplied_pins = set(spec.pinned.values)

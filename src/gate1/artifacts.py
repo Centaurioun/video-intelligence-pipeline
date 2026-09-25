@@ -11,6 +11,7 @@ import posixpath
 import stat
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Literal, Mapping
 
 from .canonical import (
@@ -165,8 +166,12 @@ def _require_valid_declaration(spec: ArtifactSpec) -> None:
     write or load: an unvalidated declaration could name an escaping path, an unknown
     kind or encoding, a negative pipeline order, or an empty producer.
     """
-    if not isinstance(spec.path, str) or not spec.path:
+    if type(spec.path) is not str or not spec.path:
+        # An exact type test: a str subclass can lie about startswith/split/__contains__
+        # so confinement must not delegate to overridable behaviour.
         _fail("INVALID_ARTIFACT_PATH", repr(getattr(spec, "path", None)))
+    if "\x00" in spec.path:
+        _fail("INVALID_ARTIFACT_PATH", f"{spec.artifact_id}: path contains a null byte")
     if posixpath.isabs(spec.path) or spec.path.startswith("\\") or ":" in spec.path.split("/")[0]:
         _fail("INVALID_ARTIFACT_PATH", f"{spec.artifact_id}: absolute or drive-qualified path {spec.path!r}")
     if "\\" in spec.path:
@@ -276,12 +281,30 @@ def validate_registry(registry: ArtifactRegistry) -> ValidatedRegistry:
                 _fail("UNSUPPORTED_SCHEMA_VERSION",
                       f"{spec.artifact_id}: declared payload schema_version "
                       f"{spec.payload_schema_version!r} does not equal the shipped constraint {expected!r}")
+    # Freeze the declaration as plain values. The snapshot previously copied the caller's
+    # ArtifactSpec objects, so a subclass whose __getattribute__ or field values lie only
+    # for post-validation reads could still smuggle a path that validation never saw.
+    frozen: list[ArtifactSpec] = []
+    for spec in declared:
+        frozen.append(ArtifactSpec(
+            artifact_id=str(spec.artifact_id), path=str(spec.path), kind=str(spec.kind),
+            schema_version=str(spec.schema_version),
+            payload_schema_version=(None if spec.payload_schema_version is None
+                                    else str(spec.payload_schema_version)),
+            producer=str(spec.producer), stage=str(spec.stage), encoding=str(spec.encoding),
+            order=int(spec.order), parents=tuple(str(parent) for parent in spec.parents),
+            required=bool(spec.required),
+        ))
+    frozen_specs = tuple(frozen)
+    frozen_paths = frozenset(spec.path for spec in frozen_specs)
+    for spec in frozen_specs:
+        _require_valid_declaration(spec)
     snapshot = ValidatedRegistry(
-        run_shape=registry.run_shape,
-        specs=declared,
-        expected_paths=frozenset(spec.path for spec in declared),
-        digest=registry_digest(ArtifactRegistry(registry.run_shape, declared)),
-        _by_path={spec.path: spec for spec in declared},
+        run_shape=str(registry.run_shape),
+        specs=frozen_specs,
+        expected_paths=frozen_paths,
+        digest=registry_digest(ArtifactRegistry(str(registry.run_shape), frozen_specs)),
+        _by_path=MappingProxyType({spec.path: spec for spec in frozen_specs}),
     )
     return snapshot
 
@@ -444,7 +467,7 @@ def write_run(
         if destination.exists():
             destination.rmdir()
         staging.rename(destination)
-    except OSError as exc:
+    except (OSError, ValueError, UnicodeError) as exc:
         try:
             if staging.is_dir():
                 for child in sorted(staging.rglob("*"), reverse=True):

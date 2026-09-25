@@ -551,11 +551,15 @@ def _declared_universe(payloads: Mapping[str, Any]) -> dict[str, frozenset[str]]
     if not isinstance(candidates, list) or not candidates:
         _fail("INVALID_ARTIFACT_PAYLOAD", "candidate_outputs.jsonl declares no candidates")
     candidate_ids = frozenset(str(row["candidate_id"]) for row in candidates)
+    if len(candidate_ids) != len(candidates):
+        _fail("RECOMPUTATION_MISMATCH", "candidate_outputs.jsonl declares a duplicate candidate")
 
     descriptors = payloads.get("capability_descriptors.jsonl")
     if not isinstance(descriptors, list) or not descriptors:
         _fail("INVALID_ARTIFACT_PAYLOAD", "capability_descriptors.jsonl declares no descriptors")
     descriptor_ids = frozenset(str(row["capability_id"]) for row in descriptors)
+    if len(descriptor_ids) != len(descriptors):
+        _fail("RECOMPUTATION_MISMATCH", "capability_descriptors.jsonl declares a duplicate capability_id")
 
     arm_outputs = payloads.get("arm_outputs.jsonl")
     if not isinstance(arm_outputs, list) or not arm_outputs:
@@ -566,9 +570,16 @@ def _declared_universe(payloads: Mapping[str, Any]) -> dict[str, frozenset[str]]
 
     comparison = _mapping(payloads["comparison.json"], "comparison.json")
     declared_arms = comparison.get("arm_ids")
-    if not isinstance(declared_arms, list) or {str(arm) for arm in declared_arms} != arm_ids:
+    if not isinstance(declared_arms, list) or len(declared_arms) != len(arm_outputs):
         _fail("RECOMPUTATION_MISMATCH",
               "comparison.json arm_ids and arm_outputs.jsonl disagree")
+    # Order matters: comparison.arm_ids is index-aligned with the descriptor rows and the
+    # treatment levels are positionally bound to those arms, so a reorder would silently
+    # re-attribute which arm used which configuration.
+    arm_order = [str(row["arm_id"]) for row in arm_outputs]
+    if [str(arm) for arm in declared_arms] != arm_order:
+        _fail("RECOMPUTATION_MISMATCH",
+              "comparison.json arm_ids are not in the declared arm_outputs.jsonl order")
     return {
         "candidates": candidate_ids,
         "descriptors": descriptor_ids,

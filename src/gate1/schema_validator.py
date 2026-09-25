@@ -54,20 +54,34 @@ _JSON_TYPES = {
 }
 
 SCHEMA_DIRECTORY = Path(__file__).resolve().parents[2] / "schemas" / "gate1"
+# A schema identifier is a bare shipped name, never a filesystem path.
+_SCHEMA_IDENTIFIER = re.compile(r"[a-z0-9_]+(?:[._][a-z0-9_]+)*")
 
 
 def load_schema(schema_version: str, directory: Path | None = None) -> Mapping[str, Any]:
-    """Load the shipped schema document named by a registry schema identifier."""
+    """Load the shipped schema document named by a registry schema identifier.
+
+    The identifier is a bare schema name, never a path: it must match ``<name>.v<n>`` and
+    resolve inside the schema directory. Without that confinement a registry could name
+    ``/tmp/pwned`` or ``../gate1/comparison.v1`` and have the verifier certify a contract
+    from an arbitrary document outside the shipped schema set.
+    """
     if not isinstance(schema_version, str) or not schema_version:
         raise _fail("UNSUPPORTED_SCHEMA_VERSION", repr(schema_version))
-    directory = Path(directory) if directory is not None else SCHEMA_DIRECTORY
-    path = directory / f"{schema_version}.json"
+    if not _SCHEMA_IDENTIFIER.fullmatch(schema_version):
+        raise _fail("UNSUPPORTED_SCHEMA_VERSION",
+                    f"schema identifier must be a bare name like 'comparison.v1': {schema_version!r}")
+    directory = (Path(directory) if directory is not None else SCHEMA_DIRECTORY).resolve()
+    path = (directory / f"{schema_version}.json").resolve()
+    if path.parent != directory:
+        raise _fail("UNSUPPORTED_SCHEMA_VERSION",
+                    f"schema identifier escapes the schema directory: {schema_version!r}")
     if not path.is_file():
         raise _fail("UNSUPPORTED_SCHEMA_VERSION",
                     f"no shipped schema file for identifier {schema_version!r}")
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, UnicodeError) as exc:
         raise _fail("INVALID_ARTIFACT_PAYLOAD", f"{path.name}: unreadable schema ({exc})")
     if not isinstance(document, Mapping):
         raise _fail("INVALID_ARTIFACT_PAYLOAD", f"{path.name}: schema must be an object")
@@ -188,25 +202,27 @@ def _validate_object(schema, value, document, path, errors) -> None:
             _validate(schema["propertyNames"], name, document, f"{path}.<key>", errors)
 
 
-def _canonical_item(value: Any) -> str:
-    """A type-aware canonical key for JSON equality, used by ``uniqueItems``."""
-    if value is None:
-        return "null"
-    if isinstance(value, bool):
-        return f"bool:{value}"
-    if isinstance(value, int):
-        return f"int:{value}"
-    if isinstance(value, float):
-        return f"float:{value!r}"
-    if isinstance(value, str):
-        return f"str:{value}"
-    if isinstance(value, list):
-        return "list:[" + ",".join(_canonical_item(item) for item in value) + "]"
-    if isinstance(value, Mapping):
-        return "obj:{" + ",".join(
-            f"{key}:{_canonical_item(child)}" for key, child in sorted(value.items())
-        ) + "}"
-    return f"{type(value).__name__}:{value!r}"
+def _json_equal(left: Any, right: Any) -> bool:
+    """JSON value equality per draft 2020-12.
+
+    Numbers compare mathematically across int/float (1 == 1.0); booleans are their own
+    type and never equal a number; arrays compare element-wise and objects key-wise.
+    """
+    if isinstance(left, bool) or isinstance(right, bool):
+        return isinstance(left, bool) and isinstance(right, bool) and left is right
+    if isinstance(left, (int, float)) and isinstance(right, (int, float)):
+        return left == right
+    if left is None or right is None:
+        return left is None and right is None
+    if isinstance(left, str) and isinstance(right, str):
+        return left == right
+    if isinstance(left, list) and isinstance(right, list):
+        return len(left) == len(right) and all(
+            _json_equal(a, b) for a, b in zip(left, right))
+    if isinstance(left, Mapping) and isinstance(right, Mapping):
+        return set(left) == set(right) and all(
+            _json_equal(left[key], right[key]) for key in left)
+    return False
 
 
 def _validate_array(schema, value, document, path, errors) -> None:
@@ -215,11 +231,18 @@ def _validate_array(schema, value, document, path, errors) -> None:
     if "maxItems" in schema and len(value) > schema["maxItems"]:
         errors.append(f"{path}: allows at most {schema['maxItems']} items")
     if schema.get("uniqueItems") is True:
-        # JSON equality is type-aware: 1 and 1.0 are different values, and a boolean is
-        # not the number 1. Serializing with json.dumps alone conflates all three.
-        seen = [_canonical_item(item) for item in value]
-        if len(set(seen)) != len(seen):
-            errors.append(f"{path}: items must be unique")
+        # Draft 2020-12 equality is mathematical for numbers (1 and 1.0 are the SAME
+        # value) and type-distinct otherwise (true is not 1). Pairwise comparison avoids
+        # both the json.dumps conflation of true/1 and the canonical-key collisions a
+        # serialized key introduces for arrays and objects.
+        for index, item in enumerate(value):
+            for other in value[index + 1:]:
+                if _json_equal(item, other):
+                    errors.append(f"{path}: items must be unique ({item!r})")
+                    break
+            else:
+                continue
+            break
     prefix = schema.get("prefixItems")
     start = 0
     if isinstance(prefix, list):

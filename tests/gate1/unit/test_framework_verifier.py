@@ -806,3 +806,46 @@ def test_comparison_and_arm_outputs_must_agree(tmp_path):
         verify_run(root)
     assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
     assert "arm_ids" in caught.value.detail
+
+
+# --- Root-J continuation: arm/treatment attribution must be index-bound (D1-D1, D1-D4) ---
+
+def test_swapped_descriptor_rows_break_treatment_attribution(tmp_path):
+    """A descriptor-row swap must not certify a false arm->configuration attribution."""
+    root = build(tmp_path / "swapdesc")
+    rows = payloads()["capability_descriptors.jsonl"]
+    rewrite(root, "capability_descriptors.jsonl", [rows[1], rows[0]])
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.TREATMENT_VALUES_MISMATCH
+
+
+def test_reversed_comparison_arm_ids_are_refused(tmp_path):
+    """arm_ids is index-aligned with the descriptor rows, so its order is load-bearing."""
+    root = build(tmp_path / "reversed")
+    document = json.loads((root / "comparison.json").read_text())
+    document["arm_ids"] = list(reversed(document["arm_ids"]))
+    rewrite(root, "comparison.json", document)
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
+
+
+def test_duplicate_candidate_and_capability_ids_are_refused(tmp_path):
+    root = build(tmp_path / "dupids")
+    candidates = payloads()["candidate_outputs.jsonl"]
+    rewrite(root, "candidate_outputs.jsonl", [candidates[0], candidates[0], candidates[1]])
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
+
+    root = build(tmp_path / "dupdesc")
+    rows = payloads()["capability_descriptors.jsonl"]
+    duplicate = dict(rows[0])                                # same capability_id, distinct revision
+    duplicate["capability_revision"] = "rev-other"
+    duplicate["config_digest"] = rows[1]["config_digest"]     # keep the treatment axis varying
+    rewrite(root, "capability_descriptors.jsonl", [rows[0], duplicate])
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
+    assert "duplicate capability_id" in caught.value.detail
