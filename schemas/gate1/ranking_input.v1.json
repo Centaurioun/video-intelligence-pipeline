@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gate1/ranking_input.v1.json",
+  "title": "Gate 1 ranking input row",
+  "description": "One label-free ranking input row: an arm's frozen scores over the declared query/candidate universe. Declared by the registry as ranking_inputs.jsonl; the document is a JSONL stream whose every row conforms to this schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["arm_id", "query_id", "scores"],
+  "properties": {
+    "arm_id": {"type": "string", "minLength": 1},
+    "query_id": {"type": "string", "minLength": 1},
+    "scores": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"type": "string", "minLength": 1},
+      "additionalProperties": {"type": "number"}
+    }
+  }
+}

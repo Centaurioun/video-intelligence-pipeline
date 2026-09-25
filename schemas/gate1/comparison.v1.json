@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gate1/comparison.v1.json",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "comparison_id",
+    "arm_ids",
+    "query_ids",
+    "candidate_ids",
+    "treatment",
+    "pinned_controls"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "comparison_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "arm_ids": {
+      "type": "array",
+      "minItems": 2,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "query_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Frozen preregistered query universe. This is the authority population for ranking and evaluation; the verifier must bind ranking_inputs/ranked_outputs/envelope query_refs to it rather than deriving queries from the artifact under check."
+    },
+    "candidate_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Frozen preregistered candidate universe. The authority population for ranking and evaluation; the verifier must bind candidate_outputs and every ranking to it rather than deriving candidates from the artifact under check."
+    },
+    "treatment": {
+      "$ref": "#/$defs/treatment"
+    },
+    "pinned_controls": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/materialField"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/materialProjectionValue"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "materialField": {
+      "enum": [
+        "operation",
+        "input_modalities",
+        "output_modalities",
+        "input_mode",
+        "canonical_space_ref",
+        "canonical_representation_ref",
+        "config_digest",
+        "requested_model",
+        "resolved_model",
+        "model_status",
+        "provider_family",
+        "provider_status",
+        "backend",
+        "backend_status",
+        "runtime",
+        "runtime_status",
+        "api_revision",
+        "api_status",
+        "timing_semantics",
+        "timing_status",
+        "validation_status"
+      ]
+    },
+    "treatment": {
+      "type": "object",
+      "required": [
+        "field",
+        "values"
+      ],
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/treatmentField"
+        },
+        "values": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/materialValue"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "materialValue": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "array"
+        },
+        {
+          "type": "object"
+        }
+      ]
+    },
+    "materialProjectionValue": {
+      "type": "object",
+      "required": [
+        "present"
+      ],
+      "properties": {
+        "present": {
+          "type": "boolean"
+        },
+        "value": {}
+      },
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "present": {
+              "const": false
+            }
+          },
+          "not": {
+            "required": [
+              "value"
+            ]
+          }
+        },
+        {
+          "properties": {
+            "present": {
+              "const": true
+            }
+          },
+          "required": [
+            "value"
+          ]
+        }
+      ]
+    },
+    "treatmentField": {
+      "enum": [
+        "api_revision",
+        "api_status",
+        "backend",
+        "backend_status",
+        "canonical_representation_ref",
+        "canonical_space_ref",
+        "config_digest",
+        "input_modalities",
+        "model_status",
+        "output_modalities",
+        "provider_family",
+        "provider_status",
+        "requested_model",
+        "resolved_model",
+        "runtime",
+        "runtime_status",
+        "timing_semantics",
+        "timing_status",
+        "validation_status"
+      ]
+    }
+  }
+}

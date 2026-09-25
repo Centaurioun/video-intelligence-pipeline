@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gate1/evaluation_report.v1.json",
+  "title": "Gate-1 downstream evaluation report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "execution_status", "validity", "outcome", "metric_name", "metric_value", "threshold", "comparison", "accounted_units", "label_version", "conclusion", "digest"],
+  "properties": {
+    "schema_version": {"const": "gate1.evaluation_report.v1"},
+    "execution_status": {"enum": ["SUCCEEDED", "FAILED", "NOT_RUN", "BLOCKED"]},
+    "validity": {"enum": ["VALID", "INVALID_PROTOCOL", "UNKNOWN"]},
+    "outcome": {"enum": ["PASS", "FAIL", "NO_CONCLUSION"]},
+    "metric_name": {"type": "string", "minLength": 1},
+    "metric_value": {"type": "number"},
+    "threshold": {"type": "number"},
+    "comparison": {"enum": [">=", "<="]},
+    "accounted_units": {"type": "integer", "minimum": 0},
+    "label_version": {"type": "string", "minLength": 1},
+    "conclusion": {"type": "string", "minLength": 1},
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

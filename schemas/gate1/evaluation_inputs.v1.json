@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gate1/evaluation_inputs.v1.json",
+  "title": "Gate 1 frozen evaluation inputs",
+  "description": "Downstream-only label document for deterministic recomputation. It carries explicitly synthetic test labels over the frozen planned unit population, the frozen label-version reference, and the preregistered metric rule (name, threshold, comparison). It asserts no canonical label truth and no real evidence, and never enters pre-evaluation ranking/candidate/arm-output identity or lineage.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "label_version",
+    "labels",
+    "metric_name",
+    "threshold",
+    "comparison"
+  ],
+  "properties": {
+    "schema_version": {"const": "evaluation_inputs.v1"},
+    "label_version": {"type": "string", "minLength": 1},
+    "labels": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"type": "string", "minLength": 1},
+      "additionalProperties": {"type": "number"}
+    },
+    "metric_name": {"type": "string", "enum": ["mean_label"]},
+    "threshold": {"type": "number"},
+    "comparison": {"type": "string", "enum": [">=", "<="]}
+  }
+}
