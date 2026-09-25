@@ -1,0 +1,786 @@
+{
+  "lane": "lane-t89-artifact-verifier",
+  "base_sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+  "base_sha_verified": true,
+  "source_commit_read": "063de4075763193468c20e97bbcbac367aebb326",
+  "read_only_lane": true,
+  "write_scope": [
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/t89-artifact-verifier/report.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/t89-artifact-verifier/notes.md"
+  ],
+  "binding_sources_read": [
+    "git show 063de4075763193468c20e97bbcbac367aebb326:docs/superpowers/plans/2026-09-24-root-c-gate2-reliability-implementation-plan.md (Frozen public interfaces lines 57-83; Task 8 lines 347-372; Task 9 lines 374-405; Task 10; Coverage trace)",
+    "git show 063de4075763193468c20e97bbcbac367aebb326:docs/superpowers/specs/2026-09-24-root-c-gate2-reliability-delta-design.md sections 6, 9, 10, 11, 14 (read in full)",
+    "src/gate0/canonical_json.py (82 lines, read in full)",
+    "src/gate0/identity.py (49 lines, read in full)",
+    "src/vip_fvs/real_preview_verifier.py (366 lines, read in full)",
+    "src/vip_fvs/review_bundle.py (360 lines, read in full)",
+    "scripts/verify-gate0.py (163 lines, read in full)",
+    "scripts/verify-workspace.sh (scanned)",
+    "tests/gate0/integration/test_verifier.py, tests/gate0/integration/test_verifier_semantic_closure.py (read in full)",
+    "schemas/gate0/registry.json, src/gate0/contracts/validator.py (sentinel/closure precedent)",
+    "docs/architecture/CANONICAL_CONTRACTS.md section 2 (assertion evidence envelope)"
+  ],
+  "frozen_public_interfaces_verbatim": {
+    "note": "Verbatim excerpts from the plan's 'Frozen public interfaces' section at source commit 063de407. Paragraph 3 is the binding bundle contract paragraph.",
+    "paths_and_verifier_allowlist_paragraph": "`artifacts.py` exposes `EXPECTED_BUNDLE_PATHS` as the seven exact relative POSIX paths stated below. `verify.py` owns a separately declared internal path/type/schema allowlist and must not import this producer constant.",
+    "canonical_primitives_and_path_rules_paragraph": "Canonical artifacts use gate0.canonical_json UTF-8 canonical bytes and SHA-256 from gate0.identity. Bundle-relative paths use normalized POSIX relative paths only; absolute paths, dot segments, symlinks escaping the root, non-regular files, duplicate resolved paths/IDs, and unreferenced load-bearing files fail closed. These helpers may be reused only as pure canonicalization/digest primitives, not as producer decision logic.",
+    "bundle_contract_paragraph": "When artifact policy permits publication, the exact bundle set has seven files: `preregistration.json`, `workload.json`, `attempts.jsonl`, `observations.jsonl`, `fault_recovery.jsonl`, `decision.json`, and `bundle.json`. `bundle.json` is the manifest and lists the exact six payload paths, types, schema versions, digests, producer identity, policy refs, and input refs; it has no self-digest. If a required artifact publication policy is denied, write no governed bundle and return only the allowed in-memory `PRECONDITION_UNMET`; do not publish a decision artifact. If publication is permitted but the run is blocked before any preregistered attempt begins, `attempts.jsonl` MUST NOT be empty and MUST contain exactly one run-level sentinel row `{record_kind: RUN, status: NOT_STARTED, attempt_id: null, reason: <nonempty>}`. That sentinel is not an `AttemptRecord`, and no preregistered `AttemptRecord` is fabricated. `observations.jsonl` MAY be empty only if no observation record class began and the frozen protocol permits that blocked state. `fault_recovery.jsonl` MAY be empty only if no fault/recovery record class began and the frozen protocol permits that blocked state. Once attempts begin, `attempts.jsonl` contains exactly one terminal `AttemptRecord` (`COMPLETED`, `FAILED`, `OMITTED`, or `EXCLUDED`) for every preregistered attempt ID; no run-level `NOT_STARTED` sentinel may substitute for a missing attempt record, and attempt conservation remains exact. Observation and fault/recovery records obey their own preregistered required/optional accounting. The verifier derives the expected seven-path set and schema dispatch from checked-in version/type rules and the frozen preregistration, never from the untrusted manifest. Six payload schemas are `preregistration.json`, `workload.json`, `measurement.json` (closed discriminated variants for the run-level sentinel, attempts, and observations), `fault_recovery.json`, `decision.json`, and `evidence_bundle.json` under `schemas/gate2/`; every schema is strict-closed. `bundle.json` schema version/types are selected from verifier-internal allowlist, never an artifact-supplied schema path. A verifier report is returned to the caller and is not a member of the input bundle."
+  },
+  "bundle_contract": {
+    "paths": [
+      "preregistration.json",
+      "workload.json",
+      "attempts.jsonl",
+      "observations.jsonl",
+      "fault_recovery.jsonl",
+      "decision.json",
+      "bundle.json"
+    ],
+    "canonical_order": [
+      "preregistration.json",
+      "workload.json",
+      "attempts.jsonl",
+      "observations.jsonl",
+      "fault_recovery.jsonl",
+      "decision.json",
+      "bundle.json"
+    ],
+    "canonical_order_rationale": "Lifecycle/declared order stated verbatim in the binding paragraph; the manifest artifacts array must follow this order (restricted to payloads) so that canonical manifest bytes, and therefore any derived bundle digest, are implementation-independent. Lexicographic sorting is NOT this order.",
+    "payloads": [
+      "preregistration.json",
+      "workload.json",
+      "attempts.jsonl",
+      "observations.jsonl",
+      "fault_recovery.jsonl",
+      "decision.json"
+    ],
+    "payload_count": 6,
+    "manifest": "bundle.json",
+    "manifest_role": "manifest; NOT a payload; NOT self-referenced by the artifacts array; has NO self-digest",
+    "schema_map": {
+      "preregistration.json": {
+        "role": "payload",
+        "schema": "schemas/gate2/preregistration.json",
+        "schema_version": "gate2.preregistration.v1",
+        "serialization": "json_object"
+      },
+      "workload.json": {
+        "role": "payload",
+        "schema": "schemas/gate2/workload.json",
+        "schema_version": "gate2.workload.v1",
+        "serialization": "json_object"
+      },
+      "attempts.jsonl": {
+        "role": "payload",
+        "schema": "schemas/gate2/measurement.json",
+        "schema_version": "gate2.measurement.v1",
+        "serialization": "jsonl",
+        "variants": [
+          "RUN",
+          "ATTEMPT"
+        ],
+        "discriminator": "record_kind"
+      },
+      "observations.jsonl": {
+        "role": "payload",
+        "schema": "schemas/gate2/measurement.json",
+        "schema_version": "gate2.measurement.v1",
+        "serialization": "jsonl",
+        "variants": [
+          "OBSERVATION"
+        ],
+        "discriminator": "record_kind"
+      },
+      "fault_recovery.jsonl": {
+        "role": "payload",
+        "schema": "schemas/gate2/fault_recovery.json",
+        "schema_version": "gate2.fault_recovery.v1",
+        "serialization": "jsonl",
+        "variants": [
+          "FAULT",
+          "RECOVERY"
+        ],
+        "discriminator": "record_kind"
+      },
+      "decision.json": {
+        "role": "payload",
+        "schema": "schemas/gate2/decision.json",
+        "schema_version": "gate2.decision.v1",
+        "serialization": "json_object"
+      },
+      "bundle.json": {
+        "role": "manifest",
+        "schema": "schemas/gate2/evidence_bundle.json",
+        "schema_version": "gate2.evidence_bundle.v1",
+        "serialization": "json_object"
+      }
+    },
+    "schemas_directory": "schemas/gate2/",
+    "schema_document_count": 6,
+    "schema_count_vs_payload_mapping_note": "The plan names six payload schemas and there are six payload files, but the mapping is not 1:1: evidence_bundle.json is the MANIFEST's schema, and measurement.json covers TWO payload files (attempts.jsonl and observations.jsonl). Reproduce the plan's wording exactly; do not 'fix' it by inventing a sixth payload.",
+    "manifest_keys": [
+      "schema_version",
+      "record_type",
+      "bundle_id",
+      "run_id",
+      "preregistration_id",
+      "protocol_version",
+      "scope",
+      "producer",
+      "policy_refs",
+      "input_refs",
+      "artifacts"
+    ],
+    "manifest_forbidden_keys": [
+      "digest",
+      "record_digest",
+      "manifest_digest",
+      "bundle_digest",
+      "self_digest",
+      "verified_at",
+      "created_at",
+      "timestamp",
+      "verifier",
+      "report",
+      "valid"
+    ],
+    "manifest_shape": {
+      "schema_version": "const 'gate2.evidence_bundle.v1' (verifier-internal allowlist, never artifact-supplied)",
+      "record_type": "const 'gate2.evidence_bundle'",
+      "bundle_id": "opaque id; unique; not a content digest",
+      "run_id": "opaque id; must equal the sealed preregistration run_id",
+      "preregistration_id": "opaque id; must equal the sealed preregistration preregistration_id",
+      "protocol_version": "must equal the sealed preregistration protocol_version",
+      "scope": "const 'synthetic_local'",
+      "producer": {
+        "producer_id": "opaque id",
+        "producer_kind": "const 'deterministic_tool'",
+        "producer_version": "non-empty string",
+        "execution_commit": "40-hex commit of the producer code",
+        "root_c_commit": "40-hex; must equal the sealed preregistration root_c_commit"
+      },
+      "policy_refs": "[{artifact_type, policy_decision_id, decision:'ALLOW', policy_digest}] exactly one per governed payload artifact_type, ordered by artifact_type",
+      "input_refs": "[{ref_id, path, digest}] closed; must include the sealed preregistration ref and the Root-F code identity ref declared by the preregistration",
+      "artifacts": "[{path, artifact_type, schema_version, media_type, digest, byte_count, record_count}] exactly six entries, ordered in the canonical seven-path order restricted to payloads"
+    },
+    "manifest_no_self_digest_rule": "bundle.json MUST NOT contain any digest of itself, of the manifest record, or of the bundle as a whole (no digest/record_digest/manifest_digest/bundle_digest/self_digest key). Any such key is an additional property and therefore a strict-closed schema violation. A bundle/manifest digest may exist as a DERIVED value computed by a reader over canonical manifest bytes (this is what Task 10's first.bundle_digest compares) but it is never stored in the bundle and is never read from it.",
+    "expected_set_source_rule": "The verifier MUST derive the expected seven-path set and the per-path schema/type dispatch from (1) verify.py's own separately-declared internal allowlist and (2) the checked-in schemas/gate2/*.json version/type rules - never from bundle.json. The sealed preregistration supplies expected IDs, accounting, policy refs and scope - it never supplies path names or schema paths. Anything read from the manifest is treated as an untrusted CLAIM to be checked, never as a control input.",
+    "why_never_from_manifest": [
+      "The manifest is inside the untrusted artifact under test; a control input that the attacker can rewrite cannot constrain the attacker. A pruned manifest (drop a payload ref and its file) is perfectly self-consistent, so a manifest-derived expected set accepts it (this is exactly T9 test_manifest_rewrite_cannot_prune_or_add_artifacts, case a).",
+      "A control input derived from the artifact makes the verifier's acceptance criterion collinear with the producer's output, so no independent recomputation is possible.",
+      "The independent allowlist is also the only place the canonical ORDER can be pinned, which is required for cross-implementation bundle-digest equality.",
+      "verify.py must not import artifacts.py's EXPECTED_BUNDLE_PATHS for the same reason: a shared producer constant makes the verifier follow producer edits, so a producer drift would silently change the verifier's expected set instead of failing the drift-guard test."
+    ],
+    "path_validity_rules": [
+      "Every member path is a normalized POSIX relative path: no leading '/', no leading './', no '' or '.' segment, no '..' segment, no trailing '/', no doubled '//', no backslash, no NUL/newline, non-empty.",
+      "Path joining must check Path(path).is_absolute() BEFORE joining, then resolve(strict=True) and require bundle_root.resolve() to be a parent of the resolved member; resolution must not be used as the primary escape check (it accepts in-root dot segments that the contract forbids).",
+      "Every member must be a regular file: lstat/stat before open; symlink at a member path is refused (both escaping and in-root); directory, FIFO, socket, and device are refused; a FIFO must never be opened.",
+      "The bundle directory listing is checked UNFILTERED (every iterdir() entry) against the expected set, so a directory named like a payload is detected.",
+      "Duplicate resolved paths, duplicate ids, dangling references, and unreferenced load-bearing files all fail closed."
+    ],
+    "json_object_payloads_serialization": "gate0.canonical_json.canonical_bytes(value): UTF-8, json.dumps(ensure_ascii=False, sort_keys=True, separators=(',',':'), allow_nan=False), NO trailing newline.",
+    "jsonl_payloads_serialization": "gate0.canonical_json.canonical_jsonl(records): each record canonical_text() with exactly one trailing LF, no blank lines, records ordered by and unique in the string field record_id.",
+    "empty_file_representation": "An intentionally empty JSONL payload is EXACTLY 0 bytes. It is exempt from normalize_jsonl_bytes (which rejects empty input); a file containing only '\\n', whitespace, or a lone '{}' is NOT empty and is rejected. attempts.jsonl is never allowed to be 0 bytes."
+  },
+  "sentinel_rules": {
+    "no_publish_when": "If the effective policy decision for ANY required governed artifact type is not an allow (including an absent decision, a non-effective decision, or a decision that does not cover the artifact type), the run returns the in-memory result PRECONDITION_UNMET only: no governed bundle is written, no decision artifact is published, and no directory is created. Mechanically checkable converse: the verifier must refuse any PUBLISHED bundle whose sealed preregistration does not carry an effective ALLOW for every governed payload artifact type present (POLICY_DENIED_ARTIFACT_PUBLISHED). Publication is a privilege of an unanimous allow, never of a partial allow.",
+    "sentinel_required_when": "Publication is permitted AND the run is blocked BEFORE any preregistered attempt begins. Then attempts.jsonl MUST NOT be empty and MUST contain exactly one run-level sentinel row. Preconditions, all of which the verifier must recompute: (1) the preregistration is sealed, digest-verified, strict-closed, and its required identities match the bundle; (2) every governed artifact policy ref is an effective ALLOW; (3) zero ATTEMPT rows exist and the preregistered expected attempt set is non-empty; (4) no record of any observation class and no fault/recovery record has begun; (5) the recomputed disposition is a non-outcome disposition (PRECONDITION_UNMET | INVALID_PROTOCOL | INSUFFICIENT_EVIDENCE).",
+    "sentinel_shape": {
+      "record_id": "run_sentinel (literal; required because canonical_jsonl requires a unique string record_id on every row; no preregistered attempt id may equal this literal)",
+      "record_kind": "RUN",
+      "status": "NOT_STARTED",
+      "attempt_id": null,
+      "reason": "<non-empty, non-blank string>",
+      "forbidden_fields": [
+        "terminal_state",
+        "validity",
+        "process_id",
+        "run_id",
+        "sequence"
+      ],
+      "count": "exactly one row when present"
+    },
+    "attempt_variant_shape": {
+      "record_id": "<the preregistered attempt_id>",
+      "record_kind": "ATTEMPT",
+      "attempt_id": "<preregistered non-null opaque id>",
+      "run_id": "<opaque id, equal in every row and equal to the preregistration run_id>",
+      "process_id": "<preregistered fresh-process identity for this attempt; never an OS pid or a random UUID>",
+      "terminal_state": "COMPLETED | FAILED | OMITTED | EXCLUDED",
+      "validity": "VALID | INVALID",
+      "reason": "<required non-empty when terminal_state is OMITTED or EXCLUDED>",
+      "forbidden_fields": [
+        "status"
+      ]
+    },
+    "union_rules": [
+      "record_kind is the sole discriminator and is REQUIRED with exactly two values: RUN and ATTEMPT. It has no default; a missing or unknown record_kind is refused (UNKNOWN_VARIANT), so no coercion by defaulting.",
+      "Each variant is its own strict-closed branch (oneOf with additionalProperties:false per branch). Fields exclusive to the other variant are additional properties and are refused.",
+      "RUN requires attempt_id == null; ATTEMPT requires a non-null preregistered attempt_id. A RUN with a non-null attempt_id and an ATTEMPT with a null attempt_id are both refused.",
+      "NOT_STARTED is a RUN status value and is NOT a member of the AttemptTerminalState enum ({COMPLETED, FAILED, OMITTED, EXCLUDED}); the two value spaces are disjoint.",
+      "The verifier partitions rows by record_kind BEFORE counting anything: RUN rows contribute to a separate run-level sentinel count (0 or 1) and contribute zero attempts, zero denominators, and zero summaries. A row cannot be counted in both spaces.",
+      "Mutual exclusion: a bundle containing a RUN sentinel AND any ATTEMPT row is invalid; more than one RUN row is invalid; a RUN sentinel with any started evidence (observation row, fault/recovery row, or a decision claiming an outcome disposition) is invalid.",
+      "Why coercion must be impossible: if the sentinel could be counted as an attempt, a run that lost attempt records could be published as a complete pre-attempt blocked run, converting missing evidence into an admissible blocked state. Counting is the attack surface, so the partition is a counting rule, not a documentation convention."
+    ],
+    "empty_allowed": {
+      "attempts.jsonl": "NEVER empty in a published bundle. Either >=1 ATTEMPT rows with exact conservation, or exactly one RUN sentinel. 0 bytes is always refused (ATTEMPTS_FILE_EMPTY).",
+      "observations.jsonl": "MAY be exactly 0 bytes only when BOTH hold: (a) no observation record class began (no row of any variant was ever produced), and (b) the frozen preregistration permits that blocked state. Otherwise a typed refusal (EMPTY_ARTIFACT_NOT_PERMITTED). If empty, the manifest must declare record_count 0.",
+      "fault_recovery.jsonl": "Same rule, evaluated INDEPENDENTLY of observations.jsonl: 0 bytes only when no fault/recovery record class began AND the frozen preregistration permits that blocked state. The two files are never coupled: a non-empty fault file does not license an empty observation file.",
+      "empty_permission_basis_gap": "See ambiguities A6: the binding paragraph requires 'the frozen protocol permits that blocked state' but no required preregistration field expresses it. Recommended resolution requires a T2 schema addition (PRODUCED_CONTRACT_DELTA if not owner-approved)."
+    },
+    "attempt_conservation": "Once ANY attempt has begun, attempts.jsonl contains EXACTLY ONE terminal AttemptRecord for EVERY preregistered attempt id and nothing else: {row.attempt_id for row in attempts if row.record_kind == 'ATTEMPT'} == set(preregistration.expected_attempt_ids), as exact set equality with no missing, no extra, and no duplicate ids; every row's terminal_state is exactly one of COMPLETED | FAILED | OMITTED | EXCLUDED; validity is separate and one of VALID | INVALID; an OMITTED or EXCLUDED row carries a non-empty reason; EXCLUDED is legal only when frozen in the preregistration; and zero RUN sentinel rows are present. No run-level NOT_STARTED sentinel may substitute for a missing attempt record. The verifier recomputes this from the serialized rows and the sealed preregistration, and also recomputes required metric x attempt cell conservation (no missing/extra/duplicate cells) and the denominators derived from it. Sentinels are excluded from the population by construction, not by a filter applied after counting.",
+    "started_run_definition": "Recommended mechanical definition of 'attempts have begun', evaluated over the whole bundle rather than one file: any ATTEMPT row exists, OR observations.jsonl has any row, OR fault_recovery.jsonl has any row, OR decision.json claims a disposition other than the three non-outcome dispositions. This definition cannot be gamed by moving evidence between payload files."
+  },
+  "verifier_independence": {
+    "requirement_verbatim_plan_line_78": "`artifacts.py` exposes `EXPECTED_BUNDLE_PATHS` as the seven exact relative POSIX paths stated below. `verify.py` owns a separately declared internal path/type/schema allowlist and must not import this producer constant.",
+    "task9_independence_sentence": "'May reuse canonical byte/digest primitives, but must not import/call decision.py or producer validity/summary/bundle-building functions.' and 'implement a separate verifier-side parser and reducer and prove by import/call sentinel that producer decision/accounting functions are never invoked.'",
+    "forbidden_imports": [
+      "gate2.decision (module entirely; contains derive_disposition)",
+      "gate2.artifacts (module entirely; contains EXPECTED_BUNDLE_PATHS and write_bundle)",
+      "gate2.measurement (module entirely; contains reconcile_attempts and the summary functions)",
+      "gate2.preregistration (module entirely; contains seal_preregistration and verify_preregistration, which are producer validity functions)",
+      "gate2.workload (module entirely; contains build_workload)",
+      "gate2.faults (module entirely; producer fault construction)",
+      "gate2.recovery (module entirely; contains evaluate_recovery, a producer validity predicate)",
+      "any other gate2.* module; the only permitted gate2 import is gate2.contracts",
+      "gate0 modules other than gate0.canonical_json and gate0.identity",
+      "the specific names, wherever they appear as a Name or Attribute id: derive_disposition, reconcile_attempts, summarize, write_bundle, build_bundle, validate_artifact_set, evaluate_recovery, verify_preregistration, build_workload, EXPECTED_BUNDLE_PATHS, EXPECTED_BUNDLE_FILES"
+    ],
+    "forbidden_imports_rationale_for_recovery_and_preregistration": "The plan names decision.py and 'producer validity/summary/bundle-building functions'. The verifier must produce verifier-DERIVED protocol validity (Task 9 step 4) and validity under spec section 9 requires matching frozen identities AND successful declared fault injection. Reusing recovery predicates or preregistration verification would let a tampered fault record or a tampered seal be blessed by producer logic that is not the verifier's own, which collapses the independence property. They are therefore in the forbidden set.",
+    "allowed_shared_primitives": {
+      "gate0.canonical_json": [
+        "canonical_bytes",
+        "canonical_jsonl",
+        "normalize_jsonl_bytes"
+      ],
+      "gate0.identity": [
+        "digest_bytes",
+        "validate_digest",
+        "validate_opaque_id"
+      ],
+      "gate2.contracts": [
+        "VerificationReport and the frozen closed enum types, imported as CLASSES only, from a literal allowed-name list; no function may be imported or called from contracts.py"
+      ],
+      "explicitly_not_allowed_from_gate0_identity": [
+        "opaque_id (identity MINTING is producer logic; the verifier may only validate and derive expected ids from the preregistration)"
+      ],
+      "explicitly_not_allowed_from_gate0_canonical_json": [
+        "canonical_text (superfluous; using it invites divergent trailing-LF policy)",
+        "normalize_markdown_bytes (not a Gate-2 artifact)"
+      ],
+      "narrowness_mechanism": "verify.py declares _SHARED_PRIMITIVE_ALLOWLIST as an explicit literal list of imported symbol names. The independence test asserts EQUALITY (not subset) between the names actually imported from gate0/gate2 and that literal. Adding a fourth shared symbol therefore fails a test and forces a reviewed widening, which is the mechanism that keeps the shared surface from creeping toward producer logic.",
+      "gate2_contracts_necessity_note": "gate2.contracts cannot be forbidden outright: the frozen interface is verify_bundle(bundle_root) -> VerificationReport and Task 1 defines VerificationReport in contracts.py, so a strict no-gate2 import rule would require T9 to redeclare a T1 type. Permitting contracts-only, classes-only is the narrowest rule that still returns the frozen type."
+    },
+    "verifier_contracts": {
+      "signature": "verify_bundle(bundle_root: Path) -> VerificationReport(valid, protocol_validity, recomputed_disposition, eligible_candidate_id, failures)",
+      "input": "a serialized bundle directory only; never an in-memory producer object, never a producer digest",
+      "report_fields": [
+        "valid",
+        "protocol_validity",
+        "recomputed_disposition",
+        "eligible_candidate_id",
+        "failures"
+      ],
+      "report_structural_adoption_guarantee": "Because the frozen VerificationReport has exactly those five fields, 'eligibility is not adoption' is provable from the type: there is no adoption, export, production, or gate-promotion field to set. The independence test asserts the field set equality.",
+      "report_is_not_a_bundle_member": "The report is returned to the caller and is never written into the bundle; after verification the directory still contains exactly the seven files.",
+      "verifier_must_recompute": [
+        "canonical byte/closure equality (raw == recanonicalize(parse(raw)))",
+        "the exact seven-path set and per-path schema/type dispatch",
+        "strict-closed schema conformance and discriminator closure",
+        "the sealed preregistration's own seal digest and required-field closure",
+        "frozen identity match (run_id, preregistration_id, protocol_version, execution_commit, root_c_commit, fixture/source digests, fresh-process identity per attempt)",
+        "attempt population conservation and terminal-state/validity values",
+        "required metric x attempt cell conservation and the derived n/min/max/mean with the n>=2 rule and the no-distribution-for-n=1 rule",
+        "protocol validity, including declared fault-injection confirmation",
+        "synthetic_local scope in every structural scope position",
+        "the complete decision precedence and the recomputed disposition, eligibility included"
+      ],
+      "independence_discipline": "Every verification is performed against bytes re-read from disk at call time. The verifier keeps no cache: the test mutates a bundle AFTER a successful verification of the same path and requires the second call to fail."
+    },
+    "proof_mechanism": "Proven by construction, with three mutually reinforcing checks inside the node test_verifier_does_not_call_producer_reducer_or_bundle_builder: (1) a static AST/import-allowlist equality check on src/gate2/verify.py; (2) a runtime import sentinel - the verifier is imported and run in an ISOLATED SUBPROCESS where gate2.decision, gate2.artifacts, gate2.measurement, gate2.preregistration, gate2.workload, gate2.faults and gate2.recovery are replaced in sys.modules by a types.ModuleType subclass whose __getattribute__ raises on every non-metadata attribute, backed by a MetaPathFinder so the real modules are never executed - and the verifier must still return valid=True with the correct recomputed disposition while a refusal counter stays 0 and the sentinel objects are still installed; (3) a non-vacuity self-test in the same node that runs probe programs under the identical sentinel harness and asserts they DO fail, so the harness is proven live rather than silently inert.",
+    "proof_test_node_id": "tests/gate2/integration/test_bundle_verifier.py::test_verifier_does_not_call_producer_reducer_or_bundle_builder",
+    "implementation_sketch": {
+      "verifier_module_head": "src/gate2/verify.py\nfrom __future__ import annotations\nimport json, os\nfrom pathlib import Path\nfrom typing import Any, Mapping\n# shared primitives: pure canonicalization/digest only, wide enough to be useful, narrow enough to review\nfrom gate0.canonical_json import canonical_bytes, canonical_jsonl, normalize_jsonl_bytes\nfrom gate0.identity import digest_bytes, validate_digest, validate_opaque_id\n# frozen RESULT TYPE only; classes only, no producer function is imported from this module\nfrom gate2.contracts import VerificationReport, ProtocolValidity, Disposition, Scope, AttemptTerminalState\n\n_SHARED_PRIMITIVE_ALLOWLIST = (\"canonical_bytes\", \"canonical_jsonl\", \"normalize_jsonl_bytes\",\n                              \"digest_bytes\", \"validate_digest\", \"validate_opaque_id\")\n\n# SEPARATELY DECLARED internal allowlist - NOT imported from gate2.artifacts\n_EXPECTED_BUNDLE_PATHS = (\"preregistration.json\", \"workload.json\", \"attempts.jsonl\",\n                          \"observations.jsonl\", \"fault_recovery.jsonl\", \"decision.json\",\n                          \"bundle.json\")\n_PAYLOAD_PATHS = _EXPECTED_BUNDLE_PATHS[:-1]\n_PATH_DISPATCH = {  # path -> (artifact_type, schema file, schema version, wire type)\n    \"preregistration.json\": (\"preregistration\", \"preregistration.json\", \"gate2.preregistration.v1\", \"json_object\"),\n    \"workload.json\": (\"workload\", \"workload.json\", \"gate2.workload.v1\", \"json_object\"),\n    \"attempts.jsonl\": (\"attempts\", \"measurement.json\", \"gate2.measurement.v1\", \"jsonl\"),\n    \"observations.jsonl\": (\"observations\", \"measurement.json\", \"gate2.measurement.v1\", \"jsonl\"),\n    \"fault_recovery.jsonl\": (\"fault_recovery\", \"fault_recovery.json\", \"gate2.fault_recovery.v1\", \"jsonl\"),\n    \"decision.json\": (\"decision\", \"decision.json\", \"gate2.decision.v1\", \"json_object\"),\n    \"bundle.json\": (\"manifest\", \"evidence_bundle.json\", \"gate2.evidence_bundle.v1\", \"json_object\"),\n}\n_SUPPORTED_SCHEMA_KEYWORDS = frozenset({\"type\", \"required\", \"additionalProperties\", \"properties\", \"enum\", \"const\", \"oneOf\", \"items\", \"pattern\", \"minimum\"})\n_JSON_EMPTY_FORBIDDEN = frozenset({\"attempts.jsonl\"})\n\ndef _canonical(value: Any) -> bytes:  # verify.py keeps its own serializer for the closure check\n    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(\",\", \":\"),\n                      allow_nan=False).encode(\"utf-8\")\n\ndef _resolve_member(root: Path, rel: str) -> Path:\n    if not isinstance(rel, str) or not rel or rel.startswith(\"/\") or \"\\\\\" in rel or \"\\x00\" in rel:\n        raise VerificationFailure(\"INVALID_PATH\", rel)\n    parts = rel.split(\"/\")\n    if any(p in (\"\", \".\", \"..\") for p in parts):\n        raise VerificationFailure(\"NON_NORMALIZED_PATH\", rel)\n    candidate = root / rel\n    if candidate.is_symlink():\n        raise VerificationFailure(\"SYMLINK_NOT_REGULAR\", rel)\n    resolved = candidate.resolve(strict=True)      # may raise -> typed failure\n    root_resolved = root.resolve()\n    if root_resolved != resolved.parent and root_resolved not in resolved.parents:\n        raise VerificationFailure(\"PATH_ESCAPE\", rel)\n    st = resolved.stat()\n    if not stat.S_ISREG(st.st_mode):\n        raise VerificationFailure(\"NON_REGULAR_FILE\", rel)\n    return resolved\n\ndef _read_payload(root: Path, rel: str) -> bytes:\n    raw = _resolve_member(root, rel).read_bytes()\n    if not raw:\n        if rel in _JSON_EMPTY_FORBIDDEN:\n            raise VerificationFailure(\"ATTEMPTS_FILE_EMPTY\", rel)\n        if not _empty_permitted_by_frozen_rule(root, rel):\n            raise VerificationFailure(\"EMPTY_ARTIFACT_NOT_PERMITTED\", rel)\n        return raw\n    if _PATH_DISPATCH[rel][3] == \"jsonl\":\n        normalize_jsonl_bytes(raw)                  # canonical LF/ordering/record_id\n    parsed = json.loads(raw.decode(\"utf-8\"))\n    if _canonical(parsed) != raw:                   # closure: byte equality, not just a hash\n        raise VerificationFailure(\"NON_CANONICAL_BYTES\", rel)\n    return raw\n\ndef verify_bundle(bundle_root: Path) -> VerificationReport:\n    root = Path(bundle_root)\n    listing = sorted(p.name for p in root.iterdir())        # UNFILTERED\n    _expected = tuple(sorted(_EXPECTED_BUNDLE_PATHS))\n    # ... set equality, per-path dispatch, manifest key-set/module-level checks, then the verifier's\n    # OWN parser + OWN reducer (recompute_preregistration_seal, recompute_attempt_population,\n    # recompute_cells, recompute_summaries, recompute_validity, recompute_disposition,\n    # recompute_eligibility) - no call into gate2.* producer modules anywhere in this module.\n    return VerificationReport(valid=..., protocol_validity=..., recomputed_disposition=...,\n                              eligible_candidate_id=..., failures=tuple(...))",
+      "sentinel_harness": "tests/gate2/integration/test_bundle_verifier.py\n_SENTINEL_PREAMBLE = r'''\nimport importlib.abc, importlib.machinery, sys, types\nBLOCKED = {\"gate2.decision\", \"gate2.artifacts\", \"gate2.measurement\",\n           \"gate2.preregistration\", \"gate2.workload\", \"gate2.faults\", \"gate2.recovery\"}\n_META = {\"__name__\", \"__spec__\", \"__loader__\", \"__package__\", \"__path__\", \"__file__\",\n         \"__class__\", \"__builtins__\"}\nREFUSALS = []\nclass _Refuse(types.ModuleType):\n    def __getattribute__(self, attr):\n        if attr in _META:\n            return types.ModuleType.__getattribute__(self, attr)\n        REFUSALS.append((types.ModuleType.__getattribute__(self, \"__name__\"), attr))\n        raise AttributeError(\"PRODUCER_ACCESS_BLOCKED \"\n                             + types.ModuleType.__getattribute__(self, \"__name__\") + \".\" + attr)\nclass _Spec(importlib.machinery.ModuleSpec):\n    pass\ndef _install():\n    for name in BLOCKED:\n        module = _Refuse(name)\n        module.__verifier_sentinel__ = True\n        sys.modules[name] = module\n    class _Finder(importlib.abc.MetaPathFinder):\n        def find_spec(self, fullname, path=None, target=None):\n            if fullname in BLOCKED:\n                return importlib.machinery.ModuleSpec(fullname, None)\n            return None\n    sys.meta_path.insert(0, _Finder())\n_install()\n'''\n\ndef _run_under_sentinel(tmp_path, program: str) -> subprocess.CompletedProcess:\n    return subprocess.run([sys.executable, \"-c\", _SENTINEL_PREAMBLE + program],\n                          cwd=ROOT, text=True, capture_output=True, timeout=120, env={**os.environ,\n                          \"PYTHONPATH\": f\"{ROOT/'src'}:{ROOT/'experiments'}\"})\n\ndef test_verifier_does_not_call_producer_reducer_or_bundle_builder(tmp_path):\n    # (1) static allowlist equality on src/gate2/verify.py\n    source = (ROOT / \"src/gate2/verify.py\").read_text()\n    tree = ast.parse(source)\n    gate2_imports, gate0_names, forbidden_hits = _collect_imports(tree)\n    assert gate2_imports <= {\"gate2.contracts\"}, gate2_imports\n    assert all(inspect.isclass(getattr(gate2.contracts, n)) for n in _CONTRACT_NAMES_IMPORTED)\n    assert gate0_names == set(verify._SHARED_PRIMITIVE_ALLOWLIST)\n    assert not forbidden_hits, forbidden_hits\n    # (2) runtime sentinel: valid bundle still verifies, producer modules never loaded\n    root = _make_valid_bundle(tmp_path)\n    program = (\n        f\"from gate2.verify import verify_bundle\\n\"\n        f\"report = verify_bundle(__import__('pathlib').Path({str(root)!r}))\\n\"\n        \"assert report.valid is True, report.failures\\n\"\n        \"import sys\\n\"\n        \"assert all(sys.modules[n].__verifier_sentinel__ is True for n in BLOCKED)\\n\"\n        \"assert REFUSALS == [], REFUSALS\\n\"\n        \"print('SENTINEL_OK')\\n\")\n    done = _run_under_sentinel(tmp_path, program)\n    assert done.returncode == 0 and \"SENTINEL_OK\" in done.stdout, done.stderr\n    # (3) non-vacuity: the SAME harness must trip on a producer call\n    for probe in (\"from gate2.decision import derive_disposition\",\n                  \"import gate2.artifacts; gate2.artifacts.EXPECTED_BUNDLE_PATHS\",\n                  \"from gate2.measurement import reconcile_attempts\"):\n        tripped = _run_under_sentinel(tmp_path, probe)\n        assert tripped.returncode != 0 and \"PRODUCER_ACCESS_BLOCKED\" in tripped.stderr\n\ndef test_verifier_expected_paths_agree_with_producer_constant(tmp_path):\n    # drift guard: the test may import both sides; verify.py must not\n    from gate2 import artifacts, verify\n    assert tuple(verify._EXPECTED_BUNDLE_PATHS) == tuple(artifacts.EXPECTED_BUNDLE_PATHS)\n    assert len(verify._EXPECTED_BUNDLE_PATHS) == 7 and len(verify._PAYLOAD_PATHS) == 6",
+      "why_subprocess": "A subprocess gives a fresh interpreter, so the sentinel is installed before any gate2 import, sys.modules poisoning cannot be undone by an earlier import, and the house pattern (tests/gate0/integration/test_verifier_semantic_closure.py runs the verifier via subprocess.run([sys.executable, ...])) is preserved.",
+      "second_mechanism_corroboration": "Optional redundant variant: copy src/gate2 to tmp_path, overwrite decision.py / artifacts.py / measurement.py in the COPY with modules whose bodies only define __getattr__-raising sentinels, and run the verifier with the copy FIRST on PYTHONPATH. This defeats any objection that sys.modules poisoning happened too late, at the cost of a file copy. Recommended as a second assertion in the same node."
+    },
+    "measurement_independence": "Independence from gate2.measurement accounting is proven by the same sentinel (gate2.measurement is in the blocked set) PLUS the semantic-tamper node: test_verifier_rejects_semantic_tamper_after_all_digests_recomputed mutates an observation value and re-seals every digest. A verifier that delegated summary computation to reconcile_attempts would necessarily AGREE with the tampered summary and return valid=True, so the node fails. The two nodes are therefore mutually load-bearing: the sentinel proves the call is absent, and the tamper node proves the absence produces independent meaning.",
+    "producer_call_detection_granularity": "Sentinel granularity is attribute access on the module object, which also catches transitive use: if an allowed module did 'import gate2.decision' and then touched any attribute, the sentinel raises. The real module body is never executed because the MetaPathFinder answers every find_spec for the blocked names. The residual loophole (reading the empty __dict__ of the sentinel) yields no producer callable or constant, so it cannot be used to call producer logic; the test asserts the refusal counter is 0, which makes any attempt to reach a producer attribute an explicit failure rather than a silent bypass.",
+    "sentinel_precondition": "The sentinel harness is only valid if src/gate2/__init__.py does NOT re-export producer functions or constants at package import time. If __init__.py does 'from .decision import derive_disposition', importing gate2.verify touches the sentinel and raises - which is itself a true independence violation, but it would present as an import error. Recommendation: freeze gate2/__init__.py as a namespace package with no producer re-exports, and assert that fact in the independence node."
+  },
+  "t8_test_matrix": [
+    {
+      "suite": "tests/gate2/unit/test_artifacts.py",
+      "node_id": "test_bundle_bytes_are_deterministic_for_same_records",
+      "positive_control": true,
+      "attack_families": [
+        "determinism",
+        "canonical-bytes",
+        "record-ordering"
+      ],
+      "arrangement": "Build one valid EvidenceBundle from frozen T1-T7 APIs. (a) write_bundle(bundle, root_a) and write_bundle(bundle, root_b) from the SAME object; (b) build a second equal-valued bundle by inserting every mapping in reversed key order and write it to root_c; (c) spawn two fresh subprocesses with PYTHONHASHSEED=0 and PYTHONHASHSEED=1, each calling write_bundle into root_d/root_e. Compute tree_digest(root) = sorted[(relpath, sha256(bytes))]. Assert all five tree digests are equal; assert each .json has no trailing LF and no CR; assert each non-empty .jsonl ends with exactly one LF and contains no blank line; assert re-canonicalizing the parsed bytes reproduces the exact raw bytes.",
+      "expected": "tree_digest(a)==(b)==(c)==(d)==(e); byte-level LF/CR policy holds; raw == recanonicalize(parse(raw)) for all seven files; no field differs between roots.",
+      "can_fail_because": "PYTHONHASHSEED=0/1 catches set/frozenset iteration order leaking into an artifacts array or a record ordering (the classic real determinism bug that same-process tests cannot see). Reversed insertion order catches a missing sort_keys=True. The LF/CR assertions catch json.dump defaults and platform newline translation. The recanonicalize assertion catches any hand-rolled serializer, indent, or separators drift. A producer that emits indented JSON, or that iterates expected ids from a set, fails."
+    },
+    {
+      "suite": "tests/gate2/unit/test_artifacts.py",
+      "node_id": "test_bundle_has_exact_seven_paths_and_six_payload_refs",
+      "positive_control": true,
+      "attack_families": [
+        "exact-seven-closure",
+        "manifest-key-set",
+        "no-self-digest"
+      ],
+      "arrangement": "POSITIVE CONTROL. Build a valid bundle, manifest = write_bundle(bundle, root). Assert {p.name for p in root.iterdir()} (UNFILTERED iterdir, not filtered to is_file()) equals set(SEVEN); assert len(manifest.artifacts)==6; assert every ref.path is a payload and no ref names bundle.json; assert set(manifest.to_record()) == set(MANIFEST_KEYS) and that no key in MANIFEST_FORBIDDEN_KEYS is present; assert the artifacts array order equals the canonical order; assert bundle.json parses and its schema_version equals the trusted version.",
+      "expected": "Exactly seven directory entries, exactly six payload refs, manifest key set exactly MANIFEST_KEYS, no self-digest key, canonical ref order, trusted schema version.",
+      "can_fail_because": "Fails for a producer that emits a bundle.sha256 sidecar, a verifier-report.json, or a .tmp leftover (8 names); for len(refs)==7 (including the manifest); for a record_digest/self-digest field in the manifest (key-set assertion); for a sorted-by-path rather than lifecycle-ordered artifacts array; and for filtering iterdir() to is_file() only when a payload path is a directory. Cases (extra file, 7 refs, self-digest, wrong order) are exactly the requirements named, and each produces a distinct failure."
+    },
+    {
+      "suite": "tests/gate2/unit/test_artifacts.py",
+      "node_id": "test_bundle_rejects_missing_unexpected_duplicate_and_dangling_artifacts",
+      "positive_control": false,
+      "attack_families": [
+        "missing-artifact",
+        "extra-artifact",
+        "duplicate-resolved-path",
+        "duplicate-id",
+        "dangling-reference",
+        "unreferenced-file",
+        "policy-denied-no-publish"
+      ],
+      "arrangement": "Eight parametrized cases, each derived from one valid in-memory bundle so the failure is attributable to the single mutation: (a) drop observations.jsonl from bundle.payloads -> missing artifact; (b) add a seventh payload ref extra.json -> unexpected artifact; (c) two payload entries whose paths are './decision.json' and 'decision.json' -> duplicate resolved path; (d) two payloads carrying the same opaque id -> duplicate id; (e) a decision.json supporting_attempt_ids entry, or an observation input_artifact_refs entry, naming an id absent from the bundle -> dangling reference; (f) a payload written on disk whose ref is absent from the manifest array -> unreferenced load-bearing file; (g) [RECOMMENDED ADDITION, requires plan amendment] a sealed preregistration whose required artifact-type policy decision is not an effective ALLOW -> write_bundle must refuse and root must remain empty (list(root.iterdir()) == []); (h) valid control: the unmutated bundle writes exactly seven files.",
+      "expected": "Each case raises a typed failure naming the specific defect (MISSING_ARTIFACT, UNEXPECTED_ARTIFACT, DUPLICATE_RESOLVED_PATH, DUPLICATE_ID, DANGLING_REFERENCE, UNREFERENCED_ARTIFACT, POLICY_DENIED_NO_PUBLICATION) and writes zero files; case (h) writes exactly seven.",
+      "can_fail_because": "An implementation that derives the path set from the payload mapping passes (a) and (b) but fails (c) and (f); case (c) fails an implementation that checks containment with str.startswith or that normalizes before comparing instead of rejecting non-normalized input outright; case (f) fails an implementation that generates the manifest FROM the directory listing; case (d) fails one that keys payloads by path only; case (g) fails a producer that treats publication as unconditional. Because (a)/(b) name set closure and (c)/(d)/(e)/(f) name distinct mechanical defects, no single permissive check satisfies all of them."
+    },
+    {
+      "suite": "tests/gate2/unit/test_artifacts.py",
+      "node_id": "test_bundle_rejects_digest_mismatch_and_path_escape",
+      "positive_control": false,
+      "attack_families": [
+        "digest-mismatch",
+        "reference-tampering",
+        "path-escape",
+        "absolute-path",
+        "dot-segments",
+        "invalid-path"
+      ],
+      "arrangement": "Eight parametrized cases from a valid bundle: (a) payload digest != sha256(canonical bytes); (b) manifest ref digest paired with the wrong payload path (path/digest swap); (c) declared byte_count != len(raw bytes); (d) path '../outside.json' (write a real file at root.parent to prove no escape); (e) absolute path '/tmp/x.json'; (f) dot segment 'a/../preregistration.json'; (g) leading './' or trailing '/' or doubled '//' non-normalized form; (h) backslash form '..\\\\outside.json', empty path, NUL or newline in path. Each case asserts the target outside the root does not exist afterwards.",
+      "expected": "Typed refusal for each (DIGEST_MISMATCH, REFERENCE_DIGEST_MISMATCH, BYTE_COUNT_MISMATCH, PATH_ESCAPE, ABSOLUTE_PATH, DOT_SEGMENT, NON_NORMALIZED_PATH, INVALID_PATH); zero bytes written outside root; the unmutated control succeeds.",
+      "can_fail_because": "Path escaping is the family most likely to be half-done: checking only '..' in parts fails (h); using (root / candidate).resolve() without first rejecting is_absolute() fails (e) because pathlib discards the root; accepting dot segments that happen to resolve inside the root fails (f)/(g), which the contract forbids regardless of resolution; a bare .startswith(str(root)) check fails on a sibling directory named root + suffix; a NUL in a path raises an unhandled ValueError so the typed-code assertion fails. (a)/(b)/(c) fail a producer that only re-hashes files without cross-checking the declared (path, digest, byte_count) triple."
+    },
+    {
+      "suite": "tests/gate2/unit/test_artifacts.py",
+      "node_id": "test_producer_bundle_labels_scope_synthetic_local",
+      "positive_control": false,
+      "attack_families": [
+        "synthetic-local-label",
+        "scope-relabel",
+        "closed-enum"
+      ],
+      "arrangement": "Build from a synthetic_local preregistration and assert the manifest scope and every payload's declared scope field equal the literal 'synthetic_local'. Then parametrize relabels: 'archive', 'production', 'ARCHIVE', 'Production', 'real', 'protected', 'synthetic', '' (empty), None, and a nested scope key (provenance.scope='production') - each must be refused before any byte is written. Additionally assert set(Scope) == {SYNTHETIC_LOCAL} on the frozen contract enum.",
+      "expected": "Only the exact literal 'synthetic_local' is accepted in every structural scope position; any other value or a nested relabel is refused with INVALID_SCOPE and zero files written.",
+      "can_fail_because": "A blacklist check (scope != 'archive') passes 'production' and fails the test. A case-folded or substring check passes 'Production'/'synthetic'. Checking only the manifest scope passes the nested payload relabel, which is why the check must enumerate every scope position. The empty/None params fail an implementation that treats a missing scope as an implicit default. The enum assertion fails an implementation that widens Scope 'for future gates'."
+    },
+    {
+      "suite": "tests/gate2/unit/test_artifacts.py",
+      "node_id": "test_blocked_pre_attempt_bundle_has_exactly_one_run_sentinel",
+      "positive_control": false,
+      "attack_families": [
+        "run-sentinel",
+        "blocked-pre-attempt",
+        "closed-discriminated-union"
+      ],
+      "arrangement": "Preregister N>=2 expected attempt ids with publication permitted; execute zero attempts; publish. Read attempts.jsonl raw bytes and assert the file contains exactly one row whose parsed value equals {record_kind:'RUN', status:'NOT_STARTED', attempt_id:None, reason:<nonempty>} (plus the required record_id), that all other six files exist, and that no AttemptRecord was fabricated (no row carries a preregistered attempt id). Mutate: zero rows; two RUN rows; attempt_id non-null; attempt_id == '' ; reason missing / '' / whitespace-only; record_kind missing or 'ATTEMPT'; the row carrying terminal_state or validity.",
+      "expected": "Exactly one RUN sentinel; the exact four-field shape plus record_id; no fabricated AttemptRecord; every mutation refused (SENTINEL_MISSING, SENTINEL_COUNT, SENTINEL_ATTEMPT_ID_NOT_NULL, SENTINEL_REASON_REQUIRED, SENTINEL_VARIANT_CONFUSION).",
+      "can_fail_because": "A producer that writes a 0-byte attempts.jsonl 'because nothing ran' fails the zero-row case. A producer that defaults attempt_id or emits the first preregistered id fails the null-id case. Whitespace-only reason fails only an implementation that requires nonempty rather than non-blank. The variant-confusion params fail an implementation with one permissive record that allows both status and terminal_state - which is precisely the coercion the closed discriminated union exists to prevent."
+    },
+    {
+      "suite": "tests/gate2/unit/test_artifacts.py",
+      "node_id": "test_attempts_file_is_never_ambiguously_empty_when_bundle_is_published",
+      "positive_control": false,
+      "attack_families": [
+        "empty-file-asymmetry",
+        "attempts-never-empty",
+        "omission-retention"
+      ],
+      "arrangement": "Four cases over the published-bundle space: (i) blocked pre-attempt published bundle -> attempts.jsonl has exactly one RUN row; (ii) one attempt begun and terminal -> at least one ATTEMPT row; (iii) an OMITTED attempt -> the attempt id is still present with a reason, so the file is not empty; (iv) take a published bundle and truncate attempts.jsonl to 0 bytes -> direct read/validate must refuse with ATTEMPTS_FILE_EMPTY. Assert for (i)-(iii) that len(raw) > 0.",
+      "expected": "attempts.jsonl is never 0 bytes in any published bundle; 0 bytes is always a hard failure, never a legal 'empty' artifact; the unmutated bundled control reads cleanly.",
+      "can_fail_because": "The assertion is only non-vacuous because of case (iv): a validator that implements the 'empty is allowed' rule generically for all three JSONL files (as it must for observations and fault_recovery) will accept a 0-byte attempts.jsonl and fail here. Case (iii) fails a producer that drops omitted attempts from the file, which is the 'ambiguously empty' ambiguity the node names. Cases (i)-(iii) alone would be tautological, so (iv) is mandatory."
+    },
+    {
+      "suite": "tests/gate2/unit/test_artifacts.py",
+      "node_id": "test_pre_attempt_sentinel_is_not_counted_as_attempt_record",
+      "positive_control": false,
+      "attack_families": [
+        "sentinel-not-attempt",
+        "denominator-conservation",
+        "enum-disjointness"
+      ],
+      "arrangement": "From the blocked bundle, assert: the attempts artifact record_count == 1 while the producer accounting attempt population is empty (set(summary.attempt_ids) == frozenset()); the reducer returns a non-outcome disposition; 'NOT_STARTED' is not a member of the AttemptTerminalState enum; constructing AttemptRecord(**sentinel_row) raises TypeError (missing attempt_id/terminal_state/process_id); the RUN row's record_id ('run_sentinel') is never accepted as a preregistered attempt id. Also assert denominators for every preregistered metric are 0 and no MetricSummary is produced.",
+      "expected": "The sentinel contributes zero attempts, zero denominator units, and zero summaries; it cannot be coerced into an AttemptRecord by construction or by field defaulting.",
+      "can_fail_because": "An implementation that counts rows in attempts.jsonl as attempts reports 1 and fails the population assertion. One that defaults a missing terminal_state to COMPLETED passes the file-shape test in T8-6 but fails here. One with a single permissive union record passes both T8-6's shape checks and this node unless the enum-membership and AttemptRecord-construction assertions are present - hence they are the load-bearing assertions."
+    },
+    {
+      "suite": "tests/gate2/unit/test_artifacts.py",
+      "node_id": "test_observation_and_fault_files_may_be_empty_only_under_frozen_blocked_rule",
+      "positive_control": false,
+      "attack_families": [
+        "empty-file-rules",
+        "blocked-state-permission",
+        "canonical-jsonl"
+      ],
+      "arrangement": "Independent 2x2 matrix for observations.jsonl and fault_recovery.jsonl: (i) blocked pre-attempt run, the run declares the frozen blocked state, and no record of that class began -> 0 bytes permitted; (ii) attempts begun but that class has not begun and the frozen blocked rule does NOT cover it -> 0 bytes refused (EMPTY_ARTIFACT_NOT_PERMITTED); (iii) that class has begun (>=1 row) -> 0 bytes impossible by construction, and an artificially truncated empty file is refused; (iv) a file containing only '\\n' or whitespace or a lone '{}' line -> refused as non-canonical/non-empty. Assert an accepted empty file is exactly 0 bytes and that a 0-byte file has record_count 0 in the manifest.",
+      "expected": "Empty only when (no record of the class began) AND (the frozen blocked rule permits); otherwise a typed refusal; emptiness is exactly 0 bytes and is declared record_count 0.",
+      "can_fail_because": "An implementation that always allows empty observations passes (i) and fails (ii). One that never allows empty files fails (i) - which is why the plan explicitly requires MAY-be-empty to be reachable. An implementation that checks only 'a RUN sentinel exists' and not 'no record class began' fails (iii). The whitespace case fails an implementation using not raw.strip() instead of len(raw)==0, and also catches the gate0 normalize_jsonl_bytes helper being applied unconditionally (it raises on empty input, so the 0-byte case fails without an explicit special case)."
+    }
+  ],
+  "t9_test_matrix": [
+    {
+      "suite": "tests/gate2/integration/test_bundle_verifier.py",
+      "node_id": "test_verifier_accepts_valid_closed_bundle",
+      "positive_control": true,
+      "attack_families": [
+        "positive-control",
+        "bytes-only-input",
+        "report-not-in-bundle",
+        "verifier-determinism"
+      ],
+      "arrangement": "POSITIVE CONTROL. Produce a valid bundle with the frozen producer APIs into tmp_path, then call ONLY report = verify_bundle(bundle_root) on the serialized directory (never passing an in-memory producer object). Assert report.valid is True, report.failures == (), report.protocol_validity == the value recomputed independently inside the test, report.recomputed_disposition == the expected disposition, and report.eligible_candidate_id is None. Assert set(root.iterdir()) is still exactly the seven files (the report was not persisted into the bundle). Verify the same path twice and a byte-identical copy at a different absolute path, requiring identical reports.",
+      "expected": "Valid bundle accepted; report returned and never written; report identical across repeat and across relocation (no absolute-path or wall-clock leakage).",
+      "can_fail_because": "Fails immediately for a verifier that needs producer in-memory objects instead of bytes - which is the whole point of the node. Fails if the verifier writes its report into the bundle (8 entries). Fails if the verifier's independently recomputed disposition diverges from the frozen reducer on a valid case. The relocation check fails a report containing tmp_path or a timestamp, which also breaks byte-for-byte reproduction of verification evidence."
+    },
+    {
+      "suite": "tests/gate2/integration/test_bundle_verifier.py",
+      "node_id": "test_verifier_rejects_forged_validity_with_raw_attempts",
+      "positive_control": false,
+      "attack_families": [
+        "forged-validity",
+        "recomputation-vs-claim",
+        "fresh-process-identity",
+        "fault-point-fidelity"
+      ],
+      "arrangement": "Clone the valid bundle. For each param: mutate attempts.jsonl on disk, then RECOMPUTE and rewrite the payload digest, byte_count, record_count and the manifest so the whole directory is internally hash-consistent before calling verify_bundle. Params: (a) validity='VALID' while the attempt has no required observation cell; (b) validity='VALID' while the observation fixture/source digest differs from the preregistration's frozen digest; (c) validity='VALID' while process_id does not match the preregistered fresh-process identity for that attempt; (d) validity='VALID' while the run used a non-preregistered fault point; (e) REVERSE: validity='INVALID' while all raw evidence is consistent, so the verifier must recompute VALID and refuse the claim.",
+      "expected": "Every param refused with CLAIMED_VALIDITY_DIFFERS_FROM_RECOMPUTATION; report.protocol_validity always equals the verifier's own recomputation; the unmutated bundle still verifies.",
+      "can_fail_because": "A verifier that trusts the validity field passes (a)-(d). Param (e) is the non-tautology anchor: a verifier that merely re-derives 'invalid when evidence bad' still passes (a)-(d) but fails (e), because it never asserts that a claimed VALID is unsupported. The mandatory re-seal step is what removes the digest shortcut; without it the test would only prove that a hash changed."
+    },
+    {
+      "suite": "tests/gate2/integration/test_bundle_verifier.py",
+      "node_id": "test_verifier_rejects_forged_decision_and_disposition",
+      "positive_control": false,
+      "attack_families": [
+        "forged-disposition",
+        "precedence",
+        "eligibility-preconditions",
+        "free-text-cannot-override"
+      ],
+      "arrangement": "Clone; replace one decision.json field at a time and re-seal every outer digest. Params: (a) disposition=NO_DEFICIT_OBSERVED while a required observation is absent; (b) disposition=DEFICIT_REPRODUCED with only one attempt; (c) disposition=DEFICIT_REPRODUCED with three attempts that are not process-independent; (d) disposition=DEFICIT_REPRODUCED with three valid attempts in mixed boundary directions; (e) eligible_candidate_id set while disposition != ELIGIBLE_FOR_LATER_EVALUATION; (f) ELIGIBLE_FOR_LATER_EVALUATION with a candidate that has no linked paired preregistration; (g) supporting_attempt_ids naming a FAILED/OMITTED attempt or an id not in the bundle; (h) free-text reasons asserting an unsupported disposition; (i) validity field in decision.json contradicting recomputation; (j) disposition='ADOPTED' or 'PRODUCTION_READY'.",
+      "expected": "Each param refused; report.recomputed_disposition is always the verifier's own value; (j) is refused at schema level because the disposition enum is closed to the eight frozen values.",
+      "can_fail_because": "A verifier that validates only the disposition enum passes (a)-(i). A verifier that parses reasons for a keyword fails (h). A verifier whose 'recomputation' delegates to decision.derive_disposition passes everything and is only caught by the T9-11 independence node - which is why both nodes are required. (c) is constructed with the same attempt count as the eligible case, so only independence/fresh-process recomputation distinguishes them."
+    },
+    {
+      "suite": "tests/gate2/integration/test_bundle_verifier.py",
+      "node_id": "test_verifier_rejects_digest_reference_and_closure_tampering",
+      "positive_control": false,
+      "attack_families": [
+        "digest-mismatch",
+        "reference-tampering",
+        "byte-count",
+        "record-count",
+        "non-canonical-bytes"
+      ],
+      "arrangement": "Params: (a) change payload bytes without updating the manifest digest (DIGEST_MISMATCH); (b) update the manifest digest to '0'*64; (c) swap two payload paths' declared digests; (d) point a decision/observation input ref at an id absent from the manifest (DANGLING_REF); (e) declare a byte_count that differs from len(raw) while the digest is correct; (f) declare a record_count that differs from the JSONL row count; (g) re-serialize a payload in a semantically identical but NON-canonical byte form (space after ':', reordered keys, trailing LF on a .json) and then update the manifest digest and byte_count so the directory is hash-consistent.",
+      "expected": "Every param refused with the specific code; for (g) the code is NON_CANONICAL_BYTES, i.e. the verifier requires raw == recanonicalize(parse(raw)) and does not accept merely matching hashes.",
+      "can_fail_because": "(g) is the discriminator: a hash-only verifier passes (g) completely once the manifest is re-sealed, so the node can only pass if the verifier enforces byte-level canonicality independently of the digest. (e) and (f) fail a verifier that checks digests but not declared sizes/counts. (c) fails a verifier that validates the ref SET but not the (path, digest) pairing. Each param names a distinct mechanical property."
+    },
+    {
+      "suite": "tests/gate2/integration/test_bundle_verifier.py",
+      "node_id": "test_manifest_rewrite_cannot_prune_or_add_artifacts",
+      "positive_control": false,
+      "attack_families": [
+        "manifest-pruning",
+        "manifest-addition",
+        "allowlist-from-checked-in-rules",
+        "unreferenced-file"
+      ],
+      "arrangement": "For each param the mutated bundle.json is made SELF-CONSISTENT (its own schema validates and every ref it keeps has a correct digest) so rejection can only come from an independent allowlist: (a) prune - delete observations.jsonl from disk and remove its ref from bundle.json; (b) add - write extra.json and add a correct ref for it; (c) rename - replace a payload path with evidence.jsonl and update the ref; (d) unreferenced - delete a ref while its file remains on disk; (e) duplicate ref for one path; (f) manifest ref with an absolute path or a '../' segment.",
+      "expected": "All refused (MISSING_ARTIFACT, UNEXPECTED_ARTIFACT, UNEXPECTED_PATH, UNREFERENCED_ARTIFACT, DUPLICATE_REF, PATH_ESCAPE); the unmutated bundle still verifies.",
+      "can_fail_because": "This is the node that fails by construction for any verifier that derives the expected path set from the untrusted manifest: case (a) would silently succeed for such a verifier, so the assertion report.valid is False fails. The self-consistency premise is what makes the test non-tautological; if the manifest were left broken, a plain manifest-parse failure would mask the real defect."
+    },
+    {
+      "suite": "tests/gate2/integration/test_bundle_verifier.py",
+      "node_id": "test_verifier_rejects_schema_downgrade_or_untrusted_schema_path",
+      "positive_control": false,
+      "attack_families": [
+        "schema-downgrade",
+        "untrusted-schema-path",
+        "closed-schema",
+        "discriminator-closure"
+      ],
+      "arrangement": "Params: (a) schema_version='gate2.measurement.v0' in a payload and its ref (downgrade); (b) schema_version='gate0.v1' or a bare 1 or '1' or missing; (c) the payload supplies schema_path 'schemas/gate2/loose.json', or '../../etc/passwd', or a path to a DIFFERENT checked-in schema, while the verifier would accept the payload if it used the attacker's schema; (d) unknown discriminator variant record_kind='RUN_V2' or terminal_state='SUCCEEDED'; (e) extra undeclared keys in any payload or in bundle.json; (f) artifact_type/media type mismatch (attempts.jsonl declared application/json or artifact_type='decision'); (g) the manifest claims one schema_version for a path while the payload declares another.",
+      "expected": "Every param refused (SCHEMA_VERSION_UNTRUSTED, SCHEMA_PATH_ARTIFACT_SUPPLIED, UNKNOWN_VARIANT, ADDITIONAL_PROPERTY_FORBIDDEN, ARTIFACT_TYPE_MISMATCH, SCHEMA_VERSION_DISAGREEMENT); no schema file named by an artifact is ever opened.",
+      "can_fail_because": "(a) fails a verifier that prefix-matches ('gate2.'), and only an exact trusted-version equality passes. (c) fails a verifier that resolves the schema from artifact-supplied metadata instead of its internal allowlist - the case is built so that following the artifact's schema would make the payload valid, so acceptance is a real defect, not a parse accident. (e) fails a verifier whose schema engine leaves additionalProperties unset. Because jsonschema is not a declared dependency, the node also pins the supported keyword subset so nobody assumes full JSON Schema."
+    },
+    {
+      "suite": "tests/gate2/integration/test_bundle_verifier.py",
+      "node_id": "test_verifier_rejects_symlink_escape_nonregular_and_unreferenced_files",
+      "positive_control": false,
+      "attack_families": [
+        "symlink-escape",
+        "non-regular-file",
+        "directory-as-payload",
+        "unreferenced-file",
+        "fifo-hang"
+      ],
+      "arrangement": "Params: (a) observations.jsonl is a symlink to a valid file OUTSIDE bundle_root whose digest the manifest declares; (b) a symlink that stays INSIDE the root pointing at another payload; (c) os.mkfifo at a payload path; (d) a payload path is a DIRECTORY that contains a file of that name; (e) bundle_root itself is a symlink to a real directory while every member is a regular file (must be accepted or refused consistently, never half-read); (f) a valid payload on disk with no manifest ref, plus a junk notes.txt; (g) a hardlink at a payload path to a file outside the root whose content and digest are correct (documented accepted scope limit, asserted explicitly).",
+      "expected": "Each of (a)-(d) and (f) refused with SYMLINK_ESCAPE / SYMLINK_NOT_REGULAR / NON_REGULAR_FILE / PAYLOAD_PATH_IS_DIRECTORY / UNREFERENCED_ARTIFACT; (c) completes within a bounded timeout instead of hanging; (g) is either accepted as a regular file or refused, but the chosen behavior is asserted so it cannot drift.",
+      "can_fail_because": "A naive candidate.resolve() + is_file() follows symlinks and returns True for (a), so the expected refusal fails. A verifier that read_bytes() a FIFO blocks forever, turning the node into a timeout failure - the hang is itself the detection. Using the gate0 house idiom {p.name for p in root.iterdir() if p.is_file()} would MISS a directory named decision.json in the case where the directory is the only entry, so (d) forces an unfiltered listing plus an explicit is_file()/is_symlink() verdict per member. (f) fails a listing-derived manifest."
+    },
+    {
+      "suite": "tests/gate2/integration/test_bundle_verifier.py",
+      "node_id": "test_verifier_rejects_semantic_tamper_after_all_digests_recomputed",
+      "positive_control": false,
+      "attack_families": [
+        "semantic-tamper-after-reseal",
+        "forged-summaries",
+        "cell-binding",
+        "not-observed-not-satisfaction",
+        "evidence-class",
+        "identity-drift"
+      ],
+      "arrangement": "The hardest case. For each param, mutate MEANING on disk, then recompute every payload digest, byte_count, record_count and rewrite bundle.json. Before calling verify_bundle the test asserts the mutated directory is internally hash-consistent (every manifest digest matches its file), so a digest check cannot produce the expected failure. Params: (a) change one observation value (12 -> 12000) so the recomputed n/min/max/mean change while decision.json still claims the old summary; (b) flip terminal_state COMPLETED -> FAILED while decision.json still claims NO_DEFICIT_OBSERVED from complete attempts; (c) delete a required metric x attempt cell; (d) change a fault record injection_confirmed true -> false so the recovery predicate becomes NOT_OBSERVED; (e) rewrite a NOT_OBSERVED reason so a required metric looks satisfied while availability stays NOT_OBSERVED; (f) swap two attempts' metric values between attempt ids, leaving n/min/max/mean and every count unchanged; (g) change run_id consistently in every artifact so internals agree but the sealed preregistration no longer matches; (h) change an assertion row's evidence_class MEASURED -> EDITORIAL_INFERENCE while the claim still needs MEASURED.",
+      "expected": "Every param refused with a semantic code (SUMMARY_MISMATCH, RECOMPUTED_DISPOSITION_MISMATCH, REQUIRED_CELL_MISSING, RECOVERY_NOT_OBSERVED, NOT_OBSERVED_IS_NOT_SATISFACTION, CELL_BINDING_MISMATCH, RUN_ID_MISMATCH, EVIDENCE_CLASS_INSUFFICIENT); the unmutated bundle still verifies.",
+      "can_fail_because": "This node is designed so that hash-only verification cannot pass: after re-sealing there is no digest left to catch, so the verifier must recompute meaning. (f) is the sharpest: aggregates and counts are identical, so only per-cell (run_id, attempt_id, metric_id) binding detects it. (e) fails a verifier that treats a reasoned NOT_OBSERVED row as satisfying a required metric. (a) fails a verifier that delegates summary computation to gate2.measurement (it would agree with the tampered summary), which is why the independence node is load-bearing rather than cosmetic."
+    },
+    {
+      "suite": "tests/gate2/integration/test_bundle_verifier.py",
+      "node_id": "test_verifier_rejects_synthetic_to_archive_or_production_relabel",
+      "positive_control": false,
+      "attack_families": [
+        "scope-relabel",
+        "archive-production-upgrade",
+        "free-text-cannot-upgrade-scope"
+      ],
+      "arrangement": "Re-sealed params: (a) manifest scope='production'; (b) a payload scope field 'archive'; (c) evidence_scope 'REAL_ARCHIVE'; (d) a provenance/source block claiming protected or archive media; (e) manifest keeps synthetic_local while decision.json free text says 'production-ready' (assert the verifier neither upgrades scope nor READS scope from free text); (f) production_eligible or export_eligible true anywhere; (g) mixed scope across payloads.",
+      "expected": "Every structural relabel refused with SCOPE_NOT_SYNTHETIC_LOCAL; the verifier never derives scope from free text and never writes an upgraded scope into its report; the unmutated bundle still verifies.",
+      "can_fail_because": "A verifier that checks only the manifest scope passes (b)/(c)/(d)/(f); one that accepts any string passes everything. (e) is the param that forces the test to state the free-text rule explicitly, because the only non-tautological behavior is 'ignored, with no effect', which must be asserted rather than assumed. (g) fails a verifier that validates one occurrence of the field per artifact but not cross-artifact consistency."
+    },
+    {
+      "suite": "tests/gate2/integration/test_bundle_verifier.py",
+      "node_id": "test_verifier_recomputes_eligibility_without_adoption",
+      "positive_control": false,
+      "attack_families": [
+        "eligibility-without-adoption",
+        "fresh-process-independence",
+        "report-is-not-a-bundle-member"
+      ],
+      "arrangement": "Params: (a) eligible case - three independent valid attempts, same preregistered boundary direction, unique causal classification -> report.recomputed_disposition == ELIGIBLE_FOR_LATER_EVALUATION and report.eligible_candidate_id equals the id, and no adoption-capable field exists: assert set(VerificationReport dataclass fields) == the five frozen fields {valid, protocol_validity, recomputed_disposition, eligible_candidate_id, failures} and that no report field is True for any adoption/export/production predicate; (b) three attempts, two sharing a process identity -> not eligible; (c) three valid attempts in mixed directions -> not eligible; (d) only two attempts with an eligibility claim -> not eligible; (e) run the whole suite with the tmp tree snapshotted and assert no file was created or modified anywhere except nothing (the report is returned, not persisted).",
+      "expected": "Eligibility is recomputed exactly for (a); (b)-(d) are non-eligible with the specific non-eligible disposition; no adoption, export, production, or gate-promotion claim is representable in the report structure at all.",
+      "can_fail_because": "A verifier that copies the claimed disposition passes (a) and fails (b)-(d). (b) is constructed with the same attempt COUNT as (a), so only independence/fresh-process recomputation distinguishes them - a count-only check cannot pass both. The structural assertion is the adoption guarantee: because VerificationReport has exactly five fields, 'no adoption' is provable from the type rather than from prose. (e) fails a verifier that persists a receipt or verification marker."
+    },
+    {
+      "suite": "tests/gate2/integration/test_bundle_verifier.py",
+      "node_id": "test_verifier_does_not_call_producer_reducer_or_bundle_builder",
+      "positive_control": false,
+      "attack_families": [
+        "producer-import-independence",
+        "shared-primitive-narrowness",
+        "sentinel-non-vacuity",
+        "expected-paths-not-imported"
+      ],
+      "arrangement": "THE INDEPENDENCE PROOF, in three parts inside one node. (1) Structural: ast.parse(src/gate2/verify.py); assert the set of gate2.* modules in Import/ImportFrom nodes is a subset of {'gate2.contracts'}; assert the names imported from gate2.contracts are all classes (inspect.isclass) drawn from a literal allowed list; assert the set of names imported from gate0 is EXACTLY the declared _SHARED_PRIMITIVE_ALLOWLIST (equality, not subset); assert no ast.Name/ast.Attribute id is in the forbidden set {derive_disposition, reconcile_attempts, summarize, write_bundle, build_bundle, EXPECTED_BUNDLE_PATHS, EXPECTED_BUNDLE_FILES, validate_artifact_set, evaluate_recovery, verify_preregistration, build_workload}. (2) Runtime sentinel: run a subprocess whose preamble installs a ModuleType subclass overriding __getattribute__ so that ANY non-metadata attribute access on gate2.decision, gate2.artifacts, gate2.measurement, gate2.decision, gate2.preregistration, gate2.workload, gate2.faults, gate2.recovery raises, plus a MetaPathFinder returning a spec for those names so the real modules are never executed; insert them into sys.modules BEFORE importing gate2.verify; then from gate2.verify import verify_bundle; report = verify_bundle(valid_root); print the sentinel identity marker and a refusal counter. Assert report.valid is True, the sentinel objects are still the ones installed (the real producer modules were never loaded), and the refusal counter is 0. (3) Non-vacuity self-test: run the SAME preamble twice more with probe programs that (i) do 'from gate2.decision import derive_disposition' and (ii) do 'import gate2.artifacts; gate2.artifacts.EXPECTED_BUNDLE_PATHS', and assert both fail with PRODUCER_ACCESS_BLOCKED; and run a probe that mimics a verifier calling gate2.measurement.reconcile_attempts, asserting it also fails. Only if all three probes trip is the detector proven live.",
+      "expected": "Parts 1-2 succeed (the verifier is independent of every producer validity/summary/bundle-building function and of the producer path constant); part 3 confirms the sentinel actually refuses, so a passing part 2 is evidence and not a vacuous harness.",
+      "can_fail_because": "Part 1 fails on any import of artifacts/decision/measurement/faults/recovery/preregistration/workload, on a widened gate0 import set, and on any forbidden callable name. Part 2 fails if verify.py imports or calls a producer function, or if gate2/__init__.py re-exports producer attributes (touching them raises). Part 3 is the anti-tautology guard: without it, a mistyped module name in the sentinel list would make part 2 pass forever. The greenfield risk of a test that can never fail is exactly what part 3 removes."
+    },
+    {
+      "suite": "tests/gate2/integration/test_bundle_verifier.py",
+      "node_id": "test_started_run_cannot_use_run_sentinel_to_cover_missing_attempt",
+      "positive_control": false,
+      "attack_families": [
+        "run-sentinel-covers-missing-attempt",
+        "attempt-conservation",
+        "cross-file-started-run-definition"
+      ],
+      "arrangement": "Params, all re-sealed: (a) delete one ATTEMPT row and substitute a RUN/NOT_STARTED sentinel, leaving the preregistration's expected set untouched; (b) keep every ATTEMPT row and ADD a RUN sentinel; (c) replace attempts.jsonl entirely with the sentinel while observations.jsonl still has rows; (d) sentinel with attempt_id set to the deleted attempt's id; (e) sentinel present while fault_recovery.jsonl has rows; (f) decision.json claims INSUFFICIENT_EVIDENCE with supporting_attempt_ids naming the deleted attempt.",
+      "expected": "Every param refused (RUN_SENTINEL_WITH_STARTED_ATTEMPTS, SENTINEL_ATTEMPT_ID_NOT_NULL, ATTEMPT_CONSERVATION_VIOLATION, RUN_SENTINEL_VARIANT_CONFLICT); the recomputed attempt population equals the preregistered set exactly (no missing, extra, or duplicate ids).",
+      "can_fail_because": "A verifier that counts rows instead of partitioning by record_kind and enforcing the 'nothing has begun' precondition reproduces exactly this attack and returns valid - so (a) fails. (e) fails a verifier whose 'begun' predicate inspects only attempts.jsonl. (c) forces the predicate to be evaluated over all three JSONL payloads plus the preregistration, which is the only definition that cannot be gamed by moving evidence between files."
+    }
+  ],
+  "determinism_contract": {
+    "statement": "Two invocations of write_bundle over equal-valued EvidenceBundle records MUST produce byte-identical files at all seven paths, and the canonical manifest bytes MUST be identical, so any derived bundle digest is identical across runs, across processes, across PYTHONHASHSEED values, and across absolute output directories.",
+    "rules": [
+      "Canonical JSON for .json artifacts: UTF-8, json.dumps(ensure_ascii=False, sort_keys=True, separators=(',',':'), allow_nan=False), NO trailing newline (gate0.canonical_json.canonical_bytes).",
+      "Canonical JSONL for .jsonl artifacts: one canonical record per line, each line terminated by exactly one LF, the file terminates with exactly one LF, no blank lines, no CR anywhere (gate0.canonical_json.canonical_jsonl / normalize_jsonl_bytes).",
+      "Empty-file policy: an accepted empty JSONL artifact is exactly 0 bytes (no LF), which is the ONLY representation of emptiness; whitespace-only files are non-canonical and refused.",
+      "Sorted keys everywhere, recursively, at every depth, including inside arrays of objects.",
+      "Stable record ordering: JSONL rows are ordered by record_id, record_ids are unique strings, and the record_id derivation is deterministic (attempts: record_id == preregistered attempt_id; RUN sentinel: the literal 'run_sentinel'; observations/faults: opaque_id(kind, canonical cell key)).",
+      "Stable container ordering: the manifest artifacts array is in the canonical seven-path order restricted to payloads; policy_refs is ordered by artifact_type; input_refs is in preregistration-declared order; every producer-side collection is iterated as a sorted tuple or list, never as a set or dict view.",
+      "No wall-clock or timestamp field in any of the seven files: no created_at, generated_at, verified_at, timestamp, occurred_at, or *_time field. Measured elapsed durations, when present, are inputs declared by the preregistration, not producer-generated times.",
+      "No environment leakage: no hostname, username, absolute path, temporary-directory path, environment variable, locale, platform string, Python version, or OS pid in any artifact. process_id must be the preregistered fresh-process identity token for that attempt, never os.getpid() and never a random UUID.",
+      "No floating-point drift: numeric values are integers or exactly representable literals; allow_nan=False and a non-finite guard reject NaN/Infinity.",
+      "Deterministic ids only: every id is produced by opaque_id(kind, canonical seed) or read from the sealed preregistration; never uuid4, never a counter shared across processes, never a path-derived id.",
+      "No producer-side verification, no verifier report, and no sidecar file is written: the directory contains exactly the seven files after write_bundle returns."
+    ],
+    "pinning_test": "tests/gate2/unit/test_artifacts.py::test_bundle_bytes_are_deterministic_for_same_records - in-process byte equality across two roots plus a reversed-key-order rebuild, PLUS a two-subprocess comparison with PYTHONHASHSEED=0 and PYTHONHASHSEED=1 comparing a recursive (relpath, sha256(bytes)) tree digest, PLUS assertions that each .json has no trailing LF/CR, each non-empty .jsonl ends with exactly one LF with no blank line, and recanonicalize(parse(raw)) == raw for all seven files. Cross-suite acceptance pin: tests/gate2/integration/test_protocol_end_to_end.py::test_end_to_end_valid_clean_negative_bundle_is_reproducible (Task 10) compares first.bundle_digest == second.bundle_digest and must derive that digest from canonical manifest bytes, never read it from bundle.json.",
+    "why_this_pins_it": "Same-process repetition alone cannot detect set-iteration order, because a single interpreter may produce the same order twice by luck; the PYTHONHASHSEED pair is the only assertion that reliably detects unordered containers. Reversed key insertion catches a missing sort_keys. The LF/CR assertions catch serializer defaults and platform newline translation. The recanonicalization assertion catches hand-rolled serializers and indent drift. Each rule above maps to at least one assertion, so no rule is stated without a mechanical detector."
+  },
+  "reuse_check": {
+    "question": "Is there ANY existing verifier in the repo that independently recomputes a bundle?",
+    "answer": "No verifier for a Gate-2 evidence bundle exists, and src/gate2, schemas/gate2, and tests/gate2 do not exist at the base SHA. Adjacent house precedents exist and are worth copying at the PATTERN level. None of them may be imported by src/gate2/verify.py.",
+    "gate2_paths_absent_at_base_sha": [
+      "src/gate2/",
+      "schemas/gate2/",
+      "tests/gate2/"
+    ],
+    "reusable_patterns": [
+      {
+        "source": "src/vip_fvs/real_preview_verifier.py",
+        "reuse": "COPY THE PATTERN, DO NOT IMPORT",
+        "what": "The canonical house shape of an independent verifier: a module docstring that states the independence explicitly ('This module intentionally does not import Gate-3 verifier/QC'), re-reading bytes from disk rather than trusting producer objects, re-deriving the authority preimage from the sealed plan (_authority_from_plan) instead of trusting producer digests, fail-closed refusal with stable reason codes, and a report record carrying independent_of_producer=True and production_eligible=False. Its _canonical_digest() deliberately re-implements canonical JSON locally instead of importing a shared helper - direct precedent for verify.py keeping its own serializer for the closure check."
+      },
+      {
+        "source": "src/vip_fvs/review_bundle.py",
+        "reuse": "COPY THE PATTERN, DO NOT IMPORT",
+        "what": "Exact-key-set validation helper (_require_keys), a load-bearing dependency projection digest (_dependency_projection / dependency_digest), canonical sealed JSON with a trailing LF, an atomic hardlink publication (save_review_bundle), and a load path that re-checks canonical bytes (load_review_bundle rejects a normal JSON rewrite). CRITICAL DIVERGENCE: review_bundle's record envelope HAS a record_digest computed over the record minus record_digest, whereas the Gate-2 bundle.json contract explicitly has NO self-digest. Do not carry that idiom across."
+      },
+      {
+        "source": "scripts/verify-gate0.py",
+        "reuse": "COPY THE PATTERN, DO NOT IMPORT",
+        "what": "A verifier that declares its own exact filename tuple (ARTIFACT_FILENAMES), cross-checks it against a checked-in machine-readable registry (schemas/gate0/registry.json), and asserts exact counts. The tuple plus registry cross-check is the precedent for verify.py declaring _EXPECTED_BUNDLE_PATHS plus reading schemas/gate2/*.json. Note also the gate0 listing idiom {p.name for p in path.iterdir() if p.is_file()}: the Gate-2 verifier must NOT copy that filter, because it would hide a directory or FIFO occupying a payload path."
+      },
+      {
+        "source": "tests/gate0/integration/test_verifier_semantic_closure.py",
+        "reuse": "COPY THE PATTERN",
+        "what": "clone a known-good fixture with copytree, apply exactly ONE mutation, run the verifier in a subprocess, and assert a specific refusal token. This is the template for the T9 adversarial matrix, with the substitution that gate2's verify_bundle is a library function, so assertions read VerificationReport fields instead of a CLI exit code (no gate2 CLI exists in any writer path)."
+      },
+      {
+        "source": "src/gate0/contracts/validator.py (sentinel protocol blocks) and tests/gate0/integration/test_verifier_semantic_closure.py::test_missing_sentinel_protocol_fails",
+        "reuse": "COPY THE PATTERN",
+        "what": "Precedent that a sentinel row is a FIRST-CLASS schema concept with its own join and exclusivity rules ('incomplete child network sentinel protocol group', 'sentinel attempt is not joined to preflight attempt'), verified as a distinct failure mode. Confirms the Gate-2 RUN sentinel should be modelled as a discriminated variant with join/exclusivity invariants rather than a special-cased empty file."
+      }
+    ],
+    "must_not_import_from_verify_py": [
+      "src/gate2/decision.py - derive_disposition",
+      "src/gate2/artifacts.py - EXPECTED_BUNDLE_PATHS, EXPECTED_BUNDLE_FILES, write_bundle",
+      "src/gate2/measurement.py - reconcile_attempts and the summary functions",
+      "src/gate2/preregistration.py - seal_preregistration, verify_preregistration",
+      "src/gate2/workload.py - build_workload",
+      "src/gate2/faults.py, src/gate2/recovery.py - producer fault construction and evaluate_recovery",
+      "src/vip_fvs/** (any module; different gate and different evidence domain)",
+      "scripts/verify-gate0.py logic in-imported as a helper (its ARTIFACT_FILENAMES is a DIFFERENT contract)"
+    ],
+    "allowed_shared_primitives_exact": [
+      "gate0.canonical_json.canonical_bytes",
+      "gate0.canonical_json.canonical_jsonl",
+      "gate0.canonical_json.normalize_jsonl_bytes",
+      "gate0.identity.digest_bytes",
+      "gate0.identity.validate_digest",
+      "gate0.identity.validate_opaque_id",
+      "gate2.contracts - classes only (VerificationReport and the frozen closed enums), never a function"
+    ],
+    "primitive_mechanics_that_constrain_the_contract": [
+      "gate0.canonical_json.canonical_jsonl REQUIRES a unique string record_id on every row and requires rows already sorted by record_id (it raises on missing record_id, duplicate record_id, and unsorted input). Every Gate-2 JSONL row schema must therefore declare record_id, including the RUN sentinel row.",
+      "gate0.canonical_json.normalize_jsonl_bytes RAISES on a 0-byte file ('JSONL must be LF-terminated with no blank lines') and on a lone '\\n'. The verifier and the producer must special-case len(raw) == 0 for the two files where emptiness is legal, and must never route attempts.jsonl through the empty path.",
+      "gate0.canonical_json.canonical_bytes produces NO trailing newline, while canonical_text defaults to trailing_lf=True. Mixing the two across .json and .jsonl is the most likely determinism defect; the determinism contract pins which applies to which artifact class.",
+      "gate0.identity.validate_opaque_id accepts a purely numeric string, so it does NOT by itself forbid an OS pid used as process_id. Determinism must be enforced by requiring process_id to equal the preregistered fresh-process identity, not by id-shape validation alone.",
+      "gate0.identity.opaque_id is a MINTING function; using it in verify.py would let the verifier invent identities. Verify.py may validate ids and derive expected ids from the preregistration, but should not mint."
+    ]
+  },
+  "ambiguities": [
+    {
+      "issue": "Empty JSONL artifacts conflict with gate0.canonical_json.normalize_jsonl_bytes, which raises on empty input. The plan says observations.jsonl and fault_recovery.jsonl MAY be empty but does not say what an empty canonical JSONL file IS.",
+      "recommendation": "Define emptiness as exactly 0 bytes, exempt a 0-byte file from normalize_jsonl_bytes, require the manifest record_count to be 0 for it, and reject '\\n', whitespace-only, and lone-'{}' files as non-empty/non-canonical. attempts.jsonl is exempt from the emptiness rule entirely.",
+      "evidence": "src/gate0/canonical_json.py:53-71 raises ValueError for text == '' or a missing trailing LF; the plan's binding paragraph (line 82) states MAY-be-empty per file without defining the byte representation."
+    },
+    {
+      "issue": "canonical_jsonl forces a record_id on every row, but the frozen RUN sentinel shape in the plan is {record_kind, status, attempt_id, reason} with attempt_id null and no record_id, and the frozen AttemptRecord has no record_id field.",
+      "recommendation": "Add record_id to every JSONL row schema as a serialization-level field distinct from the domain records: ATTEMPT rows use record_id == attempt_id; the RUN sentinel uses the literal 'run_sentinel'; observation and fault rows use opaque_id(kind, canonical cell key). Freeze the rule that no preregistered attempt id may equal 'run_sentinel'.",
+      "evidence": "src/gate0/canonical_json.py:37-46 raises unless every record is a Mapping with a unique string record_id and ids == sorted(ids)."
+    },
+    {
+      "issue": "Task 10 asserts first.bundle_digest == second.bundle_digest, but the binding paragraph says the manifest 'has no self-digest'. Two implementers will disagree on whether a bundle digest exists.",
+      "recommendation": "The digest is DERIVED, never stored: compute sha256 over canonical manifest bytes (or over a canonical (relpath, digest) projection of the seven files) in the reader/test. bundle.json must contain no digest/record_digest/manifest_digest/bundle_digest key, and the verifier rejects any such key as an additional property.",
+      "evidence": "Plan line 82 ('it has no self-digest'); Task 10 step 3 uses first.bundle_digest; src/vip_fvs/review_bundle.py:228-232 shows the contrasting self-digest envelope idiom that must NOT be copied."
+    },
+    {
+      "issue": "The plan has no Task 8 node covering 'a required artifact policy is denied, so publish nothing' - the closest analogue lives in Task 2 (test_missing_artifact_allow_is_precondition_unmet_and_publishes_nothing).",
+      "recommendation": "Fold the arrangement into T8 test_bundle_rejects_missing_unexpected_duplicate_and_dangling_artifacts as an extra parametrized case (write_bundle must refuse and leave the root empty), and add the verifier-side converse to T9 (a published bundle whose preregistration lacks an effective ALLOW for a present artifact type is refused). If the owner prefers a dedicated node, Task 8 becomes 10 nodes, which is a plan amendment.",
+      "evidence": "Plan Task 8 lists exactly nine nodes and none of them names policy denial; plan line 82 states the no-publish rule as a producer obligation."
+    },
+    {
+      "issue": "Which dispositions are admissible in a PUBLISHED bundle that carries the RUN sentinel. The plan fixes the sentinel preconditions but not the paired decision.json disposition.",
+      "recommendation": "Admit only the three non-outcome dispositions {PRECONDITION_UNMET, INVALID_PROTOCOL, INSUFFICIENT_EVIDENCE}, recomputed by the verifier. Any outcome disposition (NO_DEFICIT_OBSERVED, DEFICIT_REPRODUCED, CLASSIFICATION_AMBIGUOUS, NO_MECHANISM_MAPPED, ELIGIBLE_FOR_LATER_EVALUATION) alongside a RUN sentinel is refused, because an outcome requires attempts.",
+      "evidence": "Spec section 11 orders the dispositions and defines the outcome ones in terms of valid repeated measurements; plan line 82 forbids a run-level NOT_STARTED sentinel from substituting for a missing attempt record."
+    },
+    {
+      "issue": "The empty-file rule requires that 'the frozen protocol permits that blocked state', but no required preregistration field expresses that permission (the required-field list in the plan has no blocked-state flag).",
+      "recommendation": "Add an explicit strict-closed preregistration field such as blocked_pre_attempt_state = {permitted: bool, reason: nonempty string} and require an empty observations.jsonl or fault_recovery.jsonl to cite it. This edits Task 2's required-field list, so it is a PRODUCED_CONTRACT_DELTA requiring owner approval; until approved, the only mechanically sound fallback is 'empty only when the RUN sentinel is present AND the preregistration declares zero required observation classes for a blocked run', which is weaker and should be recorded as such.",
+      "evidence": "Plan line 59 enumerates the required preregistration fields and names no blocked-state permission; plan line 82 conditions emptiness on 'the frozen protocol permits that blocked state'."
+    },
+    {
+      "issue": "No JSON Schema validator is available. jsonschema is not installed and not declared (requirements/gate0.lock contains only pytest), yet the plan requires six strict-closed schemas under schemas/gate2/.",
+      "recommendation": "Enforce strict-closed conformance with hand-written verifier-side validators and treat the checked-in schema documents as the declarative contract, pinned by a test that asserts the verifier's declared key sets, enum sets, version constants, and variant names EQUAL the structure of the corresponding schema document. Explicitly document the supported keyword subset (type, required, additionalProperties, properties, enum, const, oneOf, items, pattern, minimum) so nobody assumes full JSON Schema semantics. Adding a validator dependency is out of every Task 1-11 writer path and would be a separate owner decision.",
+      "evidence": "python3 -c 'import jsonschema' -> ModuleNotFoundError; requirements/gate0.lock lists only pytest==8.3.3; src/vip_fvs/review_bundle.py:118-120 explicitly notes 'Keep the schema closed even when jsonschema is not installed in the tiny runtime'; scripts/verify-gate0.py implements closure by hand plus a registry cross-check."
+    },
+    {
+      "issue": "process_id is frozen as a plain string in AttemptRecord (Task 1), but no derivation rule is frozen. If it were os.getpid() or a UUID, bundle bytes would differ across runs and the determinism contract would be unprovable.",
+      "recommendation": "Require the preregistration to declare the expected fresh-process identity per attempt (or a deterministic formula over run_id and attempt_id) and require each attempt row's process_id to equal it exactly, with the verifier rejecting raw pid-shaped and UUID-shaped values as a secondary guard.",
+      "evidence": "Plan Task 1 freezes AttemptRecord(process_id: str); plan line 59 requires the preregistration to declare 'exact expected run/attempt IDs and fresh-process requirements'; src/gate0/identity.py:15 OPAQUE_ID_PATTERN would accept '48213', so shape validation alone is insufficient."
+    },
+    {
+      "issue": "The manifest artifacts array order is not stated. A set-equality-only check admits two different but individually valid manifests, so two conforming implementations could produce different canonical manifest bytes and different bundle digests.",
+      "recommendation": "Pin the array to the canonical seven-path order restricted to payloads (preregistration.json, workload.json, attempts.jsonl, observations.jsonl, fault_recovery.jsonl, decision.json) and have the verifier check both set equality and order equality. Lexicographic order is a different order and must not be used.",
+      "evidence": "Plan line 82 enumerates the seven files in that order; Task 10 requires reproducible bundle digests across runs."
+    },
+    {
+      "issue": "gate2/__init__.py is not in any writer path and its contents are unspecified. If it re-exports producer functions, the sentinel independence harness cannot import gate2.verify cleanly.",
+      "recommendation": "Freeze src/gate2/__init__.py as a namespace package that exports nothing from the producer modules, and assert that in the independence node (the sentinel requires an attribute-free package init).",
+      "evidence": "The proposed sentinel installs module-level sentinels and a MetaPathFinder before importing gate2.verify; an __init__ that touches a producer attribute would raise during import and confound the harness."
+    },
+    {
+      "issue": "The path rules state that 'symlinks escaping the root' fail closed but say nothing about a symlink that stays inside the root, or about hardlinks.",
+      "recommendation": "Refuse EVERY symlink at a member path (in-root and escaping alike) as the simplest mechanically checkable rule, and document hardlinks as an accepted scope limit: a hardlink is indistinguishable from a regular file by stat and its content is still digest-bound, so it grants no extra power. Assert the chosen hardlink behavior explicitly so it cannot drift silently.",
+      "evidence": "Plan line 80 names 'symlinks escaping the root' and 'non-regular files'; spec section 4 lists no link rule beyond containment."
+    },
+    {
+      "issue": "Whether a member path must already be in normalized POSIX form, or whether a non-normalized path is acceptable when it resolves inside the root (e.g. './decision.json' or 'a/../decision.json').",
+      "recommendation": "Reject any non-normalized form outright (empty/'.'/'..' segments, leading './', trailing '/', doubled '//', backslashes, NUL/newline), independent of whether resolution stays inside the root. This subsumes duplicate-resolved-path attacks and makes the check order-independent.",
+      "evidence": "Plan line 80 requires 'normalized POSIX relative paths only' and separately lists 'duplicate resolved paths'; the house verification idiom in plan Task 9 step 4 resolves before opening, which alone does not reject an in-root dot segment."
+    },
+    {
+      "issue": "Whether the verifier must compare a CLAIMED validity/status field against its recomputation, or whether validity is purely derived. The plan's Task 9 step 4 says 'any claimed status differing from recomputation' must be rejected, which implies claimed fields exist alongside recomputation.",
+      "recommendation": "Treat claimed validity, disposition, summaries, and supporting_attempt_ids as CLAIMS that must equal the verifier's independent recomputation; a mismatch is a refusal code, a match is not evidence of correctness, and a missing claim is not an error. This is the only reading that makes T9 nodes 2, 3, and 10 non-vacuous.",
+      "evidence": "Plan Task 9 step 4; spec section 11 ('The verifier recomputes dispositions from digest-bound evidence; it does not trust free-text conclusions')."
+    },
+    {
+      "issue": "The plan counts 'six payload schemas' and names evidence_bundle.json among them, yet bundle.json is the manifest rather than a payload, and measurement.json covers two payload files. Two implementers could disagree on whether a sixth payload or a seventh schema is missing.",
+      "recommendation": "Reproduce the plan's wording literally: six schema documents, six payload files, seven bundle files, with evidence_bundle.json bound to the manifest and measurement.json bound to both attempts.jsonl and observations.jsonl. Do not add a sixth payload or a seventh schema.",
+      "evidence": "Plan line 82 verbatim: 'Six payload schemas are preregistration.json, workload.json, measurement.json (closed discriminated variants for the run-level sentinel, attempts, and observations), fault_recovery.json, decision.json, and evidence_bundle.json under schemas/gate2/'."
+    },
+    {
+      "issue": "Task 9 owns only src/gate2/verify.py and the verifier test file, but it must consume six schema documents created by Tasks 2, 3, 4, 6, 7, and 8. There is no T9 authority to create a missing schema.",
+      "recommendation": "The verifier must fail closed if any of the six schema documents is absent (SCHEMA_DOCUMENT_MISSING), and the positive-control node must assert all six exist. Any necessary schema edit returns to the owning task rather than being made by T9.",
+      "evidence": "Plan Task 9 'Files: Create: src/gate2/verify.py, tests/gate2/integration/test_bundle_verifier.py. Modify: none.'; the six schema documents are created across Tasks 2, 3, 4, 6, 7, 8."
+    },
+    {
+      "issue": "Spec section 11 writes the disposition bullet as 'INSUFFICIENT_EVIDENCE / NOT_OBSERVED', which reads as though NOT_OBSERVED could be a disposition spelling, while the plan freezes the disposition enum at exactly eight values and states NOT_OBSERVED is never a disposition. Two implementers could disagree on whether a ninth disposition value or an alias exists.",
+      "recommendation": "The eight-value enum is authoritative: INVALID_PROTOCOL, PRECONDITION_UNMET, INSUFFICIENT_EVIDENCE, NO_DEFICIT_OBSERVED, DEFICIT_REPRODUCED, CLASSIFICATION_AMBIGUOUS, NO_MECHANISM_MAPPED, ELIGIBLE_FOR_LATER_EVALUATION. Read the spec bullet as 'the insufficient-evidence condition, which is exactly what an unavailable required observation produces'. NOT_OBSERVED appears only as a metric availability value paired with a nonempty reason, never as a disposition or an evidence class, and the verifier must refuse the literal 'NOT_OBSERVED' in any disposition position.",
+      "evidence": "Plan lines 59 and 63 freeze the disposition enum and state 'NOT_OBSERVED is an availability value/reason pair and never a disposition or evidence class'; spec section 11's bullet lists the condition rather than an enum member."
+    }
+  ],
+  "blockers": [],
+  "blocker_notes": [
+    "No hard blocker for producing this specification. Implementation of Tasks 8 and 9 is blocked only by the ordinary dependency order (T8 after T2/T3/T7; T9 after T2/T3/T5/T6/T7/T8); src/gate2, schemas/gate2, and tests/gate2 do not exist at base SHA 0c76c8fc, which is expected at this planning stage.",
+    "Three owner decisions gate a fully deterministic implementation: A6 (explicit blocked-state permission field, a Task 2 schema delta), A3 (bundle digest is derived, never stored), and A7 (dependency-free strict-closed validation instead of a jsonschema dependency). None of them blocks writing the specification.",
+    "This lane could not verify src/gate2 behaviour empirically because no Gate-2 module exists at the base SHA; every implementation sketch in this report is a specification, not a measured result."
+  ],
+  "totals": {
+    "t8_node_count": 9,
+    "t9_node_count": 12,
+    "total_node_count": 21,
+    "t8_positive_controls": 2,
+    "t9_positive_controls": 1,
+    "note": "One designated positive control per suite is mandatory: T8-2 (exact seven paths and six refs) and T9-1 (valid closed bundle accepted). T8-1 doubles as the determinism control for the bytes. Every other node materializes the same valid bundle first and applies exactly one mutation, so a failure is attributable to the mutation rather than to a broken fixture."
+  }
+}

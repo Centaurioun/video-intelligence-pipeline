@@ -1,0 +1,280 @@
+{
+  "lane": "lane-reviewbundle-residual",
+  "base_sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+  "base_sha_verified": true,
+  "observed_head_branch": "execution/software-architecture-completion-20260925-v1/root-k-semantic-multisource-closure",
+  "write_mode": "read_only_except_lane_report_and_notes",
+  "residual_record": {
+    "found": true,
+    "literal_string_found_on_fetched_refs": true,
+    "authoritative_ref": "origin/handoff/chatgpt-continuation-20260925-v2",
+    "authoritative_path": "docs/handoffs/2026-09-25-chatgpt-continuation-v2/root-g-h/phase-2/ROOT_G_FINAL_TECHNICAL_REVIEW_SCOPE_RATIFICATION_REQUIRED.md",
+    "authoritative_blob": "59b6c6289ecf3dfb83417df7675c4993009396c6",
+    "authoritative_section": "## 6. Pre-existing ReviewBundle conflict partial-write residual",
+    "text": "A conflicting pre-existing sealed ReviewBundle can cause bundle publication to fail after a validated refinement artifact has been written.\n\nThis behavior predates the final remediation and is not a fail-open authority path:\n\n- the conflicting sealed ReviewBundle is not overwritten;\n- no evidence class is upgraded;\n- no invalid artifact is admitted by the digest boundary;\n- source media is not mutated.\n\nDisposition:\n\nREVIEW_BUNDLE_CONFLICT_PARTIAL_ARTIFACT=ACCEPTED_RELIABILITY_RESIDUAL\nROOT_G_BLOCKER=NO\nROUTE=GATE_2_RESTART_RECOVERY_IDEMPOTENCY_STUDY\n\nIt should be retained as an explicit reliability/recovery item before production-scale execution, but it does not block Root G's code/evidence-boundary closure.",
+    "disposition_record_text": "REVIEW_BUNDLE_CONFLICT_PARTIAL_ARTIFACT=ACCEPTED_RELIABILITY_RESIDUAL\nROOT_G_BLOCKER=NO\nROUTE=GATE_2_RESTART_RECOVERY_IDEMPOTENCY_STUDY",
+    "verified_publication_order_quote": "1. validated authoritative refinement artifact may be written;\n2. then `save_review_bundle()` attempts exclusive sealed-bundle publication;\n3. if a different sealed ReviewBundle already exists at the target path, `save_review_bundle()` raises `ValueError`;\n4. the already-written refinement artifact can remain.",
+    "all_literal_occurrences": [
+      {
+        "ref": "origin/handoff/chatgpt-continuation-20260925-v2",
+        "path": "docs/handoffs/2026-09-25-chatgpt-continuation-v2/root-g-h/phase-2/ROOT_G_FINAL_TECHNICAL_REVIEW_SCOPE_RATIFICATION_REQUIRED.md",
+        "line": 146,
+        "blob": "59b6c6289ecf3dfb83417df7675c4993009396c6",
+        "role": "AUTHORITATIVE residual record (longest form, includes verified publication order)"
+      },
+      {
+        "ref": "origin/handoff/chatgpt-continuation-20260925-v2",
+        "path": "docs/handoffs/2026-09-25-chatgpt-continuation-v2/root-g-h/phase-2/ROOT_G_FINAL_CODE_EVIDENCE_BOUNDARY_CLOSURE.md",
+        "line": 101,
+        "blob": "37ff6766b4c2e8a2be34ab31399ff889e180d79b",
+        "role": "Root-G closure record; restates residual and ROOT_G_BLOCKER=NO"
+      },
+      {
+        "ref": "origin/handoff/chatgpt-continuation-20260925-v2",
+        "path": "docs/handoffs/2026-09-25-chatgpt-continuation-v2/root-g-h/outputs/18_ROOT_G_SCOPE_RATIFICATION_AND_FINAL_READ_ONLY_VERIFICATION_PROMPT.md",
+        "line": 111,
+        "blob": "85dde6582d842ebf6e9b8ee940c2b1f410441013",
+        "role": "frozen technical disposition list (D5/D6/D7 + this residual)"
+      },
+      {
+        "ref": "origin/planning/software-architecture-torrent-completion-v1",
+        "path": "docs/superpowers/specs/2026-09-25-software-architecture-torrent-completion-design.md",
+        "line": 578,
+        "blob": "bd82a8a878ff28771ff57f98ad617655869c1df7",
+        "role": "master design section 8.5 - binds Root L to ingest/escalate the residual"
+      },
+      {
+        "ref": "origin/planning/software-architecture-torrent-completion-v1",
+        "path": "docs/superpowers/plans/2026-09-25-software-architecture-torrent-completion-execution-plan.md",
+        "line": 204,
+        "blob": "54a882314f2abcb3e9dacb18c0fd478837591373",
+        "role": "execution-plan checkbox: close within synthetic scope or defer"
+      },
+      {
+        "ref": "origin/planning/software-architecture-torrent-completion-v1",
+        "path": "docs/handoffs/software-architecture-completion-20260925-v1/prompts/ROOT_L_GATE2_RELIABILITY_SOFTWARE_COMPLETION.md",
+        "line": 381,
+        "blob": "eb80a5d5a5693f5e3aa0d4211e5cca3a617e8b68",
+        "role": "Root-L task prompt: close locally if possible, else emit contract delta for N/O and classify"
+      }
+    ],
+    "note": "The literal string is NOT present on HEAD, origin/main, origin/integration/root-g-h-20260925-v1, the execution-portfolio refs, or origin/controller/gate2/portfolio-v1. Exhaustive search command: git grep -n \"REVIEW_BUNDLE_CONFLICT_PARTIAL_ARTIFACT\" $(git for-each-ref --format='%(refname)')"
+  },
+  "root_g_surface_reviewed": {
+    "source": "src/vip_fvs/review_bundle.py",
+    "blob": "read at base SHA 0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+    "lines": 360,
+    "tests": [
+      "tests/vip_fvs/unit/test_review_bundle.py",
+      "tests/vip_fvs/integration/test_review_bundle_persistence.py",
+      "tests/vip_fvs/integration/test_real_source_prepare.py"
+    ],
+    "unmodified": true
+  },
+  "public_api_map": {
+    "ReviewBundle": {
+      "kind": "frozen dataclass",
+      "file_line": "src/vip_fvs/review_bundle.py:247-292",
+      "fields": ["_payload: dict[str, Any]", "record_digest: str"],
+      "classmethods": {
+        "create": {
+          "file_line": "src/vip_fvs/review_bundle.py:252-266",
+          "behavior": "deep-copies payload, injects run_id/bundle_id/created_at, validates payload, recomputes dependency_digest, accepts incoming dependency_digest only if it equals the recomputed value or is all-zero sentinel, then overwrites it with the recomputed value. Computes record_digest over {record_id, record_type, record_schema_version, payload}."
+        },
+        "from_record": {
+          "file_line": "src/vip_fvs/review_bundle.py:268-279",
+          "behavior": "validates envelope, recomputes record_digest and refuses on mismatch ('record digest mismatch'), requires record_id == payload.bundle_id, recomputes dependency_digest and refuses on mismatch ('dependency digest mismatch')."
+        }
+      },
+      "properties": {
+        "dependency_digest": "src/vip_fvs/review_bundle.py:281-283 (returns payload['dependency_digest'])",
+        "payload": "src/vip_fvs/review_bundle.py:285-287 (returns deep copy)"
+      },
+      "methods": {
+        "to_record": "src/vip_fvs/review_bundle.py:289-292 (5-field envelope with public payload copy)"
+      }
+    },
+    "save_review_bundle": {
+      "signature": "save_review_bundle(bundle: ReviewBundle, path: str | os.PathLike[str]) -> Path",
+      "file_line": "src/vip_fvs/review_bundle.py:295-327",
+      "mechanism": "tempfile.mkstemp(prefix='.{target.name}.', dir=target.parent) -> write -> flush -> os.fsync(file) -> os.link(temp, target) as atomic exclusive publication -> unlink temp -> fsync(parent dir).",
+      "conflict_behavior": {
+        "file_line": "src/vip_fvs/review_bundle.py:310-314",
+        "behavior": "On FileExistsError from os.link, loads the existing target. If existing.record_digest == bundle.record_digest it returns the target (idempotent no-op). Otherwise raises ValueError('sealed ReviewBundle already exists with a different digest'). The existing sealed bundle is NEVER overwritten."
+      },
+      "partial_write_behavior": {
+        "file_line": "src/vip_fvs/review_bundle.py:301-327",
+        "behavior": "The published target is created only by os.link of an already-fsynced temp inode, so the target path is never observable in a partially written state. Temp basename is '.{target.name}.{8 random chars}', which cannot match the '*.json' glob used by find_sealed_bundle (the random suffix, not '.json', terminates the name). Any exception unlinks the temp (lines 315-319, 323-326)."
+      },
+      "conflict_on_corrupt_target": {
+        "file_line": "src/vip_fvs/review_bundle.py:310-314 + 330-346",
+        "behavior": "If the existing target is corrupt/unparseable, the load inside the except block raises ValueError('invalid ReviewBundle JSON'), which propagates (only FileExistsError is caught). The corrupt file is left byte-identical and is never replaced. Fail-closed, but the raised message is a parse error rather than a conflict classification."
+      }
+    },
+    "load_review_bundle": {
+      "signature": "load_review_bundle(path: str | os.PathLike[str]) -> ReviewBundle",
+      "file_line": "src/vip_fvs/review_bundle.py:330-346",
+      "mechanism": "read_bytes(); attempt json.loads(raw[:-1]) (canonical trailing-LF form); on UnicodeDecodeError/JSONDecodeError retry json.loads(raw) so that a non-canonical but valid JSON surfaces as a digest/canonicality error rather than a parse error; if both fail raise ValueError('invalid ReviewBundle JSON'). Then ReviewBundle.from_record(record) performs full envelope + record_digest + dependency_digest validation. Then require trailing LF and no embedded newline, and require _canonical(record)+b'\\n' == raw, else ValueError('ReviewBundle is not canonical sealed JSON').",
+      "truncated_or_corrupt_behavior": "ALWAYS raises ValueError. Never returns None. Never partially succeeds. Missing file raises FileNotFoundError (an OSError) from read_bytes()."
+    },
+    "find_sealed_bundle": {
+      "signature": "find_sealed_bundle(directory: str | os.PathLike[str], dependency_digest: str) -> ReviewBundle | None",
+      "file_line": "src/vip_fvs/review_bundle.py:349-360",
+      "mechanism": "Guards on a 64-char string digest (returns None otherwise). Iterates sorted(root.glob('*.json')) - NON-recursive, top-level only. Any OSError/ValueError/JSONDecodeError during load_review_bundle is caught and the candidate is SKIPPED (continue). Returns the FIRST fully valid bundle whose dependency_digest equals the request; returns None if none match.",
+      "multiple_match_behavior": {
+        "file_line": "src/vip_fvs/review_bundle.py:353-359",
+        "behavior": "SILENT LEXICOGRAPHIC PICK-FIRST. It does NOT raise, does NOT report a conflict, and does NOT consider mtime or insertion order; selection is deterministic on sorted filename. It cannot return an unvalidated or dependency-mismatched bundle, because every returned candidate passed full envelope + digest recomputation."
+      }
+    },
+    "record_digest": {
+      "file_line": "src/vip_fvs/review_bundle.py:228-232",
+      "behavior": "Requires the record to have exactly the 5 envelope fields; returns SHA-256 of canonical JSON over record_id, record_type, record_schema_version, payload (record_digest omitted)."
+    },
+    "dependency_digest": {
+      "file_line": "src/vip_fvs/review_bundle.py:220-225",
+      "behavior": "Requires a Mapping, calls _validate_payload, returns SHA-256 of _dependency_projection(payload)."
+    },
+    "_validate_payload": {
+      "file_line": "src/vip_fvs/review_bundle.py:104-190",
+      "behavior": "Closes the payload key set to 13 exact keys via _require_keys; requires review_status == 'AWAITING_EDITORIAL_DECISION' and decision is None; validates ids/digests/integers/finite numbers; enforces exact nested key sets for source/authorization/query/generation/candidate/refinement/presentation; enforces candidate evidence_class == 'MATCHED' and binding_eligible is False; refinement status and evidence_class == 'MEASURED'; presentation display_only is True; refinement source identity/timebase/attempt must match source and generation; rejects non-finite floats."
+    },
+    "_require_keys": {
+      "file_line": "src/vip_fvs/review_bundle.py:98-101",
+      "behavior": "Exact set equality (not superset). Missing and extra keys both raise ValueError, so unknown/added fields are refused rather than ignored."
+    },
+    "_dependency_projection": {
+      "file_line": "src/vip_fvs/review_bundle.py:202-217",
+      "behavior": "Projects only load-bearing dependency identity: source(source_revision_id, source_sha256, source_byte_count, selected_stream_index, timebase, probe_digest); authorization(policy_digest, scope_digest); query(query_id, digest); generation(attempt_id, generation_id, semantic_space_id, model_identity, model_revision, weights_digest, processor_digest, index_digest, input_digest); candidate(all 7 fields); refinement(refinement_id, status, source_revision_id, selected_stream_index, source_pts_interval, timebase, attempt_id, evidence_digest, evidence_class).",
+      "deliberately_excluded": ["bundle_id", "run_id", "created_at", "record_digest", "presentation (display-only window)", "source.probe_artifact_ref", "authorization.discovery_policy_ref", "authorization.refinement_policy_ref", "query.text", "generation.index_ref", "refinement.evidence_artifact_ref"]
+    },
+    "module_constants": {
+      "RECORD_TYPE": "vip_fvs.review_bundle (line 21)",
+      "SCHEMA_VERSION": "vip_fvs.review_bundle.v1 (line 22)",
+      "_RECORD_FIELDS": "{record_id, record_type, record_schema_version, record_digest, payload} (line 23)"
+    }
+  },
+  "candidate_meanings": [
+    {
+      "meaning": "Two bundles with the SAME dependency_digest but DIFFERENT record_digest published to the SAME target path (true conflict at publication).",
+      "current_behavior": "Second publication raises ValueError('sealed ReviewBundle already exists with a different digest'). The first sealed bundle is preserved byte-for-byte; nothing is overwritten. VERIFIED empirically.",
+      "file_line": "src/vip_fvs/review_bundle.py:310-314",
+      "fail_closed": true
+    },
+    {
+      "meaning": "Two bundles with the SAME dependency_digest but DIFFERENT record_digest present as two DISTINCT files in one directory, discovered via find_sealed_bundle.",
+      "current_behavior": "SILENT LEXICOGRAPHIC PICK-FIRST; no raise, no conflict signal, insertion order/mtime irrelevant. VERIFIED empirically (aaa.json returned regardless of write order). This is NOT fail-open: both candidates must pass full envelope + recomputed digest validation, and both share an identical, recomputed dependency_digest, so divergence is confined to non-projected fields (created_at, ids, display-only presentation window, artifact/policy refs, query text). The asserted evidence identity (refinement.evidence_digest, source digests, PTS interval, evidence_class) is provably equal. Determinism/provenance caveat only.",
+      "file_line": "src/vip_fvs/review_bundle.py:353-359",
+      "fail_closed": true
+    },
+    {
+      "meaning": "Truncated / empty / non-UTF8 / corrupt JSON at the bundle path.",
+      "current_behavior": "load_review_bundle always raises ValueError (both the canonical and the lenient parse path fail, then 'invalid ReviewBundle JSON'). Never returns None, never partially succeeds. VERIFIED for truncation, empty file, binary bytes, and missing trailing LF ('ReviewBundle is not canonical sealed JSON').",
+      "file_line": "src/vip_fvs/review_bundle.py:332-340 (parse) and 342-345 (canonicality)",
+      "fail_closed": true
+    },
+    {
+      "meaning": "save_review_bundle interrupted mid-write (process death leaves a partial file).",
+      "current_behavior": "No partial target is possible: publication is an atomic os.link of an already-written+fsynced temp inode, so the target is either absent or a complete canonical sealed bundle. A crash leaves only a temp named '.{target.name}.{8 random chars}', which can NEVER match the '*.json' glob used by discovery. VERIFIED: glob('*.json') does not see the temp file even though pathlib glob('*') does match dotfiles; find_sealed_bundle returns None. Fail-closed.",
+      "file_line": "src/vip_fvs/review_bundle.py:301-327 (esp. 309) and 353 (glob)",
+      "fail_closed": true
+    },
+    {
+      "meaning": "A directory scan picks up a partial/orphan artifact and MIS-SEALS it under a dependency_digest.",
+      "current_behavior": "Impossible on two independent grounds. (1) find_sealed_bundle globs non-recursively at the top level only, while the real refinement artifact lives at output_root/refinement/<id>.json (a subdirectory) - verified: find_sealed_bundle(output_root) returns None with an orphan refinement present, and rglob is not used. (2) Even if a refinement record were read directly, _validate_record_envelope rejects it ('record envelope has exactly five fields'), so it is skipped. review_bundle.py:353 is the ONLY glob() in src/vip_fvs. Fail-closed.",
+      "file_line": "src/vip_fvs/review_bundle.py:349-360 and 235-244",
+      "fail_closed": true
+    },
+    {
+      "meaning": "THE AUTHORITATIVE RESIDUAL: a conflicting pre-existing sealed ReviewBundle makes bundle publication fail AFTER the validated refinement artifact has already been written, leaving an orphan 'partial artifact'.",
+      "current_behavior": "prepare_real_source writes the refinement artifact at src/vip_fvs/real_source_service.py:497, then calls save_review_bundle at src/vip_fvs/real_source_service.py:530, which raises ValueError. The ValueError is NOT caught or translated anywhere in prepare_real_source (the surrounding try/except at lines 349-381 covers only probe/retrieve), so it escapes as a BARE ValueError instead of the service's documented RealSourcePreparationRefusal. The new refinement artifact remains orphaned with no sealed bundle referencing it. VERIFIED end-to-end synthetically. NOT fail-open: the orphan is inert (nothing can consume it as evidence - real_plan.py:170 reaches artifacts only via a sealed bundle's evidence_artifact_ref), no evidence class is upgraded, no invalid digest is admitted, the conflicting bundle and source media are byte-unchanged, and the refusal is deterministic on restart (idempotent re-refusal).",
+      "file_line": "src/vip_fvs/real_source_service.py:490-497 (write) and :530 (publish); refusal raised at src/vip_fvs/review_bundle.py:314",
+      "fail_closed": true
+    }
+  ],
+  "empirical_verification": {
+    "method": "review_bundle.py loaded directly by path (stdlib-only module) to avoid the package __init__ import chain, plus a full prepare_real_source drive via PYTHONPATH=src:experiments with the repo .venv (Pillow 12.x + numpy available). No repository file was created or modified. All scratch state in mktemp dirs, removed afterwards.",
+    "conflict_same_path": "ValueError: sealed ReviewBundle already exists with a different digest; target still equals first bundle record_digest",
+    "two_matches_one_dir": "returned aaa.json regardless of write order; raised=False; is None=False",
+    "truncated_empty_binary": "ValueError: invalid ReviewBundle JSON (all three)",
+    "missing_trailing_lf": "ValueError: ReviewBundle is not canonical sealed JSON",
+    "corrupt_only_dir": "find_sealed_bundle -> None",
+    "temp_file_visibility": "glob('*.json') -> [] ; glob('*') -> ['.review-bundle.json.t7h7y6jz'] ; find_sealed_bundle -> None",
+    "save_onto_corrupt_target": "ValueError: invalid ReviewBundle JSON; corrupt target byte-unchanged",
+    "orphan_refinement_not_mis_sealed": "find_sealed_bundle(output_root) -> None; direct load of the refinement record -> ValueError: record envelope has exactly five fields",
+    "end_to_end_residual_repro": {
+      "setup": "fabricated source file containing b'generated fixture bytes for integration' (NO real media), monkeypatched probe_real_source / retrieve_local_semantic / refine_retrieval_candidate, fake_semantic_space + injected embedders, tmp_path output_root",
+      "run1": "prepare_real_source(attempt-1) OK; sealed review-bundle.json; refinement/ contains ['ref-1.json']",
+      "run2": "prepare_real_source(attempt-2) -> ValueError (escapes the documented refusal type): sealed ReviewBundle already exists with a different digest",
+      "after_run2": "refinement/ contains ['ref-1.json','ref-2.json'] -> ref-2.json is the orphan partial artifact with no bundle referencing it",
+      "preserved": "pre-existing sealed bundle byte-unchanged = True; source media bytes unchanged = True",
+      "restart_idempotency": "re-running attempt-2 -> ValueError again, deterministic/idempotent re-refusal"
+    },
+    "base_test_suite": "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/vip_fvs/unit/test_review_bundle.py tests/vip_fvs/integration/test_review_bundle_persistence.py tests/vip_fvs/integration/test_real_source_prepare.py -p no:cacheprovider -q => 23 passed in 0.10s",
+    "no_repo_writes": "pytest run with -p no:cacheprovider; all scratch dirs deleted; git status unchanged apart from pre-existing untracked paths"
+  },
+  "closure_analysis": {
+    "closeable_gate2_locally": true,
+    "closeable_gate2_locally_scope": "TRUE for the residual's SAFETY question: the complete fail-closed behavior (conflict refusal, no overwrite, no evidence upgrade, no invalid digest admission, no source mutation, atomic publication, corrupt/truncated refusal, no mis-sealing of partial artifacts, deterministic idempotent restart re-refusal) can be demonstrated and pinned by a tests/gate2/** oracle using ONLY the public review_bundle API plus the already-existing synthetic service seams, with ZERO edits to src/vip_fvs/review_bundle.py or any Root-G surface.",
+    "closeable_entirely_gate2_locally": false,
+    "closeable_entirely_reason": "The residual's NAMED defect is not only 'is it fail-closed' (yes) but also (a) the orphan refinement artifact is left on disk instead of being rolled back, and (b) the conflict escapes prepare_real_source as a BARE ValueError rather than the documented RealSourcePreparationRefusal, so a recovery loop that catches only RealSourcePreparationRefusal would see an unclassified crash rather than a dispositionable refusal. Eliminating (a) or (b) requires editing a Root-G protected product surface: src/vip_fvs/real_source_service.py. It does NOT require editing src/vip_fvs/review_bundle.py.",
+    "review_bundle_py_change_required": false,
+    "review_bundle_py_verdict": "src/vip_fvs/review_bundle.py is CORRECT and fail-closed as written for every candidate meaning. No contract delta is required or proposed for it. Its atomic hard-link publication, canonical-JSON sealing, exact-key-set payload validation, digest recomputation, and skip-on-unparseable discovery are exactly the properties the residual needs.",
+    "evidence": "See empirical_verification. Every candidate meaning was executed against the current code; the authoritative residual was reproduced end-to-end at zero real-workload cost.",
+    "gate2_scoping_fact": {
+      "finding": "src/gate2/** and tests/gate2/** DO NOT EXIST at the frozen base SHA 0c76c8fc7bc59985da4ab732fd64b9b3305cec9f (nor on origin/main, origin/handoff/chatgpt-continuation-20260925-v2, or origin/planning/software-architecture-torrent-completion-v1). They exist only on origin/controller/gate2/portfolio-v1 (src/gate2: 17 files, tests/gate2: 25 files).",
+      "routing_target_state": "On origin/controller/gate2/portfolio-v1, FaultClass.C_PARTIAL_ARTIFACT is registered NOT_YET_HARNESSED with reason 'live injection needs the same shim; only offline state synthesis exists' (src/gate2/branch_closure.py:21), and gate2.faults.inject() RAISES InjectionError for it ('not yet harnessed; record NOT_YET_HARNESSED instead of scoring a pass') (src/gate2/faults.py:47-49, 102-106). C_PARTIAL_ARTIFACT has no REPRESENTATIVE_PAYLOADS entry.",
+      "implication": "The residual's ROUTE=GATE_2_RESTART_RECOVERY_IDEMPOTENCY_STUDY lands on a Gate-2 fault class that Gate-2's own registered harness currently refuses to exercise by live injection. The sanctioned route stated on that branch IS offline state synthesis - which is precisely what this lane performed. Therefore closure is achievable as an offline synthetic oracle, but registering it as a HARNESSED Gate-2 fault class would additionally require editing src/gate2/faults.py on the Gate-2 branch (a Gate-2 surface, NOT a Root-G surface).",
+      "b10_note": "docs/agent-runs/run-20260913-gate2-wp2/lanes/PLAN-COVERAGE.md:186 recorded a self-contradiction (C_PARTIAL_ARTIFACT in both NOT_YET_HARNESSED and REPEATABLE_PAYLOADS). On the current origin/controller/gate2/portfolio-v1 head this appears resolved: the register is a clean if/elif chain over HARNESSED / NOT_YET_HARNESSED / UNREACHABLE and the symbol is now REPRESENTATIVE_PAYLOADS, which has no C entry."
+    },
+    "required_root_g_change": "NONE to src/vip_fvs/review_bundle.py and NONE to any Root-G surface for the fail-closed safety closure. A bounded, non-blocking product delta is RECORDED (not applied) against src/vip_fvs/real_source_service.py for the orphan-artifact and refusal-classification aspects; per the Root-L prompt it is emitted for N/O rather than edited in G."
+  },
+  "produced_contract_delta": {
+    "status": "RECORDED_NOT_APPLIED",
+    "root_g_edited": false,
+    "target_is_review_bundle_py": false,
+    "target_path": "src/vip_fvs/real_source_service.py",
+    "target_symbols": [
+      "prepare_real_source (publication ordering and call site at line 530)",
+      "save_review_bundle (imported at line 23, called at line 530)",
+      "_refuse (line 72, the module's named refusal constructor)"
+    ],
+    "why_this_surface": "The residual is a caller-side ordering/classification defect. review_bundle.py already refuses correctly and atomically; the orphan artifact and the untyped escape originate in prepare_real_source's write-then-publish sequence.",
+    "proposed_change": {
+      "delta_1_refusal_classification": {
+        "proposed": "Wrap the save_review_bundle(...) call at src/vip_fvs/real_source_service.py:530 in try/except ValueError and re-raise via _refuse(...) with a dedicated reason code, e.g. 'SEALED_REVIEW_BUNDLE_CONFLICT:<message>', so the conflict surfaces as RealSourcePreparationRefusal.",
+        "reason": "The service's documented refusal contract is RealSourcePreparationRefusal. A bare ValueError escaping it is untyped and undetectable by a recovery loop that dispositions named refusals, which is exactly the restart/recovery/idempotency property Gate-2 must study. Fail-closed behavior is unchanged; only the exception type/message changes.",
+        "scope": "One call site, no disk-state semantics change."
+      },
+      "delta_2_orphan_artifact_rollback": {
+        "proposed": "Record whether refinement_path existed before the write at line 497; if save_review_bundle subsequently fails, unlink the refinement artifact ONLY when this call created it (i.e. it did not pre-exist), restoring the exact pre-call on-disk state. Never delete a pre-existing artifact, and never delete an artifact whose bytes differ from those just written (that path already refuses at line 495-496 with AUTHORITATIVE_REFINEMENT_ARTIFACT_CONFLICT).",
+        "reason": "Prevents orphan evidence artifacts accumulating across restarts, making the operation atomic-or-nothing and the retry genuinely idempotent in side-effect terms.",
+        "scope": "Failure path only; success path byte-identical.",
+        "caution": "Do NOT simply reorder the bundle publication before the artifact write: the bundle payload's refinement.evidence_artifact_ref points at the artifact path and the artifact bytes are computed (though not necessarily written) before bundle construction, so reordering silently changes which failures can leave what state. Rollback-on-failure is the minimal, reviewable change."
+      }
+    },
+    "consumers": [
+      "src/vip_fvs/real_source_service.py::prepare_real_source (the only production caller of save_review_bundle)",
+      "tests/vip_fvs/integration/test_real_source_prepare.py (drives prepare_real_source and catches RealSourcePreparationRefusal)",
+      "tests/vip_fvs/integration/test_real_preview_cli.py:69 and tests/vip_fvs/unit/test_human_decision.py:24 and tests/vip_fvs/unit/test_real_receipt.py:45 (save_review_bundle callers, unaffected by a caller-side delta)",
+      "any CLI/recovery driver that distinguishes named refusals from crashes"
+    ],
+    "compatibility_risk": {
+      "delta_1": "LOW and strictly narrowing. Callers catching only RealSourcePreparationRefusal (the documented contract) begin to handle this case correctly. Callers catching bare ValueError for this path would need to catch RealSourcePreparationRefusal instead; ValueError is currently the only signal.",
+      "delta_2": "LOW but behavior-visible on the failure path. Any test asserting that the orphan refinement artifact persists would need updating, and a new oracle must cover the rollback. Success path is unchanged."
+    },
+    "compatibility_note": "Both deltas are additive/narrowing and preserve every fail-closed invariant Root G certified. Neither touches src/vip_fvs/review_bundle.py."
+  },
+  "disposition": "REMAINS_FAIL_CLOSED_AND_NON_BLOCKING_WITH_RECORDED_CONTRACT_DELTA",
+  "disposition_justification": "Every candidate meaning of the residual is fail-closed in the current code: conflicts refuse rather than overwrite, truncated/corrupt bundles always raise ValueError, publication is atomic via hard-link so no partial target can be observed or discovered, partial/unparseable artifacts can never be mis-sealed under a dependency_digest, and the orphan refinement artifact is inert because nothing can consume it as evidence without a sealed bundle. Root G itself recorded ROOT_G_BLOCKER=NO. A Gate-2-local synthetic oracle CAN and DID reproduce and pin the entire fail-closed behavior with zero src edits and zero real-workload evidence. However the residual is not closed ENTIRELY by synthetic machinery alone: eliminating the orphan partial artifact and routing the conflict through the documented RealSourcePreparationRefusal both require a bounded product change in src/vip_fvs/real_source_service.py, which is a Root-G protected product surface. Per the Root-L prompt ('do not edit G; produce an exact contract delta for N/O'), the delta is RECORDED and NOT APPLIED, and the residual remains fail-closed and non-blocking. src/vip_fvs/review_bundle.py requires no change.",
+  "blockers": [],
+  "non_blocking_notes": [
+    "src/gate2/** and tests/gate2/** are absent at the frozen base SHA; the Gate-2 fault harness and its C_PARTIAL_ARTIFACT registration live only on origin/controller/gate2/portfolio-v1. Any Gate-2 oracle authored for this residual must be landed on/for that surface, and promoting C_PARTIAL_ARTIFACT from NOT_YET_HARNESSED to HARNESSED would additionally require editing src/gate2/faults.py (a Gate-2-surface change, not a Root-G change).",
+    "find_sealed_bundle silently pick-firsts among same-dependency, different-record bundles. Not a safety defect (dependency identity is provably equal and is recomputed), but a determinism/provenance caveat worth pinning in the oracle so the selection rule (sorted filename) is frozen.",
+    "Saving onto a corrupt existing target raises 'invalid ReviewBundle JSON' rather than a conflict message. Still fail-closed (never overwrites), but a diagnostics-quality observation.",
+    "docs/agent-runs/run-20260913-gate2-wp2/lanes/PLAN-COVERAGE.md:186 recorded a Gate-2 fault-bucket self-contradiction (B10) involving C_PARTIAL_ARTIFACT; it appears already resolved on the current Gate-2 head."
+  ],
+  "artifacts_written": [
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/reviewbundle-residual/report.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/reviewbundle-residual/notes.md"
+  ]
+}

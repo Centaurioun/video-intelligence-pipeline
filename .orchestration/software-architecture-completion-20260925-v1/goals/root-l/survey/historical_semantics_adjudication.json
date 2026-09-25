@@ -1,0 +1,71 @@
+{
+  "schema": "root-l.historical-semantics-adjudication.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-l-gate2-reliability-software-completion",
+  "historical_source": {
+    "ref": "origin/controller/gate2/portfolio-v1",
+    "commit": "2ff37268d032af7287fc1f685e0e76f5b7654d2d",
+    "design_blob": "0fee9ae94c1640e665edd98ac11305838fd099ec",
+    "design_blob_verified": true,
+    "evidence_lane": ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/hist-gate2-evidence/report.json"
+  },
+  "inheritance_rule": "Root-F design section 3 inherits the DESIGN SEMANTICS of the historical Gate-2 design sections 1 and 4-10 and 13, and explicitly does NOT inherit: the historical Gate-0 staged CLI/job model, its Gate-0 surface digests, its M2/M3 certification state, old fault coverage, old resource-policy binding, or any implementation-plan file scope. Root L therefore reads the historical implementation as EVIDENCE, adopts semantics that the CURRENT binding Root-F plan or the owner prompt independently requires, and rejects everything else.",
+  "ADOPTED_BECAUSE_INDEPENDENTLY_REQUIRED": [
+    {
+      "id": "G1_CONFIRMED_INJECTION",
+      "required_by": "owner prompt TASK 6 ('confirmed injection distinction') and falsification target 'unconfirmed injection falsely treated as observed'",
+      "semantic": "A fault event must carry an explicit injection_confirmed flag; an unconfirmed injection can never be scored as an observed fault. A test harness failure is protocol invalidity, not evidence of substrate failure.",
+      "landing": "contracts.FaultEvent.confirmed + contracts.RecoveryAssessment.{injection_confirmed, harness_failed, observed_fault_point, reason} (decision D-L-2)"
+    },
+    {
+      "id": "G2_FAULT_COVERAGE_REGISTER",
+      "required_by": "owner prompt falsification targets 'unconfirmed injection falsely treated as observed' and 'constructed state mislabeled as real crash evidence'; historical design's three-register contract is the machine-checkable form of that discipline",
+      "semantic": "Every declared fault class must be in exactly one of three pairwise-disjoint, exhaustive registers (HARNESSED / NOT_YET_HARNESSED / UNREACHABLE_TODAY); every non-HARNESSED class must carry a mandatory non-empty reason; an attempt to exercise a non-HARNESSED class must RAISE rather than score a pass. This makes 'no unexercised fault may be dropped or silently counted as evidence' mechanically checkable.",
+      "landing": "src/gate2/faults.py coverage register + pinned test; no such requirement exists in the historical F plan, so Root L adds it as a strict improvement consistent with the owner prompt"
+    },
+    {
+      "id": "G3_IDENTITY_VS_RUNTIME_OBSERVATION_SEPARATION",
+      "required_by": "owner prompt TASK 8 ('deterministic closed evidence bundle')",
+      "semantic": "No wall-clock, pid, uuid4, hostname, CWD or other run-varying value may enter a sealed identity or a bundle digest. Runtime observation is a separate, explicitly labelled record.",
+      "landing": "decision D-L-7 (process_id is a deterministic declared identity) + the T8 determinism contract"
+    },
+    {
+      "id": "G9_SEAL_TIME_PRESELECTION_REFUSAL",
+      "required_by": "owner prompt falsification target 'free text/preselected mechanism overriding reducer'",
+      "semantic": "A preregistration that preselects an intervention for a baseline protocol must be refused at SEAL time, not at decision time.",
+      "landing": "ALREADY_MET by the salvaged Root-F Tasks 1-5 node test_baseline_preregistration_rejects_preselected_intervention; D-L-3 additionally keeps candidate_mechanisms as data the reducer maps onto, never a selector"
+    }
+  ],
+  "REJECTED_PER_F_DESIGN_SECTION_3": [
+    {"module": "src/gate2/__init__.py (historical)", "reason": "Gate-0 blob bindings"},
+    {"module": "src/gate2/cli.py", "reason": "Gate-0 staged CLI/job model"},
+    {"module": "src/gate2/maturity.py", "reason": "M2/M3 certification ladder"},
+    {"module": "src/gate2/model.py", "reason": "Gate-0 job/ledger model"},
+    {"module": "src/gate2/runner.py", "reason": "S0-S9 staged runner"},
+    {"module": "config/gate2/default.json", "reason": "a second mutable configuration authority; the current F plan rejects it and Root L decided D-L-14 not to create config/gate2/**"},
+    {"module": "config/gate2/egress-attestation.json", "reason": "same"},
+    {"module": "the historical 13-member FaultClass coverage list as a REQUIREMENT", "reason": "'old fault coverage' is explicitly not inherited; Root L models the current F design section 8 fault families (1-8) instead, with G2's register discipline applied to THOSE classes"},
+    {"module": "historical verify.py", "reason": "a 55-line maturity-criteria-to-evidence-key mapper that recomputes nothing and imports gate2.maturity; historical 'independence' was a markdown substring signoff, which is not independence at all"}
+  ],
+  "CORRECTIONS_TO_EXPECTATIONS": [
+    "The historical branch has NO confirmed-injection harness: faults.inject() never injects anything, it is a pure payload-to-verdict mapping.",
+    "The historical branch has NO independent verifier. Therefore owner-prompt Task 6 and Task 9 are NET-NEW work, and 'it matches the historical design' is NOT acceptable evidence of correctness for them.",
+    "Historical FaultClass C_PARTIAL_ARTIFACT is the same failure FAMILY as the Root-G residual REVIEW_BUNDLE_CONFLICT_PARTIAL_ARTIFACT but a different surface. Root L must demonstrate FAIL-CLOSED behaviour for a partially-published state and must explicitly NOT claim the Root-G residual is repaired.",
+    "Historical src/gate2 has 17 modules, not 20."
+  ],
+  "GAPS_CONSIDERED_AND_NOT_ADOPTED_AS_REQUIREMENTS": [
+    {"id": "G4", "gap": "a distinct label for a boundary crossing observed once but not reproduced", "resolution": "the binding F disposition enum is CLOSED to exactly 8 values and already covers this: fewer than three independent valid same-direction attempts yields INSUFFICIENT_EVIDENCE, which is neither a clean negative nor a deficit. No new enum value is added."},
+    {"id": "G5", "gap": "observability/carrier-absence insufficiency must be categorically non-eligible", "resolution": "covered by F precedence level 3 (INSUFFICIENT_EVIDENCE precedes any outcome or eligibility) and pinned by the T7 test nodes."},
+    {"id": "G6", "gap": "anti-iterated-repreregistration (at most one re-preregistration before the first scored run; a new hypothesis_id is required to change a bound after measurement; incomplete lineage means INVALID_PROTOCOL)", "resolution": "NOT in the binding F plan. F covers lineage through linked-amendment identity and the frozen-payload digest. Recorded as an enhancement candidate for N/O rather than added as a Root-L requirement."},
+    {"id": "G7", "gap": "emit ALL candidates with an explicit adoption=false marker", "resolution": "NOT in the binding F plan, whose DecisionResult carries only eligible_candidate_id. The 'eligibility is not adoption' invariant is instead pinned by tests at the disposition level. Adding a field would widen the frozen contract beyond what Tasks 6-10 need. Recorded as an enhancement candidate."}
+  ],
+  "FORBIDDEN_DEPENDENCIES_CONFIRMED": [
+    "Gate-0 job/CLI lifecycle surface",
+    "historical Gate-0 surface digests",
+    "historical M2/M3 certification state",
+    "historical fault-coverage list as a requirement",
+    "historical resource-policy binding",
+    "config/gate2/**",
+    "any Root-C or Root-G write"
+  ]
+}

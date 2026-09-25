@@ -1,0 +1,124 @@
+{
+  "schema": "root-l.problem-register.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-l-gate2-reliability-software-completion",
+  "base_sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+  "problems": [
+    {
+      "id": "PROB-L-DEF4-SINGLE-WRITER-INIT",
+      "title": "Root-K DEF-4: generation open (manifest write, index.sqlite creation, schema DDL, generation_state commit) happens outside WriterLock, so a lock-refused writer has already mutated generation state",
+      "severity": "MAJOR",
+      "surface": "experiments/persistent_local_index/indexer.py",
+      "owner": "ROOT_L",
+      "status": "REPAIR_IN_PROGRESS",
+      "reproduced": true,
+      "reproduction_evidence": {
+        "script": ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/def4-repro/repro_def4.py",
+        "command": "PYTHONPATH=src:experiments .venv/bin/python <script>",
+        "exit_code": 0,
+        "verdict": "DEF4_REPRODUCED=True",
+        "scenario": "FRESH_GENERATION (harness held ONLY the WriterLock; baseline contained only writer.lock; the refused second writer had, before its CONCURRENT_WRITER refusal, created manifest.json, index.sqlite, vectors.f32, thumbs/, staging/, executed the full SCHEMA_SQL DDL and INSERTed a committed generation_state row)",
+        "control_flow": "indexer.py:368 open_or_create_generation runs BEFORE indexer.py:369 WriterLock; 21 of 28 initialization steps are pre-lock",
+        "lock_scope": "PER (index_root, generation_id); NOT a per-index-root guard"
+      },
+      "repair_authority": "Owner prompt section 6 narrow amendment: experiments/persistent_local_index/{indexer.py,storage.py,tests/test_indexer.py,tests/test_storage.py} only, as required to close this defect.",
+      "repair": "Acquire WriterLock before open_or_create_generation by deriving the lock path purely (generation_paths(index_root/'generations'/spec.generation_id).lock; WriterLock.__enter__ mkdirs its own parent, so no new filesystem precondition). Additionally move the sibling-generation/space guard above the mkdir loop so a sibling refusal no longer leaves an orphan tree (Root-K DEF-5, same root-cause family: state created before the guard that can refuse the writer).",
+      "required_post_properties": [
+        "A losing second writer creates/mutates NO generation state before lock refusal; only the WriterLock mechanism's own artifacts (generations/<G>/ and writer.lock) may exist.",
+        "Lock acquisition order does not corrupt existing resume/recovery behavior.",
+        "No deadlock introduced.",
+        "Writer-resume / vector-tail / manifest-mirror recovery semantics remain correct.",
+        "K public interface digest stays ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18 (no public signature or dataclass-field change)."
+      ],
+      "repair_generations_used": 0,
+      "max_default": 3
+    },
+    {
+      "id": "PROB-L-K-SHORT-VECTOR-APPEND",
+      "title": "A silent short vector append is reported INDEXED although physical size is below the committed byte authority, and the generation is then permanently wedged with no repair path",
+      "severity": "MAJOR",
+      "discovered_by": "lane-t6-faultpaths (Root-L independent falsification, probes 5 and 7)",
+      "surface": "experiments/persistent_local_index/storage.py:449-457",
+      "owner": "ROOT_N_O",
+      "status": "DEFERRED_OUT_OF_ROOT_L_AUTHORITY",
+      "finding": "storage.py:449-457 commits committed_bytes + len(payload) without verifying the ACHIEVED file size. A write that silently short-writes (no exception) therefore leaves committed authority above the physical vector length while the source is reported INDEXED. The reader (search.py:549-553) and writer resume (storage.py:378-382) then both refuse, and truncation at storage.py:383-387 can only shorten, never extend, so there is no repair path.",
+      "why_not_fixed_in_root_l": "Outside the purpose limitation of the owner's narrow DEF-4 K amendment ('DEF-4 ONLY ... NOT general ownership of K'). Not load-bearing for Root-L Task 6-11 completion: the apparatus models the condition and records it honestly as an observed substrate defect rather than a claim of recovery.",
+      "route": "PRODUCED_CONTRACT_DELTA -> ROOT_N_AND_O",
+      "blocks_root_l": false
+    },
+    {
+      "id": "PROB-L-K-MIRROR-FAILURE-ASYMMETRY",
+      "title": "A post-commit manifest-mirror failure returns disposition FAILED while the rows are durably COMPLETE",
+      "severity": "MAJOR",
+      "discovered_by": "lane-t6-faultpaths (Root-L independent falsification, probe 3)",
+      "surface": "experiments/persistent_local_index/storage.py:513 -> indexer.py:234-238",
+      "owner": "ROOT_N_O",
+      "status": "DEFERRED_OUT_OF_ROOT_L_AUTHORITY",
+      "finding": "The same success/defect asymmetry Root K's DELTA-K-5 fixed for thumbnail publication (a source whose rows are durably committed must not be reported FAILED) was not fixed for the manifest mirror. A mirror-write failure after the SQLite commit reports FAILED although the committed rows are COMPLETE and authoritative.",
+      "why_not_fixed_in_root_l": "Same authority boundary as PROB-L-K-SHORT-VECTOR-APPEND.",
+      "route": "PRODUCED_CONTRACT_DELTA -> ROOT_N_AND_O",
+      "blocks_root_l": false
+    },
+    {
+      "id": "PROB-L-DEF10-VERIFIER-SUBTREE-GRANT",
+      "title": "The Root-H workspace verifier's SOURCE-AUTH allowlist cannot express the src/gate2/** subtree grant that the portfolio manifest's own authorization domain declares",
+      "severity": "MEDIUM",
+      "surface": "scripts/verify-workspace.sh (read-only) + portfolio manifest (read-only)",
+      "owner": "ROOT_N_O",
+      "status": "DEFERRED_RECORDED",
+      "finding": "post_baseline_authorized_paths() iterates the observed_src_paths_beyond_baseline list and admits each path only if a cited domain matches it. The domain string is src/gate2/** and _domain_matches would match any gate2 path, but only the six paths that a historical source actually OBSERVED are iterated. Root L's five new modules (faults, recovery, decision, artifacts, verify) are therefore classified UNAUTHORIZED even though the manifest's declared domain covers them.",
+      "decision_ref": "D-L-15",
+      "route": "PRODUCED_CONTRACT_DELTA -> ROOT_N_AND_O",
+      "blocks_root_l": false
+    },
+    {
+      "id": "PROB-L-G-REVIEWBUNDLE-RESIDUAL",
+      "title": "Root-G REVIEW_BUNDLE_CONFLICT_PARTIAL_ARTIFACT: a conflicting pre-existing sealed ReviewBundle makes publication fail after a validated refinement artifact has been written",
+      "severity": "NON_BLOCKING",
+      "surface": "src/vip_fvs/review_bundle.py (correct as written, NO change proposed) + src/vip_fvs/real_source_service.py (recorded delta only)",
+      "owner": "ROOT_L (study) / ROOT_N_O (delta)",
+      "status": "STUDIED_FAIL_CLOSED",
+      "authoritative_record": {
+        "ref": "origin/handoff/chatgpt-continuation-20260925-v2",
+        "path": "docs/handoffs/2026-09-25-chatgpt-continuation-v2/root-g-h/phase-2/ROOT_G_FINAL_TECHNICAL_REVIEW_SCOPE_RATIFICATION_REQUIRED.md",
+        "blob": "59b6c6289ecf3dfb83417df7675c4993009396c6",
+        "disposition_text": "REVIEW_BUNDLE_CONFLICT_PARTIAL_ARTIFACT=ACCEPTED_RELIABILITY_RESIDUAL; ROOT_G_BLOCKER=NO; ROUTE=GATE_2_RESTART_RECOVERY_IDEMPOTENCY_STUDY"
+      },
+      "findings": [
+        "All six candidate meanings of 'conflict'/'partial artifact' fail closed in the current code: a conflict raises ValueError with the existing bundle byte-preserved (review_bundle.py:310-314); truncated/empty/binary JSON always raises ValueError, never returns None or a partial record (332-340, 342-345); an interrupted save uses temp + fsync + atomic os.link with a dot-prefixed temp name that cannot match the *.json discovery glob; partial-artifact mis-sealing is impossible because discovery is non-recursive and top-level only (353 is the only glob in src/vip_fvs).",
+        "The authoritative residual was reproduced end-to-end with zero real media: the second run leaves an orphan refinement artifact, the sealed bundle and source bytes unchanged, and deterministically re-refuses.",
+        "The orphan is inert: real_plan.py:170 reaches artifacts only through a sealed bundle's evidence_artifact_ref."
+      ],
+      "closure": "Closeable at the Gate-2 level by pinning the fail-closed behavior with synthetic/local restart-recovery tests. NOT closeable by Root L for the Root-G-side orphan cleanup, which would require src/vip_fvs/real_source_service.py.",
+      "recorded_contract_delta": {
+        "surface": "src/vip_fvs/real_source_service.py",
+        "items": [
+          "the orphaned refinement artifact written before sealed-bundle publication is not cleaned up on publication refusal",
+          "the conflict escapes as a bare ValueError instead of the typed RealSourcePreparationRefusal"
+        ],
+        "applied_by_root_l": false
+      },
+      "route": "DISPOSITION=REMAINS_FAIL_CLOSED_AND_NON_BLOCKING_WITH_RECORDED_CONTRACT_DELTA"
+    },
+    {
+      "id": "PROB-SEMCORE-PYTORCH-TEST-RUNTIME",
+      "title": "torch-dependent embedding tests cannot run",
+      "severity": "LOW",
+      "surface": "experiments/persistent_local_index/tests/test_embedding.py",
+      "owner": "DEFERRED",
+      "status": "INHERITED_FROM_ROOT_K_DEFERRED",
+      "finding": "5 tests fail with ModuleNotFoundError: torch. torch is deliberately not installed: the owner prompt forbids model/checkpoint download and says a missing non-required heavy runtime remains NOT_OBSERVED.",
+      "route": "DEFERRED_EMPIRICAL_WORK",
+      "blocks_root_l": false
+    }
+  ],
+  "budget": {
+    "repair_generations_used": 0,
+    "max_default": 3,
+    "load_bearing_root_cause_families": [
+      {"family": "single-writer initialization ordering", "problems": ["PROB-L-DEF4-SINGLE-WRITER-INIT"], "status": "repair generation 1 in progress"}
+    ],
+    "architecture_reconsideration_triggered": false
+  },
+  "root_l_load_bearing_blockers": "NONE"
+}

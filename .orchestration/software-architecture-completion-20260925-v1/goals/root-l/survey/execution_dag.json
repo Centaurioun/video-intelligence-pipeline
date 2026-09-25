@@ -1,0 +1,96 @@
+{
+  "schema": "root-l.execution-dag.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-l-gate2-reliability-software-completion",
+  "base_sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+  "K_SUBSTRATE_PRODUCT_SHA": "ba4e0f84d957c048fd77f6b48e32506fd5975b73",
+  "K_PUBLIC_INTERFACE_DIGEST_AT_START": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+  "F_ACCEPTED_TASKS_1_5_FRONTIER": "063de4075763193468c20e97bbcbac367aebb326",
+  "method": "Derived from the binding historical Root-F plan DAG (Task 1 freezes shared types; peak three concurrent writers) re-based onto the current Root-K substrate, plus the Root-L-specific DEF-4 repair lane that the historical F plan did not have.",
+  "nodes": [
+    {
+      "id": "F15-SALVAGE",
+      "title": "Salvage + revalidate historical Root-F accepted Tasks 1-5 under Root-K",
+      "depends_on": [],
+      "sub_nodes": [
+        {"id": "T1", "title": "Gate-2 domain vocabulary + typed records", "depends_on": [], "writer_paths": ["src/gate2/__init__.py", "src/gate2/contracts.py", "tests/gate2/unit/test_contracts.py"]},
+        {"id": "T2", "title": "Seal + validate preregistration", "depends_on": ["T1"], "writer_paths": ["schemas/gate2/preregistration.json", "src/gate2/preregistration.py", "tests/gate2/unit/test_preregistration.py"]},
+        {"id": "T3", "title": "Preserve attempts, measurements, omissions, denominators", "depends_on": ["T1"], "writer_paths": ["schemas/gate2/measurement.json", "src/gate2/measurement.py", "tests/gate2/unit/test_measurement.py"]},
+        {"id": "T4", "title": "Reproducible bounded synthetic workloads", "depends_on": ["T1"], "writer_paths": ["schemas/gate2/workload.json", "src/gate2/workload.py", "tests/gate2/unit/test_workload.py"]},
+        {"id": "T5", "title": "Read-only Root-K observation adapters + shared fixture owner", "depends_on": ["T1", "T4"], "writer_paths": ["src/gate2/rootc_observe.py", "tests/gate2/rootc_fixtures.py", "tests/gate2/conftest.py", "tests/gate2/integration/test_rootc_observe.py", "tests/gate2/adversarial/test_write_boundary.py"]}
+      ],
+      "peak_concurrency": 3,
+      "gate_samples": ["tests/gate2/unit/test_contracts.py", "tests/gate2/unit/test_preregistration.py", "tests/gate2/unit/test_measurement.py", "tests/gate2/unit/test_workload.py", "tests/gate2/integration/test_rootc_observe.py", "tests/gate2/adversarial/test_write_boundary.py"],
+      "unlocks": ["T6", "T7", "T8", "T9", "T10"]
+    },
+    {
+      "id": "K-DEF4",
+      "title": "Reproduce + repair Root-K DEF-4 single-writer initialization defect",
+      "depends_on": [],
+      "independent_of": ["F15-SALVAGE"],
+      "writer_paths": [
+        "experiments/persistent_local_index/indexer.py",
+        "experiments/persistent_local_index/storage.py",
+        "experiments/persistent_local_index/tests/test_indexer.py",
+        "experiments/persistent_local_index/tests/test_storage.py"
+      ],
+      "amendment_scope": "NARROW: exactly these four paths, only as required to close the single-writer initialization defect.",
+      "explicitly_read_only_within_K": ["experiments/persistent_local_index/search.py", "experiments/persistent_local_index/cli.py", "src/vip_fvs/cli.py", "src/vip_fvs/coordinator.py", "src/vip_fvs/local_semantic.py", "src/vip_fvs/retrieval_adapter.py", "src/vip_fvs/source_adapter.py", "experiments/persistent_local_index/tests/test_search.py", "experiments/persistent_local_index/tests/test_source_lifecycle.py", "experiments/persistent_local_index/tests/test_cli_e2e.py", "tests/vip_fvs/**"],
+      "gate_samples": ["experiments/persistent_local_index/tests/test_storage.py", "experiments/persistent_local_index/tests/test_indexer.py", "tests/vip_fvs/integration/test_multisource_operational_path.py", "interface_digest"],
+      "unlocks": ["T6-defect-pin"],
+      "note": "The T6 test 'second index_inputs invocation fails while first holds lock' depends on DEF-4 semantics, so K-DEF4 must land before or with T6. It does not depend on any Gate-2 module, so it can run fully in parallel with F15-SALVAGE."
+    },
+    {
+      "id": "T6",
+      "title": "Test-only fault injection + recovery observation model",
+      "depends_on": ["F15-SALVAGE.T1", "F15-SALVAGE.T3", "F15-SALVAGE.T5", "K-DEF4"],
+      "writer_paths": ["schemas/gate2/fault_recovery.json", "src/gate2/faults.py", "src/gate2/recovery.py", "tests/gate2/integration/test_fault_recovery.py"],
+      "read_only_reuse": ["tests/gate2/rootc_fixtures.py"],
+      "unlocks": ["T7"]
+    },
+    {
+      "id": "T7",
+      "title": "Pure fail-closed decision reducer",
+      "depends_on": ["T1", "T2", "T3", "T6"],
+      "writer_paths": ["schemas/gate2/decision.json", "src/gate2/decision.py", "tests/gate2/unit/test_decision.py"],
+      "unlocks": ["T8", "T9"]
+    },
+    {
+      "id": "T8",
+      "title": "Deterministic closed evidence bundle + manifest",
+      "depends_on": ["T1", "T2", "T3", "T4", "T5", "T6", "T7"],
+      "writer_paths": ["schemas/gate2/evidence_bundle.json", "src/gate2/artifacts.py", "tests/gate2/unit/test_artifacts.py"],
+      "unlocks": ["T9", "T10"]
+    },
+    {
+      "id": "T9",
+      "title": "Independent serialized-bundle verifier",
+      "depends_on": ["T2", "T3", "T5", "T6", "T7", "T8"],
+      "writer_paths": ["src/gate2/verify.py", "tests/gate2/integration/test_bundle_verifier.py"],
+      "must_not_import": ["src/gate2/decision.py", "src/gate2/artifacts.py (producer constants)", "src/gate2/measurement.py (producer accounting functions)"],
+      "unlocks": ["T10"]
+    },
+    {
+      "id": "T10",
+      "title": "Complete deterministic preregistered synthetic protocol",
+      "depends_on": ["T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9"],
+      "writer_paths": ["tests/gate2/integration/test_protocol_end_to_end.py"],
+      "unlocks": ["T11"]
+    },
+    {
+      "id": "T11",
+      "title": "Whole-root proof, durability, terminal handoff",
+      "depends_on": ["T1..T10", "K-DEF4"],
+      "owner": "root",
+      "writer_paths": [".orchestration/software-architecture-completion-20260925-v1/goals/root-l/**"],
+      "gate_samples": ["tests/gate2", "K operational regressions", "workspace verifier (applicability evidence)", "changed-path audit", "secret audit", "interface_digest"]
+    }
+  ],
+  "critical_path": ["T1", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11"],
+  "parallelizable_with_salvage": ["K-DEF4"],
+  "post_freeze_serial_reason": "T7->T8->T9->T10 have real contract dependencies (the reducer output shape, the manifest closure, and the verifier's independent recomputation). Only analysis, falsification and read-only revalidation can be safely parallelized after the shared contracts freeze.",
+  "exclusive_path_guarantee": "Every writer_path entry appears in exactly one node. No two concurrent nodes share a path. tests/gate2/rootc_fixtures.py is owned solely by T5 and reused read-only by T6.",
+  "root_g_read_only_surfaces": ["src/vip_fvs/real_source_service.py", "src/vip_fvs/real_plan.py", "src/vip_fvs/review_bundle.py", "Root-G temporal/evidence tests"],
+  "root_h_read_only_surfaces": ["scripts/verify-workspace.sh", "portfolio manifest"],
+  "no_infrastructure_adoption": ["Redis", "Kafka", "external ANN/vector service", "distributed scheduler", "durable queue service", "persistent model daemon", "multi-writer production service", "retry/backoff infrastructure", "cache service", "distributed leases"]
+}

@@ -1,0 +1,39 @@
+{
+  "schema": "root-l.finding.v1",
+  "id": "FINDING-L-DEF10-WORKSPACE-VERIFIER",
+  "class": "cross_root_verifier_applicability",
+  "severity": "NON_BLOCKING_RECORDED_CONTRACT_ITEM",
+  "discovered_by": "root (independent of, and corroborating, Root-K DEF-10)",
+  "subject": "scripts/verify-workspace.sh embedded Root-H SOURCE-AUTH boundary versus Root L's authorized new src/ path",
+  "evidence": {
+    "script": "scripts/verify-workspace.sh",
+    "read_only_for_L": true,
+    "source_auth_block": "scripts/verify-workspace.sh lines 247-773 (SOURCE-AUTH-PYTHON BEGIN..END)",
+    "classification_logic_lines": "740-758",
+    "quoted_logic": "for path in enumerate_sources(): if path not in tracked: classification='UNAUTHORIZED' elif path in frozen or path in post: classification='AUTHORIZED_HISTORICAL' elif current_authorized(manifest, record, root_id, commit, path, branch): classification='AUTHORIZED_CURRENT' else: classification='UNAUTHORIZED'",
+    "root_identity_lines": "734: emit('current-write-root', root_id if root_id else 'NONE')",
+    "gate2_mentions_in_script": 0,
+    "terminal_effect": "763-770: emits unauthorized-count and exits 1 if any path classified UNAUTHORIZED"
+  },
+  "analysis": [
+    "Root L is explicitly authorized by the owner prompt (section 6) and by the master design (section 8.7) to write src/gate2/**, schemas/gate2/** and tests/gate2/**.",
+    "src/gate2/** does not exist at the Root-L base 0c76c8fc and is absent from the verifier's frozen historical baseline path set and its post-baseline authorized set.",
+    "Therefore every new src/gate2/** path will reach the third branch: current_authorized(manifest, record, root_id, commit, path, branch).",
+    "Root-K DEF-10 independently records that this program's execution branches are not registered as root_slots in the Root-H portfolio manifest, so current-write-root resolves to NONE for them, and therefore any NEW src/ path classifies as UNAUTHORIZED.",
+    "Consequence: `bash scripts/verify-workspace.sh` on the Root-L execution branch is expected to report BOTH (a) the pre-existing, by-design 'local branch is not main' failure, which Root K already recorded as expected on an authorized execution branch, and (b) unauthorized-count = N where N is the number of new src/gate2/** files.",
+    "This is an authority-REGISTRATION gap in the read-only Root-H verifier and the read-only portfolio manifest, not a Root-L authority violation. The owner prompt explicitly names Root-H verifier modification as NOT AUTHORIZED for Root L."
+  ],
+  "disposition": {
+    "root_l_action": "PROCEED. Write src/gate2/** as explicitly authorized. Report the verifier result honestly as APPLICABILITY_EVIDENCE with its exact unauthorized path list, and explicitly DO NOT claim verify-workspace.sh PASS.",
+    "precedent": "Historical Root-F plan Task 11 step 4 already established the correct treatment: 'record its branch-precondition and Gate-0-only src/ allowlist result as applicability evidence, not a pass if Gate-2 paths are rejected'.",
+    "escalation": "ROUTE_TO_ROOT_N_AND_O: register this program's execution branches as manifest root_slots, or extend the verifier's authorized-path derivation to admit L's authorized Gate-2 family. Requires Root-H/manifest authority that Root L does not hold.",
+    "blocks_root_l": false,
+    "affects_terminal_condition": "No. TASK_11_FINAL_PROOF is proven by the tests/gate2 suite, selected K regressions, changed-path/scope audit, secret audit and independent verifier attacks. The workspace verifier is reported as applicability evidence, not as a pass criterion."
+  },
+  "mitigations_within_root_l_authority": [
+    "Run the workspace verifier and capture its FULL output verbatim into the terminal handoff as applicability evidence.",
+    "Run an independent changed-path audit proving every changed path lies inside the authorized Root-L write set from section 6 of the owner prompt.",
+    "Run the script's high-confidence secret audit and an independent secret scan.",
+    "Prove src/vip_fvs/**, experiments/persistent_local_index/** (except the four DEF-4 amendment files) and all Root-G surfaces are byte-identical to the base anchor."
+  ]
+}

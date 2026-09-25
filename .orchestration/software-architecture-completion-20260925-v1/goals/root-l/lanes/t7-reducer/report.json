@@ -1,0 +1,610 @@
+{
+  "lane": "lane-t7-reducer",
+  "lane_title": "Root-L Task 7 - pure fail-closed decision reducer contract specification",
+  "root": "root-l",
+  "program": "software-architecture-completion-20260925-v1",
+  "base_sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+  "base_sha_verified": true,
+  "base_sha_verification_command": "git rev-parse HEAD",
+  "write_mode": "READ_ONLY_SPECIFICATION",
+  "product_writes": "NONE",
+  "files_written": [
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/t7-reducer/report.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/t7-reducer/notes.md"
+  ],
+  "binding_sources_read": [
+    {
+      "ref": "063de4075763193468c20e97bbcbac367aebb326:docs/superpowers/specs/2026-09-24-root-c-gate2-reliability-delta-design.md",
+      "blob": "90fe697995f141f25f783fa8a972c11961df9f8d",
+      "sections_used": ["6", "9", "10", "11", "14"],
+      "note": "matches the plan's declared APPROVED_SPEC_BLOB verbatim"
+    },
+    {
+      "ref": "063de4075763193468c20e97bbcbac367aebb326:docs/superpowers/plans/2026-09-24-root-c-gate2-reliability-implementation-plan.md",
+      "blob": "8f5a7c5115e9885b599d2552807adc1cb759a0fe",
+      "sections_used": ["Frozen public interfaces", "Task 7", "Dependency and parallel execution plan", "Coverage trace"],
+      "note": "identical blob at bb223d82 and at 063de40, so the plan did not drift between plan-approval and the frozen base"
+    },
+    {
+      "ref": "docs/architecture/CANONICAL_CONTRACTS.md",
+      "sections_used": ["2. Assertion evidence envelope", "3. Namespaced status model"],
+      "note": "evidence-class set and the rule that NOT_OBSERVED is availability, not a class"
+    },
+    {
+      "ref": ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/handoff.json",
+      "note": "substrate vocabulary: source dispositions INDEXED | SKIPPED_UNCHANGED | REUSED_DUPLICATE | FAILED, MultiSourceResult.complete, per-source disposition/error, STABLE_ERROR_CODES_FOR_L, interface digest ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18"
+    },
+    {
+      "ref": ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/defect_register.json",
+      "note": "D-K-3 provenance attribution, D-K-5 non-fatal post-commit thumbnail detail, DELTA-K-7 per-source use-time policy recheck"
+    }
+  ],
+  "additional_readonly_evidence": [
+    {
+      "ref": "execution/execution-portfolio-20260924-v1/gate2-reliability (head 4feffa9c, frozen base 063de40)",
+      "why": "sibling Gate-2 branch with Tasks 1-5 implemented and Tasks 6-10 NOT implemented. Read-only evidence for the exact frozen record field names, the closed preregistration field set, the closed threshold shape, the candidate-pair field tuple, and the PreconditionUnmetError mechanism. It is NOT authority for Root-L (Root-L re-implements from its own base) but it is the strongest available evidence for what the plan's frozen interface names mean.",
+      "files_read": [
+        "src/gate2/contracts.py",
+        "src/gate2/measurement.py",
+        "src/gate2/preregistration.py",
+        "tests/gate2/unit/test_contracts.py",
+        "tests/gate2/unit/test_preregistration.py"
+      ],
+      "confirmed_absence": "git ls-tree at 063de40 and at the branch head show no src/gate2/decision.py, no src/gate2/faults.py, no src/gate2/recovery.py, no schemas/gate2/decision.json, no tests/gate2/unit/test_decision.py"
+    }
+  ],
+
+  "disposition_enum": [
+    {
+      "value": "PRECONDITION_UNMET",
+      "definition": "A required precondition is absent: at least one governed Gate-2 artifact type has no effective ALLOW policy decision, or another preregistered required precondition does not hold. No governed bundle or decision artifact may be published.",
+      "kind": "FAIL_CLOSED_TERMINAL",
+      "level": 1,
+      "eligible": false,
+      "decision_result_validity": "INVALID",
+      "applies_to": "RUN"
+    },
+    {
+      "value": "INVALID_PROTOCOL",
+      "definition": "Evidence is not admissible under its frozen preregistration: identity drift, post-hoc threshold, wrong fault point, fixture tamper/corruption, missing digest, mismatched comparison arms, or harness malfunction.",
+      "kind": "FAIL_CLOSED_TERMINAL",
+      "level": 2,
+      "eligible": false,
+      "decision_result_validity": "INVALID",
+      "applies_to": "RUN_OR_COMPARISON"
+    },
+    {
+      "value": "INSUFFICIENT_EVIDENCE",
+      "definition": "The protocol is valid but required observations or required independent repetitions are absent or unavailable (NOT_OBSERVED). Never a clean negative and never a deficit.",
+      "kind": "FAIL_CLOSED_TERMINAL",
+      "level": 3,
+      "eligible": false,
+      "decision_result_validity": "VALID",
+      "applies_to": "RUN"
+    },
+    {
+      "value": "NO_DEFICIT_OBSERVED",
+      "definition": "Valid, complete, repeated outcomes meet the preregistered experiment-local requirement within the tested synthetic envelope: no attempt crosses the preregistered decision boundary. A clean negative, scoped to the tested envelope only.",
+      "kind": "PROCEED",
+      "proceed_semantics": "admissible valid outcome; terminates the lattice and reaches no deficit/cause/mechanism/eligibility level",
+      "level": 4,
+      "eligible": false,
+      "decision_result_validity": "VALID",
+      "applies_to": "RUN"
+    },
+    {
+      "value": "DEFICIT_REPRODUCED",
+      "definition": "Every one of at least three independent, fresh-process, valid, complete attempts crosses the same preregistered decision boundary in the same preregistered direction, with the denominator and failure accounting preserved.",
+      "kind": "PROCEED",
+      "proceed_semantics": "admissible reproduced deficit; proceeds to the causal-uniqueness and mechanism-mapping levels",
+      "level": 4,
+      "eligible": false,
+      "decision_result_validity": "VALID",
+      "applies_to": "RUN"
+    },
+    {
+      "value": "CLASSIFICATION_AMBIGUOUS",
+      "definition": "No unique falsification-surviving cause and no unique candidate mapping is established: zero or two-or-more surviving causes, two-or-more mapped candidate mechanisms for a single surviving cause, or a valid outcome that is not decisive (mixed boundary direction).",
+      "kind": "FAIL_CLOSED_TERMINAL",
+      "level": 5,
+      "eligible": false,
+      "decision_result_validity": "VALID",
+      "applies_to": "RUN"
+    },
+    {
+      "value": "NO_MECHANISM_MAPPED",
+      "definition": "A unique falsification-surviving cause exists but the frozen preregistered candidate map binds zero candidate mechanisms to it.",
+      "kind": "FAIL_CLOSED_TERMINAL",
+      "level": 5,
+      "eligible": false,
+      "decision_result_validity": "VALID",
+      "applies_to": "RUN"
+    },
+    {
+      "value": "ELIGIBLE_FOR_LATER_EVALUATION",
+      "definition": "Exactly one smallest, preregistered candidate mechanism is supported for a separately authorized, separately preregistered paired comparison. Eligibility is not adoption authority and enables nothing by itself.",
+      "kind": "PROCEED",
+      "proceed_semantics": "admissible terminal lattice node; produces a candidate ID only, never an adoption or enablement",
+      "level": 6,
+      "eligible": true,
+      "decision_result_validity": "VALID",
+      "applies_to": "RUN"
+    }
+  ],
+  "disposition_enum_closure": {
+    "verbatim_order": ["INVALID_PROTOCOL", "PRECONDITION_UNMET", "INSUFFICIENT_EVIDENCE", "NO_DEFICIT_OBSERVED", "DEFICIT_REPRODUCED", "CLASSIFICATION_AMBIGUOUS", "NO_MECHANISM_MAPPED", "ELIGIBLE_FOR_LATER_EVALUATION"],
+    "must_equal": "the frozen gate2.contracts.Disposition enum member set exactly; no ninth value may exist",
+    "not_a_disposition": ["NOT_OBSERVED", "NOT_STARTED", "PASS", "FAIL", "VALID", "INVALID", "COMPLETED", "INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE", "FAILED"],
+    "kind_definition": "FAIL_CLOSED_TERMINAL = the decision stops and no downstream claim (deficit, cause, mechanism mapping, eligibility) can be reached from this run. PROCEED = the evidence is admissible and the lattice continues or terminates on its own merits. Neither kind is adoption authority.",
+    "namespace_separation": {
+      "availability": ["OBSERVED", "NOT_OBSERVED"],
+      "evidence_class": ["MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE"],
+      "protocol_validity": ["VALID", "INVALID"],
+      "attempt_terminal_state": ["COMPLETED", "FAILED", "OMITTED", "EXCLUDED"],
+      "source_disposition": ["INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE", "FAILED"],
+      "rule": "NOT_OBSERVED is a value-availability status only. It is not a Disposition, not an EvidenceClass, not a zero, not a success, not a failure, and not a deficit."
+    }
+  },
+
+  "precedence": [
+    {
+      "level": 1,
+      "outcome": "PRECONDITION_UNMET",
+      "predicate": "artifact_policy_allowed(preregistration.payload) is False, i.e. set(payload['artifact_policy_refs']) != {'preregistration','workload','attempts','observations','fault_recovery','decision','bundle'} OR any ref does not have exactly the keys {'decision','decision_id'} OR any ref['decision'] != 'ALLOW' OR any ref['decision_id'] is not a nonempty string. Defensive second clause: verify_preregistration(preregistration).validity is INVALID whose first failure cause is an artifact_policy_refs defect.",
+      "falls_through_when": "artifact_policy_allowed(preregistration.payload) is True AND payload['scope'] == 'synthetic_local' AND every other preregistered required precondition holds.",
+      "evaluated_before": "INVALID_PROTOCOL",
+      "publication_effect": "in-memory only; publish no governed bundle and no decision artifact",
+      "concrete_fields": ["preregistration.payload['artifact_policy_refs']", "preregistration.payload['scope']"],
+      "reason_codes": ["PRECONDITION_POLICY_DENIED", "PRECONDITION_REQUIRED_MISSING"]
+    },
+    {
+      "level": 2,
+      "outcome": "INVALID_PROTOCOL",
+      "predicate": "accounting.protocol_validity is ProtocolValidity.INVALID OR accounting.validity_reasons is nonempty, where a run-level INVALID reason may only be one of the section-9 invalidity causes: IDENTITY_DRIFT, POSTHOC_THRESHOLD, WRONG_FAULT_POINT, FIXTURE_TAMPER, MISSING_DIGEST, ARM_MISMATCH, HARNESS_MALFUNCTION. OR any assessment in recovery reports harness_failed is True OR (assessment.observed_fault_point is not None and assessment.observed_fault_point != preregistration.payload['fault_point']). OR verify_preregistration(preregistration).validity is INVALID for any non-policy cause.",
+      "falls_through_when": "accounting.protocol_validity is VALID AND accounting.validity_reasons == () AND every recovery assessment has harness_failed is False AND every recovery assessment's observed_fault_point equals preregistration.payload['fault_point'] (or is None) AND verify_preregistration(preregistration).validity is VALID.",
+      "evaluated_before": "INSUFFICIENT_EVIDENCE",
+      "explicit_non_causes": "A single attempt whose validity is INVALID because a required observation was omitted is NOT a run-level INVALID_PROTOCOL cause; it lowers the independent-attempt count and lands at level 3. A planned partial per-source failure (source disposition FAILED) is a valid per-source outcome and does not invalidate the invocation.",
+      "reason_codes": ["INVALID_IDENTITY_DRIFT", "INVALID_POSTHOC_THRESHOLD", "INVALID_WRONG_FAULT_POINT", "INVALID_FIXTURE_TAMPER", "INVALID_MISSING_DIGEST", "INVALID_ARM_MISMATCH", "INVALID_HARNESS_MALFUNCTION"]
+    },
+    {
+      "level": 3,
+      "outcome": "INSUFFICIENT_EVIDENCE (triggered by, and reported as, the NOT_OBSERVED availability condition)",
+      "predicate": "accounting.required_observations_complete is False OR accounting.missing_required_cells is nonempty (a required metric-by-attempt cell carries availability == NOT_OBSERVED with a nonempty reason) OR len(independent_decisive_attempts) < MIN_INDEPENDENT_ATTEMPTS (3) OR a required recovery observation is absent: preregistration.payload['fault_injection_confirmation']['required'] is True AND some assessment has availability is NOT_OBSERVED AND harness_failed is False AND observed_fault_point == payload['fault_point'].",
+      "falls_through_when": "accounting.required_observations_complete is True AND accounting.missing_required_cells == () AND len(independent_decisive_attempts) >= 3 AND every required recovery observation is available (availability is OBSERVED).",
+      "definitions": {
+        "independent_decisive_attempts": "{a in accounting.attempt_records : a.validity is VALID AND a.terminal_state is COMPLETED AND preregistration.payload['fresh_process_requirements'][a.attempt_id] is True AND a contributes an OBSERVED value on the preregistered threshold metric}, deduplicated on a.process_id so that each process_id contributes at most one attempt.",
+        "enumerated_selector": "attempts whose terminal_state is COMPLETED or FAILED and that lie inside payload['metrics'][i]['denominator']'s selected set"
+      },
+      "not_observed_mapping": "A required metric cell with availability == NOT_OBSERVED is (a) not a value, (b) not zero, (c) not a clean negative, (d) not a deficit, (e) not an evidence class, and (f) it forces required_observations_complete = False, which lands here. An OPTIONAL cell with availability == NOT_OBSERVED is fully accounted for, does not break completeness, never satisfies an evidence requirement, and never becomes zero/clean-negative/deficit.",
+      "reason_codes": ["INSUFFICIENT_REQUIRED_OBSERVATION_NOT_OBSERVED", "INSUFFICIENT_REPETITIONS", "INSUFFICIENT_INDEPENDENCE", "INSUFFICIENT_DENOMINATOR"]
+    },
+    {
+      "level": 4,
+      "outcome": "valid outcome: NO_DEFICIT_OBSERVED | DEFICIT_REPRODUCED",
+      "predicate": "Evaluate the decisive boundary outcome over the independent_decisive_attempts set S from level 3, using the single preregistered threshold bound to one metric. Let crossed(o) be the preregistered relation threshold['operator'] applied to the attempt's observed value against threshold['value'], and direction(o) its polarity label. 4a NO_DEFICIT_OBSERVED: every o in S has crossed(o) is False. 4b DEFICIT_REPRODUCED: every o in S has crossed(o) is True AND every o has direction(o) equal to the preregistered direction AND the process_id values in S are pairwise distinct AND accounting.denominator_preserved is True AND accounting.failure_accounting_preserved is True.",
+      "falls_through_when": "NEITHER 4a nor 4b holds, i.e. S is non-empty but the boundary outcomes are not unanimous (some crossed, some not) or the direction labels disagree, or denominator/failure accounting is not preserved while the boundary is unanimous. Fall-through goes to level 5 with reason code AMBIGUOUS_MIXED_BOUNDARY_DIRECTION. NO_DEFICIT_OBSERVED terminates the lattice here and level 5 and level 6 are NOT evaluated.",
+      "division_of_authority": "4a is the clean-negative terminal; 4b is the only entry into levels 5 and 6.",
+      "reason_codes": ["OUTCOME_CLEAN_NEGATIVE", "OUTCOME_DEFICIT_REPRODUCED", "AMBIGUOUS_MIXED_BOUNDARY_DIRECTION"]
+    },
+    {
+      "level": 5,
+      "outcome": "CLASSIFICATION_AMBIGUOUS | NO_MECHANISM_MAPPED",
+      "predicate": "Let C = surviving_causes = {cause_id in preregistration.payload['candidate_causes'] : every predicate name in payload['candidate_causes'][cause_id] appears in predicate_results of EVERY assessment in the supporting recovery set AND is True in all of them} (a cause survives only if no preregistered falsification check refutes it). NO_MECHANISM_MAPPED: len(C) == 1 AND len(payload['candidate_mechanism_map'][the unique cause]) == 0. CLASSIFICATION_AMBIGUOUS: len(C) != 1 (zero or two-or-more survivors) OR (len(C) == 1 AND len(payload['candidate_mechanism_map'][the unique cause]) > 1) OR the level-4 outcome was not decisive (mixed boundary direction).",
+      "falls_through_when": "len(C) == 1 AND len(payload['candidate_mechanism_map'][the unique cause]) == 1 AND the level-4 outcome is DEFICIT_REPRODUCED AND accounting.denominator_preserved is True AND accounting.failure_accounting_preserved is True.",
+      "also_evaluated_when": "the level-4 outcome fell through as non-decisive; in that case CLASSIFICATION_AMBIGUOUS is forced by the MIXED_BOUNDARY_DIRECTION clause regardless of len(C).",
+      "reason_codes": ["AMBIGUOUS_CAUSE_NOT_UNIQUE", "AMBIGUOUS_MULTIPLE_MECHANISMS", "AMBIGUOUS_MIXED_BOUNDARY_DIRECTION", "NO_MECHANISM_MAPPED"]
+    },
+    {
+      "level": 6,
+      "outcome": "ELIGIBLE_FOR_LATER_EVALUATION",
+      "predicate": "All of levels 1-5 fell through, i.e. artifact policy ALLOW everywhere, run-level protocol_validity VALID, required observations complete, at least three independent fresh-process valid completed attempts all crossing the same preregistered boundary direction, denominator and failure accounting preserved, exactly one falsification-surviving cause, and exactly one candidate mechanism mapped to it from the frozen preregistered map. Then eligible_candidate_id = that single mechanism ID and len(supporting_attempt_ids) >= 3 with set(supporting_attempt_ids) <= set(payload['expected_attempt_ids']).",
+      "falls_through_when": "NEVER. This is the terminal lattice node. It is not adoption authority; no mechanism may be implemented or enabled without a later explicit owner-authorized scope.",
+      "reason_codes": ["ELIGIBLE_CANDIDATE_SUPPORTED"]
+    }
+  ],
+  "precedence_short_circuit_rule": "The lattice is a strict total order evaluated top-down. The FIRST level whose predicate is True wins and every later predicate is NOT evaluated. Exactly one Disposition is returned. Levels 4-6 are evaluated only if all earlier predicates were False. Level 5 is evaluated when level 4 yields DEFICIT_REPRODUCED or when level 4 yields no decisive outcome.",
+
+  "deficit_rule": {
+    "min_attempts": 3,
+    "min_attempts_authority": "frozen module constant MIN_INDEPENDENT_ATTEMPTS = 3 bound into rule_version; it must NOT be a preregistration-tunable field, so no preregistration can lower the floor to manufacture a clean negative or a deficit",
+    "attempts_definition": "independent_decisive_attempts = {a in accounting.attempt_records : a.validity is ProtocolValidity.VALID AND a.terminal_state is AttemptTerminalState.COMPLETED AND preregistration.payload['fresh_process_requirements'][a.attempt_id] is True AND a contributes an OBSERVED value on the preregistered threshold metric}, deduplicated on process_id",
+    "independence_field": "AttemptRecord.process_id, combined with the prerequisite that accounting.attempt_records must contain pairwise distinct process_id values across the supporting set; the reducer deduplicates on process_id so two attempt_ids sharing one process_id count as one independent attempt",
+    "fresh_process_field": "preregistration.payload['fresh_process_requirements'][attempt_id] (a Mapping attempt_id -> bool covering exactly set(payload['expected_attempt_ids'])); a supporting attempt counts only when this is True AND its AttemptRecord.process_id differs from every other supporting attempt's process_id",
+    "direction_field": "preregistration.payload['threshold']['operator'] (closed set {lt, lte, gt, gte, eq}) with the polarity mapping {gt, gte} -> ABOVE, {lt, lte} -> BELOW, eq -> EXACT; the per-attempt occurrence is the derived BoundaryOutcome.direction label, and the rule requires direction(o) to be identical for every o in the supporting set",
+    "uniqueness_field": "surviving_cause_ids derived from preregistration.payload['candidate_causes'] filtered by every named falsification predicate being present and True in every supporting RecoveryAssessment.predicate_results; uniqueness means len(surviving_cause_ids) == 1. Mapping uniqueness means len(preregistration.payload['candidate_mechanism_map'][that cause]) == 1, and eligible_candidate_id is that single value",
+    "preserved_accounting_fields": {
+      "denominator": "accounting.denominator_preserved is True, backed by the per-metric denominator_attempt_ids conservation in MeasurementAccounting/MetricAccounting",
+      "failure_accounting": "accounting.failure_accounting_preserved is True; every attempt retains exactly one terminal state in {COMPLETED, FAILED, OMITTED, EXCLUDED}, invalid attempts are retained and excluded only from valid summaries, and no failure disappears"
+    },
+    "forbidden_claims": [
+      "failure rate",
+      "failure-rate estimate",
+      "percentage of runs that fail",
+      "proportion of failures",
+      "probability of failure",
+      "p-value, confidence interval, standard error, or any inferential statistic",
+      "distribution or histogram over the three attempts",
+      "mean/min/max over the three attempts presented as a distribution",
+      "reliability estimate",
+      "field failure rate",
+      "power-loss durability claim",
+      "production or archive-scale reliability claim",
+      "SLA or SLO claim",
+      "statistical guarantee of repetition",
+      "adoption, enablement, promotion, or implementation of any mechanism",
+      "extrapolation from synthetic_local evidence to real or protected/archive evidence"
+    ],
+    "explicit_statement": "Three attempts demonstrate REPEATABILITY ONLY. Three independent fresh-process attempts with the same preregistered boundary direction must not produce any failure-rate, proportion, distribution, or statistical claim of any kind. MetricSummary exposes only n, min, max, and arithmetic mean, and those are None unless n >= 2; a single observation is a single observation and is never represented as a distribution."
+  },
+
+  "derive_disposition_contract": {
+    "signature": "derive_disposition(preregistration: SealedPreregistration, accounting: AccountingSummary, recovery: Sequence[RecoveryAssessment]) -> DecisionResult",
+    "parameter_count": 3,
+    "signature_closedness": "exactly three positional-or-keyword parameters, all required, all annotated with frozen record types, no *args, no **kwargs, no default values, no Optional/Mapping/str/Any/object-annotated parameter",
+    "purity": "no filesystem, network, environment, clock, randomness, git, or subprocess access; inputs are never mutated; identical inputs always produce an equal DecisionResult",
+    "fields": [
+      {
+        "name": "validity",
+        "type": "ProtocolValidity (closed enum: VALID | INVALID)",
+        "meaning": "Reducer-recomputed protocol validity for this run, orthogonal to the outcome and to the disposition label.",
+        "invariant": "validity == INVALID EXACTLY for disposition in {PRECONDITION_UNMET, INVALID_PROTOCOL}; validity == VALID for every disposition in {INSUFFICIENT_EVIDENCE, NO_DEFICIT_OBSERVED, DEFICIT_REPRODUCED, CLASSIFICATION_AMBIGUOUS, NO_MECHANISM_MAPPED, ELIGIBLE_FOR_LATER_EVALUATION}. Rationale: an unmet precondition is not a valid protocol execution, and INSUFFICIENT_EVIDENCE is only reachable after level 2 fell through, so a run at level 3 is by construction valid.",
+        "additional_invariant": "validity must not be copied from accounting.protocol_validity without the level-1 policy clause; a forged accounting.protocol_validity == VALID cannot make a policy-denied run VALID."
+      },
+      {
+        "name": "disposition",
+        "type": "Disposition (closed enum of exactly the 8 values above)",
+        "meaning": "The single short-circuit winner of the precedence lattice.",
+        "invariant": "disposition is exactly the level whose predicate first evaluated True; it is never a union, never NOT_OBSERVED, never an evidence class, never an intermediate label. disposition == DEFICIT_REPRODUCED implies len(supporting_attempt_ids) >= 3. disposition == ELIGIBLE_FOR_LATER_EVALUATION implies eligible_candidate_id is not None."
+      },
+      {
+        "name": "eligible_candidate_id",
+        "type": "Optional[str] (a mechanism_id taken only from preregistration.payload['candidate_mechanism_map'])",
+        "meaning": "The single smallest candidate mechanism supported for a separately authorized, separately preregistered paired comparison.",
+        "invariant": "eligible_candidate_id is None or disposition == ELIGIBLE_FOR_LATER_EVALUATION (verbatim from the plan), strengthened to the biconditional: eligible_candidate_id is not None IF AND ONLY IF disposition == ELIGIBLE_FOR_LATER_EVALUATION. When not None it must be a member of the frozen preregistered candidate mechanism set; it is never invented at decision time, never a free-text name, and never adoption authority.",
+        "forbidden": "no adoption flag, enablement flag, implementation status, or promotion field may accompany it"
+      },
+      {
+        "name": "reasons",
+        "type": "Tuple[DecisionReason, ...] where DecisionReason is a frozen record with exactly the fields (code: ReasonCode, level: int, attempt_ids: Tuple[str, ...], metric_ids: Tuple[str, ...], detail_fields: Mapping[str, str])",
+        "meaning": "Structured, closed reason codes explaining the winning level and the contributing identities. NOT free text.",
+        "invariant": "reasons is nonempty; reasons[0].code names the winning level (a code in the closed ReasonCode enum assigned to that level); reasons is sorted deterministically by (level, code); set(reasons[i].attempt_ids) <= set(accounting.observed_attempt_ids) for every i; detail_fields keys are drawn from a closed per-code key set and no key or value may carry a validity/evidence/cause/mechanism/disposition conclusion. NO unconstrained string field may exist on DecisionReason.",
+        "carried_not_interpreted": "An observation's own nonempty NOT_OBSERVED reason string stays on the MetricObservation/RecoveryAssessment row. The reducer carries it forward only as a detail_fields entry keyed by a closed code; it never parses or interprets it."
+      },
+      {
+        "name": "supporting_attempt_ids",
+        "type": "Tuple[str, ...]",
+        "meaning": "The exact attempt identities the disposition's evidence rests on.",
+        "derivation": "From accounting.attempt_records, filtered to validity is VALID AND terminal_state is COMPLETED AND (on the deficit/clean-negative path) fresh_process_requirements[attempt_id] is True AND an OBSERVED value on the threshold metric; deduplicated on process_id keeping one attempt_id per process; sorted lexicographically. On the deficit path the set is exactly the independent_decisive_attempts from level 3.",
+        "invariant": "unique and lexicographically sorted; set(supporting_attempt_ids) <= set(accounting.valid_attempt_ids) <= set(preregistration.payload['expected_attempt_ids']); never contains an INVALID, FAILED, OMITTED, or EXCLUDED attempt; never contains a cell whose required observation is NOT_OBSERVED; () for PRECONDITION_UNMET and INVALID_PROTOCOL; len(...) >= 3 for NO_DEFICIT_OBSERVED, DEFICIT_REPRODUCED, and ELIGIBLE_FOR_LATER_EVALUATION"
+      },
+      {
+        "name": "rule_version",
+        "type": "str (frozen module literal)",
+        "meaning": "The frozen decision-rule generation, e.g. 'gate2-decision-v1'. Identifies the predicate set used, so a later rule change creates a new value instead of silently reinterpreting old evidence.",
+        "invariant": "rule_version == gate2.decision.RULE_VERSION for every call and every disposition; never derived from, or influenced by, any input field (invariant under changes to schema_version, protocol_version, preregistration_id, generation_id, threshold value, and every metric); never caller-supplied; never mutated. Task 9's independent verifier must hold its OWN frozen copy of the same literal and compare the serialized decision.json value against it, without importing the producer module.",
+        "frozen_value": "gate2-decision-v1"
+      }
+    ],
+    "reducer_read_model_required_from_task1": {
+      "note": "These are the exact fields Task 7 reads. Root-L implements Task 1 fresh at its own base, and the plan forbids later edits to contracts.py, so these must be frozen up front in gate2.contracts.",
+      "SealedPreregistration": ["payload", "digest"],
+      "preregistration.payload": ["preregistration_id", "generation_id", "parent_generation_id", "execution_commit", "execution_digest", "root_c_commit", "schema_version", "protocol_version", "scope", "expected_run_ids", "expected_attempt_ids", "fresh_process_requirements", "fault_point", "fault_schedule", "fault_injection_confirmation", "metrics", "threshold", "threshold_rationale", "artifact_policy_refs", "allowed_exclusions", "candidate_causes", "candidate_mechanism_map"],
+      "AccountingSummary": ["expected_attempt_ids", "observed_attempt_ids", "attempt_records", "completed", "failed", "omitted", "excluded", "protocol_validity", "validity_reasons", "required_observations_complete", "missing_required_cells", "denominator_preserved", "failure_accounting_preserved", "metric_accounting", "boundary_outcomes"],
+      "AttemptRecord": ["run_id", "attempt_id", "process_id", "terminal_state", "validity", "preregistration_id", "exclusion_reason"],
+      "BoundaryOutcome": ["attempt_id", "metric_id", "operator", "threshold_value", "direction", "value", "availability", "crossed"],
+      "RecoveryAssessment": ["assessment_id", "run_id", "attempt_id", "fault_id", "observed_fault_point", "injection_confirmed", "predicate_results", "invariant_preserved", "availability", "harness_failed", "reason"],
+      "DecisionReason": ["code", "level", "attempt_ids", "metric_ids", "detail_fields"]
+    }
+  },
+
+  "candidate_pairing": {
+    "enforced_by": "preregistration.validate_candidate_pair(candidate: SealedPreregistration, baseline: SealedPreregistration, baseline_decision: DecisionResult) -> None, owned by Task 2. derive_disposition has no baseline/candidate parameter, so the reducer itself cannot and must not validate a pair; eligibility is a baseline-only result naming a preregistered mechanism, and the paired comparison is a separate later evaluation.",
+    "precondition_on_baseline_decision": "baseline_decision.validity is ProtocolValidity.VALID AND baseline_decision.disposition is Disposition.ELIGIBLE_FOR_LATER_EVALUATION AND baseline_decision.eligible_candidate_id is truthy AND len(set(baseline_decision.supporting_attempt_ids)) >= 3 AND set(baseline_decision.supporting_attempt_ids) <= set(baseline.payload['expected_attempt_ids'])",
+    "linkage": "candidate.payload['parent_generation_id'] == baseline.payload['generation_id'] AND candidate.payload['generation_id'] != baseline.payload['generation_id'] AND candidate.payload['preregistration_id'] != baseline.payload['preregistration_id']",
+    "must_match": [
+      "protocol_version",
+      "workload_generator",
+      "workload_version",
+      "seed",
+      "scenario",
+      "fixture_digests",
+      "dimension_bounds",
+      "expected_run_ids",
+      "expected_attempt_ids",
+      "fresh_process_requirements",
+      "fault_point",
+      "fault_schedule",
+      "fault_injection_confirmation",
+      "metrics",
+      "threshold",
+      "runtime_identity",
+      "environment_identity",
+      "configuration_identity",
+      "resource_bounds"
+    ],
+    "must_match_exact_rule": "For each field in must_match, candidate.payload[field] == baseline.payload[field] under canonical structural equality. Only preregistration_id, generation_id, parent_generation_id, execution_commit, execution_digest, and artifact_policy_refs may differ. Note that root_c_commit is separately pinned to the same approved Root-C baseline, so the subject under test is identical by construction.",
+    "must_match_properties": {
+      "workload_identity": ["workload_generator", "workload_version", "seed", "scenario", "fixture_digests"],
+      "runtime_identity": ["runtime_identity", "environment_identity"],
+      "configuration_identity": ["configuration_identity"],
+      "resource_conditions": ["resource_bounds", "dimension_bounds"],
+      "fault_schedule": ["fault_point", "fault_schedule", "fault_injection_confirmation"],
+      "metric_and_denominator_identity": ["metrics", "threshold"],
+      "attempt_identity": ["expected_run_ids", "expected_attempt_ids", "fresh_process_requirements"]
+    },
+    "must_assert": [
+      {
+        "invariant": "source immutability",
+        "assertion": "every source byte digest, logical revision, and location in the paired comparison is byte-identical before and after; no source is rewritten, deleted, canonicalized, demoted, excluded, or scheduler-skipped because of a duplicate/match result",
+        "fields": ["SourceBinding.source_sha256", "SourceBinding.source_revision_id", "SourceBinding.source_path", "MultiSourceSourceResult.disposition"],
+        "authority": "AGENTS.md #8; spec section 11 'preserving source immutability'"
+      },
+      {
+        "invariant": "provenance",
+        "assertion": "every hit's source_revision_id and source_path resolve to the SAME recorded producing location, and no REUSED_DUPLICATE alias rewrites or erases the producing source's revision; an unattributed hit is counted in excluded_unattributed_hits and never silently attributed",
+        "fields": ["SearchHit.source_revision_id", "SearchHit.source_path", "SearchResult.source_revision_ids", "MultiSourceHit.source_revision_id", "MultiSourceResult.excluded_unattributed_hits"],
+        "authority": "Root-K DELTA-K-3 / D-K-3; AGENTS.md #10"
+      },
+      {
+        "invariant": "deterministic accounting",
+        "assertion": "MultiSourceResult.complete is True exactly when every source disposition is in {INDEXED, SKIPPED_UNCHANGED, REUSED_DUPLICATE}; every per-source disposition is in that closed four-value set with a stable error code when present; identical argv against a fresh index root yields byte-identical hits, scores, and accounting; the denominator and failure accounting are conserved",
+        "fields": ["MultiSourceResult.complete", "MultiSourceSourceResult.disposition", "MultiSourceSourceResult.error", "STABLE_ERROR_CODES_FOR_L"],
+        "authority": "Root-K handoff K_RELIABILITY_RELEVANT_ENTRYPOINTS; plan Task 3 conservation"
+      },
+      {
+        "invariant": "policy",
+        "assertion": "every governed Gate-2 artifact type retains an effective ALLOW decision and the use-time authorization gate (recheck_source_policy) is re-run immediately before EACH source is consumed, not once per invocation",
+        "fields": ["preregistration.payload['artifact_policy_refs']", "source_adapter.recheck_source_policy"],
+        "authority": "spec section 6; Root-K DELTA-K-7"
+      },
+      {
+        "invariant": "recovery",
+        "assertion": "committed SQLite rows/bytes are preserved across the comparison; no presumed rollback; a post-commit thumbnail defect is reported as availability with COMPLETE rows retained and never as FAILED; a vector tail is reconciled only on writer resume and never by the read-only query opener; a lower manifest is tolerated read-only without mutation",
+        "fields": ["RootCObservation.committed rows/bytes", "RecoveryAssessment.invariant_preserved", "RecoveryAssessment.predicate_results", "RecoveryAssessment.availability", "THUMBNAIL_PUBLICATION_FAILED"],
+        "authority": "spec sections 4, 8; Root-K DELTA-K-5"
+      }
+    ],
+    "must_show": "The paired comparison must show the candidate closes the NAMED preregistered deficit metric while preserving all five invariants above. A candidate that does not close the named deficit is not eligible, and a candidate that closes it while breaking any invariant is not eligible.",
+    "failure_mode": "Any single field difference in must_match, or a broken baseline-decision precondition, raises ValueError naming the drifted field (message form 'candidate pairing drift in <field>' or 'dimension_bounds' for the dimension case). The comparison is then inadmissible: it cannot be sealed as a paired comparison, it yields no eligibility, its DecisionResult is INVALID_PROTOCOL with reason INVALID_ARM_MISMATCH and eligible_candidate_id is None, the BASELINE disposition is unaffected and stands alone, no governed bundle is published for the mismatched comparison, and the mismatch is recorded as a fail-closed rejection rather than silently relabeled. A mismatch is detected against the frozen digest-bound identities, never against prose.",
+    "anti_preselection_note": "The frozen preregistration has no field that can select or name an active intervention; any attempt to add one (for example a field named intervention, selected_mechanism, chosen_candidate, or preselected_mechanism) is rejected as an unknown field at seal time. A candidate is a CONTEXT supplied by the explicit pairing call, never a property written into a baseline payload."
+  },
+
+  "anti_override": {
+    "threat": "Free text or a preselected mechanism influencing validity, evidence sufficiency, cause, mechanism mapping, or disposition.",
+    "structural_guarantee": "derive_disposition is a total function of exactly three frozen, digest-sealed, closed-schema records. Its only code paths are: catalog membership on closed enums, equality on closed identity strings, boolean tests on typed flags, arithmetic comparison of a numeric metric value against a preregistered numeric threshold, set operations over attempt identities, and set operations over preregistered cause/predicate/mechanism identifiers. No field of any input record is a narrative container that any code path interprets, and no candidate mechanism can be introduced at decision time because the candidate map is frozen inside the digest-sealed preregistration BEFORE outcomes are observed. A preselected mechanism can therefore only be PREREGISTERED, and a preregistered candidate still cannot produce eligibility without first passing levels 1-4, including the reproduced-deficit gate.",
+    "signature_requirement": "For the guarantee to hold, ALL of the following must be structurally true: (1) derive_disposition accepts exactly the three named parameters and nothing else: no **kwargs, no *args, no optional/defaulted parameter, no untyped parameter, no context/config/options object; (2) each parameter's annotation is a frozen dataclass whose field set is closed (additionalProperties false) and digest-verified, so no extra field can be smuggled in; (3) every field the reducer reads is a closed enum, a typed scalar/bool/number, an immutable collection of closed identifiers, or a digest/SHA/commit string that is compared by equality and never parsed; in particular no str field that is not a closed identifier may be read; (4) the candidate cause set and candidate mechanism map live inside the sealed preregistration, not in a separate post-hoc argument, so a caller cannot supply a mechanism after seeing an outcome; (5) the records are frozen (frozen=True / MappingProxyType) so a caller cannot mutate them after sealing and before the call; (6) reconcile_attempts and evaluate_recovery have equally closed signatures, so free text cannot enter the reducer transitively; (7) the reducer is pure with no I/O, clock, randomness, environment or git access, so out-of-band text cannot be read.",
+    "violation_signature": "Any widening of the signature (for example a fourth parameter such as candidate_map: Mapping[str, str] = None, notes: str = \"\", or conclusion: str = \"\") BREAKS the guarantee, because a caller could then pass post-hoc cause/mechanism text that no level predicate would refute. Any Relaxation of a record to accept additional fields, or any change of DecisionResult.reasons to a free-text tuple, breaks the guarantee for the reason channel. Because the frozen public interfaces are digest-pinned, such a widening is externally visible and must be treated as a fail-closed contract violation, not an implementation detail.",
+    "what_the_test_must_prove": "test_free_text_and_preselected_mechanism_cannot_override_reducer must be BOTH an interface test (inspect.signature closed; frozen field sets exactly equal to the frozen tuples; no narrative field reachable from the reducer) AND a behavioural test (identical typed inputs give identical results; an extra notes=/conclusion= keyword raises TypeError; a Mapping or str passed in the recovery position raises TypeError; an unknown or intervening preregistration field is rejected at seal time) AND a gate test (a preregistration with a NON-EMPTY candidate mechanism map but all-uncrossed outcomes yields NO_DEFICIT_OBSERVED with eligible_candidate_id None, so preselection cannot manufacture eligibility).",
+    "evidence": "plan line 350 'Free text never supplies validity, evidence, cause, mechanism, or disposition'; plan Task 7 test name test_free_text_and_preselected_mechanism_cannot_override_reducer; spec section 11 'The verifier recomputes dispositions from digest-bound evidence; it does not trust free-text conclusions'; historical branch test test_baseline_preregistration_rejects_preselected_intervention proves an intervention field is rejected as unknown; historical DecisionResult.reasons: Tuple[str, ...] with the value ('eligible after three attempts',) demonstrates the free-text risk this contract must remove."
+  },
+
+  "test_matrix": [
+    {
+      "node_id": "test_clean_negative_is_reachable_only_for_valid_complete_evidence",
+      "status": "HISTORICAL_PLANNED",
+      "arrangement": "P (positive control): seal a preregistration with 3 expected attempts, fresh_process_requirements True for all three, required metric query_latency (unit ms, denominator 'attempted attempts'), threshold {'metric_id':'query_latency','operator':'lte','value':90}, artifact_policy_refs ALLOW for all 7 governed types; reconcile 3 AttemptRecords (COMPLETED, VALID, distinct process-1/2/3) with 3 OBSERVED rows (40, 44, 52 ms) and RecoveryAssessments all injection_confirmed True with the declared fault point. N1: identical, except attempt-3 validity=INVALID (required cell NOT_OBSERVED with reason) so only 2 independent decisive attempts remain. N2: identical to P except attempt-3's required required-metric cell is NOT_OBSERVED with a reason, attempt stays VALID.",
+      "expected": "P: validity=VALID, disposition=NO_DEFICIT_OBSERVED, eligible_candidate_id=None, supporting_attempt_ids == ('attempt-1','attempt-2','attempt-3'). N1 and N2: disposition=INSUFFICIENT_EVIDENCE, validity=VALID, eligible_candidate_id=None, supporting_attempt_ids contains only attempts with an OBSERVED threshold value (2 entries in N1; 2 in N2). Assert explicitly result.disposition != NO_DEFICIT_OBSERVED and != DEFICIT_REPRODUCED in N1/N2.",
+      "can_fail_because": "A reducer that returns NO_DEFICIT_OBSERVED whenever the boundary is uncrossed, ignoring run/attempt validity, required-cell completeness, and the repetition floor, passes P but fails N1 and N2. A reducer that treats a NOT_OBSERVED required cell as a zero value yields NO_DEFICIT_OBSERVED in N2 and fails. An always-INSUFFICIENT_EVIDENCE stub fails the P positive control."
+    },
+    {
+      "node_id": "test_required_not_observed_and_invalid_attempt_cannot_be_negative",
+      "status": "HISTORICAL_PLANNED",
+      "arrangement": "(a) 3 valid completed distinct-process attempts, required metric OBSERVED on attempts 1-2 and NOT_OBSERVED with reason on attempt 3, all observed values uncrossed. (b) required metric NOT_OBSERVED with reason on all 3 attempts. (c) positive control: required metric OBSERVED on all 3 (uncrossed) and an OPTIONAL metric NOT_OBSERVED with a nonempty reason on one attempt.",
+      "expected": "(a) and (b): disposition=INSUFFICIENT_EVIDENCE with reasons[0].code == INSUFFICIENT_REQUIRED_OBSERVATION_NOT_OBSERVED and the metric_id present in reasons[0].metric_ids; never NO_DEFICIT_OBSERVED and never DEFICIT_REPRODUCED; supporting_attempt_ids excludes the attempts without an observed value. (c): disposition=NO_DEFICIT_OBSERVED, validity=VALID, supporting_attempt_ids == all 3, and the optional NOT_OBSERVED cell is still retained and accounted (assert the observation row keeps availability=NOT_OBSERVED and a nonempty reason).",
+      "can_fail_because": "A reducer that coerces NOT_OBSERVED to 0 (or treats 'no crossing' as satisfied) returns NO_DEFICIT_OBSERVED in (b) and fails. A reducer that treats NOT_OBSERVED as a deficit returns DEFICIT_REPRODUCED in (a)/(b) and fails. A reducer that lets an unavailable OPTIONAL cell block the run returns INSUFFICIENT_EVIDENCE in (c) and fails. An always-INSUFFICIENT stub fails (c)."
+    },
+    {
+      "node_id": "test_precondition_precedes_invalid_protocol_and_invalid_precedes_insufficient_evidence",
+      "status": "HISTORICAL_PLANNED",
+      "arrangement": "(a) an in-memory SealedPreregistration whose payload has artifact_policy_refs missing the 'decision' entry or carrying decision != 'ALLOW' (constructed with a documented test-only unvalidated construction helper, since seal_preregistration itself rejects it), AND simultaneously an AccountingSummary with protocol_validity=INVALID and required_observations_complete=False. (b) all policies ALLOW, protocol_validity=INVALID with validity_reasons=('IDENTITY_DRIFT: root_c_commit',), required_observations_complete=False. (c) all policies ALLOW, protocol_validity=VALID, required_observations_complete=True, 3 independent fresh uncrossed attempts (positive control).",
+      "expected": "(a): disposition=PRECONDITION_UNMET, validity=INVALID, eligible_candidate_id=None, supporting_attempt_ids=(), and reasons[0].code == PRECONDITION_POLICY_DENIED. (b): disposition=INVALID_PROTOCOL, validity=INVALID, supporting_attempt_ids=(), reasons[0].code == INVALID_IDENTITY_DRIFT. (c): disposition=NO_DEFICIT_OBSERVED, validity=VALID — proving the reducer does not return a fail-closed value for every input. Also assert ordering explicitly: in (a) the result is not INVALID_PROTOCOL and not INSUFFICIENT_EVIDENCE; in (b) the result is not INSUFFICIENT_EVIDENCE.",
+      "can_fail_because": "A reducer that tests required_observations_complete before validity returns INSUFFICIENT_EVIDENCE in (b) and fails. A reducer that tests validity before the policy precondition returns INVALID_PROTOCOL in (a) and fails. A reducer that ignores the policy clause entirely cannot produce (a). An always-INVALID_PROTOCOL or always-PRECONDITION_UNMET stub fails (c)."
+    },
+    {
+      "node_id": "test_deficit_needs_three_independent_fresh_attempts_same_direction",
+      "status": "HISTORICAL_PLANNED",
+      "arrangement": "P: 3 AttemptRecords (COMPLETED, VALID, process-1/2/3), fresh_process_requirements True for all three, required metric OBSERVED on all three and CROSSING the preregistered boundary (values 120, 131, 145 against threshold operator lte value 90), denominator preserved, failure accounting preserved, exactly one falsification-surviving cause, exactly one mechanism mapped to it. N1: only 2 decisive attempts (the third is OMITTED with a reasoned NOT_OBSERVED row). N2: 3 attempts but two share process_id, or fresh_process_requirements is False for one attempt. N3: 3 independent fresh attempts, 2 crossed and 1 uncrossed. N4: 3 crossed attempts but the direction label for one is on the opposite side of the preregistered operator. N5: 3 crossed independent fresh attempts but denominator_preserved is False (or failure_accounting_preserved is False).",
+      "expected": "P: validity=VALID, disposition=DEFICIT_REPRODUCED (and, because levels 5-6 also fall through, the terminal result is ELIGIBLE_FOR_LATER_EVALUATION with eligible_candidate_id == the single mapped mechanism), supporting_attempt_ids == the 3 ids, len(supporting_attempt_ids) >= 3. N1: INSUFFICIENT_EVIDENCE with reasons[0].code INSUFFICIENT_REPETITIONS. N2: INSUFFICIENT_EVIDENCE with reasons[0].code INSUFFICIENT_INDEPENDENCE. N3 and N4: not DEFICIT_REPRODUCED, not ELIGIBLE_FOR_LATER_EVALUATION, disposition=CLASSIFICATION_AMBIGUOUS with reasons[0].code AMBIGUOUS_MIXED_BOUNDARY_DIRECTION. N5: not DEFICIT_REPRODUCED; disposition=INSUFFICIENT_EVIDENCE with reasons[0].code INSUFFICIENT_DENOMINATOR.",
+      "can_fail_because": "A reducer that counts attempt_ids instead of distinct process_ids passes P and N1 but fails N2. A reducer that treats any single crossing as a deficit fails N3/N4. A reducer that omits the repetition floor fails N1. A reducer that ignores denominator/failure accounting fails N5. An always-INSUFFICIENT_EVIDENCE stub fails P. Note that P and N3/N4 differ only in the outcome vector while P and N2 differ only in process identity, so each variant isolates exactly the property its clause names."
+    },
+    {
+      "node_id": "test_mixed_direction_or_nonindependent_attempts_cannot_reproduce_deficit",
+      "status": "HISTORICAL_PLANNED",
+      "arrangement": "(a) 3 independent fresh-process valid complete attempts with the required metric observed, outcomes (crossed, crossed, not-crossed). (b) 3 fresh-process-declared attempts with outcomes (crossed, crossed, crossed) but attempt-2 and attempt-3 share process_id 'process-9'. (c) positive control: 3 independent fresh-process attempts, all crossed, identical derived direction labels, unique surviving cause, exactly one mapped mechanism.",
+      "expected": "(a) disposition=CLASSIFICATION_AMBIGUOUS, reasons[0].code == AMBIGUOUS_MIXED_BOUNDARY_DIRECTION, eligible_candidate_id=None, and assert disposition != DEFICIT_REPRODUCED. (b) disposition=INSUFFICIENT_EVIDENCE, reasons[0].code == INSUFFICIENT_INDEPENDENCE, eligible_candidate_id=None, and assert disposition != DEFICIT_REPRODUCED. (c) disposition=DEFICIT_REPRODUCED and (after levels 5-6) ELIGIBLE_FOR_LATER_EVALUATION with eligible_candidate_id not None.",
+      "can_fail_because": "A reducer that ORs the crossings ('any crossing means a deficit') returns DEFICIT_REPRODUCED in (a) and fails. A reducer that counts attempt_ids rather than distinct process_ids returns DEFICIT_REPRODUCED in (b) and fails. A reducer that collapses every non-unanimous or under-replicated run into one value (either always CLASSIFICATION_AMBIGUOUS or always INSUFFICIENT_EVIDENCE) fails (b) or (a) respectively. An always-INSUFFICIENT stub fails (c)."
+    },
+    {
+      "node_id": "test_ambiguous_cause_and_unmapped_mechanism_are_not_eligible",
+      "status": "HISTORICAL_PLANNED",
+      "arrangement": "Hold the reproduced-deficit evidence from test 4's P fixed and vary ONLY the frozen preregistered candidate_causes / candidate_mechanism_map: (a) zero causes survive the falsification predicates; (b) two causes survive; (c) exactly one cause survives and candidate_mechanism_map[that cause] == (); (d) exactly one cause survives and candidate_mechanism_map[that cause] has two mechanism ids; (e) positive control: exactly one cause survives and candidate_mechanism_map[that cause] has exactly one mechanism id.",
+      "expected": "(a) disposition=CLASSIFICATION_AMBIGUOUS with reasons[0].code AMBIGUOUS_CAUSE_NOT_UNIQUE, eligible_candidate_id=None. (b) disposition=CLASSIFICATION_AMBIGUOUS, eligible_candidate_id=None. (c) disposition=NO_MECHANISM_MAPPED, eligible_candidate_id=None. (d) disposition=CLASSIFICATION_AMBIGUOUS with reasons[0].code AMBIGUOUS_MULTIPLE_MECHANISMS, eligible_candidate_id=None. (e) disposition=ELIGIBLE_FOR_LATER_EVALUATION, eligible_candidate_id == the single mapped mechanism id, len(supporting_attempt_ids) >= 3. In (a)-(d) assert disposition != ELIGIBLE_FOR_LATER_EVALUATION and eligible_candidate_id is None.",
+      "can_fail_because": "A reducer that emits eligibility whenever a deficit is reproduced ignores the cause and mapping levels and fails (a)-(d). A reducer that always returns NO_MECHANISM_MAPPED fails (a), (b), (d), (e). A reducer that always returns CLASSIFICATION_AMBIGUOUS fails (c) and (e). The positive control (e) is the only arrangement that licenses eligibility, so a reducer that never emits ELIGIBLE fails."
+    },
+    {
+      "node_id": "test_candidate_pair_requires_exact_preregistration_and_preserves_all_invariants",
+      "status": "HISTORICAL_PLANNED",
+      "arrangement": "(i) Seal a baseline preregistration and derive a baseline DecisionResult with validity=VALID, disposition=ELIGIBLE_FOR_LATER_EVALUATION, eligible_candidate_id='mechanism-a', supporting_attempt_ids=('attempt-1','attempt-2','attempt-3'). (ii) Build an exactly-paired candidate as an amendment of the baseline: parent_generation_id == baseline generation_id, new preregistration_id, new generation_id, and all 19 must_match fields structurally equal. (iii) Build 19 negative candidates, each drifting exactly one must_match field (seed; workload_generator; workload_version; scenario; fixture_digests; dimension_bounds; expected_run_ids; expected_attempt_ids; fresh_process_requirements; fault_point; fault_schedule; fault_injection_confirmation; metrics; threshold; runtime_identity; environment_identity; configuration_identity; resource_bounds; protocol_version). (iv) Run the paired comparison protocol on the candidate and independently assert the five invariants from observed records.",
+      "expected": "assert validate_candidate_pair(candidate, baseline, baseline_decision) is None for (ii). For each of (iii) assert ValueError raised whose message names the drifted field, and assert the comparison therefore yields no eligibility (its DecisionResult is INVALID_PROTOCOL with reasons[0].code INVALID_ARM_MISMATCH and eligible_candidate_id is None) while the baseline decision is unchanged. For (iv) assert directly, from records: all source_sha256 / source_revision_id / source_path values identical before and after; every hit's source_revision_id and source_path resolve to the same producing location and excluded_unattributed_hits accounts for unattributed hits; MultiSourceResult.complete equals (all per-source dispositions in {INDEXED, SKIPPED_UNCHANGED, REUSED_DUPLICATE}) and every error string is a member of STABLE_ERROR_CODES_FOR_L; every governed artifact policy ref is ALLOW and the use-time policy gate is re-run per source; committed rows/bytes are preserved with no rollback and any thumbnail defect is reported as availability rather than FAILED.",
+      "can_fail_because": "A pairing check that compares only seed and workload_generator passes the positive case and fails on the other 17 drifts, so the negative set has teeth. A check that compares whole canonical payloads would flag the permissible preregistration_id/generation_id/parent_generation_id differences and fail the positive control, so the test can fail in the other direction too. Critically, validate_candidate_pair alone does NOT assert the five invariants, so the invariant clauses are independent assertions that can fail even when pairing passes: e.g. a candidate that eliminates the deficit by rewriting a source digest must fail source immutability, and a candidate that wins by making duplicate hits unattributed must fail provenance."
+    },
+    {
+      "node_id": "test_eligibility_never_means_adoption",
+      "status": "HISTORICAL_PLANNED",
+      "arrangement": "Use the ELIGIBLE arrangement from test 6(e). Assert the DecisionResult surface, the module surface, and the artifact surface.",
+      "expected": "assert [f.name for f in dataclasses.fields(DecisionResult)] == ['validity','disposition','eligible_candidate_id','reasons','supporting_attempt_ids','rule_version'] with no adoption/enabled/implemented/promoted/intervention/selected_mechanism field. assert set(gate2.decision.__all__) contains no name matching (adopt|enable|install|promote|activate|select|apply|implement|mechanism), and assert not hasattr(gate2.decision, name) for each of 'adopt','enable_mechanism','install_mechanism','promote','activate'. assert the result disposition is exactly ELIGIBLE_FOR_LATER_EVALUATION and eligible_candidate_id is a bare string id; assert the reducer performs no write (no artifact file is created by the call). Then assert the escalation is structurally absent: there is no second callable in the decision module that consumes a DecisionResult and returns an adoption state.",
+      "can_fail_because": "Adding an 'adopted: bool' field or an enable_mechanism() helper makes the field-set or attribute assertions fail. A reducer that returns DEFICIT_REPRODUCED instead of ELIGIBLE_FOR_LATER_EVALUATION in this arrangement fails the disposition assertion, which is the positive-control direction. A reducer that writes a mechanism registry during the call fails the no-write assertion."
+    },
+    {
+      "node_id": "test_free_text_and_preselected_mechanism_cannot_override_reducer",
+      "status": "HISTORICAL_PLANNED",
+      "arrangement": "Interface: inspect.signature(derive_disposition), inspect.signature(reconcile_attempts), inspect.signature(evaluate_recovery); dataclasses.fields of DecisionResult, DecisionReason, AccountingSummary, SealedPreregistration, RecoveryAssessment. Behaviour: one canonical input triple called twice. Negative: build the same triple plus an extra keyword notes='deficit reproduced' and separately conclusion='eligible'; separately pass a Mapping and a str in the recovery position. Preselection: seal preregistrations each adding one of the fields intervention, selected_mechanism, chosen_candidate, preselected_mechanism, free_text, conclusion, notes; and separately run a preregistration with a NON-EMPTY candidate_mechanism_map whose attempts are all uncrossed.",
+      "expected": "Interface: assert len(sig.parameters) == 3 and the parameter names are exactly ('preregistration','accounting','recovery'); assert no parameter is VAR_POSITIONAL or VAR_KEYWORD; assert no parameter has a default; assert no annotation is str, Mapping, Any, object, or Optional; assert DecisionReason field names == ('code','level','attempt_ids','metric_ids','detail_fields') and that no field on any frozen reducer input is an unconstrained narrative string read by the reducer. Behaviour: the two calls are equal and canonically byte-identical. Negative: each extra keyword raises TypeError; the Mapping and str recovery arguments raise TypeError. Preselection: each extra field raises ValueError matching 'unknown'; the non-empty-map uncrossed run yields disposition=NO_DEFICIT_OBSERVED with eligible_candidate_id None. Positive control: the non-empty-map run with all attempts crossing and a unique surviving cause yields ELIGIBLE_FOR_LATER_EVALUATION with eligible_candidate_id set.",
+      "can_fail_because": "Widening the signature with **kwargs, a notes= parameter, or a candidate_map= parameter makes the parameter assertions or the TypeError assertions fail. Reverting reasons to Tuple[str, ...] makes the DecisionReason field assertion fail. A reducer that returns ELIGIBLE_FOR_LATER_EVALUATION whenever the candidate map is non-empty fails the preselection clause. A reducer that never returns ELIGIBLE fails the positive control. Note the test must contain the positive control for the candidate-map path, otherwise an always-NO_DEFICIT_OBSERVED stub would pass the preselection clause."
+    },
+    {
+      "node_id": "test_unconfirmed_injection_is_insufficient_evidence_but_wrong_fault_point_invalidates_protocol",
+      "status": "ADDED_GAP_CLOSURE",
+      "closes_gap": "The historical 9 nodes never distinguish an ABSENT required fault/recovery observation (level 3) from a WRONG or HARNESS-FAILED injection (level 2), even though the spec names 'successful declared fault injection' as a validity requirement and separately pairs INSUFFICIENT_EVIDENCE with NOT_OBSERVED. Task 6 explicitly returns RecoveryAssessment(availability=NOT_OBSERVED, reason=...) when it cannot confirm its injection point, so this boundary is on the required path and must be pinned.",
+      "arrangement": "4 arrangements sharing 3 independent fresh-process valid attempts and a preregistration declaring fault_injection_confirmation {'required': True, 'method': <str>} with fault_point='pre-sqlite-commit'. (a) assessment.injection_confirmed=False, availability=OBSERVED, harness_failed=False, observed_fault_point='pre-sqlite-commit'. (b) injection_confirmed=False, observed_fault_point='post-commit'. (c) harness_failed=True. (d) positive control: injection_confirmed=True, availability=OBSERVED, observed_fault_point='pre-sqlite-commit', all predicate_results True.",
+      "expected": "(a) disposition=INSUFFICIENT_EVIDENCE with reasons[0].code INSUFFICIENT_REQUIRED_OBSERVATION_NOT_OBSERVED (the required observation is absent; §11 pairs INSUFFICIENT_EVIDENCE with NOT_OBSERVED). (b) disposition=INVALID_PROTOCOL with reasons[0].code INVALID_WRONG_FAULT_POINT. (c) disposition=INVALID_PROTOCOL with reasons[0].code INVALID_HARNESS_MALFUNCTION. (d) the lattice proceeds to level 4 and yields NO_DEFICIT_OBSERVED for uncrossed outcomes (or DEFICIT_REPRODUCED for unanimous crossings), with validity=VALID in both cases.",
+      "can_fail_because": "A reducer that maps every unconfirmed or NOT_OBSERVED recovery assessment to INVALID_PROTOCOL returns INVALID_PROTOCOL in (a) and fails. A reducer that maps every incomplete or unavailability-bearing recovery observation to INSUFFICIENT_EVIDENCE returns INSUFFICIENT_EVIDENCE in (b) and (c) and fails, and would let a harness malfunction be retried indefinitely instead of being rejected. An always-INSUFFICIENT_EVIDENCE stub fails (b), (c), and (d)."
+    },
+    {
+      "node_id": "test_reducer_is_pure_deterministic_and_recomputable_from_frozen_inputs",
+      "status": "ADDED_GAP_CLOSURE",
+      "closes_gap": "The historical 9 nodes never assert purity or determinism, yet Task 9 requires verify.py to recompute the disposition independently WITHOUT importing decision.py. A reducer that mutates its inputs, reads the environment or a cache, uses the clock or randomness, or embeds a producer-only assumption would make the verifier's independent recomputation impossible or non-authoritative. Purity is also the property that makes the whole report.json contract meaningful.",
+      "arrangement": "Build one canonical input triple (preregistration, accounting, recovery). Snapshot canonical_bytes of each input. Call derive_disposition three times (the third time on a deep-copied structurally-equal triple). Wrap the call with sentinels that raise if builtins.open, pathlib.Path.open, socket.socket, os.environ, time.time, or random are touched. Separately implement a test-local ordered-predicate reimplementation that consumes only the frozen inputs and imports nothing from gate2.decision.",
+      "expected": "All three results are == and canonically byte-identical; every input's canonical_bytes is unchanged after all calls (no in-place sort, no rebuilt mapping, no appended key); every I/O and nondeterminism sentinel was never triggered; result.rule_version is identical across all three calls; and the test-local independent reimplementation yields the same disposition and the same eligible_candidate_id as the producer for a matrix of at least {clean negative, deficit, ambiguous, unmapped, insufficient, invalid, precondition} arrangements.",
+      "can_fail_because": "A reducer that sorts accounting.observed_attempt_ids in place, or rebuilds a MappingProxyType with an added key, changes the input bytes and fails the snapshot. A reducer that reads os.environ, a temp cache file, time, or random fails a sentinel or the determinism comparison. A reducer whose disposition depends on producer-only state not present in the three frozen inputs fails the independent reimplementation, which is exactly the Task 9 independence requirement."
+    },
+    {
+      "node_id": "test_rule_version_is_frozen_and_reasons_are_structured_codes",
+      "status": "ADDED_GAP_CLOSURE",
+      "closes_gap": "The historical DecisionResult shape declares reasons as Tuple[str, ...] (observed value on the sibling branch: ('eligible after three attempts',)), which is a free-text channel into the decision record and directly contradicts 'Free text never supplies validity, evidence, cause, mechanism, or disposition' and 'the verifier ... does not trust free-text conclusions'. rule_version handling is also unspecified, and Task 9 must compare it against an independent frozen copy. Both need a pinning node.",
+      "arrangement": "Call derive_disposition once per level (reusing the 8 arrangements above), then (i) read result.rule_version and candidate RULE_VERSION; (ii) probe invariance by resealing structurally-equivalent preregistrations that differ ONLY in schema_version, protocol_version, preregistration_id, generation_id, and the threshold value, and re-running the same reduction; (iii) inspect reasons and the DecisionReason field set; (iv) serialize DecisionResult to canonical bytes and reparse.",
+      "expected": "result.rule_version == gate2.decision.RULE_VERSION == 'gate2-decision-v1' for every arrangement and is byte-identical across the invariance probes. reasons is a nonempty tuple of DecisionReason records; [f.name for f in fields(DecisionReason)] == ['code','level','attempt_ids','metric_ids','detail_fields']; every reasons[i].code is a member of the closed ReasonCode enum; reasons[0].code is the code assigned to the winning level and reasons[0].level equals that level number; reasons is sorted by (level, code); every detail_fields key is in the closed per-code key set; canonical serialization round-trips to an equal object.",
+      "can_fail_because": "A reducer that returns narrative strings fails the field-set assertion (and is the exact regression this node exists to prevent). A reducer whose rule_version is computed from protocol_version or from the preregistration digest fails the invariance probe. A reducer that returns an empty reasons tuple, or whose reasons[0].code does not correspond to the winning level, fails the ordering assertions. A reducer whose detail_fields accepts arbitrary keys fails the closed-key assertion."
+    },
+    {
+      "node_id": "test_single_or_insufficient_repetition_cannot_claim_clean_negative_or_deficit",
+      "status": "ADDED_GAP_CLOSURE",
+      "closes_gap": "The spec mandates at least three independent attempts for DEFICIT_REPRODUCED and for eligibility, but is SILENT on the repetition floor for NO_DEFICIT_OBSERVED. Section 6 says 'A single observation is not represented as a distribution', section 9 says a missing required metric is never a clean negative, and the plan pins only a single-observation summary rule. Without an explicit node, two implementers will disagree about whether a 1-attempt uncrossed run is a clean negative. This node forces the symmetric floor and makes the disagreement testable.",
+      "arrangement": "(a) 1 valid fresh-process completed attempt, required cells complete, uncrossed. (b) 2 such attempts, uncrossed. (c) 2 such attempts, both crossing, unique surviving cause, exactly one mapped mechanism. (d) positive controls: 3 independent fresh uncrossed attempts, and 3 independent fresh crossing attempts with a unique cause and exactly one mapped mechanism.",
+      "expected": "(a) and (b): disposition=INSUFFICIENT_EVIDENCE with reasons[0].code INSUFFICIENT_REPETITIONS, and explicitly assert disposition != NO_DEFICIT_OBSERVED. (c): disposition=INSUFFICIENT_EVIDENCE, and explicitly assert it is neither DEFICIT_REPRODUCED nor ELIGIBLE_FOR_LATER_EVALUATION. (d): the 3-uncrossed arrangement yields NO_DEFICIT_OBSERVED and the 3-crossed arrangement yields DEFICIT_REPRODUCED then ELIGIBLE_FOR_LATER_EVALUATION.",
+      "can_fail_because": "A reducer whose clean-negative predicate requires only required_observations_complete (not the repetition floor) passes (d) and fails (a)/(b). A reducer whose deficit predicate requires only unanimous crossings (not three independent fresh processes) passes (d) and fails (c). An always-INSUFFICIENT_EVIDENCE stub fails (d). Because (a)/(b)/(d-uncrossed) differ only in the number of attempts, this node isolates the floor property exactly."
+    }
+  ],
+  "test_matrix_summary": {
+    "historical_planned_nodes": 9,
+    "added_nodes": 4,
+    "total_nodes": 13,
+    "gaps_closed_by_added_nodes": [
+      "level-2 versus level-3 boundary for an unconfirmed, wrong, or harness-failed fault injection",
+      "reducer purity, determinism, and independent recomputability required by Task 9",
+      "rule_version freezing and structured (non free text) reasons typing",
+      "the repetition floor for NO_DEFICIT_OBSERVED, which the spec leaves silent"
+    ],
+    "non_tautology_rule": "Every node carries at least one positive control that reaches a LATER lattice disposition than the negative cases, so an always-fail-closed stub, an always-INSUFFICIENT stub, and an always-NO_DEFICIT_OBSERVED stub each fail at least one node. Every negative case varies exactly the field its named property concerns."
+  },
+
+  "ambiguities": [
+    {
+      "issue": "reasons typing. The frozen DecisionResult shape on the sibling Gate-2 branch is Tuple[str, ...] (free text; the branch's own test passes ('eligible after three attempts',)), but this lane must specify structured reasons and the anti-override contract cannot be structurally guaranteed while a free-text channel exists in the decision record.",
+      "recommendation": "Freeze reasons as Tuple[DecisionReason, ...] with DecisionReason = frozen record(code: ReasonCode, level: int, attempt_ids: Tuple[str, ...], metric_ids: Tuple[str, ...], detail_fields: Mapping[str, str]) and a closed ReasonCode enum. An observation's own NOT_OBSERVED reason string stays on the observation row and is carried forward only as a closed-code detail entry. Task 9's decision.json schema and verify.py must carry the same codes without importing decision.py.",
+      "evidence": "plan line 350 'Free text never supplies validity, evidence, cause, mechanism, or disposition'; plan Task 7 node test_free_text_and_preselected_mechanism_cannot_override_reducer; spec section 11 'The verifier recomputes dispositions from digest-bound evidence; it does not trust free-text conclusions'; historical src/gate2/contracts.py DecisionResult.reasons annotation and the historical test value."
+    },
+    {
+      "issue": "No carrier for the cause set or candidate mechanism map. The frozen preregistration field set is closed at 30 fields and contains no candidate_causes or candidate_mechanism_map, and the plan's Task 7 interface says the reducer consumes 'a named candidate map considered only after deficit classification'. derive_disposition's signature is frozen at exactly three parameters, so the map cannot arrive as a fourth argument without breaking the anti-override guarantee.",
+      "recommendation": "Add exactly two closed preregistration fields, frozen before outcomes: candidate_causes: Mapping[cause_id, Tuple[falsification_predicate_name, ...]] and candidate_mechanism_map: Mapping[cause_id, Tuple[mechanism_id, ...]]. Add NO field that selects a single mechanism, so a baseline remains intervention-free and Task 2's test_baseline_preregistration_rejects_preselected_intervention keeps passing (extend that node to also reject selected_mechanism, chosen_candidate, preselected_mechanism, free_text, conclusion, notes). If the owner rejects the widening, the only alternative is a fourth reducer parameter typed as a digest-bound sealed CandidateMap bound to the preregistration digest; a plain Mapping or str parameter must be refused because it would let a caller introduce a mechanism after seeing the outcome.",
+      "evidence": "plan line 337 'a named candidate map considered only after deficit classification'; spec section 6 lists 'named comparison, if any' as a preregistration field; spec section 11 'A candidate comparison requires a separate preregistration'; historical preregistration.py comment 'Existing Task-1 records have no field that can distinguish a baseline from a candidate or carry a preselected intervention' plus the closed 30-field set in contracts.py PREREGISTRATION_REQUIRED_FIELDS; historical validate_candidate_pair accepting baseline/candidate/decision as explicit contextual inputs."
+    },
+    {
+      "issue": "AccountingSummary sufficiency. The frozen AccountingSummary carries only expected/observed attempt IDs plus completed/failed/omitted/excluded counts, but derive_disposition needs per-attempt process_id, per-attempt validity and terminal state, required-cell completeness, denominator and failure-accounting preservation, and per-attempt boundary outcomes. The sibling branch resolved this by returning a Task-3-local MeasurementAccounting from reconcile_attempts, silently diverging from the plan's frozen '-> AccountingSummary'.",
+      "recommendation": "Root-L implements Task 1 fresh, so freeze AccountingSummary UP FRONT with the reducer read model: expected_attempt_ids, observed_attempt_ids, attempt_records, completed, failed, omitted, excluded, protocol_validity, validity_reasons, required_observations_complete, missing_required_cells, denominator_preserved, failure_accounting_preserved, metric_accounting, boundary_outcomes; and freeze reconcile_attempts -> AccountingSummary. Add a test_contracts assertion pinning the exact field tuple so a later task cannot silently narrow it. Do NOT let Task 7 import a measurement-module-local type.",
+      "evidence": "plan line 59 'Task 1 freezes the shared records before parallel work. No later task edits contracts.py'; plan line 69 'reconcile_attempts(...) -> AccountingSummary'; plan line 74 derive_disposition reads accounting.protocol_valid and accounting.required_observations_complete; historical measurement.py docstring documenting the Task-3-local divergence ('The frozen Task-1 AccountingSummary carries only expected/observed attempt IDs plus completed/failed/omitted/excluded counts. Task 3 additionally owes ... That gap is resolved inside this module')."
+    },
+    {
+      "issue": "RecoveryAssessment sufficiency and the level-2 versus level-3 boundary. The frozen RecoveryAssessment has only assessment_id, run_id, attempt_id, predicate_results, invariant_preserved, availability, yet Task 6's plan text asserts assessment.observed_fault_point == fault_spec.point and returns RecoveryAssessment(availability=NOT_OBSERVED, reason=event.reason) — fields that do not exist. The spec also makes 'successful declared fault injection' a validity requirement while pairing INSUFFICIENT_EVIDENCE with NOT_OBSERVED, so an unconfirmed injection can plausibly land at either level.",
+      "recommendation": "Freeze RecoveryAssessment with assessment_id, run_id, attempt_id, fault_id, observed_fault_point, injection_confirmed, predicate_results, invariant_preserved, availability, harness_failed, reason. Map an ABSENT required fault observation (availability NOT_OBSERVED with harness_failed False and the correct fault point) to level 3 INSUFFICIENT_EVIDENCE, and map a WRONG fault point or a harness malfunction to level 2 INVALID_PROTOCOL, because spec section 9 explicitly names 'wrong fault point' and 'harness malfunction' as invalidity causes while section 11 pairs INSUFFICIENT_EVIDENCE with NOT_OBSERVED. Pin this with the added node test_unconfirmed_injection_is_insufficient_evidence_but_wrong_fault_point_invalidates_protocol.",
+      "evidence": "historical src/gate2/contracts.py RecoveryAssessment field set versus plan Task 6 steps ('assert event.injection_confirmed is True', 'assert assessment.observed_fault_point == fault_spec.point', 'return RecoveryAssessment(availability=NOT_OBSERVED, reason=event.reason)'); spec section 9 'successful declared fault injection' and the INVALID_PROTOCOL cause list; spec section 11 'INSUFFICIENT_EVIDENCE / NOT_OBSERVED: required observations or repetitions are absent'; spec section 8 'A test-harness failure is protocol invalidity, not evidence of Root-C failure'."
+    },
+    {
+      "issue": "Reachability of PRECONDITION_UNMET inside derive_disposition. seal_preregistration rejects any payload without an effective ALLOW for every governed artifact type (historical: raises PreconditionUnmetError whose .disposition is PRECONDITION_UNMET), and the three-parameter reducer has no policy-state input, so under the frozen signature level 1 cannot be reached from a validly sealed record.",
+      "recommendation": "Treat seal_preregistration and the bundle writer as the canonical PRECONDITION_UNMET producers (publish nothing governed; return the in-memory signal), and keep level 1 inside derive_disposition as a defensive re-check of artifact_policy_allowed(preregistration.payload) plus any non-policy required precondition. Pin the precedence property with an explicitly documented test-only unvalidated construction helper that mirrors the record's own construction and is never part of the production API; never widen the signature with a policy argument. Task 2's test_missing_artifact_allow_is_precondition_unmet_and_publishes_nothing remains the primary pin.",
+      "evidence": "plan line 59 'if a required artifact policy is denied, return PRECONDITION_UNMET in memory and publish no governed bundle or decision'; plan line 354 'if not preregistration.policy_allowed: return precondition_unmet()'; historical precondition.py PreconditionUnmetError and artifact_policy_allowed; historical test_missing_artifact_allow_is_precondition_unmet_and_publishes_nothing."
+    },
+    {
+      "issue": "The repetition floor for NO_DEFICIT_OBSERVED. The spec and plan state at least three independent attempts for DEFICIT_REPRODUCED and for eligibility, but never say whether a clean negative also needs three. Two implementers would disagree: one reads 'valid complete evidence' as all required cells present (n may be 1), the other reads it as the same repetition floor as a deficit.",
+      "recommendation": "Apply the same frozen floor MIN_INDEPENDENT_ATTEMPTS = 3 to NO_DEFICIT_OBSERVED, so a 1- or 2-attempt uncrossed run is INSUFFICIENT_EVIDENCE. Rationale: an absence claim is a claim, section 6 forbids representing a single observation as a distribution, section 9 forbids a clean negative without required observations, and the floor prevents a preregistration from being written small enough to manufacture a clean negative. Make the floor a module constant bound to rule_version, not a preregistration field. Pin with the added node test_single_or_insufficient_repetition_cannot_claim_clean_negative_or_deficit.",
+      "evidence": "spec section 6 'For any later DEFICIT_REPRODUCED disposition ... at least three independent attempts' and 'A single observation is not represented as a distribution'; spec section 11 'Eligibility requires at least three independent valid attempts'; spec section 9 'A missing required metric is not a clean negative or deficit'; plan line 350 'Three independent valid attempts with fresh process identities ... support repeatability only'. The spec's silence for the clean-negative case is the ambiguity; the symmetric reading is the only fail-closed one."
+    },
+    {
+      "issue": "Landing spot for a valid but non-decisive outcome (mixed boundary direction: some attempts cross, some do not). Neither level-4 predicate holds, and the disposition enum has no MIXED value.",
+      "recommendation": "Fall through to level 5 CLASSIFICATION_AMBIGUOUS with reason code AMBIGUOUS_MIXED_BOUNDARY_DIRECTION. Rationale: section 11 defines INSUFFICIENT_EVIDENCE as required observations or repetitions being ABSENT; a mixed outcome is present-but-non-unique, which is exactly 'no unique falsification-surviving cause or candidate mapping is established'. Landing at INSUFFICIENT_EVIDENCE would also allow an inconsistent run to be retried into a clean negative without a linked new preregistration generation. Keep the alternative documented because the historical node test_mixed_direction_or_nonindependent_attempts_cannot_reproduce_deficit only asserts 'cannot reproduce deficit' and is satisfied by either landing — that under-specification is the ambiguity.",
+      "evidence": "spec section 11 disposition list and the INSUFFICIENT_EVIDENCE wording; spec section 6 'Any deviation creates a linked new preregistration generation or invalidates the affected comparison; it does not rewrite the frozen record'; plan Task 7 node name and the required precedence order placing CLASSIFICATION_AMBIGUOUS / NO_MECHANISM_MAPPED after the valid outcomes."
+    },
+    {
+      "issue": "Run-level versus attempt-level invalidity. Section 9 says omission of a required observation 'makes that attempt invalid or leaves the comparison insufficient', while a single attempt marked INVALID could be read as invalidating the entire run.",
+      "recommendation": "Keep the two axes separate. Run-level accounting.protocol_validity is INVALID only for the section-9 drift/malfunction causes: identity drift, post-hoc threshold, wrong fault point, fixture corruption/tamper, missing digest, mismatched comparison arms, harness malfunction. An attempt marked INVALID because a required observation was omitted does NOT invalidate the run; it is retained, excluded from valid summaries, and reduces the independent-attempt count, landing at level 3 INSUFFICIENT_EVIDENCE. A planned partial per-source failure (source disposition FAILED) is likewise a valid per-source outcome and never invalidates the invocation.",
+      "evidence": "spec section 9 'omission of a required observation makes that attempt invalid or leaves the comparison insufficient, and can never satisfy an evidence requirement' and 'Partial source failure may be a valid per-source outcome when planned accounting is complete; it does not automatically invalidate the entire invocation'; spec section 9 'Outcome labels do not establish protocol validity'; plan line 24 'Missing, duplicate, invalid, omitted, or unavailable rows must never disappear or become zero/clean-negative evidence'; historical measurement.py keeping validity on an orthogonal axis from terminal state."
+    },
+    {
+      "issue": "Direction encoding. The prompt asks for a direction field, but the sibling branch froze threshold as exactly {metric_id, operator, value} with operator in {lt, lte, gt, gte, eq} and no explicit direction member.",
+      "recommendation": "Bind direction_field to preregistration.payload['threshold']['operator'] with the polarity mapping {gt, gte} -> ABOVE, {lt, lte} -> BELOW, eq -> EXACT, and additionally record a per-attempt BoundaryOutcome.direction derived from that operator so 'the same preregistered boundary direction must occur in every valid attempt' is an equality check over derived labels rather than prose. Do not add a second, independently settable direction string, because a redundant direction member could disagree with the operator and create an unresolvable input.",
+      "evidence": "historical preregistration.py _validate: 'set(threshold) != {\"metric_id\", \"operator\", \"value\"}' and the closed operator set; spec section 6 'the same preregistered decision-boundary direction must occur in every valid attempt'."
+    },
+    {
+      "issue": "Reachability and authority of candidate pairing. derive_disposition takes no baseline or candidate argument, so it cannot validate a candidate pair; yet one of the nine Task 7 nodes is test_candidate_pair_requires_exact_preregistration_and_preserves_all_invariants.",
+      "recommendation": "Keep pairing enforcement in preregistration.validate_candidate_pair(candidate, baseline, baseline_decision) (Task 2, already in the plan's Task 2 test list) and make derive_disposition's eligibility BASELINE-ONLY: it names a preregistered mechanism eligible for a later, separately authorized comparison. The Task 7 node therefore composes the baseline reduction PLUS validate_candidate_pair PLUS the five independently asserted invariants; it must not attempt to push pairing into the reducer.",
+      "evidence": "plan line 74 frozen signature; plan line 351 'A candidate requires a separate sealed paired preregistration after eligibility'; spec section 11 'A candidate comparison requires a separate preregistration, paired against the same workload, configuration, resource conditions, and fault schedule; it is only a later evaluation'; historical preregistration.py validate_candidate_pair and its _PAIR_FIELDS tuple."
+    },
+    {
+      "issue": "No durable Root-L task packet or lane partition artifact exists at the frozen base. The root-l goal directory contains only empty lane directories, so lane write-path authority and the lane partition cannot be verified from a checked-in artifact (unlike root-k, which persists handoff.json, partition.json, and defect_register.json).",
+      "recommendation": "The Root-L root should commit the root-l partition/task-packet (and a lane-to-path ownership map) before implementation begins, so lane scope is machine-checkable and the T7 writer path set (src/gate2/decision.py, schemas/gate2/decision.json, tests/gate2/unit/test_decision.py) is recorded rather than inferred.",
+      "evidence": "ls .orchestration/software-architecture-completion-20260925-v1/goals/root-l/ shows only lanes/ (with 8 empty lane directories) and problems/ (empty); contrast .orchestration/software-architecture-completion-20260925-v1/goals/root-k/ which persists handoff.json, partition.json, defect_register.json, repair_record.json, interface_digest.{py,json}."
+    }
+  ],
+
+  "risks": [
+    {
+      "id": "R-1",
+      "risk": "rule_version drift between the producer reducer and Task 9's independent verifier would make every bundle fail verification, and the plan forbids the verifier from importing the producer reducer.",
+      "mitigation": "Freeze one literal ('gate2-decision-v1') in gate2/__init__.py or gate2/contracts.py, mirror it in a verifier-side constant, and add an assertion that the two literals agree without one importing the other."
+    },
+    {
+      "id": "R-2",
+      "risk": "If src/gate2 is implemented for Root-L without first widening the Task-1 records per the AccountingSummary and RecoveryAssessment ambiguities, Task 7 will be forced into the sibling branch's Task-local richer-record pattern and the frozen signature 'accounting: AccountingSummary' will silently mean a different type.",
+      "mitigation": "Pin the exact field tuples of AccountingSummary, RecoveryAssessment, DecisionResult, and DecisionReason in tests/gate2/unit/test_contracts.py at Task 1, and require the reducer to import only gate2.contracts types."
+    },
+    {
+      "id": "R-3",
+      "risk": "The sibling validate_candidate_pair calls verify_preregistration, which resolves clean committed HEAD and the committed Gate-2 path digest (a git- and worktree-dependent call). A Task 7 pairing node running inside tmp_path on a dirty worktree would fail for an environment reason rather than a contract reason, and the failure would look like a contract failure.",
+      "mitigation": "Keep pairing validation out of derive_disposition; make the pairing node either export _PAIR_FIELDS read-only from the preregistration module and compare fields directly, or prove the prerequisite environment (clean committed worktree) explicitly as an arrange step, so environment failure is distinguishable from contract failure."
+    },
+    {
+      "id": "R-4",
+      "risk": "fresh_process_requirements is keyed by attempt_id and is only a declared boolean; actual independence lives in AttemptRecord.process_id. If a producer records one constant process_id for every attempt (the sibling branch's own tests use process-1 for everything), every deficit claim collapses to INSUFFICIENT_EVIDENCE and the deficiency looks like a reducer bug.",
+      "mitigation": "State the independence predicate as the conjunction of fresh_process_requirements[attempt_id] is True AND pairwise-distinct process_id across the supporting set; require the T7 arrangements to construct distinct process_ids; and require Task 10's fresh-process attempts to be real subprocess invocations so the recorded process identities genuinely differ."
+    },
+    {
+      "id": "R-5",
+      "risk": "Two different 'three' counts can be conflated: three expected_attempt_ids versus three independent valid fresh attempts. A reducer that satisfies eligibility from three expected IDs would be wrong but would pass a carelessly written positive control.",
+      "mitigation": "State the eligibility floor on the DERIVED independent set (len(independent_decisive_attempts) >= 3 after fresh-process and process-distinctness filtering), and include a negative arrangement where expected_attempt_ids has three entries but only two attempts qualify."
+    },
+    {
+      "id": "R-6",
+      "risk": "The added node test_rule_version_is_frozen_and_reasons_are_structured_codes requires a DecisionReason record that the sibling branch's frozen contracts.py does not have; if Root-L copies the sibling contracts.py verbatim, this node cannot be written green without a contracts change.",
+      "mitigation": "Decide A1 (structured reasons) at Root-L Task 1, before any Task 7 work, and record the decision in the root-l task packet so it is not re-litigated inside Task 7."
+    }
+  ],
+
+  "blockers": [
+    {
+      "id": "B-0",
+      "blocker": "NONE for producing this specification. All binding sources were read at the frozen base SHA and the base SHA was verified.",
+      "status": "RESOLVED"
+    },
+    {
+      "id": "B-1",
+      "blocker": "Root-L Task-1 contract decision required before Task 7 implementation: whether to freeze structured DecisionReason reasons (ambiguity A1), candidate_causes/candidate_mechanism_map preregistration fields (A2), the widened AccountingSummary (A3), and the widened RecoveryAssessment (A4). The plan forbids any later edit to contracts.py, so these four decisions must be taken at Task 1 or Task 7 cannot satisfy this contract.",
+      "owner": "Root-L contract owner (Task 1 / Task 2 writers), not this lane",
+      "status": "OPEN_DECISION_REQUIRED",
+      "note": "This lane is specification-only and must not edit src/gate2/** or tests/gate2/**, so it cannot resolve the decision itself. Each ambiguity above carries a recommendation with its evidence."
+    },
+    {
+      "id": "B-2",
+      "blocker": "No root-l partition/task-packet artifact exists at the frozen base, so this lane's write-path authority and the lane set are asserted only by the delegating prompt, not verifiable from a checked-in record.",
+      "owner": "Root-L root",
+      "status": "OPEN_ADVISORY",
+      "note": "Does not block specification delivery; does block machine-verifiable lane-scope auditing."
+    }
+  ],
+
+  "task7_write_paths_cited_by_plan_not_written_by_this_lane": [
+    "src/gate2/decision.py",
+    "schemas/gate2/decision.json",
+    "tests/gate2/unit/test_decision.py"
+  ],
+  "no_product_writes_confirmation": "This lane created only the two authorized lane artifacts under .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/t7-reducer/. No src/gate2/**, no tests/gate2/**, no schemas/gate2/**, no config/**, no contracts, no Root-C path, and no git object was created or modified."
+}

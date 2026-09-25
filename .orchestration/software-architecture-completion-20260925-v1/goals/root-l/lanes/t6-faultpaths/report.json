@@ -1,0 +1,370 @@
+{
+  "schema": "root-l.lane-report.t6-faultpaths.v1",
+  "lane": "lane-t6-faultpaths",
+  "goal": "root-l-gate2-reliability-software-completion",
+  "base_sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+  "base_sha_verified": true,
+  "k_substrate_product_sha": "ba4e0f84d957c048fd77f6b48e32506fd5975b73",
+  "k_public_interface_digest_at_start": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+  "historical_anchors": {
+    "f_accepted_tasks_1_5_frontier": "063de4075763193468c20e97bbcbac367aebb326",
+    "plan_blob": "8f5a7c5115e9885b599d2552807adc1cb759a0fe",
+    "spec_blob": "90fe697995f141f25f783fa8a972c11961df9f8d",
+    "plan_path": "docs/superpowers/plans/2026-09-24-root-c-gate2-reliability-implementation-plan.md",
+    "spec_path": "docs/superpowers/specs/2026-09-24-root-c-gate2-reliability-delta-design.md",
+    "task6_section_lines": "282-321 (14 named node ids at 316)",
+    "spec_sections": "8 (fault/restart/recovery model, lines 91-105) and 9 (validity/outcome rules, lines 106-111)"
+  },
+  "method": "Historical Task-6 node ids extracted verbatim from the plan at 063de407; each mapped to the current K implementation by direct source read at base 0c76c8fc; duplication determined against current K tests/ (experiments/persistent_local_index/tests + tests/vip_fvs/**) and the K falsification lanes; load-bearing seams empirically probed with the repo .venv (PROBE1-PROBE8, see probes) writing only to TemporaryDirectory outside the repository.",
+
+  "probes": [
+    {"id": "PROBE1", "question": "does the row/byte disagreement check exist and raise", "target": "storage.reconcile_vector_tail storage.py:366-369", "result": "COMMITTED_ROWS_BYTES_DISAGREE:rows=0:bytes=3072 raised", "verdict": "SEAM_EXISTS"},
+    {"id": "PROBE2", "question": "is storage._write_manifest_mirror_from_paths monkeypatchable as a module global", "target": "storage.py:390 and storage.py:513 call sites", "result": "wrapper intercepted exactly once with committed_rows=2; SQLite kept (2,6144)/2 samples; manifest mirror stayed 0; next reconcile repaired it to 2", "verdict": "SEAM_EXISTS"},
+    {"id": "PROBE3", "question": "what disposition does index_one_source report when the post-commit mirror write fails", "target": "indexer.py:226-238 + storage.py:513", "result": "disposition FAILED, error 'OSError:TEST_MANIFEST_MIRROR_FAILURE', while committed rows/bytes=(2,6144), samples=2, source_objects=(COMPLETE,1,0,2), vectors=6144", "verdict": "NEW_DEFECT_CONFIRMED (success/durability contradiction)"},
+    {"id": "PROBE4", "question": "can a test deterministically pause the first writer after lock acquisition and before IN_PROGRESS", "target": "indexer.py:369 lock then indexer.py:177 sample_one_pass", "result": "at the pause source_objects count=0; a second index_inputs raised RuntimeError('CONCURRENT_WRITER'); first run then completed indexed=1", "verdict": "SEAM_EXISTS_SAME_PROCESS_THREAD"},
+    {"id": "PROBE5", "question": "what happens on a SILENT short write (no exception) of the vector payload", "target": "storage.py:449-457 (new_bytes = committed_bytes + len(payload))", "result": "disposition INDEXED with error None; committed=(2,6144) while physical vectors=3072", "verdict": "NEW_MAJOR_DEFECT_CONFIRMED"},
+    {"id": "PROBE6", "question": "does the historical partial-append technique work at the real write site", "target": "pathlib.Path.open('ab') on generation.vectors (storage.py:450)", "result": "disposition FAILED 'OSError:TEST_PARTIAL_VECTOR_APPEND'; committed=(0,0); samples=0; physical tail=3072; next resume INDEXED with counts==physical==6144 aligned", "verdict": "SEAM_EXISTS_BEHAVIOUR_AS_HISTORICALLY_INTENDED"},
+    {"id": "PROBE7", "question": "is the PROBE5 state repairable or permanently wedged", "target": "search.open_generation_for_query search.py:549-553 and indexer resume storage.py:378-382", "result": "BOTH paths raise VECTOR_FILE_SHORTER_THAN_COMMITTED:3072<6144; truncation at storage.py:383-387 only removes excess, never fills a short file", "verdict": "PERMANENT_WEDGE_NO_REPAIR_PATH"},
+    {"id": "PROBE8", "question": "does a test-only SQLite trigger abort the append transaction and is the tail repaired on resume", "target": "storage.py:461 'with conn:' transaction", "result": "disposition FAILED 'IntegrityError:TEST_SQLITE_ABORT'; committed=(0,0); physical=6144; samples=0; source_objects state 'FAILED' (not IN_PROGRESS); after DROP TRIGGER the resume was INDEXED and aligned", "verdict": "SEAM_EXISTS"}
+  ],
+
+  "historical_tests": [
+    {
+      "test_id": "test_second_index_inputs_invocation_fails_while_first_holds_lock",
+      "pins": "A second index_inputs invocation on one temporary root is refused with RuntimeError(CONCURRENT_WRITER) while a first REAL writer owns the lock, and the refusal does not corrupt committed state.",
+      "current_code_path": "experiments/persistent_local_index/indexer.py:369 index_inputs (`with WriterLock(generation.lock)`); experiments/persistent_local_index/storage.py:297 class WriterLock, :304 __enter__, :308 flock(LOCK_EX|LOCK_NB), :311 RuntimeError('CONCURRENT_WRITER')",
+      "status": "NEEDS_ADAPTATION",
+      "adaptation": "The existing K node holds a bare WriterLock from the test body instead of pausing an in-flight writer, so the historical node is strictly stronger. Run the first index_inputs in a threading.Thread with `persistent_local_index.indexer.sample_one_pass` (imported indexer.py:47-55, called indexer.py:177) wrapped to set a threading.Event and block; then call index_inputs again in the main thread (PROBE4: refused with CONCURRENT_WRITER while source_objects count was 0). Post-K-DEF4 add 'the refused writer created no manifest/index.sqlite'; BEFORE K-DEF4 lands that assertion is FALSE because indexer.py:368 open_or_create_generation precedes indexer.py:369, and it must be carried as xfail(strict=True) with the same reason text as tests/vip_fvs/adversarial/test_k_resume_determinism.py:527. The plan's suggested child process is optional: flock is per open-file-description, so a same-process thread plus a separate fd already conflicts (proved by experiments/persistent_local_index/tests/test_source_lifecycle.py:494).",
+      "existing_equivalent": "experiments/persistent_local_index/tests/test_source_lifecycle.py::test_index_inputs_holds_one_writer_lock (:494, refusal only, test-held lock); tests/vip_fvs/adversarial/test_k_resume_determinism.py::test_second_concurrent_writer_is_refused_without_corrupting_state (:476); tests/vip_fvs/adversarial/test_k_multisource_falsify.py::test_concurrent_writer_refusal_is_accounted_per_source_and_never_complete (:298, coordinator accounting)",
+      "injection_seam": "monkeypatch persistent_local_index.indexer.sample_one_pass (EXISTS) + threading.Event/Barrier; optional subprocess child for a cross-process claim"
+    },
+    {
+      "test_id": "test_vector_tail_and_lower_manifest_repair_on_writer_resume",
+      "pins": "On writer resume an excess vector tail is truncated to SQLite committed bytes AND a stale lower manifest mirror is repaired to the committed row count.",
+      "current_code_path": "experiments/persistent_local_index/storage.py:347 reconcile_vector_tail (truncate :383-387, fsync :386-387; mirror repair :389-390 via :517 _write_manifest_mirror_from_paths); resume call sites experiments/persistent_local_index/indexer.py:372 (inside the lock, before any source), :157, :203",
+      "status": "DUPLICATE_OF_EXISTING_K_TEST",
+      "adaptation": "None required. If L re-adds it as a single composite node it must be recorded as a RE-PIN of two existing oracles, not as new coverage, and must not spawn a second node for either half.",
+      "existing_equivalent": "experiments/persistent_local_index/tests/test_storage.py::test_vector_tail_beyond_sqlite_commit_is_truncated_on_writer_resume (:306) AND ::test_stale_lower_manifest_mirror_is_repairable_by_next_writer (:391); adjacent ::test_reconcile_is_a_noop_when_lengths_agree (:323)",
+      "injection_seam": "constructed temp state: append_source_segment then append extra bytes to paths.vectors; rewrite manifest.json committed_rows lower"
+    },
+    {
+      "test_id": "test_partial_vector_append_failure_leaves_tail_then_writer_resume_repairs_it",
+      "pins": "A partial vector append (confirmed prefix written and fsynced, then failure) leaves an uncommitted tail with no committed rows; the next writer resume truncates the tail to the SQLite committed byte count and the source re-indexes.",
+      "current_code_path": "experiments/persistent_local_index/storage.py:449-453 (payload write+flush+fsync) precedes storage.py:460-509 (one transaction; no seam between them); storage.py:347 reconcile_vector_tail -> :383-387 truncation; experiments/persistent_local_index/indexer.py:203 and :372 call sites; indexer.py:234-238 reports FAILED",
+      "status": "NEEDS_ADAPTATION",
+      "adaptation": "Use the real write site rather than the historical snippet's own file write: monkeypatch `pathlib.Path.open` with a wrapper that, only when `self == generation.vectors` and 'a' in mode and 'b' in mode, writes `payload[:len(payload)//2]`, flushes, `os.fsync(fh.fileno())`, then raises `OSError('TEST_PARTIAL_VECTOR_APPEND')`; every other call must delegate to the real Path.open. PROBE6 confirms: disposition FAILED, committed (0,0), samples 0, physical tail 3072, then resume INDEXED with counts == physical == 6144 and row-aligned. K's nearest node replaces `indexer.append_source_segment` wholesale and writes N*ROW_WIDTH zero bytes, so it never exercises the real payload write.",
+      "existing_equivalent": "tests/vip_fvs/adversarial/test_k_resume_determinism.py::test_interrupted_append_tail_is_reconciled_on_resume (:257, wholesale seam replacement, near-equivalent oracle)",
+      "injection_seam": "monkeypatch pathlib.Path.open (stdlib; wrapper filters on the exact generation.vectors path and append-binary mode)"
+    },
+    {
+      "test_id": "test_row_byte_disagreement_is_checked_by_writer_reconciliation",
+      "pins": "Writer reconciliation fails closed when committed_row_count * row_width != committed_vector_bytes, before any mutation.",
+      "current_code_path": "experiments/persistent_local_index/storage.py:366-369 raise ValueError(f\"COMMITTED_ROWS_BYTES_DISAGREE:rows={committed_rows}:bytes={committed_bytes}\") inside storage.py:347 reconcile_vector_tail",
+      "status": "VALID_AS_WRITTEN",
+      "adaptation": "None. PROBE1 returned 'COMMITTED_ROWS_BYTES_DISAGREE:rows=0:bytes=3072'. This token has ZERO test hits in the repository (grep over tests/ and experiments/), so it is genuine new coverage. It must call reconcile_vector_tail DIRECTLY: routing it through gate2.rootc_observe.observe_generation would not raise (see answer C/E and the T5 observer availability list).",
+      "existing_equivalent": "NONE (unpinned token). Nearest sibling: experiments/persistent_local_index/tests/test_storage.py::test_committed_bytes_not_divisible_by_row_width_fails_closed (:348) pins COMMITTED_BYTES_NOT_ROW_ALIGNED, a different token",
+      "injection_seam": "constructed temp state: open_or_create_generation then `UPDATE generation_state SET committed_row_count=?, committed_vector_bytes=?` with a self-inconsistent pair (e.g. rows=0, bytes=ROW_WIDTH)"
+    },
+    {
+      "test_id": "test_query_path_rejects_manifest_ahead_short_vector_and_unaligned_bytes",
+      "pins": "The QUERY opener refuses a manifest mirror ahead of SQLite, a vector file shorter than the committed length, and committed bytes not divisible by the row width -- and does NOT check row/byte agreement.",
+      "current_code_path": "experiments/persistent_local_index/search.py:486 open_generation_for_query: alignment :540-543 (COMMITTED_BYTES_NOT_ROW_ALIGNED), manifest-not-ahead :544-548 (MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE), physical length :549-553 (VECTOR_FILE_SHORTER_THAN_COMMITTED); no row/byte check exists anywhere in :519-555",
+      "status": "NEEDS_ADAPTATION",
+      "adaptation": "Split into three legs and keep only the novel one. manifest-ahead and short-file are ALREADY pinned by test_search.py:398 and :440 through query_generation -- do not re-add them. The only uncovered leg is QUERY-PATH ALIGNMENT (test_storage.py:348 pins alignment on the writer path only). Do NOT route any leg through gate2.rootc_observe.observe_generation: the historical F T5 observer (git show 063de407:src/gate2/rootc_observe.py, `_AVAILABILITY_REASONS`) classifies MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE, VECTOR_FILE_SHORTER_THAN_COMMITTED and COMMITTED_BYTES_NOT_ROW_ALIGNED as availability reasons and returns a reasoned not_observed entry instead of raising. Call query_generation / open_generation_for_query directly, or assert the observer's not_observed label on purpose.",
+      "existing_equivalent": "experiments/persistent_local_index/tests/test_search.py::test_manifest_commit_count_larger_than_sqlite_fails_closed (:398) and ::test_vector_file_shorter_than_committed_fails_closed (:440); alignment leg: NONE on the query path",
+      "injection_seam": "constructed temp state on a committed generation: (a) rewrite manifest.json committed_rows += 5; (b) paths.vectors.truncate(ROW_WIDTH//2); (c) alignment: `UPDATE generation_state SET committed_vector_bytes = committed_vector_bytes - 1`"
+    },
+    {
+      "test_id": "test_manifest_mirror_failure_after_sqlite_commit_preserves_committed_rows",
+      "pins": "A test-only wrapper that fails the manifest-mirror write AFTER the SQLite commit must still leave the committed rows/bytes durable, and the mirror must be repairable by the next writer.",
+      "current_code_path": "experiments/persistent_local_index/storage.py:517 _write_manifest_mirror_from_paths (post-commit mirror), call sites :513 (append, after the :461 transaction) and :390 (reconcile repair); failure handling experiments/persistent_local_index/indexer.py:234-238 broad except -> _record_failure -> FAILED",
+      "status": "NEEDS_ADAPTATION",
+      "adaptation": "The seam exists and is verified: monkeypatch `persistent_local_index.storage._write_manifest_mirror_from_paths` to raise OSError('TEST_MANIFEST_MIRROR_FAILURE') -- both storage.py:390 and :513 resolve it as a module global (PROBE2: intercepted once with committed_rows=2, SQLite kept (2,6144)/2 samples, mirror stayed 0, next reconcile repaired to 2). Assert the DURABLE-STATE oracle only: committed counts, samples count, source_objects state COMPLETE, and mirror repair on the resume leg. Do NOT assert a clean disposition: PROBE3 shows index_one_source returns disposition FAILED / 'OSError:TEST_MANIFEST_MIRROR_FAILURE' while 2 rows are durably committed and COMPLETE -- the exact asymmetry that DELTA-K-5 removed for _publish_thumbnails (indexer.py:226-232) but never for the mirror (see blockers).",
+      "existing_equivalent": "NONE for the post-commit failure injection. experiments/persistent_local_index/tests/test_storage.py:391 constructs a stale-lower mirror with no failure injection; tests/vip_fvs/adversarial/test_k_multisource_falsify.py::test_post_commit_thumbnail_defect_is_reported_on_the_indexed_source (:940) pins the ANALOGOUS thumbnail path",
+      "injection_seam": "monkeypatch persistent_local_index.storage._write_manifest_mirror_from_paths (EXISTS at storage.py:517, global lookup at :390 and :513)"
+    },
+    {
+      "test_id": "test_sqlite_abort_tail_is_repaired_on_resume_without_hard_kill_claim",
+      "pins": "A SQLite transaction abort (test-only DB trigger) leaves the fsynced vector tail with authority unadvanced; the next writer resume repairs it. No hard-kill atomicity or power-loss durability is claimed.",
+      "current_code_path": "experiments/persistent_local_index/storage.py:449-453 (write+fsync) then :460-509 (single `with conn:` transaction); repair storage.py:347 reconcile_vector_tail; failure recording experiments/persistent_local_index/indexer.py:323 _record_failure (:334-338 CASE preserves only COMPLETE)",
+      "status": "VALID_AS_WRITTEN",
+      "adaptation": "None required. PROBE8 confirms the trigger seam: a persistent `CREATE TRIGGER test_abort_samples BEFORE INSERT ON samples BEGIN SELECT RAISE(ABORT,'TEST_SQLITE_ABORT'); END` gives disposition FAILED / 'IntegrityError:TEST_SQLITE_ABORT', committed (0,0), physical 6144, samples 0, source_objects state 'FAILED' -- NOT 'IN_PROGRESS', because _record_failure only preserves COMPLETE. After DROP TRIGGER the resume is INDEXED and counts == physical == aligned. Assert state FAILED, not IN_PROGRESS.",
+      "existing_equivalent": "NONE for a real transaction abort. experiments/persistent_local_index/tests/test_storage.py::test_db_commit_failure_leaves_uncommitted_tail (:424) constructs the tail manually and never aborts a transaction",
+      "injection_seam": "constructed DB state: CREATE TRIGGER ... BEFORE INSERT ON samples ... RAISE(ABORT,...) opened in a separate connection (schema-persistent so index_one_source's own connection sees it); DROP TRIGGER before the resume leg"
+    },
+    {
+      "test_id": "test_partial_vector_tail_fixture_is_not_reported_as_observed_crash",
+      "pins": "A vector tail that the harness CONSTRUCTED (rather than injected at a real write) must be labelled as a constructed state and never reported as an observed crash.",
+      "current_code_path": "No Root-K product path: the label is a property of the Task-6 fault record (src/gate2/faults.py, schemas/gate2/fault_recovery.json) which does not exist at the L base (git ls-tree HEAD | grep gate2 -> only docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md)",
+      "status": "NEEDS_ADAPTATION",
+      "adaptation": "This is an apparatus/labelling node, not a Root-K behaviour node, so it can only go green after F15-SALVAGE T1/T3/T5 plus the T6 apparatus land. Concretely: the record for a manually appended tail must carry injection_confirmed=False (or evidence_label='CONSTRUCTED_STATE') and the assessment must surface availability='NOT_OBSERVED' with a reason, exactly as the historical plan's own snippet requires: `if not event.injection_confirmed: return RecoveryAssessment(availability=NOT_OBSERVED, reason=event.reason)`. NOT_OBSERVED is an availability/status condition, never an evidence class and never a zero.",
+      "existing_equivalent": "NONE",
+      "injection_seam": "constructed temp state (append bytes directly to generation.vectors) + the Task-6 fault-record API that L must author"
+    },
+    {
+      "test_id": "test_termination_during_pre_in_progress_sampling_records_only_observed_residue",
+      "pins": "An abort during staging/probe/sample/embed, BEFORE the source is marked IN_PROGRESS, leaves only the residue that is actually observable (no source_objects row, no committed rows/bytes, no staging leftovers) and makes no crash or power-loss claim.",
+      "current_code_path": "experiments/persistent_local_index/indexer.py:173-198 staging/probe_stream :176/sample_one_pass :177/thumbnail loop :183-196/image_embedder :198 all precede _mark_in_progress :202; staging cleanup :240 shutil.rmtree in `finally`; the broad handler :234 catches only Exception, so a BaseException escapes",
+      "status": "NEEDS_ADAPTATION",
+      "adaptation": "The abort must be a BaseException (KeyboardInterrupt) raised from `persistent_local_index.indexer.sample_one_pass` or from the injected image_embedder argument (indexer.py:198); an OSError there is swallowed at indexer.py:234 and produces a FAILED source_objects row instead, which is a different residue. Nearest K node aborts on the SECOND source's embedder call; this node pins the FIRST source's sampling phase while the WriterLock is held. Because indexer.py:240 cleans staging in a `finally`, observable in-process residue is EMPTY: hard-kill staging residue is NOT_OBSERVED and must be labelled so, not asserted.",
+      "existing_equivalent": "tests/vip_fvs/adversarial/test_k_resume_determinism.py::test_interrupted_midrun_resume_creates_no_duplicate_rows (:181) covers the sibling pre-IN_PROGRESS abort and already asserts `_staging_leftovers(generation) == []`; experiments/persistent_local_index/tests/test_source_lifecycle.py::test_embedder_failure_rolls_back_without_partial_source (:434) covers the ordinary (Exception) failure variant",
+      "injection_seam": "monkeypatch persistent_local_index.indexer.sample_one_pass (EXISTS) raising KeyboardInterrupt, or pass an aborting image_embedder callable; then observe source_objects / committed counts / generation.staging"
+    },
+    {
+      "test_id": "test_termination_after_in_progress_retries_without_duplicate_rows",
+      "pins": "An abort after the source is marked IN_PROGRESS retries cleanly on the next writer resume without duplicating rows.",
+      "current_code_path": "experiments/persistent_local_index/indexer.py:202 _mark_in_progress (commits IN_PROGRESS), :204 append_source_segment, resume reconcile :157/:203/:372; storage.py:347 reconcile_vector_tail",
+      "status": "DUPLICATE_OF_EXISTING_K_TEST",
+      "adaptation": "None; do not add a second node. tests/vip_fvs/adversarial/test_k_resume_determinism.py:257 already asserts source_objects state 'IN_PROGRESS' at :311 and then a clean resume with no duplicate rows. If L wants the IN_PROGRESS label surfaced inside the fault record, fold it into the partial-append node above rather than duplicating the oracle.",
+      "existing_equivalent": "tests/vip_fvs/adversarial/test_k_resume_determinism.py::test_interrupted_append_tail_is_reconciled_on_resume (:257); nearby ::test_interrupted_midrun_resume_creates_no_duplicate_rows (:181)",
+      "injection_seam": "monkeypatch persistent_local_index.indexer.append_source_segment (imported indexer.py:47-55, called :204) as K already does; the DB already shows IN_PROGRESS because _mark_in_progress committed"
+    },
+    {
+      "test_id": "test_thumbnail_failure_preserves_complete_rows_and_reports_missing_thumbnail",
+      "pins": "A post-commit thumbnail publication failure preserves the committed COMPLETE rows as searchable and reports the missing thumbnail as a non-fatal defect, not as rollback.",
+      "current_code_path": "experiments/persistent_local_index/indexer.py:226-232 (returns INDEXED with f\"THUMBNAIL_PUBLICATION_FAILED:{type(exc).__name__}:{exc}\"), :314 _publish_thumbnails; src/vip_fvs/coordinator.py:227-237 surfaces the detail on an INDEXED source; search.py reports thumbnail_status=MISSING",
+      "status": "DUPLICATE_OF_EXISTING_K_TEST",
+      "adaptation": "None. Root-K repaired this exact behavior (handoff DELTA-K-5) and the falsification lane pins it with the same assertions the historical node demands: disposition INDEXED, error startswith 'THUMBNAIL_PUBLICATION_FAILED:', hits still returned with thumbnail_status MISSING, committed counts unchanged. Note the historical F frontier did NOT satisfy this (indexer at 063de407 called _publish_thumbnails inside the broad try, so it returned FAILED), so the historical node only becomes satisfiable because of K's repair.",
+      "existing_equivalent": "tests/vip_fvs/adversarial/test_k_multisource_falsify.py::test_post_commit_thumbnail_defect_is_reported_on_the_indexed_source (:940) and ::test_post_commit_thumbnail_defect_must_not_return_hits_for_a_failed_source (:914)",
+      "injection_seam": "monkeypatch persistent_local_index.indexer._publish_thumbnails (EXISTS, indexer.py:314, called :227)"
+    },
+    {
+      "test_id": "test_failed_source_does_not_hide_later_source_and_retry_reopens",
+      "pins": "A per-source index failure is isolated and accounted for, later sources are still processed, and a retry run reopens and completes the failed source without re-indexing the good one.",
+      "current_code_path": "src/vip_fvs/coordinator.py:126 run_multi_source, per-source try/except :209-247, complete gate :331-334; experiments/persistent_local_index/indexer.py:234-238 per-source FAILED and :376-382 discovery loop",
+      "status": "DUPLICATE_OF_EXISTING_K_TEST",
+      "adaptation": "None; do not re-add.",
+      "existing_equivalent": "tests/vip_fvs/adversarial/test_k_multisource_falsify.py::test_middle_source_index_failure_keeps_later_sources_accounted (:188), ::test_source_disappearing_mid_run_does_not_discard_sibling_accounting (:823); tests/vip_fvs/adversarial/test_k_cli_falsify.py::test_claim2_repair_and_retry_reaches_complete_without_reindexing_the_good_source (:310); tests/vip_fvs/integration/test_multisource_operational_path.py::test_partial_source_failure_keeps_completed_source_and_retry_finishes_remaining (:119)",
+      "injection_seam": "injected failing image_embedder callable, or monkeypatch persistent_local_index.indexer.probe_stream (exists, indexer.py:176) to fail for one source only"
+    },
+    {
+      "test_id": "test_reader_tolerates_lower_manifest_without_mutation",
+      "pins": "A stale lower manifest mirror is tolerated read-only: the reader still serves the SQLite-committed prefix and never repairs or rewrites the manifest.",
+      "current_code_path": "experiments/persistent_local_index/search.py:544-548 (only mirror > committed fails); storage.py:389-390 repair exists only on the writer path; search.py:486 open_generation_for_query docstring :495-498 documents the tolerance",
+      "status": "DUPLICATE_OF_EXISTING_K_TEST",
+      "adaptation": "None; do not re-add.",
+      "existing_equivalent": "experiments/persistent_local_index/tests/test_search.py::test_stale_lower_manifest_mirror_is_tolerated_read_only (:417) asserts both hits served and manifest bytes unchanged",
+      "injection_seam": "constructed temp state: rewrite manifest.json committed_rows = 0 then query"
+    },
+    {
+      "test_id": "test_fault_records_require_confirmed_injection_and_closed_schema",
+      "pins": "Every fault assertion proves the harness actually injected the declared condition, and fault/recovery records conform to a closed, typed schema distinguishing injected / constructed-state / harness-failed / NOT_OBSERVED.",
+      "current_code_path": "NOT PRESENT. src/gate2/ and schemas/gate2/ do not exist at base 0c76c8fc. At the historical anchor 063de407 only Root-F Tasks 1-5 exist (schemas/gate2/{measurement,preregistration,workload}.json; src/gate2/{contracts,measurement,preregistration,rootc_observe,workload}.py; tests/gate2/{conftest.py,rootc_fixtures.py,integration/test_rootc_observe.py,adversarial/test_write_boundary.py,unit/test_contracts.py}); faults.py, recovery.py and schemas/gate2/fault_recovery.json were never implemented (verified by root-l survey invariant historical_F_gate2_asset_extent).",
+      "status": "NO_LONGER_VALID",
+      "adaptation": "Not an adaptation but a fresh T6 deliverable: L must author schemas/gate2/fault_recovery.json, src/gate2/faults.py (inject_declared_fault, FaultEvent.injection_confirmed, typed injected / constructed-state / harness-failed / NOT_OBSERVED records) and src/gate2/recovery.py (evaluate_recovery, RecoveryAssessment.availability) before this node can execute. Keep the node id as the schema-closure gate over that apparatus; it is the only historical Task-6 node that MUST be authored rather than revalidated.",
+      "existing_equivalent": "NONE",
+      "injection_seam": "the Task-6 apparatus itself (to be created); the historical T5 fixture surface it consumes is git show 063de407:tests/gate2/rootc_fixtures.py"
+    }
+  ],
+
+  "answers": {
+    "A": {
+      "seam": "WriterLock is an advisory flock class. It is acquired at exactly ONE product site: index_inputs, and on the coordinator path it is re-acquired PER SOURCE (retrieval_adapter.index_source -> index_inputs), so run_multi_source has NO invocation-spanning lock; the lock is released between sources.",
+      "file_line": "class WriterLock experiments/persistent_local_index/storage.py:297; __enter__ :304; flock(LOCK_EX|LOCK_NB) :308; refusal RuntimeError('CONCURRENT_WRITER') :311; __exit__ :315. Sole acquisition site: experiments/persistent_local_index/indexer.py:369 `with WriterLock(generation.lock):` INSIDE index_inputs, which is reached from src/vip_fvs/retrieval_adapter.py:220. It is acquired AFTER indexer.py:368 open_or_create_generation -> K DEF-4 is STILL OPEN at the L base (confirmed by the strict xfail pin at tests/vip_fvs/adversarial/test_k_resume_determinism.py:527).",
+      "deterministic_pause": "YES. Immediately after lock acquisition and BEFORE IN_PROGRESS: run the first index_inputs in a threading.Thread and wrap `persistent_local_index.indexer.sample_one_pass` (imported indexer.py:47-55, called indexer.py:177) to set a threading.Event and block. PROBE4 verified this: at the pause, source_objects had 0 rows, and a second index_inputs raised RuntimeError('CONCURRENT_WRITER'). After IN_PROGRESS: wrap `persistent_local_index.indexer.append_source_segment` (called indexer.py:204) -- `_mark_in_progress` at indexer.py:202 has already committed, which K's own test asserts (resume determinism :311).",
+      "seams": {
+        "probe_stream": "experiments/persistent_local_index/indexer.py:176 (imported :47-55 from persistent_local_index.media; def media.py:83)",
+        "sample_one_pass": "experiments/persistent_local_index/indexer.py:177 (imported :47-55; def media.py:120, signature (video: Path, every_seconds: float, staging_dir: Path) -> list[SampledFrame])",
+        "make_thumbnail": "experiments/persistent_local_index/indexer.py:185 inside the per-frame loop :183-196 (imported :47-55; def media.py:179, signature (src_png: Path, dst_jpg: Path, *, max_side, quality))",
+        "image_embedder": "experiments/persistent_local_index/indexer.py:198 `vectors = np.asarray(image_embedder([f.image_path for f in frames]))` -- a callable PARAMETER of index_one_source, so no monkeypatch is needed",
+        "append_source_segment": "experiments/persistent_local_index/indexer.py:204 (imported :47-55; def storage.py:416)",
+        "reconcile_vector_tail": "experiments/persistent_local_index/indexer.py:203 and :372, :157 (def storage.py:347)",
+        "thumbnail_publication": "experiments/persistent_local_index/indexer.py:227 (def :314 _publish_thumbnails)",
+        "manifest_mirror_writer": "experiments/persistent_local_index/storage.py:390 (reconcile) and :513 (post-commit append) calling _write_manifest_mirror_from_paths def storage.py:517",
+        "vector_append_file_handle": "experiments/persistent_local_index/storage.py:450 `with paths.vectors.open(\"ab\") as handle` -- interceptable via pathlib.Path.open"
+      }
+    },
+    "B": {
+      "tail_reconciliation": {
+        "function": "reconcile_vector_tail",
+        "signature": "reconcile_vector_tail(paths: GenerationPaths, conn: sqlite3.Connection, row_width_bytes: int) -> tuple[int, int]",
+        "file_line": "experiments/persistent_local_index/storage.py:347",
+        "writer_resume_call_sites": "experiments/persistent_local_index/indexer.py:372 (index_inputs, immediately inside the WriterLock and before ANY source is processed), :203 (index_one_source, immediately before append_source_segment), :157 (index_one_source, on the pre-existing-state check)"
+      },
+      "manifest_mirroring": {
+        "function": "_write_manifest_mirror_from_paths",
+        "signature": "_write_manifest_mirror_from_paths(paths: GenerationPaths, conn: sqlite3.Connection, committed_rows: int) -> None",
+        "file_line": "experiments/persistent_local_index/storage.py:517",
+        "call_sites": "experiments/persistent_local_index/storage.py:513 (append_source_segment, strictly AFTER the :461 DB commit) and storage.py:390 (reconcile_vector_tail, only when the mirror is LOWER than SQLite)"
+      }
+    },
+    "C": {
+      "row_byte_agreement": "reconcile_vector_tail ONLY: experiments/persistent_local_index/storage.py:366-369 raises COMMITTED_ROWS_BYTES_DISAGREE when committed_bytes != committed_rows * row_width_bytes. This is the only site in the repository that compares row count against byte count.",
+      "alignment": "writer: storage.py:362-365 (reconcile), storage.py:437-438 (append_source_segment), storage.py:539-542 (memmap_committed_prefix); reader: experiments/persistent_local_index/search.py:540-543 (open_generation_for_query, COMMITTED_BYTES_NOT_ROW_ALIGNED)",
+      "manifest_ahead": "writer: storage.py:371-376 (MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE); reader: search.py:544-548. Note the code name: the immutable-identity MANIFEST_MISMATCH token lives elsewhere (model_space.py:298-333).",
+      "short_file": "writer: storage.py:378-382 (reconcile), storage.py:440-442 (append), storage.py:543-545 (memmap); reader: search.py:549-553",
+      "verdict": "The historical design claim is STILL TRUE in current K. The QUERY OPENER (search.py:486-581, check block :519-555) checks byte alignment (:540), manifest-not-ahead (:544), and physical vector length (:549) and performs NO row-count/vector-byte agreement check anywhere. WRITER RECONCILIATION (storage.py:347-392) checks alignment (:362), row/byte agreement (:366), manifest-not-ahead (:371) and physical length (:378) before repairing an excess tail (:383-387) or a lower mirror (:389-390).",
+      "extra": "append_source_segment (storage.py:416-514) checks alignment (:437) and short-file (:441) and truncates an EXCESS tail (:443-447) but checks neither manifest-ahead nor row/byte agreement. memmap_committed_prefix (storage.py:530) checks alignment (:539) and short-file (:543) only."
+    },
+    "D": {
+      "codes": {
+        "CONCURRENT_WRITER": "experiments/persistent_local_index/storage.py:311 (WriterLock.__enter__, RuntimeError raised from the failed flock). Propagated to the caller: index_inputs does NOT catch it (indexer.py:369); src/vip_fvs/coordinator.py:246-247 converts it to a per-source 'RuntimeError:CONCURRENT_WRITER' error string.",
+        "MANIFEST_MISMATCH": "experiments/persistent_local_index/model_space.py:320 and :332 only, inside validate_manifest_compatibility (def :298) -- it names the FIRST mismatched immutable scalar or space field: f\"MANIFEST_MISMATCH:{field}:expected={...!r}:found={...!r}\". It is NOT emitted by storage.py or search.py, and it is NOT the mirror-ahead code.",
+        "MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE": "experiments/persistent_local_index/storage.py:375 (writer reconcile) and search.py:547 (query opener) -- this, not MANIFEST_MISMATCH, is the code for a mirror ahead of SQLite.",
+        "VECTOR_FILE_SHORTER_THAN_COMMITTED": "experiments/persistent_local_index/storage.py:381 (reconcile_vector_tail), :442 (append_source_segment), :545 (memmap_committed_prefix); search.py:552 (open_generation_for_query).",
+        "GENERATION_MISMATCH": "experiments/persistent_local_index/storage.py:227 (open_or_create_generation -> _reject_sibling_generation_with_other_space :196), :254 and :258 (_ensure_generation_state :232, generation_id and space_id); search.py:532 and :537 (open_generation_for_query generation_state re-validation at :526-539, added by Root-K and ABSENT from the historical reader), search.py:633 (_raise_if_sibling_space_conflicts).",
+        "THUMBNAIL_PUBLICATION_FAILED": "experiments/persistent_local_index/indexer.py:231, f\"THUMBNAIL_PUBLICATION_FAILED:{type(exc).__name__}:{exc}\", returned as the error of an INDEXED SourceIndexResult (:229-232); surfaced by src/vip_fvs/coordinator.py:231/237 onto an INDEXED MultiSourceSourceResult.",
+        "COMMITTED_BYTES_NOT_ROW_ALIGNED": "storage.py:364 (reconcile), :438 (append), :541 (memmap); search.py:542 (query opener).",
+        "COMMITTED_ROWS_BYTES_DISAGREE": "storage.py:368 (reconcile only).",
+        "GENERATION_STATE_MISSING": "storage.py:336 (read_committed_counts), :343 (read_generation_state).",
+        "MANIFEST_MISSING": "search.py:515 (open_generation_for_query).",
+        "SEMANTIC_SPACE_MISMATCH": "storage.py:222, search.py:628.",
+        "other_k_stable_codes_for_l": "CONCURRENT_WRITER, SOURCE_UNREADABLE_AFTER_INDEX, SOURCE_MUTATED_DURING_MULTISOURCE_RUN, AMBIGUOUS_PERSISTED_SOURCE_BINDING, SOURCE_REVISION_ALREADY_BOUND_TO_OTHER_CONTENT, UNKNOWN_PERSISTED_SOURCE_PROVENANCE, SOURCE_NOT_ACCOUNTED_FOR, INVALID_TOP_K (src/vip_fvs/coordinator.py:139-145; listed in root-k/handoff.json STABLE_ERROR_CODES_FOR_L)"
+      }
+    },
+    "E": {
+      "not_reproducible_without_a_k_hook": [
+        {
+          "fault": "True process termination (SIGKILL / hard kill) at an exact in-function boundary, specifically between the vector fsync (storage.py:449-453) and the SQLite transaction (storage.py:460-509).",
+          "why": "append_source_segment is one function with no failpoint, counter, or callback between those two statements. Nothing in the module exposes a seam there. A test can only replace a whole seam (append_source_segment) or raise a BaseException from a callable it already controls, which leaves the PROCESS ALIVE and therefore is not process death.",
+          "correct_labeling": "Label the on-disk artifact a CONSTRUCTED STATE and set injection_confirmed=False so the assessment returns availability=NOT_OBSERVED with a reason. Any 'observed crash', 'rollback', or 'power-loss durability' claim must be NOT_OBSERVED. The historical plan already forbids the strong claim ('no general crash or power-loss claim')."
+        },
+        {
+          "fault": "Power-loss / fsync durability of directory entries and the SQLite journal, and hard-kill atomicity of COMMIT.",
+          "why": "Not reachable from any in-process or subprocess test without injecting at the OS level; the test-only trigger aborts BEFORE the commit point, so it cannot exercise a failure DURING commit.",
+          "correct_labeling": "NOT_OBSERVED for durability; the trigger-based node may only claim 'a failed transaction leaves the vector tail and does not advance authority' (CONSTRUCTED STATE, injection confirmed for the abort itself)."
+        },
+        {
+          "fault": "Hard-kill staging residue (a staging directory left behind by process death).",
+          "why": "indexer.py:240 removes staging in a `finally`, so an in-process abort always leaves an empty staging tree. Only real process death can leave residue, and that cannot be pinned at a boundary.",
+          "correct_labeling": "CONSTRUCTED-STATE / NOT_OBSERVED: assert the observable residue is empty for an in-process abort, and record that hard-kill residue was NOT_OBSERVED rather than asserting either way."
+        },
+        {
+          "fault": "Invocation-level single-writer exclusion on the multi-source coordinator path.",
+          "why": "It does not exist: run_multi_source acquires the lock per SOURCE via retrieval_adapter.py:220 -> index_inputs, releasing it between sources. A test asserting whole-invocation exclusion on run_multi_source would assert a behavior the current code does not have.",
+          "correct_labeling": "WRONG-CONTRACT / NOT_OBSERVED. The historical design's fault family 8 is accurate only for index_inputs ('not a claim that index_one_source independently locks'); on the coordinator path the honest label is PER-SOURCE EXCLUSION. If L intends to make the coordinator invocation-spanning, that is a product change requiring its own authority, not a Task-6 fault test."
+        },
+        {
+          "fault": "A silent (non-raising) short vector write.",
+          "why": "This is not in the historical 14 and has no wrapper that can be described as an 'injection point': the append path itself does not verify the post-write file length (storage.py:449-457). Reproducing it requires intercepting pathlib.Path.open and truncating the payload, which is CONSTRUCTED STATE, and it exposes a NEW defect (blockers BLOCK-1).",
+          "correct_labeling": "CONSTRUCTED STATE; PRODUCT DEFECT recorded separately. Do not present it as an observed crash, and do not ask Root-K for a failpoint to obtain it — it is observable through a public seam plus a real product check."
+        }
+      ],
+      "seams_that_DO_exist": "probe_stream, sample_one_pass, make_thumbnail, the image_embedder callable, append_source_segment, reconcile_vector_tail, _publish_thumbnails, storage._write_manifest_mirror_from_paths, pathlib.Path.open on the vectors file, and a sqlite trigger — all verified in PROBE1-PROBE8 with no Root-K hook."
+    },
+    "F": {
+      "existing_tests_a_task6_file_must_coexist_with": [
+        "experiments/persistent_local_index/tests/test_storage.py (esp. :306 tail truncate, :323 noop, :335 short file, :348 alignment, :360 memmap, :379 mirror refresh, :391 lower mirror repair, :412 mirror ahead, :424 failed commit tail)",
+        "experiments/persistent_local_index/tests/test_search.py (esp. :398 mirror ahead fails closed, :417 lower mirror tolerated read-only, :440 short file fails closed)",
+        "experiments/persistent_local_index/tests/test_indexer.py (esp. :292 test_vectors_file_never_shrinks_below_committed_across_runs)",
+        "experiments/persistent_local_index/tests/test_source_lifecycle.py (esp. :341 stale IN_PROGRESS redone, :369 interrupted append, :404 per-source failure, :434 embedder failure, :452 resume after failure, :494 one writer lock)",
+        "tests/vip_fvs/adversarial/test_k_resume_determinism.py (esp. :181 interrupted midrun, :257 append tail, :427 xfail-strict thumbnail repair, :476 concurrent writer, :527 xfail-strict DEF-4, :548 failed source retried, :788 space isolation)",
+        "tests/vip_fvs/adversarial/test_k_multisource_falsify.py (esp. :188 middle-source failure, :298 concurrent writer accounting, :823 source disappearing, :914/:940 thumbnail defect class)",
+        "tests/vip_fvs/adversarial/test_k_cli_falsify.py (esp. :310 repair-and-retry completes)",
+        "tests/vip_fvs/adversarial/test_k_semantic_lifecycle_falsify.py (esp. :818 query refuses foreign generation_state, :921 zero timebase denominator)",
+        "tests/vip_fvs/adversarial/test_k_semantic_source_revision_identity.py (esp. :133/:154 revision persisted, :236 pre-K resume refuses cleanly)",
+        "tests/vip_fvs/integration/test_multisource_operational_path.py (esp. :119 partial failure keeps completed source)"
+      ],
+      "note": "tests/gate2/ does not exist at the L base, so the Task-6 file cannot collide by path; the collision risk is ORACLE duplication across the two trees and inflated green counts from the 5 duplicate nodes (rows 2, 10, 11, 12, 13)."
+    }
+  },
+
+  "blueprint": {
+    "test_file": "tests/gate2/integration/test_fault_recovery.py",
+    "fixture_reuse": "tests/gate2/rootc_fixtures.py",
+    "apparatus_files": ["schemas/gate2/fault_recovery.json", "src/gate2/faults.py", "src/gate2/recovery.py"],
+    "runner": "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/gate2/integration/test_fault_recovery.py -q -p no:cacheprovider",
+    "prerequisites": [
+      "K-DEF4 must land (or the lock node must be xfail(strict=True)) because the DAG makes T6 depend on it and its semantics change what a refused writer leaves behind.",
+      "F15-SALVAGE T1/T3/T5 must land first: tests/gate2/rootc_fixtures.py, tests/gate2/conftest.py, src/gate2/rootc_observe.py, src/gate2/contracts.py, src/gate2/measurement.py do NOT exist at base 0c76c8fc.",
+      "T6 depends_on T1, T3, T5 per .orchestration/.../root-l/survey/execution_dag.json nodes[T6].",
+      "Do NOT import the F T5 observer to assert failure tokens: its _AVAILABILITY_REASONS (git show 063de407:src/gate2/rootc_observe.py) turns MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE, VECTOR_FILE_SHORTER_THAN_COMMITTED and COMMITTED_BYTES_NOT_ROW_ALIGNED into not_observed entries instead of raising."
+    ],
+    "fixture_adaptations_required": [
+      {
+        "symbol": "rootc_fixtures.install_media_seams inner `sample`",
+        "historical": "def sample(path: Path, _stream: StreamInfo, staging: Path)",
+        "current_signature": "persistent_local_index.media.sample_one_pass(video: Path, every_seconds: float, staging_dir: Path) -> list[SampledFrame] (media.py:120-122), called as sample_one_pass(video, spec.sampling_interval_seconds, staging / 'frames') at indexer.py:177",
+        "action": "Rename/annotate the second parameter as a float interval. It is positionally tolerant today only because the fake ignores it; if the Task-6 node asserts the declared sampling interval it MUST read it as a float, not a StreamInfo."
+      },
+      {
+        "symbol": "rootc_fixtures.install_media_seams probe/thumbnail fakes",
+        "historical": "StreamInfo(0,'synthetic',16,16,1,90000,1.0); SampledFrame(pts, pts/90000, 1, 90000, 'candidate-only', image); thumbnail(_frame, target)",
+        "current_signature": "StreamInfo(stream_index, codec, width, height, timebase_num, timebase_den, duration_seconds) media.py:43-50; SampledFrame(pts, pts_time, timebase_num, timebase_den, timestamp_human, image_path) media.py:53-60; make_thumbnail(src_png, dst_jpg, *, max_side, quality) media.py:179-185",
+        "action": "No change needed: field order and positional use still match current K. Monkeypatch targets indexer.probe_stream / indexer.sample_one_pass / indexer.make_thumbnail all EXIST (indexer.py:47-55 imports; call sites :176/:177/:185)."
+      },
+      {
+        "symbol": "gate2.rootc_observe._embedder_for",
+        "historical": "runtime = getattr(live_spec, 'runtime', None)",
+        "current_signature": "persistent_local_index.model_space.GenerationSpec is a frozen dataclass (model_space.py:68) with no `runtime` field",
+        "action": "The getattr fallback already handles this (falls through to vip_fvs.retrieval_adapter.fake_text_embedder), but Task-6 tests must not rely on attaching a runtime to the spec."
+      },
+      {
+        "symbol": "gate2.rootc_observe availability classification vs the query-path fault nodes",
+        "historical": "_AVAILABILITY_REASONS = (COMMITTED_BYTES_NOT_ROW_ALIGNED, GENERATION_STATE_MISSING, MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE, MANIFEST_MISSING, MANIFEST_UNREADABLE, VECTOR_FILE_SHORTER_THAN_COMMITTED)",
+        "current_signature": "same tokens are raised by search.py:542/:547/:552 and storage.py:364/:381",
+        "action": "Query-path fault nodes must call search.query_generation / search.open_generation_for_query directly and assert pytest.raises, OR deliberately assert the observer's not_observed entry. Mixing the two would silently convert a fail-closed refusal into an 'unavailable' label."
+      }
+    ],
+    "nodes": [
+      {"id": "t6_lock_paused_first_writer_refuses_second", "behavior": "A real first index_inputs invocation paused inside sampling after owning the WriterLock (and with 0 source_objects rows) causes a second invocation to fail closed with RuntimeError('CONCURRENT_WRITER'); after K-DEF4 the refusal also creates no generation state.", "seam": "threading.Thread + monkeypatched persistent_local_index.indexer.sample_one_pass (indexer.py:177) + threading.Event; assert indexer.py:369/storage.py:311", "provenance": "historical node 1; PROBE4"},
+      {"id": "t6_partial_vector_append_real_write_seam", "behavior": "Interrupting the real vector append after a confirmed, fsynced prefix leaves an uncommitted tail with authority unadvanced; the next writer resume truncates to the committed byte count, re-indexes, and leaves rows/bytes aligned with no duplicate rows.", "seam": "monkeypatched pathlib.Path.open filtered to generation.vectors + append-binary mode (storage.py:450), writing payload[:len//2], flush, os.fsync, then OSError('TEST_PARTIAL_VECTOR_APPEND')", "provenance": "historical node 3; PROBE6"},
+      {"id": "t6_row_byte_disagreement_writer_reconciliation", "behavior": "Writer reconciliation raises COMMITTED_ROWS_BYTES_DISAGREE before mutating when committed_row_count * row_width != committed_vector_bytes, while the query opener raises no such error for the same state.", "seam": "constructed generation_state UPDATE (storage.py:366); direct reconcile_vector_tail call", "provenance": "historical node 4; PROBE1; new coverage"},
+      {"id": "t6_query_path_unaligned_bytes_refused", "behavior": "The query opener refuses committed bytes that are not a whole number of vector rows with COMMITTED_BYTES_NOT_ROW_ALIGNED (the manifest-ahead and short-file legs are already pinned elsewhere and must not be re-added).", "seam": "constructed generation_state UPDATE committed_vector_bytes -= 1, then search.query_generation / open_generation_for_query directly (search.py:540-543)", "provenance": "historical node 5, novel leg only"},
+      {"id": "t6_manifest_mirror_post_commit_failure_durable_rows", "behavior": "A manifest-mirror write failing strictly after the SQLite commit leaves committed rows/bytes durable and the mirror repairable by the next writer; the record is labelled a test-only post-commit wrapper, not an observed crash.", "seam": "monkeypatched persistent_local_index.storage._write_manifest_mirror_from_paths (storage.py:517, global lookup :390/:513)", "provenance": "historical node 6; PROBE2/PROBE3; exposes BLOCK-2"},
+      {"id": "t6_sqlite_abort_tail_repaired_on_resume", "behavior": "A test-only SQLite trigger abort leaves the fsynced vector tail with authority unadvanced and the source recorded FAILED (not IN_PROGRESS); after the trigger is dropped, the next writer resume repairs and completes the source.", "seam": "constructed DB state: CREATE TRIGGER BEFORE INSERT ON samples -> RAISE(ABORT) (storage.py:461); DROP TRIGGER before resume", "provenance": "historical node 7; PROBE8"},
+      {"id": "t6_constructed_tail_labeled_not_observed_crash", "behavior": "A harness-constructed vector tail is recorded with injection_confirmed=False and assessed as availability=NOT_OBSERVED with a reason, never as an observed crash and never as a zero.", "seam": "constructed temp state + the T6 fault-record/recovery API to be authored (src/gate2/faults.py, src/gate2/recovery.py)", "provenance": "historical node 8"},
+      {"id": "t6_pre_in_progress_abort_residue_only", "behavior": "A BaseException abort raised during the FIRST source's sampling, while the WriterLock is held and before _mark_in_progress, leaves an empty observable residue (no source_objects row, no committed rows/bytes, no staging leftovers); hard-kill staging residue stays NOT_OBSERVED.", "seam": "monkeypatched persistent_local_index.indexer.sample_one_pass (indexer.py:177) raising KeyboardInterrupt; observe source_objects/committed counts/generation.staging", "provenance": "historical node 9"},
+      {"id": "t6_fault_records_require_confirmed_injection_and_closed_schema", "behavior": "Every fault assertion proves the declared condition was injected (event.injection_confirmed is True) and each record is one of the closed typed kinds injected / constructed-state / harness-failed / NOT_OBSERVED; no free-text fault conclusion can substitute.", "seam": "schemas/gate2/fault_recovery.json + src/gate2/faults.py::inject_declared_fault + src/gate2/recovery.py::evaluate_recovery (all to be authored)", "provenance": "historical node 14"}
+    ],
+    "do_not_add_duplicates": [
+      {"historical_node": "test_vector_tail_and_lower_manifest_repair_on_writer_resume", "existing": "test_storage.py:306 + test_storage.py:391"},
+      {"historical_node": "test_termination_after_in_progress_retries_without_duplicate_rows", "existing": "tests/vip_fvs/adversarial/test_k_resume_determinism.py:257 (asserts IN_PROGRESS at :311)"},
+      {"historical_node": "test_thumbnail_failure_preserves_complete_rows_and_reports_missing_thumbnail", "existing": "tests/vip_fvs/adversarial/test_k_multisource_falsify.py:940 (and :914)"},
+      {"historical_node": "test_failed_source_does_not_hide_later_source_and_retry_reopens", "existing": "tests/vip_fvs/adversarial/test_k_multisource_falsify.py:188, :823; test_k_cli_falsify.py:310; tests/vip_fvs/integration/test_multisource_operational_path.py:119"},
+      {"historical_node": "test_reader_tolerates_lower_manifest_without_mutation", "existing": "experiments/persistent_local_index/tests/test_search.py:417"}
+    ],
+    "expected_node_count": "9 authored nodes replace the 14 historical ids (5 are duplicates/re-pins). If L insists on all 14 node ids, the 5 duplicates must be marked as re-pins in the report and must still be GREEN."
+  },
+
+  "blockers": [
+    {
+      "id": "BLOCK-1",
+      "severity": "MAJOR",
+      "title": "A silent short vector append advances SQLite authority past the physical file and permanently wedges the generation",
+      "evidence": "PROBE5/PROBE7: intercepting pathlib.Path.open for generation.vectors and writing only payload[:len//2] with NO exception yields index_one_source disposition INDEXED with error None while committed counts are (2,6144) and the physical vectors file is 3072 bytes. Both readers and writers then refuse forever: search.open_generation_for_query raises VECTOR_FILE_SHORTER_THAN_COMMITTED:3072<6144 (search.py:549-553) and the writer resume raises the same from storage.py:378-382. Truncation at storage.py:383-387 only removes EXCESS bytes and has no branch that can extend a short file, and no repair path exists.",
+      "root_cause": "experiments/persistent_local_index/storage.py:449-457 computes `new_bytes = committed_bytes + len(payload)` and commits it without ever verifying `paths.vectors.stat().st_size == new_bytes` after the write/fsync. The append path trusts the requested write length rather than the achieved file length.",
+      "impact_on_task6": "This is a NEW fault family outside the historical 14. It is reproducible through a public seam (pathlib.Path.open) and must be reported, not silently tested as a pass.",
+      "disposition_needed": "Root-L product decision: either repair append_source_segment to verify the post-write length and fail closed BEFORE committing counts (preferred, and it converts a permanent wedge into a detectable refusal), or record it as a known defect and pin it with the exact PROBE5/PROBE7 evidence."
+    },
+    {
+      "id": "BLOCK-2",
+      "severity": "MAJOR",
+      "title": "A post-commit manifest-mirror failure is reported FAILED while its rows are durably COMPLETE",
+      "evidence": "PROBE3: with persistent_local_index.storage._write_manifest_mirror_from_paths raising OSError('TEST_MANIFEST_MIRROR_FAILURE'), index_one_source returns disposition FAILED / 'OSError:TEST_MANIFEST_MIRROR_FAILURE' while committed counts are (2,6144), samples=2, source_objects=(COMPLETE,1,0,2). The generation is repairable (PROBE2: the next reconcile rewrites the mirror), so the durable state is fine; the DISPOSITION lies.",
+      "root_cause": "experiments/persistent_local_index/storage.py:513 performs the mirror refresh after the :461 commit but inside append_source_segment, so its failure propagates to the broad handler at indexer.py:234-238 and becomes FAILED. Root-K repaired exactly this class for _publish_thumbnails (indexer.py:226-232, handoff DELTA-K-5) but not for the mirror.",
+      "impact_on_task6": "historical node 6 (test_manifest_mirror_failure_after_sqlite_commit_preserves_committed_rows) is the node that exposes it. Scope the node to the durable-state oracle and record this as a defect, or fix it symmetrically with the thumbnail handler.",
+      "disposition_needed": "Root-L product decision; a wrong FAILED disposition drives wrong retry/cleanup decisions on a source whose evidence is live and searchable (the exact argument DELTA-K-5 already accepted)."
+    },
+    {
+      "id": "BLOCK-3",
+      "severity": "BLOCKING_FOR_EXECUTION",
+      "title": "The Task-6 apparatus and its T5 fixtures do not exist at the L base",
+      "evidence": "git ls-tree -r --name-only HEAD | grep gate2 -> only docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md. src/gate2/, schemas/gate2/ and tests/gate2/ are absent (root-l survey invariant current_tree_has_no_gate2). At 063de407 only F Tasks 1-5 exist; faults.py, recovery.py and schemas/gate2/fault_recovery.json were never implemented.",
+      "impact_on_task6": "tests/gate2/integration/test_fault_recovery.py cannot import tests/gate2/rootc_fixtures.py, gate2.contracts, gate2.measurement or gate2.rootc_observe until F15-SALVAGE T1/T3/T5 land, and historical node 14 cannot execute until T6's own three apparatus files exist.",
+      "disposition_needed": "Respect the DAG dependency (T6 depends_on F15-SALVAGE T1/T3/T5 and K-DEF4); do not author the Task-6 test file before its fixture owner exists."
+    },
+    {
+      "id": "BLOCK-4",
+      "severity": "MEDIUM",
+      "title": "Root-K DEF-4 is still open at the L base and changes the lock node's assertions",
+      "evidence": "experiments/persistent_local_index/indexer.py:368 open_or_create_generation precedes :369 WriterLock, so a lock-refused writer has already written manifest.json, created index.sqlite, run schema DDL and committed generation_state. Pinned as xfail(strict=True) at tests/vip_fvs/adversarial/test_k_resume_determinism.py:527.",
+      "impact_on_task6": "The historical node 1 must assert post-K-DEF4 semantics only after K-DEF4 lands; before that, the 'refused writer leaves no generation state' leg is FALSE and must carry the identical xfail(strict=True) reason.",
+      "disposition_needed": "Sequencing: land K-DEF4 first (the DAG requires it), then write the lock node without an xfail marker."
+    },
+    {
+      "id": "BLOCK-5",
+      "severity": "MEDIUM",
+      "title": "The salvaged F T5 fixture and observer need the documented adaptations before Task-6 nodes can go green",
+      "evidence": "rootc_fixtures.install_media_seams defines `sample(path, _stream: StreamInfo, staging)` but current K calls media.sample_one_pass(video, every_seconds: float, staging_dir) (media.py:120-122; indexer.py:177); rootc_observe._AVAILABILITY_REASONS converts MANIFEST_COMMITTED_ROWS_AHEAD_OF_SQLITE / VECTOR_FILE_SHORTER_THAN_COMMITTED / COMMITTED_BYTES_NOT_ROW_ALIGNED into not_observed entries rather than raising; and open_generation_for_query now re-validates generation_state (search.py:526-539), a check ABSENT from the historical reader (git show 063de407:.../search.py has no generation_state reference).",
+      "impact_on_task6": "A query-path fault node written against the observer would silently pass as an 'unavailable observation' instead of proving fail-closed refusal, and a test asserting the historical reader behaviour for a tampered generation_state would be wrong.",
+      "disposition_needed": "Apply the fixture_adaptations_required list when T5 is salvaged, or state the deviation explicitly in the T6 lane report."
+    }
+  ],
+
+  "non_actions": [
+    "No Task-6 test file was created (blueprint only).",
+    "No product, test or schema file was read-modified; no commit, branch, worktree or git-state mutation was performed.",
+    "Only the two authorized lane artifacts were written; all probes used tempfile.TemporaryDirectory outside the repository and were run read-only against the working tree."
+  ]
+}
