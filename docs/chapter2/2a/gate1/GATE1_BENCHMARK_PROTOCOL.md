@@ -3,7 +3,7 @@
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-q`  
 **Phase:** `2A_NOW_CHATGPT`  
-**Stage:** `05-falsification-provider-neutrality`  
+**Stage:** `06-final-reconciliation-handoff`  
 **Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`  
 **Scientific scope:** interface-independent representation/capability treatment, frozen estimands, failure accounting, cost/latency/resource semantics, adversarial falsification, leakage control, and provider neutrality  
 **Execution authority created here:** none
@@ -12,7 +12,7 @@
 
 Gate 1 asks which representation, modality, model/capability, provider/runtime implementation, or retrieval capability deserves broader study. This protocol freezes the scientific comparison model without presupposing which implementation, model, provider, account, runtime, API, or repository symbol will later be available or superior.
 
-Stage 01 established the benchmark frame. Stage 02 refined that frame by freezing treatment/capability and comparison-population semantics. Stage 03 now freezes the quality estimands, denominator/failure accounting, measurement boundaries, uncertainty unit, and valid result-state semantics needed before any scored execution. The protocol therefore now freezes:
+Stages 01-05 established and adversarially tested the benchmark frame, treatment/capability and comparison-population semantics, quality estimands, denominator/failure accounting, measurement boundaries, availability/nonclaim rules, provider-neutral treatment identity, leakage controls, and valid result-state semantics needed before any scored execution. Stage 06 reconciles that cumulative Root-Q protocol as the terminal 2A handoff. The protocol therefore freezes:
 
 - what constitutes a scientifically meaningful treatment axis;
 - what belongs to treatment identity versus nuisance/configuration or descriptive metadata;
@@ -791,7 +791,7 @@ A package that exposes only successful outputs, only successful-arm means, or on
 
 The following remain intentionally unfrozen because they depend on Root T, later Root-Q population specification, 2B interface binding, or future authorization rather than the already-frozen Gate-1 scientific semantics:
 
-- concrete treatment-matrix rows and final arm-state machine-readable tokens;
+- concrete primary-arm rows and their later observed availability/provenance bindings; the arm-state machine-readable tokens themselves were already frozen by Stage 04;
 - exact model/provider/checkpoint/runtime identities;
 - exact Chapter-1 class/function/schema/CLI/API bindings;
 - exact machine-readable result-envelope field names;
@@ -811,7 +811,7 @@ The remaining open scientific/governance questions for later Root-Q/T work are:
 2. Which exact family-specific ranking cutoff/rubric parameters are preregistered for each comparability family?
 3. Which Root-T interval and multiplicity defaults become binding for Gate 1?
 4. What exact prospectively frozen adequacy/broader-study rule converts valid evidence into `NO_ELIGIBLE_WINNER` versus `EVIDENCE_SUPPORTS_BROADER_STUDY`?
-5. What exact machine-readable availability/eligibility vocabulary does Stage 04 freeze?
+5. What exact concrete arm population and observed availability/provenance bindings will later populate the Stage-04 registry contract without changing its frozen state vocabulary?
 6. Which exact validity-bearing Gate-0 evidence record will governing authority accept as the prerequisite for any real/scored Gate-1 execution?
 
 ## 20. Stage-03 adversarial check
@@ -1166,3 +1166,54 @@ No Stage-05 root-owned falsification defect is left unclassified.
 Stage 05 produces the adversarial falsification matrix and repairs only Root-Q-owned protocol/matrix defects. It does not edit Root T or any sibling root, bind current Chapter-1 interfaces, populate a concrete provider/model inventory, call a provider/model, download a model, access protected/archive media, execute a scored benchmark, observe real cost/latency/resources, mutate canonical main, promote a Gate, or make an adoption decision.
 
 Stage 06 and later work are not executed by Stage 05.
+
+## 33. Stage-06 terminal reconciliation and 2A handoff
+
+Stage 06 reconciles the complete Root-Q artifact set without executing a benchmark or selecting a winner. The current empirical state remains `BENCHMARK_NOT_RUN`; representation, capability, model, provider/runtime, cost, latency, resource, and winner superiority remain `NOT_OBSERVED`.
+
+### 33.1 Internal semantic reconciliation
+
+The terminal Root-Q reading is:
+
+- **treatment semantics:** scientific treatment identity is the provider-neutral capability descriptor plus every scientifically material treatment-axis value plus the declared comparison-population relationship; deferred implementation/provenance identity may not erase a material scientific delta;
+- **population/comparison:** direct comparisons use the same preregistered comparison population and preserve pairing where scientifically possible; failures do not create an outcome-selected population;
+- **estimands:** primary scientific quality remains failure-inclusive weighted task utility and paired failure-inclusive contrast; operational dimensions remain separate vectors rather than a post-hoc composite;
+- **failure accounting:** attempted failure, timeout, missing output, and arm-invalid output retain the frozen unit and contribute zero primary quality; pre-execution ineligibility, policy block, or implementation unavailability receives no fabricated score;
+- **availability:** `AVAILABLE`, `UNAVAILABLE`, and `NOT_OBSERVED` remain implementation-availability states independent of scientific eligibility and quality;
+- **nonclaims:** protocol completeness, validation `PASS`, synthetic rehearsal, implementation availability, provider branding, or broader-study support does not itself imply superiority, adoption, production selection, or Gate promotion;
+- **JSON/Markdown equivalence:** the machine-readable treatment matrix projects the same treatment-axis, arm-state, comparison, leakage, nonclaim, and outcome-state semantics as this Markdown protocol.
+
+A stale Stage-03 carry-forward item is explicitly closed here: Stage 04 already froze the machine-readable arm-state vocabulary. What remains deferred is the future concrete arm population and observed provenance/availability binding, not the state-token vocabulary.
+
+### 33.2 Root-Q positions for 2A convergence
+
+Root Q does not adjudicate or edit mutable sibling-root artifacts in this terminal slice. The coordinator can nevertheless recover every Root-Q cross-root surface from this table without the chat transcript.
+
+| Item ID | Counterpart | Classification | Root-Q position for convergence |
+| --- | --- | --- | --- |
+| `Q-T-UNCERTAINTY-MULTIPLICITY` | Root T | `CROSS_GATE_CONVERGENCE_REQUIRED` | Before inferential scored Gate-1 execution, the common method must freeze a compatible exact confidence-interval construction, confidence level, multiplicity family/adjustment convention, small-sample fallback, arm-set-amendment multiplicity update rule, and common analysis-versioning convention while preserving Q's independent-cluster and paired-resampling rules. |
+| `Q-T-BROADER-STUDY-ADEQUACY` | Root T | `CROSS_GATE_CONVERGENCE_REQUIRED` | The prospectively frozen rule separating `INSUFFICIENT_EVIDENCE`, `NO_ELIGIBLE_WINNER`, and `EVIDENCE_SUPPORTS_BROADER_STUDY` must be compatible with the common uncertainty/multiplicity contract before scored outcome visibility. |
+| `Q-P-GATE0-PREREQUISITE` | Root P / governing Gate-0 evidence | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` | Root Q freezes no prerequisite SHA. Any real/scored Gate-1 execution remains blocked until governing authority identifies an exact validity-bearing Gate-0 terminal milestone/receipt and separately authorizes the Gate-1 execution packet. A continuation/development base is not silently upgraded into validity evidence. |
+| `Q-R-SHARED-METHOD-SURFACE` | Root R | `FROZEN_SCIENTIFIC_CORE` convergence check | Root Q freezes no Gate-2 workload/mechanism rule. Convergence need only ensure that shared T-owned experiment identity, evidence-class, preregistration, exclusion/missingness bookkeeping, and analysis-versioning conventions do not contradict Q's failure-inclusive benchmark semantics. No direct Q-to-R outcome dependency is asserted here. |
+| `Q-S-SHARED-METHOD-SURFACE` | Root S | `FROZEN_SCIENTIFIC_CORE` convergence check | Root Q freezes no Gate-3 editorial/QC rule. Convergence must preserve the common evidence vocabulary and temporal boundary: Gate-1 semantic/model timestamps remain candidate-region evidence only and cannot become exact editorial cut authority. No direct Q-to-S winner or promotion dependency is asserted here. |
+
+### 33.3 Deferred interface bindings
+
+The following remain `DEFERRED_INTERFACE_BINDING` and may not alter the frozen scientific semantics:
+
+- exact Chapter-1 field/API/schema/CLI/repository-symbol mapping;
+- concrete provider/model/checkpoint/runtime identities;
+- concrete primary-arm rows and provenance;
+- family-specific implementation bindings;
+- exact execution packet/result-envelope field names;
+- telemetry hooks, clocks, warm-up commands, billing parsers, provider billing-unit mappings, and exact currency-conversion snapshot identity;
+- machine implementation identifiers for the eventual Root-T statistical method.
+
+### 33.4 Conditional dependencies and terminal nonclaims
+
+The exact validity-bearing Gate-0 terminal evidence and permission to run a scored Gate-1 benchmark remain `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE`.
+
+This terminal Root-Q handoff performed no provider/model call, model download, protected/archive-media access, scored benchmark execution, real cost/latency/resource measurement, production render/export, Gate promotion, winner selection, sibling-root mutation, convergence execution, or canonical-main mutation.
+
+Root Q is terminal for its bounded 2A slice and is ready only for owner/coordinator review and later 2A convergence. It does not itself run convergence.
+
