@@ -109,6 +109,9 @@ def build_edit_plan(
     # enforces it for the freshly supplied decision without editing that module.
     if getattr(decision, "decided_on_revision", None) != plan_revision:
         raise ValueError("plan revision must match decision revision")
+
+    from gate3.plan import EditPlanRevision
+
     if plan_revision == 1:
         if prior_revision is not None:
             raise ValueError("revision 1 cannot have a prior revision")
@@ -117,6 +120,15 @@ def build_edit_plan(
     elif (getattr(prior_revision, "plan_id", None) != plan_id
           or getattr(prior_revision, "plan_revision", None) != plan_revision - 1):
         raise ValueError("prior revision must have the same plan_id and immediately precede this revision")
+    # F1-A2: the predecessor is LINEAGE EVIDENCE, not a shape.  A duck-typed object exposing the
+    # right attribute names would let a caller supply the ``digest`` that ``gate3.plan.new_revision``
+    # bakes into the child's ``supersedes``/``derived_from_refs``, so revision provenance could be
+    # forged from outside the Gate-3 model.  The protected REAL surface already refuses anything but
+    # an ``EditPlanRevision`` (``real_plan.py`` ->
+    # ``PRIOR_REVISION_MUST_BE_AN_EDIT_PLAN_REVISION``); the synthetic bridge enforces the identical
+    # predicate rather than trusting ``getattr`` to find shapes.
+    if prior_revision is not None and not isinstance(prior_revision, EditPlanRevision):
+        raise ValueError("PRIOR_REVISION_MUST_BE_AN_EDIT_PLAN_REVISION")
     if not source_revision_ids:
         raise ValueError("source revision identity is required")
     if plan_scope == "SYNTHETIC_FIXTURE":
@@ -128,8 +140,6 @@ def build_edit_plan(
         declared = refinement.get("source_content_digest")
         if declared != pinned_source_digest:
             raise ValueError("source digest pin does not match refinement")
-
-    from gate3.plan import EditPlanRevision
 
     # A fixture-addressed human-shaped decision is useful for structural tests,
     # but it is not real editorial authority. Downgrade it to the explicit
@@ -182,6 +192,15 @@ def build_edit_plan(
         if (getattr(revised, "plan_id", None) != plan_id
                 or getattr(revised, "plan_revision", None) != plan_revision):
             raise ValueError("derived revision must be the revision the decision pins")
+        # F1-A1: the docstring above claims the bridge fails closed on "a silent derivation drift",
+        # but plan_id/plan_revision alone do not cover the LINEAGE the factory is contracted to
+        # derive.  A factory result whose `supersedes`/`derived_from_refs` name anything other than
+        # the predecessor digest would be returned as a plan that claims lineage it does not have,
+        # so both are re-checked here rather than trusted from `new_revision`.
+        if getattr(revised, "supersedes", None) != prior_revision.digest:
+            raise ValueError("supersedes must equal the prior revision digest")
+        if list(getattr(revised, "derived_from_refs", None) or []) != [prior_revision.digest]:
+            raise ValueError("derived_from_refs must equal the prior revision digest")
         return revised
 
     return EditPlanRevision(
@@ -197,7 +216,9 @@ def build_edit_plan(
     )
 
 
-# Descriptive aliases used by the coordinator and downstream tests.
+# Descriptive convenience names.  Contrary to an earlier comment here, NO in-repo caller uses
+# these aliases: the coordinator and the tests import ``editorial_decision``/``build_edit_plan``
+# directly.  They are retained only as descriptive spellings of the same objects.
 create_editorial_decision = editorial_decision
 create_edit_plan = build_edit_plan
 

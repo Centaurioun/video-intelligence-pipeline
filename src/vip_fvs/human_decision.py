@@ -93,7 +93,15 @@ def _validate_payload(payload: Mapping[str, Any], *, reviewed_refinement_id: str
             raise ValueError(f"{field} must be a SHA-256 hex digest")
     if payload["principal_kind"] != "human":
         raise ValueError("only a real human principal is admitted")
-    if payload["principal_ref"].strip().lower().startswith(("fixture:", "synthetic:", "model:", "tool:")):
+    # F1-B4: prefix denial must survive ALL-whitespace and case lookalikes.  The earlier
+    # `.strip().lower()` guard closed leading/trailing-whitespace and case variants but admitted
+    # INTERNAL-whitespace spellings ("fixture :human", "f ixture:human", "model :x"), and it used a
+    # prefix set that omitted `SYNTHETIC_FIXTURE`, which `gate3/plan.py::_FIXTURE_REF_PREFIXES`
+    # (and `gate3/editorial.py`) already declare a fixture prefix.  Normalize by removing every
+    # whitespace character and lowercasing, then test the normalized ref; the raw ref is preserved
+    # in the payload so the artifact still records exactly what the principal submitted.
+    normalized_ref = "".join(str(payload["principal_ref"]).split()).lower()
+    if normalized_ref.startswith(("fixture:", "fixture://", "synthetic_fixture", "synthetic:", "model:", "tool:")):
         raise ValueError("principal_ref must identify a non-fixture human")
     revision = payload["target_plan_revision"]
     if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:
