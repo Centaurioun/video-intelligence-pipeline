@@ -1,11 +1,11 @@
 # Gate-0 Falsification Matrix
 
-**Program:** `chapter2-empirical-program-20260925-v1`  
-**Root:** P — Gate-0 Diagnostic Evaluation Architecture  
-**Stage:** 05 — adversarial falsification and interface-independence audit  
-**Protocol under test:** `gate0-diagnostic-preregistration-v1.1.0`  
-**Primary analysis:** `gate0-primary-analysis-v1.0.0`  
-**Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`  
+**Program:** `chapter2-empirical-program-20260925-v1`
+**Root:** P — Gate-0 Diagnostic Evaluation Architecture
+**Stage:** 05 — adversarial falsification and interface-independence audit
+**Protocol under test:** `gate0-diagnostic-preregistration-v1.1.0`
+**Primary analysis:** `gate0-primary-analysis-v1.0.0`
+**Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`
 **Activity boundary:** design/falsification only; no scored execution, provider/model activity, model download, protected-media activity, or real human observation
 
 ## 1. Purpose
@@ -63,7 +63,7 @@ A rank slot is now explicitly a prospectively defined review opportunity. Both a
 
 Exact code/API/UI realization is intentionally not frozen.
 
-**Scientific rule:** `FROZEN_SCIENTIFIC_CORE`.  
+**Scientific rule:** `FROZEN_SCIENTIFIC_CORE`.
 **Software realization:** `DEFERRED_INTERFACE_BINDING`.
 
 ### 3.4 Semantic treatment identity versus software binding
