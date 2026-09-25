@@ -1,0 +1,39 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-p",
+  "stage": "01",
+  "stage_slug": "bootstrap-scope-question",
+  "status": "COMPLETE",
+  "consumed_artifacts": [
+    "blob:bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "blob:50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "blob:5a4f6a0e664d50c7d5808c5f33654fd026f10e73",
+    "docs/project/00_PROJECT_CHARTER.md@main",
+    "docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md@main",
+    "docs/architecture/ASTRA_DECISION_REGISTER.md@main",
+    "docs/architecture/CANONICAL_CONTRACTS.md@main",
+    "docs/audits/ASTRA_ARCHITECTURE_DECISION_PACKAGE.md@main"
+  ],
+  "produced_artifacts": [
+    "docs/chapter2/2a/gate0/GATE0_DIAGNOSTIC_PROTOCOL.md",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-p/stages/01-bootstrap-scope-question.json"
+  ],
+  "open_findings": [
+    "Stage 02 owns exact population/sampling/split rules and source-relation leakage mechanics.",
+    "Stage 02 owns exact metadata-baseline mechanics, query taxonomy/counts, and human-label/reviewer rules.",
+    "Later Root-P stages own exact estimands, denominators, missingness/exclusions, uncertainty, thresholds, and preregistration serialization.",
+    "Exact Chapter-1 software/API/schema binding remains deferred to Chapter 2B.",
+    "Cross-gate statistical and lineage conventions remain subject to later Root-T and 2A convergence reconciliation."
+  ],
+  "decision_states_used": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "main_mutated": false
+}
