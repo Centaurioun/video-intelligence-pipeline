@@ -1,0 +1,113 @@
+{
+  "schema": "software-architecture-completion.root-n-immutable-inputs.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "generated_date": "2026-09-25",
+  "canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "master_design": {
+    "path": "docs/superpowers/specs/2026-09-25-software-architecture-torrent-completion-design.md",
+    "blob": "bd82a8a878ff28771ff57f98ad617655869c1df7"
+  },
+  "master_plan": {
+    "path": "docs/superpowers/plans/2026-09-25-software-architecture-torrent-completion-execution-plan.md",
+    "blob": "54a882314f2abcb3e9dacb18c0fd478837591373"
+  },
+  "roots": {
+    "I": {
+      "status": "ACCEPTED_FOR_N",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-i-gate0-runtime-closure",
+      "terminal_sha": "9a71350365d94e296255991d9628aeaf213bf459",
+      "product_terminal_sha": "49a4ad780a3e6791ea34bc5e6ddb6c009e40a22f",
+      "review_path": "docs/handoffs/software-architecture-completion-20260925-v1/reviews/ROOT_I_OWNER_COORDINATOR_ACCEPTED_FOR_N_WITH_OWNER_RULINGS.md",
+      "review_blob": "abacd1667100ff8e51e351daeffb8da126ce2555",
+      "root_n_items": [
+        "PROB-ROOT-I-001 shared Root-H/current-root source-authority resolver normalization"
+      ],
+      "later_boundary_items": [
+        "V-REPEAT-001 hostile whole-manifest rewrite requires external trust-anchor architecture if later required; Root O cold review",
+        "F-SANDBOX-001 executable-path allow-list/signed-config is live Stage-B/runtime-policy work, not Root-N integration"
+      ]
+    },
+    "J": {
+      "status": "ACCEPTED_FOR_N",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-j-gate1-framework-closure",
+      "terminal_sha": "5cc12163cb251b3fc0b48d5785f5690a1701342e",
+      "product_terminal_sha": "bf861a9de7925f91aecdb9c88ffda026864f0c55",
+      "review_path": "docs/handoffs/software-architecture-completion-20260925-v1/reviews/ROOT_J_OWNER_COORDINATOR_ACCEPTED_FOR_N.md",
+      "review_blob": "c5f510fa96670678f2e82af98f21186570859060",
+      "root_n_items": [
+        "J-DELTA-1/J-DELTA-2 shared workspace source-authority/current-root reconciliation"
+      ],
+      "later_boundary_items": [
+        "E2-3 external preregistration commitment -> Chapter 2",
+        "stage_status/execution_status relationship -> Root O/Chapter 2",
+        "claim prose/naming -> Chapter 2"
+      ]
+    },
+    "K": {
+      "status": "ACCEPTED_INPUT",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-k-semantic-multisource-closure",
+      "terminal_sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+      "product_terminal_sha": "ba4e0f84d957c048fd77f6b48e32506fd5975b73",
+      "review_path": "docs/handoffs/software-architecture-completion-20260925-v1/reviews/ROOT_K_OWNER_COORDINATOR_ACCEPTED_FOR_L.md",
+      "review_blob": "a70bd4a980794a40e0eb4161b1108ce4fa44cd09",
+      "public_interface_digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+      "root_n_items": [
+        "DEF-8 Root-G result/inventory/policy -> K SourceBinding/coordinator conversion bridge",
+        "preserve K-before-L integration semantics"
+      ]
+    },
+    "L": {
+      "status": "ACCEPTED_FOR_N",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-l-gate2-reliability-completion",
+      "terminal_sha": "10d496d723fcee601fe6e274e5325a3591fb74a9",
+      "product_terminal_sha": "a04daad5a6494328d06561c8984fcb28a841d220",
+      "review_path": "docs/handoffs/software-architecture-completion-20260925-v1/reviews/ROOT_L_OWNER_COORDINATOR_ACCEPTED_FOR_N_WITH_THREAT_BOUNDARIES.md",
+      "review_blob": "8fdc9e4ed907afef75e25c4dcf4c615160df0685",
+      "k_public_interface_digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+      "root_n_items": [
+        "DELTA-L-3 shared Root-H workspace-verifier current-root grant mismatch",
+        "DEF-8 convergence inherited from K",
+        "DELTA-L-4 Root-G review-bundle residual only if it becomes integration-load-bearing"
+      ],
+      "later_boundary_items": [
+        "U1/U3 hard-link hostile-prepopulation boundary -> Root O/future hostile-filesystem architecture if required",
+        "U5 dynamic random staging-child symlink -> Root O",
+        "FL2R6B-S1 hostile concurrent check/use race -> explicit scope limitation"
+      ]
+    },
+    "M": {
+      "status": "ACCEPTED_FOR_N",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure",
+      "terminal_sha": "b6265e3d758b7d66937852165f7432f78b22a170",
+      "product_terminal_sha": "ead6206a449c39ed8396220f1a6340ba56dc4f87",
+      "review_path": "docs/handoffs/software-architecture-completion-20260925-v1/reviews/ROOT_M_OWNER_COORDINATOR_ACCEPTED_FOR_N.md",
+      "review_blob": "b176e4a66cc8e123420b587794edb14978fb7ece",
+      "root_n_items": [
+        "wire src/vip_fvs/coordinator.py build_receipt(..., authoritative_subject_record=authoritative)",
+        "audit src/gate3/functional_prototype.py build_receipt caller and either wire authoritative_subject_record=rec or freeze/document diagnostic-only nonclaimable semantics",
+        "repair exactly the three documented vip_fvs integration failures caused by the unwired K-owned caller, without weakening A-prime"
+      ],
+      "later_boundary_items": [
+        "M3-OPEN-3 shared attestation identity-contract debt -> Root O cold review"
+      ]
+    }
+  },
+  "root_n_entry_conditions": {
+    "all_builder_inputs_immutable": true,
+    "all_builder_roots_owner_accepted": true,
+    "root_n_may_begin_design": true,
+    "root_n_execution_may_not_begin_without_owner_approved_design_and_plan": true,
+    "canonical_main_mutation_authorized": false
+  },
+  "forbidden_in_root_n": [
+    "protected/archive media execution",
+    "provider/model calls or downloads",
+    "real benchmark/winner selection",
+    "production render/export",
+    "Gate promotion",
+    "inventing external trust-anchor/signature architecture",
+    "inventing sandbox executable allow-list/runtime policy",
+    "fixing Chapter-2 preregistration/scientific protocol debt",
+    "merging canonical main without separate owner authorization"
+  ]
+}
