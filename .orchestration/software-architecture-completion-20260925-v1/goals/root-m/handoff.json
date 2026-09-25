@@ -655,11 +655,11 @@
     "interface": "verify_verifier_report and build_receipt signatures are UNCHANGED; the K-owned coordinator's hardcoded stream_index=0 call path is green",
     "reporting": "the four endpoint absent axes are single-sourced in endpoint_membership_errors and reported EXACTLY ONCE; the six pre-existing FX-1 axes are byte-behaviour-identical to pre-continuation (differential over 22 cases: 0 deltas)"
   },
-  "PRODUCT_TERMINAL_SHA": "3f889d451c177c7bf370911218c98cc70e05e392",
-  "PRODUCT_TERMINAL_SHA_NOTE": "3f889d45 is the last source/test-changing commit of the third continuation (lane W-C). FINAL_REMOTE_ROOT_M_SHA is its single docs-only child carrying this handoff; a commit cannot cite its own identity, so its exact hex is reported in the terminal response and equals the pushed branch tip.",
+  "PRODUCT_TERMINAL_SHA": "ead6206a449c39ed8396220f1a6340ba56dc4f87",
+  "PRODUCT_TERMINAL_SHA_NOTE": "ead6206a is the last source/test-changing product commit of the final A-prime continuation (lane W3). FINAL_REMOTE_ROOT_M_SHA is its single docs-only child carrying this handoff; a commit cannot cite its own identity, so its exact hex is reported in the terminal response and equals the pushed branch tip.",
   "FINAL_REMOTE_ROOT_M_SHA": "the single docs-only child commit of PRODUCT_TERMINAL_SHA (exact hex in the terminal response; equals the pushed branch tip)",
-  "PRODUCT_DELTA_PATH_COUNT": 37,
-  "FINAL_BRANCH_DELTA_PATH_COUNT": 88,
+  "PRODUCT_DELTA_PATH_COUNT": 45,
+  "FINAL_BRANCH_DELTA_PATH_COUNT": 105,
   "PATH_COUNT_DEFINITIONS": {
     "PRODUCT_DELTA_PATH_COUNT": "paths under src/, schemas/ or tests/ changed from BASE_SHA to PRODUCT_TERMINAL_SHA",
     "FINAL_BRANCH_DELTA_PATH_COUNT": "all paths (product + orchestration) changed from BASE_SHA to the final pushed branch tip",
@@ -826,5 +826,115 @@
     "root_g_8_file_subset": "132 passed (unchanged)"
   },
   "THIRD_CONTINUATION_WORKSPACE_VERIFIER": "3 failures ('local branch is not main', 'reference-pack source/map integrity check failed', 'prototype .env.local is absent or not ignored'), reproduced identically in a pristine detached worktree at the previous product state and unchanged by this continuation",
-  "THIRD_CONTINUATION_CROSS_LANE_NOTE": "Two transient suite failures were observed while sibling lanes ran pytest + ffmpeg concurrently in the shared repository (a lease-lock RuntimeError and one test_vertical_slice run). Both pass 3/3 in isolation on the final head and are cross-lane lease/temp-root interference, not regressions."
+  "THIRD_CONTINUATION_CROSS_LANE_NOTE": "Two transient suite failures were observed while sibling lanes ran pytest + ffmpeg concurrently in the shared repository (a lease-lock RuntimeError and one test_vertical_slice run). Both pass 3/3 in isolation on the final head and are cross-lane lease/temp-root interference, not regressions.",
+  "FOURTH_CONTINUATION_ID": "root-m-final-a-prime-authoritative-subject-binding",
+  "FOURTH_CONTINUATION_AUTHORITY": {
+    "continuation_prompt_blob": "00d3de2c3233f76d2271dab84ae990fef70ff7fb",
+    "approved_design_blob": "1b09a5361ca4efc18654d4a22e3045d64a01177c",
+    "approved_plan_blob": "829dce4682cf2eb4abf92ae96057f1556a305068",
+    "master_design_blob": "bd82a8a878ff28771ff57f98ad617655869c1df7",
+    "master_plan_blob": "54a882314f2abcb3e9dacb18c0fd478837591373",
+    "authorized_continuation_start_sha": "32a587a0e1e00ecedc213a4b51afb6a9629efb42",
+    "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "authorization_condition": "PASSED - local and remote Root-M head were exactly the authorized start SHA, canonical main was unchanged, and all three required blobs matched their expected digests",
+    "tracked_paths_at_start": 0,
+    "local_product_changes_at_start": 0
+  },
+  "FOURTH_AUTHORITATIVE_SUBJECT_BINDING": {
+    "verdict": "PASS",
+    "architecture": "A_PRIME = CANONICALLY_REVALIDATED . BYTE_BOUND . AUTHORITATIVE_REFINEMENT . CROSS_BOUND_TO_ATTESTATION",
+    "defect_closed": "M3-OPEN-2: the receipt accepted an attestation interval made of real measured presentation-PTS members that was NOT the interval of the authoritative refinement subject, and m3_would_be_claimable drove local_slice_passed / receipt_status / gate3_claimability_status in the K-owned coordinator",
+    "final_contract": "build_receipt(authoritative_subject_record=...) requires an explicit MEASURED, canonically revalidated, byte-bound authoritative refinement whose subject, interval, source, stream and evidence identity exactly match the verifier observation; absence is diagnostic-but-nonclaimable",
+    "new_primitives": [
+      "gate3.refinement.canonical_refinement_id",
+      "gate3.evidence.authoritative_observation_binding",
+      "gate3.evidence.observed_support_origin (QC seam over the same single implementation)",
+      "gate3.receipt.authoritative_subject_errors / _subject_authority_diagnosis",
+      "build_receipt(authoritative_subject_record=..., subject_authority_advisory=False)"
+    ],
+    "error_axes": [
+      "SUBJECT_AUTHORITY_NOT_BOUND (always gating)",
+      "SUBJECT_AUTHORITY_INVALID (gate)",
+      "SUBJECT_AUTHORITY_KIND_NOT_ADMITTED",
+      "SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH",
+      "SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID",
+      "SUBJECT_AUTHORITY_NOT_BYTE_BOUND",
+      "SUBJECT_AUTHORITY_SOURCE_DIGEST_MISMATCH",
+      "SUBJECT_AUTHORITY_STREAM_MISMATCH",
+      "SUBJECT_AUTHORITY_SUBJECT_MISMATCH",
+      "SUBJECT_AUTHORITY_OBSERVATION_MISSING",
+      "SUBJECT_AUTHORITY_OBSERVATION_AMBIGUOUS",
+      "SUBJECT_AUTHORITY_INTERVAL_MISMATCH (always gating)",
+      "SUBJECT_AUTHORITY_EVIDENCE_REF_MISMATCH"
+    ],
+    "gate_ordering": "the subject-authority gate is APPENDED LAST in the gates list and the claimability invariant carries an explicit conjunct, so every pre-existing blocker still names m3_blocked_by first (verified across 20 precedence rows)"
+  },
+  "FOURTH_RESULT_FLAGS": {
+    "AUTHORITATIVE_SUBJECT_BINDING": "PASS",
+    "CANONICAL_SUBJECT_REVALIDATION": "PASS",
+    "BYTE_AUTHORITY_REVALIDATION": "PASS",
+    "RECEIPT_INTERVAL_IDENTITY_CROSS_BINDING": "PASS",
+    "RECEIPT_SOURCE_STREAM_CROSS_BINDING": "PASS",
+    "MISSING_SUBJECT_AUTHORITY_FAIL_CLOSED": "PASS (diagnostic receipt, m3_would_be_claimable=False, SUBJECT_AUTHORITY_NOT_BOUND, no raise)"
+  },
+  "FOURTH_CHANGED_PATHS": [
+    "src/gate3/refinement.py",
+    "src/gate3/evidence.py",
+    "src/gate3/qc.py",
+    "src/gate3/receipt.py",
+    "tests/gate3/test_receipt_authoritative_subject_binding.py (new)",
+    "tests/gate3/test_aprime_subject_identity_falsification.py (new)",
+    "tests/gate3/test_aprime_byte_authority_falsification.py (new)",
+    "tests/gate3/test_aprime_composition_falsification.py (new)",
+    "tests/gate3/test_aprime_honest_path.py (new)",
+    "tests/gate3/test_aprime_totality_and_evidence_identity.py (new)",
+    "tests/gate3/test_receipt_attestation_digest_binding.py",
+    "tests/gate3/test_receipt_binding_falsification.py",
+    "tests/gate3/test_receipt_honest_path_preservation.py",
+    "tests/gate3/test_receipt_named_byte_binding.py",
+    "tests/gate3/test_third_continuation_falsification.py",
+    "tests/gate3/test_third_continuation_honest_path.py"
+  ],
+  "FOURTH_UNTOUCHED": [
+    "src/vip_fvs/coordinator.py",
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/real_source_service.py",
+    "src/vip_fvs/real_plan.py",
+    "src/gate3/functional_prototype.py",
+    "src/gate3/verify.py",
+    "src/gate3/authority.py",
+    "schemas/**"
+  ],
+  "FOURTH_TEST_SUMMARY": {
+    "tests_gate3": "1628 passed / 0 failed",
+    "gate3_vip_fvs": "3 failed / 2185 passed",
+    "full_tree": "3 failed / 2431 passed",
+    "root_g_8_file_subset": "132 passed",
+    "compileall": "OK",
+    "aprime_modules": "121+109+41+98+112+54 = 535 passed",
+    "start_baseline": {
+      "tests_gate3": 1214,
+      "gate3_vip_fvs_passed": 1771,
+      "full_tree_passed": 2017,
+      "root_g_subset": 132
+    }
+  },
+  "FOURTH_WORKSPACE_VERIFIER": "3 failures ('local branch is not main', 'reference-pack source/map integrity check failed', 'prototype .env.local is absent or not ignored') - pre-existing worktree/environment conditions, unchanged across every Root-M product state",
+  "FOURTH_FRESH_FALSIFICATION": "4 independent non-author read-only lanes (TF1 subject identity 109 locks, TF2 byte authority 41, TF3 composition/regression 98, TF4 honest path 112) + 1 bounded repair lane (54). NO false claimability in ~36 attack families; NO honest false refusal; 2 findings repaired (totality; declared-evidence-identity); 2 pre-existing totality gaps proved pre-existing at base and routed to N/O; 1 INFO advisory-mode note recorded",
+  "FOURTH_UNRESOLVED": [
+    "M3-OPEN-3 shared identity-contract debt (not bundled; no concrete forgery found)",
+    "pre-existing QCReport.status per-item totality gap on adversarial Mapping subclasses (proved present at base)",
+    "pre-existing verify_verifier_report sensitivity to a raising __eq__ on subject_ref (byte-identical at base)"
+  ],
+  "ROOT_N_M_RECEIPT_AUTHORITY_WIRING": "FROZEN_PENDING_ROOT_N - add authoritative_subject_record=authoritative at src/vip_fvs/coordinator.py:300-308, no_new_resolver: true; machine-readable in root_n_receipt_authority_wiring.json. A SECOND unwired M-owned caller (src/gate3/functional_prototype.py:867) is recorded there and deliberately unedited (outside the approved plan's file list; fail-closed on the pre-existing SUITE_COMPLETENESS_NOT_DERIVED axis).",
+  "FOURTH_CROSS_ROOT_DELTA": {
+    "count": 3,
+    "nodes": [
+      "tests/vip_fvs/integration/test_cli_acceptance.py::test_cli_run_emits_success_summary_and_artifacts[cfr_4s_shape]",
+      "tests/vip_fvs/integration/test_vertical_slice.py::test_cfr_vertical_slice_preserves_provenance_and_digest_stability",
+      "tests/vip_fvs/integration/test_vertical_slice.py::test_receipt_readback_is_independent_of_in_process_coordinator"
+    ],
+    "classification": "INTENTIONAL_CROSS_ROOT_CONVERGENCE_DELTA - authorized by prompt Sec.17 / plan Task 7 Step 2, causal and fail-closed, never weakened or test-hidden"
+  },
+  "CHANGED_PATHS_THIS_CONTINUATION_COUNT": 27
 }
