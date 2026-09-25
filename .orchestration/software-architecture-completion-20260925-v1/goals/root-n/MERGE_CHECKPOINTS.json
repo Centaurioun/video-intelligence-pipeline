@@ -104,6 +104,38 @@
           "non_fatal_warnings": "METRICS_WARN placeholder-digest advisories only; metrics=PASS"
         }
       }
+    },
+    {
+      "name": "AFTER_J",
+      "sha": "faf6bf748d5f2bf664926516e79a6a07c76d2ecd",
+      "kind": "history_preserving_merge_of_exact_durable_head",
+      "merged_input": "5cc12163cb251b3fc0b48d5785f5690a1701342e",
+      "merge_method": "git merge --no-ff --no-edit 5cc12163cb251b3fc0b48d5785f5690a1701342e",
+      "merge_conflict": false,
+      "evidence": {
+        "gate1_suite": {
+          "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate1 -q -p no:cacheprovider",
+          "exit_code": 0,
+          "passed": 556,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfail": 0,
+          "xpass": 0,
+          "duration_s": 2.91
+        },
+        "gate0_regression": {
+          "command": "env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+          "exit_code": 0,
+          "passed": 721,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "xfail": 0,
+          "xpass": 0,
+          "duration_s": 10.74
+        }
+      }
     }
   ],
   "pre_merge_evidence": {
