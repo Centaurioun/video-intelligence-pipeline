@@ -12,6 +12,7 @@ from gate1.artifacts import (
     ARTIFACT_MANIFEST_PATH,
     ArtifactManifest,
     load_closed_run,
+    walk_run_root,
     registry_digest,
     synthetic_v1_registry,
     write_run,
@@ -300,3 +301,32 @@ def test_manifest_entry_producer_must_match_the_registry():
     (root / ARTIFACT_MANIFEST_PATH).write_bytes(canonical_json_bytes(manifest))
     with pytest.raises(Gate1Error, match="INVALID_ARTIFACT_MANIFEST"):
         load_closed_run(root)
+
+
+def test_non_regular_entry_at_a_declared_path_is_refused(tmp_path):
+    """L04-01: a FIFO at a declared artifact path must be refused, not opened.
+
+    Opening a FIFO blocks until a writer appears, so classifying it as a regular file
+    turned the trust-anchor walk into an unbounded hang (and a sparse artifact into an
+    unbounded read). The entry must be classified without opening it and refused.
+    """
+    root = tmp_path / "run"
+    root.mkdir()
+    fifo = root / "result.json"
+    os.mkfifo(fifo)
+    with pytest.raises(Gate1Error, match="ARTIFACT_CLOSURE"):
+        load_closed_run(root)
+
+
+def test_run_root_walk_reports_exact_entry_types(tmp_path):
+    """Entry kinds are observed, not assumed."""
+    root = tmp_path / "walk"
+    (root / "sub").mkdir(parents=True)
+    (root / "plain.json").write_bytes(b"{}")
+    (root / "link.json").symlink_to(root / "plain.json")
+    os.mkfifo(root / "pipe")
+    kinds = {entry.relative: entry.kind for entry in walk_run_root(root)}
+    assert kinds["plain.json"] == "file"
+    assert kinds["sub"] == "dir"
+    assert kinds["link.json"] == "symlink"
+    assert kinds["pipe"] == "other"

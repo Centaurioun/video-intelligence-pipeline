@@ -79,9 +79,14 @@ def test_declared_leakage_group_crossing_split_is_rejected():
         validate_split(split(record("a", "DEVELOPMENT", groups=["g"]), record("b", "EVALUATION", groups=["g"])), ())
 
 
-def test_matched_without_preregistered_edge_does_not_merge_sources():
+def test_unpreregistered_matched_relation_is_accepted_without_merging():
+    """A bare MATCHED relation is not an edge; the assertion-bearing body lives in
+    test_matched_without_preregistered_edge_does_not_merge_sources above, which this
+    name previously shadowed (17 test defs, 16 collected)."""
     relation = SourceRelation(occurrence("a"), occurrence("b"), "MATCHED", "MATCHED", .9, "dual-review", None)
-    validate_split(split(record("a", "DEVELOPMENT"), record("b", "EVALUATION")), (relation,))
+    frozen = split(record("a", "DEVELOPMENT"), record("b", "EVALUATION"))
+    validate_split(frozen, (relation,))
+    assert frozen.source_ids == {occurrence("a"), occurrence("b")}
 
 
 def test_matched_edge_requires_preregistered_class_evidence_threshold_and_review_rule():
