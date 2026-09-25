@@ -167,6 +167,29 @@ def test_pts_time_is_not_compared_as_float():
     assert search.pts_instant(2, 1, 3) == search.pts_instant(4, 1, 6)
 
 
+def test_equal_score_tie_orders_by_exact_rational_instant_not_float():
+    """A tie must be broken by exact rational time, never by lossy float.
+
+    These two instants are indistinguishable as float64 (both round to
+    0.3333333333333333) but differ exactly, so a float sort key would fall
+    through to ``row_id`` and silently reverse the documented order.
+    """
+    sha = "a" * 64
+    metadata = {
+        0: _meta(0, sha=sha, pts=1, num=1, den=3),
+        1: _meta(1, sha=sha, pts=3333333333333333, num=1, den=10**16),
+    }
+    vectors = _matrix(_axis(0), _axis(0))
+
+    hits = exact_top_k(vectors, _axis(0), metadata, 2)
+
+    assert float(1 / 3) == float(3333333333333333 / 10**16), "fixture must be float-equal"
+    assert search.pts_instant(1, 1, 3) > search.pts_instant(3333333333333333, 1, 10**16)
+    assert [hit.row_id for hit in hits] == [1, 0], (
+        "the exact rational instant, not float seconds or row_id, must break the tie"
+    )
+
+
 def test_exact_top_k_rejects_empty_matrix_and_bad_top_k():
     assert exact_top_k(np.zeros((0, 768), dtype=np.float32), _axis(0), {}, 5) == ()
     vectors = _matrix(_axis(0))

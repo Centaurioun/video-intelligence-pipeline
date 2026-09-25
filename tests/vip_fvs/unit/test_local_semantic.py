@@ -52,6 +52,36 @@ def _stub_text_embedder(texts):
     return np.ones((len(values), EMBEDDING_DIM), dtype=np.float32)
 
 
+def test_every_local_semantic_entrypoint_refuses_a_duck_typed_unchecked_runtime(tmp_path):
+    """Fail-closed runtime enforcement must hold at ALL three entry points.
+
+    A duck-typed object exposing the same attributes is not a checked runtime.
+    Accepting one would let an unvalidated model/space cross the FVS boundary and
+    silently mint provenance about a runtime nobody checked, so each entry point
+    must refuse it independently rather than relying on a caller's good faith.
+    """
+    from vip_fvs.local_semantic import CheckedLocalSemanticRuntime, LocalSemanticRuntimeError
+
+    duck = SimpleNamespace(
+        image_embedder=lambda paths: np.zeros((len(paths), EMBEDDING_DIM), dtype="float32"),
+        text_embedder=lambda texts: np.zeros((len(texts), EMBEDDING_DIM), dtype="float32"),
+        semantic_space=_real_space(),
+        fake=False,
+        runtime_identity="duck-runtime",
+    )
+
+    with pytest.raises(LocalSemanticRuntimeError, match="CHECKED_RUNTIME_REQUIRED"):
+        index_local_semantic(object(), tmp_path / "idx", runtime=duck)
+    with pytest.raises(LocalSemanticRuntimeError, match="CHECKED_RUNTIME_REQUIRED"):
+        search_local_semantic(tmp_path / "idx", "q", runtime=duck)
+    with pytest.raises(LocalSemanticRuntimeError, match="CHECKED_RUNTIME_REQUIRED"):
+        retrieve_local_semantic(object(), "q", tmp_path / "idx", runtime=duck)
+
+    # Control: the guard rejects the unchecked shape, not every shape.
+    assert isinstance(fake_runtime(), CheckedLocalSemanticRuntime)
+    assert not isinstance(duck, CheckedLocalSemanticRuntime)
+
+
 def test_real_mode_requires_explicit_local_embedding_configuration(tmp_path):
     """No real invocation may silently become a fake-embedding invocation."""
     with pytest.raises(ValueError, match="EMBEDDERS_REQUIRED"):
