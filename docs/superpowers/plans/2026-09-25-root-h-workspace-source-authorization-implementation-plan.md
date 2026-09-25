@@ -14,6 +14,7 @@
 PLAN_APPROVAL_DOES_NOT_AUTHORIZE_IMPLEMENTATION.
 A separate explicit owner implementation authorization is mandatory.
 The exact Root-H test-path allocation is ownership only, not write authority.
+IMPLEMENTATION_AUTHORIZED=false
 ```
 
 ## Global Constraints
@@ -177,11 +178,11 @@ Record the observed values of Steps 2-8 in the run ledger. No commit is made by 
   - `tree_listing(repo, tree) -> tuple[list[str], list[str]]` — `(tree_relative, repo_relative)` derived from real `git ls-tree`, asserted free of `src/src/`
   - `listing_digest(lines: list[str]) -> str`
   - `commit_isolated(repo, paths: list[str], message: str) -> str` — commit from a temp index without touching HEAD
-  - `empty_tree(repo) -> str`, `temp_index() -> str`
-  - `write_json_file(repo, relpath: str, obj) -> None`
-  - `write_json_blob(repo, obj) -> str` — writes the object with `-w` and returns its blob SHA
-  - `write_blob(repo, content: str) -> str`
-  - `write_json_blob(repo, content: str) -> str`
+  - `empty_tree(repo) -> str`
+  - `json_text(obj) -> str` — the single JSON serialization contract (`json.dumps(obj, indent=2, sort_keys=True) + "\n"`)
+  - `write_json_file(repo, relpath: str, obj) -> None` — serializes via `json_text`
+  - `write_json_blob(repo, obj) -> str` — serializes via `json_text`, writes with `-w`, returns the blob SHA
+  - `write_blob(repo, content: str) -> str` — text blob writer used by `write_json_blob`
   - `install_script(repo) -> str`
   - `fake_gh_dir(repo) -> str`
   - `run_script(repo, *args: str) -> tuple[int, str, str]` — always prepends the fake `gh` shim
@@ -189,7 +190,7 @@ Record the observed values of Steps 2-8 in the run ledger. No commit is made by 
   - `classes(stdout: str) -> dict`
   - `build_authority(repo, **kwargs) -> dict` — builds a complete, internally consistent synthetic authority tree and optionally creates the canonical ref
   - `track(repo, relpath, content="x\n") -> None`, `untracked(repo, relpath, content="x\n") -> None`
-  - `post_baseline_source(...)`, `positive_root_slot(...)` fixture helpers
+  - `post_baseline_source(...)`, `positive_root_slot(...)`, `load_authority_for_test(repo)`, `goal_dir_for(root_id)` fixture helpers
 
 - [ ] **Step 1: Write the failing test file**
 
@@ -289,27 +290,6 @@ def empty_tree(repo):
 def write_tree_from_files(repo, files):
     """Build a nested tree object from {relpath: content}.
 
-    Uses a temporary index so neither the repository index nor the working
-    tree is touched. Handles nested paths recursively.
-    """
-    index = temp_index()
-    env = git_env(index)
-    try:
-        run(repo, "read-tree", empty_tree(repo), env=env)
-        for path, content in files.items():
-            blob = run(repo, "hash-object", "-w", "--stdin",
-                       input=content, env=env).stdout.strip()
-            run(repo, "update-index", "--add", "--cacheinfo",
-                f"100644,{blob},{path}", env=env)
-        return must(repo, "write-tree", env=env)
-    finally:
-        if os.path.exists(index):
-            os.unlink(index)
-
-
-def write_tree_from_files(repo, files):
-    """Build a nested tree object from {relpath: content}.
-
     Uses a temporary index so neither the repository index nor the working tree
     is touched. Handles nested paths recursively.
 
@@ -380,7 +360,18 @@ def commit_isolated(repo, paths, message):
     return run(repo, "commit-tree", tree, "-m", message, env=cenv).stdout.strip()
 
 
+def json_text(obj):
+    """THE single JSON serialization contract for this harness.
+
+    `write_json_file` and `write_json_blob` must both serialize through this
+    function so that a file's bytes and its blob bytes are identical for the
+    same object.
+    """
+    return json.dumps(obj, indent=2, sort_keys=True) + "\n"
+
+
 def write_blob(repo, content):
+    """Write a text blob and return its SHA. `content` must be `str`."""
     return run(repo, "hash-object", "-w", "--stdin", input=content).stdout.strip()
 
 
@@ -388,12 +379,17 @@ def write_json_file(repo, relpath, obj):
     full = os.path.join(repo, relpath)
     os.makedirs(os.path.dirname(full), exist_ok=True)
     with open(full, "w") as fh:
-        json.dump(obj, fh, indent=2, sort_keys=True)
-        fh.write("\n")
+        fh.write(json_text(obj))
 
 
-def write_json_blob(repo, content):
-    return write_blob(repo, content)
+def write_json_blob(repo, obj):
+    """Serialize `obj` with `json_text` and write it as a real Git blob.
+
+    Accepts a JSON-compatible Python object, never a pre-serialized string, and
+    always writes with `-w` so the object is genuinely present in the object
+    database.
+    """
+    return write_blob(repo, json_text(obj))
 
 
 def _tmp():
@@ -546,7 +542,8 @@ def build_authority(
     manifest_amend_missing_ordinal=False,
     pointer_mismatch=False,
     citation_path_changed=False,
-    citation_path_missing=False,
+    citation_path_removed=False,
+    citation_blob_missing=False,
     source_missing_citation=False,
     membership_semantics="EXACT_PATH_MEMBERSHIP_IN_FROZEN_GIT_TREE",
     wildcard_future_grant=False,
@@ -616,26 +613,47 @@ def build_authority(
         domain_doc = {"values": domains if not pointer_mismatch else ["src/__mismatch__/"]}
         dom_path = f"{AUTH_DIR}/domain-{spec['source_id']}.json"
 
-        # H-P2-2: create the ORIGINAL document and freeze its blob SHA as the
-        # citation identity. `write_json_blob` writes with -w, so the object is
-        # genuinely present in the object database.
-        cited_blob = write_json_blob(repo, domain_doc)
-        write_json_file(repo, dom_path, domain_doc)
-        auth_paths.append(dom_path)
-
-        if citation_path_changed:
-            # The branch-relative path advances to DIFFERENT content while the
-            # citation keeps pointing at the ORIGINAL blob.
-            changed_doc = {"values": ["src/__changed__/"]}
-            current_path_blob = write_json_blob(repo, changed_doc)
-            write_json_file(repo, dom_path, changed_doc)
-            assert current_path_blob != cited_blob, (
-                "path-change fixture must produce a different blob than the "
-                "cited blob, otherwise it does not exercise exact-blob identity"
+        # H-P3-2: `citation_blob_missing` simulates an EXACT OBJECT that is
+        # absent. The provenance path still exists and commits normally; it is
+        # not authority, so it must not rescue the missing blob.
+        if citation_blob_missing:
+            cited_blob = "f" * 40
+            # check=False is REQUIRED: `run` raises on a non-zero git exit by
+            # default, so an absent object must be probed with check=False.
+            assert run(repo, "cat-file", "-e", cited_blob + "^{blob}",
+                       check=False).returncode != 0, (
+                "the missing-blob fixture must choose an object id that is absent"
             )
-        if citation_path_missing:
-            os.unlink(os.path.join(repo, dom_path))
-            assert os.path.exists(os.path.join(repo, dom_path)) is False
+            write_json_file(repo, dom_path, domain_doc)
+            auth_paths.append(dom_path)
+        else:
+            # H-P2-2: create the ORIGINAL document and freeze its blob SHA as
+            # the citation identity. `write_json_blob` writes with -w, so the
+            # object is genuinely present in the object database.
+            cited_blob = write_json_blob(repo, domain_doc)
+            write_json_file(repo, dom_path, domain_doc)
+            auth_paths.append(dom_path)
+
+            if citation_path_changed:
+                # POSITIVE GUARD: the branch-relative path advances to DIFFERENT
+                # content while the citation keeps the ORIGINAL blob.
+                changed_doc = {"values": ["src/__changed__/"]}
+                current_path_blob = write_json_blob(repo, changed_doc)
+                write_json_file(repo, dom_path, changed_doc)
+                assert current_path_blob != cited_blob, (
+                    "path-change fixture must produce a different blob than the "
+                    "cited blob, otherwise it does not exercise exact-blob identity"
+                )
+            if citation_path_removed:
+                # POSITIVE GUARD: the provenance path disappears entirely while
+                # the exact cited blob remains available. The path must also be
+                # dropped from auth_paths or `commit_isolated` would fail on a
+                # deleted path before the resolver ever runs.
+                os.unlink(os.path.join(repo, dom_path))
+                auth_paths = [p for p in auth_paths if p != dom_path]
+                assert not os.path.exists(os.path.join(repo, dom_path))
+                assert run(repo, "cat-file", "-e", cited_blob + "^{blob}",
+                           check=False).returncode == 0
 
         source_entries.append({
             "source_id": spec["source_id"],
@@ -799,6 +817,20 @@ def cleanup():
 # --------------------------------------------------------------------------
 # Task 1 tests - authority integrity / trust root
 # --------------------------------------------------------------------------
+def test_json_blob_helper_matches_file_bytes():
+    """H-P3-1: `write_json_blob` and `write_json_file` must produce identical
+    bytes for the same object, and the blob must really exist."""
+    repo = make_repo()
+    obj = {"a": 1, "b": ["x"], "c": {"nested": True}}
+    sha = write_json_blob(repo, obj)
+    rel = f"{AUTH_DIR}/same.json"
+    write_json_file(repo, rel, obj)
+    file_sha = must(repo, "hash-object", "-w", "--", rel)
+    assert file_sha == sha
+    assert run(repo, "cat-file", "-e", sha + "^{blob}", check=False).returncode == 0
+    assert run(repo, "cat-file", "blob", sha).stdout == json_text(obj)
+
+
 def test_guard_unknown_cli_flag_is_rejected():
     """GUARD: pre-existing behavior, not a RED contract.
 
@@ -1421,17 +1453,52 @@ def test_amendment_ordinals_one_then_two_accepted():
     assert rep.get("amendment1") and rep.get("amendment2")
 
 
-def test_cited_blob_missing_denies():
+def test_cited_blob_object_missing_denies():
+    """H-P3-2: a genuinely ABSENT exact cited object must DENY.
+
+    The fixture must build successfully; the refusal must come from the
+    resolver observing that the cited blob does not exist, not from a Git add
+    failure while constructing the fixture.
+    """
     repo = make_repo()
     build_authority(
         repo, baseline_files={"README.md": "r\n"},
         sources=[post_baseline_source(
             "ROOT_E", ["src/gate1/__init__.py"], ["src/gate1/**"])],
-        citation_path_missing=True,
+        citation_blob_missing=True,
     )
+    # fixture construction succeeded and the canonical ref resolves
+    assert must(repo, "rev-parse", CANONICAL_REF)
     rc, out, err = run_script(repo)
     assert rc != 0
-    assert "citation" in (out + err).lower() or "preimage" in (out + err).lower()
+    combined = (out + err).lower()
+    assert "cited" in combined or "preimage" in combined or "resolvable" in combined
+    # the denial is a resolver report, not a harness crash
+    assert "SOURCE-AUTH DENY" in out or "FAIL  source authorization" in (out + err)
+
+
+def test_cited_blob_survives_provenance_path_removal_or_change():
+    """POSITIVE exact-blob GUARD: path removal/change never invalidates an
+    existing exact cited blob, and the fixture still builds."""
+    for kwargs in ({"citation_path_changed": True},
+                   {"citation_path_removed": True}):
+        repo = make_repo()
+        build_authority(
+            repo, baseline_files={"README.md": "r\n"},
+            sources=[post_baseline_source(
+                "ROOT_E", ["src/gate1/__init__.py"], ["src/gate1/**"])],
+            **kwargs,
+        )
+        assert must(repo, "rev-parse", CANONICAL_REF)
+        manifest, record, commit = load_authority_for_test(repo)
+        citation = record["historical_source_presence"][
+            "post_baseline_authority_sources"][0]["recorded_write_domain_citation"]
+        # the original cited blob is still present and resolvable
+        assert run(repo, "cat-file", "-e",
+                   citation["blob_sha"] + "^{blob}").returncode == 0
+        track(repo, "src/gate1/__init__.py")
+        rc, out, err = run_script(repo)
+        assert classes(out)["src/gate1/__init__.py"] == "AUTHORIZED_HISTORICAL", kwargs
 
 
 def test_cited_pointer_value_mismatch_denies():
