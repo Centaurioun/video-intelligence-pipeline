@@ -4057,7 +4057,7 @@
       "fail_closed_required_on_missing_or_malformed_record": true
     }
   },
-  "owner_authorization_ref_normalization_amendments_20260925": [".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g-test-path-scope-amendment-20260925-v1.json"],
+  "owner_authorization_ref_normalization_amendments_20260925": [".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g-test-path-scope-amendment-20260925-v1.json", ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-test-path-allocation-20260925-v1.json"],
   "authority_normalization_amendments_20260925": [
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g-test-path-scope-amendment-20260925-v1.json",
@@ -4140,6 +4140,86 @@
         "edit scripts/verify-workspace.sh",
         "edit Root-G source",
         "broaden to tests/vip_fvs/**",
+        "rewrite history"
+      ]
+    },
+    {
+      "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-test-path-allocation-20260925-v1.json",
+      "record_blob_sha": "2359336adb2e4b0f434a206edc16bcfd1897595f",
+      "record_schema_version": "portfolio-authority-normalization-amendment.v1",
+      "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+      "record_id": "root-h-test-path-allocation-20260925-v1",
+      "status": "OWNER_AUTHORIZED",
+      "applied_on": "2026-09-25",
+      "amendment_ordinal": 2,
+      "amendment_kind": "EXACT_PATH_FUTURE_TEST_ALLOCATION",
+      "relationship": "ADDITIVE_EXACT_PATH_ALLOCATION",
+      "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+      "amends_record_blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
+      "prior_records_rewritten": false,
+      "history_rewritten": false,
+      "authorization_source": "Explicit owner-supplied 'Admin Allocation for Root-H Exact Test Path' prompt delivered to the existing portfolio/bootstrap-admin authority-normalization session, 2026-09-25: additive exact-path allocation for that one future test file only.",
+      "trigger_finding": "H-R2-5",
+      "root_h_test_scope": {
+        "root_id": "root-workspace-verifier-authorization",
+        "total_contemplated_root_h_test_paths": 1,
+        "exact_paths": [
+          "tests/scripts/test_verify_workspace_source_authorization.py"
+        ],
+        "extent": "ONLY_THIS_ONE_EXACT_PATH",
+        "allocation_class": "EXACT_PATH_FUTURE_TEST_OWNERSHIP",
+        "allocation_constrains_sibling_ownership_only": true,
+        "grants_write_authority_now": false,
+        "authorizes_file_creation_now": false,
+        "requires_later_separate_explicit_implementation_authorization": true,
+        "glob_created": false,
+        "tests_glob_created": false,
+        "tests_scripts_directory_allocation_created": false,
+        "list_is_closed": true,
+        "unlisted_path_result": "OUTSIDE_ROOT_H_AUTHORITY",
+        "other_test_paths_authorized": false,
+        "root_g_allocations_altered": false
+      },
+      "reserved_product_path_status": {
+        "scripts/verify-workspace.sh": {
+          "status": "RESERVED_FUTURE_PRODUCT_PATH_NOT_CURRENTLY_WRITABLE",
+          "grants_write_authority_now": false
+        }
+      },
+      "pending_surface_resolution": {
+        "field": "potential_test_config_surfaces",
+        "resolved_to": "tests/scripts/test_verify_workspace_source_authorization.py",
+        "resolution_scope": "TEST_PATH_ALLOCATION_ONLY",
+        "design_approved_by_this_record": false
+      },
+      "unblocking_requirement": "A later separate explicit Root-H implementation authorization is required before the allocated test file may be created.",
+      "preserves": {
+        "root_G_implementation_authorized": false,
+        "root_H_implementation_authorized": false,
+        "root_G_current_phase": "DESIGN_REQUIRED",
+        "root_H_current_phase": "DESIGN_REQUIRED",
+        "root_G_launch_state": "READY_FOR_DESIGN",
+        "root_H_launch_state": "READY_FOR_DESIGN",
+        "base_normalization_record_rewritten": false,
+        "root_g_amendment_record_rewritten": false,
+        "root_h_task_packet_modified": false,
+        "gate_promotion": "NONE",
+        "canonical_main_mutated": false
+      },
+      "does_not": [
+        "authorize product code",
+        "authorize test creation",
+        "approve the Root-H design",
+        "authorize a Root-H spec",
+        "authorize an implementation plan",
+        "edit scripts/verify-workspace.sh",
+        "alter any Root-G allocation",
+        "broaden to tests/**",
+        "broaden to tests/scripts/**",
+        "grant README, src, config, schema, governance, or main write authority",
+        "promote any Gate",
+        "mutate canonical main",
+        "mutate a sibling root",
         "rewrite history"
       ]
     }
