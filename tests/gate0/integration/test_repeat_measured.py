@@ -725,12 +725,12 @@ def test_cli_declared_identity_vs_persisted_bytes_is_refused(tmp_path):
 
 
 def test_cli_differing_observed_replay_is_different_with_first_difference(tmp_path):
-    """A persisted replay record whose own recorded identity drifted is DIFFERENT.
+    """A predecessor whose persisted mode claim drifted is refused by name.
 
-    The record stays internally consistent (its declared identity agrees with
-    its persisted `frozen_input`), but its persisted mode claim no longer
-    matches the identity those bytes carry. The re-measurement names that
-    difference and refuses; the caller's claim is the pre-drift identity.
+    SUPERSEDED by the final architecture: the record's persisted mode claim no
+    longer matches the identity its bytes carry, so it is a self-inconsistent
+    predecessor. That is a named pre-condition refusal, never a measured
+    comparison of the record against a fresh read of itself.
     """
     clean = _cli_manifest()
     run = _persist(tmp_path, clean)
@@ -743,14 +743,17 @@ def test_cli_differing_observed_replay_is_different_with_first_difference(tmp_pa
 
     assert result.returncode != 0
     payload = _emit(result)
-    assert payload["status"] == DIFFERENT
-    assert payload["equal"] is False
-    assert isinstance(payload["first_difference"], str) and payload["first_difference"].startswith("$")
-    assert payload["first_difference"] == "$.frozen_input_digest"
-    # The emitted observed identity is the RE-DERIVED one from the persisted
-    # bytes -- not the caller's echo, and not the record's stale stored claim.
-    assert payload["observed_input_digest"] == rederived
-    assert payload["observed_input_digest"] != "d" * 64
+    # SUPERSEDED: the stale mode claim makes the predecessor self-inconsistent,
+    # which is a named pre-condition refusal, not a measured DIFFERENT produced
+    # by comparing the manifest with a fresh read of itself.
+    assert payload["status"] == COMPARISON_NOT_PERFORMED
+    assert payload["equal"] is None
+    assert payload["evidence_state"] == "NOT_OBSERVED"
+    assert payload["reason"] == "REPEAT_PREDECESSOR_INCONSISTENT"
+    # The refusal must not echo a caller digest as an observed identity.
+    assert payload.get("observed_input_digest") in (None, "")
+    assert rederived != "d" * 64
+    assert not _appended(run)
     assert not _appended(run)
 
 
@@ -1011,8 +1014,16 @@ def test_cli_invalid_json_manifest_keeps_the_normal_rc_20_refusal(tmp_path):
     assert "Traceback" not in result.stderr, result.stderr
 
 
-def test_cli_self_inconsistent_record_emits_a_machine_readable_refusal(tmp_path):
-    """The pre-measurement consistency refusal must not discard its measured payload."""
+def test_cli_self_inconsistent_record_emits_a_named_refusal(tmp_path):
+    """SUPERSEDED by the final architecture.
+
+    This test previously required a MEASURED DIFFERENT outcome carrying a
+    `first_difference`, which is only reachable by comparing the predecessor
+    manifest against a fresh read of that same file. The owner-approved design
+    forbids same-record self-comparison as a measured repeat, so a predecessor
+    whose own declared identity disagrees with its persisted bytes is now a
+    PRE-CONDITION failure, refused by name before any comparison is claimed.
+    """
     manifest = _cli_manifest()
     persisted_digest = frozen_input_digest("frozen-index", manifest)
     manifest["source_revision_ids"] = ["declared-but-not-persisted"]
@@ -1021,12 +1032,12 @@ def test_cli_self_inconsistent_record_emits_a_machine_readable_refusal(tmp_path)
     result = _repeat_cli(run, persisted_digest)
 
     assert result.returncode == 20, (result.returncode, result.stdout, result.stderr)
-    assert result.stdout.strip(), "the measured refusal projection was discarded"
+    assert result.stdout.strip(), "the refusal projection was discarded"
     payload = _emit(result)
-    assert payload["status"] == DIFFERENT
-    assert payload["equal"] is False
-    assert payload["evidence_state"] == "MEASURED"
-    assert payload["first_difference"] == "$.source_revision_ids"
+    assert payload["status"] == COMPARISON_NOT_PERFORMED
+    assert payload["equal"] is None
+    assert payload["evidence_state"] == "NOT_OBSERVED"
+    assert payload["reason"] == "REPEAT_PREDECESSOR_INCONSISTENT"
     assert not _appended(run)
 
 

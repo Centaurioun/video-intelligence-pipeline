@@ -249,6 +249,14 @@ COMPARISON_RECORD_FIELDS = {"comparison_id", "attempt_id", "mode", "expected_inp
 # mode-specific executor. Production never fabricates a repeat success from the
 # predecessor's own bytes.
 REPEAT_EXECUTOR_UNAVAILABLE = "REPEAT_EXECUTOR_UNAVAILABLE"
+# The predecessor's own persisted mode-bound digest claim disagrees with the
+# identity its bytes carry: a self-inconsistent predecessor is refused by name
+# before any executor runs and before any success evidence could be appended.
+REPEAT_PREDECESSOR_INCONSISTENT = "REPEAT_PREDECESSOR_INCONSISTENT"
+
+# A predecessor with no persisted provenance at all (absent or null) cannot
+# supply a baseline identity.
+REPEAT_PREDECESSOR_PROVENANCE_ABSENT = "REPEAT_PREDECESSOR_PROVENANCE_ABSENT"
 
 
 def _is_sha256(value: object) -> bool:
@@ -356,20 +364,6 @@ def _sealed_payload(mode: str, run_id: str, row: Mapping[str, object]) -> dict[s
             "first_difference": row.get("first_difference"), "reason": ""}
 
 
-def _persisted_replay_record(manifest_path: Path) -> dict | None:
-    """The persisted replay record: a FRESH read of the bytes on disk.
-
-    The repeat path re-observes the persisted record rather than trusting an
-    in-memory or previously written ``equal: true`` assertion; a record that is
-    no longer a readable mapping is simply absent.
-    """
-    try:
-        persisted = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    return persisted if isinstance(persisted, dict) else None
-
-
 def _outcome_payload(mode: str, run_id: str, outcome: ReplayComparisonOutcome) -> dict[str, object]:
     """Project a MEASURED outcome onto the CLI's machine-readable vocabulary."""
     evidence = outcome.evidence
@@ -450,20 +444,13 @@ def _repeat(argv: list[str], *, repeat_executor: RepeatExecutor | None = None) -
             if stored_claim is not None and stored_claim != rederived:
                 consistent = False
     if not consistent:
-        expected_record = dict(manifest)
-        expected_record["frozen_input_digest"] = digest
-        if frozen is None:
-            # No persisted provenance at all (absent or null): hand the closure an
-            # absent record so it refuses by name instead of re-deriving a
-            # top-level-only identity that could measure EQUAL.
-            expected_record = None
-        refusal = measure_repeat_comparison(mode=args.mode, expected_record=expected_record,
-                                            observed_record=_persisted_replay_record(manifest_path),
-                                            claimed_input_digest=digest)
-        if refusal.state == EQUAL:  # unreachable: the guard above refuses every EQUAL shape
-            refusal = measure_repeat_comparison(mode=args.mode, expected_record=None,
-                                                observed_record=None, claimed_input_digest=digest)
-        print(json.dumps(_outcome_payload(args.mode, args.run_id, refusal), sort_keys=True))
+        # A self-inconsistent predecessor is refused by NAME, directly. It is not
+        # a measured repeat: routing it through `measure_repeat_comparison` with
+        # the same manifest as both sides would reintroduce exactly the
+        # same-record self-comparison route the final architecture forbids.
+        reason = (REPEAT_PREDECESSOR_PROVENANCE_ABSENT if frozen is None
+                  else REPEAT_PREDECESSOR_INCONSISTENT)
+        print(json.dumps(_refusal_payload(args.mode, args.run_id, reason), sort_keys=True))
         return 20
     comparisons = manifest.get("repeat_comparisons", [])
     if not isinstance(comparisons, list):
