@@ -190,7 +190,7 @@
       "id": "F3-008",
       "severity": "MATERIAL",
       "title": "--secrets/--redaction only scan git-tracked files and pass silently when git ls-files fails",
-      "reproduction": "cd /tmp/f3/fake && echo AIzaSyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r > leaked.txt && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --secrets ; mv .git /tmp/g && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --secrets",
+      "reproduction": "cd /tmp/f3/fake && echo REDACTED-FAKE-TEST-LITERAL > leaked.txt && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --secrets ; mv .git /tmp/g && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --secrets",
       "expected": "A secret-pattern match anywhere in the reviewed tree, and any inability to enumerate the tree, must produce a named violation and exit 30.",
       "observed": "(a) Untracked leaked.txt containing a Google-API-key pattern -> exit 0 'secrets=PASS' (the subprocess runs `git ls-files` and only reads tracked paths). (b) With .git removed so `git ls-files` fails (check=False), stdout is empty, the tracked list is empty, and the check reports exit 0 'secrets=PASS'. Also --redaction is byte-identical to --secrets (no separate redaction assertion), and --no-provider excludes src/gate0/egress.py, so a real provider import placed only in that file reports no_provider=PASS.",
       "affected_paths": ["scripts/verify-gate0.py"],
