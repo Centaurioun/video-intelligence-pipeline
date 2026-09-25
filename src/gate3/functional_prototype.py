@@ -74,9 +74,28 @@ BASE_CHECKS = ("source_media_generated", "source_media_is_probeable", "source_me
                "render_succeeded", "rendered_output_file_non_empty", "render_attribution_verified",
                "mapping_artifact_exists", "mapping_exact",
                "reverse_mapping_resolves_expected_source_interval", "verifier_completed",
-               "verifier_agreement_agree", "technical_qc_completed", "technical_qc_pass",
+               "verifier_agreement_agree",
+               # Recorded limitation F-1: the harness consumed only that the verifier produced SOME
+               # checks and that the attestation agreed with itself (its ``agreement`` is derived
+               # from re-derivation alone).  Nothing consumed the verifier REPORT's verdict, so a
+               # non-repo-root invocation -- where ``gate3.verify`` resolves its contract blob and
+               # its ``src/gate3`` source scan relative to the process cwd and genuinely FAILs --
+               # still reported ``all_checks_passed: true`` and exited 0.  The verdict is now a
+               # required check.  The verifier is NOT made cwd-independent: the harness CONSUMES
+               # the verdict instead of hiding it.
+               "verifier_verdict_pass",
+               "technical_qc_completed", "technical_qc_pass",
                "run_manifest_persisted", "fresh_process_readback_ok", "receipt_completed",
                "no_production_or_real_human_authority")
+# The technical-QC check set.  Each entry pairs a QC check name with the COMPUTED fact that decides
+# its result.  Recorded limitation F-3: these labels were literal ``"PASS"`` strings while the
+# underlying facts were computed and never consumed by the label.  ``build_technical_qc_checks``
+# derives every result from its fact; technical QC stays ``MEASURED``.
+TECHNICAL_QC_CHECKS = (
+    ("rendered_output_attribution", "render_attribution_verified"),
+    ("source_native_temporal_measurement", "source_native_temporal_measurement"),
+    ("verifier_verdict", "verifier_verdict_pass"),
+)
 MEDIA_CHECKS = ("rendered_output_is_decodable_media",)
 # The produced media's measured timing must equal the requested source-native intervals.  Like the
 # media-decodability check this is required ONLY where decodable media is actually materialized --
@@ -511,6 +530,72 @@ def required_checks(*, scenario, source_kind, placement_count):
     return tuple(names)
 
 
+def verifier_verdict_passed(verifier_report):
+    """The independent verifier's OWN report verdict as one computable fact.
+
+    ``True`` only for an explicit ``verification_verdict == "PASS"`` TOGETHER WITH
+    ``mandatory_checks_passed is True``.  Everything else -- a FAIL verdict, an absent or non-True
+    mandatory flag, a truthy stand-in such as ``"true"``, or no report at all -- is ``False``, so a
+    producer that echoes its own gate can never stand in for the verifier's report.
+    """
+    report = verifier_report if isinstance(verifier_report, dict) else {}
+    return (report.get("verification_verdict") == "PASS"
+            and report.get("mandatory_checks_passed") is True)
+
+
+def build_technical_qc_checks(facts):
+    """Derive every technical-QC check ``result`` from a computed fact (limitation F-3).
+
+    The result is never a literal: a fact that is not exactly ``True`` yields ``FAIL``, so a QC
+    label cannot outlive the fact it reports.  ``evidence_class`` stays ``MEASURED`` -- technical QC
+    is measured behaviour, never ``VISUALLY_OBSERVED``/``AUDIO_OBSERVED``.
+    """
+    facts = facts if isinstance(facts, dict) else {}
+    return [{"check": name, "result": "PASS" if facts.get(key) is True else "FAIL",
+             "evidence_class": "MEASURED"} for name, key in TECHNICAL_QC_CHECKS]
+
+
+def build_technical_qc_report(*, report_id, artifact_id, verifier_report,
+                              render_attribution_verified, source_native_temporal_measurement,
+                              refinement, source_content_digest):
+    """Construct the technical-QC report from the chain's computed facts.
+
+    Like ``gate3.qc.QCReport.status`` itself, this is a CONSUMING seam: the verifier report's
+    verdict is one of the facts the QC results are derived from, so a FAIL verifier report cannot
+    leave consumer-facing technical QC at ``PASS``.  ``supporting_evidence_refs``,
+    ``support_records`` and ``source_content_digest`` are carried exactly as before so
+    ``QCReport.status`` keeps its existing per-item admission rigor.
+    """
+    from gate3.qc import QCReport
+    facts = {"render_attribution_verified": render_attribution_verified is True,
+             "source_native_temporal_measurement": source_native_temporal_measurement is True,
+             "verifier_verdict_pass": verifier_verdict_passed(verifier_report)}
+    report = verifier_report if isinstance(verifier_report, dict) else {}
+    refinement_id = refinement.get("refinement_id") if isinstance(refinement, dict) else None
+    return QCReport(report_id=report_id, artifact_id=artifact_id, qc_scope="technical",
+                    checks=build_technical_qc_checks(facts),
+                    supporting_evidence_refs=[refinement_id],
+                    verifier_attestation=report.get("attestation"),
+                    support_records={refinement_id: refinement},
+                    source_content_digest=source_content_digest)
+
+
+def evaluate_exit_gate(checks, required, verifier_report):
+    """The ONE exit gate, returning ``(ok, failed_names)``.
+
+    The gate is conjunctive over the required named checks AND the independent verifier's report:
+    a verdict other than ``PASS``, or a mandatory flag that is not ``True``, fails the gate and
+    NAMES ``verifier_verdict_pass`` even when every other required check is ``True``.  Both
+    ``summary["all_checks_passed"]`` and ``main()``'s exit status route through this helper, so the
+    exit status can never disagree with the verdict.
+    """
+    named = checks if isinstance(checks, dict) else {}
+    failed = [name for name in (required or ()) if named.get(name, False) is not True]
+    if not verifier_verdict_passed(verifier_report) and "verifier_verdict_pass" not in failed:
+        failed.append("verifier_verdict_pass")
+    return (not failed), failed
+
+
 def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval_indices=None,
               attempt_id=None, run_id=None, candidate_sha=None):
     """Execute the honest chain once and persist its attributable evidence under ``out_dir``."""
@@ -520,7 +605,6 @@ def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval
     from gate3.placement import TimelinePlacement, check_no_overlap
     from gate3.plan import EditPlanRevision
     from gate3.pts import PtsTable
-    from gate3.qc import QCReport
     from gate3.rational import TimeBase
     from gate3.receipt import build_receipt, measurement_record
     from gate3.refinement import is_binding_eligible, refine
@@ -649,16 +733,19 @@ def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval
     report = run_verification(evidence_dir=str(out), subjects=[rec],
                               container_path=source["path"], attempt_id=attempt)
     attestation = report["attestation"]
-    qc = QCReport(report_id="qc-" + attempt, artifact_id=frozen_render["artifact_id"],
-                  qc_scope="technical",
-                  checks=[{"check": "rendered_output_attribution", "result": "PASS",
-                           "evidence_class": "MEASURED"},
-                          {"check": "source_native_temporal_measurement", "result": "PASS",
-                           "evidence_class": "MEASURED"}],
-                  supporting_evidence_refs=[rec["refinement_id"]],
-                  verifier_attestation=attestation,
-                  support_records={rec["refinement_id"]: rec},
-                  source_content_digest=source["sha256"])
+    # F-3: the technical-QC checks are DERIVED from the chain's computed facts -- including the
+    # verifier report's own verdict -- instead of literal "PASS" strings.
+    render_attribution_verified = bool(render_adapter.verify_rendered_output(frozen_render))
+    source_native_temporal_measurement = (
+        m.get("source_bytes_sha256") == source["sha256"]
+        and bool(m.get("pts_ticks"))
+        and m.get("media_timescale") is not None
+        and bool(is_binding_eligible(rec)))
+    qc = build_technical_qc_report(
+        report_id="qc-" + attempt, artifact_id=frozen_render["artifact_id"],
+        verifier_report=report, render_attribution_verified=render_attribution_verified,
+        source_native_temporal_measurement=source_native_temporal_measurement,
+        refinement=rec, source_content_digest=source["sha256"])
     (out / "container-measurement.json").write_text(
         json.dumps(measurement_record(m), indent=2, sort_keys=True))
 
@@ -814,6 +901,7 @@ def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval
         "reverse_mapping_resolves_expected_source_interval": reverse_ok,
         "verifier_completed": bool(report.get("checks")),
         "verifier_agreement_agree": attestation.get("agreement") == "AGREE",
+        "verifier_verdict_pass": verifier_verdict_passed(report),
         "technical_qc_completed": qc is not None,
         "technical_qc_pass": qc.status == "PASS",
         "run_manifest_persisted": manifest_path.is_file(),
@@ -832,7 +920,7 @@ def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval
         "same_track_overlap_absent": _no_overlap_gate(placement_records, check_no_overlap),
     }
     required = required_checks(scenario=scenario, source_kind=kind, placement_count=len(placements))
-    all_ok = all(checks.get(name, False) for name in required)
+    all_ok, failed_required = evaluate_exit_gate(checks, required, report)
 
     summary = {
         "run_id": rid_run, "attempt_id": attempt, "scenario": scenario, "source_kind": kind,
@@ -861,6 +949,7 @@ def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval
         "receipt": receipt,
         "evidence_path": str(out / "chain-evidence.json"),
         "checks": checks, "required_checks": list(required), "all_checks_passed": all_ok,
+        "failed_required_checks": list(failed_required),
         "NOT_OBSERVED": list(NOT_OBSERVED),
     }
     (out / "chain-summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True,
@@ -882,6 +971,13 @@ def main(argv=None):
                         source_kind=args.source_kind, recipe=args.recipe,
                         attempt_id=args.attempt_id, run_id=args.run_id,
                         candidate_sha=args.candidate_sha)
+    # The exit status routes through the SAME gate as ``all_checks_passed``, so a summary that
+    # claims success while its own verifier report says FAIL can never exit 0.
+    verifier = summary.get("verifier") if isinstance(summary.get("verifier"), dict) else {}
+    ok, failed = evaluate_exit_gate(
+        summary.get("checks") or (), tuple(summary.get("required_checks") or ()),
+        {"verification_verdict": verifier.get("verdict"),
+         "mandatory_checks_passed": verifier.get("mandatory_checks_passed")})
     print(json.dumps({"scenario": summary["scenario"], "attempt_id": summary["attempt_id"],
                       "source_kind": summary["source_kind"],
                       "refined_interval": summary["refined_interval"],
@@ -890,12 +986,11 @@ def main(argv=None):
                       "technical_qc": summary["technical_qc"]["status"],
                       "receipt_claimable": summary["receipt"].get("m3_would_be_claimable"),
                       "receipt_blocked_by": summary["receipt"].get("m3_blocked_by"),
-                      "all_checks_passed": summary["all_checks_passed"],
-                      "failed_checks": [k for k, v in summary["checks"].items()
-                                        if not v and k in summary["required_checks"]],
+                      "all_checks_passed": bool(ok),
+                      "failed_checks": failed,
                       "summary": str(pathlib.Path(args.out_dir) / "chain-summary.json")},
                      indent=2))
-    return 0 if summary["all_checks_passed"] else 1
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
