@@ -2,17 +2,17 @@
 
 **Program:** `chapter2-empirical-program-20260925-v1`
 **Root:** P — Gate-0 Diagnostic Evaluation Architecture
-**Stage:** 01–05 — scope, population/baseline/query/label protocol, estimands, denominators, missingness, preregistration, falsification, and interface-independence audit
-**Document status:** Stage-05 adversarial falsification and interface-independence audit complete; Root-P-owned defects repaired in protocol version `gate0-diagnostic-preregistration-v1.1.0`; Stage-06 terminal reconciliation and later 2B interface binding remain pending; no empirical execution authority
+**Stage:** 01–06 — scope, population/baseline/query/label protocol, estimands, denominators, missingness, preregistration, falsification, interface-independence audit, and terminal reconciliation
+**Document status:** Stage-06 terminal Root-P reconciliation complete for 2A; protocol version `gate0-diagnostic-preregistration-v1.1.0` and primary analysis `gate0-primary-analysis-v1.0.0` are unchanged by Stage 06; 2A convergence and later 2B interface binding remain separate; no empirical execution authority
 **Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`
 
 ## 1. Purpose
 
-This document establishes the durable scientific frame for the Chapter-2A Gate-0 diagnostic evaluation. It is deliberately interface-independent and intentionally incomplete where later Root-P stages own the scientific detail.
+This document establishes the durable scientific frame for the Chapter-2A Gate-0 diagnostic evaluation. It is deliberately interface-independent. Earlier stage carry-forward/open-question sections remain historical provenance; the terminal Root-P state is the cumulative protocol through §53 together with `GATE0_PREREGISTRATION_CONTRACT.json` and the Root-P terminal handoff.
 
 Gate 0 asks one narrow diagnostic question: whether one bounded local semantic visual-retrieval arm can materially improve useful-moment discovery over a transparent metadata baseline. The protocol must remain scientifically meaningful even if every final Chapter-1 function, class, CLI command, schema path, or adapter name changes.
 
-This Stage-01 document does not execute an experiment, create empirical evidence, authorize provider/model activity, authorize protected/archive media, or promote any Gate.
+This Root-P 2A protocol does not execute an experiment, create empirical evidence, authorize provider/model activity, authorize protected/archive media, or promote any Gate.
 
 ## 2. Binding authority consumed in Stage 01
 
@@ -533,7 +533,7 @@ This Stage 02 introduces no claim of real media observation, provider/model exec
 | Two independent reviewers minimum, four allowed candidate-label states, preserved adjudication provenance | FROZEN_SCIENTIFIC_CORE | One-reviewer runs are exploratory only. |
 | Blinded pooled candidate review under one arm-neutral presentation rule | FROZEN_SCIENTIFIC_CORE | Arm/rank/score/model/baseline-text leakage is prohibited. |
 | Post-outcome material label corrections create a new label version rather than silently repairing confirmatory evidence | FROZEN_SCIENTIFIC_CORE | Preserves preregistration chronology. |
-| Selection rule for the single semantic-arm model/checkpoint/representation/windowing/pooling treatment configuration | FROZEN_SCIENTIFIC_CORE | The exact value is `NOT_SELECTED_OR_OBSERVED_BY_STAGE_05`; it must be selected only from permitted development/non-held-out evidence and frozen before held-out ranking, without provider precommitment. |
+| Selection rule for the single semantic-arm model/checkpoint/representation/windowing/pooling treatment configuration | FROZEN_SCIENTIFIC_CORE | The exact value is `NOT_SELECTED_OR_OBSERVED_BY_ROOT_P_2A`; it must be selected only from permitted development/non-held-out evidence and frozen before held-out ranking, without provider precommitment. |
 | Exact runtime implementation, repository API, and software adapter used to realize the frozen semantic-arm configuration | DEFERRED_INTERFACE_BINDING | 2B binds software surfaces without changing the scientific treatment-selection rule. |
 | Exact repository schema/path/API/UI used for query manifests, labels, candidates, and review presentation | DEFERRED_INTERFACE_BINDING | Current Chapter-1 implementation details are non-binding. |
 | Any stronger production baseline, metadata+semantic fusion arm, provider comparison, or broader modality benchmark | CONDITIONAL_ON_PRIOR_GATE_EVIDENCE | Such widening is outside Gate 0 and requires separate later authority/evidence. |
@@ -1196,3 +1196,55 @@ Broader Gate-1 representation/provider/capability study, a stronger comparator/f
 
 Stage 05 is durable only with its receipt. Stage 06 and every later stage remain unauthorized until separately launched by the owner.
 
+
+
+---
+
+## 53. Stage-06 terminal reconciliation
+
+Stage 06 re-read the five durable prior-stage receipts and the cumulative Root-P artifacts as one scientific protocol. This terminal reconciliation introduces **no change** to the frozen primary estimand, 24-positive-query denominator, missingness/exclusion semantics, family-stratified paired query bootstrap, bootstrap seed, diagnostic thresholds, query/label leakage controls, candidate-opportunity fairness rules, evidence-provenance rules, or semantic-timestamp boundary.
+
+The terminal scientific identities remain:
+
+- protocol: `gate0-diagnostic-preregistration-v1.1.0`;
+- primary analysis: `gate0-primary-analysis-v1.0.0`;
+- primary estimand: paired query-macro grade-2 Hit@10 difference `Delta_10`;
+- primary denominator: exactly 24 frozen positive query IDs;
+- primary dependence/resampling unit: paired query ID, stratified by the four positive-query families;
+- Chapter-1 interface dependency: `NONE_FOR_FROZEN_CORE`.
+
+Earlier sections that explicitly describe a prior stage's then-open questions or then-current version are preserved as historical stage provenance. They do not override the later cumulative resolutions in §§40–53 or the current machine-readable contract.
+
+### 53.1 Open 2A convergence conflicts
+
+| ID | Classification | Root-P terminal statement | Convergence boundary |
+| --- | --- | --- | --- |
+| P-CONV-01 | `CROSS_GATE_CONVERGENCE_REQUIRED` | Distinct, non-paraphrase query intents may still share a source, recording session, or underlying event, so residual cross-query dependence is not fully characterized by the duplicate-intent prohibition alone. | Root T / 2A convergence must explicitly decide whether to add a common dependence diagnostic or sensitivity. It may not silently replace Gate-0's frozen query-level primary estimand, denominator, or family-stratified paired query bootstrap. |
+| P-CONV-02 | `CROSS_GATE_CONVERGENCE_REQUIRED` | Root-P has frozen protocol/analysis identities and a pre-score freeze chronology, but the portfolio-wide common experiment/run identity and cross-root version-linking convention are not Root-P-owned. | Any common identity/versioning convention must preserve `gate0-diagnostic-preregistration-v1.1.0`, `gate0-primary-analysis-v1.0.0`, prior-version provenance, and the ordered freeze semantics rather than silently rewriting them. |
+| P-CONV-03 | `CROSS_GATE_CONVERGENCE_REQUIRED` | Gate 0 has exactly one primary estimand; family/secondary analyses are descriptive and cannot rescue the primary diagnostic criterion. | Any Root-T/common multiplicity or reporting convention must preserve the one-primary/no-rescue rule and may not promote a secondary/family result into a replacement confirmatory result. |
+
+No additional Root-P-owned scientific contradiction remains open after this reconciliation. Any true incompatibility exposed during 2A convergence must be recorded explicitly rather than resolved by silently weakening the Gate-0 frozen core.
+
+### 53.2 Deferred interface bindings
+
+The following remain `DEFERRED_INTERFACE_BINDING` for 2B and are not scientific requirements of 2A:
+
+- exact Python/module/function/class names;
+- CLI commands and flags;
+- repository schema paths;
+- runner/adapter entry points;
+- exact metric/bootstrap code and RNG-library realization;
+- exact software realization of candidate-opportunity construction and blinded review presentation;
+- immutable Chapter-1/O software-candidate binding and executable artifact wiring.
+
+A later inability of the software to expose a load-bearing frozen observation is a `SOFTWARE_OBSERVABILITY_GAP`; it is not permission to weaken this protocol silently.
+
+### 53.3 Conditional items
+
+Broader representation/model/provider/capability study, stronger comparator or metadata+semantic fusion study, Gate promotion, and production claims remain `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` and require valid prior evidence plus separate later authority.
+
+### 53.4 Terminal activity statement
+
+Root-P 2A stages 01–06 produced scientific design and provenance artifacts only. They performed no provider/model call, model/checkpoint download, protected/archive-media access, scored Gate-0 execution, real human relevance observation, production render/export, or Gate promotion. Real held-out outcomes remain `NOT_OBSERVED` at the relevant real-population level.
+
+Stage 06 terminates Root-P's 2A slice. The next safe action is owner/coordinator review for 2A convergence; this document does not authorize convergence execution or any later stage.
