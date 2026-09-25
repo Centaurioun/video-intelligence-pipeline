@@ -1,0 +1,160 @@
+{
+  "schema_role": "chapter2a_gate3_scientific_review_rubric",
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-s",
+  "stage": "02",
+  "stage_slug": "editorial-attribution-reviewer",
+  "version": "v1",
+  "status": "FROZEN_SCIENTIFIC_CORE",
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "evidence_rules": {
+    "editorial_judgment_evidence_class": "EDITORIAL_INFERENCE",
+    "not_observed_is_evidence_class": false,
+    "forbidden_silent_upgrades": [
+      "EDITORIAL_INFERENCE->MEASURED",
+      "EDITORIAL_INFERENCE->VISUALLY_OBSERVED",
+      "EDITORIAL_INFERENCE->AUDIO_OBSERVED",
+      "semantic_or_provider_timestamp->exact_source_boundary"
+    ]
+  },
+  "allowed_responses": [
+    "ACCEPTABLE",
+    "MODIFICATION_NEEDED",
+    "UNACCEPTABLE",
+    "UNCERTAIN",
+    "NOT_APPLICABLE",
+    "ABSTAIN"
+  ],
+  "categories": [
+    {
+      "id": "purpose_fit",
+      "required": true,
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "definition": "Whether the target serves the declared editorial intent."
+    },
+    {
+      "id": "content_relevance",
+      "required": true,
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "definition": "Whether the included content is materially relevant to the declared editorial intent."
+    },
+    {
+      "id": "boundary_suitability",
+      "required": true,
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "definition": "Whether start/end choices are editorially usable; this is not exact temporal measurement."
+    },
+    {
+      "id": "continuity_coherence",
+      "required": true,
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "definition": "Whether the selected or assembled material reads as a coherent editorial unit."
+    },
+    {
+      "id": "artifact_acceptability",
+      "required": true,
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "definition": "Whether known visible/audible/editorial defects available to the reviewer make the target unsuitable; detailed observation rules are deferred."
+    },
+    {
+      "id": "revision_burden",
+      "required": true,
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "definition": "Whether the target is usable as-is, requires revision, or should be rejected/newly produced."
+    }
+  ],
+  "required_provenance": {
+    "review_event": [
+      "immutable_review_event_identity",
+      "reviewer_identity_or_approved_pseudonymous_reference",
+      "reviewer_role_or_qualification_category",
+      "rubric_version",
+      "review_target_identity_and_version",
+      "declared_editorial_purpose",
+      "package_version",
+      "conflict_or_familiarity_state"
+    ],
+    "source": [
+      "immutable_source_identity_or_equivalent",
+      "source_revision_identity",
+      "source_stream_identity_when_relevant",
+      "source_native_coordinate_domain",
+      "mapping_or_provenance_reference_when_non_source_coordinates_are_used"
+    ],
+    "candidate": [
+      "immutable_candidate_identity_and_version",
+      "originating_source_identity_and_revision",
+      "candidate_coordinate_domain",
+      "refinement_or_mapping_provenance_when_applicable",
+      "eligibility_reference_when_available"
+    ],
+    "decision": [
+      "immutable_decision_identity_and_version",
+      "referenced_source_or_candidate_revision",
+      "declared_editorial_purpose",
+      "human_decision_authority_reference",
+      "revision_or_supersession_lineage"
+    ],
+    "edit_plan": [
+      "immutable_plan_identity_and_version",
+      "originating_decision_identity_and_version",
+      "source_identity_and_revision_set",
+      "source_native_temporal_or_mapping_reference_when_exact_timing_matters"
+    ],
+    "render": [
+      "immutable_render_identity_and_version",
+      "originating_plan_identity_and_version",
+      "source_revision_lineage_reference",
+      "render_or_export_configuration_reference",
+      "qc_or_review_package_linkage"
+    ]
+  },
+  "response_semantics": {
+    "ACCEPTABLE": "Sufficient for the declared editorial purpose.",
+    "MODIFICATION_NEEDED": "Potentially usable only after an attributable new revision.",
+    "UNACCEPTABLE": "Unsuitable for the declared editorial purpose as reviewed.",
+    "UNCERTAIN": "Qualified reviewer cannot make a defensible directional judgment from available evidence.",
+    "NOT_APPLICABLE": "Dimension does not apply to this target.",
+    "ABSTAIN": "Reviewer declines because qualification, independence, access, conflict/familiarity, or another declared reason prevents a valid judgment."
+  },
+  "reviewer_provenance": {
+    "familiarity_declarations": [
+      "authored_or_created_target",
+      "selected_or_configured_treatment",
+      "knew_treatment_or_provider_identity",
+      "previously_reviewed_same_target_revision",
+      "other_material_involvement"
+    ],
+    "abstention_and_uncertainty_must_remain_explicit": true
+  },
+  "blinding": {
+    "hide_when_nonessential": [
+      "provider_identity",
+      "model_identity",
+      "system_or_arm_label",
+      "implementation_symbol_names",
+      "prior_scores_rankings_cost_latency",
+      "producer_or_operator_identity"
+    ],
+    "never_blind_away_validity_requirements": [
+      "declared_editorial_purpose",
+      "target_revision_identity",
+      "source_revision_or_stream_attribution_needed_to_avoid_wrong_source_review",
+      "coordinate_domain_or_mapping_status_when_relevant",
+      "policy_or_safety_restrictions",
+      "artifact_type_and_current_revision"
+    ],
+    "unblinding_requires_recorded_reason": true
+  },
+  "overall_outcome_semantics": {
+    "ACCEPT_LIKE": "Usable without a required new target revision.",
+    "MODIFY_LIKE": "Potentially viable but requires a new attributable revision before positive validation.",
+    "REJECT_LIKE": "Not suitable for the declared purpose as reviewed.",
+    "BLOCKED_OR_UNCERTAIN_LIKE": "A defensible disposition cannot be made from the available attributable package."
+  },
+  "implementation_vocabulary_binding": "DEFERRED_INTERFACE_BINDING",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE"
+}

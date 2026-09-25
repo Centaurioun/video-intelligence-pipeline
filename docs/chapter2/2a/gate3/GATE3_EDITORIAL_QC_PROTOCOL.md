@@ -1,10 +1,10 @@
-# Gate 3 Editorial / QC Validation Protocol — Stage 01 Frame
+# Gate 3 Editorial / QC Validation Protocol — Stage 02 Editorial Review Core
 
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-s`  
 **Chapter:** `2A_NOW_CHATGPT`  
-**Stage:** `01-bootstrap-scope-validation-question`  
-**Status:** Stage-01 scientific frame only; later Root-S stages remain unexecuted.  
+**Stage:** `02-editorial-attribution-reviewer`  
+**Status:** Stage-01 frame retained; Stage-02 editorial usefulness, attribution, reviewer, and blinding core frozen. Later Root-S stages remain unexecuted.  
 **Chapter-1 interface dependency:** `NONE_FOR_FROZEN_CORE`
 
 ## 1. Authority and scope
@@ -286,4 +286,236 @@ As of this Stage-01 protocol frame:
 - production render/export: none;
 - Gate promotion: none.
 
-The next safe action after this stage is owner-controlled launch of Root-S Stage 02.
+The Stage-01 frame above remains governing background. Stage 02 freezes the additional rules below; Stage 03 and later remain unexecuted.
+
+
+## 20. Stage-02 editorial usefulness dimensions
+
+Editorial usefulness is a human judgment against a declared editorial purpose and is always `EDITORIAL_INFERENCE`. Measurements, matches, visual observations, and audio observations may support that judgment but do not change its evidence class.
+
+Stage 02 freezes six implementation-neutral dimensions:
+
+1. **purpose fit** — whether the reviewed target serves the declared editorial intent;
+2. **content relevance** — whether the included moment/content is materially relevant to that intent;
+3. **boundary suitability** — whether start/end choices are editorially usable, without treating reviewer opinion as exact temporal measurement;
+4. **continuity/coherence** — whether the selected or assembled material reads as a coherent editorial unit for the declared use;
+5. **artifact acceptability** — whether known visible/audible/editorial defects available to the reviewer make the target unsuitable; detailed visual/audio observation evidence remains deferred;
+6. **revision burden** — whether the target is usable as-is, usable only after bounded revision, or unsuitable enough to require rejection/new work.
+
+For every applicable dimension the permitted review responses are:
+
+- `ACCEPTABLE`
+- `MODIFICATION_NEEDED`
+- `UNACCEPTABLE`
+- `UNCERTAIN`
+- `NOT_APPLICABLE`
+- `ABSTAIN`
+
+These are reviewer-response semantics, not assertion-level evidence classes and not final implementation enum names.
+
+`UNCERTAIN` means a qualified, permitted reviewer cannot make a defensible directional judgment from the available evidence. `ABSTAIN` means the reviewer declines to judge because qualification, independence, access, conflict/familiarity, or another declared reason prevents a valid judgment. Neither state may be silently recoded as favorable, unfavorable, or ordinary missingness.
+
+## 21. Editorial outcome semantics without implementation lock-in
+
+The scientific core freezes semantic families only:
+
+- an **ACCEPT-like** outcome means the target is editorially usable for the declared purpose without a required new target revision;
+- a **MODIFY-like** outcome means the target may remain viable but requires a new attributable decision/plan/render/review revision before positive validation;
+- a **REJECT-like** outcome means the reviewed target is not suitable for the declared purpose as reviewed;
+- a **BLOCKED/UNCERTAIN-like** outcome means a defensible editorial disposition cannot be made from the available attributable package.
+
+Exact lifecycle/status serialization and final field/enum vocabulary are `DEFERRED_INTERFACE_BINDING`. Any later binding must preserve uncertainty, abstention, revision lineage, and the distinction between editorial judgment and technical evidence.
+
+## 22. Reviewer-package attribution
+
+A reviewer package must identify exactly what is being reviewed and must permit reconstruction of lineage without relying on mutable filenames, UI labels, treatment names, or provider/model identity.
+
+### 22.1 Source attribution
+
+Required concepts are:
+
+- immutable source-content identity or equivalent canonical reference;
+- source revision/version identity;
+- source stream identity when relevant;
+- source-native coordinate-domain declaration;
+- provenance sufficient to distinguish source material from proxy, timeline, render, or other derivative coordinates;
+- mapping/provenance reference whenever non-source coordinates are used.
+
+Missing, conflicting, or unresolved source/revision/stream attribution blocks a positive validation disposition.
+
+### 22.2 Candidate attribution
+
+A reviewed candidate must carry:
+
+- immutable candidate identity/version;
+- originating source identity/revision;
+- candidate coordinate domain;
+- provenance of refinement or mapping used to present the candidate;
+- eligibility reference/state when available from governing prior-gate evidence.
+
+Semantic/model/provider timestamps may remain candidate provenance, but cannot be relabeled as exact source boundaries.
+
+### 22.3 Human-decision attribution
+
+A reviewed human decision must carry:
+
+- immutable decision identity/version;
+- source/candidate/revision to which the decision refers;
+- declared editorial purpose;
+- human decision-authority identity or approved pseudonymous reference;
+- version ordering sufficient to distinguish superseded decisions;
+- relation to any prior decision it modifies or supersedes.
+
+Later favorable revisions do not erase earlier disagreement or defects.
+
+### 22.4 Edit-plan attribution
+
+A reviewed plan must carry:
+
+- immutable plan identity/version;
+- originating decision identity/version;
+- source identities/revisions used by the plan;
+- source-native temporal or mapping references where exact timing matters;
+- transform/edit lineage sufficient to connect source decisions to planned output.
+
+### 22.5 Render attribution
+
+A reviewed render must carry:
+
+- immutable render identity/version;
+- originating plan identity/version;
+- source/revision lineage reference;
+- render/export configuration or manifest reference sufficient to distinguish revisions;
+- QC/review-package linkage;
+- mapping references needed to relate render/timeline coordinates to source coordinates when relevant.
+
+A candidate or render that cannot be attributed through these concepts cannot be reviewed as though provenance were valid.
+
+## 23. Reviewer identity, version, provenance, and independence
+
+Every review event must preserve:
+
+- immutable review-event identity;
+- reviewer identity or approved pseudonymous reviewer reference;
+- reviewer role/qualification category relevant to the construct;
+- reviewer protocol/rubric version;
+- exact review-target identity/version;
+- declared editorial purpose/question;
+- package/evidence version reviewed;
+- review time/order sufficient to distinguish repeated reviews;
+- declared conflict/familiarity state;
+- response for every applicable rubric category;
+- uncertainty or abstention reason where used.
+
+Pseudonymization may protect reviewer identity in analysis or reviewer-facing materials, but governance must retain an auditable linkage under approved policy when attribution is required.
+
+A reviewer must declare material familiarity including whether they created the target, selected/configured the treatment producing it, knew the treatment/provider/model identity, previously reviewed the same target revision, or had other material involvement likely to affect independence.
+
+Familiarity is not automatically disqualifying because some editorial judgments intentionally require domain or production familiarity. However, a review designated independent or blinded cannot be represented as such when material authorship/familiarity or treatment knowledge was undisclosed.
+
+## 24. Reviewer abstention and uncertainty
+
+Reviewers must not guess to satisfy form completeness.
+
+Use `ABSTAIN` when the reviewer lacks required qualification, independence, sensory access, policy clearance, or sufficient contextual authority to judge. Use `UNCERTAIN` when the reviewer is qualified and permitted but the presented evidence does not support a defensible directional judgment.
+
+Both states remain explicit in the review record and later denominator/inter-rater handling. Neither can be silently dropped or harmonized into a favorable result.
+
+## 25. Blinding principles
+
+Blinding is a bias-control tool, not a reason to erase attribution or safety information.
+
+When scientifically and technically feasible, reviewer-facing packages should hide nonessential:
+
+- provider/model/system identity;
+- arm or treatment labels;
+- implementation branch/class/function names;
+- prior benchmark scores/rankings;
+- cost, latency, or resource results unrelated to the editorial question;
+- engineer/operator identity.
+
+Neutral randomized labels may be used while the governance layer retains the hidden linkage.
+
+The review process must not blind away information required to establish that the intended attributable target is being reviewed. Depending on review type, the package must preserve or expose enough of:
+
+- declared editorial purpose;
+- target revision/version;
+- source/revision/stream attribution needed to prevent wrong-source review;
+- coordinate-domain/mapping status when relevant;
+- policy/safety restrictions;
+- artifact type and current revision.
+
+Unblinding is permitted only for safety, attribution validation, protocol-defined adjudication, or investigation of a suspected package defect. Record what was revealed, why, when, and whether the review remains eligible for the blinded analysis population.
+
+Detailed blinding unit, assignment/randomization implementation, and inter-rater analysis remain deferred to Stage 04/Chapter 2B as assigned.
+
+## 26. Human-decision review
+
+Deterministic refinement provides technical bounds; it does not make the editorial choice. A valid human-decision review must establish that:
+
+- the decision is attributable to an eligible source/candidate revision;
+- the reviewer judges the declared editorial purpose rather than execution success;
+- decision and target revisions are explicit;
+- technical evidence and `EDITORIAL_INFERENCE` remain distinguishable;
+- disagreement, uncertainty, abstention, and revision are preserved rather than overwritten;
+- a MODIFY-like outcome requires a new attributable revision before a later positive validation result.
+
+A favorable editorial judgment cannot compensate for missing source attribution, ineligible inputs, or invalid temporal mapping.
+
+## 27. Initial review-rubric projection
+
+`GATE3_REVIEW_RUBRIC.json` is the Stage-02 machine-readable scientific projection. It is not a Chapter-1 product schema and does not freeze final implementation symbols.
+
+It records:
+
+- usefulness categories;
+- allowed responses and response semantics;
+- source/candidate/decision/plan/render provenance concepts;
+- reviewer provenance/familiarity concepts;
+- blinding constraints;
+- overall outcome semantics;
+- evidence-class prohibitions.
+
+A future Chapter-2B adapter may rename or reshape implementation fields only if these semantics are preserved losslessly.
+
+## 28. Stage-02 decision-state closure
+
+| Material decision | Decision state |
+| --- | --- |
+| Usefulness dimensions and allowed judgment states | `FROZEN_SCIENTIFIC_CORE` |
+| Editorial judgments remain `EDITORIAL_INFERENCE` | `FROZEN_SCIENTIFIC_CORE` |
+| Attribution concepts for source/candidate/decision/plan/render | `FROZEN_SCIENTIFIC_CORE` |
+| Reviewer identity/version/provenance, familiarity declaration, abstention/uncertainty semantics | `FROZEN_SCIENTIFIC_CORE` |
+| Model/provider identity blinding when nonessential, with audit linkage retained | `FROZEN_SCIENTIFIC_CORE` |
+| Final Chapter-1 schema/API/enum/serialization bindings | `DEFERRED_INTERFACE_BINDING` |
+| Candidate eligibility and any future production-readiness conclusion | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` |
+| Stage-03 temporal/render specifics, Stage-04 observation/inter-rater mechanics, Stage-05 detailed falsification thresholds | `DEFERRED_INTERFACE_BINDING` |
+
+## 29. Stage-02 adversarial check
+
+1. Reviewer knowledge of model/provider identity can bias editorial judgment; therefore it is hidden when nonessential, while hidden linkage remains auditable.
+2. An unattributed candidate/render cannot be reviewed as if provenance were valid; attribution defects block a positive disposition.
+3. Editorial usefulness is `EDITORIAL_INFERENCE`; it cannot be mislabeled as `VISUALLY_OBSERVED`, `AUDIO_OBSERVED`, or `MEASURED`.
+4. No protected/archive media was visually or audibly observed in this stage.
+5. No semantic/model/provider timestamp was upgraded into an exact source boundary.
+6. No VFR frame identity was derived as seconds multiplied by nominal FPS.
+7. No current Chapter-1 API/schema/class/function symbol was frozen as scientific truth.
+8. No provider/model activity, download, scored execution, production render/export, Gate promotion, or canonical-main mutation is authorized or claimed.
+9. Placeholder tokens such as TBD/TODO are not part of the frozen Stage-02 core.
+
+## 30. Stage-02 nonclaims and stop boundary
+
+As of Stage 02:
+
+- real Gate-3 editorial validation: `NOT_OBSERVED`;
+- real visual observation: `NOT_OBSERVED`;
+- real audio observation: `NOT_OBSERVED`;
+- production-readiness evidence: `NOT_OBSERVED`;
+- provider/model activity: none;
+- model download: none;
+- protected-media activity: none;
+- scored execution: none;
+- production render/export: none;
+- Gate promotion: none.
+
+Stage 03 and later are not executed here. The next safe action is owner-controlled launch of Root-S Stage 03.
