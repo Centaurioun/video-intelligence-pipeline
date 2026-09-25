@@ -1,0 +1,357 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-p",
+  "gate": "gate0",
+  "contract_kind": "diagnostic_preregistration",
+  "protocol_version": "gate0-diagnostic-preregistration-v1.0.0",
+  "analysis_version": "gate0-primary-analysis-v1.0.0",
+  "design_state": "FROZEN_SCIENTIFIC_CORE",
+  "protocol_version_semantics": {
+    "state": "FROZEN_SCIENTIFIC_CORE",
+    "frozen_by_stage": "04",
+    "scope": "Scientific protocol and diagnostic decision semantics only; no scored run is instantiated by this document.",
+    "execution_instance_status": "NOT_INSTANTIATED",
+    "change_rule": "Any material change to population, query set, arm scientific definition, primary estimand, denominator, exclusion/missingness rule, bootstrap method/seed, or diagnostic thresholds requires a new version frozen before scored execution. Prior versions remain immutable provenance.",
+    "outcome_visible_change_rule": "A change made after scored outcomes are visible cannot be represented as part of this preregistered analysis version."
+  },
+  "freeze_timing": {
+    "state": "FROZEN_SCIENTIFIC_CORE",
+    "required_order_before_scored_ranking": [
+      "Freeze eligible source identities/revisions, source-relation clusters, and development/evaluation allocation.",
+      "Freeze the eligible metadata-field inventory and deterministic baseline scientific configuration.",
+      "Freeze development/evaluation query banks, reserve order, query wording, families, tags, and versions.",
+      "Freeze the semantic-arm selection/configuration using development-only evidence.",
+      "Freeze the evaluation gold-label version after independent human review and complete any reserve substitutions under the preregistered rule.",
+      "Freeze the final evaluation query-set version and content digest.",
+      "Freeze this protocol version, analysis version, primary bootstrap seed, and all execution-instance scientific inputs.",
+      "Only then may held-out scored ranking begin."
+    ],
+    "later_common_method_convergence": "Root T / later 2A convergence may reconcile shared identity, versioning, multiplicity, and reporting conventions only through explicit conflict handling; it may not silently alter the Gate-0 primary estimand, denominator, paired query dependence unit, or thresholds."
+  },
+  "population_definition": {
+    "state": "FROZEN_SCIENTIFIC_CORE",
+    "sampling_frame": "Authorized already-local performing-arts source revisions with immutable source identity/revision provenance and local-use policy established before scoring.",
+    "evaluation_media_minutes": {
+      "min": 60,
+      "max": 120
+    },
+    "minimum_recording_sessions": 3,
+    "minimum_source_revisions": 6,
+    "development_media_minutes": {
+      "min": 10,
+      "max": 15
+    },
+    "development_contributes_to_primary_denominator": false,
+    "source_relation_cluster_rule": "Known exact-byte copies, transformed/transcoded copies, partial copies/excerpts, and same-session revisions are co-clustered and cannot cross development/evaluation.",
+    "uncertain_relation_rule": "Record uncertainty; conservatively co-assign when plausible overlap could create leakage.",
+    "evaluation_queries": {
+      "total": 32,
+      "positive": 24,
+      "absent_or_null": 8,
+      "positive_per_primary_family": 6,
+      "absent_per_primary_family": 2
+    },
+    "development_queries": {
+      "total": 8,
+      "per_primary_family": 2
+    },
+    "actual_source_identities": "NOT_SELECTED_OR_OBSERVED_BY_STAGE_04"
+  },
+  "evaluation_unit": {
+    "state": "FROZEN_SCIENTIFIC_CORE",
+    "primary_unit": "QUERY",
+    "paired_definition": "One frozen positive query presented to both arms over the same frozen evaluation population, query version, gold-label version, candidate-review/adjudication version, relevance rule, and rank depth.",
+    "primary_positive_units": 24,
+    "subordinate_nonindependent_units": [
+      "candidate/result rows",
+      "rank slots",
+      "frames",
+      "technical windows",
+      "source revisions",
+      "repeated manifestations of one event",
+      "individual human judgments before adjudication"
+    ]
+  },
+  "arms": {
+    "state": "FROZEN_SCIENTIFIC_CORE",
+    "metadata_baseline": {
+      "role": "Transparent deterministic lexical floor.",
+      "allowed_information": [
+        "unchanged query text",
+        "prospectively frozen pre-existing source-level catalog metadata"
+      ],
+      "forbidden_information": [
+        "gold/relevance/usefulness labels",
+        "either arm's ranked outputs, scores, or candidate identities",
+        "generated captions or model descriptions",
+        "semantic summaries, embeddings, or visual features",
+        "experiment-generated transcript/OCR/ASR/content enrichment",
+        "post-freeze outcome-visible annotations",
+        "semantic-arm timestamps/windows/features",
+        "reviewer comments created for this evaluation"
+      ],
+      "sparse_or_no_signal_rule": "Remain visible as coverage/outcome states; never justify post-outcome source/query removal."
+    },
+    "semantic_visual_arm": {
+      "role": "Exactly one bounded local text-to-visual semantic retrieval arm.",
+      "allowed_information": [
+        "natural-language query text",
+        "visual content derived from the frozen source population",
+        "source/revision identity solely for attribution and candidate mapping"
+      ],
+      "forbidden_information": [
+        "gold labels",
+        "post-outcome reviewer information",
+        "baseline-only catalog text as a fusion feature",
+        "the other arm's scores or candidate list"
+      ],
+      "temporal_claim_rule": "Semantic/model times identify candidate regions only and do not establish exact edit boundaries."
+    }
+  },
+  "primary_estimand": {
+    "state": "FROZEN_SCIENTIFIC_CORE",
+    "name": "paired_query_macro_grade2_hit_at_10_difference",
+    "symbol": "Delta_10",
+    "rank_depth": 10,
+    "positive_query_denominator": 24,
+    "arm_hit_definition": "H_q,a^10 = 1 iff at least one of the arm's first ten frozen ranked candidates has adjudicated 2_USEFUL_MATCH; otherwise 0 under the terminal missingness/failure rules.",
+    "formula": "(1/24) * sum_over_positive_queries(H_q,semantic^10 - H_q,metadata^10)",
+    "report_as": [
+      "proportion difference",
+      "percentage-point difference",
+      "equivalent hit-count difference over 24 queries"
+    ]
+  },
+  "secondary_estimands": {
+    "state": "FROZEN_SCIENTIFIC_CORE",
+    "cannot_replace_or_rescue_primary": true,
+    "items": [
+      "arm-specific grade-2 Hit@10 numerator/24",
+      "paired grade-2 Hit@1 difference over 24 positive queries",
+      "paired grade-2 Hit@5 difference over 24 positive queries",
+      "paired MRR@10 difference over 24 positive queries",
+      "unique-useful yield@10",
+      "duplicate occupancy@10",
+      "four family-level semantic/baseline Hit@10 counts and paired differences over fixed denominators of 6",
+      "coverage/failure diagnostics on all 32 evaluation queries and separately on 24 positive queries",
+      "source-level coverage over the full frozen evaluation source population",
+      "descriptive absent/null-query diagnostics over the eight frozen absent/null queries"
+    ]
+  },
+  "denominator_rule": {
+    "state": "FROZEN_SCIENTIFIC_CORE",
+    "primary_denominator": 24,
+    "population": "Frozen positive query IDs only.",
+    "fixed_after_freeze": true,
+    "successful_output_denominator_forbidden": true,
+    "complete_case_denominator_forbidden": true,
+    "family_denominator": 6,
+    "absent_queries_in_primary_denominator": false,
+    "source_revisions_as_primary_replicates": false
+  },
+  "missingness_rule": {
+    "state": "FROZEN_SCIENTIFIC_CORE",
+    "pathways": {
+      "valid_empty_or_no_signal_result": {
+        "classification": "OBSERVED_RETRIEVAL_OUTCOME",
+        "primary_hit_value": 0,
+        "remains_in_denominator": true
+      },
+      "post_start_arm_runtime_failure": {
+        "classification": "OBSERVED_EXECUTION_FAILURE",
+        "primary_hit_value": 0,
+        "remains_in_denominator": true,
+        "failure_must_be_reported": true
+      },
+      "pre_start_required_arm_unavailable": {
+        "classification": "INSUFFICIENT_EVIDENCE",
+        "synthetic_zero_forbidden": true
+      },
+      "u_unjudgeable_topk_without_useful_match": {
+        "classification": "TERMINAL_HUMAN_JUDGMENT_STATE",
+        "primary_hit_value": 0,
+        "remains_in_denominator": true,
+        "mandatory_sensitivity": true
+      },
+      "missing_or_unfinished_required_judgment": {
+        "classification": "INSUFFICIENT_EVIDENCE",
+        "coercion_to_zero_forbidden": true
+      },
+      "post_freeze_scientific_input_or_identity_invalidity": {
+        "classification": "INVALID_PROTOCOL",
+        "drop_and_recompute_forbidden": true
+      },
+      "sparse_metadata_or_no_lexical_signal": {
+        "classification": "BASELINE_COVERAGE_OR_VALID_NO_RESULT",
+        "post_outcome_exclusion_forbidden": true
+      }
+    }
+  },
+  "exclusion_rule": {
+    "state": "FROZEN_SCIENTIFIC_CORE",
+    "pre_freeze_exclusion_allowed_only_if": [
+      "the rule existed before arm outcomes were visible",
+      "the unit satisfies the rule without reference to comparative performance",
+      "excluded unit, reason code, evidence, decision process/owner, and decision time are retained"
+    ],
+    "post_freeze_denominator_repair": "FORBIDDEN",
+    "post_freeze_arm_specific_technical_limitation": "ARM_RUNTIME_FAILURE",
+    "post_freeze_identity_policy_label_split_or_comparability_invalidity": "INVALID_PROTOCOL",
+    "query_reserve_substitution": "Allowed only before arm outcomes, only by frozen same-family reserve order, with superseded query and reason retained."
+  },
+  "uncertainty_rule": {
+    "state": "FROZEN_SCIENTIFIC_CORE",
+    "primary_interval": {
+      "method": "family-stratified paired nonparametric bootstrap over query IDs",
+      "families": 4,
+      "draws_per_family_per_replicate": 6,
+      "sampling": "with replacement within family",
+      "pairing": "semantic and metadata outcomes remain inseparable within sampled query",
+      "replicates": 20000,
+      "confidence_level": 0.95,
+      "limits": "2.5th and 97.5th percentiles",
+      "bootstrap_seed": 2026092504
+    },
+    "dependence_unit": "QUERY",
+    "candidate_or_frame_level_resampling_as_primary": "FORBIDDEN",
+    "secondary_interval_rule": "Query-macro secondary contrasts may use the same paired query bootstrap but remain descriptive secondary analyses.",
+    "multiplicity_rule": "Exactly one primary estimand; no secondary/family/multiplicity rescue of a failed primary diagnostic criterion.",
+    "u_unjudgeable_sensitivity": "For unresolved query-arm outcomes containing U_UNJUDGEABLE and no 2_USEFUL_MATCH, vary each unresolved arm outcome over {0,1} while valid hits, valid no-results, and arm-runtime failures remain fixed; report the minimum and maximum possible Delta_10.",
+    "exact_rng_library_behavior": "DEFERRED_INTERFACE_BINDING"
+  },
+  "leakage_controls": {
+    "state": "FROZEN_SCIENTIFIC_CORE",
+    "controls": [
+      "Development and evaluation source-relation clusters are disjoint.",
+      "No known exact/transformed/partial-copy/same-session relation crosses the split.",
+      "Development and evaluation queries are disjoint; near-duplicate/paraphrase intents remain within one query-intent cluster.",
+      "Evaluation media are not used for semantic-arm model/configuration selection.",
+      "Evaluation gold labels are unavailable to arm selection/tuning.",
+      "Reviewers creating gold labels do not see held-out arm rankings.",
+      "After ranking, review uses the pooled/deduplicated union under one arm-neutral presentation and hides arm identity, arm score, arm rank, baseline metadata text, model/provider/representation identity, and arm-specific formatting.",
+      "Baseline uses only frozen eligible pre-existing metadata plus query text.",
+      "Semantic ranking uses query text plus visual content and not baseline catalog text as a fusion feature.",
+      "Neither arm consumes the other arm's scores/candidates.",
+      "Neither arm consumes human labels.",
+      "Query wording/family/tags are frozen before held-out ranking and are not rewritten because outcomes are weak or unfavorable.",
+      "Outcome-visible label corrections create a new label version and do not rewrite prior confirmatory provenance."
+    ]
+  },
+  "diagnostic_thresholds": {
+    "state": "FROZEN_SCIENTIFIC_CORE",
+    "reversible_across_protocol_versions": true,
+    "frozen_within_scored_run": true,
+    "all_required": true,
+    "semantic_hit_at_10": {
+      "minimum_numerator": 20,
+      "denominator": 24
+    },
+    "paired_lift_delta_10": {
+      "minimum_hit_count_difference": 5,
+      "denominator": 24,
+      "minimum_proportion": 0.20833333333333334
+    },
+    "semantic_family_hit_at_10": {
+      "minimum_numerator_each_family": 3,
+      "denominator_each_family": 6,
+      "number_of_families": 4
+    },
+    "interpretation_boundary": "Diagnostic thresholds only; not production SLAs, population-performance estimates, editor-productivity measures, strong-search superiority claims, or Gate promotion."
+  },
+  "decision_states": {
+    "state": "FROZEN_SCIENTIFIC_CORE",
+    "precedence": [
+      "NOT_EXECUTED",
+      "INVALID_PROTOCOL",
+      "INSUFFICIENT_EVIDENCE",
+      "POSITIVE_DIAGNOSTIC_EVIDENCE",
+      "VALID_IMPROVEMENT_BELOW_DIAGNOSTIC_THRESHOLD",
+      "VALID_NULL_DIAGNOSTIC_RESULT",
+      "VALID_NEGATIVE_DIAGNOSTIC_RESULT"
+    ],
+    "states": {
+      "NOT_EXECUTED": {
+        "when": "No scored paired comparison validly began.",
+        "arm_quality_inference": false
+      },
+      "INVALID_PROTOCOL": {
+        "when": "A load-bearing protocol, identity, policy, leakage, label-truth, split-integrity, comparability, or required-provenance defect invalidates confirmatory interpretation.",
+        "arm_quality_inference": false
+      },
+      "INSUFFICIENT_EVIDENCE": {
+        "when": "Protocol validity is not the blocking issue, but the paired primary estimand cannot be validly constructed.",
+        "examples": [
+          "required arm unavailable before scored start",
+          "mandatory terminal judgment missing",
+          "frozen 24-positive-query primary set cannot be established",
+          "required analysis artifact absent"
+        ],
+        "arm_quality_inference": false
+      },
+      "POSITIVE_DIAGNOSTIC_EVIDENCE": {
+        "when": "Run is VALID_PROTOCOL_FOR_ANALYSIS and ESTIMABLE, and all three frozen diagnostic thresholds are met.",
+        "requires": [
+          "semantic Hit@10 >= 20/24",
+          "Delta_10 hit-count difference >= 5/24",
+          "semantic Hit@10 >= 3/6 in each of the four positive-query families"
+        ],
+        "gate_promotion_authorized": false
+      },
+      "VALID_IMPROVEMENT_BELOW_DIAGNOSTIC_THRESHOLD": {
+        "when": "Run is valid and estimable, Delta_10 > 0, but at least one frozen diagnostic threshold is not met.",
+        "gate_promotion_authorized": false
+      },
+      "VALID_NULL_DIAGNOSTIC_RESULT": {
+        "when": "Run is valid and estimable and Delta_10 = 0.",
+        "gate_promotion_authorized": false
+      },
+      "VALID_NEGATIVE_DIAGNOSTIC_RESULT": {
+        "when": "Run is valid and estimable and Delta_10 < 0.",
+        "gate_promotion_authorized": false
+      }
+    },
+    "uncertainty_qualification": {
+      "DIRECTIONALLY_POSITIVE": "Primary 95% interval lies entirely above zero.",
+      "UNCERTAIN_AT_95_PERCENT_INTERVAL": "Primary 95% interval contains zero.",
+      "DIRECTIONALLY_NEGATIVE": "Primary 95% interval lies entirely below zero.",
+      "separation_rule": "Uncertainty qualification is reported separately from diagnostic-threshold attainment. A positive point estimate or threshold state with an interval containing zero must not be described as inferentially settled."
+    }
+  },
+  "final_software_bindings": {
+    "state": "DEFERRED_INTERFACE_BINDING",
+    "python_symbols": "DEFERRED_INTERFACE_BINDING",
+    "cli_commands_and_flags": "DEFERRED_INTERFACE_BINDING",
+    "repository_schema_paths": "DEFERRED_INTERFACE_BINDING",
+    "runner_and_adapter_entrypoints": "DEFERRED_INTERFACE_BINDING",
+    "final_chapter1_candidate_sha_binding": "DEFERRED_INTERFACE_BINDING",
+    "exact_metric_and_bootstrap_implementation": "DEFERRED_INTERFACE_BINDING",
+    "exact_rng_library_behavior": "DEFERRED_INTERFACE_BINDING",
+    "review_ui_or_serialization_surface": "DEFERRED_INTERFACE_BINDING",
+    "binding_phase": "2B_POST_CH1_CHATGPT"
+  },
+  "conditional_on_prior_gate_evidence": [
+    {
+      "state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE",
+      "item": "broader_gate1_representation_model_provider_or_capability_study",
+      "rule": "Requires valid prior evidence plus separate later authority; no automatic promotion."
+    },
+    {
+      "state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE",
+      "item": "stronger_comparator_or_metadata_semantic_fusion_study",
+      "rule": "Cannot be added to this Gate-0 run after seeing outcomes; requires a new separately authorized protocol."
+    },
+    {
+      "state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE",
+      "item": "gate_promotion_or_production_claim",
+      "rule": "Never follows automatically from this diagnostic result."
+    }
+  ],
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "activity_boundary": {
+    "provider_activity": "NONE",
+    "model_download": "NONE",
+    "protected_media_activity": "NONE",
+    "scored_execution": "NONE",
+    "real_human_observation": "NONE"
+  }
+}
