@@ -1122,3 +1122,155 @@ def test_authoritative_binding_never_raises_on_a_lying_subclass_identity(bound):
 
     assert _authoritative_binding(lying, bound["attestation"],
                                   source_content_digest=bound["digest"]) is None
+
+
+# ============================================================================================
+# TASK 5 STEP 4 -- the frozen Root-N caller-convergence delta, proven by DIRECT CALL
+# ============================================================================================
+COORDINATOR_PATH = REPO_ROOT / "src/vip_fvs/coordinator.py"
+#: The EXACT one-line Root-N convergence delta (prompt §14 / design §17), recorded durably in
+#: ``.orchestration/.../goals/root-m/handoff.json`` as ``ROOT_N_M_RECEIPT_AUTHORITY_WIRING``.
+ROOT_N_WIRING_DELTA = {"authoritative_subject_record": "authoritative", "no_new_resolver": True}
+
+
+def _coordinator_call_facts() -> dict:
+    """Static facts about the READ-ONLY K-owned caller, parsed from the real source.
+
+    Never copied, so this module cannot drift from the caller the frozen Root-N patch is written
+    against.  It proves the two plan-Task-5-Step-2 claims directly from the AST:
+
+    * the coordinator's ``build_receipt`` keyword shape (which Root-N's patch must fit into);
+    * that the coordinator ALREADY possesses the intended record as the local variable
+      ``authoritative`` -- it passes ``authoritative["refinement_id"]`` as the receipt
+      ``subject_ref`` and already supplies ``authoritative`` to ``QCReport.support_records``,
+      so no new resolver, path lookup or persistence read is required.
+    """
+    import ast
+
+    def mentions_name(node, name):
+        return any(isinstance(child, ast.Name) and child.id == name
+                   for child in ast.walk(node))
+
+    def is_subscript_of(node, name, key):
+        return (isinstance(node, ast.Subscript)
+                and isinstance(node.value, ast.Name) and node.value.id == name
+                and isinstance(node.slice, ast.Constant) and node.slice.value == key)
+
+    source = COORDINATOR_PATH.read_text()
+    keywords = None
+    support_records_uses_authoritative = False
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "build_receipt":
+            keywords = {kw.arg: kw.value for kw in node.keywords if kw.arg}
+        if isinstance(node, ast.keyword) and node.arg == "support_records":
+            support_records_uses_authoritative = mentions_name(node.value, "authoritative")
+    assert keywords is not None, f"no build_receipt call found in {COORDINATOR_PATH}"
+    return {
+        "keyword_names": set(keywords),
+        "subject_ref_is_authoritative_refinement_id": is_subscript_of(
+            keywords.get("subject_ref"), "authoritative", "refinement_id"),
+        "support_records_uses_authoritative": support_records_uses_authoritative,
+        "authoritative_is_measured_refinement": "authoritative = dict(refined.measured_refinement)"
+                                               in source,
+    }
+
+
+def _root_n_call(ap, authoritative) -> dict:
+    """``build_receipt`` with the coordinator's OWN keyword shape plus the frozen Root-N delta.
+
+    The keyword set/order mirrors ``src/vip_fvs/coordinator.py:300-308`` verbatim; only the values
+    differ (this fixture's synthetic producers instead of the slice's).  ``authoritative`` is the
+    coordinator's local variable name for exactly this measured refinement record, which it already
+    passes into ``QCReport.support_records`` -- no resolver, no path lookup, no persistence read.
+    """
+    return build_receipt(
+        candidate_sha=CANDIDATE_SHA, suite_command="synthetic-local-fvs",
+        passed=ap["totals"]["modules_passed"],
+        verifier_report_path=str(ap["report_path"]),
+        container_measurement_path=str(ap["measurement_path"]),
+        resource_evidence_path=str(ap["lease_path"]),
+        subject_ref=authoritative["refinement_id"],
+        discriminating_report_path=str(ap["discriminating_path"]),
+        expected_verifier_attempt_id=ATTEMPT_ID,
+        control_container_path=str(ap["container"]),
+        fixture_container_path=str(ap["fixture_vfr"]),
+        run_manifest_path=str(ap["manifest_path"]),
+        module_execution_path=str(ap["collection_path"]),
+        out_dir=str(ap["tmp"] / "root-n-out"),
+        # ---- the frozen Root-N convergence delta: ONE added keyword, nothing else ----
+        authoritative_subject_record=authoritative,
+    )
+
+
+def test_root_n_call_shape_direct_call_reaches_claimability(ap):
+    """DIRECT-CALL POSITIVE INTEGRATION PROOF for the frozen Root-N call shape.
+
+    ``src/vip_fvs/coordinator.py`` is READ-ONLY in Root M, so the only proof available here is the
+    direct call Root-N will make: the coordinator's EXACT keyword shape, with the single added
+    ``authoritative_subject_record=authoritative`` keyword, over a complete honest producer chain.
+    It must reach ``m3_would_be_claimable is True`` with ``m3_blocked_by is None`` and
+    ``evidence_errors == []``.
+
+    The same call shape WITHOUT the added keyword is asserted in the same test to be fail-closed,
+    which is what separates "the Root-M API works" from "Root N has not wired the K-owned caller
+    yet" (plan Task 5 Step 4).
+    """
+    authoritative = ap["record"]
+
+    # (0) The caller really is the frozen one: the coordinator's own build_receipt keyword shape is
+    # a subset of the new signature (so Root-N's patch fits), and the new semantic input is
+    # demonstrably NOT supplied today.  The coordinator already holds the intended record as the
+    # local variable `authoritative` and already supplies it to QCReport.support_records.
+    import inspect
+
+    facts = _coordinator_call_facts()
+    assert "authoritative_subject_record" not in facts["keyword_names"]
+    assert facts["keyword_names"] <= set(inspect.signature(build_receipt).parameters), (
+        facts["keyword_names"] - set(inspect.signature(build_receipt).parameters))
+    assert facts["subject_ref_is_authoritative_refinement_id"] is True
+    assert facts["support_records_uses_authoritative"] is True
+    assert facts["authoritative_is_measured_refinement"] is True
+    assert ROOT_N_WIRING_DELTA == {"authoritative_subject_record": "authoritative",
+                                   "no_new_resolver": True}
+    # ... and the coordinator already possesses this exact record: it is the measured refinement
+    # whose `refinement_id` the caller passes as `subject_ref` (coordinator.py:304) and which it
+    # already supplies to QCReport.support_records.
+    assert authoritative["evidence_class"] == "MEASURED"
+    assert is_binding_eligible(authoritative) is True
+    assert _authoritative_binding(
+        authoritative, ap["attestation"],
+        source_content_digest=ap["measurement"]["source_bytes_sha256"],
+        expected_subject_ref=authoritative["refinement_id"]) == authority.evidence_digest(
+        REFINEMENT, authoritative)
+
+    # (1) FAIL-CLOSED without the frozen Root-N keyword: diagnostic receipt, non-claimable, and the
+    # authority gate names itself.  No exception, no false CLAIMABLE state.
+    unwired = build_receipt(
+        candidate_sha=CANDIDATE_SHA, suite_command="synthetic-local-fvs",
+        passed=ap["totals"]["modules_passed"],
+        verifier_report_path=str(ap["report_path"]),
+        container_measurement_path=str(ap["measurement_path"]),
+        resource_evidence_path=str(ap["lease_path"]),
+        subject_ref=authoritative["refinement_id"],
+        discriminating_report_path=str(ap["discriminating_path"]),
+        expected_verifier_attempt_id=ATTEMPT_ID,
+        control_container_path=str(ap["container"]),
+        fixture_container_path=str(ap["fixture_vfr"]),
+        run_manifest_path=str(ap["manifest_path"]),
+        module_execution_path=str(ap["collection_path"]),
+        out_dir=str(ap["tmp"] / "root-n-unwired-out"),
+    )
+    assert unwired["m3_would_be_claimable"] is False
+    assert unwired["m3_blocked_by"] == "SUBJECT_AUTHORITY_NOT_BOUND"
+    assert _evidence_errors(unwired) == ["SUBJECT_AUTHORITY_NOT_BOUND"]
+
+    # (2) POSITIVE: the frozen Root-N call shape reaches claimability.
+    receipt = _root_n_call(ap, authoritative)
+
+    assert receipt["m3_would_be_claimable"] is True, _evidence_errors(receipt)
+    assert receipt["m3_blocked_by"] is None
+    assert _evidence_errors(receipt) == []
+    assert receipt["subject_authority_errors"] == []
+    assert receipt["subject_authority_advisory_errors"] == []
+    assert receipt["claimed_subject_ref"] == authoritative["refinement_id"]
+    assert receipt["container_source_sha256"] == ap["measurement"]["source_bytes_sha256"]
