@@ -2,7 +2,7 @@
 
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-q`  
-**Stage:** `05-falsification-provider-neutrality`  
+**Stage:** `06-final-reconciliation-handoff`  
 **Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`  
 **Scope:** adversarial falsification of the provider-neutral Gate-1 benchmark protocol and treatment-matrix contract  
 **Execution authority created here:** none
@@ -246,3 +246,28 @@ This stage performed no:
 This matrix does not populate a concrete treatment inventory and does not select a provider/model/capability winner.
 
 Stage 06 and later work are not executed here.
+
+## 7. Stage-06 terminal reconciliation
+
+Stage 06 rechecked the Stage-05 attack closure against the terminal protocol and machine-readable treatment contract.
+
+Terminal findings:
+
+- F01-F14 remain covered by frozen Root-Q controls; no Root-Q-owned falsification defect is reopened.
+- The stale Stage-03 carry-forward statement about final machine-readable arm-state tokens is resolved: Stage 04 already froze those tokens. Only future concrete arm rows and observed implementation/provenance/availability bindings remain deferred.
+- The Markdown and JSON contracts agree on treatment identity, treatment deltas, population/pairing, failure-inclusive quality, attempted-failure accounting, pre-execution availability semantics, nonclaims, no-winner states, and provider neutrality.
+- No concrete provider/model/checkpoint/runtime identity, endpoint, current Chapter-1 symbol, or protected-media assumption has entered the frozen scientific core.
+- `BENCHMARK_NOT_RUN` remains the empirical state and scientific superiority/winner status remains `NOT_OBSERVED`.
+
+Root-Q terminal convergence surfaces are:
+
+| Item | Counterpart | Terminal disposition |
+| --- | --- | --- |
+| `Q-T-UNCERTAINTY-MULTIPLICITY` | Root T | `CROSS_GATE_CONVERGENCE_REQUIRED` before inferential scored execution |
+| `Q-T-BROADER-STUDY-ADEQUACY` | Root T | `CROSS_GATE_CONVERGENCE_REQUIRED` before scored outcome visibility |
+| `Q-P-GATE0-PREREQUISITE` | Root P / governing Gate-0 evidence | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE`; Root Q freezes no prerequisite SHA |
+| `Q-R-SHARED-METHOD-SURFACE` | Root R | shared-method compatibility check at 2A convergence; no direct Q-to-R outcome dependency asserted |
+| `Q-S-SHARED-METHOD-SURFACE` | Root S | shared evidence/temporal compatibility check at 2A convergence; no Gate-1 timestamp-to-edit-boundary upgrade permitted |
+
+This Stage-06 reconciliation performs no provider/model call, model download, protected/archive-media access, scored benchmark, real operational measurement, winner selection, production adoption, Gate promotion, sibling-root mutation, or 2A convergence.
+
