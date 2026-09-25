@@ -95,6 +95,35 @@ def test_accept_is_plan_action_only_and_bundle_stays_awaiting(tmp_path: Path):
     assert b.to_record()["payload"]["decision"] is None
 
 
+@pytest.mark.parametrize(
+    ("review_status", "decision"),
+    [("DECIDED", None), ("AWAITING_EDITORIAL_DECISION", {"decision_id": "already-decided"})],
+)
+def test_decision_creation_rejects_bundle_not_awaiting_editorial_decision(
+    tmp_path: Path, review_status: str, decision
+):
+    """The validated public constructors are bypassable via the plain dataclass
+    constructor, so the factory must re-check the awaiting predicate itself."""
+    valid = bundle(tmp_path)
+    altered_payload = valid.payload
+    altered_payload["review_status"] = review_status
+    altered_payload["decision"] = decision
+    invalid = ReviewBundle(altered_payload, valid.record_digest)
+
+    with pytest.raises(ValueError, match="await an editorial decision"):
+        create_human_decision(bundle=invalid, **decision_args(valid))
+
+
+@pytest.mark.parametrize(
+    "principal_ref",
+    ["  fixture:human", "fixture:human  ", "\tfixture:editor", "  synthetic:model"],
+)
+def test_whitespace_prefixed_fixture_principal_is_rejected(tmp_path: Path, principal_ref: str):
+    b = bundle(tmp_path)
+    with pytest.raises((ValueError, TypeError)):
+        create_human_decision(bundle=b, **decision_args(b, principal_ref=principal_ref))
+
+
 @pytest.mark.parametrize("field", ["refinement_id", "refinement_evidence_digest", "source_revision_id", "source_sha256"])
 def test_dependency_pin_substitution_is_rejected(tmp_path: Path, field: str):
     b = bundle(tmp_path)
