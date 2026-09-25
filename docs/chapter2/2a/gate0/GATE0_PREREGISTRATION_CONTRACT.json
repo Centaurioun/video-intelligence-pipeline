@@ -59,7 +59,7 @@
       "total": 8,
       "per_primary_family": 2
     },
-    "actual_source_identities": "NOT_SELECTED_OR_OBSERVED_BY_STAGE_04"
+    "actual_source_identities": "NOT_SELECTED_OR_OBSERVED_BY_ROOT_P_2A"
   },
   "evaluation_unit": {
     "state": "FROZEN_SCIENTIFIC_CORE",
@@ -116,7 +116,7 @@
       "temporal_claim_rule": "Semantic/model times identify candidate regions only and do not establish exact edit boundaries.",
       "selection_rule_state": "FROZEN_SCIENTIFIC_CORE",
       "execution_instance_selection_rule": "Exactly one semantic treatment configuration must be selected using only protocol-permitted development/non-held-out evidence and frozen before held-out ranking. The selection rule is frozen; the exact model/checkpoint/representation/windowing/pooling values are not selected by Stage 05.",
-      "actual_model_provider_checkpoint": "NOT_SELECTED_OR_OBSERVED_BY_STAGE_05",
+      "actual_model_provider_checkpoint": "NOT_SELECTED_OR_OBSERVED_BY_ROOT_P_2A",
       "software_realization": "DEFERRED_INTERFACE_BINDING"
     }
   },
@@ -406,5 +406,48 @@
       "item": "broader_follow_on_studies_or_gate_promotion",
       "rule": "Broader representation/provider/capability study, stronger comparator/fusion study, Gate promotion, or production claims require valid prior evidence and separate later authority."
     }
-  ]
+  ],
+  "root_p_2a_terminal_reconciliation": {
+    "stage": "06",
+    "status": "TERMINAL_RECONCILED",
+    "scientific_semantics_changed": false,
+    "terminal_protocol_version": "gate0-diagnostic-preregistration-v1.1.0",
+    "terminal_analysis_version": "gate0-primary-analysis-v1.0.0",
+    "open_2a_convergence_conflicts": [
+      {
+        "id": "P-CONV-01",
+        "classification": "CROSS_GATE_CONVERGENCE_REQUIRED",
+        "item": "residual_dependence_among_distinct_query_intents_sharing_sources_sessions_or_events",
+        "boundary": "2A convergence may add an explicit dependence diagnostic or sensitivity but may not silently replace the frozen query-level primary estimand, denominator, or family-stratified paired query bootstrap."
+      },
+      {
+        "id": "P-CONV-02",
+        "classification": "CROSS_GATE_CONVERGENCE_REQUIRED",
+        "item": "common_experiment_run_identity_and_cross_root_version_linking",
+        "boundary": "Common identity/versioning conventions must preserve the frozen Gate-0 protocol/analysis identities, prior-version provenance, and pre-score freeze chronology."
+      },
+      {
+        "id": "P-CONV-03",
+        "classification": "CROSS_GATE_CONVERGENCE_REQUIRED",
+        "item": "common_multiplicity_and_reporting_conventions",
+        "boundary": "Common reporting rules must preserve Gate-0's exactly-one-primary-estimand and no-secondary-or-family-rescue semantics."
+      }
+    ],
+    "deferred_interface_bindings": [
+      "exact Python/module/function/class names",
+      "CLI commands and flags",
+      "repository schema paths",
+      "runner/adapter entry points",
+      "exact metric/bootstrap code and RNG-library realization",
+      "candidate-opportunity and blinded-review software realization",
+      "immutable Chapter-1/O software-candidate binding and executable artifact wiring"
+    ],
+    "activity_boundary": {
+      "provider_activity": "NONE",
+      "model_download": "NONE",
+      "protected_media_activity": "NONE",
+      "scored_execution": "NONE",
+      "real_human_observation": "NONE"
+    }
+  }
 }
