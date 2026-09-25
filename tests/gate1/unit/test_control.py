@@ -6,7 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from gate1.control import REAL_PREREQUISITE_STATUS, Mode, require_synthetic_mode
+from gate1.control import (
+    REAL_PREREQUISITE_STATUS,
+    Mode,
+    require_synthetic_mode,
+    run_synthetic,
+)
 from gate1.errors import Gate1Error
 
 REPO_ROOT = Path(__file__).parents[3]
@@ -143,3 +148,87 @@ def test_mode_literal_declares_only_synthetic():
     import typing
 
     assert typing.get_args(Mode) == ("SYNTHETIC",)
+
+
+# ---------------------------------------------------------------------------
+# Root-J adjudication J-R5: closed treatment-axis selection for the synthetic path.
+#
+# The end-to-end harness may vary exactly the treatment axes that make no resolved or
+# observed state claim (`config_digest`, `canonical_representation_ref`, `requested_model`).
+# Every other treatment-eligible field is refused before any artifact is written, rather
+# than faked into a synthetic fixture that would assert real resolution/observation.
+# ---------------------------------------------------------------------------
+
+
+def _axis_spec(**overrides):
+    values = {
+        "mode": "SYNTHETIC",
+        "comparison_id": "cmp-axis",
+        "protocol_id": "proto-axis",
+        "arm_ids": ["arm-a", "arm-b"],
+        "query_ids": ["q1"],
+        "candidate_ids": ["c1", "c2"],
+        "scores": {
+            "arm-a": {"q1": {"c1": 0.5, "c2": 0.9}},
+            "arm-b": {"q1": {"c1": 0.9, "c2": 0.1}},
+        },
+        "labels": {"u1": 0.9},
+        "label_version": "labels-v1",
+        "metric_name": "mean_label",
+        "threshold": 0.5,
+        "comparison": ">=",
+        "execution_status": "SUCCEEDED",
+    }
+    values.update(overrides)
+    return values
+
+
+def _refused_axis_code(axis, tmp_path):
+    """Run a valid spec whose only defect is the declared axis; return the typed code."""
+    destination = tmp_path / "axis-out"
+    with pytest.raises(Gate1Error) as raised:
+        run_synthetic(_axis_spec(treatment_axis=axis), destination)
+    # A refused axis must fail closed before the destination is created or resolved.
+    assert not destination.exists()
+    return raised.value.code
+
+
+def test_treatment_axis_is_a_declared_spec_key():
+    import gate1.control as control
+
+    assert "treatment_axis" in control._ALLOWED_SPEC_KEYS
+
+
+@pytest.mark.parametrize("axis", ["operation", "input_mode"])
+def test_treatment_ineligible_axis_is_refused(axis, tmp_path):
+    # comparison.py defines the treatment-eligible set as MATERIAL - {operation, input_mode}.
+    assert _refused_axis_code(axis, tmp_path) == "TREATMENT_FIELD_FORBIDDEN"
+
+
+@pytest.mark.parametrize("axis", ["fixture_kind", "provenance_refs", "space_id", "not_a_field", ""])
+def test_non_material_treatment_axis_is_refused(axis, tmp_path):
+    assert _refused_axis_code(axis, tmp_path) == "INVALID_SYNTHETIC_SPEC"
+
+
+@pytest.mark.parametrize(
+    "axis", [None, 7, True, ["config_digest"], {"field": "config_digest"}, "   "])
+def test_malformed_treatment_axis_is_refused(axis, tmp_path):
+    assert _refused_axis_code(axis, tmp_path) == "INVALID_SYNTHETIC_SPEC"
+
+
+@pytest.mark.parametrize("axis", [
+    "resolved_model", "model_status", "provider_family", "provider_status", "backend",
+    "backend_status", "runtime", "runtime_status", "api_revision", "api_status",
+    "timing_semantics", "timing_status", "validation_status",
+])
+def test_observed_state_treatment_axis_is_refused_not_faked(axis, tmp_path):
+    # Varying any of these would assert a real provider/model/runtime observation.
+    assert _refused_axis_code(axis, tmp_path) == "SYNTHETIC_RESOLUTION_FORBIDDEN"
+
+
+@pytest.mark.parametrize("axis", ["canonical_space_ref", "input_modalities", "output_modalities"])
+def test_treatment_eligible_but_not_synthesizable_axis_is_refused(axis, tmp_path):
+    # comparison.py treats these as treatment-eligible, but the synthetic harness cannot
+    # express them: a varying canonical space is rejected as an incompatible space, and a
+    # varying modality list is an invented modality claim. They are refused, not guessed.
+    assert _refused_axis_code(axis, tmp_path) == "INVALID_SYNTHETIC_SPEC"

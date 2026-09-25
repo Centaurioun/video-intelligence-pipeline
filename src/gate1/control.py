@@ -43,6 +43,28 @@ REAL_PREREQUISITE_STATUS = "NOT_OBSERVED"
 _ALLOWED_SPEC_KEYS = frozenset({
     "mode", "comparison_id", "protocol_id", "arm_ids", "query_ids", "candidate_ids", "scores",
     "labels", "label_version", "metric_name", "threshold", "comparison", "execution_status",
+    "treatment_axis",
+})
+
+# Root-J adjudication J-R5: the optional `treatment_axis` key selects the single material
+# field the synthetic arms vary. The default keeps every existing spec byte-identical.
+_TREATMENT_AXIS_SPEC_KEY = "treatment_axis"
+_DEFAULT_TREATMENT_AXIS = "config_digest"
+# The only axes the synthetic harness can express without asserting a resolved/observed
+# state: fixture identity, a canonical representation reference, and a requested (never
+# resolved) model. `comparison.py` treats these as treatment-eligible.
+_SYNTHETIC_TREATMENT_AXES = frozenset({
+    "config_digest", "canonical_representation_ref", "requested_model",
+})
+# Mirrors `comparison.py`'s treatment-forbidden pair: material pinning controls, never axes.
+_TREATMENT_INELIGIBLE_FIELDS = frozenset({"operation", "input_mode"})
+# Varying any of these would assert a real provider/model/backend/runtime/API/timing/
+# validation observation, which a synthetic fixture must never claim. They are refused
+# with SYNTHETIC_RESOLUTION_FORBIDDEN rather than faked.
+_OBSERVED_STATE_FIELDS = frozenset({
+    "resolved_model", "model_status", "provider_family", "provider_status", "backend",
+    "backend_status", "runtime", "runtime_status", "api_revision", "api_status",
+    "timing_semantics", "timing_status", "validation_status",
 })
 
 _SYNTHETIC_NONCLAIM = (
@@ -92,22 +114,88 @@ def _arm_inputs(spec: Mapping[str, Any]):
     return produce_synthetic_arms(synthetic_spec)
 
 
-def _comparison_document(spec, arms, descriptor_rows) -> dict[str, Any]:
+def _treatment_axis(spec: Mapping[str, Any]) -> str:
+    """Resolve the one declared treatment axis, failing closed on anything else.
+
+    The synthetic harness may only vary an axis whose levels are fixture identity, a
+    canonical representation reference, or a requested (never resolved) model. An axis
+    that would assert a resolved/observed provider, model, backend, runtime, API,
+    timing, or validation state is a synthetic nonclaim violation, so it is refused with
+    ``SYNTHETIC_RESOLUTION_FORBIDDEN`` rather than faked.
+    """
+    raw = spec.get(_TREATMENT_AXIS_SPEC_KEY, _DEFAULT_TREATMENT_AXIS)
+    if not isinstance(raw, str) or not raw.strip():
+        raise Gate1Error(ErrorCode.INVALID_SYNTHETIC_SPEC,
+                         "treatment_axis must be a non-empty string")
+    if raw not in MATERIAL_DESCRIPTOR_FIELDS:
+        raise Gate1Error(ErrorCode.INVALID_SYNTHETIC_SPEC, f"unknown treatment axis {raw!r}")
+    if raw in _TREATMENT_INELIGIBLE_FIELDS:
+        raise Gate1Error(ErrorCode.TREATMENT_FIELD_FORBIDDEN, raw)
+    if raw in _OBSERVED_STATE_FIELDS:
+        raise Gate1Error(ErrorCode.SYNTHETIC_RESOLUTION_FORBIDDEN,
+                         f"a synthetic fixture cannot vary observed state field {raw!r}")
+    if raw not in _SYNTHETIC_TREATMENT_AXES:
+        raise Gate1Error(ErrorCode.INVALID_SYNTHETIC_SPEC,
+                         f"treatment axis {raw!r} is not expressible by the synthetic harness")
+    return raw
+
+
+def _pinned_config_digest() -> str:
+    """The single pinned config digest used when config_digest is not the treatment axis."""
+    return sha256_hex({"fixture": "synthetic", "pinned_config_digest": True})
+
+
+def _axis_level(axis: str, arm_id: str) -> Any:
+    """One deterministic synthetic level per arm for the declared treatment axis.
+
+    Levels are always fixture-derived placeholders: a synthetic arm never names a real
+    provider, model revision, or observed runtime.
+    """
+    if axis == "config_digest":
+        return sha256_hex({"arm_id": arm_id, "fixture": "synthetic"})
+    if axis == "canonical_representation_ref":
+        return {"representation_id": f"synthetic-representation-{arm_id}"}
+    return f"synthetic-requested-model-{arm_id}"
+
+
+def _descriptor_rows(arms, axis: str) -> list[dict[str, Any]]:
+    """One descriptor per arm; only the treatment axis differs between arms."""
+    pinned_digest = _pinned_config_digest()
+    rows = []
+    for arm in arms:
+        row: dict[str, Any] = {
+            "capability_id": f"cap-{arm.arm_id}",
+            "capability_revision": "synthetic-rev-1",
+            "operation": "synthetic_rank",
+            "input_modalities": [{"modality": "text", "mode": "query"}],
+            "output_modalities": [{"modality": "vector"}],
+            "config_digest": pinned_digest,
+            "provenance_refs": [{"artifact_id": "synthetic-provenance"}],
+            "fixture_kind": "SYNTHETIC",
+        }
+        # The axis level replaces the pinned digest when config_digest is the axis, so
+        # every arm carries a distinct level of exactly one material field.
+        row[axis] = _axis_level(axis, arm.arm_id)
+        rows.append(row)
+    return rows
+
+
+def _comparison_document(spec, arms, descriptor_rows, axis: str) -> dict[str, Any]:
     """Derive the closed comparison document from the arms' own material projections.
 
-    The synthetic arms differ only in config_digest, so that is the single treatment
-    axis and every other material field is pinned. This composes the real comparison
-    contract rather than inventing one; it deliberately does not use `operation`, whose
-    treatment-eligibility is returned as NEEDS_ARCHITECTURE_REVIEW.
+    The synthetic arms differ only in the declared treatment axis, so every other
+    material field is pinned. This composes the real comparison contract rather than
+    inventing one; it deliberately does not use `operation`, whose treatment-eligibility
+    is returned as NEEDS_ARCHITECTURE_REVIEW.
     """
     validated = [validate_descriptor(dict(row)) for row in descriptor_rows]
-    axis = "config_digest"
-    pins = {field: material_projection(validated[0])[field]
+    projections = [material_projection(descriptor) for descriptor in validated]
+    pins = {field: projections[0][field]
             for field in MATERIAL_DESCRIPTOR_FIELDS if field != axis}
     comparison = ComparisonSpec(
         str(spec["comparison_id"]),
         tuple(arm.arm_id for arm in arms),
-        TreatmentAxis(axis, tuple(str(row["config_digest"]) for row in descriptor_rows)),
+        TreatmentAxis(axis, tuple(projection[axis]["value"] for projection in projections)),
         PinnedControls(pins),
     )
     return comparison.to_canonical_projection()
@@ -140,6 +228,8 @@ def _disposition_rows(unit_ids: tuple[str, ...]) -> tuple[UnitDisposition, ...]:
 
 
 def _build_payloads(spec: Mapping[str, Any]) -> dict[str, Any]:
+    # The treatment axis is resolved and refused before any producer work or write.
+    axis = _treatment_axis(spec)
     arms = _arm_inputs(spec)
     sealed = {arm.arm_id: rank(arm) for arm in arms}
     query_ids = tuple(str(query) for query in spec["query_ids"])
@@ -163,25 +253,13 @@ def _build_payloads(spec: Mapping[str, Any]) -> dict[str, Any]:
         {"occurrence_id": "source-b", "revision_id": "revision-b", "byte_identity": None,
          "leakage_groups": [], "split": "EVALUATION", "custody": "UNKNOWN", "canonicality": "UNKNOWN"},
     ]
-    descriptors = [
-        {
-            "capability_id": f"cap-{arm.arm_id}",
-            "capability_revision": "synthetic-rev-1",
-            "operation": "synthetic_rank",
-            "input_modalities": [{"modality": "text", "mode": "query"}],
-            "output_modalities": [{"modality": "vector"}],
-            "config_digest": sha256_hex({"arm_id": arm.arm_id, "fixture": "synthetic"}),
-            "provenance_refs": [{"artifact_id": "synthetic-provenance"}],
-            "fixture_kind": "SYNTHETIC",
-        }
-        for arm in arms
-    ]
+    descriptors = _descriptor_rows(arms, axis)
     ranked_rows = [
         {"arm_id": arm.arm_id, "query_id": query, "ranking": list(sealed[arm.arm_id].ranking[query])}
         for arm in arms for query in sorted(query_ids)
     ]
     return {
-        "comparison.json": _comparison_document(spec, arms, descriptors),
+        "comparison.json": _comparison_document(spec, arms, descriptors, axis),
         "capability_descriptors.jsonl": descriptors,
         "source_split.json": {
             "schema_version": "source_split.v1", "members": members, "relations": [],

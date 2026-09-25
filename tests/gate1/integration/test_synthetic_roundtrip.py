@@ -7,9 +7,11 @@ from pathlib import Path
 
 import pytest
 
+from gate1.comparison import material_projection
 from gate1.control import run_synthetic
+from gate1.descriptors import MATERIAL_DESCRIPTOR_FIELDS, validate_descriptor
 from gate1.errors import Gate1Error
-from gate1.verify import VerifiedRun
+from gate1.verify import VerifiedRun, verify_run
 
 
 def spec(**overrides):
@@ -164,3 +166,96 @@ def test_undeclared_extra_arm_in_scores_is_rejected(tmp_path):
     values["scores"] = {**values["scores"], "arm-ghost": values["scores"]["arm-a"]}
     with pytest.raises(Gate1Error, match="INVALID_SYNTHETIC_SPEC"):
         run_synthetic(values, tmp_path / "extra")
+
+
+# ---------------------------------------------------------------------------
+# Root-J adjudication J-R5: end-to-end round trips for the legally synthetic
+# treatment axes (`config_digest`, `canonical_representation_ref`, `requested_model`).
+# ---------------------------------------------------------------------------
+
+_TREATMENT_AXES = ("config_digest", "canonical_representation_ref", "requested_model")
+
+
+def _descriptor_rows(destination):
+    return [
+        json.loads(line)
+        for line in (destination / "capability_descriptors.jsonl").read_text().splitlines()
+    ]
+
+
+@pytest.mark.parametrize("axis", _TREATMENT_AXES)
+def test_synthetic_treatment_axis_round_trips_and_verifies(tmp_path, axis):
+    destination = tmp_path / f"axis-{axis}"
+    verified = run_synthetic(spec(treatment_axis=axis), destination)
+    assert isinstance(verified, VerifiedRun)
+    # The sealed root is independently re-verifiable, not merely self-consistent.
+    assert verify_run(destination).report == verified.report
+
+    document = json.loads((destination / "comparison.json").read_text())
+    assert document["treatment"]["field"] == axis
+    assert len(document["treatment"]["values"]) == len(spec()["arm_ids"])
+    # Exactly one material field varies: the declared axis; every other one is pinned.
+    assert set(document["pinned_controls"]) == MATERIAL_DESCRIPTOR_FIELDS - {axis}
+
+    projections = [material_projection(validate_descriptor(row))
+                   for row in _descriptor_rows(destination)]
+    changed = {
+        field
+        for field in MATERIAL_DESCRIPTOR_FIELDS
+        if len({json.dumps(projection[field], sort_keys=True) for projection in projections}) > 1
+    }
+    assert changed == {axis}
+    assert {
+        json.dumps(projection[axis]["value"], sort_keys=True) for projection in projections
+    } == {
+        json.dumps(value, sort_keys=True) for value in document["treatment"]["values"]
+    }
+
+
+def test_config_digest_treatment_axis_remains_the_default(tmp_path):
+    implicit = run_synthetic(spec(), tmp_path / "implicit")
+    explicit = run_synthetic(spec(treatment_axis="config_digest"), tmp_path / "explicit")
+    # Omitting the new key preserves the existing default byte for byte.
+    assert dict(implicit.artifact_bytes) == dict(explicit.artifact_bytes)
+    document = json.loads((tmp_path / "implicit" / "comparison.json").read_text())
+    assert document["treatment"]["field"] == "config_digest"
+
+
+def test_sealed_ranking_is_identical_across_treatment_axes(tmp_path):
+    ranked = {}
+    inputs = {}
+    for axis in _TREATMENT_AXES:
+        verified = run_synthetic(spec(treatment_axis=axis), tmp_path / axis)
+        ranked[axis] = verified.artifact_bytes["ranked_outputs.jsonl"]
+        inputs[axis] = verified.artifact_bytes["ranking_inputs.jsonl"]
+    # Only the treatment declaration varies; the sealed ranking is fixed across axes.
+    assert len(set(ranked.values())) == 1
+    # The arms' ranking inputs are fixed too, so the axis cannot have moved the ranking.
+    assert len(set(inputs.values())) == 1
+
+
+@pytest.mark.parametrize("axis", [
+    "resolved_model", "model_status", "provider_status", "runtime_status", "validation_status"])
+def test_synthetic_run_refuses_observed_state_treatment_axis(tmp_path, axis):
+    destination = tmp_path / f"refused-{axis}"
+    with pytest.raises(Gate1Error, match="SYNTHETIC_RESOLUTION_FORBIDDEN"):
+        run_synthetic(spec(treatment_axis=axis), destination)
+    assert not destination.exists()
+
+
+@pytest.mark.parametrize("axis", _TREATMENT_AXES)
+def test_synthetic_treatment_axis_never_asserts_observed_state(tmp_path, axis):
+    destination = tmp_path / axis
+    run_synthetic(spec(treatment_axis=axis), destination)
+    rows = _descriptor_rows(destination)
+    assert rows
+    status_fields = (
+        "model_status", "provider_status", "runtime_status", "api_status",
+        "timing_status", "backend_status", "validation_status",
+    )
+    for row in rows:
+        assert row["fixture_kind"] == "SYNTHETIC"
+        assert "resolved_model" not in row
+        assert "provider_family" not in row
+        for field in status_fields:
+            assert row.get(field) in (None, "NOT_OBSERVED", "REQUESTED")
