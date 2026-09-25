@@ -8,12 +8,20 @@ the committed row count and the committed vector byte length.  Bytes in
 tail: they are never searchable and are truncated only by the controlled
 single-writer resume path.  ``manifest.json`` mirrors ``committed_rows`` for
 human inspection but is not the authority.
+
+Append invariant: ``committed_vector_bytes`` may advance **iff** the *achieved*
+physical file size -- measured with ``stat`` after write+flush+fsync, never taken
+from ``write``'s return value -- equals
+``prior_committed_bytes + exact_payload_bytes``.  A silent short append therefore
+fails closed before the DB commit and the file is restored to the prior committed
+boundary, instead of wedging both the reader and the writer-resume path.
 """
 from __future__ import annotations
 
 import fcntl
 import os
 import sqlite3
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -27,6 +35,8 @@ from persistent_local_index.model_space import (
     generation_spec_from_manifest,
     load_manifest,
     read_manifest_committed_rows,
+    validate_confined_generation_root,
+    validate_joined_generation_root,
     validate_manifest_compatibility,
     write_manifest,
 )
@@ -36,6 +46,16 @@ DEFAULT_ROW_WIDTH_BYTES = 768 * 4
 
 #: L2-normalized rows must sit on the unit sphere; allow only float32 tolerance.
 _UNIT_NORM_TOLERANCE = 1e-4
+
+#: Bounded wait for the index-root publication lock before failing closed.  The
+#: guarded section is one sibling scan plus one atomic manifest write
+#: (milliseconds), so a healthy holder is never waited on for anywhere near this
+#: bound; a pathologically stuck holder produces a typed refusal instead of a
+#: hang.
+ROOT_LOCK_TIMEOUT_SECONDS = 10.0
+
+#: Poll interval of the bounded root-lock acquisition loop.
+_ROOT_LOCK_POLL_SECONDS = 0.01
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS generation_state (
@@ -159,27 +179,88 @@ def open_or_create_generation(index_root: Path, spec: GenerationSpec) -> Generat
     The index root is explicitly supplied by the operator and is never inferred
     from the source-media tree.  An existing generation whose manifest pins a
     different generation/space fails closed rather than being reused.
+
+    Refusals and what they touch:
+
+    * An ESCAPING JOIN (L2-R6 defense in depth) is refused before any ``mkdir``
+      and before any lock artifact, so a path-component regression leaves nothing
+      behind.
+    * A foreign/incompatible MANIFEST and an INCOMPATIBLE PERSISTED IDENTITY are
+      refused before any identity-bearing content is written, so a refused open
+      never rewrites the identity of the generation it rejects.
+    * The manifest-absent decision, the sibling-space check, the first ``mkdir``
+      and the first ``write_manifest`` are serialized against every other writer
+      targeting THIS index root by an index-root-scoped publication lock: an
+      exclusive ``flock`` on the ``index_root/generations`` directory inode (see
+      :class:`_RootPublicationLock`).  It creates NO artifact, so two
+      different-generation writers cannot both publish into one root and the index
+      root still contains nothing but ``generations/``.
+
+    Scope of the remaining guarantee: once the publication window has closed, the
+    trailing idempotent work (``vectors.f32``/``writer.lock`` touch, database open
+    and ``_ensure_generation_state``) still runs, and a refusal raised there --
+    for example ``_ensure_generation_state`` rejecting a ``generation_state`` row
+    that disagrees with ``spec`` -- necessarily happens after the directory tree,
+    the manifest (for a first-time open) and the database exist.  Callers must
+    therefore treat a refused open as "no NEW generation identity was published
+    by this call", not as "the generation directory is untouched".
     """
     index_root = Path(index_root)
     generations_dir = index_root / "generations"
-    generation_root = generations_dir / spec.generation_id
+    # L2-R6/R6b defense in depth.  ``GenerationSpec.__post_init__`` confines
+    # ``generation_id`` on a real spec, but a duck-typed spec never runs it, and
+    # the indexer's own pre-lock join (see ``indexer.index_inputs``) is a SECOND
+    # join site that reaches the filesystem -- it derives
+    # ``generation_root/writer.lock`` and ``WriterLock`` creates that parent
+    # directory itself.  BOTH joins are therefore guarded by the SAME shared
+    # validator, so the two layers cannot drift apart: this re-assertion is
+    # independent, portable and runs before any mkdir here.
+    #
+    # The guard is the FULL confinement primitive, not only the lexical one: an
+    # already-existing ``generations`` symlink or ``generations/<id>`` child
+    # symlink (including a dangling one, or one aliasing a sibling) would
+    # otherwise be FOLLOWED by the ``mkdir``/``write_manifest``/``connect_db``
+    # below, so this function re-asserts the filesystem-indirection rule on its own
+    # before any identity-bearing generation write.
+    generation_root = validate_confined_generation_root(
+        generations_dir, spec.generation_id
+    )
     paths = generation_paths(generation_root)
-    for directory in (generation_root, paths.thumbs, paths.staging):
-        directory.mkdir(parents=True, exist_ok=True)
 
     if paths.manifest.is_file():
         # Validate BEFORE touching the database so a foreign generation cannot
-        # be silently adopted.
-        manifest = load_manifest(paths.manifest)
-        validate_manifest_compatibility(manifest, spec)
+        # be silently adopted.  Nothing identity-bearing is written on this path.
+        _validate_existing_generation_manifest(paths, spec)
+        _create_generation_tree(paths)
     else:
         # A different generation_id is expected when the semantic space or
         # sampling policy changes (that is the point of generation identity).
         # What must fail closed is reusing THIS index root for a generation whose
-        # existing manifests pin an incompatible space under a sibling id: v1
-        # never mixes generations and never migrates automatically.
-        _reject_sibling_generation_with_other_space(generations_dir, spec)
-        write_manifest(paths.manifest, spec, committed_rows=0)
+        # existing state pins an incompatible identity: v1 never mixes
+        # generations and never migrates automatically.
+        #
+        # The root publication lock makes the decision ("is there already a
+        # published sibling / a persisted identity for this id?") and the first
+        # publication one atomic step per index root.  It is an INNER lock: the
+        # generation-specific ``WriterLock`` is always acquired first by the
+        # caller (``indexer.index_inputs``), so the only lock order in the system
+        # is generation -> root and no cycle exists.
+        with _RootPublicationLock(generations_dir):
+            if paths.manifest.is_file():
+                # A concurrent writer published THIS id while we waited for the
+                # root: resume and validate its identity instead of overwriting.
+                _validate_existing_generation_manifest(paths, spec)
+                _create_generation_tree(paths)
+            else:
+                # L2-R5: inspect the authoritative persisted identity READ-ONLY
+                # before rewriting any identity-bearing manifest content.
+                _reject_incompatible_persisted_identity(paths, spec)
+                # This guard must run before the mkdir loop below, or the
+                # refusal would leave an orphan generation directory for the
+                # rejected sibling.
+                _reject_sibling_generation_with_other_space(generations_dir, spec)
+                _create_generation_tree(paths)
+                write_manifest(paths.manifest, spec, committed_rows=0)
 
     paths.vectors.touch(exist_ok=True)
     paths.lock.touch(exist_ok=True)
@@ -191,6 +272,38 @@ def open_or_create_generation(index_root: Path, spec: GenerationSpec) -> Generat
     finally:
         conn.close()
     return paths
+
+
+def _assert_confined_generation_root(
+    generations_dir: Path, generation_root: Path
+) -> None:
+    """Refuse a generation root that is not exactly one child of ``generations``.
+
+    Compatibility shim retained for the diagnostic probes that call the historical
+    name directly; production code does NOT use it -- ``open_or_create_generation``
+    calls the shared :func:`model_space.validate_joined_generation_root` with the
+    RAW ``spec.generation_id``, which is the only form that can be checked
+    completely.  This shim only sees an already-joined path, so it refuses
+    conservatively: anything it cannot PROVE is exactly one child is rejected.
+    Performs no filesystem mutation.
+    """
+    expected = validate_joined_generation_root(
+        generations_dir, generation_root.name
+    )
+    if Path(generation_root) != expected:
+        raise ValueError(f"GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:{generation_root}")
+
+
+def _create_generation_tree(paths: GenerationPaths) -> None:
+    for directory in (paths.root, paths.thumbs, paths.staging):
+        directory.mkdir(parents=True, exist_ok=True)
+
+
+def _validate_existing_generation_manifest(
+    paths: GenerationPaths, spec: GenerationSpec
+) -> None:
+    manifest = load_manifest(paths.manifest)
+    validate_manifest_compatibility(manifest, spec)
 
 
 def _reject_sibling_generation_with_other_space(
@@ -227,6 +340,93 @@ def _reject_sibling_generation_with_other_space(
             f"GENERATION_MISMATCH:generation_id:expected={spec.generation_id!r}:"
             f"existing={existing.get('generation_id')!r}"
         )
+
+
+#: Identity-bearing columns of ``generation_state``.  SQLite is authoritative for
+#: this row; ``manifest.json`` is only its replaceable human-inspectable mirror.
+_PERSISTED_IDENTITY_FIELDS: tuple[str, ...] = (
+    "generation_id",
+    "schema_version",
+    "space_id",
+    "sampling_policy_id",
+    "sampling_policy_version",
+    "sampling_interval_seconds",
+)
+
+
+def _read_persisted_identity(paths: GenerationPaths) -> Mapping[str, object] | None:
+    """READ-ONLY preflight of the authoritative persisted generation identity.
+
+    ``generation_state`` carries the generation's immutable identity; the manifest
+    only mirrors it.  When the manifest is missing, the database is therefore
+    asked what identity this generation ALREADY has before any identity-bearing
+    manifest content is written -- otherwise a later refusal would rewrite the
+    identity of the very generation it rejects, permanently bricking a valid
+    committed generation.
+
+    Returns ``None`` when no persisted identity exists at all (no database file,
+    no schema yet, or no ``generation_state`` row).  This is a pure read: the
+    connection is opened ``mode=ro``, so no DDL, migration, normalization or
+    transaction can run on it.
+
+    Documented narrow side effect: reading a WAL-mode database makes SQLite
+    create the sidecar ``index.sqlite-wal``/``index.sqlite-shm`` files.  That is
+    an unavoidable SQLite-internal artifact of reading a WAL database -- the
+    pre-existing write path created exactly the same files -- and it is NOT an
+    identity transition: no schema, row, byte of committed authority or vector
+    payload is written.  ``immutable=1`` would suppress the sidecars but asserts
+    that the file cannot change, which is false for a live generation, so it is
+    deliberately not used.
+    """
+    if not paths.database.is_file():
+        return None
+    try:
+        conn = connect_db(paths, readonly=True)
+    except sqlite3.Error as exc:
+        # Fail closed: identity may exist but cannot be established, and
+        # rewriting identity without having established compatibility is exactly
+        # the defect this preflight exists to prevent.
+        raise ValueError("PERSISTED_IDENTITY_UNREADABLE") from exc
+    try:
+        try:
+            row = conn.execute(
+                "SELECT generation_id, schema_version, space_id, sampling_policy_id,"
+                " sampling_policy_version, sampling_interval_seconds"
+                " FROM generation_state WHERE singleton=1"
+            ).fetchone()
+        except sqlite3.OperationalError:
+            # The database file exists but was never initialized far enough to
+            # hold an identity row: nothing persisted to preserve.
+            return None
+        if row is None:
+            return None
+        return {
+            field: row[index] for index, field in enumerate(_PERSISTED_IDENTITY_FIELDS)
+        }
+    finally:
+        conn.close()
+
+
+def _reject_incompatible_persisted_identity(
+    paths: GenerationPaths, spec: GenerationSpec
+) -> None:
+    """Refuse an incompatible persisted identity BEFORE any identity rewrite.
+
+    Names the first mismatching identity field with the same
+    ``GENERATION_MISMATCH:<field>`` token vocabulary the database-side check uses,
+    so a caller cannot distinguish (and need not care) whether the persisted
+    identity was established by the preflight or by ``_ensure_generation_state``.
+    """
+    persisted = _read_persisted_identity(paths)
+    if persisted is None:
+        return
+    for field in _PERSISTED_IDENTITY_FIELDS:
+        expected = getattr(spec, field)
+        found = persisted[field]
+        if found != expected:
+            raise ValueError(
+                f"GENERATION_MISMATCH:{field}:expected={expected!r}:found={found!r}"
+            )
 
 
 def _ensure_generation_state(conn: sqlite3.Connection, spec: GenerationSpec) -> None:
@@ -321,6 +521,75 @@ class WriterLock:
                 self._fd = None
 
 
+class _RootPublicationLock:
+    """Bounded, fail-closed index-root publication lock -- with NO artifact.
+
+    The lock is an exclusive ``flock`` on the ``index_root/generations`` DIRECTORY
+    INODE, not on a lock file.  Locking the directory keeps the index root free of
+    any new artifact: a published index root still contains exactly
+    ``generations/``, and ``generations/`` still contains only generation
+    directories, so no operator tooling or enumeration has to learn about a new
+    path.  The scope is still exactly one lock per index root, because every
+    writer that wants to publish into this root must pass through this inode.
+
+    :class:`WriterLock` is deliberately NOT reused: its ``O_RDWR | O_CREAT`` open
+    fails on a directory.  The acquire/release discipline is identical though --
+    ``LOCK_EX | LOCK_NB`` with a bounded retry, and the descriptor is closed on
+    every failure path, so no fd can leak and a pathologically held lock fails
+    closed with the deterministic, typed ``ROOT_LOCK_TIMEOUT`` instead of hanging.
+
+    Ordering: the generation-specific ``WriterLock`` is always taken FIRST by
+    ``indexer.index_inputs`` and this is an INNER lock, so the single global order
+    is generation -> root and no deadlock cycle exists.  It is held only across
+    the persisted-identity preflight, the sibling-space compatibility check, the
+    generation ``mkdir`` and the first ``write_manifest``; it is never held while
+    acquiring anything else.
+
+    ``generations_dir.mkdir(parents=True, exist_ok=True)`` runs first.  That is not
+    a new path: the pre-existing code already creates ``generations/<id>/`` (with
+    ``thumbs``/``staging``) for any real open, and the caller's generation
+    ``WriterLock`` creates ``generations/<id>/`` even earlier, so an index root
+    that is opened at all already contains this directory.  ``flock`` is released
+    by the kernel on process death, so a crashed holder cannot wedge the root.
+    """
+
+    def __init__(
+        self,
+        generations_dir: Path,
+        *,
+        timeout_seconds: float = ROOT_LOCK_TIMEOUT_SECONDS,
+    ):
+        self._generations_dir = Path(generations_dir)
+        self._timeout_seconds = timeout_seconds
+        self._fd: int | None = None
+
+    def __enter__(self) -> "_RootPublicationLock":
+        self._generations_dir.mkdir(parents=True, exist_ok=True)
+        deadline = time.monotonic() + self._timeout_seconds
+        while True:
+            fd = os.open(str(self._generations_dir), os.O_RDONLY)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as exc:
+                # Release the descriptor immediately: a bounded retry loop must
+                # not accumulate open directory handles.
+                os.close(fd)
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("ROOT_LOCK_TIMEOUT") from exc
+                time.sleep(_ROOT_LOCK_POLL_SECONDS)
+                continue
+            self._fd = fd
+            return self
+
+    def __exit__(self, *exc_info) -> None:
+        fd, self._fd = self._fd, None
+        if fd is not None:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+            finally:
+                os.close(fd)
+
+
 # --------------------------------------------------------------------------
 # committed state
 # --------------------------------------------------------------------------
@@ -413,6 +682,31 @@ def _validate_vectors(normalized_vectors: np.ndarray, expected_rows: int) -> np.
     return np.ascontiguousarray(array, dtype=np.float32)
 
 
+def _restore_prior_committed_boundary(
+    paths: GenerationPaths, committed_bytes: int
+) -> None:
+    """Discard a failed append's partial payload back to the committed boundary.
+
+    Used only on the fail-closed path of an append whose *achieved* physical size
+    did not equal the intended ``committed_bytes + len(payload)``.  The failed
+    write may have placed a partial payload on disk; restoring the boundary makes
+    the generation immediately reopenable instead of leaving a byte-excess tail
+    that only the writer-resume truncation path could remove.
+
+    This only ever SHRINKS the file.  It never zero-extends and never fabricates
+    vector bytes: when the physical file is already at or below the committed
+    boundary nothing is written, so a pre-existing shortage stays a genuine
+    ``VECTOR_FILE_SHORTER_THAN_COMMITTED`` refusal rather than being masked.
+    """
+    physical = paths.vectors.stat().st_size
+    if physical <= committed_bytes:
+        return
+    with paths.vectors.open("r+b") as handle:
+        handle.truncate(committed_bytes)
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
 def append_source_segment(
     paths: GenerationPaths,
     conn: sqlite3.Connection,
@@ -447,14 +741,38 @@ def append_source_segment(
             os.fsync(handle.fileno())
 
     payload = vectors.tobytes(order="C")
-    with paths.vectors.open("ab") as handle:
-        handle.write(payload)
-        handle.flush()
-        os.fsync(handle.fileno())
+    expected_total_bytes = committed_bytes + len(payload)
+    try:
+        with paths.vectors.open("ab") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+    except BaseException:
+        # A raising write may already have persisted a partial payload.  Restore
+        # the prior committed boundary before propagating, so the refusal leaves
+        # the generation exactly as it was.
+        _restore_prior_committed_boundary(paths, committed_bytes)
+        raise
+
+    # MEASURED authority check.  The achieved physical size is read back with
+    # ``stat`` after the write has been flushed and fsync'd; ``write``'s return
+    # value (or a mocked write's return value) is never treated as authority.
+    # SQLite's committed byte count may advance IFF the achieved size equals
+    # ``prior_committed_bytes + exact_payload_bytes``.
+    achieved_bytes = paths.vectors.stat().st_size
+    if achieved_bytes != expected_total_bytes:
+        _restore_prior_committed_boundary(paths, committed_bytes)
+        raise ValueError(
+            f"VECTOR_APPEND_SHORT_WRITE:achieved={achieved_bytes}:"
+            f"expected={expected_total_bytes}:committed={committed_bytes}"
+        )
 
     row_start = committed_rows
     row_end = committed_rows + len(samples)
-    new_bytes = committed_bytes + len(payload)
+    # ``achieved_bytes`` is provably equal to ``expected_total_bytes`` here, and
+    # is used directly so the committed authority is derived from the measured
+    # physical file rather than from the intended payload length.
+    new_bytes = achieved_bytes
     stream = int(stream_index if stream_index is not None else source_metadata["stream_index"])
 
     # One transaction: provenance + authoritative counts advance together.

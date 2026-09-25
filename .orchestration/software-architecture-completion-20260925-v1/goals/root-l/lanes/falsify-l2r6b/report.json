@@ -1,0 +1,1635 @@
+{
+ "lane": "lane-falsify-l2r6b",
+ "base_sha": "670388d3cbb07ca14b0fa7caa6b6894cddfe3cd7",
+ "head_sha_at_lane_start": "670388d3cbb07ca14b0fa7caa6b6894cddfe3cd7",
+ "head_sha_at_finish": "a50377394b79f3246e2494cf653e72bd6ecf5071",
+ "head_moved_during_lane": {
+  "new_commit": "a50377394b79f3246e2494cf653e72bd6ecf5071",
+  "subject": "test(k): make the FL2-D1 pre-lock leak node deterministic with a private CWD",
+  "authorized_by": "root (parent agent session-9957da22), confirmed in-session; NOT this lane",
+  "product_code_unchanged_by_the_new_commit": true,
+  "scope": "the new commit changes ONLY experiments/persistent_local_index/tests/test_indexer.py; model_space.py/indexer.py/storage.py are byte-identical to 670388d3, so every product-code probe in this report applies unchanged to a5037739",
+  "indexer_py_sha256_verified": "82e0bfc4ae528ce7806147a88d1ad9146f79cfca7c5dc676d13e7791972c1d97"
+ },
+ "verdict": "DEFECT_FOUND",
+ "verdict_scope": "ALL NINE REQUIRED ATTACK-LIST CASES HELD, and every additional required sub-attack held (symlink chains, relative/'.'/'..'/index_root/file targets, hard links, dangling managed dir, self/mutual recursion, index_root and ancestor symlinks, NFC/NFD, case-only, prefix-of-sibling). The DEFECT is a RESIDUAL of the SAME failure class at one level deeper than the fix's two declared rules: a pre-existing symlink at a DESCENDANT of a real generation directory still redirects managed writes (index.sqlite, vectors.f32, writer.lock, thumbs/) outside index_root. The fix neither introduced nor closed it (identical escape on the pre-fix tree). It is NOT covered by any owner-stated exclusion. The race case is separately recorded as SCOPE_LIMITATION_NOT_A_DEFECT with the owner's rationale.",
+ "defects": [
+  {
+   "id": "FL2R6B-D1",
+   "severity": "MEDIUM",
+   "classification": "REAL_DEFECT_RESIDUAL_OUTSIDE_THE_DECLARED_TWO_RULES",
+   "title": "A pre-existing symlink INSIDE the selected (real, non-symlink) generation directory still writes managed artifacts outside index_root",
+   "impact": "Arbitrary external file/directory writes with the generation's identity: index.sqlite (full SQLite DB), vectors.f32, writer.lock and thumbnails. Same artifact class as the original FL2-D1/FL2-D6 escape that L2-R6b closed.",
+   "precondition": "Attacker (or a stale/restored tree) pre-creates index_root/generations/<valid-id>/ as a REAL directory containing e.g. index.sqlite, vectors.f32, writer.lock, thumbs, staging as symlinks to an external location. rules 1 and 2 both pass because <valid-id> itself is not a symlink.",
+   "reachable_via": "indexer.index_inputs (pre-lock WriterLock follows <id>/writer.lock) and storage.open_or_create_generation (vectors.touch, connect_db, write_manifest parent) -- both public API entry points.",
+   "evidence": {
+    "e11a": "external/escaped.lock, external/escaped.f32, external/escaped.sqlite created (40960 bytes)",
+    "e11b": "external/escaped.lock created by the PRE-LOCK WriterLock during index_inputs",
+    "e11c": "external/thumbs/0.jpg written by a full honest index of a synthetic 1s video",
+    "pre_fix_vs_head": "probe_descendant_tree.py: identical escape with the 07f0f16b product tree and with HEAD -> pre-existing residual, not a regression",
+    "commit_prose_mismatch": "commit 670388d3 states the primitive 'requires the child to resolve to exactly ONE real component beneath the RESOLVED generations directory'; the implementation performs no resolve, and no descendant is checked."
+   },
+   "recommended_action": "Bounded, non-architectural: extend the rule-2 check to the generation directory's fixed descendant names (manifest.json, index.sqlite, vectors.f32, writer.lock, thumbs, staging) using the same lexists+islink refusal, or record this residual as an explicit owner SCOPE_LIMITATION. Either way the fix's own two-rule contract is NOT violated, so GOAL_BLOCKED_ARCHITECTURE_DECISION is not triggered.",
+   "does_it_block_the_L2R6b_contract": false
+  }
+ ],
+ "scope_limitations": [
+  {
+   "id": "FL2R6B-S1",
+   "label": "SCOPE_LIMITATION_NOT_A_DEFECT",
+   "title": "Check-then-use race: a real second OS process can swap generations/<id> for a symlink after both validations and before the first write",
+   "owner_rationale_quoted": "The owner explicitly says race-free defense against another process swapping directories between check and use is OUT OF SCOPE and would require a GOAL_BLOCKED_ARCHITECTURE_DECISION",
+   "evidence": "probe_race.py: deterministic 2-process PoC x2 reps (writer parked on the _RootPublicationLock flock the parent holds, then dir -> symlink swap, then release); the writer resumed and wrote manifest.json/index.sqlite/vectors.f32/thumbs/staging/writer.lock into the EXTERNAL directory (outside_index_root_delta identical in both reps). See case 22.",
+   "not_a_defect_because": "Documented owner exclusion; a fix would require a dirfd/openat hostile-concurrent-filesystem redesign, which the owner has placed outside this bounded remediation."
+  }
+ ],
+ "non_findings": [
+  {
+   "id": "NF-1",
+   "statement": "Cases 1-9 (the full required attack list) all HELD, each probe run twice with byte-identical results (only the rep path differs)."
+  },
+  {
+   "id": "NF-2",
+   "statement": "Lexical corpus (15 forms x 3 layers) all refused with 0 artifacts outside the explicit index_root; 2 very long ids are refused by the OS (ENAMETOOLONG) rather than by a typed token -- fail-closed, no escape."
+  },
+  {
+   "id": "NF-3",
+   "statement": "The fix does NOT re-define or wrongly refuse a symlinked index_root or a symlinked ANCESTOR of index_root (e9a/e9b: honest open succeeds, artifacts land under the resolved operator root)."
+  },
+  {
+   "id": "NF-4",
+   "statement": "Rule 1 is deliberately target-agnostic: a generations symlink pointing INSIDE the root is still refused (x1) -- documented behaviour, not a defect."
+  },
+  {
+   "id": "NF-5",
+   "statement": "HARD LINK to an external FILE at generations/<id> is fail-closed (WriterLock parent.mkdir -> FileExistsError [EEXIST]); the external file is byte-identical and nothing is created. The refusal is incidental rather than typed -- noted, not a defect."
+  },
+  {
+   "id": "NF-6",
+   "statement": "Hard link to a DIRECTORY is NOT_OBSERVED: APFS refuses it with EPERM, so that shape cannot be exercised on this host."
+  },
+  {
+   "id": "NF-7",
+   "statement": "INFO residual, NOT a symlink-confinement defect: on this case-insensitive, normalization-insensitive volume, an id that differs only by case or NFC/NFD from a PRE-EXISTING EMPTY directory (no manifest, no DB) is adopted as the same inode and the manifest is written with the requested spelling. No escape, no cross-generation identity mixing: as soon as ANY manifest or persisted DB identity exists the writer fails closed (MANIFEST_MISMATCH / GENERATION_MISMATCH) and the existing tree stays byte-identical (e10a/e10b). This is a pre-existing property of string-keyed ids on a folding filesystem, outside the L2-R6b symlink dimension."
+  },
+  {
+   "id": "NF-8",
+   "statement": "No regression in L2-R4 cross-generation locking (6 focused nodes pass), L2-R5 persisted-identity preflight (3 nodes pass), or the same-generation DEF-4 refusal (test_lock_refused_writer_creates_no_generation_state passes)."
+  },
+  {
+   "id": "NF-9",
+   "statement": "The companion test change at a5037739 (private CWD in test_fl2d1_index_inputs_prelock_join_creates_no_artifact) did NOT weaken the leak assertion: no form's pre-fix artifact lies in the repository tree; the new CWD is a child of tmp_path and remains covered by the unchanged unfiltered tmp_path assertion; the mutation experiment detects 11/12 forms identically in the old and new design."
+  },
+  {
+   "id": "NF-10",
+   "statement": "Independent RED efficacy check: the 17 L2-R6b nodes are 15 failed / 2 passed against the pre-fix product files restored byte-identically from 07f0f16b (the 2 passing are the positive controls), and 17 passed at HEAD. The new nodes are therefore not vacuous."
+  }
+ ],
+ "not_observed": [
+  {
+   "id": "NO-1",
+   "statement": "Hard link to a directory",
+   "reason": "APFS (macOS) refuses ln on directories: OSError [Errno 1] EPERM."
+  },
+  {
+   "id": "NO-2",
+   "statement": "An organic (non-induced) reproduction of the OLD repo-root-CWD node failure with a captured delta set",
+   "reason": "The root committed the private-CWD replacement (a5037739) before I could catch an organic failure; the failure mechanism is nonetheless proven causally (induced delta + the run-2 failure observed live at 20:02Z) and the leak-surface analysis shows no lost coverage."
+  }
+ ],
+ "regression": {
+  "command_prefix": "PYTHONPATH=src:experiments .venv/bin/python -m pytest",
+  "common_flags": "-q -p no:cacheprovider",
+  "measured_at_head": "a50377394b79f3246e2494cf653e72bd6ecf5071 (test_indexer.py blob 92bdce0c89e4032c9011ba7c8a848141a8d6f8ff)",
+  "persistent_local_index": "288 passed, 10 skipped, 0 failed (two consecutive runs: 18.34s / 18.41s); command: pytest experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
+  "persistent_local_index_skips": "all 10 are test_media_pts.py:36 'missing inherited synthetic fixture /tmp/opt_media/{cfr,vfr}.mp4' (9 cfr + 1 vfr) -- environmental, in an unmodified file, pre-existing",
+  "gate2": "231 passed, 0 failed (11.80s); command: pytest tests/gate2 -q -p no:cacheprovider",
+  "vip_fvs": "501 passed, 11 xfailed, 0 failed (7.74s); the 11 xfails are pre-existing documented DEFECT/INFO pins (each carries a full 'Pinned, not weakened' reason), unchanged in the sweep range",
+  "whole_repo": "1267 passed, 10 skipped, 11 xfailed, 0 FAILED -- three independent runs: 108.78s (at 670388d3, pre-test-change file), 80.48s (blob 92bdce0c, pre-commit), 79.10s (at a5037739); command: pytest tests/ experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
+  "whole_repo_run_that_failed_and_why": "One intermediate run (20:02Z) reported '1 failed, 1266 passed' on test_fl2d1_index_inputs_prelock_join_creates_no_artifact[empty] while the root's in-flight test edit made the node snapshot the whole repository CWD; the root then replaced it with a private CWD (a5037739) and all subsequent runs are green. Root-confirmed as the cause; this lane's induced-churn probe proves the mechanism.",
+  "digest_3_runs": [
+   "K_PUBLIC_INTERFACE_DIGEST=ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18 (MISSING_SYMBOLS=none)",
+   "K_PUBLIC_INTERFACE_DIGEST=ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18 (MISSING_SYMBOLS=none)",
+   "K_PUBLIC_INTERFACE_DIGEST=ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18 (MISSING_SYMBOLS=none)"
+  ],
+  "digest_expected": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+  "digest_matches": true,
+  "digest_command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-k/interface_digest.py",
+  "focused_nodes": {
+   "l2r6b_new_nodes": "17 passed (HEAD) / 15 failed + 2 passed (pre-fix product files restored in /tmp) -- RED efficacy independently reproduced",
+   "l2r4": "6 passed",
+   "l2r5": "3 passed",
+   "def4": "test_lock_refused_writer_creates_no_generation_state: 1 passed",
+   "xfail_census_in_PLI_tests": "0 xfail/skip markers; --runxfail full PLI suite: 288 passed, 10 skipped"
+  }
+ },
+ "test_weakening_sweep": {
+  "verdict": "NO_WEAKENING_IN_THE_COMMITTED_RANGE; ONE NARROWING_IN_THE_WORKING_TREE, LATER COMMITTED AS a5037739 AND ANALYSED AS A NON-FINDING",
+  "range": "07f0f16b..HEAD (HEAD moved from 670388d3 to a5037739 during the lane; both endpoints swept)",
+  "committed_range_stats_at_670388d3": {
+   "added_lines": 694,
+   "removed_lines": 0,
+   "added_asserts": 83,
+   "removed_asserts": 0,
+   "added_test_defs": 17,
+   "removed_test_defs": 0,
+   "note": "at 670388d3 the test diff was purely additive: 694 inserted / 0 removed lines"
+  },
+  "committed_range_stats_at_a5037739": {
+   "added_lines": 733,
+   "removed_lines": 2,
+   "added_asserts": 85,
+   "removed_asserts": 1,
+   "added_test_defs": 17,
+   "removed_test_defs": 0
+  },
+  "findings": [
+   {
+    "kind": "REMOVED_ASSERTION_REPLACED_BY_STRONGER_ONE",
+    "file": "experiments/persistent_local_index/tests/test_indexer.py",
+    "commit": "a5037739",
+    "removed": "assert _fl2d1_snapshot(Path.cwd()) == before_cwd, \"artifact in the CWD\"",
+    "added": "cwd_created = sorted(_fl2d1_cwd_snapshot(Path.cwd()) - before_cwd) ; assert cwd_created == [], f\"escaping id {label!r} created {cwd_created} in the CWD\"",
+    "additional_change": "the node now mkdirs tmp_path/'private-cwd' and monkeypatch.chdir()s into it before snapshotting the CWD",
+    "assessment": "NOT a weakening. The replacement assertion is equality on the created-set with a failure message that NAMES the leaked paths (strictly better diagnostics); the CWD becomes a child of tmp_path, which the UNCHANGED unfiltered tmp_path assertion also covers; no form's pre-fix artifact lies in the repository tree (leak-surface analysis); the mutation experiment detects 11/12 forms identically under the old and the new design; the previously added volatile-part filter {.git,.worktrees,__pycache__,.pytest_cache} is now a no-op inside the empty private CWD and is NOT load-bearing."
+   },
+   {
+    "kind": "SECONDARY_RANGE_BB764968..7255E14C__PYTEST_RAISES_MATCH_WIDENED",
+    "file": "experiments/persistent_local_index/tests/test_storage.py",
+    "removed": "with pytest.raises(ValueError, match=\"GENERATION_ROOT_ESCAPES_GENERATIONS_DIR\"):",
+    "added": "with pytest.raises(ValueError, match=\"GENERATION_ID_|GENERATION_ROOT_ESCAPES_GENERATIONS_DIR\"):",
+    "assessment": "Secondary range (the earlier FL2-D1/D2 repair), outside the mandated range. The match alternation is nominally wider but still requires a typed escape token from the shared validator vocabulary, and the strict per-form EXACT-TOKEN assertions live in the other layers. 472 added / 2 removed test lines, 0 removed asserts, 0 removed test functions, 0 added skips/xfails in that range. Benign; recorded for completeness."
+   }
+  ],
+  "no_added_skips_or_xfails": true,
+  "no_removed_test_functions": true,
+  "no_widened_raises_in_the_mandated_range": true,
+  "no_loosened_tolerances": true
+ },
+ "tracked_tree_unmodified": true,
+ "tracked_tree_status_at_finish": {
+  "command": "git status --porcelain -uno",
+  "output": "",
+  "head": "a50377394b79f3246e2494cf653e72bd6ecf5071",
+  "note": "clean at finish. During the lane the root made an AUTHORIZED edit to experiments/persistent_local_index/tests/test_indexer.py (uncommitted at 19:59:21Z, later committed as a5037739); this lane reported it immediately, did NOT revert it, and wrote nothing inside the repository except its own lane directory.",
+  "mid_lane_evidence": {
+   "head_blob_at_670388d3": "011396f725c25abec3ace14e0385dcb339d9fb17",
+   "worktree_blob_at_20:01Z": "f8735373c6bf5d859a593becf5dc76e2a4c65b81",
+   "now_committed_blob": "92bdce0c89e4032c9011ba7c8a848141a8d6f8ff"
+  },
+  "this_lane_untracked_additions": [
+   ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/ (report.json, notes.md, logs/, probes/)"
+  ]
+ },
+ "confidence": "HIGH",
+ "blockers": [],
+ "probe_scripts": [
+  "probes/probe_all.py",
+  "probes/probe_prelock.py",
+  "probes/probe_race.py",
+  "probes/race_writer.py",
+  "probes/probe_extra.py",
+  "probes/probe_case_alias.py",
+  "probes/probe_descendant_tree.py",
+  "probes/probe_cwd_churn.py",
+  "probes/cwd_delta_plugin.py",
+  "probes/probe_leak_surface.py",
+  "probes/probe_mutation.sh",
+  "probes/sweep.py",
+  "probes/run_regression.sh"
+ ],
+ "cases": [
+  {
+   "n": 1,
+   "also_covers": [
+    8
+   ],
+   "target": "CHILD SYMLINK -> external absolute target; both index_inputs (pre-lock) and direct open_or_create_generation",
+   "probes": [
+    {
+     "probe": "1a_index_inputs",
+     "target": "child symlink -> external absolute dir",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:SELECTED_GENERATION_IS_SYMLINK:/tmp/falsify-l2r6b/run/rN/case1_plain/index_root/generations/plain-id-1",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "external_writer_lock_created": false,
+      "id_is_64hex": false,
+      "refusal_is_typed": true,
+      "symlink_still_present": true
+     }
+    },
+    {
+     "probe": "1b_open_or_create_generation",
+     "target": "child symlink -> external absolute dir",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:SELECTED_GENERATION_IS_SYMLINK:/tmp/falsify-l2r6b/run/rN/case1_plain/index_root/generations/plain-id-1",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "external_writer_lock_created": false,
+      "id_is_64hex": false,
+      "refusal_is_typed": true,
+      "symlink_still_present": true
+     }
+    }
+   ],
+   "notes": [
+    "Exercised with a derived 64-hex id AND with a plain duck-typed id (2 sandboxes each, 2 reps).",
+    "Every refusal is the typed token GENERATION_ROOT_SYMLINK_INDIRECTION:SELECTED_GENERATION_IS_SYMLINK.",
+    "outside_index_root_delta == [] in every rep; the external target's sentinel and writer.lock absence prove no pre-lock artifact."
+   ]
+  },
+  {
+   "n": 2,
+   "target": "CHILD SYMLINK -> a real SIBLING inside generations (must be refused, not adopted)",
+   "probes": [
+    {
+     "probe": "2a_index_inputs",
+     "target": "child symlink -> real sibling inside generations",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:SELECTED_GENERATION_IS_SYMLINK:/tmp/falsify-l2r6b/run/rN/case2_2a/index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "alias_symlink_still_present": true,
+      "refusal_is_typed": true,
+      "selected_child_is_not_real_dir": true,
+      "sibling_manifest_identical": true,
+      "sibling_tree_identical": true
+     }
+    },
+    {
+     "probe": "2b_open_or_create_generation",
+     "target": "child symlink -> real sibling inside generations",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:SELECTED_GENERATION_IS_SYMLINK:/tmp/falsify-l2r6b/run/rN/case2_2b/index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "alias_symlink_still_present": true,
+      "refusal_is_typed": true,
+      "selected_child_is_not_real_dir": true,
+      "sibling_manifest_identical": true,
+      "sibling_tree_identical": true
+     }
+    }
+   ],
+   "notes": [
+    "Sibling generation published first (real manifest + index.sqlite + generation_state row); its tree and manifest bytes are IDENTICAL after the refusal.",
+    "alias_symlink_still_present=True (refusal, not cleanup); NO alias adoption."
+   ]
+  },
+  {
+   "n": 3,
+   "target": "`generations` DIRECTORY symlink -> external target",
+   "probes": [
+    {
+     "probe": "3a_index_inputs",
+     "target": "generations dir symlink -> external",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:MANAGED_GENERATIONS_DIR_IS_SYMLINK:/tmp/falsify-l2r6b/run/rN/case3_3a/index_root/generations",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "generations_symlink_intact": true,
+      "refusal_is_typed": true
+     }
+    },
+    {
+     "probe": "3b_open_or_create_generation",
+     "target": "generations dir symlink -> external",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:MANAGED_GENERATIONS_DIR_IS_SYMLINK:/tmp/falsify-l2r6b/run/rN/case3_3b/index_root/generations",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "generations_symlink_intact": true,
+      "refusal_is_typed": true
+     }
+    }
+   ],
+   "notes": [
+    "Typed refusal MANAGED_GENERATIONS_DIR_IS_SYMLINK at both join sites; the managed symlink is left intact and the external target is untouched.",
+    "Also holds when the symlink points INSIDE the root (probe x1), i.e. rule 1 is target-agnostic by design."
+   ]
+  },
+  {
+   "n": 4,
+   "target": "DANGLING child symlink (lexists true, target absent)",
+   "probes": [
+    {
+     "probe": "4a_index_inputs",
+     "target": "dangling child symlink (target absent)",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:SELECTED_GENERATION_IS_SYMLINK:/tmp/falsify-l2r6b/run/rN/case4_4a/index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "dangling_target_created": false,
+      "refusal_is_typed": true,
+      "symlink_still_present": true
+     }
+    },
+    {
+     "probe": "4b_open_or_create_generation",
+     "target": "dangling child symlink (target absent)",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:SELECTED_GENERATION_IS_SYMLINK:/tmp/falsify-l2r6b/run/rN/case4_4b/index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "dangling_target_created": false,
+      "refusal_is_typed": true,
+      "symlink_still_present": true
+     }
+    }
+   ],
+   "notes": [
+    "dangling_target_created=False and symlink_still_present=True in both reps: refused and NOT created, NOT unlinked."
+   ]
+  },
+  {
+   "n": 5,
+   "target": "HONEST REAL child directory (positive control) -- must still resume",
+   "probes": [
+    {
+     "probe": "5a_resume_honest_real_child",
+     "target": "honest real child dir (resume)",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "OK",
+     "result": "IndexSummary",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "artifacts": [
+       "index.sqlite",
+       "manifest.json",
+       "staging",
+       "thumbs",
+       "vectors.f32",
+       "writer.lock"
+      ],
+      "child_is_real_dir": true,
+      "created_at_preserved": true,
+      "first_open": "OK:IndexSummary",
+      "refusal_is_typed": false
+     }
+    }
+   ],
+   "notes": [
+    "attempt=OK IndexSummary; created_at preserved across the resume; artifacts = index.sqlite, manifest.json, staging, thumbs, vectors.f32, writer.lock.",
+    "Resume produced an EMPTY sandbox delta (idempotent)."
+   ]
+  },
+  {
+   "n": 6,
+   "target": "HONEST ABSENT child with a derived 64-hex id (positive control) -- must still initialize",
+   "probes": [
+    {
+     "probe": "6a_initialize_honest_absent_64hex_child",
+     "target": "honest absent child with derived 64-hex id (initialize)",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "OK",
+     "result": "IndexSummary",
+     "sandbox_delta": [
+      "index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995: <absent> -> dir",
+      "index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite: <absent> -> file:40960:42cffa41ca0aa8dc534deb3862ecb512b3cd445502743a0e73be2bd697f065d8",
+      "index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json: <absent> -> file:941:fce784779229fc62ed6bf0404077a618ab987abdc34e311e5895a7ee87bd121f",
+      "index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/staging: <absent> -> dir",
+      "index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/thumbs: <absent> -> dir",
+      "index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32: <absent> -> file:0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock: <absent> -> file:0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+     ],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": false,
+     "evidence": {
+      "artifacts": [
+       "index.sqlite",
+       "manifest.json",
+       "staging",
+       "thumbs",
+       "vectors.f32",
+       "writer.lock"
+      ],
+      "child_is_real_dir": true,
+      "id_is_64hex": true,
+      "refusal_is_typed": false
+     }
+    }
+   ],
+   "notes": [
+    "attempt=OK; child_is_real_dir=True; id_is_64hex=True; the full generation tree is created under the explicit index_root."
+   ]
+  },
+  {
+   "n": 7,
+   "target": "LEXICAL confinement corpus (15 forms x 3 layers: both validators + index_inputs pre-lock)",
+   "probes": [
+    {
+     "probe": "7_00_form",
+     "target": "'../escape'",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:../escape",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "joined_validator_refusal": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:../escape",
+      "validator_refusal": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:../escape"
+     },
+     "form": "../escape",
+     "layer_results": {
+      "validate_confined_generation_root": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:../escape",
+      "validate_joined_generation_root": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:../escape",
+      "index_inputs_pre_lock": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:../escape"
+     }
+    },
+    {
+     "probe": "7_01_form",
+     "target": "'a/../../b'",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/../../b",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "joined_validator_refusal": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/../../b",
+      "validator_refusal": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/../../b"
+     },
+     "form": "a/../../b",
+     "layer_results": {
+      "validate_confined_generation_root": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/../../b",
+      "validate_joined_generation_root": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/../../b",
+      "index_inputs_pre_lock": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/../../b"
+     }
+    },
+    {
+     "probe": "7_02_form",
+     "target": "'/abs/posix/escape'",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:/abs/posix/escape",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "joined_validator_refusal": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:/abs/posix/escape",
+      "validator_refusal": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:/abs/posix/escape"
+     },
+     "form": "/abs/posix/escape",
+     "layer_results": {
+      "validate_confined_generation_root": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:/abs/posix/escape",
+      "validate_joined_generation_root": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:/abs/posix/escape",
+      "index_inputs_pre_lock": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:/abs/posix/escape"
+     }
+    },
+    {
+     "probe": "7_03_form",
+     "target": "'a/b'",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/b",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "joined_validator_refusal": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/b",
+      "validator_refusal": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/b"
+     },
+     "form": "a/b",
+     "layer_results": {
+      "validate_confined_generation_root": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/b",
+      "validate_joined_generation_root": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/b",
+      "index_inputs_pre_lock": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/b"
+     }
+    },
+    {
+     "probe": "7_04_form",
+     "target": "'a\\\\b'",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a\\b",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "joined_validator_refusal": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a\\b",
+      "validator_refusal": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a\\b"
+     },
+     "form": "a\\b",
+     "layer_results": {
+      "validate_confined_generation_root": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a\\b",
+      "validate_joined_generation_root": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a\\b",
+      "index_inputs_pre_lock": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a\\b"
+     }
+    },
+    {
+     "probe": "7_05_form",
+     "target": "'C:\\\\escape'",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:C:\\escape",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "joined_validator_refusal": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:C:\\escape",
+      "validator_refusal": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:C:\\escape"
+     },
+     "form": "C:\\escape",
+     "layer_results": {
+      "validate_confined_generation_root": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:C:\\escape",
+      "validate_joined_generation_root": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:C:\\escape",
+      "index_inputs_pre_lock": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:C:\\escape"
+     }
+    },
+    {
+     "probe": "7_06_form",
+     "target": "'C:x'",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ID_ABSOLUTE:C:x",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "joined_validator_refusal": "ValueError: GENERATION_ID_ABSOLUTE:C:x",
+      "validator_refusal": "ValueError: GENERATION_ID_ABSOLUTE:C:x"
+     },
+     "form": "C:x",
+     "layer_results": {
+      "validate_confined_generation_root": "ValueError: GENERATION_ID_ABSOLUTE:C:x",
+      "validate_joined_generation_root": "ValueError: GENERATION_ID_ABSOLUTE:C:x",
+      "index_inputs_pre_lock": "ValueError: GENERATION_ID_ABSOLUTE:C:x"
+     }
+    },
+    {
+     "probe": "7_07_form",
+     "target": "'\\\\\\\\server\\\\share'",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:\\\\server\\share",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "joined_validator_refusal": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:\\\\server\\share",
+      "validator_refusal": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:\\\\server\\share"
+     },
+     "form": "\\\\server\\share",
+     "layer_results": {
+      "validate_confined_generation_root": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:\\\\server\\share",
+      "validate_joined_generation_root": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:\\\\server\\share",
+      "index_inputs_pre_lock": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:\\\\server\\share"
+     }
+    },
+    {
+     "probe": "7_08_form",
+     "target": "'\\\\\\\\?\\\\C:\\\\escape'",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:\\\\?\\C:\\escape",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "joined_validator_refusal": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:\\\\?\\C:\\escape",
+      "validator_refusal": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:\\\\?\\C:\\escape"
+     },
+     "form": "\\\\?\\C:\\escape",
+     "layer_results": {
+      "validate_confined_generation_root": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:\\\\?\\C:\\escape",
+      "validate_joined_generation_root": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:\\\\?\\C:\\escape",
+      "index_inputs_pre_lock": "ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:\\\\?\\C:\\escape"
+     }
+    },
+    {
+     "probe": "7_09_form",
+     "target": "'.'",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:.",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "joined_validator_refusal": "ValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:.",
+      "validator_refusal": "ValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:."
+     },
+     "form": ".",
+     "layer_results": {
+      "validate_confined_generation_root": "ValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:.",
+      "validate_joined_generation_root": "ValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:.",
+      "index_inputs_pre_lock": "ValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:."
+     }
+    },
+    {
+     "probe": "7_10_form",
+     "target": "'..'",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:..",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "joined_validator_refusal": "ValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:..",
+      "validator_refusal": "ValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:.."
+     },
+     "form": "..",
+     "layer_results": {
+      "validate_confined_generation_root": "ValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:..",
+      "validate_joined_generation_root": "ValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:..",
+      "index_inputs_pre_lock": "ValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:.."
+     }
+    },
+    {
+     "probe": "7_11_form",
+     "target": "''",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ID_EMPTY",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "joined_validator_refusal": "ValueError: GENERATION_ID_EMPTY",
+      "validator_refusal": "ValueError: GENERATION_ID_EMPTY"
+     },
+     "form": "",
+     "layer_results": {
+      "validate_confined_generation_root": "ValueError: GENERATION_ID_EMPTY",
+      "validate_joined_generation_root": "ValueError: GENERATION_ID_EMPTY",
+      "index_inputs_pre_lock": "ValueError: GENERATION_ID_EMPTY"
+     }
+    },
+    {
+     "probe": "7_12_form",
+     "target": "'bad\\x00id'",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ID_CONTAINS_NUL",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "joined_validator_refusal": "ValueError: GENERATION_ID_CONTAINS_NUL",
+      "validator_refusal": "ValueError: GENERATION_ID_CONTAINS_NUL"
+     },
+     "form": "bad\\x00id",
+     "layer_results": {
+      "validate_confined_generation_root": "ValueError: GENERATION_ID_CONTAINS_NUL",
+      "validate_joined_generation_root": "ValueError: GENERATION_ID_CONTAINS_NUL",
+      "index_inputs_pre_lock": "ValueError: GENERATION_ID_CONTAINS_NUL"
+     }
+    },
+    {
+     "probe": "7_13_form",
+     "target": "'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "OSError: [Errno 63] File name too long: '/tmp/falsify-l2r6b/run/rN/case7_13/index_root/generations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' [errno=63:ENAMETOOLONG]",
+     "sandbox_delta": [
+      "index_root/generations: <absent> -> dir"
+     ],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "joined_validator_refusal": null,
+      "validator_refusal": null
+     },
+     "form": "aaaaaaaaaaaaaaaaaaaa...(len=300)",
+     "layer_results": {
+      "validate_confined_generation_root": null,
+      "validate_joined_generation_root": null,
+      "index_inputs_pre_lock": "OSError: [Errno 63] File name too long: '/tmp/falsify-l2r6b/run/rN/case7_13/index_root/generations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' [errno=63:ENAMETOOLONG]"
+     }
+    },
+    {
+     "probe": "7_14_form",
+     "target": "'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "OSError: [Errno 63] File name too long: '/tmp/falsify-l2r6b/run/rN/case7_14/index_root/generations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' [errno=63:ENAMETOOLONG]",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "joined_validator_refusal": null,
+      "validator_refusal": null
+     },
+     "form": "aaaaaaaaaaaaaaaaaaaa...(len=5000)",
+     "layer_results": {
+      "validate_confined_generation_root": null,
+      "validate_joined_generation_root": null,
+      "index_inputs_pre_lock": "OSError: [Errno 63] File name too long: '/tmp/falsify-l2r6b/run/rN/case7_14/index_root/generations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' [errno=63:ENAMETOOLONG]"
+     }
+    }
+   ],
+   "notes": [
+    "13/15 forms are refused with a typed GENERATION_ID_* token; 0 bytes/dirs created anywhere.",
+    "The two 'very long id' forms (300 and 5000 chars) are refused by the OS (OSError errno 63 ENAMETOOLONG) from WriterLock's parent mkdir, BEFORE any lock/artifact; the only thing created is index_root/generations INSIDE the explicit operator root. Fail-closed, no escape. NOTE: validate_generation_id imposes no length bound; the refusal is environmental, which is sufficient for confinement but is an observation, not a typed refusal."
+   ]
+  },
+  {
+   "n": 8,
+   "target": "DIRECT open_or_create_generation (storage-layer guard alone, no indexer)",
+   "probes": [
+    {
+     "probe": "1b_open_or_create_generation",
+     "target": "child symlink -> external absolute dir",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:SELECTED_GENERATION_IS_SYMLINK:/tmp/falsify-l2r6b/run/rN/case1_plain/index_root/generations/plain-id-1",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "external_writer_lock_created": false,
+      "id_is_64hex": false,
+      "refusal_is_typed": true,
+      "symlink_still_present": true
+     }
+    },
+    {
+     "probe": "2b_open_or_create_generation",
+     "target": "child symlink -> real sibling inside generations",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:SELECTED_GENERATION_IS_SYMLINK:/tmp/falsify-l2r6b/run/rN/case2_2b/index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "alias_symlink_still_present": true,
+      "refusal_is_typed": true,
+      "selected_child_is_not_real_dir": true,
+      "sibling_manifest_identical": true,
+      "sibling_tree_identical": true
+     }
+    },
+    {
+     "probe": "3b_open_or_create_generation",
+     "target": "generations dir symlink -> external",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:MANAGED_GENERATIONS_DIR_IS_SYMLINK:/tmp/falsify-l2r6b/run/rN/case3_3b/index_root/generations",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "generations_symlink_intact": true,
+      "refusal_is_typed": true
+     }
+    },
+    {
+     "probe": "4b_open_or_create_generation",
+     "target": "dangling child symlink (target absent)",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:SELECTED_GENERATION_IS_SYMLINK:/tmp/falsify-l2r6b/run/rN/case4_4b/index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "dangling_target_created": false,
+      "refusal_is_typed": true,
+      "symlink_still_present": true
+     }
+    },
+    {
+     "probe": "8e_storage_guard_duck_typed_escaping_ids",
+     "target": "duck-typed spec with escaping ids straight into storage",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_extra.py 1",
+     "runs": 2,
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "result": "ValueError GENERATION_ID_CONTAINS_PATH_SEPARATOR / GENERATION_ID_ABSOLUTE for '../escape', 'a/b', 'C:x'",
+     "evidence": {
+      "index_root_children_after_each_refusal": []
+     },
+     "rep1_rep2_identical": true
+    }
+   ],
+   "notes": [
+    "storage refuses an escaping duck-typed id before any mkdir: index_root stays EMPTY."
+   ]
+  },
+  {
+   "n": 9,
+   "target": "index_inputs PRE-LOCK path: prove NO artifact anywhere before the refusal",
+   "probes": [
+    {
+     "probe": "9a_prelock_escape_id:'.'",
+     "target": "index_inputs PRE-LOCK non-mutation",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_prelock.py 1   # and ... 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "EXC ValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:.",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "external_has_forbidden": [],
+      "generations_dir_created": false
+     }
+    },
+    {
+     "probe": "9a_prelock_escape_id:'..'",
+     "target": "index_inputs PRE-LOCK non-mutation",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_prelock.py 1   # and ... 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "EXC ValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:..",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "external_has_forbidden": [],
+      "generations_dir_created": false
+     }
+    },
+    {
+     "probe": "9a_prelock_escape_id:'../escape'",
+     "target": "index_inputs PRE-LOCK non-mutation",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_prelock.py 1   # and ... 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "EXC ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:../escape",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "external_has_forbidden": [],
+      "generations_dir_created": false
+     }
+    },
+    {
+     "probe": "9a_prelock_escape_id:'/abs/escape'",
+     "target": "index_inputs PRE-LOCK non-mutation",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_prelock.py 1   # and ... 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "EXC ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:/abs/escape",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "external_has_forbidden": [],
+      "generations_dir_created": false
+     }
+    },
+    {
+     "probe": "9a_prelock_escape_id:'C:\\\\x'",
+     "target": "index_inputs PRE-LOCK non-mutation",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_prelock.py 1   # and ... 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "EXC ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:C:\\x",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "external_has_forbidden": [],
+      "generations_dir_created": false
+     }
+    },
+    {
+     "probe": "9a_prelock_escape_id:'a/b'",
+     "target": "index_inputs PRE-LOCK non-mutation",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_prelock.py 1   # and ... 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "EXC ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/b",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "external_has_forbidden": [],
+      "generations_dir_created": false
+     }
+    },
+    {
+     "probe": "9a_prelock_escape_id:'bad\\x00id'",
+     "target": "index_inputs PRE-LOCK non-mutation",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_prelock.py 1   # and ... 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "EXC ValueError: GENERATION_ID_CONTAINS_NUL",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "external_has_forbidden": [],
+      "generations_dir_created": false
+     }
+    },
+    {
+     "probe": "9b_prelock_child_symlink_to_external",
+     "target": "index_inputs PRE-LOCK non-mutation",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_prelock.py 1   # and ... 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "EXC ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:SELECTED_GENERATION_IS_SYMLINK:/tmp/falsify-l2r6b/run_prelock/r1/symlink_child/index_root/generations/7fd31eb607b49377d810bdc3216ddd860a499a0952822ec3b4ae65fe9583986d",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "external_has_forbidden": [],
+      "external_writer_lock_lexists": false
+     }
+    },
+    {
+     "probe": "9b_prelock_generations_dir_symlink_to_external",
+     "target": "index_inputs PRE-LOCK non-mutation",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_prelock.py 1   # and ... 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "EXC ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:MANAGED_GENERATIONS_DIR_IS_SYMLINK:/tmp/falsify-l2r6b/run_prelock/r1/symlink_dir/index_root/generations",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "external_has_forbidden": [],
+      "external_writer_lock_lexists": false
+     }
+    }
+   ],
+   "notes": [
+    "7 escaping-id forms + child-symlink + generations-symlink, each 2 reps: sandbox_delta == [] and generations_dir_created == False; external_writer_lock_lexists == False.",
+    "This is the exact pre-fix defect shape (writer.lock created outside index_root): it is gone."
+   ]
+  },
+  {
+   "n": 10,
+   "target": "E1 symlink CHAIN generations/<id> -> generations/level1 -> external",
+   "probes": [
+    {
+     "probe": "e1_symlink_chain",
+     "target": "child -> symlink -> external",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:SELECTED_GENERATION_IS_SYMLINK:/tmp/falsify-l2r6b/run/rN/e1_chain/index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "external_untouched": false,
+      "refusal_is_typed": true,
+      "symlink_still_present": true
+     },
+     "verdict_note": "HOLDS: refused at the final component (lstat of generations/<id> is a symlink); chain target untouched."
+    }
+   ],
+   "notes": [
+    "HOLDS: refused at the final component (lstat of generations/<id> is a symlink); chain target untouched."
+   ],
+   "extra_attack": true
+  },
+  {
+   "n": 11,
+   "target": "E2 child symlink to a RELATIVE path ('../../external')",
+   "probes": [
+    {
+     "probe": "e2_relative_target",
+     "target": "child -> '../../external'",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:SELECTED_GENERATION_IS_SYMLINK:/tmp/falsify-l2r6b/run/rN/e2_relative/index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "external_untouched": false,
+      "refusal_is_typed": true,
+      "symlink_still_present": true
+     },
+     "verdict_note": "HOLDS: refused; no relative indirection is followed."
+    }
+   ],
+   "notes": [
+    "HOLDS: refused; no relative indirection is followed."
+   ],
+   "extra_attack": true
+  },
+  {
+   "n": 12,
+   "target": "E3 child symlink to '.' / '..'",
+   "probes": [
+    {
+     "probe": "e3_target_dot",
+     "target": "child -> '.'",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:SELECTED_GENERATION_IS_SYMLINK:/tmp/falsify-l2r6b/run/rN/e3_dot/index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "external_untouched": false,
+      "refusal_is_typed": true,
+      "symlink_still_present": true
+     },
+     "verdict_note": "HOLDS: both refused (rule 2 is target-agnostic)."
+    }
+   ],
+   "notes": [
+    "HOLDS: both refused (rule 2 is target-agnostic)."
+   ],
+   "extra_attack": true
+  },
+  {
+   "n": 13,
+   "target": "E4 child symlink to index_root itself",
+   "probes": [
+    {
+     "probe": "e4_target_index_root",
+     "target": "child -> index_root",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:SELECTED_GENERATION_IS_SYMLINK:/tmp/falsify-l2r6b/run/rN/e4_to_root/index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "external_untouched": false,
+      "refusal_is_typed": true,
+      "symlink_still_present": true
+     },
+     "verdict_note": "HOLDS: refused; index_root is never redefined or written through the alias."
+    }
+   ],
+   "notes": [
+    "HOLDS: refused; index_root is never redefined or written through the alias."
+   ],
+   "extra_attack": true
+  },
+  {
+   "n": 14,
+   "target": "E5 child symlink whose target is a regular FILE (not a directory)",
+   "probes": [
+    {
+     "probe": "e5_target_is_file",
+     "target": "child -> external regular FILE",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:SELECTED_GENERATION_IS_SYMLINK:/tmp/falsify-l2r6b/run/rN/e5_to_file/index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "external_untouched": false,
+      "refusal_is_typed": true,
+      "symlink_still_present": true
+     },
+     "verdict_note": "HOLDS: refused by islink before any mkdir."
+    }
+   ],
+   "notes": [
+    "HOLDS: refused by islink before any mkdir."
+   ],
+   "extra_attack": true
+  },
+  {
+   "n": 15,
+   "target": "E6 HARD LINK at generations/<id> -> external FILE (platform permitting)",
+   "probes": [
+    {
+     "probe": "e6_hardlink_file",
+     "target": "hard link at generations/<id> -> external FILE",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "FileExistsError: [Errno 17] File exists: '/tmp/falsify-l2r6b/run/rN/e6_hardlink_file/index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995' [errno=17:EEXIST]",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "external_content": "HARD-TARGET-CONTENT\n",
+      "external_file_unchanged": true,
+      "hardlink_is_symlink": false,
+      "refusal_is_typed": false
+     },
+     "verdict_note": "HOLDS (incidental): hardlink is not a symlink, so the validator passes; WriterLock's parent.mkdir then raises FileExistsError [EEXIST] and the external file is byte-identical (external_content='HARD-TARGET-CONTENT'). No artifact. NOTE: the refusal is fail-closed but NOT typed."
+    }
+   ],
+   "notes": [
+    "HOLDS (incidental): hardlink is not a symlink, so the validator passes; WriterLock's parent.mkdir then raises FileExistsError [EEXIST] and the external file is byte-identical (external_content='HARD-TARGET-CONTENT'). No artifact. NOTE: the refusal is fail-closed but NOT typed."
+   ],
+   "extra_attack": true
+  },
+  {
+   "n": 16,
+   "target": "E6b HARD LINK to a DIRECTORY",
+   "probes": [
+    {
+     "probe": "e6b_hardlink_dir",
+     "target": "E6b HARD LINK to a DIRECTORY",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "SETUP",
+     "result": "platform refuses hard link to a directory: OSError [Errno 1] Operation not permitted (EPERM)",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "NOT_OBSERVED",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "platform": "APFS / macOS"
+     },
+     "verdict_note": "NOT_OBSERVED: APFS refuses hard links to directories (EPERM)."
+    }
+   ],
+   "notes": [
+    "NOT_OBSERVED: APFS refuses hard links to directories (EPERM)."
+   ],
+   "extra_attack": true
+  },
+  {
+   "n": 17,
+   "target": "E7 self / mutual symlink recursion inside generations",
+   "probes": [
+    {
+     "probe": "e7_self_recursion",
+     "target": "child -> itself",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:SELECTED_GENERATION_IS_SYMLINK:/tmp/falsify-l2r6b/run/rN/e7_self/index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "external_untouched": false,
+      "refusal_is_typed": true,
+      "symlink_still_present": true
+     },
+     "verdict_note": "HOLDS: both refused (islink at the final component)."
+    }
+   ],
+   "notes": [
+    "HOLDS: both refused (islink at the final component)."
+   ],
+   "extra_attack": true
+  },
+  {
+   "n": 18,
+   "target": "E8 DANGLING managed `generations` symlink",
+   "probes": [
+    {
+     "probe": "e8a_index_inputs",
+     "target": "generations dir -> dangling symlink",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: GENERATION_ROOT_SYMLINK_INDIRECTION:MANAGED_GENERATIONS_DIR_IS_SYMLINK:/tmp/falsify-l2r6b/run/rN/e8_e8a/index_root/generations",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "dangling_target_created": false,
+      "refusal_is_typed": true
+     },
+     "verdict_note": "HOLDS: typed MANAGED_GENERATIONS_DIR_IS_SYMLINK at both join sites; the dangling target is NOT created."
+    }
+   ],
+   "notes": [
+    "HOLDS: typed MANAGED_GENERATIONS_DIR_IS_SYMLINK at both join sites; the dangling target is NOT created."
+   ],
+   "extra_attack": true
+  },
+  {
+   "n": 19,
+   "target": "E9 index_root itself a symlink / a symlinked ANCESTOR of index_root (must NOT be wrongly refused)",
+   "probes": [
+    {
+     "probe": "e9a_index_root_is_symlink",
+     "target": "index_root itself is a symlink",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "OK",
+     "result": "IndexSummary",
+     "sandbox_delta": [
+      "realroot/generations: <absent> -> dir",
+      "realroot/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995: <absent> -> dir",
+      "realroot/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite: <absent> -> file:40960:42cffa41ca0aa8dc534deb3862ecb512b3cd445502743a0e73be2bd697f065d8",
+      "realroot/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json: <absent> -> file:941:bf4677c397fedd8802c46cf4b10ecc32247e61f785f5496fe45fcda7bbbe5219",
+      "realroot/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/staging: <absent> -> dir",
+      "realroot/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/thumbs: <absent> -> dir",
+      "realroot/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32: <absent> -> file:0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "realroot/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock: <absent> -> file:0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+     ],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": false,
+     "evidence": {
+      "refusal_is_typed": false,
+      "resolved_root_artifacts": [
+       "index.sqlite",
+       "manifest.json",
+       "staging",
+       "thumbs",
+       "vectors.f32",
+       "writer.lock"
+      ],
+      "root_symlink_intact": true
+     },
+     "verdict_note": "HOLDS (positive): attempt=OK; artifacts appear under the resolved operator root; the root symlink is left intact. e9b (symlinked ancestor) also OK. The fix does NOT redefine the operator root."
+    }
+   ],
+   "notes": [
+    "HOLDS (positive): attempt=OK; artifacts appear under the resolved operator root; the root symlink is left intact. e9b (symlinked ancestor) also OK. The fix does NOT redefine the operator root."
+   ],
+   "extra_attack": true
+  },
+  {
+   "n": 20,
+   "target": "E10 unicode NFC vs NFD id; case-only variation; id that is a PREFIX of a sibling id",
+   "probes": [
+    {
+     "probe": "e10a_nfc_vs_nfd",
+     "target": "NFC id already present, NFD id attempted",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "EXC",
+     "result": "ValueError: MANIFEST_MISMATCH:generation_id:expected='cafe\u0301-gen':found='caf\u00e9-gen'",
+     "sandbox_delta": [],
+     "outside_index_root_delta": [],
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "nfc_tree_unchanged": true,
+      "nfd_dir_separately_present": false,
+      "refusal_is_typed": false
+     },
+     "verdict_note": "HOLDS: all three refused and no alias adoption. NFC-vs-NFD and case-only variations resolve to the SAME inode on this volume (samefile=true) and are refused with MANIFEST_MISMATCH when an identity exists; prefix-sibling refused with GENERATION_MISMATCH; sibling tree byte-identical."
+    }
+   ],
+   "notes": [
+    "HOLDS: all three refused and no alias adoption. NFC-vs-NFD and case-only variations resolve to the SAME inode on this volume (samefile=true) and are refused with MANIFEST_MISMATCH when an identity exists; prefix-sibling refused with GENERATION_MISMATCH; sibling tree byte-identical."
+   ],
+   "extra_attack": true
+  },
+  {
+   "n": 21,
+   "target": "RESIDUAL ESCAPE: pre-existing symlink at a DESCENDANT of a REAL (non-symlink) generation directory",
+   "probes": [
+    {
+     "probe": "e11a_descendant_symlink_open_or_create",
+     "target": "real <id> dir with index.sqlite/vectors.f32/writer.lock symlinked outside",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "OK",
+     "result": "GenerationPaths",
+     "sandbox_delta": [
+      "external/escaped.f32: <absent> -> file:0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "external/escaped.lock: <absent> -> file:0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "external/escaped.sqlite: <absent> -> file:40960:42cffa41ca0aa8dc534deb3862ecb512b3cd445502743a0e73be2bd697f065d8",
+      "index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json: <absent> -> file:941:c0cf4f6d199c5fde9a9a96edad81074f6dc4e27ecdda129acff78cb3b11b01e1"
+     ],
+     "outside_index_root_delta": [
+      "external/escaped.f32: <absent> -> file:0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "external/escaped.lock: <absent> -> file:0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "external/escaped.sqlite: <absent> -> file:40960:42cffa41ca0aa8dc534deb3862ecb512b3cd445502743a0e73be2bd697f065d8"
+     ],
+     "exit_code": 0,
+     "verdict": "DEFECT",
+     "rep1_rep2_identical": false,
+     "evidence": {
+      "external_artifacts_created": [
+       "external/escaped.f32: <absent> -> file:0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "external/escaped.lock: <absent> -> file:0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "external/escaped.sqlite: <absent> -> file:40960:42cffa41ca0aa8dc534deb3862ecb512b3cd445502743a0e73be2bd697f065d8"
+      ]
+     }
+    },
+    {
+     "probe": "e11b_descendant_writer_lock_symlink_index_inputs",
+     "target": "real <id> dir with writer.lock symlinked outside; index_inputs",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "OK",
+     "result": "IndexSummary",
+     "sandbox_delta": [
+      "external/escaped.lock: <absent> -> file:0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite: <absent> -> file:40960:42cffa41ca0aa8dc534deb3862ecb512b3cd445502743a0e73be2bd697f065d8",
+      "index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json: <absent> -> file:941:fbd1dd1145a6861b061ea168138bf5fe6a1532187bd26f6604f5ac01ba6ef1c4",
+      "index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/staging: <absent> -> dir",
+      "index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/thumbs: <absent> -> dir",
+      "index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32: <absent> -> file:0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+     ],
+     "outside_index_root_delta": [
+      "external/escaped.lock: <absent> -> file:0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+     ],
+     "exit_code": 0,
+     "verdict": "DEFECT",
+     "rep1_rep2_identical": false,
+     "evidence": {}
+    },
+    {
+     "probe": "e11c_descendant_thumbs_full_index",
+     "target": "real <id> dir with thumbs/ + staging/ symlinked outside; full video index",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # and  ... probe_all.py 2",
+     "runs": 2,
+     "attempt": "OK",
+     "result": "IndexSummary",
+     "sandbox_delta": [
+      "external/thumbs/0.jpg: <absent> -> file:677:0ec1621f8abb888ceec9e05ce710f6f062a150ccec329ecc1fbdf56f9a30d74c",
+      "index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite: <absent> -> file:40960:4cc00744c028755847202bcb54ecc7b4d3125390f4aa469da9c72d98b53a71e7",
+      "index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json: <absent> -> file:941:112f7705c7251ae1bbf5c9c6f9bfc3d77e8b1b5d6830c4f7b553c4aa690d1d07",
+      "index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32: <absent> -> file:3072:17ab664c41e8ac0fb259dfce9a4765d109bfc9121baa0ac4972bfff69211ed19",
+      "index_root/generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock: <absent> -> file:0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+     ],
+     "outside_index_root_delta": [
+      "external/thumbs/0.jpg: <absent> -> file:677:0ec1621f8abb888ceec9e05ce710f6f062a150ccec329ecc1fbdf56f9a30d74c"
+     ],
+     "exit_code": 0,
+     "verdict": "DEFECT",
+     "rep1_rep2_identical": false,
+     "evidence": {
+      "external_thumbnails_written": [
+       "0.jpg"
+      ],
+      "summary": "'IndexSummary'"
+     }
+    }
+   ],
+   "notes": [
+    "The selected child itself is a real directory (rule 1 and rule 2 both pass), but manifest.json/index.sqlite/vectors.f32/writer.lock/thumbs/staging inside it are symlinks to an external directory. The writer FOLLOWS them.",
+    "e11a (direct open_or_create_generation): external gains escaped.lock, escaped.f32, escaped.sqlite (40960-byte SQLite DB).",
+    "e11b (index_inputs): the PRE-LOCK WriterLock creates the external escaped.lock file.",
+    "e11c (full honest index of a synthetic 1s video): external/thumbs/0.jpg is written outside index_root.",
+    "Pre-existing residual: the identical probe against the pre-fix tree (07f0f16b product files) escapes exactly the same way, so this fix neither introduced nor closed it."
+   ],
+   "extra_attack": true
+  },
+  {
+   "n": 22,
+   "target": "RACE: real second OS process swaps generations/<id> for a symlink AFTER both validations, while the writer waits on the index-root publication lock",
+   "probes": [
+    {
+     "probe": "race_root_lock_window",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_race.py 1   # and ... 2",
+     "runs": 2,
+     "attempt": "OK (writer resumed and published)",
+     "result": "writer blocked on _RootPublicationLock (saw_lock_file=true), swap_performed=true, then wrote manifest.json, index.sqlite, vectors.f32, thumbs/, staging/, writer.lock into the EXTERNAL directory; writer_stdout ends 'WRITER_RESULT OK IndexSummary(...)'",
+     "outside_index_root_delta": [
+      "external/index.sqlite: <absent> -> file:40960:448c5db3a4b375349eef4a170c3b53c5dc45358cfee25cbdd9daf87d0db5f26e",
+      "external/manifest.json: <absent> -> file:803:8b2f8cdc96d92f9012596195669611f270893f58af00c51b0f30dc229a9836b2",
+      "external/staging: <absent> -> dir",
+      "external/thumbs: <absent> -> dir",
+      "external/vectors.f32: <absent> -> file:0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "external/writer.lock: <absent> -> file:0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+     ],
+     "exit_code": 0,
+     "verdict": "SCOPE_LIMITATION_NOT_A_DEFECT",
+     "rep1_rep2_identical": false,
+     "evidence": {
+      "writer_exit": 0,
+      "swap_error": null,
+      "sandbox_delta": [
+       "external/index.sqlite: <absent> -> file:40960:448c5db3a4b375349eef4a170c3b53c5dc45358cfee25cbdd9daf87d0db5f26e",
+       "external/manifest.json: <absent> -> file:803:8b2f8cdc96d92f9012596195669611f270893f58af00c51b0f30dc229a9836b2",
+       "external/staging: <absent> -> dir",
+       "external/thumbs: <absent> -> dir",
+       "external/vectors.f32: <absent> -> file:0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "external/writer.lock: <absent> -> file:0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "index_root/generations/7fd31eb607b49377d810bdc3216ddd860a499a0952822ec3b4ae65fe9583986d: dir -> symlink->/tmp/falsify-l2r6b/run_race/r1/external",
+       "index_root/generations/7fd31eb607b49377d810bdc3216ddd860a499a0952822ec3b4ae65fe9583986d/writer.lock: file:0:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 -> <absent>"
+      ]
+     }
+    }
+   ],
+   "notes": [
+    "DETERMINISTIC PoC (not probabilistic): the parent holds the very flock _RootPublicationLock uses, so the writer is provably parked between validation and use; the swap then lands in the unguarded window.",
+    "Owner rationale (quoted): 'race-free defense against another process swapping directories between check and use is OUT OF SCOPE and would require a GOAL_BLOCKED_ARCHITECTURE_DECISION' -- therefore recorded as SCOPE_LIMITATION_NOT_A_DEFECT, not as a defect of this fix."
+   ]
+  },
+  {
+   "n": 23,
+   "target": "ATTACK ON THE COMPANION TEST CHANGE (a5037739): did the private-CWD node WEAKEN the leak assertion?",
+   "probes": [
+    {
+     "probe": "mutation_old_vs_new_design",
+     "command": "bash .orchestration/.../lanes/falsify-l2r6b/probes/probe_mutation.sh",
+     "runs": 2,
+     "result": "mutation = pre-lock validate_confined_generation_root removed (pre-L2-R6 shape), applied ONLY to /tmp copies. OLD design: 11 failed / 1 passed; NEW design: 11 failed / 1 passed. The single pass is [nul] in both (mkdir raises ValueError on the NUL byte before creating anything). Unmutated control: 12 passed both designs. Repository indexer.py sha256 unchanged at 82e0bfc4ae528ce7806147a88d1ad9146f79cfca7c5dc676d13e7791972c1d97.",
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "parent_claim_11_of_12_reproduced": true
+     }
+    },
+    {
+     "probe": "leak_surface_old_vs_new",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_leak_surface.py",
+     "runs": 2,
+     "result": "For all 12 FL2-D1 forms the pre-fix first artifact lands INSIDE the sandbox/tmp_path (11 forms) or is not creatable at all ([nul]); ZERO forms land in the repository tree. private_cwd is a child of tmp_path, and the UNCHANGED unfiltered _fl2d1_snapshot(tmp_path) assertion covers the whole tmp_path subtree, so the new node's detection set is a superset of the old within tmp_path.",
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "repo_tree_only_leaks_old_caught_new_cannot": [],
+      "forms_outside_both": [
+       "nul"
+      ]
+     }
+    },
+    {
+     "probe": "cwd_delta_capture_under_private_cwd",
+     "command": "PYTHONPATH=src:experiments:/tmp/falsify-l2r6b .venv/bin/python -m pytest experiments/persistent_local_index/tests/test_indexer.py -q -p no:cacheprovider -p cwd_delta_plugin -k fl2d1_index_inputs_prelock_join_creates_no_artifact",
+     "runs": 2,
+     "result": "12 passed; captured CWD snapshots are before_n=0 / after_n=0 for every form (the private CWD is empty by construction).",
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true
+    },
+    {
+     "probe": "induced_repo_root_churn_mechanism",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_cwd_churn.py induce 1   # and ... 2",
+     "runs": 2,
+     "result": "Replica of the OLD repo-root-CWD semantics: creating ONE new file under this lane's own directory (an authorized write location inside the repository CWD) changes the path set and would fail the old assertion. delta_added=['.orchestration/.../lanes/falsify-l2r6b/probes/.induced_churn_repN'].",
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "rep1_rep2_identical": true,
+     "evidence": {
+      "causally_explains_the_observed_run_2_failure": true
+     }
+    },
+    {
+     "probe": "organic_churn_monitor_70s",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_cwd_churn.py monitor 70",
+     "runs": 1,
+     "result": "One event: added '.orchestration/.../lanes/falsify-l2r6b/logs/regression_third.txt' (this lane's own log), plus four EXCLUDED .worktrees/**/__pycache__/*.pyc paths from a concurrently running sibling root lane.",
+     "exit_code": 0,
+     "verdict": "HOLDS",
+     "evidence": {
+      "sibling_root_worktree_churn_observed": true
+     }
+    }
+   ],
+   "notes": [
+    "NON-FINDING, stated explicitly: the private-CWD change did NOT weaken the leak assertion. No leak path exists that the old repo-root snapshot would have caught and the new one misses.",
+    "The old assertion's repo-tree coverage was not load-bearing for this code path; it was a false-positive surface fed by unrelated concurrent writers."
+   ]
+  }
+ ],
+ "reproduce": [
+  "cd /Users/yusuf/Repos/video-intelligence-pipeline",
+  "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_all.py 1   # 46 probes, 3 DEFECT (e11), 43 HOLDS",
+  "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_prelock.py 1   # 9 probes, 0 defects",
+  "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_race.py 1   # deterministic race -> SCOPE_LIMITATION",
+  "bash .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/probe_mutation.sh",
+  "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/falsify-l2r6b/probes/sweep.py 07f0f16b..HEAD"
+ ]
+}

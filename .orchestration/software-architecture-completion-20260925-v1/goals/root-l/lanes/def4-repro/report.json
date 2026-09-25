@@ -1,0 +1,239 @@
+{
+  "lane": "lane-def4-repro",
+  "base_sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+  "base_sha_verified": true,
+  "generated_at_utc": "2026-09-25T00:00:00Z",
+  "defect": {
+    "id": "DEF-4",
+    "severity": "MAJOR",
+    "register": ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/defect_register.json",
+    "register_line": 138,
+    "declared_file": "experiments/persistent_local_index/indexer.py",
+    "origin": "F5 (D3/F5-05)",
+    "title": "generation open (manifest write, index.sqlite creation, schema DDL) happens outside WriterLock, so a lock-refused writer has already created generation state"
+  },
+  "control_flow": [
+    {"order": 1, "path": "experiments/persistent_local_index/indexer.py", "line": 365, "action": "input_path = Path(input_path) (argument normalization only)", "phase": "PRE_LOCK"},
+    {"order": 2, "path": "experiments/persistent_local_index/indexer.py", "line": "366-367", "action": "SOURCE_REVISION_REQUIRES_FILE_INPUT guard; no generation state touched", "phase": "PRE_LOCK"},
+    {"order": 3, "path": "experiments/persistent_local_index/indexer.py", "line": 368, "action": "generation = open_or_create_generation(index_root, spec)  <-- ENTIRE GENERATION OPEN HAPPENS HERE, BEFORE ANY LOCK", "phase": "PRE_LOCK"},
+    {"order": 4, "path": "experiments/persistent_local_index/storage.py", "line": "163-165", "action": "index_root = Path(index_root); generations_dir = index_root/'generations'; generation_root = generations_dir/spec.generation_id", "phase": "PRE_LOCK"},
+    {"order": 5, "path": "experiments/persistent_local_index/storage.py", "line": 166, "action": "paths = generation_paths(generation_root) (pure path construction: manifest, database=index.sqlite, vectors.f32, thumbs, staging, lock=writer.lock)", "phase": "PRE_LOCK"},
+    {"order": 6, "path": "experiments/persistent_local_index/storage.py", "line": "167-168", "action": "for directory in (generation_root, paths.thumbs, paths.staging): directory.mkdir(parents=True, exist_ok=True)  <-- GENERATION DIRECTORY TREE CREATED", "phase": "PRE_LOCK"},
+    {"order": 7, "path": "experiments/persistent_local_index/storage.py", "line": "170-174", "action": "if manifest exists: load_manifest + validate_manifest_compatibility(manifest, spec) (fail-closed on foreign generation)", "phase": "PRE_LOCK"},
+    {"order": 8, "path": "experiments/persistent_local_index/storage.py", "line": 181, "action": "_reject_sibling_generation_with_other_space(generations_dir, spec) (fail-closed on a materialized sibling manifest; note: runs AFTER the mkdir at 167-168)", "phase": "PRE_LOCK"},
+    {"order": 9, "path": "experiments/persistent_local_index/storage.py", "line": 182, "action": "write_manifest(paths.manifest, spec, committed_rows=0)  <-- MANIFEST WRITTEN", "phase": "PRE_LOCK"},
+    {"order": 10, "path": "experiments/persistent_local_index/storage.py", "line": 184, "action": "paths.vectors.touch(exist_ok=True)  <-- vectors.f32 CREATED / re-stamped", "phase": "PRE_LOCK"},
+    {"order": 11, "path": "experiments/persistent_local_index/storage.py", "line": 185, "action": "paths.lock.touch(exist_ok=True)  <-- writer.lock CREATED (before the lock is taken)", "phase": "PRE_LOCK"},
+    {"order": 12, "path": "experiments/persistent_local_index/storage.py", "line": 187, "action": "conn = connect_db(paths)", "phase": "PRE_LOCK"},
+    {"order": 13, "path": "experiments/persistent_local_index/storage.py", "line": 270, "action": "conn = sqlite3.connect(str(paths.database))  <-- index.sqlite DB FILE CREATED", "phase": "PRE_LOCK"},
+    {"order": 14, "path": "experiments/persistent_local_index/storage.py", "line": 273, "action": "conn.execute('PRAGMA journal_mode=WAL')", "phase": "PRE_LOCK"},
+    {"order": 15, "path": "experiments/persistent_local_index/storage.py", "line": 274, "action": "conn.executescript(SCHEMA_SQL)  <-- SCHEMA DDL EXECUTES (generation_state, source_objects, source_locations, samples + 3 indexes)", "phase": "PRE_LOCK"},
+    {"order": 16, "path": "experiments/persistent_local_index/storage.py", "line": "275-279", "action": "guarded ALTER TABLE source_locations ADD COLUMN source_revision_id TEXT", "phase": "PRE_LOCK"},
+    {"order": 17, "path": "experiments/persistent_local_index/storage.py", "line": "285-287", "action": "guarded ALTER TABLE samples ADD COLUMN source_location_path TEXT", "phase": "PRE_LOCK"},
+    {"order": 18, "path": "experiments/persistent_local_index/storage.py", "line": 288, "action": "conn.commit()", "phase": "PRE_LOCK"},
+    {"order": 19, "path": "experiments/persistent_local_index/storage.py", "line": "189-190", "action": "with conn: _ensure_generation_state(conn, spec) -> INSERT INTO generation_state(...)  <-- GENERATION_STATE ROW COMMITTED", "phase": "PRE_LOCK"},
+    {"order": 20, "path": "experiments/persistent_local_index/storage.py", "line": 192, "action": "conn.close()", "phase": "PRE_LOCK"},
+    {"order": 21, "path": "experiments/persistent_local_index/storage.py", "line": 193, "action": "return paths  (generation fully materialized and committed)", "phase": "PRE_LOCK"},
+    {"order": 22, "path": "experiments/persistent_local_index/indexer.py", "line": 369, "action": "with WriterLock(generation.lock):  <-- LOCK ACQUISITION, AFTER ALL OF THE ABOVE", "phase": "AT_LOCK"},
+    {"order": 23, "path": "experiments/persistent_local_index/storage.py", "line": 305, "action": "self._path.parent.mkdir(parents=True, exist_ok=True) (inside __enter__, BEFORE the flock attempt - makes the generation dir if needed)", "phase": "AT_LOCK"},
+    {"order": 24, "path": "experiments/persistent_local_index/storage.py", "line": 306, "action": "fd = os.open(str(self._path), os.O_RDWR | os.O_CREAT, 0o644) (creates writer.lock if absent)", "phase": "AT_LOCK"},
+    {"order": 25, "path": "experiments/persistent_local_index/storage.py", "line": 308, "action": "fcntl.flock(fd, LOCK_EX | LOCK_NB)  <-- THE ACTUAL MUTUAL EXCLUSION; on failure -> RuntimeError('CONCURRENT_WRITER') at line 311", "phase": "AT_LOCK"},
+    {"order": 26, "path": "experiments/persistent_local_index/indexer.py", "line": "370-374", "action": "connect_db(generation) + reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)", "phase": "POST_LOCK"},
+    {"order": 27, "path": "experiments/persistent_local_index/indexer.py", "line": "376-382", "action": "index_one_source(...) for each discover_inputs(input_path) entry", "phase": "POST_LOCK"},
+    {"order": 28, "path": "experiments/persistent_local_index/indexer.py", "line": "384-391", "action": "return IndexSummary(...) (lock already released by the with-block exit at 369)", "phase": "POST_LOCK"}
+  ],
+  "control_flow_summary": "WriterLock is acquired at indexer.py:369, i.e. AFTER generation_paths/mkdir tree (storage.py:166-168), manifest write/reuse (storage.py:170-182), vectors.f32 touch (184), writer.lock touch (185), index.sqlite creation (storage.py:270), SCHEMA_SQL DDL (storage.py:274), the two guarded ALTERs (279/287) and the generation_state INSERT commit (storage.py:189-190). Every one of those is PRE_LOCK.",
+  "lock_scope": "PER_GENERATION",
+  "lock_scope_evidence": {
+    "lock_path_derivation": "experiments/persistent_local_index/storage.py:143-153 generation_paths() sets lock = root/'writer.lock', where root = index_root/'generations'/spec.generation_id",
+    "empirical": "SCENARIO D: holding R1/G's lock, index_inputs against a DIFFERENT index root running the SAME generation id is NOT refused (returns IndexSummary(indexed=0)); index_inputs against the SAME (index_root, generation_id) IS refused with RuntimeError: CONCURRENT_WRITER",
+    "different_generation_same_root": "SCENARIO C: NOT guarded by the lock. (C1) with no materialized sibling manifest a different generation id in the same index root is not refused at all; (C2) once a sibling manifest exists it is refused BEFORE lock acquisition by _reject_sibling_generation_with_other_space (storage.py:196-229) with ValueError GENERATION_MISMATCH - never with CONCURRENT_WRITER."
+  },
+  "reproduction": {
+    "script": ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/def4-repro/repro_def4.py",
+    "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline && PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/def4-repro/repro_def4.py",
+    "exit_code": 0,
+    "stderr": "",
+    "stdout_artifact": "/tmp/def4-out.txt (full stdout captured during the lane run)",
+    "stdout_tail": "VERDICT\n==============================================================================\nDEF4_REPRODUCED=True\nSCENARIO_USED=FRESH_GENERATION (scenario A: lock-only holder, generation never opened by any writer before the refusal)\nThe refused writer had already created: ['index.sqlite', 'manifest.json', 'vectors.f32'] and generation_state={\"generation_id\": \"a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995\", \"space_id\": \"f4564a3d4bb124d2eb9b0d2ce9394edba174eda4d44ef422daf60aad3ce5b100\", \"committed_row_count\": 0, \"committed_vector_bytes\": 0}",
+    "reproduced": true,
+    "scenario": "FRESH_GENERATION",
+    "reproduced_exactly_as_described": true,
+    "observed_facts": [
+      "SCENARIO A (fresh generation, unambiguous attribution): the harness derived the lock path with the pure generation_paths() constructor and took only the lock; the BASELINE tree then contained exactly dirs=[] files=['writer.lock'] (sqlite_tables=None, generation_state=None). Nothing else had ever opened this generation id.",
+      "SCENARIO A: index_inputs() was then refused with RuntimeError: CONCURRENT_WRITER, and AFTER the refusal the same tree contained dirs=['staging','thumbs'] files=['index.sqlite','manifest.json','vectors.f32','writer.lock'] with sqlite tables ['generation_state','samples','source_locations','source_objects'] and generation_state={'generation_id': <G>, 'space_id': <S>, 'committed_row_count': 0, 'committed_vector_bytes': 0}.",
+      "SCENARIO A attribution: because no other writer ever touched this generation id, those three files, two directories, the full SCHEMA_SQL DDL and the committed generation_state row were created by the REFUSED writer - the writer that never entered the critical section. DEF-4 reproduces exactly as described.",
+      "SCENARIO A: index.sqlite was 40960 bytes and manifest.json 941 bytes after the refusal; both are fully formed generation state, not empty placeholders.",
+      "SCENARIO B (existing generation, writer A already opened and holds the lock): the refused writer created no NEW files, but between the two snapshots only the refused writer's open_or_create_generation ran, and it mutated ['vectors.f32','writer.lock'] via storage.py:184-185 touch(exist_ok=True), i.e. it re-stamps metadata of a generation another writer is actively holding. Existence there is NOT attributable to B.",
+      "SCENARIO C1: with no materialized sibling manifest, a second writer for a DIFFERENT generation id in the SAME index root is NOT refused at all while G1's lock is held - it opens and returns IndexSummary(indexed=0). The lock is not a per-index-root guard.",
+      "SCENARIO C2: once a sibling manifest exists, the same attempt is refused BEFORE lock acquisition with ValueError GENERATION_MISMATCH:generation_id:... (storage.py:196-229) - not CONCURRENT_WRITER - and it leaves an orphan dirs=['staging','thumbs'] tree (files=[]) for the refused sibling. That orphan-dir creation is DEF-5, observed as a by-product.",
+      "SCENARIO D: lock scope is PER_GENERATION - same (index_root, generation_id) refused, different index root with the same generation id NOT refused.",
+      "SCENARIO E1: generation_paths() on a non-existent path creates nothing and returns a fully-formed lock path; the lock path is derivable from (index_root, spec.generation_id) alone.",
+      "SCENARIO E2: WriterLock on a lock path whose parent generation directory does not exist succeeds (storage.py:305 mkdirs the parent), so no generation directory is a precondition for locking.",
+      "SCENARIO F (local simulation of the proposed reorder, product code untouched): with WriterLock entered BEFORE open_or_create_generation, the refused writer left dirs=[] files=['writer.lock'] mutated=[] - zero new generation state - and the refusal was still exactly RuntimeError: CONCURRENT_WRITER.",
+      "SCENARIO F liveness: after the holder released, the lock-first flow completed normally (IndexSummary indexed=0) - no deadlock introduced.",
+      "SCENARIO F2: the lock-first order still refuses with CONCURRENT_WRITER when the generation was already opened (the exact shape of the existing test test_source_lifecycle.py::test_index_inputs_holds_one_writer_lock), so that existing test keeps passing unchanged.",
+      "STATIC: all 25 pinned file:line anchors were verified byte-exact against this tree (static_line_numbers_verified=true)."
+    ],
+    "caveats": [
+      "Scenario B cannot distinguish 'B created it' from 'A created it' for EXISTENCE; only the between-snapshot MUTATION is attributable to B. Scenario A - not B - establishes DEF-4.",
+      "'Creates NO generation state' can never literally mean zero filesystem objects: the lock file itself (and its parent generation directory, via storage.py:305) must exist for flock to be attempted. Post-repair property (a) is therefore stated as 'no manifest, no index.sqlite, no SCHEMA_SQL tables, no generation_state row, no vectors.f32, no thumbs/, no staging/ beyond the pre-existing lock artifact'.",
+      "The lock file is created by storage.py:185 (paths.lock.touch) inside open_or_create_generation, and again by storage.py:306 (os.open O_CREAT) inside WriterLock.__enter__. Moving the lock earlier does not require removing either.",
+      "Scenario C2's orphan ['staging','thumbs'] directory tree is DEF-5, NOT DEF-4; the lock-first reorder does NOT remove it (WriterLock.__enter__ still mkdirs the generation dir for the lock file). Fixing DEF-5 additionally requires moving _reject_sibling_generation_with_other_space (storage.py:181) before the mkdir loop (storage.py:167-168); that change is also inside the authorized amendment set but is out of DEF-4's minimal scope.",
+      "Scenario F is a LOCAL SIMULATION inside the lane script (a copy of index_inputs with the reorder), not a product edit; it demonstrates feasibility and closure, and is not a substitute for the real repaired-code test run."
+    ]
+  },
+  "call_graph_notes": [
+    "index_inputs (indexer.py:356-391) does NOT need a GenerationPaths object before it can build the lock path. generation_paths() (storage.py:143-153) is a pure constructor: it takes one Path and returns the frozen GenerationPaths dataclass. The lock path is fully determined by index_root / 'generations' / spec.generation_id / 'writer.lock', using only spec.generation_id - proven by SCENARIO E1 (nothing created, path returned).",
+    "WriterLock does NOT need the generation directory to exist. WriterLock.__enter__ (storage.py:304-313) line 305 does self._path.parent.mkdir(parents=True, exist_ok=True) before os.open(O_CREAT) at line 306. Proven by SCENARIO E2. Therefore lock-before-open introduces no new filesystem precondition.",
+    "Functions that would move: index_inputs' body only - the WriterLock with-block must begin one statement earlier, wrapping open_or_create_generation. The clean minimal shape is: lock_path = generation_paths(Path(index_root) / 'generations' / spec.generation_id).lock ; with WriterLock(lock_path): generation = open_or_create_generation(index_root, spec); ... Everything currently inside the with-block stays inside it unchanged.",
+    "What index_inputs returns: IndexSummary(generation_id, indexed, skipped, reused, failed, results). The return value is built from the per-source SourceIndexResult tuple and spec.generation_id; it does not depend on WHERE the lock was acquired, so the return contract is unchanged.",
+    "What open_or_create_generation returns: GenerationPaths (storage.py:193). It is consumed at indexer.py:369 (generation.lock) and passed to connect_db, reconcile_vector_tail and every index_one_source call. After the repair the same object is consumed by exactly the same call sites, just produced one line later - no call-site change.",
+    "Callers of index_inputs that must not regress: experiments/persistent_local_index/cli.py:150 (index-sources CLI) and src/vip_fvs/retrieval_adapter.py:220. Both only consume the returned IndexSummary; neither inspects lock ordering.",
+    "index_one_source (indexer.py:139-240) is called both inside index_inputs' lock and directly by tests. It performs NO locking of its own; it calls connect_db -> executescript(SCHEMA_SQL) at indexer.py:155/200/328. That is a second, independent pre-lock DDL surface: any caller that invokes index_one_source without holding WriterLock triggers schema DDL outside the lock. Relevant to the repair's completeness but reachable only via direct API use, not via index_inputs.",
+    "Reentrancy note for the reorder: flock(2) locks are owned by the open file description, not the thread/process, so two independent os.open() calls in the same process contend exactly as two processes do (this is what test_storage.py::test_second_writer_lock_fails_closed already relies on). Moving the lock earlier therefore does not create a self-deadlock for a single index_inputs call, which opens the lock exactly once."
+  ],
+  "existing_contention_tests": [
+    {"node_id": "experiments/persistent_local_index/tests/test_storage.py::test_second_writer_lock_fails_closed", "covers": "WriterLock-vs-WriterLock on the same lock path fails closed with CONCURRENT_WRITER (direct primitive, same process, two independent os.open descriptions). Does NOT assert the absence of generation state."},
+    {"node_id": "experiments/persistent_local_index/tests/test_storage.py::test_writer_lock_released_after_exit", "covers": "lock is released on __exit__ and can be re-acquired; the release/re-acquire liveness property."},
+    {"node_id": "experiments/persistent_local_index/tests/test_source_lifecycle.py::test_index_inputs_holds_one_writer_lock", "covers": "the ONLY existing test that couples the lock to index_inputs: generation is opened first, WriterLock(generation.lock) is held, and index_inputs is expected to raise RuntimeError matching CONCURRENT_WRITER. Critically, it asserts ONLY the refusal - it never inspects whether the refused call created manifest.json, index.sqlite, the schema or generation_state, which is exactly the DEF-4 blind spot."}
+  ],
+  "existing_resume_and_recovery_tests": [
+    "experiments/persistent_local_index/tests/test_storage.py::test_vector_tail_beyond_sqlite_commit_is_truncated_on_writer_resume",
+    "experiments/persistent_local_index/tests/test_storage.py::test_reconcile_is_a_noop_when_lengths_agree",
+    "experiments/persistent_local_index/tests/test_storage.py::test_vector_file_shorter_than_committed_length_fails_closed",
+    "experiments/persistent_local_index/tests/test_storage.py::test_committed_bytes_not_divisible_by_row_width_fails_closed",
+    "experiments/persistent_local_index/tests/test_storage.py::test_reader_memmaps_only_sqlite_committed_prefix",
+    "experiments/persistent_local_index/tests/test_storage.py::test_sqlite_is_authority_and_manifest_mirror_is_refreshed",
+    "experiments/persistent_local_index/tests/test_storage.py::test_stale_lower_manifest_mirror_is_repairable_by_next_writer",
+    "experiments/persistent_local_index/tests/test_storage.py::test_manifest_mirror_larger_than_sqlite_fails_closed",
+    "experiments/persistent_local_index/tests/test_storage.py::test_db_commit_failure_leaves_uncommitted_tail",
+    "experiments/persistent_local_index/tests/test_storage.py::test_open_or_create_generation_is_idempotent",
+    "experiments/persistent_local_index/tests/test_storage.py::test_open_or_create_generation_layout",
+    "experiments/persistent_local_index/tests/test_storage.py::test_open_generation_rejects_incompatible_manifest",
+    "experiments/persistent_local_index/tests/test_storage.py::test_open_additively_migrates_location_revision_column",
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py::test_stale_in_progress_source_is_redone_with_no_partial_rows",
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py::test_interrupted_append_leaves_no_searchable_rows_until_commit",
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py::test_per_source_failure_does_not_invalidate_complete_sources",
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py::test_embedder_failure_rolls_back_without_partial_source",
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py::test_resume_after_failure_indexes_the_source_successfully",
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py::test_index_inputs_summarizes_a_directory",
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py::test_index_inputs_manifest_mirror_matches_sqlite",
+    "experiments/persistent_local_index/tests/test_indexer.py::test_generation_is_stable_across_invocations",
+    "experiments/persistent_local_index/tests/test_indexer.py::test_vectors_file_never_shrinks_below_committed_across_runs",
+    "experiments/persistent_local_index/tests/test_indexer.py::test_duplicate_reuse_preserves_original_vector_rows",
+    "experiments/persistent_local_index/tests/test_search.py::test_stale_lower_manifest_mirror_is_tolerated_read_only",
+    "experiments/persistent_local_index/tests/test_cli_e2e.py::test_crash_tail_recovered_on_next_index",
+    "experiments/persistent_local_index/tests/test_cli_e2e.py::test_cli_manifest_mirror_tracks_sqlite_after_index"
+  ],
+  "test_collection": {
+    "command": "PYTHONPATH=src:experiments .venv/bin/python -m pytest experiments/persistent_local_index/tests --collect-only -q -p no:cacheprovider",
+    "result": "194 tests collected in 0.03s"
+  },
+  "repair_surface": {
+    "fits_inside_amendment": true,
+    "amendment_authorized_paths": [
+      "experiments/persistent_local_index/indexer.py",
+      "experiments/persistent_local_index/storage.py",
+      "experiments/persistent_local_index/tests/test_indexer.py",
+      "experiments/persistent_local_index/tests/test_storage.py"
+    ],
+    "files": [
+      {
+        "path": "experiments/persistent_local_index/indexer.py",
+        "required": true,
+        "changes": [
+          {"line": "47-55", "change": "add `generation_paths` to the existing `from persistent_local_index.storage import (...)` list (purely additive import; no signature change)."},
+          {"line": "368-369", "change": "replace `generation = open_or_create_generation(index_root, spec)` + `with WriterLock(generation.lock):` with a pre-computed lock path and lock-first ordering: `lock_path = generation_paths(Path(index_root) / 'generations' / spec.generation_id).lock` then `with WriterLock(lock_path):` and move `generation = open_or_create_generation(index_root, spec)` to the first statement INSIDE the with-block. Lines 370-391 remain byte-identical."}
+        ],
+        "minimal": true
+      },
+      {
+        "path": "experiments/persistent_local_index/storage.py",
+        "required": false,
+        "changes": [
+          {"line": "167-168 vs 181", "change": "OPTIONAL / adjacent (DEF-5, not DEF-4): move `_reject_sibling_generation_with_other_space(generations_dir, spec)` above the `for directory in (generation_root, paths.thumbs, paths.staging): directory.mkdir(...)` loop so a refused sibling leaves no orphan tree. Inside the amendment set, but NOT needed to close DEF-4. If the lock-first order is applied without this, a refused sibling still creates generations/<other_id>/writer.lock via WriterLock.__enter__ storage.py:305."}
+        ],
+        "minimal": false
+      },
+      {
+        "path": "experiments/persistent_local_index/tests/test_indexer.py",
+        "required": true,
+        "changes": [
+          {"line": "new test", "change": "add the lock-refusal-leaves-no-generation-state regression (required property (a))."}
+        ]
+      },
+      {
+        "path": "experiments/persistent_local_index/tests/test_storage.py",
+        "required": true,
+        "changes": [
+          {"line": "new test", "change": "add the generation_paths()-is-pure / WriterLock-needs-no-parent-dir liveness regression and (if DEF-5 is taken) the no-orphan-on-sibling-refusal regression."}
+        ]
+      }
+    ],
+    "blocking_dependencies": [],
+    "blocking_dependency_analysis": "None. The minimal repair is a single-file reorder plus one additive import. generation_paths() is already a public K symbol in the digested interface surface, so no new symbol is required; its signature must NOT change (the digest hashes signatures, dataclass fields and SCHEMA_SQL text, but not function bodies, so this reorder is digest-neutral). No schema, wire-contract, dataclass-field or signature change is required.",
+    "out_of_scope_caller_note": "experiments/persistent_local_index/tests/test_source_lifecycle.py also exercises index_inputs but is NOT in the authorized amendment set. It does not need to change: its test_index_inputs_holds_one_writer_lock still observes CONCURRENT_WRITER under the lock-first order (proven by repro SCENARIO F2). No other test in the tree asserts creation-before-lock behaviour.",
+    "secondary_surface_note": "index_one_source (indexer.py:139-240) is itself unlocked and independently executes connect_db -> SCHEMA_SQL DDL at lines 155, 200 and 328. index_inputs is the only caller that supplies the lock, so a fully closed single-writer guarantee for the public API would need either a documented 'caller must hold WriterLock' precondition on index_one_source or an internal lock there. That is beyond DEF-4's minimal surface and outside the enumerated defect, but it is the same root-cause family and should be recorded."
+  },
+  "required_post_repair_properties": [
+    {
+      "id": "a",
+      "property": "A losing second writer creates and mutates NO generation state before lock refusal.",
+      "test": "test_indexer.py: fresh index root; lock_path = generation_paths(index_root/'generations'/spec.generation_id).lock; with WriterLock(lock_path): snapshot the generation tree and the parent index root; with pytest.raises(RuntimeError, match='CONCURRENT_WRITER'): index_inputs(media_dir, index_root, spec, embedder). Then assert: manifest.json absent, index.sqlite absent, vectors.f32 absent, thumbs/ absent, staging/ absent, and the ONLY entry under generations/<G>/ is writer.lock. Strengthened variant for an EXISTING generation: hold the lock, record (size, mtime_ns) of vectors.f32 and index.sqlite, attempt index_inputs, assert refusal AND both stat tuples unchanged (this is the mutation that SCENARIO B demonstrably exhibits pre-repair).",
+      "evidence_this_is_achievable": "SCENARIO F simulation: created_dirs=[], created_files=[], mutated_files=[] with the lock-first order."
+    },
+    {
+      "id": "b",
+      "property": "Lock acquisition order does not corrupt existing resume/recovery behaviour.",
+      "test": "Re-run, unchanged, the 26 resume/recovery node ids listed in existing_resume_and_recovery_tests, in particular test_storage.py::test_vector_tail_beyond_sqlite_commit_is_truncated_on_writer_resume, test_storage.py::test_stale_lower_manifest_mirror_is_repairable_by_next_writer, test_storage.py::test_open_generation_rejects_incompatible_manifest, test_source_lifecycle.py::test_stale_in_progress_source_is_redone_with_no_partial_rows, test_source_lifecycle.py::test_resume_after_failure_indexes_the_source_successfully and test_cli_e2e.py::test_crash_tail_recovered_on_next_index. Add a new assertion that a manifest-incompatible generation now fails closed UNDER the lock (same ValueError, raised inside the with-block) and that the lock is released afterwards (a subsequent index_inputs on the same root still reaches the same error rather than hanging).",
+      "rationale": "open_or_create_generation is idempotent and reconcile_vector_tail already runs under the lock; only the relative order of open vs lock changes, and lock-first strictly removes a race in which a second writer could read a manifest mid-mirror-refresh."
+    },
+    {
+      "id": "c",
+      "property": "No deadlock is introduced.",
+      "test": "test_indexer.py: (i) hold WriterLock(lock_path), assert index_inputs refuses, release, then call index_inputs again in the SAME process and assert it completes with a summary (this is SCENARIO F's liveness probe, which returned outcome=OK); (ii) two sequential index_inputs calls on the same generation both complete (already covered by test_indexer.py::test_generation_is_stable_across_invocations); (iii) run the suite with a pytest timeout so a hang fails rather than blocking.",
+      "rationale": "index_inputs opens the lock exactly once per call; flock is per open-file-description, so there is no self-contention path."
+    },
+    {
+      "id": "d",
+      "property": "Writer-resume, vector-tail and manifest-mirror recovery semantics remain correct.",
+      "test": "test_storage.py resume/tail/mirror set listed above, plus a new end-to-end resume test: index a source, append junk bytes to vectors.f32 to simulate a crash between vector fsync and DB commit, re-invoke index_inputs on the same root/generation, and assert committed counts unchanged, vectors.f32 truncated back to committed_vector_bytes, manifest committed_rows == SQLite committed_row_count, and no duplicate sample rows.",
+      "rationale": "reconcile_vector_tail (storage.py:347-392) is invoked at indexer.py:372, which is inside the with-block both before and after the repair, so its ordering relative to the lock is unchanged; only its ordering relative to open changes, and open is a strict prerequisite for it in both orders."
+    },
+    {
+      "id": "e",
+      "property": "K public interface digest unchanged.",
+      "test": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-k/interface_digest.py must still print K_PUBLIC_INTERFACE_DIGEST=ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18 and MISSING_SYMBOLS=none with exit 0.",
+      "rationale_verified": "interface_digest.py hashes kind/signature for callables, dataclass fields for dataclasses, and sha256 of SCHEMA_SQL text (lines 109-157). It does NOT hash function bodies. The reorder changes only indexer.py's index_inputs body plus an additive import, so the digest is invariant. Digest re-run at the end of this lane: ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18 (MATCH).",
+      "constraint": "The repair must NOT change generation_paths()'s signature, GenerationPaths' dataclass fields, WriterLock's public methods, or SCHEMA_SQL text."
+    }
+  ],
+  "interface_digest_at_start": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+  "interface_digest_at_end": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+  "interface_digest_expected": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+  "interface_digest_match": true,
+  "interface_digest_command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-k/interface_digest.py",
+  "interface_digest_stdout": "K_PUBLIC_INTERFACE_DIGEST=ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18\nMISSING_SYMBOLS=none",
+  "interface_digest_exit_code": 0,
+  "read_only_compliance": {
+    "tracked_files_modified": [],
+    "git_status_tracked_clean": true,
+    "files_written": [
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/def4-repro/report.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/def4-repro/notes.md",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/def4-repro/repro_def4.py"
+    ],
+    "git_state_mutated": false,
+    "commits_made": 0,
+    "note": "All product paths (src/**, experiments/**, tests/**, schemas/**) are byte-identical to base SHA 0c76c8fc7bc59985da4ab732fd64b9b3305cec9f; verified with `git status --porcelain --untracked-files=no` returning empty."
+  },
+  "environment": {
+    "python": "3.14.7 (.venv)",
+    "pytest_collection": "194 tests collected in experiments/persistent_local_index/tests",
+    "ffmpeg_required_for_repro": false,
+    "note": "The reproduction deliberately uses an EMPTY media directory so the refusal path (and its post-refusal full pipeline continuation, should the lock ever be acquired) needs no ffmpeg, PIL decoding or torch; only numpy and the stdlib are used."
+  },
+  "blockers": [],
+  "verdict": "DEF-4 REPRODUCES EXACTLY AS DESCRIBED (exit 0, SCENARIO A fresh-generation attribution). The refused writer created manifest.json, index.sqlite, the complete SCHEMA_SQL schema and a committed generation_state row before the CONCURRENT_WRITER refusal. Lock scope is PER_GENERATION. A correct minimal repair fits inside the authorized amendment set and needs only experiments/persistent_local_index/indexer.py (lines 47-55 import + lines 368-369 reorder); it is digest-neutral."
+}

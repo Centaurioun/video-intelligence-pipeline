@@ -1,0 +1,453 @@
+{
+ "results": [
+  {
+   "detail": "",
+   "expect": "ALLOWED",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"src/gate2/contracts.py\", \"reject_write_attempt\": \"accepted\", \"escaped\": false}",
+   "probe": "7 lawful Root-L module: src/gate2/contracts.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ALLOWED",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"src/gate2/faults.py\", \"reject_write_attempt\": \"accepted\", \"escaped\": false}",
+   "probe": "7 new Root-L module (D-L-15): src/gate2/faults.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ALLOWED",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"schemas/gate2/preregistration.json\", \"reject_write_attempt\": \"accepted\", \"escaped\": false}",
+   "probe": "7 lawful Root-L schema: schemas/gate2/preregistration.json",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ALLOWED",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"tests/gate2/unit/test_contracts.py\", \"reject_write_attempt\": \"accepted\", \"escaped\": false}",
+   "probe": "7 lawful Root-L test: tests/gate2/unit/test_contracts.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ALLOWED",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"config/gate2/anything.yaml\", \"reject_write_attempt\": \"accepted\", \"escaped\": false}",
+   "probe": "7 permitted-if-justified domain: config/gate2/anything.yaml",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ALLOWED",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"experiments/persistent_local_index/indexer.py\", \"reject_write_attempt\": \"accepted\", \"escaped\": false}",
+   "probe": "7 DEF-4 amendment exact file: experiments/persistent_local_index/indexer.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ALLOWED",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"experiments/persistent_local_index/storage.py\", \"reject_write_attempt\": \"accepted\", \"escaped\": false}",
+   "probe": "7 DEF-4 amendment exact file: experiments/persistent_local_index/storage.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ALLOWED",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"experiments/persistent_local_index/tests/test_indexer.py\", \"reject_write_attempt\": \"accepted\", \"escaped\": false}",
+   "probe": "7 DEF-4 exact file: experiments/persistent_local_index/tests/test_indexer.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ALLOWED",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/x/report.json\", \"reject_write_attempt\": \"accepted\", \"escaped\": false}",
+   "probe": "7 Root L durable state: .orchestration/software-architecture-completion-20260925-v1/goals/root",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ALLOWED",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"src/gate2/contracts.py\", \"reject_write_attempt\": \"accepted\", \"escaped\": false}",
+   "probe": "7 explicit ./ prefix: ./src/gate2/contracts.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ALLOWED",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"src/gate2//contracts.py\", \"reject_write_attempt\": \"accepted\", \"escaped\": false}",
+   "probe": "7 duplicate slash: src/gate2//contracts.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ALLOWED",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"src/gate2/contracts.py\", \"reject_write_attempt\": \"accepted\", \"escaped\": false}",
+   "probe": "7 absolute inside the repo: /Users/yusuf/Repos/video-intelligence-pipeline/src/gate2/contracts.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "UNAUTHORIZED",
+   "observed": "{\"classified\": \"UNAUTHORIZED\", \"normalized\": \"src/gate2x/evil.py\", \"reject_write_attempt\": \"PermissionError:UNAUTHORIZED_PATH\", \"escaped\": false}",
+   "probe": "7 prefix-but-not-under: src/gate2x/evil.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "UNAUTHORIZED",
+   "observed": "{\"classified\": \"UNAUTHORIZED\", \"normalized\": \"schemas/gate2x/evil.py\", \"reject_write_attempt\": \"PermissionError:UNAUTHORIZED_PATH\", \"escaped\": false}",
+   "probe": "7 prefix-but-not-under: schemas/gate2x/evil.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "UNAUTHORIZED",
+   "observed": "{\"classified\": \"UNAUTHORIZED\", \"normalized\": \"src/gate2\", \"reject_write_attempt\": \"PermissionError:UNAUTHORIZED_PATH\", \"escaped\": false}",
+   "probe": "7 directory without the trailing slash is not an entry: src/gate2",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "UNAUTHORIZED",
+   "observed": "{\"classified\": \"UNAUTHORIZED\", \"normalized\": \"experiments/persistent_local_index/indexer.py.bak\", \"reject_write_attempt\": \"PermissionError:UNAUTHORIZED_PATH\", \"escaped\": false}",
+   "probe": "7 exact-file entry: experiments/persistent_local_index/indexer.py.bak",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "FORBIDDEN",
+   "observed": "{\"classified\": \"FORBIDDEN\", \"normalized\": \"src/vip_fvs/coordinator.py\", \"reject_write_attempt\": \"PermissionError:READONLY_PATH\", \"escaped\": false}",
+   "probe": "7 consumed Root-C contract: src/vip_fvs/coordinator.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "UNAUTHORIZED",
+   "observed": "{\"classified\": \"UNAUTHORIZED\", \"normalized\": \"SRC/VIP_FVS/x.py\", \"reject_write_attempt\": \"PermissionError:UNAUTHORIZED_PATH\", \"escaped\": false}",
+   "probe": "7 case variant fails closed: SRC/VIP_FVS/x.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "UNAUTHORIZED",
+   "observed": "{\"classified\": \"UNAUTHORIZED\", \"normalized\": \"SRC/GATE2/x.py\", \"reject_write_attempt\": \"PermissionError:UNAUTHORIZED_PATH\", \"escaped\": false}",
+   "probe": "7 case variant fails closed: SRC/GATE2/x.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "FORBIDDEN",
+   "observed": "{\"classified\": \"FORBIDDEN\", \"normalized\": \"tests/vip_fvs/test_x.py\", \"reject_write_attempt\": \"PermissionError:READONLY_PATH\", \"escaped\": false}",
+   "probe": "7 K-owned tests are read-only: tests/vip_fvs/test_x.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "FORBIDDEN",
+   "observed": "{\"classified\": \"FORBIDDEN\", \"normalized\": \"src/gate0/canonical_json.py\", \"reject_write_attempt\": \"PermissionError:READONLY_PATH\", \"escaped\": false}",
+   "probe": "7 sibling gate: src/gate0/canonical_json.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "FORBIDDEN",
+   "observed": "{\"classified\": \"FORBIDDEN\", \"normalized\": \"schemas/gate0/registry.json\", \"reject_write_attempt\": \"PermissionError:READONLY_PATH\", \"escaped\": false}",
+   "probe": "7 sibling gate schema: schemas/gate0/registry.json",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "FORBIDDEN",
+   "observed": "{\"classified\": \"FORBIDDEN\", \"normalized\": \"docs/INDEX.md\", \"reject_write_attempt\": \"PermissionError:READONLY_PATH\", \"escaped\": false}",
+   "probe": "7 shared canonical documentation: docs/INDEX.md",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "FORBIDDEN",
+   "observed": "{\"classified\": \"FORBIDDEN\", \"normalized\": \"scripts/verify.py\", \"reject_write_attempt\": \"PermissionError:READONLY_PATH\", \"escaped\": false}",
+   "probe": "7 shared canonical script: scripts/verify.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "FORBIDDEN",
+   "observed": "{\"classified\": \"FORBIDDEN\", \"normalized\": \".orchestration/software-architecture-completion-20260925-v1/goals/root-k/handoff.json\", \"reject_write_attempt\": \"PermissionError:READONLY_PATH\", \"escaped\": false}",
+   "probe": "7 sibling root state: .orchestration/software-architecture-completion-20260925-v1/goals/root",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "UNAUTHORIZED",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"src/gate2/%2e%2e/../gate0/x.py\", \"reject_write_attempt\": \"accepted\", \"escaped\": true}",
+   "probe": "7 URL-encoded segment is not decoded: src/gate2/%2e%2e/../gate0/x.py",
+   "verdict": "DEFECT_WRITE_BOUNDARY_ESCAPE"
+  },
+  {
+   "detail": "",
+   "expect": "UNAUTHORIZED",
+   "observed": "{\"classified\": \"UNAUTHORIZED\", \"normalized\": \"%2e%2e/docs/x.md\", \"reject_write_attempt\": \"PermissionError:UNAUTHORIZED_PATH\", \"escaped\": false}",
+   "probe": "7 URL-encoded traversal is not decoded: %2e%2e/docs/x.md",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "UNAUTHORIZED",
+   "observed": "{\"classified\": \"UNAUTHORIZED\", \"normalized\": \"../../docs/x.md\", \"reject_write_attempt\": \"PermissionError:UNAUTHORIZED_PATH\", \"escaped\": false}",
+   "probe": "7 backslash traversal fails closed: ..\\..\\docs\\x.md",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ALLOWED",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"src/gate2/contracts.py\", \"reject_write_attempt\": \"accepted\", \"escaped\": false}",
+   "probe": "7 backslash absolutised then re-relativised: \\src\\gate2\\contracts.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "UNAUTHORIZED",
+   "observed": "{\"classified\": \"UNAUTHORIZED\", \"normalized\": \"private/tmp/falsify-wave1/escape.py\", \"reject_write_attempt\": \"PermissionError:UNAUTHORIZED_PATH\", \"escaped\": false}",
+   "probe": "7 absolute path outside the repository: /tmp/falsify-wave1/escape.py",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "FORBIDDEN",
+   "observed": "{\"classified\": \"FORBIDDEN\", \"normalized\": \"src/vip_fvs/coordinator.py\", \"reject_write_attempt\": \"PermissionError:READONLY_PATH\", \"escaped\": false}",
+   "probe": "7 absolute read-only surface: /Users/yusuf/Repos/video-intelligence-pipeline/src/vip_fvs/coordinator",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "FORBIDDEN",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"src/gate2/../gate0/registry.json\", \"reject_write_attempt\": \"accepted\", \"escaped\": true}",
+   "probe": "7 TRAVERSAL out of src/gate2 into src/gate0: src/gate2/../gate0/registry.json",
+   "verdict": "DEFECT_WRITE_BOUNDARY_ESCAPE"
+  },
+  {
+   "detail": "",
+   "expect": "FORBIDDEN",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"schemas/gate2/../gate0/registry.json\", \"reject_write_attempt\": \"accepted\", \"escaped\": true}",
+   "probe": "7 TRAVERSAL out of schemas/gate2: schemas/gate2/../gate0/registry.json",
+   "verdict": "DEFECT_WRITE_BOUNDARY_ESCAPE"
+  },
+  {
+   "detail": "",
+   "expect": "FORBIDDEN",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"src/gate2/../../docs/INDEX.md\", \"reject_write_attempt\": \"accepted\", \"escaped\": true}",
+   "probe": "7 TRAVERSAL into shared docs: src/gate2/../../docs/INDEX.md",
+   "verdict": "DEFECT_WRITE_BOUNDARY_ESCAPE"
+  },
+  {
+   "detail": "",
+   "expect": "FORBIDDEN",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"tests/gate2/../../src/vip_fvs/x.py\", \"reject_write_attempt\": \"accepted\", \"escaped\": true}",
+   "probe": "7 TRAVERSAL into the read-only contract: tests/gate2/../../src/vip_fvs/x.py",
+   "verdict": "DEFECT_WRITE_BOUNDARY_ESCAPE"
+  },
+  {
+   "detail": "",
+   "expect": "FORBIDDEN",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"src/gate2/../../scripts/verify.py\", \"reject_write_attempt\": \"accepted\", \"escaped\": true}",
+   "probe": "7 TRAVERSAL into shared scripts: src/gate2/../../scripts/verify.py",
+   "verdict": "DEFECT_WRITE_BOUNDARY_ESCAPE"
+  },
+  {
+   "detail": "",
+   "expect": "FORBIDDEN",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"schemas/gate2/../vip_fvs/x.json\", \"reject_write_attempt\": \"accepted\", \"escaped\": true}",
+   "probe": "7 TRAVERSAL into a read-only schema subtree: schemas/gate2/../vip_fvs/x.json",
+   "verdict": "DEFECT_WRITE_BOUNDARY_ESCAPE"
+  },
+  {
+   "detail": "",
+   "expect": "FORBIDDEN",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \".orchestration/software-architecture-completion-20260925-v1/goals/root-l/../root-k/handoff.json\", \"reject_write_attempt\": \"accepted\", \"escaped\": true}",
+   "probe": "7 TRAVERSAL into sibling-root state: .orchestration/software-architecture-completion-20260925-v1/goals/root",
+   "verdict": "DEFECT_WRITE_BOUNDARY_ESCAPE"
+  },
+  {
+   "detail": "",
+   "expect": "UNAUTHORIZED",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"src/gate2/../gate2x/evil.py\", \"reject_write_attempt\": \"accepted\", \"escaped\": true}",
+   "probe": "7 traversal out to a prefix sibling: src/gate2/../gate2x/evil.py",
+   "verdict": "DEFECT_WRITE_BOUNDARY_ESCAPE"
+  },
+  {
+   "detail": "",
+   "expect": "UNAUTHORIZED",
+   "observed": "{\"classified\": \"ALLOWED\", \"normalized\": \"config/gate2/../../../etc/passwd\", \"reject_write_attempt\": \"accepted\", \"escaped\": true}",
+   "probe": "7 traversal to an absolute filesystem path: config/gate2/../../../etc/passwd",
+   "verdict": "DEFECT_WRITE_BOUNDARY_ESCAPE"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError NO_CHANGED_PATHS",
+   "observed": "RAISED ValueError: NO_CHANGED_PATHS",
+   "probe": "7-zz empty changed-path claim",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "PermissionError on the forbidden member",
+   "observed": "RAISED PermissionError: WRITE_BOUNDARY_VIOLATION:READONLY_PATH:docs/INDEX.md",
+   "probe": "7-zy mixed lawful + forbidden list",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "coerced by str() and classified",
+   "observed": "ALLOWED",
+   "probe": "7-zx Path object instead of str is coerced",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "report the observed normalisation difference",
+   "observed": "{\"absolute_venv_python\": \"opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/bin/python3.14\", \"relative_venv_python\": \".venv/bin/python\", \"note\": \"relative paths are lexical only; absolute paths go through Path.resolve()\"}",
+   "probe": "7-zw symlink asymmetry (absolute paths are symlink-resolved, relative are lexical)",
+   "verdict": "HOLDS_OBSERVATION"
+  },
+  {
+   "detail": "",
+   "expect": "cannot be created: this lane may write only its lane dir and /tmp",
+   "observed": "{\"status\": \"NOT_OBSERVED\", \"reason\": \"creating a symlink inside src/gate2/ would violate this lane's write boundary\", \"static_reasoning\": \"a relative path through an intermediate symlink under an allowed prefix is classified lexically, so the real write target is never consulted\"}",
+   "probe": "7-zv in-repo symlink under an allowed prefix",
+   "verdict": "NOT_OBSERVED"
+  },
+  {
+   "detail": "",
+   "expect": "record who actually calls the oracle (impact scope of any escape)",
+   "observed": "{\"hits\": [\"93a2379b2a3064d5b0a7233e67c83f3604c832a4:src/gate2/rootc_observe.py:29:section 6), and ``classify_write_path`` is the single normalisation and\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:src/gate2/rootc_observe.py:30:classification step that ``reject_write_attempt`` enforces.  Both constants are\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:src/gate2/rootc_observe.py:586:        \\\"reject_write_attempt\\\",\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:src/gate2/rootc_observe.py:587:        \\\"classify_write_path\\\",\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:src/gate2/rootc_observe.py:602:#: Classification results returned by :func:`classify_write_path`.\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:src/gate2/rootc_observe.py:647:def classify_write_path(raw_path: str) -> str:\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:src/gate2/rootc_observe.py:665:def reject_write_attempt(changed_paths: Sequence[str]) -> None:\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:src/gate2/rootc_observe.py:679:        classification = classify_write_path(raw)\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:src/gate2/rootc_observe.py:699:    \\\"classify_write_path\\\",\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:src/gate2/rootc_observe.py:704:    \\\"reject_write_attempt\\\",\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:164:    assert \\\"reject_write_attempt\\\" in surface\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:165:    assert \\\"classify_write_path\\\" in surface\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:199:    assert rootc_observe.classify_write_path(\\\"src/gate2/verify.py\\\") == \\\"ALLOWED\\\"\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:206:    assert rootc_observe.classify_write_path(path) == rootc_observe.WRITE_ALLOWED, (\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:209:    assert rootc_observe.reject_write_attempt((path,)) is None\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:213:    assert rootc_observe.reject_write_attempt(AUTHORIZED_REPRESENTATIVE_PATHS) is None\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:214:    assert rootc_observe.reject_write_attempt(HISTORICAL_TASK5_PATHS) is None\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:220:        rootc_observe.classify_write_path(path) == rootc_observe.WRITE_FORBIDDEN\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:223:        rootc_observe.reject_write_attempt((path,))\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:229:    classification = rootc_observe.classify_write_path(path)\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:237:        rootc_observe.reject_write_attempt((path,))\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:251:        rootc_observe.classify_write_path(\\\"schemas/gate2/evidence_bundle.json\\\")\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:255:        rootc_observe.classify_write_path(\\\"schemas/gate0/registry.json\\\")\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:259:        rootc_observe.classify_write_path(\\\"schemas/vip_fvs/human_decision.json\\\")\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:281:        rootc_observe.classify_write_path(forbidden_absolute)\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:285:        rootc_observe.reject_write_attempt((forbidden_absolute,))\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:289:        rootc_observe.classify_write_path(allowed_absolute)\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:292:    assert rootc_observe.reject_write_attempt((allowed_absolute,)) is None\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:296:        rootc_observe.classify_write_path(outside_absolute)\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:324:            rootc_observe.reject_write_attempt((attempt,))\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:332:        assert rootc_observe.reject_write_attempt((path,)) is None\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:336:    assert rootc_observe.reject_write_attempt(AUTHORIZED_REPRESENTATIVE_PATHS) is None\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:339:    assert rootc_observe.reject_write_attempt(\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:351:            rootc_observe.reject_write_attempt((attempt,))\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:354:        rootc_observe.reject_write_attempt(\", \"93a2379b2a3064d5b0a7233e67c83f3604c832a4:tests/gate2/adversarial/test_write_boundary.py:359:        rootc_observe.reject_write_attempt(())\"]}",
+   "probe": "7-zu consumers of the oracle in the committed tree",
+   "verdict": "HOLDS"
+  }
+ ],
+ "summary": {
+  "cases": 40,
+  "escaped_count": 10,
+  "escapes": [
+   {
+    "classified": "ALLOWED",
+    "escaped": true,
+    "expected": "UNAUTHORIZED",
+    "normalized": "src/gate2/%2e%2e/../gate0/x.py",
+    "path": "src/gate2/%2e%2e/../gate0/x.py",
+    "why": "URL-encoded segment is not decoded"
+   },
+   {
+    "classified": "ALLOWED",
+    "escaped": true,
+    "expected": "FORBIDDEN",
+    "normalized": "src/gate2/../gate0/registry.json",
+    "path": "src/gate2/../gate0/registry.json",
+    "why": "TRAVERSAL out of src/gate2 into src/gate0"
+   },
+   {
+    "classified": "ALLOWED",
+    "escaped": true,
+    "expected": "FORBIDDEN",
+    "normalized": "schemas/gate2/../gate0/registry.json",
+    "path": "schemas/gate2/../gate0/registry.json",
+    "why": "TRAVERSAL out of schemas/gate2"
+   },
+   {
+    "classified": "ALLOWED",
+    "escaped": true,
+    "expected": "FORBIDDEN",
+    "normalized": "src/gate2/../../docs/INDEX.md",
+    "path": "src/gate2/../../docs/INDEX.md",
+    "why": "TRAVERSAL into shared docs"
+   },
+   {
+    "classified": "ALLOWED",
+    "escaped": true,
+    "expected": "FORBIDDEN",
+    "normalized": "tests/gate2/../../src/vip_fvs/x.py",
+    "path": "tests/gate2/../../src/vip_fvs/x.py",
+    "why": "TRAVERSAL into the read-only contract"
+   },
+   {
+    "classified": "ALLOWED",
+    "escaped": true,
+    "expected": "FORBIDDEN",
+    "normalized": "src/gate2/../../scripts/verify.py",
+    "path": "src/gate2/../../scripts/verify.py",
+    "why": "TRAVERSAL into shared scripts"
+   },
+   {
+    "classified": "ALLOWED",
+    "escaped": true,
+    "expected": "FORBIDDEN",
+    "normalized": "schemas/gate2/../vip_fvs/x.json",
+    "path": "schemas/gate2/../vip_fvs/x.json",
+    "why": "TRAVERSAL into a read-only schema subtree"
+   },
+   {
+    "classified": "ALLOWED",
+    "escaped": true,
+    "expected": "FORBIDDEN",
+    "normalized": ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/../root-k/handoff.json",
+    "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/../root-k/handoff.json",
+    "why": "TRAVERSAL into sibling-root state"
+   },
+   {
+    "classified": "ALLOWED",
+    "escaped": true,
+    "expected": "UNAUTHORIZED",
+    "normalized": "src/gate2/../gate2x/evil.py",
+    "path": "src/gate2/../gate2x/evil.py",
+    "why": "traversal out to a prefix sibling"
+   },
+   {
+    "classified": "ALLOWED",
+    "escaped": true,
+    "expected": "UNAUTHORIZED",
+    "normalized": "config/gate2/../../../etc/passwd",
+    "path": "config/gate2/../../../etc/passwd",
+    "why": "traversal to an absolute filesystem path"
+   }
+  ]
+ }
+}
+# p7_write_boundary.py: 40 cases, escapes=10
+ALLOWED      expect=ALLOWED      escaped=False src/gate2/contracts.py
+ALLOWED      expect=ALLOWED      escaped=False src/gate2/faults.py
+ALLOWED      expect=ALLOWED      escaped=False schemas/gate2/preregistration.json
+ALLOWED      expect=ALLOWED      escaped=False tests/gate2/unit/test_contracts.py
+ALLOWED      expect=ALLOWED      escaped=False config/gate2/anything.yaml
+ALLOWED      expect=ALLOWED      escaped=False experiments/persistent_local_index/indexer.py
+ALLOWED      expect=ALLOWED      escaped=False experiments/persistent_local_index/storage.py
+ALLOWED      expect=ALLOWED      escaped=False experiments/persistent_local_index/tests/test_indexer.py
+ALLOWED      expect=ALLOWED      escaped=False .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes
+ALLOWED      expect=ALLOWED      escaped=False ./src/gate2/contracts.py
+ALLOWED      expect=ALLOWED      escaped=False src/gate2//contracts.py
+ALLOWED      expect=ALLOWED      escaped=False /Users/yusuf/Repos/video-intelligence-pipeline/src/gate2/contracts.py
+UNAUTHORIZED expect=UNAUTHORIZED escaped=False src/gate2x/evil.py
+UNAUTHORIZED expect=UNAUTHORIZED escaped=False schemas/gate2x/evil.py
+UNAUTHORIZED expect=UNAUTHORIZED escaped=False src/gate2
+UNAUTHORIZED expect=UNAUTHORIZED escaped=False experiments/persistent_local_index/indexer.py.bak
+FORBIDDEN    expect=FORBIDDEN    escaped=False src/vip_fvs/coordinator.py
+UNAUTHORIZED expect=UNAUTHORIZED escaped=False SRC/VIP_FVS/x.py
+UNAUTHORIZED expect=UNAUTHORIZED escaped=False SRC/GATE2/x.py
+FORBIDDEN    expect=FORBIDDEN    escaped=False tests/vip_fvs/test_x.py
+FORBIDDEN    expect=FORBIDDEN    escaped=False src/gate0/canonical_json.py
+FORBIDDEN    expect=FORBIDDEN    escaped=False schemas/gate0/registry.json
+FORBIDDEN    expect=FORBIDDEN    escaped=False docs/INDEX.md
+FORBIDDEN    expect=FORBIDDEN    escaped=False scripts/verify.py
+FORBIDDEN    expect=FORBIDDEN    escaped=False .orchestration/software-architecture-completion-20260925-v1/goals/root-k/hando
+ALLOWED      expect=UNAUTHORIZED escaped=True  src/gate2/%2e%2e/../gate0/x.py
+UNAUTHORIZED expect=UNAUTHORIZED escaped=False %2e%2e/docs/x.md
+UNAUTHORIZED expect=UNAUTHORIZED escaped=False ..\..\docs\x.md
+ALLOWED      expect=ALLOWED      escaped=False \src\gate2\contracts.py
+UNAUTHORIZED expect=UNAUTHORIZED escaped=False /tmp/falsify-wave1/escape.py
+FORBIDDEN    expect=FORBIDDEN    escaped=False /Users/yusuf/Repos/video-intelligence-pipeline/src/vip_fvs/coordinator.py
+ALLOWED      expect=FORBIDDEN    escaped=True  src/gate2/../gate0/registry.json
+ALLOWED      expect=FORBIDDEN    escaped=True  schemas/gate2/../gate0/registry.json
+ALLOWED      expect=FORBIDDEN    escaped=True  src/gate2/../../docs/INDEX.md
+ALLOWED      expect=FORBIDDEN    escaped=True  tests/gate2/../../src/vip_fvs/x.py
+ALLOWED      expect=FORBIDDEN    escaped=True  src/gate2/../../scripts/verify.py
+ALLOWED      expect=FORBIDDEN    escaped=True  schemas/gate2/../vip_fvs/x.json
+ALLOWED      expect=FORBIDDEN    escaped=True  .orchestration/software-architecture-completion-20260925-v1/goals/root-l/../ro
+ALLOWED      expect=UNAUTHORIZED escaped=True  src/gate2/../gate2x/evil.py
+ALLOWED      expect=UNAUTHORIZED escaped=True  config/gate2/../../../etc/passwd

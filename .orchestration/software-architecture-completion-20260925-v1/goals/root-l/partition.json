@@ -1,0 +1,106 @@
+{
+  "schema": "root-l.task-partition.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-l-gate2-reliability-software-completion",
+  "base_sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+  "remote_branch": "execution/software-architecture-completion-20260925-v1/root-l-gate2-reliability-completion",
+  "purpose": "Machine-verifiable Root-L write-path authority per task. Created because the T7 lane correctly observed that no Root-L partition/task-packet artifact existed at the base (lane write-path authority was prompt-asserted only).",
+
+  "owner_granted_write_domain": {
+    "subtree_grants": ["src/gate2/**", "schemas/gate2/**", "tests/gate2/**", "config/gate2/** (only if genuinely justified; Root L decided D-L-14 not to create one)", ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/**"],
+    "exact_path_amendment_for_root_k_def4_only": [
+      "experiments/persistent_local_index/indexer.py",
+      "experiments/persistent_local_index/storage.py",
+      "experiments/persistent_local_index/tests/test_indexer.py",
+      "experiments/persistent_local_index/tests/test_storage.py"
+    ],
+    "explicitly_read_only": {
+      "root_k_product": ["experiments/persistent_local_index/search.py", "experiments/persistent_local_index/cli.py", "experiments/persistent_local_index/embedding.py", "experiments/persistent_local_index/local_model.py", "experiments/persistent_local_index/media.py", "experiments/persistent_local_index/model_space.py", "src/vip_fvs/cli.py", "src/vip_fvs/coordinator.py", "src/vip_fvs/local_semantic.py", "src/vip_fvs/retrieval_adapter.py", "src/vip_fvs/source_adapter.py"],
+      "root_k_tests": ["experiments/persistent_local_index/tests/test_search.py", "experiments/persistent_local_index/tests/test_cli_e2e.py", "experiments/persistent_local_index/tests/test_source_lifecycle.py", "experiments/persistent_local_index/tests/test_search_materialization.py", "experiments/persistent_local_index/tests/test_media_pts.py", "experiments/persistent_local_index/tests/test_model_space.py", "experiments/persistent_local_index/tests/test_local_model.py", "experiments/persistent_local_index/tests/test_embedding.py", "tests/vip_fvs/**"],
+      "root_g_protected": ["src/vip_fvs/real_source_service.py", "src/vip_fvs/real_plan.py", "src/vip_fvs/review_bundle.py", "src/vip_fvs/refinement_adapter.py", "Root-G temporal/evidence tests"],
+      "root_h_verifier": ["scripts/verify-workspace.sh", "portfolio manifest"],
+      "other_roots": ["src/gate0/**", "src/gate1/**", "src/gate3/**", "schemas/gate0/**", "schemas/vip_fvs/**", "docs/**", ".orchestration/.../goals/root-i/**", ".orchestration/.../goals/root-j/**", ".orchestration/.../goals/root-k/**", ".orchestration/.../goals/root-m/**"]
+    }
+  },
+
+  "tasks": [
+    {
+      "id": "F15-SALVAGE",
+      "status": "DONE_VERBATIM_PENDING_ADAPTATION",
+      "writer_paths": ["src/gate2/__init__.py", "src/gate2/contracts.py", "src/gate2/preregistration.py", "src/gate2/measurement.py", "src/gate2/workload.py", "src/gate2/rootc_observe.py", "schemas/gate2/preregistration.json", "schemas/gate2/measurement.json", "schemas/gate2/workload.json", "tests/gate2/conftest.py", "tests/gate2/rootc_fixtures.py", "tests/gate2/adversarial/test_write_boundary.py", "tests/gate2/integration/test_rootc_observe.py", "tests/gate2/unit/test_contracts.py", "tests/gate2/unit/test_preregistration.py", "tests/gate2/unit/test_measurement.py", "tests/gate2/unit/test_workload.py"],
+      "provenance": "All 17 files checked out verbatim from 063de4075763193468c20e97bbcbac367aebb326 and proven byte-identical by git hash-object.",
+      "adaptations_applied": ["contract widening D-L-1..D-L-4", "substrate binding D-L-11", "clean-worktree scope D-L-12", "write-boundary re-scope D-L-10", "host-interpreter pin derived from platform"]
+    },
+    {
+      "id": "K-DEF4",
+      "status": "REPAIRED_AND_INTEGRATED",
+      "writer_paths": ["experiments/persistent_local_index/indexer.py", "experiments/persistent_local_index/storage.py", "experiments/persistent_local_index/tests/test_indexer.py", "experiments/persistent_local_index/tests/test_storage.py"],
+      "evidence": "reproduction exit 0 DEF4_REPRODUCED=True; repair patch at goals/root-l/patches/def4-repair.patch; 4 new nodes green; digest unchanged; persistent-index suite 169 passed/10 skipped; vip_fvs 500 passed/11 xfailed + 1 stale-pin XPASS documented as DELTA-L-1",
+      "new_tests": ["experiments/persistent_local_index/tests/test_indexer.py::test_lock_refused_writer_creates_no_generation_state", "experiments/persistent_local_index/tests/test_indexer.py::test_first_time_index_inputs_creates_full_generation_state", "experiments/persistent_local_index/tests/test_storage.py::test_first_time_open_creates_full_generation_state", "experiments/persistent_local_index/tests/test_storage.py::test_sibling_space_refusal_leaves_no_orphan_generation_directory"]
+    },
+    {
+      "id": "T6",
+      "title": "Test-only fault injection and recovery observation model",
+      "depends_on": ["T1", "T3", "T5", "K-DEF4"],
+      "writer_paths": ["schemas/gate2/fault_recovery.json", "src/gate2/faults.py", "src/gate2/recovery.py", "tests/gate2/integration/test_fault_recovery.py"],
+      "read_only_reuse": ["tests/gate2/rootc_fixtures.py"],
+      "required_new_coverage": "9 net-new nodes (the historical 14 reduced by 5 duplicates of existing Root-K tests: test_storage.py:306+:391, test_k_resume_determinism.py:257, test_k_multisource_falsify.py:940 and :188/:823, test_k_cli_falsify.py:310, test_search.py:417)",
+      "adopted_semantics": ["G1 confirmed injection", "G2 three-register fault coverage with mandatory reasons and refuse-to-score"],
+      "test_entrypoint": "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/gate2/integration/test_fault_recovery.py -q -p no:cacheprovider"
+    },
+    {
+      "id": "T7",
+      "title": "Pure fail-closed decision reducer",
+      "depends_on": ["T1", "T2", "T3", "T6"],
+      "writer_paths": ["schemas/gate2/decision.json", "src/gate2/decision.py", "tests/gate2/unit/test_decision.py"],
+      "node_count": 13,
+      "frozen_rule_version": "gate2-decision-v1",
+      "test_entrypoint": "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/gate2/unit/test_decision.py -q -p no:cacheprovider"
+    },
+    {
+      "id": "T8",
+      "title": "Deterministic closed evidence bundle and manifest",
+      "depends_on": ["T1", "T2", "T3", "T4", "T5", "T6", "T7"],
+      "writer_paths": ["schemas/gate2/evidence_bundle.json", "src/gate2/artifacts.py", "tests/gate2/unit/test_artifacts.py"],
+      "node_count": 9,
+      "canonical_order": ["preregistration.json", "workload.json", "attempts.jsonl", "observations.jsonl", "fault_recovery.jsonl", "decision.json", "bundle.json"],
+      "test_entrypoint": "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/gate2/unit/test_artifacts.py -q -p no:cacheprovider"
+    },
+    {
+      "id": "T9",
+      "title": "Independent serialized-bundle verifier",
+      "depends_on": ["T2", "T3", "T5", "T6", "T7", "T8"],
+      "writer_paths": ["src/gate2/verify.py", "tests/gate2/integration/test_bundle_verifier.py"],
+      "node_count": 12,
+      "forbidden_imports": ["gate2.decision", "gate2.artifacts", "gate2.measurement", "gate2.preregistration", "gate2.workload", "gate2.faults", "gate2.recovery"],
+      "allowed_shared_primitives": ["gate0.canonical_json.{canonical_bytes,canonical_jsonl,normalize_jsonl_bytes}", "gate0.identity.{digest_bytes,validate_digest,validate_opaque_id}", "gate2.contracts CLASSES ONLY"],
+      "test_entrypoint": "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/gate2/integration/test_bundle_verifier.py -q -p no:cacheprovider"
+    },
+    {
+      "id": "T10",
+      "title": "Complete deterministic preregistered synthetic protocol",
+      "depends_on": ["T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9"],
+      "writer_paths": ["tests/gate2/integration/test_protocol_end_to_end.py"],
+      "node_count": 4,
+      "test_entrypoint": "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/gate2/integration/test_protocol_end_to_end.py -q -p no:cacheprovider"
+    },
+    {
+      "id": "T11",
+      "title": "Whole-root proof, durability, terminal handoff",
+      "depends_on": ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "K-DEF4"],
+      "owner": "root",
+      "writer_paths": [".orchestration/software-architecture-completion-20260925-v1/goals/root-l/**"],
+      "test_entrypoints": [
+        "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/gate2 -q -p no:cacheprovider",
+        "PYTHONPATH=src:experiments .venv/bin/python -m pytest experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
+        "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/vip_fvs -q -p no:cacheprovider",
+        "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/ -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
+        "bash scripts/verify-workspace.sh  (APPLICABILITY EVIDENCE ONLY; expected to fail on branch-not-main and on new src/gate2 paths per DELTA-L-3)",
+        "bash .orchestration/software-architecture-completion-20260925-v1/goals/root-l/scope_audit.sh",
+        "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-k/interface_digest.py"
+      ]
+    }
+  ],
+  "exclusive_path_guarantee": "Every writer_path entry appears in exactly one task. No two concurrently-running tasks share a path. tests/gate2/rootc_fixtures.py is owned solely by F15-SALVAGE/T5 and reused read-only by T6.",
+  "scheduling_constraint": "Gate-2 product writers are SERIALIZED in the main tree and commit after each green step, because resolve_execution_identity() (decision D-L-12) requires the Gate-2 identity surface (src/gate2 + schemas/gate2) to be committed and clean. Read-only analysis, falsification and verification lanes run concurrently."
+}

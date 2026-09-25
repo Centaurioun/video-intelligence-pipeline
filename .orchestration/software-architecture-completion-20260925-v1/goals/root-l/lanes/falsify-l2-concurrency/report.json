@@ -1,0 +1,426 @@
+{
+ "lane": "lane-falsify-l2-concurrency",
+ "base_sha": "bb764968763379effce65bf49019857e4c625a43",
+ "repo": "/Users/yusuf/Repos/video-intelligence-pipeline",
+ "verdict": "REPAIRS_SURVIVED_ALL_ATTACKS",
+ "method": "independent adversarial falsification; fresh real OS processes (subprocess) for every concurrency item; no test seams in the SUT; probes re-runnable via run_all.sh",
+ "targets": [
+  {
+   "n": 1,
+   "target": "SAME GENERATION / TWO WRITERS: exactly one proceeds, the other refuses with CONCURRENT_WRITER and leaves an EXACTLY EMPTY tree diff without creating index_root/generations",
+   "probes": [
+    {
+     "probe": "p1 variant C - full lock discipline (WriterLock first, then open_or_create_generation), 2 and 4 fresh processes, pre-created writer.lock so all writers contend at once",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p1_samegen.py",
+     "runs": 2,
+     "result": "round 1 + round 2 identical: 2-writer -> succeeded=[<id>], refused=[{type:RuntimeError, message:'CONCURRENT_WRITER'}], exactly_one=True; 4-writer -> 1 succeeded, 3x RuntimeError 'CONCURRENT_WRITER'. indexer.index_inputs takes WriterLock before open_or_create_generation, so a same-generation peer refuses typed rather than racing.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p1 variant B - deterministic loser: winner process publishes a full generation first, then a FRESH loser process runs bare open_or_create_generation on the same root; recursive before/after tree snapshot (kind,size,mtime_ns,sha256 per path)",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p1_samegen.py",
+     "runs": 2,
+     "result": "both rounds: loser ok=True (idempotent resume of an existing identical generation) and tree_diff = {added:[], removed:[], changed:[]} -> EXACTLY EMPTY tree diff. generations/ is NOT created by the loser; it was already there.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p1 variant A - two bare open_or_create_generation processes launched together on a FRESH root (no WriterLock at all)",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p1_samegen.py",
+     "runs": 2,
+     "result": "both processes returned ok=True; NOT a defect. Both target the SAME immutable generation identity, so the root lock serializes them and the second takes the documented idempotent resume path (`is_file()` re-check + validate + `_ensure_generation_state`). One manifest, one state row, one usable generation; no second generation identity exists. 'Refuse the second writer' is provided by WriterLock on the operator path (variant C), not by open_or_create_generation.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "DEF-4 'loser must not even create index_root/generations' with generations/ removed beforehand",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p1_samegen.py (variant B2)",
+     "runs": 2,
+     "result": "when generations/ is deleted, the GENUINE generation (manifest + index.sqlite) is gone with it, so the next open is a legitimate first-time publish that recreates generations/. NOT a defect and NOT a preserved-property violation: the property is about a loser of a *live* race. With a live winner present, the loser's diff is empty (variant B).",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "target": "DIFFERENT GENERATION IDS / SAME INDEX ROOT: exactly ONE may publish; the loser refuses typed and leaves NO second usable generation; repeated synchronized races; forced window; no assertion about which id wins",
+   "probes": [
+    {
+     "probe": "p2 synchronized fresh-process races: 12x2-writer distinct-id + 12x2-writer distinct-space + 4x4-writer distinct-id + 4x4-writer distinct-space, per round x2 rounds",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p2_race.py",
+     "runs": 2,
+     "result": "64 races total across both rounds; every single race published EXACTLY ONE manifest (manifests!=1 count = 0) and recorded ZERO harness timeouts. Winners varied across ids (gen-00/gen-01/gen-02/gen-03, space-00..space-03) -> the winner is not fixed. Refusal taxonomy across 44 races in the final evidence file: GENERATION_MISMATCH x24, SEMANTIC_SPACE_MISMATCH x32, ValueError, no untyped failures.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p2 forced window (pause=1.5s inside the root-lock window via _reject_sibling_generation_with_other_space; the paused holder is forced to be the winner)",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p2_race.py",
+     "runs": 4,
+     "result": "every forced run: exactly one manifest, zero timeouts, and the id of the frozen holder is the published one (r1-forced-0 space-00, r1-forced-1 space-00, r2-forced-0 space-00, r2-forced-1 space-01 -> varies). The peer refuses typed SEMANTIC_SPACE_MISMATCH before its own mkdir.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p2 prelock rendezvous (patched _RootPublicationLock.__enter__ parks every writer at the flock attempt; parent releases only after an arrival) - maximum TOCTOU pressure on the pre-lock manifest check",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p2_race.py",
+     "runs": 2,
+     "result": "all 4 rendezvous races: exactly one manifest, zero timeouts, loser refuses SEMANTIC_SPACE_MISMATCH. The unlocked pre-lock `paths.manifest.is_file()` decision is re-made inside the root lock, so the widened window is closed by the inner re-check + sibling scan.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p2 same-id 2-writer races launched as real processes (resume path under the root lock)",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p2_race.py",
+     "runs": 2,
+     "result": "all 4 races: n_manifests=1, n_success=2 (both writers resume the same identity), zero timeouts, zero duplicate manifests. Correct: same identity is idempotent resume, not a second publication.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p2 loser artifact audit (per losing id: dir, manifest.json, index.sqlite, vectors.f32, thumbs/, staging/, generation_state row)",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p2_race.py",
+     "runs": 2,
+     "result": "44 races: ZERO losers with any identity-bearing artifact (manifest/db/vectors/thumbs/staging/state row). Losers own only the caller-created empty generations/<id>/writer.lock (created by WriterLock before this layer, pre-existing behaviour) and, in this harness, a pre-created empty directory. state_row_for_losing_id = False in every race.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p8 relative-vs-absolute spelling of the SAME physical root, both writers taking the PUBLISH path (different ids)",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p8_relabs.py",
+     "runs": 2,
+     "result": "8/8 exactly one published manifest; the other writer refused typed. flakiness=0. Proves the directory-inode flock serializes across path spellings.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "target": "INCOMPATIBLE SEMANTIC SPACES: try to get BOTH to publish when their spaces differ; also the same space with different sampling policies",
+   "probes": [
+    {
+     "probe": "p3 sequential + synchronized race for (a) different space weights_sha256 and (b) same space_id with sampling_interval 4.5 vs 9.0",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p3_space.py",
+     "runs": 2,
+     "result": "sequential: second open refused 'SEMANTIC_SPACE_MISMATCH:weights_sha256:...' for the space case and 'GENERATION_MISMATCH:generation_id:...' for the policy case; n_published stayed 1, second id never got manifest/db/vectors/state row. Race: n_published=1 in all rounds; loser artifacts empty apart from the caller's writer.lock.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "target": "NO DEADLOCK: every iteration completes within a hard per-child timeout; ordering against the generation WriterLock; raise inside the root-lock window; SIGKILL while holding the root lock",
+   "probes": [
+    {
+     "probe": "p4a lock ordering under the real discipline (WriterLock -> root lock) with a 1.0s pause inside the root window release; 2 writers",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p4_nodeadlock.py",
+     "runs": 2,
+     "result": "each round: elapsed 2.1s, no_hang=True, exactly_one=True, zero timeouts, peer refused GENERATION_MISMATCH. No cycle: the only order is generation -> root.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p4c SIGKILL a writer while it demonstrably holds the root lock (parent confirms EWOULDBLOCK on generations/ before kill), then a fresh writer",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p4_nodeadlock.py",
+     "runs": 2,
+     "result": "both rounds: lock_was_held_before_kill=True, killed_rc=-9, next writer ok=True in 0.076s/0.083s -> no stale lock, kernel released the flock on process death. no_stale_lock=True.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p4d a holder that RAISES inside the root-lock window (RuntimeError 'EXPLODE_INSIDE_WINDOW'), then a fresh writer",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p4_nodeadlock.py",
+     "runs": 2,
+     "result": "raiser rc=1 with the expected traceback; next writer ok=True in 0.081s/0.086s -> __exit__ releases on every exception path. no_stale_lock=True.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p4e bounded timeout: an external holder outlives the declared ROOT_LOCK_TIMEOUT_SECONDS",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p4_nodeadlock.py",
+     "runs": 2,
+     "result": "declared 10.0s; observed 10.095s / 10.075s; error 'ROOT_LOCK_TIMEOUT' (typed, bounded, no hang). bounded=True.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p1/p2 harness-level: every child ran under a hard 30-90s subprocess timeout",
+     "command": "as above",
+     "runs": 2,
+     "result": "zero harness timeouts across 64+8 race children and all deadlock probes.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "target": "LOSER LEAVES NO SECOND USABLE GENERATION: after the race the losing id cannot be reopened as a working generation",
+   "probes": [
+    {
+     "probe": "p5 race 2 and 4 writers, then RETRY every losing id as a fresh process and inspect its directory + all generation_state rows",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p5_loser.py",
+     "runs": 2,
+     "result": "all rounds: every loser retry refused ValueError GENERATION_MISMATCH:generation_id:expected='<loser>':existing='<winner>'; loser dir contains ONLY writer.lock; manifest_present/db_present/vectors_present/thumbs/staging all False; generation_ids_in_any_state_row == [winner] only -> loser_never_in_state=True.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p5 control: delete the sole published generation, then retry the previously refused id",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p5_loser.py",
+     "runs": 2,
+     "result": "retry_ok=True, manifest published. Correct: the refusal is scoped to the pinned root, not a permanent ban.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p5 manifest-less sibling dir (only writer.lock + empty vectors.f32) must not block a different id",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p5_loser.py",
+     "runs": 2,
+     "result": "open ok=True; the sibling scan skips manifest-less directories, so a refused writer's leftover empty dir cannot wedge the root.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "target": "DEFEAT THE LOCK: remove/replace generations/; external plain os.open+flock on generations/ must block (a FILE lock would not); two different index roots with the same id must not conflict; symlinked root; relative vs absolute spelling; NFS-like behaviour",
+   "probes": [
+    {
+     "probe": "p6a remove generations/ between attempts",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p4_nodeadlock.py",
+     "runs": 2,
+     "result": "first_ok=True, second_ok=True, generations/ recreated with a complete published tree. Recreated directory gets a NEW inode; the lock is therefore per-inode and a racing writer that already opened the old inode would not serialise with one that recreates it. Not reachable from a writer that holds its own WriterLock on a live generation, and the fresh root then has no manifest for either id, so the loser would still hit the sibling scan after the mkdir. Labelled a documented residual hazard, not an observed defect.",
+     "exit_code": 0,
+     "verdict": "NOT_OBSERVED"
+    },
+    {
+     "probe": "p4b external plain os.open(generations/, O_RDONLY) + flock(LOCK_EX|LOCK_NB) holder, short hold (3s) and long hold (30s), then a fresh open",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p4_nodeadlock.py",
+     "runs": 2,
+     "result": "short hold: the open WAITED 3.053s/3.029s and then succeeded (proves real blocking, not a silent bypass). long hold: ROOT_LOCK_TIMEOUT after 10.095s/10.090s. after_release_ok=True. The lock really is on the DIRECTORY INODE (a file lock could not have blocked a directory open).",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p6b two DIFFERENT index roots, same generation id, both opened",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p4_nodeadlock.py",
+     "runs": 2,
+     "result": "a_ok=True, b_ok=True -> independent roots do not conflict. Correct scoping.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p6c symlinked index root: open via the symlink while an external holder holds the RESOLVED generations/ inode",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p4_nodeadlock.py",
+     "runs": 2,
+     "result": "open via the symlink blocked 3.054s/3.049s -> same inode; generation dir landed under the real root; after_release_ok=True. Symlinked root neither bypasses nor deadlocks the lock.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p6d/t6e + p8 relative vs absolute spelling of the SAME physical root: direct inode check, flock contention, and a full publish race",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p8_relabs.py",
+     "runs": 2,
+     "result": "direct os.stat check: /tmp/... and /private/tmp/... (and the relative spelling) share dev/ino; a holder on the absolute path BLOCKS the relative and symlinked spellings (errno 35). Full publish race via relative vs absolute: 8/8 exactly one published. The earlier p4 t6d 'rel_blocked=False' was a probe artifact (both writers used the SAME generation id, so the second took the pre-lock resume path and never contended); see notes.json.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p6f unlocked resume path vs root-locked publish path concurrently",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p4_nodeadlock.py",
+     "runs": 2,
+     "result": "exactly_one_published=True; the resume writer revalidated the manifest and the publisher refused GENERATION_MISMATCH. The manifest-present fast path skips the root lock BY DESIGN; the residual race is closed by the fact that the unlocked path re-validates identity and writes no identity-bearing content, and by write_manifest's temp+os.replace atomicity.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "NFS / unsupported-FS flock semantics",
+     "command": "not executed (no NFS/network mount available; no network permitted)",
+     "runs": 0,
+     "result": "NOT_OBSERVED. flock on NFS/older SMB can degrade to no-op or to per-client locking; the repair's bounded retry + typed refusal would still be visible, but no filesystem on this host exhibits it. Recorded as a portability limitation, not a defect.",
+     "exit_code": null,
+     "verdict": "NOT_OBSERVED"
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "target": "LATE REFUSAL: manifest missing + EXISTING MATCHING DB state -> the open must succeed and must not clobber",
+   "probes": [
+    {
+     "probe": "p6 t7: seed a real committed generation (3 rows: samples + source_objects + thumbs + vectors.f32 9216 bytes + manifest), delete manifest.json, reopen with the ORIGINAL spec",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p6_late.py",
+     "runs": 2,
+     "result": "open_ok=True; manifest restored with the correct generation_id; committed_preserved=True (row_count 3, committed bytes unchanged); vectors_unchanged=True; thumbs_unchanged=True; no_clobber=True. The restored manifest mirror reads committed_rows=0 at that instant because bare open_or_create_generation writes committed_rows=0 and only reconcile_vector_tail refreshes the mirror; the next index/query reconcile repairs it (storage.py:641-642) and a lower mirror is explicitly tolerated (search.py:495-497, 544-545). Not a defect; see non_findings.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "target": "LATE REFUSAL: manifest missing + INCOMPATIBLE DB generation_id/space -> refuse BEFORE any identity-bearing manifest write; manifest stays absent; DB logical identity, generation_state, committed counts and vectors.f32 BYTE-IDENTICAL",
+   "probes": [
+    {
+     "probe": "p6 t8_space and t8_policy: SAME generation directory, manifest deleted, then a spec whose identity FIELD disagrees with the persisted generation_state row (space_id / sampling_policy_id). Byte-level authority projection before vs after (every file under the generation dir incl. sha256, DB byte sha256, DB logical digest, generation_state row, committed counts, vectors sha256, WAL/SHM sidecars)",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p6_late.py",
+     "runs": 2,
+     "result": "both variants, both rounds: open refused 'GENERATION_MISMATCH:space_id:...' / 'GENERATION_MISMATCH:sampling_policy_id:...' from frames [open_or_create_generation -> _reject_incompatible_persisted_identity] (i.e. INSIDE the root-lock window and BEFORE _create_generation_tree/write_manifest); manifest_written=False and manifest_still_absent=True; authority_identical=True; db_byte_identical=True; db_logical_identical=True; generation_state_row_identical=True; committed_counts_identical=True; vectors_byte_identical=True; sidecar_delta=[].",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p6 t8_generation_id (row generation_id disagreeing with the directory name)",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p6_late.py",
+     "runs": 2,
+     "result": "NOT ACHIEVABLE through the public API: paths are derived from spec.generation_id, and _reject_incompatible_persisted_identity compares the row against that same field, so a row/dir mismatch requires an out-of-band spec mutation. Reported for completeness: in that synthetic state the open succeeded and wrote a manifest for the DIRECTORY's real identity; db_byte_identical=True and db_logical_identical=True (only the absent manifest was re-created). No identity/authority rewrite.",
+     "exit_code": 0,
+     "verdict": "NOT_OBSERVED"
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "target": "LATE REFUSAL: text collision / normalization form for generation ids -> confirm which layer refuses",
+   "probes": [
+    {
+     "probe": "p7 lexical layer: 14 escaping/colliding id forms through GenerationSpec.__post_init__",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p7_norm.py",
+     "runs": 2,
+     "result": "12/14 refused by the L2-R6 lexical layer with typed errors: GENERATION_ID_CONTAINS_PATH_SEPARATOR (a/b, a\\b, /abs/gen, C:\\gen, ./gen, gen/, sub/child, a/../b), GENERATION_ID_NOT_A_PATH_COMPONENT ('.', '..'), GENERATION_ID_EMPTY, GENERATION_ID_CONTAINS_NUL. ' ' and 'a\\nb' are accepted as single path components.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p7 direct _assert_confined_generation_root with escaping joins (validation bypassed)",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p7_norm.py",
+     "runs": 2,
+     "result": "refused GENERATION_ROOT_ESCAPES_GENERATIONS_DIR for multi-component, dotdot, absolute-outside, plain-relative and 'generations/.'; a plain single-component child passes. The defense-in-depth layer is live and independent of GenerationSpec.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p7 filesystem alias layer (APFS is case-insensitive and normalization-insensitive): NFC vs NFD, fullwidth vs ASCII, upper vs lower, trailing space, Greek homoglyph",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p7_norm.py",
+     "runs": 2,
+     "result": "NFC-vs-NFD and GEN-ID-vs-gen-id collapse to ONE directory (n_dirs=1); the second writer is REFUSED with a typed mismatch, not silently merged: no collision ever produced two manifests or a clobbered identity. fullwidth/trailing-space/homoglyph produce distinct directories (n_dirs=2) and both succeed. Layer that refuses: validate_manifest_compatibility / _reject_sibling_generation_with_other_space AFTER the filesystem collapsed the name. Fail-closed on a case-insensitive filesystem.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "p7 duck-typed spec (generation_id mutated AFTER __post_init__) for every escaping form",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p7_norm.py",
+     "runs": 2,
+     "result": "every escaping form still refused (GENERATION_ID_CONTAINS_PATH_SEPARATOR / ..._NOT_A_PATH_COMPONENT) because the spec is re-validated on reconstruction; only pure-whitespace ids publish. No bypass found.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "target": "After an incompatible refusal, the ORIGINAL valid spec must still reopen and reconcile successfully",
+   "probes": [
+    {
+     "probe": "p6 t10: seed committed generation (3 rows), delete manifest, refuse an incompatible spec on the SAME directory, then reopen the ORIGINAL spec through the REAL indexer.index_inputs in a fresh process on a tiny fake media file (deterministic fake embedder, no network/model/media)",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p6_late.py",
+     "runs": 2,
+     "result": "space and policy variants, both rounds: intruder_refused=True, index_inputs_ok=True, manifest_restored=True, manifest_committed_rows=3, committed_row_count=3, committed_row_count_preserved=True, vectors_size=9216. reconcile_vector_tail ran and repaired the mirror. The refused-open path did not brick the valid generation.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    }
+   ]
+  },
+  {
+   "n": 11,
+   "target": "Prove NO identity/authority rewrite happens before refusal; document narrow unavoidable filesystem side effects",
+   "probes": [
+    {
+     "probe": "p6 authority projection (digest of every file under the generation dir + DB logical digest + generation_state row + committed counts + vectors sha256) before vs after each incompatible refusal",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p6_late.py",
+     "runs": 2,
+     "result": "authority_identical=True in all refused cases; DB byte sha256 identical; vectors byte sha256 identical; generation_state row identical; committed (rows, bytes) identical; manifest still absent.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "SQLite -wal/-shm sidecar accounting around the read-only preflight",
+     "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/.../falsify-l2-concurrency/p6_late.py",
+     "runs": 2,
+     "result": "in the refused cases sidecar_delta=[] (sidecars already existed from the seeding write path). In the T7 compatible-reopen case the -shm sidecar disappeared after the fresh process closed cleanly while -wal remained: an SQLite-internal artifact, explicitly excluded from the authority projection, and not an identity transition (DB bytes and vectors bytes unchanged). Documented as the one narrow unavoidable filesystem side effect.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    },
+    {
+     "probe": "source audit of the refusal ordering in open_or_create_generation",
+     "command": "read experiments/persistent_local_index/storage.py:235-261 (anchor on FUNCTION NAMES)",
+     "runs": 2,
+     "result": "inside the root lock: re-check manifest -> _reject_incompatible_persisted_identity -> _reject_sibling_generation_with_other_space -> _create_generation_tree -> write_manifest. Both refusal checks precede the first identity-bearing write; the sibling check precedes the mkdir. Confirmed by the recorded refusal frame lists.",
+     "exit_code": 0,
+     "verdict": "HOLDS"
+    }
+   ]
+  }
+ ],
+ "race_matrix": {
+  "natural_2w": 28,
+  "natural_4w": 8,
+  "forced_window": 4,
+  "prelock_rendezvous": 4,
+  "same_id_2w_resume": 4,
+  "two_manifest_runs": 0,
+  "timeouts": 0,
+  "note": "counts are from the final p2_race evidence file (44 races) plus 8 p8 relative/absolute races; every configuration was executed in 2 independent rounds with identical outcomes, and 2 earlier full rounds also produced 0 failures. natural_2w = 12 distinct-id + 12 distinct-space + 4 same-id (resume) = 28. two_manifest_runs counts races in which more than one generation published a manifest: 0. timeouts counts harness-level child timeouts plus ROOT_LOCK_TIMEOUT refusals observed as results: 0 (the deliberate ROOT_LOCK_TIMEOUT probes are in target 4/6 and all terminated inside the bound)."
+ },
+ "defects": [],
+ "non_findings": [
+  {
+   "attack": "Two bare open_or_create_generation processes for the SAME generation id both return success",
+   "why_correct": "Same immutable generation identity; the root lock serialises them and the second takes the documented idempotent resume path (manifest re-check inside the lock, validate, _ensure_generation_state). Exactly one manifest, one state row, one usable generation. The CONCURRENT_WRITER refusal is supplied by WriterLock on the operator path (indexer.index_inputs), where it is typed and immediate."
+  },
+  {
+   "attack": "Loser of a same-id race 'creates index_root/generations' when that directory was removed",
+   "why_correct": "Removing generations/ removes the genuine generation with it, so the next open is a legitimate first-time publish. While a live winner exists, the loser's recursive tree diff is empty (verified)."
+  },
+  {
+   "attack": "The manifest-present fast path skips the root publication lock, so an unlocked writer runs concurrently with a publisher",
+   "why_correct": "That path writes no identity-bearing content and re-validates the manifest it finds; write_manifest is atomic (temp file + os.replace in the same directory). Empirically (p6f) exactly one generation published and the peer refused typed. The lock's stated scope is the manifest-absent decision + first publication, which is exactly what it holds."
+  },
+  {
+   "attack": "Bare open restores a manifest whose committed_rows mirror is 0 while SQLite commits 3 rows",
+   "why_correct": "SQLite is authoritative and the manifest mirror is explicitly non-authoritative; reconcile_vector_tail rewrites the mirror on the next index (storage.py:641-642), and a stale-LOWER mirror is explicitly tolerated by the read path (search.py:495-497, 544-545). Verified: index_inputs after that state restores committed_rows=3 without touching the committed rows or vectors."
+  },
+  {
+   "attack": "A refused writer leaves generations/<id>/writer.lock and an empty directory behind",
+   "why_correct": "Created by the CALLER's WriterLock before this layer runs (it must create the lock file to take the lock), and it is the pre-existing lock-path discipline, not an R4/R5 artifact. It carries no identity: no manifest, no DB, no vectors, no state row, and the sibling scan skips manifest-less directories (p5 control), so it cannot wedge the root."
+  },
+  {
+   "attack": "The pre-lock manifest check is outside the root lock (TOCTOU)",
+   "why_correct": "The decision is re-made inside the lock and both refusal checks precede the first identity-bearing write; the maximum-pressure rendezvous runs produced exactly one manifest in 4/4 races with zero timeouts, and 64 synchronized races overall all published exactly one manifest."
+  },
+  {
+   "attack": "Removing/replacing generations/ between attempts defeats the lock (new inode)",
+   "why_correct": "True at the inode level and recorded as a residual hazard (target 6, NOT_OBSERVED). Not reachable by a writer holding its WriterLock on a live generation; on a genuinely fresh root there is no manifest for either id, so the loser would still be caught by the sibling scan after its own mkdir, and the observed behaviour was a clean full recovery."
+  },
+  {
+   "attack": "Case-insensitive/normalization-insensitive filesystem (APFS) lets two ids collide into one directory",
+   "why_correct": "The collision is detected and refused typed (validate_manifest_compatibility / sibling scan); no clobber and no second manifest. Fail-closed rather than silently merging identities."
+  },
+  {
+   "attack": "SQLite -wal/-shm sidecar creation by the read-only identity preflight is an identity transition",
+   "why_correct": "The sidecars are SQLite-internal; the DB byte sha256, the DB logical digest, the generation_state row, the committed counts and vectors.f32 were all byte-identical across every refusal. Only in the compatible-reopen case did a -shm sidecar disappear after clean close, with DB/vector bytes unchanged."
+  }
+ ],
+ "tracked_tree_unmodified": true,
+ "confidence": "HIGH",
+ "blockers": [
+  "NFS / unsupported-FS flock semantics NOT_OBSERVED: no network or foreign filesystem is available on this host and no network access is permitted.",
+  "The relative-vs-absolute contention was verified by direct inode/flock probes and by the p8 publish race; the p4 t6d sub-probe is retained but is a known probe artifact (same generation id on both sides => pre-lock resume path), documented in notes.md."
+ ]
+}

@@ -1,0 +1,258 @@
+{
+ "probe_file": "p2_population.py",
+ "results": [
+  {
+   "detail": "",
+   "expect": "accepted",
+   "observed": "RETURNED attempts=['attempt-1', 'attempt-2', 'attempt-3'] counts=(3, 0, 0, 0)",
+   "probe": "2a positive control: exact population, exact cells",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "n=3 stats from three observed rows",
+   "observed": "{\"n\": 3, \"mean\": 2.0, \"denominator_conserved\": true, \"failure_accounting_preserved\": true, \"required_observations_complete\": true, \"protocol_valid\": true}",
+   "probe": "2a-note",
+   "verdict": "HOLDS_review"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError (duplicate attempt identity)",
+   "observed": "RAISED AccountingError: duplicate attempt identity in the attempt population",
+   "probe": "2b duplicate attempt id in the population",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError",
+   "observed": "RAISED AccountingError: duplicate attempt identity in the attempt population",
+   "probe": "2b2 duplicate attempt id, records identical",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError",
+   "observed": "RAISED AccountingError: attempt population does not match preregistration",
+   "probe": "2c MISSING preregistered attempt (2 of 3)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError",
+   "observed": "RAISED AccountingError: attempt population does not match preregistration: unexpected attempt IDs",
+   "probe": "2d EXTRA attempt id not preregistered",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError",
+   "observed": "RAISED AccountingError: attempt population does not match preregistration: unexpected attempt IDs",
+   "probe": "2d2 only an extra attempt id",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError (row does not resolve)",
+   "observed": "RAISED AccountingError: metric row does not resolve to a retained attempt identity",
+   "probe": "2e metric cell for an attempt that does not exist",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError (duplicate metric cell)",
+   "observed": "RAISED AccountingError: duplicate metric cell identity",
+   "probe": "2f duplicate metric cell identity (same row twice)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError (duplicate metric cell)",
+   "observed": "RAISED AccountingError: duplicate metric cell identity",
+   "probe": "2f2 duplicate metric cell, same attempt different value",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError",
+   "observed": "RAISED AccountingError: metric row references an unpreregistered metric",
+   "probe": "2g metric cell for an unpreregistered metric id",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError",
+   "observed": "RAISED AccountingError: metric row references an unpreregistered metric",
+   "probe": "2g2 ONLY an unpreregistered metric cell, preregistered metric uncovered",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "MeasurementError",
+   "observed": "RAISED MeasurementError: metric row unit drifts from the preregistered unit",
+   "probe": "2g3 metric cell unit drift",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "MeasurementError",
+   "observed": "RAISED MeasurementError: metric row derivation drifts from the preregistered derivation",
+   "probe": "2g4 metric cell derivation drift",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "MeasurementError",
+   "observed": "RAISED MeasurementError: metric row source digest is not a preregistered fixture digest",
+   "probe": "2g5 metric cell source digest not a preregistered fixture digest",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError",
+   "observed": "RAISED AccountingError: metric row does not resolve to a retained attempt identity",
+   "probe": "2g6 metric cell run_id mismatch",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError (cell missing)",
+   "observed": "RAISED AccountingError: required metric cell missing from the preregistered denominator",
+   "probe": "2h required metric missing one cell",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError (only preregistered exclusions)",
+   "observed": "RAISED AccountingError: only preregistered exclusions are allowed",
+   "probe": "2i EXCLUDED attempt NOT in allowed_exclusions",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "accepted, EXCLUDED removed from every denominator, no cell required",
+   "observed": "RETURNED attempts=['attempt-1', 'attempt-2', 'attempt-3'] counts=(2, 0, 0, 1)",
+   "probe": "2i2 EXCLUDED attempt authorized by allowed_exclusions (positive control)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError (cell outside the preregistered denominator)",
+   "observed": "RAISED AccountingError: metric cell outside the preregistered denominator: ['attempt-3']",
+   "probe": "2i2b metric cell present for an EXCLUDED attempt",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError",
+   "observed": "RAISED AccountingError: attempt record binds a different preregistration",
+   "probe": "2i3 EXCLUDED with allowed_exclusions but WRONG preregistration_id",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (required identity fields)",
+   "observed": "RAISED ValueError: required identity fields must be non-empty strings",
+   "probe": "2i4 EXCLUDED without preregistration_id/reason at record level",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "accepted: exclusion only authorizes the EXCLUDED state",
+   "observed": "RETURNED attempts=['attempt-1', 'attempt-2', 'attempt-3'] counts=(3, 0, 0, 0)",
+   "probe": "2i5 exclusion listed in allowed_exclusions but attempt is COMPLETED (not EXCLUDED)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "accepted: not an extra-cell/missing-cell violation by itself?",
+   "observed": "RAISED AccountingError: attempt population does not match preregistration",
+   "probe": "2i6 EXCLUDED attempt omitted from the population entirely",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError (cell outside denominator)",
+   "observed": "RAISED AccountingError: metric cell outside the preregistered denominator: ['attempt-2', 'attempt-3']",
+   "probe": "2j cell outside the preregistered denominator (denominator=completed-attempts)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "MeasurementError (unpreregistered denominator token)",
+   "observed": "RAISED MeasurementError: unpreregistered denominator token: 'whenever-i-feel-like-it'",
+   "probe": "2j2 denominator token unregistered",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError (metric exclusions must name preregistered attempts)",
+   "observed": "RAISED AccountingError: metric exclusions must name preregistered attempts: ['attempt-9']",
+   "probe": "2j3 METRIC-LEVEL exclusion names a non-preregistered attempt",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "accepted",
+   "observed": "RETURNED attempts=['attempt-1', 'attempt-2', 'attempt-3'] counts=(1, 1, 1, 0)",
+   "probe": "2j4 METRIC-LEVEL exclusion of a COMPLETED attempt removes its cell from the denominator",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError",
+   "observed": "RAISED AccountingError: run sentinel name is not preregistered",
+   "probe": "2k run sentinel with a non-preregistered run id",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError",
+   "observed": "RAISED AccountingError: duplicate run-level sentinel identity",
+   "probe": "2k2 duplicate run sentinel identity",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "accepted, never counted as an attempt",
+   "observed": "RETURNED attempts=['attempt-1', 'attempt-2', 'attempt-3'] counts=(3, 0, 0, 0)",
+   "probe": "2k3 run sentinel for a preregistered run",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "AccountingError",
+   "observed": "RAISED AccountingError: attempt run identity is not preregistered",
+   "probe": "2k4 attempt whose run_id is not preregistered",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "all accepted, identical derived accounting",
+   "observed": "{\"distinct_orderings\": 1, \"means\": [\"2.0\"], \"all_accepted\": 6}",
+   "probe": "2l all 6 attempt-population permutations",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "all accepted, same statistics; retained row ORDER follows input order",
+   "observed": "{\"distinct_retained_orders\": 6, \"means\": [\"2.0\"]}",
+   "probe": "2l2 all 6 observation-order permutations",
+   "verdict": "HOLDS_OBSERVATION_order_sensitive"
+  },
+  {
+   "detail": "",
+   "expect": "every ordering fails closed",
+   "observed": "{\"orderings\": 6, \"outcomes\": [\"rejected\"]}",
+   "probe": "2l3 extra-attempt population in all 6 orderings",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "every ordering fails closed",
+   "observed": "{\"orderings\": 2, \"outcomes\": [\"rejected\"]}",
+   "probe": "2l4 missing-attempt population in all 2 orderings",
+   "verdict": "HOLDS"
+  }
+ ]
+}
+# p2_population.py: 36 probes, 0 suspicious

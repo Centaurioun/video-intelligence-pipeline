@@ -1,0 +1,188 @@
+{
+  "schema": "root-l.contract-decisions.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-l-gate2-reliability-software-completion",
+  "authority": "ROOT_L_IS_CONTRACT_OWNER_FOR_src/gate2/**, schemas/gate2/**, tests/gate2/** (owner prompt section 6). The historical Root-F plan's rule 'no later task edits contracts.py' is an internal Root-L sequencing rule owned by this root: it means the freeze must happen ONCE at Task 1 and cover everything Tasks 6-10 need. These decisions therefore happen NOW, at Task 1, which is the compliant point.",
+  "evidence_base": [
+    "lane-f15-compat report.json (17 files: 13 REUSABLE_AS_IS, 4 REUSABLE_WITH_ADAPTATION; 6 red nodes = one host-python pin)",
+    "lane-t7-reducer report.json (4 contract sufficiency defects, 13 test nodes, 11 ambiguities)",
+    "lane-t89-artifact-verifier report.json (7-path contract, sentinel rules, independence proof, 3 routed decisions)",
+    "lane-def4-repro report.json (DEF-4 reproduced; digest-neutral repair)",
+    "lane-t6-faultpaths report.json (14 historical nodes -> 9 net-new; BLOCK-1/BLOCK-2 new K defects)",
+    "lane-schema-oracle report.json (no jsonschema; verify-workspace SOURCE-AUTH scope)",
+    "lane-reviewbundle-residual report.json (Root-G residual fail-closed; contract delta)",
+    "direct source inspection of src/gate2/contracts.py and src/gate2/measurement.py at 0c76c8fc"
+  ],
+
+  "DECISION_L_FOUNDATION": {
+    "id": "D-L-0",
+    "question": "Do the salvaged historical Root-F Tasks 1-5 contracts suffice for Tasks 6-10?",
+    "finding": "NO, in four specific places. The salvaged Tasks 1-5 suite passes (46 passed / 6 host-pin red) and is API-compatible with Root K, but contracts.py was frozen before Tasks 6-9 existed and is underspecified for them.",
+    "conclusion": "Widen contracts.py ONCE, additively, at Task 1, then freeze for the remainder of the Goal."
+  },
+
+  "DECISION_L_1_ACCOUNTING": {
+    "id": "D-L-1",
+    "defect": "contracts.AccountingSummary carries only expected/observed attempt ids plus 4 terminal counts. It cannot express what the Task-7 reducer must decide on: per-attempt validity and process identity, required-observation completeness, denominator conservation, failure accounting, and per-metric boundary direction. The Task-3 producer actually returns a richer module-local MeasurementAccounting and exposes the thin AccountingSummary only as a projection, so the frozen Task-7 signature (accounting: AccountingSummary) is unsatisfiable as written.",
+    "decision": "WIDEN contracts.AccountingSummary ADDITIVELY. Keep the five existing fields unchanged (so Task 3 tests stay green) and add: attempts (Tuple[AttemptRecord, ...], carrying attempt_id/run_id/process_id/terminal_state/validity), protocol_valid (bool), required_observations_complete (bool), denominator_conserved (bool), failure_accounting_preserved (bool), metric_summaries (Mapping[str, MetricSummary]).",
+    "why_not_MeasurementAccounting": "The Task-9 verifier must independently recompute accounting and may import gate2.contracts CLASSES ONLY; it must not import gate2.measurement. The interchange record therefore has to live in contracts.py.",
+    "required_actions": [
+      "src/gate2/contracts.py: widen AccountingSummary (additive, defaults so existing constructions remain valid).",
+      "src/gate2/measurement.py: MeasurementAccounting.accounting populates the new fields truthfully.",
+      "tests/gate2/unit/test_contracts.py + test_measurement.py: pin the widened projection."
+    ]
+  },
+
+  "DECISION_L_2_RECOVERY": {
+    "id": "D-L-2",
+    "defect": "contracts.RecoveryAssessment lacks observed_fault_point, injection_confirmed, harness_failed and reason, yet the Task-6 plan text and the owner prompt both require distinguishing a confirmed injection from an unconfirmed one, an observed fault from a constructed state, and a harness failure from a substrate failure. Without these fields neither the reducer nor the verifier can apply the level-2 vs level-3 split.",
+    "decision": "WIDEN contracts.RecoveryAssessment ADDITIVELY with observed_fault_point (Optional[str]), injection_confirmed (bool, default False), harness_failed (bool, default False), reason (Optional[str], default None).",
+    "RESOLVED_2026_09_25": "This decision originally also said 'add recovery_state to the closed vocabulary below'. That instruction was DANGLING: no such vocabulary was ever defined anywhere in the record. The lane-w1a writer correctly refused to invent one. RESOLUTION: recovery_state is NOT NEEDED and must NOT be added. The four widened fields plus the existing `availability` field already express every distinction this decision requires (confirmed vs unconfirmed injection; wrong fault point; harness failure; constructed state vs observed fault; reasoned NOT_OBSERVED). Adding a further enum would widen the frozen contract without adding expressiveness, so the dangling instruction is WITHDRAWN.",
+    "precedence_resolution": "UNCONFIRMED injection (injection_confirmed False and harness_failed False) -> level 3 INSUFFICIENT_EVIDENCE with the reason recorded. WRONG fault point (injection_confirmed True but observed_fault_point != FaultSpec.injection_point) -> level 2 INVALID_PROTOCOL. HARNESS FAILURE (harness_failed True) -> level 2 INVALID_PROTOCOL. This is the only split that keeps 'a harness failure is protocol invalidity, not evidence of substrate failure' (design section 8) while keeping 'we could not observe it' out of the invalid bucket."
+  },
+
+  "DECISION_L_3_CANDIDATE_MAP": {
+    "id": "D-L-3",
+    "defect": "No preregistration field can carry the 'named candidate map' the Task-7 reducer must consult, and the frozen 3-argument signature (preregistration, accounting, recovery) forbids adding a 4th parameter. Without a carrier, NO_MECHANISM_MAPPED and ELIGIBLE_FOR_LATER_EVALUATION are indistinguishable.",
+    "decision": "ADD exactly ONE new closed REQUIRED preregistration field: candidate_mechanisms, a list (possibly empty) of closed records. Each record is {mechanism_id, cause_id, addresses_metric_id, description} with additionalProperties false. The baseline protocol MAY declare an empty list; an empty list makes ELIGIBLE_FOR_LATER_EVALUATION unreachable and forces NO_MECHANISM_MAPPED, which preserves the clean-negative baseline.",
+    "anti_override": "candidate_mechanisms is DATA the reducer maps onto, never a selector. The reducer must still independently require repeatability, same-direction boundary crossing, and a unique surviving cause before it may name a mechanism_id. Declaring a mechanism does not make it eligible.",
+    "why_one_field_not_two": "cause_id and addresses_metric_id already carry the cause and the mapped metric, so a separate candidate_causes field would be redundant. The lane's two-field suggestion is collapsed to one for a smaller frozen surface."
+  },
+
+  "DECISION_L_4_BLOCKED_STATE": {
+    "id": "D-L-4",
+    "defect": "The plan says observations.jsonl and fault_recovery.jsonl MAY be empty only if that record class never began AND the frozen protocol permits that blocked state, but no required preregistration field can express that permission, and unknown fields fail closed.",
+    "decision": "ADD exactly ONE new closed REQUIRED preregistration field: blocked_pre_attempt_state = {permitted: bool, reason: <non-empty string>}, additionalProperties false. attempts.jsonl is NEVER empty (exactly one run sentinel when blocked). observations.jsonl / fault_recovery.jsonl may be 0 bytes only when that record class never began AND permitted is true.",
+    "note": "This makes 'the frozen protocol permits that blocked state' machine-checkable instead of prose."
+  },
+
+  "DECISION_L_5_REASONS": {
+    "id": "D-L-5",
+    "defect": "contracts.DecisionResult.reasons is Tuple[str, ...] and the historical sibling branch emitted free text such as 'eligible after three attempts'.",
+    "decision": "DO NOT change the field TYPE. Keep reasons: Tuple[str, ...] so the salvaged frozen contract is preserved. Instead BIND its content by a closed grammar and a closed code set: every reason string MUST match ^[A-Z][A-Z0-9_]*(:[A-Za-z0-9_.:-]+)*$ and MUST begin with a code from a closed module-level REASON_CODES set owned by src/gate2/decision.py. The verifier independently re-checks the grammar and the code set against its OWN copy of the allowlist.",
+    "rationale": "The anti-override requirement (T7: free text/preselected mechanism must not override the reducer) is a constraint on the reducer's INPUTS, not on its explanatory output. Free text as an OUTPUT cannot change a disposition, and the verifier recomputes the disposition from digest-bound evidence regardless. A closed grammar removes the narrative-smuggling risk without touching frozen record shapes."
+  },
+
+  "DECISION_L_6_BUNDLE_DIGEST": {
+    "id": "D-L-6",
+    "question": "Task 10 asserts first.bundle_digest == second.bundle_digest, but the manifest must have no self-digest.",
+    "decision": "bundle_digest is DERIVED by the reader over the canonical bytes of the exact seven-path set, never stored in bundle.json. The verifier rejects any digest-of-self key as an unknown/additional property. This satisfies both requirements simultaneously."
+  },
+
+  "DECISION_L_7_PROCESS_ID_DETERMINISM": {
+    "id": "D-L-7",
+    "defect": "Task 8 requires byte-deterministic bundles, but AttemptRecord.process_id had no derivation rule and a live OS pid or uuid4 would make bundle bytes differ across identical runs.",
+    "decision": "process_id is a DETERMINISTIC declared identity, not a live OS pid: it MUST match ^[a-z0-9][a-z0-9_.-]*$ and MUST be drawn from the preregistered fresh-process identity set (fresh_process_requirements). Genuine fresh-process execution is established by Task 10 running each declared attempt in a real subprocess and recording the declared identity plus the observed parent/child relationship, never by embedding a live pid in a durable artifact.",
+    "rationale": "Keeps bundle bytes reproducible while keeping the fresh-process requirement real and testable."
+  },
+
+  "DECISION_L_8_MANIFEST_ORDER": {
+    "id": "D-L-8",
+    "defect": "Set equality on manifest artifacts would let two conforming implementations emit different artifact orders and therefore different bundle digests.",
+    "decision": "Pin the canonical manifest artifact order to the exact seven-path order below. The manifest.artifacts sequence MUST equal that order exactly; the verifier checks ORDER, not just set equality. Payload files are serialized in the same order."
+  },
+
+  "DECISION_L_9_SCHEMA_VALIDATION": {
+    "id": "D-L-9",
+    "defect": "jsonschema is not installed in any available environment and is not declared in requirements/gate0.lock; src/gate3/schema_subset.py silently ignores $ref/oneOf/anyOf/pattern/patternProperties/uniqueItems/maxItems/maximum/else.",
+    "decision": "Do NOT add a dependency and do NOT rely on a subset validator. Ship dependency-free hand-written strict-closed validators inside the owning modules, and treat schemas/gate2/*.json as the declarative contract pinned by a structural test that asserts the validator's key/enum/version/variant sets EQUAL the schema document's structure. Schema location/version rules: schemas/gate2/<name>.json, draft 2020-12, additionalProperties false on every object node, required at every level.",
+    "rationale": "Matches the house pattern (src/gate0/contracts/validator.py is hand-rolled) and avoids an unauthorized dependency change."
+  },
+
+  "DECISION_L_10_WRITE_BOUNDARY_RESCOPE": {
+    "id": "D-L-10",
+    "defect": "The salvaged src/gate2/rootc_observe.py hardcodes ALLOWED_WRITE_PATHS to Task 5's five paths and lists 'schemas/' in FORBIDDEN_WRITE_PREFIXES, so the salvaged tests/gate2/adversarial/test_write_boundary.py would reject Root L's own authorized writes to schemas/gate2/**.",
+    "decision": "RE-SCOPE both constants to Root L's exact authorized write domain: allowed = src/gate2/**, schemas/gate2/**, tests/gate2/**, config/gate2/** (only if justified), plus the four DEF-4 amendment paths and the root-l orchestration state. Forbidden = the Root-C operational surfaces, src/vip_fvs/** (all Root-G protected surfaces included), src/gate0|gate1|gate3/**, schemas/gate0/**, schemas/vip_fvs/**, scripts/**, docs/**, and the root-k orchestration state. 'schemas/' as a blanket prefix MUST be removed.",
+    "rationale": "The oracle must express Root L's actual authority boundary; a blanket schemas/ ban contradicts the owner's explicit grant of schemas/gate2/**."
+  },
+
+  "DECISION_L_11_SUBSTRATE_BINDING": {
+    "id": "D-L-11",
+    "defect": "preregistration.py:27 and schemas/gate2/preregistration.json:24 both pin root_c_commit to the SUPERSEDED Root-C baseline 6ce41c7a9204eadace99b552af2b384a78a2cafb. Root L's consumed operational substrate is Root K.",
+    "decision": "Keep the payload field NAME root_c_commit (renaming would require editing the frozen contracts.PREREGISTRATION_REQUIRED_FIELDS and ripples through every fixture for no correctness gain). Change its BOUND VALUE to Root L's consumed substrate product revision = K_SUBSTRATE_PRODUCT_SHA = ba4e0f84d957c048fd77f6b48e32506fd5975b73, and change the constant to CONSUMED_SUBSTRATE_BASELINE_SHA with the historical name retained as an import alias so the salvaged tests keep importing successfully. Update the schema const and add a $comment recording the adaptation. Update the constant's comment to state plainly that the historical schema field name is retained for structural fidelity and now carries the Root-K operational substrate revision.",
+    "recorded_as": "ADAPTED_F_TASKS_1_5_PATHS"
+  },
+
+  "DECISION_L_12_CLEAN_WORKTREE": {
+    "id": "D-L-12",
+    "defect": "preregistration.resolve_execution_identity() requires the WHOLE worktree to be byte-clean (git status --porcelain --untracked-files=all), but the Root-L workspace legitimately carries ~119 pre-existing untracked paths that Root L must preserve and must not commit.",
+    "decision": "Scope the precondition to the Gate-2 identity surface only: run git status --porcelain --untracked-files=all -- src/gate2 schemas/gate2 and raise only if THAT is dirty. Keep the committed identity digest scope unchanged (git ls-tree over src/gate2 and schemas/gate2 at HEAD).",
+    "rationale": "The precondition exists to guarantee that the preregistered execution identity is a real committed, reproducible Gate-2 source identity. Unrelated pre-existing workspace state is not part of that identity and must not be laundered into a commit to satisfy it.",
+    "consequence": "Gate-2 writers must COMMIT before running tests that seal a real preregistration. This is one of the reasons Root L serializes its Gate-2 product writers and commits after each green step."
+  },
+
+  "DECISION_L_13_CONTRACT_DELTA_ROUTING": {
+    "id": "D-L-13",
+    "decision": "BLOCK-1 and BLOCK-2 (Root-L-discovered Root-K reliability defects) are NOT repaired by Root L, because the owner's K amendment is bounded to the single-writer initialization defect (DEF-4) and is explicitly 'NOT general ownership of K'. They are recorded as durable Problems with exact evidence and routed to N/O.",
+    "BLOCK_1": {
+      "id": "PROB-L-K-SHORT-VECTOR-APPEND",
+      "severity": "MAJOR",
+      "surface": "experiments/persistent_local_index/storage.py:449-457",
+      "finding": "A SILENT short vector append (write returns fewer bytes than requested, no exception) commits committed_bytes + len(payload) without verifying the achieved file size, then reports the source INDEXED. Committed authority and physical size then disagree; both the reader (search.py:549-553) and writer resume (storage.py:378-382) refuse, and truncation can never extend a short file, so the generation is permanently wedged with no repair path.",
+      "why_not_fixed_here": "Outside the DEF-4 purpose limitation of the narrow K amendment. Not load-bearing for Task 6-11 completion: the apparatus can and does model this condition and records it honestly as an observed substrate defect.",
+      "route": "PRODUCED_CONTRACT_DELTA -> ROOT_N_AND_O"
+    },
+    "BLOCK_2": {
+      "id": "PROB-L-K-MIRROR-FAILURE-ASYMMETRY",
+      "severity": "MAJOR",
+      "surface": "experiments/persistent_local_index/storage.py:513 -> indexer.py:234-238",
+      "finding": "A post-commit manifest-mirror failure returns disposition FAILED while the rows are durably COMPLETE, which is the same success/defect asymmetry Root K's DELTA-K-5 fixed for thumbnail publication but did not fix for the mirror mirror.",
+      "why_not_fixed_here": "Same authority boundary as BLOCK-1.",
+      "route": "PRODUCED_CONTRACT_DELTA -> ROOT_N_AND_O"
+    }
+  },
+
+  "DECISION_L_14_NO_CONFIG_GATE2": {
+    "id": "D-L-14",
+    "decision": "Do NOT create config/gate2/**. The historical F plan states explicitly that no config/gate2 file exists because bounded parameters belong in each sealed preregistration, not in a second mutable configuration authority. Verified: F created none, and only config/gate0/default.json exists. The owner prompt permits config/gate2/** 'only if genuinely justified'; it is not."
+  },
+
+  "decision_L_15_new_src_modules": {
+    "id": "D-L-15",
+    "question": "scripts/verify-workspace.sh SOURCE-AUTH enumerates src/ only with an EXACT-PATH allowlist that pre-admits exactly six src/gate2 modules (__init__, contracts, measurement, preregistration, rootc_observe, workload). Tasks 6-9 need five more (faults, recovery, decision, artifacts, verify), which the verifier will classify UNAUTHORIZED because this program's execution branches are not registered root_slots (Root-K DEF-10).",
+    "options_considered": [
+      "A: create the five modules under src/gate2/** (owner-authorized; master design 8.7 names src/gate2/** as L's ownership family) and report the verifier result as applicability evidence plus a produced contract delta.",
+      "B: cram all new responsibilities into the six already-admitted modules to keep the verifier SOURCE-AUTH at unauthorized-count=0."
+    ],
+    "decision": "OPTION A.",
+    "rationale": [
+      "The owner prompt section 6 authorizes src/gate2/** as a subtree, not an enumerated six-file subset, and master design section 8.7 names src/gate2/** as Root L's expected ownership family.",
+      "The portfolio manifest's own authorization DOMAIN string is src/gate2/**; only its observed-path enumeration is narrower. The manifest's intent already covers these paths; the verifier's loop iterates observed paths, so it cannot express a subtree grant. That is a manifest/verifier expressiveness gap (the DEF-10 family), not a Root-L authority violation.",
+      "Option B would violate the binding Root-F plan's file structure, force contract edits into the frozen contracts.py, and destroy the clean producer/verifier module separation that Task 9's independence proof depends on. That is a much larger correctness risk than an honest verifier-unauthorized listing.",
+      "Root L must not edit the read-only Root-H verifier or the portfolio manifest."
+    ],
+    "consequence": "scripts/verify-workspace.sh on the Root-L branch is expected to report unauthorized-count = 5 (the five new modules) in addition to the by-design 'local branch is not main' failure. This is reported verbatim as APPLICABILITY_EVIDENCE, never claimed as a pass.",
+    "route": "PRODUCED_CONTRACT_DELTA -> ROOT_N_AND_O: register this program's execution branches as manifest root_slots, or extend the verifier's authorized-path derivation to implement the src/gate2/** subtree grant the manifest domain already declares."
+  },
+
+  "ACCEPTED_CONTRACT_LOOSENESSES": {
+    "note": "Raised by lane-w1a as honest uncertainties. Each is ACCEPTED as-is with the reasoning below; none is a correctness hole for Tasks 6-11.",
+    "L-1_addresses_metric_id_not_bound_to_preregistered_metric": "candidate_mechanisms[*].addresses_metric_id is validated as a non-empty string only, not as membership in the preregistered metrics set. ACCEPTED: the reducer independently requires a real metric's preregistered boundary direction before it may name a mechanism, so an unbound id cannot manufacture eligibility; a tighter binding would couple the preregistration validator to the metric list for no fail-closed gain.",
+    "L-2_schema_uses_inline_type_not_defs_ref": "The new fields use {type:string,minLength:1} rather than a $defs/id $ref, deliberately, so the hand-written validator's structure stays EQUAL to the schema document per D-L-9. ACCEPTED.",
+    "L-3_required_observations_complete_vacuously_true_with_zero_required_metrics": "ACCEPTED as a documented judgment: it keeps the clean-negative baseline reachable for a protocol that declares no required metric. The vacuity is bounded because the preregistration schema requires a non-empty metrics list and the reducer still enforces the >=3 independent fresh-attempt floor before any outcome, so a vacuous protocol cannot reach DEFICIT_REPRODUCED or eligibility.",
+    "L-4_no_per_metric_required_flag_on_the_projection": "AccountingSummary.metric_summaries carries MetricSummary values without a per-metric `required` flag, so a Task-7/Task-9 consumer must read preregistration.payload['metrics'][*]['required'] to recompute completeness independently. ACCEPTED and INTENDED: the verifier must derive completeness from the frozen preregistration, never from a producer-supplied convenience flag."
+  },
+
+  "CANONICAL_BUNDLE_ORDER": [
+    "preregistration.json",
+    "workload.json",
+    "attempts.jsonl",
+    "observations.jsonl",
+    "fault_recovery.jsonl",
+    "decision.json",
+    "bundle.json"
+  ],
+  "CANONICAL_MANIFEST_KEYS": [
+    "schema_version", "record_type", "bundle_id", "run_id", "preregistration_id",
+    "protocol_version", "scope", "producer", "policy_refs", "input_refs", "artifacts"
+  ],
+  "FROZEN_RULE_VERSION": "gate2-decision-v1",
+  "NEW_PREREGISTRATION_REQUIRED_FIELDS": ["candidate_mechanisms", "blocked_pre_attempt_state"],
+  "CONTRACT_WIDENINGS": {
+    "contracts.AccountingSummary": ["attempts", "protocol_valid", "required_observations_complete", "denominator_conserved", "failure_accounting_preserved", "metric_summaries"],
+    "contracts.RecoveryAssessment": ["observed_fault_point", "injection_confirmed", "harness_failed", "reason"]
+  },
+  "INFRASTRUCTURE_ADOPTION": "NONE",
+  "PROVIDER_ACTIVITY": "NONE",
+  "MODEL_DOWNLOAD": "NONE"
+}

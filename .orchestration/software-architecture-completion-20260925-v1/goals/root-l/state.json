@@ -1,0 +1,109 @@
+{
+  "schema": "root-l.state.v1",
+  "STATUS": "IN_PROGRESS",
+  "PROGRAM_ID": "software-architecture-completion-20260925-v1",
+  "ROOT_ID": "root-l-gate2-reliability-software-completion",
+  "REMOTE_BRANCH": "execution/software-architecture-completion-20260925-v1/root-l-gate2-reliability-completion",
+  "ROOT_L_BASE_SHA": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+  "K_SUBSTRATE_PRODUCT_SHA": "ba4e0f84d957c048fd77f6b48e32506fd5975b73",
+  "K_DURABLE_HANDOFF_HEAD": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+  "K_PUBLIC_INTERFACE_DIGEST_AT_START": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+  "HISTORICAL_F_REMOTE_HEAD": "4feffa9c376b67f2380e5d391d736c184743c6ad",
+  "F_ACCEPTED_TASKS_1_5_FRONTIER": "063de4075763193468c20e97bbcbac367aebb326",
+  "HISTORICAL_F_SPEC_BLOB": "90fe697995f141f25f783fa8a972c11961df9f8d",
+  "HISTORICAL_F_PLAN_BLOB": "8f5a7c5115e9885b599d2552807adc1cb759a0fe",
+  "CANONICAL_MAIN": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+
+  "authorization": {
+    "anchors_verified": true,
+    "interface_digest_matches": true,
+    "product_test_tree_delta_K_terminal_to_K_handoff": "ONLY .orchestration/.../goals/root-k/handoff.json (durable-state material)",
+    "F_frontier_to_F_remote_head_delta": "ONLY historical F state/handoff metadata",
+    "GATE_2_AUTHORIZATION_RESULT": "GOAL_AUTHORIZED"
+  },
+
+  "survey_artifacts": {
+    "anchor_verification": ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/survey/anchor_verification.json",
+    "execution_dag": ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/survey/execution_dag.json",
+    "contract_decisions": ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/survey/contract_decisions.json",
+    "def10_finding": ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/survey/finding_def10_workspace_verifier.json",
+    "problem_register": ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/problems/register.json",
+    "preexisting_tree_state": ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/survey/preexisting-tree-state.txt"
+  },
+
+  "read_only_lanes_completed": [
+    {"lane": "lane-f15-compat", "result": "13 REUSABLE_AS_IS + 4 REUSABLE_WITH_ADAPTATION; 0 conflicts; 46 passed / 6 red = one host-python pin"},
+    {"lane": "lane-def4-repro", "result": "DEF4_REPRODUCED=True; minimal repair = indexer.py only; digest-neutral"},
+    {"lane": "lane-t6-faultpaths", "result": "14 historical nodes -> 9 net-new; 2 NEW K defects (PROB-L-K-SHORT-VECTOR-APPEND, PROB-L-K-MIRROR-FAILURE-ASYMMETRY)"},
+    {"lane": "lane-t7-reducer", "result": "13 test nodes; 4 contract sufficiency defects -> resolved by D-L-1..D-L-5"},
+    {"lane": "lane-t89-artifact-verifier", "result": "7 paths; 21 nodes; verifier independence proof mechanism; 3 routed decisions -> D-L-6..D-L-9"},
+    {"lane": "lane-schema-oracle", "result": "no jsonschema; verify-workspace SOURCE-AUTH is src-only exact-path; 6 pre-admitted gate2 modules"},
+    {"lane": "lane-reviewbundle-residual", "result": "Root-G residual FAIL-CLOSED, non-blocking; no Root-G edit; recorded delta on real_source_service.py"}
+  ],
+
+  "baseline_measurements": {
+    "k_owned_suites": "665 passed, 10 skipped, 12 xfailed",
+    "whole_tree": "912 passed, 10 skipped, 12 xfailed (independently reproduces the Root-K handoff figure)",
+    "salvaged_gate2_tasks_1_5": "6 failed / 46 passed (all 6 = one hardcoded CPython 3.12.13 pin; host is 3.14.7)"
+  },
+
+  "salvage": {
+    "method": "git show 063de407:<path> for each of the 17 historical F Tasks-1-5 files",
+    "verbatim_proof": "ALL 17 FILES BYTE-IDENTICAL TO 063de407 at salvage time (git hash-object == git rev-parse 063de407:<path>)",
+    "salvaged_verbatim": [
+      "src/gate2/__init__.py", "src/gate2/contracts.py", "src/gate2/measurement.py",
+      "src/gate2/workload.py", "src/gate2/rootc_observe.py",
+      "schemas/gate2/measurement.json", "schemas/gate2/workload.json", "schemas/gate2/preregistration.json",
+      "tests/gate2/conftest.py", "tests/gate2/rootc_fixtures.py",
+      "tests/gate2/unit/test_contracts.py", "tests/gate2/unit/test_measurement.py",
+      "tests/gate2/unit/test_workload.py", "tests/gate2/unit/test_preregistration.py",
+      "tests/gate2/integration/test_rootc_observe.py", "tests/gate2/adversarial/test_write_boundary.py"
+    ],
+    "not_salvaged_by_design": [
+      "historical F .gitignore change",
+      "historical F planning docs into current product state",
+      "historical F orchestration metadata",
+      "historical controller/gate2/portfolio-v1 code (read-only evidence only; F design section 3 forbids inheriting its Gate-0 staged CLI/job model, surface digests, M2/M3 state, old fault coverage, resource-policy binding, and file scope)"
+    ]
+  },
+
+  "wave_status": {
+    "W1a_foundation_widening": "DONE (7 paths; 48 in-scope nodes green; committed in 93a2379b; every widened field DERIVED not hardcoded)",
+    "W1b_write_boundary_rescope": "DONE (67 nodes green; blanket 'schemas/' removed; root added a tests/vip_fvs/** fidelity fix)",
+    "K_DEF4_repair": "DONE (reproduced; repaired; independently verified; committed e90e8659; pushed)",
+    "WAVE_1_COMMIT": "93a2379b2a3064d5b0a7233e67c83f3604c832a4 (pushed; remote durability confirmed)",
+    "T6": "IN_PROGRESS (main tree, lane-t6)",
+    "T7": "IN_PROGRESS (worktree /tmp/rootl-wt-t7, branch rootl/lane-t7-decision, lane-t7)",
+    "FALSIFY_DEF4": "IN_PROGRESS (read-only adversarial lane, lane-falsify-def4)",
+    "T8": "PENDING", "T9": "PENDING", "T10": "PENDING", "T11": "PENDING"
+  },
+
+  "commit_sequence": [
+    {"sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f", "subject": "Root-L base = Root-K durable handoff head"},
+    {"sha": "e90e8659672c45146c84fc1865f2f9840138979b", "subject": "fix(k-lock): acquire the writer lock before opening the generation (DEF-4)"},
+    {"sha": "93a2379b2a3064d5b0a7233e67c83f3604c832a4", "subject": "feat(gate2): salvage historical Root-F accepted Tasks 1-5 under the Root-K substrate"}
+  ],
+
+  "verified_measurements_so_far": {
+    "gate2_suite": "130 passed, 0 failed",
+    "persistent_index_after_def4": "169 passed, 10 skipped",
+    "vip_fvs_after_def4": "500 passed, 11 xfailed, 1 stale-xfail-pin XPASS (DELTA-L-1; node PASSES under --runxfail)",
+    "whole_tree_baseline_before_changes": "912 passed, 10 skipped, 12 xfailed",
+    "interface_digest_after_all_changes": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18 (UNCHANGED)",
+    "resolve_execution_identity_after_DL12": "93a2379b / 2767c2cedc7d1b8830d39891417d6c475d8b14688e33a944fb6b2ab696fe6064"
+  },
+
+  "scheduling_policy": {
+    "gate2_product_writers": "SERIALIZED in the main tree, committing after each green step, because resolve_execution_identity() (decision D-L-12) requires the Gate-2 identity surface to be committed and clean. Concurrency is taken from read-only analysis/falsification lanes and from isolated worktree lanes.",
+    "worktree_lanes": ["rootl/lane-def4-repair @ /tmp/rootl-wt-def4"]
+  },
+
+  "INFRASTRUCTURE_ADOPTION": "NONE",
+  "PROVIDER_ACTIVITY": "NONE",
+  "MODEL_DOWNLOAD": "NONE",
+  "PROTECTED_MEDIA_ACTIVITY": "NONE",
+  "REAL_WORKLOAD_RUN": "NO",
+  "GATE_PROMOTION": "NONE",
+  "MAIN_MUTATED": "NO",
+  "FORCE_PUSH_USED": "NO"
+}

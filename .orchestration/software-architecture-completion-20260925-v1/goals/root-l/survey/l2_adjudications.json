@@ -1,0 +1,61 @@
+{
+  "schema": "root-l.l2-adjudications.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-l-gate2-reliability-software-completion",
+  "continuation": "ROOT_L_BOUNDED_SUBSTRATE_REMEDIATION_CONTINUATION",
+  "continuation_start_sha": "076d3ee3a3d4fb5831bb0281e7cbf7e6fb36504d",
+  "prompt_blob": "8c17e70bf75e5e5fffbdb65f9b732f8b172a20e5",
+  "adjudication_blob": "ec6786235c23174b7227389c6374e9f9c96cb08d",
+
+  "adjudications": [
+    {
+      "id": "ADJ-L-6",
+      "raised_by": "lane-l2r2",
+      "flag": "The new fail-closed token VECTOR_APPEND_SHORT_WRITE is not the existing VECTOR_FILE_SHORTER_THAN_COMMITTED, is absent from the Root-K STABLE_ERROR_CODES_FOR_L list, and would not be classified as an availability reason by the historical T5 observer.",
+      "ruling": "ACCEPT the new token; do NOT remap it to the old one. The two describe DIFFERENT conditions and conflating them would be worse: VECTOR_FILE_SHORTER_THAN_COMMITTED is a read/generation-level corruption observation (the committed authority already exceeds the physical file), whereas VECTOR_APPEND_SHORT_WRITE is the append-time refusal that PREVENTS that corruption. The source did fail, so a per-source FAILED disposition is correct, and because the appended bytes are restored to the prior committed boundary the generation itself stays usable — which is exactly why it must NOT be treated as an availability reason. Recorded as a produced contract delta: one new stable error token for L consumers.",
+      "verified_by_root": "the indexer's per-source exception path turns the raised ValueError into a FAILED SourceIndexResult; the generation remains reopenable, pinned by the lane's reopen node"
+    },
+    {
+      "id": "ADJ-L-7",
+      "raised_by": "lane-l2r2",
+      "flag": "The restore-to-prior-committed-boundary behaviour was applied to BOTH the shortfall path and the raising-write path; the lane read requirement 7 (\"a physical excess caused by a failed pre-commit attempt remains an uncommitted tail recoverable by existing truncation semantics\") as the DB-commit-failure case.",
+      "ruling": "CORRECT AS IMPLEMENTED. The three cases are genuinely distinct and each is handled the right way: (a) a SHORT append (physical below intended) -> fail closed and truncate back to the prior committed boundary, because leaving a partial payload would be an unreconcilable tail below authority; (b) a write that RAISES before the DB transaction -> same restore, for the same reason; (c) a DB transaction failure AFTER a verified FULL physical write -> the excess tail is deliberately KEPT, because `reconcile_vector_tail` is the existing mechanism that repairs exactly that shape. The restore helper must never extend a file, and the lane pinned that."
+    },
+    {
+      "id": "ADJ-L-8",
+      "raised_by": "lane-l2r6",
+      "flag": "storage.open_or_create_generation/index_inputs still join spec.generation_id with no runtime enforcement, so a duck-typed or forcibly-mutated spec could still escape even though GenerationSpec now validates.",
+      "ruling": "ACCEPT as a Wave-B defense-in-depth requirement, NOT as an open blocker. The authoritative public-API closure is GenerationSpec.__post_init__ (the earliest boundary, which protects every supported construction path). The join-site assertion is added in Wave B so that even an unsupported bypass cannot create an out-of-root artifact.",
+      "status": "SCHEDULED_IN_WAVE_B"
+    },
+    {
+      "id": "ADJ-L-9",
+      "raised_by": "lane-l2r4-design",
+      "flag": "The design lane recommended `generations/.root.lock`, but raw `generations/` enumerations in tests would then observe the dotfile; the lane named tests/vip_fvs/adversarial/test_k_cli_falsify.py (lines 158, 241, 747) as needing migration and correctly flagged it as an OWNER-AUTHORITY question because that file is outside the DEF-4 authorized set.",
+      "ruling": "ROOT DECISION (SUPERSEDED BY ADJ-L-11 below): place the index-root lock at `index_root / \".root.lock\"` instead of inside `generations/`. Rationale: `tests/vip_fvs/adversarial/test_k_cli_falsify.py` is NOT in this continuation's authorized write set (`storage.py`, `indexer.py`, `model_space.py`, their three test files, `tests/vip_fvs/adversarial/test_k_resume_determinism.py`, directly relevant `tests/gate2/**`, and `goals/root-l/**`), and Root L must not widen its own authority to make its repair look green. Putting the lock one level up keeps `generations/` containing ONLY generation directories, so that unauthorized test file stays untouched AND green. The design lane's own open question listed exactly this as a viable alternative.",
+      "verified_required": "tests/vip_fvs must remain 501 passed, 11 xfailed, 0 failed after Wave B",
+      "SUPERSEDED_BY": "ADJ-L-11"
+    },
+    {
+      "id": "ADJ-L-11",
+      "raised_by": "lane-waveB",
+      "flag": "The binding `index_root/.root.lock` location makes a currently-green, READ-ONLY test fail: `tests/vip_fvs/adversarial/test_k_resume_determinism.py::test_receipt_is_written_only_when_run_dir_is_set` asserts at line 869 that every recursively-added path under the index root has `parts[0] == \"generations\"`, so ANY top-level artifact at `index_root` breaks it. The lane PROVED the failure is the artifact and not its code by means of a pytest plugin that only `touch`es the file around the unmodified open, reproducing the identical failure. The lane offered (a) a 2-line repair of that test's snapshot filters, or (b) a lock mechanism that creates no artifact at all.",
+      "ruling": "ROOT DECISION: TAKE OPTION (b) — an `flock` on the `index_root / \"generations\"` DIRECTORY INODE — and SUPERSEDE ADJ-L-9's `.root.lock` location. Reasoning: `tests/vip_fvs/adversarial/test_k_resume_determinism.py` IS named in the continuation's file grant, BUT the owner's adjudication purpose-limits that file to L2-R1 only ('only to convert this fixed-defect xfail pin into a mandatory assertion'). Editing its snapshot filter to accommodate a NEW lock artifact would be a different purpose, and a repair must not widen its own authority to make itself look green. Option (b) creates ZERO new filesystem artifacts, so it requires ZERO edits to any file outside the writer lane's two files — strictly the more conservative closure. Option (b) was already the design lane's recorded fallback (candidate f). The trade-off accepted is that `WriterLock` cannot be reused for a directory fd (its `O_RDWR|O_CREAT` open fails on a directory), so a small private lock helper with the same acquire/release discipline is required.",
+      "consequential_requirement": "Because `generations_dir.mkdir` now happens INSIDE the root-lock window, the accepted DEF-4 property must be RE-PINNED: a writer refused by the GENERATION-specific `WriterLock` must still leave an exactly empty tree diff and must not even create `index_root/generations`. The generation lock is taken in `index_inputs` before `open_or_create_generation`, so this must hold, and Wave B is required to prove it rather than assume it.",
+      "verified_required": [
+        "tests/vip_fvs back to 501 passed, 11 xfailed, 0 failed with NO edit to any tests/vip_fvs file",
+        "tests/vip_fvs/adversarial/test_k_cli_falsify.py green and generations/ containing only generation directories",
+        "test_receipt_is_written_only_when_run_dir_is_set green with no edit",
+        "the full R4 race matrix re-run on the new mechanism",
+        "stale/crashed holder recovery still works",
+        "K digest unchanged"
+      ]
+    },
+    {
+      "id": "ADJ-L-10",
+      "raised_by": "lane-l2r3",
+      "flag": "One node, test_mirror_failure_without_durable_proof_is_failed, is NOT chronologically RED (pre-fix it failed with AttributeError because the symbol did not exist); its efficacy was instead proven by a guard-clause mutation probe.",
+      "ruling": "ACCEPT, with the limitation recorded honestly. The node guards a genuinely load-bearing condition — that an UNPROVEN commit is never laundered into INDEXED — and its non-vacuity was established by mutation rather than by chronological RED. Per the repository's rule that an environment/import failure is not behavioural RED, the lane correctly refused to claim chronological RED for it rather than manufacturing one. The primary RED for L2-R3 WAS chronological on pristine pre-fix code (7 failed / 18 passed through a shadow package)."
+    }
+  ]
+}

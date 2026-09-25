@@ -1,0 +1,7 @@
+=== whole_repo run 3 HEAD=670388d3cbb07ca14b0fa7caa6b6894cddfe3cd7 ===
+test_indexer.py blob at start: 92bdce0c89e4032c9011ba7c8a848141a8d6f8ff
+........................................................................ [ 95%]
+................................................................         [100%]
+1267 passed, 10 skipped, 11 xfailed in 80.48s (0:01:20)
+EXIT_CODE=0
+test_indexer.py blob at end: 92bdce0c89e4032c9011ba7c8a848141a8d6f8ff

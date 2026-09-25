@@ -1,0 +1,697 @@
+{
+  "lane": "lane-f15-compat",
+  "mode": "READ_ONLY_ANALYSIS",
+  "base_sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+  "base_sha_verified": true,
+  "k_code_terminal_sha": "ba4e0f84d957c048fd77f6b48e32506fd5975b73",
+  "k_public_interface_digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+  "historical_root_f_frontier": "063de4075763193468c20e97bbcbac367aebb326",
+  "historical_root_c_base_bound_by_f": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+  "f_acceptance_provenance": "063de407 is the accepted substantive Task-1..Task-5 CODE frontier (F-5.1 remediation). Acceptance for Task 5 is recorded by the bookkeeping-only successor commit 4feffa9c (branch head execution/execution-portfolio-20260924-v1/gate2-reliability); 4feffa9c touches only .orchestration state and certifies no product work. The state.json/handoff.json blobs committed AT 063de407 still read TASK5_FINAL_DISPOSITION=UNACCEPTED_REVIEWED_NEEDS_FIXES because they were written before the fix commits b14c904a and 063de407 and were carried forward unchanged. F Tasks 6-11 are NOT_STARTED (no files exist at 063de407 or on the branch).",
+
+  "classification": {
+    "schemas/gate2/measurement.json": {
+      "class": "REUSABLE_AS_IS",
+      "blob_063de407": "403efa1c1f40",
+      "reason": "Valid draft-2020-12 JSON, parses clean, and is loaded by tests/gate2/unit/test_measurement.py:40 via parents[3]/schemas/gate2/measurement.json; the whole Task-3 suite (11 nodes) is GREEN against the current substrate. No Root-C coupling at all."
+    },
+    "schemas/gate2/preregistration.json": {
+      "class": "REUSABLE_WITH_ADAPTATION",
+      "blob_063de407": "34c59ac87e49",
+      "reason": "Structure is substrate-independent and parses, but line 24 hard-pins \"root_c_commit\": {\"const\": \"6ce41c7a9204eadace99b552af2b384a78a2cafb\"}, so the schema itself rejects any preregistration naming Root-L's actual consumed substrate."
+    },
+    "schemas/gate2/workload.json": {
+      "class": "REUSABLE_AS_IS",
+      "blob_063de407": "d87e949bb153",
+      "reason": "Valid JSON, loaded by tests/gate2/unit/test_workload.py:50; Task-4's 8 nodes are GREEN against the current substrate and the module's only imports are stdlib plus gate0.canonical_json/gate0.identity/gate2.contracts."
+    },
+    "src/gate2/__init__.py": {
+      "class": "REUSABLE_AS_IS",
+      "blob_063de407": "b17d48ff9303",
+      "reason": "One-line docstring package marker with zero imports and zero substrate coupling."
+    },
+    "src/gate2/contracts.py": {
+      "class": "REUSABLE_AS_IS",
+      "blob_063de407": "203e68f95ed9",
+      "reason": "Depends only on gate0.canonical_json.canonical_bytes and gate0.identity.{digest_bytes,validate_digest}, both verified byte-compatible in the current tree; all 7 Task-1 nodes GREEN."
+    },
+    "src/gate2/measurement.py": {
+      "class": "REUSABLE_AS_IS",
+      "blob_063de407": "0ec479cab43c",
+      "reason": "Imports only gate2.contracts; no Root-C import; all 11 Task-3 nodes GREEN against the current substrate."
+    },
+    "src/gate2/preregistration.py": {
+      "class": "REUSABLE_WITH_ADAPTATION",
+      "blob_063de407": "f30e9dbb0cc0",
+      "reason": "Line 27 hard-pins ROOT_C_BASELINE_SHA to the superseded 6ce41c7a and lines 103-104 reject any other value, and lines 60-63 require a completely clean worktree (119 untracked paths exist in the L workspace); the rest of the module is substrate-independent."
+    },
+    "src/gate2/rootc_observe.py": {
+      "class": "REUSABLE_AS_IS",
+      "blob_063de407": "cf0a2a9cce71",
+      "reason": "Every Root-C seam it touches is verified present with a compatible signature at 0c76c8fc, and the 15-node Task-5 integration suite passes GREEN unmodified against the current K substrate; its only unrealised-K surface is the additive excluded_unattributed_hits accounting key."
+    },
+    "src/gate2/workload.py": {
+      "class": "REUSABLE_AS_IS",
+      "blob_063de407": "6d0b0f0e09ee",
+      "reason": "Deterministic generator whose only non-stdlib imports are gate0.canonical_json, gate0.identity and gate2.contracts; all 8 Task-4 nodes GREEN."
+    },
+    "tests/gate2/adversarial/test_write_boundary.py": {
+      "class": "REUSABLE_WITH_ADAPTATION",
+      "blob_063de407": "87652b162fd6",
+      "reason": "Both nodes pass today, but ALLOWED_WRITE_PREFIXES (lines 26-31) is hardcoded to Task 5's five paths and test_runtime_observation_surface_has_no_rootc_mutation_callables asserts on Path.cwd()/\"index\"; any Root-L port with a different owned path set must re-scope the oracle."
+    },
+    "tests/gate2/conftest.py": {
+      "class": "REUSABLE_AS_IS",
+      "blob_063de407": "fb1797ff8392",
+      "reason": "Its stated precondition still holds exactly at 0c76c8fc (no pyproject.toml/pytest.ini/setup.cfg/tox.ini anywhere in the tree), and it is the mechanism that makes tests/gate2/rootc_fixtures.py importable by the nested suites; verified by the passing nested suites."
+    },
+    "tests/gate2/integration/test_rootc_observe.py": {
+      "class": "REUSABLE_AS_IS",
+      "blob_063de407": "68f6fb630fbe",
+      "reason": "All 13 nodes (including 3 parametrised) pass unmodified against the current K substrate, exercising only verified seams: indexer.probe_stream/sample_one_pass/make_thumbnail, retrieval_adapter.fake_text_embedder, order_source_bindings, coordinator.run_multi_source."
+    },
+    "tests/gate2/rootc_fixtures.py": {
+      "class": "REUSABLE_AS_IS",
+      "blob_063de407": "2c025700b4f0",
+      "reason": "Every constructor it calls (PolicyDecision, StreamInfo, SampledFrame, MultiSourceRequest, inventory_source, fake_runtime, build_generation_spec) exists at 0c76c8fc with the same field order and keyword names; empirically proven by the passing suites that depend on it."
+    },
+    "tests/gate2/unit/test_contracts.py": {
+      "class": "REUSABLE_AS_IS",
+      "blob_063de407": "2c4d720326d3",
+      "reason": "Pure gate2.contracts contract test with no non-stdlib dependency beyond pytest; all 7 nodes GREEN."
+    },
+    "tests/gate2/unit/test_measurement.py": {
+      "class": "REUSABLE_AS_IS",
+      "blob_063de407": "75fadc5b40b8",
+      "reason": "Pure gate2 measurement test; the only path assumption is parents[3]/schemas/gate2/measurement.json, which holds for the standard repo layout; all 11 nodes GREEN."
+    },
+    "tests/gate2/unit/test_preregistration.py": {
+      "class": "REUSABLE_WITH_ADAPTATION",
+      "blob_063de407": "b14f69d8e602",
+      "reason": "Line 57 hardcodes runtime_identity {\"python\": \"3.12.13\"} (and line 110 mutates it to \"3.13\"), which is the sole cause of all 6 remaining failures on this host; it also monkeypatches resolve_execution_identity (lines 21-26), masking the clean-worktree precondition rather than adapting to it."
+    },
+    "tests/gate2/unit/test_workload.py": {
+      "class": "REUSABLE_AS_IS",
+      "blob_063de407": "a5104def5ffa",
+      "reason": "Pure gate2.workload determinism/bounds test plus a schema load by path; all 8 nodes GREEN against the current substrate."
+    }
+  },
+
+  "classification_counts": {
+    "ALREADY_MAINLINE": 0,
+    "REUSABLE_AS_IS": 13,
+    "REUSABLE_WITH_ADAPTATION": 4,
+    "OBSOLETE": 0,
+    "CONFLICTS_WITH_K": 0,
+    "NEWLY_REQUIRED": 0,
+    "note": "NEWLY_REQUIRED is 0 at file granularity because all 17 audited paths exist at 063de407. It is non-zero at symbol/plan granularity: the observer does not surface K's new MultiSourceResult.excluded_unattributed_hits, and F plan Tasks 6-11 (schemas/gate2/fault_recovery.json, decision.json, evidence_bundle.json; src/gate2/{faults,recovery,decision,artifacts,verify}.py; tests/gate2/integration/{test_fault_recovery,test_bundle_verifier}.py; tests/gate2/unit/{test_decision,test_artifacts}.py; tests/gate2/integration/test_protocol_end_to_end.py) were never written."
+  },
+
+  "current_api_verified": {
+    "persistent_local_index.storage.read_committed_counts": {
+      "exists": true,
+      "signature": "read_committed_counts(conn: sqlite3.Connection) -> tuple[int, int]",
+      "file": "experiments/persistent_local_index/storage.py:329",
+      "compatible_with_f": true,
+      "f_call_site": "src/gate2/rootc_observe.py:331 (committed_rows, committed_bytes = read_committed_counts(conn)); imported at :45",
+      "note": "CONFIRMED: exact F-expected name and 2-tuple return. Raises ValueError('GENERATION_STATE_MISSING') when the singleton row is absent, which F intentionally classifies as an availability reason."
+    },
+    "persistent_local_index.storage.generation_paths": {
+      "exists": true,
+      "signature": "generation_paths(generation_root: Path) -> GenerationPaths",
+      "file": "experiments/persistent_local_index/storage.py:143",
+      "compatible_with_f": true,
+      "note": "DEFINITIVE ANSWER ON THE DB FILENAME: GenerationPaths.database = root / \"index.sqlite\" (storage.py:148) -- NOT index.sqlite3. F's implemented code and tests use index.sqlite and are CORRECT. The 'index.sqlite3' text appears ONLY in the F plan prose at docs/superpowers/plans/2026-09-24-root-c-gate2-reliability-implementation-plan.md:274, which is a plan-document defect that the implementation did not follow. Other GenerationPaths members: manifest=manifest.json, vectors=vectors.f32, thumbs=thumbs, staging=staging, lock=writer.lock."
+    },
+    "persistent_local_index.storage.SCHEMA_SQL": {
+      "exists": true,
+      "signature": "module-level str constant",
+      "file": "experiments/persistent_local_index/storage.py:40",
+      "compatible_with_f": true,
+      "note": "F does NOT reference it (the read-only observer deliberately never runs DDL). Current samples table gained nullable source_location_path TEXT (storage.py:83) as DELTA-K-2; connect_db adds a guarded ALTER TABLE (storage.py:286-287)."
+    },
+    "persistent_local_index.storage.connect_db": {
+      "exists": true,
+      "signature": "connect_db(paths: GenerationPaths, *, readonly: bool = False) -> sqlite3.Connection",
+      "file": "experiments/persistent_local_index/storage.py:262",
+      "compatible_with_f": true,
+      "note": "F does NOT call it. src/gate2/rootc_observe.py:216-235 deliberately builds its own file:<db>?mode=ro handle instead of connect_db, to guarantee no migration occurs. Currently equivalent; see risk R-2."
+    },
+    "persistent_local_index.storage.WriterLock": {
+      "exists": true,
+      "signature": "class WriterLock(lock_path: Path); __enter__/__exit__; raises RuntimeError('CONCURRENT_WRITER')",
+      "file": "experiments/persistent_local_index/storage.py:297",
+      "compatible_with_f": true,
+      "note": "Referenced by F only as a forbidden symbol name in the write-boundary oracle, never imported."
+    },
+    "persistent_local_index.storage.append_source_segment": {
+      "exists": true,
+      "signature": "append_source_segment(paths, conn, *, source_sha256, source_metadata, samples, normalized_vectors, stream_index=None, source_location_path: str | None = None) -> tuple[int, int]",
+      "file": "experiments/persistent_local_index/storage.py:416",
+      "compatible_with_f": true,
+      "note": "source_location_path is the additive K keyword (DELTA-K-2); additive-only, no F call site."
+    },
+    "persistent_local_index.storage.reconcile_vector_tail": {
+      "exists": true,
+      "signature": "reconcile_vector_tail(paths: GenerationPaths, conn: sqlite3.Connection, row_width_bytes: int) -> tuple[int, int]",
+      "file": "experiments/persistent_local_index/storage.py:347",
+      "compatible_with_f": true,
+      "note": "A writer; F's observer must never call it (asserted by test_write_boundary.py) and does not."
+    },
+    "persistent_local_index.indexer.index_inputs": {
+      "exists": true,
+      "signature": "index_inputs(input_path: Path, index_root: Path, spec: GenerationSpec, image_embedder: Callable[[Sequence[Path]], np.ndarray], *, source_revision_id: str | None = None) -> IndexSummary",
+      "file": "experiments/persistent_local_index/indexer.py:356",
+      "compatible_with_f": true,
+      "note": "No F direct call site; reached through run_multi_source. Signature unchanged C->K."
+    },
+    "persistent_local_index.indexer.index_one_source": {
+      "exists": true,
+      "signature": "index_one_source(video: Path, generation: GenerationPaths, spec: GenerationSpec, image_embedder, *, source_revision_id: str | None = None) -> SourceIndexResult",
+      "file": "experiments/persistent_local_index/indexer.py:139",
+      "compatible_with_f": true,
+      "note": "K behavioural change: a post-commit thumbnail publication failure now returns disposition INDEXED with error 'THUMBNAIL_PUBLICATION_FAILED:<Type>:<msg>' (indexer.py:226-232) instead of FAILED. This AGREES with F design section 8 item 6 and F plan Task 6; it does not break Tasks 1-5."
+    },
+    "persistent_local_index.indexer.SourceIndexResult": {
+      "exists": true,
+      "signature": "frozen dataclass fields: path, source_sha256, disposition, row_start, row_end, error",
+      "file": "experiments/persistent_local_index/indexer.py:64",
+      "compatible_with_f": true
+    },
+    "persistent_local_index.indexer.IndexSummary": {
+      "exists": true,
+      "signature": "frozen dataclass fields: generation_id, indexed, skipped, reused, failed, results",
+      "file": "experiments/persistent_local_index/indexer.py:74",
+      "compatible_with_f": true,
+      "note": "Exactly the shape the K handoff advertises for L."
+    },
+    "persistent_local_index.indexer.probe_stream / sample_one_pass / make_thumbnail": {
+      "exists": true,
+      "signature": "names re-exported into the indexer module namespace from persistent_local_index.media (indexer.py:40-45); probe_stream(video: Path) -> StreamInfo; sample_one_pass(video: Path, every_seconds: float, staging_dir: Path) -> list[SampledFrame]; make_thumbnail(src_png: Path, dst_jpg: Path, max_side=..., quality=...) -> None",
+      "file": "experiments/persistent_local_index/indexer.py:40-45 (definitions in media.py:83,120,179)",
+      "compatible_with_f": true,
+      "note": "Module-level rebinding is what makes tests/gate2/rootc_fixtures.py:110-112 monkeypatch.setattr(indexer, ...) work. indexer.py:176-185 calls them positionally: probe_stream(video); sample_one_pass(video, spec.sampling_interval_seconds, staging/'frames'); make_thumbnail(frame.image_path, thumbnail). F's fakes bind (path, _stream, staging) and (_frame, target); positional binding succeeds but F's second parameter actually receives the sampling INTERVAL, not a StreamInfo -- a naming/typing defect in the F fake that has no effect on its assertions."
+    },
+    "persistent_local_index.media.StreamInfo": {
+      "exists": true,
+      "signature": "frozen dataclass fields: stream_index, codec, width, height, timebase_num, timebase_den, duration_seconds",
+      "file": "experiments/persistent_local_index/media.py:43",
+      "compatible_with_f": true,
+      "note": "F constructs StreamInfo(0, 'synthetic', 16, 16, 1, 90000, 1.0) positionally at rootc_fixtures.py:86 -- field order matches exactly."
+    },
+    "persistent_local_index.media.SampledFrame": {
+      "exists": true,
+      "signature": "frozen dataclass fields: pts, pts_time, timebase_num, timebase_den, timestamp_human, image_path",
+      "file": "experiments/persistent_local_index/media.py:54",
+      "compatible_with_f": true,
+      "note": "F constructs it positionally at rootc_fixtures.py:96-103 -- field order matches exactly."
+    },
+    "persistent_local_index.model_space.GenerationSpec": {
+      "exists": true,
+      "signature": "frozen dataclass fields: schema_version, generation_id, space, space_id, sampling_policy_id, sampling_policy_version, sampling_interval_seconds, selected_stream_policy",
+      "file": "experiments/persistent_local_index/model_space.py:68",
+      "compatible_with_f": true,
+      "note": "model_space.py is BYTE-IDENTICAL between 6ce41c7a and 0c76c8fc (empty diff), so every F model_space assumption is exactly preserved. It has NO 'runtime' attribute, which is why F's _embedder_for getattr fallback always yields None (F's own controller recorded this)."
+    },
+    "persistent_local_index.model_space.build_generation_spec": {
+      "exists": true,
+      "signature": "build_generation_spec(space: SemanticSpace, *, sampling_interval_seconds: float = 4.5) -> GenerationSpec",
+      "file": "experiments/persistent_local_index/model_space.py:168",
+      "compatible_with_f": true,
+      "note": "F calls it both with one positional arg (rootc_fixtures.py:74) and with the keyword (test_rootc_observe.py:435-437)."
+    },
+    "persistent_local_index.model_space.load_manifest / validate_manifest_compatibility": {
+      "exists": true,
+      "signature": "load_manifest(path: Path) -> dict[str, object]; validate_manifest_compatibility(manifest: Mapping[str, object], live: GenerationSpec) -> None",
+      "file": "experiments/persistent_local_index/model_space.py:282 and :298",
+      "compatible_with_f": true,
+      "note": "F's observer raises through these and the tests match on their exact tokens MANIFEST_MISMATCH:generation_id, MANIFEST_FIELD_MISSING:space_id, MANIFEST_SPACE_NOT_OBJECT -- all three verified verbatim in the current source."
+    },
+    "persistent_local_index.search.open_generation_for_query": {
+      "exists": true,
+      "signature": "open_generation_for_query(index_root: Path, live_spec: GenerationSpec) -> tuple[GenerationPaths, np.ndarray, np.ndarray, Callable[[], None]]",
+      "file": "experiments/persistent_local_index/search.py:486",
+      "compatible_with_f": true,
+      "note": "CONFIRMED 4-tuple (paths, matrix, active_mask, close). F unpacks exactly four names at src/gate2/rootc_observe.py:300-302 and calls the returned close() at :313. Arity is UNCHANGED between 6ce41c7a and 0c76c8fc. K added an internal generation_state generation_id/space_id re-validation (search.py:526-539) that can now raise GENERATION_MISMATCH:generation_id / :space_id; F deliberately does not classify those tokens as availability, so a genuine mismatch still propagates -- which is F's stated intent and is pinned by F's tests."
+    },
+    "persistent_local_index.search.query_generation": {
+      "exists": true,
+      "signature": "query_generation(index_root: Path, live_spec: GenerationSpec, texts: Sequence[str], text_embedder: Callable[[Sequence[str]], np.ndarray], *, top_k: int) -> dict[str, tuple[SearchHit, ...]]",
+      "file": "experiments/persistent_local_index/search.py:638",
+      "compatible_with_f": true,
+      "note": "top_k is keyword-only in both C and K. F calls query_generation(index_root, spec, [query_text], text_embedder, top_k=top_k) at rootc_observe.py:350-356 and reads results.get(query_text, ()) at :370 -- matches the dict[str, tuple[SearchHit,...]] return. K added an up-front INVALID_TOP_K guard (search.py:659-660) which is additive fail-closed."
+    },
+    "persistent_local_index.search.SampleMeta": {
+      "exists": true,
+      "signature": "frozen dataclass fields: row_id, source_sha256, source_path: str|None, pts, timebase_num, timebase_den, timestamp_human, thumbnail_path: str|None, active: bool, thumbnail_status: str = PRESENT, source_revision_id: str|None = None",
+      "file": "experiments/persistent_local_index/search.py:58",
+      "compatible_with_f": true,
+      "note": "Presence of source_path, thumbnail_status and source_revision_id CONFIRMED; the dataclass declaration is unchanged C->K (only the SQL projections that fill source_path/source_revision_id changed)."
+    },
+    "persistent_local_index.search.SearchHit": {
+      "exists": true,
+      "signature": "frozen dataclass fields: query, rank, score, row_id, source_path: str|None, source_sha256, pts, timebase_num, timebase_den, timestamp_human, thumbnail_path: str|None, thumbnail_status: str, source_revision_id: str|None = None",
+      "file": "experiments/persistent_local_index/search.py:73",
+      "compatible_with_f": true,
+      "note": "Every attribute F reads CONFIRMED present: source_revision_id, source_path, source_sha256, thumbnail_status, timebase_num, timebase_den, rank, row_id, score. Dataclass declaration unchanged C->K."
+    },
+    "vip_fvs.coordinator.MultiSourceRequest": {
+      "exists": true,
+      "signature": "frozen dataclass fields: sources: tuple[SourceBinding, ...], query: str, index_root: Path, invocation_ref: str, runtime: CheckedLocalSemanticRuntime, top_k: int = 5, run_dir: Path | None = None",
+      "file": "src/vip_fvs/coordinator.py:35",
+      "compatible_with_f": true,
+      "note": "F constructs it with exactly these keyword names at tests/gate2/rootc_fixtures.py:148-156."
+    },
+    "vip_fvs.coordinator.run_multi_source": {
+      "exists": true,
+      "signature": "run_multi_source(request: MultiSourceRequest) -> MultiSourceResult",
+      "file": "src/vip_fvs/coordinator.py:126",
+      "compatible_with_f": true,
+      "note": "Unchanged signature; K added a per-source use-time recheck_source_policy call (coordinator.py:210-213) and two new refusal codes."
+    },
+    "vip_fvs.coordinator.MultiSourceResult": {
+      "exists": true,
+      "signature": "frozen dataclass fields: generation_id, space_id, invocation_ref, complete, sources: tuple[MultiSourceSourceResult, ...], hits: tuple[MultiSourceHit, ...], manifest_path: str|None = None, excluded_unattributed_hits: int = 0",
+      "file": "src/vip_fvs/coordinator.py:97",
+      "compatible_with_f": true,
+      "note": "Every attribute F reads CONFIRMED: generation_id, space_id, invocation_ref, complete, sources, hits. excluded_unattributed_hits is NEW in K (DELTA-K-1, coordinator.py:110) and is NOT read by F -- a coverage gap, not a break."
+    },
+    "vip_fvs.coordinator.MultiSourceSourceResult": {
+      "exists": true,
+      "signature": "frozen dataclass fields: revision_id, content_id, source_path, source_sha256, inventory_digest, policy_decision_ref, custody_state, selected_stream_index, selection_source, invocation_ref, generation_id, space_id, disposition, error: str|None = None",
+      "file": "src/vip_fvs/coordinator.py:48",
+      "compatible_with_f": true,
+      "note": "CONFIRMED every attribute F reads via getattr at rootc_observe.py:407-448 exists, including source_sha256 (coordinator.py:52), generation_id, space_id, invocation_ref, content_id, revision_id, disposition, error. F uses defensive getattr defaults, so even an absent field would degrade silently rather than raise."
+    },
+    "vip_fvs.coordinator.MultiSourceHit": {
+      "exists": true,
+      "signature": "frozen dataclass fields include source_revision_id, source_path, source_sha256, thumbnail_status, thumbnail_path, semantic_timestamp_status, pts, timebase_num, timebase_den, rank, score, row_id, query",
+      "file": "src/vip_fvs/coordinator.py:69",
+      "compatible_with_f": true,
+      "note": "F only stores result.hits opaquely (rootc_observe.py:450) and the tests read .source_revision_id -- present."
+    },
+    "vip_fvs.source_adapter.SourceBinding": {
+      "exists": true,
+      "signature": "frozen dataclass fields: revision_ref: RevisionRef, source_path: Path, source_sha256: str, inventory: InventoryPayload, policy_decision_ref: str, custody_state: str, inventory_envelope: ArtifactEnvelope|None = None; property revision_id",
+      "file": "src/vip_fvs/source_adapter.py:26",
+      "compatible_with_f": true,
+      "note": "F's observe_source_binding checks hasattr for source_path/source_sha256/policy_decision_ref and reads revision_id through the property -- all present."
+    },
+    "vip_fvs.source_adapter.order_source_bindings": {
+      "exists": true,
+      "signature": "order_source_bindings(bindings: tuple[SourceBinding, ...] | list[SourceBinding]) -> tuple[SourceBinding, ...]",
+      "file": "src/vip_fvs/source_adapter.py:101",
+      "compatible_with_f": true,
+      "note": "K refactored the inline policy block into recheck_source_policy(binding) and calls it at source_adapter.py:141 -- a pure extraction. Rejection tokens F's tests match on are intact and ordered: INVALID_SOURCE_BINDINGS (:110), DUPLICATE_SOURCE_REVISION (:123-124), SOURCE_DIGEST_MISMATCH (:135-136), SEMANTIC/GENERATION tokens via the reader path."
+    },
+    "vip_fvs.source_adapter.recheck_source_policy": {
+      "exists": true,
+      "signature": "recheck_source_policy(binding: SourceBinding) -> None",
+      "file": "src/vip_fvs/source_adapter.py:65",
+      "compatible_with_f": true,
+      "note": "NEW in K (DELTA-K-3). F does not call it directly; it is reached through order_source_bindings and run_multi_source."
+    },
+    "vip_fvs.source_adapter.inventory_source": {
+      "exists": true,
+      "signature": "inventory_source(source_path: str|Path, run_dir: str|Path, policy: PolicyDecision, *, occurrence_id=None, revision_id=None, content_id=None, selected_stream_index=0, now='1970-01-01T00:00:00Z') -> SourceBinding",
+      "file": "src/vip_fvs/source_adapter.py:184",
+      "compatible_with_f": true,
+      "note": "F calls inventory_source(path, run_dir, policy, revision_id=...) at rootc_fixtures.py:128-133 and :173-178."
+    },
+    "vip_fvs.local_semantic.fake_runtime": {
+      "exists": true,
+      "signature": "fake_runtime() -> CheckedLocalSemanticRuntime",
+      "file": "src/vip_fvs/local_semantic.py:136",
+      "compatible_with_f": true,
+      "note": "F uses it for .semantic_space (rootc_fixtures.py:74) and as MultiSourceRequest.runtime (rootc_fixtures.py:153)."
+    },
+    "vip_fvs.retrieval_adapter.fake_text_embedder": {
+      "exists": true,
+      "signature": "fake_text_embedder(texts: Sequence[str]) -> np.ndarray",
+      "file": "src/vip_fvs/retrieval_adapter.py:124",
+      "compatible_with_f": true,
+      "note": "F imports it lazily inside _embedder_for (rootc_observe.py:251), which is exactly why test_rootc_observe.py:452's monkeypatch.setattr(retrieval_adapter, 'fake_text_embedder', missing_weights) is observed. Confirmed by the passing test."
+    },
+    "vip_fvs.retrieval_adapter.fake_image_embedder": {
+      "exists": true,
+      "signature": "fake_image_embedder(paths: Sequence[Path]) -> np.ndarray",
+      "file": "src/vip_fvs/retrieval_adapter.py:98",
+      "compatible_with_f": true,
+      "note": "K changed it to be keyed on image BYTES (DELTA-K-6) rather than path text. This makes F's Task-5 fixtures MORE reproducible, and F's fixtures write byte-constant frame.jpg content ('synthetic frame') for every source, so any byte-keyed embedder returns identical vectors for both sources -- see risk R-1 on F's top_k=2 hit-set assertion."
+    },
+    "gate0.canonical_json.canonical_bytes": {
+      "exists": true,
+      "signature": "canonical_bytes(value: Any) -> bytes",
+      "file": "src/gate0/canonical_json.py:35",
+      "compatible_with_f": true,
+      "note": "F imports it in contracts.py:9, preregistration.py:11, workload.py:34 and 4 test files. Current implementation is json.dumps(..., sort_keys=True, separators=(',',':'), ensure_ascii=False, allow_nan=False).encode('utf-8') with a non-finite-number guard. No trailing newline. Reported by K as a consumed read-only surface; unchanged."
+    },
+    "gate0.identity.digest_bytes": {
+      "exists": true,
+      "signature": "digest_bytes(value: bytes) -> str",
+      "file": "src/gate0/identity.py:19",
+      "compatible_with_f": true,
+      "note": "sha256 hexdigest; raises TypeError on non-bytes, which F relies on implicitly."
+    },
+    "gate0.identity.validate_digest": {
+      "exists": true,
+      "signature": "validate_digest(value: str) -> bool",
+      "file": "src/gate0/identity.py:27",
+      "compatible_with_f": true,
+      "note": "Raises ValueError (does not return False) on a malformed digest; F's contracts.py:116/186/249/499 call it for its raising behaviour."
+    },
+    "gate0.policy.PolicyDecision": {
+      "exists": true,
+      "signature": "frozen dataclass fields: policy_decision_id, revision_scope, purpose, sensitivity_consent, allowed_artifact_types, provider_model_boundary, retention_class, expires_at, revocation_ref, egress_manifest_digest, decision, effective_at_use",
+      "file": "src/gate0/policy.py:19",
+      "compatible_with_f": true,
+      "note": "F constructs it with all 12 keyword names at rootc_fixtures.py:52-65; __post_init__ requires validate_opaque_id(policy_decision_id) -- F passes 'policy_multisource_a'/'_b', which satisfy ^[a-z0-9][a-z0-9_-]{0,127}$."
+    }
+  },
+
+  "symbols_requested_but_not_used_by_f": [
+    "persistent_local_index.storage.connect_db -- verified to EXIST (storage.py:262) but has NO F call site; F's observer deliberately builds its own read-only sqlite URI.",
+    "persistent_local_index.storage.SCHEMA_SQL -- verified to EXIST (storage.py:40) but has NO F call site.",
+    "persistent_local_index.storage.generation_paths -- verified to EXIST (storage.py:143) but has NO F call site; F re-derives the same path layout by hand (see risk R-2).",
+    "persistent_local_index.indexer.index_inputs -- verified to EXIST (indexer.py:356) but has NO F call site (reached indirectly via run_multi_source)."
+  ],
+
+  "false_f_assumptions": [
+    {
+      "f_path": "docs/superpowers/plans/2026-09-24-root-c-gate2-reliability-implementation-plan.md",
+      "f_line": 274,
+      "current_path": "experiments/persistent_local_index/storage.py",
+      "current_line": 148,
+      "mismatch": "The plan's Task-5 snippet writes sqlite3.connect(index_root / \"index.sqlite3\"), but GenerationPaths.database is root / \"index.sqlite\". The SQLite FILENAME F's plan assumes is WRONG; there is no index.sqlite3 anywhere in Root-C or K.",
+      "severity": "PLAN_PROSE_ONLY_NO_CODE_IMPACT",
+      "detail": "F's implemented code correctly uses index.sqlite at src/gate2/rootc_observe.py:224 and :290, and F's tests at tests/gate2/integration/test_rootc_observe.py:273, :328 and :412. Only the plan document carries the stale name. Anyone porting F by following the plan snippet literally would create a second, empty database handle."
+    },
+    {
+      "f_path": "src/gate2/preregistration.py",
+      "f_line": 27,
+      "current_path": "experiments/persistent_local_index/storage.py",
+      "current_line": 148,
+      "mismatch": "ROOT_C_BASELINE_SHA = '6ce41c7a9204eadace99b552af2b384a78a2cafb' is a hard pin to the Root-C base Root-F consumed. Root-L runs on K's substrate whose code terminal is ba4e0f84d957c048fd77f6b48e32506fd5975b73 (and whose base SHA is 0c76c8fc). Lines 103-104 reject any preregistration whose root_c_commit differs from this constant.",
+      "severity": "LOAD_BEARING_FOR_ROOT_L",
+      "detail": "Also enforced at line 101: execution_commit must differ from root_c_commit. Under Root-L every real preregistration naming the actual consumed substrate is refused until the constant is changed."
+    },
+    {
+      "f_path": "schemas/gate2/preregistration.json",
+      "f_line": 24,
+      "current_path": "schemas/gate2/preregistration.json (absent at 0c76c8fc)",
+      "current_line": 0,
+      "mismatch": "\"root_c_commit\": {\"const\": \"6ce41c7a9204eadace99b552af2b384a78a2cafb\"} pins the schema itself to the superseded Root-C base; the JSON Schema would reject a Root-L preregistration even after src/gate2/preregistration.py is fixed.",
+      "severity": "LOAD_BEARING_FOR_ROOT_L"
+    },
+    {
+      "f_path": "src/gate2/preregistration.py",
+      "f_line": 61,
+      "current_path": "workspace (git status at 0c76c8fc)",
+      "current_line": 0,
+      "mismatch": "resolve_execution_identity() requires `git status --porcelain --untracked-files=all` to be EMPTY in the repository root, else it raises ValueError('Root-F execution worktree must be clean and committed'). The current L workspace has 119 untracked paths.",
+      "severity": "LOAD_BEARING_FOR_ROOT_L",
+      "evidence": "git status --porcelain --untracked-files=all | wc -l -> 119",
+      "detail": "F's own tests hide this by monkeypatching resolve_execution_identity (tests/gate2/unit/test_preregistration.py:21-26), so it is invisible to the test suite and only bites real use. Root-L must either commit the ported paths first, relax the precondition, or scope the identity computation to a path set rather than the whole worktree."
+    },
+    {
+      "f_path": "tests/gate2/unit/test_preregistration.py",
+      "f_line": 57,
+      "current_path": "runtime (.venv)",
+      "current_line": 0,
+      "mismatch": "runtime_identity is hardcoded to {\"python\": \"3.12.13\"}, but the L interpreter is CPython 3.14.7 (main, Aug 5 2026) on macOS-26.6.2-arm64. src/gate2/preregistration.py:113-123 compares payload runtime_identity against the live platform values and raises 'runtime_identity drift for python'.",
+      "severity": "ENVIRONMENT_PIN_CAUSES_ALL_6_TEST_FAILURES",
+      "evidence": "Pinning platform.python_version() to '3.12.13' turns the whole suite from 6 failed / 46 passed into 52 passed in 0.47s, with no other change."
+    },
+    {
+      "f_path": "tests/gate2/adversarial/test_write_boundary.py",
+      "f_line": 26,
+      "current_path": "n/a (F-owned oracle)",
+      "current_line": 0,
+      "mismatch": "ALLOWED_WRITE_PREFIXES is a hardcoded copy of Task-5's five writer paths and rootc_observe.ALLOWED_WRITE_PATHS (src/gate2/rootc_observe.py:61-67) is the same hardcoded set; FORBIDDEN_WRITE_PREFIXES (rootc_observe.py:70-79) contains 'schemas/', so any Root-L lane that writes schemas/gate2/** is rejected by F's own boundary oracle.",
+      "severity": "PORT_SCOPE_HAZARD",
+      "detail": "Recorded as a parked minor by Root-F itself. The oracle must be re-scoped to the porting lane's own commit path set, not widened silently."
+    },
+    {
+      "f_path": "src/gate2/rootc_observe.py",
+      "f_line": 224,
+      "current_path": "experiments/persistent_local_index/storage.py",
+      "current_line": 143,
+      "mismatch": "NOT CURRENTLY FALSE, recorded as a latent coupling: F re-derives the generation database path by hand (Path(index_root)/'generations'/spec.generation_id/'index.sqlite' at :224 and :290) instead of calling storage.generation_paths. It happens to agree with storage.py:143-153 today.",
+      "severity": "LATENT_SILENT_DRIFT_RISK",
+      "detail": "A future Root-C/K layout change (e.g. a renamed database or a nested generation directory) would silently make F's observer read a non-existent file and report GENERATION_NOT_PERSISTED rather than fail loudly."
+    },
+    {
+      "f_path": "src/gate2/rootc_observe.py",
+      "f_line": 397,
+      "current_path": "src/vip_fvs/coordinator.py",
+      "current_line": 110,
+      "mismatch": "NOT CURRENTLY FALSE, recorded as a coverage gap: F's observe_multisource_result reads generation_id/space_id/invocation_ref/complete/sources/hits but never reads K's new MultiSourceResult.excluded_unattributed_hits, so the retry/withholding accounting K added (DELTA-K-1) is invisible to F's observation surface.",
+      "severity": "COVERAGE_GAP_FOR_ROOT_L",
+      "detail": "F's rootc_fixtures.py:128-133 also never constructs a scenario that produces withheld hits, which is why the suite still passes."
+    }
+  ],
+
+  "k_deltas_checked_against_f_and_found_non_breaking": [
+    "DELTA-K-1 MultiSourceResult.excluded_unattributed_hits (additive key; F does not read it -> coverage gap only).",
+    "DELTA-K-2 samples.source_location_path + guarded ALTER TABLE + append_source_segment keyword (additive; F's observer and fixtures are unaffected, and it actually IMPROVES F's rev-a/rev-b provenance assertion).",
+    "DELTA-K-3 source_adapter.recheck_source_policy (pure extraction from order_source_bindings; F's rejection-token assertions intact).",
+    "DELTA-K-4 SOURCE_REVISION_ALREADY_BOUND_TO_OTHER_CONTENT (new refusal only fires for a revision rebound to different content at a different location; F's fixtures never construct that).",
+    "DELTA-K-5 thumbnail publication failure -> disposition INDEXED + THUMBNAIL_PUBLICATION_FAILED (AGREES with F design section 8 item 6 and the F Task-6 test name 'test_thumbnail_failure_preserves_complete_rows_and_reports_missing_thumbnail').",
+    "DELTA-K-6 content-keyed fake_image_embedder (makes F's fixtures more reproducible; see risk R-1).",
+    "DELTA-K-7 per-source use-time authorization recheck (additive; F's PolicyDecision fixtures are long-lived ALLOW, expiry 2099).",
+    "K search.py open_generation_for_query generation_state re-validation raising GENERATION_MISMATCH (F deliberately leaves that token OUT of _AVAILABILITY_REASONS so a genuine mismatch stays loud; pinned by test_absent_database_does_not_mask_a_genuine_manifest_mismatch).",
+    "K search.py _source_path_projection/_revision_projection switching to the row's recorded producing location (F's exact rev-a/rev-b assertion is preserved because the indexer now records source_location_path).",
+    "K query_generation up-front INVALID_TOP_K guard (additive fail-closed; F passes top_k=5 default / 10 from request_for)."
+  ],
+
+  "missing_or_renamed": [
+    "NO F-imported module or symbol is missing or renamed at 0c76c8fc. All 12 distinct external import targets resolve: gate0.canonical_json, gate0.identity, gate0.policy, persistent_local_index.{indexer,media,model_space,search,storage}, vip_fvs.{coordinator,local_semantic,retrieval_adapter,source_adapter}.",
+    "ABSENT IN THE CURRENT TREE (never merged; not a rename): src/gate2/ (entire), schemas/gate2/ (entire), tests/gate2/ (entire).",
+    "ABSENT IN THE CURRENT TREE and required as port payload: docs/superpowers/specs/2026-09-24-root-c-gate2-reliability-delta-design.md and docs/superpowers/plans/2026-09-24-root-c-gate2-reliability-implementation-plan.md are both missing at 0c76c8fc; they must be restored from 063de407 or replaced by an L-era binding document before any port is authorized.",
+    "NEWLY_REQUIRED (never created by F; F Tasks 6-11 are NOT_STARTED): schemas/gate2/{fault_recovery,decision,evidence_bundle}.json; src/gate2/{faults,recovery,decision,artifacts,verify}.py; tests/gate2/integration/{test_fault_recovery,test_bundle_verifier,test_protocol_end_to_end}.py; tests/gate2/unit/{test_decision,test_artifacts}.py.",
+    "NEWLY_REQUIRED at symbol granularity: an observer/manifest surface that reports MultiSourceResult.excluded_unattributed_hits (DELTA-K-1) into the Gate-2 evidence accounting."
+  ],
+
+  "pytest_entrypoints": [
+    {
+      "source": "F plan Task 1 step",
+      "command": "PYTHONPATH=src python3 -m pytest -q tests/gate2/unit/test_contracts.py",
+      "f_recorded_result": "7 passed"
+    },
+    {
+      "source": "F plan Task 2 steps",
+      "command": "PYTHONPATH=src python3 -m pytest -q tests/gate2/unit/test_preregistration.py",
+      "f_recorded_result": "9 passed in 0.03s"
+    },
+    {
+      "source": "F plan Task 2 regression subset",
+      "command": "PYTHONPATH=src python3 -m pytest -q tests/gate2/unit/test_contracts.py tests/gate2/unit/test_preregistration.py",
+      "f_recorded_result": "16 passed in 0.03s"
+    },
+    {
+      "source": "F plan Task 3 steps",
+      "command": "PYTHONPATH=src python3 -m pytest -q tests/gate2/unit/test_measurement.py",
+      "f_recorded_result": "11 passed"
+    },
+    {
+      "source": "F plan Task 3 regression subset",
+      "command": "PYTHONPATH=src python3 -m pytest -q tests/gate2/unit/test_contracts.py tests/gate2/unit/test_measurement.py",
+      "f_recorded_result": "pass"
+    },
+    {
+      "source": "F plan Task 4 steps",
+      "command": "PYTHONPATH=src python3 -m pytest -q tests/gate2/unit/test_workload.py",
+      "f_recorded_result": "5 plan-named nodes; 8 collected GREEN"
+    },
+    {
+      "source": "F plan Task 4 regression subset",
+      "command": "PYTHONPATH=src python3 -m pytest -q tests/gate2/unit/test_contracts.py tests/gate2/unit/test_workload.py",
+      "f_recorded_result": "15 passed"
+    },
+    {
+      "source": "F plan Task 5 steps (the ONLY entrypoint needing experiments/ on PYTHONPATH)",
+      "command": "PYTHONPATH=src:experiments python3 -m pytest -q tests/gate2/integration/test_rootc_observe.py tests/gate2/adversarial/test_write_boundary.py",
+      "f_recorded_result": "5 plan-named nodes GREEN; 13 collected with the Root-C regression entrypoint"
+    },
+    {
+      "source": "F plan Task 5 regression subset",
+      "command": "PYTHONPATH=src:experiments python3 -m pytest -q tests/gate2/integration/test_rootc_observe.py tests/gate2/adversarial/test_write_boundary.py tests/vip_fvs/integration/test_multisource_operational_path.py",
+      "f_recorded_result": "pass without changing existing Root-C tests"
+    },
+    {
+      "source": "F plan Task 11 acceptance + Root-C regression set",
+      "command": "PYTHONPATH=src:experiments python3 -m pytest -q tests/gate2 tests/vip_fvs/integration/test_multisource_operational_path.py experiments/persistent_local_index/tests/test_storage.py experiments/persistent_local_index/tests/test_indexer.py experiments/persistent_local_index/tests/test_source_lifecycle.py experiments/persistent_local_index/tests/test_search.py",
+      "f_recorded_result": "88 passed (Root-C regression set), identical to session start"
+    },
+    {
+      "source": "K handoff TEST_ENTRYPOINTS (the convention Root-L should adopt)",
+      "command": "PYTHONPATH=src:experiments .venv/bin/python -m pytest experiments/persistent_local_index/tests tests/vip_fvs -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
+      "f_recorded_result": "212 passed, 10 skipped"
+    },
+    {
+      "source": "THIS LANE's empirical reproduction (read-only; F sources staged in /tmp, repo untouched)",
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=<repo>/src:<repo>/experiments:/tmp/f15/f/src .venv/bin/python -m pytest /tmp/f15/f/tests/gate2 -q -p no:cacheprovider --rootdir=/tmp/f15/f",
+      "f_recorded_result": "6 failed, 46 passed in 0.52s -- the 6 failures are exclusively the test_preregistration.py python-3.12.13 env pin"
+    },
+    {
+      "source": "THIS LANE's empirical reproduction with the env pin neutralised",
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/tmp/f15:<repo>/src:<repo>/experiments:/tmp/f15/f/src .venv/bin/python -m pytest /tmp/f15/f/tests/gate2 -q -p no:cacheprovider -p pin_plugin --rootdir=/tmp/f15/f   # pin_plugin sets platform.python_version() -> '3.12.13'",
+      "f_recorded_result": "52 passed in 0.47s -- all 17 F Task-1..Task-5 files are functionally compatible with the current K substrate"
+    }
+  ],
+
+  "pytest_path_and_conftest_assumptions": [
+    "tests/gate2/conftest.py:23 does `sys.path.insert(0, str(Path(__file__).resolve().parent))` so the bare `from rootc_fixtures import ...` in tests/gate2/integration/test_rootc_observe.py:22 and the nested suites resolve. This is REQUIRED because the tree has no pyproject.toml, pytest.ini, setup.cfg, or tox.ini (VERIFIED at 0c76c8fc) and no tests/gate2/__init__.py, so pytest's default `prepend` import mode only adds each test file's own directory. K's convention of an explicit `PYTHONPATH=src:experiments` does not by itself fix this; the conftest must be ported alongside the suites.",
+    "PYTHONPATH=src:experiments is mandatory for the Task-5 suites because persistent_local_index lives under experiments/ while vip_fvs and gate0 live under src/.",
+    "The F plan invokes `python3`; in this workspace the interpreter carrying pytest 8.3.3 is .venv/bin/python (CPython 3.14.7). F's own Goal used a .venv with Python 3.12.13.",
+    "tests/gate2/unit/test_measurement.py:40 and tests/gate2/unit/test_workload.py:50 locate schemas via Path(__file__).resolve().parents[3] / 'schemas' / 'gate2' / '<name>.json', so the exact tests/gate2/unit/<file>.py depth AND a checked-in schemas/gate2/ directory are both required.",
+    "src/gate2/preregistration.py:32 sets _REPOSITORY_ROOT = Path(__file__).resolve().parents[2], so src/gate2/preregistration.py must sit exactly two levels under the repository root for resolve_execution_identity to shell out to the right git repo. (Confirmed as a real failure mode: importing the module from a staged copy outside the repo made `git -C <staged-root> status` exit 128.)",
+    "F's plan Task-11 command names the four Root-C regression test FILES individually rather than the experiments/persistent_local_index/tests directory, which is why it never trips the torch-dependent test_embedding.py that K records as an inherited deferred gap."
+  ],
+
+  "recommendation": {
+    "schemas/gate2/measurement.json": "PORT_AS_IS",
+    "schemas/gate2/preregistration.json": "PORT_WITH_EDITS",
+    "schemas/gate2/workload.json": "PORT_AS_IS",
+    "src/gate2/__init__.py": "PORT_AS_IS",
+    "src/gate2/contracts.py": "PORT_AS_IS",
+    "src/gate2/measurement.py": "PORT_AS_IS",
+    "src/gate2/preregistration.py": "PORT_WITH_EDITS",
+    "src/gate2/rootc_observe.py": "PORT_AS_IS",
+    "src/gate2/workload.py": "PORT_AS_IS",
+    "tests/gate2/adversarial/test_write_boundary.py": "PORT_WITH_EDITS",
+    "tests/gate2/conftest.py": "PORT_AS_IS",
+    "tests/gate2/integration/test_rootc_observe.py": "PORT_AS_IS",
+    "tests/gate2/rootc_fixtures.py": "PORT_AS_IS",
+    "tests/gate2/unit/test_contracts.py": "PORT_AS_IS",
+    "tests/gate2/unit/test_measurement.py": "PORT_AS_IS",
+    "tests/gate2/unit/test_preregistration.py": "PORT_WITH_EDITS",
+    "tests/gate2/unit/test_workload.py": "PORT_AS_IS"
+  },
+
+  "recommendation_edits": {
+    "schemas/gate2/preregistration.json": [
+      "Line 24: replace the root_c_commit const 6ce41c7a9204eadace99b552af2b384a78a2cafb with Root-L's actual consumed product baseline (K code terminal ba4e0f84d957c048fd77f6b48e32506fd5975b73, or a separately owner-approved value), or replace the const with the existing gitSha $ref so the pin lives in one place."
+    ],
+    "src/gate2/preregistration.py": [
+      "Line 27: update ROOT_C_BASELINE_SHA to the same value chosen for the schema const (currently the superseded 6ce41c7a).",
+      "Lines 58-75: replace the whole-worktree `git status --porcelain --untracked-files=all` cleanliness check with a path-scoped check over src/gate2 and schemas/gate2 (or drop the requirement and require only an explicit caller-supplied commit+digest), because the L workspace legitimately carries 119 untracked paths.",
+      "Line 65: keep the `git ls-tree ... -- src/gate2 schemas/gate2` identity scope, but note it returns empty (line 73-74 raises) until the ported paths are actually committed on the L branch."
+    ],
+    "tests/gate2/adversarial/test_write_boundary.py": [
+      "Lines 26-31 (and the mirrored src/gate2/rootc_observe.py:61-67 ALLOWED_WRITE_PATHS): re-scope ALLOWED_WRITE_PREFIXES to the porting lane's own owned path set instead of Task-5's five paths; note that FORBIDDEN_WRITE_PREFIXES at rootc_observe.py:78 contains 'schemas/', which makes schemas/gate2/** un-writable under the current oracle.",
+      "Line 88: the assertion `assert not (Path.cwd() / 'index').exists()` is CWD-dependent and will be flaky under a different invocation directory; make it tmp_path- or rootdir-anchored."
+    ],
+    "tests/gate2/unit/test_preregistration.py": [
+      "Line 57: replace runtime_identity {\"python\": \"3.12.13\"} with the porting interpreter's version (currently 3.14.7), or derive it from platform.python_version() at fixture-construction time so the pin cannot rot again; this alone turns 6 failed / 46 passed into 52 passed.",
+      "Lines 21-26: the autouse monkeypatch of resolve_execution_identity is a deliberate isolation device, but it is also why the clean-worktree precondition is untested; add at least one test that exercises the real resolve_execution_identity against a controlled temp git repo, or explicitly document the untested precondition."
+    ]
+  },
+
+  "blockers": [
+    {
+      "id": "B1",
+      "kind": "GOVERNANCE / SHARED_VERIFIER",
+      "statement": "src/gate2/** is a NEW src/ path. Under this program the Root-H workspace verifier cannot resolve a current write root for these execution branches (current-root-identity=NOT_OBSERVED, current-write-root=NONE), so any new src/ path classifies UNAUTHORIZED. K complied by adding zero new src/ paths.",
+      "evidence": "K handoff.json line 96 and OPEN_PROBLEM_IDS DEF-10 (line 151); scripts/verify-workspace.sh builds its admitted src/ set from a frozen baseline path listing and its digests, so the set cannot be widened locally.",
+      "impact": "Blocks a clean `bash scripts/verify-workspace.sh` pass for any Root-L port of src/gate2/**; requires an owner-visible Root N/O reconciliation or a manifest root_slot registration, not a local edit.",
+      "needs_owner_decision": true
+    },
+    {
+      "id": "B2",
+      "kind": "F_PRECONDITION_UNMET",
+      "statement": "F's resolve_execution_identity() requires a byte-clean worktree; the L workspace has 119 untracked paths, so every real (non-test) preregistration seal raises ValueError('Root-F execution worktree must be clean and committed').",
+      "evidence": "src/gate2/preregistration.py:61-63; `git status --porcelain --untracked-files=all | wc -l` -> 119 at 0c76c8fc.",
+      "impact": "Blocks real preregistration sealing until either the port is committed or the check is re-scoped.",
+      "needs_owner_decision": false
+    },
+    {
+      "id": "B3",
+      "kind": "BASELINE_IDENTITY_MISMATCH",
+      "statement": "F hard-pins its consumed product baseline to Root-C 6ce41c7a in two places (src/gate2/preregistration.py:27 and schemas/gate2/preregistration.json:24) and rejects any other value. Root-L's substrate is K's code terminal ba4e0f84 (base 0c76c8fc).",
+      "impact": "No F preregistration can describe Root-L's actual substrate until the pin is re-decided. Also note F design section 2 binds the Root-C read-only base and Root-L/K's substrate are different commits, so the correct L-era value is a design decision, not a mechanical substitution.",
+      "needs_owner_decision": true
+    },
+    {
+      "id": "B4",
+      "kind": "ENVIRONMENT_PIN",
+      "statement": "tests/gate2/unit/test_preregistration.py:57 pins runtime_identity python to 3.12.13; the porting interpreter is 3.14.7.",
+      "impact": "6 of 52 tests fail on the current host for this reason alone; trivial to fix but must be fixed or the port cannot be declared GREEN.",
+      "needs_owner_decision": false
+    },
+    {
+      "id": "B5",
+      "kind": "BINDING_DOCUMENTS_ABSENT",
+      "statement": "Both binding Root-F documents (docs/superpowers/specs/2026-09-24-root-c-gate2-reliability-delta-design.md and docs/superpowers/plans/2026-09-24-root-c-gate2-reliability-implementation-plan.md) are ABSENT from the current tree at 0c76c8fc; they exist only at 063de407.",
+      "impact": "A port decision needs a durable, in-tree binding record. Restoring the F documents as-is would re-bind a superseded substrate (see B3); an L-era binding document may be preferable.",
+      "needs_owner_decision": true
+    },
+    {
+      "id": "B6",
+      "kind": "INHERITED_TEST_EFFICACY_GAP",
+      "statement": "No JSON Schema validator is installed, so schemas/gate2/*.json (allOf/if-then conditionals) have no oracle; F recorded this itself and its tests only assert JSON syntax parsing plus hand-written field checks.",
+      "evidence": "F handoff-deepseek-status-20260925.json OPEN_PROBLEMS; F plan Task 2 step notes jsonschema was unavailable.",
+      "impact": "A ported schema could drift from its module without any test failing.",
+      "needs_owner_decision": false
+    },
+    {
+      "id": "B7",
+      "kind": "PORT_SCOPE_HAZARD",
+      "statement": "F's own write-boundary oracle rejects schemas/** (src/gate2/rootc_observe.py:78) and pins ALLOWED_WRITE_PATHS to Task-5's five paths, so it must be re-scoped for any Root-L lane that owns schemas/gate2/**.",
+      "evidence": "Recorded as a parked minor by Root-F itself ('The write-boundary oracle must be scoped to the commit's own five paths').",
+      "impact": "Copying the oracle unchanged would make the port's own boundary test fail or falsely pass.",
+      "needs_owner_decision": false
+    }
+  ],
+
+  "risks_not_currently_false": [
+    {
+      "id": "R-1",
+      "statement": "tests/gate2/integration/test_rootc_observe.py:82 asserts len(hits) == 2 for one query with top_k=5 across two sources, both of which the fixture stages with identical frame bytes b'synthetic frame' (rootc_fixtures.py:93). K's fake_image_embedder is now content-keyed (DELTA-K-6), so both persisted rows hold the SAME vector and therefore the SAME score. The assertion currently passes on this host, but it now rests on the ranking tie-break (_sort_key uses -score, then source_sha256, then exact rational pts, then row_id) rather than on distinct scores.",
+      "evidence": "The 15-node integration suite passes unmodified; source paths for the tie-break differ (a.mp4 vs b.mp4 have different source_sha256).",
+      "impact": "A future change to the tie-break could break a test that was originally written against a path-keyed embedder."
+    },
+    {
+      "id": "R-2",
+      "statement": "F's observer hand-derives the generation database path (rootc_observe.py:224, :290) instead of calling storage.generation_paths (storage.py:143).",
+      "impact": "Silent mis-observation (reported as GENERATION_NOT_PERSISTED) rather than a loud failure if Root-C/K ever relocates or renames the database."
+    },
+    {
+      "id": "R-3",
+      "statement": "K's search._revision_projection returns NULL source_revision_id when a digest has several distinct revisions and no recorded producing location (search.py:364-405). C-era generation directories (written before samples.source_location_path existed) with multi-revision aliases therefore surface hits with revision_id None, which coordinator.py:300-315 now WITHHOLDS and counts in excluded_unattributed_hits rather than failing closed.",
+      "impact": "A Root-L protocol that observes a legacy C-era index root would see hits silently excluded instead of attributed. F's fixtures always index fresh, so this is not exercised by F's Task-1..5 suite.",
+      "evidence": "The 15-node integration suite passes because rootc_fixtures always indexes into a fresh tmp_path, which now records source_location_path."
+    }
+  ],
+
+  "empirical_verification": {
+    "method": "F's 17 files were extracted read-only from 063de407 into /tmp/f15/f (nothing written inside the repository) and executed against the repository's own src/ and experiments/ trees with PYTHONDONTWRITEBYTECODE=1 and -p no:cacheprovider so the repository stayed byte-identical (git status unchanged).",
+    "repo_writes_during_analysis": "NONE (outside this lane's two authorized output files).",
+    "unmodified_run": "6 failed, 46 passed in 0.52s",
+    "per_directory": {
+      "tests/gate2/unit": "6 failed, 29 passed",
+      "tests/gate2/integration": "15 passed",
+      "tests/gate2/adversarial": "2 passed"
+    },
+    "with_runtime_identity_env_pin_neutralised": "52 passed in 0.47s",
+    "failure_cause_analysis": "All 6 failures are tests/gate2/unit/test_preregistration.py nodes and all 6 raise the identical ValueError('runtime_identity drift for python'). No failure is attributable to a Root-C or Root-K interface change.",
+    "conclusion": "ZERO load-bearing API incompatibilities. The entire accepted F Task-1..Task-5 product and test family runs GREEN against the current Root-K substrate 0c76c8fc once one environment pin is updated."
+  },
+
+  "confidence": {
+    "level": "HIGH",
+    "basis": "Every F call site was read at 063de407 and matched against the current source at 0c76c8fc; all seven C->K deltas in the K handoff were read in the actual C..K diffs; and the whole F suite was executed against the current substrate with a decisive before/after (6F/46P -> 52P) isolating the only failure cause.",
+    "residual_uncertainty": [
+      "The empirical run used F's own monkeypatched resolve_execution_identity, so the clean-worktree precondition (B2) was verified by direct source reading and a direct git-status probe rather than by a failing test.",
+      "No JSON Schema validator is installed, so the schemas were verified for JSON validity and by their loading tests, not by full draft-2020-12 validation (B6).",
+      "F's staged copy sat outside the repository, so src/gate2/preregistration.py's _REPOSITORY_ROOT resolved to the staging root; this was detected (git exit 128) and does not affect the compatibility conclusion for any other module."
+    ]
+  },
+
+  "not_performed": [
+    "No implementation, port, or edit of any product/test/schema/doc file.",
+    "No commit, checkout, reset, stash, or other state-mutating git command.",
+    "No pytest run against paths that do not exist in the repository.",
+    "No write outside .orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/f15-compat/."
+  ]
+}

@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://video-intelligence-pipeline.local/schemas/gate2/preregistration.json",
+  "title": "Gate-2 synthetic local preregistration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "protocol_version", "preregistration_id", "generation_id",
+    "parent_generation_id", "execution_commit", "execution_digest", "root_c_commit",
+    "workload_generator", "workload_version", "seed", "scenario", "fixture_digests",
+    "dimension_bounds", "expected_run_ids", "expected_attempt_ids", "fresh_process_requirements",
+    "fault_point", "fault_schedule", "fault_injection_confirmation", "metrics", "threshold",
+    "threshold_rationale", "runtime_identity", "environment_identity", "configuration_identity",
+    "resource_bounds", "artifact_policy_refs", "scope", "allowed_exclusions",
+    "candidate_mechanisms", "blocked_pre_attempt_state"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "protocol_version": {"type": "string", "minLength": 1},
+    "preregistration_id": {"$ref": "#/$defs/id"},
+    "generation_id": {"$ref": "#/$defs/id"},
+    "parent_generation_id": {"anyOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
+    "execution_commit": {"$ref": "#/$defs/gitSha"},
+    "execution_digest": {"$ref": "#/$defs/digest"},
+    "root_c_commit": {
+      "$comment": "Historical field name retained for structural fidelity with the approved Root-F preregistration schema. The bound value is the Root-K operational substrate product revision consumed by Root L (CONSUMED_SUBSTRATE_BASELINE_SHA = ba4e0f84d957c048fd77f6b48e32506fd5975b73). The superseded Root-C baseline was 6ce41c7a9204eadace99b552af2b384a78a2cafb.",
+      "const": "ba4e0f84d957c048fd77f6b48e32506fd5975b73"
+    },
+    "workload_generator": {"type": "string", "minLength": 1},
+    "workload_version": {"type": "string", "minLength": 1},
+    "seed": {"type": "integer"},
+    "scenario": {"type": "string", "minLength": 1},
+    "fixture_digests": {
+      "type": "object", "minProperties": 1, "additionalProperties": false,
+      "patternProperties": {"^[A-Za-z0-9][A-Za-z0-9._-]*$": {"$ref": "#/$defs/digest"}}
+    },
+    "dimension_bounds": {
+      "type": "object", "minProperties": 1, "additionalProperties": false,
+      "patternProperties": {
+        "^[A-Za-z][A-Za-z0-9_-]*$": {
+          "type": "object", "additionalProperties": false,
+          "required": ["minimum", "maximum"],
+          "properties": {"minimum": {"type": "integer", "minimum": 0}, "maximum": {"type": "integer", "minimum": 0}}
+        }
+      }
+    },
+    "expected_run_ids": {"$ref": "#/$defs/idList"},
+    "expected_attempt_ids": {"$ref": "#/$defs/idList"},
+    "fresh_process_requirements": {
+      "type": "object", "minProperties": 1, "additionalProperties": false,
+      "patternProperties": {"^[a-z0-9][a-z0-9_-]{0,127}$": {"type": "boolean"}}
+    },
+    "fault_point": {"type": "string", "minLength": 1},
+    "fault_schedule": {"type": "string", "minLength": 1},
+    "fault_injection_confirmation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["required", "method"],
+      "properties": {"required": {"type": "boolean"}, "method": {"type": "string", "minLength": 1}}
+    },
+    "metrics": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["metric_id", "unit", "derivation", "aggregation", "required", "denominator", "exclusions"],
+        "properties": {
+          "metric_id": {"$ref": "#/$defs/id"}, "unit": {"type": "string", "minLength": 1},
+          "derivation": {"type": "string", "minLength": 1}, "aggregation": {"type": "string", "minLength": 1},
+          "required": {"type": "boolean"}, "denominator": {"type": "string", "minLength": 1},
+          "exclusions": {"type": "array", "items": {"$ref": "#/$defs/id"}, "uniqueItems": true}
+        }
+      }
+    },
+    "threshold": {
+      "type": "object", "additionalProperties": false,
+      "required": ["metric_id", "operator", "value"],
+      "properties": {
+        "metric_id": {"$ref": "#/$defs/id"}, "operator": {"enum": ["lt", "lte", "gt", "gte", "eq"]},
+        "value": {"type": "number"}
+      }
+    },
+    "threshold_rationale": {"type": "string", "minLength": 1},
+    "runtime_identity": {"$ref": "#/$defs/identityMap"},
+    "environment_identity": {"$ref": "#/$defs/identityMap"},
+    "configuration_identity": {"$ref": "#/$defs/identityMap"},
+    "resource_bounds": {
+      "type": "object", "minProperties": 1, "additionalProperties": false,
+      "patternProperties": {
+        "^[A-Za-z][A-Za-z0-9_-]*$": {"type": "number", "minimum": 0}
+      }
+    },
+    "artifact_policy_refs": {
+      "type": "object", "additionalProperties": false,
+      "required": ["preregistration", "workload", "attempts", "observations", "fault_recovery", "decision", "bundle"],
+      "properties": {
+        "preregistration": {"$ref": "#/$defs/allowRef"}, "workload": {"$ref": "#/$defs/allowRef"},
+        "attempts": {"$ref": "#/$defs/allowRef"}, "observations": {"$ref": "#/$defs/allowRef"},
+        "fault_recovery": {"$ref": "#/$defs/allowRef"}, "decision": {"$ref": "#/$defs/allowRef"},
+        "bundle": {"$ref": "#/$defs/allowRef"}
+      }
+    },
+    "scope": {"const": "synthetic_local"},
+    "allowed_exclusions": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+    "candidate_mechanisms": {
+      "$comment": "Decision D-L-3: the named candidate map the reducer consults. A list, possibly EMPTY; an empty list forces NO_MECHANISM_MAPPED and preserves the clean-negative baseline. Declaring a mechanism is data, never a selector. The four string fields use the non-blank pattern '\\S' alongside minLength so the schema encodes the same whitespace rejection the validator enforces. uniqueItems closes byte-identical duplicate records; cross-record mechanism_id uniqueness cannot be expressed in JSON Schema and stays validator-enforced.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["mechanism_id", "cause_id", "addresses_metric_id", "description"],
+        "properties": {
+          "mechanism_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "cause_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "addresses_metric_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "description": {"type": "string", "minLength": 1, "pattern": "\\S"}
+        }
+      }
+    },
+    "blocked_pre_attempt_state": {
+      "$comment": "Decision D-L-4: makes 'the frozen protocol permits that blocked state' machine-checkable. observations.jsonl / fault_recovery.jsonl may be empty only when that record class never began AND permitted is true. reason uses the non-blank pattern '\\S' alongside minLength so the schema encodes the same whitespace rejection the validator enforces.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["permitted", "reason"],
+      "properties": {
+        "permitted": {"type": "boolean"},
+        "reason": {"type": "string", "minLength": 1, "pattern": "\\S"}
+      }
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,127}$"},
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "gitSha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "idList": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+    "identityMap": {
+      "type": "object", "minProperties": 1, "additionalProperties": false,
+      "patternProperties": {
+        "^[A-Za-z][A-Za-z0-9_-]*$": {
+          "anyOf": [
+            {"type": "string", "minLength": 1},
+            {
+              "type": "object", "additionalProperties": false,
+              "required": ["availability", "reason"],
+              "properties": {"availability": {"const": "NOT_OBSERVED"}, "reason": {"type": "string", "minLength": 1}}
+            }
+          ]
+        }
+      }
+    },
+    "allowRef": {
+      "type": "object", "additionalProperties": false,
+      "required": ["decision", "decision_id"],
+      "properties": {"decision": {"const": "ALLOW"}, "decision_id": {"$ref": "#/$defs/id"}}
+    }
+  }
+}

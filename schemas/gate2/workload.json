@@ -1,0 +1,629 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://video-intelligence-pipeline.local/schemas/gate2/workload.json",
+  "title": "Gate-2 deterministic bounded synthetic workload descriptor",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "workload_id",
+    "generator",
+    "generator_version",
+    "seed",
+    "scenario",
+    "scope",
+    "dimension_bounds",
+    "parameters",
+    "sampling",
+    "generation",
+    "sources",
+    "vectors",
+    "queries",
+    "observations",
+    "identity_digest",
+    "workload_digest"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "workload_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generator": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generator_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "scenario": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope": {
+      "type": "string",
+      "const": "synthetic_local"
+    },
+    "dimension_bounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "required": [
+        "source_count",
+        "fixture_bytes",
+        "source_revision",
+        "source_order",
+        "sampling_interval_ms",
+        "sample_count",
+        "vector_dimension",
+        "committed_rows",
+        "committed_bytes",
+        "active_proportion_pct",
+        "query_count",
+        "top_k",
+        "tie_count",
+        "fault_repetitions",
+        "observation_repetitions"
+      ],
+      "properties": {
+        "source_count": {
+          "$ref": "#/$defs/dimensionBound"
+        },
+        "fixture_bytes": {
+          "$ref": "#/$defs/dimensionBound"
+        },
+        "source_revision": {
+          "$ref": "#/$defs/dimensionBound"
+        },
+        "source_order": {
+          "$ref": "#/$defs/dimensionBound"
+        },
+        "sampling_interval_ms": {
+          "$ref": "#/$defs/dimensionBound"
+        },
+        "sample_count": {
+          "$ref": "#/$defs/dimensionBound"
+        },
+        "vector_dimension": {
+          "$ref": "#/$defs/dimensionBound"
+        },
+        "committed_rows": {
+          "$ref": "#/$defs/dimensionBound"
+        },
+        "committed_bytes": {
+          "$ref": "#/$defs/dimensionBound"
+        },
+        "active_proportion_pct": {
+          "$ref": "#/$defs/dimensionBound"
+        },
+        "query_count": {
+          "$ref": "#/$defs/dimensionBound"
+        },
+        "top_k": {
+          "$ref": "#/$defs/dimensionBound"
+        },
+        "tie_count": {
+          "$ref": "#/$defs/dimensionBound"
+        },
+        "fault_repetitions": {
+          "$ref": "#/$defs/dimensionBound"
+        },
+        "observation_repetitions": {
+          "$ref": "#/$defs/dimensionBound"
+        },
+        "cache_warm_state": {
+          "$ref": "#/$defs/dimensionBound"
+        }
+      }
+    },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "required": [
+        "active_proportion_pct",
+        "active_rows",
+        "cache_state",
+        "committed_bytes",
+        "committed_rows",
+        "fault_point",
+        "fault_repetitions",
+        "fixture_bytes",
+        "fixture_digest_algorithm",
+        "generation_id",
+        "generator",
+        "generator_version",
+        "inactive_proportion_pct",
+        "inactive_rows",
+        "observation_environment",
+        "observation_method",
+        "observation_repetitions",
+        "process_state",
+        "query_count",
+        "reindex_mode",
+        "result_provenance",
+        "sample_count",
+        "sampling_interval_ms",
+        "sampling_span_ms",
+        "scenario",
+        "source_count",
+        "source_order",
+        "source_revision",
+        "tie_count",
+        "top_k",
+        "vector_dimension",
+        "vector_dtype",
+        "warm_state_boundary"
+      ],
+      "properties": {
+        "active_proportion_pct": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "active_rows": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "cache_state": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "cache_warm_state": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "committed_bytes": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "committed_rows": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "fault_point": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "fault_repetitions": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "fixture_bytes": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "fixture_digest_algorithm": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "generation_id": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "generator": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "generator_version": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "inactive_proportion_pct": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "inactive_rows": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "observation_environment": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "observation_method": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "observation_repetitions": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "process_state": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "query_count": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "reindex_mode": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "result_provenance": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "sample_count": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "sampling_interval_ms": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "sampling_span_ms": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "scenario": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "source_count": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "source_order": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "source_revision": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "tie_count": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "top_k": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "vector_dimension": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "vector_dtype": {
+          "$ref": "#/$defs/scalarParameter"
+        },
+        "warm_state_boundary": {
+          "$ref": "#/$defs/scalarParameter"
+        }
+      }
+    },
+    "sampling": {
+      "$ref": "#/$defs/sampling"
+    },
+    "generation": {
+      "$ref": "#/$defs/generation"
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "vectors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/vector"
+      }
+    },
+    "queries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/query"
+      }
+    },
+    "observations": {
+      "$ref": "#/$defs/observations"
+    },
+    "identity_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "workload_digest": {
+      "$ref": "#/$defs/digest"
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "dimensionBound": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "minimum",
+        "maximum"
+      ],
+      "properties": {
+        "minimum": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maximum": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "scalarParameter": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "vector": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "number"
+      }
+    },
+    "sampling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "interval_ms",
+        "sample_count",
+        "span_ms"
+      ],
+      "properties": {
+        "interval_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sample_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "span_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "generation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "generation_id",
+        "vector_dimension",
+        "vector_dtype",
+        "committed_rows",
+        "committed_bytes",
+        "active_proportion_pct",
+        "inactive_proportion_pct",
+        "active_rows",
+        "inactive_rows"
+      ],
+      "properties": {
+        "generation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vector_dimension": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "vector_dtype": {
+          "type": "string",
+          "enum": [
+            "float32",
+            "float16"
+          ]
+        },
+        "committed_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "committed_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "active_proportion_pct": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "inactive_proportion_pct": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "active_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "inactive_rows": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_id",
+        "path",
+        "sha256",
+        "artifact_type",
+        "producer_attempt_id",
+        "revision",
+        "order",
+        "byte_size",
+        "scope"
+      ],
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^synthetic/"
+        },
+        "sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "artifact_type": {
+          "type": "string",
+          "enum": [
+            "synthetic_media_fixture"
+          ]
+        },
+        "producer_attempt_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "byte_size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "scope": {
+          "type": "string",
+          "const": "synthetic_local"
+        }
+      }
+    },
+    "query": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "query_id",
+        "vector",
+        "top_k",
+        "ties",
+        "result_provenance",
+        "expected_result_ids",
+        "scope"
+      ],
+      "properties": {
+        "query_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vector": {
+          "$ref": "#/$defs/vector"
+        },
+        "top_k": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "ties": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "result_provenance": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expected_result_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "scope": {
+          "type": "string",
+          "const": "synthetic_local"
+        }
+      }
+    },
+    "observations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "environment",
+        "raw_repetitions",
+        "observed_resources",
+        "process_state",
+        "cache_state",
+        "warm_state_boundary",
+        "reindex_mode",
+        "fault_point",
+        "fault_repetitions"
+      ],
+      "properties": {
+        "method": {
+          "type": "string",
+          "enum": [
+            "monotonic_clock_ns",
+            "process_resource_counters"
+          ]
+        },
+        "environment": {
+          "type": "string",
+          "enum": [
+            "local_synthetic_single_process"
+          ]
+        },
+        "raw_repetitions": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "observed_resources": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "wall_clock_ns",
+              "peak_rss_bytes"
+            ]
+          }
+        },
+        "process_state": {
+          "type": "string",
+          "enum": [
+            "fresh_process",
+            "reopened_process"
+          ]
+        },
+        "cache_state": {
+          "type": "string",
+          "enum": [
+            "cold",
+            "controlled_warm"
+          ]
+        },
+        "warm_state_boundary": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reindex_mode": {
+          "type": "string",
+          "enum": [
+            "unchanged",
+            "changed_source",
+            "partial",
+            "failed",
+            "retry"
+          ]
+        },
+        "fault_point": {
+          "type": "string",
+          "enum": [
+            "none",
+            "vector_append_boundary",
+            "commit_boundary",
+            "post_commit_resume"
+          ]
+        },
+        "fault_repetitions": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://video-intelligence-pipeline.local/schemas/gate2/decision.json",
+  "title": "Gate-2 decision record (closed fail-closed disposition reducer output)",
+  "$comment": "Strict-closed, dependency-free contract for the single decision record produced by src/gate2/decision.py. exactly one of the eight frozen Disposition values is stored; NOT_OBSERVED is an availability status and is never a disposition, never an evidence class, never a zero, and never a terminal state. Every reason string must match the frozen grammar ^[A-Z][A-Z0-9_]*(:[A-Za-z0-9_.:-]+)*$ AND begin with one of the closed reason codes enumerated in the pattern below; free narrative text is impossible. rule_version is a frozen const so a later rule change creates a new value instead of silently reinterpreting old evidence. jsonschema is deliberately NOT a dependency (decision D-L-9); the hand-written validator in src/gate2/decision.py is pinned against this document by a structural test that asserts the validator's key, enum, const and code-set structures EQUAL this schema's structures.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_type",
+    "rule_version",
+    "validity",
+    "disposition",
+    "eligible_candidate_id",
+    "reasons",
+    "supporting_attempt_ids"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "record_type": {
+      "const": "DECISION"
+    },
+    "rule_version": {
+      "const": "gate2-decision-v1",
+      "$comment": "Frozen decision-rule generation. The Task-9 verifier holds its OWN frozen copy of this literal and compares the serialized value without importing the producer module. The value is never derived from, or influenced by, any input field."
+    },
+    "validity": {
+      "enum": [
+        "VALID",
+        "INVALID"
+      ],
+      "$comment": "INVALID exactly for PRECONDITION_UNMET and INVALID_PROTOCOL; VALID for every other disposition."
+    },
+    "disposition": {
+      "enum": [
+        "INVALID_PROTOCOL",
+        "PRECONDITION_UNMET",
+        "INSUFFICIENT_EVIDENCE",
+        "NO_DEFICIT_OBSERVED",
+        "DEFICIT_REPRODUCED",
+        "CLASSIFICATION_AMBIGUOUS",
+        "NO_MECHANISM_MAPPED",
+        "ELIGIBLE_FOR_LATER_EVALUATION"
+      ],
+      "$comment": "The closed eight-value Disposition vocabulary frozen in gate2.contracts.Disposition. No ninth value may exist. ELIGIBLE_FOR_LATER_EVALUATION is terminal and is never adoption, enablement, promotion, or implementation authority."
+    },
+    "eligible_candidate_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "$comment": "Non-null if and only if the disposition is ELIGIBLE_FOR_LATER_EVALUATION. When non-null it names exactly one mechanism_id taken from the frozen preregistered candidate-mechanism map; it is never invented at decision time and never a free-text name."
+    },
+    "reasons": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^(?:AMBIGUOUS_CAUSE_NOT_UNIQUE|AMBIGUOUS_MIXED_BOUNDARY_DIRECTION|AMBIGUOUS_MULTIPLE_MECHANISMS|DETAIL_ATTEMPT|DETAIL_CAUSE|DETAIL_MECHANISM|DETAIL_METRIC|ELIGIBLE_CANDIDATE_SUPPORTED|INSUFFICIENT_DENOMINATOR|INSUFFICIENT_FAILURE_ACCOUNTING|INSUFFICIENT_INDEPENDENCE|INSUFFICIENT_REPETITIONS|INSUFFICIENT_REQUIRED_OBSERVATION_NOT_OBSERVED|INVALID_ARM_MISMATCH|INVALID_FIXTURE_TAMPER|INVALID_HARNESS_MALFUNCTION|INVALID_IDENTITY_DRIFT|INVALID_MISSING_DIGEST|INVALID_POSTHOC_THRESHOLD|INVALID_PROTOCOL_ACCOUNTING|INVALID_WRONG_FAULT_POINT|NO_MECHANISM_MAPPED|OUTCOME_CLEAN_NEGATIVE|OUTCOME_DEFICIT_REPRODUCED|PRECONDITION_POLICY_DENIED|PRECONDITION_REQUIRED_MISSING)(?::[A-Za-z0-9_.:-]+)*$"
+      },
+      "$comment": "The first entry names the winning lattice level; the remaining DETAIL_* entries carry attempt, metric, cause, and mechanism identities. Reasons are OUTPUT ONLY: they can never supply validity, evidence sufficiency, cause, mechanism, or disposition."
+    },
+    "supporting_attempt_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "$comment": "The exact attempt identities the disposition rests on, lexicographically sorted and deduplicated. Empty for PRECONDITION_UNMET and INVALID_PROTOCOL; at least three entries for NO_DEFICIT_OBSERVED, DEFICIT_REPRODUCED, and ELIGIBLE_FOR_LATER_EVALUATION."
+    }
+  }
+}

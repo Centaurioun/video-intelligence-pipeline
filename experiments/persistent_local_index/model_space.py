@@ -14,7 +14,7 @@ import os
 import tempfile
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Mapping
 
 # --------------------------------------------------------------------------
@@ -66,7 +66,11 @@ class SemanticSpace:
 
 @dataclass(frozen=True)
 class GenerationSpec:
-    """Immutable generation identity: semantic space plus sampling policy."""
+    """Immutable generation identity: semantic space plus sampling policy.
+
+    ``generation_id`` is validated as a single confined path component in
+    ``__post_init__``; see ``validate_generation_id``.
+    """
 
     schema_version: int
     generation_id: str
@@ -76,6 +80,231 @@ class GenerationSpec:
     sampling_policy_version: int
     sampling_interval_seconds: float
     selected_stream_policy: str
+
+    def __post_init__(self) -> None:
+        # Earliest possible boundary: ``storage.open_or_create_generation`` and
+        # ``indexer.index_inputs`` join ``generation_id`` as a filesystem
+        # component under ``index_root/generations``, so every direct public-API
+        # caller -- not just the CLI, which happens to derive a 64-hex id -- must
+        # be unable to escape that directory.  Validating here protects callers
+        # that never touch storage.py at all.
+        validate_generation_id(self.generation_id)
+
+
+def validate_generation_id(generation_id: object) -> str:
+    """Fail closed unless ``generation_id`` is exactly one confined path component.
+
+    Confinement contract (portable across POSIX and Windows-like inputs):
+
+    * a ``str``, non-empty, no NUL;
+    * not ``.`` and not ``..``;
+    * no ``/`` and no ``\\`` (so no multi-component or UNC-shaped value);
+    * not absolute, and not drive-relative, under either POSIX or Windows
+      path semantics (``/x``, ``C:\\x``, ``C:/x``, ``C:x``, ``\\\\server\\share``);
+    * consequently ``Path(index_root) / "generations" / generation_id`` stays
+      exactly one child of ``index_root/generations``.
+
+    This is a pure confinement guard, not a scientific identity format: a
+    derived 64-hex generation id passes unchanged.
+    """
+    if not isinstance(generation_id, str):
+        raise ValueError(
+            f"GENERATION_ID_NOT_A_STRING:{type(generation_id).__name__}"
+        )
+    if generation_id == "":
+        raise ValueError("GENERATION_ID_EMPTY")
+    if "\x00" in generation_id:
+        raise ValueError("GENERATION_ID_CONTAINS_NUL")
+    if generation_id in (".", ".."):
+        raise ValueError(f"GENERATION_ID_NOT_A_PATH_COMPONENT:{generation_id}")
+    if "/" in generation_id or "\\" in generation_id:
+        raise ValueError(
+            f"GENERATION_ID_CONTAINS_PATH_SEPARATOR:{generation_id}"
+        )
+    if (
+        PurePosixPath(generation_id).is_absolute()
+        or PureWindowsPath(generation_id).is_absolute()
+        or PureWindowsPath(generation_id).drive
+    ):
+        raise ValueError(f"GENERATION_ID_ABSOLUTE:{generation_id}")
+    if PurePosixPath(generation_id).name != generation_id:
+        raise ValueError(f"GENERATION_ID_NOT_A_PATH_COMPONENT:{generation_id}")
+    return generation_id
+
+
+def validate_joined_generation_root(
+    generations_dir: Path, generation_id: object
+) -> Path:
+    """Return ``generations_dir / generation_id`` iff that join is EXACTLY one child.
+
+    THE single shared confinement validator.  ``indexer.index_inputs`` (before it
+    derives a writer-lock path or acquires any lock) and
+    ``storage.open_or_create_generation`` (defense in depth, before any ``mkdir``)
+    both call this function, so the two join sites cannot drift apart.
+
+    Pure, dependency-free and filesystem-free: it performs no ``mkdir``, no
+    ``stat`` and no ``resolve``, so it can refuse an escaping id before any
+    artifact exists, and it cannot be fooled by what is already on disk.  It
+    composes the string-level :func:`validate_generation_id` contract -- which is
+    what rejects ``.``/``..``, NUL, ``/``, ``\\``, ``C:x``, ``C:\\escape``,
+    ``C:/escape``, ``\\\\server\\share``, ``a/`` and a lone ``/`` or ``\\`` -- with
+    a PATH-level check that the join added exactly one component and changed the
+    parent not at all.  The path-level check is what makes the confinement
+    independent of the string rules: it is evaluated with both POSIX and Windows
+    path flavours AND with the host's concrete :class:`Path`, so a component that
+    is one literal filename on POSIX but a separator, a drive or an absolute root
+    on Windows cannot pass.
+
+    Raises ``ValueError`` with the ``GENERATION_ID_*`` token from
+    :func:`validate_generation_id` or with
+    ``GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:<joined>``.
+    """
+    validate_generation_id(generation_id)
+    base_dir = Path(generations_dir)
+    joined = base_dir / generation_id
+    if joined.parent != base_dir:
+        raise ValueError(f"GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:{joined}")
+    for flavour in (PurePosixPath, PureWindowsPath):
+        if flavour(str(base_dir), str(generation_id)).parent != flavour(str(base_dir)):
+            raise ValueError(f"GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:{joined}")
+    if len(joined.parts) != len(base_dir.parts) + 1:
+        raise ValueError(f"GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:{joined}")
+    return joined
+
+
+#: Typed refusal token for the filesystem-indirection dimension of confinement.
+#: Stable and deterministic so callers, tests and reviews can match on it without
+#: parsing a platform errno or a Python-internal message.
+SYMLINK_INDIRECTION_REFUSAL = "GENERATION_ROOT_SYMLINK_INDIRECTION"
+
+#: The FIXED managed entry names directly beneath ONE generation directory.
+#:
+#: These are the names the writer actually joins inside ``generations/<id>``: the
+#: ``GenerationPaths`` layout in ``persistent_local_index.storage``
+#: (``generation_paths``) maps exactly these six names -- ``manifest.json``,
+#: ``index.sqlite``, ``vectors.f32``, ``writer.lock``, ``thumbs``, ``staging``.
+#: ``storage`` imports THIS module, so the names cannot be imported from the
+#: layout here without an import cycle; they are therefore declared beside the
+#: confinement primitive and PINNED to the real ``generation_paths()`` output by
+#: ``tests/test_model_space.py::test_fl2r6bd1_descendant_name_list_is_the_real_generation_layout``
+#: (and mirrored by a coverage guard in ``tests/test_storage.py``), so adding,
+#: renaming or dropping a managed descendant in either place fails a test rather
+#: than silently un-guarding a managed path.
+GENERATION_DESCENDANT_ENTRY_NAMES: tuple[str, ...] = (
+    "manifest.json",
+    "index.sqlite",
+    "vectors.f32",
+    "writer.lock",
+    "thumbs",
+    "staging",
+    # SQLite's OWN sidecars for the generation database.  They are not entries in
+    # the path layout -- `connect_db` runs `PRAGMA journal_mode=WAL`, so SQLite
+    # creates `index.sqlite-wal` and `index.sqlite-shm` as a side effect of an
+    # ordinary open, and a rollback journal `index.sqlite-journal` can exist in
+    # journal mode.  They are still MANAGED generation descendants that the writer
+    # causes to exist, so a pre-existing symlink at one of these names must be
+    # refused by this same rule rather than being left to SQLite.  Independent
+    # falsification showed that omitting them left `-journal` and `-wal` symlinks
+    # accepted by rule 3 (`-shm` happened to be refused by SQLite instead), which
+    # made the guarantee depend on undocumented third-party behaviour.
+    "index.sqlite-wal",
+    "index.sqlite-shm",
+    "index.sqlite-journal",
+)
+
+
+def validate_confined_generation_root(
+    generations_dir: Path, generation_id: object
+) -> Path:
+    """THE single decision primitive for a managed generation join.
+
+    ``SAFE_GENERATION_JOIN`` is frozen as::
+
+        LEXICAL_SINGLE_COMPONENT  AND  FILESYSTEM_INDIRECTION_CONFINED
+
+    :func:`validate_joined_generation_root` carries only the first dimension: it is
+    deliberately filesystem-free (so it can refuse an escaping id before any
+    artifact exists and cannot be observed by what is on disk).  That purity is
+    exactly why it cannot see that an ALREADY-EXISTING symlink redirects the
+    managed path -- ``WriterLock.__enter__`` does
+    ``parent.mkdir(parents=True, exist_ok=True)`` (Python accepts an existing
+    directory symlink) followed by ``os.open(..., O_CREAT)`` (which follows the
+    symlinked parent), so an unguarded join wrote ``writer.lock``,
+    ``manifest.json``, ``index.sqlite``, ``vectors.f32``, ``thumbs/`` and
+    ``staging/`` into the external target.
+
+    This function composes the pure lexical validator with the second dimension and
+    is shared by BOTH filesystem join sites -- ``indexer.index_inputs`` (before it
+    derives a writer-lock path or acquires any lock) and
+    ``storage.open_or_create_generation`` (before any ``mkdir``/identity write) --
+    so the two layers cannot drift apart.
+
+    Filesystem rule.  The comparison is made against the RESOLVED operator
+    ``index_root`` (never a literal unresolved root), so a symlinked ``/tmp`` or any
+    symlinked ANCESTOR of the explicit ``index_root`` is never mistaken for an
+    attack -- the operator's root is not redefined, only its managed descendants
+    are checked:
+
+    1. the managed ``generations`` directory itself must not be a symlink -- a
+       redirected managed subtree is refused even when it still points inside the
+       root;
+    2. no entry may already exist at ``generations/<generation_id>`` as a symlink
+       (``os.path.lexists`` + ``os.path.islink``, so a DANGLING symlink counts).
+       Refusing instead of adopting is what stops identity aliasing: the join is
+       still the LEXICAL ``generations/<one component>`` that rule 1's directory
+       plus the pure lexical validator already fixed, so a symlink AT that final
+       component is the only way the selected child can differ from the single
+       real component those rules proved;
+    3. when that child EXISTS and IS a real directory, no FIXED managed
+       DESCENDANT of it (``GENERATION_DESCENDANT_ENTRY_NAMES`` -- the
+       ``manifest.json`` / ``index.sqlite`` / ``vectors.f32`` / ``writer.lock`` /
+       ``thumbs`` / ``staging`` entries the writer joins) may already exist as a
+       symlink (``os.path.lexists`` + ``os.path.islink``, so a DANGLING
+       descendant symlink counts).  Rules 1 and 2 both pass when the child is a
+       real directory, so without rule 3 a pre-existing descendant symlink still
+       redirected ``writer.lock``, ``index.sqlite``, ``vectors.f32`` and the
+       thumbnail tree outside ``index_root``.  Like rule 1 this is deliberately
+       target-agnostic: a managed descendant that is a symlink at all is refused,
+       including one that points back inside the generation tree.
+
+    The explicit operator-supplied ``index_root`` is never redefined here: only
+    managed descendants of its ``generations`` directory are checked.  This is a
+    pure READ (``lexists``/``islink``): it creates nothing, unlinks nothing and
+    never "repairs" a pre-existing symlink.  Refusal, not cleanup.
+
+    Raises ``ValueError`` with the ``GENERATION_ID_*`` /
+    ``GENERATION_ROOT_ESCAPES_GENERATIONS_DIR`` token from the lexical validator,
+    or with ``GENERATION_ROOT_SYMLINK_INDIRECTION:<reason>:<path>``.
+    """
+    joined = validate_joined_generation_root(generations_dir, generation_id)
+    base_dir = Path(generations_dir)
+
+    def _refuse(reason: str, path: Path) -> "None":
+        raise ValueError(f"{SYMLINK_INDIRECTION_REFUSAL}:{reason}:{path}")
+
+    if os.path.islink(str(base_dir)):
+        _refuse("MANAGED_GENERATIONS_DIR_IS_SYMLINK", base_dir)
+
+    # ``lexists`` is true for a DANGLING symlink (whose target may be created later
+    # with the same name), so a dangling alias is refused exactly like a live one.
+    if os.path.lexists(str(joined)) and os.path.islink(str(joined)):
+        _refuse("SELECTED_GENERATION_IS_SYMLINK", joined)
+
+    # Rule 3.  The child may now only be ABSENT or a REAL directory: rule 2
+    # refused every symlink at ``joined`` (live or dangling), so ``isdir`` cannot
+    # be observing an indirection.  A real child directory that already CONTAINS
+    # a symlink at a fixed managed descendant name would still be FOLLOWED by
+    # every managed write (``WriterLock``'s ``mkdir(exist_ok=True)`` plus
+    # ``os.open(..., O_CREAT)``, ``vectors.touch``, ``connect_db``, the manifest
+    # write and the thumbnail tree), so each fixed descendant is checked with the
+    # same ``lexists`` + ``islink`` refusal that makes a dangling link count.
+    # Iteration order is the declared tuple order, so the refusal is deterministic.
+    if os.path.isdir(str(joined)):
+        for name in GENERATION_DESCENDANT_ENTRY_NAMES:
+            descendant = joined / name
+            if os.path.lexists(str(descendant)) and os.path.islink(str(descendant)):
+                _refuse("MANAGED_GENERATION_DESCENDANT_IS_SYMLINK", descendant)
+    return joined
 
 
 # --------------------------------------------------------------------------

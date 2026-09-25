@@ -1,0 +1,335 @@
+{
+ "probe": "p1_samegen",
+ "rounds": [
+  {
+   "round": 1,
+   "A": {
+    "variant": "A-bare-race",
+    "root": "/tmp/falsify-l2-concurrency/p1a-r1-nbre9i6o",
+    "succeeded": [
+     "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+     "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+    ],
+    "refused": [],
+    "timeouts": [],
+    "tree_diff": {
+     "added": [
+      "generations",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/staging",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/thumbs",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock"
+     ],
+     "removed": [],
+     "changed": [
+      "."
+     ]
+    },
+    "n_success": 2,
+    "exactly_one": false
+   },
+   "B": {
+    "variant": "B-deterministic-loser-bare",
+    "root": "/tmp/falsify-l2-concurrency/p1b-r1-bs5e353q",
+    "winner": {
+     "ok": true,
+     "rc": 0
+    },
+    "loser": {
+     "ok": true,
+     "error_type": null,
+     "error_message": null,
+     "rc": 0
+    },
+    "tree_diff": {
+     "added": [],
+     "removed": [],
+     "changed": []
+    },
+    "empty_tree_diff": true
+   },
+   "B2": {
+    "variant": "B2-loser-with-generations-removed",
+    "root": "/tmp/falsify-l2-concurrency/p1bf-r1-dgyt9xao",
+    "loser": {
+     "ok": true,
+     "error_type": null,
+     "error_message": null
+    },
+    "tree_diff": {
+     "added": [
+      "generations",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/staging",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/thumbs",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock"
+     ],
+     "removed": [],
+     "changed": [
+      "."
+     ]
+    },
+    "generations_recreated": true
+   },
+   "C2": {
+    "variant": "C-writerlock-race-2w",
+    "root": "/tmp/falsify-l2-concurrency/p1c-r1-e9bxez0x",
+    "succeeded": [
+     "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+    ],
+    "refused": [
+     {
+      "generation_id": "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "type": "RuntimeError",
+      "message": "CONCURRENT_WRITER",
+      "during": null
+     }
+    ],
+    "timeouts": [],
+    "refusal_types": [
+     "RuntimeError"
+    ],
+    "tree_diff": {
+     "added": [
+      "generations",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/staging",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/thumbs",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock"
+     ],
+     "removed": [],
+     "changed": [
+      "."
+     ]
+    },
+    "exactly_one": true,
+    "all_losers_typed_CONCURRENT_WRITER": true
+   },
+   "C4": {
+    "variant": "C-writerlock-race-4w",
+    "root": "/tmp/falsify-l2-concurrency/p1c-r1-qh6y9_ge",
+    "succeeded": [
+     "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+    ],
+    "refused": [
+     {
+      "generation_id": "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "type": "RuntimeError",
+      "message": "CONCURRENT_WRITER",
+      "during": null
+     },
+     {
+      "generation_id": "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "type": "RuntimeError",
+      "message": "CONCURRENT_WRITER",
+      "during": null
+     },
+     {
+      "generation_id": "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "type": "RuntimeError",
+      "message": "CONCURRENT_WRITER",
+      "during": null
+     }
+    ],
+    "timeouts": [],
+    "refusal_types": [
+     "RuntimeError",
+     "RuntimeError",
+     "RuntimeError"
+    ],
+    "tree_diff": {
+     "added": [
+      "generations",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/staging",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/thumbs",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock"
+     ],
+     "removed": [],
+     "changed": [
+      "."
+     ]
+    },
+    "exactly_one": true,
+    "all_losers_typed_CONCURRENT_WRITER": true
+   }
+  },
+  {
+   "round": 2,
+   "A": {
+    "variant": "A-bare-race",
+    "root": "/tmp/falsify-l2-concurrency/p1a-r2-3x4ky4ma",
+    "succeeded": [
+     "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+     "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+    ],
+    "refused": [],
+    "timeouts": [],
+    "tree_diff": {
+     "added": [
+      "generations",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/staging",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/thumbs",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock"
+     ],
+     "removed": [],
+     "changed": [
+      "."
+     ]
+    },
+    "n_success": 2,
+    "exactly_one": false
+   },
+   "B": {
+    "variant": "B-deterministic-loser-bare",
+    "root": "/tmp/falsify-l2-concurrency/p1b-r2-zlinvsy8",
+    "winner": {
+     "ok": true,
+     "rc": 0
+    },
+    "loser": {
+     "ok": true,
+     "error_type": null,
+     "error_message": null,
+     "rc": 0
+    },
+    "tree_diff": {
+     "added": [],
+     "removed": [],
+     "changed": []
+    },
+    "empty_tree_diff": true
+   },
+   "B2": {
+    "variant": "B2-loser-with-generations-removed",
+    "root": "/tmp/falsify-l2-concurrency/p1bf-r2-0bpagw11",
+    "loser": {
+     "ok": true,
+     "error_type": null,
+     "error_message": null
+    },
+    "tree_diff": {
+     "added": [
+      "generations",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/staging",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/thumbs",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock"
+     ],
+     "removed": [],
+     "changed": [
+      "."
+     ]
+    },
+    "generations_recreated": true
+   },
+   "C2": {
+    "variant": "C-writerlock-race-2w",
+    "root": "/tmp/falsify-l2-concurrency/p1c-r2-71myddrt",
+    "succeeded": [
+     "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+    ],
+    "refused": [
+     {
+      "generation_id": "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "type": "RuntimeError",
+      "message": "CONCURRENT_WRITER",
+      "during": null
+     }
+    ],
+    "timeouts": [],
+    "refusal_types": [
+     "RuntimeError"
+    ],
+    "tree_diff": {
+     "added": [
+      "generations",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/staging",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/thumbs",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock"
+     ],
+     "removed": [],
+     "changed": [
+      "."
+     ]
+    },
+    "exactly_one": true,
+    "all_losers_typed_CONCURRENT_WRITER": true
+   },
+   "C4": {
+    "variant": "C-writerlock-race-4w",
+    "root": "/tmp/falsify-l2-concurrency/p1c-r2-i_p_n99v",
+    "succeeded": [
+     "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+    ],
+    "refused": [
+     {
+      "generation_id": "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "type": "RuntimeError",
+      "message": "CONCURRENT_WRITER",
+      "during": null
+     },
+     {
+      "generation_id": "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "type": "RuntimeError",
+      "message": "CONCURRENT_WRITER",
+      "during": null
+     },
+     {
+      "generation_id": "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "type": "RuntimeError",
+      "message": "CONCURRENT_WRITER",
+      "during": null
+     }
+    ],
+    "timeouts": [],
+    "refusal_types": [
+     "RuntimeError",
+     "RuntimeError",
+     "RuntimeError"
+    ],
+    "tree_diff": {
+     "added": [
+      "generations",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/index.sqlite",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/manifest.json",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/staging",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/thumbs",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/vectors.f32",
+      "generations/a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995/writer.lock"
+     ],
+     "removed": [],
+     "changed": [
+      "."
+     ]
+    },
+    "exactly_one": true,
+    "all_losers_typed_CONCURRENT_WRITER": true
+   }
+  }
+ ]
+}

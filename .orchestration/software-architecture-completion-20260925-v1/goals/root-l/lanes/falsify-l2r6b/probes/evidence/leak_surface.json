@@ -1,0 +1,127 @@
+{
+ "old_node_detection": "sandbox OR tmp_path OR repo-tree-CWD",
+ "new_node_detection": "sandbox OR tmp_path OR private-CWD (subset of tmp_path)",
+ "new_is_superset_within_tmp_path": true,
+ "repo_tree_only_leaks_old_caught_new_cannot": [],
+ "forms_whose_pre_fix_artifact_is_outside_both": [
+  {
+   "label": "nul",
+   "form": "'a\\x00b'",
+   "pre_fix_first_artifact": "/tmp/falsify-l2r6b/leaksurface/tmp_path/sandbox/index/generations/a\u0000b/writer.lock",
+   "in_sandbox": false,
+   "in_tmp_path": false,
+   "in_old_CWD_repo_tree": false,
+   "in_new_CWD_private": false
+  }
+ ],
+ "rows": [
+  {
+   "label": "absolute_posix",
+   "form": "'/tmp/falsify-l2r6b/leaksurface/tmp_path/sandbox/PWNED'",
+   "pre_fix_first_artifact": "/tmp/falsify-l2r6b/leaksurface/tmp_path/sandbox/PWNED/writer.lock",
+   "in_sandbox": true,
+   "in_tmp_path": true,
+   "in_old_CWD_repo_tree": false,
+   "in_new_CWD_private": false
+  },
+  {
+   "label": "backslash_simple",
+   "form": "'a\\\\b'",
+   "pre_fix_first_artifact": "/tmp/falsify-l2r6b/leaksurface/tmp_path/sandbox/index/generations/a\\b/writer.lock",
+   "in_sandbox": true,
+   "in_tmp_path": true,
+   "in_old_CWD_repo_tree": false,
+   "in_new_CWD_private": false
+  },
+  {
+   "label": "bare_dot",
+   "form": "'.'",
+   "pre_fix_first_artifact": "/tmp/falsify-l2r6b/leaksurface/tmp_path/sandbox/index/generations/writer.lock",
+   "in_sandbox": true,
+   "in_tmp_path": true,
+   "in_old_CWD_repo_tree": false,
+   "in_new_CWD_private": false
+  },
+  {
+   "label": "empty",
+   "form": "''",
+   "pre_fix_first_artifact": "/tmp/falsify-l2r6b/leaksurface/tmp_path/sandbox/index/generations/writer.lock",
+   "in_sandbox": true,
+   "in_tmp_path": true,
+   "in_old_CWD_repo_tree": false,
+   "in_new_CWD_private": false
+  },
+  {
+   "label": "nul",
+   "form": "'a\\x00b'",
+   "pre_fix_first_artifact": "/tmp/falsify-l2r6b/leaksurface/tmp_path/sandbox/index/generations/a\u0000b/writer.lock",
+   "in_sandbox": false,
+   "in_tmp_path": false,
+   "in_old_CWD_repo_tree": false,
+   "in_new_CWD_private": false
+  },
+  {
+   "label": "only_backslash",
+   "form": "'\\\\'",
+   "pre_fix_first_artifact": "/tmp/falsify-l2r6b/leaksurface/tmp_path/sandbox/index/generations/\\/writer.lock",
+   "in_sandbox": true,
+   "in_tmp_path": true,
+   "in_old_CWD_repo_tree": false,
+   "in_new_CWD_private": false
+  },
+  {
+   "label": "slash_simple",
+   "form": "'a/b'",
+   "pre_fix_first_artifact": "/tmp/falsify-l2r6b/leaksurface/tmp_path/sandbox/index/generations/a/b/writer.lock",
+   "in_sandbox": true,
+   "in_tmp_path": true,
+   "in_old_CWD_repo_tree": false,
+   "in_new_CWD_private": false
+  },
+  {
+   "label": "traversal_bare_dotdot",
+   "form": "'..'",
+   "pre_fix_first_artifact": "/tmp/falsify-l2r6b/leaksurface/tmp_path/sandbox/index/writer.lock",
+   "in_sandbox": true,
+   "in_tmp_path": true,
+   "in_old_CWD_repo_tree": false,
+   "in_new_CWD_private": false
+  },
+  {
+   "label": "traversal_parent",
+   "form": "'../escape'",
+   "pre_fix_first_artifact": "/tmp/falsify-l2r6b/leaksurface/tmp_path/sandbox/index/escape/writer.lock",
+   "in_sandbox": true,
+   "in_tmp_path": true,
+   "in_old_CWD_repo_tree": false,
+   "in_new_CWD_private": false
+  },
+  {
+   "label": "unc_share",
+   "form": "'\\\\\\\\server\\\\share'",
+   "pre_fix_first_artifact": "/tmp/falsify-l2r6b/leaksurface/tmp_path/sandbox/index/generations/\\\\server\\share/writer.lock",
+   "in_sandbox": true,
+   "in_tmp_path": true,
+   "in_old_CWD_repo_tree": false,
+   "in_new_CWD_private": false
+  },
+  {
+   "label": "windows_drive_abs",
+   "form": "'C:\\\\escape'",
+   "pre_fix_first_artifact": "/tmp/falsify-l2r6b/leaksurface/tmp_path/sandbox/index/generations/C:\\escape/writer.lock",
+   "in_sandbox": true,
+   "in_tmp_path": true,
+   "in_old_CWD_repo_tree": false,
+   "in_new_CWD_private": false
+  },
+  {
+   "label": "windows_drive_relative",
+   "form": "'C:x'",
+   "pre_fix_first_artifact": "/tmp/falsify-l2r6b/leaksurface/tmp_path/sandbox/index/generations/C:x/writer.lock",
+   "in_sandbox": true,
+   "in_tmp_path": true,
+   "in_old_CWD_repo_tree": false,
+   "in_new_CWD_private": false
+  }
+ ]
+}

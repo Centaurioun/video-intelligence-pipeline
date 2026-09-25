@@ -1,0 +1,46 @@
+{
+  "schema": "root-l.adjudications.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-l-gate2-reliability-software-completion",
+  "note": "Root-L root-owner rulings on lane-flagged ambiguities. Each ruling is binding for the remainder of the Goal unless the master design or a Root-K contract requires otherwise.",
+
+  "adjudications": [
+    {
+      "id": "ADJ-L-1",
+      "raised_by": "lane-t7",
+      "flag": "BLOCK-T7-1: the three T7 files were uncommitted, so the Gate-2 identity surface was dirty and the unpatched resolve_execution_identity() raised, blocking any real sealing or Task-10 fresh-process run.",
+      "ruling": "NOT A DEFECT AND NOT AN AMBIGUITY. This is the intended consequence of decision D-L-12: the Gate-2 identity surface must be committed and clean for a real preregistration seal, which is exactly why Root L serializes its Gate-2 writers and commits after each green step. RESOLVED BY ACTION: T7's three files are integrated and committed, so the surface is clean again. Task 10 must run only on a committed, clean gate2 surface.",
+      "status": "RESOLVED"
+    },
+    {
+      "id": "ADJ-L-2",
+      "raised_by": "lane-t7",
+      "flag": "Crossing semantics: the blueprint's prose says 'crossed = the operator applied to the observed value', but the blueprint's own fixtures require 40/44/52 against `lte 90` to be UNCROSSED and 120/131/145 to be CROSSED.",
+      "ruling": "ACCEPT the lane's implementation: a BOUNDARY CROSSING means the preregistered experiment-local requirement was VIOLATED by the observed value. With threshold {metric_id, operator, value} the requirement is 'the metric must satisfy operator(value)', so `lte 90` is satisfied by 40/44/52 (no crossing) and violated by 120/131/145 (crossing). The blueprint's prose was imprecise; its fixtures were right, and the fixtures are what the binding root-F plan's own node ids assert. The lane's reading is documented in decision.py and pinned by tests.",
+      "why_this_is_the_safe_reading": "Under this reading a crossing is the only thing that can ever lead toward DEFICIT_REPRODUCED, and no non-crossing run can manufacture a deficit or a mechanism claim.",
+      "status": "RULED"
+    },
+    {
+      "id": "ADJ-L-3",
+      "raised_by": "lane-t7",
+      "flag": "DEFICIT_REPRODUCED reachable only as a FINAL disposition, returned exactly when a unanimous independent reproduction has NO causal predicate evidence to classify; otherwise only 7 of the 8 dispositions would ever be exercisable.",
+      "ruling": "ACCEPT. The owner prompt's own Task-7 precedence is 'PRECONDITION_UNMET -> INVALID_PROTOCOL -> INSUFFICIENT_EVIDENCE / NOT_OBSERVED -> valid outcome -> reproducibility/causal/mapping eligibility', which places DEFICIT_REPRODUCED at the VALID-OUTCOME level and treats causal/mapping refinement as the LATER level that applies only when that evidence exists. Root-L semantics are therefore: (a) NO_DEFICIT_OBSERVED when the reproducible set does not cross the requirement; (b) DEFICIT_REPRODUCED when it reproducibly crosses the requirement and no causal predicate evidence is available to refine further; (c) CLASSIFICATION_AMBIGUOUS when causal evidence exists but does not uniquely agree; (d) NO_MECHANISM_MAPPED when a unique cause exists but no candidate mechanism maps to it; (e) ELIGIBLE_FOR_LATER_EVALUATION only when a unique surviving cause AND a mapped candidate mechanism AND every eligibility invariant hold. This makes DEFICIT_REPRODUCED a real, non-dead, and honestly-scoped finding that is explicitly NOT eligibility.",
+      "note": "The historical Root-F design's phrase 'with causal attribution' is READ AS a description of the strongest form of DEFICIT_REPRODUCED, not as a precondition that would make the value unreachable at the valid-outcome level given the owner prompt's stated lattice.",
+      "status": "RULED"
+    },
+    {
+      "id": "ADJ-L-4",
+      "raised_by": "lane-t7",
+      "flag": "NO_MECHANISM_MAPPED reachability relies on the addresses_metric_id binding because D-L-3 collapsed the lane's suggested two fields (candidate_causes + candidate_mechanism_map) into ONE (candidate_mechanisms); and level 2 emits the added reason code INVALID_PROTOCOL_ACCOUNTING because the widened AccountingSummary carries protocol_valid but no validity_reasons carrier.",
+      "ruling": "ACCEPT BOTH. (a) addresses_metric_id is the per-candidate discriminator, so 'a unique surviving cause with no mapped mechanism' is expressible without a second field; collapsing to one field deliberately kept the frozen preregistration surface smaller, and decision D-L-3 already recorded that candidate_mechanisms is data the reducer maps onto, never a selector. (b) INVALID_PROTOCOL_ACCOUNTING is an additive REASON CODE inside decision.py's own closed 26-code REASON_CODES set, NOT a new Disposition value; adding it does not widen any frozen contract and it keeps protocol-invalidity accounting explicit rather than silent. No contract change is required by either point.",
+      "status": "RULED"
+    },
+    {
+      "id": "ADJ-L-5",
+      "raised_by": "lane-f15-compat + lane-schema-oracle + lane-hist-gate2-evidence",
+      "flag": "The salvaged tests/gate2/conftest.py broke the canonical whole-repository pytest command by claiming sys.modules['conftest'].",
+      "ruling": "REAL LOAD-BEARING INTEGRATION DEFECT, repaired inside Root L's authorized tests/gate2/** domain by deleting the conftest and loading the shared helper by absolute path. Both collection orderings now agree; the only remaining failure in the whole-tree run is the known stale Root-K strict-xfail pin DELTA-L-1. Recorded here because it was found by root integration rather than by any single lane, and it is exactly the class of defect the whole-root proof exists to catch.",
+      "status": "REPAIRED_AND_VERIFIED"
+    }
+  ]
+}

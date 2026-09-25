@@ -1,0 +1,409 @@
+{
+  "lane": "lane-schema-oracle",
+  "base_sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+  "base_sha_verified": true,
+  "audit_scope": "read-only",
+  "headline_finding": "Adding ANY genuinely new src/gate2/** path makes scripts/verify-workspace.sh classify it SOURCE-AUTH UNAUTHORIZED and exit 1. Frozen baseline (tree 581fea73, 88 paths) contains ZERO gate2 paths, and the post-baseline 'src/gate2/**' domain is only a FILTER over 6 historically-observed exact paths, not a glob grant. schemas/gate2/** and tests/gate2/** are OUTSIDE the boundary (the resolver enumerates only 'src').",
+
+  "workspace_verifier_impact": {
+    "script": "scripts/verify-workspace.sh",
+    "embedded_resolver": "lines 247-773, block delimited by '>>> SOURCE-AUTH-PYTHON BEGIN' / '<<< SOURCE-AUTH-PYTHON END' (stdlib only)",
+    "canonical_admin_ref": "execution/execution-portfolio-20260924-v1/bootstrap",
+    "admin_commit": "41b5db6e677787ec88e0355dd70ea8fff10177db",
+    "base_record_blob": "166667bb224b46a7f97c51304bb1723424b896dd",
+    "amendments": ["6e214c304d68eb1a6ce22a0907a3bfa62efbaee3", "2359336adb2e4b0f434a206edc16bcfd1897595f"],
+    "frozen_tree_sha": "581fea73d4fc772e2f3a11d5e450951cbe2793ed",
+    "baseline_paths": 88,
+    "post_baseline_paths": 39,
+    "gate2_paths_in_frozen_baseline": 0,
+    "current_branch": "execution/software-architecture-completion-20260925-v1/root-k-semantic-multisource-closure",
+    "current_root_identity_observed": "NOT_OBSERVED",
+    "current_write_root_observed": "NONE",
+    "current_unauthorized_count_observed": 0,
+    "enumeration_scope": "src ONLY",
+    "quoted_evidence": {
+      "enumeration_is_src_only": "def enumerate_sources():\n    p = _run([\"ls-files\", \"-z\", \"--cached\", \"--others\", \"--exclude-standard\", \"--\", \"src\"])",
+      "tracked_is_src_only": "def tracked_sources():\n    p = _run([\"ls-files\", \"-z\", \"--\", \"src\"])",
+      "classification_loop": "for path in enumerate_sources():\n    if path not in tracked:\n        classification = \"UNAUTHORIZED\"\n    elif path in frozen or path in post:\n        classification = \"AUTHORIZED_HISTORICAL\"\n    elif current_authorized(manifest, record, root_id, commit, path,\n                            branch):\n        classification = \"AUTHORIZED_CURRENT\"\n    else:\n        classification = \"UNAUTHORIZED\"",
+      "failure_emission": "emit(\"unauthorized-count\", len(unauthorized))\nfor path in unauthorized:\n    sys.stderr.write(\"FAIL  unexpected source file exists outside authorized \"\n                     \"paths: %s\\n\" % json.dumps(path))\nreturn 1 if unauthorized else 0",
+      "shell_failure_counting": "if [[ $source_auth_rc -ne 0 ]]; then\n  failures=$((failures + 1))\nfi",
+      "fail_closed_shape_errors": "shape_errors = (Deny, AttributeError, TypeError, KeyError, ValueError)  # any malformed authority denies the WHOLE boundary",
+      "final_exit": "if [[ $failures -gt 0 ]]; then\n  printf 'Verification failed with %d failure(s).\\n' \"$failures\" >&2\n  exit 1\nfi"
+    },
+    "allowlist_mechanism": {
+      "kind": "TWO exact-path historical sets + one live-witness current predicate; NO glob/pattern allowlist in the CLI, NO caller-selectable authority input",
+      "set_1_frozen_baseline": "exact path membership in frozen git tree 581fea73, repo-relative form 'src/' + tree-relative name; membership_semantics=EXACT_PATH_MEMBERSHIP_IN_FROZEN_GIT_TREE; wildcard_future_grant must be false; both listing sha256 digests required and verified",
+      "set_2_post_baseline": "post_baseline_authorized_paths(): for each historical source, authorize path only if it appears in that source's observed_src_paths_beyond_baseline AND matches that same source's cited recorded_write_domain_citation values_verbatim (pointer/value mismatch is Deny). Domain 'src/gate2/**' therefore acts as a FILTER on already-observed paths, not as a grant of the subtree.",
+      "set_2_gate2_members_exact": [
+        "src/gate2/__init__.py",
+        "src/gate2/contracts.py",
+        "src/gate2/measurement.py",
+        "src/gate2/preregistration.py",
+        "src/gate2/rootc_observe.py",
+        "src/gate2/workload.py"
+      ],
+      "set_2_gate2_source": "ROOT_F_GATE2_SRC_PRESENCE with domains [\"src/gate2/**\", \"schemas/gate2/**\", \"tests/gate2/**\", \"config/gate2/** if justified\"]",
+      "set_3_current": "current_authorized() requires ALL of: root_id resolvable from current branch; not _hard_denied; current_implementation_write_authority.historical_presence_confers_write_authority is False; branch-exact resolved_slot(); task packet with non-empty exclusive_write_paths_or_domains; positive_current_witness(); and _domain_matches(path, domain)"
+    },
+    "new_src_path_verdict": "UNAUTHORIZED -> FAIL -> exit 1",
+    "expected_failure_text": "FAIL  unexpected source file exists outside authorized paths: \"src/gate2/verifier.py\"",
+    "expected_stdout": "SOURCE-AUTH path=\"src/gate2/verifier.py\" class=UNAUTHORIZED\nSOURCE-AUTH unauthorized-count=1",
+    "why_every_branch_fails": [
+      "BRANCH A (unregistered current branch): current_root() matches root_slots by root_branch. The current branch 'execution/software-architecture-completion-20260925-v1/root-k-semantic-multisource-closure' is NOT among the 8 registered root_slots (all are 'execution/execution-portfolio-20260924-v1/*'). => current-root-identity=NOT_OBSERVED, current-write-root=NONE, root_id=None, current_authorized() returns False immediately at 'if not root_id: return False'.",
+      "BRANCH B (registered historically-authorized slot): even on branch 'execution/execution-portfolio-20260924-v1/gate2-reliability' (which DOES list src/gate2/** in its packet domains), positive_current_witness() == False because that slot has NO gate0_authority dict AND its packet authorized_by_owner_on is null, so the guard 'if packet.get(\"authorized_by_owner_on\") and packet.get(\"authorization_ref\")' never fires. => current_authorized == False. Empirically verified against the resolver's own functions.",
+      "BRANCH C (untracked working state): 'if path not in tracked: UNAUTHORIZED' is evaluated FIRST. Mid-work, new src/gate2 files are untracked but ARE enumerated (ls-files --others) and are not in the index => UNAUTHORIZED. This also means the 6 HISTORICAL gate2 modules classify UNAUTHORIZED while untracked and become AUTHORIZED_HISTORICAL only once committed."
+    ],
+    "empirical_matrix": {
+      "note": "Produced by executing the resolver's own unmodified functions (lines 250-768 extracted verbatim) plus a simulated enumeration; no repository file was created.",
+      "untracked_state": {
+        "src/gate2/contracts.py": "UNAUTHORIZED",
+        "src/gate2/preregistration.py": "UNAUTHORIZED",
+        "src/gate2/__init__.py": "UNAUTHORIZED",
+        "src/gate2/workload.py": "UNAUTHORIZED",
+        "src/gate2/verifier.py": "UNAUTHORIZED",
+        "src/gate2/digest.py": "UNAUTHORIZED",
+        "src/gate2/schema_loader.py": "UNAUTHORIZED",
+        "src/gate2/oracle.py": "UNAUTHORIZED"
+      },
+      "committed_state": {
+        "src/gate2/contracts.py": "AUTHORIZED_HISTORICAL",
+        "src/gate2/preregistration.py": "AUTHORIZED_HISTORICAL",
+        "src/gate2/__init__.py": "AUTHORIZED_HISTORICAL",
+        "src/gate2/workload.py": "AUTHORIZED_HISTORICAL",
+        "src/gate2/verifier.py": "UNAUTHORIZED",
+        "src/gate2/digest.py": "UNAUTHORIZED",
+        "src/gate2/schema_loader.py": "UNAUTHORIZED",
+        "src/gate2/oracle.py": "UNAUTHORIZED"
+      },
+      "predicate_detail_src_gate2_verifier_py": {
+        "in_frozen": false,
+        "in_post": false,
+        "hard_denied": false,
+        "slot": false,
+        "current_authorized": false
+      },
+      "root_gate2_reliability_slot": {
+        "branch": "execution/execution-portfolio-20260924-v1/gate2-reliability",
+        "has_gate0_authority": false,
+        "packet_authorized_by_owner_on": null,
+        "packet_authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+        "packet_domains": ["src/gate2/**", "schemas/gate2/**", "tests/gate2/**", "config/gate2/** if justified"],
+        "positive_current_witness": false
+      }
+    },
+    "already_covered_by_pre_existing_baseline": "PARTIAL and exact-path only: the 6 ROOT_F_GATE2_SRC_PRESENCE modules are covered as AUTHORIZED_HISTORICAL once tracked. NO other src/gate2 path is covered by any pre-existing list. There is no src/gate2 subtree grant anywhere in the authority record.",
+    "new_schemas_paths_blocked": false,
+    "new_tests_paths_blocked": false,
+    "outside_boundary_note": "SOURCE-AUTH enumerates 'src' only, and the shell portion of the verifier enumerates only 'external' (git ls-files external) and tracked '.env' files. schemas/gate2/** and tests/gate2/** are NOT enumerated and cannot fail this check.",
+    "blocks_root_l": true,
+    "blocks_root_l_scope": "ONLY if Root L creates a NEW src/gate2/** path. Modifying the 6 existing historical modules is admitted (AUTHORIZED_HISTORICAL), which is exactly how Root K remained compliant.",
+    "mitigation": [
+      "PRIMARY (no owner action): confine all new Gate-2 product code to the 6 already-admitted module paths: src/gate2/__init__.py, contracts.py, measurement.py, preregistration.py, rootc_observe.py, workload.py. Add new classes/functions inside those modules (e.g. a gate2 artifact/digest verifier or oracle inside contracts.py or preregistration.py) instead of new files. Root K proved this route is admitted: it introduced ZERO new src/ paths and every K-modified path classified AUTHORIZED_HISTORICAL.",
+      "UNBLOCKED NOW: place gate2 schemas at schemas/gate2/*.json and gate2 tests at tests/gate2/** freely - neither directory is inside the SOURCE-AUTH boundary.",
+      "OWNER-ONLY (if a new src/gate2 module is genuinely required): the owner must (a) register the Root-L execution branch as a root_slots entry with a matching root_branch, (b) provide a task packet whose exclusive_write_paths_or_domains covers src/gate2/**, and (c) supply a POSITIVE owner witness - either gate0_authority.owner_implementation_authorization_blob present in authority/process-authority-refs.json under role OWNER_IMPLEMENTATION_AUTHORIZATION, or packet authorized_by_owner_on + an authorization_ref resolving to a portfolio-root-expansion-authorization.v1 record naming this exact root_id AND root_branch. All three are read-only/owner-owned for Root L.",
+      "DO NOT: add src/gate2 to .gitignore to hide it (would defeat tracking and commit), and do not edit scripts/verify-workspace.sh or the portfolio manifest (explicitly out of Root-L authority; the normalization record lists 'edit scripts/verify-workspace.sh' under does_not)."
+    ],
+    "root_k_def10_confirmation": "CONFIRMED with refinement. DEF-10 (root-k/defect_register.json) states 'any NEW src/ path would classify as UNAUTHORIZED (current-write-root=NONE)'. Verified true. Refinement for Root L: (1) this bites ONLY for paths under src/ - schemas/ and tests/ are outside the boundary; (2) the 6 historical src/gate2 modules are pre-authorized via the post-baseline exact-path set, so src/gate2 is not wholly forbidden, only NEW files within it; (3) an untracked working tree is stricter still - even those 6 fail the check before they are committed."
+  },
+
+  "current_schema_style": {
+    "draft": "https://json-schema.org/draft/2020-12/schema",
+    "draft_consistency": "Every JSON-Schema-shaped file under schemas/ declares draft 2020-12. schemas/gate0/registry.json is NOT a schema (it is a manifest: schema_version/artifacts/schemas/required_payload_fields).",
+    "schema_count": 17,
+    "examples": [
+      {
+        "path": "schemas/gate0/config.json",
+        "lines": 18,
+        "keys": ["$schema", "type", "additionalProperties", "required", "properties"],
+        "has_id": false,
+        "has_title": false,
+        "has_description": false,
+        "style": "maximum density: multiple nested objects on one physical line; no $defs; closed at every object node"
+      },
+      {
+        "path": "schemas/gate0/discovery_authorizations.json",
+        "keys": ["$schema", "type", "additionalProperties", "required", "properties", "$defs"],
+        "defs": ["id", "digest", "time"],
+        "has_id": false,
+        "has_title": false,
+        "has_description": false
+      },
+      {
+        "path": "schemas/gate0/run_manifest.json",
+        "lines": 36,
+        "keys": ["$schema", "type", "additionalProperties", "required", "properties", "$defs"],
+        "defs": ["id", "digest", "ids", "at", "stage_status", "run_status", "sandbox", "thresholds", "runtime", "ref", "envelope", "invocation"],
+        "required_count": 18,
+        "has_id": false,
+        "has_title": false,
+        "has_description": false
+      },
+      {
+        "path": "schemas/vip_fvs/real_preview_receipt.v1.json",
+        "lines": 103,
+        "keys": ["$schema", "$id", "title", "type", "additionalProperties", "required", "properties", "$defs"],
+        "id_value": "https://video-intelligence-pipeline.invalid/schema/vip_fvs/real_preview_receipt.v1.json",
+        "title": "VIP FVS local REAL non-production preview receipt",
+        "has_description": false,
+        "required_count": 17,
+        "defs": ["digest", "timebase", "digested_refs", "attestation"],
+        "style": "expanded 2-space indentation, several properties per line; doc-style $defs"
+      },
+      {
+        "path": "schemas/vip_fvs/review_bundle.json",
+        "keys": ["$schema", "$id", "title", "type", "additionalProperties", "required", "properties", "$defs"],
+        "id_value": "https://video-intelligence-pipeline.invalid/schema/vip_fvs/review_bundle.v1.json",
+        "defs_count": 12
+      }
+    ],
+    "additionalProperties_policy": "false on EVERY object node that has properties (universally: 14/14 gate0 schemas and 4/4 vip_fvs schemas). schemas/gate0/config.json additionally uses propertyNames.enum + additionalProperties as a schema to model a closed map keyed by retention class. This closedness is machine-enforced for gate0 by tests/gate0/unit/test_schemas.py::_assert_closed.",
+    "id_convention": {
+      "gate0": "NO $id at all (0/14)",
+      "vip_fvs": "$id = https://video-intelligence-pipeline.invalid/schema/vip_fvs/<name>.v1.json (4/4) - note the '.invalid' TLD and the literal '.v1.json' suffix",
+      "historical_F_gate2": "$id = https://video-intelligence-pipeline.local/schemas/gate2/<name>.json (different host AND path shape: '.local' + 'schemas/gate2/<name>.json')"
+    },
+    "naming_version_convention": {
+      "gate0": "bare artifact name, no version suffix (config.json, run_manifest.json, ...), plus registry.json mapping artifact -> schema filename and required_payload_fields",
+      "vip_fvs": "explicit version suffix in the FILENAME (<name>.v1.json) while $id repeats it; no registry manifest",
+      "recommendation_for_gate2": "Adopt the newer vip_fvs convention for new files: schemas/gate2/<name>.v1.json with $id https://video-intelligence-pipeline.invalid/schema/gate2/<name>.v1.json. If Root L instead intends to restore the historical F artifacts verbatim, keep F's own shape ($id .../schemas/gate2/<name>.json) for byte-fidelity with 063de407 - but do NOT mix the two host styles inside schemas/gate2/."
+    },
+    "enum_style": "Inline {\"enum\": [...]} for closed value sets; hoisted into $defs + {\"$ref\": \"#/$defs/<name>\"} when reused (e.g. terminalState, validity, availability, evidenceClass, stage_status, run_status). Single-value pins use {\"const\": ...} (schema_version, scope, production_eligible:false, export_eligible:false).",
+    "oneOf_discriminator_style": {
+      "historical_F": "schemas/gate2/measurement.json is a closed discriminated union: top-level oneOf of $defs (runSentinel|attemptRecord|observation), each with a {\"const\": \"RUN\"|\"ATTEMPT\"|\"OBSERVATION\"} discriminator on record_kind, plus two allOf if/then/else conditional blocks. It also carries a long $comment documenting the union semantics. This is the ONLY oneOf discriminator pattern in repo history.",
+      "current": "No current schema uses oneOf. Current schemas model one artifact per file and use $ref + enum/const, with if/then/else appearing inside a single $defs entry (runtime_and_failure_ledger.json event, asserted by tests/gate0/unit/test_schemas.py)."
+    },
+    "descriptions_present": "NO. Zero current schemas use a top-level 'description'. 'title' is used by vip_fvs (4/4) and by historical F gate2 (3/3) but NOT by gate0 (0/14). Historical F additionally used '$comment' on measurement.json for union semantics; no current schema uses $comment.",
+    "required_policy": "Always present as a JSON array at every object level that has properties. gate0 schemas require the full payload field set at the top level (registry.json required_payload_fields mirrors this).",
+    "defs_convention": "Reusable primitives are hoisted into $defs and referenced by '#/$defs/<name>'. The canonical shared primitives across current schemas are: id = {\"type\":\"string\",\"pattern\":\"^[a-z0-9][a-z0-9_-]{0,127}$\"} and digest = {\"type\":\"string\",\"pattern\":\"^[0-9a-f]{64}$\"} - byte-for-byte identical to src/gate0/identity.py OPAQUE_ID_PATTERN and SHA256_PATTERN. Schemas should import that convention, not invent one.",
+    "formatting": "gate0 = compact/one-line-per-section; vip_fvs = expanded 2-space JSON; historical F = expanded 2-space for measurement.json and preregistration.json, but workload.json is expanded one-key-per-line. No .editorconfig or prettier config exists; formatting is not enforced."
+  },
+
+  "jsonschema_available": false,
+  "jsonschema_evidence": {
+    "venv_python_3_14_7": ".venv/bin/python -c 'import jsonschema' -> ModuleNotFoundError: No module named 'jsonschema'",
+    "venv_gate0_python_3_11_9": ".venv-gate0/bin/python -c 'import jsonschema' -> ModuleNotFoundError: No module named 'jsonschema'",
+    "installed_in_venv": ["iniconfig 2.3.0", "numpy 2.5.3", "packaging 26.3", "pillow 12.3.0", "pip 26.2.1", "pluggy 1.6.0", "pytest 8.3.3"],
+    "dependency_lock": "requirements/gate0.lock contains exactly: '# Gate-0 exact dependency lock; runtime feasibility remains NOT_OBSERVED.' + 'pytest==8.3.3'. No jsonschema, no referencing, no fastjsonschema.",
+    "sole_mention_in_repo": "src/vip_fvs/review_bundle.py:118 comment: '# Keep the schema closed even when jsonschema is not installed in the tiny' ... 'runtime used for this package.'"
+  },
+
+  "validation_machinery": "NO generic schema-validation machinery and NO runtime schema loader exists. Four independent, hand-rolled, stdlib-only mechanisms instead: (1) scripts/verify-gate0.py:119-126 (--schemas) only asserts that each registry-listed schema FILE EXISTS (path.is_file()) - it never validates an instance; (2) src/gate0/contracts/validator.py is a domain validator with ARTIFACT_FILENAMES (exactly 13), ContractError and validate_artifact_set(candidate, refs=None) -> bool, enforcing cross-artifact foreign keys/envelopes rather than JSON Schema; (3) src/gate3/schema_subset.py exposes validate(instance, schema, path='$') -> list[str], a narrow JSON-Schema-subset evaluator; (4) src/vip_fvs/review_bundle.py hand-checks exact key sets. Schemas under schemas/ are DOCUMENTATION/ORACLE artifacts, evidenced by the fact that historical F's src/gate2 never loaded schemas/gate2/*.json at runtime (only preregistration.py:65 listed those paths via 'git ls-tree ... -- src/gate2 schemas/gate2' for a write-domain audit) and F's tests/gate2/* contained ZERO references to schemas/gate2, jsonschema, or schema_subset.",
+
+  "schema_subset_validator_coverage": {
+    "file": "src/gate3/schema_subset.py",
+    "entry_point": "validate(instance, schema, path=\"$\") -> list[str]  (empty list == valid)",
+    "enforced_keywords": ["type (incl. type-as-list)", "const (strict bool/number identity)", "enum", "minLength", "minimum", "minItems", "allOf", "if/then (via allOf)", "required", "additionalProperties: false", "properties", "items"],
+    "keywords_silently_ignored_empirically_verified": {
+      "$ref": "NOT enforced",
+      "oneOf": "NOT enforced",
+      "anyOf": "NOT enforced",
+      "pattern": "NOT enforced",
+      "patternProperties": "NOT enforced",
+      "uniqueItems": "NOT enforced",
+      "maximum": "NOT enforced",
+      "maxItems": "NOT enforced",
+      "allOf.if/else": "else branch NOT enforced"
+    },
+    "warning": "Historical F gate2 schemas lean heavily on $ref/$defs/oneOf/anyOf/patternProperties/pattern/uniqueItems. NONE of those are enforced by the only in-repo validator, and jsonschema is absent, so a Root-L Gate-2 schema oracle written against schema_subset would silently UNDER-validate. Prefer the gate0 style (per-file required + closed objects + $defs primitives) with an explicit test that asserts the schema DOCUMENT is structurally closed (the test_schemas.py pattern), which needs no validator dependency."
+  },
+
+  "digest_primitives": {
+    "module_paths_confirmed": ["src/gate0/canonical_json.py", "src/gate0/identity.py"],
+    "python_used_for_empirics": ".venv/bin/python (3.14.7) with sys.path.insert(0, 'src')",
+    "canonical_bytes": {
+      "signature": "canonical_bytes(value: Any) -> bytes",
+      "file": "src/gate0/canonical_json.py:28-30",
+      "semantics": "UTF-8 encoding of canonical JSON via canonical_text(value, trailing_lf=False). json.dumps with sort_keys=True, separators=(\",\", \":\"), ensure_ascii=False, allow_nan=False. NO trailing newline. Rejects non-finite floats and non-string mapping keys via _finite(). Tuples are converted to lists.",
+      "empirical_output": "canonical_bytes({'b':1,'a':2}) == b'{\"a\":2,\"b\":1}' ; endswith(b'\\n') == False ; canonical_bytes({'k':'e-acute-snowman'}) == b'{\"k\":\"\\xc3\\xa9\\xe2\\x98\\x83\"}' (raw UTF-8, not escaped)",
+      "alias": "canonical_json_bytes is canonical_bytes (same object: 'canonical_json_bytes is canonical_bytes' == True)"
+    },
+    "canonical_text": {
+      "signature": "canonical_text(value: Any, *, trailing_lf: bool = True) -> str",
+      "file": "src/gate0/canonical_json.py:22-25",
+      "semantics": "Same canonicalization; appends exactly one LF by default.",
+      "empirical_output": "repr(canonical_text({'a':1})) == '{\"a\":1}\\n' ; repr(canonical_text({'a':1}, trailing_lf=False)) == '{\"a\":1}'"
+    },
+    "canonical_jsonl": {
+      "signature": "canonical_jsonl(records: Iterable[Any]) -> str",
+      "file": "src/gate0/canonical_json.py:37-46",
+      "semantics": "Every record MUST be a Mapping with a string 'record_id'. record_ids must be strictly ascending (already sorted) AND unique; otherwise ValueError. Returns ''.join(canonical_text(row)) so EACH record is LF-terminated, INCLUDING the last: output ALWAYS ends with exactly one trailing newline and contains no blank lines.",
+      "empirical_output": "repr(canonical_jsonl([{'record_id':'a','v':1},{'record_id':'b','v':2}])) == '{\"record_id\":\"a\",\"v\":1}\\n{\"record_id\":\"b\",\"v\":2}\\n' ; endswith('\\n') == True ; '\\n\\n' in output == False",
+      "error_case_empirical": "canonical_jsonl([{'record_id':'b'},{'record_id':'a'}]) -> ValueError: JSONL records must be ordered by record_id"
+    },
+    "canonical_jsonl_bytes": {
+      "signature": "canonical_jsonl_bytes(records: Iterable[Any]) -> bytes",
+      "file": "src/gate0/canonical_json.py:49-50",
+      "semantics": "UTF-8 encoding of canonical_jsonl().",
+      "empirical_output": "b'{\"record_id\":\"a\",\"v\":1}\\n{\"record_id\":\"b\",\"v\":2}\\n'"
+    },
+    "normalize_jsonl_bytes": {
+      "signature": "normalize_jsonl_bytes(value: bytes) -> bytes",
+      "file": "src/gate0/canonical_json.py:53-71",
+      "semantics": "Round-trip validator/identity function. Requires bytes, no CR, valid UTF-8, non-empty, LF-terminated, no blank lines, and byte-equality with re-canonicalization. Returns the input unchanged (identity), NOT a rewrite.",
+      "empirical_output": "normalize_jsonl_bytes(canonical_jsonl_bytes(recs)) == canonical_jsonl_bytes(recs) -> True ; normalize_jsonl_bytes(b'{\"record_id\":\"a\",\"v\":1}') -> ValueError: JSONL must be LF-terminated with no blank lines"
+    },
+    "normalize_markdown_bytes": {
+      "signature": "normalize_markdown_bytes(value: bytes) -> bytes",
+      "file": "src/gate0/canonical_json.py:74-82",
+      "semantics": "Normalizer (not identity): rstrips trailing whitespace on each physical line, joins with LF and appends exactly one LF.",
+      "empirical_output": "normalize_markdown_bytes(b'a  \\nb\\n') == b'a\\nb\\n'"
+    },
+    "digest_bytes": {
+      "signature": "digest_bytes(value: bytes) -> str",
+      "file": "src/gate0/identity.py:21-24",
+      "semantics": "hashlib.sha256(value).hexdigest(): 64-char LOWERCASE hex. Raises TypeError (not ValueError) for non-bytes input. Whole-byte scope: no normalization is applied.",
+      "empirical_output": "digest_bytes(b'') == 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' ; digest_bytes(b'abc') == 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' (len 64, matches hashlib cross-check)"
+    },
+    "digest_json": {
+      "signature": "digest_json(value: Any) -> str",
+      "file": "src/gate0/identity.py:27-28",
+      "semantics": "digest_bytes(canonical_bytes(value)) - the canonical JSON object digest. NO trailing newline is included.",
+      "empirical_output": "digest_json({'b':1,'a':2}) == 'd3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772' ; equals digest_bytes(canonical_bytes(value)) -> True"
+    },
+    "validate_digest": {
+      "signature": "validate_digest(value: str) -> bool",
+      "file": "src/gate0/identity.py:31-34",
+      "semantics": "Raises ValueError('digest must be lowercase SHA-256 hex') unless the value fullmatches SHA256_PATTERN; returns True on success. Uppercase hex is REJECTED.",
+      "empirical_output": "validate_digest('A'*64) -> ValueError: digest must be lowercase SHA-256 hex"
+    },
+    "validate_opaque_id": {
+      "signature": "validate_opaque_id(value: str) -> bool",
+      "file": "src/gate0/identity.py:37-40",
+      "semantics": "Raises ValueError('malformed opaque identifier') unless fullmatch of OPAQUE_ID_PATTERN (re.ASCII).",
+      "pattern": "OPAQUE_ID_PATTERN = r\"^[a-z0-9][a-z0-9_-]{0,127}$\"  (identical to the current schemas' $defs.id pattern)"
+    },
+    "opaque_id": {
+      "signature": "opaque_id(kind: str, seed: Any) -> str",
+      "file": "src/gate0/identity.py:43-49",
+      "semantics": "kind must match ^[a-z][a-z0-9]{0,31}$. material = seed if bytes else canonical_bytes(seed). Returns f'{kind}_{sha256(material)[:32]}' (32 hex chars).",
+      "empirical_output": "opaque_id('run', {'seed':1}) == 'run_fbe47f6d82b435a89f6e6fca65ad1613'"
+    },
+    "reuse_guidance": "Digest a canonical JSON artifact with `digest_bytes(canonical_bytes(obj))` (or equivalently `digest_json(obj)`). Digest a canonical JSONL artifact with `digest_bytes(canonical_jsonl_bytes(records))` - this INCLUDES the trailing LF, unlike the object case. Never hand-roll json.dumps(...)+hashlib in gate2."
+  },
+
+  "pytest_config": {
+    "file": "NONE",
+    "content": "(no pytest configuration exists anywhere in the repository)",
+    "files_verified_absent": ["pyproject.toml", "pytest.ini", "setup.cfg", "tox.ini", "conftest.py at repo root"],
+    "conftest_verified_absent": "find tests -name conftest.py -> ZERO conftest.py files anywhere in the current tree (historical F DID ship tests/gate2/conftest.py at 063de407)",
+    "tool_pytest_ini_options": "ABSENT - grep for 'tool.pytest.ini_options' or '[pytest]' across *.toml/*.cfg/*.ini (excluding .worktrees/.venv/external) returns nothing",
+    "discovery": "pytest defaults only: rootdir = repository root (no ini present), default test_*.py / *_test.py collection, default 'prepend' import mode. There is no testpaths setting, so a bare `pytest` from the repo root collects tests/gate0, tests/gate3, tests/vip_fvs, tests/scripts AND the non-test-tree trees docs/portfolio-runs and experiments/persistent_local_index.",
+    "cacheprovider": "CACHEPROVIDER IS ACTIVE by default. .pytest_cache/ exists at the repository root with v/cache/{lastfailed,nodeids,stepwise}. No addopts disable it. `-p no:cacheprovider` is NOT a repository-level convention, but recent plan documents DO pass it explicitly per command (e.g. docs/superpowers/plans/2026-09-25-root-g-real-source-temporal-revision-closure-implementation-plan.md:140,526,590).",
+    "last_observed_suite_shape": {
+      "source": ".pytest_cache/v/cache/nodeids",
+      "total_nodeids": 631,
+      "by_tree": {"docs/portfolio-runs": 3, "experiments/persistent_local_index": 170, "tests/gate0": 192, "tests/gate3": 1, "tests/vip_fvs": 265}
+    }
+  },
+
+  "pythonpath_requirement": "PYTHONPATH must include 'src' (mandatory) and 'experiments' (needed by vip_fvs, which imports persistent_local_index from experiments/persistent_local_index). Empirically: .venv/bin/python -c 'import gate0' -> ModuleNotFoundError: No module named 'gate0' because .venv contains NO .pth file and the repo has no editable install. The canonical documented form in docs/agent-runs is `PYTHONPATH=src:experiments <venv>/bin/python -m pytest <paths> -q`, and for Gate-0 specifically `PYTHONPATH=src .venv-gate0/bin/python -m pytest tests/gate0/unit -q`. Two venvs exist and are NOT interchangeable: .venv = Python 3.14.7 (numpy 2.5.3, pillow 12.3.0, pytest 8.3.3) used by the current vip_fvs/gate3 suite; .venv-gate0 = Python 3.11.9 (pytest 8.3.3 only, no numpy) used by the Gate-0 suite. Root L should mirror: `PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/gate2 -q`.",
+
+  "f_digest_assumption_valid": true,
+  "f_digest_assumption_evidence": {
+    "assumption": "Reuse gate0.canonical_json and gate0.identity as read-only digest primitives",
+    "historical_F_imports": [
+      "063de407:src/gate2/contracts.py:9-10 -> from gate0.canonical_json import canonical_bytes / from gate0.identity import digest_bytes, validate_digest",
+      "063de407:src/gate2/preregistration.py:11-12 -> from gate0.canonical_json import canonical_bytes / from gate0.identity import digest_bytes",
+      "063de407:src/gate2/workload.py:34-35 -> from gate0.canonical_json import canonical_bytes / from gate0.identity import digest_bytes, validate_digest"
+    ],
+    "current_tree_status": "Both modules exist in the current tree AND in the frozen baseline (frozen tree 581fea73 lists gate0/canonical_json.py and gate0/identity.py), so they are AUTHORIZED_HISTORICAL and read-only for Root L. All names used by historical F (canonical_bytes, digest_bytes, validate_digest) still exist with identical semantics.",
+    "exact_working_import_statements": [
+      "from gate0.canonical_json import canonical_bytes, canonical_text, canonical_json_bytes, canonical_jsonl, canonical_jsonl_bytes, normalize_jsonl_bytes, normalize_markdown_bytes",
+      "from gate0.identity import digest_bytes, digest_json, validate_digest, validate_opaque_id, opaque_id, OPAQUE_ID_PATTERN, SHA256_PATTERN",
+      "from gate2.contracts import <names>  # intra-package absolute import style used by F; requires PYTHONPATH to include src"
+    ],
+    "caveats": [
+      "Both modules must be treated as READ-ONLY: canonical_json.py and identity.py are frozen-baseline paths, and modifying them would affect Gate-0/Gate-3/VIP-FVS consumers (canonical_json is re-exported/aliased and covered by tests/gate0/unit/test_canonical_json.py and test_identity.py).",
+      "Absolute imports (from gate0... / from gate2...) are the house style; there are no relative-import or namespace-package tricks, so PYTHONPATH=src is load-bearing.",
+      "src/gate2/rootc_observe.py additionally imports persistent_local_index (experiments/), so any gate2 test that touches rootc_observe needs PYTHONPATH=src:experiments."
+    ]
+  },
+
+  "historical_F_schema_style": {
+    "commit": "063de4075763193468c20e97bbcbac367aebb326",
+    "schemas": ["schemas/gate2/preregistration.json (126 lines)", "schemas/gate2/workload.json (629 lines)", "schemas/gate2/measurement.json (171 lines)"],
+    "src_modules": ["src/gate2/__init__.py", "src/gate2/contracts.py", "src/gate2/measurement.py", "src/gate2/preregistration.py", "src/gate2/rootc_observe.py", "src/gate2/workload.py"],
+    "tests": ["tests/gate2/conftest.py", "tests/gate2/rootc_fixtures.py", "tests/gate2/unit/test_contracts.py", "tests/gate2/unit/test_measurement.py", "tests/gate2/unit/test_preregistration.py", "tests/gate2/unit/test_workload.py", "tests/gate2/adversarial/test_write_boundary.py", "tests/gate2/integration/test_rootc_observe.py"],
+    "shared_style_with_current": ["draft 2020-12", "additionalProperties:false everywhere", "required at every object", "const for schema_version/scope pinning", "enum for closed sets", "$defs + $ref for shared primitives", "id pattern ^[a-z0-9][a-z0-9_-]{0,127}$", "digest pattern ^[0-9a-f]{64}$"],
+    "f_specific_style": ["$id host https://video-intelligence-pipeline.local/schemas/gate2/<name>.json", "'title' on all 3 schemas", "'$comment' documenting the measurement union", "oneOf discriminated union (measurement.json)", "patternProperties for key-pattern maps (fixture_digests, dimension_bounds, fresh_process_requirements, identityMap)", "if/then/*else* conditionals", "identityMap with an explicit NOT_OBSERVED {availability, reason} alternative", "allowRef = {decision: const ALLOW, decision_id}"],
+    "f_runtime_schema_loading": "NONE. F never loaded or validated against schemas/gate2/*.json at runtime; preregistration.py:65 only listed src/gate2 and schemas/gate2 paths via git ls-tree for the write-boundary audit. F's tests/gate2/* reference schemas/gate2, jsonschema, or schema_subset ZERO times. F's contract enforcement lived in Python (dataclasses/enums + hand-written key-set checks in contracts.py, e.g. the field-name tuple at contracts.py:504).",
+    "f_conftest_pattern": "tests/gate2/conftest.py did two things: (1) sys.path.insert(0, <tests/gate2 dir>) so nested suites could import rootc_fixtures.py under pytest's default prepend import mode (explicitly because 'the repository ships no pytest configuration'), and (2) provide one thin synthetic_media fixture wrapping install_media_seams. Root L should reproduce this conftest pattern for tests/gate2, since the repo still ships no pytest configuration."
+  },
+
+  "config_gate2_used_by_f": false,
+  "config_gate2_evidence": {
+    "f_commit_tree": "git ls-tree -r --name-only 063de407 | grep '^config/gate2' -> NO MATCHES",
+    "f_handoff_verbatim": ".worktrees/execution-portfolio-20260924-v1/gate2-reliability/.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/handoff-deepseek-status-20260925.json:106 -> \"No config/gate2/** was created, matching the plan.\"",
+    "current_config_tree": "config/ contains exactly one file: config/gate0/default.json. There is no config/gate2 directory.",
+    "authority_domain_note": "The root-gate2-reliability task packet domain string is 'config/gate2/** if justified' - the 'if justified' hedge is consistent with F never creating it. No code in the current tree references config/gate2 (the only grep hits are authority/manifest JSON in .worktrees).",
+    "conclusion": "CONFIRMED: the F plan's statement that there is NO config/gate2 file is correct for both the historical F commit and the current tree."
+  },
+
+  "existing_tests_affected_by_adding_tests_gate2": {
+    "verdict": "NONE are broken by adding tests/gate2/**. No test asserts an exact set of test directories or enumerates tests/ or src/ paths for authorization.",
+    "detail": [
+      "tests/scripts/test_verify_workspace_source_authorization.py is the oracle for the SOURCE-AUTH boundary but builds its own throwaway temp Git repositories (build_authority/write_tree_from_files) with literal canonical refs; it does not enumerate the real repo's tests/ or src/ and is unaffected by tests/gate2/**. It IS the authoritative reference for how the src/ classification above behaves.",
+      "tests/gate0/unit/test_schemas.py asserts set(registry['schemas']) == set(ARTIFACT_FILENAMES) for the 13 Gate-0 artifacts in schemas/gate0/registry.json. It is unaffected by tests/gate2/** and unaffected by schemas/gate2/** unless Root L mistakenly edits schemas/gate0/registry.json.",
+      "src/gate3/runmanifest.py:16 LOAD_BEARING_SURFACES = ('src/gate3','tests/gate3','schemas/gate3','scripts') - scoped to gate3, does not include gate2.",
+      "No pytest testpaths/testpaths setting exists, so a bare `pytest` run from the repo root WOULD newly collect tests/gate2/** - that is additional coverage, not a conflict. Root L should scope commands explicitly (e.g. `pytest tests/gate2 -q`) as the documented convention does.",
+      "The real breakage risk is src/gate2/**, not tests/gate2/** or schemas/gate2/**: see workspace_verifier_impact."
+    ]
+  },
+
+  "blockers": [
+    {
+      "id": "BL-1",
+      "severity": "HIGH",
+      "title": "scripts/verify-workspace.sh will FAIL on any NEW src/gate2/** path (SOURCE-AUTH UNAUTHORIZED, exit 1)",
+      "detail": "Frozen baseline tree 581fea73 contains 88 src paths and ZERO gate2 paths. The post-baseline admission set is exact-path (the 6 ROOT_F_GATE2_SRC_PRESENCE modules) even though its cited domain string is 'src/gate2/**'. The current execution branch is not a registered root_slot, so current-write-root=NONE and current_authorized() is False for every path. Even the historically-registered root-gate2-reliability slot fails positive_current_witness because it has no gate0_authority and its task packet authorized_by_owner_on is null. An untracked new file is UNAUTHORIZED at the first predicate.",
+      "impact_on_root_l": "Root L must not create new src/gate2/*.py files. Product code must live inside the 6 already-admitted modules.",
+      "mitigation": "See workspace_verifier_impact.mitigation - primary route is zero-new-src-path (extend the 6 existing modules), which is exactly the route Root K used successfully."
+    },
+    {
+      "id": "BL-2",
+      "severity": "MEDIUM",
+      "title": "No JSON Schema validator available; the in-repo subset validator silently ignores $ref/oneOf/anyOf/pattern/patternProperties/uniqueItems/maxItems/maximum/else",
+      "detail": "jsonschema is absent from both .venv (3.14.7) and .venv-gate0 (3.11.9) and is not in requirements/gate0.lock. src/gate3/schema_subset.py enforces only type/const/enum/minLength/minimum/minItems/allOf-if-then/required/additionalProperties:false/properties/items. Historical F schemas depend heavily on the UNSUPPORTED keywords.",
+      "impact_on_root_l": "A gate2 schema oracle that claims to validate instances must either (a) restrict gate2 schemas to the supported keyword subset, or (b) validate structurally (schema-document closedness + required sets), following tests/gate0/unit/test_schemas.py. Installing jsonschema is a routine-prerequisite matter for the root to decide under resource-policy-v4; it is NOT required if option (b) is chosen.",
+      "mitigation": "Mirror the gate0 pattern: one schema file per artifact, closed objects, required at every level, $defs primitives, plus a dependency-free structural test."
+    },
+    {
+      "id": "BL-3",
+      "severity": "INFO",
+      "title": "No repo-wide pytest configuration and no conftest.py exist",
+      "detail": "No pyproject.toml/pytest.ini/setup.cfg/tox.ini and zero conftest.py in the tree. PYTHONPATH=src (plus experiments for vip_fvs/rootc_observe) is mandatory. cacheprovider is active by default.",
+      "impact_on_root_l": "tests/gate2 must set PYTHONPATH explicitly and should ship its own tests/gate2/conftest.py for fixture/import-path wiring, exactly as historical F did.",
+      "mitigation": "Copy the historical F tests/gate2/conftest.py pattern (sys.path.insert of the gate2 test dir + a thin fixture), and invoke as `PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/gate2 -q`."
+    },
+    {
+      "id": "BL-4",
+      "severity": "INFO",
+      "title": "config/gate2 is not needed and was never used",
+      "detail": "Neither the F commit nor the current tree contains config/gate2; config/ holds only gate0/default.json. The F handoff states it explicitly.",
+      "impact_on_root_l": "Do not create config/gate2 in order to mirror the authority domain string; the domain is hedged with 'if justified' and F did not justify it.",
+      "mitigation": "None required."
+    }
+  ],
+
+  "root_l_recommendations": [
+    "Adopt the CURRENT vip_fvs schema convention for new gate2 schema files: filename schemas/gate2/<name>.v1.json, $id https://video-intelligence-pipeline.invalid/schema/gate2/<name>.v1.json, a short 'title', and no 'description' (descriptions are not used anywhere in the current tree).",
+    "Use draft 2020-12, additionalProperties:false on every object node with properties, an explicit 'required' array at every object level, $defs for the shared id/digest primitives with the exact patterns ^[a-z0-9][a-z0-9_-]{0,127}$ and ^[0-9a-f]{64}$ (byte-identical to src/gate0/identity.py), inline enum for closed sets, and const for schema_version/scope pinning.",
+    "If a discriminated union is needed, reuse historical F's measurement.json shape (top-level oneOf of $defs + a const record_kind discriminator) rather than inventing a new discriminator - but note that no current schema or validator enforces oneOf.",
+    "Reuse ONLY the read-only frozen-baseline digest primitives: from gate0.canonical_json import canonical_bytes / canonical_jsonl / canonical_jsonl_bytes; from gate0.identity import digest_bytes / digest_json / validate_digest. Remember canonical_bytes has NO trailing newline while canonical_jsonl output DOES end with exactly one LF.",
+    "Keep new product code inside the 6 pre-authorized src/gate2 module paths; never create a new src/gate2 file while the branch is unregistered.",
+    "Scope test commands explicitly with PYTHONPATH=src:experiments and `-q`; consider `-p no:cacheprovider` for byte-stable evidence as recent plans do.",
+    "Preserve decision/provenance density over narrative: the current schemas carry no prose, so gate2 schema semantics that would have been 'description' text should instead be enforced structurally by tests (the gate0 test_schemas.py pattern)."
+  ],
+
+  "read_only_attestation": {
+    "writes_performed": [
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/schema-oracle/report.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/schema-oracle/notes.md"
+    ],
+    "scratch_outside_repo": ["/tmp/sa.py", "/tmp/sa2.py", "/tmp/sa3.py", "/tmp/sa_out.txt", "/tmp/sa_err.txt"],
+    "no_git_mutation": true,
+    "no_product_test_schema_edits": true,
+    "no_network_calls": true,
+    "verifier_execution_note": "The embedded SOURCE-AUTH resolver was executed read-only from an extracted copy plus its own unmodified functions; scripts/verify-workspace.sh was NOT run end-to-end (it shells out to `gh`). No src/gate2 file was created at any point; the UNAUTHORIZED matrix is an execution of the resolver's real classification functions over a simulated enumeration."
+  }
+}

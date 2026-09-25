@@ -1,0 +1,447 @@
+{
+ "probe_file": "p4_sealing.py",
+ "results": [
+  {
+   "detail": "",
+   "expect": "commit == base SHA and digest == the value observed when the tree was clean",
+   "observed": "{\"commit\": \"93a2379b2a3064d5b0a7233e67c83f3604c832a4\", \"digest\": \"2767c2cedc7d1b8830d39891417d6c475d8b14688e33a944fb6b2ab696fe6064\", \"matches_observed_clean_digest\": true}",
+   "probe": "4a identity recomputed from the committed base tree",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "the gate2 identity surface (src/gate2, schemas/gate2) must be clean",
+   "observed": "RAISED ValueError: the committed Gate-2 identity surface (src/gate2, schemas/gate2) must be clean",
+   "probe": "4b REAL resolve_execution_identity() against the live working tree",
+   "verdict": "NOT_A_DEFECT_concurrent_lane"
+  },
+  {
+   "detail": "",
+   "expect": "VALID",
+   "observed": "{\"validity\": \"VALID\", \"digest_matches\": true}",
+   "probe": "4c sealed valid preregistration verifies",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "TypeError (MappingProxyType)",
+   "observed": "RAISED TypeError: 'mappingproxy' object does not support item assignment",
+   "probe": "4d nested dict in-place mutation (dimension_bounds.rows.minimum)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "TypeError",
+   "observed": "RAISED AttributeError: 'mappingproxy' object has no attribute '__setitem__'",
+   "probe": "4d2 nested dict in-place mutation (threshold.value)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "TypeError (tuple, not list)",
+   "observed": "RAISED AttributeError: 'tuple' object has no attribute '__setitem__'",
+   "probe": "4d3 list element in-place mutation (expected_attempt_ids[0])",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "TypeError",
+   "observed": "RAISED AttributeError: 'mappingproxy' object has no attribute '__setitem__'",
+   "probe": "4d4 metrics tuple element mutation",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "TypeError (MappingProxyType)",
+   "observed": "RAISED AttributeError: 'mappingproxy' object has no attribute '__setitem__'",
+   "probe": "4d5 new top-level key",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "TypeError",
+   "observed": "RAISED AttributeError: 'mappingproxy' object has no attribute '__delitem__'",
+   "probe": "4d6 del top-level key",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "Error",
+   "observed": "RAISED AttributeError: 'tuple' object has no attribute 'append'",
+   "probe": "4d7 append to a tuple-ized list",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "TypeError",
+   "observed": "RAISED AttributeError: 'mappingproxy' object has no attribute '__setitem__'",
+   "probe": "4d8 deep-nested candidate_mechanisms mutation",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "FrozenInstanceError/TypeError",
+   "observed": "RAISED FrozenInstanceError: cannot assign to field 'digest'",
+   "probe": "4d9 assign to the frozen dataclass attribute",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "unsupported API bypass; verify_preregistration must still report INVALID",
+   "observed": "RETURNED {'bypass_constructed': True, 'verify_validity': 'INVALID', 'verify_reasons': ['digest mismatch']}",
+   "probe": "4d10 object.__setattr__ bypass of the frozen dataclass",
+   "verdict": "HOLDS_OBSERVATION_dataclass_bypass_caught_by_verify"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: preregistration digest does not match canonical payload",
+   "probe": "4e digest zeroed",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: preregistration digest does not match canonical payload",
+   "probe": "4e2 digest swapped for another valid 64-hex value",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: digest must be lowercase SHA-256 hex",
+   "probe": "4e3 digest truncated",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: digest must be lowercase SHA-256 hex",
+   "probe": "4e4 digest uppercased",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: digest must be lowercase SHA-256 hex",
+   "probe": "4e5 digest non-hex",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: digest must be lowercase SHA-256 hex",
+   "probe": "4e6 digest empty",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: digest must be lowercase SHA-256 hex",
+   "probe": "4e7 digest with 64 chars but a newline",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "canonical_bytes is order-insensitive: identical digest",
+   "observed": "{\"same_bytes\": true, \"same_digest\": true}",
+   "probe": "4f key order permuted, mapping equal",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "VALID",
+   "observed": "VALID",
+   "probe": "4f2 a record sealed from the reordered-but-equal mapping verifies",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "canonical JSON distinguishes 100 from 100.0 while Python == does not",
+   "observed": "{\"python_equal\": true, \"bytes_equal\": false, \"digest_equal\": false}",
+   "probe": "4f3 Python-equal mapping (100 == 100.0) but DIFFERENT canonical bytes",
+   "verdict": "HOLDS_OBSERVATION"
+  },
+  {
+   "detail": "",
+   "expect": "refused (digest-distinct identities must not pair on Python == semantics)",
+   "observed": "RETURNED {'baseline_digest': 'd89c1846fecf1b8b0018dff7980762b8f4d118464c9e2637f78f11b6d34f08a8', 'candidate_digest': '73829d52fc6038f9d46cb96417087d0375e1f6ae2",
+   "probe": "4f4 candidate whose threshold differs only as 100 vs 100.0 pairs as UNDRIFTED",
+   "verdict": "DEFECT_python_eq_pairing"
+  },
+  {
+   "detail": "",
+   "expect": "child VALID, parent bytes unchanged, parent still VALID",
+   "observed": "{\"parent_unchanged\": true, \"child_valid\": \"VALID\", \"parent_still_valid\": \"VALID\", \"child_parent_link\": \"generation-1\"}",
+   "probe": "4g amendment links the parent and does not change the parent bytes",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: amendment must create a new generation ID",
+   "probe": "4g2 amendment reusing the parent generation_id",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: amendment must create a new preregistration ID",
+   "probe": "4g3 amendment reusing the parent preregistration_id",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: amendment must link the exact parent generation ID",
+   "probe": "4g4 amendment not linking the parent generation",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (generation_id must be new)",
+   "observed": "RAISED ValueError: amendment must link the exact parent generation ID",
+   "probe": "4g5 amendment that re-seals the PARENT payload verbatim (rewrite instead of link)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (preregistration_id must be new)",
+   "observed": "RAISED ValueError: amendment must link the exact parent generation ID",
+   "probe": "4g5b parent bytes with a new generation_id but the parent preregistration_id",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: root_c_commit must match the consumed Root-K operational substrate revision ba4e0f84d957c048fd77f6b48e32506fd5975b73 (the historical field name is retained for structural fidelity)",
+   "probe": "4g6 amendment that tries to change the bound substrate revision",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: amendment must create a new generation ID",
+   "probe": "4g7 amendment with the parent generation_id but a new preregistration_id",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "accepted: it is a new generation that changes no protocol parameter",
+   "observed": "RETURNED {'fields_differing_from_parent': ['generation_id', 'parent_generation_id', 'preregistration_id'], 'child_valid': 'VALID', 'child_digest_differs': True",
+   "probe": "4g8 amendment that shares EVERY protocol field with the parent (identity-only delta)",
+   "verdict": "HOLDS_OBSERVATION_identity_only_amendment"
+  },
+  {
+   "detail": "",
+   "expect": "accepted: preregistration_id is not digest-bound (identity-strength observation)",
+   "observed": "RETURNED {'same_preregistration_id': True, 'different_generation': True, 'different_digest': True, 'shadow_valid': 'VALID'}",
+   "probe": "4h two distinct sealed generations sharing one preregistration_id",
+   "verdict": "HOLDS_OBSERVATION_identity_not_digest_bound"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError at construction (sealing must not accept what verification rejects)",
+   "observed": "RETURNED {'constructed_ok': True, 'verify_validity': 'INVALID', 'verify_reasons': ['threshold must bind one preregistered metric, operator, and value'], 'const",
+   "probe": "4i directly constructed sealed record that verify_preregistration rejects",
+   "verdict": "DEFECT_seal_verify_asymmetry"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (candidate pairing drift)",
+   "observed": "RAISED ValueError: candidate pairing drift in protocol_version",
+   "probe": "4j paired field flip: protocol_version",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (candidate pairing drift)",
+   "observed": "RAISED ValueError: candidate pairing drift in workload_generator",
+   "probe": "4j paired field flip: workload_generator",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (candidate pairing drift)",
+   "observed": "RAISED ValueError: candidate pairing drift in workload_version",
+   "probe": "4j paired field flip: workload_version",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (candidate pairing drift)",
+   "observed": "RAISED ValueError: candidate pairing drift in seed",
+   "probe": "4j paired field flip: seed",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (candidate pairing drift)",
+   "observed": "RAISED ValueError: candidate pairing drift in scenario",
+   "probe": "4j paired field flip: scenario",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (candidate pairing drift)",
+   "observed": "RAISED ValueError: candidate pairing drift in fixture_digests",
+   "probe": "4j paired field flip: fixture_digests",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (candidate pairing drift)",
+   "observed": "RAISED ValueError: candidate pairing drift in dimension_bounds",
+   "probe": "4j paired field flip: dimension_bounds",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (candidate pairing drift)",
+   "observed": "RAISED ValueError: candidate pairing drift in expected_run_ids",
+   "probe": "4j paired field flip: expected_run_ids",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (candidate pairing drift)",
+   "observed": "RAISED ValueError: candidate pairing drift in expected_attempt_ids",
+   "probe": "4j paired field flip: expected_attempt_ids+required companion",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (candidate pairing drift)",
+   "observed": "RAISED ValueError: candidate pairing drift in fresh_process_requirements",
+   "probe": "4j paired field flip: fresh_process_requirements (same keys)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (candidate pairing drift)",
+   "observed": "RAISED ValueError: candidate pairing drift in fault_point",
+   "probe": "4j paired field flip: fault_point",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (candidate pairing drift)",
+   "observed": "RAISED ValueError: candidate pairing drift in fault_schedule",
+   "probe": "4j paired field flip: fault_schedule",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (candidate pairing drift)",
+   "observed": "RAISED ValueError: candidate pairing drift in fault_injection_confirmation",
+   "probe": "4j paired field flip: fault_injection_confirmation",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (candidate pairing drift)",
+   "observed": "RAISED ValueError: candidate pairing drift in metrics",
+   "probe": "4j paired field flip: metrics (unit)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (candidate pairing drift)",
+   "observed": "RAISED ValueError: candidate pairing drift in threshold",
+   "probe": "4j paired field flip: threshold (value 100 -> 200)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (candidate pairing drift)",
+   "observed": "RAISED ValueError: candidate pairing drift in runtime_identity",
+   "probe": "4j paired field flip: runtime_identity (extra key)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (candidate pairing drift)",
+   "observed": "RAISED ValueError: candidate pairing drift in environment_identity",
+   "probe": "4j paired field flip: environment_identity",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (candidate pairing drift)",
+   "observed": "RAISED ValueError: candidate pairing drift in configuration_identity",
+   "probe": "4j paired field flip: configuration_identity",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (candidate pairing drift)",
+   "observed": "RAISED ValueError: candidate pairing drift in resource_bounds",
+   "probe": "4j paired field flip: resource_bounds",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "19 distinct flips",
+   "observed": "[\"configuration_identity\", \"dimension_bounds\", \"environment_identity\", \"expected_attempt_ids+required companion\", \"expected_run_ids\", \"fault_injection_confirmation\", \"fault_point\", \"fault_schedule\", \"fixture_digests\", \"fresh_process_requirements (same keys)\", \"metrics (unit)\", \"protocol_version\", \"resource_bounds\", \"runtime_identity (extra key)\", \"scenario\", \"seed\", \"threshold (value 100 -> 200)\", \"workload_generator\", \"workload_version\"]",
+   "probe": "4j coverage: paired fields exercised",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "pairs without drift",
+   "observed": "RETURNED PAIRED",
+   "probe": "4j2 LEGAL delta accepted: candidate_mechanisms (the intervention)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "pairs without drift",
+   "observed": "RETURNED PAIRED",
+   "probe": "4j2 LEGAL delta accepted: threshold_rationale",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "pairs without drift",
+   "observed": "RETURNED PAIRED",
+   "probe": "4j2 LEGAL delta accepted: allowed_exclusions",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "pairs without drift",
+   "observed": "RETURNED PAIRED",
+   "probe": "4j2 LEGAL delta accepted: blocked_pre_attempt_state",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "pairs without drift",
+   "observed": "RETURNED PAIRED",
+   "probe": "4j2 LEGAL delta accepted: artifact_policy_refs (ALLOW ids)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: candidate must link the exact baseline generation",
+   "probe": "4j3 candidate with the WRONG parent generation",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: candidate comparison requires an eligible baseline decision with three linked attempts",
+   "probe": "4j4 baseline decision that is not ELIGIBLE_FOR_LATER_EVALUATION",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: candidate comparison requires an eligible baseline decision with three linked attempts",
+   "probe": "4j5 baseline decision with only two supporting attempts",
+   "verdict": "HOLDS"
+  }
+ ]
+}
+# p4_sealing.py: 63 probes, 0 suspicious

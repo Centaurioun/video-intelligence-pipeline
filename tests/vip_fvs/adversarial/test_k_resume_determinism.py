@@ -510,20 +510,16 @@ def test_second_concurrent_writer_is_refused_without_corrupting_state(tmp_path: 
     _assert_generation_consistent(generation)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "index_inputs (indexer.py:355) calls open_or_create_generation BEFORE "
-        "acquiring WriterLock (indexer.py:356).  open_or_create_generation writes "
-        "manifest.json, creates index.sqlite, runs schema DDL and commits "
-        "generation_state (storage.py:166-192) with no lock held, so a refused "
-        "second writer still creates/mutates generation state before it fails.  "
-        "The documented 'exactly one writer for the whole indexing invocation' "
-        "boundary does not cover generation open."
-    ),
-)
 def test_refused_second_writer_leaves_the_generation_untouched(tmp_path: Path):
-    """A writer refused by the lock must not have created generation state."""
+    """A writer refused by the lock must not have created generation state.
+
+    The strict-xfail pin that used to decorate this test recorded the OPEN DEF-4
+    defect (generation open happening before WriterLock).  DEF-4 is repaired, the
+    body below already asserts the post-repair behaviour, and the pin was therefore
+    stale.  It is now a mandatory assertion: the refused writer must leave the
+    generation byte-identical apart from the lock artifacts the WriterLock
+    mechanism itself owns.
+    """
     a = _binding(tmp_path, "a.mp4", "rev-a", colour="red", tag="a")
     index_root = tmp_path / "index"
     generation = _generation(index_root, _spec_generation_id())

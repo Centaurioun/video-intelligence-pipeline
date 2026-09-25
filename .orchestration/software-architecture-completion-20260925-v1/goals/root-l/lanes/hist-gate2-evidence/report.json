@@ -1,0 +1,931 @@
+{
+  "lane": "lane-hist-gate2-evidence",
+  "base_sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+  "base_sha_verified": true,
+  "historical_ref": "origin/controller/gate2/portfolio-v1",
+  "historical_commit": "2ff37268d032af7287fc1f685e0e76f5b7654d2d",
+  "historical_design_blob_verified": "0fee9ae94c1640e665edd98ac11305838fd099ec",
+  "current_binding_refs": {
+    "root_f_plan": "063de4075763193468c20e97bbcbac367aebb326:docs/superpowers/plans/2026-09-24-root-c-gate2-reliability-implementation-plan.md",
+    "root_f_design": "063de4075763193468c20e97bbcbac367aebb326:docs/superpowers/specs/2026-09-24-root-c-gate2-reliability-delta-design.md",
+    "root_f_design_blob_sha1": "90fe697995f141f25f783fa8a972c11961df9f8d",
+    "note": "063de407 is the Root-F plan/design commit AND already contains an accepted Tasks 1-5 partial implementation (src/gate2/{__init__,contracts,measurement,preregistration,rootc_observe,workload}.py + schemas/gate2/{preregistration,workload,measurement}.json + tests/gate2/**). It is NOT an ancestor of the Root-L base 0c76c8fc, and src/gate2 is ABSENT at 0c76c8fc. Root-L Tasks 6-10 target five modules that do not exist anywhere yet: faults.py, recovery.py, decision.py, artifacts.py, verify.py."
+  },
+  "write_mode": "read_only_except_lane_report_and_notes",
+  "read_only_attestation": {
+    "writes_performed": [
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/hist-gate2-evidence/report.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/lanes/hist-gate2-evidence/notes.md"
+    ],
+    "scratch_outside_repo": [
+      "/tmp/hist/**",
+      "/tmp/f-design.md",
+      "/tmp/f-plan.md",
+      "/tmp/rootg.md"
+    ],
+    "no_git_mutation": true,
+    "no_branch_checkout": true,
+    "no_commits": true,
+    "no_product_test_schema_edits": true,
+    "no_code_copied_or_ported": true
+  },
+  "inheritance_rule_quote": "Root-F inherits the design semantics in §§1, 4-10, and 13: preregister before observing outcomes; separate validity from outcome; retain explicit measurement derivations and `NOT_OBSERVED`; use reproducible synthetic workloads and falsifiable fault/recovery predicates; require a valid, repeated, preregistered deficit before a mechanism can be considered; preserve a clean negative; and record rejected alternatives and reconsideration triggers.\n\nRoot-F does not inherit the historical Gate-0 staged CLI/job model, its Gate-0 surface digests, its `M2`/`M3` certification state, old fault coverage, old resource-policy binding, or any implementation-plan file scope. The historical coordinator records its implementation authorization as exhausted at `M3_SYNTHETIC_READY`, its deficit as `NOT_OBSERVED`, and mechanisms as `NONE`. Those are historical facts, not current Root-C measurements or authority. Historical code is read-only evidence; this work reimplements only what the current Root-F packet permits.",
+  "inheritance_rule_verified": "EXACT match, verbatim, against 063de407:docs/superpowers/specs/2026-09-24-root-c-gate2-reliability-delta-design.md lines 36 and 38. Confirmed that the historical design's §-numbering really is the cited set: §1 (Q1 decision being tested), §4 (Q4 deterministic failures), §§5-8 (measurements, workload dimensions, recovery proof, MEASURED vs inference), §9.1-9.8 (preregistered condition, I1-I10, P1-P8, S0-S9, BR-1..BR-9, meta-guard, C1-C7, no-invented-threshold), §10/10.1 (mechanisms + falsification experiments T1-T9), §13 (approaches, rejected alternatives, reconsideration triggers). Sections NOT inherited are §2/§3 (baseline B0 + Gate-0 identity-surface gaps), §11 (M2/M3 exit criteria), §12 (what remains impossible), §§14-21 (over-claim register, dependency/park register, scope-creep prohibitions, review questions, certification/remediation and owner erratum record).",
+  "scope_correction": "The task brief says 'the 20 historical src/gate2 modules'. The historical tree contains exactly 17 .py files under src/gate2 (verified by git ls-tree -r at 2ff37268): __init__, branch_closure, cli, decision, discrimination, evidence, experiments, faults, maturity, measure, metaguard, model, protocol, runner, schema, verify, workload. All 17 are classified below. The brief's own SOURCES list is likewise 17 names.",
+  "fault_taxonomy": {
+    "source": "2ff37268:src/gate2/faults.py (184 lines) + 2ff37268:src/gate2/branch_closure.py (60 lines)",
+    "module_docstring": "'Deterministic synthetic fault injectors for the approved classes (a)-(m). Every injector is a pure function of its payload: no sleeping, no timers, no threads, no signals, no wall-clock reads. The three registers are disjoint and together cover all thirteen classes, so no class can be silently dropped and no unreachable class can be scored as a pass.'",
+    "class_count": 13,
+    "harnessed_count": 8,
+    "not_yet_harnessed_count": 2,
+    "unreachable_today_count": 3,
+    "registers": {
+      "HARNESSED": [
+        "A_BEFORE_STAGE_START",
+        "E_REPEATED_IDEMPOTENCY_KEY",
+        "F_RESTART_RECONSTRUCTION",
+        "H_INTERRUPTED_RECOVERY",
+        "I_CORRUPT_AT_REST",
+        "J_POST_SUCCESS_INVALIDATION",
+        "K_IDENTITY_DRIFT",
+        "M_REFERENTIAL_DIVERGENCE"
+      ],
+      "NOT_YET_HARNESSED": [
+        "B_DURING_ATTEMPT",
+        "C_PARTIAL_ARTIFACT"
+      ],
+      "UNREACHABLE_TODAY": [
+        "D_RETRY_FAILED_JOB",
+        "G_PROJECTION_REBUILD",
+        "L_CONCURRENT_WRITER"
+      ]
+    },
+    "register_derivation": "HARNESSED is COMPUTED, not listed: tuple(fc for fc in FAULT_CLASSES if fc not in UNREACHABLE_TODAY and fc not in NOT_YET_HARNESSED). A module-level `assert set(_BUILDERS) == set(HARNESSED)` ties the builder registry to the register, and test_faults.py re-asserts the same equality from a test 'so the guard survives python -O'.",
+    "classes": [
+      {
+        "name": "A_BEFORE_STAGE_START",
+        "value": "a",
+        "harnessed": true,
+        "meaning": "Interruption before stage start: a fixture manifest omitting the predecessor's SUCCEEDED row reaches the ordering gate.",
+        "inject_behavior": "Pure payload read: disposition=ADMITTED if payload['predecessor_succeeded'] else BLOCKED_PREREQUISITE; detected = not predecessor_ok; mutated=False; false_success=False. No system is touched."
+      },
+      {
+        "name": "B_DURING_ATTEMPT",
+        "value": "b",
+        "harnessed": false,
+        "meaning": "Interruption during an attempt at the only CLI-reachable in-process side-effect boundaries (paired boundary publish, repeat publish, preflight binding). Historical register: reachable in principle through a PYTHONPATH shim, but no harness was ever built.",
+        "inject_behavior": "RAISES InjectionError('fault class b is not yet harnessed; record NOT_YET_HARNESSED instead of scoring a pass')."
+      },
+      {
+        "name": "C_PARTIAL_ARTIFACT",
+        "value": "c",
+        "harnessed": false,
+        "meaning": "Failure after partial artifact creation, between the two os.replace calls of the paired publish, and between temp write + fsync and the repeat replace. Historical register: live injection needs the same shim; only offline state synthesis existed.",
+        "inject_behavior": "RAISES InjectionError('fault class c is not yet harnessed; record NOT_YET_HARNESSED instead of scoring a pass')."
+      },
+      {
+        "name": "D_RETRY_FAILED_JOB",
+        "value": "d",
+        "harnessed": false,
+        "meaning": "Retry of a failed logical job at the ordering gate. Structurally unreachable: 'the stage-level terminal-row block precedes attempt-level retry'. Cross-reference UPSTREAM_PARKED_DEP-2.",
+        "inject_behavior": "RAISES InjectionError('fault class d is structurally unreachable today; record UNREACHABLE instead of scoring a pass')."
+      },
+      {
+        "name": "E_REPEATED_IDEMPOTENCY_KEY",
+        "value": "e",
+        "harnessed": true,
+        "meaning": "Repeated submission of the same idempotency key (duplicate-comparison early return / ordering gate).",
+        "inject_behavior": "disposition=EQUAL_NO_MUTATION if payload['second_submission'] else FIRST_SUBMISSION; detected=repeat; mutated=False."
+      },
+      {
+        "name": "F_RESTART_RECONSTRUCTION",
+        "value": "f",
+        "harnessed": true,
+        "meaning": "Reconstruction of current state after restart: the ordering projection is a pure function of persisted transition rows, so a fresh interpreter over identical bytes must yield an identical decision vector.",
+        "inject_behavior": "disposition=MATCHED if payload['decision_vector_a'] == payload['decision_vector_b'] else BLOCKED_PREREQUISITE; detected = not match."
+      },
+      {
+        "name": "G_PROJECTION_REBUILD",
+        "value": "g",
+        "harnessed": false,
+        "meaning": "Missing / incomplete disposable projection. Structurally unreachable: 'no Gate-0 rebuild entrypoint; the projection is co-located with its records'. Cross-reference UPSTREAM_PARKED_DEP-4.",
+        "inject_behavior": "RAISES InjectionError('fault class g is structurally unreachable today; record UNREACHABLE instead of scoring a pass')."
+      },
+      {
+        "name": "H_INTERRUPTED_RECOVERY",
+        "value": "h",
+        "harnessed": true,
+        "meaning": "Interrupted recovery itself: the paired-publish restore path is made deterministically unusable, so recovery fails while the failure is visible.",
+        "inject_behavior": "visible = not payload['recovery_swallowed']; disposition=BLOCKED_PREREQUISITE if visible else ACCEPTED; detected=visible; mutated=True; false_success = not visible (a swallowed recovery failure is the documented FALSE-SUCCESS oracle)."
+      },
+      {
+        "name": "I_CORRUPT_AT_REST",
+        "value": "i",
+        "harnessed": true,
+        "meaning": "Manifest corrupted/truncated at rest (added class): truncated JSON, non-object root, missing keys, duplicate transition id, foreign run_id, unknown status.",
+        "inject_behavior": "malformed = payload text does not start with '{' or does not end with '}'; disposition=BLOCKED_PREREQUISITE if malformed else ACCEPTED; detected=malformed; mutated=False."
+      },
+      {
+        "name": "J_POST_SUCCESS_INVALIDATION",
+        "value": "j",
+        "harnessed": true,
+        "meaning": "Invalidation/quarantine after a successful attempt: the retention state machine AVAILABLE -> QUARANTINED -> CLEANUP_PENDING -> {CLEANED, TOMBSTONED}.",
+        "inject_behavior": "If chain non-empty and chain[0] != 'AVAILABLE' -> ILLEGAL_TRANSITION, detected=True. Else legal iff every consecutive pair is in LEGAL_RETENTION -> ADVANCED if legal else ILLEGAL_TRANSITION; detected = not legal."
+      },
+      {
+        "name": "K_IDENTITY_DRIFT",
+        "value": "k",
+        "harnessed": true,
+        "meaning": "Frozen-identity drift between observations: one frozen field mutated, or a mismatched mode supplied, then replayed.",
+        "inject_behavior": "drifted = payload['sealed_digest'] != payload['observed_digest']; disposition=BLOCKED_PREREQUISITE if drifted else EQUAL; detected=drifted."
+      },
+      {
+        "name": "L_CONCURRENT_WRITER",
+        "value": "l",
+        "harnessed": false,
+        "meaning": "Concurrent duplicate writer on one run_id. Structurally unreachable in the historical envelope: 'out of envelope: the portfolio fixes one writer per Gate branch'. The design adds: 'Class (l) is listed only for completeness. It must not be used as evidence for a lease or writer-arbitration mechanism. An unobserved hazard is not a measured deficit.'",
+        "inject_behavior": "RAISES InjectionError('fault class l is structurally unreachable today; record UNREACHABLE instead of scoring a pass')."
+      },
+      {
+        "name": "M_REFERENTIAL_DIVERGENCE",
+        "value": "m",
+        "harnessed": true,
+        "meaning": "Transition<->attempt referential divergence: a transition row names an attempt_id resolving to no attempts[] row. The historical design calls this the highest-severity added class because it was injectable AND undetected by any layer.",
+        "inject_behavior": "divergent = sorted(set(payload['referenced_attempt_ids']) - {row['attempt_id'] for row in payload['attempts']}); disposition=BLOCKED_PREREQUISITE if divergent else CONSISTENT; detected=bool(divergent); divergent_attempt_ids=divergent; markers=('UPSTREAM_PARKED_DEP-10',)."
+      }
+    ],
+    "unharnessed_exception": "gate2.faults.InjectionError(RuntimeError) — defined in the same module as 'The requested injection cannot be performed honestly.' Two distinct messages: '... is structurally unreachable today; record UNREACHABLE instead of scoring a pass' for UNREACHABLE_TODAY members, and '... is not yet harnessed; record NOT_YET_HARNESSED instead of scoring a pass' for NOT_YET_HARNESSED members. Unknown class strings also raise InjectionError('unknown fault class: ...').",
+    "representative_payloads": true,
+    "representative_payloads_location": "NOT in faults.py. The map is gate2.branch_closure.REPRESENTATIVE_PAYLOADS (8 entries, exactly the HARNESSED set). faults.py exposes only the private builder registry _BUILDERS. This split is itself load-bearing: branch_closure owns the payloads+reasons, faults owns the injectors, and evidence.py M2-3 plus test_fault_coverage.py assert set(REPRESENTATIVE_PAYLOADS) == set(HARNESSED).",
+    "coverage_test_contract": "PINNED AND EXPLICIT — yes, every FaultClass must be exactly one of HARNESSED / NOT_YET_HARNESSED / UNREACHABLE, with a reason, and none may be silently dropped or scored as a pass. tests/gate2/unit/test_faults.py pins: len(FAULT_CLASSES)==13 with first=A and last=M; the three registers are pairwise DISJOINT and their union EQUALS set(FAULT_CLASSES); (d),(g),(l) are in UNREACHABLE_TODAY; (b),(c) are in NOT_YET_HARNESSED; inject() on (d) and on (b) RAISES InjectionError; set(_BUILDERS)==set(HARNESSED); every HARNESSED class is byte-repeatable. tests/gate2/integration/test_fault_coverage.py pins: branch_closure_register() has exactly 13 rows covering every class value exactly once; every HARNESSED class HAS a representative payload; NO unharnessed class has one; every HARNESSED class is repeatable; no HARNESSED class reports false_success for its representative payload; the swallowed-recovery case IS the documented false-success oracle (false_success True, detected False); parked classes carry their UPSTREAM marker; and every row whose register != HARNESSED has a nonempty reason. test_faults.TestFaultRobustness additionally pins the NEGATIVE direction for i/e/k/a (a non-adversarial payload must not be reported as detected) and that inject() coerces a string class and rejects an unknown one.",
+    "reusable_semantics_summary": "(1) three disjoint exhaustive registers with a recorded reason per unexercised class; (2) refuse-to-score rather than fabricate a pass; (3) `detected` / `mutated` / `false_success` as three SEPARATE booleans; (4) explicit negative-direction tests proving a clean payload is not reported as a fault; (5) registry==register equality asserted from a test, not only from a module-level assert."
+  },
+  "fault_mapping": {
+    "current_f_families_source": "063de407:design §8 candidate fault families 1-8 (numbered below as F1..F8 as they appear).",
+    "current_f_families": {
+      "F1": "interruption during pre-IN_PROGRESS staging/sampling/embedding, and separately after the source is marked IN_PROGRESS",
+      "F2": "partial vector append, or interruption after vector fsync but before the SQLite commit",
+      "F3": "SQLite transaction abort/failure, without claiming untested hard-kill atomicity; a failed commit may leave a vector tail for later writer reconciliation",
+      "F4": "test-only wrapper around the manifest-mirror writer that fails after SQLite commit; characterizes the post-commit boundary, explicitly NOT an observed process crash",
+      "F5": "manifest mirror ahead of SQLite, short vector file, misaligned committed bytes, and row/byte disagreement, EACH tested as a separate corruption condition",
+      "F6": "thumbnail publication failure after source commit; preserve COMPLETE rows and record the missing-thumbnail availability",
+      "F7": "source read/probe/embed failure with later-source continuation and retry",
+      "F8": "a second indexing invocation contending for the invocation-level writer lock (not a claim that index_one_source independently locks)"
+    },
+    "mapping": [
+      {
+        "historical_class": "A_BEFORE_STAGE_START (a)",
+        "current_f_family": "F1 (pre-IN_PROGRESS interruption) and the design's precondition/P4 policy gate",
+        "verdict": "PARTIALLY_COVERED",
+        "reason": "F1 covers interruption before source work starts, which is the Root-C analogue of 'interruption before stage start'. Historical (a)'s specific mechanism (a predecessor lacking a SUCCEEDED row -> BLOCKED_PREREQUISITE) has no Root-C peer because Root-C has no stage ordering gate; the durable part is 'a blocked prerequisite is a legitimate, reasoned, non-mutating outcome'."
+      },
+      {
+        "historical_class": "B_DURING_ATTEMPT (b)",
+        "current_f_family": "F2 / F3 / F4 (three concrete mid-attempt boundaries)",
+        "verdict": "COVERED",
+        "reason": "Historical (b) was NOT_YET_HARNESSED and never injected anything; F2-F4 are the current, concrete, harnessed replacements. The historical value is the register discipline that keeps (b) from being scored as a pass — that discipline is NOT yet in the current plan (see gap G2)."
+      },
+      {
+        "historical_class": "C_PARTIAL_ARTIFACT (c)",
+        "current_f_family": "F2 (partial vector append / uncommitted tail) + F3 and F5 (separately constructed tails must be labelled simulated states)",
+        "verdict": "PARTIALLY_COVERED",
+        "reason": "Same failure family, different substrate. Historical (c) was 'failure after partial artifact creation between the two os.replace calls of a PAIRED publish'; Root-C's paired publish is the vector-file/SQLite/manifest-mirror triple, so the anal'ogue is split across F2 (partial append), F3 (failed commit leaves a tail) and F5 (constructed corruption conditions). F's explicit instruction to 'label separately constructed tails as simulated states' is the correct generalization of historical (c)'s 'offline-synthesis' limb."
+      },
+      {
+        "historical_class": "D_RETRY_FAILED_JOB (d)",
+        "current_f_family": "F7 (source read/probe/embed failure with later-source continuation and retry)",
+        "verdict": "PARTIALLY_COVERED",
+        "reason": "Both are retry semantics, but the unit differs: historical (d) retried a logical STAGE JOB through a Gate-0 ordering gate and was structurally blocked; F7 retries a failed SOURCE and is genuinely exercisable. Do not port (d)'s 'structurally unreachable' verdict — Root-C source retry IS reachable and F7 already requires it."
+      },
+      {
+        "historical_class": "E_REPEATED_IDEMPOTENCY_KEY (e)",
+        "current_f_family": "(none of F1-F8)",
+        "verdict": "NOT_IN_CURRENT_SCOPE",
+        "reason": "F §8 has no idempotency-key/duplicate-submission family. Root-C's nearest observable is the unchanged-source SKIPPED_UNCHANGED disposition, but F does not declare it a fault family. Historical (e)'s 'equal inputs must not mutate state and must not create a second attempt' invariant is nevertheless a useful source-accounting assertion for T10."
+      },
+      {
+        "historical_class": "F_RESTART_RECONSTRUCTION (f)",
+        "current_f_family": "F design §4 'deterministic state after process reopen' + §7 declared process state (fresh or reopened) + F2/F3 writer-resume recovery",
+        "verdict": "COVERED",
+        "reason": "Covered as a declared workload/attempt dimension and a recovery observation rather than as an injected fault family. Historical (f)'s sharp semantic — a fresh interpreter over identical bytes must reproduce the identical decision vector — is directly reusable for F Task 10's fresh-process attempts and bundle determinism."
+      },
+      {
+        "historical_class": "G_PROJECTION_REBUILD (g)",
+        "current_f_family": "explicitly out of scope",
+        "verdict": "NOT_IN_CURRENT_SCOPE",
+        "reason": "Historical (g) was UNREACHABLE_TODAY because there was no rebuild entrypoint, and F §4/§15 say the apparatus 'does not assume a general index reconstruction operation' and rejects 'general reconstruction without a test seam'. F does not adopt a projection-rebuild family, so (g) must not be revived."
+      },
+      {
+        "historical_class": "H_INTERRUPTED_RECOVERY (h)",
+        "current_f_family": "F3 + F2/F5 writer-resume reconciliation (adjacent); no dedicated 'recovery fails during recovery' family",
+        "verdict": "PARTIALLY_COVERED",
+        "reason": "F3/F5 cover a failed commit leaving a tail that a LATER writer reconciliation repairs, so a recovery path is exercised. What F does NOT carry is historical (h)'s oracle: a recovery whose own failure is swallowed must be recorded as false_success, never as a valid state. That oracle is the single most valuable transferable semantic (see injection_confirmation_semantics)."
+      },
+      {
+        "historical_class": "I_CORRUPT_AT_REST (i)",
+        "current_f_family": "F5 (mirror ahead, short vector, misaligned bytes, row/byte disagreement — each a separate condition)",
+        "verdict": "COVERED",
+        "reason": "Direct semantic successor: at-rest corruption is categorical, detected, and rejected, and each distinct condition is posted separately rather than as one aggregate check. F5's insistence on separate conditions is stronger than the historical single malformed/text check."
+      },
+      {
+        "historical_class": "J_POST_SUCCESS_INVALIDATION (j)",
+        "current_f_family": "F6 (thumbnail publication failure after source commit; preserve COMPLETE rows; record missing-thumbnail availability)",
+        "verdict": "PARTIALLY_COVERED",
+        "reason": "Both are 'a post-success side effect fails; the committed success is NOT erased'. F6 is narrower: it does not carry historical (j)'s closed retention transition map (AVAILABLE->QUARANTINED->CLEANUP_PENDING->{CLEANED,TOMBSTONED}) or its 'a chain must start at AVAILABLE before any transition is legal' well-formedness rule, because Root-C has no retention state machine in the tested envelope."
+      },
+      {
+        "historical_class": "K_IDENTITY_DRIFT (k)",
+        "current_f_family": "F design §9 validity rule ('Identity drift ... makes the affected run/comparison INVALID_PROTOCOL'); not one of the §8 fault families",
+        "verdict": "COVERED",
+        "reason": "F carries the OUTCOME (INVALID_PROTOCOL) but does not declare identity drift an injected fault family. The reusable semantic is that drift must be a fail-closed validity failure, never a comparison result computed across drifted inputs."
+      },
+      {
+        "historical_class": "L_CONCURRENT_WRITER (l)",
+        "current_f_family": "F8 (second indexing invocation contending for the invocation-level writer lock)",
+        "verdict": "COVERED",
+        "reason": "STRONGEST INVERSION IN THE MAPPING. Historical (l) was UNREACHABLE_TODAY ('out of envelope: the portfolio fixes one writer per Gate branch') and the historical design forbade using it as evidence for a lease/arbitration mechanism. Root-C actually HAS an advisory writer lock, so F8 promotes the family to in-scope and testable. Root L must therefore NOT port (l)'s unreachable verdict or its 'must not be used as evidence' prohibition; F8 governs. (What does transfer is (l)'s caution: a contention observation must be a MEASURED refusal, not an inferred hazard.)"
+      },
+      {
+        "historical_class": "M_REFERENTIAL_DIVERGENCE (m)",
+        "current_f_family": "F Tasks 1/3/8/9 accounting closure: exact attempt-ID set conservation, required metric-by-attempt cells, dangling refs and unreferenced files fail closed",
+        "verdict": "COVERED",
+        "reason": "The historical class becomes a first-class ACCOUNTING INVARIANT in F rather than a payload scenario: a reference naming a non-existent attempt is exactly what F's 'dangling refs' and 'duplicate, missing, and extra keys fail' rules reject. The historical marker UPSTREAM_PARKED_DEP-10 is historical provenance only and must not be ported."
+      }
+    ]
+  },
+  "partial_artifact_link": {
+    "historical_class_exact_name": "FaultClass.C_PARTIAL_ARTIFACT (value \"c\") in 2ff37268:src/gate2/faults.py",
+    "historical_register": "NOT_YET_HARNESSED (measured: 'live injection needs the same shim; only offline state synthesis exists'); inject() raises InjectionError rather than scoring a pass.",
+    "historical_design_definition": "Design §4 row (c): 'Failure after partial artifact creation — between the two os.replace calls of the paired publish; and between temp write + fsync and the repeat replace. live-injection: shim raises after the first replace (barrier-verified). offline-synthesis: synthesize the resulting state by truncation. Proving observable: the inconsistency is DETECTED, not silently accepted. Silent-corruption signature: exit 0 with a manifest/ledger pair whose digests disagree. Reachable today?: PARTIAL (live needs shim).'",
+    "root_g_residual_authoritative_record": "origin/handoff/chatgpt-continuation-20260925-v2:docs/handoffs/2026-09-25-chatgpt-continuation-v2/root-g-h/phase-2/ROOT_G_FINAL_TECHNICAL_REVIEW_SCOPE_RATIFICATION_REQUIRED.md §6 'Pre-existing ReviewBundle conflict partial-write residual' (blob 59b6c6289ecf3dfb83417df7675c4993009396c6 per the sibling lane-reviewbundle-residual report).",
+    "root_g_residual_disposition": "REVIEW_BUNDLE_CONFLICT_PARTIAL_ARTIFACT=ACCEPTED_RELIABILITY_RESIDUAL / ROOT_G_BLOCKER=NO / ROUTE=GATE_2_RESTART_RECOVERY_IDEMPOTENCY_STUDY",
+    "root_g_residual_mechanism": "Publication order at src/vip_fvs/real_source_service.py: a validated authoritative refinement artifact may be written first; then save_review_bundle() attempts exclusive sealed-bundle publication; if a DIFFERENT sealed ReviewBundle already exists at the target path it raises ValueError; the already-written refinement artifact can remain. Recorded as a partial-write residual.",
+    "relationship": "THE SAME FAILURE FAMILY AT A DIFFERENT SURFACE. Historical C_PARTIAL_ARTIFACT and Root-G REVIEW_BUNDLE_CONFLICT_PARTIAL_ARTIFACT are both 'a multi-step publication was interrupted/refused after one durable member landed, leaving a partially-consistent on-disk pair'. Three differences matter for Root L: (1) substrate — historical (c) was a Gate-0 manifest/ledger pair, Root-G is refinement-artifact + ReviewBundle, and Root-C's peer is the vector-file / SQLite-commit / manifest-mirror triple (F2/F3/F5); (2) disposition — historical (c) demanded the inconsistency be DETECTED (never silently accepted), whereas Root-G accepts the residue provided it is fail-closed and non-authoritative (no overwrite, no evidence upgrade, no invalid artifact admitted, no source mutation); (3) authority — Root-G recorded it as an ACCEPTED RELIABILITY RESIDUAL routed to a restart/recovery idempotency study, and the route named is exactly the Gate-2 restart/recovery/idempotency work Root-L Tasks 6-10 build.",
+    "root_l_implication": "C_PARTIAL_ARTIFACT is therefore the historical class that BINDS Root-G's open residual to Root L's charter: F2/F3/F5 plus F6 are the mechanism by which the residual's safety (not its elimination) can be demonstrated synthetically. Root L should state explicitly that it demonstrates the fail-closed behaviour of a partially-published Root-C state and that it does NOT claim the Root-G residual is repaired. Note also that F5's 'separately constructed tails are labelled simulated states' is the discipline that keeps an offline-synthesized partial state from being reported as an observed fault."
+  },
+  "injection_confirmation_semantics": {
+    "historical_finding_headline": "THE HISTORICAL CODE HAS NO 'INJECTION CONFIRMED' CONCEPT, AND ITS inject() NEVER INJECTS ANYTHING.",
+    "historical_record_fields": {
+      "type": "gate2.faults.InjectionResult (frozen dataclass)",
+      "fields": [
+        "fault_class: FaultClass",
+        "disposition: str",
+        "detected: bool",
+        "mutated: bool",
+        "false_success: bool",
+        "inconsistent_pair_detected: bool = False",
+        "divergent_attempt_ids: tuple[str, ...] = ()",
+        "markers: tuple[str, ...] = ()",
+        "payload_digest: str = ''"
+      ],
+      "interpretation": "detected = the fault SIGNATURE was detected by the notional checker; mutated = the described payload would mutate state; false_success = a failure was swallowed and reported as success; payload_digest = digest_json(payload) so the same payload is provably reproducible. NONE of these means 'the harness actually caused this'."
+    },
+    "historical_disposition_vocabulary_free_form_str": [
+      "ADMITTED",
+      "BLOCKED_PREREQUISITE",
+      "EQUAL_NO_MUTATION",
+      "FIRST_SUBMISSION",
+      "MATCHED",
+      "ACCEPTED",
+      "ILLEGAL_TRANSITION",
+      "ADVANCED",
+      "EQUAL",
+      "CONSISTENT"
+    ],
+    "injection_attempted_vs_confirmed": "ABSENT. inject(fault_class, payload) is a pure payload->verdict classifier with `no sleeping, no timers, no threads, no signals, no wall-clock reads`. It performs no monkeypatch, opens no file, runs no process. There is no 'attempted' flag and no 'confirmed' flag. The only honesty mechanism is REFUSAL: for the 5 unharnessed classes it raises InjectionError instead of returning a result.",
+    "constructed_state_vs_observed_fault": "ABSENT as a record distinction. The historical DESIGN carries the concept in prose only — §4 row (b)/(c) distinguish 'live-injection' (shim raises at the Nth os.replace/fsync, barrier-verified) from 'offline-synthesis' (synthesize the resulting state by truncation) — but InjectionResult has no field naming which mode produced the row. `mutated` is the nearest field and it is not a provenance label.",
+    "not_observed": "ABSENT from faults.py entirely. The only NOT_OBSERVED in historical src/gate2 is gate2.measure.NOT_OBSERVED (a singleton whose __bool__ is False, with Measurement.measured() and Measurement.not_observed() as the two mutually exclusive constructors) and its use in decision.decide(). A fault record can never be NOT_OBSERVED historically; an unexercisable class is a RAISED EXCEPTION plus a register row.",
+    "current_f_requirement": "F Task 6 must produce 'typed fault records distinguishing injected, constructed-state, harness-failed, and NOT_OBSERVED', must assert event.injection_confirmed is True, must assert assessment.observed_fault_point == fault_spec.point, and must return RecoveryAssessment(availability=NOT_OBSERVED, reason=event.reason) when injection_confirmed is False. F §9 also makes 'successful declared fault injection' a PROTOCOL VALIDITY requirement, and F §8 states 'A test-harness failure is protocol invalidity, not evidence of Root-C failure.'",
+    "what_root_l_should_adopt": [
+      "ADOPT the REFUSE-TO-SCORE discipline: when a declared fault point cannot be honestly exercised, the apparatus must return NOT_OBSERVED with a reason (F's form) or refuse outright (historical's form). It must never emit a fabricated verdict, and it must never let an unexercised family count as evidence. This is the historical semantic that directly satisfies F Task 6's NOT_OBSERVED limb.",
+      "ADOPT `false_success` as a first-class oracle. Historical (h) proves the pattern: a swallowed recovery failure yields detected=False and false_success=True, and test_fault_coverage.py pins that case as 'the documented false success oracle'. F has no such field. Root L should add a distinguishable outcome for 'the fault was injected but the system reported success anyway', distinct from 'not injected' and from 'injected and correctly surfaced'.",
+      "ADOPT the separate booleans rather than one status: historical keeps detected / mutated / false_success / inconsistent_pair_detected apart. F's four-way (injected / constructed-state / harness-failed / NOT_OBSERVED) is the right axis, but Root L should ALSO keep 'was the fault surfaced as a failure' separate from 'was the fault injected', because those differ exactly in the false-success case.",
+      "ADOPT explicit negative-direction coverage: history pins that a NON-adversarial payload is not reported as detected (test_negative_direction_for_corrupt_at_rest / identity_drift / repeated_idempotency_key / class_a_admits). F Task 6's test list is injection-positive-heavy; add clean-path negatives so 'detected' is falsifiable.",
+      "ADOPT `inconsistent_pair_detected` for the manifest/vector pair: the unused-but-declared field is the exact shape F's F5 row/byte-disagreement and mirror-ahead conditions need."
+    ],
+    "what_root_l_should_reject": [
+      "REJECT a pure payload->verdict inject() as the meaning of 'injection'. Copying it would produce confirmed-looking fault records with no confirmed injection, which is the precise failure F Task 6's `injection_confirmed is True` assertion exists to prevent.",
+      "REJECT the free-form `disposition: str` on a fault record. Every historical value is a bare string with no schema; F requires a closed enum and a closed schema (schemas/gate2/fault_recovery.json), so the fault record's status must be a closed enum, not a per-builder string.",
+      "REJECT treating 'UNREACHABLE_TODAY' as a durable verdict for the writer-contention family: Root-C's writer lock makes contention exercisable (F8), so historical (l)'s unreachable label and its 'must not be used as evidence' prohibition must not be ported."
+    ],
+    "historical_absence_means": "F Task 6's confirmed-injection requirement has NO historical implementation to reuse. There is no working reference for confirmed injection in the historical branch; the (b)/(c) targets were never harnessed and (l) was declared out of envelope. Root L must build confirmed injection against the real Root-C seams (the sibling lane-t6-faultpaths report has already probed them: WriterLock, storage.reconcile_vector_tail, storage._write_manifest_mirror_from_paths, and a Path.open('ab') monkeypatch)."
+  },
+  "decision_reducer": {
+    "sources": [
+      "2ff37268:src/gate2/decision.py (195 lines)",
+      "2ff37268:schemas/gate2/disposition.json",
+      "2ff37268:src/gate2/metaguard.py",
+      "design §9.4/§9.5/§9.7/§9.8"
+    ],
+    "historical_dispositions": [
+      {
+        "code": "BR-1",
+        "enum": "NO_DEFICIT_OBSERVED",
+        "meaning": "The simpler design met every preregistered bound; all mechanism branches close for this workload/protocol/config."
+      },
+      {
+        "code": "BR-2",
+        "enum": "RUN_INVALID_POLICY_OR_IDENTITY",
+        "meaning": "Policy/identity failure (design D29); the run invalidates and no deficit may be inferred."
+      },
+      {
+        "code": "BR-3",
+        "enum": "PROTOCOL_INVALID",
+        "meaning": "Coverage, binding or evidence-shape defect; no deficit inference, re-preregister."
+      },
+      {
+        "code": "BR-4",
+        "enum": "DEFICIT_NOT_REPRODUCED",
+        "meaning": "A crossing was observed once but not on repetition; no deficit claim."
+      },
+      {
+        "code": "BR-5",
+        "enum": "CLASSIFICATION_AMBIGUOUS",
+        "meaning": "Two or more deficit classes survived falsification; no mechanism selection."
+      },
+      {
+        "code": "BR-6",
+        "enum": "NO_MECHANISM_MAPPED",
+        "meaning": "A deficit exists but no listed mechanism addresses it; no mechanism justified."
+      },
+      {
+        "code": "BR-7",
+        "enum": "INSUFFICIENT_OBSERVABILITY",
+        "meaning": "No artifact field can carry the required fact even when the fact is available; ONLY observability work is admissible, never mechanism work."
+      },
+      {
+        "code": "BR-8",
+        "enum": "MECHANISM_ELIGIBLE_FOR_LATER_EVALUATION",
+        "meaning": "Deficit measured, reproduced, classified and mapped; the named mechanism may be EVALUATED later. Adoption needs separate authority plus a second preregistered simple-vs-candidate comparison."
+      },
+      {
+        "code": "BR-9",
+        "enum": "PRECONDITION_UNMET",
+        "meaning": "A precondition failed at S0, or a governed input lacks an effective ALLOW, or the freeze digest does not verify. No measurement was made and no conclusion follows."
+      }
+    ],
+    "historical_precedence_implemented": {
+      "note": "Exact order of the guard clauses in decision.decide(); each returns immediately, so this IS the precedence.",
+      "order": [
+        "1. if unmet_preconditions: return PRECONDITION_UNMET (BR-9)",
+        "2. if policy_decision != 'ALLOW': return RUN_INVALID_POLICY_OR_IDENTITY (BR-2)",
+        "3. if not protocol_valid: return PROTOCOL_INVALID (BR-3)",
+        "4. for each preregistered bound, read the observation; if the observation is missing OR value is NOT_OBSERVED, set carrier_missing=True and continue; if value > bound, extend the crossing set from classification[metric_id]",
+        "5. if not crossing: if carrier_missing -> INSUFFICIENT_OBSERVABILITY (BR-7), else -> NO_DEFICIT_OBSERVED (BR-1)",
+        "6. if not crossing_reproduced: return DEFICIT_NOT_REPRODUCED (BR-4)",
+        "7. if len(set(crossing)) > 1: return CLASSIFICATION_AMBIGUOUS (BR-5)",
+        "8. if the single deficit class is C7: return INSUFFICIENT_OBSERVABILITY (BR-7)",
+        "9. if MECHANISM_BY_CLASS[class] is empty: return NO_MECHANISM_MAPPED (BR-6)",
+        "10. else return MECHANISM_ELIGIBLE_FOR_LATER_EVALUATION (BR-8) with eligible = mapped[0]"
+      ]
+    },
+    "historical_eligibility_rule": "Eligibility requires ALL of: a valid protocol; at most ONE distinct deficit class (C1..C7) surviving falsification; a mapping table entry for that class; and `crossing_reproduced` True. MECHANISM_BY_CLASS maps C2->scheduler, C3->persistence, C4->lease, C5->retry-backoff, C6->queue, and C1->() and C7->() explicitly (a capacity bound needs the resource named and bounded before a mechanism is discussable; an observability defect terminates at BR-7). At most one mechanism per deficit class, and `eligible = mapped[0]`. Every emitted row is built by _rows() with `adoption: False` for ALL nine mechanisms and `eligible_for_later_evaluation` True for at most the one. mechanism_eligible == (eligible is not None). BR-8's own note is 'adoption still requires separate authority and a second preregistered comparison'. Because the reducer is a pure function of (bounds, observations, classification, reproduction flag, protocol-validity flag), free text can never supply a disposition.",
+    "historical_deficit_classification": "C1-capacity, C2-latency, C3-durability, C4-concurrency, C5-recovery-time, C6-failure-amplification, C7-observability. classify_signals(signals) DERIVES at most one class from measured signals ('the class is derived from the signals, never read off a declared label, so flipping a signal changes the verdict') with first-match-wins if-chains, so overlapping signals resolve deterministically rather than ambiguously. Nine mechanisms are enumerated: persistence, cache, queue, scheduler, retry-backoff, lease, vector-persistence, drive-materialization, proxy-lifecycle; each carries REQUIRED_MEASURED_PATTERN naming the minimal measured pattern that would justify later evaluation.",
+    "current_f_dispositions": [
+      "INVALID_PROTOCOL",
+      "PRECONDITION_UNMET",
+      "INSUFFICIENT_EVIDENCE",
+      "NO_DEFICIT_OBSERVED",
+      "DEFICIT_REPRODUCED",
+      "CLASSIFICATION_AMBIGUOUS",
+      "NO_MECHANISM_MAPPED",
+      "ELIGIBLE_FOR_LATER_EVALUATION"
+    ],
+    "current_f_precedence": "PRECONDITION_UNMET -> INVALID_PROTOCOL -> INSUFFICIENT_EVIDENCE/NOT_OBSERVED -> valid outcomes -> repeatable deficit -> causal uniqueness/falsification -> mapping -> ELIGIBLE_FOR_LATER_EVALUATION. Task 7's pinned skeleton: `if not preregistration.policy_allowed: precondition_unmet(); if not accounting.protocol_valid: invalid_protocol(); if not accounting.required_observations_complete: insufficient_evidence(); return derive_valid_outcome(accounting, recovery)`.",
+    "mismatches_vs_current": [
+      {
+        "historical": "BR-1 NO_DEFICIT_OBSERVED",
+        "current": "NO_DEFICIT_OBSERVED",
+        "resolution": "SAME. Historical wins on nothing; labels agree."
+      },
+      {
+        "historical": "BR-9 PRECONDITION_UNMET (ordered FIRST)",
+        "current": "PRECONDITION_UNMET (ordered FIRST)",
+        "resolution": "SAME semantics AND same position. Current F additionally specifies that a DENIED artifact policy returns PRECONDITION_UNMET in memory and publishes no governed bundle — a stronger statement than the historical code, which had no bundle."
+      },
+      {
+        "historical": "BR-2 RUN_INVALID_POLICY_OR_IDENTITY (ONE branch covering both policy and identity)",
+        "current": "SPLIT: policy denial -> PRECONDITION_UNMET; identity drift -> INVALID_PROTOCOL",
+        "resolution": "CURRENT F WINS. The historical single branch is deliberately decomposed. Root L must NOT recreate a combined branch. Note the ordering consequence, which is harmless: historical checked policy/identity (S2) BEFORE protocol validity (S3); F checks policy before protocol validity too."
+      },
+      {
+        "historical": "BR-3 PROTOCOL_INVALID",
+        "current": "INVALID_PROTOCOL (renamed)",
+        "resolution": "CURRENT F WINS on the name; semantics identical (coverage/binding/evidence-shape defect -> no deficit inference)."
+      },
+      {
+        "historical": "BR-4 DEFICIT_NOT_REPRODUCED (distinct terminal branch)",
+        "current": "NO EQUIVALENT — the 8-value enum has no 'not reproduced' label",
+        "resolution": "CURRENT F WINS on vocabulary, but this is a REAL SEMANTIC COLLAPSE Root L must resolve explicitly. Historical BR-4 is emphatically NOT the clean negative and NOT a deficit: 'Crossing observed once, not on repetition -> No deficit claim'. Root L must state which of the 8 labels absorbs it (the only defensible one is INSUFFICIENT_EVIDENCE) and must not let a once-observed crossing fall through to NO_DEFICIT_OBSERVED. See gap G4."
+      },
+      {
+        "historical": "BR-5 CLASSIFICATION_AMBIGUOUS",
+        "current": "CLASSIFICATION_AMBIGUOUS",
+        "resolution": "SAME, and both make ambiguity NON-eligible. Historical is slightly richer: ambiguity is decided by counting DISTINCT deficit classes (len(set(crossing)) > 1), not by narrative."
+      },
+      {
+        "historical": "BR-6 NO_MECHANISM_MAPPED",
+        "current": "NO_MECHANISM_MAPPED",
+        "resolution": "SAME, and both make it non-eligible."
+      },
+      {
+        "historical": "BR-7 INSUFFICIENT_OBSERVABILITY (distinct branch; only observability work admissible; never justifies a mechanism)",
+        "current": "NO EQUIVALENT — nearest is INSUFFICIENT_EVIDENCE, and F design §10 states NOT_OBSERVED is an availability condition",
+        "resolution": "CURRENT F WINS on the enum, but this is the most consequential collapse. Historical design §9.7 draws a sharp line: 'NOT_OBSERVED = the fact is unavailable; observability deficit = the contract cannot carry it even when available', and C7 'terminates at BR-7 and never justifies a mechanism'. F keeps the NOT_OBSERVED half rigorously (availability, never a disposition or evidence class) and its reducer sketch covers 'required observations incomplete -> insufficient_evidence', but F does NOT state the C7 half: that a carrier-absence / observability-type insufficiency is categorically NON-ELIGIBLE. See gap G5. Note the historical CODE is itself imperfect here — it folds 'measurement is None' and 'value is NOT_OBSERVED' into one carrier_missing flag and returns BR-7 — so the DESIGN text, not the code, is the authority to follow."
+      },
+      {
+        "historical": "BR-8 MECHANISM_ELIGIBLE_FOR_LATER_EVALUATION",
+        "current": "ELIGIBLE_FOR_LATER_EVALUATION (renamed)",
+        "resolution": "CURRENT F WINS on the name; IDENTICAL semantics, including the crucial one: eligibility is never adoption, and a second preregistered paired comparison is required. Historical additionally computes one eligible mechanism id via mapped[0] while F carries eligible_candidate_id — same shape."
+      },
+      {
+        "historical": "(absent: reproduction is an INPUT boolean `crossing_reproduced`)",
+        "current": "DEFICIT_REPRODUCED as a first-class positive disposition",
+        "resolution": "CURRENT F WINS and is STRONGER. Historical took reproduction as a caller-supplied bool; F requires >=3 independent valid attempts with fresh process identities and the SAME preregistered boundary direction in every attempt, and forbids deriving a failure-rate claim from them. Root L must implement F's version, not the historical boolean."
+      },
+      {
+        "historical": "(absent: no first-class 'insufficient evidence' label; BR-7 covered carrier absence)",
+        "current": "INSUFFICIENT_EVIDENCE as a first-class disposition",
+        "resolution": "CURRENT F WINS. Root L should treat INSUFFICIENT_EVIDENCE as the union of historical BR-4 (not reproduced) and BR-7's carrier-absence limb, while preserving the two non-eligibility semantics."
+      }
+    ],
+    "historical_vocabulary_wins_note": "Per the binding rule, the CURRENT F plan wins on every naming and enum question. Historical vocabulary must not appear in new artifacts. The historical value being preserved is behavioural, not lexical.",
+    "coverage_gaps_for_l": [
+      {
+        "id": "G4",
+        "gap": "No label or rule is specified for a crossing observed once but not reproduced. Historical BR-4 existed precisely to stop a single crossing being read as either the clean negative or a deficit.",
+        "severity": "HIGH",
+        "must_fill": true
+      },
+      {
+        "id": "G5",
+        "gap": "No rule that an observability/carrier-absence outcome is categorically non-eligible. Historical C7/BR-7 forbade mechanism work from an observability defect.",
+        "severity": "HIGH",
+        "must_fill": true
+      },
+      {
+        "id": "G7",
+        "gap": "F does not require emitting EVERY frozen mechanism candidate with adoption=false; it carries only eligible_candidate_id. Historical _rows() always emitted all nine rows with adoption False, and M3-5 asserted 'every emitted mechanism row carries adoption false'.",
+        "severity": "MEDIUM",
+        "must_fill": true
+      },
+      {
+        "id": "G6",
+        "gap": "Historical §9.8 supersession discipline (at most one re-preregistration before the first scored run; after a measurement, changing a bound requires a NEW hypothesis_id; incomplete lineage -> BR-3 INVALID_PROTOCOL; every superseded threshold retained) is not expressed by F's parent_generation_id + linked-amendment wording.",
+        "severity": "HIGH",
+        "must_fill": true
+      },
+      {
+        "id": "G9",
+        "gap": "F does not require the SEAL to refuse a vacuous negative (no experiment-local bound declared) or a preselected mechanism. Historical metaguard.check_clean_negative_reachable returned reachable=False for empty bounds and for requested_outcome != None, and protocol._reject_mechanism_preselection refused mechanism tokens at seal time.",
+        "severity": "MEDIUM",
+        "must_fill": true
+      },
+      {
+        "id": "G12",
+        "gap": "F's precedence places INSUFFICIENT_EVIDENCE before 'valid outcomes', which means a run with an incomplete required observation can never reach NO_DEFICIT_OBSERVED. That matches historical intent, but F should state explicitly that an incomplete attempt can never satisfy an evidence requirement (F design §9 does say this — confirm it is enforced in the reducer, not only in prose).",
+        "severity": "LOW",
+        "must_fill": false
+      }
+    ],
+    "no_historical_precedence_logic_missing_from_f": "Aside from G4/G5/G9 above, the historical guard-chain order is fully expressible in F's 8-value enum: historical steps 1-3 map to F's first two guards, step 5's negative limbs map to NO_DEFICIT_OBSERVED vs INSUFFICIENT_EVIDENCE, step 6 to G4, step 7 to CLASSIFICATION_AMBIGUOUS, step 8 to G5, step 9 to NO_MECHANISM_MAPPED, step 10 to ELIGIBLE_FOR_LATER_EVALUATION. F's three-attempt repeatability gate is STRICTER than historical and supersedes the `crossing_reproduced` boolean."
+  },
+  "evidence_design": {
+    "sources": [
+      "2ff37268:src/gate2/evidence.py (394 lines)",
+      "2ff37268:src/gate2/verify.py (55 lines)",
+      "2ff37268:src/gate2/schema.py (86 lines)",
+      "2ff37268:src/gate2/runner.py",
+      "2ff37268:schemas/gate2/*.json"
+    ],
+    "headline_finding": "THERE IS NO HISTORICAL EVIDENCE BUNDLE AND NO INDEPENDENT BUNDLE VERIFIER. verify.py is a 55-line matcher that maps M2/M3 criterion ids to evidence-key names and imports gate2.maturity to evaluate them; the 'bundle' is EvidenceBundle(present: Mapping[str, bool]) — a dict of key->boolean. F Task 8/9 are net-new. What IS transferable is the surrounding fail-closed evidence discipline and the identity/observation separation.",
+    "naming": "Flat, repo-relative, and key-based, not bundle-based. Payload files: schemas/gate2/preregistration.json, schemas/gate2/measurement.json, schemas/gate2/disposition.json; configuration: config/gate2/default.json and config/gate2/egress-attestation.json; receipts: docs/gates/gate2/receipts/*.md (scope-receipt.md, metaguard-certifier-confirmation.md); a shell entrypoint scripts/verify-gate2.sh; a fixture set tests/gate2/fixtures/protocol/{valid,placeholder,missing_digest,stale_contract,child_network,mechanism_preselect}.json. The 'closure' unit was the M2/M3 EVIDENCE-KEY set (M2-1..M2-9 -> 9 keys; M3-1..M3-8 -> 8 keys; EVIDENCE_KEYS = the 17 values), not a file set. There was no manifest, no bundle root, no bundle-relative path normalization.",
+    "digesting": "Four distinct primitives, all reuse-worthy. (1) sha256_file(path) = hashlib.sha256(path.read_bytes()).hexdigest() for on-disk bytes. (2) gate0_surface_digest(repo_root): walk FROZEN_SURFACE_TREES, collect {'path': relative, 'sha256': ...} rows, sort, then sha256 of json.dumps(rows, sort_keys=True, separators=(',',':')); it DELIBERATELY skips __pycache__/.pyc/.pyo with the stated reason 'a digest of the frozen surface must be a function of committed bytes only, or it cannot be reproduced on a clean checkout' — a directly reusable determinism rule. (3) digest_json(...) from gate0.identity for canonical JSON documents. (4) DETACHED SELF-DIGESTS: every to_dict() computes document['X_digest'] = digest_json(document) BEFORE inserting the digest key, so the digest covers the document minus its own digest field. This is the historical ancestor of F's explicit 'bundle.json is the manifest ... it has no self-digest'. Fields observed: freeze_digest, disposition_digest, measurement_set_digest, report_digest, projection_digest, fixture_digest, payload_digest. Schemas pin the digest shape with {'pattern': '^[0-9a-f]{64}$', 'placeholder': false}.",
+    "referencing": "Anchored import/pattern scans rather than artifact refs. evidence.py holds SCANNER_SELF (its own path, excluded from its own scan with the exclusion asserted by a test), GATE2_ARTIFACT_ROOTS = (src/gate2, schemas/gate2, config/gate2, tests/gate2), GATE2_ARTIFACT_FILES = (scripts/verify-gate2.sh,), plus docs/gates/gate2/receipts/*.md. Cross-artifact identity is by DIGEST BINDING in code (runner.BINDINGS = {shared_contract_blob, approved_design_blob}) and by the sealed protocol's freeze_digest, not by resolvable references. runner.py separately exposes IDENTITY_SURFACES = (fixture_digest, freeze_digest, projection_digest, disposition_digest, measurement_set_digest, attempt_id_vector) and NON_IDENTITY_OBSERVATIONS = (synthetic_cost_units, wall_clock_seconds), and M3-1 asserts two runs agree on the IDENTITY set only — so a wall-clock reading cannot break reproducibility.",
+    "closure": "Fail-closed set and scope equality. `_scan` returns False when the computed file list is EMPTY ('fail closed on an empty scope'); every collect_evidence key is wrapped in try/except -> False, so nothing is hard-coded True; egress_attestation_matches_scope requires four counters (transmitted_bytes, protected_or_real_media_reads, provider_or_cloud_calls, model_downloads) to be exactly 0 AND set(declared scanned_artifact_scope) == the ACTUAL audited scope set, so adding an artifact without extending the attestation fails M2-7 closed; branch_closure_recorded requires the fault register to cover all thirteen classes exactly once AND the mechanism-closure map to equal the mechanism set with a nonempty oracle per row; dispositions_adoption_false requires len(rows)==9 and all(row['adoption'] is False); bounds_numeric_non_placeholder requires non-empty numeric bounds AND set(bounds)==set(bound_scope) AND every scope label == SYNTHETIC_PROTOCOL_TEST; no_forbidden_claim scans config/schemas/receipts against a production-claim regex; scan_lock_files scans requirements/*.lock against a mechanism-dependency regex.",
+    "schema_mechanism": "schema.py is a hand-rolled JSON-Schema SUBSET (the docstring says so) supporting: type including a union LIST, required, properties, additionalProperties:false (rejects unknown fields), items, enum, pattern, minimum, and a NON-STANDARD `placeholder: false` extension. Its one genuinely reusable subtlety: placeholder detection runs BEFORE pattern matching 'so a placeholder is rejected for being a placeholder rather than incidentally failing the field's pattern', with PLACEHOLDERS = {'', 'todo', 'tbd', 'xxx', 'placeholder', 'changeme', '0'*64}. It does NOT support $ref, $defs, oneOf, anyOf, or patternProperties — which matters, because Root-F's accepted schemas/gate2/measurement.json is a oneOf discriminated union. Fail-closed via SchemaError(ValueError).",
+    "verifier_independence": "NOT ACHIEVED in code, and the historical substitute is NOT reusable. verify.py directly imports gate2.maturity (ALL_CRITERIA, M2_CRITERIA, M3_CRITERIA, CriterionResult, MaturityReport, evaluate_maturity) and its whole body is two static dicts (M2_EVIDENCE, M3_EVIDENCE) plus evaluate_bundle(bundle) which reads booleans out of a caller-supplied EvidenceBundle and rewrites them as CriterionResults. It recomputes NOTHING about any payload: no digest recomputation, no schema check, no accounting, no disposition derivation. It is producer-adjacent by construction. The historical design's actual 'independence' provision was a HUMAN/DOCUMENT gate: M2-9 in evidence.py reads docs/gates/gate2/receipts/metaguard-certifier-confirmation.md and sets signed_off = all(phrase in text for phrase in ('BR-1','NO_DEFICIT_OBSERVED','independent')) — a substring match on a markdown file. The only fail-closed assertion about the verifier is M2-5 'verifier_fails_closed', which merely checks that an EMPTY bundle degrades to maturity M1_CONTRACTED with m2_passed False and m3_passed False.",
+    "adopt": [
+      "ADOPT fail-closed defaults: derive every status from a real check, wrap each in try/except -> failure, and fail closed on an EMPTY scope/set rather than passing vacuously. Directly reusable as F Task 9's 'the empty/blocked bundle must not pass' negative control.",
+      "ADOPT declared-scope == audited-scope equality (historical egress_attestation_matches_scope). F requires an effective ALLOW policy ref per governed artifact type; equating the declared governed set with the actually-present set makes 'an artifact appeared without policy permission' fail closed. This is the cleanest historical analogue of F's PRECONDITION_UNMET / policy-permission requirement.",
+      "ADOPT the identity-surface vs runtime-observation separation (runner.IDENTITY_SURFACES vs NON_IDENTITY_OBSERVATIONS). F Task 10 asserts byte-determinism of the bundle digest but does NOT forbid wall-clock/resource observations from entering it; historical M3-1 makes determinism decidable precisely because the identity set excludes them. See gap G3.",
+      "ADOPT detached self-digests computed over the document BEFORE the digest field is inserted, plus excluding non-committed bytes (__pycache__/.pyc) from any source-surface digest so the digest is reproducible on a clean checkout. F already says bundle.json has no self-digest; this is the reason to keep it that way and to exclude caches from any source digest.",
+      "ADOPT the placeholder-first schema rule (reject placeholder BEFORE pattern) and the closedness rule additionalProperties:false at every object node with an explicit required array. Reusable in schemas/gate2/*.json as a structural, dependency-free closedness test.",
+      "ADOPT set-exactness and count assertions as first-class tests (register covers every class exactly once; len(rows)==9 and all adoption false; declared scope == actual scope). F's Task 9 already wants 'manifest rewrite cannot prune or add artifacts'; these historical assertions are the pattern.",
+      "ADOPT a bounded forbidden-claim scan and a mechanism-dependency scan as verifier checks. Historical FORBIDDEN_CLAIM_PATTERN = 'service level|production target|availability target|\\bp99\\b|\\bp95\\b|production sla|archive-scale guarantee'; MECHANISM_SCAN_PATTERN = 'redis|kafka|qdrant|lance|sqlite|celery|rabbit|zmq|etcd|zookeeper|nats|diskcache|joblib'. F tests synthetic->archive/production RELABELLING of fields but does not specify a text/vocabulary scan; a bounded version strengthens Task 9 at negligible cost. NOTE: the mechanism regex includes 'sqlite', so it must be narrowed before any reuse — Root-C legitimately uses SQLite."
+    ],
+    "reject": [
+      "REJECT verify.py as a model of independence. It imports the producer's maturity module and recomputes nothing; F Task 9 explicitly forbids importing producer decision/reducer functions, so there is no historical implementation to copy here.",
+      "REJECT the M2/M3 criterion taxonomy and the EVIDENCE_KEYS/M2_EVIDENCE/M3_EVIDENCE dicts, plus the M1/M2/M3/M4 maturity ladder and M4_OUTCOME_GATED_READY. F §3 names 'its M2/M3 certification state' as NOT inherited.",
+      "REJECT the EvidenceBundle(present: Mapping[str,bool]) design. A boolean map cannot express digests, references, containment or closure, which is exactly what F Task 8/9 require.",
+      "REJECT substring-matching a markdown confirmation file as evidence of independence (METAGUARD_CONFIRMATION_PATH + signed_off). F Task 9 requires independent RECOMPUTATION from serialized bytes, and F §11 says 'The verifier recomputes dispositions from digest-bound evidence; it does not trust free-text conclusions.'",
+      "REJECT gate0_surface_digest over FROZEN_SURFACE_TREES and all Gate-0 surface aggregate bindings (SHARED_CONTRACT_BLOB, SHARED_CONTRACT_SHA256, GATE0_SURFACE_AGGREGATE_SHA256, APPROVED_DESIGN_BLOB, ERRATUM_COMMIT_SHA, GATE_EXECUTION_BASE_SHA, RESOURCE_POLICY_BLOB, EXECUTOR_AMENDMENT_BLOB). F §3 names 'its Gate-0 surface digests' and 'old resource-policy binding' as NOT inherited; F's own identity anchors are execution_commit + a SHA-256 over sorted authorized Gate-2 source/schema paths and a separate root_c_commit.",
+      "REJECT the historical schema paths, names and version pin (schemas/gate2/{preregistration,measurement,disposition}.json, $id 'gate2.disposition' with no draft declaration, schema_version 'gate2.v1', and enum ['BR-1'..'BR-9']). F specifies a SIX-payload schema set (preregistration, workload, measurement, fault_recovery, decision, evidence_bundle) with its own closed enum.",
+      "REJECT the historical empty-attempt state as sufficient. config/schemas have no run-level sentinel; F adds the exact rule that attempts.jsonl MUST NOT be empty and MUST contain exactly one run-level sentinel {record_kind: RUN, status: NOT_STARTED, attempt_id: null, reason: <nonempty>} when publication is permitted but the run is blocked pre-attempt.",
+      "REJECT the historical 'measurements come from a handler the producer supplies' shape: historical MeasurementSet.summarize returns n/min/MEDIAN/max with is_distribution = n>=2, whereas F Task 1/3 specifies n/min/max/arithmetic-mean only for n>=2, keeps n=1 as a single observation, and forbids any inferential statistic or failure-rate claim. F wins; median must not be ported.",
+      "REJECT scripts/verify-gate2.sh and docs/gates/gate2/receipts/* as artifact-carriers; F has no receipt path and no CLI, and F Task 11 records the gate2 result in the authorized scheduler-state path only."
+    ]
+  },
+  "module_classification": {
+    "legend": {
+      "DESIGN_SEMANTICS_WORTH_ADOPTING": "a transferable behavioural pattern exists; the module's content, vocabulary and bindings are still superseded.",
+      "OBSOLETE_PER_F_DESIGN_SECTION_3": "explicitly named or plainly covered by the F design §3 non-inheritance list (Gate-0 staged CLI/job model, Gate-0 surface digests, M2/M3 certification state, old fault coverage, old resource-policy binding, implementation-plan file scope).",
+      "NOT_APPLICABLE_TO_CURRENT_CHARTER": "the substrate or domain the module models does not exist in Root-C / the current Root-F charter."
+    },
+    "modules": {
+      "src/gate2/__init__.py": {
+        "class": "OBSOLETE_PER_F_DESIGN_SECTION_3",
+        "reason": "Its only content is the frozen Gate-0 binding set (SHARED_CONTRACT_BLOB/SHA256, GATE0_SURFACE_AGGREGATE_SHA256, APPROVED_DESIGN_BLOB, ERRATUM_COMMIT_SHA, GATE_EXECUTION_BASE_SHA, RESOURCE_POLICY_BLOB, EXECUTOR_AMENDMENT_BLOB), FROZEN_SURFACE_TREES, and MAX_CONCURRENCY_WITHOUT_NEW_MEASUREMENT — i.e. Gate-0 surface digests plus the old resource-policy binding, both named in F §3. Only the SHAPE survives: F wants src/gate2/__init__.py to carry package identity and schema version only.",
+        "extracted_semantic": "Keep the init file to identity/version only; do not reintroduce frozen Gate-0 blob constants."
+      },
+      "src/gate2/branch_closure.py": {
+        "class": "DESIGN_SEMANTICS_WORTH_ADOPTING",
+        "reason": "It is the module that makes fault coverage AUDITABLE: one row per class with a register label (HARNESSED / NOT_YET_HARNESSED / UNREACHABLE) and a mandatory structural reason for every class that is not HARNESSED, with cross-references to parked upstream deps. The specific classes, reasons and UPSTREAM_PARKED_DEP markers are historical and obsolete.",
+        "extracted_semantic": "Adopt the register shape: one row per declared fault family, a closed register label, a nonempty reason whenever the family cannot be exercised, and a test that no unexercised family is silently absent."
+      },
+      "src/gate2/cli.py": {
+        "class": "OBSOLETE_PER_F_DESIGN_SECTION_3",
+        "reason": "It is the Gate-2 command boundary over the Gate-0 staged job model (argparse subcommands seal/run/decide/evidence/maturity, plus a hard-coded _sealed() Gate-0 protocol). F §3 does not inherit the 'Gate-0 staged CLI/job model', and the F plan states plainly 'There is no Gate-2 CLI'.",
+        "extracted_semantic": "None. Callable APIs plus pytest entrypoints replace it."
+      },
+      "src/gate2/decision.py": {
+        "class": "DESIGN_SEMANTICS_WORTH_ADOPTING",
+        "reason": "It is a PURE ordered reducer whose precedence is literally the order of its guard clauses, whose deficit class is DERIVED from measured signals rather than read off a declared label, which maps at most one mechanism per deficit class, and which stamps adoption=False on every mechanism row. Its BR-/C1-C7 vocabulary is superseded by F's 8-value enum.",
+        "extracted_semantic": "Adopt the guard-clause precedence, derived-not-declared classification, at-most-one-mechanism mapping, all-candidates-emitted-with-adoption-false invariant, and the explicit 'eligibility requires a second preregistered paired comparison' note."
+      },
+      "src/gate2/discrimination.py": {
+        "class": "DESIGN_SEMANTICS_WORTH_ADOPTING",
+        "reason": "It encodes each deficit class as a pair — an ESTABLISHING pattern and a FALSE-SUGGESTION pattern with a stated distinguisher — so a class must both fire on its establishing signals and be rejected on its confusable ones (including an errno=8 capacity-vs-observability discriminator). The C1-C7 content is obsolete.",
+        "extracted_semantic": "Adopt the establishing/false-suggestion pairing: every fault family and every deficit class Root L recognizes should carry a paired negative that must NOT fire."
+      },
+      "src/gate2/evidence.py": {
+        "class": "DESIGN_SEMANTICS_WORTH_ADOPTING",
+        "reason": "Its docstring states the discipline — 'Nothing here is hard-coded to True. Each key is the boolean result of an actual inspection, and every inspection fails closed on a missing or unexpected input' — and it implements it: empty-scope failure, try/except->False per key, declared-scope==audited-scope equality, forbidden-claim and mechanism-dependency scans, and a self-exclusion (SCANNER_SELF) asserted by a test. Its M2/M3 key set, Gate-0 surface digest and docs/gates receipts paths are obsolete.",
+        "extracted_semantic": "Adopt derived-not-asserted evidence, fail-closed empty scope, scope-equality accounting, self-scan exclusion asserted by a test, and optional bounded forbidden-claim / mechanism-dependency scans."
+      },
+      "src/gate2/experiments.py": {
+        "class": "DESIGN_SEMANTICS_WORTH_ADOPTING",
+        "reason": "It encodes the anti-procurement rule that 'A PASS licenses nothing' and that a FAIL licenses exactly its own declared limb, which is frequently NOT the mechanism the experiment is named after (T4 -> DIGEST_BOUND_SUCCESSOR_ATTEMPT, T6 limb (a) -> ENFORCE_EXISTING_SERIAL_RULE, T8 -> NOT_NEEDED_BY_GATE2), plus a machine-readable per-mechanism closure map. The T1-T9 experiments themselves are out of scope because F defers every mechanism.",
+        "extracted_semantic": "Adopt the 'licensed_on_fail may be a non-mechanism action' pattern and the per-mechanism closure map, so a failing limb cannot be read as a mechanism endorsement."
+      },
+      "src/gate2/faults.py": {
+        "class": "DESIGN_SEMANTICS_WORTH_ADOPTING",
+        "reason": "Its three disjoint exhaustive registers, the refuse-rather-than-score InjectionError for unexercised classes, the separate detected/mutated/false_success booleans, the pure deterministic injectors and the registry==HARNESSED assert are the historical semantic core that F Task 6 needs. The (a)-(m) taxonomy and the fact that inject() never actually injects are obsolete/insufficient.",
+        "extracted_semantic": "Adopt register completeness + refusal + false_success; REJECT a payload->verdict classifier as a substitute for confirmed injection (see injection_confirmation_semantics)."
+      },
+      "src/gate2/maturity.py": {
+        "class": "OBSOLETE_PER_F_DESIGN_SECTION_3",
+        "reason": "It IS the M2/M3 certification state: M2_CRITERIA M2-1..M2-9, M3_CRITERIA M3-1..M3-8, the M1_CONTRACTED/M2_SCAFFOLDED/M3_SYNTHETIC_READY ladder, and M4_OUTCOME_GATED_READY with a hard MaturityError. F §3 names 'its M2/M3 certification state' as not inherited, and F's terminal claim is capped at ELIGIBLE_FOR_LATER_EVALUATION with no maturity ladder.",
+        "extracted_semantic": "One narrow point: maturity is COMPUTED from recorded evidence and M3 requires M2 — the dependency-ordered claim ladder. F expresses the analogue as disposition precedence, so nothing needs porting."
+      },
+      "src/gate2/measure.py": {
+        "class": "DESIGN_SEMANTICS_WORTH_ADOPTING",
+        "reason": "It enforces 'A decision label is never a measurement, and NOT_OBSERVED is never an evidence class. A single sample is never a result': Measurement.measured requires a stated derivation and a canonical evidence class, Measurement.not_observed requires a reason and REJECTS any reason containing a decision label (BR-/C1-C7/T1-T9 prefixes), and the two constructors are mutually exclusive. Its summarize() reports MEDIAN, which F supersedes with mean.",
+        "extracted_semantic": "Adopt the two-constructor exclusivity, the derivation requirement, the reason requirement, and the decision-label rejection. Do NOT port median (F: n/min/max/arithmetic mean for n>=2 only)."
+      },
+      "src/gate2/metaguard.py": {
+        "class": "DESIGN_SEMANTICS_WORTH_ADOPTING",
+        "reason": "It implements the design §9.6 rule that 'A preregistered protocol that cannot produce the simpler architecture passed is not a test but a procurement document', refusing when the clean negative is not a declared terminal branch, when no experiment-local bound is declared (a vacuous negative), and when a mechanism outcome was preselected. Its M2-9 wiring and the markdown-signoff check are obsolete.",
+        "extracted_semantic": "Adopt seal-time/evaluation-time refusal of a vacuous negative and of mechanism preselection — a direct, cheap strengthening of F's 'ELIGIBLE_FOR_LATER_EVALUATION is never adoption'."
+      },
+      "src/gate2/model.py": {
+        "class": "OBSOLETE_PER_F_DESIGN_SECTION_3",
+        "reason": "It is the Gate-0 logical-job model: LogicalJob/Attempt/JobLedger over run_id+stage+input_digest+config_digest+tool_environment_digest+target_set_digest, artifact claim/rehash/rebuildable/retention bookkeeping, the AVAILABLE->QUARANTINED->CLEANUP_PENDING->{CLEANED,TOMBSTONED} retention machine, rebuild_projection, recovery_predicates R-1..R-6, and detect_referential_divergence. Root-C has no logical job, stage, manifest or projection; its units are source binding, generation, committed rows/bytes, writer lock and search results. F §3 excludes the Gate-0 staged job model.",
+        "extracted_semantic": "Only two transferable ideas: (1) attempt accounting must be a conserved ledger (planned vs terminal, no orphan/inconsistent artifacts) — F Task 3 already owns this; (2) recovery predicates should be a small NAMED set (R-1..R-6) rather than prose — F's RecoveryAssessment of named predicates is the analogue."
+      },
+      "src/gate2/protocol.py": {
+        "class": "DESIGN_SEMANTICS_WORTH_ADOPTING",
+        "reason": "It implements design §9.2/§9.3: I1-I10 declared inputs, a canonical_payload + seal() producing a freeze_digest over them, and verify(observed) that RECOMPUTES the digest over the sealed payload merged with a partial observed payload while rejecting unknown input keys — the tamper-detection pattern F Task 2 needs. seal() also rejects placeholders, rejects mechanism preselection by word-boundary regex, and validates the evidence-class declaration. Its I/P field list and Gate-0 bindings are obsolete.",
+        "extracted_semantic": "Adopt recompute-and-compare seal verification with unknown-key rejection, placeholder rejection, mechanism-preselection rejection, and 'a changed seed produces a NEW generation via with_seed'."
+      },
+      "src/gate2/runner.py": {
+        "class": "OBSOLETE_PER_F_DESIGN_SECTION_3",
+        "reason": "It is the Gate-0 staged runner: STEP_IDS S0-S9 over the frozen Gate-0 protocol, Gate-0 BINDINGS (shared_contract_blob, approved_design_blob), a JobLedger built from fixture jobs/stages, and an experiment sweep over T1-T9. F §3 excludes the Gate-0 staged CLI/job model, its surface digests and its file scope.",
+        "extracted_semantic": "Adopt ONE idea, and it is load-bearing for F Task 10: IDENTITY_SURFACES vs NON_IDENTITY_OBSERVATIONS. Reproducibility is asserted over the identity set only (fixture/freeze/projection/disposition/measurement-set digests + attempt-id vector), never over wall-clock or cost observations. F Task 10's bundle_digest equality assertion needs exactly this separation."
+      },
+      "src/gate2/schema.py": {
+        "class": "DESIGN_SEMANTICS_WORTH_ADOPTING",
+        "reason": "It is a deliberately-small, dependency-free, stdlib-only JSON-Schema subset with a fail-closed SchemaError, a type-union list, additionalProperties:false unknown-field rejection, enum/pattern/minimum, and the non-standard placeholder:false rule evaluated BEFORE pattern matching so a placeholder is rejected AS a placeholder. It does not support $ref/$defs/oneOf/patternProperties, which is why Root-F's accepted oneOf measurement schema cannot be validated by it.",
+        "extracted_semantic": "Adopt placeholder-first rejection, fail-closed SchemaError, and explicit unsupported-keyword refusal; prefer a dependency-free structural closedness test over claiming instance validation the validator cannot deliver."
+      },
+      "src/gate2/verify.py": {
+        "class": "DESIGN_SEMANTICS_WORTH_ADOPTING",
+        "reason": "Its ONLY transferable semantic is the negative control: M2-5 'verifier_fails_closed' asserts that an EMPTY EvidenceBundle degrades to the lowest maturity with m2_passed and m3_passed False, i.e. an empty/absent artifact set must never pass. Otherwise it is a maturity-criteria->evidence-key mapper that imports gate2.maturity and recomputes nothing, so it provides no independence pattern and is superseded by F Task 9.",
+        "extracted_semantic": "Adopt 'an empty or absent artifact set must fail closed' as an explicit verifier test (F Task 9's blocked/empty-bundle case). REJECT everything else."
+      },
+      "src/gate2/workload.py": {
+        "class": "DESIGN_SEMANTICS_WORTH_ADOPTING",
+        "reason": "It declares a CLOSED workload dimension tuple (jobs, stages, artifact_bytes, cost_units, fault_position, concurrency, repetitions), raises WorkloadError when a requested workload exceeds an authorized dimension, and derives a deterministic fixture_digest from a seed via digest_json. Its dimensions themselves belong to the Gate-0 job/stage model and are obsolete.",
+        "extracted_semantic": "Adopt the closed declared-dimension tuple + out-of-bounds refusal + seed-derived stable fixture digest. F Task 4 already specifies bounded source/generation/sampling/query/retry/reopen dimensions; this is the shape to keep."
+      }
+    },
+    "counts": {
+      "total_modules": 17,
+      "DESIGN_SEMANTICS_WORTH_ADOPTING": 12,
+      "OBSOLETE_PER_F_DESIGN_SECTION_3": 5,
+      "NOT_APPLICABLE_TO_CURRENT_CHARTER": 0,
+      "obsolete_modules": [
+        "src/gate2/__init__.py",
+        "src/gate2/cli.py",
+        "src/gate2/maturity.py",
+        "src/gate2/model.py",
+        "src/gate2/runner.py"
+      ],
+      "note": "Counts derived from the per-module rows above. No module is classified NOT_APPLICABLE because every historical module is either tied to the Gate-0 job model / M2-M3 / surface digests (OBSOLETE) or carries at least one transferable semantic. model.py and runner.py are the closest to NOT_APPLICABLE; they are placed under OBSOLETE because F design section 3 explicitly names the Gate-0 staged CLI/job model, which they are."
+    }
+  },
+  "config_gate2": {
+    "current_f_plan_position": "063de407 plan line 55, verbatim: 'There is no config/gate2 file: bounded parameters and resource caps belong in each sealed preregistration, not a second mutable configuration authority.' Confirmed TRUE for the current binding plan: 063de407's tree contains schemas/gate2/ and src/gate2/ and tests/gate2/ but NO config/gate2.",
+    "historical_files_exist": [
+      "config/gate2/default.json",
+      "config/gate2/egress-attestation.json"
+    ],
+    "default.json": {
+      "class": "OBSOLETE_PER_F_DESIGN_SECTION_3",
+      "content": "schema_version 'gate2.v1'; synthetic_only true; a bindings{} block of 8 frozen Gate-0 blob/SHA values (shared_contract_blob, shared_contract_sha256, gate0_surface_aggregate_sha256, approved_design_blob, erratum_commit_sha, gate_execution_base_sha, resource_policy_blob, executor_amendment_blob); runtime{interpreter_path, observed_version '3.14.7', third_party_dependencies []}; resource_ceiling{heavy_local_exec_max_concurrent_without_new_measurement 1, same_gate_simultaneous_writer_controllers 1}; experiment_bounds{duplicate_work_count 0, recovery_attempt_count 2, conservation_residual 0}; bound_scope labelling all three SYNTHETIC_PROTOCOL_TEST; policy.permitted_artifact_types[gate2_preregistration, gate2_measurement, gate2_disposition, gate2_receipt].",
+      "verdict": "Exactly the 'old resource-policy binding' plus Gate-0 surface-digest bindings plus a SECOND MUTABLE CONFIGURATION AUTHORITY that F explicitly rejects. Its resource ceiling duplicates the v4 policy that F binds by blob (f3def71662197d6699714ecba1b7561e6b97263e) instead.",
+      "salvageable_semantics": [
+        "experiment-local bounds must be numeric and non-placeholder and must carry an explicit scope label (historical bound_scope == SYNTHETIC_PROTOCOL_TEST; F uses the literal scope synthetic_local) — F Task 1 already places this inside the sealed preregistration.",
+        "permitted_artifact_types is the ancestor of F's 'effective ALLOW policy decision refs for each governed artifact type' — F Task 1 already places this inside the sealed preregistration."
+      ]
+    },
+    "egress-attestation.json": {
+      "class": "OBSOLETE_PER_F_DESIGN_SECTION_3",
+      "content": "schema_version 'gate2.v1'; attestation 'SYNTHETIC_LOCAL_ONLY'; four zero counters (transmitted_bytes, protected_or_real_media_reads, provider_or_cloud_calls, model_downloads); scanned_artifact_scope listing src/gate2, schemas/gate2, config/gate2, tests/gate2, scripts/verify-gate2.sh, docs/gates/gate2/receipts; a basis note saying the scope list is asserted against the actually-audited scope by gate2.evidence.egress_attestation_matches_scope so adding an artifact without extending the list fails M2-7 closed; evidence_class MEASURED; a scope_note distinguishing code-level structural facts from runtime network measurements.",
+      "verdict": "A carrier for the obsolete M2-7/M2-8 criteria and for scripts/verify-gate2.sh + docs/gates receipts paths that do not exist in F. Root-F already forbids real/protected/archive workloads, provider calls and model downloads, and F Task 9 verifies synthetic-scope labels, so the file itself is unnecessary.",
+      "salvageable_semantics": [
+        "declared-scope == audited-scope EQUALITY as a machine check (adding an artifact without extending the declaration fails closed)",
+        "honest evidence-class labelling of a structural claim as MEASURED code-level rather than a runtime measurement"
+      ]
+    },
+    "needed_by_root_l": false,
+    "root_l_guidance": "Do NOT create config/gate2/. F's sealed preregistration already owns bounds, resource caps, runtime/environment identities, and per-artifact ALLOW policy refs, and F's reducer returns PRECONDITION_UNMET when a required artifact policy is denied. A config file would reintroduce the second mutable configuration authority F rejects and would also enlarge the audited scope that must equal the declared scope."
+  },
+  "reuse_index": {
+    "T6": {
+      "required_behaviour": "Typed test-only fault/recovery schema; confirmed-injection vs constructed-state vs harness-failed vs NOT_OBSERVED; recovery predicates against actual observed oracles; no general crash/power-loss claims.",
+      "closest_historical_reference": "src/gate2/faults.py (three registers, InjectionError refusal, detected/mutated/false_success/inconsistent_pair_detected) + src/gate2/branch_closure.py (one register row per class with a mandatory reason) + src/gate2/model.py::recovery_predicates (a small NAMED predicate set R-1..R-6)",
+      "adopt_semantics": [
+        "Three disjoint exhaustive registers with a mandatory reason for every class that is not harnessed, and a registry-vs-register equality asserted from a test.",
+        "Refuse rather than score: an unexercised fault point yields NOT_OBSERVED + reason (F's form) or a refusal, never a fabricated verdict.",
+        "Keep detected / surfaced-as-failure / false_success separate so a swallowed failure is distinguishable from a clean pass.",
+        "Named, enumerable recovery predicates compared against explicit before/after observations, rather than prose assertions.",
+        "Explicit negative-direction tests: a non-adversarial condition must not be reported as a detected fault."
+      ],
+      "reject": [
+        "The (a)-(m) taxonomy and REPRESENTATIVE_PAYLOADS content (branch_closure), including UNREACHABLE_TODAY membership — especially (l), which F8 promotes to in-scope.",
+        "inject() as a pure payload->verdict function; it never injects. F requires injection_confirmed True plus observed_fault_point == fault_spec.point.",
+        "The free-form `disposition: str` field on a fault record.",
+        "model.py's Gate-0 job/artifact/retention vocabulary (LogicalJob, Attempt, JobLedger, AVAILABLE/QUARANTINED/CLEANUP_PENDING/CLEANED/TOMBSTONED, rebuild_projection).",
+        "Any general crash, hard-kill atomicity, power-loss or automatic-thumbnail-repair claim — F forbids all of these."
+      ],
+      "note": "There is NO historical reference for confirmed injection. Sibling lane-t6-faultpaths has already probed the real seams (WriterLock at storage.py:297; storage.reconcile_vector_tail; storage._write_manifest_mirror_from_paths; Path.open('ab') monkeypatch) and reports a MAJOR finding (BLOCK-1: a silent short vector append can advance SQLite authority past the physical file)."
+    },
+    "T7": {
+      "required_behaviour": "Pure fail-closed reducer; precedence PRECONDITION_UNMET -> INVALID_PROTOCOL -> INSUFFICIENT_EVIDENCE/NOT_OBSERVED -> valid outcome -> reproducibility/causal/mapping eligibility; ELIGIBLE_FOR_LATER_EVALUATION is never adoption.",
+      "closest_historical_reference": "src/gate2/decision.py::decide (guard-clause precedence), decision.classify_signals (derive-not-declare), MECHANISM_BY_CLASS + _rows (at most one eligible, all rows adoption=False), src/gate2/metaguard.py (vacuous-negative refusal), src/gate2/protocol.py::_reject_mechanism_preselection",
+      "adopt_semantics": [
+        "Precedence expressed as the literal order of pure guard clauses — no branching that can be reordered by narrative input.",
+        "Deficit class DERIVED from measured signals, first-match-wins, never read off a declared label.",
+        "At most ONE mechanism per deficit class; classes that map to no mechanism are explicitly mapped to the empty tuple rather than omitted.",
+        "Emit EVERY frozen candidate with adoption=false and at most one eligible_for_later_evaluation=true (historical M3-5 asserts len(rows)==9 and all adoption false).",
+        "Refuse a vacuous negative (no experiment-local bound declared) and refuse mechanism preselection at seal time.",
+        "Keep ambiguity (more than one surviving class) non-eligible."
+      ],
+      "reject": [
+        "The BR-1..BR-9 vocabulary, the C1-C7 deficit classes and the nine historical mechanism names.",
+        "The single combined BR-2 RUN_INVALID_POLICY_OR_IDENTITY branch (F splits policy -> PRECONDITION_UNMET and identity drift -> INVALID_PROTOCOL).",
+        "The caller-supplied `crossing_reproduced: bool` gate — F requires >=3 independent valid attempts with fresh process identities and the SAME preregistered direction, and forbids failure-rate claims.",
+        "Free-text dispositions; F's reducer is a pure function and 'free text never supplies validity, evidence, cause, mechanism, or disposition'.",
+        "src/gate2/measure.py's median-based summary; F allows n/min/max/arithmetic mean only for n>=2."
+      ],
+      "gaps_to_fill": [
+        "G4 (non-reproduced crossing label)",
+        "G5 (observability-type insufficiency is non-eligible)",
+        "G7 (emit all candidates with adoption=false)",
+        "G9 (seal-time vacuous-negative / preselection refusal)"
+      ]
+    },
+    "T8": {
+      "required_behaviour": "Deterministic closed evidence bundle; exact required artifact set; normalized contained relative paths; exact digests/refs; synthetic_local scope; no ambiguous empty attempt state.",
+      "closest_historical_reference": "src/gate2/evidence.py (sha256_file; the self-digest pattern; try/except->False derived evidence; egress_attestation_matches_scope set-equality) + src/gate2/schema.py (placeholder-first, additionalProperties:false) + every historical to_dict() detached-digest",
+      "adopt_semantics": [
+        "Detached self-digest: compute the digest over the document with the digest field ABSENT (historical pattern), which is why F's bundle.json correctly carries no self-digest.",
+        "Determinism hygiene: exclude non-committed bytes (__pycache__, *.pyc/*.pyo) from any source/schema surface digest so the digest reproduces on a clean checkout.",
+        "Fail closed on an EMPTY set rather than passing vacuously.",
+        "Declared-scope == actual-scope equality as a closure assertion (the artifact set present must equal the declared set).",
+        "Placeholder-first schema rejection plus additionalProperties:false at every object node with an explicit required array.",
+        "Set/count exactness assertions (exactly N payload paths, exactly one terminal record per preregistered attempt id)."
+      ],
+      "reject": [
+        "EvidenceBundle(present: Mapping[str,bool]) — a boolean map is not a bundle and carries no digests, refs or closure.",
+        "The M2/M3 EVIDENCE_KEYS artifact taxonomy and the flat config/receipt naming scheme (config/gate2/*, docs/gates/gate2/receipts/*, scripts/verify-gate2.sh).",
+        "The historical single-file schemas/gate2/{preregistration,measurement,disposition}.json with $id 'gate2.disposition' and enum BR-1..BR-9; F specifies six payload schemas with a new closed enum.",
+        "Any reliance on a JSON-Schema feature the in-repo validator cannot enforce. Historical schema.py supports type/required/additionalProperties/enum/pattern/minimum; it does NOT support $ref/$defs/oneOf. Root-F's accepted schemas/gate2/measurement.json IS a oneOf union, and sibling lane-schema-oracle reports jsonschema is absent from both venvs while src/gate3/schema_subset.py silently ignores $ref/oneOf/anyOf/pattern/patternProperties/uniqueItems/maxItems/maximum/else. Prefer structural closedness tests over claimed instance validation.",
+        "config/gate2/default.json as a second configuration authority."
+      ],
+      "note": "F Task 8 is largely net-new and strictly stronger than anything historical (exact seven-path set, closed schema dispatch from checked-in version/type rules, run-level sentinel). Reuse the DIGEST and CLOSURE primitives, not the artifact model."
+    },
+    "T9": {
+      "required_behaviour": "Independent serialized-bundle verifier; no import/call dependence on producer decision/bundle functions; independent recomputation of validity/accounting/disposition/eligibility; fail-closed path/schema/reference/digest/semantic checks.",
+      "closest_historical_reference": "NO ADEQUATE ONE. src/gate2/verify.py is a maturity-criteria->evidence-key mapper that imports gate2.maturity and recomputes nothing; independence was a markdown substring signoff. The only reusable pieces are the negative control (empty bundle must fail closed) and the safe-path resolution/containment idea implied by evidence.gate2_artifacts.",
+      "adopt_semantics": [
+        "The negative control: an empty/absent artifact set must fail closed (historical M2-5 'verifier_fails_closed' asserts an empty EvidenceBundle degrades to M1_CONTRACTED with m2_passed and m3_passed False).",
+        "Recompute rather than trust: derived-not-asserted statuses with try/except -> failure, and fail closed on an empty scope.",
+        "Set-exactness closure over the expected artifact set and the expected attempt/metric key set.",
+        "Resolve each bundle member under the root and reject escapes / non-regular files (F's prescribed check: `resolved = candidate.resolve(strict=True); if root.resolve() not in resolved.parents or not resolved.is_file(): return invalid(...)`).",
+        "Do not trust the manifest to select its own schema or enumerate its own expected set; F requires the expected seven-path set and schema dispatch to come from trusted checked-in version/type rules plus the frozen preregistration."
+      ],
+      "reject": [
+        "verify.py wholesale: it imports gate2.maturity, its bodies are two static dicts, and it recomputes nothing about any payload — exactly the producer coupling F Task 9 forbids.",
+        "M2_EVIDENCE / M3_EVIDENCE / EVIDENCE_KEYS / EvidenceBundle / evaluate_bundle and the M1/M2/M3/M4 maturity report.",
+        "Markdown substring signoff as independence (METAGUARD_CONFIRMATION_PATH + all(phrase in text for phrase in ('BR-1','NO_DEFICIT_OBSERVED','independent'))). F §11: 'The verifier recomputes dispositions from digest-bound evidence; it does not trust free-text conclusions.'",
+        "Any trust in a producer-supplied in-memory status object; F Task 9 consumes the serialized bundle directory only."
+      ],
+      "note": "This is the LARGEST net-new surface in Tasks 6-10 relative to history. The historical branch never built an independent verifier, so Root L cannot be accused of reinventing a working pattern — there is none."
+    },
+    "T10": {
+      "required_behaviour": "Complete deterministic preregistered synthetic protocol; valid clean-negative path; incomplete/invalid path; repeated deficit may reach later-evaluation eligibility only; all attempts/failures retained.",
+      "closest_historical_reference": "src/gate2/runner.py::run_synthetic_protocol (S0-S9 end-to-end, IDENTITY_SURFACES vs NON_IDENTITY_OBSERVATIONS) + src/gate2/protocol.py (I1-I10 declare-then-seal, freeze_digest recompute) + src/gate2/metaguard.py (clean-negative reachability) + src/gate2/measure.py (MeasurementSet with mutually exclusive measured/not_observed)",
+      "adopt_semantics": [
+        "IDENTITY_SURFACES vs NON_IDENTITY_OBSERVATIONS separation: assert reproducibility over identity digests only, and keep wall-clock/resource readings out of the equality (and out of the digested bundle). This is the semantic F Task 10's bundle_digest determinism assertion needs. See gap G3.",
+        "Declare-all-inputs-before-execution then seal: the freeze digest is computed over the declared inputs and RECOMPUTED against observed inputs, with unknown keys rejected.",
+        "A changed seed/parameter produces a NEW generation (historical with_seed re-seals); never rewrite a frozen generation.",
+        "Retain aborted/failed/invalid attempts as OUTPUTS of the run, not as absent rows (historical design S1: 'execute the frozen protocol N times, recording aborted attempts as outputs'; model R-3: 'every non-successful terminal attempt carries its error record, so the fault is an output row rather than an absent one'). This is the direct ancestor of F's 'no ambiguous empty attempt state' and 'all attempts/failures retained'.",
+        "Clean-negative reachability is a property of the PROTOCOL (declared terminal branch + non-vacuous bounds + complete observations), not of the outcome.",
+        "Reproducibility means the same identity surface twice — historical M3-1 asserts two runs agree on the identity set."
+      ],
+      "reject": [
+        "S0-S9 as a Gate-0 staged pipeline shape and the S-numbered step vocabulary.",
+        "runner.BINDINGS (shared_contract_blob / approved_design_blob) and all Gate-0 surface bindings.",
+        "The experiment sweep over T1-T9 and MECHANISM_CLOSURE (all mechanisms are deferred by F §13).",
+        "Threading wall_clock_seconds into any equality or digest comparison.",
+        "Using a fresh process count as anything more than repeatability: historical had no fresh-process requirement, and F caps the meaning of >=3 attempts at repeatability only — never a failure rate, adoption, production or archive claim."
+      ]
+    }
+  },
+  "forbidden_dependencies": [
+    {
+      "dependency": "Gate-0 staged CLI/job model",
+      "concrete": "src/gate2/cli.py (argparse seal/run/decide/evidence/maturity); src/gate2/model.py (LogicalJob, Attempt, JobLedger, rebuild_projection, recovery_predicates, the AVAILABLE/QUARANTINED/CLEANUP_PENDING/CLEANED/TOMBSTONED retention machine); src/gate2/runner.py S0-S9; the stage/manifest/run_manifest.json/runtime_and_failure_ledger.json/transitions[]/attempts[] vocabulary",
+      "why": "F §3 explicitly does not inherit the historical Gate-0 staged CLI/job model; the F plan states 'There is no Gate-2 CLI'. Root-C has no logical job, stage, manifest or projection."
+    },
+    {
+      "dependency": "Gate-0 surface digests and frozen blob bindings",
+      "concrete": "src/gate2/__init__.py SHARED_CONTRACT_BLOB, SHARED_CONTRACT_SHA256, GATE0_SURFACE_AGGREGATE_SHA256, APPROVED_DESIGN_BLOB, ERRATUM_COMMIT_SHA, GATE_EXECUTION_BASE_SHA, RESOURCE_POLICY_BLOB, EXECUTOR_AMENDMENT_BLOB, FROZEN_SURFACE_TREES; evidence.gate0_surface_digest over src/gate0|schemas/gate0|config/gate0|tests/gate0; runner.BINDINGS",
+      "why": "F §3 names 'its Gate-0 surface digests'. F's own anchors are execution_commit plus a SHA-256 over sorted authorized Gate-2 source/schema paths, and a separate root_c_commit. Reusing the old aggregate would bind Root L to the Gate-0 tree."
+    },
+    {
+      "dependency": "M2/M3 certification state and maturity ladder",
+      "concrete": "src/gate2/maturity.py (M2-1..M2-9, M3-1..M3-8, M1_CONTRACTED/M2_SCAFFOLDED/M3_SYNTHETIC_READY/M4_OUTCOME_GATED_READY); src/gate2/verify.py (M2_EVIDENCE, M3_EVIDENCE, EVIDENCE_KEYS, EvidenceBundle, evaluate_bundle); evidence.collect_evidence's 17 keys; docs/gates/gate2/receipts/*; scripts/verify-gate2.sh; METAGUARD_CONFIRMATION_PATH",
+      "why": "F §3 names 'its M2/M3 certification state'. Those paths and the shell verifier do not exist in the current charter and would re-import the exhausted historical authorization."
+    },
+    {
+      "dependency": "Old fault coverage as a taxonomy",
+      "concrete": "the (a)-(m) FaultClass members, REPRESENTATIVE_PAYLOADS, branch_closure _REASONS/_CROSS_REFERENCE (UPSTREAM_PARKED_DEP-2/-4/-10), and the UNREACHABLE_TODAY membership — especially (l) L_CONCURRENT_WRITER",
+      "why": "F §3 does not inherit 'old fault coverage'. F8 makes writer contention in-scope and testable, so (l)'s 'structurally unreachable / out of envelope / must not be used as evidence' verdicts must not be ported; F5/F6/F2/F3 replace (i)/(j)/(b)/(c)."
+    },
+    {
+      "dependency": "Old resource-policy binding",
+      "concrete": "config/gate2/default.json resource_ceiling{heavy_local_exec_max_concurrent_without_new_measurement, same_gate_simultaneous_writer_controllers}; RESOURCE_POLICY_BLOB 7ab1a2937bb4bad62e2f8dd1fab2df249e46ca1c; MAX_CONCURRENCY_WITHOUT_NEW_MEASUREMENT as a code constant and protocol precondition P8",
+      "why": "F §3 names 'old resource-policy binding'. F binds the v4 policy by exact ref and blob (docs/portfolio/portfolio-v1/resource-policy-v4.yaml, blob f3def71662197d6699714ecba1b7561e6b97263e) and puts resource bounds inside each sealed preregistration, not a config file."
+    },
+    {
+      "dependency": "Historical schema paths, ids and version pin",
+      "concrete": "schemas/gate2/preregistration.json (schema_version enum ['gate2.v1'], shared_contract_blob/approved_design_blob enum-pinned to historical blobs), schemas/gate2/measurement.json ({measured, not_observed, measurement_set_digest}), schemas/gate2/disposition.json ($id 'gate2.disposition', enum BR-1..BR-9, mechanisms rows with adoption)",
+      "why": "F specifies six different payload schemas (preregistration, workload, measurement, fault_recovery, decision, evidence_bundle) with a new closed 8-value disposition enum and a run-level sentinel variant. The historical $id is not a URI and the old enum would resurrect BR- vocabulary."
+    },
+    {
+      "dependency": "Historical implementation-plan file scope and fixture/receipt tree",
+      "concrete": "docs/superpowers/plans/2026-09-13-gate2-m2-m3-synthetic-reliability-scaffolding.md file list; tests/gate2/fixtures/protocol/*.json; tests/gate2/integration/test_evidence_and_cli.py; scripts/verify-gate2.sh; docs/gates/gate2/receipts/*",
+      "why": "F §3 does not inherit 'any implementation-plan file scope'. F's writer paths are exactly src/gate2/**, schemas/gate2/**, tests/gate2/**, and config/gate2/** only if justified (F resolved it as not justified)."
+    },
+    {
+      "dependency": "Historical intra-package import graph",
+      "concrete": "verify.py -> gate2.maturity; evidence.py -> gate2.{branch_closure, decision, discrimination, faults, measure, metaguard, model, protocol, runner, schema, workload}; decision.py -> gate2.measure.NOT_OBSERVED",
+      "why": "F Task 9 forbids the verifier importing/calling producer decision or bundle functions, and F's module set (faults, recovery, decision, artifacts, verify) has no maturity/discrimination/experiments/model/cli counterpart. Only the frozen read-only primitives gate0.canonical_json and gate0.identity may be reused."
+    },
+    {
+      "dependency": "Historical placeholder/evidence-class constants as duplicated literals",
+      "concrete": "PLACEHOLDERS in both schema.py and protocol.py; CANONICAL_EVIDENCE_CLASSES in both protocol.py and measure.py",
+      "why": "Duplicated authority. F Task 1 freezes one closed vocabulary in contracts.py, so a second copy would create two authorities for the same enum."
+    }
+  ],
+  "gap_report": [
+    {
+      "gap": "G1 — No historical implementation of CONFIRMED fault injection",
+      "detail": "faults.inject() never touches a live system; it maps a declarative payload to a verdict. Classes (b) and (c) were NOT_YET_HARNESSED ('no PYTHONPATH shim harness is built yet') and (l) was declared out of envelope. F Task 6 requires injection_confirmed True and observed_fault_point == fault_spec.point, and F §9 makes successful declared injection a PROTOCOL VALIDITY requirement.",
+      "must_fill": true,
+      "minimal_way": "Build the injection wrapper as F prescribes and set injection_confirmed only where the wrapper itself performed the declared mutation against a temporary index root; return NOT_OBSERVED + reason otherwise. Sibling lane-t6-faultpaths has already probed the real seams (WriterLock storage.py:297, storage.reconcile_vector_tail storage.py:366-369, storage._write_manifest_mirror_from_paths storage.py:390, Path.open('ab') monkeypatch) and its test blueprint is directly usable."
+    },
+    {
+      "gap": "G2 — Fault-coverage register completeness is absent from F Tasks 6-10",
+      "detail": "F lists eight candidate families and fourteen T6 test names but never requires an exhaustive register with a reason for every declared fault point that cannot be exercised, nor the invariant that no unexercised family may be scored as a pass. Historical faults.py + branch_closure.py + test_fault_coverage.py delivered exactly that, and it is what makes 'we tested the fault apparatus' auditable rather than asserted.",
+      "must_fill": true,
+      "minimal_way": "Add a closed FAULT_FAMILIES tuple (the eight F families) plus a register() returning one row per family with register in {HARNESSED, NOT_YET_HARNESSED, UNREACHABLE_TODAY} and a nonempty reason whenever it is not HARNESSED; assert in test_fault_recovery.py that the register covers every family exactly once, that the register set and the implemented-injector set are equal, and that any family not HARNESSED is recorded rather than silently omitted. No taxonomy, reasons or markers from the historical (a)-(m) set may be reused."
+    },
+    {
+      "gap": "G3 — Identity-surface vs runtime-observation separation is absent",
+      "detail": "F Task 10 asserts first.bundle_digest == second.bundle_digest, but F nowhere forbids wall-clock or resource observations from entering the digested bundle. Historical runner.py made reproducibility decidable precisely by separating IDENTITY_SURFACES (fixture/freeze/projection/disposition/measurement-set digests + attempt-id vector) from NON_IDENTITY_OBSERVATIONS (synthetic_cost_units, wall_clock_seconds), and M3-1 asserted equality over the identity set only.",
+      "must_fill": true,
+      "minimal_way": "Declare runtime/environment observations as an explicit non-identity class that is excluded from the canonical payload digest (or carry them outside the digested artifact), and pin it with a determinism test that would fail if a wall-clock value were digested. Cheap, and directly strengthens F Task 10."
+    },
+    {
+      "gap": "G4 — No disposition or rule for a crossing observed once but not reproduced",
+      "detail": "Historical BR-4 DEFICIT_NOT_REPRODUCED existed specifically so a single crossing could be read as NEITHER the clean negative NOR a deficit. F's 8-value enum has no such label and F Task 7's test list does not name the expected disposition for a non-reproduced crossing.",
+      "must_fill": true,
+      "minimal_way": "State in decision.py and its schema that a single/direction-inconsistent crossing is INSUFFICIENT_EVIDENCE (never NO_DEFICIT_OBSERVED and never DEFICIT_REPRODUCED), carry a machine-readable reason code, and add a test asserting the mapping. F Task 7's test_mixed_direction_or_nonindependent_attempts_cannot_reproduce_deficit already exists; it must additionally assert the NEGATIVE-consequence label, not merely that DEFICIT_REPRODUCED is absent."
+    },
+    {
+      "gap": "G5 — Observability/carrier-absence insufficiency is not categorically non-eligible",
+      "detail": "Historical design §9.7 C7 distinguishes 'the fact is unavailable' (NOT_OBSERVED) from 'the contract cannot carry the measured fact even when available' (an observability deficit), and BR-7 terminates the latter with 'only observability work is admissible — not mechanism work'. F keeps NOT_OBSERVED rigorous but collapses the observability branch into INSUFFICIENT_EVIDENCE without stating that such an outcome can never reach eligibility.",
+      "must_fill": true,
+      "minimal_way": "Add an explicit non-eligibility rule: an outcome whose cause is a missing measurement carrier, or a NOT_OBSERVED required observation, cannot produce ELIGIBLE_FOR_LATER_EVALUATION or a non-null eligible_candidate_id; pin with a reducer test. Note the historical CODE folded 'missing measurement' and 'NOT_OBSERVED' into one carrier_missing flag, so the DESIGN §9.7 text is the authority, not the code."
+    },
+    {
+      "gap": "G6 — Anti-iterated-repreregistration discipline (historical §9.8) is absent",
+      "detail": "Historical §9.8 required, before execution: hypothesis; exact variable and unit; direction; decision rule including variance handling; frozen identity set; repetition count; and the prediction for the SIMPLER design. It fixed a stable hypothesis_id, a monotonically increasing generation, the digest of the generation superseded, the full threshold set of EVERY prior generation, and a mandatory change_reason; allowed at most ONE re-preregistration per hypothesis before the first scored run; required a NEW hypothesis_id to change a bound after any measurement; and made incomplete lineage PROTOCOL_INVALID. F has parent_generation_id and 'linked amendment identity' plus 'never rewrite a frozen generation', but does not express the at-most-once rule, the new-id-after-measurement rule, or the retained-threshold-history requirement.",
+      "must_fill": true,
+      "minimal_way": "Add to the sealed preregistration: generation, parent_generation_id, superseded_thresholds (all prior generations), and change_reason; add a reducer/verifier rule that an incomplete lineage, or a bound changed after a measured attempt without a new preregistration_id, is INVALID_PROTOCOL. This is the specific defence against re-preregistering until something fails, which F's own §6 'does not rewrite the frozen record' only partially covers."
+    },
+    {
+      "gap": "G7 — F does not require emitting every mechanism candidate with adoption=false",
+      "detail": "Historical decision._rows() always emitted all nine mechanism rows with adoption False and at most one eligible_for_later_evaluation True, and evidence M3-5 asserted len(rows)==9 and all(row['adoption'] is False). F's DecisionResult carries only eligible_candidate_id, so an artifact could omit the rejected candidates and lose the record of what was NOT chosen.",
+      "must_fill": true,
+      "minimal_way": "Have the reducer emit the full frozen candidate set, each with adoption: false and a required_measured_pattern/reason, with at most one eligible_for_later_evaluation: true; assert in the decision schema and a T7 test that adoption is false on every row and eligibility is at most one. This makes owner-prompt Task 7's 'ELIGIBLE_FOR_LATER_EVALUATION is never adoption' machine-checkable rather than narrative."
+    },
+    {
+      "gap": "G9 — No seal-time refusal of a vacuous negative or a preselected mechanism",
+      "detail": "Historical metaguard.check_clean_negative_reachable refused when the clean negative was not a declared terminal branch, when no experiment-local bound was declared ('the negative is vacuous'), and when a mechanism outcome was requested; protocol._reject_mechanism_preselection refused mechanism tokens at seal time by word-boundary regex; protocol._all_numeric refused non-numeric bounds. F Task 10 tests that a clean negative is reproducible and Task 7 tests it is reachable only for valid complete evidence, but F does not require the PREREGISTRATION SEAL to reject an empty bound set or a preselected mechanism.",
+      "must_fill": true,
+      "minimal_way": "At seal, reject an empty/non-numeric experiment-local bound set and reject mechanism preselection tokens, with a test. Cheap, and it closes the 'procurement document' failure mode at the earliest possible point."
+    },
+    {
+      "gap": "G8 — No forbidden-claim text scan or mechanism-dependency scan in the verifier",
+      "detail": "Historical evidence.py scanned config/schemas/receipts against FORBIDDEN_CLAIM_PATTERN ('service level|production target|availability target|p99|p95|production sla|archive-scale guarantee') and requirements/*.lock against MECHANISM_SCAN_PATTERN. F Task 9 tests synthetic->archive/production RELABELLING of fields but specifies no vocabulary/text scan, and no dependency scan.",
+      "must_fill": false,
+      "minimal_way": "Optional and cheap: a closed-vocabulary check on scope fields (F already tests relabelling) plus a bounded forbidden-claim regex over bundle payload text. WARNING: the historical mechanism regex matches 'sqlite', which Root-C legitimately uses, so it must be narrowed before any reuse. Genuinely out of current scope as a dependency scan."
+    },
+    {
+      "gap": "G10 — Harness-failed accounting as a recorded row",
+      "detail": "Historical model R-3 required that 'every non-successful terminal attempt carries its error record, so the fault is an output row rather than an absent one'. F Task 6 requires a harness-failed distinction and F Task 3 requires explicit missing/omitted/failed/invalid accounting with exact set conservation, so F already covers this.",
+      "must_fill": false,
+      "minimal_way": "None. Confirm the harness-failed case carries a nonempty reason and appears as a terminal AttemptRecord (FAILED) rather than as an absent row."
+    },
+    {
+      "gap": "G11 — (AUTHORIZATION, not historical) Five new src/gate2 module paths required by Tasks 6-10 are outside the SOURCE-AUTH allowlist",
+      "detail": "Tasks 6-10 create src/gate2/{faults,recovery,decision,artifacts,verify}.py. I independently confirmed against the bootstrap authority record (.orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json on ref execution/execution-portfolio-20260924-v1/bootstrap) that the post-baseline authorized src/gate2 path set is EXACT-PATH and contains only six entries: src/gate2/{__init__,contracts,measurement,preregistration,rootc_observe,workload}.py. scripts/verify-workspace.sh enumerates src/ and classifies any path not in the frozen baseline plus this exact list as UNAUTHORIZED, emitting 'unauthorized-count' and exiting 1. Sibling lane-schema-oracle reached the same conclusion empirically and reports that the current execution branch is not a registered root_slot, so current-write-root=NONE and current_authorized() is False for every path.",
+      "must_fill": true,
+      "minimal_way": "Route choice is the root's/owner's, not Root L's: (PRIMARY, no owner action) confine new Gate-2 product code to the six already-admitted module paths, adding the fault/recovery/decision/artifact/verifier surfaces as classes and functions INSIDE those modules rather than as new files — the route Root K used successfully; or (OWNER-ONLY) register the Root-L execution branch as a root_slot with a matching root_branch, a task packet whose write domains cover src/gate2/**, and a positive owner witness. Do NOT add src/gate2 to .gitignore and do NOT edit scripts/verify-workspace.sh or the portfolio manifest, both of which are outside Root-L authority. NOTE: schemas/gate2/** and tests/gate2/** are outside the enumeration boundary and are NOT blocked, so the fault/recovery and decision SCHEMAS and the T6-T10 TESTS can land as planned; only the five new .py files are affected."
+    }
+  ],
+  "blockers": [
+    {
+      "id": "BL-L1",
+      "severity": "HIGH",
+      "title": "Tasks 6-10's five new src/gate2/*.py paths are not in the SOURCE-AUTH exact-path allowlist",
+      "detail": "The authorized post-baseline src/gate2 set is exactly the six Root-F Task 1-5 modules (independently confirmed from the bootstrap authority record). src/gate2/{faults,recovery,decision,artifacts,verify}.py are UNAUTHORIZED and make scripts/verify-workspace.sh exit 1. Corroborated by sibling lane-schema-oracle (BL-1).",
+      "impact": "Cannot create the F plan's Task 6-10 module files as named without either restructuring the code into the six admitted modules or obtaining owner authorization. schemas/gate2/** and tests/gate2/** are unaffected."
+    },
+    {
+      "id": "BL-L2",
+      "severity": "INFO",
+      "title": "The historical branch provides no reusable confirmed-injection or independent-verifier implementation",
+      "detail": "Classes (b)/(c) were NOT_YET_HARNESSED, (l) was declared out of envelope, inject() never injected, and verify.py was a maturity-criteria mapper. F Tasks 6 and 9 are therefore net-new, not reinventions.",
+      "impact": "Scheduling/review expectation only: no historical pattern exists to 'copy', so these tasks cannot be de-risked by porting. Root L should not accept 'matches historical design' as evidence of correctness for T6/T9."
+    }
+  ],
+  "read_scope_verified": {
+    "read_in_full_via_git_show": [
+      "docs/superpowers/specs/2026-09-13-gate2-reliability-measurement-fault-injection-recovery-design.md (1067 lines, blob 0fee9ae94c1640e665edd98ac11305838fd099ec verified)",
+      "src/gate2/faults.py",
+      "src/gate2/decision.py",
+      "src/gate2/verify.py",
+      "src/gate2/evidence.py",
+      "src/gate2/schema.py",
+      "src/gate2/protocol.py",
+      "src/gate2/measure.py",
+      "src/gate2/branch_closure.py",
+      "src/gate2/maturity.py",
+      "src/gate2/metaguard.py",
+      "src/gate2/cli.py",
+      "src/gate2/runner.py",
+      "src/gate2/__init__.py",
+      "schemas/gate2/disposition.json",
+      "schemas/gate2/measurement.json",
+      "schemas/gate2/preregistration.json",
+      "config/gate2/default.json",
+      "config/gate2/egress-attestation.json",
+      "tests/gate2/integration/test_fault_coverage.py",
+      "tests/gate2/unit/test_faults.py",
+      "tests/gate2/rootc_fixtures.py (listed)",
+      "src/gate2/model.py (partial: 200-270)",
+      "src/gate2/experiments.py (partial: 1-80)",
+      "src/gate2/workload.py (partial: 10-39)",
+      "063de407:docs/superpowers/specs/2026-09-24-root-c-gate2-reliability-delta-design.md (179 lines, FULL)",
+      "063de407:docs/superpowers/plans/2026-09-24-root-c-gate2-reliability-implementation-plan.md (497 lines; Frozen public interfaces + Tasks 6,7,8,9,10,11 in full)",
+      "origin/handoff/chatgpt-continuation-20260925-v2:docs/handoffs/2026-09-25-chatgpt-continuation-v2/root-g-h/phase-2/ROOT_G_FINAL_TECHNICAL_REVIEW_SCOPE_RATIFICATION_REQUIRED.md §6"
+    ],
+    "tree_listed": "git ls-tree -r --long at 2ff37268 over src/gate2, schemas/gate2, config/gate2, tests/gate2 (48 files extracted to /tmp/hist)"
+  }
+}

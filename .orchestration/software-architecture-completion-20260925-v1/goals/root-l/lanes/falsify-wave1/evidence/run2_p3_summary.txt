@@ -1,0 +1,188 @@
+{
+ "probe_file": "p3_summary.py",
+ "results": [
+  {
+   "detail": "",
+   "expect": "accepted",
+   "observed": "RETURNED n=0 min=None max=None mean=None",
+   "probe": "3a n=0, stats None",
+   "verdict": "REVIEW_accepted"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: distribution statistics require at least two observations",
+   "probe": "3b n=0, mean=0.0 (fabricated statistic)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: distribution statistics require at least two observations",
+   "probe": "3c n=0, mean=None min=0.0",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "accepted",
+   "observed": "RETURNED n=1 min=None max=None mean=None",
+   "probe": "3d n=1 OBSERVED, stats None",
+   "verdict": "REVIEW_accepted"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: distribution statistics require at least two observations",
+   "probe": "3e n=1 OBSERVED, mean=5.0 (mean from ONE row)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: distribution statistics require at least two observations",
+   "probe": "3f n=1 OBSERVED, min only",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: distribution statistics require at least two observations",
+   "probe": "3g n=1 NOT_OBSERVED, mean=0.0 (unavailable as zero)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "accepted",
+   "observed": "RETURNED n=2 min=5.0 max=7.0 mean=6.0",
+   "probe": "3h n=2 all OBSERVED, correct stats",
+   "verdict": "REVIEW_accepted"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: summary statistics must match raw observations",
+   "probe": "3i n=2 all OBSERVED, WRONG stats",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "accepted (allowed: stats are optional)",
+   "observed": "RAISED ValueError: summary statistics must match raw observations",
+   "probe": "3j n=2 all OBSERVED, stats None",
+   "verdict": "HOLDS_OBSERVATION"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (a distribution needs two OBSERVED values)",
+   "observed": "RETURNED n=2 min=5.0 max=5.0 mean=5.0",
+   "probe": "3k n=2 (1 OBSERVED + 1 NOT_OBSERVED), stats from the SINGLE observed row",
+   "verdict": "DEFECT_single_observed_row_statistic"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (a distribution needs two OBSERVED values)",
+   "observed": "RETURNED n=3 min=5.0 max=5.0 mean=5.0",
+   "probe": "3l n=3 (1 OBSERVED + 2 NOT_OBSERVED), stats from the SINGLE observed row",
+   "verdict": "DEFECT_single_observed_row_statistic"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError (stats must match the observed subset; the cross-check is skipped)",
+   "observed": "RETURNED n=3 min=1.0 max=2.0 mean=3.0",
+   "probe": "3m n=3 (2 OBSERVED + 1 NOT_OBSERVED), DELIBERATELY WRONG stats",
+   "verdict": "DEFECT_mixed_summary_stats_unchecked"
+  },
+  {
+   "detail": "",
+   "expect": "accepted",
+   "observed": "RETURNED n=3 min=5.0 max=7.0 mean=6.0",
+   "probe": "3n n=3 (2 OBSERVED + 1 NOT_OBSERVED), correct stats for the observed subset",
+   "verdict": "REVIEW_accepted"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RETURNED n=3 min=5.0 max=7.0 mean=4.0",
+   "probe": "3o n=3 (2 OBSERVED + 1 NOT_OBSERVED), mean from all incl. None-equivalent 0.0",
+   "verdict": "DEFECT_mixed_summary_stats_unchecked"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: n must equal the retained raw observation count",
+   "probe": "3p n != len(raw_observations)",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: metric summary cannot contain duplicate observation cells",
+   "probe": "3q duplicate observation identities",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: summary observations must share metric ID and unit",
+   "probe": "3r metric_id mismatch",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError",
+   "observed": "RAISED ValueError: summary observations must share metric ID and unit",
+   "probe": "3s unit mismatch",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError or accepted-NaN",
+   "observed": "RAISED ValueError: summary statistics must match raw observations",
+   "probe": "3t NaN as the mean",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "ValueError or accepted-inf",
+   "observed": "RAISED ValueError: summary statistics must match raw observations",
+   "probe": "3u infinity as the max",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "n=3, stats over the 2 observed values only, NOT_OBSERVED never counted as a value",
+   "observed": "{\"n\": 3, \"min\": 5.0, \"max\": 7.0, \"mean\": 6.0, \"observed_count\": 2, \"not_observed_count\": 1}",
+   "probe": "3v producer path: 2 OBSERVED + 1 NOT_OBSERVED",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "stats all None (single observation is not a distribution)",
+   "observed": "{\"n\": 3, \"min\": null, \"max\": null, \"mean\": null}",
+   "probe": "3w producer path: 1 OBSERVED + 2 NOT_OBSERVED",
+   "verdict": "HOLDS"
+  },
+  {
+   "detail": "",
+   "expect": "a clean contract error",
+   "observed": "RAISED TypeError: unsupported operand type(s) for +: 'int' and 'str'",
+   "probe": "3x producer path: three STRING values",
+   "verdict": "HOLDS_fail_closed_but_raw_TypeError"
+  },
+  {
+   "detail": "",
+   "expect": "MeasurementError/TypeError (schema: number)",
+   "observed": "RETURNED {'n': 3, 'min': False, 'max': True, 'mean': 0.6666666666666666}",
+   "probe": "3y producer path: three BOOLEAN values are accepted as observations",
+   "verdict": "DEFECT_boolean_value_in_summary"
+  },
+  {
+   "detail": "",
+   "expect": "MeasurementError",
+   "observed": "RETURNED {'n': 3, 'rows': [\"'5'\", 'None', 'None']}",
+   "probe": "3z producer path: ONE string value survives into the accounting",
+   "verdict": "DEFECT_non_numeric_value_in_summary"
+  }
+ ]
+}
+# p3_summary.py: 26 probes, 0 suspicious

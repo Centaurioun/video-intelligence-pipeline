@@ -22,12 +22,20 @@ Per-source ordering (design section 8) is preserved exactly:
 10. remove staging.
 
 A thumbnail publication failure after commit leaves the source COMPLETE, because
-a missing thumbnail is a regenerable cache defect, not evidence rollback.
+a missing thumbnail is a regenerable cache defect, not evidence rollback.  The
+same rule covers the informational manifest committed-row mirror, which is
+refreshed at the very end of the same append step: once the rows, vectors and
+SQLite authority are durably committed, a mirror-refresh failure is reported as an
+``INDEXED`` source carrying a deterministic non-fatal
+``MANIFEST_MIRROR_REFRESH_FAILED:<Type>:<msg>`` detail.  That reporting is gated
+on proof read back from the authoritative store, so an unproven commit still
+fails closed and a mirror defect can never mask a later integrity failure.
 """
 from __future__ import annotations
 
 import os
 import shutil
+import sqlite3
 import traceback
 import uuid
 from dataclasses import dataclass
@@ -43,16 +51,28 @@ from persistent_local_index.media import (
     sample_one_pass,
     sha256_file,
 )
-from persistent_local_index.model_space import GenerationSpec
+from persistent_local_index.model_space import (
+    GenerationSpec,
+    load_manifest,
+    read_manifest_committed_rows,
+    validate_confined_generation_root,
+    validate_joined_generation_root,
+)
 from persistent_local_index.storage import (
     GenerationPaths,
     PersistedSample,
     WriterLock,
     append_source_segment,
     connect_db,
+    generation_paths,
     open_or_create_generation,
+    read_committed_counts,
     reconcile_vector_tail,
 )
+
+#: Non-fatal detail prefix for a post-commit manifest-mirror refresh defect.
+#: Mirrors the accepted ``THUMBNAIL_PUBLICATION_FAILED:<Type>:<msg>`` precedent.
+MIRROR_REFRESH_FAILED_PREFIX = "MANIFEST_MIRROR_REFRESH_FAILED"
 
 #: Only these container extensions are discovered.  Never widen implicitly.
 ALLOWED_EXTENSIONS = (".mp4", ".mov", ".m4v", ".mkv")
@@ -201,16 +221,35 @@ def index_one_source(
         try:
             _mark_in_progress(conn, video, source_sha256, stream)
             reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)
-            row_start, row_end = append_source_segment(
-                generation,
-                conn,
-                source_sha256=source_sha256,
-                source_metadata=_source_metadata(video, stream),
-                samples=samples,
-                normalized_vectors=vectors,
-                stream_index=stream.stream_index,
-                source_location_path=str(video),
-            )
+            try:
+                row_start, row_end = append_source_segment(
+                    generation,
+                    conn,
+                    source_sha256=source_sha256,
+                    source_metadata=_source_metadata(video, stream),
+                    samples=samples,
+                    normalized_vectors=vectors,
+                    stream_index=stream.stream_index,
+                    source_location_path=str(video),
+                )
+                mirror_defect = None
+            except sqlite3.Error:
+                # A database error means the authoritative commit did not land;
+                # it is a real per-source failure and must propagate.
+                raise
+            except Exception as exc:  # noqa: BLE001 - may be post-commit only
+                # ``append_source_segment`` advances the SQLite authority in one
+                # transaction and only then refreshes the informational manifest
+                # mirror, so this exception may be raised after the rows are
+                # already durably committed and searchable.  Recover the true
+                # state from the authoritative store instead of guessing from the
+                # exception: a FAILED entry for live, searchable evidence drives
+                # wrong retry/cleanup decisions.
+                row_range = _committed_row_range(conn, source_sha256, len(samples))
+                if row_range is None:
+                    raise
+                row_start, row_end = row_range
+                mirror_defect = _mirror_refresh_detail(exc)
             with conn:
                 _upsert_location(conn, video, source_sha256, source_revision_id)
                 _supersede_unreferenced_objects(conn, source_sha256)
@@ -218,19 +257,24 @@ def index_one_source(
             conn.close()
 
         # Rows and vectors are already committed at this point, so the source's
-        # true disposition is INDEXED.  Thumbnails are a regenerable cache: a
-        # publication failure must be reported as a defect on an INDEXED source,
-        # never as FAILED, because a FAILED entry whose evidence is live and
-        # searchable drives wrong retry/cleanup decisions and makes the durable
-        # receipt lie about commit state.
+        # true disposition is INDEXED.  Thumbnails and the manifest mirror are
+        # regenerable/informational: a publication failure must be reported as a
+        # defect on an INDEXED source, never as FAILED, because a FAILED entry
+        # whose evidence is live and searchable drives wrong retry/cleanup
+        # decisions and makes the durable receipt lie about commit state.
         try:
             _publish_thumbnails(generation, row_start, thumbnail_paths)
         except Exception as exc:  # noqa: BLE001 - cache defect, rows are durable
             return SourceIndexResult(
                 display_path, source_sha256, "INDEXED", row_start, row_end,
-                f"THUMBNAIL_PUBLICATION_FAILED:{type(exc).__name__}:{exc}",
+                _join_details(
+                    mirror_defect,
+                    f"THUMBNAIL_PUBLICATION_FAILED:{type(exc).__name__}:{exc}",
+                ),
             )
-        return SourceIndexResult(display_path, source_sha256, "INDEXED", row_start, row_end, None)
+        return SourceIndexResult(
+            display_path, source_sha256, "INDEXED", row_start, row_end, mirror_defect
+        )
     except Exception as exc:  # noqa: BLE001 - a per-source failure must not abort the run
         _record_failure(generation, video, source_sha256, exc)
         return SourceIndexResult(
@@ -238,6 +282,51 @@ def index_one_source(
         )
     finally:
         shutil.rmtree(staging, ignore_errors=True)
+
+
+def _mirror_refresh_detail(exc: Exception) -> str:
+    """Deterministic non-fatal detail for a post-commit mirror refresh defect."""
+    return f"{MIRROR_REFRESH_FAILED_PREFIX}:{type(exc).__name__}:{exc}"
+
+
+def _join_details(*details: str | None) -> str | None:
+    """Join independent non-fatal defect details with ``; ``; None when clean."""
+    present = [detail for detail in details if detail]
+    return "; ".join(present) if present else None
+
+
+def _committed_row_range(
+    conn, source_sha256: str, expected_rows: int
+) -> tuple[int, int] | None:
+    """Return the committed ``[row_start, row_end)`` this source provably owns.
+
+    ``None`` means the authoritative store does not prove that this source's rows
+    are durably committed, so the caller must fail closed rather than downgrade a
+    real failure into a non-fatal detail.  All three checks are read from SQLite,
+    the authority for mutable commit state:
+
+    1. the source object is COMPLETE and owns a non-empty row range;
+    2. that range is contiguous and exactly as wide as the staged samples;
+    3. the generation's committed count covers the end of that range.
+    """
+    try:
+        row = conn.execute(
+            "SELECT state, row_start, row_end FROM source_objects WHERE source_sha256=?",
+            (source_sha256,),
+        ).fetchone()
+        if row is None or row["state"] != "COMPLETE":
+            return None
+        if row["row_start"] is None or row["row_end"] is None:
+            return None
+        row_start, row_end = int(row["row_start"]), int(row["row_end"])
+        if row_end - row_start != expected_rows:
+            return None
+        committed_rows, _ = read_committed_counts(conn)
+        if committed_rows < row_end:
+            return None
+    except Exception:  # noqa: BLE001 - unproven commit must fail closed
+        return None
+    return row_start, row_end
 
 
 def _is_new_location(conn, video: Path, source_sha256: str) -> bool:
@@ -365,8 +454,44 @@ def index_inputs(
     input_path = Path(input_path)
     if source_revision_id is not None and input_path.is_dir():
         raise ValueError("SOURCE_REVISION_REQUIRES_FILE_INPUT")
-    generation = open_or_create_generation(index_root, spec)
-    with WriterLock(generation.lock):
+
+    # L2-R6: confine ``generation_id`` at THIS pre-lock join, before deriving the
+    # lock path and before any ``WriterLock`` acquisition.  ``WriterLock`` does
+    # ``lock_path.parent.mkdir(parents=True, exist_ok=True)`` plus
+    # ``os.open(..., O_CREAT)``, so an escaping id on a duck-typed spec (which
+    # never runs ``GenerationSpec.__post_init__``) would otherwise create REAL
+    # directories and a ``writer.lock`` file outside ``index_root`` -- reachable
+    # entirely through the public API.  Validating through the shared pure
+    # validator here means no path is ever derived from an unconfined id, so a
+    # refusal leaves nothing behind.  ``open_or_create_generation`` re-asserts the
+    # SAME validator at its own join site as defense in depth.
+    #
+    # L2-R6b: the pure validator cannot see an ALREADY-EXISTING symlink, and
+    # ``mkdir(exist_ok=True)`` happily accepts an existing directory symlink while
+    # ``os.open(..., O_CREAT)`` FOLLOWS the symlinked parent -- so a pre-existing
+    # ``generations`` symlink, or a ``generations/<id>`` child symlink, redirected
+    # the whole generation tree into the external target.  Full confinement is
+    # LEXICAL_SINGLE_COMPONENT AND FILESYSTEM_INDIRECTION_CONFINED, and the ONE
+    # shared ``validate_confined_generation_root`` primitive carries both; it runs
+    # HERE, before any lock path exists, and storage re-asserts the same primitive
+    # independently before any identity-bearing write.
+    index_root = Path(index_root)
+    generation_root = validate_confined_generation_root(
+        index_root / "generations", spec.generation_id
+    )
+
+    # Acquire the writer lock BEFORE opening the generation.  The lock path is a
+    # pure function of generation identity and WriterLock creates its own parent
+    # directory, so no generation state is needed first.  Holding the lock across
+    # open_or_create_generation is what makes a refused writer non-mutating:
+    # otherwise the manifest write, index.sqlite creation, schema DDL and
+    # generation_state insert all happen before the lock is ever attempted.
+    lock_path = generation_paths(generation_root).lock
+    with WriterLock(lock_path):
+        generation = open_or_create_generation(index_root, spec)
+        if generation.lock != lock_path:
+            # The lock must protect exactly the generation that was opened.
+            raise RuntimeError("WRITER_LOCK_PATH_MISMATCH")
         conn = connect_db(generation)
         try:
             reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)

@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://video-intelligence-pipeline.local/schemas/gate2/measurement.json",
+  "title": "Gate-2 synthetic local measurement record (closed discriminated union)",
+  "$comment": "Closed, strict-closed discriminated union of exactly three disjoint variants: the run-level RUN/NOT_STARTED sentinel (record_kind=RUN, status=NOT_STARTED, null attempt_id, required nonempty reason), the ATTEMPT record (preregistered non-null attempt_id and terminal state), and the raw metric OBSERVATION row (metric, unit, value OR NOT_OBSERVED+reason, derivation, fixture digest, run/attempt identity, and the canonical assertion envelope when it is an assertion). NOT_OBSERVED is an availability status only: it is never a value, never zero, never an evidence class, and never a terminal state.",
+  "oneOf": [
+    {"$ref": "#/$defs/runSentinel"},
+    {"$ref": "#/$defs/attemptRecord"},
+    {"$ref": "#/$defs/observation"}
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,127}$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "terminalState": {
+      "enum": ["COMPLETED", "FAILED", "OMITTED", "EXCLUDED"]
+    },
+    "validity": {
+      "enum": ["VALID", "INVALID"]
+    },
+    "availability": {
+      "enum": ["OBSERVED", "NOT_OBSERVED"]
+    },
+    "evidenceClass": {
+      "enum": ["MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE"]
+    },
+    "runSentinel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["record_id", "record_kind", "run_id", "status", "attempt_id", "reason"],
+      "properties": {
+        "record_id": {"const": "run_sentinel"},
+        "record_kind": {"const": "RUN"},
+        "run_id": {"$ref": "#/$defs/id"},
+        "status": {"const": "NOT_STARTED"},
+        "attempt_id": {"type": "null"},
+        "reason": {"type": "string", "minLength": 1}
+      }
+    },
+    "attemptRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_id", "record_kind", "run_id", "attempt_id", "process_id", "terminal_state",
+        "validity", "preregistration_id", "exclusion_reason"
+      ],
+      "properties": {
+        "record_id": {"$ref": "#/$defs/id"},
+        "record_kind": {"const": "ATTEMPT"},
+        "run_id": {"$ref": "#/$defs/id"},
+        "attempt_id": {"$ref": "#/$defs/id"},
+        "process_id": {"$ref": "#/$defs/id"},
+        "terminal_state": {"$ref": "#/$defs/terminalState"},
+        "validity": {"$ref": "#/$defs/validity"},
+        "preregistration_id": {"anyOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
+        "exclusion_reason": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"terminal_state": {"const": "EXCLUDED"}}},
+          "then": {
+            "properties": {
+              "preregistration_id": {"$ref": "#/$defs/id"},
+              "exclusion_reason": {"type": "string", "minLength": 1}
+            }
+          },
+          "else": {
+            "properties": {"exclusion_reason": {"type": "null"}}
+          }
+        }
+      ]
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_id", "record_kind", "metric_id", "unit", "value", "derivation", "source_digest", "run_id",
+        "attempt_id", "evidence_class", "availability", "reason", "is_assertion", "subject_id",
+        "predicate", "value_type", "producer", "producer_ref", "input_refs", "input_coverage",
+        "uncertainty", "assertion_status", "review_refs", "retention_refs"
+      ],
+      "properties": {
+        "record_id": {"$ref": "#/$defs/id"},
+        "record_kind": {"const": "OBSERVATION"},
+        "metric_id": {"$ref": "#/$defs/id"},
+        "unit": {"type": "string", "minLength": 1},
+        "value": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+        "derivation": {"type": "string", "minLength": 1},
+        "source_digest": {"$ref": "#/$defs/digest"},
+        "run_id": {"$ref": "#/$defs/id"},
+        "attempt_id": {"$ref": "#/$defs/id"},
+        "evidence_class": {"anyOf": [{"$ref": "#/$defs/evidenceClass"}, {"type": "null"}]},
+        "availability": {"$ref": "#/$defs/availability"},
+        "reason": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "is_assertion": {"type": "boolean"},
+        "subject_id": {"anyOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
+        "predicate": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "value_type": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "producer": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "producer_ref": {"anyOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
+        "input_refs": {"type": "array", "items": {"$ref": "#/$defs/id"}, "uniqueItems": true},
+        "input_coverage": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "uncertainty": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "assertion_status": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "review_refs": {"type": "array", "items": {"$ref": "#/$defs/id"}, "uniqueItems": true},
+        "retention_refs": {"type": "array", "items": {"$ref": "#/$defs/id"}, "uniqueItems": true}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"availability": {"const": "NOT_OBSERVED"}}},
+          "then": {
+            "properties": {
+              "value": {"type": "null"},
+              "reason": {"type": "string", "minLength": 1},
+              "is_assertion": {"const": false},
+              "evidence_class": {"type": "null"},
+              "subject_id": {"type": "null"},
+              "predicate": {"type": "null"},
+              "value_type": {"type": "null"},
+              "producer": {"type": "null"},
+              "producer_ref": {"type": "null"},
+              "input_refs": {"maxItems": 0},
+              "input_coverage": {"type": "null"},
+              "uncertainty": {"type": "null"},
+              "assertion_status": {"type": "null"},
+              "review_refs": {"maxItems": 0},
+              "retention_refs": {"maxItems": 0}
+            }
+          },
+          "else": {
+            "properties": {
+              "value": {"type": "number"},
+              "reason": {"type": "null"}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"is_assertion": {"const": true}}},
+          "then": {
+            "required": [
+              "evidence_class", "subject_id", "predicate", "value_type", "producer",
+              "producer_ref", "input_refs", "input_coverage", "uncertainty", "assertion_status"
+            ],
+            "properties": {
+              "evidence_class": {"$ref": "#/$defs/evidenceClass"},
+              "input_refs": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/id"}}
+            }
+          },
+          "else": {
+            "properties": {
+              "evidence_class": {"type": "null"},
+              "subject_id": {"type": "null"},
+              "predicate": {"type": "null"},
+              "value_type": {"type": "null"},
+              "producer": {"type": "null"},
+              "producer_ref": {"type": "null"},
+              "input_refs": {"maxItems": 0},
+              "input_coverage": {"type": "null"},
+              "uncertainty": {"type": "null"},
+              "assertion_status": {"type": "null"},
+              "review_refs": {"maxItems": 0},
+              "retention_refs": {"maxItems": 0}
+            }
+          }
+        }
+      ]
+    }
+  }
+}

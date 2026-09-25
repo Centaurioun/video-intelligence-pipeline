@@ -1,0 +1,369 @@
+{
+  "schema": "root-l.handoff.v1",
+  "STATUS": "TERMINAL_COMPLETE__SYMLINK_CONFINEMENT_REMEDIATION",
+  "PROGRAM_ID": "software-architecture-completion-20260925-v1",
+  "ROOT_ID": "root-l-gate2-reliability-software-completion",
+  "ROOT_L_BASE_SHA": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+  "K_SUBSTRATE_PRODUCT_SHA": "ba4e0f84d957c048fd77f6b48e32506fd5975b73",
+  "K_DURABLE_HANDOFF_HEAD": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+  "K_PUBLIC_INTERFACE_DIGEST_AT_START": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+  "K_PUBLIC_INTERFACE_DIGEST_AT_TERMINAL": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+  "HISTORICAL_F_REMOTE_HEAD": "4feffa9c376b67f2380e5d391d736c184743c6ad",
+  "F_ACCEPTED_TASKS_1_5_FRONTIER": "063de4075763193468c20e97bbcbac367aebb326",
+  "HISTORICAL_F_SPEC_BLOB": "90fe697995f141f25f783fa8a972c11961df9f8d",
+  "HISTORICAL_F_PLAN_BLOB": "8f5a7c5115e9885b599d2552807adc1cb759a0fe",
+  "MASTER_DESIGN_BLOB": "bd82a8a878ff28771ff57f98ad617655869c1df7",
+  "MASTER_PLAN_BLOB": "54a882314f2abcb3e9dacb18c0fd478837591373",
+  "ROOT_K_ADJUDICATION_BLOB": "a70bd4a980794a40e0eb4161b1108ce4fa44cd09",
+  "CANONICAL_MAIN": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "PRODUCT_TERMINAL_SHA": "a951a5b8525928098198fac944eae9c5c63fd762",
+  "PRODUCT_TERMINAL_SHA_SEMANTICS": "The last commit that changed any product or test file. The commit carrying THIS handoff is a durable-state-only successor that touches no product file; its SHA is the branch head reported as FINAL_REMOTE_ROOT_L_SHA.",
+  "FINAL_REMOTE_ROOT_L_SHA": "SEE_THE_TERMINAL_RESPONSE__handoff_commit_head",
+  "REMOTE_BRANCH": "execution/software-architecture-completion-20260925-v1/root-l-gate2-reliability-completion",
+  "REMOTE_DURABILITY": "CONFIRMED: every checkpoint was pushed non-force as a fast-forward and re-verified by fetch; at PRODUCT_TERMINAL_SHA local HEAD == remote HEAD. Canonical main is unchanged throughout.",
+  "COMMIT_SEQUENCE": [
+    {
+      "sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+      "subject": "Root-L base = Root-K durable handoff head"
+    },
+    {
+      "sha": "e90e8659672c45146c84fc1865f2f9840138979b",
+      "subject": "fix(k-lock): acquire the writer lock before opening the generation (DEF-4)"
+    },
+    {
+      "sha": "93a2379b2a3064d5b0a7233e67c83f3604c832a4",
+      "subject": "feat(gate2): salvage historical Root-F accepted Tasks 1-5 under the Root-K substrate"
+    },
+    {
+      "sha": "0fcad0b8",
+      "subject": "fix(gate2): stop the salvaged gate2 conftest from shadowing the Root-K conftest"
+    },
+    {
+      "sha": "c17793766fb9b3b48b6f2e10855063c384763087",
+      "subject": "feat(gate2): complete Root-L Tasks 6 and 7, plus a DEF-4 docstring correction"
+    },
+    {
+      "sha": "c83baa2a",
+      "subject": "fix(gate2): close all defects found by adversarial falsification, and land Task 8"
+    },
+    {
+      "sha": "ac62dc51",
+      "subject": "fix(gate2): enforce the preregistration schema_version const and add record_id to JSONL rows"
+    },
+    {
+      "sha": "9ee2d714",
+      "subject": "fix(gate2): close the two producer gaps that blocked full bundle dispatchability"
+    },
+    {
+      "sha": "690cddab",
+      "subject": "feat(gate2): Task 9 — independent serialized-bundle verifier"
+    },
+    {
+      "sha": "d66b9f7f",
+      "subject": "test(gate2): Task 10 — complete deterministic preregistered synthetic protocol"
+    },
+    {
+      "sha": "a951a5b8",
+      "subject": "fix(gate2): align the verifier with the producer on an honest NOT_OBSERVED required cell (F1)"
+    }
+  ],
+  "SALVAGED_F_TASKS_1_5_PATHS": [
+    "schemas/gate2/preregistration.json",
+    "schemas/gate2/measurement.json",
+    "schemas/gate2/workload.json",
+    "src/gate2/__init__.py",
+    "src/gate2/contracts.py",
+    "src/gate2/preregistration.py",
+    "src/gate2/measurement.py",
+    "src/gate2/workload.py",
+    "src/gate2/rootc_observe.py",
+    "tests/gate2/conftest.py",
+    "tests/gate2/rootc_fixtures.py",
+    "tests/gate2/unit/test_contracts.py",
+    "tests/gate2/unit/test_preregistration.py",
+    "tests/gate2/unit/test_measurement.py",
+    "tests/gate2/unit/test_workload.py",
+    "tests/gate2/integration/test_rootc_observe.py",
+    "tests/gate2/adversarial/test_write_boundary.py"
+  ],
+  "SALVAGE_PROOF": "All 17 files were checked out verbatim from F_ACCEPTED_TASKS_1_5_FRONTIER with `git show`, one file at a time, into a tree that contained NO src/gate2, schemas/gate2 or tests/gate2. Immediately afterwards every one of the 17 was asserted byte-identical to the frontier by git hash-object (ALL 17 FILES BYTE-IDENTICAL TO 063de407). 8 remain byte-identical at PRODUCT_TERMINAL_SHA; 9 were adapted. Per-file blob evidence: survey/salvage_provenance.json.",
+  "ADAPTED_F_TASKS_1_5_PATHS": [
+    "schemas/gate2/preregistration.json",
+    "src/gate2/contracts.py",
+    "src/gate2/measurement.py",
+    "src/gate2/preregistration.py",
+    "src/gate2/rootc_observe.py",
+    "tests/gate2/adversarial/test_write_boundary.py",
+    "tests/gate2/unit/test_contracts.py",
+    "tests/gate2/unit/test_measurement.py",
+    "tests/gate2/unit/test_preregistration.py"
+  ],
+  "F_TASKS_1_5_COMPATIBILITY": "PASS",
+  "F_TASKS_1_5_COMPATIBILITY_BASIS": "lane-f15-compat audited all 17 files against the current Root-K substrate and found 13 REUSABLE_AS_IS + 4 REUSABLE_WITH_ADAPTATION, 0 CONFLICTS_WITH_K, 0 OBSOLETE, and NO load-bearing API incompatibility. Empirically the unmodified frontier ran 6 failed / 46 passed, and ALL SIX failures were one cause: a hardcoded runtime_identity {\"python\": \"3.12.13\"} against this host's CPython 3.14.7. No failure traced to a Root-C/Root-K interface change.",
+  "NOT_PORTED_BY_DESIGN": [
+    "the historical Root-F .gitignore change",
+    "historical Root-F planning docs into current product state",
+    "historical Root-F orchestration metadata",
+    "the historical controller/gate2/portfolio-v1 implementation (read-only evidence only: Root-F design section 3 forbids inheriting its Gate-0 staged CLI/job model, its Gate-0 surface digests, its M2/M3 certification state, its old fault coverage, its resource-policy binding and its implementation-plan file scope)"
+  ],
+  "CHANGED_PATHS": {
+    "count": 125,
+    "audit": "SCOPE_AUDIT=PASS: every changed path lies inside the owner-granted Root-L write domain.",
+    "by_domain": {
+      ".orchestration/.../goals/root-l/**": 92,
+      "tests/gate2/**": 12,
+      "src/gate2/**": 11,
+      "schemas/gate2/**": 6,
+      "experiments/persistent_local_index/tests/test_{indexer,storage}.py": 2,
+      "experiments/persistent_local_index/storage.py": 1,
+      "experiments/persistent_local_index/indexer.py": 1
+    },
+    "read_only_surfaces_proven_unchanged": [
+      "experiments/persistent_local_index/search.py",
+      "experiments/persistent_local_index/cli.py",
+      "experiments/persistent_local_index/{embedding,local_model,media,model_space}.py",
+      "src/vip_fvs/real_source_service.py",
+      "src/vip_fvs/real_plan.py",
+      "src/vip_fvs/review_bundle.py",
+      "src/gate0/**",
+      "src/gate1/**",
+      "src/gate3/**",
+      "schemas/gate0/**",
+      "schemas/vip_fvs/**",
+      "scripts/verify-workspace.sh",
+      "docs/**",
+      ".orchestration/.../goals/root-k/**",
+      ".../root-i/**",
+      ".../root-j/**",
+      ".../root-m/**"
+    ]
+  },
+  "DEF_4_DISPOSITION": "REPAIRED_AND_VERIFIED. Reproduced with unambiguous attribution (fresh generation id, harness holding ONLY the lock): the refused second writer had already created manifest.json, index.sqlite, vectors.f32, thumbs/ and staging/, executed the full SCHEMA_SQL DDL and INSERTed a committed generation_state row. Fixed by acquiring WriterLock before open_or_create_generation (the lock path is a pure function of generation identity and WriterLock creates its own parent directory) and by moving the sibling-space guard ahead of the mkdir loop. Four new regression nodes with positive controls. The interface digest is UNCHANGED. Independently falsified by lane-falsify-def4, which attacked all seven required properties and confirmed the repair SURVIVED them and introduced ZERO defects; the three defects it did find were all reproduced identically on the TRUE pre-repair tree and are recorded as DELTA-L-5.",
+  "ROOT_G_REVIEW_BUNDLE_RESIDUAL_DISPOSITION": "REMAINS_FAIL_CLOSED_AND_NON_BLOCKING_WITH_RECORDED_CONTRACT_DELTA",
+  "ROOT_G_REVIEW_BUNDLE_RESIDUAL_BASIS": "The authoritative record was located (blob 59b6c6289ecf3dfb83417df7675c4993009396c6 on origin/handoff/chatgpt-continuation-20260925-v2, section 6). All six candidate meanings of 'conflict'/'partial artifact' fail closed in the current code, and the authoritative residual was reproduced end-to-end with zero real media. src/vip_fvs/review_bundle.py is CORRECT as written and NO change is proposed for it. The Gate-2-visible half is closed by synthetic/local restart-recovery machinery. Two Root-G-side items in src/vip_fvs/real_source_service.py are RECORDED but NOT APPLIED (DELTA-L-4).",
+  "DEF_8_ROUTE": "ROOT_N_CONVERGENCE (not touched; Root L did not synthesize Gate-0 policy authority or invent a G-to-K bridge)",
+  "TASK_6_RESULT": "PASS",
+  "TASK_6_DETAIL": "13 nodes (blueprint's 9 net-new + positive control + confirmed/unconfirmed/wrong-point/harness-failure precedence + three-register coverage + schema/validator agreement). RED 9 failed / 4 passed against name-complete stubs; GREEN 13 passed. Adopted G1 confirmed injection and G2 the three-register fault-coverage contract (HARNESSED 9 / NOT_YET_HARNESSED 3 / UNREACHABLE_TODAY 3, disjoint and exhaustive, mandatory reason per non-HARNESSED class, and refusal that RAISES rather than scoring a pass). Five blueprint duplicates of existing Root-K oracles deliberately not re-added. No general crash or power-loss claim is made anywhere.",
+  "TASK_7_RESULT": "PASS",
+  "TASK_7_DETAIL": "14 nodes; all EIGHT dispositions reachable; 16/16 per-node mutation probes; 26 closed reason codes with a pinned grammar; rule_version frozen to gate2-decision-v1; MIN_INDEPENDENT_ATTEMPTS=3 applied symmetrically. The anti-override guarantee is STRUCTURAL and independently re-verified by the root: derive_disposition has exactly three typed parameters, no defaults, no *args/**kwargs, so free text or a preselected mechanism is not expressible as an input, and candidate_mechanisms is read only from the sealed payload as data the reducer maps onto, never a selector.",
+  "TASK_8_RESULT": "PASS",
+  "TASK_8_DETAIL": "10 nodes; RED 10 failed by ASSERTION against a name-complete stub; GREEN 10 passed; 27/27 mutations detected. The exact seven paths in canonical order with an eleven-key manifest and NO self-digest (bundle_digest is derived by a reader, D-L-6). Manifest artifact ORDER is checked, not just set equality (D-L-8). Determinism proven across five bundle roots including TWO SUBPROCESSES with PYTHONHASHSEED=0 and 1: byte-identical, no trailing LF/CR on JSON, exactly one LF per JSONL row, raw == recanonicalize(parse(raw)).",
+  "TASK_9_RESULT": "PASS",
+  "TASK_9_DETAIL": "13 nodes (blueprint's 12 + a structural drift guard); RED 13 failed with the positive control failing BY ASSERTION; GREEN 13 passed; 13/13 mutations detected; ~87 adversarial arrangements. The independence property was independently re-verified by the root's own AST scan of the committed file: verify.py's complete project import set is exactly gate0.canonical_json{canonical_bytes,canonical_jsonl,normalize_jsonl_bytes}, gate0.identity{digest_bytes,validate_digest,validate_opaque_id} and gate2.contracts CLASSES ONLY, with ZERO forbidden imports and ZERO occurrences of derive_disposition, reconcile_attempts, summarize, write_bundle, build_bundle, validate_artifact_set, evaluate_recovery, verify_preregistration, build_workload, EXPECTED_BUNDLE_PATHS or EXPECTED_BUNDLE_FILES. The verifier uses its OWN seven-path/schema allowlist, never the untrusted manifest.",
+  "TASK_10_RESULT": "PASS",
+  "TASK_10_DETAIL": "A test-local run_protocol composes only frozen public APIs. Valid clean-negative path reproducible (verifier ACCEPTS, recomputes NO_DEFICIT_OBSERVED). Three fresh-process attempts reach only ELIGIBLE_FOR_LATER_EVALUATION, explicitly asserted NOT adoption. Invalid/incomplete paths never become a clean negative (6 legs). All attempts and failures retained, lineage read back FROM DISK. Adoption/infrastructure scan clean. Fresh-process execution proven by real subprocess children (distinct pids, correct ppid) while the DURABLE process_id is the declared identity per D-L-7 and observed pids are ABSENT from all seven files. Determinism across PYTHONHASHSEED 0 vs 1 with a REAL seal.",
+  "TASK_11_RESULT": "PASS",
+  "PUBLIC_INTERFACES_CHANGED": {
+    "root_k_operational_surface": "NONE. K_PUBLIC_INTERFACE_DIGEST is UNCHANGED at ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18 across EVERY Root-L commit, and was re-verified deterministic over three consecutive runs at the product terminal. No Root-K public signature or dataclass field was touched.",
+    "gate2_surface": [
+      "ADDITIVE: contracts.AccountingSummary widened (attempts, protocol_valid, required_observations_complete, denominator_conserved, failure_accounting_preserved, metric_summaries) per D-L-1.",
+      "ADDITIVE: contracts.RecoveryAssessment widened (observed_fault_point, injection_confirmed, harness_failed, reason) per D-L-2.",
+      "ADDITIVE: two new CLOSED REQUIRED preregistration fields candidate_mechanisms (D-L-3) and blocked_pre_attempt_state (D-L-4).",
+      "ADAPTED: the preregistration field root_c_commit keeps its NAME for structural fidelity with the approved F schema but now carries the Root-K substrate revision ba4e0f84... rather than the superseded 6ce41c7a... (D-L-11).",
+      "ENFORCED: PREREGISTRATION_SCHEMA_VERSION = '1.0' with a named fail-closed UnsupportedSchemaVersionError, closing a declarative-only const.",
+      "ADDED: record_id as a required validated property of every JSONL row variant in measurement.json and fault_recovery.json, because canonical_jsonl requires it.",
+      "NEW src/gate2 modules: faults.py, recovery.py, decision.py, artifacts.py, verify.py."
+    ]
+  },
+  "CONSUMED_CONTRACT_REFS": [
+    "Root-K public interface digest ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18 (tool .orchestration/.../goals/root-k/interface_digest.py)",
+    "persistent_local_index.{storage,indexer,search,model_space,media}",
+    "vip_fvs.{coordinator,source_adapter,local_semantic,retrieval_adapter}",
+    "gate0.canonical_json.{canonical_bytes,canonical_jsonl,normalize_jsonl_bytes}",
+    "gate0.identity.{digest_bytes,validate_digest,validate_opaque_id}",
+    "docs/architecture/CANONICAL_CONTRACTS.md (evidence classes)"
+  ],
+  "PRODUCED_CONTRACT_DELTAS": [
+    "DELTA-L-1 (REQUIRED FOR A GREEN K REGRESSION): a stale Root-K strict-xfail pin in tests/vip_fvs/adversarial/test_k_resume_determinism.py now XPASSes because the DEF-4 defect it pinned is fixed. Its body ALREADY asserts the fixed behaviour and it PASSES under --runxfail, so the product has ZERO regression. That file is outside Root-L's authorized write domain. Exact 12-line deletion recorded.",
+    "DELTA-L-2: Root-K reliability defects PROB-L-K-SHORT-VECTOR-APPEND (a silent short append is reported INDEXED and then permanently wedges the generation with no repair path) and PROB-L-K-MIRROR-FAILURE-ASYMMETRY (a post-commit mirror failure reports FAILED although the rows are durably COMPLETE) — both outside the DEF-4 purpose limitation.",
+    "DELTA-L-3: scripts/verify-workspace.sh SOURCE-AUTH cannot express the src/gate2/** subtree grant that the portfolio manifest's own authorization domain declares; unauthorized-count = 5, exactly the five owner-authorized new modules.",
+    "DELTA-L-4: Root-G items recorded but NOT applied in src/vip_fvs/real_source_service.py (orphaned refinement artifact on publication refusal; a bare ValueError instead of the typed refusal).",
+    "DELTA-L-5: three PRE-EXISTING Root-K defects found by Root-L falsification and reproduced identically on the true pre-repair tree: PROB-L-K-SIBLING-GUARD-TOCTOU (two different generation ids in one index root both succeed; the sibling guard is check-then-act), PROB-L-K-LATE-REFUSAL-BRICKS-GENERATION, PROB-L-K-GENERATION-ID-UNVALIDATED.",
+    "DELTA-L-6 (process note): a lane report misattributed the root's OWN git staging to a sibling lane; verified directly as no unauthorized write."
+  ],
+  "UNPLANNED_SHARED_SURFACES": "NONE",
+  "TEST_ENTRYPOINTS": [
+    "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/gate2 -q -p no:cacheprovider",
+    "PYTHONPATH=src:experiments .venv/bin/python -m pytest experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
+    "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/vip_fvs -q -p no:cacheprovider",
+    "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/ experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
+    "bash scripts/verify-workspace.sh   (APPLICABILITY EVIDENCE ONLY; NEVER claimed as a pass)",
+    "bash .orchestration/software-architecture-completion-20260925-v1/goals/root-l/scope_audit.sh",
+    "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-k/interface_digest.py"
+  ],
+  "VERIFICATION_RESULTS": {
+    "baseline_whole_tree_before_any_root_l_change": "912 passed, 10 skipped, 12 xfailed (independently reproduced the Root-K handoff figure)",
+    "at_product_terminal_a951a5b8": {
+      "tests_gate2": "231 passed, 0 failed, 0 xfailed",
+      "persistent_local_index": "169 passed, 10 skipped",
+      "vip_fvs": "500 passed, 11 xfailed, 1 failed (the DELTA-L-1 stale pin only)",
+      "canonical_whole_repository": "1147 passed, 10 skipped, 11 xfailed, 1 failed (the DELTA-L-1 stale pin only)",
+      "interface_digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18, deterministic over three consecutive runs, MISSING_SYMBOLS=none",
+      "scope_audit": "ROOT_L_SCOPE_AUDIT=PASS",
+      "secret_audit": "no high-confidence secret matches in any Root-L authored file",
+      "workspace_verifier": "exit 1 with exactly 2 failure categories, reported as APPLICABILITY EVIDENCE: (a) 'local branch is not main', expected by design on an authorized execution branch and already recorded by Root K; (b) unauthorized-count=5 = src/gate2/{faults,recovery,decision,artifacts,verify}.py, exactly the owner-authorized new modules, per DELTA-L-3. The six pre-admitted src/gate2 modules remain AUTHORIZED_HISTORICAL.",
+      "cross_tree_collision_guard": "PASS: both pytest orderings of tests/ and experiments/persistent_local_index/tests give IDENTICAL results; before the conftest fix one ordering produced 5 collection errors and the other an extra order-dependent failure",
+      "canonical_invariants": "EvidenceClass == the canonical 5; NOT_OBSERVED present in Availability and absent from EvidenceClass and Disposition; Disposition == the closed 8; Scope == {synthetic_local} only; no infrastructure product name anywhere in the Root-L product surface",
+      "main_mutated": "NO"
+    },
+    "at_L2_product_terminal_7255e14c": {
+      "tests_gate2": "231 passed, 0 failed",
+      "persistent_local_index": "271 passed, 10 skipped, 0 failed (218 baseline + 53 new nodes)",
+      "vip_fvs": "501 passed, 11 xfailed, 0 failed (the converted DEF-4 node is mandatory and passing)",
+      "canonical_whole_repository": "1250 passed, 10 skipped, 11 xfailed, 0 FAILED",
+      "whole_repository_no_unexplained_failure": "PASS",
+      "interface_digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18, deterministic over three consecutive runs, MISSING_SYMBOLS=none",
+      "root_l_recursive_json_parse_audit": "42 files scanned, 0 invalid",
+      "main_mutated": "NO"
+    },
+    "at_symlink_product_terminal_9c49dd40": {
+      "tests_gate2": "231 passed, 0 failed",
+      "persistent_local_index": "320 passed, 10 skipped, 0 failed (288 before rule 3, +32 new nodes)",
+      "vip_fvs": "501 passed, 11 xfailed, 0 failed",
+      "canonical_whole_repository": "1299 passed, 10 skipped, 11 xfailed, 0 FAILED",
+      "whole_repository_no_unexplained_failure": "PASS",
+      "interface_digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18, identical over three consecutive runs, MISSING_SYMBOLS=none",
+      "root_l_recursive_json_parse_audit": "0 invalid",
+      "scope_audit": "ROOT_L_SCOPE_AUDIT=PASS",
+      "main_mutated": "NO"
+    },
+    "at_final_product_terminal_a04daad5": {
+      "tests_gate2": "231 passed, 0 failed",
+      "persistent_local_index": "329 passed, 10 skipped, 0 failed (320 before the sidecar repair, +9)",
+      "vip_fvs": "501 passed, 11 xfailed, 0 failed",
+      "canonical_whole_repository": "1308 passed, 10 skipped, 11 xfailed, 0 FAILED",
+      "whole_repository_no_unexplained_failure": "PASS",
+      "interface_digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18, identical over three consecutive runs, MISSING_SYMBOLS=none",
+      "scope_audit": "ROOT_L_SCOPE_AUDIT=PASS",
+      "main_mutated": "NO"
+    }
+  },
+  "OPEN_PROBLEM_IDS": [
+    "DELTA-L-1 (stale Root-K strict-xfail pin; outside Root-L authority; exact patch recorded)",
+    "PROB-L-K-SHORT-VECTOR-APPEND (MAJOR, deferred)",
+    "PROB-L-K-MIRROR-FAILURE-ASYMMETRY (MAJOR, deferred)",
+    "PROB-L-K-SIBLING-GUARD-TOCTOU (MEDIUM, pre-existing, deferred)",
+    "PROB-L-K-LATE-REFUSAL-BRICKS-GENERATION (MEDIUM, pre-existing, deferred)",
+    "PROB-L-K-GENERATION-ID-UNVALIDATED (LOW, pre-existing, deferred)",
+    "PROB-L-DEF10-VERIFIER-SUBTREE-GRANT (MEDIUM, routed to N/O)",
+    "PROB-SEMCORE-PYTORCH-TEST-RUNTIME (LOW, inherited, deferred: torch deliberately not installed)"
+  ],
+  "DEFERRED_EMPIRICAL_WORK": [
+    "archive-scale indexing and streaming/chunked source digesting",
+    "real local model runtime (the torch-dependent embedding tests: ModuleNotFoundError, deliberately not installed)",
+    "any archive-scale reliability/scale outcome measurement, failure-rate claim, SLA or production-readiness claim",
+    "multi-process writer contention and recovery probing at archive scale",
+    "mechanism adoption and infrastructure selection, which remain evidence-gated by later measured Gate-2 work"
+  ],
+  "ROOT_L_LOAD_BEARING_SOFTWARE_BLOCKERS": "NONE",
+  "NOT_OBSERVED_DISCIPLINE": "HELD",
+  "ELIGIBILITY_IS_NOT_ADOPTION": "HELD",
+  "INFRASTRUCTURE_ADOPTION": "NONE",
+  "PROVIDER_ACTIVITY": "NONE",
+  "MODEL_DOWNLOAD": "NONE",
+  "PROTECTED_MEDIA_ACTIVITY": "NONE",
+  "REAL_WORKLOAD_RUN": "NO",
+  "GATE_PROMOTION": "NONE",
+  "MAIN_MUTATED": "NO",
+  "FORCE_PUSH_USED": "NO",
+  "HANDOFF_PATH": ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/handoff.json",
+  "NEXT_SAFE_ACTION": "OWNER_COORDINATOR_REVIEW_FINAL_ROOT_L; DO_NOT_MERGE_MAIN",
+  "CONTINUATION": {
+    "name": "ROOT_L_BOUNDED_SUBSTRATE_REMEDIATION_CONTINUATION",
+    "CONTINUATION_START_SHA": "076d3ee3a3d4fb5831bb0281e7cbf7e6fb36504d",
+    "prompt_blob": "8c17e70bf75e5e5fffbdb65f9b732f8b172a20e5",
+    "adjudication_blob": "ec6786235c23174b7227389c6374e9f9c96cb08d",
+    "master_design_blob": "bd82a8a878ff28771ff57f98ad617655869c1df7",
+    "master_plan_blob": "54a882314f2abcb3e9dacb18c0fd478837591373",
+    "base_sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+    "PRODUCT_TERMINAL_SHA": "7255e14c__last_source_schema_test_changing_commit",
+    "FINAL_REMOTE_ROOT_L_SHA": "SEE_TERMINAL_RESPONSE__handoff_commit_head",
+    "K_PUBLIC_INTERFACE_DIGEST_BEFORE": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+    "K_PUBLIC_INTERFACE_DIGEST_AFTER": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+    "K_DIGEST_UNCHANGED": true,
+    "K_DIGEST_DETERMINISM": "identical over three consecutive runs",
+    "COMMITS": [
+      {
+        "sha": "491cf6c8",
+        "subject": "L2-R0 machine-readable state + L2-R1 remove the stale DEF-4 strict-xfail"
+      },
+      {
+        "sha": "bb764968",
+        "subject": "L2-R2..L2-R6 bounded operational-substrate reliability remediation"
+      },
+      {
+        "sha": "7255e14c",
+        "subject": "close the confinement bypass found by independent falsification (FL2-D1/FL2-D2)"
+      }
+    ]
+  },
+  "L2_R0_MACHINE_READABLE_STATE": "PASS",
+  "L2_R0_DETAIL": "`problems/produced_contract_deltas.json` was invalid JSON (a missing comma between the DELTA-L-4 and DELTA-L-5 objects, introduced by my own earlier edit). Repaired with no content loss. The recursive audit then found FOUR more non-parsing Root-L `*.json` evidence captures (raw probe stdout: one JSON document plus an `EXIT_CODE=0` trailer). Each is now wrapped in a documented envelope that preserves the captured document and the trailer verbatim. FINAL AUDIT: 42 Root-L JSON files scanned, 0 invalid.",
+  "L2_R1_STALE_XFAIL": "PASS",
+  "L2_R1_DETAIL": "The strict-xfail decorator was removed from tests/vip_fvs/adversarial/test_k_resume_determinism.py::test_refused_second_writer_leaves_the_generation_untouched. Independent AST comparison against the pre-continuation revision shows the function BODY is IDENTICAL after docstring strip; the file diff is exactly the 7-line decorator removal plus a docstring note. Markers 5 -> 4, 0 xpassed, 0 failed. Independently confirmed by lane-falsify-l2-confinement. tests/vip_fvs went 500 passed/1 failed -> 501 passed/0 failed.",
+  "L2_R2_SHORT_VECTOR_APPEND": "PASS",
+  "L2_R2_DETAIL": "append_source_segment now measures the ACHIEVED physical size by stat() after write+flush+fsync and BEFORE the authoritative counts/provenance commit; a shortfall fails closed with `VECTOR_APPEND_SHORT_WRITE:achieved=..:expected=..:committed=..` and the file is restored to the prior committed boundary by a helper that can only truncate, never extend. The DB-commit-failure-AFTER-a-verified-full-write case still leaves its excess tail for reconcile_vector_tail. Independent falsification (lane-falsify-l2-append) confirmed ALL ELEVEN required behaviours HELD across 4 runs, including a real second-OS-process concurrent truncation, a lying write() return value, and an over-write.",
+  "L2_R3_POST_COMMIT_MIRROR": "PASS",
+  "L2_R3_DETAIL": "A failure of ONLY the post-commit manifest mirror now yields disposition INDEXED with the deterministic non-fatal detail `MANIFEST_MIRROR_REFRESH_FAILED:<Type>:<msg>`, gated on a private durable read-back proof from SQLite; sqlite3.Error always re-raises and an unproven commit stays FAILED. No rollback, no rewrite, the stale-lower mirror is still repaired, thumbnail semantics are unchanged, and a mirror failure cannot mask a later short-write or IntegrityError.",
+  "L2_R4_CROSS_GENERATION_SERIALIZATION": "PASS",
+  "L2_R4_DETAIL": "An exclusive flock on the `index_root/generations` DIRECTORY INODE (private _RootPublicationLock) is acquired as an INNER lock inside open_or_create_generation, AFTER the generation-specific WriterLock in that fixed order, and held across preflight -> sibling check -> generation mkdir -> first write_manifest, with a bounded 10 s acquire failing closed as ROOT_LOCK_TIMEOUT. Reproduced RED: 12/12 natural 2-writer iterations produced TWO manifests, 4/4 4-writer produced FOUR. Post-fix, independent falsification ran 56 fresh-process races (28 natural 2-writer, 8 natural 4-writer, 4 forced-window, 4 pre-lock rendezvous, 4 same-id resume, plus 8 relative/absolute) in 2 independent rounds with 0 two-manifest runs, 0 timeouts, 0 losers holding any identity-bearing artifact, all refusals typed, and an external plain os.open+flock on generations/ genuinely blocking an open (proving a directory-INODE lock). A SIGKILLed holder releases the root. LOCK-LOCATION DECISION: a `index_root/.root.lock` FILE was rejected because any top-level artifact breaks an assertion in a file whose grant is purpose-limited to L2-R1; the directory-inode lock creates ZERO artifacts, so tests/vip_fvs is back to 501 passed with NO tests/vip_fvs edit.",
+  "L2_R5_LATE_REFUSAL": "PASS",
+  "L2_R5_DETAIL": "A READ-ONLY SQLite preflight now refuses `GENERATION_MISMATCH:<field>` before any mkdir or identity-bearing manifest write. Reproduced RED: the old path rewrote manifest.json to the REJECTED identity and then bricked the generation (MANIFEST_MISMATCH on reopen), and one sampling variant did not refuse at all, silently splitting manifest from SQLite. Post-fix the manifest stays absent, the DB logical identity, generation_state, committed counts and vectors.f32 are byte-identical, and the original identity reopens and reconciles. The narrow unavoidable side effect (reading the WAL database creates index.sqlite-wal/-shm, which the old write path created too) is documented and tested and is not treated as an identity transition. Independently confirmed: the refusal fires before any identity write with a byte-identical authority projection.",
+  "L2_R6_GENERATION_ID_CONFINEMENT": "PASS",
+  "L2_R6_DETAIL": "GenerationSpec.__post_init__ validates at the earliest boundary, so every supported construction path is protected. Rejected: non-str, empty, `.`, `..`, any `/` or `\\`, NUL, absolute POSIX, and Windows drive/UNC forms including drive-relative `C:x`. A SECOND HIGH defect was found by independent falsification (FL2-D1): indexer.index_inputs joined spec.generation_id into a LOCK path BEFORE open_or_create_generation, and WriterLock.__enter__ mkdir'd it, so a duck-typed spec with an escaping id created REAL artifacts outside index_root (including at an absolute path) before the storage guard refused. Closed by a new shared, dependency-free, filesystem-free validator `model_space.validate_joined_generation_root()`, now called by BOTH the index_inputs PRE-LOCK join and the storage join site, with per-form EXACT-TOKEN layer-agreement proofs so the two layers cannot drift. FL2-D2 (the storage guard's missing backslash/UNC/drive checks) is closed by the same delegation. Independently re-verified by the root: `../escape`, an absolute path and `a/b` are refused typed with `artifacts outside index_root: []`.",
+  "FRESH_FALSIFICATION_RESULT": "THREE independent lanes that did NOT author the fixes attacked the committed remediation at bb764968. APPEND/MIRROR (lane-falsify-l2-append): verdict DEFECT_FOUND but ALL ELEVEN required behaviours HELD across 4 runs per suite; the two findings are non-blocking and recorded as RES-L2-1 (LOW) and RES-L2-2 (INFO). CONCURRENCY/LATE-REFUSAL (lane-falsify-l2-concurrency): verdict REPAIRS_SURVIVED_ALL_ATTACKS, 0 defects, HIGH confidence, 56 races with 0 two-manifest runs and 0 timeouts. CONFINEMENT/REGRESSION (lane-falsify-l2-confinement): verdict DEFECT_FOUND with a REAL HIGH defect (FL2-D1) plus FL2-D2 (MEDIUM) and FL2-D3 (LOW); FL2-D1 and FL2-D2 were repaired at 7255e14c and re-verified by the root; FL2-D3 is routed as RES-L2-3. Its headline TEST-WEAKENING SWEEP over the whole continuation diff found NO WEAKENING: 0 removed test functions, 0 added skip or xfail markers, 0 widened pytest.raises, 0 loosened tolerances, 195 added vs 5 removed assertion lines with all 5 removals accounted for and compensated by strictly stronger assertions. The green suite is therefore NOT a false green.",
+  "OPEN_LOAD_BEARING_SOFTWARE_BLOCKERS": "NONE",
+  "REMAINING_N_O_RESIDUALS": {
+    "DELTA_L_3_workspace_verifier_subtree_grant": "ROOT_N_CONVERGENCE (Root L must not edit scripts/verify-workspace.sh; the five new src/gate2 modules are inside explicit owner authority even though the historical observed-path resolver does not admit them; workspace verifier unauthorized-count = 5, reported as applicability evidence only)",
+    "DELTA_L_4_root_g_review_bundle": "ROOT_N_O (orphaned refinement artifact and bare ValueError in src/vip_fvs/real_source_service.py; fail-closed; Root-G product NOT modified)",
+    "DEF_8_G_to_K_bridge": "ROOT_N_CONVERGENCE (no bridge invented)",
+    "RES_L2_1_sparse_same_size_append": "LOW, ROOT_N_O evidence: the achieved-size guard checks length only; a right-sized all-zero append is not reachable through product code and is outside the declared no-power-loss envelope",
+    "RES_L2_2_restore_masks_exception_type": "INFO, ROOT_N_O evidence: contrived double fault only, no state consequence",
+    "RES_L2_3_stale_xfail_reason_text": "LOW, ROOT_N_O evidence: test_refused_different_space_run_leaves_no_generation_directory remains a GENUINE strict XFAIL but its reason text misattributes the mechanism; not edited because that file's grant is purpose-limited to the L2-R1 conversion",
+    "RES_L2_4_uncalled_shim": "INFO, ROOT_N_O cleanup: storage._assert_confined_generation_root now has no production caller and delegates to the shared validator",
+    "U1_U3_hard_link_indirection": "MEDIUM, ROOT_N_O triage: a HARD LINK at a fixed managed descendant name is invisible to os.path.islink, so a hard link at vectors.f32 let a full honest index grow an EXTERNAL file from 21 to 3072 bytes. No read-only, target-agnostic check distinguishes it without risking false positives on legitimately multi-linked files, and the owner's task is bounded to symlink/filesystem-indirection confinement at fixed names. DISCLOSED, not closed.",
+    "U5_random_staging_child_symlink": "LOW, ROOT_N_O triage: a symlink at the writer's own RANDOM-suffixed staging/<sha16>-<uuid8> child is followed; reaching it requires predicting the suffix. Closing it would need either refusing pre-existing content under staging (a behaviour change with cleanup implications) or resolving each staging child - both outside the bounded symlink fix.",
+    "FL2R6B_S1_check_then_use_race": "SCOPE_LIMITATION_NOT_A_DEFECT, per the owner's explicit ruling: a real second OS process can replace generations/<id> with a symlink after both validations and before the first write. Deterministic two-process PoC captured. Race-free defense would require a dirfd/openat redesign, which the owner rules OUT OF SCOPE; GOAL_BLOCKED_ARCHITECTURE_DECISION was therefore correctly NOT triggered.",
+    "FL2R6B_D2_closed": "CLOSED at a04daad5a6494328d06561c8984fcb28a841d220: SQLite's own generation-database sidecars (index.sqlite-wal, index.sqlite-shm, index.sqlite-journal) are now guarded by rule 3 under our own token, and both layout pins were converted from self-referential equality into superset coverage plus an explicit sidecar requirement."
+  },
+  "SYMLINK_CONTINUATION": {
+    "name": "ROOT_L_FINAL_SYMLINK_CONFINEMENT_REMEDIATION_CONTINUATION",
+    "SYMLINK_CONTINUATION_START_SHA": "07f0f16b4bf66c55135c21ddfbb2e2c7789d2368",
+    "prompt_blob": "e9b01996ef5e238ac27311a963a3769b3304a207",
+    "review_blob": "604ee31ace78e71a33aa0369fa327ea6ed79eea1",
+    "PRE_SYMLINK_PRODUCT_TERMINAL_SHA": "7255e14cbc31b45d1eece7081fa2329f2d0ebaa6",
+    "PRODUCT_TERMINAL_SHA": "a04daad5a6494328d06561c8984fcb28a841d220",
+    "FINAL_REMOTE_ROOT_L_SHA": "SEE_TERMINAL_RESPONSE__handoff_commit_head",
+    "K_PUBLIC_INTERFACE_DIGEST_BEFORE": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+    "K_PUBLIC_INTERFACE_DIGEST_AFTER": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+    "K_DIGEST_UNCHANGED": true,
+    "COMMITS": [
+      {
+        "sha": "670388d3cbb07ca14b0fa7caa6b6894cddfe3cd7",
+        "subject": "L2-R6b filesystem-indirection (symlink) confinement - rules 1 and 2"
+      },
+      {
+        "sha": "a50377394b79f3246e2494cf653e72bd6ecf5071",
+        "subject": "make the FL2-D1 pre-lock leak node deterministic with a private CWD"
+      },
+      {
+        "sha": "9c49dd401d7e99924f57f03db9cb88ad85458f1e",
+        "subject": "L2-R6b rule 3 - refuse symlinked managed generation descendants (FL2R6B-D1)"
+      },
+      {
+        "sha": "a04daad5a6494328d06561c8984fcb28a841d220",
+        "subject": "L2-R6b rule 3 must also guard SQLite's generation-database sidecars (FL2R6B-D2), and de-self-reference both layout pins"
+      }
+    ]
+  },
+  "GENERATION_ID_LEXICAL_CONFINEMENT": "PASS",
+  "GENERATION_FILESYSTEM_INDIRECTION_CONFINEMENT": "PASS",
+  "SYMLINK_CONFINEMENT_DETAIL": "Reproduced by the ROOT before any change: with index_root/generations/<valid-64-hex-id> as a symlink to an external directory, index_inputs was NOT refused and wrote writer.lock, manifest.json, index.sqlite, vectors.f32, thumbs/ and staging/ into the EXTERNAL target; with index_root/generations itself a symlink it wrote a whole generation tree externally. FIX: one shared primitive model_space.validate_confined_generation_root() composes the existing pure lexical validator and adds three filesystem-indirection rules - (1) the managed generations directory must not be a symlink; (2) the selected generations/<id> entry must not be a symlink, live or dangling, including an alias of a real sibling; (3) after those, if the child exists and is a REAL directory, any FIXED managed descendant that exists as a symlink (manifest.json, index.sqlite, vectors.f32, writer.lock, thumbs, staging, via lexists+islink) is refused. Refusal-only, read-only, no cleanup, no dirfd/openat. Called by both indexer.index_inputs (pre-lock, before the lock path is derived) and storage.open_or_create_generation, so the layers cannot drift. Token family GENERATION_ROOT_SYMLINK_INDIRECTION:<reason>:<path>.",
+  "PRELOCK_SYMLINK_ESCAPE": "REFUSED",
+  "DIRECT_OPEN_SYMLINK_ESCAPE": "REFUSED",
+  "GENERATIONS_DIR_SYMLINK_ESCAPE": "REFUSED",
+  "GENERATION_SIBLING_ALIAS": "REFUSED",
+  "OUT_OF_ROOT_ARTIFACTS_ON_REFUSAL": "NONE",
+  "CORRECTED_BOOKKEEPING": "The previous terminal response reported PRODUCT_TERMINAL_SHA=7255e14c763379effce65bf49019857e4c625a43, which DOES NOT EXIST. That value was a FABRICATION: the real 8-character prefix spliced with the parent commit's 32-character suffix. The correct value is 7255e14cbc31b45d1eece7081fa2329f2d0ebaa6. The fabricated value never entered any tracked file - it existed only in the chat response. Recorded in problems/integrity_corrections.json as CORR-L-1, together with CORR-L-2 (commit 670388d3's prose claimed a resolve step and a descendant check that the code did not have - the over-claim direction, caught by independent falsification as FL2R6B-D1).",
+  "FRESH_FALSIFICATION_RESULT_2": "THREE fresh non-author lanes attacked the symlink work. lane-falsify-l2r6b (base 670388d3): all NINE required attack cases HELD twice each; extra attacks also held (symlink chains, relative/dot/self targets, target=index_root, target=a FILE, hard links, dangling managed dir, self/mutual recursion, a symlinked index_root and ancestor NOT wrongly refused, NFC/NFD, case-only, prefix-of-sibling); it independently reproduced the authoring lane's mutation result and could NOT weaken the private-CWD change; its TEST-WEAKENING SWEEP over 07f0f16b..HEAD found NO weakening. It found FL2R6B-D1 (MEDIUM, descendant symlinks), fixed at 9c49dd40. It also CONFIRMED residuals U1/U3 (a hard link at vectors.f32 let a full honest index grow an EXTERNAL file from 21 to 3072 bytes) and U5. lane-falsify-rule3 (base 9c49dd40): rule 3's declared contract held on all 36 descendant cases (6 names x live-file/live-dir/dangling x both join sites, refused with our own token, external target byte-identical, symlink preserved); it found the LATENT coverage gap FL2R6B-D2 -- the fixed name list omitted SQLite's own sidecars, so an index.sqlite-journal symlink was NOT refused at all and index.sqlite-wal was left to SQLite, and the layout pin was SELF-REFERENTIAL -- both fixed at a04daad5a6494328d06561c8984fcb28a841d220; it CONFIRMED U1/U3 and U5, and its sweep over a5037739..HEAD found NO weakening (exactly one removed line in the range, a docstring prose line). No fresh lane found any test weakening anywhere in the continuation range, so the green suite is not a false green."
+}

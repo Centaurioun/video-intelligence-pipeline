@@ -1,0 +1,145 @@
+{
+  "schema": "root-l.salvage-provenance.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-l-gate2-reliability-software-completion",
+  "F_ACCEPTED_TASKS_1_5_FRONTIER": "063de4075763193468c20e97bbcbac367aebb326",
+  "HISTORICAL_F_SPEC_BLOB": "90fe697995f141f25f783fa8a972c11961df9f8d",
+  "HISTORICAL_F_PLAN_BLOB": "8f5a7c5115e9885b599d2552807adc1cb759a0fe",
+  "salvage_commit": "93a2379b2a3064d5b0a7233e67c83f3604c832a4",
+  "method": "git show <FRONTIER>:<path> > <path>, one file at a time, into a tree that contained no src/gate2, schemas/gate2 or tests/gate2 at the Root-L base 0c76c8fc.",
+  "proof_at_salvage_time": "Immediately after extraction, for every one of the 17 files, git hash-object <path> was asserted EQUAL to git rev-parse FRONTIER:<path>. The assertion passed for all 17 (ALL 17 FILES BYTE-IDENTICAL TO 063de407).",
+  "files": [
+    {
+      "path": "schemas/gate2/preregistration.json",
+      "frontier_blob": "34c59ac87e4919570b7bd3b969e4ffa19829904d",
+      "salvaged_commit_blob": "f567978c893352372a8a045dc5da68e05761a688",
+      "byte_identical_at_salvage_time": true,
+      "adapted_by_wave_1": true
+    },
+    {
+      "path": "schemas/gate2/measurement.json",
+      "frontier_blob": "403efa1c1f40bae12c9eea4402540fde96be70df",
+      "salvaged_commit_blob": "403efa1c1f40bae12c9eea4402540fde96be70df",
+      "byte_identical_at_salvage_time": true,
+      "adapted_by_wave_1": false
+    },
+    {
+      "path": "schemas/gate2/workload.json",
+      "frontier_blob": "d87e949bb15349842f10a9687bf5988354132b7e",
+      "salvaged_commit_blob": "d87e949bb15349842f10a9687bf5988354132b7e",
+      "byte_identical_at_salvage_time": true,
+      "adapted_by_wave_1": false
+    },
+    {
+      "path": "src/gate2/__init__.py",
+      "frontier_blob": "b17d48ff930361d57d20c05b2bfa06dcd96cf53c",
+      "salvaged_commit_blob": "b17d48ff930361d57d20c05b2bfa06dcd96cf53c",
+      "byte_identical_at_salvage_time": true,
+      "adapted_by_wave_1": false
+    },
+    {
+      "path": "src/gate2/contracts.py",
+      "frontier_blob": "203e68f95ed90f357bbfbf307f8d231ba0fef94d",
+      "salvaged_commit_blob": "b6e4bb8a41182b0192fa1e6a8a6fc8685f3e096d",
+      "byte_identical_at_salvage_time": true,
+      "adapted_by_wave_1": true
+    },
+    {
+      "path": "src/gate2/preregistration.py",
+      "frontier_blob": "f30e9dbb0cc0ceb5f8cf66c91c47a22d8466e8e5",
+      "salvaged_commit_blob": "828b2a7809a3e3f8d8ef786c7c306d8c2e58c773",
+      "byte_identical_at_salvage_time": true,
+      "adapted_by_wave_1": true
+    },
+    {
+      "path": "src/gate2/measurement.py",
+      "frontier_blob": "0ec479cab43cfe7c6b237031c7f570c2d59f7c6c",
+      "salvaged_commit_blob": "8ba775109f5a95f68a57385a83aa005107327209",
+      "byte_identical_at_salvage_time": true,
+      "adapted_by_wave_1": true
+    },
+    {
+      "path": "src/gate2/workload.py",
+      "frontier_blob": "6d0b0f0e09ee66ea71826751dd9cbe57749bb847",
+      "salvaged_commit_blob": "6d0b0f0e09ee66ea71826751dd9cbe57749bb847",
+      "byte_identical_at_salvage_time": true,
+      "adapted_by_wave_1": false
+    },
+    {
+      "path": "src/gate2/rootc_observe.py",
+      "frontier_blob": "cf0a2a9cce71986a09f482a0e566f6739bb163af",
+      "salvaged_commit_blob": "1ad27efafd80deffc77cb8adea605dfec35cbd93",
+      "byte_identical_at_salvage_time": true,
+      "adapted_by_wave_1": true
+    },
+    {
+      "path": "tests/gate2/conftest.py",
+      "frontier_blob": "fb1797ff83926eee26d0deb116aaa23aacdf8fd3",
+      "salvaged_commit_blob": "fb1797ff83926eee26d0deb116aaa23aacdf8fd3",
+      "byte_identical_at_salvage_time": true,
+      "adapted_by_wave_1": false
+    },
+    {
+      "path": "tests/gate2/rootc_fixtures.py",
+      "frontier_blob": "2c025700b4f02ed71f1e41cfc724ac1c1c87c15b",
+      "salvaged_commit_blob": "2c025700b4f02ed71f1e41cfc724ac1c1c87c15b",
+      "byte_identical_at_salvage_time": true,
+      "adapted_by_wave_1": false
+    },
+    {
+      "path": "tests/gate2/unit/test_contracts.py",
+      "frontier_blob": "2c4d720326d33ffcba9ab59f78221f0b13fcf908",
+      "salvaged_commit_blob": "2262c67acad71e024b37d649a79a5ad032ccef37",
+      "byte_identical_at_salvage_time": true,
+      "adapted_by_wave_1": true
+    },
+    {
+      "path": "tests/gate2/unit/test_preregistration.py",
+      "frontier_blob": "b14f69d8e602853acdd064d3a11af2b2c4de31c2",
+      "salvaged_commit_blob": "f835971f0fad0174556257b5c7bb8d4db803588d",
+      "byte_identical_at_salvage_time": true,
+      "adapted_by_wave_1": true
+    },
+    {
+      "path": "tests/gate2/unit/test_measurement.py",
+      "frontier_blob": "75fadc5b40b850e2eb0b6599b5b280bf9d8111a5",
+      "salvaged_commit_blob": "800422285a20a840f655086cf9ef41ccf4a6b295",
+      "byte_identical_at_salvage_time": true,
+      "adapted_by_wave_1": true
+    },
+    {
+      "path": "tests/gate2/unit/test_workload.py",
+      "frontier_blob": "a5104def5ffa056537a5acfc8b05052d84552bc3",
+      "salvaged_commit_blob": "a5104def5ffa056537a5acfc8b05052d84552bc3",
+      "byte_identical_at_salvage_time": true,
+      "adapted_by_wave_1": false
+    },
+    {
+      "path": "tests/gate2/integration/test_rootc_observe.py",
+      "frontier_blob": "68f6fb630fbe73a0dd37d22ddc6f2ebed5e603e4",
+      "salvaged_commit_blob": "68f6fb630fbe73a0dd37d22ddc6f2ebed5e603e4",
+      "byte_identical_at_salvage_time": true,
+      "adapted_by_wave_1": false
+    },
+    {
+      "path": "tests/gate2/adversarial/test_write_boundary.py",
+      "frontier_blob": "87652b162fd62684f123f617f07c8f279a0be503",
+      "salvaged_commit_blob": "95a2756b3ad3166137d6a63ef9d1bc998da37fec",
+      "byte_identical_at_salvage_time": true,
+      "adapted_by_wave_1": true
+    }
+  ],
+  "counts": {
+    "total": 17,
+    "byte_identical_at_salvage_time": 17,
+    "subsequently_adapted": 9,
+    "ported_verbatim_into_the_commit": 8
+  },
+  "adaptations": "See survey/contract_decisions.json decisions D-L-1..D-L-12 and the message of commit 93a2379b.",
+  "not_salvaged_by_design": [
+    "historical Root-F .gitignore change",
+    "historical Root-F planning docs into current product state",
+    "historical Root-F orchestration metadata",
+    "historical controller/gate2/portfolio-v1 implementation (read-only evidence only; Root-F design section 3 forbids inheriting its Gate-0 staged CLI/job model, surface digests, M2/M3 certification state, old fault coverage, resource-policy binding and implementation-plan file scope)"
+  ]
+}

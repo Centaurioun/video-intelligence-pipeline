@@ -1,0 +1,122 @@
+{
+  "schema": "root-l.anchor-verification.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-l-gate2-reliability-software-completion",
+  "verified_at_utc": "2026-09-25",
+  "fetch_command": "git fetch --prune origin",
+  "fetch_result": "OK; origin/execution/.../root-l-gate2-reliability-completion newly fetched at 0c76c8fc7bc59985da4ab732fd64b9b3305cec9f; planning branch advanced a2bba24c..33880b32",
+  "anchors": {
+    "CANONICAL_MAIN": {
+      "expected": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "origin_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "local_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "match": true
+    },
+    "K_SUBSTRATE_PRODUCT_SHA": {
+      "expected": "ba4e0f84d957c048fd77f6b48e32506fd5975b73",
+      "resolved": "ba4e0f84d957c048fd77f6b48e32506fd5975b73",
+      "subject": "test(root-k): convert fixed-defect pins to mandatory assertions",
+      "object_type": "commit",
+      "match": true
+    },
+    "K_DURABLE_HANDOFF_HEAD": {
+      "expected": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+      "local_head": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+      "origin_root_k_branch": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+      "origin_root_l_branch": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+      "match": true
+    },
+    "K_PUBLIC_INTERFACE_DIGEST": {
+      "expected": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+      "tool": ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/interface_digest.py",
+      "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-k/interface_digest.py",
+      "raw_output": ["K_PUBLIC_INTERFACE_DIGEST=ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18", "MISSING_SYMBOLS=none"],
+      "match": true
+    },
+    "MASTER_DESIGN_BLOB": {
+      "expected": "bd82a8a878ff28771ff57f98ad617655869c1df7",
+      "path": "docs/superpowers/specs/2026-09-25-software-architecture-torrent-completion-design.md",
+      "resolved_on": "origin/planning/software-architecture-torrent-completion-v1",
+      "resolved": "bd82a8a878ff28771ff57f98ad617655869c1df7",
+      "note": "NOT present in the Root-L/Root-K execution tree or on canonical main; it is a read-only planning-branch artifact and is therefore binding by exact blob at that ref.",
+      "match": true
+    },
+    "MASTER_PLAN_BLOB": {
+      "expected": "54a882314f2abcb3e9dacb18c0fd478837591373",
+      "path": "docs/superpowers/plans/2026-09-25-software-architecture-torrent-completion-execution-plan.md",
+      "resolved_on": "origin/planning/software-architecture-torrent-completion-v1",
+      "resolved": "54a882314f2abcb3e9dacb18c0fd478837591373",
+      "match": true
+    },
+    "ROOT_K_OWNER_COORDINATOR_ADJUDICATION_BLOB": {
+      "expected": "a70bd4a980794a40e0eb4161b1108ce4fa44cd09",
+      "path": "docs/handoffs/software-architecture-completion-20260925-v1/reviews/ROOT_K_OWNER_COORDINATOR_ACCEPTED_FOR_L.md",
+      "resolved_on": "origin/planning/software-architecture-torrent-completion-v1",
+      "resolved": "a70bd4a980794a40e0eb4161b1108ce4fa44cd09",
+      "match": true
+    },
+    "HISTORICAL_F_REMOTE_HEAD": {
+      "expected": "4feffa9c376b67f2380e5d391d736c184743c6ad",
+      "origin_branch": "execution/execution-portfolio-20260924-v1/gate2-reliability",
+      "resolved": "4feffa9c376b67f2380e5d391d736c184743c6ad",
+      "match": true
+    },
+    "F_ACCEPTED_TASKS_1_5_FRONTIER": {
+      "expected": "063de4075763193468c20e97bbcbac367aebb326",
+      "resolved": "063de4075763193468c20e97bbcbac367aebb326",
+      "match": true
+    },
+    "HISTORICAL_F_SPEC_BLOB": {
+      "expected": "90fe697995f141f25f783fa8a972c11961df9f8d",
+      "path": "docs/superpowers/specs/2026-09-24-root-c-gate2-reliability-delta-design.md",
+      "resolved": "90fe697995f141f25f783fa8a972c11961df9f8d",
+      "verify_method": "git show 063de407:<path> > file; git hash-object file",
+      "match": true
+    },
+    "HISTORICAL_F_PLAN_BLOB": {
+      "expected": "8f5a7c5115e9885b599d2552807adc1cb759a0fe",
+      "path": "docs/superpowers/plans/2026-09-24-root-c-gate2-reliability-implementation-plan.md",
+      "resolved": "8f5a7c5115e9885b599d2552807adc1cb759a0fe",
+      "verify_method": "git show 063de407:<path> > file; git hash-object file",
+      "match": true
+    }
+  },
+  "invariant_checks": {
+    "root_l_branch_points_at_durable_k_handoff_head": {
+      "origin_root_l": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+      "K_DURABLE_HANDOFF_HEAD": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+      "result": "PASS"
+    },
+    "product_test_tree_diff_K_product_terminal_to_K_durable_handoff_head": {
+      "command": "git diff --name-status ba4e0f84d957c048fd77f6b48e32506fd5975b73 0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+      "output": ["A\t.orchestration/software-architecture-completion-20260925-v1/goals/root-k/handoff.json"],
+      "result": "PASS",
+      "interpretation": "The only delta is Root-K durable-state handoff material. No product or test file differs, exactly as the owner prompt requires."
+    },
+    "F_frontier_to_F_remote_head_delta": {
+      "command": "git diff --name-status 063de4075763193468c20e97bbcbac367aebb326 4feffa9c376b67f2380e5d391d736c184743c6ad",
+      "output": [
+        "M\t.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/handoff-deepseek-status-20260925.json",
+        "M\t.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/state.json"
+      ],
+      "result": "PASS",
+      "interpretation": "The later historical F commit changes only historical F state/handoff metadata, confirming the prompt's salvage rule that 063de407 is the correct substantive frontier."
+    },
+    "historical_F_gate2_asset_extent": {
+      "command": "git ls-tree -r --name-only 063de407 | grep gate2",
+      "result": "Exactly the 17 files enumerated by the owner prompt under schemas/gate2, src/gate2 and tests/gate2, plus historical F orchestration state and its two docs. No artifacts.py, verify.py, faults.py, recovery.py, decision.py or schemas/gate2/{fault_recovery,decision,evidence_bundle}.json exist.",
+      "interpretation": "Historical F accepted and implemented Tasks 1-5 only. Tasks 6-11 were planned but never implemented, so Root L builds them fresh."
+    },
+    "current_tree_has_no_gate2": {
+      "command": "git ls-tree -r --name-only HEAD | grep gate2",
+      "result": "Only docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md. src/gate2, schemas/gate2 and tests/gate2 do not exist at Root-L base 0c76c8fc.",
+      "interpretation": "All 17 salvaged F Tasks-1-5 files are additions at the Root-L base."
+    }
+  },
+  "GATE_2_AUTHORIZATION_RESULT": "GOAL_AUTHORIZED",
+  "notes": [
+    "Every immutable starting anchor in the owner prompt resolved to its exact expected value. No invariant failed. No rebase, merge or guess was required or performed.",
+    "The pre-existing checkout was already at the authorized local head 0c76c8fc on branch execution/software-architecture-completion-20260925-v1/root-k-semantic-multisource-closure. Root-L's own execution branch already exists remotely at the identical SHA, so Root-L work can proceed from this tree; the local branch must be moved to the Root-L branch before the first Root-L commit.",
+    "The working tree contains 20 pre-existing untracked entries (captured in preexisting-tree-state.txt). These are preserved unchanged and are NOT part of Root-L authoring; they must not be committed."
+  ]
+}
