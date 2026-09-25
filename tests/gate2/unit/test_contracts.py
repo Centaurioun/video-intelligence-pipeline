@@ -319,3 +319,118 @@ def test_candidate_mechanisms_and_blocked_pre_attempt_state_are_closed_required_
     ):
         with pytest.raises((TypeError, ValueError)):
             seal_preregistration({**_valid_preregistration_payload(), **bad})
+
+
+# --- repair-wave1 FIX 3/4/5: MetricObservation and MetricSummary discipline --- #
+
+
+def _observed(attempt_id, value, run_id="run-1", digest="a" * 64):
+    return MetricObservation("latency", "ms", value, "clock", digest, run_id, attempt_id, None)
+
+
+def _unavailable(attempt_id, reason="probe did not return"):
+    return MetricObservation(
+        "latency", "ms", None, "clock", "c" * 64, "run-1", attempt_id, None,
+        availability=Availability.NOT_OBSERVED, reason=reason,
+    )
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["not-a-number", True, False, [1.0, 2.0], (1.0,), {"value": 1.0},
+     float("nan"), float("inf"), float("-inf")],
+)
+def test_observed_metric_value_must_be_a_finite_real_number(value):
+    """The published schema requires ``number|null``; bool/str/sequence/NaN do not qualify."""
+    with pytest.raises((TypeError, ValueError)):
+        _observed("attempt-1", value)
+
+
+def test_observed_metric_value_positive_controls_including_a_true_zero():
+    assert _observed("attempt-1", 0.0).value == 0.0
+    assert _observed("attempt-1", 0).value == 0
+    assert _observed("attempt-1", -12.5).value == -12.5
+
+
+@pytest.mark.parametrize("reason", ["", "   ", "\t\n ", None, 0])
+def test_not_observed_requires_a_non_blank_stripped_reason(reason):
+    """A whitespace-only reason is not a reason; siblings already strip (RootCObservation)."""
+    with pytest.raises((TypeError, ValueError)):
+        _unavailable("attempt-1", reason)
+    with pytest.raises((TypeError, ValueError)):
+        RootCObservation("observation-1", "run-1", "attempt-1", "generation-1", "predicate", None,
+                         Availability.NOT_OBSERVED, reason=reason)
+
+
+def test_not_observed_positive_control_keeps_a_real_reason():
+    row = _unavailable("attempt-1", "index unreadable")
+    assert row.availability is Availability.NOT_OBSERVED and row.reason == "index unreadable"
+
+
+def test_metric_summary_cross_checks_statistics_against_the_observed_subset_only():
+    first, second = _observed("attempt-1", 5.0), _observed("attempt-2", 7.0, digest="b" * 64)
+    third = _unavailable("attempt-3")
+    mixed = (first, second, third)
+
+    # positive controls: correct statistics over the observed subset, or none at all
+    assert MetricSummary("latency", "ms", (first, second), 2, 5.0, 7.0, 6.0).n == 2
+    assert MetricSummary("latency", "ms", mixed, 3, 5.0, 7.0, 6.0).n == 3
+    assert MetricSummary("latency", "ms", mixed, 3, None, None, None).n == 3
+    assert MetricSummary("latency", "ms", (first,), 1, None, None, None).n == 1
+
+    # a single observed row is not a distribution, whatever n claims
+    for rows, n, stats in (
+        ((first, third), 2, (5.0, 5.0, 5.0)),
+        ((first, third, _unavailable("attempt-4")), 3, (5.0, 5.0, 5.0)),
+        ((first, _unavailable("attempt-2"), _unavailable("attempt-4")), 3, (5.0, 5.0, 5.0)),
+    ):
+        with pytest.raises(ValueError, match="two observed values"):
+            MetricSummary("latency", "ms", rows, n, *stats)
+
+    # arbitrary wrong statistics over the observed subset are refused
+    for stats in ((1.0, 2.0, 3.0), (5.0, 7.0, 4.0), (5.0, 5.0, 5.0)):
+        with pytest.raises(ValueError, match="match raw observations"):
+            MetricSummary("latency", "ms", mixed, 3, *stats)
+
+
+def test_preregistration_validator_matches_the_closed_schema_vocabulary():
+    """FIX 6: the pinned schema shapes the hand-written validator must also refuse.
+
+    Five of the six falsify-wave1 under-validation shapes are closed here.
+    ``schema_version`` is deliberately NOT enforced by this layer; see the
+    repair report's ``divergences_left_open`` (enforcing it breaks the K-owned
+    reducer rule-version probe in ``tests/gate2/unit/test_decision.py``).
+    """
+    from gate2.contracts import seal_preregistration
+
+    base = _valid_preregistration_payload()
+    assert seal_preregistration(dict(base)) is not None  # positive control
+
+    def mutated(**overrides):
+        payload = _valid_preregistration_payload()
+        payload.update(overrides)
+        return payload
+
+    def with_metric(mutation):
+        payload = _valid_preregistration_payload()
+        mutation(payload["metrics"][0])
+        return payload
+
+    cases = (
+        ("preregistration_id", mutated(preregistration_id="Prereg Baseline 1")),
+        ("generation_id", mutated(generation_id="Generation 1")),
+        ("parent_generation_id", mutated(parent_generation_id="Bad Parent")),
+        ("expected_run_ids", mutated(expected_run_ids=["Run-1"])),
+        ("expected_attempt_ids", mutated(expected_attempt_ids=["Attempt-1"])),
+        ("metric_id", with_metric(lambda metric: metric.update({"metric_id": "QueryLatency"}))),
+        ("exclusions", with_metric(lambda metric: metric.update({"exclusions": ["Attempt-1"]}))),
+        ("dimension_bounds", mutated(dimension_bounds={"9rows": [1, 10]})),
+        ("resource_bounds", mutated(resource_bounds={"max seconds": 30})),
+        ("fixture_digests", mutated(fixture_digests={"": "b" * 64})),
+        ("decision_id", mutated(artifact_policy_refs={
+            "evidence_bundle": {"decision": "ALLOW", "decision_id": "Policy 1"}})),
+    )
+    for name, payload in cases:
+        with pytest.raises((TypeError, ValueError)):
+            seal_preregistration(payload)
+        assert name  # keeps the loop self-documenting on failure

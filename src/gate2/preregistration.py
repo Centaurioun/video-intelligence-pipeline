@@ -59,6 +59,17 @@ _PAIR_FIELDS = (
 )
 
 
+def _paired_field_digest(value: object) -> str:
+    """Canonical digest of one paired preregistration field value.
+
+    The candidate/baseline pairing comparison is identity-bound rather than
+    Python-``==``-bound: ``100`` and ``100.0`` compare equal numerically but are
+    different canonical bytes, so a candidate that pairs against a baseline
+    whose sealed digest differs is a drift.
+    """
+    return digest_bytes(canonical_bytes(value))
+
+
 def _git(root: Path, *args: str) -> str:
     result = subprocess.run(
         ["git", "-C", str(root), *args], check=True, stdout=subprocess.PIPE,
@@ -259,7 +270,7 @@ def validate_candidate_pair(
     if candidate.payload["parent_generation_id"] != baseline.payload["generation_id"]:
         raise ValueError("candidate must link the exact baseline generation")
     for field in _PAIR_FIELDS:
-        if candidate.payload[field] != baseline.payload[field]:
+        if _paired_field_digest(candidate.payload[field]) != _paired_field_digest(baseline.payload[field]):
             raise ValueError(f"candidate pairing drift in {field}")
 
 

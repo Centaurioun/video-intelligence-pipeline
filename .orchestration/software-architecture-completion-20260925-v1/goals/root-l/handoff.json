@@ -1,0 +1,146 @@
+{
+  "schema": "root-l.handoff.v1",
+  "STATUS": "IN_PROGRESS__TASKS_8_11_PENDING",
+  "PROGRAM_ID": "software-architecture-completion-20260925-v1",
+  "ROOT_ID": "root-l-gate2-reliability-software-completion",
+
+  "ROOT_L_BASE_SHA": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+  "K_SUBSTRATE_PRODUCT_SHA": "ba4e0f84d957c048fd77f6b48e32506fd5975b73",
+  "K_DURABLE_HANDOFF_HEAD": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+  "K_PUBLIC_INTERFACE_DIGEST_AT_START": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+  "K_PUBLIC_INTERFACE_DIGEST_AT_TERMINAL": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+
+  "HISTORICAL_F_REMOTE_HEAD": "4feffa9c376b67f2380e5d391d736c184743c6ad",
+  "F_ACCEPTED_TASKS_1_5_FRONTIER": "063de4075763193468c20e97bbcbac367aebb326",
+  "HISTORICAL_F_SPEC_BLOB": "90fe697995f141f25f783fa8a972c11961df9f8d",
+  "HISTORICAL_F_PLAN_BLOB": "8f5a7c5115e9885b599d2552807adc1cb759a0fe",
+  "MASTER_DESIGN_BLOB": "bd82a8a878ff28771ff57f98ad617655869c1df7",
+  "MASTER_PLAN_BLOB": "54a882314f2abcb3e9dacb18c0fd478837591373",
+  "ROOT_K_ADJUDICATION_BLOB": "a70bd4a980794a40e0eb4161b1108ce4fa44cd09",
+  "CANONICAL_MAIN": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+
+  "PRODUCT_TERMINAL_SHA": "PENDING_FINAL",
+  "FINAL_REMOTE_ROOT_L_SHA": "PENDING_FINAL",
+  "REMOTE_BRANCH": "execution/software-architecture-completion-20260925-v1/root-l-gate2-reliability-completion",
+  "REMOTE_DURABILITY": "PENDING_FINAL__checkpoints PUSHED_AND_CONFIRMED_at_e90e8659_93a2379b_c1779376",
+
+  "COMMIT_SEQUENCE_SO_FAR": [
+    {"sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f", "subject": "Root-L base = Root-K durable handoff head"},
+    {"sha": "e90e8659672c45146c84fc1865f2f9840138979b", "subject": "fix(k-lock): acquire the writer lock before opening the generation (DEF-4)"},
+    {"sha": "93a2379b2a3064d5b0a7233e67c83f3604c832a4", "subject": "feat(gate2): salvage historical Root-F accepted Tasks 1-5 under the Root-K substrate"},
+    {"sha": "0fcad0b8", "subject": "fix(gate2): stop the salvaged gate2 conftest from shadowing the Root-K conftest"},
+    {"sha": "c17793766fb9b3b48b6f2e10855063c384763087", "subject": "feat(gate2): complete Root-L Tasks 6 and 7, plus a DEF-4 docstring correction"}
+  ],
+
+  "SALVAGED_F_TASKS_1_5_PATHS": [
+    "schemas/gate2/preregistration.json", "schemas/gate2/measurement.json", "schemas/gate2/workload.json",
+    "src/gate2/__init__.py", "src/gate2/contracts.py", "src/gate2/preregistration.py",
+    "src/gate2/measurement.py", "src/gate2/workload.py", "src/gate2/rootc_observe.py",
+    "tests/gate2/conftest.py", "tests/gate2/rootc_fixtures.py",
+    "tests/gate2/unit/test_contracts.py", "tests/gate2/unit/test_preregistration.py",
+    "tests/gate2/unit/test_measurement.py", "tests/gate2/unit/test_workload.py",
+    "tests/gate2/integration/test_rootc_observe.py", "tests/gate2/adversarial/test_write_boundary.py"
+  ],
+  "SALVAGE_PROOF": "All 17 files were checked out verbatim from 063de407 and proven byte-identical by git hash-object at salvage time. 8 remain byte-identical to the frontier at HEAD; 9 were adapted. Full per-file blob evidence in survey/salvage_provenance.json.",
+  "ADAPTED_F_TASKS_1_5_PATHS": [
+    "schemas/gate2/preregistration.json", "src/gate2/contracts.py", "src/gate2/measurement.py",
+    "src/gate2/preregistration.py", "src/gate2/rootc_observe.py",
+    "tests/gate2/adversarial/test_write_boundary.py", "tests/gate2/unit/test_contracts.py",
+    "tests/gate2/unit/test_measurement.py", "tests/gate2/unit/test_preregistration.py",
+    "tests/gate2/conftest.py (DELETED: it shadowed the Root-K conftest; replaced by a per-module absolute-path bootstrap + a local synthetic_media fixture)"
+  ],
+  "F_TASKS_1_5_COMPATIBILITY": "PASS",
+
+  "CHANGED_PATHS": "PENDING_FINAL__run goals/root-l/scope_audit.sh; at c1779376 the audit reports SCOPE_AUDIT=PASS with every changed path inside the authorized Root-L domain",
+
+  "DEF_4_DISPOSITION": "REPAIRED_AND_VERIFIED (commit e90e8659; reproduction exit 0 DEF4_REPRODUCED=True; 4 new regression nodes; Root-K interface digest unchanged; independently falsified by lane-falsify-def4 which confirmed the repair SURVIVED all 7 attack targets and introduced 0 defects)",
+  "ROOT_G_REVIEW_BUNDLE_RESIDUAL_DISPOSITION": "REMAINS_FAIL_CLOSED_AND_NON_BLOCKING_WITH_RECORDED_CONTRACT_DELTA (study complete; src/vip_fvs/review_bundle.py is correct as written and NO change is proposed for it; the Gate-2-visible half is closed by synthetic/local restart-recovery tests; two Root-G-side items are recorded as DELTA-L-4 for N/O)",
+  "DEF_8_ROUTE": "ROOT_N_CONVERGENCE",
+
+  "TASK_6_RESULT": "PASS (commit c1779376; 13 nodes; RED 9 failed/4 passed against name-complete stubs; GREEN 13 passed; G1 confirmed-injection and G2 three-register coverage adopted; 5 blueprint duplicates deliberately not re-added)",
+  "TASK_7_RESULT": "PASS (commit c1779376; 14 nodes; 8/8 dispositions reachable; 16/16 non-tautology mutation probes; structural anti-override re-verified by the root: exactly 3 typed params, no defaults, no *args/**kwargs)",
+  "TASK_8_RESULT": "PENDING",
+  "TASK_9_RESULT": "PENDING",
+  "TASK_10_RESULT": "PENDING",
+  "TASK_11_RESULT": "PENDING",
+
+  "PUBLIC_INTERFACES_CHANGED": {
+    "root_k_operational_surface": "NONE. K_PUBLIC_INTERFACE_DIGEST is UNCHANGED at ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18 across every Root-L commit. No Root-K public signature or dataclass field was touched.",
+    "gate2_surface": [
+      "ADDITIVE: contracts.AccountingSummary widened with attempts, protocol_valid, required_observations_complete, denominator_conserved, failure_accounting_preserved, metric_summaries (D-L-1).",
+      "ADDITIVE: contracts.RecoveryAssessment widened with observed_fault_point, injection_confirmed, harness_failed, reason (D-L-2).",
+      "ADDITIVE: two new CLOSED REQUIRED preregistration fields candidate_mechanisms (D-L-3) and blocked_pre_attempt_state (D-L-4).",
+      "ADAPTED: the preregistration field root_c_commit keeps its NAME but now carries the Root-K substrate revision ba4e0f84... instead of the superseded 6ce41c7a... (D-L-11).",
+      "NEW: src/gate2/faults.py, src/gate2/recovery.py, src/gate2/decision.py (and pending artifacts.py, verify.py)."
+    ]
+  },
+  "CONSUMED_CONTRACT_REFS": [
+    "Root-K public interface digest ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18 (tool .orchestration/.../goals/root-k/interface_digest.py)",
+    "persistent_local_index.{storage,indexer,search,model_space,media}",
+    "vip_fvs.{coordinator,source_adapter,local_semantic,retrieval_adapter}",
+    "gate0.canonical_json.{canonical_bytes,canonical_jsonl,normalize_jsonl_bytes}",
+    "gate0.identity.{digest_bytes,validate_digest,validate_opaque_id}",
+    "docs/architecture/CANONICAL_CONTRACTS.md (evidence classes)"
+  ],
+  "PRODUCED_CONTRACT_DELTAS": [
+    "DELTA-L-1 stale Root-K strict-xfail pin for DEF-4 (tests/vip_fvs/...): file outside Root-L authority; body already asserts the fixed behaviour and PASSES under --runxfail; exact 12-line deletion recorded with a ready-to-apply patch.",
+    "DELTA-L-2 Root-K reliability defects PROB-L-K-SHORT-VECTOR-APPEND and PROB-L-K-MIRROR-FAILURE-ASYMMETRY (outside the DEF-4 purpose limitation).",
+    "DELTA-L-3 Root-H workspace verifier cannot express the src/gate2/** subtree grant the portfolio manifest's own domain declares; expected unauthorized-count = number of Root-L-new src/gate2 modules.",
+    "DELTA-L-4 Root-G REVIEW_BUNDLE orphan refinement artifact + untyped refusal in real_source_service.py (recorded, NOT applied).",
+    "DELTA-L-5 three PRE-EXISTING Root-K single-writer/identity defects: PROB-L-K-SIBLING-GUARD-TOCTOU, PROB-L-K-LATE-REFUSAL-BRICKS-GENERATION, PROB-L-K-GENERATION-ID-UNVALIDATED.",
+    "DELTA-L-6 (process note) a lane report misattributed the root's own git staging to a sibling lane; verified as no unauthorized write."
+  ],
+  "UNPLANNED_SHARED_SURFACES": "NONE",
+
+  "TEST_ENTRYPOINTS": [
+    "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/gate2 -q -p no:cacheprovider",
+    "PYTHONPATH=src:experiments .venv/bin/python -m pytest experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
+    "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/vip_fvs -q -p no:cacheprovider",
+    "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/ experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
+    "bash scripts/verify-workspace.sh   (APPLICABILITY EVIDENCE ONLY; expected to fail on branch-not-main and on the new src/gate2 paths per DELTA-L-3; NEVER claimed as a pass)",
+    "bash .orchestration/software-architecture-completion-20260925-v1/goals/root-l/scope_audit.sh",
+    "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-k/interface_digest.py"
+  ],
+  "VERIFICATION_RESULTS": {
+    "baseline_whole_tree_before_any_root_l_change": "912 passed, 10 skipped, 12 xfailed (independently reproduces the Root-K handoff figure)",
+    "at_c1779376": {
+      "tests_gate2": "157 passed, 0 failed",
+      "persistent_local_index": "169 passed, 10 skipped",
+      "vip_fvs": "500 passed, 11 xfailed, 1 known stale-xfail pin (DELTA-L-1)",
+      "canonical_whole_repo_tests_plus_persistent_index": "1073 passed, 10 skipped, 11 xfailed, 1 failed (the DELTA-L-1 pin only)",
+      "interface_digest": "UNCHANGED ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+      "scope_audit": "PASS",
+      "cross_tree_collision_guard": "PASS: both pytest orderings of tests/ and experiments/persistent_local_index/tests now give identical results; before the conftest fix one ordering gave 5 collection errors and the other an extra order-dependent failure"
+    }
+  },
+
+  "OPEN_PROBLEM_IDS": [
+    "DELTA-L-1 (stale Root-K strict-xfail pin; outside Root-L authority; exact patch recorded)",
+    "PROB-L-K-SHORT-VECTOR-APPEND (MAJOR, deferred)",
+    "PROB-L-K-MIRROR-FAILURE-ASYMMETRY (MAJOR, deferred)",
+    "PROB-L-K-SIBLING-GUARD-TOCTOU (MEDIUM, pre-existing, deferred)",
+    "PROB-L-K-LATE-REFUSAL-BRICKS-GENERATION (MEDIUM, pre-existing, deferred)",
+    "PROB-L-K-GENERATION-ID-UNVALIDATED (LOW, pre-existing, deferred)",
+    "PROB-L-DEF10-VERIFIER-SUBTREE-GRANT (MEDIUM, routed to N/O)",
+    "PROB-SEMCORE-PYTORCH-TEST-RUNTIME (LOW, inherited, deferred: torch deliberately not installed)"
+  ],
+  "DEFERRED_EMPIRICAL_WORK": [
+    "archive-scale indexing and streaming/chunked source digesting",
+    "real local model runtime (the torch-dependent embedding tests)",
+    "any archive-scale reliability/scale outcome measurement or failure-rate claim",
+    "multi-process writer contention and recovery probing at scale",
+    "mechanism adoption or infrastructure selection (evidence-gated by later empirical Gate-2 work)"
+  ],
+
+  "INFRASTRUCTURE_ADOPTION": "NONE",
+  "PROVIDER_ACTIVITY": "NONE",
+  "MODEL_DOWNLOAD": "NONE",
+  "PROTECTED_MEDIA_ACTIVITY": "NONE",
+  "REAL_WORKLOAD_RUN": "NO",
+  "GATE_PROMOTION": "NONE",
+  "MAIN_MUTATED": "NO",
+  "FORCE_PUSH_USED": "NO",
+
+  "HANDOFF_PATH": ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/handoff.json",
+  "NEXT_SAFE_ACTION": "PENDING_FINAL"
+}

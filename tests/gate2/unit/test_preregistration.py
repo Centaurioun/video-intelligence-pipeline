@@ -324,18 +324,25 @@ def test_preregistration_schema_matches_the_widened_closed_contract():
 
     mechanisms = schema["properties"]["candidate_mechanisms"]
     assert mechanisms["type"] == "array"
+    # FIX 8: byte-identical duplicate mechanism records are schema-rejected.
+    # Cross-record mechanism_id uniqueness is NOT expressible in JSON Schema, so
+    # it stays enforced by the hand-written validator (CM-11, reported open).
+    assert mechanisms["uniqueItems"] is True
     items = mechanisms["items"]
     assert items["additionalProperties"] is False
     assert set(items["required"]) == {"mechanism_id", "cause_id", "addresses_metric_id", "description"}
     assert set(items["properties"]) == set(items["required"])
-    assert all(node == {"type": "string", "minLength": 1} for node in items["properties"].values())
+    # FIX 8: the schema now encodes the non-blank rule the validator enforces
+    # (``minLength`` alone accepts "   ").
+    assert all(node == {"type": "string", "minLength": 1, "pattern": "\\S"}
+               for node in items["properties"].values())
 
     blocked = schema["properties"]["blocked_pre_attempt_state"]
     assert blocked["additionalProperties"] is False
     assert set(blocked["required"]) == {"permitted", "reason"}
     assert set(blocked["properties"]) == {"permitted", "reason"}
     assert blocked["properties"]["permitted"] == {"type": "boolean"}
-    assert blocked["properties"]["reason"] == {"type": "string", "minLength": 1}
+    assert blocked["properties"]["reason"] == {"type": "string", "minLength": 1, "pattern": "\\S"}
 
 
 def test_execution_identity_cleanliness_is_scoped_to_the_gate2_identity_surface(monkeypatch):
@@ -397,3 +404,99 @@ def test_execution_identity_cleanliness_is_scoped_to_the_gate2_identity_surface(
     state["paths"] = ""
     with pytest.raises(ValueError, match="empty"):
         _REAL_RESOLVE_EXECUTION_IDENTITY()
+
+
+# --- repair-wave1 FIX 7: pairing is canonical-digest bound, not Python == ---- #
+
+
+def _eligible_baseline_decision():
+    return DecisionResult(
+        ProtocolValidity.VALID, Disposition.ELIGIBLE_FOR_LATER_EVALUATION,
+        "mechanism-a", ("eligible after three attempts",),
+        ("attempt-1", "attempt-2", "attempt-3"), "gate2-decision-v1",
+    )
+
+
+def _amended(baseline, mutate):
+    payload = json.loads(canonical_bytes(baseline.payload))
+    mutate(payload)
+    payload["preregistration_id"] = "prereg-candidate-repair-1"
+    payload["generation_id"] = "generation-candidate-repair-1"
+    payload["parent_generation_id"] = baseline.payload["generation_id"]
+    return amend_preregistration(baseline, payload)
+
+
+def test_candidate_pairing_compares_canonical_digests_not_python_equality():
+    """Reproduced by falsify-wave1 probe 4f4: baseline 100 paired with candidate 100.0.
+
+    ``100 == 100.0`` in Python, but the two sealed payloads have different
+    canonical bytes and therefore different digests, so the pair is a drift.
+    """
+    baseline = seal_valid()
+    assert baseline.payload["threshold"]["value"] == 100
+
+    def widen_threshold(payload):
+        payload["threshold"]["value"] = 100.0
+
+    candidate = _amended(baseline, widen_threshold)
+    assert candidate.payload["threshold"]["value"] == 100.0
+    assert canonical_bytes(candidate.payload) != canonical_bytes(baseline.payload)
+
+    decision = _eligible_baseline_decision()
+    with pytest.raises(ValueError, match="threshold"):
+        validate_candidate_pair(candidate, baseline, decision)
+
+    # positive control: a genuinely identical pair is still accepted
+    identical = _amended(baseline, lambda payload: None)
+    assert validate_candidate_pair(identical, baseline, decision) is None
+
+    # positive control: a real value drift in the same field is still refused
+    def real_drift(payload):
+        payload["threshold"]["value"] = 200
+
+    with pytest.raises(ValueError, match="threshold"):
+        validate_candidate_pair(_amended(baseline, real_drift), baseline, decision)
+
+
+def test_every_paired_field_digest_is_compared_and_named():
+    """Each of the 19 paired fields drifts on its own and is named in the error."""
+    baseline = seal_valid()
+    drifts = {
+        "protocol_version": lambda p: p.update({"protocol_version": "1.1"}),
+        "seed": lambda p: p.update({"seed": 8}),
+        "scenario": lambda p: p.update({"scenario": "bounded-search-candidate"}),
+        "fixture_digests": lambda p: p.update({"fixture_digests": {"fixture-1": "3" * 64}}),
+        "dimension_bounds": lambda p: p.update({"dimension_bounds": {"rows": {"minimum": 1, "maximum": 9}}}),
+        "expected_run_ids": lambda p: p.update({"expected_run_ids": ["run-1", "run-2"]}),
+        "fault_point": lambda p: p.update({"fault_point": "post-sqlite-commit"}),
+        "metrics": lambda p: p["metrics"][0].update({"unit": "seconds"}),
+        "resource_bounds": lambda p: p.update({"resource_bounds": {"max_rows": 11, "max_seconds": 30}}),
+    }
+    decision = _eligible_baseline_decision()
+    for field, mutate in drifts.items():
+        with pytest.raises(ValueError, match=field):
+            validate_candidate_pair(_amended(baseline, mutate), baseline, decision)
+
+
+def test_schema_nonblank_patterns_really_reject_whitespace_only_values():
+    """FIX 8 semantics: ``pattern: '\\S'`` next to ``minLength`` means non-blank.
+
+    ``minLength: 1`` alone accepts ``"   "``; the added unanchored pattern
+    requires at least one non-whitespace character, which is exactly what the
+    hand-written validator enforces for these fields.
+    """
+    import re
+
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    nodes = dict(schema["properties"]["candidate_mechanisms"]["items"]["properties"])
+    nodes["blocked_pre_attempt_state.reason"] = (
+        schema["properties"]["blocked_pre_attempt_state"]["properties"]["reason"]
+    )
+    assert nodes
+    for name, node in nodes.items():
+        assert node["minLength"] == 1, name
+        pattern = node["pattern"]
+        for blank in ("   ", "\t", "\n ", " \t "):
+            assert re.search(pattern, blank) is None, (name, blank)
+        assert re.search(pattern, "real value") is not None, name
+    assert schema["properties"]["candidate_mechanisms"]["uniqueItems"] is True

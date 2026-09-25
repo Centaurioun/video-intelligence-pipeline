@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://video-intelligence-pipeline.local/schemas/gate2/evidence_bundle.json",
+  "title": "Gate-2 evidence bundle manifest (strict-closed, no self-digest)",
+  "$comment": "Strict-closed, dependency-free contract for the Task-8 manifest written to bundle.json. Every object node is additionalProperties:false with required exactly over properties, every enum and const is closed, and the artifacts sequence is order-pinned by prefixItems consts in the canonical seven-path order restricted to the six payloads, so two conforming producers cannot emit different manifest bytes for equal records. bundle.json is a manifest and NOT a payload: it never names itself in artifacts and it stores NO digest of itself, of its own record, or of the bundle as a whole (decision D-L-6: any bundle digest is DERIVED by a reader over the canonical bytes of the exact seven-path set and is never stored and never read from the bundle). Non-blank strings are anchored with pattern \\S rather than minLength so whitespace-only values are refused. jsonschema is deliberately NOT a dependency (decision D-L-9); the hand-written validator in src/gate2/artifacts.py is pinned against this document by a structural test asserting the validator's key, const, enum and order structures EQUAL this schema's structures.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_type",
+    "bundle_id",
+    "run_id",
+    "preregistration_id",
+    "protocol_version",
+    "scope",
+    "producer",
+    "policy_refs",
+    "input_refs",
+    "artifacts"
+  ],
+  "properties": {
+    "schema_version": {"const": "gate2.evidence_bundle.v1"},
+    "record_type": {"const": "gate2.evidence_bundle"},
+    "bundle_id": {"$ref": "#/$defs/id"},
+    "run_id": {"$ref": "#/$defs/id"},
+    "preregistration_id": {"$ref": "#/$defs/id"},
+    "protocol_version": {"$ref": "#/$defs/nonBlank"},
+    "scope": {"const": "synthetic_local"},
+    "producer": {"$ref": "#/$defs/producer"},
+    "policy_refs": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {"$ref": "#/$defs/policyRef"}
+    },
+    "input_refs": {
+      "type": "array",
+      "minItems": 2,
+      "items": {"$ref": "#/$defs/inputRef"}
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": false,
+      "prefixItems": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "artifact_type", "schema_version", "media_type", "digest", "byte_count", "record_count"],
+          "properties": {
+            "path": {"const": "preregistration.json"},
+            "artifact_type": {"const": "preregistration"},
+            "schema_version": {"const": "gate2.preregistration.v1"},
+            "media_type": {"const": "application/json"},
+            "digest": {"$ref": "#/$defs/digest"},
+            "byte_count": {"type": "integer", "minimum": 0},
+            "record_count": {"type": "integer", "minimum": 0}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "artifact_type", "schema_version", "media_type", "digest", "byte_count", "record_count"],
+          "properties": {
+            "path": {"const": "workload.json"},
+            "artifact_type": {"const": "workload"},
+            "schema_version": {"const": "gate2.workload.v1"},
+            "media_type": {"const": "application/json"},
+            "digest": {"$ref": "#/$defs/digest"},
+            "byte_count": {"type": "integer", "minimum": 0},
+            "record_count": {"type": "integer", "minimum": 0}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "artifact_type", "schema_version", "media_type", "digest", "byte_count", "record_count"],
+          "properties": {
+            "path": {"const": "attempts.jsonl"},
+            "artifact_type": {"const": "attempts"},
+            "schema_version": {"const": "gate2.measurement.v1"},
+            "media_type": {"const": "application/x-ndjson"},
+            "digest": {"$ref": "#/$defs/digest"},
+            "byte_count": {"type": "integer", "minimum": 0},
+            "record_count": {"type": "integer", "minimum": 0}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "artifact_type", "schema_version", "media_type", "digest", "byte_count", "record_count"],
+          "properties": {
+            "path": {"const": "observations.jsonl"},
+            "artifact_type": {"const": "observations"},
+            "schema_version": {"const": "gate2.measurement.v1"},
+            "media_type": {"const": "application/x-ndjson"},
+            "digest": {"$ref": "#/$defs/digest"},
+            "byte_count": {"type": "integer", "minimum": 0},
+            "record_count": {"type": "integer", "minimum": 0}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "artifact_type", "schema_version", "media_type", "digest", "byte_count", "record_count"],
+          "properties": {
+            "path": {"const": "fault_recovery.jsonl"},
+            "artifact_type": {"const": "fault_recovery"},
+            "schema_version": {"const": "gate2.fault_recovery.v1"},
+            "media_type": {"const": "application/x-ndjson"},
+            "digest": {"$ref": "#/$defs/digest"},
+            "byte_count": {"type": "integer", "minimum": 0},
+            "record_count": {"type": "integer", "minimum": 0}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "artifact_type", "schema_version", "media_type", "digest", "byte_count", "record_count"],
+          "properties": {
+            "path": {"const": "decision.json"},
+            "artifact_type": {"const": "decision"},
+            "schema_version": {"const": "gate2.decision.v1"},
+            "media_type": {"const": "application/json"},
+            "digest": {"$ref": "#/$defs/digest"},
+            "byte_count": {"type": "integer", "minimum": 0},
+            "record_count": {"type": "integer", "minimum": 0}
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,127}$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "gitSha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "nonBlank": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "relativePath": {
+      "type": "string",
+      "pattern": "^(?!/)(?!.*\\\\)(?!.*\\x00)(?!\\./)(?!.*\\.\\.)(?!.*//)[^/](?:.*[^/])?$"
+    },
+    "producer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["producer_id", "producer_kind", "producer_version", "execution_commit", "root_c_commit"],
+      "properties": {
+        "producer_id": {"$ref": "#/$defs/id"},
+        "producer_kind": {"const": "deterministic_tool"},
+        "producer_version": {"$ref": "#/$defs/nonBlank"},
+        "execution_commit": {"$ref": "#/$defs/gitSha"},
+        "root_c_commit": {"$ref": "#/$defs/gitSha"}
+      }
+    },
+    "policyRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifact_type", "policy_decision_id", "decision", "policy_digest"],
+      "properties": {
+        "artifact_type": {
+          "enum": [
+            "attempts",
+            "decision",
+            "fault_recovery",
+            "observations",
+            "preregistration",
+            "workload"
+          ]
+        },
+        "policy_decision_id": {"$ref": "#/$defs/id"},
+        "decision": {"const": "ALLOW"},
+        "policy_digest": {"$ref": "#/$defs/digest"}
+      }
+    },
+    "inputRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref_id", "path", "digest"],
+      "properties": {
+        "ref_id": {"$ref": "#/$defs/id"},
+        "path": {"$ref": "#/$defs/relativePath"},
+        "digest": {"$ref": "#/$defs/digest"}
+      }
+    }
+  }
+}

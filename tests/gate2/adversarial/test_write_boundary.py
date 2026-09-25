@@ -357,3 +357,83 @@ def test_write_boundary_allowlist_rejects_rootc_and_shared_paths():
 
     with pytest.raises(ValueError, match="NO_CHANGED_PATHS"):
         rootc_observe.reject_write_attempt(())
+
+
+# --- repair-wave1 FIX 1: '..' traversal ------------------------------------- #
+#
+# The committed suite had NO '..' case at all.  Every path below was reproduced
+# as ALLOWED (an escape) by falsify-wave1 probe p7 against the pre-fix
+# ``_normalized_path``, which collapsed '..' only for absolute inputs.
+# (escaping text, the lexical target it really names, expected classification).
+TRAVERSAL_ESCAPE_PATHS = (
+    ("schemas/gate2/../gate0/registry.json", "schemas/gate0/registry.json", "FORBIDDEN"),
+    ("src/gate2/../gate0/registry.json", "src/gate0/registry.json", "FORBIDDEN"),
+    ("src/gate2/../../docs/INDEX.md", "docs/INDEX.md", "FORBIDDEN"),
+    ("tests/gate2/../../src/vip_fvs/x.py", "src/vip_fvs/x.py", "FORBIDDEN"),
+    ("src/gate2/../../scripts/verify.py", "scripts/verify.py", "FORBIDDEN"),
+    ("schemas/gate2/../vip_fvs/x.json", "schemas/vip_fvs/x.json", "FORBIDDEN"),
+    (f"{ROOT_L_STATE}/../root-k/handoff.json", f"{SIBLING_STATE}/root-k/handoff.json", "FORBIDDEN"),
+    ("src/gate2/../gate2x/evil.py", "src/gate2x/evil.py", "UNAUTHORIZED"),
+    # climbs above the repository root, so it names no lawful target at all
+    ("config/gate2/../../../etc/passwd", None, "UNAUTHORIZED"),
+    ("..\\..\\docs\\x.md", None, "UNAUTHORIZED"),
+    # '%2e%2e' is decoded for the traversal check only: a consumer that decodes
+    # before writing must not be able to smuggle a '..' past a lexical oracle.
+    ("src/gate2/%2e%2e/../gate0/x.py", None, "UNAUTHORIZED"),
+    ("%2e%2e/docs/x.md", None, "UNAUTHORIZED"),
+)
+
+
+@pytest.mark.parametrize("escaping, target, expected", TRAVERSAL_ESCAPE_PATHS)
+def test_relative_dot_dot_traversal_never_escapes_the_boundary(escaping, target, expected):
+    classification = rootc_observe.classify_write_path(escaping)
+    assert classification == expected, (
+        f"traversal path {escaping!r} classified {classification}, expected {expected}"
+    )
+    assert classification != rootc_observe.WRITE_ALLOWED
+    with pytest.raises(
+        PermissionError, match="WRITE_BOUNDARY_VIOLATION"
+    ):
+        rootc_observe.reject_write_attempt((escaping,))
+    if target is not None:
+        # the traversal is classified exactly like the surface it really names
+        assert classification == rootc_observe.classify_write_path(target)
+        assert rootc_observe._normalized_path(escaping) == rootc_observe._normalized_path(target)
+
+
+def test_dot_dot_traversal_positive_control_lawful_paths_still_allow():
+    """An always-refusing oracle must not be able to pass this file."""
+    assert rootc_observe.classify_write_path("src/gate2/contracts.py") == "ALLOWED"
+    assert rootc_observe.classify_write_path("./src/gate2/contracts.py") == "ALLOWED"
+    assert rootc_observe.classify_write_path("src/gate2/./contracts.py") == "ALLOWED"
+    assert rootc_observe.classify_write_path("src/gate2//contracts.py") == "ALLOWED"
+    # a '..' that stays inside the authorized subtree is not an escape
+    assert rootc_observe.classify_write_path("src/gate2/unit/../contracts.py") == "ALLOWED"
+    assert rootc_observe.reject_write_attempt(("src/gate2/unit/../contracts.py",)) is None
+    assert (
+        rootc_observe.classify_write_path(
+            f"{REPO_ROOT}/src/gate2/unit/../contracts.py"
+        )
+        == "ALLOWED"
+    )
+
+
+def test_traversal_normalization_is_pure_lexical_and_cwd_independent(tmp_path, monkeypatch):
+    """Classification never consults the filesystem, so a symlink target is not followed.
+
+    ``Path.resolve()`` was removed from the lexical step: it followed real
+    symlinks and depended on the process CWD.  A purely lexical rule cannot
+    detect an intermediate symlink under an allowed prefix, which the
+    falsify-wave1 lane records as NOT_OBSERVED; this test pins the lexical
+    (non-following) behaviour that replaces it.
+    """
+    monkeypatch.chdir(tmp_path)
+    # nonexistent intermediate directories do not change the classification
+    assert (
+        rootc_observe.classify_write_path("src/gate2/does-not-exist/../../gate0/x.py")
+        == "FORBIDDEN"
+    )
+    assert rootc_observe.classify_write_path("src/gate2/does-not-exist/x.py") == "ALLOWED"
+    # an in-repo symlink-looking path is classified by name, never by target
+    assert rootc_observe.classify_write_path("src/gate2/link-to-etc-passwd") == "ALLOWED"
+    assert list(tmp_path.iterdir()) == []

@@ -605,28 +605,78 @@ WRITE_FORBIDDEN = "FORBIDDEN"
 WRITE_UNAUTHORIZED = "UNAUTHORIZED"
 
 
+#: Returned by :func:`_normalized_path` when lexical normalization would climb
+#: above the path's own start (a relative ``..`` past the beginning, or an
+#: absolute ``/..``).  The sentinel deliberately matches no allowlist entry and
+#: no forbidden prefix, so such an attempt falls through to the fail-closed
+#: ``UNAUTHORIZED`` default instead of being silently allowed.
+_ESCAPES_ROOT = "<escapes-write-root>"
+
+
+def _decoded_dot_segment(segment: str) -> str:
+    """Collapse percent-encoded dots for the traversal check only.
+
+    The filesystem does not decode ``%2e``, but a write-boundary oracle must not
+    let a URL-encoded dot segment smuggle ``..`` past a lexical comparison that
+    a downstream consumer may perform after decoding.  Only the traversal
+    classification decodes; the retained path text is unchanged.
+    """
+    if "%" not in segment:
+        return segment
+    return segment.replace("%2e", ".").replace("%2E", ".")
+
+
+def _collapse_segments(text: str) -> str:
+    """Lexically collapse ``.`` and ``..`` segments of a forward-slash path.
+
+    Returns the collapsed path, or :data:`_ESCAPES_ROOT` when a ``..`` would
+    climb above the path's own start.  This is a pure string operation:
+    ``Path.resolve()`` is deliberately NOT used, because it consults the real
+    filesystem, follows symlinks, and can depend on the process CWD -- none of
+    which a lexical boundary may rely on.
+    """
+    absolute = text.startswith("/")
+    segments: list[str] = []
+    for segment in text.split("/"):
+        if segment in ("", "."):
+            continue
+        decoded = _decoded_dot_segment(segment)
+        if decoded == ".":
+            continue
+        if decoded == "..":
+            if not segments:
+                return _ESCAPES_ROOT
+            segments.pop()
+            continue
+        segments.append(segment)
+    body = "/".join(segments)
+    return f"/{body}" if absolute else body
+
+
 def _normalized_path(raw: str) -> str:
     """Return a repository-relative, forward-slash form of one changed path.
 
-    A relative path is normalised lexically only, so classification never
-    depends on the process CWD.  An absolute path is resolved and re-expressed
-    relative to the repository root when it lies inside it, so an absolute
-    attempt at a read-only surface is classified as that surface rather than
-    slipping into the generic fail-closed default.
+    Both relative and absolute inputs are normalised LEXICALLY (``.``/``..``
+    collapsed, ``%2e`` decoded for the traversal check), so classification never
+    depends on the process CWD, never touches the disk, and never follows a
+    symlink.  A path whose ``..`` segments climb above its own start -- including
+    a ``relative/allowed-prefix/../forbidden`` traversal -- normalises to
+    :data:`_ESCAPES_ROOT` and is therefore classified fail-closed.  An absolute
+    path is re-expressed relative to the repository root when it lies inside it,
+    so an absolute attempt at a read-only surface is classified as that surface
+    rather than slipping into the generic fail-closed default.
     """
     text = str(raw).replace("\\", "/")
+    collapsed = _collapse_segments(text)
+    if collapsed == _ESCAPES_ROOT:
+        return _ESCAPES_ROOT
     if text.startswith("/"):
-        resolved = Path(text).resolve()
+        resolved = Path(collapsed)
         try:
             return resolved.relative_to(_REPO_ROOT).as_posix()
         except ValueError:
             return resolved.as_posix().lstrip("/")
-    # Strip only explicit "./" segments.  A character-set strip would also eat
-    # the leading dot of a dot-directory such as ".orchestration/...", which
-    # would misclassify Root-L's own durable state as unowned.
-    while text.startswith("./"):
-        text = text[2:]
-    return text
+    return collapsed
 
 
 def _is_allowed(normalized: str) -> bool:

@@ -774,3 +774,86 @@ def test_accounting_derivations_are_recomputed_over_the_held_records():
     assert degraded.denominator_conserved is False
     assert degraded.accounting.denominator_conserved is False
     assert degraded.accounting.protocol_valid is False
+
+
+# --- repair-wave1 FIX 2: an empty required denominator is NOT vacuous -------- #
+
+
+def _omitted(attempt_id):
+    return _attempt(attempt_id, terminal_state=AttemptTerminalState.OMITTED)
+
+
+def _completed_metric_preregistration():
+    """A REQUIRED metric whose denominator selects only COMPLETED attempts."""
+    return _preregistration(
+        attempt_ids=("attempt-1", "attempt-2", "attempt-3"),
+        metrics=[dict(LATENCY_SPEC, denominator="completed-attempts")],
+    )
+
+
+def test_required_metric_with_an_empty_denominator_is_incomplete_never_vacuous():
+    """A required metric with no eligible attempt has NO evidence, so it cannot be complete.
+
+    Reproduced by falsify-wave1 probe 3b: three OMITTED attempts with a required
+    ``completed-attempts`` metric yielded ``required_observations_complete=True``
+    and ``protocol_valid=True``.
+    """
+    preregistration = _completed_metric_preregistration()
+    summary = reconcile_attempts(
+        preregistration, [_omitted(attempt_id) for attempt_id in ("attempt-1", "attempt-2", "attempt-3")], [],
+    )
+    account = summary.metrics["latency"]
+    accounting = summary.accounting
+
+    assert account.denominator_attempt_ids == ()
+    assert account.required is True
+    assert accounting.required_observations_complete is False
+    # the attempt population itself stays conserved and protocol-valid
+    assert accounting.protocol_valid is True
+    assert accounting.denominator_conserved is True
+    assert accounting.failure_accounting_preserved is True
+    assert (accounting.completed, accounting.omitted) == (0, 3)
+
+
+def test_required_metric_whose_valid_attempt_intersection_is_empty_is_incomplete():
+    """The denominator may be non-empty while every member is protocol-INVALID."""
+    preregistration = _completed_metric_preregistration()
+    invalid = [_attempt(attempt_id, validity=ProtocolValidity.INVALID)
+               for attempt_id in ("attempt-1", "attempt-2", "attempt-3")]
+    rows = [_row(attempt_id, 4.0) for attempt_id in ("attempt-1", "attempt-2", "attempt-3")]
+    summary = reconcile_attempts(preregistration, invalid, rows)
+    accounting = summary.accounting
+
+    assert summary.metrics["latency"].denominator_attempt_ids == (
+        "attempt-1", "attempt-2", "attempt-3")
+    assert summary.valid_attempt_ids == frozenset()
+    assert accounting.required_observations_complete is False
+    assert accounting.protocol_valid is False
+
+
+def test_required_metric_positive_controls_stay_complete_and_optional_empties_do_not_break():
+    # (a) a fully observed required denominator is complete
+    complete = reconcile_attempts(
+        _preregistration(),
+        [_attempt("attempt-1"), _attempt("attempt-2"), _attempt("attempt-3")],
+        [_row("attempt-1", 4.0), _row("attempt-2", 6.0), _row("attempt-3", 8.0)],
+    )
+    assert complete.accounting.required_observations_complete is True
+    assert complete.metrics["latency"].denominator_attempt_ids == (
+        "attempt-1", "attempt-2", "attempt-3")
+
+    # (b) the same empty denominator on an OPTIONAL metric never breaks completeness
+    optional = _preregistration(
+        attempt_ids=("attempt-1",), metrics=[dict(LATENCY_SPEC, required=False,
+                                                  denominator="completed-attempts")],
+    )
+    optional_summary = reconcile_attempts(optional, [_omitted("attempt-1")], [])
+    assert optional_summary.metrics["latency"].denominator_attempt_ids == ()
+    assert optional_summary.accounting.required_observations_complete is True
+
+    # (c) the documented vacuity (every metric optional) is preserved
+    all_optional = _preregistration(
+        attempt_ids=("attempt-1",), metrics=[dict(LATENCY_SPEC, required=False)],
+    )
+    observed = reconcile_attempts(all_optional, [_attempt("attempt-1")], [_row("attempt-1", 4.0)])
+    assert observed.accounting.required_observations_complete is True

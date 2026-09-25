@@ -101,28 +101,29 @@
     "scope": {"const": "synthetic_local"},
     "allowed_exclusions": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
     "candidate_mechanisms": {
-      "$comment": "Decision D-L-3: the named candidate map the reducer consults. A list, possibly EMPTY; an empty list forces NO_MECHANISM_MAPPED and preserves the clean-negative baseline. Declaring a mechanism is data, never a selector.",
+      "$comment": "Decision D-L-3: the named candidate map the reducer consults. A list, possibly EMPTY; an empty list forces NO_MECHANISM_MAPPED and preserves the clean-negative baseline. Declaring a mechanism is data, never a selector. The four string fields use the non-blank pattern '\\S' alongside minLength so the schema encodes the same whitespace rejection the validator enforces. uniqueItems closes byte-identical duplicate records; cross-record mechanism_id uniqueness cannot be expressed in JSON Schema and stays validator-enforced.",
       "type": "array",
+      "uniqueItems": true,
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": ["mechanism_id", "cause_id", "addresses_metric_id", "description"],
         "properties": {
-          "mechanism_id": {"type": "string", "minLength": 1},
-          "cause_id": {"type": "string", "minLength": 1},
-          "addresses_metric_id": {"type": "string", "minLength": 1},
-          "description": {"type": "string", "minLength": 1}
+          "mechanism_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "cause_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "addresses_metric_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "description": {"type": "string", "minLength": 1, "pattern": "\\S"}
         }
       }
     },
     "blocked_pre_attempt_state": {
-      "$comment": "Decision D-L-4: makes 'the frozen protocol permits that blocked state' machine-checkable. observations.jsonl / fault_recovery.jsonl may be empty only when that record class never began AND permitted is true.",
+      "$comment": "Decision D-L-4: makes 'the frozen protocol permits that blocked state' machine-checkable. observations.jsonl / fault_recovery.jsonl may be empty only when that record class never began AND permitted is true. reason uses the non-blank pattern '\\S' alongside minLength so the schema encodes the same whitespace rejection the validator enforces.",
       "type": "object",
       "additionalProperties": false,
       "required": ["permitted", "reason"],
       "properties": {
         "permitted": {"type": "boolean"},
-        "reason": {"type": "string", "minLength": 1}
+        "reason": {"type": "string", "minLength": 1, "pattern": "\\S"}
       }
     }
   },

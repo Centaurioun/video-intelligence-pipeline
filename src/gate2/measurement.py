@@ -490,14 +490,21 @@ class MeasurementAccounting:
         protocol-VALID attempt inside that metric's preregistered denominator
         must carry a retained cell whose availability is OBSERVED.  A required
         cell that is NOT_OBSERVED is an honest omission, never a value and never
-        a clean negative, and it makes this False.  An OPTIONAL metric never
-        breaks completeness.  With no required metric there is no required
-        population to complete, and the universal holds vacuously.
+        a clean negative, and it makes this False.
+
+        A required metric whose denominator selects NO attempt -- or whose
+        valid-attempt intersection is empty -- has NO evidence at all, so it
+        cannot be complete either: an empty population is a missing required
+        observation, not a satisfied universal.  Only the ``zero required
+        metrics`` case (every preregistered metric is optional) stays vacuously
+        True, because there is no required population to complete.
         """
         for account in self.metrics.values():
             if not account.required:
                 continue
             denominator_valid = self.valid_attempt_ids & set(account.denominator_attempt_ids)
+            if not denominator_valid:
+                return False
             observed_valid = {
                 row.attempt_id for row in account.valid_rows
                 if row.availability is Availability.OBSERVED

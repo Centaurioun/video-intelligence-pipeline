@@ -3,6 +3,8 @@
 from dataclasses import dataclass, field
 from enum import Enum
 import json
+import math
+import re
 from types import MappingProxyType
 from typing import Any, Mapping, Optional, Tuple
 
@@ -66,6 +68,35 @@ CANDIDATE_MECHANISM_FIELDS = ("mechanism_id", "cause_id", "addresses_metric_id",
 
 BLOCKED_PRE_ATTEMPT_STATE_FIELDS = ("permitted", "reason")
 """Closed blocked-pre-attempt-state fields (decision D-L-4)."""
+
+#: The published interchange contract's closed vocabulary, mirrored so the
+#: hand-written validator can never be WIDER than ``schemas/gate2/preregistration.json``
+#: (the sanctioned direction is always to make the validator stricter).
+#: ``$defs/id`` bounds every id-typed field, and ``fixture_digests`` /
+#: ``dimension_bounds`` / ``resource_bounds`` bound their keys with patterns.
+#: Digest values additionally go through ``validate_digest``.
+#:
+#: The schema's ``schema_version`` const ``"1.0"`` is deliberately NOT mirrored
+#: here: the reducer's rule-version probe seals a payload with
+#: ``schema_version="9.9"`` to prove ``rule_version`` invariance
+#: (``tests/gate2/unit/test_decision.py``), and that K-owned test surface is
+#: outside this lane's write authority.  See the repair report's
+#: ``divergences_left_open`` for the recorded divergence.
+_ID_PATTERN_TEXT = r"^[a-z0-9][a-z0-9_-]{0,127}$"
+_ID_PATTERN = re.compile(_ID_PATTERN_TEXT, re.ASCII)
+_FIXTURE_KEY_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$", re.ASCII)
+_BOUND_KEY_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$", re.ASCII)
+
+
+def _require_payload_id(value: Any, name: str) -> None:
+    if not isinstance(value, str) or _ID_PATTERN.fullmatch(value) is None:
+        raise ValueError(f"{name} must match the published id pattern {_ID_PATTERN_TEXT}")
+
+
+def _require_patterned_keys(value: Mapping[str, Any], pattern: "re.Pattern[str]", name: str) -> None:
+    for key in value:
+        if not isinstance(key, str) or pattern.fullmatch(key) is None:
+            raise ValueError(f"{name} keys must match {pattern.pattern}")
 
 
 def _required(*values: str) -> None:
@@ -165,12 +196,16 @@ class MetricObservation:
         if self.evidence_class is not None and not isinstance(self.evidence_class, EvidenceClass):
             raise TypeError("evidence_class must use EvidenceClass")
         if self.availability is Availability.NOT_OBSERVED:
-            if self.value is not None or not self.reason:
-                raise ValueError("NOT_OBSERVED requires a null value and a nonempty reason")
+            if self.value is not None or not isinstance(self.reason, str) or not self.reason.strip():
+                raise ValueError("NOT_OBSERVED requires a null value and a non-whitespace reason")
             if self.is_assertion or self.evidence_class is not None:
                 raise ValueError("unobserved measurement rows cannot be assertions")
         elif self.value is None or self.reason is not None:
             raise ValueError("observed metrics require a value and cannot carry an unavailable reason")
+        elif isinstance(self.value, bool) or not isinstance(self.value, (int, float)):
+            raise TypeError("OBSERVED metric value must be a real number (schema: number|null)")
+        elif isinstance(self.value, float) and not math.isfinite(self.value):
+            raise ValueError("OBSERVED metric value must be a finite number")
         if not isinstance(self.is_assertion, bool):
             raise TypeError("is_assertion must be boolean")
         if self.is_assertion != (self.evidence_class is not None):
@@ -213,9 +248,15 @@ class MetricSummary:
         if len(set(identities)) != len(identities):
             raise ValueError("metric summary cannot contain duplicate observation cells")
         if self.n >= 2:
+            # The statistics are derived from the OBSERVED rows only, so the
+            # cross-check must run against exactly that subset -- never be
+            # skipped merely because some row is NOT_OBSERVED.
             values = [row.value for row in self.raw_observations if row.availability is Availability.OBSERVED]
-            if len(values) == self.n:
-                if (self.minimum, self.maximum, self.mean) != (min(values), max(values), sum(values) / len(values)):
+            statistics = (self.minimum, self.maximum, self.mean)
+            if any(value is not None for value in statistics):
+                if len(values) < 2:
+                    raise ValueError("distribution statistics require at least two observed values")
+                if statistics != (min(values), max(values), sum(values) / len(values)):
                     raise ValueError("summary statistics must match raw observations")
 
 
@@ -595,8 +636,12 @@ def _validate_preregistration_payload(payload: Mapping[str, Any]) -> dict[str, A
         value = result[name]
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{name} must be a nonempty string")
+    for name in ("preregistration_id", "generation_id"):
+        _require_payload_id(result[name], name)
     if result["parent_generation_id"] is not None and (not isinstance(result["parent_generation_id"], str) or not result["parent_generation_id"].strip()):
         raise ValueError("parent_generation_id must be a nonempty string or null")
+    if result["parent_generation_id"] is not None:
+        _require_payload_id(result["parent_generation_id"], "parent_generation_id")
     for name in ("execution_digest",):
         validate_digest(result[name])
     if not isinstance(result["seed"], int) or isinstance(result["seed"], bool):
@@ -614,12 +659,17 @@ def _validate_preregistration_payload(payload: Mapping[str, Any]) -> dict[str, A
     fixture_digests = result["fixture_digests"]
     if not fixture_digests:
         raise ValueError("at least one fixture digest is required")
+    _require_patterned_keys(fixture_digests, _FIXTURE_KEY_PATTERN, "fixture_digests")
     for digest in fixture_digests.values():
         validate_digest(digest)
     for name in ("expected_run_ids", "expected_attempt_ids"):
         values = result[name]
         if not isinstance(values, (list, tuple)) or not values or any(not isinstance(v, str) or not v.strip() for v in values) or len(set(values)) != len(values):
             raise ValueError(f"{name} must contain unique nonempty identities")
+        for value in values:
+            _require_payload_id(value, f"{name} entries")
+    _require_patterned_keys(result["dimension_bounds"], _BOUND_KEY_PATTERN, "dimension_bounds")
+    _require_patterned_keys(result["resource_bounds"], _BOUND_KEY_PATTERN, "resource_bounds")
     processes = result["fresh_process_requirements"]
     if set(processes) != set(result["expected_attempt_ids"]) or any(not isinstance(v, bool) for v in processes.values()):
         raise ValueError("fresh_process_requirements must specify every expected attempt")
@@ -637,8 +687,11 @@ def _validate_preregistration_payload(payload: Mapping[str, Any]) -> dict[str, A
         for name in ("metric_id", "unit", "derivation", "aggregation", "denominator"):
             if not isinstance(metric[name], str) or not metric[name].strip():
                 raise ValueError(f"metric {name} must be a nonempty string")
+        _require_payload_id(metric["metric_id"], "metric metric_id")
         if not isinstance(metric["required"], bool) or not isinstance(metric["exclusions"], (list, tuple)):
             raise ValueError("metric required and exclusions have invalid types")
+        for attempt_id in metric["exclusions"]:
+            _require_payload_id(attempt_id, "metric exclusions entries")
         metric_ids.append(metric["metric_id"])
     if len(set(metric_ids)) != len(metric_ids):
         raise ValueError("metric IDs must be unique")
@@ -653,6 +706,7 @@ def _validate_preregistration_payload(payload: Mapping[str, Any]) -> dict[str, A
     for decision in result["artifact_policy_refs"].values():
         if not isinstance(decision, Mapping) or set(decision) != {"decision", "decision_id"} or decision["decision"] != "ALLOW" or not isinstance(decision["decision_id"], str) or not decision["decision_id"].strip():
             raise ValueError("artifact policies must bind an exact ALLOW decision reference")
+        _require_payload_id(decision["decision_id"], "artifact policy decision_id")
     for name in ("runtime_identity", "environment_identity", "configuration_identity"):
         for field, value in result[name].items():
             if not isinstance(field, str) or not field.strip():
