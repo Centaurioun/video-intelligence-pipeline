@@ -1,0 +1,127 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "phase": "2A_CONVERGENCE",
+  "stage": "C02",
+  "stage_slug": "identity-lineage-missingness-evidence",
+  "status": "COMPLETE",
+  "authority": {
+    "c02_prompt_blob": "9731a3f24210dd5ee39237d8034572cc96519a51",
+    "frozen_convergence_start": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+    "pre_write_branch_head": "91df05b757b749b0d538a850b29db7440141424c",
+    "canonical_main_observed_before_stage": "72c71b7474968fa2dc88ecf9145489226a4cc986"
+  },
+  "consumed_artifacts": [
+    {
+      "kind": "C02_PROMPT",
+      "blob": "9731a3f24210dd5ee39237d8034572cc96519a51"
+    },
+    {
+      "kind": "C01_TERMINAL_INPUT_MANIFEST",
+      "blob": "e841d8e572f6db8e937eeabd3df93b7202b5c798"
+    },
+    {
+      "kind": "C01_RECEIPT",
+      "blob": "0df5bbcb66b517b753393db587edf5ac3c15d308"
+    },
+    {
+      "root": "P",
+      "terminal_head": "d8e189314736b282e2bcdb840273d1f7ad87989e",
+      "handoff_blob": "dd37d1327948dda13ee701921f6f9352b4558e56",
+      "artifact_blobs": [
+        "51267178741da77464153a2cd8776c2a7abd806c",
+        "f8fba9b6dc2035ac21c57ab0bec4ad35939d9fbe",
+        "32152ecb39d2076640ee35782ccb294fefbeaea9"
+      ]
+    },
+    {
+      "root": "Q",
+      "terminal_head": "67f16630a750193949f74cb64033cf810fb628f6",
+      "handoff_blob": "9f2f32feec549cf7558f513a07a6a7f3caf31ad4",
+      "artifact_blobs": [
+        "12f8d94719f1018537fd4e193905be448b94f2bb",
+        "8ba7fa76b51ed1db75d6b1f9bb736ee14e3b2a79",
+        "71ff72ab64ee934c7d4935348d23b8eeb35bc207"
+      ]
+    },
+    {
+      "root": "R",
+      "terminal_head": "8adf04772d40d6dd1087deb442b7cb5a2ff82f16",
+      "handoff_blob": "f0ed052a63d6b57b8af6ccff1342ad15a9e3d67b",
+      "artifact_blobs": [
+        "47c1266ee83408a3b0b427e2831cd8df5e1aefe7",
+        "ca576a9169e4d55e8ee0ab629a06134507d21118",
+        "0c594b1c99a7052c84aa9494049aa6ebc60cd54e"
+      ]
+    },
+    {
+      "root": "S",
+      "terminal_head": "90a624ffb43b596a71c5dfdd60deb8838f384c69",
+      "handoff_blob": "e244a7fdc7270abdbb91582d0d74d7578b0ba6d3",
+      "artifact_blobs": [
+        "88f6eb0b6a95f67b49f87ae2cba6259faf9cc55f",
+        "80103021cb25e5fa3e7f997ae9c51b2027265b1f",
+        "7473699cb4d7d0cfa8ca12f20648a48b6c08098a"
+      ]
+    },
+    {
+      "root": "T",
+      "terminal_head": "a7bcb67b37e238d5c1b2d21d9004074da13d65d5",
+      "handoff_blob": "cd2e480612b736ceaa02491b29d41d4d4807ca9e",
+      "artifact_blobs": [
+        "08a092ea41767c68d5bf8f59978e6632c186c0e7",
+        "bd5752f48327dccbac30a582eda04f7fa19b455d",
+        "04d6aa3a80dd18b220a719ff34a500e487b712a0",
+        "97581f4426e6fc35b70902c84116950fcf49656e"
+      ]
+    }
+  ],
+  "produced_artifacts": [
+    ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/working/C02_COMMON_METHOD_RECONCILIATION.md",
+    ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/working/CONFLICT_WORKBENCH.json",
+    ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/stages/C02-identity-lineage-missingness-evidence.json"
+  ],
+  "blocking_conflicts": [],
+  "resolved_conflicts": [
+    "P-CONV-02",
+    "Q-P-GATE0-PREREQUISITE",
+    "Q-R-SHARED-METHOD-SURFACE",
+    "Q-S-SHARED-METHOD-SURFACE",
+    "R06-CM-02_RUN_ATTEMPT_REPLICATE_BOUNDARY",
+    "R06-CM-03_DENOMINATOR_VS_LEDGER_RETENTION",
+    "R06-CM-04_MISSINGNESS_DISPOSITION_CROSSWALK",
+    "R06-CM-06_CENSORING_AND_VERSIONING_OWNERSHIP",
+    "S-T-EVIDENCE-TEMPORAL-HUMAN-OBSERVATION-CHECK"
+  ],
+  "deferred_interface_items": [
+    "Exact machine-readable experiment/run/attempt identity grammar, registry, fields and serialization for the Gate-0/common lineage mapping.",
+    "Exact Gate-2 run/attempt/retry/independent-repeat ledger serialization.",
+    "Exact executable field/enum/schema realization of the Gate-2-to-common missingness/disposition crosswalk."
+  ],
+  "conditional_prior_evidence_items": [
+    "Q-P-GATE0-PREREQUISITE"
+  ],
+  "later_stage_items_not_adjudicated": [
+    "P-CONV-01",
+    "P-CONV-03",
+    "Q-T-UNCERTAINTY-MULTIPLICITY",
+    "Q-T-BROADER-STUDY-ADEQUACY",
+    "R06-CM-01_GATE2_THRESHOLD_REPEAT_OWNERSHIP",
+    "R06-CM-05_UNCERTAINTY_MULTIPLICITY_DEFAULTS",
+    "R06-CM-06_STATISTICAL_CENSORING_METHOD_ONLY",
+    "S-T-IRR-01"
+  ],
+  "counts": {
+    "blocking_conflicts": 0,
+    "resolved_conflicts": 9,
+    "deferred_interface_items": 3,
+    "conditional_prior_evidence_items": 1
+  },
+  "root_history_rewritten": false,
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "chapter2b_started": false,
+  "main_mutated": false,
+  "force_push_used": false
+}
