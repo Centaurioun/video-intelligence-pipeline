@@ -1,0 +1,189 @@
+{
+  "lane": "H-M",
+  "lane_title": "read-only over-tightening / false-refusal falsification of the M-R1/M-R2 named-byte receipt binding",
+  "base_sha": "562881740bc709add6257f57150262d6b97b467d",
+  "worktree": ".worktrees/software-architecture-completion-20260925-v1/root-m-lanes/HM-honest-path",
+  "branch": "agent/root-m/HM-honest-path",
+  "head_sha": "09a4d2379e0d3ef5c4c9cc2bb6d5485b2d15e054",
+  "commit_subject": "test(gate3): lock honest receipt claimability after the named-byte binding fix",
+  "pushed": false,
+  "changed_paths": [
+    "tests/gate3/test_receipt_honest_path_preservation.py"
+  ],
+  "changed_path_delta": {
+    "new_files": 1,
+    "src_paths_touched": 0,
+    "other_test_paths_touched": 0,
+    "authorized_write_scope_respected": true
+  },
+  "verdict": "NO FALSE REFUSAL FOUND. The M-R1/M-R2 binding refuses no honest shape that the pre-fix head accepted. Every honest shape reachable from an in-repo producer stays accepted, and the CFR claimability path still reaches claimable True / blocked_by None / evidence_errors [].",
+  "green_evidence": {
+    "command": "cd <HM worktree> && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_receipt_honest_path_preservation.py -q -p no:cacheprovider",
+    "observed": "89 passed in 5.77s (0 failed, 0 skipped)",
+    "test_efficacy": {
+      "command": "same file copied into a scratch worktree at pre-fix head ab113cb9b70e97147a2689df786ecea3094c1522 and run there",
+      "observed": "62 failed, 27 passed in 6.07s",
+      "red_breakdown": "53/62 = the four-new-field fuzz tests (pre-fix does not consume time_domain/start_ticks/end_ticks/end_is_stream_tail, so ill-typed values were ACCEPTED); 9/62 = tests asserting the new additive observation fields exist (KeyError: 'time_domain' at pre-fix). In those 9 the pre-fix ACCEPTANCE half (`attestation['agreement'] == 'AGREE'`) had ALREADY passed before the KeyError, so the RED is the new field contract, never a behavioural refusal.",
+      "conclusion": "The file genuinely exercises the fix (RED before / GREEN after) and its acceptance assertions are invariant across both heads."
+    }
+  },
+  "regression": {
+    "gate3_vip_fvs": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "observed": "942 passed in 15.97s (pre-change baseline at this base measured 853 passed in 9.70s; 853 + 89 new = 942, 0 failures)"
+    },
+    "full_tree": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. <venv>/python -m pytest tests -q -p no:cacheprovider",
+      "observed": "1188 passed in 49.50s (pre-change baseline at this base measured 1099 passed in 46.21s; 1099 + 89 new = 1188, 0 failures)"
+    },
+    "root_g_subset": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py -q -p no:cacheprovider",
+      "observed": "132 passed in 0.20s (expected 132, 0 failures)"
+    },
+    "root_g_protected_source_diff": {
+      "command": "git diff --stat 72c71b7474968fa2dc88ecf9145489226a4cc986 HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py",
+      "observed": "EMPTY (no output, exit 0) -> ROOT_G_COMPATIBILITY=PASS at this fixed state"
+    }
+  },
+  "preserved": [
+    {
+      "id": "HM-P1",
+      "honest_shape": "gate3.functional_prototype.run_chain end-to-end for (F1|F2|F3) x (real|recipe), all six combinations",
+      "evidence": "tests/gate3/test_receipt_honest_path_preservation.py::test_honest_chain_scenarios_stay_accepted[6 params]",
+      "observed": "all_checks_passed True, verifier agreement AGREE, verdict PASS, technical_qc PASS for all 6. Receipt evidence_errors contains ZERO M-R1/M-R2 axes. The receipt is non-claimable on the PRE-EXISTING, fix-unrelated axis m3_blocked_by='SUITE_COMPLETENESS_NOT_DERIVED' (run_chain records harness-local:* step records and is explicitly not the suite runner, so module_execution_errors refuses those names) - reproduced identically at pre-fix head ab113cb9."
+    },
+    {
+      "id": "HM-P2",
+      "honest_shape": "vip_fvs.run_vertical_slice scenario='cfr_4s_shape' (the CFR claimability path)",
+      "evidence": "...::test_vertical_slice_cfr_claimability_path_still_reaches_claimable",
+      "observed": "all_checks_passed True, receipt_status PASS, gate3_claimability_status CLAIMABLE, gate3_receipt.m3_would_be_claimable True, m3_blocked_by None, evidence_errors [], authoritative_rederivation.verifier_errors [], qc_status PASS"
+    },
+    {
+      "id": "HM-P3",
+      "honest_shape": "vip_fvs.run_vertical_slice scenario='vfr_nonuniform' (documented temporal-only slice)",
+      "evidence": "...::test_vertical_slice_vfr_stays_temporal_only_without_a_new_axis",
+      "observed": "all_checks_passed True, receipt_status PASS, m3_would_be_claimable False, m3_blocked_by 'CANDIDATE_IDENTITY_UNBOUND', evidence_errors exactly ['DISCRIMINATING_CONTROL_DIGEST_NOT_SELECTED_CANDIDATE'] (unchanged pre-existing VFR axis; no M-R1/M-R2 axis)"
+    },
+    {
+      "id": "HM-P4",
+      "honest_shape": "MULTI-SUBJECT attestation over ONE container (3 subjects, 3 distinct intervals)",
+      "evidence": "...::test_multi_subject_attestation_over_one_container_is_fully_satisfiable",
+      "observed": "producer agreement AGREE, all 3 observations endpoints_are_pts_members True, time_domain source_pts; the receipt seam accepts EACH subject independently with errors == []"
+    },
+    {
+      "id": "HM-P5",
+      "honest_shape": "stream-tail (end_is_stream_tail=True) and half-open non-tail intervals on CFR, VFR, duplicate-presentation-PTS and rational 30000/1001 sources",
+      "evidence": "...::test_stream_tail_and_half_open_endpoints_stay_accepted[cfr_half_open|cfr_stream_tail|vfr_half_open|vfr_stream_tail|duplicate_pts_retained|cfr_rational_30000_1001]",
+      "observed": "for all 6: producer agreement AGREE, observation carries the exact recorded start_ticks/end_ticks/end_is_stream_tail/time_domain, endpoints_are_pts_members True, receipt seam accepted with errors == []. Tail endpoints equal the measured duration_ts and are re-derived through temporal.tail_end."
+    },
+    {
+      "id": "HM-P6",
+      "honest_shape": "one attestation mixing a half-open subject and a stream-tail subject",
+      "evidence": "...::test_mixed_tail_and_half_open_subjects_share_one_attestation",
+      "observed": "agreement AGREE; end_is_stream_tail flags [False, True]; both subjects accepted with errors == []"
+    },
+    {
+      "id": "HM-P7",
+      "honest_shape": "NON-ZERO sole video trak ordinal: audio-first container (trak 0 = soun, trak 1 = vide) -> measured stream_index == 1; full COMPLETE receipt through the real producers",
+      "evidence": "...::test_sole_non_zero_video_trak_ordinal_still_reaches_a_claimable_receipt",
+      "observed": "m3_would_be_claimable True, m3_blocked_by None, evidence_errors [], container_source_sha256 == measured digest. The new NO-SELECTOR measurement resolves the single vide trak at ordinal 1; it does NOT over-tighten the non-zero-ordinal honest case."
+    },
+    {
+      "id": "HM-P8",
+      "honest_shape": "B-frame / ctts-reordered container (has_b_frames 1, pts_equals_dts False) and VFR container with non-uniform deltas",
+      "evidence": "...::test_reordered_and_non_uniform_vfr_endpoints_use_presentation_order",
+      "observed": "both accepted with errors == []. The rederivation consumes the presentation enumeration (parse_iso_bmff_timing 'pts_ticks' == sorted presentation PTS); the decode-order 'dts_ticks' evidence stays separate and is never fed to the presentation-time table."
+    },
+    {
+      "id": "HM-P9",
+      "honest_shape": "named_inputs arity: the honest producer emits exactly ONE path; multi-input byte-identity faithfulness",
+      "evidence": "...::test_named_inputs_arity_and_byte_identity_make_the_first_input_faithful",
+      "observed": "build_verifier_attestation_from_re_derivation emits named_inputs == [container_path] (verify.py:145). A caller-built [container, byte-identical-copy] is accepted with errors == [], and [container, different-bytes] is refused as ATTESTATION_INVALID by gate3.evidence._named_inputs_digest_ok. Therefore EVERY attestation the receipt accepts names byte-identical inputs, so the fix's named_inputs[0]-only measurement measures them all -> FAITHFUL."
+    },
+    {
+      "id": "HM-P10",
+      "honest_shape": "RECEIPT-SIDE defaults: build_receipt with no container_measurement_path and no subject_ref",
+      "evidence": "...::test_receipt_defaults_are_deliberate_refusals_not_crashes",
+      "observed": "returns a dict (no TypeError/KeyError/traceback): m3_would_be_claimable False, m3_blocked_by 'NO_VERIFIER_REPORT', evidence_errors include VERIFIER_REPORT_PATH_MISSING / CONTAINER_MEASUREMENT_PATH_MISSING, and no M-R1/M-R2 axis. Byte-identical evidence_errors to pre-fix head ab113cb9."
+    },
+    {
+      "id": "HM-P11",
+      "honest_shape": "verify_verifier_report with stream_index=None",
+      "evidence": "...::test_verify_verifier_report_with_no_stream_index_stays_accepted",
+      "observed": "accepted with errors == [] (deliberate opt-out), identical to pre-fix head ab113cb9"
+    },
+    {
+      "id": "HM-P12",
+      "honest_shape": "robustness fuzz of the four new observation fields (time_domain/start_ticks/end_ticks/end_is_stream_tail) and of named_inputs, over a producer attestation",
+      "evidence": "...::test_fuzzing_the_four_new_endpoint_fields_never_raises[53 params] + ...::test_fuzzing_named_inputs_never_raises[12 params]",
+      "observed": "65 malformed-type variants, ZERO uncaught exceptions. Every ill-typed value is refused through the error list (accepted is None with a named error). Empirical parity probe over 69 variants reported raised == {} (no traceback) at the fixed head."
+    },
+    {
+      "id": "HM-P13",
+      "honest_shape": "ambiguous two-video-trak container (fixture 'multitrack_video_ambiguous') with a legitimately selected non-sole video trak",
+      "evidence": "...::test_multitrack_ambiguity_is_unreachable_as_an_honest_receipt_subject",
+      "observed": "gate3.refinement DOES produce a binding-eligible refinement for selected trak 1 (stream_index 1), but the ONLY in-repo attestation producer, gate3.verify.build_verifier_attestation_from_re_derivation (verify.py:120), raises ValueError('ambiguous container: 2 timing-bearing video traks require an explicit selected stream selector'). The receipt path is therefore UNREACHABLE for this shape and the refusal is NOT a reachable false refusal. Parity: identical ValueError at pre-fix head ab113cb9 (NOT introduced by the fix; _re_derive's container parse is unchanged)."
+    },
+    {
+      "id": "HM-P14",
+      "honest_shape": "time_domain reachability across honest records",
+      "evidence": "...::test_source_pts_is_the_only_domain_the_honest_receipt_producer_reaches",
+      "observed": "source_pts accepted (control). semantic_seconds / rendered_output / timeline_time are refused by gate3.refinement itself (blocked == UNSUPPORTED_BINDING_DOMAIN) because BINDING_DOMAINS == ('source_pts','source_frame') -> they are not refinements at all. source_frame yields a binding-eligible refinement but the honest verifier producer already records endpoints_are_pts_members False and agreement DISAGREE BEFORE the receipt seam is consulted (identical at pre-fix head ab113cb9), so it is not a reachable accepted receipt subject. Every in-repo receipt caller passes time_domain='source_pts': gate3/functional_prototype.py:685 and :808, vip_fvs/refinement_adapter.py:160 (consumed at vip_fvs/coordinator.py:190-215)."
+    }
+  ],
+  "findings": [],
+  "not_observed": [
+    {
+      "id": "HM-N1",
+      "shape": "MULTI-SUBJECT attestation over DIFFERENT containers",
+      "evidence": "...::test_multi_subject_over_different_containers_is_not_an_honest_producer_shape",
+      "observed": "NOT_OBSERVED as an honest producer shape. gate3.verify.run_verification / build_verifier_attestation_from_re_derivation take exactly ONE container_path (verify.py:120,192), so no honest producer can emit an attestation spanning two containers. Handing it subjects from two containers makes the PRODUCER record source_bytes_match False for the foreign subject and return agreement DISAGREE / verdict FAIL. The fix's single named_inputs[0] measurement therefore cannot over-tighten a legitimate multi-container request."
+    },
+    {
+      "id": "HM-N2",
+      "shape": "time_domain in ('source_frame','semantic_seconds','rendered_output','timeline_time') as an ACCEPTED receipt subject",
+      "evidence": "HM-P14 above; grep of all in-repo receipt call sites",
+      "observed": "NOT_OBSERVED. Only 'source_pts' is reachable as an accepted receipt subject from any in-repo honest caller. source_frame is reachable as a binding-eligible REFINEMENT but the honest verifier producer disagrees before the receipt seam (pre-existing). The other three domains are refused by refine() itself. A genuinely unreachable domain refused closed is NOT a finding per the lane brief."
+    },
+    {
+      "id": "HM-N3",
+      "shape": "an attestation with MORE THAN ONE named_inputs PATH emitted by an honest producer",
+      "evidence": "verify.py:145 (the only attestation producer); HM-P9",
+      "observed": "NOT_OBSERVED. build_verifier_attestation_from_re_derivation hardcodes named_inputs=[container_path] from its single container_path argument; no other in-repo attestation producer exists (grep of src/ for named_inputs produces only this site plus the qc/receipt/evidence consumers). named_inputs[0]-only measurement is also provably faithful for any caller-built multi-input attestation because gate3.evidence._named_inputs_digest_ok requires EVERY named input to hash to named_input_digest."
+    },
+    {
+      "id": "HM-N4",
+      "shape": "a legitimately selected NON-SOLE video trak reachable end-to-end from an in-repo honest caller",
+      "evidence": "src/vip_fvs/coordinator.py:157,159 (selected_stream_index=0 on a container it builds itself with exactly one video trak); src/gate3/functional_prototype.py:670-674,684-688,804-811 (sole-video-trak containers); grep of src/ for selected_stream_index shows no in-repo receipt caller that selects a non-sole video trak",
+      "observed": "NOT_OBSERVED. The only two in-repo consumers of gate3.receipt (vip_fvs/coordinator.py and gate3/functional_prototype.py) both measure/build single-video-trak synthetic containers. Root-G's real-source stream selection (vip_fvs/real_source_probe.py:96-115, matched by ffprobe stream index) is a DIFFERENT surface that never consumes gate3.receipt: vip_fvs/real_receipt.py is explicitly separate from gate3.receipt and vip_fvs/real_preview_receipt.py FORBIDS the gate3/m3 keys. So no in-repo honest caller can reach the ambiguous/non-sole-selector path through the receipt."
+    }
+  ],
+  "blockers": [],
+  "notes": {
+    "old_vs_new_parity_probe": {
+      "method": "one probe script importing gate3/vip_fvs from each head, run at pre-fix ab113cb9b70e97147a2689df786ecea3094c1522 and at the fixed head 562881740bc709add6257f57150262d6b97b467d",
+      "honest_shapes_identical": {
+        "honest_cfr_stream0": "OLD claimable true / blocked_by None / evidence_errors [] == NEW",
+        "honest_audiofirst_stream1": "OLD stream_index 1, agreement AGREE, claimable true / blocked_by None / evidence_errors [] == NEW",
+        "honest_cfr_stream_tail": "OLD accepted, errors [] == NEW",
+        "honest_bframe_reordered": "OLD accepted, errors [] (has_b_frames 1) == NEW",
+        "stream_index_none": "OLD accepted, errors [] == NEW",
+        "receipt_defaults": "OLD and NEW byte-identical error lists, both blocked_by NO_VERIFIER_REPORT",
+        "source_frame_domain": "OLD accepted False (producer DISAGREE) == NEW (NEW additionally reports ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED, which is downstream of an already-DISAGREE producer)",
+        "multitrack_selected_trak1": "OLD run_verification RAISED ValueError == NEW RAISED ValueError (unchanged; pre-existing, not the fix)"
+      },
+      "forgeries_now_refused": {
+        "forged_stream_0_over_real_stream_1": "OLD accepted errors [] -> NEW refused with MEASUREMENT_STREAM_INDEX_NOT_THE_NAMED_BYTE_STREAM + NAMED_BYTE_STREAM_IDENTITY_MISMATCH",
+        "forged_endpoint_7_over_pts_0_40_80": "OLD accepted errors [] -> NEW refused with ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER"
+      },
+      "conclusion": "Every honest accept remained an accept; only forgeries moved from accept to refuse."
+    },
+    "receipt_consumers": [
+      "src/vip_fvs/coordinator.py:212 verify_verifier_report, :300 build_receipt (synthetic vertical slice)",
+      "src/gate3/functional_prototype.py:774 run_verification, :867 build_receipt (F1/F2/F3 honest chain)",
+      "No other src/ consumer; gate3.qc._named_bytes_stream_index is untouched by the fix"
+    ],
+    "final_delta_audit": "branch HEAD changes exactly ONE path (tests/gate3/test_receipt_honest_path_preservation.py, 674 insertions, 0 deletions); src/** and every other test file are byte-identical to base_sha 56288174",
+    "not_attempted_out_of_scope": "no push (per lane brief), no src edit, no other test file edit, no protected/real media, no provider/model/network, no Gate promotion. The pre-fix comparison worktree lives at /tmp/hm-prefix and its own /tmp scratch copy of this test file is untracked and is NOT part of the lane delta."
+  }
+}

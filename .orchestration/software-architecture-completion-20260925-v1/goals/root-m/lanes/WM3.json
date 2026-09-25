@@ -1,0 +1,178 @@
+{
+  "lane": "W-M3 (root-m bounded receipt fault repair)",
+  "repairs": ["FM-F1", "FM-F2", "FM-F3", "FM-F4"],
+  "base_sha": "8ec8b9680a1b9e2fc64aedf9fe26aac885906859",
+  "base_resolution": "git rev-parse execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure == 8ec8b9680a1b9e2fc64aedf9fe26aac885906859 (matches the expected head)",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/WM3-fault-repair",
+  "branch": "agent/root-m/WM3-fault-repair",
+  "head_sha": "7e44e826ae5e8fde4b8224ac8bfa426376157fb4",
+  "head_commit_subject": "fix(gate3): refuse closed on any named-byte parser fault and exact-type the receipt endpoint fields",
+  "changed_paths": [
+    "src/gate3/receipt.py",
+    "tests/gate3/test_receipt_named_byte_binding.py"
+  ],
+  "changed_paths_sha256": {
+    "src/gate3/receipt.py": "50976e30dbdc423624a520e47ddba3beadad6b6450c1502c5d953ebd2212a2d0",
+    "tests/gate3/test_receipt_named_byte_binding.py": "8a4b23bb7da854721fd9ca0eaaf7184f5ca3c75a815da17da4565f157d87c74a"
+  },
+  "changed_paths_sha256_note": "sha256 of the committed blobs at head 7e44e826; `git diff --stat 8ec8b968 HEAD` = 2 files, 341 insertions(+), 9 deletions(-)",
+  "canonical_invocation": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest <paths> -q -p no:cacheprovider",
+  "red_evidence": {
+    "command": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/gate3/test_receipt_named_byte_binding.py -q -p no:cacheprovider  # at base 8ec8b968 with the 8 new tests appended, BEFORE the src/gate3/receipt.py fix",
+    "observed": "7 failed, 29 passed. The 7 behavioural REDs (the 8th new test is the fixture-efficacy guard and passed): test_wm3_f1_parser_fault_at_measurement_is_refused_not_raised[stts-error] -> `E struct.error: unpack_from requires a buffer of at least 158 bytes for unpacking 4 bytes at offset 154 (actual buffer size is 150)` raised OUT of verify_verifier_report; [ctts-IndexError] -> `E IndexError: index out of range`; test_wm3_f1_build_receipt_blocks_instead_of_raising_on_parser_fault[stts-error]/[ctts-IndexError] -> same two exceptions out of build_receipt (no receipt object produced); test_wm3_f2_int_subclass... -> `assert [] == ['ENDPOINT_MEMBERSHIP_IDENTITY_INVALID:ref-wm-1']` (LyingInt(7) admitted); test_wm3_f3_str_subclass... -> lying str subclass carrying a non-admitted domain admitted; test_wm3_f4_named_bytes_are_parsed_exactly_once_on_every_path -> `Left contains one more item` i.e. 2 parse calls on the fail-closed path vs the asserted 1. All 28 pre-existing tests in the file passed at RED time (no pre-existing test was touched).",
+    "red_kind": "behavioural TDD RED, chronologically observed against the unmodified base source at 8ec8b968"
+  },
+  "green_evidence": {
+    "command": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/gate3/test_receipt_named_byte_binding.py tests/gate3/test_receipt_binding_falsification.py -q -p no:cacheprovider",
+    "observed": "79 passed (36 in test_receipt_named_byte_binding.py = 28 pre-existing + 8 new; 43 in the read-only falsification file) in 0.09s; 0 failures. At the committed head 7e44e826."
+  },
+  "regression": {
+    "step4_1_named_byte_binding": {
+      "command": "pytest tests/gate3/test_receipt_named_byte_binding.py -q -p no:cacheprovider",
+      "observed": "36 passed in 0.05s (28 pre-existing + 8 new)"
+    },
+    "step4_2_falsification_file_readonly": {
+      "command": "pytest tests/gate3/test_receipt_binding_falsification.py -q -p no:cacheprovider",
+      "observed": "43 passed in 0.05s (ALL 43 items green; the read-only file was not edited, weakened or renumbered)"
+    },
+    "step4_3_gate3_vip_fvs": {
+      "command": "pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "observed": "904 passed in 9.84s = 896 expected baseline + 8 new; 0 failures"
+    },
+    "step4_4_full_tree": {
+      "command": "pytest tests -q -p no:cacheprovider",
+      "observed": "1150 passed in 46.33s = 1142 expected baseline + 8 new; 0 failures"
+    },
+    "step4_5_root_g_8_file_subset": {
+      "command": "pytest tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py -q -p no:cacheprovider",
+      "observed": "132 passed in 0.18s (unchanged, 0 failures)"
+    },
+    "fx1_negative_control_suites": {
+      "command": "pytest tests/gate3/test_gate3_qc_receipt_negative_controls.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/gate3/test_admission_type_hardening.py tests/gate3/test_harness_exit_gate.py -q -p no:cacheprovider",
+      "observed": "78 passed in 0.29s"
+    },
+    "protected_paths_untouched": {
+      "command": "git diff --name-only 8ec8b968 HEAD && git diff --name-only | grep -E 'real_source_service.py|real_plan.py|^src/vip_fvs/|^src/gate3/verify.py'",
+      "observed": "exactly 2 paths (src/gate3/receipt.py, tests/gate3/test_receipt_named_byte_binding.py); grep = NONE (no protected path touched). src/gate3/verify.py, src/gate3/container.py, src/gate3/discriminating.py and every other file are byte-unchanged."
+    },
+    "static_and_scope": {
+      "command": "python -m py_compile src/gate3/receipt.py tests/gate3/test_receipt_named_byte_binding.py; git status --porcelain",
+      "observed": "py_compile OK; `git status --porcelain` = only the untracked read-only falsification file (provenance artifact, see notes) — no other tracked or untracked delta."
+    },
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "observed": "Verification failed with 3 failures: 'local branch is not main', 'reference-pack source/map integrity check failed', 'prototype .env.local is absent or not ignored'. PROVEN PRE-EXISTING: the identical 3 failures reproduce in a pristine throwaway worktree created at the unmodified base 8ec8b968 (`git worktree add /tmp/wm3-base-check ... 8ec8b968` -> same 3 FAIL lines, then removed). Not caused by this lane."
+    },
+    "secret_and_path_audit": {
+      "command": "git diff | grep -icE 'api[_-]?key|secret|token|password|bearer|sk-[A-Za-z0-9]{16,}'",
+      "observed": "0 hits; changed-path inventory is exactly the two authorized paths; no schema/config/media/docs path touched."
+    }
+  },
+  "repaired_findings": {
+    "FM-F1": {
+      "status": "FIXED",
+      "change": "src/gate3/receipt.py `_measure_named_bytes`: the narrow `except (OSError,ValueError)` is replaced by one broad `except Exception as exc` with an explicit contract comment (any parser fault = the named bytes are not independently measurable = refuse closed). The exception TYPE NAME is appended to the reason for every newly-covered fault class.",
+      "evidence": "Crafted two byte-consistent containers (verified with a local top-level box walker that every declared box size agrees with the real file length) whose final box declares size 8: (a) empty `stts` -> `struct.error` (type name 'error'), (b) valid `stts` + empty `ctts` -> `IndexError`. The test calls `parse_iso_bmff_timing` directly and asserts the exception type (fixture efficacy), asserts `is_verifier_produced(att) is True` on the same bytes (persisted-input reachability), then asserts `verify_verifier_report` RETURNS `(None, errors)` with `NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE:error` / `...:IndexError` plus `ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED`, and that a full `build_receipt` yields `m3_would_be_claimable=False` / `m3_blocked_by='VERIFIER_REPORT_INVALID'` with the same axes in `evidence_errors` — and never raises.",
+      "repro_scripts_rerun": {
+        "/tmp/fm-probe/findings_repro.py": "F1 section now prints `verify_verifier_report: no exception (!)` for BOTH stts/ctts (was: exception propagated); the pre-fix-shape control still shows `accepted? True errors: []`, i.e. the pre-repair fail-open is confirmed and now closed.",
+        "/tmp/WM_repro.py": "mr1_full_receipt: claimable=False / blocked_by=VERIFIER_REPORT_INVALID; mr2_full_receipt: claimable=False / VERIFIER_REPORT_INVALID."
+      }
+    },
+    "FM-F2": {
+      "status": "FIXED",
+      "change": "`_exact_int` is now `type(value) is int` (was `isinstance(value,int) and not isinstance(value,bool)`).",
+      "evidence": "An `int` subclass with `__eq__ -> True` / `__ne__ -> False` (value 7) is now refused on `ENDPOINT_MEMBERSHIP_IDENTITY_INVALID:ref-wm-1` for the end tick, the start tick and both ticks; a plain int 7 is refused on `ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER`; genuine plain-int members (0,40,80) are still accepted; the same refusal holds through `verify_verifier_report` over real named bytes. The test proves the fixture really lies first (`(LyingInt(7) in (0,40,80)) is True`)."
+    },
+    "FM-F3": {
+      "status": "FIXED",
+      "change": "the admitted-domain check is now `if type(domain) is not str or domain!='source_pts'` (was value-only `domain != 'source_pts'`).",
+      "evidence": "A `str` subclass with `__eq__ -> True` / `__ne__ -> False` is refused on `ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:ref-wm-1:<domain>` both for `rendered_output` and for `source_pts`; a non-lying str subclass carrying `source_frame` is also refused (domain named); the exact plain literal `source_pts` with measured member endpoints is still accepted with `[]`. The test proves the fixture really lies first (`(lying == 'source_pts') is True and (lying != 'source_pts') is False`)."
+    },
+    "FM-F4": {
+      "status": "FIXED",
+      "change": "`named_byte_stream_binding_errors` gained a keyword-only `reason=None`; `verify_verifier_report` measures ONCE and passes BOTH `measurement=named_measurement` and `reason=named_reason`. When `measurement is None` and a `reason` is supplied the reason is reused and the bytes are NOT re-parsed; when callers (the locked helper-level negative controls) pass `measurement=None` with no reason, the helper still measures exactly once itself. `endpoint_membership_errors` still receives `measurement=None` on the fail-closed path and reports `ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED` without re-parsing. No axis string and no refusal CONDITION changed.",
+      "evidence": "Spy on `gate3.container.parse_iso_bmff_timing` through `verify_verifier_report`: honest stream-0 path -> exactly 1 call `[(path, {})]`; ambiguous-container fail-closed path -> exactly 1 call `[(path, {})]` (was 2). `/tmp/fm-probe/findings_repro2.py` F4 section re-run: `helper, measurement=None, ambiguous -> parse calls: 1`; `verify_verifier_report, ambiguous -> parse calls: 1`; `helper, honest -> parse calls: 1`."
+    }
+  },
+  "dedup_probe": {
+    "attack": "one observation over real ISO-BMFF named bytes with all four ENDPOINT_TYPED_FIELD_AXES fields present-and-None, through the FULL verify_verifier_report error list",
+    "observed": "accepted=None (refused); ATTESTATION_OBSERVATION_ENDPOINT_TIME_DOMAIN_ABSENT:ref-wm-1 x1; ATTESTATION_OBSERVATION_ENDPOINT_START_TICKS_ABSENT:ref-wm-1 x1; ATTESTATION_OBSERVATION_ENDPOINT_END_TICKS_ABSENT:ref-wm-1 x1; ATTESTATION_OBSERVATION_ENDPOINT_END_IS_STREAM_TAIL_ABSENT:ref-wm-1 x1; all_exactly_once=true; the full error list contains ONLY those four axes (no FX-1 ABSENT axis, no duplicate).",
+    "probe_script": "/tmp/wm3_probe_recheck.py (section dedup_probe)"
+  },
+  "claimability_recheck": {
+    "forged": {
+      "M_R1_real_stream_1_forged_stream_0": {
+        "m3_would_be_claimable": false,
+        "m3_blocked_by": "VERIFIER_REPORT_INVALID",
+        "evidence_errors": ["MEASUREMENT_STREAM_INDEX_NOT_THE_NAMED_BYTE_STREAM", "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref-wm-1", "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:ref-wm-1"]
+      },
+      "M_R2_endpoint_7_over_measured_pts_0_40_80": {
+        "m3_would_be_claimable": false,
+        "m3_blocked_by": "VERIFIER_REPORT_INVALID",
+        "evidence_errors": ["ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref-wm-1"]
+      },
+      "FM_F1_malformed_named_bytes": {
+        "stts_struct_error": {"verify_errors": ["NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE:error", "ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED"], "m3_would_be_claimable": false, "m3_blocked_by": "VERIFIER_REPORT_INVALID"},
+        "ctts_index_error": {"verify_errors": ["NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE:IndexError", "ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED"], "m3_would_be_claimable": false, "m3_blocked_by": "VERIFIER_REPORT_INVALID"}
+      },
+      "honest_positive_controls_same_scaffold": "M-R1 honest stream-1 receipt and M-R2 honest member-endpoint receipt are both m3_would_be_claimable=true / m3_blocked_by=null / evidence_errors=[] (proves the refusals are not scaffold artifacts)"
+    },
+    "honest": {
+      "path": "vip_fvs.run_vertical_slice(source=materialize_fixture('cfr_4s_shape'), query='target phrase', fake_embedder=True, scenario='cfr_4s_shape')",
+      "observed": {"receipt_status": "PASS", "gate3_claimability_status": "CLAIMABLE", "m3_would_be_claimable": true, "m3_blocked_by": null, "evidence_errors": [], "all_checks_passed": true},
+      "note": "the parent's coordinator CFR path is unchanged and still reaches full claimability; the coordinator's hardcoded `stream_index=0` call shape is untouched (frozen signature, locked by fm19)."
+    },
+    "probe_scripts_rerun": {
+      "/tmp/WM_repro.py": "mr1_direct refused; mr1_full_receipt false/VERIFIER_REPORT_INVALID; mr1_full_receipt_honest_control true/null/[]; mr2_direct refused (ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER); mr2_full_receipt false/VERIFIER_REPORT_INVALID; mr2_full_receipt_honest_control true/null/[]",
+      "/tmp/fm-probe/findings_repro.py": "F1: `verify_verifier_report: no exception (!)` for stts AND ctts",
+      "/tmp/fm-probe/findings_repro2.py": "F2 LyingInt(7) -> IDENTITY_INVALID; F3 LyingDomain('rendered_output') -> DOMAIN_NOT_ADMITTED; F4 parse calls = 1 on every path"
+    }
+  },
+  "fx1_differential": {
+    "claim": "`_exact_int` is used ONLY by the new M-R1/M-R2 code; the six pre-existing FX-1 axes use their own inline `isinstance` checks inside `verifier_observation_errors` and are unaffected by the exact-type change.",
+    "observed": {
+      "usage_sites": [
+        "receipt.py:181 `if not _exact_int(measured_stream)` (named_byte_stream_binding_errors, M-R1)",
+        "receipt.py:183 (named_byte_stream_binding_errors, M-R1)",
+        "receipt.py:190 (named_byte_stream_binding_errors, M-R1)",
+        "receipt.py:199 `_tail_end_rederived` (M-R2)",
+        "receipt.py:224 (endpoint_membership_errors, M-R2)",
+        "receipt.py:241 (endpoint_membership_errors, M-R2)"
+      ],
+      "declaration": "receipt.py:23 `def _exact_int(value):return type(value) is int`",
+      "in_process_differential": "with an int-subclass observation fed to `verifier_observation_errors`, the FX-1 result is IDENTICAL under the OLD and NEW `_exact_int` (both `[]`) -> the FX-1 family does not route through `_exact_int`; the M-R2 result DIFFERS (NEW = ['ENDPOINT_MEMBERSHIP_IDENTITY_INVALID:ref-mr2'], OLD = []) -> the behaviour delta is confined to the new M-R1/M-R2 code.",
+      "axis_maps": {"ABSENT_TYPED_FIELD_AXES": ["claimed_stream_index", "declared_source_digest", "measured_source_digest", "measured_stream_index", "source_bytes_match", "stream_identity_matches"], "ENDPOINT_TYPED_FIELD_AXES": ["end_is_stream_tail", "end_ticks", "start_ticks", "time_domain"], "note": "the six FX-1 keys are unchanged and still own no M-R2 axis"},
+      "fx1_suites_green": "tests/gate3/test_gate3_qc_receipt_negative_controls.py + tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py + tests/gate3/test_admission_type_hardening.py + tests/gate3/test_harness_exit_gate.py = 78 passed",
+      "probe_script": "/tmp/wm3_fx1_differential.py"
+    }
+  },
+  "not_observed": [
+    {
+      "id": "WM3-N1",
+      "item": "the literal FM-F1 instruction to append `:{type(exc).__name__}` to the reason for EVERY exception, including the two legacy types",
+      "evidence": "NOT IMPLEMENTED AS LITERALLY SPECIFIED, deliberately. The read-only falsification file (sha256 f0b542ece910a59d65f27c764600d47b87225a4c7790102509355091c9c0c4b5) asserts the EXACT string `NAMED_BYTE_STREAM_BINDING_NOT_ESTABLISHED:NAMED_BYTES_UNMEASURABLE` by list membership at 4 sites (lines 423, 450, 489, 980), and every one of those sites exercises a ValueError (non-ISO-BMFF bytes / ambiguous container). Appending a type-name suffix for ValueError would therefore BREAK 4 read-only locks, contradicting STEP 1 + STEP 4 ('do NOT edit, weaken or delete its locks; your changes must be strictly tighter so they stay green' and 'the falsification file stays fully green (all 43 items)'). Resolution taken: ONE broad `except Exception` (parser faults can never propagate) with the type name appended for every newly-covered fault class, while OSError/ValueError keep their exact pre-existing reason string. FM-F1's diagnosability requirement is satisfied for exactly the fault classes FM-F1 is about (`struct.error` -> `...:error`, `IndexError` -> `...:IndexError`). PARENT ADJUDICATION REQUESTED if a uniformly-suffixed reason is preferred; it requires amending the read-only falsification locks."
+    },
+    {
+      "id": "WM3-N2",
+      "item": "a full `build_receipt` whose persisted measurement record ALSO describes the malformed container (i.e. malformed bytes as control/selected candidate) while keeping the discriminating-VFR axis intact",
+      "evidence": "NOT CONSTRUCTIBLE within this lane's writable scope: `gate3.discriminating.build_discriminating_report`/`classify_container` call `parse_iso_bmff_timing` on the control container and catch only `(OSError, ValueError)` (src/gate3/discriminating.py, READ-ONLY to this lane), so a malformed control raises there before `build_receipt` runs. The F1 receipt-level control therefore keeps the persisted measurement record = the valid selected candidate/control (so the discriminating axis and the CANDIDATE_IDENTITY_UNBOUND gate stay intact) and puts the malformed bytes in the verifier report's `named_inputs` — which is exactly the FM-F1 reachability claim (`is_verifier_produced` returns True on those bytes). The same narrow-catch defect in `discriminating.py`/`verify_discriminating_report` is a separate, pre-existing surface outside FM-F1..FM-F4 and outside this lane's exclusive paths; recorded for the parent."
+    },
+    {
+      "id": "WM3-N3",
+      "item": "GM-Q5 (attestation `evidence_digest` recomputation)",
+      "evidence": "Deliberately not touched; explicitly adjudicated out of M-R1/M-R2 scope in the frozen fix contract. No behaviour change."
+    }
+  ],
+  "blockers": [],
+  "notes": [
+    "BASE: the expected integrated head 8ec8b968 was resolved and used exactly; `git rev-parse execution/.../root-m-editorial-render-qc-closure` = 8ec8b9680a1b9e2fc64aedf9fe26aac885906859. Worktree created with `git worktree add .worktrees/software-architecture-completion-20260925-v1/root-m-lanes/WM3-fault-repair -b agent/root-m/WM3-fault-repair 8ec8b968`.",
+    "READ-ONLY FALSIFICATION FILE PROVENANCE: at HEAD 8ec8b968 the falsification lane's file is NOT yet on the execution branch — it exists only on `agent/root-m/FM-receipt-falsify` @ 8f6e70f0 (its only containing branch). It was imported into this worktree READ-ONLY and left UNTRACKED (never edited, never staged, never committed): `git show agent/root-m/FM-receipt-falsify:tests/gate3/test_receipt_binding_falsification.py`, sha256 verified == f0b542ece910a59d65f27c764600d47b87225a4c7790102509355091c9c0c4b5 (the exact digest recorded in FM.json). All 43 items are green at the committed head. The parent must integrate that file on its own branch-merge/commit path; this lane did not.",
+    "REGRESSION ARITHMETIC: the 896/1142 expectations in the task already include the falsification lane's 43 items. At this head the pre-existing (unmodified) counts are 853 (tests/gate3 + tests/vip_fvs) and 1099 (full tests); with the 43 read-only falsification items present they are 896/1142, and with this lane's 8 new tests they are 904/1150. All four expectations are therefore met with 0 failures.",
+    "RED/GREEN DISCIPLINE: the 8 new tests were written and observed RED against the unmodified base source BEFORE any production edit (7 behavioural failures + 1 passing fixture-efficacy guard), then GREEN after a minimal fix plus 4 comment-only clarifications. No existing test in tests/gate3/test_receipt_named_byte_binding.py was deleted, renumbered, weakened or modified; the only change to that file is an appended import block (`struct`, `is_verifier_produced`) and an appended W-M3 test section.",
+    "CONTRACT SURFACES CHANGED: exactly one public signature changed — `gate3.receipt.named_byte_stream_binding_errors` gained a keyword-only `reason=None` default (additive; all existing positional/keyword callers unaffected). `verify_verifier_report` and `build_receipt` signatures are byte-identical (fm19's frozen parameter-list lock stays green). No axis string, refusal condition, gate name or gate ORDER changed.",
+    "PROTECTED/EXCLUSIVE PATHS: only src/gate3/receipt.py and tests/gate3/test_receipt_named_byte_binding.py were written. src/gate3/verify.py, src/gate3/container.py, src/gate3/discriminating.py, src/gate3/render_adapter.py, src/vip_fvs/** and every other file are byte-unchanged (verify.py is only READ by the fix).",
+    "PUSH: NO push performed (not authorized for this lane; parent owns integration durability). Branch agent/root-m/WM3-fault-repair is local-only at 7e44e826ae5e8fde4b8224ac8bfa426376157fb4, exactly 1 commit ahead of base, fast-forward-safe from 8ec8b968.",
+    "SAFETY: no provider/model activity, no model download, no protected/archive media, no production render/export, no Gate promotion, no force push, no destructive git. canonical main untouched (no main branch operation).",
+    "SUGGESTED PARENT NEXT ACTION: cherry-pick/fast-forward 7e44e826 onto the execution branch together with the falsification lane's test-only commit (8f6e70f0) — the two are disjoint (src/+named_byte_binding tests vs the separate falsification test file) and independent; then re-run the five Step-4 commands and the honesty/forgery recheck on the integrated head."
+  ]
+}

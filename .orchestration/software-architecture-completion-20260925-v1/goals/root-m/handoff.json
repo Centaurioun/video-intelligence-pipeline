@@ -601,5 +601,142 @@
     "evidence": "evidence/"
   },
   "BLOCKER": "NONE",
-  "NEXT_SAFE_ACTION": "OWNER_COORDINATOR_REVIEW_TERMINAL_HANDOFF; DO_NOT_MERGE_MAIN"
+  "NEXT_SAFE_ACTION": "OWNER_COORDINATOR_REVIEW_TERMINAL_HANDOFF; DO_NOT_MERGE_MAIN",
+  "AUTHORITY": {
+    "continuation_prompt_blob": "796e8f8690ca09168106fd7951ce4bc8d6d785d0",
+    "adjudication_blob": "7ac57b739fd8f9ed8f433da95090b9668d7b4feb",
+    "authorized_continuation_start_sha": "ab113cb9b70e97147a2689df786ecea3094c1522",
+    "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "authorization_condition": "PASSED - remote Root-M head was exactly the authorized start SHA and every binding blob matched"
+  },
+  "M_R1_NAMED_BYTE_STREAM_BINDING": {
+    "verdict": "PASS",
+    "defect": "gate3.receipt.verify_verifier_report accepted internally self-consistent producer/verifier stream claims without independently binding them to the attestation's NAMED BYTES; named bytes really selecting video stream 1 were accepted with a forged claim of stream 0 and reached m3_would_be_claimable=True / m3_blocked_by=None / evidence_errors=[].",
+    "fix": "receipt.py now measures att['named_inputs'][0] with the existing byte-bound primitive gate3.container.parse_iso_bmff_timing and NO selected_stream_index (one measurement), and requires the measured digest to be both the declared input identity and the attestation input identity, every claimed/measured stream index to be an EXACT int equal to the measured stream, and the caller-supplied stream_index (when present) to equal it. Any parser fault refuses closed; nothing raises.",
+    "files": [
+      "src/gate3/receipt.py:109-165",
+      "tests/gate3/test_receipt_named_byte_binding.py",
+      "tests/gate3/test_receipt_binding_falsification.py",
+      "tests/gate3/test_receipt_honest_path_preservation.py"
+    ],
+    "reproduced_before": {
+      "m3_would_be_claimable": true,
+      "m3_blocked_by": null,
+      "evidence_errors": []
+    },
+    "verified_after": {
+      "m3_would_be_claimable": false,
+      "m3_blocked_by": "VERIFIER_REPORT_INVALID",
+      "axes": [
+        "MEASUREMENT_STREAM_INDEX_NOT_THE_NAMED_BYTE_STREAM",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:<ref>",
+        "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:measured_stream_index:<ref>"
+      ]
+    },
+    "honest_control": "real stream 0 (and the audio-first container whose sole video trak ordinal is 1) stays accepted with errors==[]; coordinator CFR stays claimable True",
+    "selector_discipline": "the caller/claimed stream index is NEVER used as the parse selector (locked by a spy test)"
+  },
+  "M_R2_ENDPOINT_MEMBERSHIP": {
+    "verdict": "PASS",
+    "defect": "receipt.py consumed endpoints_are_pts_members as a self-certified boolean; an endpoint 7 was accepted over measured presentation PTS (0,40,80) and reached claimability, BOTH when the observation omitted endpoint identity and when it carried start=0/end=7.",
+    "fix": "src/gate3/verify.py::_re_derive additively records the subject endpoint identity (time_domain, start_ticks, end_ticks, end_is_stream_tail) in both branches; receipt.py rederives membership from the SAME single no-selector measurement's presentation PTS (start must be a member; end must be a member unless end_is_stream_tail, in which case the tail is recomputed through the existing temporal.tail_end primitive and must be binding_eligible and equal). Non-source_pts domains refuse closed under their own named axis. Exact types only; never seconds, nominal FPS, frame counts or decode-order DTS.",
+    "additive_field_set": "FROZEN AT FOUR (adjudication GM-Q1); endpoint_semantics deliberately not added",
+    "files": [
+      "src/gate3/verify.py:30-75 (additive fields only; the module's own endpoints_are_pts_members computation is untouched)",
+      "src/gate3/receipt.py:166-205"
+    ],
+    "reproduced_before": {
+      "m3_would_be_claimable": true,
+      "m3_blocked_by": null,
+      "evidence_errors": []
+    },
+    "verified_after": {
+      "m3_would_be_claimable": false,
+      "m3_blocked_by": "VERIFIER_REPORT_INVALID",
+      "axes": [
+        "ATTESTATION_OBSERVATION_ENDPOINT_*_ABSENT:<ref>",
+        "ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED:<ref>:<domain>",
+        "ENDPOINT_MEMBERSHIP_IDENTITY_INVALID:<ref>",
+        "ENDPOINT_MEMBERSHIP_START_NOT_A_PTS_MEMBER:<ref>",
+        "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:<ref>",
+        "ENDPOINT_MEMBERSHIP_TAIL_END_NOT_REDERIVED:<ref>",
+        "ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED"
+      ]
+    },
+    "honest_control": "member endpoints, half-open and stream-tail, CFR/VFR/duplicate-PTS/rational 30000-1001 and audio-first all accepted",
+    "interface": "verify_verifier_report and build_receipt signatures are UNCHANGED; the K-owned coordinator's hardcoded stream_index=0 call path is green",
+    "reporting": "the four endpoint absent axes are single-sourced in endpoint_membership_errors and reported EXACTLY ONCE; the six pre-existing FX-1 axes are byte-behaviour-identical to pre-continuation (differential over 22 cases: 0 deltas)"
+  },
+  "PRODUCT_TERMINAL_SHA": "b456303a",
+  "PRODUCT_TERMINAL_SHA_NOTE": "b456303a is the last source/schema/test-changing commit of this continuation. FINAL_REMOTE_ROOT_M_SHA is the single docs-only child of it that carries this handoff; a commit cannot cite its own identity, so its exact hex is reported in the terminal response and equals the pushed branch tip.",
+  "FINAL_REMOTE_ROOT_M_SHA": "the single docs-only child commit of PRODUCT_TERMINAL_SHA (exact hex in the terminal response; equals the pushed branch tip)",
+  "PRODUCT_DELTA_PATH_COUNT": 31,
+  "FINAL_BRANCH_DELTA_PATH_COUNT": 71,
+  "PATH_COUNT_DEFINITIONS": {
+    "PRODUCT_DELTA_PATH_COUNT": "paths under src/, schemas/ or tests/ changed from BASE_SHA to PRODUCT_TERMINAL_SHA",
+    "FINAL_BRANCH_DELTA_PATH_COUNT": "all paths (product + orchestration) changed from BASE_SHA to the final pushed branch tip",
+    "CHANGED_PATHS_THIS_CONTINUATION": "paths changed from the authorized continuation start ab113cb9 to the final pushed branch tip"
+  },
+  "CHANGED_PATHS_THIS_CONTINUATION": [
+    "src/gate3/receipt.py",
+    "src/gate3/verify.py",
+    "tests/gate3/test_receipt_named_byte_binding.py",
+    "tests/gate3/test_receipt_binding_falsification.py",
+    "tests/gate3/test_receipt_honest_path_preservation.py",
+    "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+    "(plus Root-M orchestration: CONTINUATION.md, continuation/{R1,R2,GM}.json, lanes/{WM,WM2,WM3,FM,HM}.json, OPEN_PROBLEMS.md, handoff.json)"
+  ],
+  "ROOT_G_REGRESSION": {
+    "verdict": "PASS",
+    "interface": "NO Root-G surface consumes gate3.verify or gate3.receipt; real_source_service.py imports only gate3.authority and real_plan.py imports editorial/plan/placement/rational/timeline/refinement/authority. Zero matches for any of the nine receipt/verifier symbols in either file.",
+    "invariants": "G-I1 source-native measured PTS/timebase, G-I3 persisted refinement evidence-digest binding, G-I4 source/revision binding, G-I5 source immutability/probe binding, G-I6 exact revision/plan authority, G-I7-D6 evidence-class closure, G-I8-D7 endpoint non-use and G-I9 binding eligibility are all CANNOT-be-affected.",
+    "protected_files_unchanged": [
+      "src/vip_fvs/real_source_service.py",
+      "src/vip_fvs/real_plan.py"
+    ],
+    "protected_file_diff": "git diff --stat 72c71b74 HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py is EMPTY",
+    "digest_bound_records": "the attestation evidence projection is the ONLY key-iterating site (authority.py:240-241) and its digest is consumed by nobody; the refinement record, the REAL plan envelope, the M-owned REAL preview receipt and the gate3 receipt record are all unaffected. No N/O reconciliation required.",
+    "regression_entrypoints": [
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "tests/vip_fvs/unit/test_real_plan.py",
+      "tests/vip_fvs/unit/test_real_plan_revision_binding.py",
+      "tests/vip_fvs/unit/test_refinement_adapter.py",
+      "tests/vip_fvs/adversarial/test_temporal_authority.py",
+      "tests/vip_fvs/adversarial/test_v4_refinement_evidence.py",
+      "tests/vip_fvs/adversarial/test_real_plan_authority.py",
+      "tests/vip_fvs/adversarial/test_provenance_authority.py"
+    ],
+    "regression_result": "132 passed (baseline 132, unchanged) at both the pre-fix and post-fix product states"
+  },
+  "FRESH_FALSIFICATION_RESULT": {
+    "verdict": "PASS - no fail-open survived; no false refusal found",
+    "forgery_lane": "F-M (did not author the fix): 25 attack locks / 43 items covering stream-1-vs-forged-0, bool/float/str stream identity, wrong or mismatched named_input_digest, missing/empty/non-string/absent/directory/non-ISO-BMFF named bytes, ambiguous multi-video-trak containers, selector discipline, endpoint-not-a-member, a PROVEN decode-order-only tick (pts=(0,40,80,140) vs dts=(0,40,80,120)), a packet-only analogue, a nominal-FPS tick, malformed endpoint types, absent endpoint fields, non-admitted and str-subclass domains, forged and MISMATCH-duration tails, exactly-once axis reporting, frozen signatures, gate ordering, pre-existing-axis co-reporting, and 4 efficacy probes that prove the locks are load-bearing.",
+    "honest_path_lane": "H-M (did not author the fix): 0 findings; 89 locks; chain F1/F2/F3 x real/recipe, coordinator CFR claimable True and VFR unchanged, multi-subject, tail + half-open, duplicate PTS, rational 30000/1001, audio-first with sole video trak ordinal 1 reaching a COMPLETE claimable receipt, ctts-reordered and VFR non-uniform, receipt defaults, stream_index=None, 65 fuzz variants with ZERO uncaught exceptions. Old-vs-new parity on real producers: every honest accept identical; only forgeries moved accept -> refuse.",
+    "findings_found_and_fixed": [
+      "FM-F1 MEDIUM: parser faults (struct.error on a truncated stts, IndexError on a truncated ctts) escaped the measurement's narrow catch and RAISED instead of refusing -> repaired in lane W-M3 to refuse closed on ANY parser fault",
+      "FM-F2 LOW: int-subclass with a lying __eq__ bypassed endpoint membership -> repaired (_exact_int is now type(value) is int)",
+      "FM-F3 LOW: str-subclass with a lying __ne__ bypassed the domain admission -> repaired (type(domain) is str)",
+      "FM-F4 INFO: the fail-closed path parsed the named bytes twice -> repaired to exactly once"
+    ],
+    "recorded_adjudication": "WM3-N1 ACCEPTED ASYMMETRY: the bare NAMED_BYTES_UNMEASURABLE reason is preserved for OSError/ValueError (four independent falsification locks pin that exact string) while newly covered fault classes append their type name; both forms are refusals with a diagnosable reason and the requirement is never-raise / refuse-closed."
+  },
+  "OPEN_LOAD_BEARING_SOFTWARE_BLOCKERS": "NONE",
+  "REMAINING_N_O_RESIDUALS": [
+    "M-OPEN-12 attestation evidence_digest never recomputed (MEDIUM)",
+    "M-OPEN-13 _re_derive's own endpoints_are_pts_members boolean remains domain-blind (LOW)",
+    "M-OPEN-14 receipt.measurement_record drops byte-source naming fields, so verified_measurement_artifact cannot be the stream-identity authority (LOW)",
+    "M-OPEN-15 src/gate3/discriminating.py narrow catch raises on a malformed control container instead of refusing (LOW, same defect class as FM-F1, outside this continuation's two-defect scope)",
+    "plus the previously recorded M-DELTA-01/02/03/05/06/08/09/10 and M-OPEN-01..11, all still routed to N/O"
+  ],
+  "CONTINUATION_SYNOPSIS": "Owner continuation authority 7ac57b73 promoted M-DELTA-04 (HIGH) and M-DELTA-07 (MEDIUM) to CONFIRMED_LOAD_BEARING_ROOT_M_BLOCKERS and overruled Root-M's self-imposed read-only classification of src/gate3/receipt.py. Two independent read-only lanes reproduced both defects (both reached m3_would_be_claimable=True), one read-only lane proved the planned fix cannot weaken Root-G, writer lanes closed both defects with TDD, a bounded repair closed a reporting duplication the parent itself introduced, and two fresh independent lanes then attacked the fix (forgery) and the honest path (over-tightening) with 132 new locks.",
+  "CONTINUATION_LANES": {
+    "R1": "read-only M-R1 reproduction + byte-bound primitive inventory (continuation/R1_mr1_reproduction.json)",
+    "R2": "read-only M-R2 reproduction + honest record-contract mapping; recommended Option B (continuation/R2_mr2_reproduction.json)",
+    "GM": "read-only Root-G compatibility/regression surface (continuation/GM_root_g_regression_surface.json)",
+    "WM": "writer: M-R1+M-R2 implementation (src/gate3/receipt.py, src/gate3/verify.py, 25 tests)",
+    "WM2": "repair: single-source the endpoint-absent axes (parent-found duplication)",
+    "WM3": "repair: parser-fault fail-closed + exact types + single parse (FM-F1..F4)",
+    "FM": "fresh falsification of the fix (43 items, 4 findings)",
+    "HM": "fresh honest-path/over-tightening falsification (89 items, 0 findings)"
+  }
 }
