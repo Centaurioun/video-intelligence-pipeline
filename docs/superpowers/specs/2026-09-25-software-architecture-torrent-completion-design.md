@@ -192,11 +192,45 @@ M ──────┼────────┼──> N ──> O
 Interpretation:
 
 - I, J, K, and M may begin concurrently after bootstrap/authority packets are frozen.
-- L may perform read-only discovery early, but **its behavior-changing writer frontier consumes K's terminal milestone SHA**.
+- L is **not launched** in the initial wave. It begins only after K has produced an immutable terminal milestone SHA and compact handoff.
 - N begins only after I/J/K/L/M have immutable terminal candidate identities and handoffs.
 - O begins only after N produces one immutable integrated software candidate.
 
 The dependency graph, not alphabetic naming or completion time, controls integration order.
+
+---
+
+## 3A. Program identity and user-visible launch sequence
+
+Proposed program identity:
+
+```
+software-architecture-completion-20260925-v1
+```
+
+Final branch/Goal names are frozen only in the later implementation/orchestration plan, but the intended naming family is:
+
+```
+I  root-i-gate0-runtime-software-closure
+J  root-j-gate1-framework-mainline-closure
+K  root-k-semantic-multisource-operational-closure
+L  root-l-gate2-reliability-software-completion
+M  root-m-editorial-render-qc-software-closure
+N  root-n-software-torrent-integrator
+O  root-o-cold-final-software-closure
+```
+
+The owner-facing execution sequence is deliberately simple:
+
+```
+INITIAL WAVE:  launch I + J + K + M
+K TERMINAL:    launch L
+I/J/K/L/M terminal: launch N
+N terminal:    launch O
+O terminal:    owner decides canonical-main integration
+```
+
+Portfolio/worktree bootstrap, exact task-packet creation, and any serialized worktree administration are **setup operations**, not extra user-facing product Goals. They must not create an eighth pseudo-Goal or require the owner to supervise micro-steps.
 
 ---
 
@@ -836,7 +870,7 @@ AUTHORITY INTERPRETER
 
 The root's live context should remain deliberately clean.
 
-The root should not perform substantial delegable coding merely because it can.
+The root should not perform substantial delegable coding merely because it can. Inline root implementation is the exception for genuinely nondelegable glue, not the default execution mode.
 
 Substantial implementation, test creation, fixture work, focused code investigation, debugging, adversarial analysis, and bounded repair should be delegated whenever a clean ownership boundary exists.
 
@@ -856,9 +890,11 @@ For broad roots, repository policy already encourages decomposition into many ca
 
 ### 13.2 Expected practical shape
 
-For I/J/K/L/M, it is expected that multiple substantive child assignments will be used over the root lifetime.
+For I/J/K/L/M, the root should first decompose broad work into a sufficiently granular candidate DAG. Consistent with current repository policy, a broad milestone may naturally expose roughly 20–40 candidate shards over its lifetime when the work genuinely supports that decomposition.
 
-When the work genuinely supports it, maintain several active lanes concurrently rather than leaving READY work idle.
+The runtime concurrency target is not a quota. If the DeepSeek harness exposes roughly 8–9 useful simultaneous child seats and the dependency/ownership graph has enough independent READY work, the root should normally keep most of those seats productively occupied — for example 6–8 active children — rather than performing delegable work inline. If fewer safe lanes exist, use fewer. If the harness safely supports more and the repository resource policy permits it, follow the governing protocol rather than this example count.
+
+The controller must continuously recycle completed capacity. "One child at a time because it is simpler" is not an acceptable default for a broad root when independent READY work exists.
 
 Typical concurrent lane types may include:
 
@@ -1413,6 +1449,73 @@ This design must be revisited before execution if any of the following becomes t
 - owner expands the chapter to include real benchmark/protected-media/production work.
 
 Ordinary bugs and ordinary remediation do not trigger architecture redesign.
+
+---
+
+## 26A. Design refinement record
+
+This document itself was refined sequentially before owner review.
+
+### Pass 1 — authority and scope
+
+Checked that the program:
+
+- creates no implementation authority by itself;
+- creates no provider/model/protected-media/production authority;
+- preserves separate canonical-main integration authority;
+- explicitly defers empirical benchmark/scale/outcome work.
+
+### Pass 2 — dependency and ownership
+
+Checked that:
+
+- I/J/K/M are initial independent builder Goals;
+- L is a hard downstream Goal of K and is not launched early;
+- K combines B+C to avoid overlapping operational writers;
+- N is convergence/integration rather than another feature root;
+- O is cold closure rather than a continuation of N.
+
+### Pass 3 — controller/context economy
+
+Checked that:
+
+- root agents are control planes;
+- broad roots sustain useful child concurrency;
+- child context is isolated and self-contained;
+- long reports/diffs/logs are file-backed;
+- Git + ledger, not transcript replay, provide recovery memory;
+- terminal child capacity is immediately recycled.
+
+### Pass 4 — failure/refinement behavior
+
+Checked that:
+
+- ordinary engineering failures stay inside the autonomous Goal;
+- systematic debugging and bounded remediation are required;
+- owner returns are restricted to genuine authority/architecture/destructive/external boundaries;
+- the six-cycle SURVEY -> PARTITION -> BUILD -> FALSIFY -> REPAIR -> PROVE loop is explicit.
+
+### Pass 5 — completion semantics
+
+Checked that:
+
+- builder completion is narrower than project completion;
+- O alone may propose `SOFTWARE_ARCHITECTURE_COMPLETE_FOR_CURRENT_CHARTER`;
+- real benchmark, scale, production, protected-media, and Gate-promotion claims remain outside the software chapter.
+
+### Pass 6 — user workflow
+
+Checked that the owner-facing workflow is exactly:
+
+```
+I/J/K/M now
+-> L after K
+-> N after all five builders
+-> O after N
+-> separate owner main-integration decision
+```
+
+No I/J/K/L/M/N/O execution prompt is created by this design artifact.
 
 ---
 
