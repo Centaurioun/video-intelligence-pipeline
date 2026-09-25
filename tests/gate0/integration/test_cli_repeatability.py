@@ -254,3 +254,57 @@ def test_cli_preflight_binds_attestation_and_four_child_sentinels(tmp_path):
     assert bound["sandbox"]["argv_digest"] == "5034e67ec47676b9dcb85dfa9595cc91a2687a1bdea0f8a4d776f77a80e0fa8e"
     assert len(ledger["events"]) == 4
     assert {event["protocol"] for event in ledger["events"]} == {"DNS", "HTTP_PROXY", "PROVIDER", "LOOPBACK"}
+
+
+# ======================================================================
+# FINAL CLOSURE — Task 1 Step 3: production has no repeat executor
+#
+# At this Root-I software stage the ordinary production CLI is not authorized
+# to run real model/archive work, so no authorized real repeat executor exists.
+# The production path must therefore fail closed with a named refusal and must
+# NOT append a successful comparison, attempt or transition. A predecessor's
+# own bytes may never be replayed into a fabricated success.
+# ======================================================================
+
+
+def test_production_repeat_without_executor_fails_closed_with_named_refusal(tmp_path):
+    run = _run(tmp_path)
+    digest = frozen_input_digest("frozen-index", json.loads((run / "run_manifest.json").read_text()))
+    manifest = json.loads((run / "run_manifest.json").read_text())
+    manifest["frozen_input_digest"] = digest
+    (run / "run_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    before = json.loads((run / "run_manifest.json").read_text())
+
+    command = [sys.executable, "-m", "gate0.cli", "repeat", "--run", str(run),
+               "--config", "config/gate0/default.json", "--input-root", str(tmp_path),
+               "--output-root", str(tmp_path), "--run-id", "run-1", "--mode", "frozen-index",
+               "--predecessor-run-id", "run-1", "--frozen-input-digest", digest]
+    result = subprocess.run(command, cwd=__file__.split("/tests/")[0], text=True,
+                            capture_output=True)
+
+    assert result.returncode == 20, result.stderr + result.stdout
+    payload = json.loads(result.stdout)
+    assert payload["command"] == "repeat"
+    assert payload["status"] == "COMPARISON_NOT_PERFORMED"
+    assert payload["equal"] is None
+    assert payload["evidence_state"] == "NOT_OBSERVED"
+    assert payload["reason"] == "REPEAT_EXECUTOR_UNAVAILABLE"
+
+    after = json.loads((run / "run_manifest.json").read_text())
+    assert after.get("repeat_comparisons", []) == before.get("repeat_comparisons", []) == []
+    assert after.get("attempts", []) == before.get("attempts", []) == []
+    assert after.get("stage_transitions", []) == before.get("stage_transitions", []) == []
+
+
+def test_repeat_executor_seam_is_keyword_only_default_none_and_absent_from_main():
+    """No CLI flag, config key or environment variable may activate the seam."""
+    import inspect
+
+    from gate0 import cli
+
+    signature = inspect.signature(cli._repeat)
+    assert "repeat_executor" in signature.parameters
+    parameter = signature.parameters["repeat_executor"]
+    assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+    assert parameter.default is None
+    assert "repeat_executor" not in inspect.getsource(cli.main)

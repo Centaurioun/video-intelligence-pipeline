@@ -951,3 +951,151 @@ def test_cli_self_inconsistent_record_emits_a_machine_readable_refusal(tmp_path)
     assert payload["evidence_state"] == "MEASURED"
     assert payload["first_difference"] == "$.source_revision_ids"
     assert not _appended(run)
+
+
+# ======================================================================
+# FINAL CLOSURE — Task 1: true two-side repeat provenance RED contract
+#
+# APPROACH_A = TRUE_TWO-SIDE_REPLAY_ATTEMPT + CANONICAL_PROJECTION_COMPARISON.
+# MEASURED EQUAL requires a DISTINCT predecessor authority and a DISTINCT
+# repeat-attempt observation. Two reads of the same persisted record are NOT
+# an independent replay, so V3-002 must be closed here.
+# ======================================================================
+
+
+def test_same_persisted_record_cannot_be_both_sides_of_measured_repeat():
+    """V3-002: a record may not be both sides of a MEASURED comparison."""
+    record = _record()
+
+    outcome = measure_repeat_comparison(
+        mode="frozen-index",
+        expected_record=record,
+        observed_record=record,
+        claimed_input_digest=frozen_input_digest("frozen-index", record),
+    )
+
+    assert outcome.state == COMPARISON_NOT_PERFORMED
+    assert outcome.equal is None
+    assert outcome.equal is not True
+    assert outcome.reason == "REPEAT_OBSERVATIONS_NOT_INDEPENDENT"
+
+
+def test_two_observations_of_the_same_attempt_cannot_be_measured_equal():
+    """Distinct paths/objects are still the same provenance if the attempt is."""
+    from gate0.repeat import build_repeat_observation
+
+    record = _record()
+    digest = frozen_input_digest("frozen-index", record)
+    observation = build_repeat_observation(
+        attempt_id="attempt-1",
+        predecessor_run_id="run-1",
+        mode="frozen-index",
+        frozen_input_digest_value=digest,
+        produced_record=record,
+    )
+
+    outcome = measure_repeat_comparison(
+        mode="frozen-index",
+        expected_observation=observation,
+        observed_observation=observation,
+    )
+
+    assert outcome.state == COMPARISON_NOT_PERFORMED
+    assert outcome.equal is None
+    assert outcome.reason == "REPEAT_OBSERVATIONS_NOT_INDEPENDENT"
+
+
+def test_ranked_candidates_mutation_is_detected_against_an_independent_observation():
+    """`ranked_candidates` is repeat identity, not frozen input.
+
+    The frozen-input digest is deliberately UNCHANGED by this mutation, so only
+    an independent projection comparison can catch it.
+    """
+    from gate0.repeat import build_repeat_observation
+
+    predecessor = _record()
+    produced = _record()
+    produced["ranked_candidates"] = [{"candidate_id": "tampered", "score": 1.0, "rank": 1}]
+    digest = frozen_input_digest("frozen-index", predecessor)
+    assert frozen_input_digest("frozen-index", produced) == digest
+
+    outcome = measure_repeat_comparison(
+        mode="frozen-index",
+        expected_observation=build_repeat_observation(
+            attempt_id="predecessor:run-1", predecessor_run_id="run-1", mode="frozen-index",
+            frozen_input_digest_value=digest, produced_record=predecessor),
+        observed_observation=build_repeat_observation(
+            attempt_id="attempt-1", predecessor_run_id="run-1", mode="frozen-index",
+            frozen_input_digest_value=digest, produced_record=produced),
+    )
+
+    assert outcome.state == DIFFERENT
+    assert outcome.equal is False
+    assert outcome.first_difference == "$.ranked_candidates[0].candidate_id"
+
+
+def test_byte_identical_projections_with_distinct_attempts_are_measured_equal():
+    """Honest positive control: independent provenance + identical identity."""
+    from gate0.repeat import build_repeat_observation
+
+    predecessor = _record()
+    produced = _record()
+    produced["runtime"] = {**produced["runtime"], "timing_ms": 999, "rss": 4096}
+    digest = frozen_input_digest("frozen-index", predecessor)
+
+    outcome = measure_repeat_comparison(
+        mode="frozen-index",
+        expected_observation=build_repeat_observation(
+            attempt_id="predecessor:run-1", predecessor_run_id="run-1", mode="frozen-index",
+            frozen_input_digest_value=digest, produced_record=predecessor),
+        observed_observation=build_repeat_observation(
+            attempt_id="attempt-1", predecessor_run_id="run-1", mode="frozen-index",
+            frozen_input_digest_value=digest, produced_record=produced),
+    )
+
+    assert outcome.state == EQUAL
+    assert outcome.equal is True
+    assert outcome.compared is True
+    assert outcome.evidence is not None
+    assert outcome.evidence.expected_attempt_id == "predecessor:run-1"
+    assert outcome.evidence.observed_attempt_id == "attempt-1"
+
+
+def test_tool_environment_identity_difference_is_detected_with_independent_provenance():
+    from gate0.repeat import build_repeat_observation
+
+    predecessor = _record()
+    produced = _record()
+    produced["runtime"] = {**produced["runtime"], "tool_environment_digest": "9" * 64}
+    digest = frozen_input_digest("frozen-index", predecessor)
+
+    outcome = measure_repeat_comparison(
+        mode="frozen-index",
+        expected_observation=build_repeat_observation(
+            attempt_id="predecessor:run-1", predecessor_run_id="run-1", mode="frozen-index",
+            frozen_input_digest_value=digest, produced_record=predecessor),
+        observed_observation=build_repeat_observation(
+            attempt_id="attempt-1", predecessor_run_id="run-1", mode="frozen-index",
+            frozen_input_digest_value=digest, produced_record=produced),
+    )
+
+    assert outcome.state == DIFFERENT
+    assert outcome.equal is False
+
+
+def test_repeat_observation_re_derives_its_own_projection_identity():
+    """A caller may not author a projection digest and have it trusted."""
+    from gate0.repeat import RepeatObservation, build_repeat_observation
+
+    record = _record()
+    digest = frozen_input_digest("frozen-index", record)
+    observation = build_repeat_observation(
+        attempt_id="attempt-1", predecessor_run_id="run-1", mode="frozen-index",
+        frozen_input_digest_value=digest, produced_record=record)
+
+    assert len(observation.projection_digest) == 64
+    forged = dict(attempt_id="attempt-1", predecessor_run_id="run-1", mode="frozen-index",
+                  frozen_input_digest=digest, projection=observation.projection,
+                  projection_digest="0" * 64)
+    with pytest.raises(ValueError):
+        RepeatObservation(**forged)
