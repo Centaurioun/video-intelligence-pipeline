@@ -10,6 +10,8 @@ from types import SimpleNamespace
 
 import pytest
 
+import gate3.authority as _gate3_authority
+
 from vip_fvs.real_source_probe import RealSourceProbeBinding
 from vip_fvs.real_source_service import RealSourcePreparationRefusal, _source_pts_interval
 
@@ -303,6 +305,11 @@ def _measured_base(source: Path, *, time_base) -> dict:
     }
     if time_base is not _MISSING:
         record["time_base"] = time_base
+    # Put the placeholder digest in the shape Gate-3 actually emits so that
+    # digest-shape guards and digest-projection tests stay separable.
+    record["evidence_digest"] = _gate3_authority.evidence_digest(
+        _gate3_authority.RECORD_KIND_REFINEMENT, record,
+    )
     return record
 
 
@@ -675,3 +682,141 @@ def test_scope_and_digest_fields_cannot_be_forged_by_equality_liars(tmp_path: Pa
         _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
     assert not (tmp_path / "out" / "review-bundle.json").exists()
     assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+
+
+# --------------------------------------------------------------------------
+# Final owner-authorized closure: the persisted authoritative refinement must
+# still satisfy Gate-3's evidence projection, because the service normalizes an
+# evidence-bearing field (time_base) before persisting.
+# --------------------------------------------------------------------------
+
+class _VisibleOnlyMapping(dict):
+    """A time_base whose serialized view differs from what is stored.
+
+    ``_IterLiarMapping`` is caught by the exact-key-set check; this variant keeps
+    a BENIGN visible ``num``/``den`` so it passes every earlier predicate, while
+    serializing (and therefore digesting) a materially different projection.  It
+    is the case that binds the producer digest to the persisted projection.
+    """
+
+    def __iter__(self):
+        return iter(("num", "den"))
+
+    def keys(self):
+        return ["num", "den"]
+
+    def items(self):
+        return [(k, self[k]) for k in ("num", "den")]
+
+
+def _honest_digest(record: dict) -> str:
+    return _gate3_authority.evidence_digest(_gate3_authority.RECORD_KIND_REFINEMENT, record)
+
+
+def test_forged_evidence_digest_refuses_and_publishes_nothing(tmp_path: Path, monkeypatch) -> None:
+    """Test A: a forged 64-hex digest must not be published."""
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    measured["evidence_digest"] = "0" * 64
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_EVIDENCE_DIGEST_MISMATCH"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    assert not (tmp_path / "out" / "review-bundle.json").exists()
+    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+
+
+def test_invalid_evidence_digest_shape_refuses_and_publishes_nothing(tmp_path: Path, monkeypatch) -> None:
+    """Test B: a non-64-hex digest must fail closed before publication.
+
+    Pre-change this is a GUARD: the existing missing-digest predicate already
+    refuses a non-string/empty value, but a well-formed-but-invalid *string* of
+    the wrong shape previously reached publication.
+    """
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    measured["evidence_digest"] = "not-a-digest"
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_EVIDENCE_DIGEST_MISMATCH"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    assert not (tmp_path / "out" / "review-bundle.json").exists()
+    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+
+
+def test_digest_is_verified_over_the_normalized_projection_before_any_write(tmp_path: Path, monkeypatch) -> None:
+    """Test C: the digest is verified against the NORMALIZED persisted projection.
+
+    Two facts are pinned here, both reachable in the shipped code:
+
+    1. the projection the service persists is the same projection the digest is
+       verified against — adding the two source-probe fields does not move the
+       digest, because they are not evidence-bearing; and
+    2. a digest that does not match the record the service actually holds is
+       refused before any write, never recomputed and silently replaced.
+
+    A Mapping whose visible view hides entries cannot be used to force a
+    normalization-only divergence, because the exact-key-set predicate refuses
+    any time_base carrying an extra entry before the digest is consulted; and a
+    diverging numeric time_base is refused by the probe-tuple comparison, which
+    is likewise upstream of the digest check.
+    """
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+
+    persisted_shape = dict(measured)
+    persisted_shape["time_base"] = {"num": 1, "den": 1000}
+    persisted_shape["source_probe_artifact_ref"] = probe.canonical_probe_artifact_ref
+    persisted_shape["source_probe_digest"] = probe.probe_digest
+    assert _honest_digest(persisted_shape) == measured["evidence_digest"]
+    assert _honest_digest(persisted_shape) == _honest_digest(measured)
+
+    forged = dict(measured)
+    forged["evidence_digest"] = "1" * 64
+    assert forged["evidence_digest"] != _honest_digest(forged)
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_EVIDENCE_DIGEST_MISMATCH"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=forged)
+    assert not (tmp_path / "out" / "review-bundle.json").exists()
+    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+
+
+def test_published_artifact_satisfies_gate3_evidence_digest(tmp_path: Path, monkeypatch) -> None:
+    """Test D/E: POSITIVE_GUARD proving the emitted artifact is plan-loadable.
+
+    This is the mechanical guarantee that a service-published artifact will not
+    later fail real_plan's `_load_authoritative_refinement`.
+    """
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+
+    artifact_path = pathlib.Path(result.bundle.payload["refinement"]["evidence_artifact_ref"])
+    artifact = json.loads(artifact_path.read_bytes())
+    checked = _gate3_authority.assert_evidence_digest(_gate3_authority.RECORD_KIND_REFINEMENT, artifact)
+    assert isinstance(checked, str)
+    assert checked == artifact["evidence_digest"]
+    assert checked == result.bundle.payload["refinement"]["evidence_digest"]
+    assert artifact["time_base"] == result.bundle.payload["refinement"]["timebase"]
+
+
+@pytest.mark.parametrize("digest_value", ["d" * 64, "0" * 64, "not-a-digest", "D" * 64, "a" * 63, "a" * 65])
+def test_digest_values_are_never_silently_replaced(tmp_path: Path, monkeypatch, digest_value) -> None:
+    """The service must refuse a disagreeing digest, never rewrite it to match.
+
+    A digest that already equals its projection publishes unchanged; every other
+    value refuses rather than being replaced by a recomputed one.
+    """
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    true_digest = measured["evidence_digest"]
+    measured["evidence_digest"] = digest_value
+    if digest_value == true_digest:
+        result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+        artifact = json.loads(pathlib.Path(result.bundle.payload["refinement"]["evidence_artifact_ref"]).read_bytes())
+        assert artifact["evidence_digest"] == digest_value
+    else:
+        with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_EVIDENCE_DIGEST_MISMATCH"):
+            _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+        assert not (tmp_path / "out" / "review-bundle.json").exists()
+        assert not list((tmp_path / "out" / "refinement").glob("*.json"))

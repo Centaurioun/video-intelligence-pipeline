@@ -457,6 +457,19 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     refinement_record["time_base"] = dict(tb)
     refinement_record["source_probe_artifact_ref"] = probe.canonical_probe_artifact_ref
     refinement_record["source_probe_digest"] = probe.probe_digest
+    # Final evidence rebinding.  `time_base` is evidence-bearing and was just
+    # normalized, so the record that will actually be persisted must still satisfy
+    # Gate-3's own evidence projection.  The producer's digest is verified, never
+    # recomputed or replaced: a mismatch is a refusal.  This runs after all
+    # evidence-bearing normalization and before any serialization or write, so a
+    # record whose persisted projection disagrees with its declared digest can
+    # never produce a publishable-but-unplannable artifact.  The source-probe
+    # fields above are not part of the projection and do not affect this check.
+    digest_check = _gate3_authority.assert_evidence_digest(
+        _gate3_authority.RECORD_KIND_REFINEMENT, refinement_record,
+    )
+    if not isinstance(digest_check, str) or digest_check != evidence_digest:
+        raise _refuse("AUTHORITATIVE_REFINEMENT_EVIDENCE_DIGEST_MISMATCH")
     refinement_bytes = _canonical_refinement_bytes(refinement_record)
     compact_refinement = {
         "refinement_id": refinement_id, "status": "MEASURED",
