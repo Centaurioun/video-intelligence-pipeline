@@ -32,6 +32,7 @@ from .types import (
 )
 
 _SYNTHETIC_MODE = "SYNTHETIC"
+_SYNTHETIC_FIXTURE_KIND = "SYNTHETIC"
 _EVIDENCE_CLASSES = frozenset(
     {"MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE"}
 )
@@ -207,12 +208,22 @@ def _verify_payload_versions(payloads, manifest, registry) -> None:
 
 
 def _verify_descriptors(rows: object, name: str) -> None:
-    """T10-3: capability descriptors must satisfy the closed descriptor contract."""
+    """T10-3: capability descriptors must satisfy the closed descriptor contract.
+
+    The run's claim class is synthetic, so every descriptor must be synthetic too. A
+    descriptor asserting ``fixture_kind: OBSERVED`` inside a SYNTHETIC run would let a
+    synthetic fixture carry an observed/real claim through verification, so the claim
+    class is bound to the run mode here rather than left to the producer.
+    """
     if not isinstance(rows, list) or not rows:
         _fail("INVALID_ARTIFACT_PAYLOAD", f"{name} must be a non-empty list of descriptors")
     for row in rows:
         if not isinstance(row, Mapping):
             _fail("INVALID_ARTIFACT_PAYLOAD", f"{name}: descriptor rows must be objects")
+        if row.get("fixture_kind") != _SYNTHETIC_FIXTURE_KIND:
+            _fail("FIXTURE_KIND_MISMATCH",
+                  f"{name}: a {_SYNTHETIC_MODE} run admits only "
+                  f"{_SYNTHETIC_FIXTURE_KIND} descriptors, found {row.get('fixture_kind')!r}")
         validate_descriptor(dict(row))
 
 

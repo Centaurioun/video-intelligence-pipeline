@@ -134,10 +134,18 @@ def validate_descriptor(raw: dict[str, Any]) -> CapabilityDescriptor:
             _invalid("INVALID_CANONICAL_REFERENCE", field)
     fixture = raw.get("fixture_kind")
     if fixture == "SYNTHETIC":
+        # A synthetic fixture may REQUEST a model but may never assert a RESOLVED or
+        # OBSERVED real-world state. Nullable declared/target fields (provider_family,
+        # backend, runtime, api_revision, timing_semantics) stay permitted because the
+        # framework treats them as material comparison fields; what is refused is a
+        # resolved identity or an OBSERVED status, which only a real observation could
+        # supply. ``requested_model`` is a request and remains permitted.
         for field in ("provider_status", "model_status", "backend_status", "runtime_status", "api_status", "timing_status", "validation_status"):
             value = raw.get(field)
             if value not in (None, "NOT_OBSERVED", "REQUESTED"):
                 _invalid("SYNTHETIC_RESOLUTION_FORBIDDEN", field)
+        if raw.get("resolved_model") is not None:
+            _invalid("SYNTHETIC_RESOLUTION_FORBIDDEN", "resolved_model")
     for field in ("provider_status", "model_status", "backend_status", "runtime_status", "api_status", "timing_status", "validation_status"):
         if field in raw and (not isinstance(raw[field], str) or raw[field] not in _OBS_STATUS):
             _invalid("INVALID_OBSERVATION_STATUS", field)
