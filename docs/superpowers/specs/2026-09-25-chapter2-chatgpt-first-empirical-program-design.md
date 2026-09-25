@@ -36,7 +36,11 @@ CHAPTER 2B — CHATGPT AFTER CHAPTER 1
   bind 2A protocols to exact final interfaces; author harnesses/run packets
         |
         v
-CHAPTER 2C — LOCAL/REAL EXECUTION
+2B-V — LOCAL VERIFICATION BRIDGE (only where required)
+  verify harness/runtime behavior before scored execution; no empirical outcome run
+        |
+        v
+CHAPTER 2C — REAL/LOCAL EXECUTION (executor-agnostic)
   execute frozen packets under separate authority
         |
         v
@@ -53,7 +57,9 @@ The refinement over the simple A/B/C split is important:
 4. **ChatGPT returns after every 2C batch** for artifact audit, statistical analysis, anomaly analysis, and rerun adjudication.
 5. Evidence-dependent Gate transitions remain hard gates; preparatory work may overlap, but measured outcomes are never assumed.
 
-This is named **Model 4R — Two-Wave ChatGPT First, Execution Last, Audit Return**.
+This is named **Model 4R-V — Two-Wave ChatGPT First, Verification Bridge, Execution Last, Audit Return**.
+
+A narrow **2B-V local verification bridge** is part of 2B, not a fourth scientific phase. It is used only when ChatGPT/GitHub cannot truthfully execute the synthetic/runtime verification needed to prove a ChatGPT-authored 2B harness before real/scored execution. 2B-V is not a benchmark, creates no empirical outcome evidence, and cannot change the preregistered protocol.
 
 ---
 
@@ -179,14 +185,15 @@ Chapter 2 is a scientific/empirical program layered on top of final software, no
 
 **Accepted in principle.**
 
-### Model 4R — selected refinement
+### Model 4R-V — selected refinement
 
-Model 4R keeps A/B/C and adds two controls:
+Model 4R-V keeps A/B/C and adds three controls:
 
-1. 2A Gate-specific roots share a coordinator-frozen common empirical kernel but own disjoint artifacts.
-2. 2C returns each completed run batch to ChatGPT for independent audit/statistics before any targeted rerun or downstream evidence-dependent decision.
+1. 2A Gate-specific roots share a coordinator-frozen common empirical kernel but own disjoint artifacts on separate root branches.
+2. 2B uses a narrow 2B-V local verification bridge only when ChatGPT/GitHub cannot truthfully execute the verification needed for a ChatGPT-authored harness.
+3. 2C returns each completed run batch to ChatGPT for independent audit/statistics before any targeted rerun or downstream evidence-dependent decision.
 
-This reduces DeepSeek reasoning, avoids one-shot execution overreach, and preserves human/ChatGPT review between expensive local runs.
+This reduces DeepSeek reasoning, prevents unverified harness code from entering scored empirical runs, avoids one-shot execution overreach, and preserves human/ChatGPT review between expensive local runs.
 
 ---
 
@@ -265,6 +272,26 @@ The controlling question is:
 > Could ChatGPT correctly author, bind, validate, or rehearse this artifact against the final repository interfaces without performing the real experiment?
 
 If yes, prefer 2A or 2B.
+
+### 4.4 2B-V — local verification bridge inside 2B
+
+2B-V is **not** a fourth task class. The work remains 2B, but completion is gated by local verification when GitHub/ChatGPT cannot execute the required tests or runtime checks truthfully.
+
+2B-V may:
+
+- run exact frozen synthetic/generated/non-protected verification commands;
+- reproduce harness/runtime defects;
+- perform bounded implementation remediation under separate explicit authority;
+- return machine-readable verification evidence to the ChatGPT 2B coordinator.
+
+2B-V may not:
+
+- run the scored/real benchmark;
+- use protected/archive media unless separately authorized;
+- call providers/models unless separately authorized;
+- change the estimand, metric, denominator, exclusion rule, treatment arm, threshold, or population.
+
+A 2B artifact that requires 2B-V is not `2B_COMPLETE` until the bridge passes.
 
 ---
 
@@ -545,6 +572,39 @@ Conflicts are resolved before 2A is considered complete.
 
 No Chapter-1 interface binding occurs.
 
+### 6.9 Mandatory branch isolation
+
+The five 2A ChatGPT instances MUST NOT concurrently write one shared branch.
+
+The later orchestration plan must create:
+
+- one immutable 2A planning anchor;
+- one separate branch for each of P/Q/R/S/T;
+- exact disjoint write paths per root;
+- one coordinator-owned convergence branch.
+
+Each root may write only its own protocol family and its own compact handoff/state path. A root may not update a sibling branch or the convergence branch.
+
+### 6.10 2A decision-state vocabulary
+
+Every material protocol decision is classified as one of:
+
+```
+FROZEN_SCIENTIFIC_CORE
+DEFERRED_INTERFACE_BINDING
+CONDITIONAL_ON_PRIOR_GATE_EVIDENCE
+```
+
+2A freezes only the scientific core that is safe before final software interfaces exist.
+
+If final software cannot expose a load-bearing frozen estimand or observation required by the protocol, 2B must open:
+
+```
+SOFTWARE_OBSERVABILITY_GAP
+```
+
+It may not silently weaken the protocol to fit the software. Resolution requires either separately authorized product remediation or an explicit versioned protocol amendment before scored execution.
+
 ---
 
 ## 7. Chapter 2B topology — ChatGPT after immutable Chapter-1 closure
@@ -616,11 +676,38 @@ U2 integrates common + gate-specific harnesses, checks interface drift, runs rep
 
 U2 is not permitted to execute real empirical work.
 
+### 7.6 2B-V — verification bridge
+
+After U2, every execution-relevant 2B harness is classified:
+
+```
+VERIFIED_IN_CHATGPT_GITHUB_ENVIRONMENT
+LOCAL_VERIFICATION_REQUIRED
+```
+
+Only the second class enters 2B-V.
+
+2B-V receives exact frozen commands, candidate SHA, expected artifacts, and refusal conditions. It performs verification only; it does not choose or redesign the experiment.
+
+Any behavior defect returns to bounded 2B remediation and must be reverified before 2C.
+
+No scored empirical packet may execute from an unverified harness candidate.
+
 ---
 
-## 8. Chapter 2C topology — irreducible local execution
+## 8. Chapter 2C topology — irreducible real/local execution
 
-2C is a packet executor, not an experiment designer.
+2C is executor-agnostic. It is a packet-execution/observation layer, not an experiment designer.
+
+Possible execution actors include:
+
+```
+MACHINE_LOCAL_EXECUTOR
+HUMAN_OBSERVER
+AUTHORIZED_PROVIDER_EXECUTOR
+```
+
+DeepSeek is the preferred machine/local automation engine where useful, but DeepSeek is not the definition of 2C.
 
 Each executable packet MUST bind:
 
@@ -639,7 +726,7 @@ Each executable packet MUST bind:
 - rerun semantics;
 - explicit nonauthority statements.
 
-DeepSeek/local execution MAY debug runtime defects within later explicit authority, but MUST NOT silently modify:
+A machine/local executor MAY debug runtime defects within later explicit authority, but MUST NOT silently modify:
 
 - estimand;
 - metric;
@@ -671,7 +758,7 @@ Reversible preparation may overlap; evidence-dependent conclusions cannot.
 After each meaningful 2C run batch:
 
 ```
-DeepSeek/local artifacts
+real/local execution artifacts
   -> ChatGPT artifact integrity audit
   -> statistics/recomputation
   -> anomaly/failure clustering
@@ -680,7 +767,7 @@ DeepSeek/local artifacts
   -> targeted rerun recommendation, if justified
 ```
 
-This prevents DeepSeek from being both executor and sole interpreter of its own expensive run.
+This prevents any local executor from being both executor and sole interpreter of its own expensive run.
 
 ---
 
@@ -692,7 +779,7 @@ This master design lives only on:
 
 `planning/chapter2-chatgpt-first-empirical-program-v1`
 
-2A roots, when later authorized, receive separate planning branches or disjoint path ownership under a common planning anchor.
+2A roots, when later authorized, receive **five separate planning branches from one immutable 2A anchor**, with exact disjoint path ownership. A shared concurrent writer branch is prohibited.
 
 ### 9.2 Chapter-1 isolation
 
@@ -745,7 +832,9 @@ Rules:
 5. synthetic labels are never represented as real human observation;
 6. a null/negative result is an admissible outcome;
 7. “no eligible winner” and “no infrastructure mechanism justified” are valid terminal empirical results;
-8. provider/model neutrality is preserved until evidence and owner decision justify otherwise.
+8. provider/model neutrality is preserved until evidence and owner decision justify otherwise;
+9. before the first scored 2C run for a protocol version, metric/statistics code identity, protocol identity, run-manifest identity, and expected-result schema are frozen together;
+10. any outcome-visible change to analysis code requires a new version and explicit label; it may not be represented as the original preregistered analysis.
 
 ---
 
@@ -769,7 +858,7 @@ Plausible ranges:
 2C: 25–40%
 ```
 
-Thus a plausible **55–70%** of Chapter-2 engineering/analysis work can remain ChatGPT-side before real execution, while the majority of physical compute/media/model workload still naturally occurs in 2C.
+Thus a plausible **55–70%** of Chapter-2 engineering/analysis authoring can remain ChatGPT-side before real/scored execution. A small additional non-ChatGPT share may be consumed by 2B-V local verification where GitHub/ChatGPT cannot execute required harness checks. The majority of physical compute/media/model workload still naturally occurs in 2C.
 
 These percentages MUST NOT drive task creation. If a task is not durable/useful, it is omitted even if that lowers the ChatGPT share.
 
@@ -822,7 +911,9 @@ Only when:
 - immutable Chapter-1/O candidate is bound;
 - common harness contract is implemented;
 - gate-specific harnesses bind exact final interfaces;
-- synthetic rehearsals/validators pass where executable;
+- synthetic rehearsals/validators pass in the available ChatGPT/GitHub environment;
+- every harness requiring additional local verification has passed 2B-V;
+- no unverified harness is eligible for scored 2C execution;
 - every 2C packet is deterministic and authority-bounded;
 - no silent product-code widening occurred.
 
@@ -904,6 +995,9 @@ T2 common binding
              U2 integration
                  |
                  v
+       2B-V where local verification is required
+                 |
+                 v
        frozen Chapter-2C run packets
 ```
 
@@ -913,7 +1007,8 @@ T2 common binding
 separately authorized 2C packet
         |
         v
-DeepSeek/local execution
+authorized real/local execution
+(DeepSeek machine executor and/or human/provider actor as applicable)
         |
         v
 ChatGPT audit/statistics/falsification
@@ -1055,18 +1150,52 @@ No placeholder requirement remains.
 
 ---
 
+## 18A. Post-draft brainstorming + Improved Six-Cycle refinement
+
+After the initial draft and eight-pass self-review, the design was subjected to a second, explicit Superpowers brainstorming pass plus the project Improved Six-Cycle protocol:
+
+`docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/CHAPTER2_POST_DRAFT_BRAINSTORMING_AND_SIX_CYCLE_REVIEW.md`
+
+The six cycles were:
+
+1. authority/current-state reconstruction;
+2. candidate/option generation;
+3. dependency/contract/write-domain falsification;
+4. behavioral/adversarial falsification;
+5. authority/safety/convergence/wall-clock value;
+6. final composition.
+
+Material changes produced by that review:
+
+- Model 4R -> **Model 4R-V**;
+- separate branches became mandatory for P/Q/R/S/T;
+- T remains parallel in 2A rather than becoming a serial prerequisite;
+- 2A decisions gained `FROZEN_SCIENTIFIC_CORE / DEFERRED_INTERFACE_BINDING / CONDITIONAL_ON_PRIOR_GATE_EVIDENCE`;
+- `SOFTWARE_OBSERVABILITY_GAP` became the explicit response when final software cannot support a frozen estimand;
+- a narrow 2B-V local verification bridge was added so unexecuted ChatGPT-authored harness code cannot enter scored empirical runs;
+- 2C became executor-agnostic rather than synonymous with DeepSeek;
+- preregistered analysis code identity must be frozen before scored outcomes are observed.
+
+Rejected alternatives and reconsideration triggers are preserved in the six-cycle review rather than discarded.
+
+---
+
 ## 19. Design acceptance checklist
 
 Before writing the Chapter-2 orchestration plan, the owner should confirm:
 
-- Model 4R is the desired architecture;
+- Model 4R-V is the desired architecture;
 - 2A uses five concurrent ChatGPT roots P/Q/R/S/T;
+- each 2A root uses a separate branch with disjoint ownership;
 - 2A remains product-code-free;
+- 2A protocol decisions distinguish frozen scientific core from deferred interface binding;
 - 2B waits for an immutable accepted O candidate;
 - T2 precedes gate-specific 2B harness roots;
-- 2C is packetized and separately authorized;
+- 2B-V is used only for local harness verification that ChatGPT/GitHub cannot truthfully execute;
+- no unverified harness enters scored 2C execution;
+- 2C is packetized, executor-agnostic, and separately authorized;
 - post-run ChatGPT audit is mandatory before outcome synthesis;
-- DeepSeek is reserved primarily for irreducible local/real execution;
+- DeepSeek is reserved primarily for machine-local execution rather than experiment design;
 - no P/Q/R/S/T execution prompt is generated before the later orchestration-plan approval.
 
 ---
@@ -1079,13 +1208,16 @@ Therefore this design intentionally does **not** create the Chapter-2 implementa
 
 After owner approval, the next artifact should be a detailed plan that freezes:
 
-- exact 2A branch/root names;
-- exact P/Q/R/S/T write paths;
+- one immutable 2A anchor and exact separate P/Q/R/S/T branch names;
+- exact P/Q/R/S/T write + compact handoff paths;
 - root prompt contracts;
 - convergence procedure;
 - Chapter-1 observation/binding rules;
+- 2A decision-state vocabulary and software-observability-gap handling;
 - 2B transition packet;
 - T2/P2/Q2/R2/S2/U2 topology;
+- 2B-V eligibility, local verification packet, and return semantics;
+- 2C actor/authority packet semantics;
 - remote durability/handoff formats;
 - validation/verification commands appropriate to planning artifacts.
 
