@@ -495,6 +495,20 @@ def test_measured_timebase_mismatch_refuses_and_publishes_nothing(tmp_path: Path
 
 
 def test_matching_measured_timebase_is_published_as_authority(tmp_path: Path, monkeypatch) -> None:
+    """POSITIVE_GUARD, not a RED case.
+
+    Against pre-change code this passes vacuously: with measured and probe both
+    ``1/1000``, the current implementation publishes the *probe* tuple and the
+    values happen to match. Its role is to ensure the GREEN implementation still
+    publishes successfully and that both published tuples equal the authoritative
+    measured tuple. It is not evidence that the measured-timebase gate exists.
+
+    The genuine D-PROV-1.C RED evidence is the missing / invalid / mismatch cases
+    plus their no-publication assertions. Because a value-equality assertion
+    cannot distinguish "published from the measured record" from "published from
+    the probe", Task 7 carries an explicit code-review item for that distinction;
+    no brittle source-string test is invented to manufacture RED here.
+    """
     source = _source(tmp_path)
     probe = _probe(source, tmp_path / "run", frames=(40, 80))
     measured = _measured_base(source, time_base={"num": 1, "den": 1000})
@@ -517,7 +531,11 @@ PYTHONPATH="src:experiments" $PY -m pytest tests/vip_fvs/unit/test_real_source_t
 1. *Endpoint authority.* `_source_pts_interval` has no locator-timebase predicate and unions packet ticks, so the mismatch / invalid / packet-only / top-level-`pts_ticks` cases fail.
 2. *Pre-publication measured-timebase gate.* No comparison of the authoritative measured `time_base` against the probe timebase exists in the service, so the missing / invalid / mismatch cases reach publication instead of refusing, and therefore also fail. The invalid-timebase case additionally fails because no validation of the measured tuple exists at all.
 
-Currently **passing** (guards, not RED): `test_no_rate_field_is_consulted_for_endpoint_selection`, `test_locator_timebase_equal_to_probe_is_admissible`, the rationally-equivalent case, `test_same_tick_in_frame_and_packet_is_eligible_via_frame`, `test_alias_fallback_skips_malformed_earlier_alias`, `test_non_selected_stream_frames_are_ignored`, and the two multiplicity tests (which fail only on the missing `_frame_presentation_pts` symbol until Task 2 adds it). `_frame_presentation_pts`, `SOURCE_LOCATOR_TIMEBASE_*`, `SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED` and `AUTHORITATIVE_REFINEMENT_TIMEBASE_*` do not exist yet; tests referencing them fail with `ImportError`/`AttributeError` or `DID NOT RAISE`, which is the intended RED shape.
+Currently **passing** (guards, not RED): `test_no_rate_field_is_consulted_for_endpoint_selection`, `test_locator_timebase_equal_to_probe_is_admissible`, the rationally-equivalent case, `test_same_tick_in_frame_and_packet_is_eligible_via_frame`, `test_alias_fallback_skips_malformed_earlier_alias`, `test_non_selected_stream_frames_are_ignored`, and the two multiplicity tests (which fail only on the missing `_frame_presentation_pts` symbol until Task 2 adds it).
+
+**`test_matching_measured_timebase_is_published_as_authority` is a `POSITIVE_GUARD`, not RED.** Against current code it passes vacuously: with measured and probe both `1/1000`, the present implementation publishes the *probe* tuple and the asserted values coincide. It exists to ensure GREEN preserves successful publication and output equality. The genuine D-PROV-1.C RED evidence is the missing / invalid / mismatch refusals and their no-publication assertions. Provenance ("published from the measured record, not the probe") is verified by the Task 7 code-review item, because no value-equality assertion can establish it and no brittle source-string test is invented for it.
+
+`_frame_presentation_pts`, `SOURCE_LOCATOR_TIMEBASE_*`, `SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED` and `AUTHORITATIVE_REFINEMENT_TIMEBASE_*` do not exist yet; tests referencing them fail with `ImportError`/`AttributeError` or `DID NOT RAISE`, which is the intended RED shape.
 
 **Minimal GREEN change:** Task 2. Do not weaken any assertion to reach GREEN.
 
@@ -815,39 +833,12 @@ def test_incompatible_prior_plan_scope_refuses(monkeypatch):
                              prior_revision=synthetic_prior)
 
 
-def _forge_sealed_lineage(tmp_path: Path, monkeypatch, *, mutate) -> Path:
-    """Seal a valid revision-2 REAL plan, then incoherently rewrite its lineage.
-
-    Only the envelope integrity values needed to reach lineage validation are
-    recomputed. The canonical-JSON, envelope-key, plan-digest and record-digest
-    checks are NOT weakened or bypassed: the forged record is genuinely sealed.
-    """
-    import json
-
-    from vip_fvs.real_plan import _canonical, _digest
-
-    _binding_fixture(monkeypatch)
-    bundle = _bundle()
-    first = build_real_edit_plan(bundle, _accept(bundle, 1), plan_id="plan-1", plan_revision=1)
-    second = build_real_edit_plan(bundle, _accept(bundle, 2), plan_id="plan-1", plan_revision=2,
-                                  prior_revision=first.plan)
-    path = save_real_plan(second, tmp_path / "sealed.json")
-    record = json.loads(path.read_bytes()[:-1].decode("utf-8"))
-
-    mutate(record["plan"])
-    record.pop("record_digest", None)
-    record["record_digest"] = _digest(record)
-    forged = tmp_path / "forged.json"
-    forged.write_bytes(_canonical(record) + b"\n")
-    return forged
-
-
 def test_forged_lineage_with_extra_derived_ref_refuses(tmp_path: Path, monkeypatch):
     def mutate(plan):
         plan["derived_from_refs"] = list(plan["derived_from_refs"]) + ["e" * 64]
 
     with pytest.raises(ValueError, match="REAL_PLAN_LINEAGE_READBACK_MISMATCH"):
-        load_real_plan(_forge_sealed_lineage(tmp_path, monkeypatch, mutate=mutate))
+        load_real_plan(_forge_revision2(tmp_path, monkeypatch, mutate=mutate))
 
 
 def test_forged_lineage_missing_supersedes_link_refuses(tmp_path: Path, monkeypatch):
@@ -855,7 +846,7 @@ def test_forged_lineage_missing_supersedes_link_refuses(tmp_path: Path, monkeypa
         plan["derived_from_refs"] = []
 
     with pytest.raises(ValueError, match="REAL_PLAN_LINEAGE_READBACK_MISMATCH"):
-        load_real_plan(_forge_sealed_lineage(tmp_path, monkeypatch, mutate=mutate))
+        load_real_plan(_forge_revision2(tmp_path, monkeypatch, mutate=mutate))
 
 
 def test_revision1_with_forged_lineage_refuses(tmp_path: Path, monkeypatch):
@@ -876,6 +867,70 @@ def test_revision1_with_forged_lineage_refuses(tmp_path: Path, monkeypatch):
     forged.write_bytes(_canonical(record) + b"\n")
     with pytest.raises(ValueError, match="REAL_PLAN_LINEAGE_READBACK_MISMATCH"):
         load_real_plan(forged)
+
+
+def _forge_revision2(tmp_path: Path, monkeypatch, *, mutate) -> Path:
+    """Seal a valid revision 2, then rewrite raw plan lineage and re-seal the envelope.
+
+    Only the outer ``record_digest`` is recomputed. ``plan_digest`` is deliberately
+    NOT recomputed, so these records prove that raw lineage classification happens
+    before the plan-digest comparison AND before Gate-3 construction.
+    """
+    import json
+
+    from vip_fvs.real_plan import _canonical, _digest
+
+    _binding_fixture(monkeypatch)
+    bundle = _bundle()
+    first = build_real_edit_plan(bundle, _accept(bundle, 1), plan_id="plan-1", plan_revision=1)
+    second = build_real_edit_plan(bundle, _accept(bundle, 2), plan_id="plan-1", plan_revision=2,
+                                  prior_revision=first.plan)
+    path = save_real_plan(second, tmp_path / "sealed.json")
+    record = json.loads(path.read_bytes()[:-1].decode("utf-8"))
+    mutate(record["plan"])
+    record.pop("record_digest", None)
+    record["record_digest"] = _digest(record)
+    forged = tmp_path / "forged.json"
+    forged.write_bytes(_canonical(record) + b"\n")
+    return forged
+
+
+def test_forged_lineage_missing_supersedes_key_refuses(tmp_path: Path, monkeypatch):
+    """Revision >1 with no supersedes at all: raw-lineage classification, not Gate-3."""
+    def mutate(plan):
+        plan.pop("supersedes", None)
+
+    with pytest.raises(ValueError, match="REAL_PLAN_LINEAGE_READBACK_MISMATCH"):
+        load_real_plan(_forge_revision2(tmp_path, monkeypatch, mutate=mutate))
+
+
+def test_forged_lineage_malformed_supersedes_refuses(tmp_path: Path, monkeypatch):
+    """Revision >1 with a non-lowercase-hex supersedes.
+
+    ``derived_from_refs`` is kept consistent with the malformed value so the ONLY
+    failing predicate is digest-shape validity — not list equality. Without the
+    raw pre-construction check, Gate-3 would raise its own
+    'supersedes must name a prior revision digest' and mask this code.
+    """
+    def mutate(plan):
+        plan["supersedes"] = "NOT-LOWERCASE-HEX"
+        plan["derived_from_refs"] = ["NOT-LOWERCASE-HEX"]
+
+    with pytest.raises(ValueError, match="REAL_PLAN_LINEAGE_READBACK_MISMATCH"):
+        load_real_plan(_forge_revision2(tmp_path, monkeypatch, mutate=mutate))
+
+
+def test_invalid_prior_revision_type_refuses(monkeypatch):
+    _binding_fixture(monkeypatch)
+    bundle = _bundle()
+    with pytest.raises(ValueError, match="PRIOR_REVISION_MUST_BE_AN_EDIT_PLAN_REVISION"):
+        build_real_edit_plan(
+            bundle,
+            _accept(bundle, 2),
+            plan_id="plan-1",
+            plan_revision=2,
+            prior_revision=object(),
+        )
 ```
 
 **Exact pytest command:**
@@ -884,7 +939,7 @@ def test_revision1_with_forged_lineage_refuses(tmp_path: Path, monkeypatch):
 PYTHONPATH="src:experiments" $PY -m pytest tests/vip_fvs/unit/test_real_plan_revision_binding.py -q -p no:cacheprovider
 ```
 
-**Expected RED reason:** `build_real_edit_plan` rejects the unknown `prior_revision` keyword (`TypeError`), and the mismatch/no-prior cases do not raise the expected codes.
+**Expected RED reason:** `build_real_edit_plan` rejects the unknown `prior_revision` keyword (`TypeError`), so every case that passes it fails immediately. The decision/revision mismatch case fails because no equality predicate exists. The forged-lineage cases currently fail with `"plan readback mismatch"` (because `load_real_plan` does not yet restore `derived_from_refs`/`supersedes`), which is a genuine failure but not yet the intended code; after Task 5 they must fail specifically with `REAL_PLAN_LINEAGE_READBACK_MISMATCH`, and the two malformed-`supersedes` cases additionally prove that raw lineage is classified before Gate-3 construction (otherwise Gate-3's own `"supersedes must name a prior revision digest"` would surface instead).
 
 **Note:** `_bundle`, `_accept` and `_binding_fixture` are existing helpers in `tests/vip_fvs/unit/test_real_plan.py` and are already imported cross-module the same way by `tests/vip_fvs/adversarial/test_real_plan_authority.py`. Import them; do **not** edit that file. (The local `_accept` in this new test file deliberately differs by taking an explicit `revision` argument.)
 
@@ -926,13 +981,34 @@ def build_real_edit_plan(
    - `plan_revision > 1` and `prior_revision.plan_scope != "REAL"` → `PRIOR_REVISION_MUST_HAVE_COMPATIBLE_PLAN_SCOPE`.
 4. Extend the internal `_construct_real_plan` with optional keyword-only `supersedes`, `derived_from_refs`, `prior_revision`, forwarded to `EditPlanRevision`; defaulting so revision-1 behavior is byte-identical.
 5. For `plan_revision > 1`, construct via `from gate3.plan import new_revision` and `new_revision(prior_revision, placements=[placement], pinned_refinements={...}, pinned_decisions={...}, source_revision_ids=[...], policy_decision_ref=None, pinned_evidence_digests={...})`. Do **not** call `new_revision` with a non-`None` `policy_decision_ref` (the existing refusal forbids it). Return that object as the plan.
-6. In `load_real_plan`, read `supersedes = pr.get("supersedes")` and `derived_from_refs = list(pr.get("derived_from_refs", []))` from the sealed record and pass them into `_construct_real_plan`. Do not synthesize `prior_revision`.
-7. Add the lineage coherence checks (spec §6.3), as **exact equality with what construction can produce**, not membership:
-   - `plan_revision == 1` ⇒ `supersedes` is `None`/absent **and** `derived_from_refs == []`;
-   - `plan_revision > 1` ⇒ `supersedes` is present and matches `re.fullmatch(r"[0-9a-f]+", supersedes)`, **and** `derived_from_refs == [supersedes]` exactly;
-   - anything else refuses `REAL_PLAN_LINEAGE_READBACK_MISMATCH`.
-8. **Ordering requirement (load-bearing).** The lineage coherence check MUST run **before** the `plan_digest` comparison and before any other check that a forged-but-canonically-sealed record would otherwise trip with a less precise error. Rationale: `plan.digest` is computed over `supersedes`, so a record whose lineage was rewritten and then re-sealed (recomputed `record_digest`) would fail `plan_digest` with `"plan digest mismatch"` and mask the real cause. The existing `plan.to_record() == record["plan"]` check necessarily stays ahead of the lineage check, because it is what proves the lineage was actually restored. The forged-lineage tests in Task 4 assert the specific lineage code, so they will fail if this ordering is wrong.
-9. Do **not** add or remove any top-level record key; `_RECORD_FIELDS` stays as-is. `prior_revision` remains intentionally unserialized.
+6. In `load_real_plan`, restructure the plan-readback path into this **exact order**. The order is load-bearing, not stylistic.
+
+   **6a. Obtain the raw sealed plan record.** After the canonical-JSON, envelope-key, schema-version and outer `record_digest` checks have passed, take `pr = record["plan"]` and read the raw values:
+
+   ```
+   raw_revision = pr["plan_revision"]
+   raw_supersedes = pr.get("supersedes")
+   raw_derived = list(pr.get("derived_from_refs", []))
+   ```
+
+   **6b. Validate the raw Root-G lineage invariant BEFORE constructing anything**, using only those raw values:
+
+   - `raw_revision == 1` ⇒ `raw_supersedes is None` **and** `raw_derived == []`;
+   - `raw_revision > 1` ⇒ `isinstance(raw_supersedes, str)` and `re.fullmatch(r"[0-9a-f]+", raw_supersedes)` **and** `raw_derived == [raw_supersedes]` exactly;
+   - anything else raises `REAL_PLAN_LINEAGE_READBACK_MISMATCH` immediately.
+
+   **Why before construction:** `gate3.plan.EditPlanRevision.__post_init__` already rejects a malformed `supersedes` with `ValueError("supersedes must name a prior revision digest")` (`gate3/plan.py:68-70`, shape `_DIGEST_SHAPE = re.compile(r"\A[0-9a-f]+\Z")`). If raw lineage were handed to `_construct_real_plan` first, that constructor-side generic error would be raised before Root G could classify the condition, masking the frozen Root-G refusal code. Root G therefore classifies the raw sealed lineage at its own readback boundary **first**, and lets Gate-3 keep validating what actually reaches it. Do **not** catch and relabel arbitrary Gate-3 constructor failures as `REAL_PLAN_LINEAGE_READBACK_MISMATCH`.
+
+   **6c. Only after 6b passes**, construct the `EditPlanRevision` via `_construct_real_plan`, passing `supersedes=raw_supersedes` and `derived_from_refs=raw_derived`. Do not synthesize `prior_revision`.
+
+   **6d. Then** retain `plan.to_record() == record["plan"]`.
+
+   **6e. Then** retain `record["plan_digest"] == plan.digest`.
+
+   **6f.** Retain every other existing readback/link check (placement, mapping and record digests, plan/placement/mapping/decision cross-links) unchanged.
+
+   Rationale for placing lineage before the plan-digest check: `plan.digest` is computed over `supersedes`, so a record whose lineage was rewritten and then canonically re-sealed (recomputing only the outer `record_digest`) would otherwise fail `plan_digest` with a less precise `"plan digest mismatch"` and mask the cause. The forged-lineage tests in Task 4 assert the specific lineage code and will fail if this ordering is wrong.
+7. Do **not** add or remove any top-level record key; `_RECORD_FIELDS` stays as-is. `prior_revision` remains intentionally unserialized.
 
 **Exact verification commands:**
 
@@ -995,10 +1071,12 @@ bash scripts/verify-workspace.sh
 **Steps:**
 
 1. **Request code review before integration** (Superpowers `requesting-code-review`). Provide: base/head SHAs, the changed-path set, the spec path, the two new test paths, and the evidence commands from Task 6. Reviewer checks specifically: fail-closed ordering before publication; no weakened production rule; no `pts_ticks` authority; exactly one tick per frame; no second parser; lineage continuity; no unauthorized path; no interface change beyond `G-REALPLAN-LINEAGE-INPUT-1`.
-2. **Verification before completion** (Superpowers `verification-before-completion`): re-run the Task 6 commands and quote actual output; no completion claim without observed output.
-3. **Remote durability:** fetch, confirm a fast-forward-safe push, push the execution branch, then independently re-read the remote refs and blob SHAs. Never force push. Confirm `main` is untouched.
-4. **No merge, no Gate promotion:** do not merge to `main`; do not promote any gate; do not produce `export_eligible` authority.
-5. Report: `START_ROOT_G_SHA`, `FINAL_REMOTE_ROOT_G_SHA`, changed paths, the two new blob SHAs, focused verification output, and any produced contract delta (`G-REALPLAN-LINEAGE-INPUT-1`).
+2. **Mandatory code-review item — authoritative timebase provenance.** Verify by reading the GREEN diff that the published `tb` is assigned **from the validated authoritative measured refinement record**, and only **after** exact tuple equality against the probe timebase has been proven — not from `probe.timebase_num/den`. This is required because `test_matching_measured_timebase_is_published_as_authority` is a value-equality guard that a probe-sourced assignment would also satisfy; provenance cannot be established by that assertion, and no brittle source-string test is used instead. The same item applies to the refinement summary's `"timebase"` and the bundle's `source.timebase`.
+3. **Mandatory code-review item — raw-lineage ordering.** Verify by reading the GREEN diff that `load_real_plan` classifies raw sealed lineage (`plan_revision`, `supersedes`, `derived_from_refs`) **before** calling `_construct_real_plan`, so malformed/missing `supersedes` yields `REAL_PLAN_LINEAGE_READBACK_MISMATCH` rather than Gate-3's `"supersedes must name a prior revision digest"`, and before the `plan_digest` comparison.
+4. **Verification before completion** (Superpowers `verification-before-completion`): re-run the Task 6 commands and quote actual output; no completion claim without observed output.
+5. **Remote durability:** fetch, confirm a fast-forward-safe push, push the execution branch, then independently re-read the remote refs and blob SHAs. Never force push. Confirm `main` is untouched.
+6. **No merge, no Gate promotion:** do not merge to `main`; do not promote any gate; do not produce `export_eligible` authority.
+7. Report: `START_ROOT_G_SHA`, `FINAL_REMOTE_ROOT_G_SHA`, changed paths, the two new blob SHAs, focused verification output, and any produced contract delta (`G-REALPLAN-LINEAGE-INPUT-1`).
 
 ---
 
@@ -1012,7 +1090,7 @@ This checklist is **mechanical**, not aspirational. Each line names the evidence
 - [ ] §3.2(1)-(6) frame-only projection, alias order, first-valid, malformed-alias skip, no `pts_ticks`, no packet authority → `test_alias_fallback_skips_malformed_earlier_alias`, `test_packet_only_tick_cannot_be_an_endpoint`, `test_packet_only_hit_tick_is_not_admissible` (RED), `test_same_tick_in_frame_and_packet_is_eligible_via_frame`, `test_top_level_pts_ticks_never_confers_endpoint_authority` (RED), `test_non_selected_stream_frames_are_ignored`, `test_no_authoritative_frame_evidence_refuses_distinctly` (RED).
 - [ ] §3.2(7) duplicate **multiplicity preserved in the projection** → `test_duplicate_presentation_ticks_are_preserved_in_the_authoritative_projection` (RED; asserts `(40,40,80)`), discharged only because Task 2 freezes `_frame_presentation_pts` to return a multiplicity-preserving `tuple`. Supplemented by `test_endpoint_selection_consumes_the_multiplicity_preserving_projection` (guard, ensures interval selection cannot keep a private collapsing path).
 - [ ] §3.3 evidence-class discipline / `_observed_pts` non-authority → `test_no_rate_field_is_consulted_for_endpoint_selection` (guard) plus the unchanged `tests/vip_fvs/unit/test_real_source_service.py` diagnostic test, which must remain green and unedited.
-- [ ] §3.4 pre-publication measured-timebase gate → `test_missing_measured_timebase_refuses_and_publishes_nothing` (RED), `test_invalid_measured_timebase_refuses_and_publishes_nothing[...]` (RED, 7 params), `test_measured_timebase_mismatch_refuses_and_publishes_nothing` (RED), `test_matching_measured_timebase_is_published_as_authority` (RED for the *publication* half: it asserts the bundle carries the authoritative tuple).
+- [ ] §3.4 pre-publication measured-timebase gate → **RED**: `test_missing_measured_timebase_refuses_and_publishes_nothing`, `test_invalid_measured_timebase_refuses_and_publishes_nothing[...]` (7 params), `test_measured_timebase_mismatch_refuses_and_publishes_nothing` (each also asserts no `review-bundle.json` is published). **POSITIVE_GUARD (not RED)**: `test_matching_measured_timebase_is_published_as_authority` — it passes vacuously pre-change because measured and probe tuples are equal, so it cannot evidence the gate. Publication *provenance* is discharged by the Task 7 mandatory code-review item, not by an assertion or a source-string test.
 - [ ] §3.5 no nominal FPS / no `seconds × FPS` → `test_no_rate_field_is_consulted_for_endpoint_selection` (structural guard over the module source).
 - [ ] §3.6 source immutability/provenance → existing probe/service digest and scope assertions are unchanged and must stay green (Task 6); no new test required, because no predicate changes.
 
@@ -1028,16 +1106,22 @@ This checklist is **mechanical**, not aspirational. Each line names the evidence
 - [ ] §4.3 load → `.plan` → N+1 → `test_save_load_preserves_lineage`, `test_load_then_extend_to_next_revision` (RED).
 - [ ] §4.4 unsupported caller fails closed → `test_revision_2_without_prior_refuses` plus the unchanged `test_real_preview_cli.py` path; the CLI itself is never edited.
 - [ ] §4.5 no authority created → `test_export_eligibility_is_never_granted` (guard).
-- [ ] §6.3 exact loaded-lineage coherence → `test_forged_lineage_with_extra_derived_ref_refuses` (RED), `test_forged_lineage_missing_supersedes_link_refuses` (RED), `test_revision1_with_forged_lineage_refuses` (RED).
+- [ ] §5 invalid `prior_revision` runtime type → `test_invalid_prior_revision_type_refuses` (RED; new public-input validation path pinned before GREEN).
+- [ ] §6.3 exact loaded-lineage coherence → `test_forged_lineage_with_extra_derived_ref_refuses` (RED), `test_forged_lineage_missing_supersedes_link_refuses` (RED), `test_revision1_with_forged_lineage_refuses` (RED), `test_forged_lineage_missing_supersedes_key_refuses` (RED), `test_forged_lineage_malformed_supersedes_refuses` (RED).
+- [ ] Raw sealed lineage is classified **before** `_construct_real_plan` and before the `plan_digest` comparison — proven by `test_forged_lineage_missing_supersedes_key_refuses` and `test_forged_lineage_malformed_supersedes_refuses`, whose forged records recompute only the outer `record_digest` (never `plan_digest`) and which assert the `REAL_PLAN_LINEAGE_READBACK_MISMATCH` code specifically. Verified against current code: `gate3.plan.EditPlanRevision.__post_init__` raises `"supersedes must name a prior revision digest"` for a malformed value, so this ordering is required, not cosmetic.
 
 **Scope / authority / hygiene**
 
-- [ ] Scope mismatch and forged lineage are each covered by a named RED test (see the two rows above) — this line was previously claimed without coverage and is now discharged.
+- [ ] Scope mismatch and forged lineage are each covered by a named RED test (see the rows above) — this line was previously claimed without coverage and is now discharged.
+- [ ] Malformed and missing raw `supersedes` each have a named RED test, and raw-lineage validation is stated to run before `_construct_real_plan`.
+- [ ] Invalid `prior_revision` runtime type has a named RED test.
+- [ ] No test is mislabelled as RED when it passes against pre-change code; `test_matching_measured_timebase_is_published_as_authority` is explicitly classified `POSITIVE_GUARD`.
 - [ ] No test path outside the exact five-path allocation is written (Task 3 enumerates three; Tasks 1 and 4 create two; Task 6 changes none).
 - [ ] No implementation step touches an unauthorized product surface (exactly `real_source_service.py` and `real_plan.py`).
 - [ ] `prior_revision` is consistently `EditPlanRevision | None` in spec, plan and tests; no union type and no path parameter.
 - [ ] Task 0 does **not** expect HEAD to equal `ROOT_BASE_SHA`; it uses the three-anchor model and requires `AUTHORIZED_IMPLEMENTATION_START_SHA`, ancestry, and approved spec/plan blobs.
 - [ ] No task grants or infers implementation authority; `IMPLEMENTATION_AUTHORIZED=false` appears verbatim.
+- [ ] The two mandatory Task 7 code-review items are present (published-timebase provenance from the measured record; raw-lineage ordering before construction).
 - [ ] No placeholders/TBD remain.
-- [ ] All referenced names exist in current code (`_source_pts_interval`, `_observed_pts`, `_refuse`, `_value`, `_construct_real_plan`, `_canonical`, `_digest`, `_RECORD_FIELDS`, `build_real_edit_plan`, `save_real_plan`, `load_real_plan`, `gate3.plan.new_revision`, `SearchHit`); the only *new* name is `_frame_presentation_pts`.
+- [ ] All referenced names exist in current code (`_source_pts_interval`, `_observed_pts`, `_refuse`, `_value`, `_construct_real_plan`, `_canonical`, `_digest`, `_RECORD_FIELDS`, `build_real_edit_plan`, `save_real_plan`, `load_real_plan`, `gate3.plan.new_revision`, `gate3.plan.EditPlanRevision.__post_init__` supersedes validation, `SearchHit`); the only *new* name is `_frame_presentation_pts`.
 - [ ] `git diff --check` clean; changed-path audit equals the expected set.
