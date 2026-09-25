@@ -1,0 +1,2349 @@
+{
+ "probe": "p2_race",
+ "runs": [
+  {
+   "round": 1,
+   "records": [
+    {
+     "tag": "r1-distinctid-0",
+     "root": "/tmp/falsify-l2-concurrency/r1-distinctid-0-vnme79r0",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.101,
+     "succeeded": [
+      "gen-00"
+     ],
+     "refused": [
+      {
+       "generation_id": "gen-01",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-01':existing='gen-00'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "gen-00"
+     ],
+     "usable_generations": [
+      "gen-00"
+     ],
+     "generation_dirs": [
+      "gen-00",
+      "gen-01"
+     ],
+     "empty_generation_dirs": [
+      "gen-01"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "gen-01": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r1-distinctspace-0",
+     "root": "/tmp/falsify-l2-concurrency/r1-distinctspace-0-ekh5f_e3",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.085,
+     "succeeded": [
+      "space-00"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-01",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000001':existing='0000000000000000000000000000000000000000000000000000000000000000'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-00"
+     ],
+     "usable_generations": [
+      "space-00"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-01"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-01": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r1-distinctid-1",
+     "root": "/tmp/falsify-l2-concurrency/r1-distinctid-1-5resipje",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.091,
+     "succeeded": [
+      "gen-00"
+     ],
+     "refused": [
+      {
+       "generation_id": "gen-01",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-01':existing='gen-00'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "gen-00"
+     ],
+     "usable_generations": [
+      "gen-00"
+     ],
+     "generation_dirs": [
+      "gen-00",
+      "gen-01"
+     ],
+     "empty_generation_dirs": [
+      "gen-01"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "gen-01": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r1-distinctspace-1",
+     "root": "/tmp/falsify-l2-concurrency/r1-distinctspace-1-m0qp49tq",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.103,
+     "succeeded": [
+      "space-00"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-01",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000001':existing='0000000000000000000000000000000000000000000000000000000000000000'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-00"
+     ],
+     "usable_generations": [
+      "space-00"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-01"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-01": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r1-distinctid-2",
+     "root": "/tmp/falsify-l2-concurrency/r1-distinctid-2-56ms201i",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.102,
+     "succeeded": [
+      "gen-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "gen-00",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-00':existing='gen-01'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "gen-01"
+     ],
+     "usable_generations": [
+      "gen-01"
+     ],
+     "generation_dirs": [
+      "gen-00",
+      "gen-01"
+     ],
+     "empty_generation_dirs": [
+      "gen-00"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "gen-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r1-distinctspace-2",
+     "root": "/tmp/falsify-l2-concurrency/r1-distinctspace-2-h58khd56",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.096,
+     "succeeded": [
+      "space-00"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-01",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000001':existing='0000000000000000000000000000000000000000000000000000000000000000'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-00"
+     ],
+     "usable_generations": [
+      "space-00"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-01"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-01": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r1-distinctid-3",
+     "root": "/tmp/falsify-l2-concurrency/r1-distinctid-3-uqaxw9hf",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.1,
+     "succeeded": [
+      "gen-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "gen-00",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-00':existing='gen-01'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "gen-01"
+     ],
+     "usable_generations": [
+      "gen-01"
+     ],
+     "generation_dirs": [
+      "gen-00",
+      "gen-01"
+     ],
+     "empty_generation_dirs": [
+      "gen-00"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "gen-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r1-distinctspace-3",
+     "root": "/tmp/falsify-l2-concurrency/r1-distinctspace-3-ot3f5aez",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.096,
+     "succeeded": [
+      "space-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-00",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000000':existing='0000000000000000000000000000000000000000000000000000000000000001'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-01"
+     ],
+     "usable_generations": [
+      "space-01"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-00"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r1-distinctid-4",
+     "root": "/tmp/falsify-l2-concurrency/r1-distinctid-4-z11z9adm",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.107,
+     "succeeded": [
+      "gen-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "gen-00",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-00':existing='gen-01'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "gen-01"
+     ],
+     "usable_generations": [
+      "gen-01"
+     ],
+     "generation_dirs": [
+      "gen-00",
+      "gen-01"
+     ],
+     "empty_generation_dirs": [
+      "gen-00"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "gen-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r1-distinctspace-4",
+     "root": "/tmp/falsify-l2-concurrency/r1-distinctspace-4-jgg5kdiq",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.099,
+     "succeeded": [
+      "space-00"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-01",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000001':existing='0000000000000000000000000000000000000000000000000000000000000000'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-00"
+     ],
+     "usable_generations": [
+      "space-00"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-01"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-01": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r1-distinctid-5",
+     "root": "/tmp/falsify-l2-concurrency/r1-distinctid-5-f0gdh96t",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.094,
+     "succeeded": [
+      "gen-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "gen-00",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-00':existing='gen-01'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "gen-01"
+     ],
+     "usable_generations": [
+      "gen-01"
+     ],
+     "generation_dirs": [
+      "gen-00",
+      "gen-01"
+     ],
+     "empty_generation_dirs": [
+      "gen-00"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "gen-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r1-distinctspace-5",
+     "root": "/tmp/falsify-l2-concurrency/r1-distinctspace-5-hc44y55_",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.095,
+     "succeeded": [
+      "space-00"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-01",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000001':existing='0000000000000000000000000000000000000000000000000000000000000000'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-00"
+     ],
+     "usable_generations": [
+      "space-00"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-01"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-01": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r1-4w-id-0",
+     "root": "/tmp/falsify-l2-concurrency/r1-4w-id-0-gqpnvqvp",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.1,
+     "succeeded": [
+      "gen-03"
+     ],
+     "refused": [
+      {
+       "generation_id": "gen-00",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-00':existing='gen-03'",
+       "during": null
+      },
+      {
+       "generation_id": "gen-01",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-01':existing='gen-03'",
+       "during": null
+      },
+      {
+       "generation_id": "gen-02",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-02':existing='gen-03'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "gen-03"
+     ],
+     "usable_generations": [
+      "gen-03"
+     ],
+     "generation_dirs": [
+      "gen-00",
+      "gen-01",
+      "gen-02",
+      "gen-03"
+     ],
+     "empty_generation_dirs": [
+      "gen-00",
+      "gen-01",
+      "gen-02"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "gen-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      },
+      "gen-01": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      },
+      "gen-02": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r1-4w-space-0",
+     "root": "/tmp/falsify-l2-concurrency/r1-4w-space-0-jgv_lq6y",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.11,
+     "succeeded": [
+      "space-02"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-00",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000000':existing='0000000000000000000000000000000000000000000000000000000000000002'",
+       "during": null
+      },
+      {
+       "generation_id": "space-01",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000001':existing='0000000000000000000000000000000000000000000000000000000000000002'",
+       "during": null
+      },
+      {
+       "generation_id": "space-03",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000003':existing='0000000000000000000000000000000000000000000000000000000000000002'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-02"
+     ],
+     "usable_generations": [
+      "space-02"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01",
+      "space-02",
+      "space-03"
+     ],
+     "empty_generation_dirs": [
+      "space-00",
+      "space-01",
+      "space-03"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      },
+      "space-01": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      },
+      "space-03": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r1-4w-id-1",
+     "root": "/tmp/falsify-l2-concurrency/r1-4w-id-1-56vjigrx",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.114,
+     "succeeded": [
+      "gen-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "gen-00",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-00':existing='gen-01'",
+       "during": null
+      },
+      {
+       "generation_id": "gen-02",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-02':existing='gen-01'",
+       "during": null
+      },
+      {
+       "generation_id": "gen-03",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-03':existing='gen-01'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "gen-01"
+     ],
+     "usable_generations": [
+      "gen-01"
+     ],
+     "generation_dirs": [
+      "gen-00",
+      "gen-01",
+      "gen-02",
+      "gen-03"
+     ],
+     "empty_generation_dirs": [
+      "gen-00",
+      "gen-02",
+      "gen-03"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "gen-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      },
+      "gen-02": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      },
+      "gen-03": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r1-4w-space-1",
+     "root": "/tmp/falsify-l2-concurrency/r1-4w-space-1-xbd_hsbu",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.112,
+     "succeeded": [
+      "space-02"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-00",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000000':existing='0000000000000000000000000000000000000000000000000000000000000002'",
+       "during": null
+      },
+      {
+       "generation_id": "space-01",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000001':existing='0000000000000000000000000000000000000000000000000000000000000002'",
+       "during": null
+      },
+      {
+       "generation_id": "space-03",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000003':existing='0000000000000000000000000000000000000000000000000000000000000002'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-02"
+     ],
+     "usable_generations": [
+      "space-02"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01",
+      "space-02",
+      "space-03"
+     ],
+     "empty_generation_dirs": [
+      "space-00",
+      "space-01",
+      "space-03"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      },
+      "space-01": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      },
+      "space-03": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r1-forced-0",
+     "root": "/tmp/falsify-l2-concurrency/r1-forced-0-y9fu5a7f",
+     "pause": 1.5,
+     "prelock_engaged": false,
+     "elapsed": 3.106,
+     "succeeded": [
+      "space-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-00",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000000':existing='0000000000000000000000000000000000000000000000000000000000000001'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-01"
+     ],
+     "usable_generations": [
+      "space-01"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-00"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r1-forced-1",
+     "root": "/tmp/falsify-l2-concurrency/r1-forced-1-d1w487gy",
+     "pause": 1.5,
+     "prelock_engaged": false,
+     "elapsed": 3.104,
+     "succeeded": [
+      "space-00"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-01",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000001':existing='0000000000000000000000000000000000000000000000000000000000000000'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-00"
+     ],
+     "usable_generations": [
+      "space-00"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-01"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-01": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r1-sameid-0",
+     "root": "/tmp/falsify-l2-concurrency/r1-sameid-0-jy8t4q5p",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.087,
+     "succeeded": [
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+     ],
+     "refused": [],
+     "timeouts": [],
+     "published_manifests": [
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+     ],
+     "usable_generations": [
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+     ],
+     "generation_dirs": [
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+     ],
+     "empty_generation_dirs": [],
+     "n_manifests": 1,
+     "n_success": 2,
+     "verdict_ok": false,
+     "loser_artifacts": {}
+    },
+    {
+     "tag": "r1-sameid-1",
+     "root": "/tmp/falsify-l2-concurrency/r1-sameid-1-onqmuege",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.095,
+     "succeeded": [
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+     ],
+     "refused": [],
+     "timeouts": [],
+     "published_manifests": [
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+     ],
+     "usable_generations": [
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+     ],
+     "generation_dirs": [
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+     ],
+     "empty_generation_dirs": [],
+     "n_manifests": 1,
+     "n_success": 2,
+     "verdict_ok": false,
+     "loser_artifacts": {}
+    },
+    {
+     "tag": "r1-prelock-0",
+     "root": "/tmp/falsify-l2-concurrency/r1-prelock-0-enjr7xji",
+     "pause": 0.001,
+     "prelock_engaged": true,
+     "elapsed": 0.35,
+     "succeeded": [
+      "space-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-00",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000000':existing='0000000000000000000000000000000000000000000000000000000000000001'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-01"
+     ],
+     "usable_generations": [
+      "space-01"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-00"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r1-prelock-1",
+     "root": "/tmp/falsify-l2-concurrency/r1-prelock-1-e5k7deim",
+     "pause": 0.001,
+     "prelock_engaged": true,
+     "elapsed": 0.347,
+     "succeeded": [
+      "space-00"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-01",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000001':existing='0000000000000000000000000000000000000000000000000000000000000000'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-00"
+     ],
+     "usable_generations": [
+      "space-00"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-01"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-01": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "round": 2,
+   "records": [
+    {
+     "tag": "r2-distinctid-0",
+     "root": "/tmp/falsify-l2-concurrency/r2-distinctid-0-p1etpsr4",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.094,
+     "succeeded": [
+      "gen-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "gen-00",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-00':existing='gen-01'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "gen-01"
+     ],
+     "usable_generations": [
+      "gen-01"
+     ],
+     "generation_dirs": [
+      "gen-00",
+      "gen-01"
+     ],
+     "empty_generation_dirs": [
+      "gen-00"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "gen-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r2-distinctspace-0",
+     "root": "/tmp/falsify-l2-concurrency/r2-distinctspace-0-zm1namtu",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.09,
+     "succeeded": [
+      "space-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-00",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000000':existing='0000000000000000000000000000000000000000000000000000000000000001'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-01"
+     ],
+     "usable_generations": [
+      "space-01"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-00"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r2-distinctid-1",
+     "root": "/tmp/falsify-l2-concurrency/r2-distinctid-1-ooc94tew",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.105,
+     "succeeded": [
+      "gen-00"
+     ],
+     "refused": [
+      {
+       "generation_id": "gen-01",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-01':existing='gen-00'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "gen-00"
+     ],
+     "usable_generations": [
+      "gen-00"
+     ],
+     "generation_dirs": [
+      "gen-00",
+      "gen-01"
+     ],
+     "empty_generation_dirs": [
+      "gen-01"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "gen-01": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r2-distinctspace-1",
+     "root": "/tmp/falsify-l2-concurrency/r2-distinctspace-1-bjq49fwx",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.103,
+     "succeeded": [
+      "space-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-00",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000000':existing='0000000000000000000000000000000000000000000000000000000000000001'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-01"
+     ],
+     "usable_generations": [
+      "space-01"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-00"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r2-distinctid-2",
+     "root": "/tmp/falsify-l2-concurrency/r2-distinctid-2-jhs9x9k5",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.101,
+     "succeeded": [
+      "gen-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "gen-00",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-00':existing='gen-01'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "gen-01"
+     ],
+     "usable_generations": [
+      "gen-01"
+     ],
+     "generation_dirs": [
+      "gen-00",
+      "gen-01"
+     ],
+     "empty_generation_dirs": [
+      "gen-00"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "gen-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r2-distinctspace-2",
+     "root": "/tmp/falsify-l2-concurrency/r2-distinctspace-2-6sbzllak",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.107,
+     "succeeded": [
+      "space-00"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-01",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000001':existing='0000000000000000000000000000000000000000000000000000000000000000'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-00"
+     ],
+     "usable_generations": [
+      "space-00"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-01"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-01": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r2-distinctid-3",
+     "root": "/tmp/falsify-l2-concurrency/r2-distinctid-3-7zgzgmpy",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.106,
+     "succeeded": [
+      "gen-00"
+     ],
+     "refused": [
+      {
+       "generation_id": "gen-01",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-01':existing='gen-00'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "gen-00"
+     ],
+     "usable_generations": [
+      "gen-00"
+     ],
+     "generation_dirs": [
+      "gen-00",
+      "gen-01"
+     ],
+     "empty_generation_dirs": [
+      "gen-01"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "gen-01": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r2-distinctspace-3",
+     "root": "/tmp/falsify-l2-concurrency/r2-distinctspace-3-29yf7w4s",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.114,
+     "succeeded": [
+      "space-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-00",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000000':existing='0000000000000000000000000000000000000000000000000000000000000001'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-01"
+     ],
+     "usable_generations": [
+      "space-01"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-00"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r2-distinctid-4",
+     "root": "/tmp/falsify-l2-concurrency/r2-distinctid-4-cje285ue",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.095,
+     "succeeded": [
+      "gen-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "gen-00",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-00':existing='gen-01'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "gen-01"
+     ],
+     "usable_generations": [
+      "gen-01"
+     ],
+     "generation_dirs": [
+      "gen-00",
+      "gen-01"
+     ],
+     "empty_generation_dirs": [
+      "gen-00"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "gen-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r2-distinctspace-4",
+     "root": "/tmp/falsify-l2-concurrency/r2-distinctspace-4-f8b5k2oc",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.092,
+     "succeeded": [
+      "space-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-00",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000000':existing='0000000000000000000000000000000000000000000000000000000000000001'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-01"
+     ],
+     "usable_generations": [
+      "space-01"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-00"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r2-distinctid-5",
+     "root": "/tmp/falsify-l2-concurrency/r2-distinctid-5-rfi9frhc",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.093,
+     "succeeded": [
+      "gen-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "gen-00",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-00':existing='gen-01'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "gen-01"
+     ],
+     "usable_generations": [
+      "gen-01"
+     ],
+     "generation_dirs": [
+      "gen-00",
+      "gen-01"
+     ],
+     "empty_generation_dirs": [
+      "gen-00"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "gen-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r2-distinctspace-5",
+     "root": "/tmp/falsify-l2-concurrency/r2-distinctspace-5-27il5h8o",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.084,
+     "succeeded": [
+      "space-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-00",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000000':existing='0000000000000000000000000000000000000000000000000000000000000001'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-01"
+     ],
+     "usable_generations": [
+      "space-01"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-00"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r2-4w-id-0",
+     "root": "/tmp/falsify-l2-concurrency/r2-4w-id-0-hf4c61er",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.098,
+     "succeeded": [
+      "gen-00"
+     ],
+     "refused": [
+      {
+       "generation_id": "gen-01",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-01':existing='gen-00'",
+       "during": null
+      },
+      {
+       "generation_id": "gen-02",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-02':existing='gen-00'",
+       "during": null
+      },
+      {
+       "generation_id": "gen-03",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-03':existing='gen-00'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "gen-00"
+     ],
+     "usable_generations": [
+      "gen-00"
+     ],
+     "generation_dirs": [
+      "gen-00",
+      "gen-01",
+      "gen-02",
+      "gen-03"
+     ],
+     "empty_generation_dirs": [
+      "gen-01",
+      "gen-02",
+      "gen-03"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "gen-01": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      },
+      "gen-02": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      },
+      "gen-03": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r2-4w-space-0",
+     "root": "/tmp/falsify-l2-concurrency/r2-4w-space-0-1wnfc1gu",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.094,
+     "succeeded": [
+      "space-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-00",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000000':existing='0000000000000000000000000000000000000000000000000000000000000001'",
+       "during": null
+      },
+      {
+       "generation_id": "space-02",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000002':existing='0000000000000000000000000000000000000000000000000000000000000001'",
+       "during": null
+      },
+      {
+       "generation_id": "space-03",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000003':existing='0000000000000000000000000000000000000000000000000000000000000001'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-01"
+     ],
+     "usable_generations": [
+      "space-01"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01",
+      "space-02",
+      "space-03"
+     ],
+     "empty_generation_dirs": [
+      "space-00",
+      "space-02",
+      "space-03"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      },
+      "space-02": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      },
+      "space-03": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r2-4w-id-1",
+     "root": "/tmp/falsify-l2-concurrency/r2-4w-id-1-b7ll8ppf",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.102,
+     "succeeded": [
+      "gen-03"
+     ],
+     "refused": [
+      {
+       "generation_id": "gen-00",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-00':existing='gen-03'",
+       "during": null
+      },
+      {
+       "generation_id": "gen-01",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-01':existing='gen-03'",
+       "during": null
+      },
+      {
+       "generation_id": "gen-02",
+       "type": "ValueError",
+       "message": "GENERATION_MISMATCH:generation_id:expected='gen-02':existing='gen-03'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "gen-03"
+     ],
+     "usable_generations": [
+      "gen-03"
+     ],
+     "generation_dirs": [
+      "gen-00",
+      "gen-01",
+      "gen-02",
+      "gen-03"
+     ],
+     "empty_generation_dirs": [
+      "gen-00",
+      "gen-01",
+      "gen-02"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "gen-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      },
+      "gen-01": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      },
+      "gen-02": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r2-4w-space-1",
+     "root": "/tmp/falsify-l2-concurrency/r2-4w-space-1-twizh6a4",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.098,
+     "succeeded": [
+      "space-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-00",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000000':existing='0000000000000000000000000000000000000000000000000000000000000001'",
+       "during": null
+      },
+      {
+       "generation_id": "space-02",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000002':existing='0000000000000000000000000000000000000000000000000000000000000001'",
+       "during": null
+      },
+      {
+       "generation_id": "space-03",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000003':existing='0000000000000000000000000000000000000000000000000000000000000001'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-01"
+     ],
+     "usable_generations": [
+      "space-01"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01",
+      "space-02",
+      "space-03"
+     ],
+     "empty_generation_dirs": [
+      "space-00",
+      "space-02",
+      "space-03"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      },
+      "space-02": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      },
+      "space-03": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r2-forced-0",
+     "root": "/tmp/falsify-l2-concurrency/r2-forced-0-96qwokuf",
+     "pause": 1.5,
+     "prelock_engaged": false,
+     "elapsed": 3.107,
+     "succeeded": [
+      "space-00"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-01",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000001':existing='0000000000000000000000000000000000000000000000000000000000000000'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-00"
+     ],
+     "usable_generations": [
+      "space-00"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-01"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-01": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r2-forced-1",
+     "root": "/tmp/falsify-l2-concurrency/r2-forced-1-iumbwg44",
+     "pause": 1.5,
+     "prelock_engaged": false,
+     "elapsed": 3.109,
+     "succeeded": [
+      "space-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-00",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000000':existing='0000000000000000000000000000000000000000000000000000000000000001'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-01"
+     ],
+     "usable_generations": [
+      "space-01"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-00"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r2-sameid-0",
+     "root": "/tmp/falsify-l2-concurrency/r2-sameid-0-fzfvibzw",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.094,
+     "succeeded": [
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+     ],
+     "refused": [],
+     "timeouts": [],
+     "published_manifests": [
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+     ],
+     "usable_generations": [
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+     ],
+     "generation_dirs": [
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+     ],
+     "empty_generation_dirs": [],
+     "n_manifests": 1,
+     "n_success": 2,
+     "verdict_ok": false,
+     "loser_artifacts": {}
+    },
+    {
+     "tag": "r2-sameid-1",
+     "root": "/tmp/falsify-l2-concurrency/r2-sameid-1-vw0yt0_h",
+     "pause": 0.0,
+     "prelock_engaged": false,
+     "elapsed": 0.084,
+     "succeeded": [
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995",
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+     ],
+     "refused": [],
+     "timeouts": [],
+     "published_manifests": [
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+     ],
+     "usable_generations": [
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+     ],
+     "generation_dirs": [
+      "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+     ],
+     "empty_generation_dirs": [],
+     "n_manifests": 1,
+     "n_success": 2,
+     "verdict_ok": false,
+     "loser_artifacts": {}
+    },
+    {
+     "tag": "r2-prelock-0",
+     "root": "/tmp/falsify-l2-concurrency/r2-prelock-0-9p7qrxx6",
+     "pause": 0.001,
+     "prelock_engaged": true,
+     "elapsed": 0.352,
+     "succeeded": [
+      "space-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-00",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000000':existing='0000000000000000000000000000000000000000000000000000000000000001'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-01"
+     ],
+     "usable_generations": [
+      "space-01"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-00"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    },
+    {
+     "tag": "r2-prelock-1",
+     "root": "/tmp/falsify-l2-concurrency/r2-prelock-1-_xsawodt",
+     "pause": 0.001,
+     "prelock_engaged": true,
+     "elapsed": 0.351,
+     "succeeded": [
+      "space-01"
+     ],
+     "refused": [
+      {
+       "generation_id": "space-00",
+       "type": "ValueError",
+       "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='0000000000000000000000000000000000000000000000000000000000000000':existing='0000000000000000000000000000000000000000000000000000000000000001'",
+       "during": null
+      }
+     ],
+     "timeouts": [],
+     "published_manifests": [
+      "space-01"
+     ],
+     "usable_generations": [
+      "space-01"
+     ],
+     "generation_dirs": [
+      "space-00",
+      "space-01"
+     ],
+     "empty_generation_dirs": [
+      "space-00"
+     ],
+     "n_manifests": 1,
+     "n_success": 1,
+     "verdict_ok": true,
+     "loser_artifacts": {
+      "space-00": {
+       "dir_exists": true,
+       "manifest": false,
+       "index.sqlite": false,
+       "vectors.f32": false,
+       "thumbs": false,
+       "staging": false,
+       "writer.lock": true,
+       "state_row": false,
+       "state_row_for_losing_id": false
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "rounds": 2,
+ "all_ok": true
+}

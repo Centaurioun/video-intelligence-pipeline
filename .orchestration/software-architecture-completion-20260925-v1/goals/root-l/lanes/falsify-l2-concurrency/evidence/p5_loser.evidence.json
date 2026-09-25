@@ -1,0 +1,223 @@
+{
+ "probe": "p5_loser",
+ "rounds": [
+  {
+   "round": 1,
+   "two_writer": {
+    "probe": "loser-unusable-2w",
+    "root": "/tmp/falsify-l2-concurrency/p5-n2-r1-csbl74gd",
+    "winner": "p5-2-00",
+    "loser_ids_retried": [
+     "p5-2-01"
+    ],
+    "retries": [
+     {
+      "generation_id": "p5-2-01",
+      "retry_ok": false,
+      "retry_error_type": "ValueError",
+      "retry_error_message": "GENERATION_MISMATCH:generation_id:expected='p5-2-01':existing='p5-2-00'",
+      "manifest_present": false,
+      "db_present": false,
+      "vectors_present": false,
+      "thumbs_present": false,
+      "staging_present": false,
+      "dir_entries": [
+       "writer.lock"
+      ]
+     }
+    ],
+    "generation_ids_in_any_state_row": [
+     "p5-2-00"
+    ],
+    "loser_never_in_state": true,
+    "all_retries_refused": true,
+    "no_loser_manifest_db_vectors": true
+   },
+   "four_writer": {
+    "probe": "loser-unusable-4w",
+    "root": "/tmp/falsify-l2-concurrency/p5-n4-r1-z11ha8e4",
+    "winner": "p5-4-02",
+    "loser_ids_retried": [
+     "p5-4-00",
+     "p5-4-01",
+     "p5-4-03"
+    ],
+    "retries": [
+     {
+      "generation_id": "p5-4-00",
+      "retry_ok": false,
+      "retry_error_type": "ValueError",
+      "retry_error_message": "GENERATION_MISMATCH:generation_id:expected='p5-4-00':existing='p5-4-02'",
+      "manifest_present": false,
+      "db_present": false,
+      "vectors_present": false,
+      "thumbs_present": false,
+      "staging_present": false,
+      "dir_entries": [
+       "writer.lock"
+      ]
+     },
+     {
+      "generation_id": "p5-4-01",
+      "retry_ok": false,
+      "retry_error_type": "ValueError",
+      "retry_error_message": "GENERATION_MISMATCH:generation_id:expected='p5-4-01':existing='p5-4-02'",
+      "manifest_present": false,
+      "db_present": false,
+      "vectors_present": false,
+      "thumbs_present": false,
+      "staging_present": false,
+      "dir_entries": [
+       "writer.lock"
+      ]
+     },
+     {
+      "generation_id": "p5-4-03",
+      "retry_ok": false,
+      "retry_error_type": "ValueError",
+      "retry_error_message": "GENERATION_MISMATCH:generation_id:expected='p5-4-03':existing='p5-4-02'",
+      "manifest_present": false,
+      "db_present": false,
+      "vectors_present": false,
+      "thumbs_present": false,
+      "staging_present": false,
+      "dir_entries": [
+       "writer.lock"
+      ]
+     }
+    ],
+    "generation_ids_in_any_state_row": [
+     "p5-4-02"
+    ],
+    "loser_never_in_state": true,
+    "all_retries_refused": true,
+    "no_loser_manifest_db_vectors": true
+   },
+   "after_winner_removed": {
+    "probe": "loser-publishable-after-winner-removed",
+    "root": "/tmp/falsify-l2-concurrency/p5-clear-r1-tb7tcgsi",
+    "winner": "first-id",
+    "loser": "second-id",
+    "retry_ok": true,
+    "retry_error": null,
+    "loser_manifest": true
+   },
+   "manifest_less_sibling": {
+    "probe": "manifest-less-sibling-does-not-block",
+    "root": "/tmp/falsify-l2-concurrency/p5-empty-r1-031dqjeb",
+    "ok": true,
+    "error": null,
+    "orphan_still_there": true
+   }
+  },
+  {
+   "round": 2,
+   "two_writer": {
+    "probe": "loser-unusable-2w",
+    "root": "/tmp/falsify-l2-concurrency/p5-n2-r2-v5shzgqk",
+    "winner": "p5-2-00",
+    "loser_ids_retried": [
+     "p5-2-01"
+    ],
+    "retries": [
+     {
+      "generation_id": "p5-2-01",
+      "retry_ok": false,
+      "retry_error_type": "ValueError",
+      "retry_error_message": "GENERATION_MISMATCH:generation_id:expected='p5-2-01':existing='p5-2-00'",
+      "manifest_present": false,
+      "db_present": false,
+      "vectors_present": false,
+      "thumbs_present": false,
+      "staging_present": false,
+      "dir_entries": [
+       "writer.lock"
+      ]
+     }
+    ],
+    "generation_ids_in_any_state_row": [
+     "p5-2-00"
+    ],
+    "loser_never_in_state": true,
+    "all_retries_refused": true,
+    "no_loser_manifest_db_vectors": true
+   },
+   "four_writer": {
+    "probe": "loser-unusable-4w",
+    "root": "/tmp/falsify-l2-concurrency/p5-n4-r2-ufch565x",
+    "winner": "p5-4-03",
+    "loser_ids_retried": [
+     "p5-4-00",
+     "p5-4-01",
+     "p5-4-02"
+    ],
+    "retries": [
+     {
+      "generation_id": "p5-4-00",
+      "retry_ok": false,
+      "retry_error_type": "ValueError",
+      "retry_error_message": "GENERATION_MISMATCH:generation_id:expected='p5-4-00':existing='p5-4-03'",
+      "manifest_present": false,
+      "db_present": false,
+      "vectors_present": false,
+      "thumbs_present": false,
+      "staging_present": false,
+      "dir_entries": [
+       "writer.lock"
+      ]
+     },
+     {
+      "generation_id": "p5-4-01",
+      "retry_ok": false,
+      "retry_error_type": "ValueError",
+      "retry_error_message": "GENERATION_MISMATCH:generation_id:expected='p5-4-01':existing='p5-4-03'",
+      "manifest_present": false,
+      "db_present": false,
+      "vectors_present": false,
+      "thumbs_present": false,
+      "staging_present": false,
+      "dir_entries": [
+       "writer.lock"
+      ]
+     },
+     {
+      "generation_id": "p5-4-02",
+      "retry_ok": false,
+      "retry_error_type": "ValueError",
+      "retry_error_message": "GENERATION_MISMATCH:generation_id:expected='p5-4-02':existing='p5-4-03'",
+      "manifest_present": false,
+      "db_present": false,
+      "vectors_present": false,
+      "thumbs_present": false,
+      "staging_present": false,
+      "dir_entries": [
+       "writer.lock"
+      ]
+     }
+    ],
+    "generation_ids_in_any_state_row": [
+     "p5-4-03"
+    ],
+    "loser_never_in_state": true,
+    "all_retries_refused": true,
+    "no_loser_manifest_db_vectors": true
+   },
+   "after_winner_removed": {
+    "probe": "loser-publishable-after-winner-removed",
+    "root": "/tmp/falsify-l2-concurrency/p5-clear-r2-nbkjs6nz",
+    "winner": "first-id",
+    "loser": "second-id",
+    "retry_ok": true,
+    "retry_error": null,
+    "loser_manifest": true
+   },
+   "manifest_less_sibling": {
+    "probe": "manifest-less-sibling-does-not-block",
+    "root": "/tmp/falsify-l2-concurrency/p5-empty-r2-x9zrtqjn",
+    "ok": true,
+    "error": null,
+    "orphan_still_there": true
+   }
+  }
+ ]
+}

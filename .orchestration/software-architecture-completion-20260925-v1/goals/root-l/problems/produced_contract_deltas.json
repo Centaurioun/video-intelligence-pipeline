@@ -42,7 +42,10 @@
       },
       "precedent": "Root K's own final commit is titled 'test(root-k): convert fixed-defect pins to mandatory assertions', i.e. converting a fixed-defect pin is the established convention in this program.",
       "why_root_l_did_not_apply_it": "Owner prompt section 6 enumerates Root L's narrow DEF-4 amendment as exactly four paths (indexer.py, storage.py, tests/test_indexer.py, tests/test_storage.py) and states 'This amendment is NOT general ownership of K', with 'K-owned VIP-FVS tests' listed explicitly as READ-ONLY. Section 6 step 1 therefore requires: do not edit it; record a PRODUCED_CONTRACT_DELTA; continue independent READY work; defer reconciliation to N/O because this is not a load-bearing Root-L blocker and useful frontier remains.",
-      "route": "ROOT_N_AND_O"
+      "route": "ROOT_N_AND_O",
+      "status": "FIXED_IN_THIS_CONTINUATION",
+      "closed_by": "L2-R1",
+      "evidence": "the stale strict-xfail decorator was removed from tests/vip_fvs/adversarial/test_k_resume_determinism.py::test_refused_second_writer_leaves_the_generation_untouched; the body is AST-identical after docstring strip and the node is now mandatory and passing. tests/vip_fvs went from 1 failed to 0 failed."
     },
     {
       "id": "DELTA-L-2",
@@ -67,7 +70,10 @@
         }
       ],
       "why_root_l_did_not_apply": "The owner's K amendment is bounded to the single-writer initialization defect: 'Root L may also modify, only as required to close the single-writer initialization defect ... This amendment is NOT general ownership of K.' Both paths are already in Root L's authorized file set, but the change is not required to close DEF-4, so the purpose limitation governs.",
-      "route": "ROOT_N_AND_O"
+      "route": "ROOT_N_AND_O",
+      "status": "FIXED_IN_THIS_CONTINUATION",
+      "closed_by": "L2-R2 and L2-R3",
+      "evidence": "PROB-L-K-SHORT-VECTOR-APPEND: append_source_segment now measures the ACHIEVED physical size after write+flush+fsync and before the authoritative commit, fails closed with VECTOR_APPEND_SHORT_WRITE on a shortfall, and restores the file to the prior committed boundary without ever extending it. PROB-L-K-MIRROR-FAILURE-ASYMMETRY: a post-commit manifest-mirror failure now yields disposition INDEXED with the non-fatal detail MANIFEST_MIRROR_REFRESH_FAILED:<Type>:<msg>, gated on a durable read-back proof, so an unproven commit is still FAILED."
     },
     {
       "id": "DELTA-L-3",
@@ -81,7 +87,9 @@
       "root_l_decision": "D-L-15: Root L created the five modules anyway, because the owner prompt section 6 authorizes src/gate2/** as a subtree and master design section 8.7 names src/gate2/** as Root L's ownership family. The verifier result is reported verbatim as APPLICABILITY_EVIDENCE and is explicitly NOT claimed as a pass.",
       "expected_verifier_effect": "unauthorized-count = 5 (the five new modules) in addition to the by-design 'local branch is not main' failure.",
       "suggested_fix_direction": "either register this program's execution branches as manifest root_slots with a positive owner witness, or change post_baseline_authorized_paths to honour the declared domain as a genuine subtree grant rather than a filter over observed paths.",
-      "route": "ROOT_N_AND_O"
+      "route": "ROOT_N_AND_O",
+      "status": "STILL_ROUTED_TO_ROOT_N_CONVERGENCE",
+      "reason": "Root L must not edit scripts/verify-workspace.sh. The continuation explicitly reconfirms this route. The five new src/gate2 modules are inside explicit owner authority even though the historical observed-path resolver does not admit them."
     },
     {
       "id": "DELTA-L-4",
@@ -104,7 +112,9 @@
         }
       ],
       "fail_closed_confirmation": "No evidence class is upgraded, no invalid artifact is admitted by the digest boundary, no source media is mutated, and the conflicting sealed bundle is never overwritten.",
-      "route": "ROOT_N_AND_O"
+      "route": "ROOT_N_AND_O",
+      "status": "STILL_ROUTED_TO_ROOT_N_O",
+      "reason": "The continuation explicitly says the orphan-refinement / bare-ValueError residual stays explicit, is fail-closed, and is NOT part of this continuation. Root-G product was not modified."
     },
     {
       "id": "DELTA-L-5",
@@ -140,7 +150,10 @@
         }
       ],
       "why_root_l_did_not_fix": "The owner's Root-K amendment is bounded to the single-writer initialization defect (DEF-4) and states 'This amendment is NOT general ownership of K'. The first item is a distinct concurrency defect, the second a distinct late-refusal defect, and the third a distinct identity-validation defect; none is required to close DEF-4.",
-      "route": "ROOT_N_AND_O"
+      "route": "ROOT_N_AND_O",
+      "status": "FIXED_IN_THIS_CONTINUATION",
+      "closed_by": "L2-R4, L2-R5 and L2-R6",
+      "evidence": "PROB-L-K-SIBLING-GUARD-TOCTOU: an exclusive flock on the index_root/generations DIRECTORY INODE (private _RootPublicationLock) serialises the first-publication decision; 56 fresh-process races now publish exactly one manifest (0 two-manifest runs) with typed loser refusals. PROB-L-K-LATE-REFUSAL-BRICKS-GENERATION: a read-only SQLite preflight refuses GENERATION_MISMATCH:<field> before any mkdir or manifest write, leaving the DB identity, counts and vectors byte-identical and the original identity reopenable. PROB-L-K-GENERATION-ID-UNVALIDATED: GenerationSpec validates at construction and BOTH join sites (the index_inputs pre-lock join and the storage join site) delegate to one shared validator."
     },
     {
       "id": "DELTA-L-6",
@@ -153,11 +166,64 @@
       "verification": {
         "command": "git status --porcelain -uno | awk '{print $2}' | grep -vE '^(\\.orchestration/software-architecture-completion-20260925-v1/goals/root-l/|src/gate2/|schemas/gate2/|tests/gate2/)'",
         "result": "no matches",
-        "read_only_surfaces_checked_unchanged": ["experiments/persistent_local_index/search.py", "experiments/persistent_local_index/cli.py", "src/vip_fvs/review_bundle.py", "src/vip_fvs/real_source_service.py", "scripts/verify-workspace.sh"]
+        "read_only_surfaces_checked_unchanged": [
+          "experiments/persistent_local_index/search.py",
+          "experiments/persistent_local_index/cli.py",
+          "src/vip_fvs/review_bundle.py",
+          "src/vip_fvs/real_source_service.py",
+          "scripts/verify-workspace.sh"
+        ]
       },
-      "route": "NONE_REQUIRED"
+      "route": "NONE_REQUIRED",
+      "status": "PROCESS_NOTE_NO_ACTION_REQUIRED"
     }
   ],
   "root_l_produced_contract_deltas_applied_to_root_k_or_root_g": "NONE",
-  "UNPLANNED_SHARED_SURFACES": "NONE"
+  "UNPLANNED_SHARED_SURFACES": "NONE",
+  "L2_CONTINUATION_STATUS": {
+    "continuation": "ROOT_L_BOUNDED_SUBSTRATE_REMEDIATION_CONTINUATION",
+    "prompt_blob": "8c17e70bf75e5e5fffbdb65f9b732f8b172a20e5",
+    "adjudication_blob": "ec6786235c23174b7227389c6374e9f9c96cb08d",
+    "continuation_start_sha": "076d3ee3a3d4fb5831bb0281e7cbf7e6fb36504d",
+    "fixed": [
+      "DELTA-L-1 via L2-R1",
+      "DELTA-L-2 via L2-R2/L2-R3",
+      "DELTA-L-5 via L2-R4/L2-R5/L2-R6"
+    ],
+    "still_routed": {
+      "DELTA-L-3": "ROOT_N_CONVERGENCE",
+      "DELTA-L-4": "ROOT_N_O",
+      "DELTA-L-6": "PROCESS_NOTE"
+    },
+    "new_residuals_recorded_in_this_continuation": [
+      {
+        "id": "RES-L2-1",
+        "severity": "LOW",
+        "surface": "experiments/persistent_local_index/storage.py append_source_segment",
+        "finding": "The achieved-size guard verifies LENGTH only: a layer below Path.open('ab') that produces exactly prior+payload bytes of ZERO content passes it, so a sparse same-size append would commit all-zero vector rows. Falsification (lane-falsify-l2-append probe 6c) confirmed it is NOT reachable through product code (O_APPEND cannot create a right-sized hole and no product path truncates upward) and requires a faulty device/firmware or a post-power-loss remount; storage.py claims no power-loss durability, so this is outside the declared envelope. Content read-back before advancing authority would close it if a later scope wants that hardening.",
+        "route": "ROOT_N_O_EVIDENCE"
+      },
+      {
+        "id": "RES-L2-2",
+        "severity": "INFO",
+        "surface": "experiments/persistent_local_index/storage.py _restore_prior_committed_boundary",
+        "finding": "Its unconditional stat() can mask the original exception type when the vector file is absent and committed bytes are 0 (a mocked PermissionError becomes FileNotFoundError). No authority or byte change results and the path is still fail-closed; a contrived double fault only.",
+        "route": "ROOT_N_O_EVIDENCE"
+      },
+      {
+        "id": "RES-L2-3",
+        "severity": "LOW",
+        "surface": "tests/vip_fvs/adversarial/test_k_resume_determinism.py::test_refused_different_space_run_leaves_no_generation_directory",
+        "finding": "This strict-XFAIL pin remains GENUINE (the behaviour is still unresolved: a refused different-space run still leaves generations/<id>/ containing a writer.lock), but its REASON text is STALE -- it cites storage.py mkdir-before-sibling-check leaving {thumbs,staging}, whereas L2-R5 moved that check ahead of the tree creation and the measured orphan is now ['writer.lock'] only, created by the CALLER's WriterLock at the indexer pre-lock join. NOT edited, because the owner's grant for that file is purpose-limited to the L2-R1 xfail conversion; correcting a different pin's reason is not that purpose.",
+        "route": "ROOT_N_O_EVIDENCE"
+      },
+      {
+        "id": "RES-L2-4",
+        "severity": "INFO",
+        "surface": "experiments/persistent_local_index/storage.py _assert_confined_generation_root",
+        "finding": "After the shared-validator rework this private helper has no production caller and is retained only as a thin wrapper that itself delegates to model_space.validate_joined_generation_root. Dead-but-harmless defence-in-depth; safe to delete in a later cleanup. Reported for completeness because it was a security-relevant guard name.",
+        "route": "ROOT_N_O_CLEANUP"
+      }
+    ]
+  }
 }

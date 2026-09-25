@@ -1,0 +1,286 @@
+{
+ "probe": "p8_relabs",
+ "runs": [
+  {
+   "round": 1,
+   "first_spelling_kind": "abs",
+   "root_abs": "/tmp/falsify-l2-concurrency/p8-r1-2lsv__wq",
+   "root_rel": "p8-r1-2lsv__wq",
+   "results": [
+    {
+     "spelling": "spell-one",
+     "payload": {
+      "ok": true,
+      "generation_id": "spell-one",
+      "elapsed": 0.002801999988150783
+     }
+    },
+    {
+     "spelling": "spell-two",
+     "payload": {
+      "ok": false,
+      "generation_id": "spell-two",
+      "error_type": "ValueError",
+      "error_message": "GENERATION_MISMATCH:generation_id:expected='spell-two':existing='spell-one'",
+      "frames": [
+       "_worker.py:main",
+       "storage.py:open_or_create_generation",
+       "storage.py:_reject_sibling_generation_with_other_space"
+      ],
+      "elapsed": 0.013311583010363393
+     }
+    }
+   ],
+   "published_manifests": [
+    "spell-one"
+   ],
+   "exactly_one": true
+  },
+  {
+   "round": 1,
+   "first_spelling_kind": "rel",
+   "root_abs": "/tmp/falsify-l2-concurrency/p8-r1-c95da195",
+   "root_rel": "p8-r1-c95da195",
+   "results": [
+    {
+     "spelling": "spell-one",
+     "payload": {
+      "ok": false,
+      "generation_id": "spell-one",
+      "error_type": "ValueError",
+      "error_message": "GENERATION_MISMATCH:generation_id:expected='spell-one':existing='spell-two'",
+      "frames": [
+       "_worker.py:main",
+       "storage.py:open_or_create_generation",
+       "storage.py:_reject_sibling_generation_with_other_space"
+      ],
+      "elapsed": 0.013130874998751096
+     }
+    },
+    {
+     "spelling": "spell-two",
+     "payload": {
+      "ok": true,
+      "generation_id": "spell-two",
+      "elapsed": 0.0023177919938461855
+     }
+    }
+   ],
+   "published_manifests": [
+    "spell-two"
+   ],
+   "exactly_one": true
+  },
+  {
+   "round": 2,
+   "first_spelling_kind": "abs",
+   "root_abs": "/tmp/falsify-l2-concurrency/p8-r2-04tpb5uk",
+   "root_rel": "p8-r2-04tpb5uk",
+   "results": [
+    {
+     "spelling": "spell-one",
+     "payload": {
+      "ok": true,
+      "generation_id": "spell-one",
+      "elapsed": 0.0023699169978499413
+     }
+    },
+    {
+     "spelling": "spell-two",
+     "payload": {
+      "ok": false,
+      "generation_id": "spell-two",
+      "error_type": "ValueError",
+      "error_message": "GENERATION_MISMATCH:generation_id:expected='spell-two':existing='spell-one'",
+      "frames": [
+       "_worker.py:main",
+       "storage.py:open_or_create_generation",
+       "storage.py:_reject_sibling_generation_with_other_space"
+      ],
+      "elapsed": 0.013078084011795
+     }
+    }
+   ],
+   "published_manifests": [
+    "spell-one"
+   ],
+   "exactly_one": true
+  },
+  {
+   "round": 2,
+   "first_spelling_kind": "rel",
+   "root_abs": "/tmp/falsify-l2-concurrency/p8-r2-ran9cjjj",
+   "root_rel": "p8-r2-ran9cjjj",
+   "results": [
+    {
+     "spelling": "spell-one",
+     "payload": {
+      "ok": false,
+      "generation_id": "spell-one",
+      "error_type": "ValueError",
+      "error_message": "GENERATION_MISMATCH:generation_id:expected='spell-one':existing='spell-two'",
+      "frames": [
+       "_worker.py:main",
+       "storage.py:open_or_create_generation",
+       "storage.py:_reject_sibling_generation_with_other_space"
+      ],
+      "elapsed": 0.011036167008569464
+     }
+    },
+    {
+     "spelling": "spell-two",
+     "payload": {
+      "ok": true,
+      "generation_id": "spell-two",
+      "elapsed": 0.002140290991519578
+     }
+    }
+   ],
+   "published_manifests": [
+    "spell-two"
+   ],
+   "exactly_one": true
+  },
+  {
+   "round": 3,
+   "first_spelling_kind": "abs",
+   "root_abs": "/tmp/falsify-l2-concurrency/p8-r3-gvwc894c",
+   "root_rel": "p8-r3-gvwc894c",
+   "results": [
+    {
+     "spelling": "spell-one",
+     "payload": {
+      "ok": false,
+      "generation_id": "spell-one",
+      "error_type": "ValueError",
+      "error_message": "GENERATION_MISMATCH:generation_id:expected='spell-one':existing='spell-two'",
+      "frames": [
+       "_worker.py:main",
+       "storage.py:open_or_create_generation",
+       "storage.py:_reject_sibling_generation_with_other_space"
+      ],
+      "elapsed": 0.011381042000721209
+     }
+    },
+    {
+     "spelling": "spell-two",
+     "payload": {
+      "ok": true,
+      "generation_id": "spell-two",
+      "elapsed": 0.0027211669948883355
+     }
+    }
+   ],
+   "published_manifests": [
+    "spell-two"
+   ],
+   "exactly_one": true
+  },
+  {
+   "round": 3,
+   "first_spelling_kind": "rel",
+   "root_abs": "/tmp/falsify-l2-concurrency/p8-r3-w2mb6vrz",
+   "root_rel": "p8-r3-w2mb6vrz",
+   "results": [
+    {
+     "spelling": "spell-one",
+     "payload": {
+      "ok": false,
+      "generation_id": "spell-one",
+      "error_type": "ValueError",
+      "error_message": "GENERATION_MISMATCH:generation_id:expected='spell-one':existing='spell-two'",
+      "frames": [
+       "_worker.py:main",
+       "storage.py:open_or_create_generation",
+       "storage.py:_reject_sibling_generation_with_other_space"
+      ],
+      "elapsed": 0.013152125000488013
+     }
+    },
+    {
+     "spelling": "spell-two",
+     "payload": {
+      "ok": true,
+      "generation_id": "spell-two",
+      "elapsed": 0.0022400829911930487
+     }
+    }
+   ],
+   "published_manifests": [
+    "spell-two"
+   ],
+   "exactly_one": true
+  },
+  {
+   "round": 4,
+   "first_spelling_kind": "abs",
+   "root_abs": "/tmp/falsify-l2-concurrency/p8-r4-60jjfm_8",
+   "root_rel": "p8-r4-60jjfm_8",
+   "results": [
+    {
+     "spelling": "spell-one",
+     "payload": {
+      "ok": false,
+      "generation_id": "spell-one",
+      "error_type": "ValueError",
+      "error_message": "GENERATION_MISMATCH:generation_id:expected='spell-one':existing='spell-two'",
+      "frames": [
+       "_worker.py:main",
+       "storage.py:open_or_create_generation",
+       "storage.py:_reject_sibling_generation_with_other_space"
+      ],
+      "elapsed": 0.013170834004995413
+     }
+    },
+    {
+     "spelling": "spell-two",
+     "payload": {
+      "ok": true,
+      "generation_id": "spell-two",
+      "elapsed": 0.0025376660050824285
+     }
+    }
+   ],
+   "published_manifests": [
+    "spell-two"
+   ],
+   "exactly_one": true
+  },
+  {
+   "round": 4,
+   "first_spelling_kind": "rel",
+   "root_abs": "/tmp/falsify-l2-concurrency/p8-r4-729h1r7u",
+   "root_rel": "p8-r4-729h1r7u",
+   "results": [
+    {
+     "spelling": "spell-one",
+     "payload": {
+      "ok": false,
+      "generation_id": "spell-one",
+      "error_type": "ValueError",
+      "error_message": "GENERATION_MISMATCH:generation_id:expected='spell-one':existing='spell-two'",
+      "frames": [
+       "_worker.py:main",
+       "storage.py:open_or_create_generation",
+       "storage.py:_reject_sibling_generation_with_other_space"
+      ],
+      "elapsed": 0.01342929199745413
+     }
+    },
+    {
+     "spelling": "spell-two",
+     "payload": {
+      "ok": true,
+      "generation_id": "spell-two",
+      "elapsed": 0.0027982920000795275
+     }
+    }
+   ],
+   "published_manifests": [
+    "spell-two"
+   ],
+   "exactly_one": true
+  }
+ ],
+ "all_ok": true
+}

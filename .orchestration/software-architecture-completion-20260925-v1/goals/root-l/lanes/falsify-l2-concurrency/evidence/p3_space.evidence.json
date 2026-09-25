@@ -1,0 +1,236 @@
+{
+ "probe": "p3_space",
+ "rounds": [
+  {
+   "round": 1,
+   "space_seq": {
+    "scenario": "space",
+    "root": "/tmp/falsify-l2-concurrency/space-r1-xpuuvqgn",
+    "first": {
+     "id": "space-1",
+     "ok": true,
+     "error": null
+    },
+    "second": {
+     "id": "space-2",
+     "ok": false,
+     "error_type": "ValueError",
+     "error_message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb':existing='2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8'"
+    },
+    "published_manifests_after_second": [
+     "space-1"
+    ],
+    "n_published": 1,
+    "second_id_dir_exists": true,
+    "second_id_manifest": false,
+    "second_id_db": false,
+    "second_id_vectors": false,
+    "second_id_state_row": false,
+    "first_preserved": true
+   },
+   "space_race": {
+    "scenario": "space-race",
+    "root": "/tmp/falsify-l2-concurrency/spacerace-r1-ej2epvbz",
+    "succeeded": [
+     "space-2"
+    ],
+    "refused": [
+     {
+      "generation_id": "space-1",
+      "type": "ValueError",
+      "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8':existing='bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'",
+      "during": null
+     }
+    ],
+    "timeouts": [],
+    "n_published": 1,
+    "published": [
+     "space-2"
+    ],
+    "loser_artifacts": {
+     "space-1": {
+      "dir": true,
+      "manifest": false,
+      "db": false,
+      "vectors": false,
+      "thumbs": false,
+      "staging": false
+     }
+    },
+    "exactly_one_published": true
+   },
+   "policy_seq": {
+    "scenario": "policy",
+    "root": "/tmp/falsify-l2-concurrency/policy-r1-2z9kch0_",
+    "first": {
+     "id": "policy-1",
+     "ok": true,
+     "error": null
+    },
+    "second": {
+     "id": "policy-2",
+     "ok": false,
+     "error_type": "ValueError",
+     "error_message": "GENERATION_MISMATCH:generation_id:expected='policy-2':existing='policy-1'"
+    },
+    "published_manifests_after_second": [
+     "policy-1"
+    ],
+    "n_published": 1,
+    "second_id_dir_exists": true,
+    "second_id_manifest": false,
+    "second_id_db": false,
+    "second_id_vectors": false,
+    "second_id_state_row": false,
+    "first_preserved": true
+   },
+   "policy_race": {
+    "scenario": "policy-race",
+    "root": "/tmp/falsify-l2-concurrency/policyrace-r1-uj6a19yr",
+    "succeeded": [
+     "policy-2"
+    ],
+    "refused": [
+     {
+      "generation_id": "policy-1",
+      "type": "ValueError",
+      "message": "GENERATION_MISMATCH:generation_id:expected='policy-1':existing='policy-2'",
+      "during": null
+     }
+    ],
+    "timeouts": [],
+    "n_published": 1,
+    "published": [
+     "policy-2"
+    ],
+    "loser_artifacts": {
+     "policy-1": {
+      "dir": true,
+      "manifest": false,
+      "db": false,
+      "vectors": false,
+      "thumbs": false,
+      "staging": false
+     }
+    },
+    "exactly_one_published": true
+   }
+  },
+  {
+   "round": 2,
+   "space_seq": {
+    "scenario": "space",
+    "root": "/tmp/falsify-l2-concurrency/space-r2-1aw_20j7",
+    "first": {
+     "id": "space-1",
+     "ok": true,
+     "error": null
+    },
+    "second": {
+     "id": "space-2",
+     "ok": false,
+     "error_type": "ValueError",
+     "error_message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb':existing='2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8'"
+    },
+    "published_manifests_after_second": [
+     "space-1"
+    ],
+    "n_published": 1,
+    "second_id_dir_exists": true,
+    "second_id_manifest": false,
+    "second_id_db": false,
+    "second_id_vectors": false,
+    "second_id_state_row": false,
+    "first_preserved": true
+   },
+   "space_race": {
+    "scenario": "space-race",
+    "root": "/tmp/falsify-l2-concurrency/spacerace-r2-i6thocrb",
+    "succeeded": [
+     "space-1"
+    ],
+    "refused": [
+     {
+      "generation_id": "space-2",
+      "type": "ValueError",
+      "message": "SEMANTIC_SPACE_MISMATCH:weights_sha256:expected='bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb':existing='2c63cb7d1f2e95ba501893cbb8faeb4ea9a3af295498d35097126228659c2af8'",
+      "during": null
+     }
+    ],
+    "timeouts": [],
+    "n_published": 1,
+    "published": [
+     "space-1"
+    ],
+    "loser_artifacts": {
+     "space-2": {
+      "dir": true,
+      "manifest": false,
+      "db": false,
+      "vectors": false,
+      "thumbs": false,
+      "staging": false
+     }
+    },
+    "exactly_one_published": true
+   },
+   "policy_seq": {
+    "scenario": "policy",
+    "root": "/tmp/falsify-l2-concurrency/policy-r2-5v058r9n",
+    "first": {
+     "id": "policy-1",
+     "ok": true,
+     "error": null
+    },
+    "second": {
+     "id": "policy-2",
+     "ok": false,
+     "error_type": "ValueError",
+     "error_message": "GENERATION_MISMATCH:generation_id:expected='policy-2':existing='policy-1'"
+    },
+    "published_manifests_after_second": [
+     "policy-1"
+    ],
+    "n_published": 1,
+    "second_id_dir_exists": true,
+    "second_id_manifest": false,
+    "second_id_db": false,
+    "second_id_vectors": false,
+    "second_id_state_row": false,
+    "first_preserved": true
+   },
+   "policy_race": {
+    "scenario": "policy-race",
+    "root": "/tmp/falsify-l2-concurrency/policyrace-r2-0464epm5",
+    "succeeded": [
+     "policy-1"
+    ],
+    "refused": [
+     {
+      "generation_id": "policy-2",
+      "type": "ValueError",
+      "message": "GENERATION_MISMATCH:generation_id:expected='policy-2':existing='policy-1'",
+      "during": null
+     }
+    ],
+    "timeouts": [],
+    "n_published": 1,
+    "published": [
+     "policy-1"
+    ],
+    "loser_artifacts": {
+     "policy-2": {
+      "dir": true,
+      "manifest": false,
+      "db": false,
+      "vectors": false,
+      "thumbs": false,
+      "staging": false
+     }
+    },
+    "exactly_one_published": true
+   }
+  }
+ ],
+ "all_ok": false
+}

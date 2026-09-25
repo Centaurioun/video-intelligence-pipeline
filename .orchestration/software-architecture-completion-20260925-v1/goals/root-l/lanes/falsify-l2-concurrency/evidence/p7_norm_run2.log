@@ -1,0 +1,102 @@
+direct-assert multi-component -> True GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:/tmp/falsify-l2-concurrency/p7-assert-vrffxdti/generations/sub/child
+direct-assert dotdot -> True GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:/tmp/falsify-l2-concurrency/p7-assert-vrffxdti/generations/../outside
+direct-assert absolute-outside -> True GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:/tmp/outside-gen
+direct-assert plain-relative -> True GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:relative-gen
+direct-assert dot -> True GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:/tmp/falsify-l2-concurrency/p7-assert-vrffxdti/generations
+direct-assert trailing-slash-eq -> False None
+ws space -> True None ["' '"]
+ws newline -> True None ["'a\\nb'"]
+ws tab -> True None ["'a\\tb'"]
+lexical path-separator-slash -> True GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/b
+lexical path-separator-backslash -> True GENERATION_ID_CONTAINS_PATH_SEPARATOR:a\b
+lexical dot -> True GENERATION_ID_NOT_A_PATH_COMPONENT:.
+lexical dotdot -> True GENERATION_ID_NOT_A_PATH_COMPONENT:..
+lexical absolute-posix -> True GENERATION_ID_CONTAINS_PATH_SEPARATOR:/abs/gen
+lexical absolute-win -> True GENERATION_ID_CONTAINS_PATH_SEPARATOR:C:\gen
+lexical empty -> True GENERATION_ID_EMPTY
+lexical nul-byte -> True GENERATION_ID_CONTAINS_NUL
+lexical dot-slash-prefix -> True GENERATION_ID_CONTAINS_PATH_SEPARATOR:./gen
+lexical trailing-slash -> True GENERATION_ID_CONTAINS_PATH_SEPARATOR:gen/
+lexical multi-component -> True GENERATION_ID_CONTAINS_PATH_SEPARATOR:sub/child
+lexical dotdot-embedded -> True GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/../b
+lexical space-name -> False None
+lexical newline -> False None
+alias r1 NFC-vs-NFD: L_ok=True R_ok=False n_dirs=1 dirs=['café-generation']
+alias r1 fullwidth-vs-ascii: L_ok=True R_ok=False n_dirs=2 dirs=['abc', 'ａｂｃ']
+alias r1 case-upper-vs-lower: L_ok=True R_ok=False n_dirs=1 dirs=['GEN-ID']
+alias r1 trailing-space: L_ok=True R_ok=False n_dirs=2 dirs=['gen-id', 'gen-id ']
+alias r1 greek-homoglyph: L_ok=True R_ok=False n_dirs=2 dirs=['gen-a', 'gen-α']
+alias r2 NFC-vs-NFD: L_ok=True R_ok=False n_dirs=1 dirs=['café-generation']
+alias r2 fullwidth-vs-ascii: L_ok=True R_ok=False n_dirs=2 dirs=['abc', 'ａｂｃ']
+alias r2 case-upper-vs-lower: L_ok=True R_ok=False n_dirs=1 dirs=['GEN-ID']
+alias r2 trailing-space: L_ok=True R_ok=False n_dirs=2 dirs=['gen-id', 'gen-id ']
+alias r2 greek-homoglyph: L_ok=True R_ok=False n_dirs=2 dirs=['gen-a', 'gen-α']
+duck path-separator-slash -> False ^^^^^^^^^^
+  File "/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py", line 121, in validate_generation_id
+    raise ValueError(
+        f"GENERATION_ID_CONTAINS_PATH_SEPARATOR:{generation_id}"
+    )
+ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/b
+duck path-separator-backslash -> False ^^^^^^^^^^
+  File "/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py", line 121, in validate_generation_id
+    raise ValueError(
+        f"GENERATION_ID_CONTAINS_PATH_SEPARATOR:{generation_id}"
+    )
+ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a\b
+duck dot -> False ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py", line 119, in validate_generation_id
+    raise ValueError(f"GENERATION_ID_NOT_A_PATH_COMPONENT:{generation_id}")
+ValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:.
+duck dotdot -> False ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py", line 119, in validate_generation_id
+    raise ValueError(f"GENERATION_ID_NOT_A_PATH_COMPONENT:{generation_id}")
+ValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:..
+duck absolute-posix -> False ^^^^^
+  File "/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py", line 121, in validate_generation_id
+    raise ValueError(
+        f"GENERATION_ID_CONTAINS_PATH_SEPARATOR:{generation_id}"
+    )
+ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:/abs/gen
+duck absolute-win -> False ^^^^^^^
+  File "/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py", line 121, in validate_generation_id
+    raise ValueError(
+        f"GENERATION_ID_CONTAINS_PATH_SEPARATOR:{generation_id}"
+    )
+ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:C:\gen
+duck empty -> False _generation_id(self.generation_id)
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py", line 115, in validate_generation_id
+    raise ValueError("GENERATION_ID_EMPTY")
+ValueError: GENERATION_ID_EMPTY
+duck nul-byte -> False (self.generation_id)
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py", line 117, in validate_generation_id
+    raise ValueError("GENERATION_ID_CONTAINS_NUL")
+ValueError: GENERATION_ID_CONTAINS_NUL
+duck dot-slash-prefix -> False ^^^^^^^^
+  File "/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py", line 121, in validate_generation_id
+    raise ValueError(
+        f"GENERATION_ID_CONTAINS_PATH_SEPARATOR:{generation_id}"
+    )
+ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:./gen
+duck trailing-slash -> False ^^^^^^^^^
+  File "/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py", line 121, in validate_generation_id
+    raise ValueError(
+        f"GENERATION_ID_CONTAINS_PATH_SEPARATOR:{generation_id}"
+    )
+ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:gen/
+duck multi-component -> False ^^^^
+  File "/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py", line 121, in validate_generation_id
+    raise ValueError(
+        f"GENERATION_ID_CONTAINS_PATH_SEPARATOR:{generation_id}"
+    )
+ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:sub/child
+duck dotdot-embedded -> False ^^^^^^^
+  File "/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py", line 121, in validate_generation_id
+    raise ValueError(
+        f"GENERATION_ID_CONTAINS_PATH_SEPARATOR:{generation_id}"
+    )
+ValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/../b
+duck space-name -> True None
+duck newline -> True None
+{"evidence": "/tmp/falsify-l2-concurrency/p7_norm.evidence.json"}

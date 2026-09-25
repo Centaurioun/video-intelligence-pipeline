@@ -1,0 +1,510 @@
+{
+ "probe": "p7_norm",
+ "lexical": [
+  {
+   "label": "path-separator-slash",
+   "generation_id_repr": "'a/b'",
+   "layer": "GenerationSpec.__post_init__ (L2-R6 lexical)",
+   "refused": true,
+   "error_type": "ValueError",
+   "error_message": "GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/b",
+   "spec_created": false
+  },
+  {
+   "label": "path-separator-backslash",
+   "generation_id_repr": "'a\\\\b'",
+   "layer": "GenerationSpec.__post_init__ (L2-R6 lexical)",
+   "refused": true,
+   "error_type": "ValueError",
+   "error_message": "GENERATION_ID_CONTAINS_PATH_SEPARATOR:a\\b",
+   "spec_created": false
+  },
+  {
+   "label": "dot",
+   "generation_id_repr": "'.'",
+   "layer": "GenerationSpec.__post_init__ (L2-R6 lexical)",
+   "refused": true,
+   "error_type": "ValueError",
+   "error_message": "GENERATION_ID_NOT_A_PATH_COMPONENT:.",
+   "spec_created": false
+  },
+  {
+   "label": "dotdot",
+   "generation_id_repr": "'..'",
+   "layer": "GenerationSpec.__post_init__ (L2-R6 lexical)",
+   "refused": true,
+   "error_type": "ValueError",
+   "error_message": "GENERATION_ID_NOT_A_PATH_COMPONENT:..",
+   "spec_created": false
+  },
+  {
+   "label": "absolute-posix",
+   "generation_id_repr": "'/abs/gen'",
+   "layer": "GenerationSpec.__post_init__ (L2-R6 lexical)",
+   "refused": true,
+   "error_type": "ValueError",
+   "error_message": "GENERATION_ID_CONTAINS_PATH_SEPARATOR:/abs/gen",
+   "spec_created": false
+  },
+  {
+   "label": "absolute-win",
+   "generation_id_repr": "'C:\\\\gen'",
+   "layer": "GenerationSpec.__post_init__ (L2-R6 lexical)",
+   "refused": true,
+   "error_type": "ValueError",
+   "error_message": "GENERATION_ID_CONTAINS_PATH_SEPARATOR:C:\\gen",
+   "spec_created": false
+  },
+  {
+   "label": "empty",
+   "generation_id_repr": "''",
+   "layer": "GenerationSpec.__post_init__ (L2-R6 lexical)",
+   "refused": true,
+   "error_type": "ValueError",
+   "error_message": "GENERATION_ID_EMPTY",
+   "spec_created": false
+  },
+  {
+   "label": "nul-byte",
+   "generation_id_repr": "'a\\x00b'",
+   "layer": "GenerationSpec.__post_init__ (L2-R6 lexical)",
+   "refused": true,
+   "error_type": "ValueError",
+   "error_message": "GENERATION_ID_CONTAINS_NUL",
+   "spec_created": false
+  },
+  {
+   "label": "dot-slash-prefix",
+   "generation_id_repr": "'./gen'",
+   "layer": "GenerationSpec.__post_init__ (L2-R6 lexical)",
+   "refused": true,
+   "error_type": "ValueError",
+   "error_message": "GENERATION_ID_CONTAINS_PATH_SEPARATOR:./gen",
+   "spec_created": false
+  },
+  {
+   "label": "trailing-slash",
+   "generation_id_repr": "'gen/'",
+   "layer": "GenerationSpec.__post_init__ (L2-R6 lexical)",
+   "refused": true,
+   "error_type": "ValueError",
+   "error_message": "GENERATION_ID_CONTAINS_PATH_SEPARATOR:gen/",
+   "spec_created": false
+  },
+  {
+   "label": "multi-component",
+   "generation_id_repr": "'sub/child'",
+   "layer": "GenerationSpec.__post_init__ (L2-R6 lexical)",
+   "refused": true,
+   "error_type": "ValueError",
+   "error_message": "GENERATION_ID_CONTAINS_PATH_SEPARATOR:sub/child",
+   "spec_created": false
+  },
+  {
+   "label": "dotdot-embedded",
+   "generation_id_repr": "'a/../b'",
+   "layer": "GenerationSpec.__post_init__ (L2-R6 lexical)",
+   "refused": true,
+   "error_type": "ValueError",
+   "error_message": "GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/../b",
+   "spec_created": false
+  },
+  {
+   "label": "space-name",
+   "generation_id_repr": "' '",
+   "layer": "none",
+   "refused": false,
+   "spec_created": true,
+   "generation_id": " "
+  },
+  {
+   "label": "newline",
+   "generation_id_repr": "'a\\nb'",
+   "layer": "none",
+   "refused": false,
+   "spec_created": true,
+   "generation_id": "a\nb"
+  }
+ ],
+ "duck_open": [
+  {
+   "label": "path-separator-slash",
+   "generation_id_repr": "'a/b'",
+   "open_ok": false,
+   "error_type": "NO_RESULT",
+   "error_message": "^^^^^^^^^^\n  File \"/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py\", line 121, in validate_generation_id\n    raise ValueError(\n        f\"GENERATION_ID_CONTAINS_PATH_SEPARATOR:{generation_id}\"\n    )\nValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/b",
+   "frames": null,
+   "tree": []
+  },
+  {
+   "label": "path-separator-backslash",
+   "generation_id_repr": "'a\\\\b'",
+   "open_ok": false,
+   "error_type": "NO_RESULT",
+   "error_message": "^^^^^^^^^^\n  File \"/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py\", line 121, in validate_generation_id\n    raise ValueError(\n        f\"GENERATION_ID_CONTAINS_PATH_SEPARATOR:{generation_id}\"\n    )\nValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a\\b",
+   "frames": null,
+   "tree": []
+  },
+  {
+   "label": "dot",
+   "generation_id_repr": "'.'",
+   "open_ok": false,
+   "error_type": "NO_RESULT",
+   "error_message": "~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py\", line 119, in validate_generation_id\n    raise ValueError(f\"GENERATION_ID_NOT_A_PATH_COMPONENT:{generation_id}\")\nValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:.",
+   "frames": null,
+   "tree": []
+  },
+  {
+   "label": "dotdot",
+   "generation_id_repr": "'..'",
+   "open_ok": false,
+   "error_type": "NO_RESULT",
+   "error_message": "~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py\", line 119, in validate_generation_id\n    raise ValueError(f\"GENERATION_ID_NOT_A_PATH_COMPONENT:{generation_id}\")\nValueError: GENERATION_ID_NOT_A_PATH_COMPONENT:..",
+   "frames": null,
+   "tree": []
+  },
+  {
+   "label": "absolute-posix",
+   "generation_id_repr": "'/abs/gen'",
+   "open_ok": false,
+   "error_type": "NO_RESULT",
+   "error_message": "^^^^^\n  File \"/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py\", line 121, in validate_generation_id\n    raise ValueError(\n        f\"GENERATION_ID_CONTAINS_PATH_SEPARATOR:{generation_id}\"\n    )\nValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:/abs/gen",
+   "frames": null,
+   "tree": []
+  },
+  {
+   "label": "absolute-win",
+   "generation_id_repr": "'C:\\\\gen'",
+   "open_ok": false,
+   "error_type": "NO_RESULT",
+   "error_message": "^^^^^^^\n  File \"/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py\", line 121, in validate_generation_id\n    raise ValueError(\n        f\"GENERATION_ID_CONTAINS_PATH_SEPARATOR:{generation_id}\"\n    )\nValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:C:\\gen",
+   "frames": null,
+   "tree": []
+  },
+  {
+   "label": "empty",
+   "generation_id_repr": "''",
+   "open_ok": false,
+   "error_type": "NO_RESULT",
+   "error_message": "_generation_id(self.generation_id)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py\", line 115, in validate_generation_id\n    raise ValueError(\"GENERATION_ID_EMPTY\")\nValueError: GENERATION_ID_EMPTY",
+   "frames": null,
+   "tree": []
+  },
+  {
+   "label": "nul-byte",
+   "generation_id_repr": "'a\\x00b'",
+   "open_ok": false,
+   "error_type": "NO_RESULT",
+   "error_message": "(self.generation_id)\n    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py\", line 117, in validate_generation_id\n    raise ValueError(\"GENERATION_ID_CONTAINS_NUL\")\nValueError: GENERATION_ID_CONTAINS_NUL",
+   "frames": null,
+   "tree": []
+  },
+  {
+   "label": "dot-slash-prefix",
+   "generation_id_repr": "'./gen'",
+   "open_ok": false,
+   "error_type": "NO_RESULT",
+   "error_message": "^^^^^^^^\n  File \"/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py\", line 121, in validate_generation_id\n    raise ValueError(\n        f\"GENERATION_ID_CONTAINS_PATH_SEPARATOR:{generation_id}\"\n    )\nValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:./gen",
+   "frames": null,
+   "tree": []
+  },
+  {
+   "label": "trailing-slash",
+   "generation_id_repr": "'gen/'",
+   "open_ok": false,
+   "error_type": "NO_RESULT",
+   "error_message": "^^^^^^^^^\n  File \"/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py\", line 121, in validate_generation_id\n    raise ValueError(\n        f\"GENERATION_ID_CONTAINS_PATH_SEPARATOR:{generation_id}\"\n    )\nValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:gen/",
+   "frames": null,
+   "tree": []
+  },
+  {
+   "label": "multi-component",
+   "generation_id_repr": "'sub/child'",
+   "open_ok": false,
+   "error_type": "NO_RESULT",
+   "error_message": "^^^^\n  File \"/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py\", line 121, in validate_generation_id\n    raise ValueError(\n        f\"GENERATION_ID_CONTAINS_PATH_SEPARATOR:{generation_id}\"\n    )\nValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:sub/child",
+   "frames": null,
+   "tree": []
+  },
+  {
+   "label": "dotdot-embedded",
+   "generation_id_repr": "'a/../b'",
+   "open_ok": false,
+   "error_type": "NO_RESULT",
+   "error_message": "^^^^^^^\n  File \"/Users/yusuf/Repos/video-intelligence-pipeline/experiments/persistent_local_index/model_space.py\", line 121, in validate_generation_id\n    raise ValueError(\n        f\"GENERATION_ID_CONTAINS_PATH_SEPARATOR:{generation_id}\"\n    )\nValueError: GENERATION_ID_CONTAINS_PATH_SEPARATOR:a/../b",
+   "frames": null,
+   "tree": []
+  },
+  {
+   "label": "space-name",
+   "generation_id_repr": "' '",
+   "open_ok": true,
+   "error_type": null,
+   "error_message": null,
+   "frames": null,
+   "tree": [
+    "generations",
+    "generations/ ",
+    "generations/ /index.sqlite",
+    "generations/ /manifest.json",
+    "generations/ /staging",
+    "generations/ /thumbs",
+    "generations/ /vectors.f32",
+    "generations/ /writer.lock"
+   ]
+  },
+  {
+   "label": "newline",
+   "generation_id_repr": "'a\\nb'",
+   "open_ok": true,
+   "error_type": null,
+   "error_message": null,
+   "frames": null,
+   "tree": [
+    "generations",
+    "generations/a\nb",
+    "generations/a\nb/index.sqlite",
+    "generations/a\nb/manifest.json",
+    "generations/a\nb/staging",
+    "generations/a\nb/thumbs",
+    "generations/a\nb/vectors.f32",
+    "generations/a\nb/writer.lock"
+   ]
+  }
+ ],
+ "fs_alias": {
+  "NFC-vs-NFD": [
+   {
+    "round": 1,
+    "left": "caf\u00e9-generation",
+    "right": "cafe\u0301-generation",
+    "left_ok": true,
+    "right_ok": false,
+    "left_err": null,
+    "right_err": "MANIFEST_MISMATCH:generation_id:expected='cafe\u0301-generation':found='caf\u00e9-generation'",
+    "filesystem_dirs": [
+     "caf\u00e9-generation"
+    ],
+    "n_dirs": 1,
+    "aliased_on_fs": true
+   },
+   {
+    "round": 2,
+    "left": "caf\u00e9-generation",
+    "right": "cafe\u0301-generation",
+    "left_ok": true,
+    "right_ok": false,
+    "left_err": null,
+    "right_err": "MANIFEST_MISMATCH:generation_id:expected='cafe\u0301-generation':found='caf\u00e9-generation'",
+    "filesystem_dirs": [
+     "caf\u00e9-generation"
+    ],
+    "n_dirs": 1,
+    "aliased_on_fs": true
+   }
+  ],
+  "fullwidth-vs-ascii": [
+   {
+    "round": 1,
+    "left": "\uff41\uff42\uff43",
+    "right": "abc",
+    "left_ok": true,
+    "right_ok": false,
+    "left_err": null,
+    "right_err": "GENERATION_MISMATCH:generation_id:expected='abc':existing='\uff41\uff42\uff43'",
+    "filesystem_dirs": [
+     "abc",
+     "\uff41\uff42\uff43"
+    ],
+    "n_dirs": 2,
+    "aliased_on_fs": false
+   },
+   {
+    "round": 2,
+    "left": "\uff41\uff42\uff43",
+    "right": "abc",
+    "left_ok": true,
+    "right_ok": false,
+    "left_err": null,
+    "right_err": "GENERATION_MISMATCH:generation_id:expected='abc':existing='\uff41\uff42\uff43'",
+    "filesystem_dirs": [
+     "abc",
+     "\uff41\uff42\uff43"
+    ],
+    "n_dirs": 2,
+    "aliased_on_fs": false
+   }
+  ],
+  "case-upper-vs-lower": [
+   {
+    "round": 1,
+    "left": "GEN-ID",
+    "right": "gen-id",
+    "left_ok": true,
+    "right_ok": false,
+    "left_err": null,
+    "right_err": "MANIFEST_MISMATCH:generation_id:expected='gen-id':found='GEN-ID'",
+    "filesystem_dirs": [
+     "GEN-ID"
+    ],
+    "n_dirs": 1,
+    "aliased_on_fs": true
+   },
+   {
+    "round": 2,
+    "left": "GEN-ID",
+    "right": "gen-id",
+    "left_ok": true,
+    "right_ok": false,
+    "left_err": null,
+    "right_err": "MANIFEST_MISMATCH:generation_id:expected='gen-id':found='GEN-ID'",
+    "filesystem_dirs": [
+     "GEN-ID"
+    ],
+    "n_dirs": 1,
+    "aliased_on_fs": true
+   }
+  ],
+  "trailing-space": [
+   {
+    "round": 1,
+    "left": "gen-id",
+    "right": "gen-id ",
+    "left_ok": true,
+    "right_ok": false,
+    "left_err": null,
+    "right_err": "GENERATION_MISMATCH:generation_id:expected='gen-id ':existing='gen-id'",
+    "filesystem_dirs": [
+     "gen-id",
+     "gen-id "
+    ],
+    "n_dirs": 2,
+    "aliased_on_fs": false
+   },
+   {
+    "round": 2,
+    "left": "gen-id",
+    "right": "gen-id ",
+    "left_ok": true,
+    "right_ok": false,
+    "left_err": null,
+    "right_err": "GENERATION_MISMATCH:generation_id:expected='gen-id ':existing='gen-id'",
+    "filesystem_dirs": [
+     "gen-id",
+     "gen-id "
+    ],
+    "n_dirs": 2,
+    "aliased_on_fs": false
+   }
+  ],
+  "greek-homoglyph": [
+   {
+    "round": 1,
+    "left": "gen-\u03b1",
+    "right": "gen-a",
+    "left_ok": true,
+    "right_ok": false,
+    "left_err": null,
+    "right_err": "GENERATION_MISMATCH:generation_id:expected='gen-a':existing='gen-\u03b1'",
+    "filesystem_dirs": [
+     "gen-a",
+     "gen-\u03b1"
+    ],
+    "n_dirs": 2,
+    "aliased_on_fs": false
+   },
+   {
+    "round": 2,
+    "left": "gen-\u03b1",
+    "right": "gen-a",
+    "left_ok": true,
+    "right_ok": false,
+    "left_err": null,
+    "right_err": "GENERATION_MISMATCH:generation_id:expected='gen-a':existing='gen-\u03b1'",
+    "filesystem_dirs": [
+     "gen-a",
+     "gen-\u03b1"
+    ],
+    "n_dirs": 2,
+    "aliased_on_fs": false
+   }
+  ]
+ },
+ "direct_assertion": [
+  {
+   "label": "multi-component",
+   "joined": "/tmp/falsify-l2-concurrency/p7-assert-vrffxdti/generations/sub/child",
+   "refused": true,
+   "error_type": "ValueError",
+   "error_message": "GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:/tmp/falsify-l2-concurrency/p7-assert-vrffxdti/generations/sub/child"
+  },
+  {
+   "label": "dotdot",
+   "joined": "/tmp/falsify-l2-concurrency/p7-assert-vrffxdti/generations/../outside",
+   "refused": true,
+   "error_type": "ValueError",
+   "error_message": "GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:/tmp/falsify-l2-concurrency/p7-assert-vrffxdti/generations/../outside"
+  },
+  {
+   "label": "absolute-outside",
+   "joined": "/tmp/outside-gen",
+   "refused": true,
+   "error_type": "ValueError",
+   "error_message": "GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:/tmp/outside-gen"
+  },
+  {
+   "label": "plain-relative",
+   "joined": "relative-gen",
+   "refused": true,
+   "error_type": "ValueError",
+   "error_message": "GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:relative-gen"
+  },
+  {
+   "label": "dot",
+   "joined": "/tmp/falsify-l2-concurrency/p7-assert-vrffxdti/generations",
+   "refused": true,
+   "error_type": "ValueError",
+   "error_message": "GENERATION_ROOT_ESCAPES_GENERATIONS_DIR:/tmp/falsify-l2-concurrency/p7-assert-vrffxdti/generations"
+  },
+  {
+   "label": "trailing-slash-eq",
+   "joined": "/tmp/falsify-l2-concurrency/p7-assert-vrffxdti/generations/gen",
+   "refused": false
+  }
+ ],
+ "whitespace_ids": [
+  {
+   "label": "space",
+   "gid_repr": "' '",
+   "open_ok": true,
+   "error_type": null,
+   "error_message": null,
+   "frames": null,
+   "raw_entries": [
+    "' '"
+   ]
+  },
+  {
+   "label": "newline",
+   "gid_repr": "'a\\nb'",
+   "open_ok": true,
+   "error_type": null,
+   "error_message": null,
+   "frames": null,
+   "raw_entries": [
+    "'a\\nb'"
+   ]
+  },
+  {
+   "label": "tab",
+   "gid_repr": "'a\\tb'",
+   "open_ok": true,
+   "error_type": null,
+   "error_message": null,
+   "frames": null,
+   "raw_entries": [
+    "'a\\tb'"
+   ]
+  }
+ ]
+}
