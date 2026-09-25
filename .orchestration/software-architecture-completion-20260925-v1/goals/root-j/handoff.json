@@ -5,271 +5,224 @@
   "ROOT_ID": "root-j-gate1-framework-mainline-closure",
   "GOAL_ID": "root-j-gate1-framework-closure",
 
-  "BASE_SHA": "72c71b7474968fa2dc88ecf9145489226a4cc986",
-  "TERMINAL_SHA": "cf060f09f62dfe01aeea9e2cbf5e910a02e0bf5a",
+  "CONTINUATION_START_SHA": "44ac8ffe40f2ce75162c63425bd62d899a44637d",
+  "PRODUCT_TERMINAL_SHA": "8132e000116a8471f3f14e6303948a99370415fc",
+  "HANDOFF_RECORDS_PRODUCT_SHA": "8132e000116a8471f3f14e6303948a99370415fc",
+  "FINAL_REMOTE_ROOT_J_SHA": "REPORTED_IN_TERMINAL_RESPONSE_AFTER_THIS_HANDOFF_COMMIT",
   "REMOTE_BRANCH": "execution/software-architecture-completion-20260925-v1/root-j-gate1-framework-closure",
-  "REMOTE_DURABILITY": "VERIFIED_LOCAL_EQUALS_REMOTE",
-  "REMOTE_TERMINAL_SHA_READBACK": "cf060f09f62dfe01aeea9e2cbf5e910a02e0bf5a",
-  "FORCE_PUSH_USED": false,
-  "COMMITS": [
-    "187baad5 feat(gate1): port current-main-native Gate-1 synthetic benchmark framework",
-    "a02c8f94 docs(root-j): add Root-J internal executable plan and ownership matrix",
-    "6afbbf24 test(gate1): pin cross-process byte-determinism of the sealed run root",
-    "64d7c9f8 fix(gate1): close the verifier read path against untyped failures and open payload shapes",
-    "8d19ee23 fix(gate1): close lineage discovery, sealed-input, and structural-depth gaps",
-    "886034c8 fix(gate1): close decision-rule, claim-channel, and frozen-split gaps",
-    "62c47a78 test(gate1): repair shadowed split test and pin non-regular run-root entries",
-    "cf060f09 docs(root-j): add falsification lane memos and disposition ledger"
-  ],
-
+  "SHA_SEMANTICS_NOTE": "PRODUCT_TERMINAL_SHA is the exact code/test state certified here. The commit carrying this handoff.json is a docs/state commit made on top of it, so the final remote branch head is one commit later and is reported separately. No recursive self-SHA claim is made.",
+  "BASE_SHA": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "ADJUDICATION_READ": {
+    "path": "docs/handoffs/software-architecture-completion-20260925-v1/reviews/ROOT_J_OWNER_COORDINATOR_REVIEW_REMEDIATION_REQUIRED.md",
+    "blob_sha": "ac2d661335cabe905a0e05e8c2804a77ba268ba0",
+    "verified": true
+  },
   "FROZEN_ANCHOR_VERIFICATION": {
-    "canonical_main_base": "72c71b7474968fa2dc88ecf9145489226a4cc986 (MATCH)",
-    "design_blob": "bd82a8a878ff28771ff57f98ad617655869c1df7 (MATCH, read from read-only planning branch)",
-    "plan_blob": "54a882314f2abcb3e9dacb18c0fd478837591373 (MATCH, read from read-only planning branch)",
-    "historical_e_head": "9b49e35a66d5bdea424eb12d3406bcabdb244773 (MATCH)",
-    "root_j_pre_implementation_head": "72c71b7474968fa2dc88ecf9145489226a4cc986 (MATCH)",
-    "design_and_plan_are_not_on_main": "true; both live on planning/software-architecture-torrent-completion-v1 and were read read-only there"
+    "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986 (MATCH, unchanged at every checkpoint)",
+    "design_blob": "bd82a8a878ff28771ff57f98ad617655869c1df7 (MATCH)",
+    "plan_blob": "54a882314f2abcb3e9dacb18c0fd478837591373 (MATCH)",
+    "continuation_start_sha": "44ac8ffe40f2ce75162c63425bd62d899a44637d (MATCH at start; local == remote)"
   },
 
-  "SURVEY_RESULT": {
-    "gate1_paths_on_main_at_base": 0,
-    "gate1_paths_on_historical_e": 47,
-    "e_base_is_ancestor_of_main": true,
-    "e_only_commit_range_touches_only_gate1_paths_plus_gate1_docs_state": true,
-    "src_gate1_external_dependencies": "none; stdlib + intra-package only (verified by AST/import scan)",
-    "classification": {
-      "NEWLY_REQUIRED": "entire src/gate1, schemas/gate1, tests/gate1 surface (main has 0 gate1 paths)",
-      "REUSABLE_AS_IS": "43 gate1 assets from historical E, all byte-identical after port",
-      "REUSABLE_WITH_ADAPTATION": "tests/gate1/unit/test_verifier.py -> test_framework_verifier.py (one basename collision)",
-      "OBSOLETE": "E gate1-local docs/state under the superseded execution-portfolio-20260924-v1 (not re-added)",
-      "CONFLICTS_WITH_CURRENT_AUTHORITY": "E's scripts/verify-workspace.sh allowlist assumption (superseded by Root H)"
-    }
+  "REQUIRED_TERMINAL_CONDITIONS": {
+    "ROOT_J_LOAD_BEARING_SOFTWARE_BLOCKERS": "NONE",
+    "SCHEMA_RUNTIME_COHERENCE": "PASS",
+    "ARTIFACT_PAYLOAD_CLOSURE": "PASS",
+    "REGISTRY_PATH_CONFINEMENT": "PASS",
+    "SYNTHETIC_CONFIG_DIGEST_AXIS": "PASS",
+    "SYNTHETIC_REPRESENTATION_AXIS": "PASS",
+    "SYNTHETIC_REQUESTED_MODEL_AXIS": "PASS",
+    "VERIFIER_STATE_MATRIX_ORACLE": "PASS",
+    "VERIFIER_PRODUCER_INDEPENDENCE_ORACLE": "PASS",
+    "REAL_BENCHMARK_RUN": "NO",
+    "WINNER_DECLARED": "NO",
+    "PROVIDER_ACTIVITY": "NONE",
+    "MODEL_DOWNLOAD": "NONE",
+    "GATE_PROMOTION": "NONE",
+    "MAIN_MUTATED": "NO",
+    "FORCE_PUSH_USED": "NO"
   },
 
-  "HISTORICAL_E_SHA": "9b49e35a66d5bdea424eb12d3406bcabdb244773",
+  "J_R2_SCHEMA_RUNTIME": {
+    "status": "PASS",
+    "summary": "Schemas and runtime now describe the same closed contracts, and runtime validation proves every registered payload conforms.",
+    "changes": [
+      "NEW src/gate1/schema_validator.py: self-contained draft 2020-12 subset validator; refuses any keyword it does not implement.",
+      "Four registry schema identifiers that had no document now have one: ranking_input.v1, candidate_output.v1, arm_output.v1, ranking.v1.",
+      "evaluation_inputs.v1.json rewritten to the plan's stated intent (downstream-only closed synthetic label document).",
+      "result.v1.json rewritten to the plan's stated intent (three independent statuses plus schema_version, mode, synthetic_nonclaim).",
+      "schema $id normalized to the gate1/<filename> convention in 8 schemas; result payload schema_version normalized from the incoherent '1.0' to 'result.v1'.",
+      "validate_registry requires every declared schema identifier to resolve to a shipped schema and payload_schema_version to EQUAL the schema's constraint.",
+      "verify_run validates every registered payload against its declared schema (row-by-row for JSONL) before semantic dispatch."
+    ],
+    "evidence": "14/14 registry schema identifiers resolve; 18 shipped schemas all valid draft 2020-12; tests/gate1 508 passed.",
+    "post_repair_hardening": [
+      "C1-D1: $ref no longer short-circuits sibling keywords (the 14 registry path consts were inert).",
+      "C1-D2: integer accepts zero-fraction floats per draft 2020-12.",
+      "C1-D4/D2-01: uniqueItems uses recursive type-aware JSON equality (numbers by value, booleans distinct), confirmed against jsonschema 4.26.0.",
+      "D2-04: load_schema is confined: a bare '<name>.v<n>' identifier resolving inside schemas/gate1."
+    ]
+  },
 
-  "E_DELTA_1_DISPOSITION": "RESOLVED_AND_INDEPENDENTLY_VERIFIED",
-  "E_DELTA_1_EVIDENCE": "src/gate1/errors.py ErrorCode is a 116-member StrEnum; every member is constructed somewhere in src/gate1 (complete AST scan; 0 dead codes); Gate1Error.code is a typed ErrorCode and never always INVALID_DOMAIN_VALUE; tests/gate1/unit/test_error_codes.py asserts exc.value.code identity AND statically cross-checks emitted literal codes against the vocabulary. Root J additionally closed the read-path side of the same contract (see REPAIRS).",
+  "J_R3_PAYLOAD_CLOSURE": {
+    "status": "PASS",
+    "summary": "Every artifact declared closed refuses a re-digested malformed payload; the manifest is validated against its own schema.",
+    "evidence": "Re-running the original adversarial probe reports NONE accepted for all 13 payloads plus the manifest (was 6 of 10 gaps). Lane C2 independently measured 425 of 453 attacks refused with typed codes and NO schema-malformed payload accepted.",
+    "regression_coverage": "Every artifact is parametrized through an undeclared-key test, the manifest is covered directly, six JSONL artifacts are covered with malformed row shapes."
+  },
 
-  "E_DELTA_2_DISPOSITION": "MOOT_SUPERSEDED_BY_ROOT_H_VERIFIED_COMPATIBLE_NOT_REIMPLEMENTED",
-  "E_DELTA_2_EVIDENCE": "Not reimplemented, per authority. Root H's verifier now derives authority from manifest + local Git instead of a hard-coded allowlist. Empirically, with all 43 Gate-1 assets present, bash scripts/verify-workspace.sh classifies all 15 src/gate1/** paths as AUTHORIZED_HISTORICAL with SOURCE-AUTH unauthorized-count=0; failures remain exactly the 3 pre-existing baseline failures and the historical E allowlist failure is gone. Mechanism verified: src/gate1/** is authorized by the pre-existing post-baseline authority source ROOT_E_GATE1_SRC_PRESENCE whose recorded write-domain citation blob dcff7bc5fa64e184149f7b7d909a6dc02ba8b648 declares ['src/gate1/**','schemas/gate1/**','tests/gate1/**','config/gate1/** if justified'] (15 observed paths). No new contract delta is required for the Gate-1 source itself.",
+  "J_R4_REGISTRY_CONFINEMENT": {
+    "status": "PASS",
+    "summary": "No caller-supplied registry or path can write, load, or verify outside the supplied run root.",
+    "changes": [
+      "ArtifactRegistry.__post_init__ materializes specs once into an immutable typed tuple (generator/one-shot iterables can no longer present different declarations to different passes).",
+      "validate_registry returns a frozen ValidatedRegistry snapshot of plain frozen field values, and write_run/load_closed_run consume only that snapshot (defeats subclass overrides of expected_paths/spec_for/digest and spec subclasses that lie only for post-validation reads).",
+      "17 declaration cases rejected with typed codes: traversal, absolute, backslash, empty, dot segment, bad kind/encoding/order/required/parents, duplicate id/path, NUL.",
+      "write_run builds the run root in a sibling staging directory and renames it into place, cleaning staging on failure; OSError/ValueError/UnicodeError are typed refusals."
+    ],
+    "evidence": "The EvilRegistry subclass escape is refused with ARTIFACT_CLOSURE and nothing is written outside the destination; a lying-str-subclass spec is refused with INVALID_ARTIFACT_PATH. Lane D2 independently confirmed no escape, no partial root and no stray staging across stale-staging, symlinked-destination, injected-OSError and concurrency scenarios.",
+    "residual_recorded": "C3-05/C3-06 TOCTOU symlink swap between the emptiness check/walk and the write/read remain recorded as MINOR defence-in-depth items, not closed."
+  },
 
-  "E_DELTA_3_DISPOSITION": "RESOLVED_BY_OWNER_RULING_AND_VERIFIED_ENFORCED",
-  "E_DELTA_3_EVIDENCE": "Lane L02 executed (not merely read) the classification: MATERIAL_DESCRIPTOR_FIELDS = 21 including operation and input_mode; the treatment allowlist is MATERIAL_DESCRIPTOR_FIELDS - {operation, input_mode} = 19; operation and input_mode are refused as treatment axes both at ComparisonSpec construction and on the persisted comparison.json path; schema treatmentField enum = 19 and materialField enum = 21 (consistent). UNDECLARED_MATERIAL_DRIFT is reachable (all 20 non-axis material fields swept), and TREATMENT_LEVEL_ABSENT is typed with no raw KeyError.",
+  "J_R5_SYNTHETIC_AXIS_REPRESENTABILITY": {
+    "status": "PASS",
+    "summary": "The end-to-end synthetic harness exercises legally synthetic treatment axes while preserving synthetic nonclaims.",
+    "axes_proven_end_to_end": ["config_digest", "canonical_representation_ref", "requested_model"],
+    "evidence": "Each axis round-trips to a VerifiedRun with exactly one varying material field, all other material fields pinned, the sealed ranking byte-identical across axes, and descriptors differing in the axis. The default (axis omitted) run-root digest is byte-identical to pre-change behaviour.",
+    "refusals": "operation/input_mode -> TREATMENT_FIELD_FORBIDDEN; unknown/non-material/malformed/non-synthesizable -> INVALID_SYNTHETIC_REQUEST / INVALID_SYNTHETIC_SPEC; observed-or-resolved-state axes -> SYNTHETIC_RESOLUTION_FORBIDDEN."
+  },
 
-  "CONSUMED_CONTRACT_REFS": [
-    "docs/superpowers/specs/2026-09-25-software-architecture-torrent-completion-design.md (blob bd82a8a878ff28771ff57f98ad617655869c1df7)",
-    "docs/superpowers/plans/2026-09-25-software-architecture-torrent-completion-execution-plan.md (blob 54a882314f2abcb3e9dacb18c0fd478837591373, Task 3)",
-    "AGENTS.md and its current process reading order",
-    "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md",
-    "docs/architecture/SUBAGENT_LANE_PROTOCOL.md",
-    "docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md",
-    "docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md",
-    "docs/portfolio/portfolio-v1/resource-policy-v4.yaml",
-    "historical E spec aee89d889cc1d699e07a1d660be88c1cb0de973e and plan 85129c9f7c41c602bf481af9933a85102dfce0c4 (provenance)"
-  ],
+  "J_R6_STATE_MATRIX_ORACLE": {
+    "status": "PASS",
+    "summary": "Persisted-root coverage for all five states, with independently stated expectations and mutation-proven teeth.",
+    "states": ["SUCCEEDED+VALID", "FAILED+VALID", "NOT_RUN", "BLOCKED", "INVALID_PROTOCOL"],
+    "evidence": "Deleting the INVALID_PROTOCOL / NOT_RUN+BLOCKED / FAILED branches or inverting the rule now fails multiple tests where the historical suite stayed green. Lane C5 independently confirmed the expectations are a literal hand-written table, not read from the implementation.",
+    "additional_binding": "verify_run binds the declared execution_status to the accounting evidence (SUCCEEDED requires executed attempts with no FAILED/OMITTED units; FAILED is refused over a fully executed accounting; NOT_RUN is refused when a terminal attempt is recorded), closing C5-D1's coordinated SUCCEEDED/PASS forgery."
+  },
+
+  "J_R7_PRODUCER_INDEPENDENCE": {
+    "status": "PASS",
+    "summary": "The principal oracle is now structural plus runtime, materially stronger than three substrings.",
+    "layers": [
+      "AST import oracle (rejects every import form reaching gate1.ranking/evaluation/synthetic/control, including 'from . import ranking', aliases and nested imports)",
+      "bytecode/code-object oracle over nested code objects (catches importlib literals and late imports)",
+      "fresh-interpreter sys.modules oracle",
+      "frozen relative-import dependency allowlist",
+      "runtime poison over a genuine sealed run root, scanning every loaded gate1 module by object identity"
+    ],
+    "evidence": "Injecting 'from . import ranking' into verify.py fails 6 independence tests. Lane C6 independently confirmed the shipped verifier has no producer dependency (maximal poison reproduces byte-identical output; a fresh interpreter with the producer modules unimportable does too) while recording residual oracle coverage gaps as findings."
+  },
+
+  "FROZEN_DENOMINATOR_RULING": "PRESERVED",
+  "FROZEN_DENOMINATOR_NOTE": "L06-D1 remains REJECTED_AS_FRAMED. Metrics keep the frozen denominator; OMITTED/NOT_RUN are explicit accounting states and were NOT removed from the denominator. No scientific coverage threshold or primary metric was invented.",
+
+  "COVERAGE_RULE_DISPOSITION": "DEFERRED_PROTOCOL_WORK",
+  "COVERAGE_RULE_NOTE": "The frozen design says a permitted omission 'affects coverage according to the preregistered rule' but does not define the rule, and the adjudication permits exactly this item to remain deferred to future protocol/preregistration work. No representation carrier proved necessary, so no software surface was invented for it.",
+
+  "J_DELTA_1_DISPOSITION": "RECORDED_FOR_COORDINATOR_CONVERGENCE (unchanged from the prior handoff)",
+  "J_DELTA_1_NOTE": "The canonical admin manifest's root_slots still declare only the superseded execution-portfolio-20260924-v1 roots, so verify-workspace.sh reports current-write-root=NONE for this branch. It does not block Gate-1 source authorization, which rides Root E's recorded write domain.",
 
   "PRODUCED_CONTRACT_DELTAS": [
     {
       "id": "J-DELTA-1",
-      "path_interface": ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json root_slots (canonical admin ref execution/execution-portfolio-20260924-v1/bootstrap)",
-      "reason": "The manifest's root_slots declare only the superseded execution-portfolio-20260924-v1 roots. There is no slot for root-j-gate1-framework-closure, so verify-workspace.sh reports SOURCE-AUTH current-write-root=NONE for this branch. This does NOT block Gate-1 source authorization (see E_DELTA_2_EVIDENCE: the src/gate1 domain already rides Root E's recorded presence), but the new program's roots have no current-write-root identity.",
-      "edited_by_root_j": false,
+      "path_interface": ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json root_slots",
       "status": "RECORDED_FOR_COORDINATOR_CONVERGENCE",
-      "proposed_convergence": "The program coordinator/owner seeds root_slots (or an equivalent owner-authorized root-expansion record) for the software-architecture-completion-20260925-v1 roots I/J/K/M on the canonical admin ref. Root J must not edit that shared authority surface."
+      "edited_by_root_j": false
+    },
+    {
+      "id": "J-DELTA-2",
+      "path_interface": "scripts/verify-workspace.sh post_baseline_authorized_paths (ROOT_E_GATE1_SRC_PRESENCE arm)",
+      "reason": "The authority record already declares the write DOMAIN 'src/gate1/**' verbatim and _domain_matches honours it, but post_baseline_authorized_paths admits only the 15 paths Root E actually OBSERVED, so a new file inside the already-authorized domain is classified UNAUTHORIZED. This continuation added exactly one such file, src/gate1/schema_validator.py, which the adjudication's J-R2 mandates and which tests/gate1/unit/test_verifier_independence.py pins as a verifier dependency.",
+      "observed_effect": "bash scripts/verify-workspace.sh reports 'unexpected source file exists outside authorized paths: \"src/gate1/schema_validator.py\"' with SOURCE-AUTH unauthorized-count=1; the other three failures are the pre-existing baseline.",
+      "edited_by_root_j": false,
+      "status": "TRUE_SHARED_CONTRACT_DELTA_RECORDED_NOT_EDITED",
+      "proposed_convergence": "Admit the new src/gate1 path in the authority record, or have the Root-H resolver honour an already-declared domain for paths inside it rather than only historically observed paths. Root J must not edit the shared workspace verifier."
     }
   ],
 
   "UNPLANNED_SHARED_SURFACES": [],
 
-  "CHANGED_PATHS": {
-    "count": 55,
-    "count_breakdown": "44 product/test/schema paths (15 src/gate1 + 14 schemas + 14 tests/gate1 assets + 1 plan) + 10 lane memos + this handoff.json",
+  "CHANGED_PATHS_THIS_CONTINUATION": {
+    "count": 37,
     "all_within_authorized_scope": true,
     "scope_check": "every changed path matches ^(src/gate1/|schemas/gate1/|tests/gate1/|\\.orchestration/software-architecture-completion-20260925-v1/goals/root-j/)",
     "families": {
-      "src/gate1/**": "15 modules",
-      "schemas/gate1/**": "14 schemas",
-      "tests/gate1/**": "13 test assets (12 suites + conftest + fixtures README)",
-      "goals/root-j/**": "plan.md, lanes/ (8 lane memos + R01 + DISPOSITIONS.md)"
+      "src/gate1/**": "artifacts, comparison, control, descriptors, errors, schema_validator (new), verify",
+      "schemas/gate1/**": "15 schema files (4 new, 11 corrected)",
+      "tests/gate1/**": "test_artifacts, test_canonical, test_control, test_framework_verifier, test_state_matrix (new), test_synthetic_roundtrip, test_verifier_independence (new)",
+      "goals/root-j/**": "lanes C1-C7 and D1-D2 memos plus this handoff"
     },
     "outside_scope_writes": "NONE"
   },
 
-  "PUBLIC_INTERFACES_CHANGED": {
-    "note": "Gate-1 is a new package on main; there is no prior Gate-1 consumer. Interfaces introduced are listed below.",
-    "src_gate1_modules": [
-      "__init__", "accounting", "artifacts", "canonical", "comparison", "control", "descriptors",
-      "errors", "evaluation", "lineage", "ranking", "splits", "synthetic", "types", "verify"
-    ],
-    "external_product_dependencies_added": "NONE",
-    "shared_surface_edits": "NONE (Gate-0/Gate-2/Gate-3/VIP-FVS/scripts/docs/design/plan untouched)"
+  "TEST_SUMMARY": {
+    "tests_gate1": "508 passed",
+    "tests_gate0": "179 passed",
+    "combined_tests": "1120 passed",
+    "continuation_start_baseline": "tests/gate1 500, combined 1112"
   },
 
-  "REUSED_FROM_HISTORICAL_E": "All 43 gate1 assets were ported byte-identically (verified per-blob with git hash-object against git rev-parse <E>:<path>) before any adaptation: 15 src/gate1 modules, 14 schemas/gate1 schemas, 12 tests/gate1 suites, tests/gate1/conftest.py, tests/gate1/fixtures/README.md.",
+  "WORKSPACE_VERIFIER": {
+    "result": "4 failures, 1 new",
+    "unauthorized_count": 1,
+    "failures": [
+      "local branch is not main (pre-existing execution-branch applicability)",
+      "reference-pack source/map integrity check failed (pre-existing baseline)",
+      "prototype .env.local is absent or not ignored (pre-existing baseline)",
+      "src/gate1/schema_validator.py outside authorized paths (J-DELTA-2, new and recorded)"
+    ],
+    "secret_scan": "PASS",
+    "no_gate1_unauthorized_before_this_continuation": true
+  },
 
-  "OBSOLETE_FROM_HISTORICAL_E": "E's gate1-local docs/superpowers/{specs,plans}/2026-09-24-gate1-* and .orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/{handoff,state}.json were NOT re-added to main; they belong to the superseded portfolio and remain provenance on the historical branch.",
-
-  "MAINLINE_NATIVE_ADAPTATIONS": [
-    {
-      "id": "ADAPT-1",
-      "change": "tests/gate1/unit/test_verifier.py -> tests/gate1/unit/test_framework_verifier.py",
-      "reason": "The historical basename collided with the pre-existing tests/gate0/unit/test_verifier.py. The repository has ZERO __init__.py files under tests/ and relies on rootdir-relative, basename-unique test modules; both files collected fine in isolation but a combined 'pytest tests' aborted with an import file mismatch collection error.",
-      "scope": "Gate-1-local path only; no shared convention changed.",
-      "verified": "combined 'pytest tests' collects and passes"
-    }
-  ],
-
-  "REPAIRS": [
-    {
-      "batch": 1,
-      "commit": "64d7c9f8",
-      "source_lanes": ["L06", "R01", "L07-D4"],
-      "scope": "verifier read path",
-      "closed": [
-        "malformed unit_dispositions.jsonl rows escaped as raw TypeError/KeyError instead of typed Gate1Error (8 malformed shapes reproduced)",
-        "non-array frozen_population membership escaped as raw TypeError",
-        "undeclared keys in frozen_population.json and in unit_dispositions.jsonl rows verified successfully although the shipped schemas set additionalProperties:false; non-string reason persisted",
-        "nested attempt rows had no closed shape"
-      ],
-      "red_first": "15 RED tests reproduced all 15 failures before the fix"
-    },
-    {
-      "batch": 2,
-      "commit": "8d19ee23",
-      "source_lanes": ["L01", "L07"],
-      "scope": "label/evaluation leakage firewall",
-      "closed": [
-        "L01-D1 CRITICAL: JSON text preimages and mapping keys were invisible to reference discovery, so a str/bytes preimage naming a registered EVALUATION artifact created no lineage edge while the dict form was rejected",
-        "L01-D2 IMPORTANT: any sealed node satisfied the evaluation sealed-input requirement; now only a sealed RANKING node counts",
-        "L01-D3 IMPORTANT: label keys required exact whole-word spelling; gold_standard_refs/goldStandard/goldLabelRefs/evaluationMetricReport/unlabeled_rows were accepted",
-        "L01-D4 IMPORTANT: deep/self-referential channels escaped as raw RecursionError; now a typed depth refusal",
-        "L01-D5 MINOR: bytearray channels retained by identity",
-        "L01-D6 MINOR: hex/base64-wrapped label documents bypassed the scan",
-        "L01-D7 MINOR: a legitimate sealed binary ranking preimage was refused on the evaluation traversal"
-      ],
-      "red_first": "15 RED tests reproduced the failures before the fix"
-    },
-    {
-      "batch": 3,
-      "commit": "886034c8",
-      "source_lanes": ["L05", "L07", "L08", "L03", "L04"],
-      "scope": "decision rule, claim channel, frozen split, run-root classification",
-      "closed": [
-        "L05-D2/L07-D1 CRITICAL: any out-of-vocabulary comparison operator was silently executed as '<=' , inverting a genuine FAIL into a verified PASS; the operator is now a closed two-member vocabulary and the threshold must be real numeric",
-        "L05-D1: winner/superiority prose verified as an added key of evaluation_report.json; the report is now the closed document its schema declares",
-        "L05-D6: evaluation_report.execution_status was unvalidated and could drift from result.json",
-        "L03-D1/D2/D6 and L08-CD-02 CRITICAL: source_split.json relations_digest was write-only; forged digest, injected cross-boundary relation, undeclared keys, and missing revision_id all verified; the persisted relation declaration was discarded before validation",
-        "L04-01 CRITICAL: a FIFO/socket/device at a declared artifact path was classified as a regular file, so load_closed_run/verify_run hung forever; entries are now classified by lstat and refused as non-regular"
-      ],
-      "verification_note": "semantic-layer closure independently probed with the manifest digest repaired, so these are not merely digest-layer refusals"
-    },
-    {
-      "batch": 4,
-      "commit": "62c47a78",
-      "source_lanes": ["L08"],
-      "scope": "test assets",
-      "closed": [
-        "L08-CD-05: a duplicate test function name shadowed the assertion-bearing split test (17 defs / 16 collected); no duplicate test names remain anywhere under tests/gate1 (AST scan)",
-        "L04-01 regression pinned: FIFO refused with ARTIFACT_CLOSURE, entry kinds asserted as observed"
-      ]
-    }
-  ],
-
-  "ADJUDICATIONS": [
-    {
-      "finding": "L06-D1 (claimed CRITICAL): a unit recorded OMITTED/NOT_RUN still contributes its frozen label to the metric",
-      "disposition": "REJECTED_AS_FRAMED",
-      "basis": "The binding Gate-1 design requires the frozen denominator: 'Metrics use the frozen denominator for their declared estimand. Runtime failures and empty results remain represented under the frozen rule and cannot shrink the denominator to successful outputs.' Making the metric exclude omitted units would shrink the denominator to successful outputs and violate the frozen design. accounted_units correctly equals summary.planned_denominator.",
-      "residual": "The same design text says a permitted omission 'affects coverage according to the preregistered rule'. The framework declares no preregistered coverage rule and distinguishes no permitted omission from a runtime failure, so an omission changes no disclosed value. Closing this requires a new preregistered coverage-rule surface that the frozen authority does not settle. Recorded as OPEN-ARCH-1; no accepted run is incorrect under the frozen estimand."
-    }
-  ],
+  "FRESH_FALSIFICATION": {
+    "lanes_dispatched": 9,
+    "read_only": true,
+    "did_not_implement_the_fixes": true,
+    "C1_schema_runtime": "5 confirmed (0 CRITICAL), all fixed",
+    "C2_payload_closure": "6 confirmed (1 CRITICAL), all fixed or bounded-fixed",
+    "C3_registry_confinement": "13 confirmed (1 CRITICAL); critical and key importants fixed, TOCTOU minors recorded",
+    "C4_synthetic_axes": "3 confirmed (0 CRITICAL); all three axes positively proven",
+    "C5_state_matrix": "5 confirmed (1 CRITICAL), both fixed",
+    "C6_independence": "3 confirmed (0 CRITICAL) oracle coverage gaps; verifier itself clean",
+    "C7_nonclaim_leakage": "8 confirmed (1 CRITICAL); critical and key importants fixed",
+    "D1_postrepair_binding": "6 confirmed (1 CRITICAL); critical and two importants fixed",
+    "D2_postrepair_schema_registry": "12 confirmed (0 CRITICAL); four importants and the top finding fixed",
+    "note": "Each lane also recorded what it actively attacked and could NOT break; that falsified-hypothesis evidence is preserved in the memos."
+  },
 
   "OPEN_PROBLEM_IDS": [
-    "OPEN-ARCH-1",
-    "OPEN-SCHEMA-1",
-    "OPEN-CLOSURE-1",
-    "OPEN-COVERAGE-1",
-    "OPEN-REGISTRY-1",
-    "OPEN-CONFINEMENT-1",
-    "OPEN-REPRESENTABILITY-1",
-    "OPEN-ORACLE-1"
+    "OPEN-COVERAGE-RULE-1",
+    "OPEN-SCHEMA-AUTH-1",
+    "OPEN-ENVELOPE-CLAIM-1",
+    "OPEN-QUERY-UNIVERSE-1",
+    "OPEN-CLAIM-PROSE-1",
+    "OPEN-TOCTOU-1",
+    "OPEN-VALIDATOR-MINORS-1",
+    "OPEN-ORACLE-COVERAGE-1"
   ],
   "OPEN_PROBLEMS": [
-    "OPEN-ARCH-1 (unresolved architecture decision, owner input needed): preregistered coverage-rule surface. See ADJUDICATIONS[0].residual. The design requires a permitted omission to affect coverage under a preregistered rule; no such rule surface exists and inventing one is not authorized by the frozen Gate-1 design.",
-    "OPEN-SCHEMA-1 (schema/implementation conflict, beyond Root-J authority): schemas/gate1/evaluation_inputs.v1.json declares an entirely different field set (evaluation_input_id/label_version_ref/judgment_refs/...) than the code emits and verifies (labels/metric_name/threshold/comparison). result.v1.json also declares only execution_status/validity/outcome while the emitted result.json additionally carries mode and synthetic_nonclaim. Consequently full runtime JSON-Schema validation cannot be switched on without changing a declared contract; Root J deliberately did not.",
-    "OPEN-SCHEMA-2: four registry schema identifiers (ranking_input.v1, candidate_output.v1, arm_output.v1, ranking.v1) have no corresponding schema file.",
-    "OPEN-CLOSURE-1 (defence-in-depth): payload key closure is now enforced for frozen_population.json, unit_dispositions.jsonl (+ attempts) and evaluation_report.json and source_split.json, but NOT yet for result.json, evaluation_report's nested content, frozen_evaluation_inputs.json, ranking_inputs.jsonl, ranked_outputs.jsonl, candidate_outputs.jsonl, arm_outputs.jsonl, comparison nested treatment/pinned_controls, or artifact_manifest.json top level. Six of ten artifact payloads accepted an undeclared key under the full attacker model (artifact rewritten AND its manifest entry digest repaired) before the repairs; the remainder is recorded, not silently waived.",
-    "OPEN-COVERAGE-1 (test efficacy): the verifier's outcome state matrix is only exercised in the (SUCCEEDED, VALID) cell; deleting the FAILED / NOT_RUN+BLOCKED / INVALID_PROTOCOL branches of verify._recompute_outcome leaves the suite green while a forged PASS verifies. L08 measured 26 of 51 mutations surviving. 59 of 116 ErrorCode names never appear in tests.",
-    "OPEN-REGISTRY-1: validate_registry does not mechanize agreement with registry.v1.json (accepts enum violations, order<0, empty id/path/producer/stage, non-bool required, duplicate parents); artifact_manifest top level is not closed; registry paths are unconfined so write_run can escape the destination run root.",
-    "OPEN-CONFINEMENT-1: registry paths are not confined to the run root (relative traversal and absolute paths accepted), and write_run/load_closed_run accept a caller-supplied registry without validate_registry.",
-    "OPEN-REPRESENTABILITY-1 (framework completeness): the synthetic producer can only exercise a single treatment axis because control.py hard-codes axis='config_digest' and _ALLOWED_SPEC_KEYS admits no axis key, and the fixture descriptors emit only 8 of 25 material descriptor fields. A canonical_representation_ref / requested_model / runtime-axis benchmark can be expressed at unit level (comparison.py) but not synthesized end-to-end. Also: the producer fixture cannot represent byte-identity/leakage-group edges; only one run shape is hard-coded; AssertionStatus/ReviewStatus/BenchmarkStatus/EditQCStatus are declared-only; EvidenceClass is unwired while the 5-class list is hand-copied in three places.",
-    "OPEN-ORACLE-1: the verifier's producer-independence oracle is a 3-substring source-text scan (a 'from . import ranking' form passes it); a re-digested but semantically forged ranking/report is otherwise caught, but the oracle itself is narrow. Evaluation_envelope.ranking_artifact_digest is sha256 of the canonical JSON array projection, not sha256 of the artifact bytes or the manifest entry digest (identity misnomer, not a forgery vector). ranking_artifact_ref is shape-checked only (residual accepted historically; no ranking-bytes forgery vector)."
+    "OPEN-COVERAGE-RULE-1 (deferred protocol work, adjudication-permitted): the exact future preregistered coverage rule. See COVERAGE_RULE_DISPOSITION.",
+    "OPEN-SCHEMA-AUTH-1 (coordinator): J-DELTA-2, workspace-verifier authorization of the new src/gate1/schema_validator.py path.",
+    "OPEN-ENVELOPE-CLAIM-1 (D1-D2, IMPORTANT, unfixed): evaluation_envelope.json is not claim-class bound. A SYNTHETIC run can carry provider_status=SUCCESS/ESCALATED and gold_label_refs/reviewer_refs/judgment_refs/adjudication_refs while result.json carries the exact nonclaim.",
+    "OPEN-QUERY-UNIVERSE-1 (D1-D3, IMPORTANT, unfixed): the query universe is declared only by ranking_inputs.jsonl itself, so a consistent q2->q9 relabel verifies, and envelope query_refs/capability_ref/coverage_refs/failure_refs are never resolved.",
+    "OPEN-CLAIM-PROSE-1 (C7-D5/D1-D6/C4-D2, IMPORTANT, unfixed): claim prose is scanned only in result.json, so 'arm-a was superior; real gemini-2.5-pro performance was measured' is accepted in label_version, comparison_id, protocol_id, arm/query/candidate ids, capability ids and other string leaves (28 channels measured by C7). The exact-nonclaim const closes the artifact-level disclaimer channel; the other carriers remain.",
+    "OPEN-TOCTOU-1 (C3-05/C3-06, MINOR, unfixed): symlink swap between the destination emptiness check / run-root walk and the subsequent write / read, reachable only by an in-process concurrent attacker with filesystem write access.",
+    "OPEN-VALIDATOR-MINORS-1 (D2, MINOR, unfixed): pattern is Python re (accepts a trailing newline where ECMA-262 rejects), const/enum use Python equality (a bool passes {'const': 1} when no sibling type guards it), mistyped keyword operands raise or are ignored, and a cyclic $ref raises RecursionError.",
+    "OPEN-ORACLE-COVERAGE-1 (C6, MINOR, unfixed): the independence oracle's poison layer is not cold-start (the sealed fixture builds through run_synthetic, which itself verifies) and it does not poison non-entry-point producer functions such as gate1.evaluation.recompute_outcome. The shipped verifier is independently confirmed clean; this is oracle coverage, not producer coupling."
   ],
 
-  "TEST_ENTRYPOINTS": {
-    "focused_gate1": "PYTHONPATH=src .venv-gate1/bin/python -m pytest tests/gate1 -q",
-    "full_combined": "PYTHONPATH=src:experiments .venv-gate1/bin/python -m pytest tests -q",
-    "gate0_regression": "PYTHONPATH=src .venv-gate1/bin/python -m pytest tests/gate0 -q",
-    "workspace_verifier": "bash scripts/verify-workspace.sh",
-    "note": "scripts/** is outside Root-J write scope and is enumerated by the workspace verifier, so pytest is the Gate-1 test entrypoint; no scripts/verify-gate1.py was created."
-  },
+  "NOTE_ON_REMAINING_FINDINGS": "None of the OPEN-* items is a CRITICAL, and each was independently reproduced by a lane that did not write the code. They are recorded rather than silently closed. Every lane-reported CRITICAL is fixed: C3-01 (registry materialization + immutable snapshot), C5-D1 (execution-status binding), C7-D2 (descriptor claim class bound to run mode), C2-D4 (ranking universe binding), D1-D1 (index-bound arm/treatment attribution), and the C4-D1 observed-state axis (resolved_model and OBSERVED statuses refused).",
 
-  "VERIFICATION_RESULTS": {
-    "focused_gate1_suite": "343 passed",
-    "gate0_regression": "179 passed",
-    "full_combined_suite": "955 passed",
-    "salvaged_baseline_before_repairs": "tests/gate1 269 passed on current main; combined 881 passed after ADAPT-1",
-    "test_growth": "tests/gate1 269 -> 343; combined 881 -> 955",
-    "schemas_valid_draft_2020_12": "14/14",
-    "registry_dag": "14 unique ids, 14 unique paths, 29 parent edges, 0 dangling, 0 order violations, 0 cycles, 3 roots",
-    "static_checks": "compileall OK; all 14 submodules import; zero non-Gate-1 product imports; zero provider/network/model imports in src/gate1",
-    "cross_process_determinism": "6 fresh interpreters under PYTHONHASHSEED 0-5 produced an identical run-root digest (now pinned as a test)",
-    "workspace_verifier": "3 failures, all reproduced as pre-existing baseline at the base SHA and in the historical E handoff: (1) local branch is not main; (2) reference-pack source/map integrity; (3) prototype .env.local. SOURCE-AUTH unauthorized-count=0. The historical E-DELTA-2 allowlist failure is GONE.",
-    "secret_audit": "PASS (no credential material in any changed path)",
-    "changed_path_scope_audit": "55/55 paths inside authorized scope; 0 outside",
-    "forbidden_content_audit": "no provider/network/model imports; no REAL execution route; no winner/superiority/promotion claim by the framework; evidence classes exactly the five canonical classes with NOT_OBSERVED rejected as an evidence class",
-    "falsification_lanes": "8 independent READ-ONLY lanes over base 187baad5; 51 mutations (25 killed); every confirmed defect reproduced by execution before any fix"
-  },
-
-  "OPEN_PROBLEM_DISPOSITION_OF_LANE_FINDINGS": {
-    "total_confirmed_by_lanes": 58,
-    "fixed_in_root_j": 18,
-    "rejected_as_framed": 1,
-    "deferred_and_recorded": 39,
-    "note": "Deferred findings are recorded above as OPEN-* items with their lane provenance; none were silently dropped and no test was weakened to obtain GREEN."
-  },
-
-  "DEFERRED_EMPIRICAL_WORK": [
+  "DEFERRED_PROTOCOL_OR_EMPIRICAL_ITEMS": [
+    "the exact future scientific/preregistered coverage rule (adjudication-permitted deferral)",
     "real representation/model/provider benchmarking",
-    "winner/superiority decision",
-    "Gate-1 capability promotion",
-    "Gate-0/Gate-2/Gate-3 outcome work (unrelated to Root J)"
+    "winner/superiority decision and Gate-1 promotion"
   ],
 
-  "PROVIDER_ACTIVITY": "NONE",
-  "MODEL_DOWNLOAD": "NONE",
-  "REAL_BENCHMARK_RUN": "NO",
-  "WINNER_DECLARED": "NO",
-  "GATE_PROMOTION": "NONE",
-  "MAIN_MUTATED": "NO",
-  "SIBLING_ROOT_MUTATED": "NO",
-  "PROTECTED_MEDIA": "NONE",
-  "PRODUCTION_EXECUTION": "NONE",
-
-  "ENVIRONMENT_RECOVERY": {
-    "policy": "resource-policy-v4 routine development prerequisite recovery (AUTO_RECOVER_WITHIN_AUTHORITY)",
-    "ladder_step_used": "GOAL_LOCAL_ENVIRONMENT",
-    "environment": ".worktrees/software-architecture-completion-20260925-v1/root-j/.venv-gate1 (goal-local; self-ignoring via its own .gitignore '*'; not committed)",
-    "packages": [
-      {"package": "pytest", "resolved_version": "8.3.3", "note": "matches requirements/gate0.lock"},
-      {"package": "numpy", "resolved_version": "2.5.3", "note": "test-only prerequisite of the pre-existing tests/vip_fvs collection"},
-      {"package": "Pillow", "resolved_version": "12.3.0", "note": "test-only prerequisite of the pre-existing tests/vip_fvs collection"}
-    ],
-    "package_manager": "pip (python3 -m venv + pip install)",
-    "network_use": "public PyPI only, for routine test dependency retrieval",
-    "elevated_privilege": "NONE",
-    "shared_environment_mutation": "NONE",
+  "ENVIRONMENT": {
+    "goal_local_venv": ".venv-gate1 (self-ignoring, not committed)",
+    "test_dependency_reuse": "pytest 8.3.3 (matches requirements/gate0.lock), numpy 2.5.3, Pillow 12.3.0 for the pre-existing tests/vip_fvs collection",
     "provider_or_model_activity": "NONE"
   },
 
@@ -277,9 +230,9 @@
     ".orchestration/software-architecture-completion-20260925-v1/goals/root-j/handoff.json",
     ".orchestration/software-architecture-completion-20260925-v1/goals/root-j/plan.md",
     ".orchestration/software-architecture-completion-20260925-v1/goals/root-j/lanes/DISPOSITIONS.md",
-    ".orchestration/software-architecture-completion-20260925-v1/goals/root-j/lanes/R01-root-independent-verification.md",
-    ".orchestration/software-architecture-completion-20260925-v1/goals/root-j/lanes/L01..L08-*.md"
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-j/lanes/C1..C7-*.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-j/lanes/D1,D2-*.md"
   ],
 
-  "NEXT_SAFE_ACTION": "OWNER_COORDINATOR_REVIEW_TERMINAL_HANDOFF; DO_NOT_MERGE_MAIN"
+  "NEXT_SAFE_ACTION": "OWNER_COORDINATOR_REVIEW_REMEDIATED_ROOT_J; DO_NOT_MERGE_MAIN"
 }
