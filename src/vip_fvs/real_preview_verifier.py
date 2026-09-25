@@ -26,6 +26,20 @@ def _sha256(path: Path) -> tuple[int, str]:
     return len(payload), hashlib.sha256(payload).hexdigest()
 
 
+def _measure_source_bytes(path: Path) -> tuple[int, str]:
+    """Independently measure the named source bytes.
+
+    The verifier must not depend on a producer's DECLARATION of the source-byte
+    identity when it can measure the bytes itself.  An unmeasurable source is a
+    refusal, never a skipped binding.
+    """
+    try:
+        payload = path.read_bytes()
+    except OSError as exc:
+        raise ValueError(f"SOURCE_BYTES_IDENTITY_NOT_MEASURABLE: {path}") from exc
+    return len(payload), hashlib.sha256(payload).hexdigest()
+
+
 def _canonical_digest(value: Any) -> str:
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True,
                                      separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
@@ -199,7 +213,17 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
                    source_evidence_path: str | Path | None = None,
                    source_probe_runner: Any | None = None,
                    strict_artifact_digests: bool = True) -> PreviewVerification:
-    """Re-read and verify one preview; raise a stable refusal on any mismatch."""
+    """Re-read and verify one preview; raise a stable refusal on any mismatch.
+
+    Digest binding to the sealed authority is unconditional.  The legacy
+    ``strict_artifact_digests`` keyword is retained only for compatibility with
+    the read-only CLI caller (``vip_fvs.cli``): it is dead and no value can
+    relax, skip, or widen any check here.
+
+    The source-byte identity is MEASURED by this verifier from the named source
+    bytes, not accepted from a producer declaration: the pinned evidence
+    artifact may only ever add a cross-check.
+    """
     if not isinstance(artifact, PreviewArtifact):
         raise ValueError("ARTIFACT_TYPE_INVALID")
     if not isinstance(attempt_id, str) or not attempt_id.strip():
@@ -246,8 +270,20 @@ def verify_preview(artifact: PreviewArtifact, *, source_path: str | Path,
             source_evidence_path = refinement.get("source_probe_artifact_ref") or refinement.get("evidence_artifact_ref")
         if not source_evidence_path:
             raise ValueError("SOURCE_PTS_EVIDENCE_REQUIRED")
+        source = Path(source_path)
+        output = artifact.output_path
+        if source.resolve() == output.resolve():
+            raise ValueError("SOURCE_OUTPUT_COLLISION")
+        # The verifier MEASURES the named source bytes itself.  A producer
+        # declaration inside the pinned evidence artifact can only ever be an
+        # additional cross-check; the binding to the sealed authorization is
+        # established from bytes this verifier read.
+        source_size, source_digest = _measure_source_bytes(source)
+        if source_digest != auth_values["source_sha256"]:
+            raise ValueError("SOURCE_BYTES_IDENTITY_MISMATCH")
         evidence, independent_pts = _evidence_facts(Path(source_evidence_path), refinement.get("source_probe_digest", refinement.get("evidence_digest", "")), stream)
-        if evidence.get("source_bytes_sha256") and evidence.get("source_bytes_sha256") != auth_values["source_sha256"]:
+        declared_source_sha256 = evidence.get("source_bytes_sha256")
+        if declared_source_sha256 is not None and declared_source_sha256 != auth_values["source_sha256"]:
             raise ValueError("SOURCE_DIGEST_MISMATCH")
         if evidence.get("stream_index") is not None and evidence.get("stream_index") != stream:
             raise ValueError("STREAM_MISMATCH")
