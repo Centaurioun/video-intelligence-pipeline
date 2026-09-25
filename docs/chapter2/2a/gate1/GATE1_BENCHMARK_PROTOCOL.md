@@ -3,9 +3,9 @@
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-q`  
 **Phase:** `2A_NOW_CHATGPT`  
-**Stage:** `03-estimands-failure-cost-latency`  
+**Stage:** `05-falsification-provider-neutrality`  
 **Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`  
-**Scientific scope:** interface-independent representation/capability treatment, frozen estimands, failure accounting, and cost/latency/resource measurement semantics  
+**Scientific scope:** interface-independent representation/capability treatment, frozen estimands, failure accounting, cost/latency/resource semantics, adversarial falsification, leakage control, and provider neutrality  
 **Execution authority created here:** none
 
 ## 1. Purpose and scope
@@ -605,9 +605,9 @@ List price, marketing price, or public documentation does not become measured co
 
 If an actual attributable monetary charge is not available, the measured monetary value is `NOT_OBSERVED`; a separate descriptive price-model estimate may be reported only if labeled as such and frozen before outcome interpretation.
 
-Currency, tax treatment, provider billing granularity, pricing snapshot identity, and exact parser bindings are `DEFERRED_INTERFACE_BINDING`.
+The provider-neutral accounting policy for taxes, credits/discounts, one-time versus episode charges, and any required currency normalization is part of the `FROZEN_SCIENTIFIC_CORE`: it must be prospectively declared before scored outcome visibility and applied consistently across directly compared arms. Exact billing parsers, provider billing-unit mappings, machine field names, and any exact conversion-snapshot identity remain `DEFERRED_INTERFACE_BINDING`, but they must be bound before scored execution and may not be selected after outcomes are visible. If truthful monetary normalization cannot be performed for a direct comparison, the affected cross-arm monetary comparison remains `NOT_OBSERVED` or is reported as explicitly descriptive rather than silently normalized.
 
-Primary cost reporting uses the mean attributable cost per frozen task; paired cost differences are computed on the same task population where both arms were actually executed.
+Primary cost reporting uses the mean attributable episode cost per frozen task over the arm's prospectively planned attempted population. For a direct paired cost contrast, the task set is the same prospectively frozen paired set used for that comparison; failed, partial, timeout, and arm-invalid attempts remain in it. Missing monetary telemetry remains `NOT_OBSERVED` rather than causing task deletion. If an arm is pre-execution ineligible, policy-blocked, or unavailable and therefore is not attempted on the common planned set, no paired monetary-cost contrast is fabricated for that arm pair. A success-only or common-observed cost subset may be shown only as a clearly labeled secondary diagnostic and cannot support the primary superiority interpretation.
 
 ### 12.2 Resource dimensions
 
@@ -648,11 +648,12 @@ The protocol must remain falsifiable against:
 7. **availability leakage** — current convenience is mistaken for the scientific universe;
 8. **synthetic-to-real leakage** — synthetic rehearsal is presented as real benchmark evidence;
 9. **arm-set leakage** — arms are added or removed after scored outcome visibility;
-10. **axis leakage** — a multi-axis bundled contrast is reported as a one-axis effect.
+10. **axis leakage** — a multi-axis bundled contrast is reported as a one-axis effect;
+11. **evaluation-to-construction leakage** — held-out labels, evaluator judgments, scored outcomes, or outcome-derived diagnostics influence arm inclusion, the provider-neutral capability descriptor, representation mapping, treatment-defining configuration, treatment identity, primary/secondary metric selection, or the decision to call a contrast one-axis versus bundled.
 
 ## 14. Nonclaims
 
-This Stage-02 protocol does **not** claim:
+This Gate-1 protocol does **not** claim:
 
 - that any representation, capability, model, provider, modality, fusion method, runtime, or retrieval method is superior;
 - that any named implementation is currently available, eligible, affordable, fast, or policy-permitted;
@@ -661,7 +662,7 @@ This Stage-02 protocol does **not** claim:
 - that a missing, blocked, or unavailable arm is inferior;
 - that the future arm set is currently executable;
 - that any exact model/checkpoint/provider/runtime identity is frozen;
-- that exact population counts or metric formulas are frozen;
+- that exact population counts or all family-specific metric parameters are already frozen; Stage 03 freezes the core estimand/metric semantics while family-specific cutoffs, rubric parameters, and any permitted alternative score must still be frozen prospectively before scored outcome visibility;
 - that semantic/provider/model timestamps are exact edit boundaries;
 - that Gate-1 results establish archive-scale reliability or justify Gate-2 infrastructure;
 - that Gate-1 results constitute a human editorial decision or Gate-3 QC;
@@ -788,7 +789,7 @@ A package that exposes only successful outputs, only successful-arm means, or on
 
 ## 19. Deferred bindings and remaining open findings
 
-The following remain intentionally unfrozen because they depend on Stage 04, Root T, 2B, or future authorization rather than Stage-03 scientific semantics:
+The following remain intentionally unfrozen because they depend on Root T, later Root-Q population specification, 2B interface binding, or future authorization rather than the already-frozen Gate-1 scientific semantics:
 
 - concrete treatment-matrix rows and final arm-state machine-readable tokens;
 - exact model/provider/checkpoint/runtime identities;
@@ -1053,3 +1054,115 @@ Stage 04 freezes the machine-readable treatment-axis, capability-descriptor, arm
 It does **not** populate the final concrete provider/model/runtime inventory, bind Chapter-1 interfaces, execute any benchmark, observe real implementation availability, resolve Root-T statistical defaults, access protected/archive media, call a provider/model, download a model, mutate canonical main, or promote any Gate.
 
 Stage 05 and later work are not executed by this stage.
+
+
+## 30. Stage-05 adversarial falsification closure
+
+Stage 05 attempts to falsify the frozen Gate-1 protocol and the Stage-04 treatment-matrix contract before terminal reconciliation. The durable attack catalogue is `GATE1_FALSIFICATION_MATRIX.md`; this section records the root-owned repairs and the protocol rules that those attacks must not be able to bypass.
+
+The falsification exercise creates no empirical evidence and no execution authority. Representation, capability, model, provider/runtime, quality, cost, latency, resource, and winner superiority remain `NOT_OBSERVED`.
+
+### 30.1 Evaluation blindness and construction freeze
+
+Before any held-out scored outcome or evaluator/gold judgment for the benchmark becomes visible to a person or process that can change the primary treatment set or analysis:
+
+1. arm inclusion/exclusion and comparability-family membership must be frozen;
+2. provider-neutral capability descriptors and every material treatment-axis value must be frozen;
+3. treatment-defining prompts/instructions, preprocessing, representation mapping, routing, thresholds, fusion/reranking, candidate limits, coverage, and other material configuration must be frozen;
+4. primary metric semantics and any family-specific cutoff/rubric parameters used by the primary analysis must be frozen;
+5. the one-axis versus bundled classification for each planned contrast must be frozen.
+
+Held-out labels, evaluator judgments, gold outputs, primary/secondary scored outcomes, or outcome-derived diagnostics may not be used to construct or tune those primary treatment definitions. If such information affects a treatment, arm membership, metric, or contrast classification after outcome visibility, that changed object belongs to a new versioned treatment/experiment or an explicitly secondary/exploratory analysis; it cannot remain in the original primary analysis.
+
+Development/tuning information may be used only when its source/evaluation material is prospectively separated from the benchmark evaluation material under Section 5. Equality of query text alone does not prove absence of leakage; source, label, judgment, and outcome provenance must respect the same freeze boundary.
+
+### 30.2 Treatment identity integrity and the three-way alias attack
+
+Scientific treatment identity is the tuple of:
+
+- the provider-neutral capability descriptor;
+- all scientifically material treatment-axis values;
+- the declared comparison-population/comparability-family relationship.
+
+Deferred implementation/provenance identity is recorded separately and may not erase a scientific treatment delta.
+
+During later 2B binding, implementation-facing names may expose concepts such as `requested_model`, `canonical_representation`, and `configuration`. These strings are used here only as an adversarial alias example; they are **not** frozen Chapter-1 field names or a required API/schema.
+
+The falsification rule is:
+
+- if the values represented by `requested_model`, `canonical_representation`, and `configuration` all differ between two bound arms, every scientifically material difference must be projected into the frozen treatment-delta vector;
+- that contrast cannot be reported as one treatment change, one model effect, one representation effect, or any other one-axis effect merely because a later implementation collapses the values into one row or one display label;
+- if two or more material scientific axes differ, the contrast is bundled unless a prospectively preregistered factorial/multifactor design identifies separate effects;
+- canonicalization, hashing, provider branding, arm IDs, or descriptor equality may not merge materially different interventions into one scientific treatment.
+
+Conversely, different implementation/provenance identifiers do not automatically imply different scientific treatments when all material scientific behavior and information budgets are prospectively demonstrated equivalent. Provider/runtime identity becomes treatment-defining only under the existing materiality rule.
+
+### 30.3 Descriptor identity is not material-equivalence evidence
+
+A provider-neutral capability descriptor is a scientific contract, not empirical proof that two implementations behave equivalently.
+
+Therefore:
+
+- equal descriptor text does not override an observed or prospectively known material difference in information budget, transformation, coverage, preprocessing, configuration, or output semantics;
+- different descriptor or implementation labels do not prove a scientifically material difference by themselves;
+- any equivalence claim needed to keep two bindings under one scientific treatment must be justified before scored outcome visibility using the frozen materiality criteria, not by provider marketing, API naming, canonicalization, or post-outcome convenience;
+- real implementation availability/capability remains future observed state and may not be inferred from a synthetic descriptor.
+
+### 30.4 Cost, latency, and resource boundary consistency
+
+Direct cross-arm operational comparisons must use a prospectively common scientific accounting boundary.
+
+For primary interpretation:
+
+- the latency episode boundary remains the Section-11 start/terminal boundary for every arm;
+- failed, partial, timeout, and arm-invalid attempts remain visible and are never dropped to make latency or cost appear favorable;
+- primary paired cost comparison uses the prospectively frozen paired task set rather than a post-outcome success intersection;
+- missing telemetry is represented as `NOT_OBSERVED`, not as zero and not as permission to shrink the denominator;
+- taxes, discounts/credits, one-time charges, and currency-normalization policy are declared prospectively and applied consistently;
+- exact provider billing fields, parser code, telemetry hooks, and conversion snapshot identifiers remain later interface bindings.
+
+An arm that never entered execution because it was ineligible, blocked, or unavailable receives no fabricated zero cost, zero latency, or resource value.
+
+### 30.5 Outcome-selected metrics and analysis drift
+
+A primary result is invalid for confirmatory/winner interpretation if the primary metric, its cutoff/rubric parameters, treatment membership, or one-axis/bundled classification is changed after scored outcomes are visible in order to improve an arm's result.
+
+Allowed post-outcome work must be versioned and labeled secondary/exploratory. Root T retains authority for the common analysis-versioning, interval, confidence-level, multiplicity, and small-sample conventions; Root Q does not edit those common contracts here.
+
+### 30.6 Availability, PASS, and adoption non-equivalence
+
+The following implications are prohibited:
+
+- `AVAILABLE` -> scientifically superior;
+- `UNAVAILABLE` -> scientifically inferior;
+- protocol/schema/validator/harness `PASS` -> benchmark winner;
+- benchmark execution completion -> adoption authority;
+- `EVIDENCE_SUPPORTS_BROADER_STUDY` -> production promotion.
+
+A conformance or execution-status `PASS` means only that the specifically named validation/execution condition passed. Scientific superiority requires the frozen benchmark estimands and valid measured evidence; adoption/promotion remains a separate owner/governance decision.
+
+### 30.7 Frozen-core provider/interface audit
+
+Stage 05 scanned the frozen-core protocol and treatment matrix for concrete provider, model/checkpoint, endpoint, package, repository implementation symbol, and current Chapter-1 API/class/function/CLI names.
+
+Result: no concrete provider/model/checkpoint identity or exact provider endpoint/API is frozen into the scientific core. Generic words such as `provider`, `model`, `API`, `CLI`, and `src/**` occur only in scientific category descriptions, negative/interface-independence statements, or deferred-binding boundaries. Metric names such as `nDCG@K_f` and `Recall@K_f` are scientific metric semantics, not provider/interface bindings.
+
+The later-binding aliases `requested_model`, `canonical_representation`, and `configuration` appear only in the adversarial attack above and in the falsification matrix; they do not become frozen machine-readable Chapter-1 field requirements.
+
+## 31. Stage-05 residual classification
+
+| Residual / finding | Classification | Required handling |
+| --- | --- | --- |
+| Root-owned leakage, treatment-identity, descriptor/materiality, unavailable-arm, denominator, cost-boundary, outcome-selected-metric, provider-neutrality, synthetic-to-real, and PASS/adoption attacks | `ROOT_Q_CLOSED` | controls are frozen in this protocol, the JSON projection, and the falsification matrix |
+| Exact confidence-interval construction, confidence level, multiplicity family/adjustment, small-sample fallback, and common analysis-versioning compatibility | `CROSS_GATE_CONVERGENCE_REQUIRED` | reconcile with Root T; Root Q must not edit T |
+| Exact broader-study adequacy/decision rule where it depends on the common uncertainty/multiplicity contract | `CROSS_GATE_CONVERGENCE_REQUIRED` | freeze compatibly before scored outcome visibility |
+| Exact Chapter-1 field/API/schema mapping; concrete provider/model/checkpoint/runtime identities; concrete arm rows; telemetry hooks; billing parsers; currency-conversion snapshot identity; family-specific implementation bindings | `DEFERRED_INTERFACE_BINDING` | bind in later authorized 2B work without changing frozen scientific semantics |
+| Exact validity-bearing Gate-0 terminal milestone/receipt and permission to execute the scored Gate-1 benchmark | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` | require governing prerequisite evidence plus separate owner/coordinator authorization |
+
+No Stage-05 root-owned falsification defect is left unclassified.
+
+## 32. Stage-05 boundary
+
+Stage 05 produces the adversarial falsification matrix and repairs only Root-Q-owned protocol/matrix defects. It does not edit Root T or any sibling root, bind current Chapter-1 interfaces, populate a concrete provider/model inventory, call a provider/model, download a model, access protected/archive media, execute a scored benchmark, observe real cost/latency/resources, mutate canonical main, promote a Gate, or make an adoption decision.
+
+Stage 06 and later work are not executed by Stage 05.
