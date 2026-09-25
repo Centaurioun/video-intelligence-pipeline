@@ -310,6 +310,40 @@ def attestation_evidence_digest_errors(att):
     if is_refusal(verdict):
         return [ATTESTATION_EVIDENCE_DIGEST_MISMATCH+(f":{verdict.detail}" if verdict.detail else "")]
     return []
+# W-C: the DECLARED verification-coverage subject set must be EXACTLY the OBSERVED subject set.
+# `verify_verifier_report` only ever tested membership of the caller-selected subject
+# (`SUBJECT_NOT_COVERED`), never the converse, so a case-B forgery that APPENDED a ghost subject and
+# recomputed the attestation digest was accepted with `errors == []` and the receipt persisted the
+# inflated declaration verbatim as `verifier_subject_refs` (a coverage CLAIM).  The observation set
+# lives inside the SAME attestation, so this equality is self-contained: it needs no new external
+# input.  Coverage is a SET claim, so the comparison is order-insensitive AND rejects a repeated
+# declared entry (which would inflate the persisted coverage list without adding a subject).
+ATTESTATION_SUBJECT_SET_NOT_OBSERVED="ATTESTATION_SUBJECT_SET_NOT_OBSERVED"
+def attestation_subject_set_errors(att):
+    """Appended axis: declared ``subject_assertion_refs`` must BE the observed subject set.
+
+    Exact SET equality (order-insensitive) over the declared list and the observations'
+    ``refinement_id`` values, with a repeated declared entry refused as well.  Unhashable or
+    non-``dict`` entries fail closed rather than raising, matching this module's
+    "refuse by APPENDING errors -- never raising" contract.  This is an ADDITIONAL check: the
+    pre-existing `SUBJECT_NOT_COVERED` membership test keeps its own meaning and placement, so a
+    dropped subject still reports that axis alongside this one.
+    """
+    if not isinstance(att,dict):return [ATTESTATION_SUBJECT_SET_NOT_OBSERVED]
+    declared=att.get("subject_assertion_refs");observations=att.get("observations")
+    if not isinstance(declared,list) or not isinstance(observations,list):
+        return [ATTESTATION_SUBJECT_SET_NOT_OBSERVED]
+    try:declared_set=set(declared)
+    except TypeError:return [ATTESTATION_SUBJECT_SET_NOT_OBSERVED]
+    if len(declared_set)!=len(declared):return [ATTESTATION_SUBJECT_SET_NOT_OBSERVED]
+    observed_set=set()
+    for observation in observations:
+        if not isinstance(observation,dict):return [ATTESTATION_SUBJECT_SET_NOT_OBSERVED]
+        try:observed_set.add(observation.get("refinement_id"))
+        except TypeError:return [ATTESTATION_SUBJECT_SET_NOT_OBSERVED]
+    if len(observed_set)!=len(observations):return [ATTESTATION_SUBJECT_SET_NOT_OBSERVED]
+    if declared_set!=observed_set:return [ATTESTATION_SUBJECT_SET_NOT_OBSERVED]
+    return []
 def verify_verifier_report(report,*,subject_ref,source_content_digest,stream_index=None,expected_verifier_attempt_id=None):
     errors=[]
     if not isinstance(report,dict):return None,["VERIFIER_REPORT_NOT_OBJECT"]
@@ -349,6 +383,12 @@ def verify_verifier_report(report,*,subject_ref,source_content_digest,stream_ind
     # early-returns and no existing check is reordered.  The declaration is a check on the
     # recomputation, never a substitute for the bindings above.
     errors.extend(attestation_evidence_digest_errors(att))
+    # W-C: the declared coverage set is APPENDED LAST, so every pre-existing axis -- the
+    # `SUBJECT_NOT_COVERED` membership test above, the observation self-checks, both M-R1/M-R2
+    # families and the M3-R1 digest axis -- keeps its exact meaning, placement and co-reporting.
+    # Nothing early-returns and no existing check is reordered; a declaration that drops the
+    # selected subject reports BOTH axes.
+    errors.extend(attestation_subject_set_errors(att))
     return (att if not errors else None),errors
 def suite_completeness_errors(manifest,att,passed,*,module_execution=None,expected_modules=None):
     """FR-07: suite completeness/success must be DERIVED from attributable evidence.

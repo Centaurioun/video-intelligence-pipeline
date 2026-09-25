@@ -26,6 +26,11 @@ def _consumed_subject_identity_ok(att,record,*,digest,named_stream):
     MAJOR-B: stream identity is compared TYPE-AWARE. A bare ``==``/``!=`` coerces, so ``0 == 0.0``
     and ``0 == False`` are ``True`` and a record/observation carrying a float or boolean "stream"
     would be accepted as identical to the named stream. Both sides must be EXACT integers.
+
+    W-C: the consumed subject's ENDPOINT INTERVAL is bound one step earlier, in
+    ``may_consume_for_binding_origin`` (the seam that already isolated the matched single
+    observation), so an observation interval that is not the consumed record's interval never
+    yields an identity here in the first place.
     """
     sid=subject_identity(record)
     if not sid:return False
@@ -39,6 +44,48 @@ def _consumed_subject_identity_ok(att,record,*,digest,named_stream):
     if observed_stream!=named_stream:return False
     if record_stream!=named_stream:return False
     return True
+
+def _interval_identity_matches(observation,record):
+    """The observation's ENDPOINT INTERVAL must BE the consumed record's interval.
+
+    ``gate3.verify._re_derive`` records these four fields VERBATIM from the subject refinement, so
+    in the honest producer the observation interval IS the consumed record's interval.  Nothing
+    re-checked that equality after persistence, so a case-B forger could mutate the observation's
+    interval to a DIFFERENT-BUT-VALID presentation PTS member and correctly recompute the
+    attestation ``evidence_digest``: ``endpoints_are_pts_members`` stays ``True``, every other
+    binding is untouched, and an attestation that observed evidence over ``(40,80)`` was accepted
+    while the report consumed a record asserting ``(0,120)`` (ADJ-3 §5: a rehashed mutation that
+    breaks endpoint identity must still fail).  The consumed record is ALREADY passed in
+    ``support_records`` and the matched observation is ALREADY isolated by the caller, so its own
+    interval is available here and no new input and no second observation lookup is required.
+
+    Identity is compared EXACTLY as ``_re_derive`` derives it, with no coercion:
+
+    * ``time_domain``: both sides must be EXACT ``str`` and equal (a ``str`` subclass whose ``__eq__``
+      lies is not the record's domain);
+    * ``start_ticks`` / ``end_ticks``: both sides must be EXACT ``int`` and equal (``False == 0``,
+      ``120.0 == 120`` and an ``int`` subclass with a lying ``__eq__`` all coerce/match under a bare
+      ``==``);
+    * ``end_is_stream_tail``: the observation must carry a real ``bool`` equal to
+      ``bool(record.get("end_is_stream_tail"))`` -- the exact expression ``_re_derive`` uses -- so an
+      honest non-tail record that OMITS the key still matches an observation carrying ``False``.
+
+    Applied to the REFINEMENT kind only: a MATCHED support record's authority comes from
+    ``matched_support_authority`` and it carries no byte-bound interval, so requiring an interval
+    equality there would be a FALSE REFUSAL of an honest MATCHED path.
+    """
+    domain=observation.get("time_domain");record_domain=record.get("time_domain")
+    if type(domain) is not str or type(record_domain) is not str:return False
+    if domain!=record_domain:return False
+    start=observation.get("start_ticks");record_start=record.get("start_ticks")
+    if type(start) is not int or type(record_start) is not int:return False
+    if start!=record_start:return False
+    end=observation.get("end_ticks");record_end=record.get("end_ticks")
+    if type(end) is not int or type(record_end) is not int:return False
+    if end!=record_end:return False
+    tail=observation.get("end_is_stream_tail")
+    if not isinstance(tail,bool):return False
+    return tail==bool(record.get("end_is_stream_tail"))
 
 _LOWER_HEX=set("0123456789abcdef")
 
@@ -63,7 +110,7 @@ def may_consume_for_binding_origin(record,attestation,*,source_content_digest):
 
     A support item that cannot name its own evidence cannot be consumed for a technical PASS: the
     subject key is not an evidence identity (Spec §13.2 item 3).  This is the CONSUMING SEAM for
-    Task 10's ``observed_evidence_ref`` interface, so four properties are required beyond the
+    Task 10's ``observed_evidence_ref`` interface, so five properties are required beyond the
     item's shape:
 
     * the record must be bound to the same resolved bytes this report consumes
@@ -80,7 +127,14 @@ def may_consume_for_binding_origin(record,attestation,*,source_content_digest):
     * M3-R2: that declared reference must **BE** the consumed evidence identity -- it must EQUAL
       the recomputation, not merely look like a digest.  Without this equality an attestation may
       claim it observed evidence A while the report consumes evidence B for the same subject.  An
-      arbitrary 64-character value is not evidence provenance (owner/coordinator ADJ-3, M3-R2).
+      arbitrary 64-character value is not evidence provenance (owner/coordinator ADJ-3, M3-R2); and
+    * W-C: the matched observation's ENDPOINT INTERVAL must **BE** the consumed record's interval.
+      ``verify._re_derive`` records ``time_domain``/``start_ticks``/``end_ticks``/
+      ``end_is_stream_tail`` VERBATIM from the subject, but nothing re-checked that equality after
+      persistence, so a case-B forger could record a DIFFERENT-BUT-VALID PTS member interval,
+      recompute the attestation digest, and still have the report consume this record (ADJ-3 §5).
+      The record's own interval is already available here, so no new input is needed.  The check is
+      REFINEMENT-only: a MATCHED support record carries no byte-bound interval and is exempt.
     """
     if not isinstance(record,dict):return None
     from gate3 import authority
@@ -97,6 +151,11 @@ def may_consume_for_binding_origin(record,attestation,*,source_content_digest):
     kind=(authority.RECORD_KIND_MATCHED
           if record.get("evidence_class")=="MATCHED"
           else authority.RECORD_KIND_REFINEMENT)
+    # W-C: reuse the SINGLE observation match isolated above -- no second lookup.  An observation
+    # whose endpoint interval is not the consumed record's interval is not identified with the
+    # evidence this report consumes, so it takes the existing not-identified contract (None).
+    if record.get("evidence_class")!="MATCHED":
+        if not _interval_identity_matches(observed[0],record):return None
     try:identity=authority.evidence_digest(kind,record)
     except Exception:return None
     if not identity:return None
