@@ -1,0 +1,53 @@
+{
+  "lane": "G6",
+  "gap_id": "GAP-I-006",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "status": "COMPLETE",
+  "files_created": ["tests/gate0/unit/test_policy_fields.py"],
+  "files_modified": ["src/gate0/policy.py"],
+  "red_evidence": {
+    "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && PYTHONPATH=$PWD/src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_policy_fields.py -q -p no:cacheprovider",
+    "output": "16 failed, 3 passed in 0.04s | every failure is 'Failed: DID NOT RAISE <class 'ValueError'>' (validation absent), no import errors and no typos; the 3 passing tests are the acceptance/regression guards. Selected output: 'tests/gate0/unit/test_policy_fields.py:89: Failed ... E Failed: DID NOT RAISE <class 'ValueError'>'.",
+    "failed_tests": [
+      "test_bare_string_allowed_artifact_types_is_rejected",
+      "test_allowed_artifact_types_with_non_str_member_is_rejected",
+      "test_empty_allowed_artifact_types_is_rejected",
+      "test_unknown_allowed_artifact_type_is_rejected",
+      "test_malformed_retention_class_is_rejected[]",
+      "test_malformed_retention_class_is_rejected[NOT_A_RETENTION_CLASS]",
+      "test_malformed_retention_class_is_rejected[None]",
+      "test_malformed_retention_class_is_rejected[3]",
+      "test_malformed_provider_model_boundary_is_rejected[]",
+      "test_malformed_provider_model_boundary_is_rejected[cloud_allowed]",
+      "test_malformed_provider_model_boundary_is_rejected[None]",
+      "test_malformed_provider_model_boundary_is_rejected[3]",
+      "test_malformed_sensitivity_consent_is_rejected[]",
+      "test_malformed_sensitivity_consent_is_rejected[TOTALLY_UNKNOWN_CONSENT]",
+      "test_malformed_sensitivity_consent_is_rejected[None]",
+      "test_malformed_sensitivity_consent_is_rejected[3]"
+    ]
+  },
+  "green_evidence": {
+    "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && PYTHONPATH=$PWD/src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+    "result": "19 passed in 0.01s (new file, standalone) and 198 passed in 1.16s (whole tests/gate0 suite). Baseline before change was 179 passed; 179 + 19 new tests = 198, zero failures. No pre-existing test regressed."
+  },
+  "full_suite": {"passed": 198, "failed": 0, "skipped": 0, "errors": 0},
+  "interface_safety": {
+    "policydecision_fields_added_or_reordered": false,
+    "positional_construction_still_valid": true
+  },
+  "git_status_porcelain": [
+    " M src/gate0/policy.py",
+    "?? .orchestration/software-architecture-completion-20260925-v1/",
+    "?? tests/gate0/conftest.py",
+    "?? tests/gate0/unit/test_policy_fields.py"
+  ],
+  "notes": "Change is confined to __post_init__ plus module-level closed-vocabulary constants/helpers in src/gate0/policy.py; no PolicyDecision field was added, removed, reordered or renamed, and no default changed (12 fields, unchanged order, verified with dataclasses.fields). Branching is still impossible for malformed values because __post_init__ now raises ValueError; require_allow's membership logic was left untouched (bare-str accident is now impossible at construction). Vocabularies derived only from repository evidence: retention_class from schemas/gate0/policy_decisions.json + schemas/gate0/run_manifest.json enums and tests/gate0/fixtures/golden/lifecycle.json; allowed_artifact_types from the 13-member enum in schemas/gate0/policy_decisions.json (mirrors schemas/gate0/registry.json); sensitivity_consent from the 6-member enum in schemas/gate0/policy_decisions.json; provider_model_boundary from schemas/gate0/config.json + config/gate0/default.json ('local_only'). allowed_artifact_types accepts a non-empty str Sequence (tuple or list) with all members str and in the closed set; a bare str, a non-str member, an empty sequence and an unknown member are all rejected. Root K compatibility verified two ways: static read of src/vip_fvs/coordinator.py:91-95 and an exact positional replay of that call (opaque_id, ('rev_1',), 'DISCOVER', 'SYNTHETIC', ('source_manifest','discovery_authorization'), 'LOCAL_ONLY', 'SOURCE_REFERENCE', '2099-01-01T00:00:00Z', None, '0'*64, 'ALLOW', True) which is ACCEPTED. The preflight mapping shape that uses a LIST (tests/gate0/integration/test_preflight_egress.py:121) is also accepted; its malformed-timestamp case still yields BLOCKED_POLICY. No installs, no network/provider calls, no state-mutating git commands, no subagents, no new file under src/.",
+  "open_problems": [
+    "provider_model_boundary has two observed spellings in this repository: 'local_only' (schemas/gate0/config.json, config/gate0/default.json) and 'LOCAL_ONLY' (src/vip_fvs/coordinator.py:94, positional). Enforcing only 'local_only' would break Root K's construction, which the task forbids, so the accepted closed set is {'local_only','LOCAL_ONLY'} and nothing else. A future schema/normalization decision should collapse these to one canonical spelling; I did not modify schemas/ or config/.",
+    "sensitivity_consent: the schema enum is PUBLIC/INTERNAL/SENSITIVE/CONSENT_REQUIRED/CONSENT_GRANTED/NOT_OBSERVED (schemas/gate0/policy_decisions.json), but live code at src/vip_fvs/coordinator.py:94 passes 'SYNTHETIC', which is outside that enum. To avoid breaking Root K I accept the 6 schema members plus 'SYNTHETIC'. Either the schema needs a v1.1.1 erratum adding SYNTHETIC or coordinator should move to a schema member; owner/Root K decision, not mine.",
+    "allowed_artifact_types closed vocabulary is a 13-member constant derived from schemas/gate0/policy_decisions.json. It is enforced (stronger than the stated minimum). Any future artifact type added to schemas/gate0/registry.json must also be added to ALLOWED_ARTIFACT_TYPES in src/gate0/policy.py or valid decisions will fail closed.",
+    "Concurrent foreign writer: an untracked tests/gate0/conftest.py (its docstring cites GAP-I-008) appeared in this worktree during my run, ~48s before my final status check. I did not create, modify or delete it; it is outside my lease and was left untouched. This means the worktree is not writer-isolated and git status accordingly shows a file that is not mine.",
+    "vip_fvs is not importable in the authorized .venv-gate0 (ModuleNotFoundError: No module named 'numpy'), and I am forbidden from installing anything, so coordinator.py was NOT executed. Its construction was verified statically (src/vip_fvs/coordinator.py:91-95) plus an exact positional replay of the same 12 argument values, which succeeds under the new validation."
+  ]
+}

@@ -1,0 +1,198 @@
+{
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-i-gate0-runtime-software-closure",
+  "cycle": "1_SURVEY",
+  "status": "COMPLETE",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "design_blob": "bd82a8a878ff28771ff57f98ad617655869c1df7",
+  "plan_blob": "54a882314f2abcb3e9dacb18c0fd478837591373",
+  "historical_a_sha": "fbe5b0ca6670aae527ec2fa120eee929ca17ef4d",
+  "historical_a_relationship": "DIVERGENT_SIBLING_NOT_ANCESTOR",
+  "survey_lanes": [
+    {"lane": "A001", "scope": "runtime/preflight/identity/refusal", "report": "survey/A001-runtime-preflight-identity.json"},
+    {"lane": "A002", "scope": "ffmpeg-native source-native PTS", "report": "survey/A002-ffmpeg-native-pts.json"},
+    {"lane": "A003", "scope": "macOS Stage-B probe software family", "report": "survey/A003-macos-stage-b-probe-software.json"},
+    {"lane": "A004", "scope": "policy / discovery-authorization envelope / C2", "report": "survey/A004-policy-c2-envelope.json"},
+    {"lane": "A005", "scope": "pipeline repeatability/restart/rollback", "report": "survey/A005-pipeline-repeatability.json"},
+    {"lane": "A006", "scope": "schemas/fixtures/verifier closure", "report": "survey/A006-schemas-fixtures-verifier.json"},
+    {"lane": "A007", "scope": "workspace verifier / secret audit / path safety", "report": "survey/A007-workspace-verifier-secret-audit.json"},
+    {"lane": "A008", "scope": "cross-root boundary interfaces", "report": "survey/A008-cross-root-boundary-interfaces.json"}
+  ],
+  "verified_environment": {
+    "host": "Darwin arm64, macOS 26.6.2",
+    "python_used": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python (3.11.9)",
+    "pytest": "8.3.3",
+    "ffmpeg_ffprobe": "9.0.1 /opt/homebrew/bin (arm64)",
+    "installs_performed": "NONE",
+    "jsonschema_available": false,
+    "usr_bin_bwrap_present": false,
+    "usr_bin_python3_11_present": false,
+    "baseline_suite": "179 passed, 0 failed, 0 skipped in 0.85s"
+  },
+  "write_authority_truth": {
+    "declared": ["src/gate0/**", "schemas/gate0/**", "tests/gate0/**", "scripts/verify-gate0.py", "config/gate0/**", "requirements/gate0.lock", ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/**"],
+    "admin_frozen_shared_contract_refs": [
+      "src/gate0/contracts/types.py", "src/gate0/contracts/validator.py", "src/gate0/identity.py",
+      "src/gate0/inventory.py", "src/gate0/policy.py", "src/gate0/temporal.py",
+      "schemas/gate0/source_manifest.json", "schemas/gate0/policy_decisions.json",
+      "schemas/gate0/ranked_candidates.json", "config/gate0/default.json", "requirements/gate0.lock"
+    ],
+    "all_35_frozen_refs_verified_matching_at_base": true,
+    "consequence": "Editing any frozen_ref moves an admin-pinned blob => PRODUCED_CONTRACT_DELTA, not a local edit. Root I minimizes and records such deltas; it does not silently rewrite the shared contract."
+  },
+  "classification_summary": {
+    "ALREADY_MAINLINE": [
+      "discovery-authorization / policy-decision envelope (policy.py, egress.py, inventory.py, validator.py, both schemas, tests) - 48 tests pass",
+      "evidence-class taxonomy exactly MEASURED/MATCHED/VISUALLY_OBSERVED/AUDIO_OBSERVED/EDITORIAL_INFERENCE",
+      "exact Rational PTS/timebase temporal core (temporal.py) with no fps-derived frame inference",
+      "deny-by-default egress guard with zero-byte/redacted evidence",
+      "sandbox attestation literal-bwrap no-network contract and its 13-field config"
+    ],
+    "REUSABLE_AS_IS": ["(none)"],
+    "REUSABLE_WITH_ADAPTATION": [
+      "historical src/gate0/runtime_profile.py probe/digest/named-refusal machinery (constants conflict: Python 3.14.7/Darwin-only)",
+      "historical src/gate0/adapters/ffmpeg_native.py tool-identity + PTS evidence parser (defects: frame_id collision on duplicate PTS, hard-raise vs per-target coverage, unchecked presentation_order)",
+      "historical macOS Stage-B pure-software half (contract, v3 schema, receipt, target-safety, predicates, source-identity, verdict, offline verifier, 11 synthetic fixtures, 27 offline tests) - 49 rows"
+    ],
+    "OBSOLETE": [
+      "historical src/gate0/feasibility/{__init__.py,macos_stage_a.py}, scripts/gate0-macos-stage-a.py",
+      "historical tests/gate0/integration/{test_macos_stage_a.py,test_stage_b_v1_evidence_freeze.py}",
+      "tests/gate0/fixtures/golden/{arms,artifact_contracts,inventory,labels,lifecycle,ranking}.json (orphan fixtures with zero consumers)"
+    ],
+    "CONFLICTS_WITH_CURRENT_AUTHORITY": [
+      "31 macOS Stage-B live-probe rows (signed controller, worker, probe entrypoint, os-evidence capture, network probes, build/entitlements/discover/sentinel scripts, Swift signed runner, 17 live-dependent tests) - require separate signed-probe authority",
+      "\"C2 / runtime-policy representation\" as a Root-I deliverable: C2 is defined in-tree as staged hostname/provider-shaped denial for Stage-B hostname/resolver evidence (spec status NOT IMPLEMENTATION AUTHORITY), and its governing spec is absent from this tree; the premise conflates C2 with the policy envelope, which is already mainline",
+      "historical requirements/gate0-macos-stage-a.lock (torch/transformers/tokenizers model-capable stack) vs current pytest-only gate0.lock under the frozen no-install/no-download rule",
+      "the claim that a macOS sandbox backend is needed: Gate-0 bwrap/Linux semantics are intentional and test-enforced; on this Darwin host preflight fails closed by design rather than by defect"
+    ],
+    "NEWLY_REQUIRED": []
+  },
+  "gaps": [
+    {
+      "id": "GAP-I-001",
+      "title": "No executable validation of the 13 registered Gate-0 artifact schemas",
+      "severity": "HIGH",
+      "load_bearing": true,
+      "classification": "NEWLY_REQUIRED",
+      "evidence": [
+        "scripts/verify-gate0.py:123-127 --schemas only calls path.is_file(); no instance is ever validated",
+        "src/gate0/contracts/validator.py implements hand-rolled foreign-key checks only; it never loads a schema file",
+        "jsonschema is NOT installed in the authorized environment (ModuleNotFoundError)",
+        "A004: tests/gate0/fixtures/semantic-closure/discovery_authorizations.jsonl:1 uses authorization_id and omits 9 required fields yet verification passes"
+      ],
+      "code_schema_contradictions_verified": [
+        "schemas/gate0/window_sample_manifest.json coverage_status enum {PLANNED,SELECTED,FAILED,OMITTED,QUARANTINED,EMPTY} vs src/gate0/temporal.py:135 emitting SUCCEEDED",
+        "window_sample_manifest.json pts_status enum {VALID,MISSING,NON_MONOTONE,DISCONTINUOUS,OUT_OF_RANGE,WRONG_STREAM,AMBIGUOUS} vs temporal.py emitting MIXED_TIME_BASE (123), MISSING_TIE_EVIDENCE (126), MISSING_PTS (129), NO_COVERAGE (129)",
+        "window_sample_manifest.json payload additionalProperties=false vs temporal.py:88 emitting stream_index, dts_ticks, frame_index, source_frame_identity",
+        "schemas/gate0/ranked_candidates.json record_schema_version const gate0.ranked_candidate.v1 vs src/gate0/contracts/types.py:18 SCHEMA_VERSIONS gate0.v1"
+      ],
+      "remediation": "Add a stdlib-only deterministic JSON-Schema subset validator to the Gate-0 verifier, validate every candidate artifact instance against its registry schema, and reconcile the four verified mismatches without weakening any contract.",
+      "authority_note": "Reconciling coverage_status/pts_status/additionalProperties touches admin-frozen schemas => recorded PRODUCED_CONTRACT_DELTA. Adding stream_index/dts_ticks/frame_index/source_frame_identity is already emitted by frozen temporal.py, so the schema is the side that is stale."
+    },
+    {
+      "id": "GAP-I-002",
+      "title": "Twelve declared Gate-0 verifier flags are silent no-ops that exit 0",
+      "severity": "HIGH",
+      "load_bearing": true,
+      "classification": "NEWLY_REQUIRED",
+      "evidence": [
+        "MEASURED: --manifest-closure, --sampling, --target-conservation, --selected-stream, --representations, --ranking, --determinism, --metrics, --decision-precedence, --retention, --rollback, --invalidation each exit 0 with empty output",
+        "verify-gate0.py:56-71 declares them but 76-114 never tests them; --manifest-closure never reaches the closure block at 138-143",
+        "A pass is therefore indistinguishable from an unimplemented check, contradicting fail-closed deterministic verifier behavior"
+      ],
+      "remediation": "Either implement each check or make it fail closed with a distinct machine-readable refusal code. No flag may exit 0 without performing its named check.",
+      "authority_note": "scripts/verify-gate0.py is an explicitly assigned Root I surface and is admin-frozen only in the sense that it is a declared write target; it is not in the 35 frozen_refs except as the root's own product. Confirmed: it is not among frozen_refs."
+    },
+    {
+      "id": "GAP-I-003",
+      "title": "sample_targets identity is rejected by the artifact validator (colon-bearing ids)",
+      "severity": "HIGH",
+      "load_bearing": true,
+      "classification": "NEWLY_REQUIRED",
+      "evidence": [
+        "MEASURED EXECUTED: temporal.sample_targets produces target_id 'rev_1:0:0'; contracts.validator._id(...,'target_id') raises ContractError 'invalid target_id'",
+        "validate_artifact_set consumes window_sample_manifest.jsonl rows (validator.py:277) so any real sampling artifact would fail closed",
+        "window_id, interval_id and mapping_ref are also colon-bearing (temporal.py:132, 136)"
+      ],
+      "remediation": "Make Gate-0-produced identifiers conform to the validator's opaque-id contract, or align the validator and schema in one deliberate contract change. Prefer conforming the producer because validator.py is frozen and the schema pattern agrees with the validator.",
+      "constraint": "Must not break existing frozen golden fixtures or the 179-test baseline."
+    },
+    {
+      "id": "GAP-I-004",
+      "title": "run_manifest runtime/tool identity is declared and read but never produced",
+      "severity": "HIGH",
+      "load_bearing": true,
+      "classification": "NEWLY_REQUIRED",
+      "evidence": [
+        "A001: schemas/gate0/run_manifest.json $defs.runtime requires 7 fields including os_release_digest, runtime_executable_digest, blas_thread_control_digest, tool_environment_digest; no producer exists (only reader at cli.py:179)",
+        "config runtime.ffmpeg_path/ffprobe_path are frozen but have no consumer anywhere in src/gate0",
+        "AGENTS.md item 10 requires model/tool/configuration identity for every derived claim",
+        "historical ffmpeg_native.observe_ffmpeg_tools measures path+version+digest+architecture and never infers architecture from the host"
+      ],
+      "remediation": "Implement a stdlib-only tool-identity observer (ffmpeg/ffprobe path, version line, sha256 digest, measured architecture) and a manifest runtime-identity producer that satisfies the declared $defs.runtime shape. No download, no provider call, no live probe."
+    },
+    {
+      "id": "GAP-I-005",
+      "title": "Sandbox attestation comparison is partial, permitting a zero-digest fail-open",
+      "severity": "HIGH",
+      "load_bearing": true,
+      "classification": "NEWLY_REQUIRED",
+      "evidence": [
+        "A001 verified fail-open: preflight(sandbox_expected=config.sandbox) returns SUCCEEDED/0 while carrying bwrap_digest=interpreter_digest=64 zeros and bwrap_version='NOT_OBSERVED'",
+        "cli.py:68-71 compares only 7 of the 13 attestation fields, omitting bwrap/interpreter path, version and digest -- contradicting the plan's 'accepts only exact equality with the config values'",
+        "preflight.py:54-55 SandboxAttestation.matches raises an uncaught KeyError when expected is partial (called at :153 outside the try block)",
+        "two divergent preflight implementations: stages/preflight.py dead code vs cli.py:_preflight_binding weaker gate"
+      ],
+      "remediation": "Require exact 13-field equality for the sandbox attestation, remove the zero-digest acceptance path, and make partial/absent expectations a named fail-closed refusal (no uncaught KeyError).",
+      "note": "On this Darwin host /usr/bin/bwrap and /usr/bin/python3.11 are absent, so the correct post-fix behaviour here is a named BLOCKED_PREREQUISITE -- not a false success."
+    },
+    {
+      "id": "GAP-I-006",
+      "title": "Policy envelope is mainline but its field validators are incomplete/tautological",
+      "severity": "MEDIUM",
+      "load_bearing": false,
+      "classification": "NEWLY_REQUIRED",
+      "evidence": [
+        "A004: PolicyDecision.__post_init__ does not validate sensitivity_consent, retention_class, allowed_artifact_types or provider_model_boundary; a string value for allowed_artifact_types passes the membership test at policy.py:82 by substring",
+        "inventory.py:84 passes the decision's own provider_boundary/retention_class/egress_digest into PolicyUseContext, making the policy.py:84,86,88 comparisons tautological on that path",
+        "config declares revalidation 'every_stage_boundary_and_cache_read' while only 2 require_allow call sites exist"
+      ],
+      "remediation": "Harden the field validators to exact typed equality so a malformed decision cannot pass by substring. Record the revalidation-coverage shortfall as a documented deferral because 9 of 11 CLI stage bodies are intentional NOT_OBSERVED stubs, so there is no substantive boundary to revalidate yet.",
+      "authority_note": "policy.py is an admin frozen_ref => any edit is a PRODUCED_CONTRACT_DELTA."
+    },
+    {
+      "id": "GAP-I-007",
+      "title": "Repeat comparison is not measured; determinism is not enforced by default",
+      "severity": "MEDIUM",
+      "load_bearing": false,
+      "classification": "NEWLY_REQUIRED",
+      "evidence": [
+        "A005: cli.py:171-172 writes observed_input_digest from the caller's own --frozen-input-digest and equal:True as literals; repeat.compare_replays (repeat.py:64) has zero production callers",
+        "A005: stages/report.py:60 defaults decided_at to datetime.now() and embeds it in the digested payload (64,66), so two identical calls 1.1s apart yield different digests while cli.py pins the 1970 epoch elsewhere",
+        "A005 verified break: repeat rows use stage 'repeat' (cli.py:190) which run_state.py:54 rejects because STAGE_ORDER lacks it => MALFORMED_TRANSITION for every stage"
+      ],
+      "remediation": "Derive the observed digest from actual compared artifacts instead of asserting it, pin the report clock consistently with the declared epoch, and reconcile the repeat stage-transition row with the run_state stage vocabulary.",
+      "boundary": "Crash-safe resume across process death, durable scheduler, cross-run retry/backoff and quarantine/GC are ROOT L (Gate-2) scope and are explicitly NOT claimed here (AGENTS.md item 17 forbids a durable scheduler in Gate 0)."
+    },
+    {
+      "id": "GAP-I-008",
+      "title": "Gate-0 test suite is not self-contained (undeclared ambient PYTHONPATH)",
+      "severity": "MEDIUM",
+      "load_bearing": false,
+      "classification": "NEWLY_REQUIRED",
+      "evidence": [
+        "A005 MEASURED: bare `pytest tests/gate0` yields 20 collection errors; the suite is green only with PYTHONPATH=<root>/src",
+        "no conftest.py, pytest.ini, pyproject.toml or tox.ini exists anywhere in the tree",
+        "tests/gate0/media/test_ffprobe_adapter.py:1-10 is named for the ffprobe adapter but exercises only SyntheticDecoder"
+      ],
+      "remediation": "Add a minimal tests/gate0/conftest.py that makes the suite self-contained with no ambient environment, and make the ffprobe-adapter test name honest by covering the real adapter after GAP-I-004.",
+      "authority_note": "tests/gate0/** is within Root I write authority; new files here are NOT enumerated by the Root H resolver (see PROB-ROOT-I-001) and therefore do not fail verify-workspace.sh."
+    }
+  ],
+  "not_observed": [
+    "No real-media, real-archive, provider or model activity was executed or needed by this survey.",
+    "macOS signed-probe behaviour is NOT_OBSERVED and remains out of authority.",
+    "C2 Stage-B governing spec is absent from this worktree tree; reachable only as a git object on other refs."
+  ],
+  "owner_return_boundaries_hit": "NONE. Every finding is classified, bounded and remediable inside Root I authority, or is explicitly deferred to separate authority (signed probe) / another root (L)."
+}

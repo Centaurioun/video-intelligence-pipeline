@@ -49,6 +49,35 @@ def _atomic_publish(manifest_path: Path, ledger_path: Path, manifest: dict, ledg
         raise
 
 
+SYNTHETIC_BINARY_VERSION_MARKER = "synthetic"
+NOT_OBSERVED_BINARY_VERSION_MARKER = "NOT_OBSERVED"
+BINARY_IDENTITY_REFUSAL = "SANDBOX_BINARY_IDENTITY"
+BINARY_IDENTITY_NOT_OBSERVED_REFUSAL = "SANDBOX_BINARY_IDENTITY_NOT_OBSERVED"
+
+
+def _binary_identity_refusal(attestation) -> str | None:
+    """Cross-verify a real-observed declared binary identity against this host.
+
+    The synthetic transport used for local/synthetic runs keeps the pre-existing
+    shape-only binding (its version marker is ``synthetic``). A declaration that
+    was never observed, or that disagrees with the host on version or digest, is
+    a named refusal instead of a silent acceptance.
+    """
+    from gate0.stages.preflight import probe_binary_identity
+    versions = (attestation.bwrap_version, attestation.interpreter_version)
+    if SYNTHETIC_BINARY_VERSION_MARKER in versions:
+        return None
+    if NOT_OBSERVED_BINARY_VERSION_MARKER in versions:
+        return BINARY_IDENTITY_NOT_OBSERVED_REFUSAL
+    declared = ((attestation.bwrap_path, attestation.bwrap_version, attestation.bwrap_digest),
+                (attestation.interpreter_path, attestation.interpreter_version, attestation.interpreter_digest))
+    for path, version, digest in declared:
+        observed_version, observed_digest = probe_binary_identity(Path(path))
+        if observed_version != version or observed_digest != digest:
+            return BINARY_IDENTITY_REFUSAL
+    return None
+
+
 def _preflight_binding(run: Path, config_path: Path, run_id: str) -> tuple[int, dict[str, object]]:
     """Validate child attestation and persist its deny-boundary evidence."""
     from gate0.launcher_attestation import decode_attestation, sentinel_ledger_events
@@ -69,6 +98,12 @@ def _preflight_binding(run: Path, config_path: Path, run_id: str) -> tuple[int, 
                     "child_network_sentinel", "argv_digest", "mount_policy_digest"):
             if observed.get(key) != sandbox_config.get(key):
                 raise ValueError("SANDBOX_ATTESTATION")
+        # A self-declared sandbox is not an observation: a real declared binary
+        # identity must be re-observed on this host before the attestation is
+        # persisted. This refusal returns before any manifest/ledger mutation.
+        refusal = _binary_identity_refusal(attestation)
+        if refusal is not None:
+            return 20, {"command": "preflight", "status": "BLOCKED_PREREQUISITE", "reason": refusal}
         policy_ids = manifest.get("policy_decision_ids")
         policy_id = policy_ids[-1] if isinstance(policy_ids, list) and policy_ids else "policy_unknown"
         attempt_id = "attempt_preflight"

@@ -1,0 +1,69 @@
+{
+  "lane": "G5",
+  "gap_id": "GAP-I-005",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "status": "COMPLETE",
+  "files_created": ["tests/gate0/integration/test_preflight_attestation_equality.py"],
+  "files_modified": ["src/gate0/cli.py", "src/gate0/stages/preflight.py"],
+  "defect1": {
+    "before": "SandboxAttestation.matches did `return self.to_dict() == {key: expected[key] for key in self.to_dict()}`, so a PARTIAL expected mapping raised an uncaught KeyError('bwrap_version') (and a non-mapping raised TypeError) from src/gate0/stages/preflight.py:55; the sandbox_expected call at preflight.py:153 sat outside the surrounding try, so the KeyError escaped preflight entirely.",
+    "after": "matches now fails closed: `observed = self.to_dict(); if not isinstance(expected, Mapping) or set(expected) != set(observed): raise ValueError(\"SANDBOX_ATTESTATION\")`; equality semantics for a full 13-key mapping are unchanged. preflight() now wraps the sandbox_expected comparison and converts the named ValueError into the existing `_result(\"BLOCKED_PREREQUISITE\", 20, (\"SANDBOX_ATTESTATION\",), ...)` result; nothing escapes.",
+    "test": "tests/gate0/integration/test_preflight_attestation_equality.py::test_matches_rejects_partial_expected_mapping_with_named_error, ::test_matches_rejects_non_mapping_expected_with_named_error, ::test_preflight_partial_sandbox_expected_is_named_refusal_not_keyerror, ::test_matches_accepts_full_field_set_and_still_detects_drift, ::test_preflight_full_sandbox_expected_keeps_previous_success"
+  },
+  "defect2": {
+    "mechanism": "New gate0.cli._binary_identity_refusal(attestation) plus gate0.stages.preflight.probe_binary_identity(path). _preflight_binding calls it AFTER the existing 7-field config-shape check and BEFORE any manifest/ledger mutation. Classification by version marker: (1) 'synthetic' in (bwrap_version, interpreter_version) -> return None, i.e. the pre-existing shape-only binding is preserved exactly; (2) 'NOT_OBSERVED' in either version marker -> named refusal SANDBOX_BINARY_IDENTITY_NOT_OBSERVED; (3) otherwise the declaration is a real observation, so both declared bwrap_path/interpreter_path are re-observed on this host with probe_binary_identity (sha256 of the file plus `<path> --version` first stdout line, 'Python ' prefix stripped) and the declared version AND digest must both match, else named refusal SANDBOX_BINARY_IDENTITY. Refusals return (20, {\"command\": \"preflight\", \"status\": \"BLOCKED_PREREQUISITE\", \"reason\": <named reason>}) from inside the try before manifest['sandbox']/ledger mutation, so no attestation is persisted and no ledger event is added. probe_binary_identity reports absence/unreadable/non-executable/failed-probe as ('NOT_OBSERVED', digest-or-'') rather than guessing.",
+    "synthetic_path_preserved": true,
+    "real_observation_cross_verified": true,
+    "refusal_is_named_and_machine_readable": true
+  },
+  "red_evidence": {
+    "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/integration/test_preflight_attestation_equality.py -q -p no:cacheprovider",
+    "output": "7 failed, 4 passed in 0.48s (pre-implementation code). Defect-1 failures are crashes for the missing named refusal: `E KeyError: 'bwrap_version'` at src/gate0/stages/preflight.py:55 from both matches(...) and preflight(sandbox_expected={partial}) (raised at preflight.py:153), and `E TypeError: 'NoneType' object is not subscriptable` for a non-mapping expected. Defect-2 failures are accepted-despite-mismatch: `E AssertionError: assert 'NOT_OBSERVED' == 'BLOCKED_PREREQUISITE'` for the real-observed digest-mismatch, version-mismatch, absent-binary and NOT_OBSERVED-marker CLI cases (the CLI persisted the attestation and printed a success projection). The 4 passing tests were the intended controls: full-expected success, full-field union match, real-observed-declaration accepted, and the frozen synthetic integration path.",
+    "failed_tests": [
+      "test_matches_rejects_partial_expected_mapping_with_named_error",
+      "test_matches_rejects_non_mapping_expected_with_named_error",
+      "test_preflight_partial_sandbox_expected_is_named_refusal_not_keyerror",
+      "test_cli_refuses_real_observed_attestation_with_mismatched_binary_digest",
+      "test_cli_refuses_real_observed_attestation_with_mismatched_binary_version",
+      "test_cli_refuses_real_observed_attestation_when_declared_binary_is_absent",
+      "test_cli_refuses_never_observed_binary_identity_marker"
+    ]
+  },
+  "green_evidence": {
+    "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+    "result": "New file alone: 11 passed in 0.44s. Frozen group (test_cli_repeatability.py + test_preflight_egress.py + test_launcher_attestation.py + test_schemas.py): 55 passed in 0.70s. Whole tests/gate0 suite: 222 passed in 1.72s. Pre-change baseline measured on this worktree immediately before the new test file existed was 211 passed; 211 + 11 new tests = 222 with zero failures/errors/skips."
+  },
+  "full_suite": {
+    "passed": 222,
+    "failed": 0,
+    "skipped": 0,
+    "errors": 0,
+    "failures_attributable_to": "none (G3's concurrent src/gate0/temporal.py + src/gate0/policy.py work and its new unit tests were all PASSING at the moment of my full-suite run; no failure in the run belongs to G3 and no failure belongs to me)",
+    "failures_in_my_lease": []
+  },
+  "frozen_tests_verified": [
+    "test_cli_repeatability.py::test_cli_preflight_binds_attestation_and_four_child_sentinels",
+    "test_preflight_egress.py",
+    "test_launcher_attestation.py",
+    "test_schemas.py"
+  ],
+  "git_status_porcelain": [
+    " M src/gate0/cli.py",
+    " M src/gate0/policy.py",
+    " M src/gate0/stages/preflight.py",
+    " M src/gate0/temporal.py",
+    "?? .orchestration/software-architecture-completion-20260925-v1/",
+    "?? tests/gate0/conftest.py",
+    "?? tests/gate0/integration/test_preflight_attestation_equality.py",
+    "?? tests/gate0/unit/test_policy_fields.py",
+    "?? tests/gate0/unit/test_temporal_identifier_conformance.py"
+  ],
+  "notes": "Changes are confined to the lease: 35 added lines in src/gate0/cli.py and +47/-4 in src/gate0/stages/preflight.py (imports os/Mapping, matches fail-closed, new probe_binary_identity, sandbox_expected wrapped). Frozen constraint A verified explicitly: with SandboxAttestation.synthetic('0'*64) the CLI still exits 20, prints status NOT_OBSERVED, writes manifest['sandbox']['argv_digest'] == '5034e67ec47676b9dcb85dfa9595cc91a2687a1bdea0f8a4d776f77a80e0fa8e', and appends EXACTLY the 4 {DNS,HTTP_PROXY,PROVIDER,LOOPBACK} ledger events (asserted both by the frozen test and by my own ::test_cli_synthetic_attestation_keeps_frozen_exit_code_and_status; no extra event, no code/status change). The persisted manifest sandbox block is still exactly attestation.to_dict() (13 keys, additionalProperties false per schemas/gate0/run_manifest.json) - no field was added to the persisted shape. Frozen constraint B verified: matches(expected) with expected == full to_dict() or to_dict() | {argv_digest, mount_policy_digest} still returns True, and dict(expected, net_unshared=False) still returns False. No new file under src/, no install, no network/provider call, no state-mutating git command, no subagent, and no edit to temporal.py or any file outside the lease.",
+  "open_problems": [
+    "Residual fail-open surface (by design, required by frozen constraint A): the synthetic bypass is selected by the transport-declared version marker 'synthetic' in GATE0_SANDBOX_ATTESTATION_JSON. A writer able to set that env var could declare 'synthetic' to skip host binary cross-verification. This is unavoidable while preserving frozen constraint A without changing the frozen expected/synthetic contract, and the integration test constraint explicitly requires a synthetic attestation with matching argv/mount digests to keep succeeding. Tightening it would need a trusted out-of-band synthetic flag (e.g. a launcher-owned nonce) in the transport contract, which is outside this lease (src/gate0/launcher_attestation.py is not mine).",
+    "The two new refusal reasons are plain module constants in src/gate0/cli.py (SANDBOX_BINARY_IDENTITY, SANDBOX_BINARY_IDENTITY_NOT_OBSERVED). There is no preflight-refusal-reason registry/schema entry for them; adding one would touch schemas/** or src/gate0/contracts/**, which is outside this lease.",
+    "Classification is per-attestation, not per-field: if either declared version marker is 'NOT_OBSERVED' the whole attestation is refused even when the other binary is real. This is intentional fail-closed behaviour but is worth a contract statement for the real launcher, whose probe (src/gate0/launcher_attestation.py:198) emits the literal 'NOT_OBSERVED' whenever the probed path is not executable.",
+    "This host has neither /usr/bin/bwrap nor /usr/bin/python3.11, so the positive real-observation path can only be exercised against on-disk stand-in binaries (my tests use a chmod +x /bin/sh stub and the authorized interpreter itself); the production real-bwrap path remains unexercised locally and is NOT_OBSERVED here.",
+    "Concurrent foreign writers were present in this worktree during my run (G3: src/gate0/temporal.py, src/gate0/policy.py, tests/gate0/unit/test_temporal_identifier_conformance.py, tests/gate0/unit/test_policy_fields.py, plus tests/gate0/conftest.py from GAP-I-008). I did not create, modify or delete any of them; the full-suite total above was green at the moment it was measured and could change if G3 lands further edits."
+  ]
+}

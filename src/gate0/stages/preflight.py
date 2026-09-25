@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 
@@ -52,7 +53,16 @@ class SandboxAttestation:
                    str(value["argv_digest"]), str(value["mount_policy_digest"]))
 
     def matches(self, expected: dict[str, Any]) -> bool:
-        return self.to_dict() == {key: expected[key] for key in self.to_dict()}
+        """Fail closed unless *expected* is exactly the 13-field contract shape.
+
+        A partial (or non-mapping) ``expected`` is a named refusal, never an
+        uncaught ``KeyError``; a full mapping keeps the previous equality
+        semantics.
+        """
+        observed = self.to_dict()
+        if not isinstance(expected, Mapping) or set(expected) != set(observed):
+            raise ValueError("SANDBOX_ATTESTATION")
+        return observed == {key: expected[key] for key in observed}
 
     def to_dict(self) -> dict[str, Any]:
         return {"bwrap_path": self.bwrap_path, "bwrap_version": self.bwrap_version,
@@ -66,6 +76,30 @@ class SandboxAttestation:
 
 def _sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def probe_binary_identity(path: Path) -> tuple[str, str]:
+    """Re-observe one declared binary's version marker and digest on this host.
+
+    Absence, an unreadable path, a non-executable path, or a failing
+    ``--version`` probe is reported as ``NOT_OBSERVED`` rather than guessed, so
+    callers compare against a real observation and fail closed on any mismatch.
+    """
+    try:
+        digest = _sha256_file(path)
+    except OSError:
+        return "NOT_OBSERVED", ""
+    if not os.access(path, os.X_OK):
+        return "NOT_OBSERVED", digest
+    try:
+        completed = subprocess.run([str(path), "--version"], check=True,
+                                   capture_output=True, text=False)
+    except (OSError, subprocess.SubprocessError):
+        return "NOT_OBSERVED", digest
+    lines = completed.stdout.decode("utf-8", "replace").strip().splitlines()
+    if not lines:
+        return "NOT_OBSERVED", digest
+    return lines[0].strip().removeprefix("Python "), digest
 
 
 def observe_sandbox(config: dict[str, Any], *, argv: tuple[str, ...] = (), mount_policy: tuple[str, ...] = ()) -> tuple[SandboxAttestation | None, str | None]:
@@ -150,8 +184,13 @@ def preflight(*, revision_id: str, discovery_decision: PolicyDecision | None,
             return _result("BLOCKED_PREREQUISITE", 20, ("SANDBOX_ATTESTATION",), discovery_decision, processing_decision, None, attempt_id)
     if sandbox is None or not (sandbox.clearenv and sandbox.net_unshared and sandbox.child_network_sentinel):
         return _result("BLOCKED_PREREQUISITE", 20, ("SANDBOX_ATTESTATION",), discovery_decision, processing_decision, sandbox, attempt_id)
-    if sandbox_expected is not None and not sandbox.matches(sandbox_expected):
-        return _result("BLOCKED_PREREQUISITE", 20, ("SANDBOX_ATTESTATION",), discovery_decision, processing_decision, sandbox, attempt_id)
+    if sandbox_expected is not None:
+        try:
+            expected_matches = sandbox.matches(sandbox_expected)
+        except ValueError:
+            expected_matches = False
+        if not expected_matches:
+            return _result("BLOCKED_PREREQUISITE", 20, ("SANDBOX_ATTESTATION",), discovery_decision, processing_decision, sandbox, attempt_id)
     egress_events = ()
     if egress_guard is not None:
         try:

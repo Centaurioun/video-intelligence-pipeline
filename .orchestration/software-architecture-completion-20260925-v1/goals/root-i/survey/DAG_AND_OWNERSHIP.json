@@ -1,0 +1,61 @@
+{
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-i-gate0-runtime-software-closure",
+  "cycle": "2_PARTITION",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "concurrency_rule": {
+    "policy": "resource-policy-v4 root_writers.same_branch_writer_roots = 1",
+    "meaning": "Exactly ONE active writer per branch. Root I is the integrating writer on execution/.../root-i-gate0-runtime-closure.",
+    "enforcement": "Every scheduled child writer receives an explicit non-overlapping file lease and an explicit ACTIVE/WAIT token. No two children may write the same file. Children on the same branch are dispatched only when their leased file sets are provably disjoint.",
+    "read_only_lanes_unlimited": true
+  },
+  "hard_authority_constraint": {
+    "finding": "A NEW file under src/ is classified UNAUTHORIZED by the Root H resolver and fails scripts/verify-workspace.sh (measured unauthorized-count=1).",
+    "rule": "All new files Root I adds must live under tests/gate0/**, schemas/gate0/**, config/gate0/**, scripts/verify-gate0.py or .orchestration/.../root-i/**. New src/gate0 modules are avoided unless a genuine single-responsibility boundary is required, in which case PROB-ROOT-I-001 becomes load-bearing.",
+    "evidence": "problems/PROB-ROOT-I-001-source-authorization-scope.json"
+  },
+  "frozen_ref_policy": {
+    "rule": "Editing an admin frozen_ref is a PRODUCED_CONTRACT_DELTA, not a local edit. Prefer conforming non-frozen producers to the frozen contract. Touch a frozen_ref only when it is the only correct side to change, and record the delta with consumers and compatibility impact.",
+    "frozen_refs_root_i_may_touch": [
+      "src/gate0/temporal.py", "src/gate0/policy.py", "src/gate0/contracts/validator.py",
+      "schemas/gate0/source_manifest.json", "schemas/gate0/policy_decisions.json",
+      "schemas/gate0/ranked_candidates.json", "config/gate0/default.json", "requirements/gate0.lock"
+    ],
+    "not_frozen_and_freely_writable": [
+      "scripts/verify-gate0.py", "src/gate0/cli.py", "src/gate0/repeat.py", "src/gate0/run_state.py",
+      "src/gate0/stages/*.py", "src/gate0/config.py", "src/gate0/labels.py", "src/gate0/evaluation.py",
+      "tests/gate0/**"
+    ]
+  },
+  "dependency_dag": {
+    "nodes": [
+      {"id": "G8", "gap": "GAP-I-008", "title": "Self-contained Gate-0 test suite (conftest)", "depends_on": [], "lease": ["tests/gate0/conftest.py"], "risk": "LOW", "wave": 1},
+      {"id": "G6", "gap": "GAP-I-006", "title": "Policy decision field-validator hardening (exact typed equality)", "depends_on": [], "lease": ["src/gate0/policy.py", "tests/gate0/unit/test_policy_fields.py"], "risk": "MEDIUM", "wave": 1},
+      {"id": "G3", "gap": "GAP-I-003", "title": "Gate-0 identifier conformance with frozen validator opaque-id contract", "depends_on": [], "lease": ["src/gate0/temporal.py", "tests/gate0/unit/test_temporal_identifier_conformance.py"], "risk": "MEDIUM", "wave": 1},
+      {"id": "G4", "gap": "GAP-I-004", "title": "Runtime/tool identity observation + run_manifest runtime producer", "depends_on": ["G8"], "lease": ["src/gate0/adapters/ffmpeg_tool_identity.py", "src/gate0/config.py", "schemas/gate0/config.json", "config/gate0/default.json", "requirements/gate0.lock", "tests/gate0/unit/test_tool_identity.py"], "risk": "HIGH", "wave": 2, "note": "Places the observer in the already-existing adapters module to avoid a new src module; if a new module proves necessary PROB-ROOT-I-001 becomes load-bearing."},
+      {"id": "G1", "gap": "GAP-I-001", "title": "Executable artifact schema validation + reconcile 4 verified schema/code mismatches", "depends_on": ["G4", "G3"], "lease": ["scripts/verify-gate0.py", "src/gate0/contracts/schema_subset.py", "schemas/gate0/window_sample_manifest.json", "schemas/gate0/ranked_candidates.json", "tests/gate0/unit/test_schema_validation.py"], "risk": "HIGH", "wave": 3},
+      {"id": "G2", "gap": "GAP-I-002", "title": "Close the 12 silent no-op verifier flags", "depends_on": ["G1"], "lease": ["scripts/verify-gate0.py", "tests/gate0/integration/test_verifier_flags.py"], "risk": "HIGH", "wave": 4, "note": "Shares verify-gate0.py with G1; must be serialized after G1."},
+      {"id": "G5", "gap": "GAP-I-005", "title": "Exact sandbox-attestation equality, remove zero-digest fail-open", "depends_on": ["G8"], "lease": ["src/gate0/cli.py", "src/gate0/stages/preflight.py", "tests/gate0/integration/test_preflight_attestation_equality.py"], "risk": "HIGH", "wave": 2},
+      {"id": "G7", "gap": "GAP-I-007", "title": "Measured repeat comparison + pinned report clock + repeat stage-transition reconciliation", "depends_on": ["G8", "G5"], "lease": ["src/gate0/repeat.py", "src/gate0/stages/report.py", "src/gate0/run_state.py", "tests/gate0/integration/test_repeat_measured.py"], "risk": "HIGH", "wave": 3, "note": "Shares cli.py with G5; serialize after G5 releases it."}
+    ],
+    "serialization_edges": [
+      "G1 -> G2 (both write scripts/verify-gate0.py)",
+      "G5 -> G7 (both would touch src/gate0/cli.py; G7 must not run concurrently with G5)"
+    ],
+    "wave_1_active_writers": ["G8", "G6", "G3"],
+    "wave_1_disjoint_lease_proof": "tests/gate0/conftest.py | {src/gate0/policy.py, tests/gate0/unit/test_policy_fields.py} | {src/gate0/temporal.py, tests/gate0/unit/test_temporal_identifier_conformance.py} -- pairwise disjoint file sets."
+  },
+  "mechanical_pre_dispatch_checks": {
+    "overlapping_paths": "NONE within wave 1 (verified disjoint lease sets above)",
+    "shared_interfaces": "policy.PolicyDecision is constructed POSITIONALLY with 12 args by src/vip_fvs/coordinator.py:91 (Root K owned, read-only to Root I). Therefore G6 may ONLY tighten validation inside __post_init__; it MUST NOT add, remove, reorder or rename any PolicyDecision field.",
+    "stale_bases": "All lanes start from 72c71b7474968fa2dc88ecf9145489226a4cc986; no lane may rebase.",
+    "duplicate_ownership": "NONE",
+    "schema_consumer_dependencies": "tests/gate0/fixtures/golden/*.json and tests/gate0/fixtures/semantic-closure/* are the only instance consumers; G3 must keep them byte-compatible or update them in the same lease.",
+    "authority_budget": "NONE is close to exhaustion. Root I has no owner-return boundary triggered."
+  },
+  "blocked_or_deferred_nodes": [
+    {"gap": "GAP-I-009-deferred", "title": "macOS Stage-B probe software family (49 pure-software rows)", "disposition": "DEFERRED_NOT_EXECUTED", "reason": "Requires separate signed-probe authority (design 5.4). NEWLY_REQUIRED count from A003 is 0. Not implemented and not simulated."},
+    {"gap": "GAP-I-010-deferred", "title": "Gate-2 crash-safe resume, durable scheduler, quarantine/GC, cross-run retry", "disposition": "ROOT_L_SCOPE", "reason": "AGENTS.md item 17 forbids a durable scheduler in Gate 0. Root I explicitly does not absorb this."},
+    {"gap": "GAP-I-011-deferred", "title": "Policy revalidation at every stage boundary and cache read", "disposition": "DEFERRED_WITH_RATIONALE", "reason": "9 of 11 CLI stage bodies are intentional NOT_OBSERVED stubs, so there is no substantive boundary to revalidate; inventing calls into stubs would be manufactured work. Recorded for the stage bodies' future owners."}
+  ]
+}

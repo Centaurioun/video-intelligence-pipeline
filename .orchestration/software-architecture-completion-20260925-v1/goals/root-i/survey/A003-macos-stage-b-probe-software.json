@@ -1,0 +1,1037 @@
+{
+  "lane": "A003",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "scope": "Read-only survey and classification of the historical macOS Stage-B feasibility probe software family (historical root A, commit fbe5b0ca6670aae527ec2fa120eee929ca17ef4d), all of which is absent from current main at the frozen anchor. Judged against the CURRENT charter only: AGENTS.md items 14 and 17 (plan-bounded local/synthetic T00-T11; local-only minimal Gate 0; no model/provider/cloud egress) and design 2026-09-25 section 5 (Root I) including 5.4 hard exclusions, plus execution plan Task 2 writable families. Key discriminator applied per asset: (a) does it implement a syntactically/pure-software safety property (fail-closed on missing authority, target-safety validation, source identity binding, receipt schema validation, forbidden-symbol/denylist closure) provable WITHOUT executing a live probe; (b) does it require executing a signed sandboxed probe / entitlements / real network sentinel (out of scope now); (c) is it stale relative to current main contracts. No probe, entitlements, codesign, sandbox-exec or network-sentinel script was executed; only static reads, ast.parse syntax checks and stdlib import resolution.",
+  "authority_refs": [
+    "AGENTS.md items 14 and 17 (narrow Gate-0 v1.1.1 erratum authorizes only plan-bounded local/synthetic T00-T11; Gate 0 local-only and minimal; no model downloads, provider requests, cloud egress)",
+    "/tmp/rooti-refs/design.md section 5 Root I (5.1 mission, 5.2 required classification vocabulary, 5.3 software outcomes, 5.4 hard exclusions, 5.5 expected ownership family: src/gate0/**, schemas/gate0/**, tests/gate0/**; Root H general workspace verifier is read-only to I)",
+    "/tmp/rooti-refs/plan.md Task 2 Root I (writable families src/gate0/**, schemas/gate0/**, tests/gate0/**, scripts/verify-gate0.py only, config/gate0/** if justified, requirements/gate0.lock only with no model/provider acquisition; item 'Explicitly preserve live signed/provider-shaped probe and real diagnostic outcome work as unexecuted unless separately authorized')",
+    "/tmp/rooti-refs/design.md section 2 Root H (3af399056cf8015da70f69d850ac0688c2a85bb2): replaces the stale fixed Gate-0-only source allowlist with local-Git-derived owner/admin authority resolution",
+    "scripts/verify-workspace.sh lines 244-330 embedded resolver SOURCE-AUTH-PYTHON (CANONICAL_REF=execution/execution-portfolio-20260924-v1/bootstrap, AUTHORITY_DIR=.orchestration/portfolios/execution-portfolio-20260924-v1/authority, BASE_SCHEMA=portfolio-authority-normalization.v1, Deny fail-closed on unresolvable/unreadable authority artifacts)",
+    "scripts/verify-workspace.sh pre-H parent of 72c71b7 lines 244-254: the retired fixed allowlist (src/README.md + src/gate0/* only)",
+    "docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md, docs/architecture/CANONICAL_CONTRACTS.md (current Gate-0 contract contains no macOS Stage-B concept)",
+    "requirements/gate0.lock (current main: pytest==8.3.3 only)"
+  ],
+  "assets": [
+    {
+      "path": "src/gate0/feasibility/__init__.py",
+      "lines": 21,
+      "classification": "OBSOLETE",
+      "rationale": "Lazy-export shim for a package that does not exist on current main; its only exports forward to the deferred live Stage-A smoke harness.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent from current main (import unresolved)"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_a.py",
+      "lines": 95,
+      "classification": "OBSOLETE",
+      "rationale": "Live native Stage-A smoke harness: runs real ffmpeg and SigLIP over media and digests embedding output. Imports gate0.adapters.ffmpeg_native, which current main does not contain, and needs SigLIP model weights (model download/acquisition). Superseded by current src/gate0/stages/extract.py + src/gate0/adapters/{decoder,siglip_local}.py.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "BROKEN_IMPORT: gate0.adapters.ffmpeg_native absent on current main",
+        "requirements/gate0.lock (pytest-only) and the no-model-download rule: torch/transformers stack is not present in .venv-gate0"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_contract.py",
+      "lines": 642,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE fail-closed receipt contract: v1/v2/v3 validators with reject-unknown-field closure, reject-derived-field closure, closed environment allowlists (ALLOWED_ENVIRONMENT_KEYS_V2 / ENVIRONMENT_ALLOWLIST_V3), prohibited env key sets, denial-probe closure and deterministic comparison. Imports only copy/collections.abc and its sibling v3-schema module: provable offline with synthetic receipts, no live probe.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_network.py",
+      "lines": 189,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Performs REAL socket/TCP/DNS attempts (remote_tcp, loopback_tcp, dns_udp, proxy_shaped, provider_shaped) and classifies sandbox denials from errno. Executing it outside a signed App-Sandbox runner is an actual egress attempt, not a synthetic test. DEFERRED to separate signed-probe authority.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_os_evidence.py",
+      "lines": 473,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Host-side live OS-evidence instrument: runs a host command (subprocess) to capture kernel-reported sandbox violations over a real run window. Its parse/classify helpers are pure, but the instrument only yields evidence from a live sandboxed run. DEFERRED.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_probe_entrypoint.py",
+      "lines": 145,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Dedicated probe child that actually attempts hostname/resolver-shaped and transport-shaped connections; the live probe itself. DEFERRED.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_receipt.py",
+      "lines": 245,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE deterministic assembly of the v1/v2/v3 evidence-only receipt from producer evidence mappings. No I/O, no network, no subprocess: assertable offline against fixtures.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_source_identity.py",
+      "lines": 217,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE executed-source identity: module scope, per-module content digests, repo revision/dirty state, interpreter identity, bytecode staleness. Only subprocesses are read-only git queries. Its _ALLOWED_TRANSITIVE / SANDBOX_KNOWN_MODULES / VERIFIER_KNOWN_MODULES are a CODE-PINNED MODULE-IMPORT CLOSURE over the gate0.feasibility namespace, which is a DIFFERENT object from Root H's workspace write-authority resolution (owner/admin lineage on the canonical admin ref); it therefore does not re-implement or conflict with Root H, but its hardcoded namespace is stale relative to current main.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent from current main (import unresolved)"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_target_safety.py",
+      "lines": 461,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE, explicitly offline-only fail-closed target-safety layer: pinned ruleset C01-C08, unknown-field rejection, digest recomputation, configuration/host-state binding, code-pinned validity window, and refusal to convert a producer declaration into security truth. Strongest pure-software candidate for local/synthetic fail-closed tests.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_v3_predicates.py",
+      "lines": 593,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE v3 predicate surface (worker integrity, C4 lineage, lifecycle, filesystem C16, prohibited actions, environment, stage-A provenance, verifier identity, schema version, required fields, worker namespace, repeatability) returning SATISFIED/FAILED/NOT_OBSERVED tuples. No live dependency.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_v3_schema.py",
+      "lines": 133,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE declarative vocabulary: version dispatch, execution modes, asserted-stage vocabulary, required-field closures, 8-key prohibited-action tuple, 4 authorization-closed action keys. Zero imports; every value is a constant.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_verdict.py",
+      "lines": 1637,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE verifier-side derivation from receipt/evidence mappings (C12 closure, C13 network-authorization closure, attribution envelope, v3 predicates and terminal sweep). No network, no subprocess; assertable on synthetic receipts. Depends on the sibling contract/os_evidence/target_safety/predicates modules.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "src/gate0/feasibility/macos_stage_b_worker.py",
+      "lines": 1025,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Sandboxed child worker: spawns signed probe children, ctypes App-Sandbox checks, real filesystem deny-root and network probes, descendant census. This IS the live signed-probe execution surface. DEFERRED.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "schemas/gate0/stage-b-app-sandbox-receipt.schema.json",
+      "lines": 83,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE static JSON Schema for the v1 receipt envelope. schemas/gate0/** IS inside Root I's writable family, but the envelope currently has no authorized producer.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [],
+      "syntax_status": "N/A (JSON)"
+    },
+    {
+      "path": "schemas/gate0/stage-b-app-sandbox-receipt.v3.schema.json",
+      "lines": 178,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE static JSON Schema for the v3 receipt envelope (current-certification version). Same caveat: no authorized producer under the current charter.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [],
+      "syntax_status": "N/A (JSON)"
+    },
+    {
+      "path": "scripts/stage-b-signed-controller.py",
+      "lines": 688,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Inspects codesign signatures and launches the already-built signed app twice, capturing live OS evidence. Live signed probe; additionally lives in scripts/, outside Root I's writable family.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority",
+        "Root I plan Task 2 writable-family (only scripts/verify-gate0.py under scripts/)"
+      ],
+      "syntax_status": "OK_AST_PARSE; import gate0.feasibility.* unresolved"
+    },
+    {
+      "path": "scripts/stage-b-build-app.sh",
+      "lines": 23,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Builds and copies the signed App-Sandbox bundle from the macos/stage_b Swift package (codesign/codesign-time entitlement plist). Requires the deferred signed bundle.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority",
+        "Root I plan Task 2 writable-family (only scripts/verify-gate0.py under scripts/)"
+      ],
+      "syntax_status": "N/A (shell); references absent macos/stage_b Swift package"
+    },
+    {
+      "path": "scripts/stage-b-render-entitlements.py",
+      "lines": 27,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Renders the App-Sandbox entitlement plist that the signed bundle is signed with; exists only to serve the deferred signed probe. Its reject-broad-root logic is offline-provable, but it is signing-pipeline software in scripts/, outside Root I's writable family.",
+      "pure_software": false,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority",
+        "Root I plan Task 2 writable-family (only scripts/verify-gate0.py under scripts/)"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "scripts/stage-b-discover-host.py",
+      "lines": 127,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Hashes host tool roots (python/ffmpeg/ffprobe/model/synthetic) as deterministic signing input for the entitlement renderer. Requires a model root and serves only the deferred signed pipeline; scripts/ outside Root I's writable family.",
+      "pure_software": false,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority",
+        "Root I plan Task 2 writable-family (only scripts/verify-gate0.py under scripts/)"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "scripts/stage-b-loopback-sentinel.py",
+      "lines": 53,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Binds REAL host loopback/proxy listeners to observe whether the sandboxed child is denied. Live-network instrument; DEFERRED.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority",
+        "Root I plan Task 2 writable-family (only scripts/verify-gate0.py under scripts/)"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "scripts/target-safety-validate.py",
+      "lines": 287,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE, explicitly network-free (no socket, no subprocess) fail-closed producer of the target-safety VALIDATION_ATTEMPT: static /etc/hosts inspection, probe-call-site occurrence check, entitlement inventory, provenance checks, and non-zero exit with no artifact on any failure. Adaptable to local/synthetic fail-closed tests; blocked only by its scripts/ path not being in Root I's writable family.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "Root I plan Task 2 writable-family (only scripts/verify-gate0.py under scripts/)"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "scripts/run-stage-b-feasibility.sh",
+      "lines": 16,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Orchestrates the live signed Stage-B feasibility run end to end. DEFERRED.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority",
+        "Root I plan Task 2 writable-family (only scripts/verify-gate0.py under scripts/)"
+      ],
+      "syntax_status": "N/A (shell)"
+    },
+    {
+      "path": "scripts/verify-stage-b-sandbox.py",
+      "lines": 557,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE offline fail-closed receipt verifier: exit-20 semantics for prohibited actions and non-promoting legacy versions, V3_CERTIFICATION_WALK_NOT_YET_WIRED stub, evidence-reference loading. No network. Adaptable to a local/synthetic fail-closed verifier; blocked by its scripts/ path.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "Root I plan Task 2 writable-family (only scripts/verify-gate0.py under scripts/)"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "scripts/gate0-macos-stage-a.py",
+      "lines": 16,
+      "classification": "OBSOLETE",
+      "rationale": "CLI wrapper for the superseded live Stage-A smoke harness; broken against current main (imports the absent gate0.feasibility.macos_stage_a).",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "BROKEN_IMPORT chain to gate0.adapters.ffmpeg_native"
+      ],
+      "syntax_status": "OK_AST_PARSE; import resolves only if the whole historical package returns"
+    },
+    {
+      "path": "requirements/gate0-macos-stage-a.in",
+      "lines": 10,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Declares torch==2.14.0, transformers==5.17.0, tokenizers, sentencepiece, safetensors, Pillow, numpy, psutil, protobuf: a model-capable acquisition stack. Plan Task 2 permits requirements/gate0.lock only when no model/provider acquisition is introduced; current main's lock is a single pytest pin and .venv-gate0 contains none of these packages.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "Root I plan Task 2 requirement-lock constraint (no model/provider acquisition)",
+        "current requirements/gate0.lock (pytest==8.3.3 only)"
+      ],
+      "syntax_status": "N/A (requirements)"
+    },
+    {
+      "path": "requirements/gate0-macos-stage-a.lock",
+      "lines": 44,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Same model-capable dependency closure, fully pinned, parallel to the current single-pin requirements/gate0.lock; restoring it would import a model/runtime acquisition surface the current Gate-0 environment does not have.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "current requirements/gate0.lock",
+        "Root I plan Task 2 requirement-lock constraint"
+      ],
+      "syntax_status": "N/A (requirements)"
+    },
+    {
+      "path": "macos/stage_b/** (Info.plist, Package.swift, Sources/StageBSandboxRunner/{main,ChildLauncher,Lifecycle,RunnerAttestation,RunnerConfig}.swift, Tests/StageBSandboxRunnerTests/{ChildLauncherTests,LifecycleTests,RunnerConfigTests}.swift)",
+      "lines": 728,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "SwiftPM signed App-Sandbox runner bundle (10 files) that performs process lifecycle, child launcher attestation and the sanitized 16-key environment. Requires a Swift toolchain, codesign, entitlements and sandbox-exec-equivalent App Sandbox execution: live signed probe only. Not in the task packet's explicit asset list, but part of the same family and referenced by the historical scripts/tests.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority"
+      ],
+      "syntax_status": "N/A (Swift/plist); required by test_stage_b_build_script.py, test_stage_b_entitlements.py, test_stage_b_v3_execution_mode_contract.py"
+    },
+    {
+      "path": "tests/gate0/fixtures/os-evidence/empty_window.ndjson",
+      "lines": 0,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE synthetic/generated OS-evidence NDJSON fixture (forged sender, coalesced probes, pid substring collision, redaction, loss, unparseable target) consumed by the offline parser/classifier; no live capture needed. (intentionally zero-byte empty window)",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [],
+      "syntax_status": "N/A (NDJSON)"
+    },
+    {
+      "path": "tests/gate0/fixtures/os-evidence/five_probe_coalesced_same_ms.ndjson",
+      "lines": 5,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE synthetic/generated OS-evidence NDJSON fixture (forged sender, coalesced probes, pid substring collision, redaction, loss, unparseable target) consumed by the offline parser/classifier; no live capture needed.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [],
+      "syntax_status": "N/A (NDJSON)"
+    },
+    {
+      "path": "tests/gate0/fixtures/os-evidence/forged_non_kernel_sender.ndjson",
+      "lines": 2,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE synthetic/generated OS-evidence NDJSON fixture (forged sender, coalesced probes, pid substring collision, redaction, loss, unparseable target) consumed by the offline parser/classifier; no live capture needed.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [],
+      "syntax_status": "N/A (NDJSON)"
+    },
+    {
+      "path": "tests/gate0/fixtures/os-evidence/loss_reported.ndjson",
+      "lines": 1,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE synthetic/generated OS-evidence NDJSON fixture (forged sender, coalesced probes, pid substring collision, redaction, loss, unparseable target) consumed by the offline parser/classifier; no live capture needed.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [],
+      "syntax_status": "N/A (NDJSON)"
+    },
+    {
+      "path": "tests/gate0/fixtures/os-evidence/pid_substring_collision.ndjson",
+      "lines": 2,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE synthetic/generated OS-evidence NDJSON fixture (forged sender, coalesced probes, pid substring collision, redaction, loss, unparseable target) consumed by the offline parser/classifier; no live capture needed.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [],
+      "syntax_status": "N/A (NDJSON)"
+    },
+    {
+      "path": "tests/gate0/fixtures/os-evidence/private_redacted.ndjson",
+      "lines": 2,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE synthetic/generated OS-evidence NDJSON fixture (forged sender, coalesced probes, pid substring collision, redaction, loss, unparseable target) consumed by the offline parser/classifier; no live capture needed.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [],
+      "syntax_status": "N/A (NDJSON)"
+    },
+    {
+      "path": "tests/gate0/fixtures/os-evidence/resolver_mdns.ndjson",
+      "lines": 1,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE synthetic/generated OS-evidence NDJSON fixture (forged sender, coalesced probes, pid substring collision, redaction, loss, unparseable target) consumed by the offline parser/classifier; no live capture needed.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [],
+      "syntax_status": "N/A (NDJSON)"
+    },
+    {
+      "path": "tests/gate0/fixtures/os-evidence/transport_443.ndjson",
+      "lines": 1,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE synthetic/generated OS-evidence NDJSON fixture (forged sender, coalesced probes, pid substring collision, redaction, loss, unparseable target) consumed by the offline parser/classifier; no live capture needed.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [],
+      "syntax_status": "N/A (NDJSON)"
+    },
+    {
+      "path": "tests/gate0/fixtures/os-evidence/unparseable_target.ndjson",
+      "lines": 3,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE synthetic/generated OS-evidence NDJSON fixture (forged sender, coalesced probes, pid substring collision, redaction, loss, unparseable target) consumed by the offline parser/classifier; no live capture needed.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [],
+      "syntax_status": "N/A (NDJSON)"
+    },
+    {
+      "path": "tests/gate0/fixtures/stage-b-v2/v1_receipt.json",
+      "lines": 83,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE synthetic frozen v1 receipt fixture for offline contract/verifier exercises.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [],
+      "syntax_status": "N/A (JSON)"
+    },
+    {
+      "path": "tests/gate0/fixtures/stage-b-v2/v2_pass_candidate.json",
+      "lines": 109,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE synthetic frozen v2 pass candidate. STATIC USABILITY RISK: its target-safety validity window has expired, so under the wall clock the unchanged production path derives TARGET_SAFETY_STATE:STALE (the historical repo needed a conftest time-replay seam, which current main does not have).",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "historical tests/gate0/conftest.py deterministic-time seam absent from current main"
+      ],
+      "syntax_status": "N/A (JSON)"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_contract.py",
+      "lines": 41,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent from current main"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_receipt.py",
+      "lines": 50,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent from current main"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v2_target_safety.py",
+      "lines": 183,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent from current main"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v2_predicates.py",
+      "lines": 213,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent from current main"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v2_verdict.py",
+      "lines": 405,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure. Runs the offline verifier CLI as a subprocess; references the absent conftest time seam.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent",
+        "Root I plan Task 2 writable-family (only scripts/verify-gate0.py under scripts/)",
+        "historical tests/gate0/conftest.py seam absent"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v3_predicate_c4.py",
+      "lines": 80,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v3_predicate_environment.py",
+      "lines": 74,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v3_predicate_filesystem.py",
+      "lines": 54,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v3_predicate_lifecycle.py",
+      "lines": 68,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v3_predicate_prohibited.py",
+      "lines": 89,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v3_predicate_source_identity.py",
+      "lines": 79,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v3_predicate_stage_a.py",
+      "lines": 59,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v3_predicate_worker.py",
+      "lines": 52,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v3_repeatability.py",
+      "lines": 61,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v3_structure.py",
+      "lines": 71,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v3_verdict.py",
+      "lines": 158,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v3_versioning.py",
+      "lines": 54,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v3_source_identity.py",
+      "lines": 85,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure. Statically exercises module-scope/identity digests; only read-only git subprocesses.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "package gate0.feasibility absent"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v2_closure.py",
+      "lines": 638,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure. References the absent conftest time seam.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "historical tests/gate0/conftest.py seam absent"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v2_envelope.py",
+      "lines": 406,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure. References the absent conftest time seam.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "historical tests/gate0/conftest.py seam absent"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v2_stage_fidelity.py",
+      "lines": 360,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure. References the absent conftest time seam.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "historical tests/gate0/conftest.py seam absent"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v2_versioning.py",
+      "lines": 325,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "Pure offline unit oracle over synthetic receipts/predicates; imports only family modules already classified pure. References the absent conftest time seam.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "historical tests/gate0/conftest.py seam absent"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/integration/test_macos_stage_b_sandbox.py",
+      "lines": 106,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE offline integration oracle: drives the offline verifier CLI over synthetic receipts and the eight-key prohibited-action tuple. Adaptable if the verifier is relocated into Root I's writable family.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "Root I plan Task 2 writable-family (only scripts/verify-gate0.py under scripts/)"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/integration/test_macos_stage_b_v2_cross_version.py",
+      "lines": 239,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE offline integration oracle: cross-version projections through the verifier CLI; no live probe.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "Root I plan Task 2 writable-family (only scripts/verify-gate0.py under scripts/)"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/integration/test_macos_stage_b_v3_dispatch.py",
+      "lines": 54,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "PURE offline integration oracle: v3 dispatcher admits only the v3 envelope; v1/v2 report NON_PROMOTING and exit 20.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "Root I plan Task 2 writable-family (only scripts/verify-gate0.py under scripts/)"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/integration/test_stage_b_v1_evidence_freeze.py",
+      "lines": 79,
+      "classification": "OBSOLETE",
+      "rationale": "Read-only git freeze oracle pinning seven historical Stage-B receipt/ledger blobs and eight historical refs. The refs and blobs still resolve locally (all eight refs verified), but every pinned document is absent from current main and belongs to the deferred Stage-B history: it has no current consumer and would only be meaningful if that history returned.",
+      "pure_software": true,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "all eight frozen refs resolve, but the pinned Stage-B receipts/ledgers are absent from current main"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_stage_b_protected_symbols.py",
+      "lines": 52,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Pins the AST SHA-256 of src/gate0/feasibility/macos_stage_b_network.py (a frozen-bytes source oracle). It hard-codes a byte-identity constraint on the deferred live-probe module, which forbids any adaptation.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority",
+        "frozen AST digest of the deferred probe module"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_network.py",
+      "lines": 114,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Exercises the real socket/TCP/DNS probe module (socket imports detected). Running it performs actual connection attempts.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v2_attribution.py",
+      "lines": 122,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Imports macos_stage_b_worker and macos_stage_b_network: depends on the live sandboxed probe execution surface.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v2_attribution_binding.py",
+      "lines": 976,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Imports macos_stage_b_os_evidence and drives the verifier over live-capture evidence; references the absent conftest seam.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v2_os_evidence.py",
+      "lines": 137,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Unit oracle for the host-side OS-evidence capture instrument; meaningful only against live host capture.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v2_repeatability.py",
+      "lines": 315,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Depends on macos_stage_b_os_evidence live host capture.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v3_census.py",
+      "lines": 170,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Depends on macos_stage_b_worker (descendant/process census of a live sandboxed run).",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_v3_worker.py",
+      "lines": 390,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Depends on macos_stage_b_worker and macos_stage_b_network: live probe execution surface.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_macos_stage_b_worker.py",
+      "lines": 348,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Depends on macos_stage_b_network: live probe execution surface.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_stage_b_ffprobe_denial.py",
+      "lines": 15,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Imports macos_stage_b_worker.probe_ffprobe (live sandboxed filesystem-denial probe).",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_stage_b_build_script.py",
+      "lines": 11,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Asserts byte strings of scripts/stage-b-build-app.sh and the macos/stage_b Swift product path: signed-bundle build surface.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority",
+        "Root I plan Task 2 writable-family (only scripts/verify-gate0.py under scripts/)"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_stage_b_entitlements.py",
+      "lines": 21,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Loads scripts/stage-b-render-entitlements.py and macos/stage_b/Info.plist: signed-bundle entitlement surface.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority",
+        "Root I plan Task 2 writable-family (only scripts/verify-gate0.py under scripts/)"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_stage_b_entitlement_runtime_root.py",
+      "lines": 48,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Subprocess-invokes scripts/stage-b-render-entitlements.py against a synthetic venv/model discovery: signed-bundle entitlement surface.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority",
+        "Root I plan Task 2 writable-family (only scripts/verify-gate0.py under scripts/)"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_stage_b_v3_execution_mode_contract.py",
+      "lines": 35,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Python/Swift parity oracle requiring macos/stage_b/Sources/StageBSandboxRunner/RunnerConfig.swift: signed runner surface.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/integration/test_macos_stage_b_v2_sandbox.py",
+      "lines": 687,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Drives the signed controller and OS-evidence capture, binds real sockets, and references the absent conftest seam: live signed probe.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/integration/test_macos_stage_b_v3_sandbox.py",
+      "lines": 99,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Loads scripts/stage-b-signed-controller.py for v3 assembler/run-evidence assertions: signed probe surface.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority",
+        "Root I plan Task 2 writable-family (only scripts/verify-gate0.py under scripts/)"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/integration/test_macos_stage_b_repeatability.py",
+      "lines": 43,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Loads scripts/stage-b-signed-controller.py: signed probe surface.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "AGENTS.md items 14/17 + design Root I 5.4 hard exclusions: live signed/provider-shaped probe requires SEPARATE authority",
+        "Root I plan Task 2 writable-family (only scripts/verify-gate0.py under scripts/)"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/unit/test_stage_b_historical_time_replay.py",
+      "lines": 93,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "Requires the historical tests/gate0/conftest.py deterministic-time seam (absent from current main) AND the deferred Stage-B verifier/expired v2 fixture. Cannot be honoured without restoring the deferred envelope.",
+      "pure_software": false,
+      "requires_live_probe": false,
+      "conflicts_with": [
+        "historical tests/gate0/conftest.py seam absent from current main",
+        "Root I plan Task 2 writable-family (only scripts/verify-gate0.py under scripts/)"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    },
+    {
+      "path": "tests/gate0/integration/test_macos_stage_a.py",
+      "lines": 11,
+      "classification": "OBSOLETE",
+      "rationale": "Integration oracle for the superseded live Stage-A smoke harness.",
+      "pure_software": false,
+      "requires_live_probe": true,
+      "conflicts_with": [
+        "BROKEN_IMPORT: gate0.adapters.ffmpeg_native absent"
+      ],
+      "syntax_status": "OK_AST_PARSE"
+    }
+  ],
+  "summary_by_class": {
+    "ALREADY_MAINLINE": 0,
+    "REUSABLE_AS_IS": 0,
+    "REUSABLE_WITH_ADAPTATION": 47,
+    "OBSOLETE": 5,
+    "CONFLICTS_WITH_CURRENT_AUTHORITY": 31,
+    "NEWLY_REQUIRED": 0,
+    "TOTAL_ASSETS": 83
+  },
+  "evidence": [
+    "Current main is at the frozen anchor 72c71b7474968fa2dc88ecf9145489226a4cc986; .worktrees/.../root-i is on that commit (git rev-parse HEAD).",
+    "No macOS Stage-B asset exists on current main: `git grep -ln -i 'stage-b|stage_b'` matches only docs/, .orchestration/ and config/gate0/default.json (policy fields), never src/gate0/** or scripts/stage-b-*.",
+    "src/gate0 on current main contains adapters/, arms/, contracts/, stages/ plus 18 flat modules; there is NO src/gate0/feasibility/ package. Every historical module's absolute import of gate0.feasibility.* is therefore unresolvable until the family is restored.",
+    "Static import resolution (PYTHONPATH=<worktree>/src, importlib.util.find_spec): FOUND gate0.canonical_json, gate0.identity, gate0.adapters.siglip_local, gate0.inventory, gate0.launcher_attestation, gate0.egress, gate0.policy; NONE gate0.feasibility; NONE gate0.adapters.ffmpeg_native.",
+    "macos_stage_a.py imports gate0.adapters.ffmpeg_native (FFmpegDecoderAdapter, observe_ffmpeg_tools), which existed in historical A but is absent from current main; current src/gate0/adapters/ has only decoder.py, embedding.py, siglip_local.py.",
+    "ast.parse succeeded on all 13 extracted src/gate0/feasibility modules and all 9 extracted scripts/*.py; no Python syntax errors were detected anywhere in the reviewed family.",
+    "Root H mechanism (read from scripts/verify-workspace.sh): authority is derived mechanically from the owner/admin portfolio authority lineage on the fixed canonical admin ref execution/execution-portfolio-20260924-v1/bootstrap, with no caller-selectable authority input; the retired pre-H allowlist was a fixed `find src -type f ! -path src/gate0/*` subtree check.",
+    "No Stage-B asset re-implements that workspace/path source-authority allowlist: grep across the extracted family for 'allowlist'/'authority'/'authorized' finds only (i) receipt ENVIRONMENT allowlists and entitlement-inventory language, (ii) `network_authorization_closure` (a receipt-derived security state), and (iii) macos_stage_b_source_identity._ALLOWED_TRANSITIVE/SANDBOX_KNOWN_MODULES/VERIFIER_KNOWN_MODULES, which are a code-pinned MODULE-IMPORT closure over gate0.feasibility, not workspace write authority.",
+    "The historical frozen-ref oracle bindings still resolve in this repository: all eight refs in test_stage_b_v1_evidence_freeze.py resolve (e.g. refs/heads/implementation/macos-stage-b-evidence-closure-20260913 -> 95ab12cd3d969a4b192ff6787f870dfe4b260eb8) and two spot-checked blob bindings match exactly (95ab12cd:docs/gate0/macos-stage-b-app-sandbox-feasibility-receipt.md -> 57a72c7a..., 865c55c3:docs/diagnostics/2026-09-13-stage-b-provider-probe-observability.md -> 9161544e...).",
+    "Static test-dependency scan (AST imports + token checks) over all 47 stage-a/stage-b test files identified the live/signed-dependent subset: imports of macos_stage_b_worker / _network / _probe_entrypoint / _os_evidence / macos_stage_a, loads of scripts/stage-b-signed-controller.py, scripts/stage-b-render-entitlements.py, scripts/stage-b-build-app.sh, or reads of macos/stage_b/**. All other test files are offline oracles over synthetic fixtures/receipts.",
+    "Historical harness tests reference a tests/gate0/conftest.py deterministic-time seam; `tests/gate0/conftest.py` does not exist on current main, and tests/gate0/fixtures/stage-b-v2/v2_pass_candidate.json carries an expired target-safety validity window, so the wall clock derives TARGET_SAFETY_STATE:STALE without that seam.",
+    "requirements/gate0-macos-stage-a.in pins torch==2.14.0, transformers==5.17.0, tokenizers==0.23.2, sentencepiece==0.2.2, safetensors==0.8.0, Pillow==12.3.0, numpy==2.5.3, psutil==7.2.2, protobuf==7.36.1; requirements/gate0.lock on current main is `# Gate-0 exact dependency lock...` + pytest==8.3.3, and .venv-gate0 site-packages contains none of torch/transformers/numpy/Pillow/psutil.",
+    "Root H resolver read-only: `git rev-parse execution/execution-portfolio-20260924-v1/bootstrap` -> 41b5db6e677787ec88e0355dd70ea8fff10177db; its authority directory carries only G/H-era records (root-expansion-authorization-20260924-v1/20260925-v2, root-g-test-path-scope-amendment, root-h-test-path-allocation, source-presence normalization). No I-O expansion record and no root-i authorization record was observed there.",
+    "Current main's pre-existing fail-closed Gate-0 surfaces already cover the local/synthetic half of what the Stage-B pure layer does: src/gate0/egress.py (deny-by-default append-only egress seam incl. child_network_sentinel), src/gate0/policy.py (fail-closed PolicyDenied), src/gate0/identity.py + canonical_json.py (digest/opaque-id identity), src/gate0/launcher_attestation.py (launcher policy + sandbox attestation), src/gate0/contracts/validator.py, scripts/verify-gate0.py."
+  ],
+  "not_observed": [
+    "NOT_OBSERVED: whether the root I-O portfolio expansion authorization exists on any ref other than execution/execution-portfolio-20260924-v1/bootstrap (absent there) - only G/H-era authority records were observed.",
+    "NOT_OBSERVED: runtime behaviour of the historical Stage-B modules. No probe, codesign, entitlements, sandbox-exec, sentinel or verifier run was executed, by constraint; all findings are static (AST/import/git-blob).",
+    "NOT_OBSERVED: whether the historical macOS Stage-B receipt was ever certified on a real host; the historical receipts referenced by the freeze oracle are absent from current main.",
+    "NOT_OBSERVED: `.venv-gate0` package inventory beyond a targeted site-packages name check for torch/transformers/numpy/Pillow/psutil.",
+    "NOT_OBSERVED: any current-charter requirement, schema field, verifier check or test on current main that consumes the Stage-B receipt envelope, target-safety artifact, or execution-source identity; docs/architecture/GATE_0_EXPERIMENT_CONTRACT.md and CANONICAL_CONTRACTS.md contain no Stage-B concept.",
+    "NOT_OBSERVED: the design.md copy under the planning branch was not fetched; /tmp/rooti-refs/design.md was readable and used directly.",
+    "NOT_OBSERVED: the 46-file stage-b unit/integration suite was not executed (would require the absent package); classifications for tests come from static AST dependency analysis, not from run results."
+  ],
+  "confidence": "HIGH on the absence of the family from current main, on the pure-vs-live split for src/gate0/feasibility/**, schemas and scripts, on the broken gate0.adapters.ffmpeg_native / gate0.feasibility imports, and on the Root H comparison (no asset re-implements workspace source authority). MEDIUM on per-test-file classification granularity: it is derived from static AST import/token analysis rather than execution, so a file flagged live-dependent may contain additional offline oracles, and a file flagged pure may contain one live-dependent case. LOW on how much of the pure validation layer Root I will actually be asked to carry, because that depends on the not-yet-produced root-i gap map and on whether a future signed-probe authorization is ever granted.",
+  "open_questions": [
+    "Is the pure Stage-B validation layer (contract, v3 schema, receipt assembly, target-safety, predicates, verdict, source identity) in scope for Root I at all, given that current main has no consumer of the Stage-B receipt envelope and the current Gate-0 contract defines no Stage-B concept? This survey's recommendation is NO for now: defer the family and, if a fail-closed validation capability is genuinely missing, re-derive it natively in src/gate0/** rather than restoring the Stage-B envelope.",
+    "If Root I decides to adapt the pure layer, who owns scripts/verify-stage-b-sandbox.py and scripts/target-safety-validate.py? Plan Task 2 authorizes only scripts/verify-gate0.py under scripts/, so adaptation requires either relocation into src/gate0/** or an explicit plan amendment.",
+    "Does the 'separate authority' for live signed probes already exist in any owner record? No such record was observed on the canonical admin ref; if the answer is yes, the deferred assets need a fresh authorization binding rather than this survey's deferral.",
+    "Should the historical frozen refs (refs/heads/implementation/macos-stage-b-*-20260913 and refs/tags/archive/*-main-anchor) be preserved as evidence? They currently resolve and satisfy test_stage_b_v1_evidence_freeze.py, but no current-charter artifact depends on them.",
+    "Does Root H's authority resolver have an opinion about restoring src/gate0/feasibility/** (a new source subtree) if Root I ever proposes it? Current main's post-H verifier no longer contains the fixed src/gate0-only subtree allowlist, so the answer depends on the per-root write-authority records rather than on a path allowlist."
+  ]
+}

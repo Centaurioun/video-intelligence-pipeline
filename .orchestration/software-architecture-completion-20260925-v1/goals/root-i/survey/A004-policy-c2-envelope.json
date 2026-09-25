@@ -1,0 +1,247 @@
+{
+  "lane": "A004",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "scope": "READ-ONLY survey of worktree /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i at base SHA 72c71b7474968fa2dc88ecf9145489226a4cc986. Determined (a) what C2 denotes in this repository, (b) whether the discovery-authorization / policy-decision envelope is already mainline (code + schema + fixtures + tests), (c) AGENTS.md item 14 mandated surfaces, (d) schema/code/test mismatches, (e) the evidence-class closed set, (f) silent policy/authorization bypass surfaces. Method: `git grep -n`, git object inspection (`git show <sha>:<path>`), full reads of the named files, and targeted pytest runs with PYTHONDONTWRITEBYTECODE=1 -p no:cacheprovider (48 passed). One file written: this report.",
+
+  "c2_definition": {
+    "term": "C² (rendered in-repo as `C²`; ASCII forms `C2`, `C²` also used in filenames/keys such as `C2_AMENDMENT_REQUIRED`)",
+    "defined": true,
+    "source": "IN-TREE definition: docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md:287-288. GOVERNING SPECIFICATION: docs/superpowers/specs/2026-09-13-gate0-stage-b-c2-hostname-resolver-evidence-design.md (revision 6, blob f0d070f6e34ca107c03c8cfd35b79b246110f4a0, semantic blob 2869bae50dc1bfd2d0366bc9edfea9296ea6c8a7, approval commit c3e8e651) — this path is NOT present in the worktree tree at base SHA and is reachable only as a git object on other refs.",
+    "quote": "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md:287-288 — \"the owner approved the `C²` direction (`C² — staged hostname / provider-shaped denial with route-class composition`), closing the architecture-choice gate and ruling `SHARED_CONTRACT_AMENDMENT_NOT_REQUIRED`.\"; governing spec line 16 — \"**Owner-approved architecture direction (C²):** *staged hostname / provider-shaped denial with route-class composition.*\"; governing spec title — \"Gate-0 Stage-B C² Hostname / Resolver-Shaped Evidence Design\"; governing spec line 3-4 — \"`C² DESIGN SPECIFICATION — REVISION 6 ... FINAL-APPROVED BY THE OWNER; GOVERNING SPECIFICATION; NOT IMPLEMENTATION AUTHORITY`\" / \"Implementation itself remains NOT AUTHORIZED.\"",
+    "what_it_is_not": "C² is NOT the Gate-0 discovery-authorization / policy-decision runtime envelope. The governing spec itself rules at §18 (line 884): \"Its §5 (`:115-147`) governs **policy/egress decisions** and egress events; a sandbox denial is not an egress event, and C² adds no egress permission.\" C² is a macOS App-Sandbox Stage-B receipt evidence-semantics design (v1 → v2), not a runtime policy representation.",
+    "section_5_3": "The only '§5.3' in the C² governing specification is §5.3 \"Version discrimination rule\" (spec line 149): the sole v1/v2 discriminator is the exact top-level `schema_version` string (`stage-b-app-sandbox.v1` vs `stage-b-app-sandbox.v2`), compared by exact equality, failing closed on anything else. No document named 'Root I design' with a §5.3 exists in this worktree (see not_observed)."
+  },
+
+  "evidence": [
+    {
+      "claim": "C² appears in exactly five tracked files at base SHA; the governing C² specification file is not one of them.",
+      "evidence": "`git grep -c 'C²' -- docs` -> docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md:121-122,229 (3); docs/project/01_CURRENT_STATE_AND_HANDOFF.md:388,597 (2); docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md:210,287,288,293,312 (5); docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md:7,23995 (2); docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md (25). `git ls-tree -r --name-only HEAD | grep -c 'c2-hostname'` -> 0.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "C² revision-6 is referenced as frozen authority and 'amendment not required' by the Revision-18 plan and the recovery-evidence-DAG design.",
+      "evidence": "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md:7 \"C² is unchanged and `C2_AMENDMENT_REQUIRED=NO`\"; docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md:58 \"| C² rev-6 | ... blob `f0d070f6e34ca107c03c8cfd35b79b246110f4a0` | byte-unchanged; amendment not required |\"; :2910 \"`C2_AMENDMENT_REQUIRED = NO`\".",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "No C² / Stage-B implementation exists in this worktree: the spec's own implementation surfaces (macos Stage-B contract/worker/network modules, scripts/verify-stage-b-sandbox.py, stage-b-app-sandbox.v2 schema) are absent; src/ contains only gate0, gate3, vip_fvs.",
+      "evidence": "`ls src` -> README.md gate0 gate3 vip_fvs; `ls scripts` -> bootstrap-references.py build-reference-pack.py gate0-run.sh reference-sources.json verify-gate0.py verify-workspace.sh (no verify-stage-b-sandbox.py); `git grep -ln 'macos_stage_b|stage-b-app-sandbox'` hits only docs/audits/*, docs/superpowers/* and .orchestration/maintenance/*.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "The discovery-authorization / policy-decision envelope IS already mainline at the schema, code, fixture and test level.",
+      "evidence": "schemas/gate0/discovery_authorizations.json:6-7 (payload required: discovery_authorization_id, occurrence_scope, locator_scope, authority, purpose const DISCOVER, operations enum DISCOVER|HASH|PROBE, expires_at, decision, decision_digest, policy_decision_id; additionalProperties:false). schemas/gate0/policy_decisions.json:5-7 (required: policy_decision_id, revision_scope minItems 1, purpose enum DISCOVER|PROCESS|CACHE_READ|PROJECTION_READ, sensitivity_consent, allowed_artifact_types, retention_class, expires_at, egress_manifest_digest, decision, effective_at_use). schemas/gate0/registry.json:3,7,21-22 (13 artifacts; discovery_authorizations.jsonl -> discovery_authorizations.json; policy_decisions.jsonl -> policy_decisions.json; both required_payload_fields lists). src/gate0/contracts/types.py:13-21,72-95 (ARTIFACT_TYPES 13, RECORD_TYPES, ArtifactEnvelope.policy_decision_id/retention_class).",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Enforcing code: policy evaluation lives in src/gate0/policy.py (PolicyDecision, PolicyUseContext, require_allow) and is invoked on exactly two paths.",
+      "evidence": "src/gate0/policy.py:18-45 PolicyDecision (+ __post_init__:33-42); :48-59 PolicyUseContext (closed fields incl. discovery_decision/processing_decision); :66-93 require_allow raises PolicyDenied on invalid operation/purpose, operation-purpose mismatch, missing decision, non-ALLOW/not-effective, revision outside scope, artifact not allowed, provider boundary mismatch, retention mismatch, egress digest mismatch, revocation, expiry. Callers: src/gate0/inventory.py:84 (DISCOVER) and src/gate0/stages/preflight.py:164-166 (PROCESS/window_sample_manifest).",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Enforcing code: discovery-authorization publication and the scalar-FK rule (v1.1.1 erratum) are implemented.",
+      "evidence": "src/gate0/inventory.py:74-84 (purpose must be DISCOVER; allowed_artifact_types must equal ('source_manifest','discovery_authorization'); require_allow; revision_scope tuple must equal all revision ids); :107 auth_payload carries scalar `policy_decision_id` and `discovery_authorization_id`; :109 inventory digest binds policy_decision_id. src/gate0/stages/inventory.py:13-42 (policy record serialized first into policy_decisions.jsonl, then all-or-nothing atomic publication of policy_decisions.jsonl + source_manifest.json + discovery_authorizations.jsonl).",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Enforcing code: the cross-file FK/cardinality validator required by the erratum is implemented in src/gate0/contracts/validator.py.",
+      "evidence": "validator.py:21-36 (13 filenames; DISCOVERY_TYPES=('source_manifest','discovery_authorization'); PURPOSE_BY_OPERATION incl. HASH/PROBE->DISCOVER); :174-226 _validate_discovery (rows required; rejects 'discovery_policy_decision'/'policy_decision'/Mapping-valued decision as an embedded decision; all rows must reference one policy_decision_id; FK must resolve exactly once; purpose=DISCOVER and decision=ALLOW; allowed_artifact_types exactly DISCOVERY_TYPES; non-empty revision inventory; revision_scope equality; expiry vs now; revoked; discovery envelopes must carry the same policy_decision_id); :353-356 validate_artifact_set calls _validate_discovery then _validate_semantic_closure; :359-363 validate_operation_purpose.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Enforcing code: deny-by-default egress seam with zero-byte, payload-free sentinel evidence.",
+      "evidence": "src/gate0/egress.py:10-27 EgressRequestContext; :30-58 EgressDecision (decision DENY|ALLOW, outcome BLOCKED|TRANSMITTED, denied egress must transmit zero bytes, payload must be None); :70-80 destination credential redaction; :83-112 EgressGuard.request always emits DENY/BLOCKED/transmitted_bytes=0/payload=None; :114-123 child_network_sentinel probes DNS, HTTP_PROXY, PROVIDER, LOOPBACK. src/gate0/launcher_attestation.py:178-181 sentinel_ledger_events. schemas/gate0/runtime_and_failure_ledger.json:27,33 (EGRESS_BLOCKED then-branch requires policy_decision_id/tool_identity/destination/protocol/attempted_bytes/transmitted_bytes/payload with transmitted_bytes const 0 and payload null).",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Tests exist and pass for the inventory/policy/discovery and egress surfaces, including the required purpose-mapping oracle.",
+      "evidence": "tests/gate0/integration/test_inventory_policy.py:58-68 (EXPIRED/expiry/purpose=PROCESS all denied), :80-89 (non-discovery policy rejected, nothing published), :114-120 (HASH->DISCOVER allowed; discovery decision rejected for PROCESS). tests/gate0/integration/test_preflight_egress.py:22-33 (distinct processing authorization required), :36-55 (zero-byte, payload-free, credential-redacted, four-protocol sentinel), :117-129 (malformed policy mapping -> BLOCKED_POLICY). tests/gate0/integration/test_verifier_semantic_closure.py:21-25,45-53,78-82 (foreign_key/manifest-closure PASS; missing sentinel protocol and extra 14th file rejected). tests/gate0/unit/test_schemas.py:11-16,27-50. Observed: `PYTHONPATH=src .venv-gate0/bin/python -m pytest -q` on those five modules -> 48 passed.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "The checked-in semantic-closure policy/discovery fixtures do NOT conform to the schemas that are declared their authority.",
+      "evidence": "tests/gate0/fixtures/semantic-closure/discovery_authorizations.jsonl:1 = {\"authorization_id\":\"auth_synthetic_1\",\"policy_decision_id\":\"policy_discover_1\",\"revision_id\":\"rev_synthetic_1\"} -> missing required [discovery_authorization_id, occurrence_scope, locator_scope, authority, purpose, operations, expires_at, decision, decision_digest]; extra [authorization_id, revision_id]. tests/gate0/fixtures/semantic-closure/policy_decisions.jsonl:1 -> missing [sensitivity_consent, retention_class, egress_manifest_digest, effective_at_use], extra [revoked]; :2 = {\"policy_decision_id\":\"policy_process_1\",\"purpose\":\"PROCESS\",\"decision\":\"ALLOW\"} -> missing [revision_scope, sensitivity_consent, allowed_artifact_types, retention_class, expires_at, egress_manifest_digest, effective_at_use]. Both are accepted because scripts/verify-gate0.py:123-125 only asserts the schema FILES exist and load_candidate_root(:20-40) does pure JSON parsing.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "AGENTS.md item 14 (authorized v1.1.1 erratum) mandates a bounded surface set; all named surfaces exist, but the erratum's own 'Required oracles' are not tested.",
+      "evidence": "AGENTS.md:45-53 quoted below in mandated_surfaces. Present: schemas (schemas/gate0/discovery_authorizations.json, policy_decisions.json), fixtures (tests/gate0/fixtures/{golden,semantic-closure}), verifier wiring (scripts/verify-gate0.py --schemas/--foreign-keys/--manifest-closure/--artifact-count=13), config/lockfile (config/gate0/default.json, requirements/gate0.lock), implementation receipt (docs/gate0/implementation-receipt.md, 'Gate-0 T00–T11 synthetic implementation receipt'). Absent: tests for docs/implementation-spec-v1.1.1-erratum.md:67-74 oracles (per-row decision set, missing/unknown FK, scope mismatch, duplicated embedded decision, expired/revoked, processing-purpose-for-discovery, discovery-for-PROCESS/CACHE_READ/PROJECTION_READ) — `git grep -n 'embedded|foreign key|scope mismatch|allowed artifact types|exactly once|discovery authorization rows' tests/` returns no gate0 assertion.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "The CLI does not dispatch the spec-mandated stages; only preflight and repeat do real work, and every other legal stage prints NOT_OBSERVED and exits 20.",
+      "evidence": "src/gate0/cli.py:236-243 (if stage == preflight -> _preflight_binding else print NOT_OBSERVED; return 20) vs docs/implementation-spec-v1.1.md:33-34 \"Expose gate0 prepare|inventory|split|label|preflight|extract|embed|rank|evaluate|report|repeat\" and docs/plans/2026-09-12-gate0-implementation.md:93,99,105,111,117,121,129 ('Implement prepare and inventory' ... 'Implement evaluate, report'). This stub is encoded by a test: tests/gate0/integration/test_cli_repeatability.py:150-179 (inventory -> exit 20 STAGE_PREDECESSOR; preflight -> exit 20 status NOT_OBSERVED while still writing 4 sentinel events).",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Evidence-class closed set is exactly the five approved classes in the Gate-0 schema and in code; NOT_OBSERVED appears only in status/availability enums.",
+      "evidence": "schemas/gate0/gold_events.json:1 evidence_class enum = [MEASURED, MATCHED, VISUALLY_OBSERVED, AUDIO_OBSERVED, EDITORIAL_INFERENCE]. src/gate3/ingress.py:13 CANONICAL_EVIDENCE_CLASSES = ('MEASURED','MATCHED','VISUALLY_OBSERVED','AUDIO_OBSERVED','EDITORIAL_INFERENCE') and :104 rejects outside-set values. src/vip_fvs/pilot_report.py:11 EVIDENCE_CLASSES = same five, :45-46 rejects others. NOT_OBSERVED occurs only as status: schemas/gate0/source_manifest.json:19,21 (source_status, custody.state), schemas/gate0/split_manifest.json:7 (leakage_status), schemas/gate0/policy_decisions.json:7 (sensitivity_consent), schemas/gate0/discovery_authorizations.json:7 (custody.state); docs/implementation-spec-v1.1.md:59 \"NOT_OBSERVED is a status/availability value, never an evidence class.\"; docs/architecture/CANONICAL_CONTRACTS.md:66 \"`NOT_OBSERVED` describes missing availability, not a class.\"",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "src/gate0/labels.py writes gold_events evidence_class with no membership validation (default VISUALLY_OBSERVED), so the five-class rule is unenforced on that production path.",
+      "evidence": "src/gate0/labels.py:65 `\"evidence_class\": event.get(\"evidence_class\", \"VISUALLY_OBSERVED\")` with no check against the five classes anywhere in the module (the same loop validates grade via `event[\"grade\"] not in (0,1,2)` at the preceding line); no JSON-Schema instance validation is wired (scripts/verify-gate0.py:123-125 only checks schema file existence).",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Silent-bypass surface 1 — a caller-supplied manifest policy id defaults to 'policy_unknown' and the CLI preflight path never calls require_allow.",
+      "evidence": "src/gate0/cli.py:70-71 `policy_ids = manifest.get(\"policy_decision_ids\"); policy_id = policy_ids[-1] if isinstance(policy_ids, list) and policy_ids else \"policy_unknown\"`; the sandbox/attestation checks at :62-67 and sentinel ledger writes at :73-83 then publish, and `_preflight_binding` returns 20 with status NOT_OBSERVED (:89) without any ALLOW proof.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Silent-bypass surface 2 — in the inventory path the provider-boundary, retention-class and egress-digest comparisons are self-satisfying (the decision's own values are passed as the context values).",
+      "evidence": "src/gate0/inventory.py:84 passes `authorization.provider_model_boundary, authorization.retention_class, ... expected_egress_manifest_digest or authorization.egress_manifest_digest` into PolicyUseContext, while src/gate0/policy.py:84,86,88 compare decision.provider_model_boundary/retention_class/egress_manifest_digest against exactly those context fields -> those three checks cannot fail on this path.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Silent-bypass surface 3 — sensitivity_consent is never read by any enforcement logic, and PolicyDecision.__post_init__ does not validate it, retention_class, allowed_artifact_types or provider_model_boundary.",
+      "evidence": "`git grep -n 'sensitivity_consent' -- src tests` -> src/gate0/policy.py:23 (field), :45 (to_dict), plus test constructors only; no branch reads it. policy.py:33-42 validates only policy_decision_id, revision_scope, purpose, egress_manifest_digest, decision, expires_at. Consequence: a decision with sensitivity_consent='CONSENT_REQUIRED' is accepted by require_allow; and a string-valued allowed_artifact_types would satisfy the `in` membership test at policy.py:82 by substring matching.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Silent-bypass surface 4 — report rendering accepts a caller-asserted policy_status string and skips policy-decision binding by default.",
+      "evidence": "src/gate0/stages/report.py:35-42 (`policy_status: str`; raises only when policy_status not in {ALLOW, BLOCKED, BLOCKED_PREREQUISITE}; `expected_policy_decision_id` defaults to None so the id binding is only compared when the caller passes it) and :52-57 render_gate_decision calls report() without policy_decision_id/expected_policy_decision_id.",
+      "class": "MEASURED"
+    },
+    {
+      "claim": "Silent-bypass surface 5 — declared revalidation-at-every-stage-boundary is config-only; only preflight revalidates policy, and CACHE_READ / PROJECTION_READ have no callers.",
+      "evidence": "config/gate0/default.json:8 `\"revalidation\": \"every_stage_boundary_and_cache_read\"`, src/gate0/config.py:36,47 (default + required-key list only). `git grep -n 'require_allow' -- src` -> only inventory.py:84 and stages/preflight.py:164. `git grep -n 'CACHE_READ|PROJECTION_READ' -- src tests` -> src/gate0/policy.py:10,11,37, src/gate0/contracts/validator.py:34-35 only (vocabulary, no enforcement). `git grep -n 'policy|require_allow|egress' src/gate0/stages/{extract,embed,rank,evaluate}.py` -> no matches.",
+      "class": "MEASURED"
+    }
+  ],
+
+  "current_main_capabilities": [
+    "13-artifact closed inventory is mainline: schemas/gate0/registry.json:3 plus src/gate0/contracts/types.py:13-21 and src/gate0/contracts/validator.py:21-28.",
+    "Discovery-authorization envelope is mainline at schema + writer + validator level: schemas/gate0/discovery_authorizations.json, src/gate0/inventory.py:74-109, src/gate0/stages/inventory.py:13-42, src/gate0/contracts/validator.py:174-226.",
+    "Policy-decision envelope is mainline at schema + dataclass + single checker level: schemas/gate0/policy_decisions.json, src/gate0/policy.py:18-93.",
+    "Purpose separation (DISCOVER/HASH/PROBE -> DISCOVER; PROCESS/CACHE_READ/PROJECTION_READ -> themselves) is mainline in policy.py:10-11 and validator.py:32-36, with a passing oracle at tests/gate0/integration/test_inventory_policy.py:114-120.",
+    "Scalar-FK ownership (policy_decisions.jsonl sole owner; authorization row carries only policy_decision_id; embedded duplicate decision rejected) is mainline: erratum lines 17-23 + validator.py:185-193.",
+    "Deny-by-default egress with credential redaction and zero-byte/payload-free evidence is mainline: src/gate0/egress.py, schemas/gate0/runtime_and_failure_ledger.json:27,33, tests/gate0/integration/test_preflight_egress.py:36-55.",
+    "Verifier wiring for schema presence, exact-13 artifact count and foreign-key/manifest-closure validation is mainline: scripts/verify-gate0.py:110-148, exercised by test_verifier_semantic_closure.py and test_schemas.py:47-50.",
+    "Evidence-class closed set (five classes, NOT_OBSERVED excluded) is mainline in schemas/gate0/gold_events.json and gate3/vip_fvs code (src/gate3/ingress.py:13, src/vip_fvs/pilot_report.py:11) but not enforced on the gate0 labels path.",
+    "T00–T11 synthetic implementation receipt exists: docs/gate0/implementation-receipt.md (explicitly declares host runtime enforcement and all real-media facts NOT_OBSERVED).",
+    "Synthetic library-level tests exist for policy/egress/inventory/verifier and pass (48 passed on the five modules named in tests)."
+  ],
+
+  "gaps": [
+    {
+      "gap": "Policy/ALLOW revalidation is not applied at 'every stage boundary and governed cache/projection read' as required by docs/implementation-spec-v1.1.md:218 and plan T04 (docs/plans/2026-09-12-gate0-implementation.md:105). Only inventory (DISCOVER) and preflight (PROCESS for artifact_type=window_sample_manifest) call require_allow; extract/embed/rank/evaluate/report have no policy code, and CACHE_READ/PROJECTION_READ have zero callers.",
+      "severity": "HIGH",
+      "classification": "NEWLY_REQUIRED",
+      "rationale": "Direct spec text and plan T04 obligation versus measured absence of any call site (git grep require_allow -> 2 hits). This is the largest runtime-policy gap and is squarely inside Root I's writable surface (src/gate0/**, tests/gate0/**)."
+    },
+    {
+      "gap": "Only the artifact type 'window_sample_manifest' is ever policy-checked. The spec's rule that every non-discovery artifact requires a currently effective ALLOW (CANONICAL_CONTRACTS.md:135-142; implementation-spec-v1.1.md:77 'Revalidated for every non-discovery artifact') has no implementation for the other 11 artifact types.",
+      "severity": "HIGH",
+      "classification": "NEWLY_REQUIRED",
+      "rationale": "The single preflight call site hardcodes artifact_type='window_sample_manifest' (stages/preflight.py:164-166); no mapping from artifact type to enforcing stage exists."
+    },
+    {
+      "gap": "sensitivity_consent is stored and schema-enumerated but never enforced, and PolicyDecision.__post_init__ does not validate sensitivity_consent, retention_class, allowed_artifact_types or provider_model_boundary against their schema enums.",
+      "severity": "HIGH",
+      "classification": "MISSING",
+      "rationale": "Consent state is a policy gate in the schema (enum incl. CONSENT_REQUIRED / NOT_OBSERVED) and in spec retention/privacy wording, but no code path can deny on it (grep shows only field declaration, to_dict and test constructors). Accepting unvalidated enum fields also permits a string-valued allowed_artifact_types to pass the membership test by substring."
+    },
+    {
+      "gap": "Scripts/verify-gate0.py performs no JSON-Schema INSTANCE validation; --schemas only asserts that each schema file exists. Checked-in fixtures therefore violate their declared schemas and still pass.",
+      "severity": "HIGH",
+      "classification": "NEWLY_REQUIRED",
+      "rationale": "Measured fixture defects (discovery_authorizations.jsonl:1 uses authorization_id and omits 9 required fields; policy_decisions.jsonl:2 omits 7 required fields) plus the schema-only-existence verifier. The v1.1 spec calls the future validator the 'implementation contract' (implementation-spec-v1.1.md:337-338), so schema validation that does not validate instances is a spec-vs-impl mismatch."
+    },
+    {
+      "gap": "The erratum-mandated T01/T02/T04 negative oracles are implemented in validator.py but not covered by any test.",
+      "severity": "MEDIUM",
+      "classification": "MISSING",
+      "rationale": "docs/implementation-spec-v1.1.1-erratum.md:67-74 names nine required cases (one/multi-revision decision, per-row decision set, missing/unknown FK, scope mismatch, duplicated embedded decision, expired/revoked, processing-purpose-for-discovery, discovery-for-PROCESS/CACHE_READ/PROJECTION_READ); the checks exist at validator.py:185-216 but `git grep` shows no test asserting them."
+    },
+    {
+      "gap": "The CLI is a stub for nine of eleven legal stages; a full end-to-end local/synthetic run cannot be driven through `python -m gate0.cli` even though the plan's CLI matrix and the Root I 'runtime software closure' framing require it.",
+      "severity": "MEDIUM",
+      "classification": "NEWLY_REQUIRED",
+      "rationale": "cli.py:241 returns NOT_OBSERVED/exit 20 for prepare|inventory|split|label|extract|embed|rank|evaluate|report versus implementation-spec-v1.1.md:33-34 and plan T02–T08 'Implement ...' rows. The current stub is intentional per docs/gate0/implementation-receipt.md ('legal non-repeat stages remain explicit NOT_OBSERVED'), so this is an open closure item rather than a regression."
+    },
+    {
+      "gap": "CLI preflight publishes sandbox attestation plus four EGRESS_BLOCKED evidence rows without any policy ALLOW proof, using a defaulted 'policy_unknown' id, and always exits 20 even on success.",
+      "severity": "MEDIUM",
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "rationale": "src/gate0/cli.py:70-71,62-89; src/gate0/stages/preflight.py:159 does the same defaulting in the library path. Fail-closed in the sense that the run never reports success, but the deny-boundary evidence can be produced without an authorized decision, and the exit code conflates 'succeeded but observable' with blocked."
+    },
+    {
+      "gap": "gate_decision.md publication trusts a caller-supplied policy_status string; policy-decision binding is opt-in (None default) and the render helper never sets it.",
+      "severity": "MEDIUM",
+      "classification": "NEWLY_REQUIRED",
+      "rationale": "src/gate0/stages/report.py:35-42,52-57. The erratum's gate-decision ownership rule (lines 111-124) requires run-manifest/policy status to be validated inputs before publication; only gate_owner_id and an optional metrics digest are bound today."
+    },
+    {
+      "gap": "label production does not validate evidence_class against the five-class closed set, so a NOT_OBSERVED or arbitrary value could reach gold_events.jsonl whenever JSON-Schema instance validation is absent (which it currently is).",
+      "severity": "MEDIUM",
+      "classification": "ALREADY_MAINLINE",
+      "rationale": "src/gate0/labels.py:65 default-injects VISUALLY_OBSERVED and passes through caller values; the closed set exists in the schema and in gate3 code but not on this path. AGENTS.md item 6 makes the five-class distinctness a standing constraint."
+    },
+    {
+      "gap": "Fixture/golden policy shape drift: tests/gate0/fixtures/golden/policy.json lacks policy_decision_id, revision_scope, sensitivity_consent, allowed_artifact_types and expires_at and therefore cannot construct a PolicyDecision, while a same-named control file is explicitly forbidden as a runtime artifact.",
+      "severity": "LOW",
+      "classification": "OBSOLETE",
+      "rationale": "tests/gate0/fixtures/golden/policy.json vs src/gate0/policy.py:18-31 and schemas/gate0/policy_decisions.json. No production or verifier code reads it; tests/gate0/integration/test_synthetic_acceptance.py:20,74,82,93-107 uses the name only as a forbidden-artifact probe."
+    },
+    {
+      "gap": "'C² / runtime-policy representation' is treated as one already-authorized artifact in the parent's premise, but C² and the Gate-0 discovery/policy envelope are two distinct, non-overlapping surfaces; the C² governing specification is not even in this worktree's tree.",
+      "severity": "MEDIUM",
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "rationale": "C² = Stage-B macOS App-Sandbox hostname/resolver receipt evidence semantics, 'NOT IMPLEMENTATION AUTHORITY' (spec lines 3-4), and its §18 rules that C² 'adds no egress permission' and does not govern policy/egress decisions; the Gate-0 envelope is governed by implementation-spec-v1.1 + v1.1.1 erratum + CANONICAL_CONTRACTS §5. Any Root I plan row that cites C² as the authorization for Gate-0 policy work should be re-pointed at the v1.1.1 erratum."
+    }
+  ],
+
+  "mandated_surfaces_checklist": {
+    "source": "AGENTS.md:45-53 item 14",
+    "quote": "\"The user has explicitly authorized a **narrow Gate-0 Implementation Specification v1.1.1 erratum only** to resolve the discovery-authorization / policy-decision envelope contradiction and directly dependent schema/ownership wording. This authorization permits only the plan-bounded local/synthetic T00–T11 implementation, tests, fixtures, schemas, verifier wiring, configuration/lockfile, and implementation receipt. It does **not** permit real-archive execution, model downloads, provider requests, cloud egress, or later gates. Any unrelated architecture change requires a separate explicit approval.\"",
+    "surfaces": [
+      {"surface": "plan-bounded local/synthetic T00–T11 implementation", "status": "PRESENT_LIBRARY_ONLY", "evidence": "src/gate0/** exists (policy, egress, inventory, temporal, ranking, evaluation, labels, failure, run_state, repeat, stages/{prepare,inventory,preflight,extract,embed,rank,evaluate,report,lifecycle}, arms, adapters, contracts); CLI dispatch only for preflight/repeat (cli.py:237-241)."},
+      {"surface": "tests", "status": "PRESENT_DISPOSITION_PARTIAL", "evidence": "22 test modules under tests/gate0 (unit/integration/media) pass for the policy/egress/schema/verifier surfaces; erratum §Required oracles (erratum:67-74) have no test."},
+      {"surface": "fixtures", "status": "PRESENT_NOT_SCHEMA_CONFORMANT", "evidence": "tests/gate0/fixtures/{golden,semantic-closure}; semantic-closure discovery/policy fixtures violate their schemas (see evidence)."},
+      {"surface": "schemas", "status": "PRESENT", "evidence": "schemas/gate0/{discovery_authorizations,policy_decisions}.json + registry.json:7,21-22."},
+      {"surface": "verifier wiring", "status": "PRESENT_WITH_SCHEMA_INSTANCE_GAP", "evidence": "scripts/verify-gate0.py --schemas/--foreign-keys/--manifest-closure/--artifact-count=13 (:110-148); no JSON-Schema instance validation."},
+      {"surface": "configuration/lockfile", "status": "PRESENT", "evidence": "config/gate0/default.json (:8 policy block), requirements/gate0.lock, src/gate0/config.py:36,47."},
+      {"surface": "implementation receipt", "status": "PRESENT_HISTORICAL", "evidence": "docs/gate0/implementation-receipt.md (T00–T11 synthetic receipt; host enforcement and all real-runtime facts NOT_OBSERVED). No receipt exists for a Root I run at this base SHA."},
+      {"surface": "prohibitions (no real archive / model download / provider request / cloud egress / later gates)", "status": "CONSISTENT", "evidence": "No provider/network call sites in src/gate0; egress seam is hardcoded DENY (egress.py:103-104); sandbox attestation requires net_unshared and child_network_sentinel (stages/preflight.py:135-137, config/gate0/default.json:17)."}
+    ],
+    "verdict": "AGENTS.md item 14 mandates no implementation that is wholly absent, but it does mandate two surfaces that are incomplete in practice: (1) the erratum's own required negative oracles (no tests), and (2) working implementation of the mandated stage surface at the CLI boundary (nine stages stubbed to NOT_OBSERVED)."
+  },
+
+  "spec_vs_impl_mismatches": [
+    {"mismatch": "SCHEMA_WITHOUT_ENFORCING_CODE", "detail": "schemas/gate0/policy_decisions.json:7 enums sensitivity_consent, retention_class, allowed_artifact_types, provider_model_boundary have no runtime validation or denial path in src/gate0/policy.py (__post_init__:33-42 validates only id/scope/purpose/egress-digest/decision/expires_at; require_allow:66-93 never reads sensitivity_consent)."},
+    {"mismatch": "SCHEMA_WITHOUT_ENFORCING_CODE", "detail": "The 11 non-discovery artifact types are enumerated in allowed_artifact_types (schema) and required by implementation-spec-v1.1.md:77, but only window_sample_manifest is ever checked (stages/preflight.py:164-166)."},
+    {"mismatch": "CODE_WITHOUT_SCHEMA_APPLICATION", "detail": "src/gate0/contracts/validator.py implements the erratum FK/cardinality semantics but is never combined with the JSON Schemas: no instance validation exists anywhere (scripts/verify-gate0.py:123-125)."},
+    {"mismatch": "FIXTURE_VIOLATES_DECLARED_SCHEMA", "detail": "tests/gate0/fixtures/semantic-closure/discovery_authorizations.jsonl:1 and policy_decisions.jsonl:1-2 do not satisfy schemas/gate0/discovery_authorizations.json:6-7 or schemas/gate0/policy_decisions.json:6-7, yet test_verifier_semantic_closure.py:21-25 asserts PASS."},
+    {"mismatch": "TEST_EXPECTS_BEHAVIOR_ABSENT_FROM_SPEC_SURFACE", "detail": "tests/gate0/integration/test_cli_repeatability.py:171-179 asserts CLI preflight returns exit 20 / status NOT_OBSERVED on success, which conflicts with the CLI/exit-class contract at implementation-spec-v1.1.md:40-42 (0 success, 20 blocked prerequisite)."},
+    {"mismatch": "CODE_WITHOUT_TEST", "detail": "validator.py:185-216 negative paths (embedded decision, multi-id rows, unknown FK, scope mismatch, expired/revoked) have no test, although erratum:67-74 makes them required oracles."},
+    {"mismatch": "CONFIG_DECLARES_UNIMPLEMENTED_OBLIGATION", "detail": "config/gate0/default.json:8 and schemas/gate0/config.json:12 declare revalidation='every_stage_boundary_and_cache_read' with no enforcing code."},
+    {"mismatch": "AUTHORITY_DOCUMENT_NOT_IN_TREE", "detail": "The governing C² revision-6 specification (referenced as frozen authority by docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md:58) is absent from the worktree tree at base SHA; only its blob is reachable (f0d070f6e34ca107c03c8cfd35b79b246110f4a0 via c3e8e651)."}
+  ],
+
+  "not_observed": [
+    "Root I design document containing '§5.3': no file matching root-i / 'Root I design' exists in the worktree tree at base SHA (`git ls-tree -r --name-only HEAD | grep -i 'root-i'` -> empty; `git grep -l 'Root I' -- docs .orchestration` -> empty). The referenced §5.3 could not be read; the only §5.3 reachable from the C² object set is C² spec §5.3 'Version discrimination rule'.",
+    "The C² governing specification as a checked-out file (read via `git show c3e8e651:<path>` only); its §5.3 quote is therefore MEASURED against a git object, not against worktree content.",
+    "Real host enforcement of the deny-by-default network boundary, real decoder/media behavior, model feasibility/inference, real-archive execution, and any Gate-0 diagnostic outcome — declared NOT_OBSERVED by docs/gate0/implementation-receipt.md and by docs/audits/GATE0_SPEC_NORMALIZATION_REVIEW.md:23-24 ('NOT_OBSERVED: runtime schemas, fixtures, decoder behavior, model feasibility, egress enforcement, retention cleanup, rollback, invalidation, and repeatability').",
+    "C² / Stage-B implementation state on any other branch: this lane was read-only in root-i and did not execute Stage-B code; the absence claims are scoped to this worktree's tree at base SHA.",
+    "Whether any Goal-level artifact outside .orchestration/software-architecture-completion-20260925-v1/goals/root-i/** (empty except handoff/lanes/problems/survey dirs) records a Root I design; the parent orchestrator's design text was not available to this lane."
+  ],
+
+  "confidence": {
+    "overall": "HIGH",
+    "basis": "All mainline-envelope claims are backed by file:line evidence in the worktree at the recorded base SHA plus a passing targeted pytest run (48 passed). All absence claims are backed by explicit `git grep`/`git ls-tree` results scoped to HEAD.",
+    "caveats": [
+      "MEDIUM on the C²/§5.3 premise mapping: the governing C² spec is not checked out and no 'Root I design' document exists in this worktree, so the parent's citation could not be read; the identification of C² with the Stage-B hostname/resolver design rests on the in-tree definition at docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md:287-288 and on the frozen blob reference.",
+      "The classification 'NEWLY_REQUIRED' vs 'ALREADY_MAINLINE' for the CLI stage-dispatch gap is an adjudication the parent should confirm, because the stub is deliberate per the T11 receipt."
+    ]
+  },
+
+  "open_questions": [
+    "Where is the 'Root I design' document (§5.3) that the A004 task cites? It is not in this worktree; if it exists only in the orchestrator's context, the C²/runtime-policy equivalence premise should be re-derived from the v1.1.1 erratum plus CANONICAL_CONTRACTS §5 instead.",
+    "Does Root I intend to (a) close the CLI so prepare|inventory|split|label|extract|embed|rank|evaluate|report actually execute, or (b) keep the synthetic NOT_OBSERVED stub and only extend library-level policy enforcement? The plan matrix (docs/plans/2026-09-12-gate0-implementation.md:182-193) and implementation-spec-v1.1.md:33-34 support (a).",
+    "Should require_allow gain a mandatory sensitivity_consent gate, and should PolicyDecision validate its enum fields against the schema enums (removing the substring-membership weakness for a string-valued allowed_artifact_types)?",
+    "Is JSON-Schema instance validation in scope for Root I (scripts/verify-gate0.py or tests), and should the checked-in semantic-closure fixtures be corrected to satisfy schemas/gate0/discovery_authorizations.json and policy_decisions.json?",
+    "Which artifact types must each later stage (extract/embed/rank/evaluate/report) declare in PolicyUseContext, and is a processing decision required per stage boundary or per artifact envelope? The spec requires both 'every stage boundary' and 'every non-discovery artifact' but no mapping exists.",
+    "Should the CLI preflight exit code distinguish 'attestation bound and sentinels recorded' (0) from POLICY_DENIED/SANDBOX_ATTESTATION blocked (20)? The current test (test_cli_repeatability.py:171-179) freezes the ambiguous behavior."
+  ]
+}

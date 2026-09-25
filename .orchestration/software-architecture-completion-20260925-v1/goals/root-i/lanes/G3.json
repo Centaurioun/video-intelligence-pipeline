@@ -1,0 +1,55 @@
+{
+  "lane": "G3",
+  "gap_id": "GAP-I-003",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "status": "COMPLETE",
+  "files_created": ["tests/gate0/unit/test_temporal_identifier_conformance.py"],
+  "files_modified": ["src/gate0/temporal.py"],
+  "reproduction_before": {
+    "command": "cd <worktree> && PYTHONPATH=$PWD/src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -c \"\nfrom gate0.contracts.validator import _id\nfrom gate0.inventory import RevisionRef\nfrom gate0.adapters.decoder import DecodedFrame\nfrom gate0.temporal import sample_targets\nrev = RevisionRef('rev_1','content_1','synthetic',0,'config')\nframes = tuple(DecodedFrame(t*1000,1,1000,i,i,f'f{i}') for i,t in enumerate(range(8)))\nrows = sample_targets(rev, frames, window_count=1, duration=8)\nprint('target_id =', rows[0].target_id)\n_id(rows[0].target_id, 'target_id')\n\"",
+    "output": "target_id = rev_1:0:0\nTraceback (most recent call last):\n  File \"<string>\", line 10, in <module>\n  File \"<worktree>/src/gate0/contracts/validator.py\", line 89, in _id\n    _fail(f\"invalid {label}\")\n  File \"<worktree>/src/gate0/contracts/validator.py\", line 46, in _fail\n    raise ContractError(message)\ngate0.contracts.validator.ContractError: invalid target_id"
+  },
+  "red_evidence": {
+    "command": "cd <worktree> && PYTHONPATH=$PWD/src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_temporal_identifier_conformance.py -q -p no:cacheprovider",
+    "output": "message = 'invalid target_id'\n    def _fail(message: str) -> None:\n>       raise ContractError(message)\nE       gate0.contracts.validator.ContractError: invalid target_id\nsrc/gate0/contracts/validator.py:46: ContractError\n=========================== short test summary info ============================\nFAILED tests/gate0/unit/test_temporal_identifier_conformance.py::test_target_ids_are_accepted_by_the_frozen_validator\nFAILED tests/gate0/unit/test_temporal_identifier_conformance.py::test_mapping_refs_are_accepted_by_the_frozen_validator\nFAILED tests/gate0/unit/test_temporal_identifier_conformance.py::test_every_produced_identifier_matches_the_frozen_window_sample_manifest_schema\nFAILED tests/gate0/unit/test_temporal_identifier_conformance.py::test_long_conformant_revision_ids_still_yield_conformant_identifiers\n4 failed, 9 passed in 0.06s\n\n(Chronological RED observed in-session before the source change. Re-confirmed by a controlled A/B on a frozen copy of the tree at the same instant: with HEAD src/gate0/temporal.py the same 4 tests fail and no other test's outcome changes; with the G3 fix they pass. Failure cause is the colon form, not a typo or import error.)",
+    "failed_tests": [
+      "tests/gate0/unit/test_temporal_identifier_conformance.py::test_target_ids_are_accepted_by_the_frozen_validator",
+      "tests/gate0/unit/test_temporal_identifier_conformance.py::test_mapping_refs_are_accepted_by_the_frozen_validator",
+      "tests/gate0/unit/test_temporal_identifier_conformance.py::test_every_produced_identifier_matches_the_frozen_window_sample_manifest_schema",
+      "tests/gate0/unit/test_temporal_identifier_conformance.py::test_long_conformant_revision_ids_still_yield_conformant_identifiers"
+    ]
+  },
+  "green_evidence": {
+    "command": "cd <worktree> && PYTHONPATH=$PWD/src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_temporal_identifier_conformance.py -q -p no:cacheprovider",
+    "result": "13 passed in 0.02s. Original reproduction now prints: target_id = rev__1-0-0, window_id = window_0, mapping_ref = rev__1-f0, and _id() accepts every produced target_id, window_id and mapping_ref."
+  },
+  "new_identifier_format": {
+    "target_id": "{escaped_revision_id}-{window_index}-{tick}, e.g. 'rev__1-0-0' for revision_id='rev_1', window 0, tick 0 (was 'rev_1:0:0'). Encoding: '_'->'__', '-'->'_d', ':'->'_c', other -> '_x<6 hex codepoint>'; '-' is the component separator, which is unambiguous because an encoded component never contains a bare '-'. A tuple that cannot be expressed within the 128-char bound (e.g. a 128-char revision_id) falls back to 'id_<sha256(length-prefixed tuple)[:32]>', equally deterministic and collision-resistant.",
+    "window_id": "window_{index}, unchanged, e.g. 'window_0' (already conformant; no evidence of rejection)",
+    "mapping_ref": "{escaped_revision_id}-{escaped_selected_frame_id}, e.g. 'rev__1-f0' (was 'rev_1:f0')"
+  },
+  "semantics_preserved": {
+    "half_open_selection": true,
+    "presentation_order": true,
+    "determinism": true,
+    "uniqueness": true
+  },
+  "full_suite": {"passed": 222, "failed": 0, "skipped": 0, "errors": 0},
+  "git_status_porcelain": [
+    " M src/gate0/cli.py",
+    " M src/gate0/policy.py",
+    " M src/gate0/stages/preflight.py",
+    " M src/gate0/temporal.py",
+    "?? .orchestration/software-architecture-completion-20260925-v1/",
+    "?? tests/gate0/conftest.py",
+    "?? tests/gate0/integration/test_preflight_attestation_equality.py",
+    "?? tests/gate0/unit/test_policy_fields.py",
+    "?? tests/gate0/unit/test_temporal_identifier_conformance.py"
+  ],
+  "notes": "CHANGE: src/gate0/temporal.py adds two module-private helpers, `_encode_component` and `_opaque_id(*parts)`, and replaces the two colon-joining f-strings at the target_id site (former line 121) and the mapping_ref site (former line 135). `sample_targets` signature, SampleTarget field set/order, window_id format, tick schedule, half-open predicate and presentation-order selection are untouched. No other file was modified; tests/gate0/media/*.py and tests/gate0/fixtures/golden/temporal.json were NOT touched because no existing expectation encoded the colon form (the golden fixture compares only tick/pts_status/coverage_status/selected_frame_id/raw_pts/normalized_pts, and no test asserted target_id/window_id/mapping_ref strings) - so no justification for expectation updates was needed. MAPPING_REF VALIDATION FINDING (step 3): validator._id is NOT applied to mapping_ref (validator.py validates target_id at line 280 and uses window_id only as a dict key), but mapping_ref IS constrained by the frozen schema schemas/gate0/window_sample_manifest.json, which declares mapping_ref with the same pattern ^[a-z0-9][a-z0-9_-]{0,127}$ and requires it whenever normalized_pts is present. Because mapping_ref is produced into that validated artifact, I made it conform with the same encoder, using the same injective component encoding (a plain ':'->'_' substitution would have been non-injective: ('a_b','c') and ('a','b_c') would both yield 'a_b_c'; there is a dedicated test for this). INJECTIVITY EVIDENCE: the encoder was brute-forced before implementation - part encoder injective over 585 nasty strings, 2-part join injective over 342,225 tuples, 3-part join injective over 389,017 tuples, no collisions. Enforced by tests for target_id across (revision, window, tick) tuples and for mapping_ref across (revision, frame) pairs. BASELINE RECONCILIATION: the stated baseline of 179 passed does not match this worktree because a concurrent lane's uncommitted tests were already present at session start (tests/gate0/unit/test_policy_fields.py collects 19 tests: 179 + 19 = 198 pre-existing tests, all passing). At my green checkpoint the suite was 211 passed / 0 failed (198 pre-existing + my 13). Concurrent lanes then landed more in-flight files and their tests now pass too, so the final measurement is 222 passed / 0 failed / 0 skipped / 0 errors. A controlled A/B on a frozen copy of the tree (only src/gate0/temporal.py swapped between HEAD and the fix) showed the failure set differs only by my 4 RED tests: the G3 change causes zero regressions in any other test. CONCURRENCY OBSERVATION: git status lists modifications by other lanes in this same worktree (src/gate0/cli.py, src/gate0/policy.py, src/gate0/stages/preflight.py, tests/gate0/conftest.py, tests/gate0/integration/test_preflight_attestation_equality.py, tests/gate0/unit/test_policy_fields.py). None of these are mine and none were touched by me; my write set is exactly src/gate0/temporal.py (sha256 42c5ec9f18b40b94aa4891eed4f96a849ce42516e88e8c430cd9c3c7b60f3935) and tests/gate0/unit/test_temporal_identifier_conformance.py (sha256 6d57c4719bc1c7728b83398fcfa3c4fc74e5e21d4a0ba0ca3c2d10d21465cd15). No commits were made; HEAD remains 72c71b7474968fa2dc88ecf9145489226a4cc986. No installs, no network/provider calls, no new file under src/, no subagents, no frozen-validator/schema/inventory/cli/scripts edits. jsonschema is not installed in .venv-gate0, so schema conformance is asserted by fullmatching the schema's own declared patterns (read from the JSON at test time) instead of running a validator library.",
+  "open_problems": [
+    "ADJACENT GAP, OUT OF MY LEASE (not fixed): the sample_targets status vocabulary does not match the frozen window_sample_manifest schema enums, so a serialized row would still fail schema validation even with conformant identifiers. Measured: produced coverage_status includes 'SUCCEEDED', which is absent from the schema enum [PLANNED, SELECTED, FAILED, OMITTED, QUARANTINED, EMPTY]; produced pts_status includes 'NO_COVERAGE', 'MISSING_PTS', 'MIXED_TIME_BASE', 'MISSING_TIE_EVIDENCE', none of which appear in [VALID, MISSING, NON_MONOTONE, DISCONTINUOUS, OUT_OF_RANGE, WRONG_STREAM, AMBIGUOUS]. Fixing this needs either a status-mapping layer at the manifest-writer boundary or a contract/schema decision; both are outside the G3 lease and would change semantics if done in temporal.py, so I left it untouched.",
+    "mapping_ref is derived from frame.selected_frame_id, which can be None (when decoder_ordinal is set but selected_frame_id is None); the encoder then produces a conformant-but-misleading ref such as 'rev__1-_x00004eone' (from str(None) == 'None'). This pre-dates the change (the old form produced 'rev_1:None'), still conforms, and is not a GAP-I-003 identifier defect, but a consumer joining on mapping_ref would not get a real frame reference.",
+    "No committed producer currently serializes SampleTarget.to_dict() into window_sample_manifest.jsonl in src/gate0 (only gate0.stages.extract returns SampleTarget rows), so the end-to-end artifact path for this record type may still be owned by another lane; the validator-side consumption at validator.py:277-281 is what makes the identifier contract load-bearing today."
+  ]
+}

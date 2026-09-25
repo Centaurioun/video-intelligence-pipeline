@@ -2,11 +2,59 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from hashlib import sha256
 from math import gcd
+import re
 from typing import Iterable, Sequence
 
 from gate0.adapters.decoder import DecodedFrame
 from gate0.inventory import RevisionRef
+
+# Frozen opaque-id contract shared by the validator and the artifact schema.
+_OPAQUE_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,127}$")
+
+
+def _encode_component(value: str) -> str:
+    """Encode one identifier component into the frozen opaque-id alphabet.
+
+    `_` is doubled, `-` becomes `_d`, `:` becomes `_c` and any other
+    out-of-alphabet character becomes `_x` plus a fixed-width code point.  The
+    mapping is injective and never emits a bare `-`, so `-` remains usable as
+    an unambiguous component separator.
+    """
+    encoded: list[str] = []
+    for char in value:
+        if char == "_":
+            encoded.append("__")
+        elif char == "-":
+            encoded.append("_d")
+        elif char == ":":
+            encoded.append("_c")
+        elif "a" <= char <= "z" or "0" <= char <= "9":
+            encoded.append(char)
+        else:
+            encoded.append(f"_x{ord(char):06x}")
+    return "".join(encoded)
+
+
+def _opaque_id(*parts: object) -> str:
+    """Build a deterministic, injective opaque identifier from ordered parts.
+
+    Sample-target identifiers are consumed as artifacts: the frozen
+    `gate0.contracts.validator._id` and the `window_sample_manifest.jsonl`
+    schema accept only `[a-z0-9][a-z0-9_-]{0,127}`, so the earlier `":".join`
+    form (`rev_1:0:0`) failed closed.  Components are escaped before joining so
+    distinct (revision, window, tick) tuples stay distinct and the identifier is
+    reproducible.  A tuple that cannot be represented within the 128 character
+    bound falls back to a truncated SHA-256 of the same length-prefixed tuple,
+    which is equally deterministic and collision-resistant.
+    """
+    text = [str(part) for part in parts]
+    candidate = "-".join(_encode_component(item) for item in text)
+    if _OPAQUE_ID.fullmatch(candidate):
+        return candidate
+    seed = "".join(f"{len(item)}:{item}" for item in text).encode()
+    return f"id_{sha256(seed).hexdigest()[:32]}"
 
 
 @dataclass(frozen=True, order=True)
@@ -118,7 +166,7 @@ def sample_targets(revision: RevisionRef, frames: Iterable[DecodedFrame], *, win
                         break
                     selected = (frame, pts)
                     break
-            target_id = f"{revision.revision_id}:{window.index}:{tick}"
+            target_id = _opaque_id(revision.revision_id, window.index, tick)
             if mixed_time_base:
                 rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, None, None, "MIXED_TIME_BASE", "FAILED", stream_index=revision.selected_stream_index))
                 continue
@@ -132,7 +180,7 @@ def sample_targets(revision: RevisionRef, frames: Iterable[DecodedFrame], *, win
             frame, pts = selected
             duplicate = "REPEATED_SOURCE_FRAME" if sum(1 for x in sequence if x.source_frame_identity == frame.source_frame_identity) > 1 else None
             raw = {"ticks": frame.raw_pts_ticks, "time_base_num": frame.time_base_num, "time_base_den": frame.time_base_den}
-            rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, raw, pts, "VALID", "SUCCEEDED", frame.selected_frame_id, frame.decoder_ordinal, frame.presentation_order, duplicate, f"{revision.revision_id}:{frame.selected_frame_id}", revision.selected_stream_index, frame.dts_ticks, frame.frame_index, frame.source_frame_identity))
+            rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, raw, pts, "VALID", "SUCCEEDED", frame.selected_frame_id, frame.decoder_ordinal, frame.presentation_order, duplicate, _opaque_id(revision.revision_id, frame.selected_frame_id), revision.selected_stream_index, frame.dts_ticks, frame.frame_index, frame.source_frame_identity))
     return tuple(rows)
 
 
