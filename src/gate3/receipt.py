@@ -37,18 +37,23 @@ ABSENT_TYPED_FIELD_AXES={
 }
 # M-R2: the observation must carry the SUBJECT ENDPOINT IDENTITY it measured, not only the
 # `endpoints_are_pts_members` summary boolean.  Absence of any of these is its own diagnosable
-# axis (the existing six axes and their strings are untouched).
+# axis (the existing six axes and their strings are untouched).  This map is the SINGLE source of
+# the four M-R2 axes and is consumed ONLY by `endpoint_membership_errors`; `absent_typed_field_names`
+# deliberately iterates the six FX-1 fields alone, so no M-R2 axis is ever reported twice per
+# observation (once by the FX-1 family and once by the endpoint rederivation).
 ENDPOINT_TYPED_FIELD_AXES={
     "time_domain":"ATTESTATION_OBSERVATION_ENDPOINT_TIME_DOMAIN_ABSENT",
     "start_ticks":"ATTESTATION_OBSERVATION_ENDPOINT_START_TICKS_ABSENT",
     "end_ticks":"ATTESTATION_OBSERVATION_ENDPOINT_END_TICKS_ABSENT",
     "end_is_stream_tail":"ATTESTATION_OBSERVATION_ENDPOINT_END_IS_STREAM_TAIL_ABSENT",
 }
-# One merged lookup for both axis families; the six FX-1 axes and their strings are untouched.
-_ABSENT_AXIS_NAMES={**ABSENT_TYPED_FIELD_AXES,**ENDPOINT_TYPED_FIELD_AXES}
 def absent_typed_field_names(o):
-    """Authority-required typed provenance fields the observation does not actually carry."""
-    return [f for f in _ABSENT_AXIS_NAMES if o.get(f) is None]
+    """Authority-required typed provenance fields the observation does not actually carry.
+
+    Scoped to the six FX-1 fields on purpose: the four M-R2 endpoint fields have their own single
+    reporting owner (`endpoint_membership_errors`), so merging them here duplicated every axis.
+    """
+    return [f for f in ABSENT_TYPED_FIELD_AXES if o.get(f) is None]
 def verifier_observation_errors(att,*,subject_ref,stream_index=None):
     """FX-1: `agreement == "AGREE"` is a label, not evidence.
 
@@ -70,15 +75,16 @@ def verifier_observation_errors(att,*,subject_ref,stream_index=None):
     `None == None`).
 
     Each finding carries the stable `ATTESTATION_OBSERVATION_INCONSISTENT` axis (with a per-finding
-    detail suffix), a per-field `ABSENT_TYPED_FIELD_AXES`/`ENDPOINT_TYPED_FIELD_AXES` axis, or the
-    pre-existing `MEASUREMENT_STREAM_INDEX_MISMATCH` axis.
+    detail suffix), a per-field `ABSENT_TYPED_FIELD_AXES` axis, or the pre-existing
+    `MEASUREMENT_STREAM_INDEX_MISMATCH` axis.  The M-R2 endpoint-absent axes are NOT reported here:
+    `endpoint_membership_errors` is their single owner, so each axis is emitted exactly once.
     """
     errors=[];obs=[o for o in (att.get("observations") or []) if isinstance(o,dict)]
     if not obs:errors.append("ATTESTATION_OBSERVATION_INCONSISTENT:NO_OBSERVATIONS")
     for o in obs:
         ref=o.get("refinement_id")
         for field in absent_typed_field_names(o):
-            errors.append(f"{_ABSENT_AXIS_NAMES[field]}:{ref}")
+            errors.append(f"{ABSENT_TYPED_FIELD_AXES[field]}:{ref}")
         declared,measured=o.get("declared_source_digest"),o.get("measured_source_digest")
         if o.get("source_bytes_match") is not True or declared is None or measured is None or declared!=measured:
             errors.append(f"ATTESTATION_OBSERVATION_INCONSISTENT:SOURCE_BYTES_NOT_VERIFIED:{ref}")

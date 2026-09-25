@@ -599,3 +599,62 @@ def test_mr2_full_receipt_with_endpoint_only_defect_is_not_claimable(tmp_path, m
                                    attestation=honest, measurement=measurement)
     assert honest_receipt["m3_would_be_claimable"] is True
     assert honest_receipt["m3_blocked_by"] is None
+
+
+# ==================================================== W-M2 axis single-sourcing (dedup defect)
+# The predecessor folded `ENDPOINT_TYPED_FIELD_AXES` into `absent_typed_field_names`'s iteration
+# view (`_ABSENT_AXIS_NAMES`) on TOP OF reporting the same four axes from
+# `endpoint_membership_errors`, so each M-R2 ABSENT axis was emitted TWICE per observation per
+# cause.  Each M-R2 axis must be reported by EXACTLY ONE function (`endpoint_membership_errors`)
+# and the FX-1 family must stay exactly the original six fields.
+def _axis_map(name):
+    axes = getattr(receipt_module, name, None)
+    assert isinstance(axes, dict), f"{name} is not implemented on gate3.receipt"
+    return axes
+
+
+def test_mr2_absent_endpoint_axes_are_reported_exactly_once_on_the_full_report(stream0):
+    """Each M-R2 ABSENT axis appears EXACTLY ONCE across the FULL `verify_verifier_report` errors."""
+    path, _measurement = stream0
+    endpoint_axes = _axis_map("ENDPOINT_TYPED_FIELD_AXES")
+    attestation = _attestation(path, claimed_stream_index=0,
+                               endpoint_fields={field: None for field in endpoint_axes})
+
+    accepted, errors = _verify(path, attestation, stream_index=0)
+
+    assert accepted is None
+    for field, axis in endpoint_axes.items():
+        assert errors.count(f"{axis}:{SUBJECT}") == 1, (field, axis, errors)
+
+
+def test_fx1_absent_axes_stay_exactly_once_and_are_not_merged_with_the_endpoint_family():
+    """The six FX-1 ABSENT axes are unchanged and own no M-R2 (endpoint) axis."""
+    fx1_axes = _axis_map("ABSENT_TYPED_FIELD_AXES")
+    endpoint_axes = _axis_map("ENDPOINT_TYPED_FIELD_AXES")
+    observation = {"refinement_id": SUBJECT}
+    observation.update({field: None for field in fx1_axes})
+    observation.update({field: None for field in endpoint_axes})
+
+    errors = _helper("verifier_observation_errors")({"observations": [observation]},
+                                                    subject_ref=SUBJECT)
+
+    for field, axis in fx1_axes.items():
+        assert errors.count(f"{axis}:{SUBJECT}") == 1, (field, axis, errors)
+    for field, axis in endpoint_axes.items():
+        assert f"{axis}:{SUBJECT}" not in errors, (field, axis, errors)
+
+
+def test_absent_axis_positive_control_reports_none_of_the_ten_absent_axes(stream0):
+    """HONEST control: a complete observation + real measurement reports no ABSENT axis at all."""
+    path, _measurement = stream0
+    absent_axes = set(_axis_map("ABSENT_TYPED_FIELD_AXES").values())
+    absent_axes |= set(_axis_map("ENDPOINT_TYPED_FIELD_AXES").values())
+    attestation = _attestation(path, claimed_stream_index=0,
+                               endpoint_fields={"time_domain": "source_pts", "start_ticks": 0,
+                                                "end_ticks": 80, "end_is_stream_tail": False})
+
+    accepted, errors = _verify(path, attestation, stream_index=0)
+
+    assert accepted is not None
+    reported = {error.split(":", 1)[0] for error in errors}
+    assert reported.isdisjoint(absent_axes), errors
