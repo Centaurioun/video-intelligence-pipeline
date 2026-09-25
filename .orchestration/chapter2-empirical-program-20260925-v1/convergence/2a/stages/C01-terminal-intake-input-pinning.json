@@ -1,0 +1,119 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "phase": "2A_CONVERGENCE",
+  "stage": "C01",
+  "stage_slug": "terminal-intake-input-pinning",
+  "status": "COMPLETE",
+  "consumed_artifacts": [
+    {
+      "kind": "C01_PROMPT",
+      "blob": "74bd3c4a4f52069ca7a4df3dd9259e3ddf16d806"
+    },
+    {
+      "kind": "BINDING_DESIGN",
+      "blob": "bf6f1aa3d1a90c2470d896877d02dcedc4399ff1"
+    },
+    {
+      "kind": "BINDING_ORCHESTRATION_PLAN",
+      "blob": "50fda6c9870591238fd9131deb7bef1f8e3753fa"
+    },
+    {
+      "kind": "BINDING_CONVERGENCE_DECOMPOSITION",
+      "blob": "1ca7a5909e44d3d13e26a61ae635873b3e53ec6a"
+    },
+    {
+      "root": "P",
+      "terminal_head": "d8e189314736b282e2bcdb840273d1f7ad87989e",
+      "handoff_blob": "dd37d1327948dda13ee701921f6f9352b4558e56",
+      "stage06_receipt_blob": "cfb93759b0d1d865c351f4d23e942c0d852eb8b7",
+      "artifact_blobs": [
+        "51267178741da77464153a2cd8776c2a7abd806c",
+        "f8fba9b6dc2035ac21c57ab0bec4ad35939d9fbe",
+        "32152ecb39d2076640ee35782ccb294fefbeaea9"
+      ]
+    },
+    {
+      "root": "Q",
+      "terminal_head": "67f16630a750193949f74cb64033cf810fb628f6",
+      "handoff_blob": "9f2f32feec549cf7558f513a07a6a7f3caf31ad4",
+      "stage06_receipt_blob": "26b38b3d3997cee373757aed8851cf5cc8c55abf",
+      "artifact_blobs": [
+        "12f8d94719f1018537fd4e193905be448b94f2bb",
+        "8ba7fa76b51ed1db75d6b1f9bb736ee14e3b2a79",
+        "71ff72ab64ee934c7d4935348d23b8eeb35bc207"
+      ]
+    },
+    {
+      "root": "R",
+      "terminal_head": "8adf04772d40d6dd1087deb442b7cb5a2ff82f16",
+      "handoff_blob": "f0ed052a63d6b57b8af6ccff1342ad15a9e3d67b",
+      "stage06_receipt_blob": "ed9b4beaae528238aa4fa0db457ce9630996b37b",
+      "artifact_blobs": [
+        "47c1266ee83408a3b0b427e2831cd8df5e1aefe7",
+        "ca576a9169e4d55e8ee0ab629a06134507d21118",
+        "0c594b1c99a7052c84aa9494049aa6ebc60cd54e"
+      ]
+    },
+    {
+      "root": "S",
+      "terminal_head": "90a624ffb43b596a71c5dfdd60deb8838f384c69",
+      "handoff_blob": "e244a7fdc7270abdbb91582d0d74d7578b0ba6d3",
+      "stage06_receipt_blob": "73522f135087c84cc1af30e15695236fadbd3d6b",
+      "artifact_blobs": [
+        "88f6eb0b6a95f67b49f87ae2cba6259faf9cc55f",
+        "80103021cb25e5fa3e7f997ae9c51b2027265b1f",
+        "7473699cb4d7d0cfa8ca12f20648a48b6c08098a"
+      ]
+    },
+    {
+      "root": "T",
+      "terminal_head": "a7bcb67b37e238d5c1b2d21d9004074da13d65d5",
+      "handoff_blob": "cd2e480612b736ceaa02491b29d41d4d4807ca9e",
+      "stage06_receipt_blob": "9c389c23f0b5dd396a90cb16b5f2b968de934848",
+      "artifact_blobs": [
+        "08a092ea41767c68d5bf8f59978e6632c186c0e7",
+        "bd5752f48327dccbac30a582eda04f7fa19b455d",
+        "04d6aa3a80dd18b220a719ff34a500e487b712a0",
+        "97581f4426e6fc35b70902c84116950fcf49656e"
+      ]
+    }
+  ],
+  "produced_artifacts": [
+    ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/TERMINAL_INPUT_MANIFEST.json",
+    ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/C01_INPUT_AUDIT.md",
+    ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/stages/C01-terminal-intake-input-pinning.json"
+  ],
+  "blocking_conflicts": [],
+  "resolved_conflicts": [],
+  "deferred_interface_items": [],
+  "conditional_prior_evidence_items": [],
+  "open_findings": [
+    "P-CONV-01",
+    "P-CONV-02",
+    "P-CONV-03",
+    "Q-T-UNCERTAINTY-MULTIPLICITY",
+    "Q-T-BROADER-STUDY-ADEQUACY",
+    "Q-P-GATE0-PREREQUISITE",
+    "Q-R-SHARED-METHOD-SURFACE",
+    "Q-S-SHARED-METHOD-SURFACE",
+    "R06-CM-01_GATE2_THRESHOLD_REPEAT_OWNERSHIP",
+    "R06-CM-02_RUN_ATTEMPT_REPLICATE_BOUNDARY",
+    "R06-CM-03_DENOMINATOR_VS_LEDGER_RETENTION",
+    "R06-CM-04_MISSINGNESS_DISPOSITION_CROSSWALK",
+    "R06-CM-05_UNCERTAINTY_MULTIPLICITY_DEFAULTS",
+    "R06-CM-06_CENSORING_AND_VERSIONING_OWNERSHIP",
+    "S-T-IRR-01"
+  ],
+  "root_t_history_binding": {
+    "r_stage04_snapshot": "HISTORY_ONLY",
+    "terminal_root_t": "CURRENT_CONVERGENCE_AUTHORITY"
+  },
+  "root_history_rewritten": false,
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "chapter2b_started": false,
+  "main_mutated": false,
+  "force_push_used": false
+}
