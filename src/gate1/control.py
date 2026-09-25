@@ -67,7 +67,7 @@ _OBSERVED_STATE_FIELDS = frozenset({
     "timing_semantics", "timing_status", "validation_status",
 })
 
-_SYNTHETIC_NONCLAIM = (
+SYNTHETIC_NONCLAIM = (
     "synthetic fixture only; no real capability, provider, runtime, corpus, or benchmark claim"
 )
 
@@ -77,8 +77,13 @@ def require_synthetic_mode(raw_mode: object) -> None:
 
     This is a pure string check: it performs no I/O and consults no repository state,
     so an out-of-scope request cannot create, read, or resolve anything.
+
+    The type test is exact (``type(...) is str``) rather than ``isinstance``: a ``str``
+    subclass that overrides ``__eq__``/``__ne__`` could otherwise be made to compare
+    unequal to the rejected mode while arriving here as a str, so the gate must not
+    delegate its decision to an overridable comparison.
     """
-    if not isinstance(raw_mode, str) or raw_mode != _SYNTHETIC_MODE:
+    if type(raw_mode) is not str or raw_mode != _SYNTHETIC_MODE:
         raise Gate1Error(
             ErrorCode.MODE_OUT_OF_SCOPE,
             f"only {_SYNTHETIC_MODE} is accepted in the current Root-E scope",
@@ -290,7 +295,7 @@ def _build_payloads(spec: Mapping[str, Any]) -> dict[str, Any]:
         "result.json": {
             "schema_version": "result.v1", "mode": _SYNTHETIC_MODE,
             "execution_status": report.execution_status, "validity": report.validity,
-            "outcome": report.outcome, "synthetic_nonclaim": _SYNTHETIC_NONCLAIM,
+            "outcome": report.outcome, "synthetic_nonclaim": SYNTHETIC_NONCLAIM,
         },
     }
 

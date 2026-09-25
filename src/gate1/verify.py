@@ -33,6 +33,9 @@ from .types import (
 
 _SYNTHETIC_MODE = "SYNTHETIC"
 _SYNTHETIC_FIXTURE_KIND = "SYNTHETIC"
+_SYNTHETIC_NONCLAIM = (
+    "synthetic fixture only; no real capability, provider, runtime, corpus, or benchmark claim"
+)
 _EVIDENCE_CLASSES = frozenset(
     {"MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "EDITORIAL_INFERENCE"}
 )
@@ -159,8 +162,12 @@ def _verify_result(result: Mapping[str, Any]) -> None:
     mode = result.get("mode")
     if mode != _SYNTHETIC_MODE:
         _fail("MODE_OUT_OF_SCOPE", f"persisted mode {mode!r}")
-    if not str(result.get("synthetic_nonclaim", "")).strip():
-        _fail("SYNTHETIC_NONCLAIM_VIOLATION", "result.json omits the synthetic nonclaim")
+    # The nonclaim is the artifact-level disclaimer, so it must equal its declared
+    # constant exactly. A substring denylist let paraphrase through ("real performance
+    # of a real provider was measured"), which neuters the disclaimer.
+    if result.get("synthetic_nonclaim") != _SYNTHETIC_NONCLAIM:
+        _fail("SYNTHETIC_NONCLAIM_VIOLATION",
+              "result.json must carry the exact declared synthetic nonclaim")
     for key in result:
         if any(term in str(key).lower() for term in _REAL_CLAIM_TERMS):
             _fail("SYNTHETIC_NONCLAIM_VIOLATION", f"{key}: a synthetic run cannot claim real performance")

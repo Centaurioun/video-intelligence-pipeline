@@ -127,7 +127,9 @@ def payloads():
         "result.json": {
             "schema_version": "result.v1", "mode": "SYNTHETIC", "execution_status": "SUCCEEDED",
             "validity": "VALID", "outcome": "PASS",
-            "synthetic_nonclaim": "synthetic fixture only; no real capability or benchmark claim",
+            "synthetic_nonclaim": (
+                "synthetic fixture only; no real capability, provider, runtime, corpus, or benchmark claim"
+            ),
         },
     }
 
