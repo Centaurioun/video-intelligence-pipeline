@@ -1,0 +1,340 @@
+{
+  "schema_version": "gate2-workload-matrix-2a-stage02-v1",
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-r",
+  "stage": "02",
+  "stage_slug": "workload-tiers-resource-metrics",
+  "purpose": "Interface-independent Gate-2 workload, tier, resource-metric, and attempt-accounting contract.",
+  "authority": {
+    "empirical_execution_authorized": false,
+    "provider_or_model_activity_authorized": false,
+    "model_download_authorized": false,
+    "protected_media_activity_authorized": false,
+    "infrastructure_adoption_authorized": false,
+    "gate_promotion_authorized": false,
+    "main_mutation_authorized": false,
+    "exact_final_paths_commands_deferred": true
+  },
+  "decision_states": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "workload_dimensions": [
+    {
+      "id": "source_count",
+      "unit": "count",
+      "meaning": "Distinct admitted source units.",
+      "applicability": "CORE_FOR_SOURCE_BEARING_WORKLOADS",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "source_duration",
+      "unit": "seconds_or_declared_duration_unit",
+      "meaning": "Sum of source-native durations; unavailable when duration is not valid.",
+      "applicability": "WHERE_DURATION_EXISTS",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "source_bytes",
+      "unit": "bytes",
+      "meaning": "Total immutable input bytes represented by the admitted source set.",
+      "applicability": "WHEN_OBSERVABLE",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "derived_record_count",
+      "unit": "count",
+      "meaning": "Derived/index records in workload state.",
+      "applicability": "ONLY_IF_PRIOR_GATE_CAPABILITY_CREATES_DERIVED_STATE",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "id": "derived_index_bytes",
+      "unit": "bytes",
+      "meaning": "Durable bytes attributable to relevant derived/index state, excluding immutable sources.",
+      "applicability": "ONLY_IF_PRIOR_GATE_CAPABILITY_CREATES_DERIVED_STATE",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "id": "working_set",
+      "unit": "declared_count_duration_or_bytes",
+      "meaning": "Subset of source/derived state intended to be touched.",
+      "applicability": "CORE_CONCEPT",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "operation_volume",
+      "unit": "operations",
+      "meaning": "Declared eligible workload operations in the measured window.",
+      "applicability": "CORE",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "operation_mix",
+      "unit": "counts_or_proportions",
+      "meaning": "Preregistered mix of scientifically distinct operation roles.",
+      "applicability": "ONLY_SUPPORTED_ELIGIBLE_OPERATION_ROLES",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "id": "query_volume",
+      "unit": "queries",
+      "meaning": "Retrieval/query operations in the workload.",
+      "applicability": "ONLY_IF_GATE0_GATE1_LEAVE_QUERY_PATH_ELIGIBLE",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "id": "candidate_volume",
+      "unit": "candidates_per_declared_boundary",
+      "meaning": "Requested, returned, or processed candidate count under a frozen semantic boundary.",
+      "applicability": "ONLY_IF_ELIGIBLE_CAPABILITY_PRODUCES_CANDIDATES",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "id": "concurrency_level",
+      "unit": "simultaneously_eligible_operations_or_actors",
+      "meaning": "Concurrency used when contention is scientifically relevant.",
+      "applicability": "STAGE03_SCENARIO_CONDITIONAL",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "id": "state_condition",
+      "unit": "categorical",
+      "values": [
+        "COLD_DECLARED_APPLICATION_STATE",
+        "WARM_DECLARED_APPLICATION_STATE"
+      ],
+      "meaning": "Application-level reusable-state condition.",
+      "applicability": "CORE_FOR_COLD_WARM_COMPARISONS",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "repeat_structure",
+      "unit": "ordinal_and_attempt_lineage",
+      "meaning": "Prospective repetition identity and lineage.",
+      "applicability": "CORE",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    }
+  ],
+  "tier_roles": [
+    {
+      "id": "CALIBRATION_SMALL",
+      "representativeness": "NONE",
+      "purpose": "Smallest scientifically meaningful executable profile.",
+      "value_binding_state": "PROSPECTIVE_BEFORE_SCORED_EXECUTION",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "REPRESENTATIVE_LOWER",
+      "representativeness": "TARGET_POPULATION_LOWER_ENVELOPE",
+      "purpose": "Lower representative profile derived prospectively from an authorized target-population descriptor.",
+      "value_binding_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "id": "REPRESENTATIVE_TYPICAL",
+      "representativeness": "TARGET_POPULATION_CENTRAL_OR_TYPICAL",
+      "purpose": "Typical representative profile derived prospectively from the same frozen target-population descriptor.",
+      "value_binding_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "id": "REPRESENTATIVE_UPPER",
+      "representativeness": "TARGET_POPULATION_UPPER_ENVELOPE",
+      "purpose": "Upper representative profile derived prospectively from the same frozen target-population descriptor.",
+      "value_binding_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "id": "STRESS_ONLY",
+      "representativeness": "NONE",
+      "purpose": "Deliberately demanding profile for limit probing; never relabeled representative post hoc.",
+      "value_binding_state": "PROSPECTIVE_BEFORE_SCORED_EXECUTION",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    }
+  ],
+  "tier_construction_rules": {
+    "profile_is_complete_vector_over_applicable_dimensions": true,
+    "representative_requires_versioned_target_population_descriptor": true,
+    "representative_requires_preregistered_selection_rule": true,
+    "representative_requires_exact_values_frozen_before_outcome_visibility": true,
+    "stress_only_cannot_support_representative_claims": true,
+    "one_dimension_at_a_time_for_scale_curves_when_scientifically_feasible": true,
+    "multivariate_profiles_require_preregistered_complete_vector": true,
+    "post_outcome_change_requires_new_matrix_version": true,
+    "prior_results_retain_original_tier_identity": true,
+    "absent_conditional_dimension_encoding": "NOT_APPLICABLE_NOT_ZERO"
+  },
+  "state_conditions": {
+    "COLD_DECLARED_APPLICATION_STATE": {
+      "meaning": "Named reusable application-level state is not preconditioned by a prior eligible measured attempt or is prospectively reset to the declared cold condition.",
+      "lower_level_cache_claim": "NOT_IMPLIED",
+      "exact_reset_procedure": "DEFERRED_INTERFACE_BINDING"
+    },
+    "WARM_DECLARED_APPLICATION_STATE": {
+      "meaning": "Preregistered preconditioning workload completed and its reusable application-level state is intentionally retained.",
+      "preconditioning_in_measured_window": false,
+      "exact_preconditioning_procedure": "DEFERRED_INTERFACE_BINDING"
+    },
+    "uncontrolled_os_filesystem_device_hardware_cache": "RECORD_AS_UNCONTROLLED_OR_NOT_OBSERVED"
+  },
+  "resource_and_performance_metrics": [
+    {
+      "metric_id": "attempt_wall_clock_seconds",
+      "unit": "seconds",
+      "numerator_or_value": "elapsed_time",
+      "boundary": "prospectively_defined_attempt_launch_to_terminal_boundary",
+      "attempt_accounting": "ALL_LAUNCHED_ATTEMPTS",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "metric_id": "run_wall_clock_seconds",
+      "unit": "seconds",
+      "numerator_or_value": "elapsed_time",
+      "boundary": "first_included_launch_to_last_included_terminal_boundary",
+      "attempt_accounting": "ALL_INCLUDED_ATTEMPTS",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "metric_id": "end_to_end_operation_latency_seconds",
+      "unit": "seconds",
+      "numerator_or_value": "elapsed_time",
+      "boundary": "eligible_submit_to_terminal_success_or_failure",
+      "attempt_accounting": "FAILURES_RETAIN_OBSERVED_ELAPSED_TIME",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "metric_id": "effective_throughput_units_per_second",
+      "unit": "completed_work_units_per_second",
+      "numerator_or_value": "preregistered_valid_completed_work_units",
+      "denominator": "applicable_run_wall_clock_seconds",
+      "attempt_accounting": "FAILURES_AND_PARTIALS_REMAIN_IN_LINEAGE_AND_INTERPRETATION",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "metric_id": "ram_peak_bytes",
+      "unit": "bytes",
+      "boundary": "declared_measurement_subject_over_attempt_or_run_window",
+      "missingness": "UNAVAILABLE_NOT_ZERO",
+      "collector_binding": "DEFERRED_INTERFACE_BINDING",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "metric_id": "ram_time_weighted_mean_bytes",
+      "unit": "bytes",
+      "status": "SECONDARY_WHEN_PROSPECTIVELY_SAMPLED",
+      "missingness": "UNAVAILABLE_NOT_ZERO",
+      "collector_binding": "DEFERRED_INTERFACE_BINDING",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "metric_id": "disk_start_end_net_and_peak_temp_bytes",
+      "unit": "bytes",
+      "boundary": "declared_workload_state_and_measurement_window",
+      "source_bytes_separate_from_created_state": true,
+      "missingness": "UNAVAILABLE_NOT_ZERO",
+      "collector_binding": "DEFERRED_INTERFACE_BINDING",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "metric_id": "disk_io_read_write_bytes",
+      "unit": "bytes",
+      "boundary": "declared_measurement_subject_and_window",
+      "missingness": "UNAVAILABLE_NOT_ZERO",
+      "collector_binding": "DEFERRED_INTERFACE_BINDING",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "metric_id": "artifact_growth",
+      "unit": "artifact_count_and_bytes",
+      "boundary": "new_durable_artifacts_created_by_declared_workload",
+      "missingness": "UNAVAILABLE_NOT_ZERO",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "metric_id": "cpu_or_accelerator_resource_metrics",
+      "unit": "collector_specific_declared_units",
+      "status": "SECONDARY_CONDITIONAL",
+      "applicability": "ONLY_WHEN_SCIENTIFICALLY_RELEVANT_AND_CONSISTENTLY_OBSERVABLE",
+      "accelerator_dependency": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE",
+      "collector_binding": "DEFERRED_INTERFACE_BINDING",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    }
+  ],
+  "attempt_accounting": {
+    "identity_semantics": [
+      "workload_matrix_version",
+      "workload_profile_or_tier_identity",
+      "scenario_or_state_identity",
+      "repetition_ordinal",
+      "unique_attempt_identity",
+      "optional_parent_or_retry_relation",
+      "launch_status",
+      "terminal_execution_outcome",
+      "completion_or_partial_output_status",
+      "metric_availability_map",
+      "exclusion_status_and_preregistered_reason"
+    ],
+    "terminal_execution_outcomes": [
+      "COMPLETED",
+      "FAILED",
+      "TIMEOUT",
+      "INTERRUPTED_CONSTRUCTED",
+      "INTERRUPTED_UNPLANNED",
+      "CANCELLED",
+      "NOT_LAUNCHED_PREREQUISITE_FAILURE"
+    ],
+    "retries_receive_new_attempt_identity": true,
+    "successful_retry_never_overwrites_prior_failure": true,
+    "partial_output_never_deletes_attempt": true,
+    "metric_missingness_never_imputed_as_zero": true,
+    "excluded_attempts_remain_in_denominator_ledger": true,
+    "exact_cross_gate_serialization": "DEFERRED_INTERFACE_BINDING"
+  },
+  "conditional_dependencies": [
+    {
+      "dimension_or_metric": "derived_record_count|derived_index_bytes",
+      "prerequisite": "eligible_prior_gate_capability_creates_derived_or_index_state"
+    },
+    {
+      "dimension_or_metric": "query_volume",
+      "prerequisite": "eligible_gate0_gate1_query_or_retrieval_path"
+    },
+    {
+      "dimension_or_metric": "candidate_volume",
+      "prerequisite": "eligible_candidate_producing_path_and_frozen_candidate_boundary"
+    },
+    {
+      "dimension_or_metric": "operation_mix",
+      "prerequisite": "operation_roles_exist_in_accepted_chapter1_candidate_and_remain_scientifically_relevant"
+    },
+    {
+      "dimension_or_metric": "concurrency_level",
+      "prerequisite": "contention_is_scientifically_relevant; exact scenario_frozen_in_stage03"
+    },
+    {
+      "dimension_or_metric": "accelerator_resource_metrics",
+      "prerequisite": "eligible_capability_uses_accelerator_and_measurement_is_authorized_available"
+    }
+  ],
+  "deferred_interface_bindings": [
+    "final_chapter1_api_or_cli_names",
+    "exact_runtime_schema_field_names",
+    "exact_paths_and_commands",
+    "process_topology",
+    "cache_reset_and_warmup_commands",
+    "telemetry_and_resource_collectors",
+    "result_envelope_field_mappings",
+    "cross_gate_identity_serialization"
+  ],
+  "anti_gaming_invariants": [
+    "tier_role_or_value_cannot_change_after_outcome_visibility_without_new_prospective_matrix_version",
+    "stress_only_cannot_be_relabelled_representative",
+    "cold_and_warm_semantics_must_be_consistent_across_compared_attempts",
+    "failed_partial_timed_out_interrupted_retried_and_metric_incomplete_attempts_remain_visible",
+    "success_conditioned_metrics_cannot_replace_all_attempt_primary_accounting",
+    "unavailable_measurements_are_not_zero",
+    "conditional_dimensions_not_activated_are_not_applicable_not_zero"
+  ]
+}

@@ -3,7 +3,7 @@
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-r` — Gate-2 Reliability / Scale Empirical Architecture  
 **Chapter:** 2A — ChatGPT-now, interface-independent protocol design  
-**Stage:** 01 — bootstrap, scope, and scale/reliability question  
+**Stages completed:** 01–02 — bootstrap/scope; workload tiers/resource metrics  
 **Authority class:** protocol/scientific design only; no empirical execution or infrastructure adoption  
 **Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`
 
@@ -312,3 +312,228 @@ This skeleton is invalid if any later edit causes one of the following:
 Stage 01 establishes an interface-independent Gate-2 empirical skeleton. It creates no empirical result and selects no infrastructure.
 
 The scientifically valid future result space explicitly includes `NO_MECHANISM_JUSTIFIED` and `INSUFFICIENT_EVIDENCE`.
+
+
+---
+
+## 21. Stage 02 extension — workload tiers and resource metrics
+
+Stage 02 freezes the interface-independent workload model, tier-construction rules, resource/performance metric semantics, and attempt accounting required before later Gate-2 execution can be bound to final software.
+
+This extension does not create empirical evidence. It does not assign any present system a performance, reliability, or scale result. It also does not invent archive-scale numbers where representative values require future authorized population evidence. Absolute workload values are bound prospectively before scored execution; representative labels require an evidence-backed target-population descriptor, while deliberately larger profiles remain stress-only.
+
+The machine-readable companion is docs/chapter2/2a/gate2/GATE2_WORKLOAD_MATRIX.json. Its identifiers are scientific protocol labels, not required runtime field names.
+
+## 22. Workload-dimension model
+
+A workload profile is a complete vector over applicable dimensions. A dimension that is not applicable is recorded as not applicable; it is never silently encoded as zero.
+
+| Dimension | Scientific meaning and boundary | Applicability | Decision state |
+| --- | --- | --- | --- |
+| source_count | Count of distinct source units admitted to the workload before the measured attempt begins. Duplicate references to the same declared source unit do not inflate the count. | Core for source-bearing workloads. | FROZEN_SCIENTIFIC_CORE |
+| source_duration | Sum of declared source-native durations for admitted sources. Duration is unavailable when the source type has no valid duration rather than being guessed. | Core where duration exists. | FROZEN_SCIENTIFIC_CORE |
+| source_bytes | Total immutable input bytes represented by the admitted source set when an authorized runtime can observe them. | Optional observable volume axis. | FROZEN_SCIENTIFIC_CORE |
+| derived_record_count | Number of derived/index records in the state exercised by the workload. | Only when an accepted prior-gate capability actually creates such state. | CONDITIONAL_ON_PRIOR_GATE_EVIDENCE |
+| derived_index_bytes | Durable bytes attributable to the relevant derived/index state, excluding immutable source bytes. | Only when that derived/index state exists. | CONDITIONAL_ON_PRIOR_GATE_EVIDENCE |
+| working_set | Declared subset of source/derived state intended to be touched by the measured workload, expressed with the applicable count, duration, and/or byte measures. | Core concept; exact binding follows final software. | FROZEN_SCIENTIFIC_CORE |
+| operation_volume | Number of declared eligible workload operations in the measured window. Operation semantics are frozen by scientific role, not by current API/CLI names. | Core. | FROZEN_SCIENTIFIC_CORE |
+| operation_mix | Preregistered proportions or counts of scientifically distinct operation roles exercised together. | Only roles supported by the accepted software/capability may be instantiated. | CONDITIONAL_ON_PRIOR_GATE_EVIDENCE |
+| query_volume | Count of retrieval/query operations in the measured workload. | Only if Gate-0/Gate-1 outcomes leave a query/retrieval capability eligible for Gate-2 study. | CONDITIONAL_ON_PRIOR_GATE_EVIDENCE |
+| candidate_volume | Declared number of candidate items requested, returned, or further processed per query/workload, with the exact semantic boundary frozen before execution. | Only for an eligible candidate-producing capability. | CONDITIONAL_ON_PRIOR_GATE_EVIDENCE |
+| concurrency_level | Number of simultaneously eligible operations or competing workload actors in a condition intended to study concurrency/contension. | Only when concurrency is scientifically relevant; Stage 03 defines contention scenarios. | CONDITIONAL_ON_PRIOR_GATE_EVIDENCE |
+| state_condition | Declared cold or warm application-state condition under the rules in Section 24. | Core for any cold/warm comparison. | FROZEN_SCIENTIFIC_CORE |
+| repeat_structure | Preregistered repetition ordinal and attempt lineage used to characterize variability and failures. | Core. | FROZEN_SCIENTIFIC_CORE |
+
+Exact software field names, paths, commands, process topology, collectors, and reset/preconditioning procedures remain DEFERRED_INTERFACE_BINDING.
+
+## 23. Tier construction and representativeness
+
+Tier names are roles, not performance claims. A tier cannot be changed after outcome visibility to make results look more favorable.
+
+The frozen tier roles are:
+
+1. **CALIBRATION_SMALL** — the smallest scientifically meaningful profile used to verify that a workload definition is executable. It carries no claim of population representativeness.
+2. **REPRESENTATIVE_LOWER** — a prospectively selected lower-envelope workload profile derived from an authorized target-population descriptor.
+3. **REPRESENTATIVE_TYPICAL** — a prospectively selected central/typical profile derived from the same frozen target-population descriptor and selection rule.
+4. **REPRESENTATIVE_UPPER** — a prospectively selected upper-envelope profile derived from the same frozen target-population descriptor and selection rule.
+5. **STRESS_ONLY** — a deliberately demanding workload selected to probe limits. It is not representative evidence and may not be relabeled as representative after results are seen.
+
+A representative tier is valid only when all of the following are frozen before scored execution:
+
+- target population and inclusion/exclusion boundary;
+- versioned population descriptor or authorized inventory evidence used for tier construction;
+- applicable workload dimensions;
+- the rule used to select lower/typical/upper values from that descriptor, such as a declared quantile rule or a declared stratified archetype rule;
+- exact instantiated dimension values;
+- state condition and operation mix;
+- tier/profile identity and immutable version.
+
+If those prerequisites are absent, a workload may still be CALIBRATION_SMALL or STRESS_ONLY but must not be called representative.
+
+For scale curves, one dimension should be varied while other material dimensions are held fixed when scientifically feasible. A multivariate representative profile may vary several dimensions together only when the target-population construction rule requires that combination and the complete vector is preregistered.
+
+Changing any tier value, selection rule, role, or target-population descriptor after outcome visibility creates a new prospective workload-matrix version. Prior results retain their original tier identity and are never retroactively relabeled.
+
+Absolute representative values are CONDITIONAL_ON_PRIOR_GATE_EVIDENCE and authorized population information. Their absence in Chapter 2A is intentional and is not permission to guess them.
+
+## 24. Cold and warm measurement conditions
+
+Cold/warm labels are defined at the application-state level unless stronger cache control is separately observed.
+
+**COLD_DECLARED_APPLICATION_STATE** means that the reusable application-level state named by the workload profile has not been preconditioned by a prior eligible measured attempt, or has been prospectively reset to the declared cold condition. Immutable source inputs and any explicitly frozen prerequisite state may still exist.
+
+**WARM_DECLARED_APPLICATION_STATE** means that a preregistered preconditioning workload has been completed and the reusable application-level state it creates is intentionally retained for the measured attempt.
+
+Rules:
+
+- the same declared cold/warm semantic must be used across compared tiers and repetitions;
+- the preconditioning workload is not part of the measured attempt latency/throughput window, but its identity and any persistent artifact/resource state are recorded;
+- a run must not claim operating-system, filesystem, device, or hardware caches were cleared unless an authorized collector/procedure can establish that fact;
+- uncontrolled lower-level cache state is recorded as uncontrolled/not observed, not silently treated as equivalent;
+- the exact reset and preconditioning commands are Chapter 2B bindings.
+
+## 25. Performance and resource metrics
+
+Every metric records its scientific unit, subject, observation window, missingness status, and attempt/run membership. Exact collectors and product field names are deferred.
+
+### 25.1 Wall-clock and latency
+
+**attempt_wall_clock_seconds** measures from the prospectively defined attempt-launch boundary to the terminal attempt boundary. It includes initialization, waiting, and finalization inside the declared attempt, but excludes general environment preparation outside that attempt.
+
+**run_wall_clock_seconds** measures from the first included attempt/operation launch to the last included terminal boundary for a declared concurrent or batched run.
+
+**end_to_end_operation_latency_seconds** measures from the prospectively defined eligible-submit boundary to terminal success/failure for the operation. Queue/wait time is included when it is part of the workload path. If active-service time can be separately observed later, it is a secondary metric and must not replace end-to-end latency.
+
+Timeouts, failures, and interruptions retain their observed elapsed time. Their latency is not erased merely because no successful output exists.
+
+### 25.2 Throughput
+
+**completed_work_units** is the count of preregistered workload units that reach the declared valid-completion condition.
+
+**effective_throughput_units_per_second** is completed_work_units divided by the applicable run wall-clock window.
+
+Failed, timed-out, interrupted, invalid, or partial attempts remain in attempt accounting and therefore cannot disappear from the interpretation of throughput. Success-conditioned throughput may be reported only as an explicitly secondary estimand next to all-attempt completion/failure accounting.
+
+The unit of work must be frozen for each workload role before scored execution. Different units are not pooled as though they were interchangeable.
+
+### 25.3 RAM
+
+Required RAM summaries, when observable, are:
+
+- peak resident memory attributable to the declared measurement subject/process set over the attempt/run window;
+- optionally, time-weighted mean resident memory under a prospectively declared sampling rule.
+
+The measurement subject must be declared. Host-wide memory or unrelated background processes must not be silently attributed to the workload. If the authorized runtime cannot provide the required measurement, RAM is unavailable for that attempt rather than zero.
+
+### 25.4 Disk footprint and artifact growth
+
+Measure, where observable:
+
+- starting durable footprint attributable to the declared workload state;
+- ending durable footprint;
+- net durable growth;
+- peak temporary/scratch footprint during the measured window;
+- count and total bytes of newly produced durable artifacts.
+
+Immutable source bytes are reported separately from derived/index/artifact growth so that source volume is not mistaken for workload-created storage.
+
+### 25.5 Disk I/O
+
+Measure read bytes and write bytes over the declared subject/window when an authorized collector can do so. Operation counts or rates may be secondary if consistently observable.
+
+Unavailable I/O metrics remain unavailable. Collector-induced uncertainty or unsupported attribution is reported rather than imputed.
+
+### 25.6 Other conditional resource metrics
+
+CPU time/utilization and accelerator memory/utilization may be captured as secondary resource metrics when scientifically relevant and consistently observable. Accelerator metrics are CONDITIONAL_ON_PRIOR_GATE_EVIDENCE because no accelerator-dependent representation or model is assumed by this protocol.
+
+Resource metrics are descriptive evidence. Their presence alone does not establish a deficit or justify infrastructure.
+
+## 26. Attempt identity and all-attempt accounting
+
+Every planned workload instance receives a prospective identity before launch. The scientific identity model contains, at minimum:
+
+- immutable workload-matrix version;
+- workload-profile/tier identity;
+- scenario/state identity;
+- repetition ordinal;
+- unique attempt identity;
+- optional parent/retry relationship;
+- launch status;
+- terminal execution outcome;
+- completion/partial-output status;
+- metric-availability map;
+- exclusion status and preregistered reason, if any.
+
+Exact cross-gate serialization and final software field names are deferred to the common Chapter-2 binding, but the lineage semantics above are FROZEN_SCIENTIFIC_CORE.
+
+A planned attempt that fails before launch remains recorded as a prelaunch/prerequisite failure. A launched attempt is never deleted from summaries because it failed, timed out, was interrupted, produced only partial output, or lost some metric capture.
+
+Retries and reruns receive new attempt identities. They link to the motivating attempt but never overwrite it. A successful retry cannot transform the prior failed attempt into success.
+
+At minimum, execution accounting must distinguish:
+
+- COMPLETED;
+- FAILED;
+- TIMEOUT;
+- INTERRUPTED_CONSTRUCTED;
+- INTERRUPTED_UNPLANNED;
+- CANCELLED;
+- NOT_LAUNCHED_PREREQUISITE_FAILURE.
+
+Partial output and missing metric capture are recorded independently of the terminal execution outcome so that a nominally completed attempt cannot hide measurement loss.
+
+Exclusions never delete records. Any excluded attempt remains in the frozen denominator ledger with its preregistered exclusion reason.
+
+## 27. Conditional dimensions and prior-gate dependence
+
+Gate 2 measures the workload that actually survives prior scientific selection; it does not assume every possible capability must run.
+
+The following dimensions are explicitly conditional:
+
+- derived_record_count and derived_index_bytes require a selected/eligible prior-gate capability that creates derived/index state;
+- query_volume requires an eligible retrieval/query path after Gate-0/Gate-1 evidence;
+- candidate_volume requires a candidate-producing path and a prospectively frozen candidate boundary;
+- operation_mix may include only operation roles that exist in the accepted Chapter-1 candidate and remain relevant after prior-gate decisions;
+- concurrency_level becomes a Gate-2 workload axis only when contention is scientifically relevant; Stage 03 freezes the actual contention design;
+- accelerator resource metrics apply only if the eligible capability uses an accelerator and measurement is authorized/available.
+
+A conditional dimension that is not activated is NOT_APPLICABLE, not zero. Omitting it does not count as evidence of low resource use.
+
+## 28. Stage 02 decision-state table
+
+| Material Stage 02 decision | Decision state | Disposition |
+| --- | --- | --- |
+| Workload profiles are complete vectors over measurable dimensions rather than labels tied to infrastructure. | FROZEN_SCIENTIFIC_CORE | Frozen. |
+| Representative tier labels require a prospectively frozen target-population descriptor and construction rule. | FROZEN_SCIENTIFIC_CORE | Frozen. |
+| CALIBRATION_SMALL and STRESS_ONLY carry no claim of representativeness. | FROZEN_SCIENTIFIC_CORE | Frozen. |
+| Tier roles/values may not be retrospectively changed after outcome visibility; changes create a new prospective matrix version. | FROZEN_SCIENTIFIC_CORE | Frozen. |
+| Cold/warm states are application-state declarations unless stronger cache control is actually observed. | FROZEN_SCIENTIFIC_CORE | Frozen. |
+| Wall-clock, end-to-end latency, effective throughput, RAM, disk, I/O, and artifact-growth measurement boundaries follow Sections 25–26. | FROZEN_SCIENTIFIC_CORE | Frozen. |
+| Failed, partial, timed-out, interrupted, retried, or metric-incomplete attempts remain visible in lineage/accounting. | FROZEN_SCIENTIFIC_CORE | Frozen. |
+| Exact runtime field names, collectors, process sets, paths, commands, reset/warm-up procedures, and result-envelope mappings. | DEFERRED_INTERFACE_BINDING | Chapter 2B only. |
+| Absolute representative tier values and activation of Gate-0/Gate-1-dependent dimensions. | CONDITIONAL_ON_PRIOR_GATE_EVIDENCE | Bind prospectively from authorized evidence before scored Gate-2 execution. |
+| Real/scored workload measurement and any infrastructure adoption. | CONDITIONAL_ON_PRIOR_GATE_EVIDENCE | Still unauthorized here. |
+
+## 29. Stage 02 adversarial checks
+
+Stage 02 is invalid if any later binding permits:
+
+- changing a tier role, tier value, target-population descriptor, or construction rule after seeing performance without creating a new prospective version;
+- calling a stress-only workload representative;
+- comparing warm and cold results when the application-state semantics differ between arms;
+- claiming lower-level caches were cleared without observed evidence;
+- dropping failed, partial, timed-out, interrupted, or retried attempts from the lineage ledger;
+- reporting survivor-only throughput as the primary all-attempt result;
+- treating unavailable RAM/disk/I/O measurements as zero;
+- silently changing the work-unit denominator between tiers;
+- activating a Gate-0/Gate-1-dependent dimension as though its prior-gate prerequisite were already known;
+- binding a current API, CLI, path, provider, model, or named infrastructure choice into the scientific core.
+
+## 30. Stage 02 disposition and stop boundary
+
+Stage 02 freezes the Gate-2 workload-dimension model, tier-role semantics, representativeness rules, cold/warm measurement semantics, resource/performance metric boundaries, and all-attempt lineage requirements.
+
+No empirical performance or reliability result was produced. No provider/model call, model download, protected-media activity, scored execution, production render/export, infrastructure adoption, Gate promotion, or main mutation is authorized or implied.
+
+Stage 03 remains separately launcher-gated. Do not execute restart/recovery/contention/idempotency design from this stage.

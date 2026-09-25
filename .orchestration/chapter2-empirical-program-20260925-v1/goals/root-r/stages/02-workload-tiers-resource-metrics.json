@@ -1,0 +1,36 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-r",
+  "stage": "02",
+  "stage_slug": "workload-tiers-resource-metrics",
+  "status": "COMPLETE",
+  "consumed_artifacts": [
+    "prompt_blob:ed1431eb5d8e580a70b5f294df75ed30bbcd8e6a",
+    "frozen_2a_anchor:e292e4ea966526a2ceec974454e26c40435f6f1f",
+    "stage01_receipt_blob:2a4a9ec5e2120d9eaa7dd0511c8fce54cc73cfc5",
+    "stage01_protocol_blob:bdaa43b715becc39d0564f1819cc0890c89a3f85",
+    "design_blob:bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "plan_blob:50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "prompt_decomposition_blob:5a4f6a0e664d50c7d5808c5f33654fd026f10e73"
+  ],
+  "produced_artifacts": [
+    "docs/chapter2/2a/gate2/GATE2_SCALE_RELIABILITY_PROTOCOL.md",
+    "docs/chapter2/2a/gate2/GATE2_WORKLOAD_MATRIX.json",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-r/stages/02-workload-tiers-resource-metrics.json"
+  ],
+  "open_findings": [
+    "Absolute representative tier values remain prospective and CONDITIONAL_ON_PRIOR_GATE_EVIDENCE; they must be derived from an authorized target-population descriptor before scored Gate-2 execution.",
+    "Exact collectors, runtime field mappings, paths/commands, and cold/warm reset or preconditioning procedures remain DEFERRED_INTERFACE_BINDING for Chapter 2B."
+  ],
+  "decision_states_used": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "main_mutated": false
+}
