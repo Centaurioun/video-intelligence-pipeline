@@ -94,6 +94,31 @@ class ArtifactRegistry:
     run_shape: str
     specs: tuple[ArtifactSpec, ...]
 
+    def __post_init__(self) -> None:
+        """Materialize the declaration exactly once, as an immutable typed tuple.
+
+        A registry must be a single stable value. A one-shot iterable (generator,
+        iterator, map) or a subclass with custom iteration could otherwise present
+        different declarations to the several passes that validate, digest, and write
+        it, letting an escaping spec reach `write_run` while validation saw the safe
+        set. Materializing here removes that entire class of divergence.
+        """
+        if not isinstance(self.run_shape, str) or not self.run_shape:
+            _fail("INVALID_REGISTRY", "run_shape must be a non-empty string")
+        if isinstance(self.specs, tuple) and all(
+                isinstance(spec, ArtifactSpec) for spec in self.specs):
+            return
+        if isinstance(self.specs, (str, bytes, Mapping)) or self.specs is None:
+            _fail("INVALID_REGISTRY", f"specs must be an iterable of ArtifactSpec, got {type(self.specs).__name__}")
+        try:
+            materialized = tuple(self.specs)
+        except TypeError:
+            _fail("INVALID_REGISTRY", f"specs is not iterable: {type(self.specs).__name__}")
+        for spec in materialized:
+            if not isinstance(spec, ArtifactSpec):
+                _fail("INVALID_REGISTRY", f"specs entries must be ArtifactSpec, got {type(spec).__name__}")
+        object.__setattr__(self, "specs", materialized)
+
     @property
     def expected_paths(self) -> frozenset[str]:
         return frozenset(spec.path for spec in self.specs)
@@ -210,6 +235,13 @@ def validate_registry(registry: ArtifactRegistry) -> None:
             _fail("UNSUPPORTED_SCHEMA_VERSION",
                   f"{spec.artifact_id}: payload schema_version declared={declared_version} "
                   f"but the shipped schema constrains it={constrains_version}")
+        if declared_version:
+            constraint = schema["properties"]["schema_version"]
+            expected = constraint.get("const") if isinstance(constraint, Mapping) else None
+            if expected is None or spec.payload_schema_version != expected:
+                _fail("UNSUPPORTED_SCHEMA_VERSION",
+                      f"{spec.artifact_id}: declared payload schema_version "
+                      f"{spec.payload_schema_version!r} does not equal the shipped constraint {expected!r}")
 
 
 def _schema_module():

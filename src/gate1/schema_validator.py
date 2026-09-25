@@ -32,11 +32,22 @@ _SUPPORTED_KEYWORDS = frozenset({
     "oneOf", "not", "propertyNames",
 })
 
+def _is_integer(value: Any) -> bool:
+    """Draft 2020-12 integer semantics: a number with a zero fractional part."""
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return True
+    return isinstance(value, float) and value.is_integer()
+
+
 _JSON_TYPES = {
     "object": lambda v: isinstance(v, Mapping),
     "array": lambda v: isinstance(v, list),
     "string": lambda v: isinstance(v, str),
-    "integer": lambda v: isinstance(v, int) and not isinstance(v, bool),
+    # Draft 2020-12: "integer" matches any number with a zero fractional part, so
+    # 1.0 is a valid integer. Booleans are excluded (they are not JSON numbers).
+    "integer": _is_integer,
     "number": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
     "boolean": lambda v: isinstance(v, bool),
     "null": lambda v: v is None,
@@ -99,8 +110,15 @@ def _validate(schema: Any, value: Any, document: Mapping[str, Any], path: str, e
         _fail("INVALID_ARTIFACT_PAYLOAD",
               f"{path}: schema uses unsupported keyword(s) {sorted(unsupported)}")
 
+    # Draft 2020-12 applies $ref ALONGSIDE its sibling keywords, so a resolved
+    # reference must not short-circuit them. The shipped registry.v1 relies on this:
+    # its per-index path entries carry both a $ref to a typed artifact reference and a
+    # sibling const naming the exact path, which is inert if $ref returns early.
     if "$ref" in schema:
         _validate(_resolve_ref(document, schema["$ref"]), value, document, path, errors)
+        remaining = {key: child for key, child in schema.items() if key != "$ref"}
+        if remaining:
+            _validate(remaining, value, document, path, errors)
         return
 
     if "const" in schema and value != schema["const"]:
