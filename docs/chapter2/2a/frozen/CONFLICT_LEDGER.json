@@ -565,7 +565,19 @@
       "threshold_implication": "none",
       "timing_relative_to_outcome_visibility": "PRE_OUTCOME_C03",
       "version_consequence": "Any future decision-bearing replacement of the primary dependence treatment requires a new applicable Gate-0 protocol/analysis version; root history remains immutable.",
-      "decision_state": "RESOLVED"
+      "decision_state": "RESOLVED",
+      "conflict_category": "T-C04-STATISTICAL-INFERENCE",
+      "root_t_common_default_immutable_reference": "docs/chapter2/2a/common/STATISTICAL_CONVENTIONS.md@bd5752f48327dccbac30a582eda04f7fa19b455d",
+      "gate_or_root": "P / Gate 0",
+      "gate_protocol_or_analysis_identity": "gate0-diagnostic-preregistration-v1.1.0 / gate0-primary-analysis-v1.0.0",
+      "gate_artifact_or_handoff_immutable_reference": "docs/chapter2/2a/gate0/GATE0_DIAGNOSTIC_PROTOCOL.md@51267178741da77464153a2cd8776c2a7abd806c; .orchestration/chapter2-empirical-program-20260925-v1/goals/root-p/handoff.json@dd37d1327948dda13ee701921f6f9352b4558e56",
+      "gate_specific_replacement": "Retain the sealed Root-P 24-query four-family-stratified paired query-ID bootstrap (20,000 replicates; two-sided 95% percentile interval) as primary; expose residual source/session/event dependence through a pre-outcome provenance relation graph and descriptive leave-one-dependence-component-out influence sensitivity only.",
+      "affected_scientific_or_governance_surface": "Gate-0 Delta_10 primary uncertainty/dependence treatment; fixed 24-query denominator and one-primary/no-rescue rule remain unchanged.",
+      "pre_or_post_outcome_visibility": "PRE_OUTCOME_C03",
+      "protocol_run_analysis_or_schema_version_consequence": "Any future decision-bearing replacement of the primary dependence treatment requires a new applicable Gate-0 protocol/analysis version; root history remains immutable.",
+      "exactly_one_allowed_chapter2a_decision_state": "RESOLVED",
+      "prior_gate_evidence_reference_when_applicable": "NOT_APPLICABLE",
+      "append_only_convergence_resolution_authority": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/working/C03_STATISTICAL_RECONCILIATION.md@c77bb5adf5f15505454de0c99fb60b05bb030b87; C05 verifies and completes machine-readable provenance only."
     }
   ],
   "root_t_authority_separation": {
@@ -628,5 +640,16 @@
     "production_render_export": "NONE",
     "gate_promotion": "NONE",
     "chapter2b_started": false
+  },
+  "terminal_verification_stage": "C05",
+  "c05_projection_repair": {
+    "repair_id": "C05-REPAIR-01-OVERRIDE-PROVENANCE-PROJECTION",
+    "pre_repair_blob": "452a99990111d1120d7cab2f7d19a2cd97b0e3d4",
+    "affected_override_id": "C03-OVERRIDE-P-CONV-01",
+    "root_cause": "C03/C04 preserved the override semantics in legacy-equivalent fields but did not project every named Root-T minimum provenance key into the final machine-readable override record.",
+    "repair_scope": "CONVERGENCE_OWNED_MACHINE_READABLE_PROJECTION_ONLY",
+    "scientific_semantics_changed": false,
+    "root_artifacts_changed": false,
+    "blocking_conflict_created": false
   }
 }

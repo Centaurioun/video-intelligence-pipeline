@@ -218,7 +218,8 @@
   "manifest_self_reference": {
     "path": "docs/chapter2/2a/frozen/PROTOCOL_BLOB_MANIFEST.json",
     "blob_embedded_in_self": false,
-    "rule": "A content-addressed manifest cannot embed its own final blob without recursive self-reference. The C04 stage receipt pins this manifest blob; the manifest pins every other immutable input and frozen artifact consumed by the composition."
+    "rule": "A content-addressed manifest cannot embed its own final blob without recursive self-reference. The C04 stage receipt pins this manifest blob; the manifest pins every other immutable input and frozen artifact consumed by the composition.",
+    "c05_terminal_rule": "The C05 stage receipt and terminal handoff pin the final manifest blob externally; the manifest does not embed its own final content hash."
   },
   "counts": {
     "root_terminal_heads": 5,
@@ -241,5 +242,26 @@
     "chapter2b_started": false,
     "main_mutated": false,
     "force_push_used": false
-  }
+  },
+  "terminal_verification_stage": "C05",
+  "c05_terminal_repair": {
+    "repair_id": "C05-REPAIR-01-OVERRIDE-PROVENANCE-PROJECTION",
+    "pre_c05_conflict_ledger_blob": "452a99990111d1120d7cab2f7d19a2cd97b0e3d4",
+    "terminal_conflict_ledger_blob": "d8fb9d7ba1b1990bdf2d8774d14d8acd5db4e551",
+    "repair_scope": "CONVERGENCE_OWNED_MACHINE_READABLE_PROJECTION_ONLY",
+    "scientific_semantics_changed": false,
+    "sealed_root_inputs_changed": false,
+    "frozen_protocol_document_changed": false,
+    "reason": "Complete the final override projection with the named Root-T minimum provenance fields while preserving the C03 scientific resolution unchanged."
+  },
+  "terminal_frozen_artifacts": [
+    {
+      "path": "docs/chapter2/2a/frozen/CHAPTER_2A_FROZEN_PROTOCOL_SET.md",
+      "blob": "85ec2d690cb51898aeaf8faeee716094b9063ea3"
+    },
+    {
+      "path": "docs/chapter2/2a/frozen/CONFLICT_LEDGER.json",
+      "blob": "d8fb9d7ba1b1990bdf2d8774d14d8acd5db4e551"
+    }
+  ]
 }

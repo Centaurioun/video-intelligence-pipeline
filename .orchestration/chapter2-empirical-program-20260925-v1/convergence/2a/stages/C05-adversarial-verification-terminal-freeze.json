@@ -1,0 +1,187 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "phase": "2A_CONVERGENCE",
+  "stage": "C05",
+  "stage_slug": "adversarial-verification-terminal-freeze",
+  "status": "COMPLETE",
+  "authority": {
+    "c05_prompt_blob": "8aff97b4730014c6650d3dc59b17be5ab2e22374",
+    "frozen_convergence_start": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+    "pre_c05_remote_head": "2642651481cc7cca312d6d72af6427a45a9be551",
+    "canonical_main_observed_before_c05_write": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "binding_design_blob": "bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "binding_orchestration_plan_blob": "50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "binding_convergence_decomposition_blob": "1ca7a5909e44d3d13e26a61ae635873b3e53ec6a"
+  },
+  "consumed_artifacts": [
+    {
+      "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/stages/C04-frozen-protocol-set-composition.json",
+      "blob": "b57f80ec48712b7e6126a102b00002f2f33007fe",
+      "status": "COMPLETE"
+    },
+    {
+      "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/TERMINAL_INPUT_MANIFEST.json",
+      "blob": "e841d8e572f6db8e937eeabd3df93b7202b5c798"
+    },
+    {
+      "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/working/C03_STATISTICAL_RECONCILIATION.md",
+      "blob": "c77bb5adf5f15505454de0c99fb60b05bb030b87"
+    },
+    {
+      "path": "docs/chapter2/2a/frozen/CHAPTER_2A_FROZEN_PROTOCOL_SET.md",
+      "blob": "85ec2d690cb51898aeaf8faeee716094b9063ea3"
+    },
+    {
+      "path": "docs/chapter2/2a/frozen/CONFLICT_LEDGER.json",
+      "blob": "452a99990111d1120d7cab2f7d19a2cd97b0e3d4",
+      "role": "PRE_C05_REPAIR_INPUT"
+    },
+    {
+      "path": "docs/chapter2/2a/frozen/PROTOCOL_BLOB_MANIFEST.json",
+      "blob": "fbfd5967a25e20be16b592983acc270cc838c24d",
+      "role": "PRE_C05_REPAIR_INPUT"
+    }
+  ],
+  "produced_artifacts": [
+    {
+      "path": "docs/chapter2/2a/frozen/CHAPTER_2A_FROZEN_PROTOCOL_SET.md",
+      "blob": "85ec2d690cb51898aeaf8faeee716094b9063ea3",
+      "change": "UNCHANGED_VERIFIED"
+    },
+    {
+      "path": "docs/chapter2/2a/frozen/CONFLICT_LEDGER.json",
+      "blob": "d8fb9d7ba1b1990bdf2d8774d14d8acd5db4e551",
+      "change": "C05_MACHINE_READABLE_PROVENANCE_REPAIR"
+    },
+    {
+      "path": "docs/chapter2/2a/frozen/PROTOCOL_BLOB_MANIFEST.json",
+      "blob": "edbb817db275b7d86f4c44359208b548057272d8",
+      "change": "C05_TERMINAL_PROJECTION_UPDATE"
+    },
+    {
+      "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/FINAL_ADVERSARIAL_VERIFICATION.md",
+      "blob": "8b2c293b1354021051922d87fb23324552422956"
+    },
+    {
+      "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/handoff.json",
+      "blob": "4bcf7a2e0f5ada0ad988f79cdc1ca5ce42b9a94a"
+    },
+    {
+      "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/stages/C05-adversarial-verification-terminal-freeze.json",
+      "blob_embedded": false,
+      "reason": "self-reference avoided"
+    }
+  ],
+  "repairs": [
+    {
+      "repair_id": "C05-REPAIR-01-OVERRIDE-PROVENANCE-PROJECTION",
+      "affected_path": "docs/chapter2/2a/frozen/CONFLICT_LEDGER.json",
+      "scientific_semantics_changed": false,
+      "root_artifacts_changed": false,
+      "verification": "Root-T minimum override-key validator: PASS, zero missing keys"
+    }
+  ],
+  "blocking_conflicts": [],
+  "resolved_conflicts": [
+    "P-CONV-02",
+    "Q-P-GATE0-PREREQUISITE",
+    "Q-R-SHARED-METHOD-SURFACE",
+    "Q-S-SHARED-METHOD-SURFACE",
+    "R06-CM-02_RUN_ATTEMPT_REPLICATE_BOUNDARY",
+    "R06-CM-03_DENOMINATOR_VS_LEDGER_RETENTION",
+    "R06-CM-04_MISSINGNESS_DISPOSITION_CROSSWALK",
+    "R06-CM-06_CENSORING_AND_VERSIONING_OWNERSHIP",
+    "S-T-EVIDENCE-TEMPORAL-HUMAN-OBSERVATION-CHECK",
+    "P-CONV-01",
+    "P-CONV-03",
+    "Q-T-UNCERTAINTY-MULTIPLICITY",
+    "Q-T-BROADER-STUDY-ADEQUACY",
+    "R06-CM-01_GATE2_THRESHOLD_REPEAT_OWNERSHIP",
+    "R06-CM-05_UNCERTAINTY_MULTIPLICITY_DEFAULTS",
+    "R06-CM-06_STATISTICAL_CENSORING_METHOD_ONLY",
+    "S-T-IRR-01"
+  ],
+  "deferred_interface_items": [
+    {
+      "item_id": "C04-DEFERRED-01",
+      "state": "RESOLVED_DEFERRED_INTERFACE",
+      "operational_binding_state": "UNBOUND_FOR_2A"
+    },
+    {
+      "item_id": "C04-DEFERRED-02",
+      "state": "RESOLVED_DEFERRED_INTERFACE",
+      "operational_binding_state": "UNBOUND_FOR_2A"
+    },
+    {
+      "item_id": "C04-DEFERRED-03",
+      "state": "RESOLVED_DEFERRED_INTERFACE",
+      "operational_binding_state": "UNBOUND_FOR_2A"
+    },
+    {
+      "item_id": "C04-DEFERRED-04",
+      "state": "RESOLVED_DEFERRED_INTERFACE",
+      "operational_binding_state": "UNBOUND_FOR_2A"
+    },
+    {
+      "item_id": "C04-DEFERRED-05",
+      "state": "RESOLVED_DEFERRED_INTERFACE",
+      "operational_binding_state": "UNBOUND_FOR_2A"
+    },
+    {
+      "item_id": "C04-DEFERRED-06",
+      "state": "RESOLVED_DEFERRED_INTERFACE",
+      "operational_binding_state": "UNBOUND_FOR_2A"
+    }
+  ],
+  "conditional_prior_evidence_items": [
+    {
+      "item_id": "Q-P-GATE0-PREREQUISITE",
+      "state": "RESOLVED_CONDITIONAL_ON_PRIOR_EVIDENCE",
+      "operational_satisfaction": "UNSATISFIED"
+    },
+    {
+      "item_id": "Q-GATE1-BROADER-STUDY-NUMERIC-CRITERIA",
+      "state": "RESOLVED_CONDITIONAL_ON_PRIOR_EVIDENCE",
+      "operational_satisfaction": "UNSATISFIED"
+    },
+    {
+      "item_id": "R06-CM-01_GATE2_THRESHOLD_REPEAT_OWNERSHIP",
+      "state": "RESOLVED_CONDITIONAL_ON_PRIOR_EVIDENCE",
+      "operational_satisfaction": "UNSATISFIED"
+    },
+    {
+      "item_id": "R06-CM-06_STATISTICAL_CENSORING_METHOD_ONLY",
+      "state": "RESOLVED_CONDITIONAL_ON_PRIOR_EVIDENCE",
+      "operational_satisfaction": "UNSATISFIED"
+    }
+  ],
+  "verification_before_receipt": {
+    "prompt_blob_matches_expected": true,
+    "c04_status": "COMPLETE",
+    "branch_descends_from_frozen_start": true,
+    "pre_c05_branch_ahead_by": 8,
+    "pre_c05_branch_behind_by": 0,
+    "pre_c05_changed_paths_convergence_owned_only": true,
+    "sealed_root_heads_verified": 5,
+    "sealed_root_handoff_blobs_verified": 5,
+    "sealed_root_stage06_receipts_complete": 5,
+    "sealed_root_terminal_artifact_blobs_verified": 16,
+    "pre_c05_placeholder_merge_marker_scan": "PASS",
+    "conflict_rows_allowed_state": "PASS",
+    "blocking_conflict_count": 0,
+    "repaired_override_minimum_record_validator": "PASS",
+    "chapter1_o_owner_acceptance_evidence": "NOT_OBSERVED",
+    "terminal_state": "2A_FROZEN",
+    "next_binding_state": "2B_FUTURE_BINDING_REQUIRED"
+  },
+  "root_history_rewritten": false,
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "production_render_export": "NONE",
+  "gate_promotion": "NONE",
+  "chapter2b_started": false,
+  "main_mutated": false,
+  "force_push_used": false
+}

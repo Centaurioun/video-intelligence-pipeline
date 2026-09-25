@@ -1,0 +1,175 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "phase": "2A_CONVERGENCE",
+  "terminal_stage": "C05",
+  "stage_slug": "adversarial-verification-terminal-freeze",
+  "handoff_kind": "2A_TERMINAL_CONVERGENCE_HANDOFF",
+  "status": "2A_FROZEN",
+  "next_binding_state": "2B_FUTURE_BINDING_REQUIRED",
+  "assigned_branch": "planning/chapter2-empirical-program-20260925-v1/2a-convergence",
+  "frozen_convergence_start": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+  "authority": {
+    "c05_prompt_path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a-convergence/C05_ADVERSARIAL_VERIFICATION_AND_TERMINAL_FREEZE.md",
+    "c05_prompt_blob": "8aff97b4730014c6650d3dc59b17be5ab2e22374",
+    "prompt_commit": "d3ad22e53d547c0ebb25d9c5445bd939728d9061",
+    "binding_design_blob": "bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "binding_orchestration_plan_blob": "50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "binding_convergence_decomposition_blob": "1ca7a5909e44d3d13e26a61ae635873b3e53ec6a",
+    "pre_c05_remote_head": "2642651481cc7cca312d6d72af6427a45a9be551",
+    "canonical_main_observed_before_c05_write": "72c71b7474968fa2dc88ecf9145489226a4cc986"
+  },
+  "terminal_head_reporting": {
+    "embedded": false,
+    "value": "EXTERNALLY_REPORTED_AFTER_NON_FORCE_PUSH_READBACK",
+    "reason": "The terminal handoff participates in the terminal commit; embedding that commit SHA would be self-referential."
+  },
+  "final_document_blobs": {
+    "docs/chapter2/2a/frozen/CHAPTER_2A_FROZEN_PROTOCOL_SET.md": "85ec2d690cb51898aeaf8faeee716094b9063ea3",
+    "docs/chapter2/2a/frozen/CONFLICT_LEDGER.json": "d8fb9d7ba1b1990bdf2d8774d14d8acd5db4e551",
+    "docs/chapter2/2a/frozen/PROTOCOL_BLOB_MANIFEST.json": "edbb817db275b7d86f4c44359208b548057272d8",
+    ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/FINAL_ADVERSARIAL_VERIFICATION.md": "8b2c293b1354021051922d87fb23324552422956"
+  },
+  "sealed_root_inputs": {
+    "P": {
+      "terminal_head": "d8e189314736b282e2bcdb840273d1f7ad87989e",
+      "handoff_blob": "dd37d1327948dda13ee701921f6f9352b4558e56",
+      "stage06_receipt_blob": "cfb93759b0d1d865c351f4d23e942c0d852eb8b7",
+      "artifact_blobs": [
+        "51267178741da77464153a2cd8776c2a7abd806c",
+        "f8fba9b6dc2035ac21c57ab0bec4ad35939d9fbe",
+        "32152ecb39d2076640ee35782ccb294fefbeaea9"
+      ]
+    },
+    "Q": {
+      "terminal_head": "67f16630a750193949f74cb64033cf810fb628f6",
+      "handoff_blob": "9f2f32feec549cf7558f513a07a6a7f3caf31ad4",
+      "stage06_receipt_blob": "26b38b3d3997cee373757aed8851cf5cc8c55abf",
+      "artifact_blobs": [
+        "12f8d94719f1018537fd4e193905be448b94f2bb",
+        "8ba7fa76b51ed1db75d6b1f9bb736ee14e3b2a79",
+        "71ff72ab64ee934c7d4935348d23b8eeb35bc207"
+      ]
+    },
+    "R": {
+      "terminal_head": "8adf04772d40d6dd1087deb442b7cb5a2ff82f16",
+      "handoff_blob": "f0ed052a63d6b57b8af6ccff1342ad15a9e3d67b",
+      "stage06_receipt_blob": "ed9b4beaae528238aa4fa0db457ce9630996b37b",
+      "artifact_blobs": [
+        "47c1266ee83408a3b0b427e2831cd8df5e1aefe7",
+        "ca576a9169e4d55e8ee0ab629a06134507d21118",
+        "0c594b1c99a7052c84aa9494049aa6ebc60cd54e"
+      ]
+    },
+    "S": {
+      "terminal_head": "90a624ffb43b596a71c5dfdd60deb8838f384c69",
+      "handoff_blob": "e244a7fdc7270abdbb91582d0d74d7578b0ba6d3",
+      "stage06_receipt_blob": "73522f135087c84cc1af30e15695236fadbd3d6b",
+      "artifact_blobs": [
+        "88f6eb0b6a95f67b49f87ae2cba6259faf9cc55f",
+        "80103021cb25e5fa3e7f997ae9c51b2027265b1f",
+        "7473699cb4d7d0cfa8ca12f20648a48b6c08098a"
+      ]
+    },
+    "T": {
+      "terminal_head": "a7bcb67b37e238d5c1b2d21d9004074da13d65d5",
+      "handoff_blob": "cd2e480612b736ceaa02491b29d41d4d4807ca9e",
+      "stage06_receipt_blob": "9c389c23f0b5dd396a90cb16b5f2b968de934848",
+      "artifact_blobs": [
+        "08a092ea41767c68d5bf8f59978e6632c186c0e7",
+        "bd5752f48327dccbac30a582eda04f7fa19b455d",
+        "04d6aa3a80dd18b220a719ff34a500e487b712a0",
+        "97581f4426e6fc35b70902c84116950fcf49656e"
+      ]
+    }
+  },
+  "convergence_repair": {
+    "repair_id": "C05-REPAIR-01-OVERRIDE-PROVENANCE-PROJECTION",
+    "pre_repair_conflict_ledger_blob": "452a99990111d1120d7cab2f7d19a2cd97b0e3d4",
+    "terminal_conflict_ledger_blob": "d8fb9d7ba1b1990bdf2d8774d14d8acd5db4e551",
+    "scientific_semantics_changed": false,
+    "root_artifacts_changed": false
+  },
+  "conflict_counts": {
+    "blocking_conflict_count": 0,
+    "resolved_conflict_count": 17,
+    "explicit_no_conflict_check_count": 3,
+    "deferred_interface_count": 6,
+    "conditional_prior_evidence_count": 4
+  },
+  "blocking_conflicts": [],
+  "open_findings": [],
+  "deferred_interface_items": [
+    {
+      "item_id": "C04-DEFERRED-01",
+      "state": "RESOLVED_DEFERRED_INTERFACE",
+      "operational_binding_state": "UNBOUND_FOR_2A"
+    },
+    {
+      "item_id": "C04-DEFERRED-02",
+      "state": "RESOLVED_DEFERRED_INTERFACE",
+      "operational_binding_state": "UNBOUND_FOR_2A"
+    },
+    {
+      "item_id": "C04-DEFERRED-03",
+      "state": "RESOLVED_DEFERRED_INTERFACE",
+      "operational_binding_state": "UNBOUND_FOR_2A"
+    },
+    {
+      "item_id": "C04-DEFERRED-04",
+      "state": "RESOLVED_DEFERRED_INTERFACE",
+      "operational_binding_state": "UNBOUND_FOR_2A"
+    },
+    {
+      "item_id": "C04-DEFERRED-05",
+      "state": "RESOLVED_DEFERRED_INTERFACE",
+      "operational_binding_state": "UNBOUND_FOR_2A"
+    },
+    {
+      "item_id": "C04-DEFERRED-06",
+      "state": "RESOLVED_DEFERRED_INTERFACE",
+      "operational_binding_state": "UNBOUND_FOR_2A"
+    }
+  ],
+  "conditional_prior_evidence_items": [
+    {
+      "item_id": "Q-P-GATE0-PREREQUISITE",
+      "state": "RESOLVED_CONDITIONAL_ON_PRIOR_EVIDENCE",
+      "operational_satisfaction": "UNSATISFIED"
+    },
+    {
+      "item_id": "Q-GATE1-BROADER-STUDY-NUMERIC-CRITERIA",
+      "state": "RESOLVED_CONDITIONAL_ON_PRIOR_EVIDENCE",
+      "operational_satisfaction": "UNSATISFIED"
+    },
+    {
+      "item_id": "R06-CM-01_GATE2_THRESHOLD_REPEAT_OWNERSHIP",
+      "state": "RESOLVED_CONDITIONAL_ON_PRIOR_EVIDENCE",
+      "operational_satisfaction": "UNSATISFIED"
+    },
+    {
+      "item_id": "R06-CM-06_STATISTICAL_CENSORING_METHOD_ONLY",
+      "state": "RESOLVED_CONDITIONAL_ON_PRIOR_EVIDENCE",
+      "operational_satisfaction": "UNSATISFIED"
+    }
+  ],
+  "chapter1_o_binding": {
+    "owner_accepted_immutable_root_o_candidate": "NOT_OBSERVED",
+    "consequence": "2B_FUTURE_BINDING_REQUIRED",
+    "rule": "2B bootstrap requires an immutable Root-O candidate explicitly accepted by the owner/coordinator; absence is not upgraded into acceptance."
+  },
+  "authority_boundary": {
+    "root_history_rewritten": false,
+    "provider_activity": "NONE",
+    "model_download": "NONE",
+    "protected_media_activity": "NONE",
+    "scored_execution": "NONE",
+    "production_render_export": "NONE",
+    "gate_promotion": "NONE",
+    "chapter2b_started": false,
+    "main_mutated": false,
+    "force_push_used": false,
+    "empirical_results_claimed": false
+  },
+  "stage_receipt": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/stages/C05-adversarial-verification-terminal-freeze.json",
+  "next_safe_action": "OWNER_COORDINATOR_REVIEW_2A_CONVERGENCE_TERMINAL; DO_NOT_START_2B"
+}
