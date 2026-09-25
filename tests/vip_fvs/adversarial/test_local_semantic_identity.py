@@ -19,7 +19,7 @@ from gate3.ingress import validate_candidate
 def _rows() -> tuple[SampleTarget, ...]:
     return (
         SampleTarget("target_0", "window_0", "interval_0", 0, Rational(0, 1),
-                     None, None, "VALID", "SUCCEEDED", "frame_0"),
+                     None, None, "VALID", "SELECTED", "frame_0"),
     )
 
 

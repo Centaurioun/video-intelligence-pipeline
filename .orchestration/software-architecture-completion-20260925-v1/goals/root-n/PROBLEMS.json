@@ -58,7 +58,21 @@
         "Accept as an inherited residual and carry it into the Root-O cold review.",
         "Authorize a successor scope (e.g. a Root-I follow-up lane) to update the stale literal to the frozen VALID/SELECTED pair."
       ],
-      "root_n_action_taken": "RECORDED_AND_CARRIED_FORWARD; no write attempted outside Root-N authority."
+      "root_n_action_taken": "RECORDED_AND_CARRIED_FORWARD; no write attempted outside Root-N authority.",
+      "resolution_state": "CLOSED_BY_OWNER_AUTHORIZED_FIXTURE_ALIGNMENT",
+      "authority": "owner-approved root-n-bounded-certification-amendment-20260926-v1.json (blob 2921f1be7a667121c04903d9f4bc34f9c80223da), preserved in force by root-n-environment-partitioned-certification-amendment-20260926-v1.json (blob 3cbafa8cb461dfa6ca8e77a48c6b660298bacdf1)",
+      "inherited_origin_preserved": true,
+      "exact_change": "tests/vip_fvs/adversarial/test_local_semantic_identity.py line 22: SampleTarget coverage_status positional literal \"SUCCEEDED\" -> \"SELECTED\". One token, 1 insertion / 1 deletion. The later RepresentationRecord assertion at line 55 (representation_status == \"SUCCEEDED\") is unchanged.",
+      "pre_fix_red": {
+        "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/adversarial/test_local_semantic_identity.py -q -p no:cacheprovider",
+        "result": "4 failed, 4 passed",
+        "chronological_red": "OBSERVED"
+      },
+      "post_fix_green": {
+        "affected_module": "8 passed",
+        "full_tests_vip_fvs": "726 passed, 11 xfailed, 0 failed, 0 errors"
+      },
+      "inherited_origin_note": "This defect existed unchanged on the accepted Root-I head 9a71350365d94e296255991d9628aeaf213bf459 before any Root-N merge; the pre-fix reproduction above matches that historical record."
     },
     {
       "id": "PROB-ROOT-N-002",
@@ -123,7 +137,17 @@
         },
         "conclusion": "Both historical collection failure classes are gone with the command-only amendment, so this Problem's collection defect is closed without any file edit.",
         "not_set_to_CLOSED_BY_COMMAND_ONLY_CERTIFICATION_AMENDMENT_because": "The amended command's overall RESULT requirement (exit 0 / 0 failed / 0 errors) was not met: it reports 11 failures, not the four PROB-ROOT-N-001 nodes. See PROB-ROOT-N-003 for the newly discovered, separately-caused second defect. Per launcher section 8 the closure label may be recorded only when the whole amended command passes."
-      }
+      },
+      "resolution_state": "CLOSED_BY_COMMAND_ONLY_COLLECTION_REPAIR_AND_ENVIRONMENT_PARTITIONED_CERTIFICATION",
+      "historical_blocker_evidence_preserved": true,
+      "resolution_evidence": {
+        "gate1_conftest_and_experiment_conftest_collision": "resolved with ZERO file edits by the owner-amended command: --import-mode=importlib gives test modules unique names, and adding experiments/persistent_local_index/tests to PYTHONPATH makes the experiment suite's bare `from conftest import ...` resolve to its own conftest",
+        "edited_files_to_achieve_this": "NONE (no tests/gate1/conftest.py edit, no experiments/persistent_local_index/tests/conftest.py edit, no package __init__.py added)",
+        "import_file_mismatch_count": 0,
+        "no_module_named_conftest_count": 0,
+        "collection_error_count": 0
+      },
+      "verified_by": "final environment-partitioned Partition B non-Gate-0 whole-tree proof"
     },
     {
       "id": "PROB-ROOT-N-003",
@@ -140,7 +164,10 @@
       "observed": {
         "amended_command_result_on_candidate": "11 failed, 4248 passed, 10 skipped, 11 xfailed in 179.25s",
         "amended_command_result_on_blocked_head_c14e17c5": "11 failed, 4248 passed, 10 skipped, 11 xfailed in 191.81s",
-        "failure_split": {"PROB-ROOT-N-001_vip_fvs_nodes": 4, "gate0_environment_conditional_nodes": 7},
+        "failure_split": {
+          "PROB-ROOT-N-001_vip_fvs_nodes": 4,
+          "gate0_environment_conditional_nodes": 7
+        },
         "gate0_environment_conditional_node_ids": [
           "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_output_root_authored_executables_on_the_shipped_config",
           "tests/gate0/integration/test_sandbox_identity_binding.py::test_real_declared_bwrap_path_must_equal_the_config_value",
@@ -173,7 +200,30 @@
         "Amend the whole-tree command to run tests/gate0 under its sanctioned Python 3.11 gate0 environment (or to exclude tests/gate0 from the mixed-interpreter command and certify it separately), then continue Tasks 3-7 unchanged.",
         "Explicitly authorise recording the seven Gate-0 nodes as an environment-conditional pre-existing baseline and accept the amended command's result with 4 (then 0) PROB-ROOT-N-001 failures plus 7 reconciled environmental failures.",
         "Authorise a separately scoped fix of the seven Gate-0 runtime-identity assertions so they are interpreter/PYTHONPATH independent, then re-run the amended command."
-      ]
+      ],
+      "resolution_state": "CLOSED_BY_ENVIRONMENT_PARTITIONED_CERTIFICATION",
+      "historical_blocker_evidence_preserved": true,
+      "no_waiver_statement": "The seven wrong-environment Gate-0 failures were NOT waived and NOT accepted as passing. They are excluded by selecting Gate-0's own sanctioned proof environment; Gate-0 is certified separately and fully green there.",
+      "partition_a_gate0_sanctioned": {
+        "interpreter": "Python 3.11.9 .venv-gate0",
+        "pythonpath": "UNSET",
+        "suite": "721 passed, 0 failed, 0 errors",
+        "verifier_battery_exit_code": 0,
+        "verifier_pass_axes": 20,
+        "verifier_fail_axes": 0
+      },
+      "partition_b_non_gate0_whole_tree": {
+        "interpreter": "Python 3.14.7 .venv",
+        "import_mode": "importlib",
+        "gate0_excluded": true,
+        "pre_fix_result": "4 failed, 3534 passed, 10 skipped, 11 xfailed; no collection defect; exactly the four PROB-ROOT-N-001 failures"
+      },
+      "no_test_or_product_edit_used_to_resolve_it": true
     }
-  ]
+  ],
+  "problem_disposition_summary": {
+    "PROB-ROOT-N-001": "CLOSED_BY_OWNER_AUTHORIZED_FIXTURE_ALIGNMENT",
+    "PROB-ROOT-N-002": "CLOSED_BY_COMMAND_ONLY_COLLECTION_REPAIR_AND_ENVIRONMENT_PARTITIONED_CERTIFICATION",
+    "PROB-ROOT-N-003": "CLOSED_BY_ENVIRONMENT_PARTITIONED_CERTIFICATION"
+  }
 }
