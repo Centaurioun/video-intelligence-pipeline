@@ -1,9 +1,9 @@
 # Gate-0 Diagnostic Protocol
 
-**Program:** `chapter2-empirical-program-20260925-v1`  
-**Root:** P — Gate-0 Diagnostic Evaluation Architecture  
-**Stage:** 01 — bootstrap, scope, and diagnostic question  
-**Document status:** interface-independent Stage-01 protocol skeleton; no empirical execution authority  
+**Program:** `chapter2-empirical-program-20260925-v1`
+**Root:** P — Gate-0 Diagnostic Evaluation Architecture
+**Stage:** 01 — bootstrap, scope, and diagnostic question
+**Document status:** interface-independent Stage-01 protocol skeleton; no empirical execution authority
 **Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`
 
 ## 1. Purpose
