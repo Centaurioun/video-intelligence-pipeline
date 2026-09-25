@@ -330,3 +330,73 @@ def test_run_root_walk_reports_exact_entry_types(tmp_path):
     assert kinds["sub"] == "dir"
     assert kinds["link.json"] == "symlink"
     assert kinds["pipe"] == "other"
+
+
+# --- Root-J continuation: registry/path confinement (J-R4) ---
+
+def _mutated_registry(index, **changes):
+    import dataclasses
+    base = synthetic_v1_registry()
+    specs = list(base.specs)
+    specs[index] = dataclasses.replace(specs[index], **changes)
+    return ArtifactRegistry(base.run_shape, tuple(specs))
+
+
+@pytest.mark.parametrize("changes", [
+    {"path": "../pwned.json"},
+    {"path": "a/../../pwned.json"},
+    {"path": "/tmp/pwned.json"},
+    {"path": "a\\b.json"},
+    {"path": ""},
+    {"path": "./result.json"},
+])
+def test_non_confined_artifact_path_is_rejected(changes):
+    """No caller-supplied registry path may escape the supplied run root."""
+    with pytest.raises(Gate1Error, match="INVALID_ARTIFACT_PATH"):
+        validate_registry(_mutated_registry(0, **changes))
+
+
+@pytest.mark.parametrize("changes,code", [
+    ({"kind": "NOT_A_KIND"}, "INVALID_ARTIFACT_KIND"),
+    ({"encoding": "xml"}, "INVALID_ARTIFACT_ENCODING"),
+    ({"order": -1}, "INVALID_ARTIFACT_STAGE"),
+    ({"order": True}, "INVALID_ARTIFACT_STAGE"),
+    ({"producer": ""}, "INVALID_ARTIFACT_ID"),
+    ({"stage": ""}, "INVALID_ARTIFACT_STAGE"),
+    ({"required": "yes"}, "INVALID_ARTIFACT_MANIFEST"),
+    ({"parents": ("comparison", "comparison")}, "DUPLICATE_ARTIFACT_ID"),
+    ({"parents": ["comparison"]}, "INVALID_ARTIFACT_REFERENCE"),
+])
+def test_invalid_registry_declaration_is_rejected(changes, code):
+    with pytest.raises(Gate1Error, match=code):
+        validate_registry(_mutated_registry(0, **changes))
+
+
+def test_duplicate_id_and_path_across_specs_are_rejected():
+    base = synthetic_v1_registry()
+    with pytest.raises(Gate1Error, match="DUPLICATE_ARTIFACT_ID"):
+        validate_registry(_mutated_registry(1, artifact_id=base.specs[0].artifact_id))
+    with pytest.raises(Gate1Error, match="DUPLICATE_ARTIFACT_PATH"):
+        validate_registry(_mutated_registry(1, path=base.specs[0].path))
+
+
+def test_valid_registry_still_validates():
+    validate_registry(synthetic_v1_registry())
+
+
+def test_write_run_refuses_an_escaping_registry_and_writes_nothing_outside(tmp_path):
+    """The confinement property is about effects, not only about validation."""
+    destination = tmp_path / "run"
+    escaping = _mutated_registry(0, path="../escaped.json")
+    with pytest.raises(Gate1Error, match="INVALID_ARTIFACT_PATH"):
+        write_run({}, destination, registry=escaping)
+    assert not (tmp_path / "escaped.json").exists()
+    assert not destination.exists()
+
+
+def test_load_closed_run_validates_a_caller_supplied_registry(tmp_path):
+    """An unvalidated registry must not reach the load path either."""
+    root, _ = build_run(tmp_path)
+    escaping = _mutated_registry(0, path="../escaped.json")
+    with pytest.raises(Gate1Error, match="INVALID_ARTIFACT_PATH"):
+        load_closed_run(root, registry=escaping)

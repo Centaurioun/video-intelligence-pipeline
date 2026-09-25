@@ -7,6 +7,7 @@ declared path set, including file/directory/symlink type.
 
 import hashlib
 import os
+import posixpath
 import stat
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,6 +29,9 @@ ArtifactKind = Literal[
 ARTIFACT_MANIFEST_PATH = "artifact_manifest.json"
 REGISTRY_SCHEMA_VERSION = "gate1.registry.v1"
 MANIFEST_SCHEMA_VERSION = "gate1.artifact_manifest.v1"
+# Closed declaration vocabularies. A caller-supplied registry may only declare these.
+_ARTIFACT_KINDS = frozenset({"COMPARISON", "CAPABILITY", "SOURCE_SPLIT", "DISPOSITIONS", "RANKING", "EVALUATION", "RESULT"})
+_ARTIFACT_ENCODINGS = frozenset({"json", "jsonl"})
 RUN_SHAPE = "synthetic-v1"
 
 
@@ -105,6 +109,42 @@ class ArtifactRegistry:
         _fail("ARTIFACT_CLOSURE", f"{path}: path is not declared by the registry")
 
 
+def _require_valid_declaration(spec: ArtifactSpec) -> None:
+    """Every declared field of one artifact must be closed and coherent.
+
+    A caller-supplied registry is an accepted seam, so it must be validated before any
+    write or load: an unvalidated declaration could name an escaping path, an unknown
+    kind or encoding, a negative pipeline order, or an empty producer.
+    """
+    if not isinstance(spec.path, str) or not spec.path:
+        _fail("INVALID_ARTIFACT_PATH", repr(getattr(spec, "path", None)))
+    if posixpath.isabs(spec.path) or spec.path.startswith("\\") or ":" in spec.path.split("/")[0]:
+        _fail("INVALID_ARTIFACT_PATH", f"{spec.artifact_id}: absolute or drive-qualified path {spec.path!r}")
+    if "\\" in spec.path:
+        _fail("INVALID_ARTIFACT_PATH", f"{spec.artifact_id}: backslash path separator {spec.path!r}")
+    parts = spec.path.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        _fail("INVALID_ARTIFACT_PATH", f"{spec.artifact_id}: non-confined path {spec.path!r}")
+    if posixpath.normpath(spec.path) != spec.path:
+        _fail("INVALID_ARTIFACT_PATH", f"{spec.artifact_id}: non-normalized path {spec.path!r}")
+    if spec.kind not in _ARTIFACT_KINDS:
+        _fail("INVALID_ARTIFACT_KIND", f"{spec.artifact_id}: {spec.kind!r}")
+    if spec.encoding not in _ARTIFACT_ENCODINGS:
+        _fail("INVALID_ARTIFACT_ENCODING", f"{spec.artifact_id}: {spec.encoding!r}")
+    if not isinstance(spec.order, int) or isinstance(spec.order, bool) or spec.order < 0:
+        _fail("INVALID_ARTIFACT_STAGE", f"{spec.artifact_id}: order {spec.order!r}")
+    if not isinstance(spec.producer, str) or not spec.producer:
+        _fail("INVALID_ARTIFACT_ID", f"{spec.artifact_id}: producer must be a non-empty string")
+    if not isinstance(spec.stage, str) or not spec.stage:
+        _fail("INVALID_ARTIFACT_STAGE", f"{spec.artifact_id}: stage must be a non-empty string")
+    if not isinstance(spec.required, bool):
+        _fail("INVALID_ARTIFACT_MANIFEST", f"{spec.artifact_id}: required must be a boolean")
+    if not isinstance(spec.parents, tuple) or any(not isinstance(parent, str) for parent in spec.parents):
+        _fail("INVALID_ARTIFACT_REFERENCE", f"{spec.artifact_id}: parents must be a tuple of identifiers")
+    if len(set(spec.parents)) != len(spec.parents):
+        _fail("DUPLICATE_ARTIFACT_ID", f"{spec.artifact_id}: duplicate parent declaration")
+
+
 def validate_registry(registry: ArtifactRegistry) -> None:
     """Fail closed on duplicate, dangling, stage-inappropriate, or schema-less references.
 
@@ -118,12 +158,16 @@ def validate_registry(registry: ArtifactRegistry) -> None:
     known: dict[str, ArtifactSpec] = {}
     paths: set[str] = set()
     for spec in registry.specs:
+        if not isinstance(spec.artifact_id, str) or not spec.artifact_id:
+            _fail("INVALID_ARTIFACT_ID", repr(spec.artifact_id))
         if spec.artifact_id in known:
             _fail("DUPLICATE_ARTIFACT_ID", spec.artifact_id)
         if spec.path in paths:
             _fail("DUPLICATE_ARTIFACT_PATH", spec.path)
         known[spec.artifact_id] = spec
         paths.add(spec.path)
+    for spec in registry.specs:
+        _require_valid_declaration(spec)
     for spec in registry.specs:
         for parent in spec.parents:
             if parent not in known:
@@ -280,6 +324,7 @@ def write_run(
 ) -> ArtifactManifest:
     """Serialize exactly the declared artifact set into a fresh synthetic run root."""
     registry = registry or synthetic_v1_registry()
+    validate_registry(registry)
     if not isinstance(payloads, Mapping):
         _fail("INVALID_ARTIFACT_PAYLOAD", "expected a mapping of artifact path to payload")
     expected = registry.expected_paths - {ARTIFACT_MANIFEST_PATH}
@@ -319,6 +364,7 @@ def write_run(
 def load_closed_run(root: Path, registry: ArtifactRegistry | None = None) -> dict[str, Any]:
     """Validate exact run-root closure and return the canonical artifact payloads."""
     registry = registry or synthetic_v1_registry()
+    validate_registry(registry)
     root = Path(root)
     expected = registry.expected_paths
     walk = walk_run_root(root)
