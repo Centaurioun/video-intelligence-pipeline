@@ -7,7 +7,9 @@ false RED/GREEN because the positive control fails first.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -19,18 +21,52 @@ from vip_fvs.local_semantic import fake_runtime
 
 from gate2 import rootc_observe
 from persistent_local_index import indexer
-from rootc_fixtures import (
+
+# Load the shared Task-5 fixture helper (``tests/gate2/rootc_fixtures.py``) by
+# absolute path and register it under its bare name.
+#
+# WHY NOT a ``tests/gate2/conftest.py`` that puts this directory on ``sys.path``:
+# pytest imports a directory's ``conftest.py`` under the TOP-LEVEL module name
+# ``conftest``.  The Root-K suites in ``experiments/persistent_local_index/tests/``
+# legitimately do ``from conftest import ...`` for their own sibling conftest --
+# including lazily inside test bodies -- so a gate2 conftest clobbered
+# ``sys.modules["conftest"]`` for the whole session and made any run that
+# collected both trees fail (5 collection errors and one order-dependent lazy
+# import failure).  Loading the helper this way needs no conftest and shadows
+# nothing.
+_FIXTURE_HELPER = Path(__file__).resolve().parent.parent / "rootc_fixtures.py"
+if "rootc_fixtures" not in sys.modules:
+    _spec = importlib.util.spec_from_file_location("rootc_fixtures", _FIXTURE_HELPER)
+    if _spec is None or _spec.loader is None:  # pragma: no cover - defensive
+        raise ImportError(f"cannot load shared fixture helper from {_FIXTURE_HELPER}")
+    _module = importlib.util.module_from_spec(_spec)
+    sys.modules["rootc_fixtures"] = _module
+    _spec.loader.exec_module(_module)
+
+from rootc_fixtures import (  # noqa: E402
     REVISION_BY_SUFFIX,
     SYNTHETIC_LOCAL,
     bindings,
     changed_paths,
     digest_tree,
+    install_media_seams,
     inventory_once,
     live_spec,
     retry_observation,
     run_subject,
     write_sources,
 )
+
+
+@pytest.fixture()
+def synthetic_media(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    """Patch ``probe_stream``/``sample_one_pass``/``make_thumbnail`` only.
+
+    Defined here rather than in a gate2 ``conftest.py`` so that this suite never
+    claims the top-level module name ``conftest`` (see the module note above).
+    """
+    return install_media_seams(monkeypatch)
+
 
 
 def _index_for(tmp_path: Path, synthetic_media) -> Path:
