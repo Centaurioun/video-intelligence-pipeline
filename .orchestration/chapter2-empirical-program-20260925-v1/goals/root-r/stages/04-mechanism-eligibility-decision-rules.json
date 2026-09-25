@@ -1,0 +1,39 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-r",
+  "stage": "04",
+  "stage_slug": "mechanism-eligibility-decision-rules",
+  "status": "COMPLETE",
+  "consumed_artifacts": [
+    "prompt_blob:21b4543b31ea4d502f0b47e963e31290cfef2d19",
+    "frozen_2a_anchor:e292e4ea966526a2ceec974454e26c40435f6f1f",
+    "stage03_head:f016a211e0f9becda5dbdcd39bbf86cb66c62afc",
+    "stage03_receipt_blob:93abfecd46d29d31b895f3368b8267d8f4e44cb9",
+    "stage03_protocol_blob:b3697791303c149965228a8d4e5ea3379a88e150",
+    "stage03_workload_matrix_blob:0d8b0e64b1fed451c0e80f0f80491abe9e6024bb",
+    "design_blob:bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "plan_blob:50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "prompt_decomposition_blob:5a4f6a0e664d50c7d5808c5f33654fd026f10e73"
+  ],
+  "produced_artifacts": [
+    "docs/chapter2/2a/gate2/GATE2_SCALE_RELIABILITY_PROTOCOL.md",
+    "docs/chapter2/2a/gate2/GATE2_WORKLOAD_MATRIX.json",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-r/stages/04-mechanism-eligibility-decision-rules.json"
+  ],
+  "open_findings": [
+    "Exact numerical deficit thresholds, repetition counts, uncertainty estimators/multiplicity rules, and representative profile values remain CONDITIONAL_ON_PRIOR_GATE_EVIDENCE and must be bound prospectively with the frozen Root-T contract before scored Gate-2 execution.",
+    "Exact run/reducer/collector fields, APIs, commands, paths, and mechanism-comparison implementation symbols remain DEFERRED_INTERFACE_BINDING for Chapter 2B/R2.",
+    "No real reliability/scale deficit, causal mechanism pathway, or mechanism superiority is observed in this design-only stage; mechanism evaluation and adoption remain separately gated."
+  ],
+  "decision_states_used": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "main_mutated": false
+}

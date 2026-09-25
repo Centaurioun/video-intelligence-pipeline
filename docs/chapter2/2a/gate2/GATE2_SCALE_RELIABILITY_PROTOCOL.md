@@ -3,7 +3,7 @@
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-r` — Gate-2 Reliability / Scale Empirical Architecture  
 **Chapter:** 2A — ChatGPT-now, interface-independent protocol design  
-**Stages completed:** 01–03 — bootstrap/scope; workload tiers/resource metrics; restart/recovery/contention/idempotency  
+**Stages completed:** 01–04 — bootstrap/scope; workload tiers/resource metrics; restart/recovery/contention/idempotency; mechanism eligibility/decision rules  
 **Authority class:** protocol/scientific design only; no empirical execution or infrastructure adoption  
 **Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`
 
@@ -723,4 +723,195 @@ Stage 03 freezes the Gate-2 reliability scenario taxonomy, constructed-versus-ob
 
 No real failure frequency, recovery rate, contention deficit, or infrastructure need was measured. No provider/model call, model download, protected-media activity, scored execution, production render/export, infrastructure adoption, Gate promotion, or canonical-main mutation is authorized or implied.
 
-Stage 04 remains separately launcher-gated. Do not execute mechanism-eligibility and decision-rule work from this stage.
+At Stage 03 close, Stage 04 remained separately launcher-gated. The separately authorized Stage 04 extension follows below; this historical Stage 03 stop statement did not itself authorize that continuation.
+
+---
+
+## 43. Stage 04 extension — mechanism eligibility and evidence-gated decision rules
+
+Stage 04 defines when a measured Gate-2 reliability/scale deficit is reproducible and attributable enough to justify **later evaluation of an abstract mechanism class**. It does not select a mechanism, product, service, topology, or implementation, and it does not authorize adoption.
+
+The decision rule is deliberately fail-closed. A deficit signal, by itself, is insufficient. Evidence validity, reproducibility, population/scenario scope, uncertainty, and a supported deficit-to-mechanism-class rationale must all be separately satisfied before the protocol may emit `ELIGIBLE_FOR_LATER_EVALUATION`.
+
+## 44. Fail-closed decision outcomes and precedence
+
+The Gate-2 mechanism-eligibility reducer uses the following ordered outcomes. Narrative/free-text commentary cannot override them.
+
+| Outcome | Meaning | Permitted implication |
+| --- | --- | --- |
+| `PRECONDITION_UNMET` | One or more prerequisites needed to evaluate the intended population/scenario are not yet satisfied or authorized. | Stop this evaluation. Do not interpret absent results as adequacy or deficit. |
+| `INVALID_PROTOCOL` | A run/result cannot support the decision because a frozen protocol rule was violated, including outcome-driven workload/threshold changes, wrong artifact identity, denominator loss, or non-preregistered exclusion. | Preserve the invalid evidence for audit; do not use it to classify deficit or mechanism eligibility. |
+| `INSUFFICIENT_EVIDENCE` | The protocol is otherwise valid, but required observations, replication, uncertainty characterization, or applicable validation are unavailable or inadequate. Missing required evidence is represented as `NOT_OBSERVED`, not as zero or success. | No deficit/no-deficit/mechanism conclusion. Additional evidence requires separate authority and must follow the already frozen or newly prospectively versioned protocol. |
+| `VALID_NO_DEFICIT` | Valid, sufficiently informative evidence completes the preregistered decision scope and does not satisfy the frozen material-deficit criterion. | Equivalent to the Stage-01 `NO_MECHANISM_JUSTIFIED` outcome for this scope. Preserve the simpler system; do not keep escalating load merely to obtain a deficit. |
+| `DEFICIT_OBSERVED_MECHANISM_NOT_ELIGIBLE` | A valid material deficit satisfies its frozen criterion, but causal/relevance mapping to a candidate mechanism class is absent, materially uncertain, contradicted, or otherwise insufficient. | Record the deficit; no mechanism class advances. |
+| `ELIGIBLE_FOR_LATER_EVALUATION` | A valid reproducible deficit exists and at least one abstract mechanism class has sufficient evidence-linked relevance to merit a separately designed comparison. | Equivalent to Stage-01 `DEFICIT_OBSERVED_MECHANISM_ELIGIBLE`; permits only later evaluation design/authorization, never adoption. |
+
+Decision precedence is:
+
+`PRECONDITION_UNMET` → `INVALID_PROTOCOL` → `INSUFFICIENT_EVIDENCE` → `VALID_NO_DEFICIT` / `DEFICIT_OBSERVED_MECHANISM_NOT_ELIGIBLE` / `ELIGIBLE_FOR_LATER_EVALUATION`.
+
+A lower-precedence positive state may be emitted only after every higher-precedence refusal predicate is false. `NOT_OBSERVED` remains an availability/state marker and is used to explain why required evidence is insufficient; it is not promoted into an evidence class or a substitute decision outcome.
+
+## 45. Evidence prerequisites for a reproducible material deficit
+
+Before any deficit can support mechanism-class eligibility, the following prerequisites must be satisfied and attributable to exact immutable run/protocol identities:
+
+1. **Eligible scientific scope.** The target population/workload role, scenario family, applicable conditional dimensions, reference condition when comparative, and accepted software/substrate eligibility are prospectively defined. A scenario that is not supported by accepted software remains `NOT_APPLICABLE`; its absence is not a deficit.
+2. **Frozen workload identity.** The exact workload-matrix version, target-population descriptor or explicit nonrepresentative role, profile values, state condition, scenario origin, and planned sequence are frozen before outcome visibility.
+3. **Frozen deficit criterion.** The estimand, direction of undesirable change, materiality threshold or deterministic invariant, comparison/reference when needed, missingness/exclusion rules, uncertainty rule, and reproducibility requirement are prospectively defined. A threshold discovered by inspecting the outcome is invalid for confirmatory eligibility.
+4. **Complete attempt lineage.** All eligible launched attempts, retries, interruptions, timeouts, failures, recoveries, and metric-unavailable attempts remain in the declared denominator/accounting graph. Survivor-only evidence cannot establish eligibility.
+5. **Required observability.** Every load-bearing metric, integrity check, comparison condition, and lineage field needed by the frozen criterion is observed or explicitly marked unavailable. Required unavailable evidence is `NOT_OBSERVED` and routes to `INSUFFICIENT_EVIDENCE`, never zero.
+6. **Reproducibility rule satisfied.** The prospectively frozen repeat/confirmation rule appropriate to the estimand has been met. One favorable or unfavorable best run cannot establish a reproducible performance deficit.
+7. **Uncertainty characterized.** Required statistical uncertainty/censoring/multiplicity treatment follows the frozen cross-gate Root-T contract when that contract applies. Root R does not invent a conflicting numerical default.
+8. **No outcome-driven protocol mutation.** Tier values, maximum workload envelope, exclusions, denominator, deficit threshold, repetition rule, and stop rules have not been changed after inspecting results in order to manufacture or erase a deficit.
+
+Exact numeric thresholds, repetition counts, statistical estimators, and runtime field bindings may depend on prior-gate evidence and the frozen Root-T/Chapter-2B contracts. Their absence at execution time is not permission to improvise them.
+
+## 46. Reproducibility and evidence sufficiency
+
+Stage 04 freezes the **structure** of reproducibility without freezing a one-size-fits-all sample count.
+
+- Performance/resource deficits require the prospectively declared repeated-attempt or confirmation-block rule plus its uncertainty criterion.
+- Reliability/integrity deficits governed by deterministic invariants require a prospectively declared reproduction/confirmation rule appropriate to that invariant; the rule must be frozen before the first scored outcome is inspected.
+- A single anomalous run, a single best/worst run, or an after-the-fact repeated run selected because it confirmed the desired narrative is insufficient for confirmatory eligibility unless the frozen criterion explicitly and scientifically defines a single-event invariant whose occurrence itself is the estimand.
+- Reproducibility is evaluated within the frozen population/scenario scope. Repetition at a different, outcome-selected workload does not retroactively confirm the original deficit.
+- If the required repeat structure cannot be completed because of authorization, resource, observability, or protocol limits, the state is `PRECONDITION_UNMET` or `INSUFFICIENT_EVIDENCE` as applicable, not a reason to weaken the criterion.
+
+## 47. Deficit definition and scope
+
+A **material deficit** is a prospectively defined undesirable departure in an eligible Gate-2 estimand or deterministic reliability/integrity invariant. The deficit record must bind:
+
+- a stable `deficit_id`;
+- workload-matrix version and exact population/profile/scenario scope;
+- estimand or invariant identity;
+- comparison/reference condition when applicable;
+- frozen direction and materiality criterion;
+- evidence/attempt references and denominator;
+- uncertainty/reproducibility result;
+- representativeness status (`REPRESENTATIVE_*`, `CALIBRATION_SMALL`, or `STRESS_ONLY` role as already defined);
+- validity state and any missingness/censoring limitations.
+
+A deficit observed only under `STRESS_ONLY` is a stress-envelope finding. It cannot be relabeled as a representative archive/workload deficit unless the stress profile was independently and prospectively established as representative under the Stage-02 rules.
+
+## 48. Causal-attribution uncertainty and deficit-to-class mapping
+
+Mechanism eligibility requires a second record distinct from the deficit record. This separation prevents a measured symptom from silently becoming a prescribed solution.
+
+Each candidate mapping must contain:
+
+- `deficit_id` and immutable evidence references;
+- an abstract `mechanism_class_id` describing a functional intervention class, not a product/vendor/service;
+- the `functional_effect_target` by which that class could address the deficit;
+- the explicit `causal_or_relevance_hypothesis` linking the observed deficit to that effect target;
+- the contrast, perturbation, diagnostic evidence, or other evidence basis supporting the link;
+- `alternative_explanations` and known confounders;
+- an attribution status exactly one of `SUFFICIENT_FOR_CLASS_EVALUATION`, `UNCERTAIN_ALTERNATIVES_REMAIN`, `CONTRADICTED_OR_IRRELEVANT`, or `NOT_OBSERVED`;
+- a mapping status exactly one of `SUPPORTED_FOR_LATER_EVALUATION`, `HYPOTHESIS_ONLY`, or `NO_SUPPORTED_MAPPING`.
+
+`SUFFICIENT_FOR_CLASS_EVALUATION` is intentionally weaker than causal proof and weaker than adoption evidence. It means only that the evidence-linked hypothesis is specific enough to justify a separately preregistered comparison of that functional class. If material alternative explanations remain unresolved such that the proposed class may not address the observed deficit, the mapping remains `HYPOTHESIS_ONLY` and cannot produce `ELIGIBLE_FOR_LATER_EVALUATION`.
+
+A mechanism class may be proposed after a valid deficit is observed, because the purpose is to formulate the next test rather than to preregister a winner. However, the class identifier, functional effect target, evaluation contrast, success criterion, and analysis must be frozen before any later mechanism-comparison execution. Unknown/new classes require a new prospectively versioned mapping/evaluation design; free text cannot make them eligible.
+
+## 49. Eligibility predicate for later mechanism evaluation
+
+A candidate mechanism class is `ELIGIBLE_FOR_LATER_EVALUATION` only when **all** of the following are true:
+
+1. the current decision did not stop at `PRECONDITION_UNMET`, `INVALID_PROTOCOL`, or `INSUFFICIENT_EVIDENCE`;
+2. a valid material deficit satisfies the frozen deficit and reproducibility criteria within its declared scope;
+3. the candidate mapping names the exact deficit and an abstract functional mechanism class;
+4. the mapping status is `SUPPORTED_FOR_LATER_EVALUATION` and attribution status is `SUFFICIENT_FOR_CLASS_EVALUATION`;
+5. evidence required for the mapping is available and attributable; required evidence is not `NOT_OBSERVED`;
+6. no contradictory evidence makes the class irrelevant to the deficit or demonstrates that the supposed deficit arises from an invalid comparison/protocol artifact;
+7. the proposed later evaluation can be framed without changing the original deficit definition or excluding inconvenient attempts;
+8. the result is emitted as evaluation eligibility only, with `adoption_authorized=false` and `gate_promotion_authorized=false`.
+
+A measured deficit with no supported mapping therefore remains `DEFICIT_OBSERVED_MECHANISM_NOT_ELIGIBLE`. The protocol never chooses the nearest familiar infrastructure merely because a deficit exists.
+
+## 50. Workload-escalation and stopping rules
+
+The workload program must not be converted into a search procedure that keeps increasing scale until some infrastructure looks necessary.
+
+Before scored execution, each protocol version must freeze a bounded workload envelope: the representative profiles to be tested, any scientifically justified stress-only profiles, their sequencing policy, and any safety/resource ceilings.
+
+The following stop rules are frozen:
+
+- When the preregistered representative envelope is completed with sufficient valid evidence and no material deficit, emit `VALID_NO_DEFICIT`; do not add a larger tier solely because the result was null.
+- When the preregistered maximum stress envelope is exhausted, stop. A null stress result is not permission to invent a larger stress tier.
+- If a safety/resource ceiling, missing prerequisite, or required observability gap prevents the frozen evidence requirement from being completed, stop with `PRECONDITION_UNMET` or `INSUFFICIENT_EVIDENCE`; do not move the goalposts.
+- If a valid material deficit already satisfies the eligibility evidence requirement, execute only already-preregistered characterization work still required by the packet. Do not ad hoc increase load to make the effect larger or to favor a preferred mechanism.
+- A post-outcome need for a different workload must create a new prospectively versioned scientific question/matrix with an independent rationale such as a changed target population, newly accepted prior-gate capability, or identified measurement gap. The new version cannot backfill the original confirmatory decision.
+- Stress-only findings remain stress-only unless representativeness was established prospectively; they cannot be used as a shortcut to representative mechanism justification.
+- Workload selection or continuation may not depend on which mechanism class, vendor, service, or architecture the investigator hopes to justify.
+
+These rules do not prohibit scientifically justified future scale studies. They prohibit outcome-driven escalation masquerading as a preregistered Gate-2 decision.
+
+## 51. Mechanism class versus infrastructure adoption
+
+Stage 04 operates only at the level of abstract functional mechanism classes. Current implementation symbols and named infrastructure choices are not frozen science.
+
+Named products/services or familiar implementation patterns may appear in explanatory prose elsewhere in the repository as illustrations, but they have no eligibility weight and are never implied by a class label. Any later product/implementation comparison requires its own frozen treatment definition, availability constraints, costs/risks, and separate authority.
+
+`ELIGIBLE_FOR_LATER_EVALUATION` therefore means:
+
+- a measured deficit is sufficiently established for its declared scope;
+- a functional class has a supportable hypothesis worth testing;
+- a later comparative evaluation may be designed if separately authorized.
+
+It explicitly does **not** mean:
+
+- adopt that class;
+- choose a named technology;
+- change production architecture;
+- expand workload until the class wins;
+- authorize provider/model activity;
+- authorize protected-media/scored execution;
+- promote Gate 2.
+
+## 52. Machine-readable projection
+
+`GATE2_WORKLOAD_MATRIX.json` projects the Stage 04 contract with ordered decision outcomes, evidence prerequisites, reproducibility structure, deficit records, causal/mapping status fields, all-of eligibility predicates, and workload-escalation stop rules.
+
+The machine-readable reducer state is authoritative for eligibility classification. Narrative notes may explain a decision but cannot override a failed predicate, missing observation, invalid protocol state, or stop rule.
+
+## 53. Stage 04 decision-state table
+
+| Material Stage 04 decision | Decision state | Disposition |
+| --- | --- | --- |
+| Ordered fail-closed outcome vocabulary and precedence. | `FROZEN_SCIENTIFIC_CORE` | Frozen. |
+| Required evidence-prerequisite families, complete-attempt accounting, reproducibility structure, and no post-outcome threshold/tier mutation. | `FROZEN_SCIENTIFIC_CORE` | Frozen. |
+| `NOT_OBSERVED` remains an availability marker and routes missing required evidence to insufficiency rather than success/zero. | `FROZEN_SCIENTIFIC_CORE` | Frozen. |
+| Deficit and candidate mechanism-class mapping are separate records; a deficit alone cannot select a mechanism. | `FROZEN_SCIENTIFIC_CORE` | Frozen. |
+| Causal/relevance uncertainty and alternative explanations must be represented explicitly before class eligibility. | `FROZEN_SCIENTIFIC_CORE` | Frozen. |
+| `ELIGIBLE_FOR_LATER_EVALUATION` is evaluation eligibility only and never adoption or Gate-promotion authority. | `FROZEN_SCIENTIFIC_CORE` | Frozen. |
+| Bounded workload envelope and no outcome-driven escalation/threshold hunting. | `FROZEN_SCIENTIFIC_CORE` | Frozen. |
+| Exact numerical deficit thresholds, repetition counts, uncertainty estimators/multiplicity rules, and target-population profile values. | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` | Bind prospectively from accepted prior-gate/Root-T evidence before scored Gate-2 execution; never after outcome visibility. |
+| Exact run fields, reducer schema bindings, collector names, commands, APIs, paths, and mechanism-comparison implementation symbols. | `DEFERRED_INTERFACE_BINDING` | Chapter 2B/R2 only. |
+| Actual mechanism evaluation, product selection/adoption, infrastructure hardening, and Gate promotion. | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` | Require valid Stage-04 eligibility plus separate design/authorization; none is authorized here. |
+
+## 54. Stage 04 adversarial checks
+
+Stage 04 is invalid if a later binding permits any of the following:
+
+- selecting a mechanism merely because a deficit exists;
+- treating free text, operator judgment, or a vendor/product name as able to override a failed machine-readable eligibility predicate;
+- interpreting `NOT_OBSERVED` or unavailable validation as zero, success, or evidence of adequacy;
+- defining or changing the materiality threshold, representative tier, repetition rule, exclusion rule, or uncertainty criterion after outcome visibility to obtain the desired state;
+- repeatedly increasing workload after null results solely until a deficit appears;
+- escalating beyond the preregistered maximum stress envelope without a new prospectively versioned scientific question;
+- converting a stress-only deficit into a representative deficit without prospectively established representativeness;
+- hiding failed attempts or successful-retry masking while determining reproducibility;
+- inferring causal mechanism relevance from temporal coincidence or metric association without recording alternative explanations and attribution uncertainty;
+- treating `SUFFICIENT_FOR_CLASS_EVALUATION` as causal proof or adoption evidence;
+- mapping directly from a deficit family to a named product/service/architecture as if the mapping were scientifically unique;
+- changing the original deficit definition during the later mechanism comparison;
+- inferring provider/model/protected-media/scored-execution/main-mutation/Gate-promotion authority from eligibility.
+
+The changed-file review must also reject placeholders, claimed real observations that did not occur, provider/model commitments, protected-media assumptions, and exact Chapter-1/Chapter-2 API bindings that belong in 2B.
+
+## 55. Stage 04 disposition and stop boundary
+
+Stage 04 freezes the evidence prerequisites for reproducible Gate-2 deficits, ordered fail-closed decision states, causal/relevance uncertainty representation, deficit-to-abstract-mechanism-class mapping contract, all-of eligibility predicate, and bounded workload-escalation stop rules.
+
+No real reliability/scale deficit, real failure incidence, mechanism-class superiority, mechanism adoption need, or infrastructure requirement was measured or selected. No provider/model call, model download, protected-media activity, scored execution, production render/export, infrastructure adoption, Gate promotion, or canonical-main mutation is authorized or implied.
+
+Stage 05 remains separately launcher-gated. Do not execute falsification/no-premature-infrastructure work from this stage.

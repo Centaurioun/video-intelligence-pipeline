@@ -1,10 +1,10 @@
 {
-  "schema_version": "gate2-workload-matrix-2a-stage03-v1",
+  "schema_version": "gate2-workload-matrix-2a-stage04-v1",
   "program_id": "chapter2-empirical-program-20260925-v1",
   "root_id": "root-r",
-  "stage": "03",
-  "stage_slug": "restart-recovery-contention",
-  "purpose": "Interface-independent Gate-2 workload, resource, restart/recovery, idempotency, contention, and all-attempt accounting contract.",
+  "stage": "04",
+  "stage_slug": "mechanism-eligibility-decision-rules",
+  "purpose": "Interface-independent Gate-2 workload, resource, reliability, recovery, contention, deficit reproducibility, mechanism-eligibility, and evidence-gated decision contract.",
   "authority": {
     "empirical_execution_authorized": false,
     "provider_or_model_activity_authorized": false,
@@ -383,7 +383,13 @@
     "unavailable_integrity_or_consistency_validation_is_not_zero_violations",
     "durability_frontier_equivalence_rule_and_expected_multiplicity_cannot_change_after_outcome_visibility",
     "contention_scenarios_do_not_authorize_multi_writer_queue_scheduler_service_or_distributed_infrastructure",
-    "unsupported_resume_manifest_index_multi_process_or_concurrent_writer_semantics_are_not_applicable_not_requirements"
+    "unsupported_resume_manifest_index_multi_process_or_concurrent_writer_semantics_are_not_applicable_not_requirements",
+    "A_MEASURED_DEFICIT_ALONE_NEVER_SELECTS_A_MECHANISM",
+    "FREE_TEXT_NEVER_OVERRIDES_FAIL_CLOSED_DECISION_PREDICATES",
+    "NO_OUTCOME_DRIVEN_WORKLOAD_ESCALATION_TO_HUNT_FOR_A_DEFICIT",
+    "STRESS_ONLY_DEFICIT_NEVER_BECOMES_REPRESENTATIVE_WITHOUT_PROSPECTIVE_REPRESENTATIVENESS",
+    "ELIGIBLE_FOR_LATER_EVALUATION_NEVER_MEANS_ADOPTION_AUTHORITY",
+    "POST_OUTCOME_MATRIX_VERSION_NEVER_BACKFILLS_THE_ORIGINAL_CONFIRMATORY_DECISION"
   ],
   "scenario_origin_markers": [
     {
@@ -660,5 +666,286 @@
     "infrastructure_adoption_inference_authorized": false,
     "exact_process_thread_worker_lock_queue_launcher_bindings": "DEFERRED_INTERFACE_BINDING",
     "decision_state": "FROZEN_SCIENTIFIC_CORE"
-  }
+  },
+  "mechanism_eligibility_decision_contract": {
+    "ordered_precedence": [
+      "PRECONDITION_UNMET",
+      "INVALID_PROTOCOL",
+      "INSUFFICIENT_EVIDENCE",
+      "VALID_NO_DEFICIT_OR_DEFICIT_CLASSIFICATION"
+    ],
+    "outcomes": [
+      {
+        "id": "PRECONDITION_UNMET",
+        "meaning": "Required scientific, substrate, applicability, authorization, or population/scenario prerequisite for the intended evaluation is unmet.",
+        "positive_deficit_claim_allowed": false,
+        "mechanism_class_eligibility_allowed": false
+      },
+      {
+        "id": "INVALID_PROTOCOL",
+        "meaning": "Frozen protocol identity or rules were violated, including outcome-driven mutation, denominator loss, invalid exclusions, or mismatched artifacts.",
+        "evidence_may_be_preserved_for_audit": true,
+        "positive_deficit_claim_allowed": false,
+        "mechanism_class_eligibility_allowed": false
+      },
+      {
+        "id": "INSUFFICIENT_EVIDENCE",
+        "meaning": "Protocol is otherwise valid but required observation, reproducibility, uncertainty, or validation evidence is inadequate or unavailable.",
+        "required_missing_evidence_marker": "NOT_OBSERVED",
+        "positive_deficit_claim_allowed": false,
+        "valid_no_deficit_claim_allowed": false,
+        "mechanism_class_eligibility_allowed": false
+      },
+      {
+        "id": "VALID_NO_DEFICIT",
+        "meaning": "Valid sufficiently informative evidence completes the frozen decision scope without satisfying the material-deficit criterion.",
+        "stage01_equivalent": "NO_MECHANISM_JUSTIFIED",
+        "workload_escalation_to_find_deficit_allowed": false
+      },
+      {
+        "id": "DEFICIT_OBSERVED_MECHANISM_NOT_ELIGIBLE",
+        "meaning": "A valid material deficit exists but causal/relevance mapping to a candidate functional mechanism class is insufficient, uncertain, contradicted, or not observed.",
+        "stage01_equivalent": "DEFICIT_OBSERVED_MECHANISM_NOT_ELIGIBLE",
+        "adoption_authorized": false
+      },
+      {
+        "id": "ELIGIBLE_FOR_LATER_EVALUATION",
+        "meaning": "A valid reproducible material deficit exists and at least one abstract functional mechanism class has sufficient evidence-linked relevance for a separately preregistered comparison.",
+        "stage01_equivalent": "DEFICIT_OBSERVED_MECHANISM_ELIGIBLE",
+        "adoption_authorized": false,
+        "gate_promotion_authorized": false,
+        "later_evaluation_requires_separate_authority": true
+      }
+    ],
+    "free_text_can_override_state": false,
+    "not_observed_is_availability_marker_not_evidence_class": true,
+    "decision_state": "FROZEN_SCIENTIFIC_CORE"
+  },
+  "mechanism_eligibility_evidence_prerequisites": [
+    {
+      "id": "ELIGIBLE_SCIENTIFIC_SCOPE",
+      "requirement": "Target population/workload role, scenario, applicable conditional dimensions, reference condition when comparative, and accepted substrate eligibility are prospectively defined.",
+      "absent_or_inapplicable_result": "PRECONDITION_UNMET_OR_NOT_APPLICABLE",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "FROZEN_WORKLOAD_IDENTITY",
+      "requirement": "Exact matrix version, target-population descriptor or explicit nonrepresentative role, profile values, state/scenario origin, and planned sequence are frozen before outcome visibility.",
+      "post_outcome_change_allowed": false,
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "FROZEN_DEFICIT_CRITERION",
+      "requirement": "Estimand or invariant, undesirable direction, materiality threshold/invariant, reference condition, missingness/exclusion handling, uncertainty rule, and reproducibility rule are prospectively defined.",
+      "post_outcome_threshold_definition_allowed": false,
+      "exact_numeric_binding": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE_AND_ROOT_T",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "COMPLETE_ATTEMPT_LINEAGE",
+      "requirement": "All eligible launched attempts, retries, failures, timeouts, interruptions, recoveries, and metric-unavailable attempts remain represented in denominator/accounting lineage.",
+      "survivor_only_evidence_allowed": false,
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "REQUIRED_OBSERVABILITY",
+      "requirement": "Every load-bearing metric, integrity check, comparison, and lineage field needed by the criterion is observed or explicitly unavailable.",
+      "unavailable_required_evidence": "NOT_OBSERVED_ROUTES_TO_INSUFFICIENT_EVIDENCE",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "REPRODUCIBILITY_RULE_SATISFIED",
+      "requirement": "Prospectively frozen repeat or confirmation rule appropriate to the estimand/invariant is satisfied.",
+      "one_best_or_worst_run_sufficient": false,
+      "exact_repeat_count": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE_AND_ROOT_T",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "UNCERTAINTY_CHARACTERIZED",
+      "requirement": "Required uncertainty, censoring, and multiplicity treatment follows the frozen cross-gate statistics contract where applicable.",
+      "root_r_invents_conflicting_numeric_default": false,
+      "exact_statistics": "CONDITIONAL_ON_ROOT_T",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "NO_OUTCOME_DRIVEN_PROTOCOL_MUTATION",
+      "requirement": "Tier values, max workload envelope, exclusions, denominator, deficit threshold, repetition rule, and stop rules are not altered after inspecting outcomes to manufacture or erase a deficit.",
+      "violation_result": "INVALID_PROTOCOL",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    }
+  ],
+  "deficit_reproducibility_contract": {
+    "deficit_record_required_fields": [
+      "deficit_id",
+      "workload_matrix_version",
+      "population_or_profile_scope",
+      "scenario_family",
+      "estimand_or_invariant_id",
+      "reference_condition_if_applicable",
+      "frozen_direction_and_materiality_criterion",
+      "evidence_and_attempt_refs",
+      "denominator",
+      "uncertainty_and_reproducibility_result",
+      "representativeness_role",
+      "validity_state",
+      "missingness_or_censoring_limitations"
+    ],
+    "performance_or_resource_deficit_requires_prospectively_frozen_repeat_and_uncertainty_rule": true,
+    "deterministic_invariant_deficit_requires_prospectively_frozen_reproduction_or_confirmation_rule": true,
+    "single_best_or_worst_attempt_is_confirmatory": false,
+    "outcome_selected_repetition_is_confirmatory": false,
+    "different_outcome_selected_workload_retroactively_confirms_original_deficit": false,
+    "stress_only_deficit_represents_only_stress_envelope": true,
+    "exact_numeric_thresholds_repeat_counts_and_estimators": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE_AND_ROOT_T",
+    "decision_state": "FROZEN_SCIENTIFIC_CORE"
+  },
+  "deficit_to_mechanism_class_mapping_contract": {
+    "separation_rule": "DEFICIT_RECORD_AND_MECHANISM_CLASS_MAPPING_ARE_DISTINCT_RECORDS",
+    "required_fields": [
+      "deficit_id",
+      "immutable_evidence_refs",
+      "mechanism_class_id",
+      "functional_effect_target",
+      "causal_or_relevance_hypothesis",
+      "evidence_basis",
+      "alternative_explanations",
+      "attribution_status",
+      "mapping_status"
+    ],
+    "mechanism_class_semantics": "ABSTRACT_FUNCTIONAL_INTERVENTION_CLASS_NOT_PRODUCT_VENDOR_SERVICE_OR_IMPLEMENTATION",
+    "attribution_status_values": [
+      "SUFFICIENT_FOR_CLASS_EVALUATION",
+      "UNCERTAIN_ALTERNATIVES_REMAIN",
+      "CONTRADICTED_OR_IRRELEVANT",
+      "NOT_OBSERVED"
+    ],
+    "mapping_status_values": [
+      "SUPPORTED_FOR_LATER_EVALUATION",
+      "HYPOTHESIS_ONLY",
+      "NO_SUPPORTED_MAPPING"
+    ],
+    "sufficient_for_class_evaluation_is_causal_proof": false,
+    "sufficient_for_class_evaluation_is_adoption_evidence": false,
+    "class_may_be_proposed_after_valid_deficit_observation": true,
+    "class_and_evaluation_contract_must_be_frozen_before_later_mechanism_comparison": true,
+    "unknown_new_class_requires_new_prospectively_versioned_mapping_evaluation_design": true,
+    "free_text_can_create_eligibility": false,
+    "exact_product_or_implementation_binding": "DEFERRED_INTERFACE_BINDING",
+    "decision_state": "FROZEN_SCIENTIFIC_CORE"
+  },
+  "mechanism_class_eligibility_all_of": [
+    "NO_PRECONDITION_UNMET",
+    "NO_INVALID_PROTOCOL",
+    "NO_INSUFFICIENT_EVIDENCE",
+    "VALID_MATERIAL_DEFICIT_SATISFIES_FROZEN_REPRODUCIBILITY_CRITERION",
+    "MAPPING_NAMES_EXACT_DEFICIT_AND_ABSTRACT_FUNCTIONAL_CLASS",
+    "MAPPING_STATUS_SUPPORTED_FOR_LATER_EVALUATION",
+    "ATTRIBUTION_STATUS_SUFFICIENT_FOR_CLASS_EVALUATION",
+    "REQUIRED_MAPPING_EVIDENCE_OBSERVED_AND_ATTRIBUTABLE",
+    "NO_CONTRADICTORY_EVIDENCE_MAKES_CLASS_IRRELEVANT_OR_DEFICIT_ARTIFACTUAL",
+    "LATER_EVALUATION_DOES_NOT_CHANGE_ORIGINAL_DEFICIT_DEFINITION_OR_HIDE_ATTEMPTS",
+    "ADOPTION_AUTHORIZED_FALSE",
+    "GATE_PROMOTION_AUTHORIZED_FALSE"
+  ],
+  "workload_escalation_stop_contract": {
+    "preregistered_bounded_envelope_required": true,
+    "envelope_components": [
+      "representative_profiles",
+      "scientifically_justified_stress_only_profiles_if_any",
+      "sequencing_policy",
+      "safety_or_resource_ceilings"
+    ],
+    "rules": [
+      {
+        "when": "REPRESENTATIVE_ENVELOPE_COMPLETE_WITH_SUFFICIENT_VALID_EVIDENCE_AND_NO_MATERIAL_DEFICIT",
+        "action": "VALID_NO_DEFICIT_AND_STOP",
+        "may_add_larger_tier_only_to_find_deficit": false
+      },
+      {
+        "when": "MAXIMUM_PREREGISTERED_STRESS_ENVELOPE_EXHAUSTED",
+        "action": "STOP",
+        "may_invent_larger_stress_tier_due_to_null_result": false
+      },
+      {
+        "when": "SAFETY_RESOURCE_PREREQUISITE_OR_OBSERVABILITY_LIMIT_PREVENTS_REQUIRED_EVIDENCE",
+        "action": "PRECONDITION_UNMET_OR_INSUFFICIENT_EVIDENCE_AND_STOP",
+        "may_weaken_criterion": false
+      },
+      {
+        "when": "VALID_DEFICIT_ALREADY_SATISFIES_ELIGIBILITY_EVIDENCE_REQUIREMENT",
+        "action": "ONLY_COMPLETE_ALREADY_PREREGISTERED_REQUIRED_CHARACTERIZATION",
+        "ad_hoc_load_increase_to_magnify_effect_or_favor_mechanism": false
+      },
+      {
+        "when": "NEW_WORKLOAD_NEEDED_AFTER_OUTCOME_VISIBILITY",
+        "action": "CREATE_NEW_PROSPECTIVE_MATRIX_VERSION_WITH_INDEPENDENT_SCIENTIFIC_RATIONALE",
+        "allowed_rationales_examples": [
+          "changed_target_population",
+          "newly_accepted_prior_gate_capability",
+          "identified_measurement_gap"
+        ],
+        "new_version_can_backfill_original_confirmatory_decision": false
+      }
+    ],
+    "stress_only_never_implies_representative_without_prospective_representativeness": true,
+    "workload_choice_may_depend_on_preferred_mechanism_or_vendor": false,
+    "decision_state": "FROZEN_SCIENTIFIC_CORE"
+  },
+  "mechanism_evaluation_authority_boundary": {
+    "eligible_for_later_evaluation_means": [
+      "VALID_REPRODUCIBLE_DEFICIT_ESTABLISHED_FOR_DECLARED_SCOPE",
+      "ABSTRACT_FUNCTIONAL_CLASS_HAS_SUPPORTED_HYPOTHESIS_WORTH_TESTING",
+      "SEPARATE_LATER_COMPARISON_MAY_BE_DESIGNED_IF_AUTHORIZED"
+    ],
+    "explicitly_does_not_mean": [
+      "ADOPT_CLASS",
+      "CHOOSE_NAMED_TECHNOLOGY",
+      "CHANGE_PRODUCTION_ARCHITECTURE",
+      "EXPAND_WORKLOAD_UNTIL_CLASS_WINS",
+      "AUTHORIZE_PROVIDER_OR_MODEL_ACTIVITY",
+      "AUTHORIZE_PROTECTED_MEDIA_OR_SCORED_EXECUTION",
+      "PROMOTE_GATE_2"
+    ],
+    "infrastructure_names_are_nonbinding_illustrations": true,
+    "adoption_authorized": false,
+    "gate_promotion_authorized": false,
+    "provider_or_model_activity_authorized": false,
+    "protected_media_activity_authorized": false,
+    "scored_execution_authorized": false,
+    "decision_state": "FROZEN_SCIENTIFIC_CORE"
+  },
+  "stage04_decision_state_projection": [
+    {
+      "material_decision": "fail_closed_outcome_vocabulary_precedence_and_free_text_nonoverride",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "material_decision": "evidence_prerequisite_families_complete_attempt_accounting_reproducibility_structure_and_no_outcome_driven_mutation",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "material_decision": "deficit_record_separate_from_candidate_mechanism_class_mapping_and_explicit_attribution_uncertainty",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "material_decision": "eligible_for_later_evaluation_is_not_adoption_or_gate_promotion",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "material_decision": "bounded_workload_envelope_and_no_deficit_hunting_escalation",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "material_decision": "exact_numerical_thresholds_repeat_counts_statistics_and_target_population_values",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "material_decision": "exact_run_reducer_collector_api_path_and_mechanism_comparison_implementation_bindings",
+      "decision_state": "DEFERRED_INTERFACE_BINDING"
+    },
+    {
+      "material_decision": "actual_mechanism_evaluation_product_adoption_infrastructure_hardening_and_gate_promotion",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    }
+  ]
 }
