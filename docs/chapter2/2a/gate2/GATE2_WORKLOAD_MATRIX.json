@@ -668,12 +668,6 @@
     "decision_state": "FROZEN_SCIENTIFIC_CORE"
   },
   "mechanism_eligibility_decision_contract": {
-    "ordered_precedence": [
-      "PRECONDITION_UNMET",
-      "INVALID_PROTOCOL",
-      "INSUFFICIENT_EVIDENCE",
-      "VALID_NO_DEFICIT_OR_DEFICIT_CLASSIFICATION"
-    ],
     "outcomes": [
       {
         "id": "PRECONDITION_UNMET",
@@ -719,7 +713,17 @@
     ],
     "free_text_can_override_state": false,
     "not_observed_is_availability_marker_not_evidence_class": true,
-    "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "fail_closed_refusal_precedence": [
+      "PRECONDITION_UNMET",
+      "INVALID_PROTOCOL",
+      "INSUFFICIENT_EVIDENCE"
+    ],
+    "valid_terminal_outcomes": [
+      "VALID_NO_DEFICIT",
+      "DEFICIT_OBSERVED_MECHANISM_NOT_ELIGIBLE",
+      "ELIGIBLE_FOR_LATER_EVALUATION"
+    ]
   },
   "mechanism_eligibility_evidence_prerequisites": [
     {
