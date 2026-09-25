@@ -1,0 +1,244 @@
+{
+  "schema": "software-architecture-completion.root-n-handoff.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-n-software-torrent-integrator",
+  "goal_id": "goal-20260925-root-n-software-torrent-integrator",
+  "terminal_state": "BLOCKED_AUTHORITY_SCOPE",
+  "terminal_state_reason": "Plan Task 9 Step 5 (whole-tree combined invocation) is structurally unobtainable without editing two test-infrastructure files outside the exact Root-N write surface. Approved plan Global Constraints declare that a STOP condition and the approved launcher section 8 mandates STOP with BLOCKED_AUTHORITY_SCOPE. No other plan item is blocked.",
+  "root_o_performed": false,
+  "root_o_statement": "Root O cold review has NOT been performed and NOT been consumed. Root O begins only in a new fresh context after owner/coordinator disposition of this handoff.",
+
+  "identity": {
+    "remote_branch": "execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
+    "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-n",
+    "software_integration_candidate_sha": "d0548b6a39c37e62e692394c3b6ec07bc4df449e",
+    "closeout_head_sha": "PENDING_CLOSEOUT_COMMIT",
+    "root_n_admin_authority_sha": "da477b047d6e3904437479ba4772fbff6581c54d",
+    "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+    "admin_base_inspected_sha": "41b5db6e677787ec88e0355dd70ea8fff10177db",
+    "frozen_canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "canonical_main_final_observation": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "canonical_main_frozen": true,
+    "local_remote_equal": true
+  },
+
+  "immutable_inputs": {
+    "manifest_path": "docs/handoffs/software-architecture-completion-20260925-v1/root-n/IMMUTABLE_INPUTS.json",
+    "manifest_blob": "b9501ae504c77329a4fefd8da159800871327429",
+    "manifest_source_ref": "planning/software-architecture-torrent-completion-v1@12fe5063ddf5851e8fe40311eec5bb2df01304af",
+    "approved_spec_path": "docs/superpowers/specs/2026-09-26-root-n-software-torrent-integrator-design.md",
+    "approved_spec_blob": "004bbc7e37a9ff0edfb9dc1269283e171552bee5",
+    "approved_plan_path": "docs/superpowers/plans/2026-09-26-root-n-software-torrent-integrator-implementation-plan.md",
+    "approved_plan_blob": "57721d79ea9bf9ad787bb3a8f56c027eb1fca510",
+    "lane_d_adjudication_path": "docs/handoffs/software-architecture-completion-20260925-v1/ROOT_N_LANE_D_ADJUDICATION.md",
+    "lane_d_adjudication_blob": "6bdc95c6860338930b83cde7d06d8193641f8534",
+    "launcher_prompt_source_ref": "planning/software-architecture-torrent-completion-v1@b265e93e70669007c65b9edd586d2a4cf30e9218"
+  },
+
+  "frozen_builder_inputs": {
+    "I": {"durable_head": "9a71350365d94e296255991d9628aeaf213bf459", "product_terminal": "49a4ad780a3e6791ea34bc5e6ddb6c009e40a22f", "acceptance_review_blob": "abacd1667100ff8e51e351daeffb8da126ce2555"},
+    "J": {"durable_head": "5cc12163cb251b3fc0b48d5785f5690a1701342e", "product_terminal": "bf861a9de7925f91aecdb9c88ffda026864f0c55", "acceptance_review_blob": "c5f510fa96670678f2e82af98f21186570859060"},
+    "K": {"durable_head": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f", "product_terminal": "ba4e0f84d957c048fd77f6b48e32506fd5975b73", "acceptance_review_blob": "a70bd4a980794a40e0eb4161b1108ce4fa44cd09", "public_interface_digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18"},
+    "L": {"durable_head": "10d496d723fcee601fe6e274e5325a3591fb74a9", "product_terminal": "a04daad5a6494328d06561c8984fcb28a841d220", "acceptance_review_blob": "8fdc9e4ed907afef75e25c4dcf4c615160df0685", "stale_top_level_handoff_field_ignored": "a951..."},
+    "M": {"durable_head": "b6265e3d758b7d66937852165f7432f78b22a170", "product_terminal": "ead6206a449c39ed8396220f1a6340ba56dc4f87", "acceptance_review_blob": "b176e4a66cc8e123420b587794edb14978fb7ece"}
+  },
+
+  "integration": {
+    "order": "I -> J -> K -> L -> M",
+    "method": "git merge --no-ff --no-edit <exact durable head> at each step; history preserving; no squash, no tree overlay, no cherry-pick substitute, no manual K replay from L",
+    "k_before_l_ancestry_preserved": true,
+    "k_before_l_reproved_exit_0_immediately_before_L_merge": true,
+    "merge_conflicts": 0,
+    "checkpoints": {
+      "N_BASE": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "N_BASE_LEDGER_COMMIT": "c7fb258b31257c10cc928ae2c9dfc33493ec1c89",
+      "AFTER_I": "0ec3492c4bd584afbcf032fb2fab92fd163982ac",
+      "AFTER_J": "faf6bf748d5f2bf664926516e79a6a07c76d2ecd",
+      "AFTER_K": "b9a93a05b82d9a91445f0d6d36c4633887fba904",
+      "AFTER_L": "e0d23089bc6d56a7666f851d9cc0b2d45e03aa4f",
+      "AFTER_M_PRE_REPAIR_UNION": "e346ebce66a7dc1655b9a1c5d4a447b66174e028",
+      "AFTER_DEF8_REPAIR": "fb50323a4414823ca99621ce1c12ef248fcc22ce",
+      "AFTER_APRIME_COORDINATOR_REPAIR": "a2f7e5813c1a2fa2e7e17aa5cca0b8761174eaef",
+      "SOFTWARE_INTEGRATION_CANDIDATE": "d0548b6a39c37e62e692394c3b6ec07bc4df449e",
+      "CLOSEOUT_HEAD": "PENDING_CLOSEOUT_COMMIT"
+    },
+    "checkpoint_resolution_rule": "Logical checkpoint names are metadata only, never Git tags or refs. Resolve SHAs from MERGE_CHECKPOINTS.json."
+  },
+
+  "repairs": {
+    "DEF-8": {
+      "problem": "Root-G measured preparation result had no narrowed, fail-closed conversion into the canonical Gate-0 inventory/policy/custody authority consumed by Root K's SourceBinding.",
+      "file": "src/vip_fvs/source_adapter.py",
+      "sha_at_commit": "fb50323a4414823ca99621ce1c12ef248fcc22ce",
+      "api": "bind_prepared_real_source(prepared, *, inventory, policy, inventory_envelope=None) -> SourceBinding",
+      "red": {"failed": 30, "exit_code": 1, "reason": "bind_prepared_real_source missing"},
+      "green": {"passed": 30, "exit_code": 0},
+      "chronological_red": "OBSERVED",
+      "guarantees": ["sealed ReviewBundle re-read from prepared.bundle_path via vip_fvs.review_bundle.load_review_bundle", "live source bytes rehashed", "canonical probe artifact bytes rehashed against probe_digest", "Gate-0 record and inventory digests recomputed", "exact revision/path/content/stream/timebase/policy/custody identities cross-compared", "returns order_source_bindings((binding,))[0]", "no policy minted, no inventory minted, no revision normalization, no SourceBinding field change, no K public signature change, helper NOT added to K_INTERFACE_SURFACE"]
+    },
+    "A-PRIME-COORDINATOR-CONVERGENCE": {
+      "problem": "The claimability-capable synthetic integration consumer src/vip_fvs/coordinator.py called build_receipt without authoritative_subject_record, so the A-prime subject-authority gate refused with SUBJECT_AUTHORITY_NOT_BOUND and the CFR slice could not reach claimability.",
+      "file": "src/vip_fvs/coordinator.py",
+      "sha_at_commit": "a2f7e5813c1a2fa2e7e17aa5cca0b8761174eaef",
+      "change": "authoritative_subject_record=authoritative (exactly one added keyword on the existing call)",
+      "new_resolver_introduced": false,
+      "reload_introduced": false,
+      "reconstruction_introduced": false,
+      "a_prime_weakened": false,
+      "red": {"nodes": 3, "exit_code": 1, "causal_path": "SUBJECT_AUTHORITY_NOT_BOUND", "at_sha": "e346ebce66a7dc1655b9a1c5d4a447b66174e028"},
+      "green": {"nodes": 3, "exit_code": 0, "duration_s": 6.66},
+      "chronological_red": "OBSERVED"
+    },
+    "A-PRIME-COORDINATOR-SCOPE-COUPLING": {
+      "kind": "consequential_assertion_correction_owner_attention_required",
+      "additional_files_edited": [
+        "tests/gate3/test_aprime_honest_path.py",
+        "tests/gate3/test_third_continuation_honest_path.py"
+      ],
+      "authorized": false,
+      "recorded_explicitly": true,
+      "detail": "These two files encode the Root-M premise that the K-owned coordinator does NOT supply authoritative_subject_record (one static AST assertion plus four vertical-slice receipt expectations). The authorized one-keyword repair makes that premise factually false; Gate-3 cannot be GREEN with the repair applied unless those five assertions are updated. Every other lock in both files, including the harness-side frozen-second-unwired-caller lock and all A-prime negative controls, is unchanged. The correction cannot be separated from the authorized repair.",
+      "owner_decision_needed": "Confirm these two assertion corrections as within Root-N plan intent, or direct that the coordinator repair plus these corrections be reverted together and re-issued under a widened scope."
+    }
+  },
+
+  "lane_d_disposition": {
+    "ruling": "ROOT_N_D_RESOLUTION = ACCEPTED",
+    "vip_fvs_coordinator": "CLAIMABILITY_CAPABLE = YES; ROOT_N_CHANGE = authoritative_subject_record=authoritative; NEW_RESOLVER = NO",
+    "gate3_functional_prototype": "DIAGNOSTIC_ONLY_NONCLAIMABLE; ROOT_N_AUTHORITY_WIRING = PROHIBITED",
+    "functional_prototype_gained_authority_wiring": false,
+    "functional_prototype_unchanged_vs_pre_repair_union": true,
+    "functional_prototype_source_mentions_the_keyword": false,
+    "harness_receipt_still_non_claimable": true,
+    "harness_receipt_blocker": "SUITE_COMPLETENESS_NOT_DERIVED with the pre-existing SUBJECT_AUTHORITY diagnostic retained",
+    "future_claimability_mapping_recorded_not_implemented": {"CFR": "rec", "VFR_receipt_axis": "crec"},
+    "enforced_by": [
+      "tests/gate3/test_receipt_honest_path_preservation.py::test_functional_prototype_receipt_call_stays_diagnostic_only",
+      "tests/gate3/test_aprime_honest_path.py::test_harness_caller_is_the_frozen_second_unwired_caller_and_is_byte_identical_to_base",
+      "tests/gate3/test_aprime_honest_path.py::test_run_chain_harness_stays_blocked_only_on_suite_completeness"
+    ]
+  },
+
+  "k_interface_identity": {
+    "digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+    "digest_matches_frozen": true,
+    "missing_symbols": "none",
+    "python": "3.14.7",
+    "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-k/interface_digest.py"
+  },
+
+  "workspace_source_auth_proof": {
+    "contract_test": {"command": "python3 tests/scripts/test_verify_workspace_source_authorization.py", "result": "67/67 passed", "exit_code": 0},
+    "runtime": {
+      "command": "bash scripts/verify-workspace.sh",
+      "admin_commit": "da477b047d6e3904437479ba4772fbff6581c54d",
+      "current_root_identity": "RESOLVED:root-n-software-torrent-integrator",
+      "current_write_root": "root-n-software-torrent-integrator",
+      "unauthorized_count": 0,
+      "source_auth_deny_count": 0,
+      "output_complete": true,
+      "whole_verifier_exit_code": 1,
+      "unrelated_failures_reproduced_identically_on_frozen_main": ["local branch is not main", "reference-pack source/map integrity check failed", "prototype .env.local is absent or not ignored"]
+    },
+    "admin_projection": {
+      "root_slot_added": "root-n-software-torrent-integrator",
+      "task_packet_added": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260925-root-n-software-torrent-integrator/task-packet.json",
+      "authority_record_added": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-n-software-torrent-integrator-authorization-20260926-v1.json",
+      "manifest_change": "purely additive: root_slots 8->9, root_topology 8->9, two appended top-level keys; existing key order and every historical authority record preserved",
+      "wildcards_granted": false,
+      "branch_is_main_weakening": false
+    },
+    "delta_l_3_resolution": {
+      "reported": "shared Root-H workspace-verifier current-root grant mismatch",
+      "status": "RESOLVED_BY_ROOT_N_ADMIN_PROJECTION",
+      "evidence": "the five L-added src/gate2/{artifacts,decision,faults,recovery,verify}.py paths classify AUTHORIZED_CURRENT with unauthorized-count=0 under current-root-identity=root-n-software-torrent-integrator",
+      "prob_root_i_001_resolution": "RESOLVED by the same additive exact-path projection; no wildcard and no branch-is-main relaxation was used"
+    }
+  },
+
+  "changed_path_manifest": {
+    "root_n_product": ["src/vip_fvs/source_adapter.py", "src/vip_fvs/coordinator.py"],
+    "root_n_tests_authorized": ["tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py", "tests/gate3/test_receipt_authoritative_subject_binding.py", "tests/gate3/test_receipt_honest_path_preservation.py"],
+    "root_n_tests_consequential_owner_attention": ["tests/gate3/test_aprime_honest_path.py", "tests/gate3/test_third_continuation_honest_path.py"],
+    "root_n_orchestration_evidence": [".orchestration/software-architecture-completion-20260925-v1/goals/root-n/CONTEXT.md", ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/MERGE_CHECKPOINTS.json", ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/REPAIR_EVIDENCE.json", ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/VERIFICATION_LEDGER.json", ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/PROBLEMS.json", ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/handoff.json"],
+    "unclassified_root_n_paths": [],
+    "protected_read_only_paths_untouched": ["scripts/verify-workspace.sh", "src/gate3/functional_prototype.py", "src/gate3/receipt.py", "src/gate3/evidence.py", "src/gate3/refinement.py", "src/gate3/qc.py"],
+    "protected_read_only_proof": "git diff --stat e346ebce66a7dc1655b9a1c5d4a447b66174e028..d0548b6a39c37e62e692394c3b6ec07bc4df449e over those six paths is empty"
+  },
+
+  "verification_summary": {
+    "gate0_suite": "721 passed, 0 failed",
+    "gate0_verifier_battery": "exit 0; 17 PASS axes; secrets=PASS redaction=PASS prohibited_artifacts=PASS no_provider=PASS",
+    "gate1_suite": "556 passed, 0 failed",
+    "gate2_suite": "231 passed, 0 failed",
+    "gate3_suite": "1629 passed, 0 failed",
+    "vip_fvs_suite": "722 passed, 4 failed (all PROB-ROOT-N-001, inherited from accepted Root-I, outside Root-N scope), 11 xfailed",
+    "persistent_local_index": "329 passed, 10 skipped (pre-existing ffmpeg/model guards)",
+    "whole_tree_combined": "BLOCKED (PROB-ROOT-N-002); see blockers",
+    "root_g_132_regression": "132 passed, exact expected count",
+    "three_formerly_red_cfr_nodes": "3 failed -> 3 passed for the intended SUBJECT_AUTHORITY_NOT_BOUND cause",
+    "def8_bridge": "30 failed -> 30 passed",
+    "aprime_negative_controls": "535 passed, 0 failed",
+    "compile_import_sanity": "exit 0",
+    "k_interface_digest": "exact frozen digest, MISSING_SYMBOLS=none",
+    "source_auth_test": "67/67 passed",
+    "source_auth_runtime": "RESOLVED:root-n-software-torrent-integrator, unauthorized-count=0, no DENY",
+    "changed_path_audit": "no unclassified Root-N-authored path",
+    "protected_read_only_proof": "empty diff",
+    "secret_prohibited_scan": "no Root-N-authored secret or prohibited artifact",
+    "local_remote_equality": "true at d0548b6a39c37e62e692394c3b6ec07bc4df449e",
+    "canonical_main": "still 72c71b7474968fa2dc88ecf9145489226a4cc986"
+  },
+
+  "blockers": [
+    {
+      "id": "PROB-ROOT-N-002",
+      "state": "BLOCKED_AUTHORITY_SCOPE",
+      "blocks": "Task 9 Step 5 whole-tree combined invocation",
+      "summary": "Bare-`conftest` module-name collision between the accepted Root-J test root (tests/gate1/conftest.py) and the accepted Root-K test root (experiments/persistent_local_index/tests/conftest.py), plus a tests/gate1 vs tests/gate2 test_artifacts.py basename collision. No single pytest invocation over both roots can satisfy both the experiment suite's bare `from conftest import ...` and unique test-module basenames.",
+      "reproduction": {
+        "frozen_main_72c71b74": "PASSES 772 passed, 10 skipped (neither colliding conftest exists there)",
+        "root_j_head_5cc12163": "FAILS, 5 experiments modules ModuleNotFoundError",
+        "root_k_head_0c76c8fc": "FAILS, 5 experiments modules ModuleNotFoundError",
+        "root_n_candidate_default_import_mode": "ERROR tests/gate1/unit/test_artifacts.py + tests/gate2/unit/test_artifacts.py import file mismatch",
+        "root_n_candidate_importlib_mode": "ERROR 5 experiments modules ModuleNotFoundError"
+      },
+      "required_paths_outside_root_n_write_scope": ["tests/gate1/conftest.py", "experiments/persistent_local_index/tests/conftest.py", "package __init__.py files under the test roots"],
+      "substitute_evidence": "every root passes its own suite with its own invocation (T-GATE0, T-GATE1, T-GATE2, T-GATE3, T-VIPFVS, T-PERSISTENT-INDEX)",
+      "owner_options": ["widen the scope for those two files plus package __init__.py files, then re-run Task 9 Step 5", "accept the per-root suite evidence as the substitute and carry the invocation-hygiene defect into Root O", "record it as a new named cross-root convergence Problem for a separately authorized epoch"]
+    }
+  ],
+
+  "remaining_deferred_residuals": {
+    "from_root_i": ["F-TEMPORAL-002", "F-TEMPORAL-003", "F-TEMPORAL-004", "V-ST-002/004/005", "V-REPEAT-006", "V-REPEAT-007", "GAP-I-009", "GAP-I-010", "GAP-I-011", "GAP-I-012", "latent validator-hardening debt", "PROB-ROOT-N-001 stale SampleTarget literal"],
+    "from_root_j": ["E2-3 external preregistration commitment -> Chapter 2", "stage_status/execution_status relationship -> Root O/Chapter 2", "claim prose/naming -> Chapter 2"],
+    "from_root_k": ["no new Root-N-owned K residual; DEF-8 closed"],
+    "from_root_l": ["U1/U3 hard-link hostile-prepopulation boundary -> Root O", "U5 dynamic random staging-child symlink -> Root O", "FL2R6B-S1 hostile concurrent check/use race -> explicit scope limitation", "DELTA-L-4 Root-G review-bundle residual -> Root O if it becomes load-bearing"],
+    "from_root_m": ["M3-OPEN-3 shared attestation identity-contract debt -> Root O"],
+    "later_boundary_items_not_in_root_n": ["V-REPEAT-001 hostile whole-manifest rewrite requires external trust-anchor architecture", "F-SANDBOX-001 executable-path allow-list/signed-config runtime-policy work", "Chapter-2 benchmark/scientific protocol work", "Root-O cold review"]
+  },
+
+  "non_claims": {
+    "canonical_main_integration": "NOT_PERFORMED",
+    "gate_promotion": "NOT_CLAIMED",
+    "production_readiness": "NOT_CLAIMED",
+    "archive_scale_reliability": "NOT_CLAIMED",
+    "benchmark_winner": "NOT_CLAIMED",
+    "provider_or_model_execution": "NONE",
+    "protected_media_validation": "NONE",
+    "real_archive_execution": "NONE",
+    "source_media": "immutable; no rewrite, canonicalization, demotion, exclusion or scheduler-skip",
+    "evidence_classes": "MEASURED, MATCHED, VISUALLY_OBSERVED, AUDIO_OBSERVED, EDITORIAL_INFERENCE preserved; NOT_OBSERVED remains a status condition",
+    "temporal_authority": "source-native PTS/timebase only; no seconds x nominal FPS inference of VFR frames",
+    "verification_is_not_certification": true
+  },
+
+  "evidence_state_files": {
+    "context": ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/CONTEXT.md",
+    "merge_checkpoints": ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/MERGE_CHECKPOINTS.json",
+    "repair_evidence": ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/REPAIR_EVIDENCE.json",
+    "verification_ledger": ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/VERIFICATION_LEDGER.json",
+    "problems": ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/PROBLEMS.json",
+    "handoff": ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/handoff.json"
+  }
+}
