@@ -1,0 +1,437 @@
+{
+  "contract_id": "chapter2-2a-root-t-experiment-id-lineage-v1",
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-t",
+  "stage": "02",
+  "stage_slug": "identity-lineage",
+  "frozen_2a_anchor": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "decision_state_vocabulary": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "identity_scope": {
+    "semantic_key": [
+      "program_id",
+      "identity_type",
+      "identity_id"
+    ],
+    "rule": "Identity references are typed; an issued typed identity is immutable and never reused.",
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "concrete_id_grammar": {
+      "rule": "Exact identifier syntax, encoding, and registry are selected in Chapter 2B without changing Stage-02 semantics.",
+      "decision_state": "DEFERRED_INTERFACE_BINDING"
+    }
+  },
+  "identity_types": {
+    "experiment": {
+      "definition": "Durable identity of one empirical scientific objective/family; groups protocol versions and is not an execution identity.",
+      "immutable_bindings": [
+        "scientific_objective_family"
+      ],
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    "protocol_version": {
+      "definition": "One immutable version of the scientific protocol for an experiment.",
+      "immutable_bindings": [
+        "experiment_id",
+        "scientific_protocol_content_or_immutable_reference"
+      ],
+      "new_identity_when": [
+        "material_estimand_change",
+        "primary_or_confirmatory_outcome_change",
+        "population_or_eligibility_change",
+        "treatment_or_arm_definition_change",
+        "denominator_change",
+        "exclusion_rule_change",
+        "decision_rule_or_threshold_change",
+        "preregistered_analysis_requirement_change"
+      ],
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    "run": {
+      "definition": "One frozen planned execution unit under one protocol version and one frozen run-level execution intent.",
+      "immutable_bindings": [
+        "protocol_version_id",
+        "software_candidate_id_when_applicable",
+        "harness_id_when_applicable",
+        "declared_input_or_population_snapshot",
+        "arm_or_treatment_configuration",
+        "other_load_bearing_run_configuration"
+      ],
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    "attempt": {
+      "definition": "One concrete execution invocation intended to realize exactly one run.",
+      "immutable_bindings": [
+        "run_id",
+        "attempt_issuance_identity"
+      ],
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    "artifact": {
+      "definition": "One immutable provenance-bearing artifact instance; content equality does not erase producer provenance.",
+      "immutable_bindings": [
+        "artifact_role",
+        "content_digest_or_immutable_content_reference_when_available",
+        "producer_lineage"
+      ],
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    "analysis": {
+      "definition": "One immutable analysis procedure/specification version.",
+      "immutable_bindings": [
+        "analysis_logic_or_immutable_reference",
+        "analysis_version_context"
+      ],
+      "new_identity_when": [
+        "result_bearing_analysis_logic_changes",
+        "metric_computation_changes",
+        "model_specification_changes",
+        "multiplicity_handling_changes",
+        "other_load_bearing_analysis_procedure_changes"
+      ],
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    "reviewer": {
+      "definition": "Stable study-scoped, role-scoped, or pseudonymous reviewer identity when reviewer linkage is scientifically required.",
+      "immutable_bindings": [
+        "study_scoped_reviewer_token"
+      ],
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    "observation": {
+      "definition": "One immutable reviewer/observer act against one declared target and context.",
+      "immutable_bindings": [
+        "reviewer_id",
+        "target_reference",
+        "protocol_or_review_context",
+        "required_blinding_or_context_state"
+      ],
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    "software_candidate": {
+      "definition": "One immutable software candidate/revision used by a run; a moving branch/tag is not sufficient canonical identity.",
+      "immutable_bindings": [
+        "immutable_software_object_reference"
+      ],
+      "actual_chapter1_binding_state": "DEFERRED_INTERFACE_BINDING",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    "harness": {
+      "definition": "One immutable execution/measurement harness revision, distinct from protocol and software candidate.",
+      "immutable_bindings": [
+        "immutable_harness_object_reference"
+      ],
+      "executable_binding_state": "DEFERRED_INTERFACE_BINDING",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    }
+  },
+  "required_lineage_relations": [
+    {
+      "child_type": "protocol_version",
+      "relation": "VERSION_OF",
+      "parent_type": "experiment",
+      "cardinality": "exactly_one",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "child_type": "run",
+      "relation": "GOVERNED_BY",
+      "parent_type": "protocol_version",
+      "cardinality": "exactly_one",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "child_type": "run",
+      "relation": "BINDS_SOFTWARE",
+      "parent_type": "software_candidate",
+      "cardinality": "exactly_one_when_applicable",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "child_type": "run",
+      "relation": "BINDS_HARNESS",
+      "parent_type": "harness",
+      "cardinality": "exactly_one_when_applicable",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "child_type": "attempt",
+      "relation": "ATTEMPT_OF",
+      "parent_type": "run",
+      "cardinality": "exactly_one",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "child_type": "attempt",
+      "relation": "RETRY_OF",
+      "parent_type": "attempt",
+      "cardinality": "zero_or_one_for_noninitial_retry",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "child_type": "artifact",
+      "relation": "PRODUCED_BY",
+      "parent_type": "attempt",
+      "cardinality": "exactly_one_for_execution_result_artifact",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "child_type": "artifact",
+      "relation": "DERIVED_UNDER_ANALYSIS",
+      "parent_type": "analysis",
+      "cardinality": "exactly_one_for_analysis_output",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "child_type": "artifact",
+      "relation": "DERIVED_FROM",
+      "parent_type": "artifact",
+      "cardinality": "one_or_more_for_derived_artifact",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "child_type": "observation",
+      "relation": "OBSERVED_BY",
+      "parent_type": "reviewer",
+      "cardinality": "exactly_one_when_reviewer_linkage_is_required",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "child_type": "observation",
+      "relation": "OBSERVES_TARGET",
+      "parent_type": "run_attempt_artifact_or_other_preregistered_target",
+      "cardinality": "exactly_one_declared_target",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "child_type": "observation",
+      "relation": "SUPERSEDES",
+      "parent_type": "observation",
+      "cardinality": "zero_or_one_for_correction_or_reassessment",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    }
+  ],
+  "run_attempt_protocol_rules": {
+    "same_run_new_attempt": {
+      "allowed_only_if": [
+        "protocol_version_unchanged",
+        "software_candidate_unchanged",
+        "harness_unchanged",
+        "input_or_population_snapshot_unchanged",
+        "arm_or_treatment_configuration_unchanged",
+        "all_other_load_bearing_run_bindings_unchanged"
+      ],
+      "typical_reason": "technical_failure_abort_interruption_or_other_non_scientific_noncompletion",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    "new_run_required_if": {
+      "conditions": [
+        "deliberate_independent_repeat_after_eligible_success",
+        "software_candidate_changes",
+        "harness_changes",
+        "declared_input_or_population_snapshot_changes",
+        "arm_or_treatment_configuration_changes",
+        "other_load_bearing_run_configuration_changes_without_scientific_protocol_change"
+      ],
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    "new_protocol_version_required_if": {
+      "conditions": [
+        "load_bearing_scientific_protocol_changes"
+      ],
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    "prior_gate_dependent_run_eligibility": {
+      "rule": "A run whose eligibility depends on prior-Gate evidence is not treated as eligible until that evidence exists and is accepted under governing authority.",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    }
+  },
+  "failed_aborted_attempt_retention": {
+    "rule": "Failed, aborted, interrupted, invalidated, or otherwise unusable attempts remain durable lineage objects and are never overwritten by later attempts.",
+    "minimum_retained_concepts": [
+      "attempt_id",
+      "run_id",
+      "terminal_state",
+      "retry_or_supersession_relation_when_applicable",
+      "available_artifacts_or_diagnostics",
+      "reason_record_when_no_eligible_result"
+    ],
+    "evidence_rule": "Retention/lineage status does not upgrade assertion-level evidence class.",
+    "decision_state": "FROZEN_SCIENTIFIC_CORE"
+  },
+  "immutability_rules": [
+    {
+      "rule_id": "I1",
+      "rule": "An issued typed identity never changes object-defining bindings.",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "rule_id": "I2",
+      "rule": "Corrections/supersessions append a new record or identity and point backward; they do not rewrite historical parentage.",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "rule_id": "I3",
+      "rule": "Retired, failed, aborted, superseded, or invalidated identities remain reserved and are never recycled.",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "rule_id": "I4",
+      "rule": "Execution-result artifact identity remains bound to its producing attempt.",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "rule_id": "I5",
+      "rule": "One run identity cannot resolve to conflicting protocol/software/harness/run-level bindings.",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "rule_id": "I6",
+      "rule": "One analysis identity cannot resolve to different result-bearing analysis logic.",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "rule_id": "I7",
+      "rule": "One observation identity cannot resolve to a different reviewer/target/context tuple.",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    }
+  ],
+  "digest_reference_concepts": {
+    "identity_identifier": "Opaque durable typed identifier.",
+    "content_digest": "Integrity reference over a defined byte/canonical-content representation; not by itself a substitute for provenance identity.",
+    "immutable_object_reference": "Repository object/content-addressed/bundle reference that cannot move to different content.",
+    "lineage_reference": "Typed identity-to-identity reference, optionally paired with expected digest/object reference.",
+    "human_label": "Readable alias/version label only; mutable labels are not sufficient canonical identity.",
+    "concrete_digest_algorithm": {
+      "state": "DEFERRED_INTERFACE_BINDING",
+      "rule": "Selected in Chapter 2B."
+    },
+    "canonicalization_and_serialization": {
+      "state": "DEFERRED_INTERFACE_BINDING",
+      "rule": "Selected in Chapter 2B."
+    },
+    "repository_field_and_path_mapping": {
+      "state": "DEFERRED_INTERFACE_BINDING",
+      "rule": "Selected in Chapter 2B against the accepted immutable Chapter-1 candidate."
+    }
+  },
+  "collision_reuse_prevention": {
+    "semantic_rule": "Identity issuance and lineage validation fail closed on collision or reuse.",
+    "checks": [
+      "duplicate_typed_identity_with_different_object_defining_bindings_is_invalid",
+      "retired_or_terminal_identity_reuse_is_invalid",
+      "same_run_id_with_conflicting_protocol_software_harness_or_run_binding_is_invalid",
+      "same_artifact_id_with_conflicting_content_or_producer_lineage_is_invalid",
+      "same_analysis_id_with_conflicting_analysis_logic_is_invalid",
+      "same_observation_id_with_conflicting_reviewer_target_or_context_is_invalid"
+    ],
+    "mechanism_state": "DEFERRED_INTERFACE_BINDING",
+    "decision_state": "FROZEN_SCIENTIFIC_CORE"
+  },
+  "invalid_states": [
+    {
+      "code": "DUPLICATE_ID_DIFFERENT_OBJECT",
+      "condition": "Same typed identity is presented with different object-defining bindings."
+    },
+    {
+      "code": "RUN_PROTOCOL_CONFLICT",
+      "condition": "One run identity resolves to more than one protocol version."
+    },
+    {
+      "code": "RUN_SOFTWARE_CONFLICT",
+      "condition": "One run identity resolves to more than one software-candidate identity."
+    },
+    {
+      "code": "RUN_HARNESS_CONFLICT",
+      "condition": "One run identity resolves to more than one harness identity."
+    },
+    {
+      "code": "ATTEMPT_RUN_CONFLICT",
+      "condition": "One attempt identity resolves to more than one run identity."
+    },
+    {
+      "code": "ATTEMPT_ID_REUSED",
+      "condition": "A new invocation reuses a prior attempt identity."
+    },
+    {
+      "code": "TERMINAL_HISTORY_OVERWRITTEN",
+      "condition": "Failed/aborted/invalidated/superseded history is deleted or rewritten by a later execution."
+    },
+    {
+      "code": "EXECUTION_ARTIFACT_WITHOUT_PRODUCER",
+      "condition": "Artifact claimed as execution result lacks a producing-attempt relation."
+    },
+    {
+      "code": "ARTIFACT_ID_CONTENT_OR_PRODUCER_CONFLICT",
+      "condition": "Same artifact identity resolves to different content digest/reference or producer lineage."
+    },
+    {
+      "code": "ANALYSIS_ID_LOGIC_CONFLICT",
+      "condition": "Same analysis identity resolves to different result-bearing analysis logic."
+    },
+    {
+      "code": "OBSERVATION_ID_CONTEXT_CONFLICT",
+      "condition": "Same observation identity resolves to different reviewer, target, or required context."
+    },
+    {
+      "code": "MUTABLE_LOCATOR_AS_CANONICAL_SOFTWARE_ID",
+      "condition": "A moving branch/tag/path/alias is used as the sole immutable software identity."
+    },
+    {
+      "code": "EVIDENCE_UPGRADED_BY_LINEAGE",
+      "condition": "Identity or lineage validity is used to silently strengthen an assertion's evidence class."
+    }
+  ],
+  "gate_override_conflict_procedure": {
+    "rule": "Gate-specific science may add stricter identity/lineage rules or a more specific run-vs-attempt boundary, but departures from common defaults must be recorded and versioned rather than silently applied.",
+    "minimum_record": [
+      "gate_or_root",
+      "common_default",
+      "gate_specific_replacement",
+      "scientific_reason",
+      "affected_identity_types_or_relations",
+      "pre_or_post_outcome_visibility",
+      "protocol_or_analysis_version_consequence",
+      "decision_state",
+      "conflict_id_when_required"
+    ],
+    "non_waivable_invariants": [
+      "issued_identity_immutability",
+      "failed_aborted_history_retention",
+      "no_identity_reuse",
+      "no_evidence_class_upgrade_by_lineage"
+    ],
+    "decision_state": "FROZEN_SCIENTIFIC_CORE"
+  },
+  "future_2b_binding": {
+    "required_mapping_targets": [
+      "concrete_id_grammar",
+      "namespace_or_registry",
+      "digest_algorithm",
+      "canonicalization",
+      "manifest_or_schema_fields",
+      "immutable_software_candidate_reference",
+      "immutable_harness_reference",
+      "lineage_validator",
+      "collision_reuse_validator"
+    ],
+    "rule": "Chapter 2B maps these concepts to accepted immutable Chapter-1 interfaces without weakening the frozen scientific semantics.",
+    "observability_gap_rule": "If final software cannot expose a load-bearing frozen identity/lineage requirement, 2B records SOFTWARE_OBSERVABILITY_GAP rather than silently changing this contract.",
+    "decision_state": "DEFERRED_INTERFACE_BINDING"
+  },
+  "evidence_discipline": {
+    "canonical_evidence_classes": [
+      "MEASURED",
+      "MATCHED",
+      "VISUALLY_OBSERVED",
+      "AUDIO_OBSERVED",
+      "EDITORIAL_INFERENCE"
+    ],
+    "not_observed_rule": "NOT_OBSERVED is an availability/state marker, not an evidence class.",
+    "lineage_rule": "Identity/lineage validity does not itself assign or upgrade evidence class.",
+    "decision_state": "FROZEN_SCIENTIFIC_CORE"
+  }
+}
