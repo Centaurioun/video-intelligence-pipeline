@@ -60,11 +60,11 @@
     },
     {
       "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/FINAL_ADVERSARIAL_VERIFICATION.md",
-      "blob": "8b2c293b1354021051922d87fb23324552422956"
+      "blob": "cb70f597ee69938d1471f4567d5d04b44a272afa"
     },
     {
       "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/handoff.json",
-      "blob": "4bcf7a2e0f5ada0ad988f79cdc1ca5ce42b9a94a"
+      "blob": "63d0ccbbf8a95f108a2c3f6d328bbc5fee4fa7b6"
     },
     {
       "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/stages/C05-adversarial-verification-terminal-freeze.json",
@@ -172,7 +172,8 @@
     "repaired_override_minimum_record_validator": "PASS",
     "chapter1_o_owner_acceptance_evidence": "NOT_OBSERVED",
     "terminal_state": "2A_FROZEN",
-    "next_binding_state": "2B_FUTURE_BINDING_REQUIRED"
+    "next_binding_state": "2B_FUTURE_BINDING_REQUIRED",
+    "final_content_marker_scan": "PASS"
   },
   "root_history_rewritten": false,
   "provider_activity": "NONE",

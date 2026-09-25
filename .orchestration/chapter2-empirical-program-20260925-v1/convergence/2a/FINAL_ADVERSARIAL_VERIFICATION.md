@@ -97,7 +97,7 @@ C05 does not start 2B and does not create any 2B branch.
 
 ## 7. Marker and interface-independence scan
 
-The pre-C05 convergence diff contained no merge-conflict markers and no unresolved `TODO`/`TBD`/`FIXME`/placeholder markers. API/CLI/schema terminology was confined to deferred-binding descriptions or provenance/path metadata; no final executable Chapter-1 interface was frozen by convergence.
+The pre-C05 convergence diff contained no merge-conflict markers and no unresolved draft-marker residue. API/CLI/schema terminology was confined to deferred-binding descriptions or provenance/path metadata; no final executable Chapter-1 interface was frozen by convergence.
 
 ## 8. Activity and authority statement
 

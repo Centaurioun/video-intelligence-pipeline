@@ -27,7 +27,7 @@
     "docs/chapter2/2a/frozen/CHAPTER_2A_FROZEN_PROTOCOL_SET.md": "85ec2d690cb51898aeaf8faeee716094b9063ea3",
     "docs/chapter2/2a/frozen/CONFLICT_LEDGER.json": "d8fb9d7ba1b1990bdf2d8774d14d8acd5db4e551",
     "docs/chapter2/2a/frozen/PROTOCOL_BLOB_MANIFEST.json": "edbb817db275b7d86f4c44359208b548057272d8",
-    ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/FINAL_ADVERSARIAL_VERIFICATION.md": "8b2c293b1354021051922d87fb23324552422956"
+    ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/FINAL_ADVERSARIAL_VERIFICATION.md": "cb70f597ee69938d1471f4567d5d04b44a272afa"
   },
   "sealed_root_inputs": {
     "P": {
