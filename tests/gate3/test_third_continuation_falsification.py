@@ -1108,13 +1108,20 @@ def test_f3_efficacy_qc_ref_equality_recomputation_is_load_bearing(bundle, monke
 
 
 # --------------------------------------------------------------------------- full receipt scaffold
-def _full_receipt(tmp_path, monkeypatch, *, bundle, attestation):
+def _full_receipt(tmp_path, monkeypatch, *, bundle, attestation, authoritative_subject_record=None):
     """A COMPLETE otherwise-honest receipt whose only variable is the persisted verifier report.
 
     The scaffold is a synthetic repository root (so the FR-08 inventory and FR-07 module-execution
     cross-checks resolve deterministically) plus the real synthetic ISO-BMFF bytes and the real
     discriminating-VFR report producer.  Nothing is hand-attested.
+
+    ``authoritative_subject_record`` is the Root-M A-prime (M3-OPEN-2) receipt input.  It defaults
+    to the fixture's OWN real ``gate3.refinement.refine`` record -- the exact record ``subject_ref``
+    is already taken from -- so every call stays bound to real producer authority rather than to a
+    fabricated dictionary.
     """
+    authoritative_subject_record = (bundle["record"] if authoritative_subject_record is None
+                                    else authoritative_subject_record)
     root = pathlib.Path(tmp_path) / "repo"
     for relative in ("tests/gate3", "src/gate3", "schemas/gate3", "scripts"):
         (root / relative).mkdir(parents=True, exist_ok=True)
@@ -1180,4 +1187,5 @@ def _full_receipt(tmp_path, monkeypatch, *, bundle, attestation):
         discriminating_report_path=str(evidence / "discriminating-vfr-report.json"),
         control_container_path=str(control), fixture_container_path=str(fixture),
         run_manifest_path=str(manifest_path), module_execution_path=str(collection_path),
-        out_dir=str(root / "out"))
+        out_dir=str(root / "out"),
+        authoritative_subject_record=authoritative_subject_record)

@@ -105,7 +105,11 @@ def _seam(path, report, *, subject_ref, attempt_id, stream_index):
 
 def _full_honest_receipt(root, *, container, measurement, subject_ref, attempt_id, revision,
                          control_path, fixture_path):
-    """A COMPLETE receipt built only from real producers (mirrors ``vip_fvs.coordinator``)."""
+    """A COMPLETE receipt built only from real producers (mirrors ``vip_fvs.coordinator``).
+
+    Root-M A-prime (M3-OPEN-2): ``authoritative_subject_record`` is the fixture's OWN real
+    ``gate3.refinement.refine`` record -- the exact record ``subject_ref`` names -- passed verbatim.
+    """
     root = pathlib.Path(root)
     evidence_dir = root / "receipt-evidence"
     axis_dir = evidence_dir / "axis"
@@ -166,7 +170,8 @@ def _full_honest_receipt(root, *, container, measurement, subject_ref, attempt_i
         discriminating_report_path=str(axis_dir / "discriminating-vfr-report.json"),
         expected_verifier_attempt_id=attempt_id, control_container_path=str(control_path),
         fixture_container_path=str(fixture_path), run_manifest_path=str(manifest_path),
-        module_execution_path=str(module_path), out_dir=str(evidence_dir))
+        module_execution_path=str(module_path), out_dir=str(evidence_dir),
+        authoritative_subject_record=subject_ref["record"])
 
 
 @pytest.fixture
@@ -209,7 +214,23 @@ def test_honest_chain_scenarios_stay_accepted(tmp_path, repo_cwd, scenario, sour
 
 
 def test_vertical_slice_cfr_claimability_path_still_reaches_claimable(tmp_path, repo_cwd):
-    """The CFR claimability path must still reach claimable True / blocked_by None / no errors."""
+    """The CFR slice is FAIL-CLOSED against the UNWIRED read-only K-owned coordinator.
+
+    ADAPTED for Root-M A-prime (M3-OPEN-2).  ``src/vip_fvs/coordinator.py:300-308`` is READ-ONLY in
+    this closure and does not yet pass the new semantic input ``authoritative_subject_record``, so
+    the A-prime subject-authority gate makes the slice's receipt DIAGNOSTIC and NON-claimable BY
+    CONSTRUCTION; ``local_slice_passed`` is derived from ``m3_would_be_claimable``, so the CFR slice
+    correctly stops passing until the frozen Root-N wiring is applied
+    (``add: authoritative_subject_record=authoritative``, ``no_new_resolver: true``).
+
+    The original purpose -- "the CFR claimability path reaches claimability when every M3 axis is
+    honest" -- is preserved by the direct-call positive integration test in
+    ``test_receipt_authoritative_subject_binding.py``
+    (``test_root_n_call_shape_direct_call_reaches_claimability``), which drives the SAME honest
+    producer chain through the exact call shape Root-N will make.  Nothing is weakened here: the
+    receipt axes the coordinator does exercise (verifier rederivation, QC, manifest) are asserted
+    exactly as before, and the new exact error list is asserted rather than any membership.
+    """
     from tests.vip_fvs.fixtures.materialize import materialize_fixture
     from vip_fvs import run_vertical_slice
 
@@ -219,19 +240,28 @@ def test_vertical_slice_cfr_claimability_path_still_reaches_claimable(tmp_path, 
     result = run_vertical_slice(source, "target phrase", tmp_path / "index", fake_embedder=True,
                                 scenario="cfr_4s_shape", run_dir=tmp_path / "artifacts")
 
-    assert result["all_checks_passed"] is True, result["failures"]
+    assert result["all_checks_passed"] is False, result["failures"]
     receipt = result["receipt"]
     gate3_receipt = receipt["gate3_receipt"]
-    assert gate3_receipt["m3_would_be_claimable"] is True, gate3_receipt["evidence_errors"]
-    assert gate3_receipt["m3_blocked_by"] is None
-    assert gate3_receipt["evidence_errors"] == []
-    assert receipt["gate3_claimability_status"] == "CLAIMABLE"
+    assert gate3_receipt["m3_would_be_claimable"] is False, gate3_receipt["evidence_errors"]
+    assert gate3_receipt["m3_blocked_by"] == "SUBJECT_AUTHORITY_NOT_BOUND"
+    assert gate3_receipt["evidence_errors"] == ["SUBJECT_AUTHORITY_NOT_BOUND"]
+    assert receipt["gate3_claimability_status"] == "NOT_CLAIMABLE"
+    assert receipt["gate3_non_claimability_reason"] == "SUBJECT_AUTHORITY_NOT_BOUND"
     assert receipt["authoritative_rederivation"]["verifier_errors"] == []
     assert result["qc"]["status"] == "PASS"
 
 
 def test_vertical_slice_vfr_stays_temporal_only_without_a_new_axis(tmp_path, repo_cwd):
-    """The VFR slice stays locally PASS and Gate-3 non-claimable on its OWN documented axis."""
+    """The VFR slice stays locally PASS and Gate-3 non-claimable on its OWN documented axis.
+
+    ADAPTED for Root-M A-prime (M3-OPEN-2): the read-only K-owned coordinator does not yet supply
+    ``authoritative_subject_record``, so the receipt's accumulated error list additionally names
+    ``SUBJECT_AUTHORITY_NOT_BOUND``.  ``m3_blocked_by`` is UNCHANGED at the pre-existing
+    ``CANDIDATE_IDENTITY_UNBOUND`` (the A-prime gates are appended LAST), the M-R1/M-R2 axis family
+    is still empty, and the slice still passes locally on its temporal path.  The purpose -- "VFR
+    stays locally accepted and non-claimable only on its own pre-existing axis" -- is preserved.
+    """
     from tests.vip_fvs.fixtures.materialize import materialize_fixture
     from vip_fvs import run_vertical_slice
 
@@ -246,7 +276,8 @@ def test_vertical_slice_vfr_stays_temporal_only_without_a_new_axis(tmp_path, rep
     assert gate3_receipt["m3_would_be_claimable"] is False
     assert gate3_receipt["m3_blocked_by"] == "CANDIDATE_IDENTITY_UNBOUND"
     assert _new_m_axis_errors(gate3_receipt["evidence_errors"]) == []
-    assert gate3_receipt["evidence_errors"] == ["DISCRIMINATING_CONTROL_DIGEST_NOT_SELECTED_CANDIDATE"]
+    assert gate3_receipt["evidence_errors"] == ["DISCRIMINATING_CONTROL_DIGEST_NOT_SELECTED_CANDIDATE",
+                                                "SUBJECT_AUTHORITY_NOT_BOUND"]
 
 
 # ============================================================ 2. multi-subject attestations

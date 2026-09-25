@@ -385,7 +385,8 @@ def test_m3r1_full_honest_build_receipt_is_unaffected(tmp_path, monkeypatch):
         authority.RECORD_KIND_ATTESTATION, attestation)
 
     receipt = _full_receipt(tmp_path, monkeypatch, container=path, attestation=attestation,
-                            measurement=measurement, subject_ref=record["refinement_id"])
+                            measurement=measurement, subject_ref=record["refinement_id"],
+                            authoritative_subject_record=record)
     assert receipt["m3_would_be_claimable"] is True, receipt["evidence_errors"]
     assert receipt["m3_blocked_by"] is None
     assert not any(_has_axis(receipt["evidence_errors"], axis) for axis in M3R1_AXES)
@@ -402,14 +403,16 @@ def test_m3r1_full_build_receipt_refuses_an_absent_and_a_forged_declaration(tmp_
 
     honest = _full_receipt(tmp_path / "honest", monkeypatch, container=path,
                            attestation=attestation, measurement=measurement,
-                           subject_ref=record["refinement_id"])
+                           subject_ref=record["refinement_id"],
+                           authoritative_subject_record=record)
     assert honest["m3_would_be_claimable"] is True, honest["evidence_errors"]
 
     deleted = copy.deepcopy(attestation)
     del deleted["evidence_digest"]
     absent_receipt = _full_receipt(tmp_path / "absent", monkeypatch, container=path,
                                    attestation=deleted, measurement=measurement,
-                                   subject_ref=record["refinement_id"])
+                                   subject_ref=record["refinement_id"],
+                                   authoritative_subject_record=record)
     assert absent_receipt["m3_would_be_claimable"] is False
     assert absent_receipt["m3_blocked_by"] == "VERIFIER_REPORT_INVALID"
     assert _has_axis(absent_receipt["evidence_errors"], AXIS_ABSENT), absent_receipt["evidence_errors"]
@@ -418,7 +421,8 @@ def test_m3r1_full_build_receipt_refuses_an_absent_and_a_forged_declaration(tmp_
     forged["evidence_digest"] = "0" * 64
     forged_receipt = _full_receipt(tmp_path / "forged", monkeypatch, container=path,
                                    attestation=forged, measurement=measurement,
-                                   subject_ref=record["refinement_id"])
+                                   subject_ref=record["refinement_id"],
+                                   authoritative_subject_record=record)
     assert forged_receipt["m3_would_be_claimable"] is False
     assert forged_receipt["m3_blocked_by"] == "VERIFIER_REPORT_INVALID"
     assert _has_axis(forged_receipt["evidence_errors"], AXIS_MISMATCH), forged_receipt["evidence_errors"]
@@ -463,12 +467,17 @@ def test_m3r1_str_subclass_declaration_is_not_admitted(tmp_path, value):
 
 
 # --------------------------------------------------------------------------- full receipt scaffold
-def _full_receipt(tmp_path, monkeypatch, *, container, attestation, measurement, subject_ref):
+def _full_receipt(tmp_path, monkeypatch, *, container, attestation, measurement, subject_ref,
+                  authoritative_subject_record=None):
     """A COMPLETE otherwise-honest receipt whose only variable is the persisted verifier report.
 
     The scaffold is a synthetic repository root (so the load-bearing inventory and module-execution
     cross-checks resolve deterministically) plus real synthetic ISO-BMFF bytes.  Mirrors the
     authoritative consumer wiring in ``vip_fvs.coordinator``; nothing is hand-attested.
+
+    ``authoritative_subject_record`` is the Root-M A-prime (M3-OPEN-2) receipt input: the REAL
+    ``gate3.refinement.refine`` record the fixture produced.  It is passed verbatim -- never a
+    fabricated dictionary and never a digest literal.
     """
     root = tmp_path / "repo"
     for relative in ("tests/gate3", "src/gate3", "schemas/gate3", "scripts"):
@@ -544,4 +553,5 @@ def _full_receipt(tmp_path, monkeypatch, *, container, attestation, measurement,
         run_manifest_path=str(manifest_path),
         module_execution_path=str(collection_path),
         out_dir=str(tmp_path / "out"),
+        authoritative_subject_record=authoritative_subject_record,
     )

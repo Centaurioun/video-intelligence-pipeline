@@ -237,8 +237,38 @@ def _honest_record(path, measurement, *, request):
                   stream_index=measurement["stream_index"], container_path=str(path))
 
 
-def _full_receipt(tmp_path, monkeypatch, *, container, attestation, measurement):
-    """A COMPLETE otherwise-honest receipt whose only intended variable is the verifier report."""
+def _authority_attestation(path, authoritative_record) -> dict:
+    """An honest attestation bound to the REAL authoritative refinement record (A-prime).
+
+    Root-M Task 4 made positive receipt claimability require the caller-supplied
+    ``authoritative_subject_record``.  The M-R1/M-R2 honest controls in this module use
+    HAND-AUTHORED attestations, so the authority-bound observation must be derived from the real
+    ``gate3.refinement.refine`` record's OWN identity-bearing fields: its ``refinement_id``, its
+    exact interval and its independently recomputed refinement evidence identity.  No digest is
+    hand-written here -- ``authority.evidence_digest`` computes it.
+    """
+    attestation = _att(path, stream=authoritative_record["stream_index"],
+                       obs={"time_domain": authoritative_record["time_domain"],
+                            "start_ticks": authoritative_record["start_ticks"],
+                            "end_ticks": authoritative_record["end_ticks"],
+                            "end_is_stream_tail": authoritative_record["end_is_stream_tail"]})
+    observation = attestation["observations"][0]
+    observation["refinement_id"] = authoritative_record["refinement_id"]
+    observation["observed_evidence_ref"] = authority.evidence_digest(
+        authority.RECORD_KIND_REFINEMENT, authoritative_record)
+    attestation["subject_assertion_refs"] = [authoritative_record["refinement_id"]]
+    attestation["evidence_digest"] = authority.evidence_digest(
+        authority.RECORD_KIND_ATTESTATION, attestation)
+    return attestation
+
+
+def _full_receipt(tmp_path, monkeypatch, *, container, attestation, measurement,
+                  subject_ref=SUBJECT, authoritative_subject_record=None):
+    """A COMPLETE otherwise-honest receipt whose only intended variable is the verifier report.
+
+    ``authoritative_subject_record`` is the Root-M A-prime (M3-OPEN-2) receipt input, supplied
+    VERBATIM from the file's real ``refine(...)`` producer where a positive control is asserted.
+    """
     root = tmp_path / "repo"
     for relative in ("tests/gate3", "src/gate3", "schemas/gate3", "scripts"):
         (root / relative).mkdir(parents=True, exist_ok=True)
@@ -303,7 +333,7 @@ def _full_receipt(tmp_path, monkeypatch, *, container, attestation, measurement)
         verifier_report_path=str(evidence / "verification-report.json"),
         container_measurement_path=str(evidence / "container-measurement.json"),
         resource_evidence_path=str(evidence / "lease-evidence.json"),
-        subject_ref=SUBJECT,
+        subject_ref=subject_ref,
         expected_verifier_attempt_id=ATTEMPT_ID,
         discriminating_report_path=str(evidence / "discriminating-vfr-report.json"),
         control_container_path=str(control),
@@ -311,6 +341,7 @@ def _full_receipt(tmp_path, monkeypatch, *, container, attestation, measurement)
         run_manifest_path=str(manifest_path),
         module_execution_path=str(collection_path),
         out_dir=str(tmp_path / "out"),
+        authoritative_subject_record=authoritative_subject_record,
     )
 
 
@@ -341,12 +372,15 @@ def test_fm01_real_stream_1_forged_stream_0_is_refused_and_cannot_reach_claimabi
     assert receipt["m3_blocked_by"] == "VERIFIER_REPORT_INVALID"
     assert f"NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:{SUBJECT}" in receipt["evidence_errors"]
 
-    honest = _att(path, stream=1, measured_stream=1, obs=endpoints)
+    authoritative = _honest_record(path, measurement, request=(0, 100))
+    assert authoritative["end_is_stream_tail"] is False, authoritative
+    honest = _authority_attestation(path, authoritative)
     honest_receipt = _full_receipt(tmp_path / "honest", monkeypatch, container=path,
-                                   attestation=honest, measurement=measurement)
+                                   attestation=honest, measurement=measurement,
+                                   subject_ref=authoritative["refinement_id"],
+                                   authoritative_subject_record=authoritative)
     assert honest_receipt["m3_blocked_by"] is None
     assert honest_receipt["m3_would_be_claimable"] is True
-
 
 @pytest.mark.parametrize("forged", [True, 1.0, "0", 0.0, False])
 def test_fm02_real_stream_0_with_coercible_stream_identity_is_refused(tmp_path, forged):
@@ -822,7 +856,13 @@ def test_fm18_absent_endpoint_axes_are_reported_exactly_once_on_the_full_report(
 
 
 def test_fm19_public_signatures_are_unchanged_and_the_coordinator_call_path_fits(tmp_path):
-    """(16) no new/removed parameter on either public entry point; coordinator kwargs still fit."""
+    """(16) no parameter removed from either public entry point; coordinator kwargs still fit.
+
+    ``verify_verifier_report`` keeps its EXACT pre-repair signature.  ``build_receipt`` gains
+    exactly the two keyword-only Root-M A-prime inputs (``authoritative_subject_record`` and
+    ``subject_authority_advisory``) and loses nothing; every other name, kind and default is
+    asserted unchanged.
+    """
     verify_params = inspect.signature(verify_verifier_report).parameters
     assert list(verify_params) == ["report", "subject_ref", "source_content_digest",
                                    "stream_index", "expected_verifier_attempt_id"]
@@ -834,14 +874,20 @@ def test_fm19_public_signatures_are_unchanged_and_the_coordinator_call_path_fits
     assert verify_params["expected_verifier_attempt_id"].default is None
 
     build_params = inspect.signature(receipt_module.build_receipt).parameters
+    # Root-M Task 4 / prompt §10 added EXACTLY ONE new semantic authority input
+    # (`authoritative_subject_record`, default None) plus the plan-sanctioned advisory flag
+    # (`subject_authority_advisory`, default False); nothing was removed and both are
+    # keyword-only, exactly like every pre-existing parameter.
     assert list(build_params) == [
         "candidate_sha", "suite_command", "passed", "verifier_report_path",
         "container_measurement_path", "resource_evidence_path", "subject_ref",
         "discriminating_report_path", "expected_verifier_attempt_id", "control_container_path",
         "fixture_container_path", "out_dir", "gate0_suite_executed", "run_manifest_path",
-        "module_execution_path"]
+        "module_execution_path", "authoritative_subject_record", "subject_authority_advisory"]
     assert all(p.kind is inspect.Parameter.KEYWORD_ONLY for p in build_params.values())
     assert build_params["gate0_suite_executed"].default is False
+    assert build_params["authoritative_subject_record"].default is None
+    assert build_params["subject_authority_advisory"].default is False
 
     # the in-repo caller `src/vip_fvs/coordinator.py` keeps its hardcoded stream_index=0 call and
     # every keyword it passes still exists on the (unchanged) signature.
@@ -877,10 +923,13 @@ def test_fm20_new_axis_only_refusal_yields_verifier_report_invalid(tmp_path, mon
     assert receipt["suite_completeness_evidence"]["suite_errors"] == []
 
     # guard-satisfying positive control on the SAME scaffold: an honest member endpoint claims.
-    honest = _att(path, stream=0, obs={"start_ticks": 0, "end_ticks": 80,
-                                       "end_is_stream_tail": False})
+    authoritative = _honest_record(path, measurement, request=(0, 80))
+    assert authoritative["end_is_stream_tail"] is False, authoritative
+    honest = _authority_attestation(path, authoritative)
     honest_receipt = _full_receipt(tmp_path / "honest", monkeypatch, container=path,
-                                   attestation=honest, measurement=measurement)
+                                   attestation=honest, measurement=measurement,
+                                   subject_ref=authoritative["refinement_id"],
+                                   authoritative_subject_record=authoritative)
     assert honest_receipt["m3_blocked_by"] is None
     assert honest_receipt["m3_would_be_claimable"] is True
 

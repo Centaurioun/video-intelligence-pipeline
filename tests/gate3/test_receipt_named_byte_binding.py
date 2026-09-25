@@ -176,8 +176,51 @@ def _vfr_fixture(tmp_path) -> pathlib.Path:
     return path
 
 
-def _full_receipt(tmp_path, monkeypatch, *, container, attestation, measurement):
-    """A COMPLETE, otherwise-honest receipt whose only variable is the verifier report."""
+def _authoritative_record(path: pathlib.Path, measurement: dict, *, request):
+    """The REAL producer refinement over the named bytes: the Root-M A-prime subject authority."""
+    table = PtsTable(TimeBase(1, measurement["media_timescale"]), tuple(measurement["pts_ticks"]))
+    record = refine(table, request, attempt_id=ATTEMPT_ID, tool_identity=TOOL_IDENTITY,
+                    time_domain="source_pts", precision="source-pts",
+                    source_revision_id="rev-wm-authority",
+                    source_content_digest=measurement["source_bytes_sha256"],
+                    stream_index=measurement["stream_index"], container_path=str(path))
+    assert is_binding_eligible(record) is True, record
+    return record
+
+
+def _authority_attestation(path: pathlib.Path, authoritative_record: dict) -> dict:
+    """An honest attestation bound to the REAL authoritative refinement record (A-prime).
+
+    Task 4 made positive receipt claimability require the caller-supplied
+    ``authoritative_subject_record``.  The M-R1/M-R2 honest controls here use HAND-AUTHORED
+    attestations, so the observation is bound to the real ``gate3.refinement.refine`` record's OWN
+    ``refinement_id``, exact interval and independently recomputed refinement evidence identity.
+    No digest is hand-written: ``authority.evidence_digest`` computes it.
+    """
+    attestation = _attestation(
+        path, claimed_stream_index=authoritative_record["stream_index"],
+        endpoint_fields={"time_domain": authoritative_record["time_domain"],
+                         "start_ticks": authoritative_record["start_ticks"],
+                         "end_ticks": authoritative_record["end_ticks"],
+                         "end_is_stream_tail": authoritative_record["end_is_stream_tail"]})
+    observation = attestation["observations"][0]
+    observation["refinement_id"] = authoritative_record["refinement_id"]
+    observation["observed_evidence_ref"] = authority.evidence_digest(
+        authority.RECORD_KIND_REFINEMENT, authoritative_record)
+    attestation["subject_assertion_refs"] = [authoritative_record["refinement_id"]]
+    attestation["evidence_digest"] = authority.evidence_digest(
+        authority.RECORD_KIND_ATTESTATION, attestation)
+    return attestation
+
+
+def _full_receipt(tmp_path, monkeypatch, *, container, attestation, measurement, subject_ref=SUBJECT,
+                  authoritative_subject_record=None):
+    """A COMPLETE, otherwise-honest receipt whose only variable is the verifier report.
+
+    ``authoritative_subject_record`` is the Root-M A-prime (M3-OPEN-2) receipt input, supplied
+    VERBATIM from this file's real ``refine(...)`` producer (never a fabricated dictionary and
+    never a digest literal) wherever a positive claimability control is asserted.
+    """
     root = tmp_path / "repo"
     for relative in ("tests/gate3", "src/gate3", "schemas/gate3", "scripts"):
         (root / relative).mkdir(parents=True, exist_ok=True)
@@ -246,7 +289,7 @@ def _full_receipt(tmp_path, monkeypatch, *, container, attestation, measurement)
         verifier_report_path=str(evidence / "verification-report.json"),
         container_measurement_path=str(evidence / "container-measurement.json"),
         resource_evidence_path=str(evidence / "lease-evidence.json"),
-        subject_ref=SUBJECT,
+        subject_ref=subject_ref,
         expected_verifier_attempt_id=ATTEMPT_ID,
         discriminating_report_path=str(evidence / "discriminating-vfr-report.json"),
         control_container_path=str(control),
@@ -254,6 +297,7 @@ def _full_receipt(tmp_path, monkeypatch, *, container, attestation, measurement)
         run_manifest_path=str(manifest_path),
         module_execution_path=str(collection_path),
         out_dir=str(tmp_path / "out"),
+        authoritative_subject_record=authoritative_subject_record,
     )
 
 
@@ -290,13 +334,13 @@ def test_mr1_full_receipt_with_forged_stream_identity_is_not_claimable(tmp_path,
 
     # HONEST positive control on the SAME scaffold: the true stream is claimable.
     honest = {**measurement, "stream_index": 1}
-    honest_attestation = _attestation(
-        path, claimed_stream_index=1, measured_stream_index=1,
-        endpoint_fields={"time_domain": "source_pts", "start_ticks": 0, "end_ticks": 150,
-                         "end_is_stream_tail": True})
+    authoritative = _authoritative_record(path, honest, request=(0, 150))
+    assert authoritative["end_is_stream_tail"] is True, authoritative
+    honest_attestation = _authority_attestation(path, authoritative)
     honest_receipt = _full_receipt(
         tmp_path / "honest", monkeypatch, container=path, attestation=honest_attestation,
-        measurement=honest)
+        measurement=honest, subject_ref=authoritative["refinement_id"],
+        authoritative_subject_record=authoritative)
     assert honest_receipt["m3_would_be_claimable"] is True
     assert honest_receipt["m3_blocked_by"] is None
 
@@ -602,11 +646,13 @@ def test_mr2_full_receipt_with_endpoint_only_defect_is_not_claimable(tmp_path, m
     assert receipt["suite_completeness_evidence"]["suite_errors"] == []
 
     # HONEST positive control on the SAME scaffold: a measured member endpoint stays claimable.
-    honest = _attestation(path, claimed_stream_index=0,
-                          endpoint_fields={"time_domain": "source_pts", "start_ticks": 0,
-                                           "end_ticks": 80, "end_is_stream_tail": False})
+    authoritative = _authoritative_record(path, measurement, request=(0, 80))
+    assert authoritative["end_is_stream_tail"] is False, authoritative
+    honest = _authority_attestation(path, authoritative)
     honest_receipt = _full_receipt(tmp_path / "honest", monkeypatch, container=path,
-                                   attestation=honest, measurement=measurement)
+                                   attestation=honest, measurement=measurement,
+                                   subject_ref=authoritative["refinement_id"],
+                                   authoritative_subject_record=authoritative)
     assert honest_receipt["m3_would_be_claimable"] is True
     assert honest_receipt["m3_blocked_by"] is None
 
@@ -836,12 +882,13 @@ def test_wm3_f1_build_receipt_blocks_instead_of_raising_on_parser_fault(
     assert "ENDPOINT_MEMBERSHIP_NAMED_BYTES_PTS_UNMEASURED" in receipt["evidence_errors"]
 
     # HONEST positive control on the SAME scaffold: the byte-measurable named bytes stay claimable.
-    honest_attestation = _attestation(
-        control, claimed_stream_index=0,
-        endpoint_fields={"time_domain": "source_pts", "start_ticks": 0,
-                         "end_ticks": 80, "end_is_stream_tail": False})
+    authoritative = _authoritative_record(control, measurement, request=(0, 80))
+    assert authoritative["end_is_stream_tail"] is False, authoritative
+    honest_attestation = _authority_attestation(control, authoritative)
     honest = _full_receipt(tmp_path / "honest", monkeypatch, container=control,
-                           attestation=honest_attestation, measurement=measurement)
+                           attestation=honest_attestation, measurement=measurement,
+                           subject_ref=authoritative["refinement_id"],
+                           authoritative_subject_record=authoritative)
     assert honest["m3_would_be_claimable"] is True
     assert honest["m3_blocked_by"] is None
     assert not any(e.startswith("NAMED_BYTE") for e in honest["evidence_errors"])

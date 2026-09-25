@@ -568,7 +568,255 @@ def expected_module_inventory(manifest):
         if len(parts)==3 and parts[0]=="tests" and parts[1]=="gate3" and parts[2].startswith("test_") and parts[2].endswith(".py"):
             names.add(parts[2][:-len(".py")])
     return names or None
-def build_receipt(*,candidate_sha,suite_command,passed,verifier_report_path=None,container_measurement_path=None,resource_evidence_path=None,subject_ref=None,discriminating_report_path=None,expected_verifier_attempt_id=None,control_container_path=None,fixture_container_path=None,out_dir=None,gate0_suite_executed=False,run_manifest_path=None,module_execution_path=None):
+# ============================================================================================
+# Root-M final A-prime closure (M3-OPEN-2, Task 4): receipt-side AUTHORITATIVE SUBJECT AUTHORITY
+# ============================================================================================
+# A_PRIME = CANONICALLY_REVALIDATED . BYTE_BOUND . AUTHORITATIVE_REFINEMENT
+#           . CROSS_BOUND_TO_ATTESTATION
+#
+# The M3-OPEN-2 defect this block closes: `verify_verifier_report` independently rederives the
+# observation's endpoint MEMBERSHIP (M-R2) but never bound the observation INTERVAL to the record
+# the subject is actually authoritative for, so a case-B forger that rewrote the observation's
+# interval to a DIFFERENT-BUT-VALID pair of presentation-PTS members and correctly recomputed the
+# attestation `evidence_digest` still reached `m3_would_be_claimable=True` with
+# `evidence_errors == []`.  Endpoint membership answers "are these endpoints real PTS members?";
+# A-prime additionally answers "is this interval the AUTHORITATIVE refinement's interval for this
+# subject?" -- and neither substitutes for the other.
+#
+# The new semantic input is EXACTLY ONE caller-supplied record
+# (`authoritative_subject_record`).  There is deliberately NO resolver, NO path lookup and NO
+# persistence service: a caller-supplied dictionary is not authority merely because the caller
+# names it authoritative, and this module never reconstructs the record from disk.  The supplied
+# record must survive the EXISTING neutral A-prime primitive
+# `gate3.evidence.authoritative_observation_binding` (Task 3), which independently recomputes the
+# record's evidence identity, rederives its canonical refinement subject id, revalidates its byte
+# authority, requires exactly one matching attestation observation, requires exact interval
+# identity and requires the observation's `observed_evidence_ref` to be that recomputed identity.
+# This module adds its own CROSS-BINDING checks on top (caller subject, canonical id, source
+# digest, stream, interval, reference) so a refusal stays DIAGNOSABLE by cause.
+#
+# FROZEN error vocabulary (owner-approved plan Task 4 Step 3 / prompt §10; the two axes marked
+# ALWAYS-GATING are the frozen pair -- absence and interval identity -- and remain claimability-
+# gating under every flag):
+SUBJECT_AUTHORITY_NOT_BOUND="SUBJECT_AUTHORITY_NOT_BOUND"
+SUBJECT_AUTHORITY_INVALID="SUBJECT_AUTHORITY_INVALID"
+SUBJECT_AUTHORITY_KIND_NOT_ADMITTED="SUBJECT_AUTHORITY_KIND_NOT_ADMITTED"
+SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH="SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH"
+SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID="SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID"
+SUBJECT_AUTHORITY_NOT_BYTE_BOUND="SUBJECT_AUTHORITY_NOT_BYTE_BOUND"
+SUBJECT_AUTHORITY_SOURCE_DIGEST_MISMATCH="SUBJECT_AUTHORITY_SOURCE_DIGEST_MISMATCH"
+SUBJECT_AUTHORITY_STREAM_MISMATCH="SUBJECT_AUTHORITY_STREAM_MISMATCH"
+SUBJECT_AUTHORITY_SUBJECT_MISMATCH="SUBJECT_AUTHORITY_SUBJECT_MISMATCH"
+SUBJECT_AUTHORITY_OBSERVATION_MISSING="SUBJECT_AUTHORITY_OBSERVATION_MISSING"
+SUBJECT_AUTHORITY_OBSERVATION_AMBIGUOUS="SUBJECT_AUTHORITY_OBSERVATION_AMBIGUOUS"
+SUBJECT_AUTHORITY_INTERVAL_MISMATCH="SUBJECT_AUTHORITY_INTERVAL_MISMATCH"
+SUBJECT_AUTHORITY_EVIDENCE_REF_MISMATCH="SUBJECT_AUTHORITY_EVIDENCE_REF_MISMATCH"
+#: The COMPLETE admitted per-cause vocabulary.  `authoritative_subject_errors` may name no axis
+#: outside this tuple; anything else would be an out-of-contract diagnosis.
+SUBJECT_AUTHORITY_AXES=(SUBJECT_AUTHORITY_NOT_BOUND,SUBJECT_AUTHORITY_KIND_NOT_ADMITTED,
+                        SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH,
+                        SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID,
+                        SUBJECT_AUTHORITY_NOT_BYTE_BOUND,
+                        SUBJECT_AUTHORITY_SOURCE_DIGEST_MISMATCH,
+                        SUBJECT_AUTHORITY_STREAM_MISMATCH,
+                        SUBJECT_AUTHORITY_SUBJECT_MISMATCH,
+                        SUBJECT_AUTHORITY_OBSERVATION_MISSING,
+                        SUBJECT_AUTHORITY_OBSERVATION_AMBIGUOUS,
+                        SUBJECT_AUTHORITY_INTERVAL_MISMATCH,
+                        SUBJECT_AUTHORITY_EVIDENCE_REF_MISMATCH)
+#: The two FROZEN axes: ABSENCE and INTERVAL IDENTITY.  These are ALWAYS claimability-gating, in
+#: default mode AND in `subject_authority_advisory=True` mode; every other per-cause axis gates by
+#: default and becomes a diagnostic (`subject_authority_advisory_errors`) only when the caller
+#: explicitly opts into advisory mode.  The default is NOT advisory.
+SUBJECT_AUTHORITY_FROZEN_AXES=(SUBJECT_AUTHORITY_NOT_BOUND,SUBJECT_AUTHORITY_INTERVAL_MISMATCH)
+def _subject_authority_diagnosis(record,attestation,*,subject_ref,source_content_digest,
+                                 measured_stream_index,authoritative_subject_ref=None):
+    """Per-cause diagnosis of the supplied authoritative subject record; NEVER raises.
+
+    Consumes the EXISTING A-prime primitive and adds this module's own cross-binding checks.  The
+    primitive's single fail-closed ``None`` is the AUTHORITATIVE verdict (so a refusal the
+    per-cause derivation failed to name still refuses, via ``primitive_bound=False``); the derived
+    axes exist so the refusal is diagnosable by cause rather than being an opaque ``None``.
+
+    Nothing is reimplemented here: the canonical refinement subject id comes from
+    ``gate3.refinement.canonical_refinement_id``, the interval identity from
+    ``gate3.evidence.interval_identity_matches``, the evidence-reference shape from
+    ``gate3.evidence.is_evidence_ref``, the byte-authority predicate from
+    ``gate3.evidence.may_consume_for_binding`` and the record's subject identity from
+    ``gate3.evidence.subject_identity``.  Every one of those is imported FUNCTION-LOCALLY so this
+    module keeps its existing import shape.
+    """
+    if record is None:
+        return {"present":False,"axes":[],"primitive_bound":False}
+    try:
+        # KIND ADMISSION.  `type(...) is str` (not a value comparison alone) so a lying `str`
+        # SUBCLASS cannot be presented as the MEASURED class.  A MATCHED support record is refused
+        # here on purpose: MATCHED carries no byte-bound interval, so it is NOT refinement interval
+        # authority under A-prime (prompt §12 G / design §18.6).
+        if not isinstance(record,dict):
+            return {"present":True,"axes":[SUBJECT_AUTHORITY_KIND_NOT_ADMITTED],
+                    "primitive_bound":False}
+        evidence_class=record.get("evidence_class")
+        if type(evidence_class) is not str or evidence_class!="MEASURED":
+            return {"present":True,"axes":[SUBJECT_AUTHORITY_KIND_NOT_ADMITTED],
+                    "primitive_bound":False}
+        from gate3.authority import RECORD_KIND_REFINEMENT,evidence_digest
+        from gate3.evidence import (authoritative_observation_binding,interval_identity_matches,
+                                    is_evidence_ref,may_consume_for_binding,subject_identity)
+        from gate3.refinement import canonical_refinement_id
+        axes=[]
+        # (1) CALLER SUBJECT == RECORD SUBJECT (and the attestation actually covers it).
+        subject=subject_identity(record)
+        caller_subject_ok=type(subject_ref) is str and bool(subject_ref)
+        if not caller_subject_ok or type(subject) is not str or not subject or subject!=subject_ref:
+            axes.append(SUBJECT_AUTHORITY_SUBJECT_MISMATCH)
+        declared_subjects=attestation.get("subject_assertion_refs") if isinstance(attestation,dict) else None
+        if (not caller_subject_ok or not isinstance(declared_subjects,list)
+                or subject_ref not in declared_subjects):
+            axes.append(SUBJECT_AUTHORITY_SUBJECT_MISMATCH)
+        # (2) CANONICAL rederivation == STORED subject, and == the caller-declared canonical id.
+        try:
+            canonical=canonical_refinement_id(attempt_id=record.get("attempt_id"),
+                                              source_revision_id=record.get("source_revision_id"),
+                                              stream_index=record.get("stream_index"),
+                                              start_ticks=record.get("start_ticks"),
+                                              end_ticks=record.get("end_ticks"),
+                                              time_domain=record.get("time_domain"),
+                                              source_content_digest=record.get("source_content_digest"))
+        except Exception:
+            canonical=None
+        if canonical is None or canonical!=subject:
+            axes.append(SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH)
+        if authoritative_subject_ref is not None and (
+                type(authoritative_subject_ref) is not str
+                or authoritative_subject_ref!=subject
+                or authoritative_subject_ref!=canonical):
+            axes.append(SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH)
+        # (3) EVIDENCE IDENTITY: independently recomputed, with the declaration as a CHECK only.
+        try:
+            identity=evidence_digest(RECORD_KIND_REFINEMENT,record)
+        except Exception:
+            identity=None
+        if not identity:
+            axes.append(SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID)
+        declared_identity=record.get("evidence_digest")
+        if declared_identity is not None and (type(declared_identity) is not str
+                                              or declared_identity!=identity):
+            axes.append(SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID)
+        # (4) SOURCE identity: the record's own byte source must be the receipt's measured source.
+        declared_source=record.get("source_content_digest")
+        if (type(declared_source) is not str or type(source_content_digest) is not str
+                or declared_source!=source_content_digest):
+            axes.append(SUBJECT_AUTHORITY_SOURCE_DIGEST_MISMATCH)
+        # (5) STREAM identity: exact integers only, no coercion.
+        declared_stream=record.get("stream_index")
+        if (not _exact_int(declared_stream) or not _exact_int(measured_stream_index)
+                or declared_stream!=measured_stream_index):
+            axes.append(SUBJECT_AUTHORITY_STREAM_MISMATCH)
+        # (6) BYTE AUTHORITY: the sanctioned re-measuring predicate, never a self-declared shape.
+        try:
+            byte_bound=bool(may_consume_for_binding(record))
+        except Exception:
+            byte_bound=False
+        if not byte_bound:
+            axes.append(SUBJECT_AUTHORITY_NOT_BYTE_BOUND)
+        # (7) EXACTLY ONE matching attestation observation, then exact interval identity.
+        observations=attestation.get("observations") if isinstance(attestation,dict) else None
+        matching=[]
+        if not isinstance(observations,list):
+            axes.append(SUBJECT_AUTHORITY_OBSERVATION_MISSING)
+        else:
+            if type(subject) is str and subject:
+                matching=[o for o in observations
+                          if isinstance(o,dict) and o.get("refinement_id")==subject]
+            if not matching:
+                axes.append(SUBJECT_AUTHORITY_OBSERVATION_MISSING)
+            elif len(matching)>1:
+                axes.append(SUBJECT_AUTHORITY_OBSERVATION_AMBIGUOUS)
+        if len(matching)==1:
+            observation=matching[0]
+            # FROZEN axis: the observation interval must BE the authoritative refinement interval.
+            try:
+                interval_ok=bool(interval_identity_matches(observation,record))
+            except Exception:
+                interval_ok=False
+            if not interval_ok:
+                axes.append(SUBJECT_AUTHORITY_INTERVAL_MISMATCH)
+            reference=observation.get("observed_evidence_ref")
+            if not is_evidence_ref(reference) or reference!=identity:
+                axes.append(SUBJECT_AUTHORITY_EVIDENCE_REF_MISMATCH)
+        # (8) The AUTHORITATIVE verdict: the neutral A-prime primitive, which must independently
+        # recompute and return the evidence identity.  `None` is a refusal, full stop.
+        try:
+            binding=authoritative_observation_binding(record,attestation,
+                                                       source_content_digest=source_content_digest,
+                                                       expected_subject_ref=subject_ref)
+        except Exception:
+            binding=None
+        ordered=[a for a in dict.fromkeys(axes) if a in SUBJECT_AUTHORITY_AXES]
+        return {"present":True,"axes":ordered,"primitive_bound":bool(binding)}
+    except Exception:
+        # Defensive: a lying `dict` SUBCLASS whose own `.get` raises must still refuse CLOSED
+        # rather than propagating a traceback out of `build_receipt`.  No speculative per-cause axis
+        # is invented; the gate itself stays the diagnosis and the primitive verdict stays refused.
+        return {"present":True,"axes":[],"primitive_bound":False}
+def _subject_authority_verdict(record,attestation,*,subject_ref,source_content_digest,
+                               measured_stream_index,authoritative_subject_ref=None,
+                               advisory=False):
+    """The gating/advisory split of the diagnosed axes; NEVER raises.
+
+    Frozen axes (absence, interval identity) always gate.  Every other per-cause axis gates by
+    DEFAULT and moves to the advisory list only when the caller explicitly passes
+    ``advisory=True``.  An unexplained primitive refusal (no derived axis at all) always gates, so
+    advisory mode can never turn an undiagnosed refusal into a claim.
+    """
+    diagnosis=_subject_authority_diagnosis(record,attestation,subject_ref=subject_ref,
+                                           source_content_digest=source_content_digest,
+                                           measured_stream_index=measured_stream_index,
+                                           authoritative_subject_ref=authoritative_subject_ref)
+    if not diagnosis["present"]:
+        return {"absent":True,"present_invalid":False,"gating":[SUBJECT_AUTHORITY_NOT_BOUND],
+                "advisory":[],"axes":[]}
+    axes=list(diagnosis["axes"])
+    primitive_bound=bool(diagnosis["primitive_bound"])
+    unexplained=not primitive_bound and not axes
+    frozen=[a for a in axes if a in SUBJECT_AUTHORITY_FROZEN_AXES]
+    others=[a for a in axes if a not in SUBJECT_AUTHORITY_FROZEN_AXES]
+    if advisory and not unexplained:
+        gating_axes,advisory_axes=frozen,others
+    else:
+        gating_axes,advisory_axes=frozen+others,[]
+    invalid=bool(axes) or not primitive_bound
+    gating=[]
+    advisory_errors=[]
+    if invalid:
+        if gating_axes or unexplained or not advisory:
+            gating.append(SUBJECT_AUTHORITY_INVALID)
+        else:
+            advisory_errors.append(SUBJECT_AUTHORITY_INVALID)
+    gating.extend(gating_axes)
+    advisory_errors.extend(advisory_axes)
+    return {"absent":False,"present_invalid":bool(gating),"gating":gating,
+            "advisory":advisory_errors,"axes":axes}
+def authoritative_subject_errors(record,attestation,*,subject_ref,source_content_digest,
+                                 measured_stream_index,authoritative_subject_ref=None,
+                                 advisory=False):
+    """The CLAIMABILITY-GATING subject-authority errors for one receipt; NEVER raises.
+
+    Returns `[]` only when the supplied record survives the complete A-prime primitive and every
+    cross-binding check.  Otherwise the first element names the FROZEN gate
+    (`SUBJECT_AUTHORITY_NOT_BOUND` when the record is absent, `SUBJECT_AUTHORITY_INVALID` when it is
+    present but refused) followed by the deterministically derived per-cause axes.  When
+    ``advisory=True`` the non-frozen per-cause axes are NOT returned here; they are exposed
+    separately as diagnostics (see `_subject_authority_verdict`).  Malformed/adversarial input
+    returns errors; it never raises.
+    """
+    return list(_subject_authority_verdict(record,attestation,subject_ref=subject_ref,
+                                           source_content_digest=source_content_digest,
+                                           measured_stream_index=measured_stream_index,
+                                           authoritative_subject_ref=authoritative_subject_ref,
+                                           advisory=advisory)["gating"])
+def build_receipt(*,candidate_sha,suite_command,passed,verifier_report_path=None,container_measurement_path=None,resource_evidence_path=None,subject_ref=None,discriminating_report_path=None,expected_verifier_attempt_id=None,control_container_path=None,fixture_container_path=None,out_dir=None,gate0_suite_executed=False,run_manifest_path=None,module_execution_path=None,authoritative_subject_record=None,subject_authority_advisory=False):
     report,re=load_persisted_json(verifier_report_path,kind="VERIFIER_REPORT");meas,me=load_persisted_json(container_measurement_path,kind="CONTAINER_MEASUREMENT");res,rr=load_persisted_json(resource_evidence_path,kind="RESOURCE_EVIDENCE");disc,de=load_discriminating_report(discriminating_report_path)
     measured_sha=meas.get("source_bytes_sha256") if isinstance(meas,dict) else None;stream=meas.get("stream_index") if isinstance(meas,dict) else None
     att,ae=verify_verifier_report(report,subject_ref=subject_ref,source_content_digest=measured_sha,stream_index=stream,expected_verifier_attempt_id=expected_verifier_attempt_id) if isinstance(report,dict) and measured_sha and subject_ref else (None,["VERIFIER_REPORT_INVALID"])
@@ -608,8 +856,34 @@ def build_receipt(*,candidate_sha,suite_command,passed,verifier_report_path=None
     # names stay authoritative and must not be renamed).
     if res_errors:
         cid_errors.append("RESOURCE_EVIDENCE_SELF_INCONSISTENT")
-    errors=re+me+rr+ae+de+disc_errors+res_errors+res_substance_errors+module_load_errors+cid_errors
-    gates=[("NO_VERIFIER_REPORT",isinstance(report,dict) and not re),("NO_CONTAINER_MEASUREMENT",isinstance(meas,dict) and not me),("NO_RESOURCE_EVIDENCE",isinstance(res,dict) and not rr),("RESOURCE_FAILURE",isinstance(res,dict) and not rr and not res_errors and res.get("resource_failure") is None),("RESOURCE_EVIDENCE_NOT_SUBSTANTIVE",not res_substance_errors),("SUITE_COMPLETENESS_NOT_DERIVED",not suite_errors),("CANDIDATE_IDENTITY_UNBOUND",not cid_errors),("NO_TESTS_PASSED",isinstance(passed,int) and not isinstance(passed,bool) and passed>0),("VERIFIER_REPORT_INVALID",att is not None),("NO_DISCRIMINATING_VFR",disc_ok)]
+    # M3-OPEN-2 / A-prime (Task 4): the CALLER-supplied authoritative refinement is validated
+    # through the neutral A-prime primitive plus this module's cross-binding checks.  It is
+    # computed AFTER every pre-existing axis so those axes keep their exact values, placement and
+    # co-reporting, and it is reported as ERRORS so the subject-authority refusal survives another
+    # gate firing first.  Absence is DIAGNOSTIC-BUT-NONCLAIMABLE: the complete diagnostic receipt
+    # is returned, `m3_would_be_claimable` is False, and nothing raises merely because an older
+    # caller omitted the new input.
+    #
+    # The cross-binding is evaluated against the PRESENTED attestation (`report["attestation"]`),
+    # not against the verifier seam's accepted value: "is this record the authority for that
+    # observation?" is a property of the presented pair, so an authority refusal stays
+    # attributable to its own cause even when the verifier seam refused first for an unrelated
+    # reason.  This is not a fail-open -- the `VERIFIER_REPORT_INVALID` gate is independent and
+    # fires first -- it only keeps the diagnosis causally precise.
+    presented_attestation=report.get("attestation") if isinstance(report,dict) else None
+    authority_verdict=_subject_authority_verdict(
+        authoritative_subject_record,presented_attestation,
+        subject_ref=subject_ref,source_content_digest=measured_sha,
+        measured_stream_index=stream,authoritative_subject_ref=subject_ref,
+        advisory=subject_authority_advisory)
+    subject_authority_errors=list(authority_verdict["gating"])
+    subject_authority_advisory_errors=list(authority_verdict["advisory"])
+    errors=re+me+rr+ae+de+disc_errors+res_errors+res_substance_errors+module_load_errors+cid_errors+subject_authority_errors
+    # The subject-authority gates are APPENDED LAST so every pre-existing blocker still names
+    # `m3_blocked_by` first and no existing negative test changes its `m3_blocked_by` value.  Two
+    # named gates keep the frozen vocabulary exact: absence -> SUBJECT_AUTHORITY_NOT_BOUND;
+    # present-but-refused -> SUBJECT_AUTHORITY_INVALID.
+    gates=[("NO_VERIFIER_REPORT",isinstance(report,dict) and not re),("NO_CONTAINER_MEASUREMENT",isinstance(meas,dict) and not me),("NO_RESOURCE_EVIDENCE",isinstance(res,dict) and not rr),("RESOURCE_FAILURE",isinstance(res,dict) and not rr and not res_errors and res.get("resource_failure") is None),("RESOURCE_EVIDENCE_NOT_SUBSTANTIVE",not res_substance_errors),("SUITE_COMPLETENESS_NOT_DERIVED",not suite_errors),("CANDIDATE_IDENTITY_UNBOUND",not cid_errors),("NO_TESTS_PASSED",isinstance(passed,int) and not isinstance(passed,bool) and passed>0),("VERIFIER_REPORT_INVALID",att is not None),("NO_DISCRIMINATING_VFR",disc_ok),("SUBJECT_AUTHORITY_NOT_BOUND",not authority_verdict["absent"]),("SUBJECT_AUTHORITY_INVALID",not authority_verdict["present_invalid"])]
     blocked=next((n for n,ok in gates if not ok),None)
     def dig(path):
         p=pathlib.Path(path) if path else None
@@ -620,7 +894,9 @@ def build_receipt(*,candidate_sha,suite_command,passed,verifier_report_path=None
     # SUITE_COMPLETENESS_NOT_DERIVED gate, so `blocked is None` already implies `module_errs`
     # is empty; the explicit term makes the invariant local, independent of gate ordering.
     module_errs=list(module_load_errors)+list(suite_errors)
-    r={"candidate_sha":candidate_sha,"suite_command":suite_command,"tests_passed":passed,"suite_completeness_evidence":{"derived_from":"persisted_run_manifest","manifest_failures":(manifest.get("failures") if isinstance(manifest,dict) else None),"modules_executed":((manifest.get("tool_runtime_observations") or {}).get("modules_executed") if isinstance(manifest,dict) else None),"expected_total_tests":(att or {}).get("expected_total_tests"),"suite_errors":suite_errors},"verifier_report_ref":verifier_report_path,"verifier_report_digest":dig(verifier_report_path),"container_measurement_ref":container_measurement_path,"container_measurement_digest":dig(container_measurement_path),"container_source_sha256":measured_sha,"resource_evidence_ref":resource_evidence_path,"resource_evidence_digest":dig(resource_evidence_path),"verifier_attestation_id":att.get("attestation_id") if att else None,"verifier_entry_point_id":att.get("verifier_entry_point_id") if att else None,"named_input_digest":att.get("named_input_digest") if att else None,"verifier_agreement":att.get("agreement") if att else None,"verifier_independent":att.get("independent_of_producer") if att else None,"verifier_subject_refs":list(att.get("subject_assertion_refs",[])) if att else [],"claimed_subject_ref":subject_ref,"discriminating_report_ref":discriminating_report_path,"discriminating_report_digest":dig(discriminating_report_path),"discriminating_vfr_verified":disc_ok,"module_execution_ref":module_execution_path,"module_execution_digest":dig(module_execution_path),"module_execution_evidence":{"path":str(module_execution_path) if module_execution_path else None,"errors":list(module_errs)},"maturity_claimed":"M1_CONTRACTED","m3_would_be_claimable":blocked is None and not module_errs,"m3_blocked_by":blocked,"evidence_errors":errors,"provenance_scope":"structural-content-addressed (NOT cryptographic non-forgeability)","promotion_requires":"explicit owner promotion record referencing this run","non_claims":NON_CLAIMS,"NOT_OBSERVED":NOT_OBSERVED,"gate0_suite_executed":gate0_suite_executed}
+    # M3-OPEN-2 / A-prime: the explicit `and not subject_authority_errors` conjunct makes the
+    # invariant LOCAL rather than a side effect of gate ordering, exactly as `not module_errs` does.
+    r={"candidate_sha":candidate_sha,"suite_command":suite_command,"tests_passed":passed,"suite_completeness_evidence":{"derived_from":"persisted_run_manifest","manifest_failures":(manifest.get("failures") if isinstance(manifest,dict) else None),"modules_executed":((manifest.get("tool_runtime_observations") or {}).get("modules_executed") if isinstance(manifest,dict) else None),"expected_total_tests":(att or {}).get("expected_total_tests"),"suite_errors":suite_errors},"verifier_report_ref":verifier_report_path,"verifier_report_digest":dig(verifier_report_path),"container_measurement_ref":container_measurement_path,"container_measurement_digest":dig(container_measurement_path),"container_source_sha256":measured_sha,"resource_evidence_ref":resource_evidence_path,"resource_evidence_digest":dig(resource_evidence_path),"verifier_attestation_id":att.get("attestation_id") if att else None,"verifier_entry_point_id":att.get("verifier_entry_point_id") if att else None,"named_input_digest":att.get("named_input_digest") if att else None,"verifier_agreement":att.get("agreement") if att else None,"verifier_independent":att.get("independent_of_producer") if att else None,"verifier_subject_refs":list(att.get("subject_assertion_refs",[])) if att else [],"claimed_subject_ref":subject_ref,"discriminating_report_ref":discriminating_report_path,"discriminating_report_digest":dig(discriminating_report_path),"discriminating_vfr_verified":disc_ok,"module_execution_ref":module_execution_path,"module_execution_digest":dig(module_execution_path),"module_execution_evidence":{"path":str(module_execution_path) if module_execution_path else None,"errors":list(module_errs)},"subject_authority_errors":subject_authority_errors,"subject_authority_advisory_errors":subject_authority_advisory_errors,"maturity_claimed":"M1_CONTRACTED","m3_would_be_claimable":blocked is None and not module_errs and not subject_authority_errors,"m3_blocked_by":blocked,"evidence_errors":errors,"provenance_scope":"structural-content-addressed (NOT cryptographic non-forgeability)","promotion_requires":"explicit owner promotion record referencing this run","non_claims":NON_CLAIMS,"NOT_OBSERVED":NOT_OBSERVED,"gate0_suite_executed":gate0_suite_executed}
     if out_dir:
         d=pathlib.Path(out_dir);d.mkdir(parents=True,exist_ok=True);(d/"receipt.json").write_text(json.dumps(r,indent=2,sort_keys=True))
     return r
