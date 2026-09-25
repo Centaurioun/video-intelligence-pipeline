@@ -2,8 +2,8 @@
 
 **Program:** `chapter2-empirical-program-20260925-v1`
 **Root:** P — Gate-0 Diagnostic Evaluation Architecture
-**Stage:** 01–03 — scope, population/baseline/query/label protocol, estimands, denominators, missingness, and uncertainty
-**Document status:** Stage-04 machine-readable preregistration contract, protocol/analysis version semantics, bootstrap seed, and diagnostic decision-state serialization frozen; Stage-05 falsification and later 2B interface binding remain pending; no empirical execution authority
+**Stage:** 01–05 — scope, population/baseline/query/label protocol, estimands, denominators, missingness, preregistration, falsification, and interface-independence audit
+**Document status:** Stage-05 adversarial falsification and interface-independence audit complete; Root-P-owned defects repaired in protocol version `gate0-diagnostic-preregistration-v1.1.0`; Stage-06 terminal reconciliation and later 2B interface binding remain pending; no empirical execution authority
 **Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`
 
 ## 1. Purpose
@@ -533,7 +533,8 @@ This Stage 02 introduces no claim of real media observation, provider/model exec
 | Two independent reviewers minimum, four allowed candidate-label states, preserved adjudication provenance | FROZEN_SCIENTIFIC_CORE | One-reviewer runs are exploratory only. |
 | Blinded pooled candidate review under one arm-neutral presentation rule | FROZEN_SCIENTIFIC_CORE | Arm/rank/score/model/baseline-text leakage is prohibited. |
 | Post-outcome material label corrections create a new label version rather than silently repairing confirmatory evidence | FROZEN_SCIENTIFIC_CORE | Preserves preregistration chronology. |
-| Exact model/checkpoint, visual representation, windowing/pooling profile, and runtime implementation | DEFERRED_INTERFACE_BINDING | 2B binds only after scientific constraints remain satisfied; development-only selection evidence may be used where later protocol permits. |
+| Selection rule for the single semantic-arm model/checkpoint/representation/windowing/pooling treatment configuration | FROZEN_SCIENTIFIC_CORE | The exact value is `NOT_SELECTED_OR_OBSERVED_BY_STAGE_05`; it must be selected only from permitted development/non-held-out evidence and frozen before held-out ranking, without provider precommitment. |
+| Exact runtime implementation, repository API, and software adapter used to realize the frozen semantic-arm configuration | DEFERRED_INTERFACE_BINDING | 2B binds software surfaces without changing the scientific treatment-selection rule. |
 | Exact repository schema/path/API/UI used for query manifests, labels, candidates, and review presentation | DEFERRED_INTERFACE_BINDING | Current Chapter-1 implementation details are non-binding. |
 | Any stronger production baseline, metadata+semantic fusion arm, provider comparison, or broader modality benchmark | CONDITIONAL_ON_PRIOR_GATE_EVIDENCE | Such widening is outside Gate 0 and requires separate later authority/evidence. |
 | Any Gate promotion or production claim from this diagnostic comparison | CONDITIONAL_ON_PRIOR_GATE_EVIDENCE | A valid Gate-0 result remains narrow and does not itself promote a Gate. |
@@ -960,7 +961,7 @@ The Markdown protocol and `GATE0_PREREGISTRATION_CONTRACT.json` carry the same s
 
 | Contract field | Markdown authority |
 | --- | --- |
-| `protocol_version`, `analysis_version`, `freeze_timing` | §§41.1–41.3 |
+| `protocol_version`, `analysis_version`, `freeze_timing` | §§41.1–41.3 and §49.5 |
 | `population_definition`, `evaluation_unit` | §§20, 30, 34 |
 | `arms` | §§21–22 |
 | `primary_estimand` | §31 |
@@ -1015,3 +1016,181 @@ Stage 04 closes the Root-P preregistration-contract and diagnostic decision-stat
 - **Future separately authorized execution:** actual source identities, protected-media access, human observation, model execution, and scored results remain unobserved and unauthorized by this stage.
 
 No item above authorizes Stage 05 or any later stage now.
+
+---
+
+## 48. Stage-05 resolution and falsification scope
+
+Stage 05 adversarially tests the accumulated Root-P protocol and machine-readable contract before terminal reconciliation. It does not execute a retrieval experiment and does not bind Chapter-1 software interfaces.
+
+The durable falsification matrix for this stage is:
+
+`docs/chapter2/2a/gate0/GATE0_FALSIFICATION_MATRIX.md`
+
+The audit attacks at minimum query leakage, label leakage, denominator shrinkage, no-result handling, baseline unfairness, outcome-selected metrics, post-outcome exclusions, duplicate/correlated evaluation units, semantic-timestamp overclaim, synthetic-to-real evidence upgrade, and premature software/provider binding.
+
+The falsification pass found no need to change the primary estimand, its 24-query denominator, the family-stratified paired query bootstrap, bootstrap seed, or the Stage-04 diagnostic thresholds. It did identify four Root-P-owned specification defects that could otherwise permit a scientifically different implementation while appearing conformant:
+
+1. near-duplicate query-intent clusters were barred from crossing development/evaluation, but multiple paraphrases from one intent cluster were not explicitly barred from occupying multiple scored evaluation slots;
+2. the metadata floor's information boundary was clear, but the scientific contract for turning ranked arm output into comparable top-K review opportunities was underspecified;
+3. the protocol did not state query-origin provenance strongly enough to block wording copied from held-out baseline metadata after source allocation;
+4. the no-empirical-claim rule was present at project level but not explicit enough inside the Gate-0 machine-readable scientific contract to prevent synthetic evidence from being relabeled as real held-out evidence.
+
+Those defects are repaired below without naming any final software symbol or provider/model.
+
+## 49. Stage-05 Root-P repairs
+
+### 49.1 Query-origin and query-intent independence
+
+Every development and evaluation query must carry provenance for its authored intent and wording.
+
+Evaluation query wording must be authored independently of held-out arm outcomes. After evaluation-source allocation, query wording must not be copied or optimized from:
+
+- semantic-arm outputs, captions, descriptions, embeddings, scores, candidate identities, or returned timestamps;
+- metadata-baseline ranked outputs or held-out catalog text used merely to manufacture lexical matches;
+- human judgments created after held-out ranking.
+
+Natural overlap with legitimate archive terminology is not itself leakage when the wording has independent editor-intent provenance established before the held-out evidence was consulted.
+
+Gold review of evaluation media may determine whether a preregistered query is truly positive or absent and may invoke the frozen same-family reserve rule. It may not rewrite the query from observed media details to make retrieval easier.
+
+The final scored evaluation set contains **at most one query from each query-intent cluster**. Near-duplicate, translation-equivalent, or paraphrase variants of one intent cannot occupy multiple scored denominator slots. Reserve variants from the same intent cluster cannot coexist in the final 32-query evaluation set.
+
+This closes duplicate-intent pseudo-replication while preserving the query as the primary scientific unit.
+
+### 49.2 Arm-fair candidate-opportunity contract
+
+The primary Hit@K estimand assumes that a rank slot has a stable scientific meaning. Therefore, before held-out ranking begins, the execution instance must freeze a candidate-opportunity contract that defines, without outcome visibility:
+
+- what constitutes one distinct ranked review opportunity;
+- the top-K construction rule;
+- within-arm duplicate/overlap collapse needed to prevent one underlying opportunity from occupying arbitrarily many rank slots;
+- the common visual/context evidence budget presented for candidate judgment;
+- deterministic tie handling where ties can change the top-K set;
+- the treatment of a source-level lexical baseline hit that has no native semantic temporal localization.
+
+The metadata baseline may still rank only with the eligible pre-existing metadata and unchanged query. If source-level metadata does not itself provide a temporal locus, conversion from the lexical source hit to a reviewable candidate must use a prospectively frozen deterministic **content-neutral** rule. That conversion may use source provenance and non-semantic technical coordinates, but it may not use gold labels, held-out visual inspection, semantic-arm outputs, model-generated descriptions, or post-outcome information to choose the presented region.
+
+Both arms receive the same frozen rank-depth budget and the same arm-neutral review-presentation evidence budget. Arm-specific candidate-generation mechanics may differ where required by the arm definitions, but any such difference must be preregistered and cannot create an undisclosed review-budget advantage.
+
+The scientific candidate-opportunity requirements are `FROZEN_SCIENTIFIC_CORE`. Exact code, API, schema, runner, adapter, or UI realization remains `DEFERRED_INTERFACE_BINDING`.
+
+### 49.3 Semantic-arm treatment identity is not an interface binding
+
+The earlier Stage-02 decision table combined scientific treatment identity with software realization. Stage 05 separates them.
+
+The rule that Gate 0 evaluates exactly one bounded local semantic visual-retrieval configuration is `FROZEN_SCIENTIFIC_CORE`. The exact model/checkpoint/representation/windowing/pooling values are **not selected or observed by Stage 05**. A future authorized execution instance must select those values only from the protocol-permitted development/non-held-out evidence and freeze the resulting single treatment configuration before held-out ranking.
+
+No provider, model family, checkpoint, representation, or runtime is precommitted by this protocol.
+
+Only the exact software realization of that already-frozen treatment configuration—Python/module names, CLI surface, repository schema paths, runners/adapters, and equivalent implementation wiring—is `DEFERRED_INTERFACE_BINDING` for 2B.
+
+### 49.4 Synthetic-to-real evidence upgrade is forbidden
+
+Design artifacts, generated fixtures, synthetic labels, synthetic rehearsals, and non-scored technical validation may prove only what their own population and provenance support.
+
+An evidence-class label never erases provenance. For example, a value that is `MEASURED` on a synthetic fixture is a measurement of synthetic-fixture behavior; it is not a measured Gate-0 held-out archive outcome. Synthetic labels are not `VISUALLY_OBSERVED` human evidence about real evaluation media.
+
+No Stage-05 or later 2B synthetic/design artifact may be represented as:
+
+- a real held-out retrieval result;
+- a real human relevance observation;
+- evidence that protected/archive media were inspected;
+- a scored Gate-0 diagnostic outcome;
+- a Gate-promotion result.
+
+Real/scored claims require separately authorized future execution with exact source/run/label provenance. Until then they remain `NOT_OBSERVED` at the relevant real-population level.
+
+This rule is `FROZEN_SCIENTIFIC_CORE`.
+
+### 49.5 Protocol-version supersession
+
+The Stage-04 protocol identity `gate0-diagnostic-preregistration-v1.0.0` remains historical provenance.
+
+Because Stage 05 materially tightens query-unit eligibility, candidate-opportunity fairness, query-origin leakage control, and evidence-provenance semantics before any scored run exists, the current frozen protocol identity is:
+
+`gate0-diagnostic-preregistration-v1.1.0`
+
+It supersedes v1.0.0 for any future scored execution. No scored outcome was visible and no scored execution occurred between the two versions.
+
+The primary analysis identity remains `gate0-primary-analysis-v1.0.0` because Stage 05 does not change the primary estimand, denominator, bootstrap method, bootstrap seed, confidence interval definition, or diagnostic thresholds.
+
+## 50. Interface-independence and commitment scan
+
+Stage 05 independently scanned the accumulated Markdown protocol and JSON contract for implementation leakage inside the frozen scientific core.
+
+The scan targeted:
+
+- `src/` paths;
+- final Python function/class/module or import names;
+- CLI command/flag names;
+- repository schema/runner/adapter identifiers;
+- active Chapter-1 branch or implementation SHAs used as scientific requirements;
+- current I/J/K/L/M implementation details;
+- named model/checkpoint/provider commitments.
+
+Disposition:
+
+- no `src/` path or final Python/import/CLI/runner/adapter symbol is frozen as a scientific requirement;
+- the repository path of this Root-P contract itself is provenance, not a Chapter-1 interface;
+- the frozen 2A anchor and binding design/plan blobs are authority/provenance references, not treatment or software-interface requirements;
+- generic words such as “model”, “provider”, and “checkpoint” occur in prohibitions, neutrality rules, or deferred/future-selection descriptions; no concrete provider/model is selected;
+- exact software binding remains `DEFERRED_INTERFACE_BINDING`;
+- the exact future semantic treatment value remains unselected while its development-only prospective selection rule is frozen.
+
+Therefore `CHAPTER1_INTERFACE_DEPENDENCY=NONE_FOR_FROZEN_CORE` remains valid.
+
+## 51. Residual classification after falsification
+
+### ROOT_P_CLOSED
+
+Root P closes the following threats under the repaired v1.1.0 protocol:
+
+- query-origin leakage and duplicate query-intent occupancy;
+- label leakage into ranking/configuration;
+- denominator shrinkage and survivor-only analysis;
+- valid no-result disappearance;
+- baseline information starvation and undisclosed candidate-review budget asymmetry;
+- outcome-selected primary metrics or secondary-result rescue;
+- post-outcome exclusion/denominator repair;
+- candidate/frame/window pseudo-replication inside the primary estimator;
+- semantic timestamp substitution for exact edit boundaries;
+- synthetic/design evidence being upgraded into real held-out evidence;
+- premature Chapter-1 API/provider/model commitment.
+
+### CROSS_GATE_CONVERGENCE_REQUIRED
+
+Distinct, non-paraphrase query intents may still be statistically dependent because different queries can target the same recording session, source, or underlying event. Root P keeps the **query** as the frozen primary dependence/resampling unit and does not invent a replacement bootstrap in Stage 05.
+
+Root T / 2A convergence must explicitly decide whether common-method reporting should add a declared correlation sensitivity or dependence diagnostic for shared-event/session structure. It may not silently replace Gate-0's primary estimand, denominator, or query-level paired bootstrap. Any true conflict requires explicit convergence handling.
+
+### DEFERRED_INTERFACE_BINDING
+
+The following remain 2B work:
+
+- exact Python/module/CLI/schema/runner/adapter bindings;
+- exact metric/bootstrap code and RNG-library realization;
+- exact software implementation of the frozen candidate-opportunity contract and blinded review presentation;
+- final Chapter-1/O software candidate binding and executable artifact wiring.
+
+A future software mismatch with a load-bearing frozen requirement is a `SOFTWARE_OBSERVABILITY_GAP`, not permission to weaken this protocol silently.
+
+### CONDITIONAL_ON_PRIOR_GATE_EVIDENCE
+
+Broader Gate-1 representation/provider/capability study, a stronger comparator/fusion study, Gate promotion, or production claims remain conditional on valid prior evidence plus separate later authority. None is authorized by Stage 05.
+
+## 52. Stage-05 adversarial self-check
+
+- **Bad-actor denominator test:** hiding empty/no-result queries or post-start arm failures cannot improve the primary denominator; they remain visible and score as frozen.
+- **Query duplication test:** near-duplicate/paraphrase intents cannot occupy multiple scored slots.
+- **Query-origin test:** held-out semantic outputs or baseline metadata cannot be mined to rewrite evaluation queries after source allocation.
+- **Baseline fairness test:** the baseline cannot be starved of legitimate frozen metadata or given an undefined/handicapped review-opportunity construction; candidate opportunity and review exposure are prospectively frozen.
+- **Metric-shopping test:** one primary estimand remains fixed; secondaries cannot rescue it.
+- **Post-outcome exclusion test:** post-freeze invalidity triggers validity/version handling, not denominator repair.
+- **Temporal test:** semantic/model coordinates remain candidate evidence only and never exact edit boundaries.
+- **Evidence-upgrade test:** synthetic/design evidence retains its population/provenance and cannot become real held-out observation by relabeling.
+- **Interface-replacement test:** the protocol can be implemented against a completely different final software API without scientific rewrite.
+- **Observation/activity test:** Stage 05 performs no real retrieval, human visual observation, provider/model activity, model download, protected-media activity, scored execution, production render/export, or Gate promotion.
+
+Stage 05 is durable only with its receipt. Stage 06 and every later stage remain unauthorized until separately launched by the owner.
+
