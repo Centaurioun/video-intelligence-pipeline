@@ -312,6 +312,34 @@
         },
         "product_code_changed_before_this_checkpoint": false
       }
+    },
+    {
+      "name": "AFTER_DEF8_REPAIR",
+      "sha": null,
+      "kind": "root_n_product_repair",
+      "target_file": "src/vip_fvs/source_adapter.py",
+      "note": "sha is filled in by the commit that carries this checkpoint; see checkpoint_evidence.AFTER_DEF8_REPAIR_commit.",
+      "evidence": {
+        "def8_focused_tests": {
+          "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py -q -p no:cacheprovider",
+          "chronological_red": "OBSERVED",
+          "red_result": "30 failed",
+          "green_result": "30 passed",
+          "green_exit_code": 0
+        },
+        "existing_source_multisource_regressions": {
+          "exit_code": 0,
+          "result": "39 passed, 3 xfailed"
+        },
+        "k_public_interface_digest": {
+          "digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+          "digest_matches_frozen": true,
+          "missing_symbols": "none",
+          "helper_added_to_K_INTERFACE_SURFACE": false
+        },
+        "source_binding_fields_changed": false,
+        "k_public_signatures_changed": false
+      }
     }
   ],
   "pre_merge_evidence": {

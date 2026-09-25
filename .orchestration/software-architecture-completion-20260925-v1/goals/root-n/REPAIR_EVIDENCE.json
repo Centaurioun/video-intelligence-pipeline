@@ -11,11 +11,41 @@
       "target_file": "src/vip_fvs/source_adapter.py",
       "authorized_writer": "Root N (approved implementation plan Task 7)",
       "red": {
-        "chronological_red": "PENDING",
-        "note": "Populated at Task 7 Step 2 when the new focused test file exists and the helper does not."
+        "chronological_red": "OBSERVED",
+        "test_file": "tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py",
+        "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py -q -p no:cacheprovider",
+        "exit_code": 1,
+        "result": "30 failed in 0.30s",
+        "failed": 30,
+        "passed": 0,
+        "collection_errors": 0,
+        "import_errors": 0,
+        "environment_errors": 0,
+        "failure_reason": "AssertionError: vip_fvs.source_adapter.bind_prepared_real_source is missing (DEF-8 not implemented)",
+        "note": "The seam is resolved through the module attribute rather than a module-level import so that a missing helper is a per-test behavioral failure instead of a collection error. Collection itself succeeded: all 30 tests executed and failed only on the missing helper.",
+        "tests_written_before_implementation": true
       },
       "green": {
-        "status": "PENDING"
+        "status": "OBSERVED",
+        "exit_code": 0,
+        "result": "30 passed in 0.13s",
+        "passed": 30,
+        "failed": 0,
+        "ruff_or_lint": "NOT_APPLICABLE",
+        "existing_source_multisource_regressions": {
+          "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -p no:cacheprovider tests/vip_fvs/unit/test_source_adapter.py tests/vip_fvs/integration/test_multisource_operational_path.py tests/vip_fvs/adversarial/test_k_multisource_falsify.py tests/vip_fvs/adversarial/test_k_semantic_source_revision_identity.py",
+          "exit_code": 0,
+          "result": "39 passed, 3 xfailed"
+        },
+        "k_public_interface_digest": {
+          "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-k/interface_digest.py",
+          "exit_code": 0,
+          "digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+          "digest_matches_frozen": true,
+          "missing_symbols": "none",
+          "helper_added_to_K_INTERFACE_SURFACE": false
+        },
+        "import_sanity": "vip_fvs.source_adapter and vip_fvs.real_source_service import cleanly in both orders; no runtime import cycle (RealSourcePreparationResult is a TYPE_CHECKING-only import)."
       }
     },
     {

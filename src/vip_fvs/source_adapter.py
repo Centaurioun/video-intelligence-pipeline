@@ -12,14 +12,25 @@ from datetime import datetime, timezone
 import hashlib
 from pathlib import Path
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from gate0.contracts.types import ArtifactEnvelope
+from gate0.canonical_json import canonical_bytes
+from gate0.contracts.types import ArtifactEnvelope, record_digest
 from gate0.identity import digest_bytes, opaque_id
-from gate0.inventory import InventoryPayload, ProbeEvidence, RevisionRef, SourceOccurrence
+from gate0.inventory import (
+    InventoryPayload,
+    ProbeEvidence,
+    RevisionRef,
+    SourceOccurrence,
+    build_inventory,
+)
 from gate0.policy import PolicyDecision, PolicyDenied, PolicyUseContext, require_allow
 from gate0.stages.inventory import inventory
 from .real_source_probe import ProbeFailure, probe_real_source
+from .review_bundle import load_review_bundle
+
+if TYPE_CHECKING:  # pragma: no cover - typing-only import, never a runtime cycle
+    from .real_source_service import RealSourcePreparationResult
 
 
 @dataclass(frozen=True)
@@ -240,3 +251,293 @@ def inventory_source(
         custody_state="PRESERVED",
         inventory_envelope=envelope,
     )
+
+
+_BIND = "SOURCE_BINDING"
+_REVISION_REF_FIELDS = ("revision_id", "content_id", "locator",
+                        "selected_stream_index", "selection_source")
+_REFUSAL_MESSAGES = {
+    "PREPARED_INVALID": (
+        "SOURCE_BINDING_PREPARED_INVALID: prepared must be the sealed "
+        "Root-G RealSourcePreparationResult"
+    ),
+    "POLICY_INVALID": (
+        "SOURCE_BINDING_POLICY_INVALID: policy must be an effective Gate-0 "
+        "ALLOW/DISCOVER PolicyDecision; a Root-G authorization object is not policy"
+    ),
+    "INVENTORY_INVALID": "SOURCE_BINDING_INVENTORY_INVALID",
+    "BUNDLE_UNREADABLE": "SOURCE_BINDING_BUNDLE_UNREADABLE",
+    "BUNDLE_SOURCE_INVALID": "SOURCE_BINDING_BUNDLE_SOURCE_INVALID",
+    "SOURCE_UNREADABLE": "SOURCE_BINDING_SOURCE_UNREADABLE",
+    "SOURCE_SHA_MISMATCH": "SOURCE_BINDING_SOURCE_SHA_MISMATCH",
+    "SOURCE_BYTE_COUNT_MISMATCH": "SOURCE_BINDING_SOURCE_BYTE_COUNT_MISMATCH",
+    "REVISION_INVALID": (
+        "SOURCE_BINDING_REVISION_INVALID: revision must stay a logical "
+        "identifier and is never normalized from or into a content digest"
+    ),
+    "REVISION_MISMATCH": "SOURCE_BINDING_REVISION_MISMATCH",
+    "CONTENT_ID_MISMATCH": "SOURCE_BINDING_CONTENT_ID_MISMATCH",
+    "LOCATOR_MISMATCH": "SOURCE_BINDING_LOCATOR_MISMATCH",
+    "SELECTED_STREAM_MISMATCH": "SOURCE_BINDING_SELECTED_STREAM_MISMATCH",
+    "PROBE_REF_MISMATCH": "SOURCE_BINDING_PROBE_REF_MISMATCH",
+    "PROBE_ARTIFACT_UNREADABLE": "SOURCE_BINDING_PROBE_ARTIFACT_UNREADABLE",
+    "PROBE_DIGEST_MISMATCH": "SOURCE_BINDING_PROBE_DIGEST_MISMATCH",
+    "TIMEBASE_MISMATCH": "SOURCE_BINDING_TIMEBASE_MISMATCH",
+    "INVENTORY_RECORD_MISMATCH": "SOURCE_BINDING_INVENTORY_RECORD_MISMATCH",
+    "DISCOVERY_RECORD_MISMATCH": "SOURCE_BINDING_DISCOVERY_RECORD_MISMATCH",
+    "RECORD_DIGEST_MISMATCH": "SOURCE_BINDING_RECORD_DIGEST_MISMATCH",
+    "INVENTORY_DIGEST_MISMATCH": "SOURCE_BINDING_INVENTORY_DIGEST_MISMATCH",
+    "POLICY_REF_MISMATCH": "SOURCE_BINDING_POLICY_REF_MISMATCH",
+    "CUSTODY_NOT_PRESERVED": "SOURCE_BINDING_CUSTODY_NOT_PRESERVED",
+    "ENVELOPE_INVALID": "SOURCE_BINDING_ENVELOPE_INVALID",
+}
+
+
+def _refuse_binding(reason: str) -> None:
+    """Fail closed with a stable, non-fabricating DEF-8 refusal reason."""
+    raise ValueError(_REFUSAL_MESSAGES[reason])
+
+
+def _dunder(value: Any, name: str, default: Any = None) -> Any:
+    """Read an attribute without advertising one: ``None`` never gains a field."""
+    try:
+        return object.__getattribute__(value, name)
+    except (AttributeError, TypeError):
+        return default
+
+
+def _bundle_source(bundle: Any) -> dict[str, Any]:
+    """Return the sealed bundle's own source block, never a caller-crafted dict."""
+    try:
+        payload = bundle.payload
+    except (AttributeError, TypeError, ValueError):
+        _refuse_binding("BUNDLE_SOURCE_INVALID")
+    source = payload.get("source") if isinstance(payload, dict) else None
+    if not isinstance(source, dict):
+        _refuse_binding("BUNDLE_SOURCE_INVALID")
+    return source
+
+
+def _validate_record(record: Any) -> dict[str, Any]:
+    """Validate one Gate-0 record envelope and recompute its own digest.
+
+    A caller-authored or tampered envelope must not be able to certify itself:
+    the declared ``record_digest`` is recomputed from the record body.
+    """
+    if not isinstance(record, dict) or set(record) != {
+        "record_id", "record_type", "record_schema_version", "record_digest", "payload"
+    }:
+        _refuse_binding("RECORD_DIGEST_MISMATCH")
+    try:
+        expected = record_digest({**record, "record_digest": ""})
+    except (ValueError, TypeError):
+        _refuse_binding("RECORD_DIGEST_MISMATCH")
+    if record.get("record_digest") != expected:
+        _refuse_binding("RECORD_DIGEST_MISMATCH")
+    if not isinstance(record.get("payload"), dict):
+        _refuse_binding("RECORD_DIGEST_MISMATCH")
+    return record
+
+
+def _recompute_inventory_digest(inventory: InventoryPayload) -> str:
+    return digest_bytes(canonical_bytes({
+        "source_records": [dict(record) for record in inventory.source_records],
+        "discovery_records": [dict(record) for record in inventory.discovery_records],
+        "policy_decision_id": inventory.policy_decision.policy_decision_id,
+    }))
+
+
+def bind_prepared_real_source(
+    prepared: "RealSourcePreparationResult",
+    *,
+    inventory: InventoryPayload,
+    policy: PolicyDecision,
+    inventory_envelope: ArtifactEnvelope | None = None,
+) -> SourceBinding:
+    """Cross-bind one measured Root-G preparation to canonical Gate-0 authority.
+
+    This is a cross-binding seam only.  It fabricates nothing:
+
+    * no ``PolicyDecision`` is minted and a Root-G authorization object is never
+      reinterpreted as Gate-0 policy;
+    * no inventory is minted (``inventory_source`` is never called here);
+    * revision identifiers are never normalized, and a content digest is never
+      turned into a revision (or the reverse);
+    * ``SourceBinding`` fields and every K public signature are unchanged.
+
+    The sealed ReviewBundle is re-read from ``prepared.bundle_path`` rather than
+    trusted from the caller's object, the live source bytes are rehashed, the
+    canonical probe artifact is reverified, and Gate-0 record/inventory digests
+    are recomputed before any binding is returned.  The finished binding is
+    passed through the normal K use-time path so later policy rechecks still
+    apply.
+    """
+    if prepared is None or _dunder(prepared, "bundle_path") is None or _dunder(prepared, "probe") is None:
+        _refuse_binding("PREPARED_INVALID")
+    bundle_path = _dunder(prepared, "bundle_path")
+    probe = _dunder(prepared, "probe")
+
+    try:
+        bundle = load_review_bundle(bundle_path)
+    except (OSError, ValueError, TypeError):
+        _refuse_binding("BUNDLE_UNREADABLE")
+    source = _bundle_source(bundle)
+
+    revision_id = source.get("source_revision_id")
+    declared_source_sha256 = source.get("source_sha256")
+    declared_byte_count = source.get("source_byte_count")
+    declared_stream_index = source.get("selected_stream_index")
+    declared_timebase = source.get("timebase")
+    declared_probe_ref = source.get("probe_artifact_ref")
+    declared_probe_digest = source.get("probe_digest")
+    if (type(revision_id) is not str or not revision_id.strip()
+            or re.fullmatch(r"[0-9a-fA-F]{64}", revision_id)):
+        _refuse_binding("REVISION_INVALID")
+    if type(declared_source_sha256) is not str or not re.fullmatch(r"[0-9a-f]{64}", declared_source_sha256):
+        _refuse_binding("BUNDLE_SOURCE_INVALID")
+    if type(declared_byte_count) is not int or declared_byte_count < 0:
+        _refuse_binding("BUNDLE_SOURCE_INVALID")
+    if type(declared_stream_index) is not int or isinstance(declared_stream_index, bool) or declared_stream_index < 0:
+        _refuse_binding("BUNDLE_SOURCE_INVALID")
+    if (not isinstance(declared_timebase, dict)
+            or set(declared_timebase) != {"num", "den"}
+            or type(declared_timebase["num"]) is not int
+            or type(declared_timebase["den"]) is not int
+            or declared_timebase["num"] <= 0 or declared_timebase["den"] <= 0):
+        _refuse_binding("BUNDLE_SOURCE_INVALID")
+
+    # The live probe binding must still describe exactly the sealed bundle.
+    probe_stream_index = _dunder(probe, "selected_stream_index")
+    probe_revision_id = _dunder(probe, "source_revision_id")
+    probe_sha256 = _dunder(probe, "source_sha256")
+    probe_byte_count = _dunder(probe, "source_byte_count")
+    probe_timebase_num = _dunder(probe, "timebase_num")
+    probe_timebase_den = _dunder(probe, "timebase_den")
+    probe_artifact_ref = _dunder(probe, "probe_artifact_ref")
+    canonical_probe_ref = _dunder(probe, "canonical_probe_artifact_ref")
+    probe_digest = _dunder(probe, "probe_digest")
+    if probe_revision_id != revision_id:
+        _refuse_binding("REVISION_MISMATCH")
+    if declared_timebase != {"num": probe_timebase_num, "den": probe_timebase_den}:
+        _refuse_binding("TIMEBASE_MISMATCH")
+    if declared_stream_index != probe_stream_index:
+        _refuse_binding("SELECTED_STREAM_MISMATCH")
+    if (not isinstance(probe_artifact_ref, str) or not probe_artifact_ref
+            or declared_probe_ref != probe_artifact_ref
+            or canonical_probe_ref != probe_artifact_ref):
+        _refuse_binding("PROBE_REF_MISMATCH")
+    if not isinstance(declared_probe_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", declared_probe_digest):
+        _refuse_binding("BUNDLE_SOURCE_INVALID")
+    if probe_digest != declared_probe_digest:
+        _refuse_binding("PROBE_DIGEST_MISMATCH")
+    try:
+        canonical_probe_bytes = Path(canonical_probe_ref).read_bytes()
+    except OSError:
+        _refuse_binding("PROBE_ARTIFACT_UNREADABLE")
+    if hashlib.sha256(canonical_probe_bytes).hexdigest() != declared_probe_digest:
+        _refuse_binding("PROBE_DIGEST_MISMATCH")
+
+    # Rehash the live source rather than trusting the prepared summary or probe.
+    source_path = _dunder(probe, "source_path")
+    if source_path is None:
+        _refuse_binding("PREPARED_INVALID")
+    source_path = Path(source_path)
+    if not source_path.is_file():
+        _refuse_binding("SOURCE_UNREADABLE")
+    try:
+        live_bytes = source_path.read_bytes()
+    except OSError:
+        _refuse_binding("SOURCE_UNREADABLE")
+    live_sha256 = hashlib.sha256(live_bytes).hexdigest()
+    if live_sha256 != declared_source_sha256 or live_sha256 != probe_sha256:
+        _refuse_binding("SOURCE_SHA_MISMATCH")
+    if len(live_bytes) != declared_byte_count or len(live_bytes) != probe_byte_count:
+        _refuse_binding("SOURCE_BYTE_COUNT_MISMATCH")
+
+    if not isinstance(policy, PolicyDecision):
+        _refuse_binding("POLICY_INVALID")
+    if (policy.decision != "ALLOW" or policy.purpose != "DISCOVER"
+            or policy.effective_at_use is not True):
+        _refuse_binding("POLICY_INVALID")
+    if not isinstance(inventory, InventoryPayload):
+        _refuse_binding("INVENTORY_INVALID")
+    if inventory.policy_decision != policy:
+        _refuse_binding("POLICY_REF_MISMATCH")
+    if revision_id not in policy.revision_scope:
+        _refuse_binding("POLICY_INVALID")
+
+    source_records = inventory.source_records
+    discovery_records = inventory.discovery_records
+    revision_refs = inventory.revision_refs
+    if (not isinstance(source_records, tuple) or not isinstance(discovery_records, tuple)
+            or not isinstance(revision_refs, tuple) or not source_records or not discovery_records):
+        _refuse_binding("INVENTORY_INVALID")
+    for record in source_records:
+        _validate_record(record)
+    for record in discovery_records:
+        _validate_record(record)
+    if _recompute_inventory_digest(inventory) != inventory.inventory_digest:
+        _refuse_binding("INVENTORY_DIGEST_MISMATCH")
+
+    matching_refs = [ref for ref in revision_refs if _dunder(ref, "revision_id") == revision_id]
+    if len(matching_refs) != 1:
+        _refuse_binding("REVISION_MISMATCH")
+    revision_ref = matching_refs[0]
+
+    matching_sources = [
+        record for record in source_records
+        if record["payload"].get("revision_id") == revision_id
+    ]
+    if len(matching_sources) != 1:
+        _refuse_binding("INVENTORY_RECORD_MISMATCH")
+    source_record = matching_sources[0]["payload"]
+
+    matching_discovery = [
+        record for record in discovery_records
+        if record["payload"].get("policy_decision_id") == policy.policy_decision_id
+    ]
+    if len(matching_discovery) != 1:
+        _refuse_binding("DISCOVERY_RECORD_MISMATCH")
+
+    if (source_record.get("content_digest") != live_sha256
+            or source_record.get("locator") != str(source_path)
+            or source_record.get("byte_count") != len(live_bytes)
+            or source_record.get("digest_algorithm") != "sha256"):
+        _refuse_binding("INVENTORY_RECORD_MISMATCH")
+    if source_record.get("custody", {}).get("state") != "PRESERVED":
+        _refuse_binding("CUSTODY_NOT_PRESERVED")
+    if source_record.get("content_id") != _dunder(revision_ref, "content_id"):
+        _refuse_binding("CONTENT_ID_MISMATCH")
+    if _dunder(revision_ref, "locator") != str(source_path):
+        _refuse_binding("LOCATOR_MISMATCH")
+    if _dunder(revision_ref, "selected_stream_index") != declared_stream_index:
+        _refuse_binding("SELECTED_STREAM_MISMATCH")
+
+    if inventory_envelope is not None:
+        if not isinstance(inventory_envelope, ArtifactEnvelope):
+            _refuse_binding("ENVELOPE_INVALID")
+        if (inventory_envelope.policy_decision_id != policy.policy_decision_id
+                or inventory_envelope.availability_status != "AVAILABLE"
+                or inventory_envelope.artifact_type != "source_manifest.json"):
+            _refuse_binding("ENVELOPE_INVALID")
+        if not inventory_envelope.binds({
+            "records": [dict(record) for record in source_records],
+            "revision_ids": [revision_id],
+            "revision_refs": [
+                {field: _dunder(ref, field) for field in _REVISION_REF_FIELDS}
+                for ref in revision_refs
+            ],
+            "inventory_digest": inventory.inventory_digest,
+        }):
+            _refuse_binding("ENVELOPE_INVALID")
+
+    binding = SourceBinding(
+        revision_ref=revision_ref,
+        source_path=source_path,
+        source_sha256=live_sha256,
+        inventory=inventory,
+        policy_decision_ref=policy.policy_decision_id,
+        custody_state="PRESERVED",
+        inventory_envelope=inventory_envelope,
+    )
+    return order_source_bindings((binding,))[0]
