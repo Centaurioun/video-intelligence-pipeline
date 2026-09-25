@@ -1,0 +1,130 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-r",
+  "root_name": "Gate-2 Reliability/Scale Empirical Architecture",
+  "phase": "2A_NOW_CHATGPT",
+  "terminal_stage": "06",
+  "terminal_stage_slug": "final-reconciliation-handoff",
+  "status": "ROOT_R_TERMINAL_COMPLETE_PENDING_2A_CONVERGENCE",
+  "assigned_branch": "planning/chapter2-empirical-program-20260925-v1/root-r-gate2-scale-protocol",
+  "frozen_2a_anchor": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+  "stage06_input_head": "386b5efe580463d3f460f7c910e98dfa11eb058c",
+  "stage06_prompt_blob": "d08c560e6f19ef3814b77bdc8a3fe4fe3c85f61f",
+  "binding_design_blob": "bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+  "binding_plan_blob": "50fda6c9870591238fd9131deb7bef1f8e3753fa",
+  "binding_prompt_decomposition_blob": "5a4f6a0e664d50c7d5808c5f33654fd026f10e73",
+  "prior_stage_receipt_blobs": {
+    "01-bootstrap-scope-scale-question": "2a4a9ec5e2120d9eaa7dd0511c8fce54cc73cfc5",
+    "02-workload-tiers-resource-metrics": "7c38ec2883f2eb113833be8deb8aedf308a61098",
+    "03-restart-recovery-contention": "93abfecd46d29d31b895f3368b8267d8f4e44cb9",
+    "04-mechanism-eligibility-decision-rules": "c98361eb984cba90aa347d118a333f97d8a70b99",
+    "05-falsification-no-premature-infra": "96820fd708309ec4c5f7c368faa1c1702f98f846"
+  },
+  "terminal_artifacts": {
+    "docs/chapter2/2a/gate2/GATE2_SCALE_RELIABILITY_PROTOCOL.md": "47c1266ee83408a3b0b427e2831cd8df5e1aefe7",
+    "docs/chapter2/2a/gate2/GATE2_WORKLOAD_MATRIX.json": "ca576a9169e4d55e8ee0ab629a06134507d21118",
+    "docs/chapter2/2a/gate2/GATE2_FALSIFICATION_MATRIX.md": "0c594b1c99a7052c84aa9494049aa6ebc60cd54e"
+  },
+  "root_t_read_only_snapshot": {
+    "terminal": false,
+    "stages_observed": "01-04",
+    "branch": "planning/chapter2-empirical-program-20260925-v1/root-t-cross-gate-methods",
+    "statistical_conventions_blob": "11be9f1bf0b08dab2406755ee3bc648b2c1a7afe",
+    "preregistration_evidence_contract_blob": "6b39f86fb5b2c18024295e8c2b001a7b5918a594",
+    "experiment_id_lineage_contract_blob": "c84e13b4338a0c20e695fa8a893941bacf15cff6",
+    "stage06_handoff_present": false,
+    "cross_gate_falsification_matrix_present": false,
+    "convergence_rule": "DO_NOT_FREEZE_AGAINST_THIS_INTERMEDIATE_SNAPSHOT; BIND_TERMINAL_ROOT_T_BLOBS"
+  },
+  "common_method_conflicts": [
+    {
+      "conflict_id": "R06-CM-01_GATE2_THRESHOLD_REPEAT_OWNERSHIP",
+      "root_r_terminal_position": "Gate-2 materiality thresholds and repeat/confirmation rules are Gate-2-owned and prospectively frozen; Root T owns common statistical governance/defaults.",
+      "convergence_requirement": "CONFIRM_AGAINST_TERMINAL_ROOT_T",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "conflict_id": "R06-CM-02_RUN_ATTEMPT_REPLICATE_BOUNDARY",
+      "root_r_terminal_position": "Retries/recovery attempts are not independent replicates; independent repeats after eligible success default to new runs under the current common-method snapshot.",
+      "convergence_requirement": "FREEZE_SHARED_TERMINOLOGY_AND_LATER_SERIALIZATION_SPLIT",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "conflict_id": "R06-CM-03_DENOMINATOR_VS_LEDGER_RETENTION",
+      "root_r_terminal_position": "Audit/lineage retention is mandatory; numerical analysis denominators follow the prospectively frozen Gate-2 estimand and exclusion rule.",
+      "convergence_requirement": "CONFIRM_COMMON_EXCLUSION_AND_DENOMINATOR_SEMANTICS",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "conflict_id": "R06-CM-04_MISSINGNESS_DISPOSITION_CROSSWALK",
+      "root_r_terminal_position": "NOT_OBSERVED remains an availability/state marker; Gate-2 validity/unavailability states require a mechanical crosswalk to terminal common dispositions.",
+      "convergence_requirement": "BUILD_TERMINAL_ROOT_T_CROSSWALK",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "conflict_id": "R06-CM-05_UNCERTAINTY_MULTIPLICITY_DEFAULTS",
+      "root_r_terminal_position": "Root R introduces no competing common numeric default; terminal Root-T defaults govern unless Gate 2 prospectively justifies a versioned override.",
+      "convergence_requirement": "BIND_TERMINAL_ROOT_T_STATISTICAL_CONVENTIONS_BLOB",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "conflict_id": "R06-CM-06_CENSORING_AND_VERSIONING_OWNERSHIP",
+      "root_r_terminal_position": "Gate 2 owns decision-bearing censoring treatment under common governance; material scientific changes require common protocol/analysis versioning, not only a workload-matrix version.",
+      "convergence_requirement": "CONFIRM_TERMINAL_CENSORING_AND_VERSIONING_GOVERNANCE",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    }
+  ],
+  "effective_ownership": {
+    "gate2_materiality_thresholds": "ROOT_R_GATE2__CONDITIONAL_ON_PRIOR_GATE_EVIDENCE",
+    "gate2_repeat_confirmation_rule": "ROOT_R_GATE2__CONDITIONAL_ON_PRIOR_GATE_EVIDENCE",
+    "gate2_decision_bearing_censoring": "ROOT_R_GATE2_UNDER_COMMON_ROOT_T_GOVERNANCE",
+    "common_uncertainty_dependence_multiplicity_defaults": "ROOT_T_AND_2A_CONVERGENCE",
+    "exact_runtime_api_cli_schema_path_collector_validator_reducer_bindings": "CHAPTER_2B_R2__DEFERRED_INTERFACE_BINDING",
+    "representative_workload_values_optional_scenario_activation_stress_envelope": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  },
+  "conditional_dependencies": [
+    "Terminal Root-T/common-method artifacts must exist and be compared during 2A convergence; the Stage-04 T snapshot used here is read-only intermediate evidence.",
+    "Gate-2 materiality thresholds, exact repeat/confirmation design, representative workload/profile values, target-population construction, optional scenario applicability, and evidence-backed stress envelope require authorized prior-gate/population evidence and prospective freeze before scored execution."
+  ],
+  "deferred_bindings": [
+    "Exact attempt-ledger and launch-reservation serialization.",
+    "Exact reset/warm-up/preconditioning controls.",
+    "Exact constructed-fault delivery controls.",
+    "Exact realized-overlap collectors.",
+    "Exact completeness/integrity validator commands and accepted-software bindings.",
+    "Exact runner/reducer fields, APIs, CLIs, paths, schemas, process topology, persistence/cache wiring, and implementation symbols."
+  ],
+  "open_findings": [
+    "CROSS_GATE_CONVERGENCE_REQUIRED: resolve/confirm R06-CM-01 through R06-CM-06 against terminal Root-T artifacts before Chapter-2A freeze.",
+    "DEFERRED_INTERFACE_BINDING: exact runtime/serialization/collector/validator/reducer/API/CLI/path bindings remain Chapter-2B/R2 work against accepted final software.",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE: Gate-2-specific materiality/repeat design and representative workload/profile/scenario values remain prospectively unbound until authorized evidence exists."
+  ],
+  "decision_states_used": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "decision_state_summary": {
+    "frozen_scientific_core": "Workload/scenario semantics, all-attempt lineage, recovery/idempotency validity, no survivor masking, no premature infrastructure, and the Root-R side of common-method reconciliation.",
+    "deferred_interface_binding": "Accepted-software/runtime fields, commands, schemas, paths, collectors, validators, reducers, and implementation wiring.",
+    "conditional_on_prior_gate_evidence": "Representative values/applicability plus exact Gate-2 materiality and repeat/confirmation choices requiring authorized evidence."
+  },
+  "no_real_workload_statement": {
+    "real_or_archive_scale_workload_executed": false,
+    "real_workload_measured": false,
+    "naturally_occurring_failure_incidence_observed": false,
+    "real_reliability_scale_deficit_established": false,
+    "mechanism_superiority_observed": false,
+    "mechanism_or_infrastructure_adopted": false
+  },
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "production_render_export": "NONE",
+  "gate_promotion": "NONE",
+  "main_mutated": false,
+  "convergence_executed": false,
+  "next_safe_action": "OWNER_COORDINATOR_REVIEW_ROOT_R_TERMINAL; DO_NOT_RUN_CONVERGENCE"
+}
