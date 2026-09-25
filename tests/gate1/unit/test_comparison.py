@@ -40,12 +40,18 @@ def pair(left=None, right=None):
     return [descriptor(**(left or {})), descriptor(**(right or {}))]
 
 
+QUERY_IDS = ("q1", "q2")
+CANDIDATE_IDS = ("c1", "c2", "c3")
+
+
 def spec(field, arms, pins=None, **updates):
     values = []
     for d in arms:
         value = d.values.get(field)
         if value not in values:
             values.append(value)
+    updates.setdefault("query_ids", QUERY_IDS)
+    updates.setdefault("candidate_ids", CANDIDATE_IDS)
     return ComparisonSpec(
         comparison_id="cmp-1",
         arm_ids=("arm-a", "arm-b"),
@@ -86,7 +92,7 @@ def test_two_material_axes_are_rejected_with_complete_drift_set():
 
 def test_declared_axis_must_actually_vary():
     arms = pair()
-    comparison = ComparisonSpec("cmp-1", ("arm-a", "arm-b"), TreatmentAxis("config_digest", ("a" * 64, "b" * 64)), PinnedControls({}))
+    comparison = ComparisonSpec("cmp-1", ("arm-a", "arm-b"), TreatmentAxis("config_digest", ("a" * 64, "b" * 64)), PinnedControls({}), QUERY_IDS, CANDIDATE_IDS)
     with pytest.raises(Gate1Error, match="TREATMENT_AXIS_NOT_VARYING"):
         validate_comparison(comparison, arms)
 

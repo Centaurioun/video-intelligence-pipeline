@@ -241,20 +241,30 @@ def _verify_comparison(projection: Mapping[str, Any], descriptors: object) -> No
     """T10-3: the persisted comparison must be exactly one varying axis with pinned controls."""
     if not isinstance(descriptors, list) or not descriptors:
         _fail("INVALID_ARTIFACT_PAYLOAD", "capability_descriptors.jsonl is empty")
-    allowed = {"schema_version", "comparison_id", "arm_ids", "treatment", "pinned_controls"}
+    allowed = {"schema_version", "comparison_id", "arm_ids", "query_ids", "candidate_ids", "treatment", "pinned_controls"}
     extra = set(projection) - allowed
     if extra:
         _fail("INVALID_COMPARISON_SPEC", f"comparison.json carries undeclared keys {sorted(extra)}")
     treatment = projection.get("treatment")
     arm_ids = projection.get("arm_ids")
     pins = projection.get("pinned_controls")
+    queries = projection.get("query_ids")
     if not isinstance(treatment, Mapping) or not isinstance(arm_ids, list) or not isinstance(pins, Mapping):
         _fail("INVALID_COMPARISON_SPEC", "comparison.json is not a closed comparison document")
+    if not isinstance(queries, list) or not queries:
+        _fail("INVALID_COMPARISON_QUERIES",
+              "comparison.json must declare the frozen preregistered query universe")
+    candidates = projection.get("candidate_ids")
+    if not isinstance(candidates, list) or not candidates:
+        _fail("INVALID_COMPARISON_CANDIDATES",
+              "comparison.json must declare the frozen preregistered candidate universe")
     spec = ComparisonSpec(
         str(projection.get("comparison_id", "")),
         tuple(str(arm) for arm in arm_ids),
         TreatmentAxis(str(treatment.get("field", "")), tuple(treatment.get("values", ()))),
         PinnedControls(dict(pins)),
+        tuple(str(query) for query in queries),
+        tuple(str(candidate) for candidate in candidates),
     )
     validate_comparison(spec, [validate_descriptor(dict(row)) for row in descriptors])
 
@@ -550,9 +560,22 @@ def _declared_universe(payloads: Mapping[str, Any]) -> dict[str, frozenset[str]]
     candidates = payloads.get("candidate_outputs.jsonl")
     if not isinstance(candidates, list) or not candidates:
         _fail("INVALID_ARTIFACT_PAYLOAD", "candidate_outputs.jsonl declares no candidates")
-    candidate_ids = frozenset(str(row["candidate_id"]) for row in candidates)
-    if len(candidate_ids) != len(candidates):
+    recorded_candidates = [str(row["candidate_id"]) for row in candidates]
+    if len(set(recorded_candidates)) != len(recorded_candidates):
         _fail("RECOMPUTATION_MISMATCH", "candidate_outputs.jsonl declares a duplicate candidate")
+    # The candidate AUTHORITY is the preregistered comparison contract; candidate_outputs
+    # is a projection of it and may not redefine its own population.
+    comparison_for_candidates = _mapping(payloads["comparison.json"], "comparison.json")
+    declared_candidate_ids = comparison_for_candidates.get("candidate_ids")
+    if not isinstance(declared_candidate_ids, list) or not declared_candidate_ids:
+        _fail("INVALID_COMPARISON_CANDIDATES",
+              "comparison.json must declare a non-empty frozen candidate universe")
+    if len(set(declared_candidate_ids)) != len(declared_candidate_ids):
+        _fail("INVALID_COMPARISON_CANDIDATES", "comparison.json declares a duplicate candidate")
+    if set(recorded_candidates) != {str(candidate) for candidate in declared_candidate_ids}:
+        _fail("RECOMPUTATION_MISMATCH",
+              "candidate_outputs.jsonl candidates do not match the preregistered candidate universe")
+    candidate_ids = frozenset(str(candidate) for candidate in declared_candidate_ids)
 
     descriptors = payloads.get("capability_descriptors.jsonl")
     if not isinstance(descriptors, list) or not descriptors:
@@ -580,10 +603,19 @@ def _declared_universe(payloads: Mapping[str, Any]) -> dict[str, frozenset[str]]
     if [str(arm) for arm in declared_arms] != arm_order:
         _fail("RECOMPUTATION_MISMATCH",
               "comparison.json arm_ids are not in the declared arm_outputs.jsonl order")
+    declared_queries = comparison.get("query_ids")
+    if not isinstance(declared_queries, list) or not declared_queries or any(
+            not isinstance(query, str) or not query for query in declared_queries):
+        _fail("INVALID_COMPARISON_QUERIES",
+              "comparison.json must declare a non-empty frozen query universe")
+    if len(set(declared_queries)) != len(declared_queries):
+        _fail("INVALID_COMPARISON_QUERIES", "comparison.json declares a duplicate query")
     return {
         "candidates": candidate_ids,
         "descriptors": descriptor_ids,
         "arms": arm_ids,
+        "queries": frozenset(declared_queries),
+        "query_order": tuple(declared_queries),
     }
 
 
@@ -602,17 +634,32 @@ def _require_binding_to_declared_universe(payloads: Mapping[str, Any], envelope:
     ranking_rows = payloads.get("ranking_inputs.jsonl")
     if not isinstance(ranking_rows, list) or not ranking_rows:
         _fail("INVALID_ARTIFACT_PAYLOAD", "ranking_inputs.jsonl declares no rows")
+    # The authority query population is the PREREGISTERED comparison contract, never the
+    # artifact under check. Deriving it from ranking_inputs.jsonl would let a consistently
+    # re-digested relabel/drop/add redefine its own universe and still verify.
+    declared_query_ids = universe["queries"]
     query_ids = set()
     for index, row in enumerate(ranking_rows):
         arm = str(row["arm_id"])
         if arm not in universe["arms"]:
             _fail("RECOMPUTATION_MISMATCH", f"ranking_inputs.jsonl[{index}] ranks undeclared arm {arm!r}")
-        query_ids.add(str(row["query_id"]))
+        query = str(row["query_id"])
+        if query not in declared_query_ids:
+            _fail("RECOMPUTATION_MISMATCH",
+                  f"ranking_inputs.jsonl[{index}] names query {query!r} outside the preregistered universe")
+        query_ids.add(query)
         scores = row["scores"]
         undeclared = {str(candidate) for candidate in scores} - universe["candidates"]
         if undeclared:
             _fail("RECOMPUTATION_MISMATCH",
                   f"ranking_inputs.jsonl[{index}] scores undeclared candidates {sorted(undeclared)}")
+    # Exact cardinality: the recorded query set must BE the preregistered set, not a subset.
+    if query_ids != set(declared_query_ids):
+        missing = sorted(set(declared_query_ids) - query_ids)
+        foreign = sorted(query_ids - set(declared_query_ids))
+        _fail("RECOMPUTATION_MISMATCH",
+              f"ranking_inputs.jsonl query universe differs from comparison.json "
+              f"(missing={missing}, foreign={foreign})")
 
     for name in ("candidate_outputs.jsonl", "arm_outputs.jsonl"):
         rows = payloads.get(name)
@@ -644,6 +691,20 @@ def _require_binding_to_declared_universe(payloads: Mapping[str, Any], envelope:
         _fail("RECOMPUTATION_MISMATCH", "evaluation_envelope.json comparison_id does not match comparison.json")
     if str(envelope.get("arm_id", "")) not in universe["arms"]:
         _fail("RECOMPUTATION_MISMATCH", "evaluation_envelope.json arm_id is not a declared arm")
+    # A declared envelope query surface must agree with the preregistered universe; it may
+    # not introduce or omit a query relative to the frozen comparison contract.
+    envelope_queries = envelope.get("query_refs")
+    if envelope_queries is not None:
+        if not isinstance(envelope_queries, list):
+            _fail("INVALID_TYPED_REFERENCE", "evaluation_envelope.json query_refs must be an array")
+        named = set()
+        for ref in envelope_queries:
+            if not isinstance(ref, Mapping) or set(ref) != {"query_id"} or not isinstance(ref["query_id"], str):
+                _fail("INVALID_TYPED_REFERENCE", "evaluation_envelope.json query_refs entries must be {query_id}")
+            named.add(ref["query_id"])
+        if named != set(universe["queries"]):
+            _fail("RECOMPUTATION_MISMATCH",
+                  "evaluation_envelope.json query_refs do not match the preregistered query universe")
 
 
 def verify_run(root: Path) -> VerifiedRun:

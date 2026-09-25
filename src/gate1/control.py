@@ -202,6 +202,10 @@ def _comparison_document(spec, arms, descriptor_rows, axis: str) -> dict[str, An
         tuple(arm.arm_id for arm in arms),
         TreatmentAxis(axis, tuple(projection[axis]["value"] for projection in projections)),
         PinnedControls(pins),
+        # Freeze both universes before ranking/evaluation, from the request itself, so
+        # they can never be re-derived from the artifact under verification.
+        tuple(str(query) for query in spec["query_ids"]),
+        tuple(str(candidate) for candidate in spec["candidate_ids"]),
     )
     return comparison.to_canonical_projection()
 

@@ -63,6 +63,8 @@ class ComparisonSpec:
     arm_ids: tuple[str, ...]
     treatment: TreatmentAxis
     pinned: PinnedControls
+    query_ids: tuple[str, ...] = ()
+    candidate_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.comparison_id, str) or not self.comparison_id.strip():
@@ -73,6 +75,22 @@ class ComparisonSpec:
             _fail("INVALID_COMPARISON_ARMS", "duplicate arm id")
         if self.treatment.field in self.pinned.values:
             _fail("TREATMENT_FIELD_ALSO_PINNED", self.treatment.field)
+        # The frozen query universe is preregistration material: it must be declared here,
+        # not derived from the ranking artifact the verifier is checking.
+        if not isinstance(self.query_ids, tuple) or not self.query_ids or any(
+                not isinstance(query, str) or not query.strip() for query in self.query_ids):
+            _fail("INVALID_COMPARISON_QUERIES", "query_ids must be a non-empty tuple of identifiers")
+        if len(set(self.query_ids)) != len(self.query_ids):
+            _fail("INVALID_COMPARISON_QUERIES", "duplicate query id")
+        # The candidate universe is preregistration material for the same reason: if it is
+        # declared only by the candidate/ranking artifacts, a consistent relabel can
+        # redefine its own population. Both universes are frozen here.
+        if not isinstance(self.candidate_ids, tuple) or not self.candidate_ids or any(
+                not isinstance(candidate, str) or not candidate.strip() for candidate in self.candidate_ids):
+            _fail("INVALID_COMPARISON_CANDIDATES",
+                  "candidate_ids must be a non-empty tuple of identifiers")
+        if len(set(self.candidate_ids)) != len(self.candidate_ids):
+            _fail("INVALID_COMPARISON_CANDIDATES", "duplicate candidate id")
 
     def to_canonical_projection(self) -> dict[str, Any]:
         """Project this preregistration into the closed ``comparison.v1`` document shape."""
@@ -80,6 +98,8 @@ class ComparisonSpec:
             "schema_version": "1.0",
             "comparison_id": self.comparison_id,
             "arm_ids": list(self.arm_ids),
+            "query_ids": list(self.query_ids),
+            "candidate_ids": list(self.candidate_ids),
             "treatment": {
                 "field": self.treatment.field,
                 "values": [_jsonable(value) for value in self.treatment.values],
@@ -124,6 +144,23 @@ def validate_comparison(spec: ComparisonSpec, arms: Any) -> None:
     ]
     projections = [material_projection(arm) for arm in descriptors]
     axis = spec.treatment.field
+
+    # The frozen query universe must be declared by the preregistration itself. Without
+    # this, a consistently re-digested ranking input/output could redefine its own query
+    # population (relabel, drop or add) and still verify against nothing.
+    projection = spec.to_canonical_projection()
+    declared_queries = projection.get("query_ids")
+    if not isinstance(declared_queries, list) or not declared_queries:
+        _fail("INVALID_COMPARISON_QUERIES", "comparison must declare its frozen query universe")
+    if list(spec.query_ids) != [str(query) for query in declared_queries]:
+        _fail("INVALID_COMPARISON_QUERIES", "declared query_ids do not match the comparison spec")
+    declared_candidates = projection.get("candidate_ids")
+    if not isinstance(declared_candidates, list) or not declared_candidates:
+        _fail("INVALID_COMPARISON_CANDIDATES",
+              "comparison must declare its frozen candidate universe")
+    if list(spec.candidate_ids) != [str(candidate) for candidate in declared_candidates]:
+        _fail("INVALID_COMPARISON_CANDIDATES",
+              "declared candidate_ids do not match the comparison spec")
 
     # Every arm must carry the same synthetic/observed claim class: mixing them inside one
     # comparison would let a synthetic arm borrow the authority of an observed one.

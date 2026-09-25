@@ -46,7 +46,7 @@ def comparison_document():
     axis = "config_digest"
     pins = {f: material_projection(arms[0])[f] for f in MATERIAL_DESCRIPTOR_FIELDS if f != axis}
     spec = ComparisonSpec("cmp-1", ("arm-a", "arm-b"), TreatmentAxis(axis, ("a" * 64, "b" * 64)),
-                          PinnedControls(pins))
+                          PinnedControls(pins), ("q1", "q2"), ("c1", "c2", "c3"))
     return spec.to_canonical_projection()
 
 
@@ -759,13 +759,17 @@ def test_re_digested_malformed_row_shapes_fail_closed_for_every_jsonl_artifact(t
 # --- Root-J continuation: bind ranking/candidate/arm identity to the declared universe ---
 
 def test_disjoint_candidate_universe_cannot_verify(tmp_path):
-    """C2-D4: a re-digested ranking over candidates nothing declares must be refused."""
+    """C2-D4: a candidate universe nothing preregisters must be refused.
+
+    The candidate authority is now the preregistered comparison contract, so replacing
+    candidate_outputs alone is refused against that contract before any ranking check.
+    """
     root = build(tmp_path / "disjoint")
     rewrite(root, "candidate_outputs.jsonl", [{"candidate_id": f"x{i}"} for i in range(3)])
     with pytest.raises(Gate1Error) as caught:
         verify_run(root)
     assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
-    assert "undeclared candidates" in caught.value.detail
+    assert "preregistered candidate universe" in caught.value.detail
 
 
 def test_ranking_over_an_undeclared_arm_is_refused(tmp_path):
@@ -849,3 +853,117 @@ def test_duplicate_candidate_and_capability_ids_are_refused(tmp_path):
         verify_run(root)
     assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
     assert "duplicate capability_id" in caught.value.detail
+
+
+# --- Root-J second continuation: preregistered query/candidate universe (J2-R2) ---
+
+def _rewrite_comparison(root, mutate):
+    document = json.loads((root / "comparison.json").read_text())
+    mutate(document)
+    rewrite(root, "comparison.json", document)
+
+
+def test_query_universe_relabel_is_refused(tmp_path):
+    """A consistent q2->q9 relabel in input and output must not redefine its own universe."""
+    root = build(tmp_path / "relabel")
+    rewrite(root, "ranking_inputs.jsonl", [
+        {**row, "query_id": ("q9" if row["query_id"] == "q2" else row["query_id"])}
+        for row in payloads()["ranking_inputs.jsonl"]
+    ])
+    rewrite(root, "ranked_outputs.jsonl", [
+        {**row, "query_id": ("q9" if row["query_id"] == "q2" else row["query_id"])}
+        for row in payloads()["ranked_outputs.jsonl"]
+    ])
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
+
+
+def test_query_universe_drop_and_addition_are_refused(tmp_path):
+    root = build(tmp_path / "drop")
+    rewrite(root, "ranking_inputs.jsonl",
+            [r for r in payloads()["ranking_inputs.jsonl"] if r["query_id"] != "q2"])
+    rewrite(root, "ranked_outputs.jsonl",
+            [r for r in payloads()["ranked_outputs.jsonl"] if r["query_id"] != "q2"])
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
+
+    root = build(tmp_path / "add")
+    rewrite(root, "ranking_inputs.jsonl", list(payloads()["ranking_inputs.jsonl"]) + [
+        {"arm_id": "arm-a", "query_id": "q3", "scores": {"c1": 1.0, "c2": 0.0, "c3": 0.0}}])
+    rewrite(root, "ranked_outputs.jsonl", list(payloads()["ranked_outputs.jsonl"]) + [
+        {"arm_id": "arm-a", "query_id": "q3", "ranking": ["c1", "c2", "c3"]}])
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
+
+
+def test_comparison_must_preregister_the_query_universe(tmp_path):
+    """comparison.json is the authority; it may not omit or narrow the universe."""
+    root = build(tmp_path / "noq")
+    _rewrite_comparison(root, lambda doc: doc.pop("query_ids"))
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    # The closed schema refuses a missing required field first; either typed refusal is
+    # acceptable, and the universe must never be silently derived instead.
+    assert caught.value.code in {
+        ErrorCode.INVALID_COMPARISON_QUERIES, ErrorCode.INVALID_ARTIFACT_PAYLOAD,
+    }
+
+    root = build(tmp_path / "subset")
+    _rewrite_comparison(root, lambda doc: doc.__setitem__("query_ids", ["q1"]))
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
+
+
+def test_comparison_must_preregister_the_candidate_universe(tmp_path):
+    root = build(tmp_path / "nocand")
+    _rewrite_comparison(root, lambda doc: doc.pop("candidate_ids"))
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code in {
+        ErrorCode.INVALID_COMPARISON_CANDIDATES, ErrorCode.INVALID_ARTIFACT_PAYLOAD,
+    }
+
+
+def test_consistent_candidate_relabel_is_refused(tmp_path):
+    """The isomorphic candidate attack must be closed by the same preregistration rule."""
+    root = build(tmp_path / "candrelabel")
+    mapping = {"c1": "x1", "c2": "x2", "c3": "x3"}
+    rewrite(root, "candidate_outputs.jsonl",
+            [{"candidate_id": mapping[r["candidate_id"]]} for r in payloads()["candidate_outputs.jsonl"]])
+    rewrite(root, "ranking_inputs.jsonl", [
+        {**row, "scores": {mapping[c]: v for c, v in row["scores"].items()}}
+        for row in payloads()["ranking_inputs.jsonl"]
+    ])
+    new_rows = [
+        {**row, "ranking": [mapping[c] for c in row["ranking"]]}
+        for row in payloads()["ranked_outputs.jsonl"]
+    ]
+    rewrite(root, "ranked_outputs.jsonl", new_rows)
+    envelope = json.loads((root / "evaluation_envelope.json").read_text())
+    envelope["ranking_artifact_digest"] = sha256_hex(new_rows)
+    rewrite(root, "evaluation_envelope.json", envelope)
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
+    assert "preregistered candidate universe" in caught.value.detail
+
+
+def test_envelope_query_refs_must_match_the_preregistered_universe(tmp_path):
+    root = build(tmp_path / "envq")
+    envelope = json.loads((root / "evaluation_envelope.json").read_text())
+    envelope["query_refs"] = [{"query_id": "q9"}]
+    rewrite(root, "evaluation_envelope.json", envelope)
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
+
+    # A matching declaration is legitimate and must still verify.
+    root = build(tmp_path / "envq-ok")
+    envelope = json.loads((root / "evaluation_envelope.json").read_text())
+    envelope["query_refs"] = [{"query_id": "q1"}, {"query_id": "q2"}]
+    rewrite(root, "evaluation_envelope.json", envelope)
+    assert verify_run(root).report["outcome"] in {"PASS", "FAIL", "NO_CONCLUSION"}
