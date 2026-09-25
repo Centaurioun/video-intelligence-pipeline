@@ -341,6 +341,46 @@
         "k_public_signatures_changed": false,
         "commit": "fb50323a4414823ca99621ce1c12ef248fcc22ce"
       }
+    },
+    {
+      "name": "AFTER_APRIME_COORDINATOR_REPAIR",
+      "sha": "a2f7e5813c1a2fa2e7e17aa5cca0b8761174eaef",
+      "kind": "root_n_product_repair",
+      "product_change": "src/vip_fvs/coordinator.py: + authoritative_subject_record=authoritative (exactly one added keyword on the existing build_receipt call); no resolver, no reload, no reconstruction, no A-prime weakening",
+      "product_diff_line_count": "+1/-1 on a single call site",
+      "pre_repair_red": {
+        "three_frozen_cfr_nodes": "3 failed with causal path SUBJECT_AUTHORITY_NOT_BOUND (see REPAIR_EVIDENCE.json)",
+        "focused_gate3_files_red": "3 failed: test_root_n_call_shape_direct_call_reaches_claimability, test_vertical_slice_cfr_claimability_path_still_reaches_claimable, test_vertical_slice_vfr_stays_temporal_only_without_a_new_axis"
+      },
+      "post_repair_green": {
+        "three_frozen_cfr_nodes": "3 passed in 6.66s",
+        "focused_gate3_files": "211 passed in 10.71s",
+        "aprime_negative_control_modules": "535 passed in 25.22s",
+        "gate3_suite": "1629 passed in 63.87s",
+        "functional_prototype_unchanged_vs_pre_repair_union": true
+      },
+      "lane_d_evidence": {
+        "functional_prototype_passes_authoritative_subject_record": false,
+        "functional_prototype_source_mentions_the_keyword": false,
+        "harness_receipt_remains_non_claimable": true,
+        "harness_receipt_blocker": "SUITE_COMPLETENESS_NOT_DERIVED with the pre-existing SUBJECT_AUTHORITY diagnostic retained",
+        "enforced_by": "tests/gate3/test_receipt_honest_path_preservation.py::test_functional_prototype_receipt_call_stays_diagnostic_only and tests/gate3/test_aprime_honest_path.py::test_harness_caller_is_the_frozen_second_unwired_caller_and_is_byte_identical_to_base"
+      },
+      "scope_notes": {
+        "declared_root_n_test_write_scope": [
+          "tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py",
+          "tests/gate3/test_receipt_authoritative_subject_binding.py",
+          "tests/gate3/test_receipt_honest_path_preservation.py"
+        ],
+        "additional_files_edited": [
+          "tests/gate3/test_aprime_honest_path.py",
+          "tests/gate3/test_third_continuation_honest_path.py"
+        ],
+        "classification": "CONSEQUENTIAL_ASSERTION_CORRECTION_REQUIRED_BY_THE_AUTHORIZED_COORDINATOR_REPAIR",
+        "rationale": "Both files encode the Root-M premise that the K-owned coordinator does NOT supply authoritative_subject_record (a static AST/source assertion plus four vertical-slice receipt expectations). The authorized one-keyword repair makes that premise factually false, so Gate-3 cannot be GREEN with the repair applied unless those five assertions are updated. No negative control, no A-prime gate, no receipt-side contract and no product file was weakened; each correction only makes the stated expectation match the newly authorized coordinator state.",
+        "owner_attention_required": true,
+        "note": "Recorded explicitly rather than treated as silent scope expansion. If the owner rules these two files out of Root-N authority, the coordinator repair must be reverted together with them because they cannot be separated."
+      }
     }
   ],
   "pre_merge_evidence": {
