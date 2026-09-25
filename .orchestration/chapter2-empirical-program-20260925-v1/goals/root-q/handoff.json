@@ -1,0 +1,122 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-q",
+  "phase": "2A_NOW_CHATGPT",
+  "stage": "06",
+  "stage_slug": "final-reconciliation-handoff",
+  "status": "COMPLETE",
+  "frozen_anchor": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+  "assigned_branch": "planning/chapter2-empirical-program-20260925-v1/root-q-gate1-benchmark-protocol",
+  "binding_authority": {
+    "design_blob": "bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "plan_blob": "50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "prompt_decomposition_blob": "5a4f6a0e664d50c7d5808c5f33654fd026f10e73",
+    "stage06_prompt_blob": "3b677aaf60fcdc724595fa57cf23c97d1a9909a5"
+  },
+  "terminal_artifact_blobs": {
+    "docs/chapter2/2a/gate1/GATE1_BENCHMARK_PROTOCOL.md": "12f8d94719f1018537fd4e193905be448b94f2bb",
+    "docs/chapter2/2a/gate1/GATE1_TREATMENT_MATRIX.json": "8ba7fa76b51ed1db75d6b1f9bb736ee14e3b2a79",
+    "docs/chapter2/2a/gate1/GATE1_FALSIFICATION_MATRIX.md": "71ff72ab64ee934c7d4935348d23b8eeb35bc207"
+  },
+  "prior_stage_receipt_blobs": {
+    "01-bootstrap-scope-question.json": "11ed9bf09c0e6dde79e96d35444419f038876cbb",
+    "02-treatment-capability-population.json": "142aaccb10d4becd71b299c69a08d496b13170cb",
+    "03-estimands-failure-cost-latency.json": "7af085901ad0ae7e3553adf03c291cc7239bd8c0",
+    "04-treatment-matrix-availability-nonclaims.json": "6bdf8eedca9b9b710fa9b37a2563154a5978b751",
+    "05-falsification-provider-neutrality.json": "55e06e3d23cd0d5d871d5bb9626a30b62a4955e0"
+  },
+  "empirical_status": "BENCHMARK_NOT_RUN",
+  "winner_status": "NOT_OBSERVED",
+  "no_benchmark_activity": true,
+  "no_winner_selection_activity": true,
+  "scientific_core_reconciliation": {
+    "treatment_semantics": "CONSISTENT",
+    "population": "CONSISTENT",
+    "estimands": "CONSISTENT",
+    "failure_accounting": "CONSISTENT",
+    "availability": "CONSISTENT",
+    "nonclaims": "CONSISTENT",
+    "json_markdown_equivalence": "CONSISTENT",
+    "stale_stage03_arm_state_token_item": "CLOSED_BY_STAGE04"
+  },
+  "open_convergence_items": [
+    {
+      "item_id": "Q-T-UNCERTAINTY-MULTIPLICITY",
+      "roots": [
+        "Q",
+        "T"
+      ],
+      "classification": "CROSS_GATE_CONVERGENCE_REQUIRED",
+      "status": "OPEN_FOR_2A_CONVERGENCE",
+      "root_q_position": "Freeze a compatible exact confidence-interval construction, confidence level, multiplicity family/adjustment convention, small-sample fallback, arm-set-amendment multiplicity update rule, and common analysis-versioning convention while preserving Gate-1 independent-cluster and paired-resampling semantics."
+    },
+    {
+      "item_id": "Q-T-BROADER-STUDY-ADEQUACY",
+      "roots": [
+        "Q",
+        "T"
+      ],
+      "classification": "CROSS_GATE_CONVERGENCE_REQUIRED",
+      "status": "OPEN_FOR_2A_CONVERGENCE",
+      "root_q_position": "Freeze a prospective adequacy/decision rule compatible with the common uncertainty/multiplicity contract that distinguishes INSUFFICIENT_EVIDENCE, NO_ELIGIBLE_WINNER, and EVIDENCE_SUPPORTS_BROADER_STUDY before scored outcome visibility."
+    },
+    {
+      "item_id": "Q-P-GATE0-PREREQUISITE",
+      "roots": [
+        "Q",
+        "P"
+      ],
+      "classification": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE",
+      "status": "OPEN_DEPENDENCY",
+      "root_q_position": "Root Q freezes no Gate-0 prerequisite SHA. Governing authority must identify an exact validity-bearing Gate-0 terminal milestone/receipt and separately authorize scored Gate-1 execution."
+    },
+    {
+      "item_id": "Q-R-SHARED-METHOD-SURFACE",
+      "roots": [
+        "Q",
+        "R"
+      ],
+      "classification": "FROZEN_SCIENTIFIC_CORE_CONVERGENCE_CHECK",
+      "status": "CHECK_AT_2A_CONVERGENCE",
+      "root_q_position": "No direct Q-to-R outcome dependency is frozen; shared experiment identity, evidence, preregistration, exclusion/missingness bookkeeping, and analysis-versioning conventions must not contradict Gate-1 failure-inclusive semantics."
+    },
+    {
+      "item_id": "Q-S-SHARED-METHOD-SURFACE",
+      "roots": [
+        "Q",
+        "S"
+      ],
+      "classification": "FROZEN_SCIENTIFIC_CORE_CONVERGENCE_CHECK",
+      "status": "CHECK_AT_2A_CONVERGENCE",
+      "root_q_position": "No direct Q-to-S winner/promotion dependency is frozen; common evidence/temporal rules must preserve semantic/model timestamps as candidate-region evidence only, never exact editorial cut authority."
+    }
+  ],
+  "deferred_bindings": [
+    "Exact Chapter-1 field/API/schema/CLI/repository-symbol mapping",
+    "Concrete provider/model/checkpoint/runtime identities",
+    "Concrete primary-arm rows and provenance",
+    "Family-specific implementation bindings",
+    "Exact execution-packet/result-envelope fields",
+    "Telemetry hooks, clocks, warm-up commands, billing parsers, provider billing-unit mappings, and exact currency-conversion snapshot identity",
+    "Machine implementation identifiers for the eventual Root-T statistical method"
+  ],
+  "conditional_gate_dependencies": [
+    "Exact validity-bearing Gate-0 terminal milestone/receipt",
+    "Separate owner/coordinator authorization for scored Gate-1 execution"
+  ],
+  "decision_states_used": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "production_render_export": "NONE",
+  "gate_promotion": "NONE",
+  "main_mutated": false,
+  "force_push_used": false,
+  "next_safe_action": "OWNER_COORDINATOR_REVIEW_ROOT_Q_TERMINAL; DO_NOT_RUN_CONVERGENCE"
+}
