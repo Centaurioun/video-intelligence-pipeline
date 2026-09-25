@@ -1,0 +1,351 @@
+{
+  "schema_id": "gate1-treatment-matrix-v1",
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-q",
+  "stage": "04",
+  "stage_slug": "treatment-matrix-availability-nonclaims",
+  "artifact_role": "FROZEN_PROTOCOL_MACHINE_READABLE_CONTRACT",
+  "empirical_status": "BENCHMARK_NOT_RUN",
+  "decision_state_vocabulary": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "authority_boundary": {
+    "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+    "provider_activity": "NONE",
+    "model_download": "NONE",
+    "protected_media_activity": "NONE",
+    "scored_execution": "NONE",
+    "production_render_export": "NONE",
+    "gate_promotion": "NONE",
+    "concrete_provider_model_runtime_inventory": "FUTURE_POPULATION_REQUIRED",
+    "concrete_provider_model_runtime_identity_state": "DEFERRED_INTERFACE_BINDING"
+  },
+  "treatment_axes": [
+    {
+      "axis_id": "REPRESENTATION",
+      "scientific_meaning": "Information representation used for the scientific task, including semantic granularity and whether the representation is dense, sparse_or_symbolic, direct_observation, transcript_derived, acoustic, visual, or a declared composite.",
+      "materiality_rule": "TREATMENT_DEFINING_WHEN_REPRESENTATION_AVAILABLE_TO_SCIENTIFIC_OPERATION_DIFFERS",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "concrete_binding_state": "DEFERRED_INTERFACE_BINDING"
+    },
+    {
+      "axis_id": "INFORMATION_MODALITY",
+      "scientific_meaning": "Information channels actually made available to the arm, including text, image, sampled_visual_windows, native_video, audio, transcript, metadata, or declared multimodal combinations.",
+      "materiality_rule": "TREATMENT_DEFINING_WHEN_INFORMATION_BUDGET_DIFFERS",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "concrete_binding_state": "DEFERRED_INTERFACE_BINDING"
+    },
+    {
+      "axis_id": "MODEL_CAPABILITY",
+      "scientific_meaning": "Transformation capability applied to declared inputs and scientific task independent of brand identity.",
+      "materiality_rule": "TREATMENT_DEFINING_WHEN_ALGORITHMIC_OR_CAPABILITY_BEHAVIOR_DIFFERS",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "concrete_binding_state": "DEFERRED_INTERFACE_BINDING"
+    },
+    {
+      "axis_id": "PROVIDER_RUNTIME_IMPLEMENTATION",
+      "scientific_meaning": "Execution implementation or provenance that realizes a scientific capability.",
+      "materiality_rule": "NOT_A_SCIENTIFIC_CAPABILITY_CLASS_BY_ITSELF; TREATMENT_DEFINING_ONLY_WHEN_INTENTIONALLY_STUDIED_OR_WHEN_SCIENTIFICALLY_MATERIAL_BEHAVIOR_CHANGES",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "concrete_binding_state": "DEFERRED_INTERFACE_BINDING"
+    },
+    {
+      "axis_id": "TREATMENT_DEFINING_CONFIGURATION",
+      "scientific_meaning": "Settings that alter coverage, information budget, retrieval or scoring behavior, prompt or instruction content, sampling, fusion or reranking, thresholds, candidate limits, or other scientific behavior.",
+      "materiality_rule": "MATERIAL_SETTINGS_MUST_BE_FROZEN_INTO_TREATMENT_IDENTITY",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "concrete_binding_state": "DEFERRED_INTERFACE_BINDING"
+    },
+    {
+      "axis_id": "PRE_POST_PROCESSING_COMPOSITION",
+      "scientific_meaning": "Preprocessing, candidate generation, transcript assistance, reranking, fusion, filtering, or post-processing that changes information or scored output.",
+      "materiality_rule": "TREATMENT_DEFINING_WHEN_SCORED_OUTPUT_CAN_CHANGE",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "concrete_binding_state": "DEFERRED_INTERFACE_BINDING"
+    },
+    {
+      "axis_id": "COVERAGE_SAMPLING",
+      "scientific_meaning": "Temporal, spatial, acoustic, textual, or candidate coverage presented to the arm.",
+      "materiality_rule": "TREATMENT_DEFINING_WHEN_COVERAGE_DIFFERS; PARTIAL_COVERAGE_NEVER_IMPLIES_EXHAUSTIVE_OBSERVATION",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "concrete_binding_state": "DEFERRED_INTERFACE_BINDING"
+    }
+  ],
+  "required_capability_descriptor": {
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "fields": [
+      "scientific_task",
+      "operation_role",
+      "accepted_information_channels",
+      "information_budget_coverage_contract",
+      "output_role",
+      "output_granularity",
+      "composition_dependencies",
+      "treatment_defining_configuration",
+      "stochasticity_repetition_contract",
+      "comparability_family"
+    ],
+    "operation_role_vocabulary": [
+      "REPRESENTATION_GENERATION",
+      "RETRIEVAL_SCORING",
+      "DIRECT_SEMANTIC_OBSERVATION",
+      "TRANSCRIPTION_ACOUSTIC_EXTRACTION",
+      "RERANKING_FUSION"
+    ],
+    "output_role_vocabulary": [
+      "REPRESENTATION_ARTIFACT",
+      "RANKED_CANDIDATE_SET",
+      "OBSERVATION_ASSERTION",
+      "TRANSCRIPT_ACOUSTIC_ARTIFACT",
+      "RERANKED_FUSED_CANDIDATE_SET",
+      "OTHER_PROSPECTIVELY_DEFINED"
+    ],
+    "sufficiency_rule": "PROVIDER_OR_MODEL_NAME_ALONE_IS_NEVER_A_SUFFICIENT_CAPABILITY_DESCRIPTOR",
+    "concrete_field_names_and_repository_symbols": "DEFERRED_INTERFACE_BINDING"
+  },
+  "future_arm_registry_contract": {
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "actual_primary_arm_rows": "FUTURE_POPULATION_REQUIRED",
+    "concrete_identity_binding_state": "DEFERRED_INTERFACE_BINDING",
+    "provider_model_runtime_names_frozen_here": false,
+    "row_required_scientific_fields": [
+      "arm_id",
+      "capability_descriptor",
+      "treatment_axis_values",
+      "comparison_population_relationship",
+      "comparability_family",
+      "availability_state",
+      "eligibility_state",
+      "protocol_specification_state",
+      "policy_authorization_state",
+      "population_comparability_state",
+      "preregistration_timing_state"
+    ],
+    "future_concrete_provenance_fields": [
+      "implementation_identity",
+      "provider_identity",
+      "model_or_checkpoint_identity",
+      "runtime_identity",
+      "chapter1_binding_identity"
+    ],
+    "population_rule": "CONCRETE_ROWS_MAY_BE_POPULATED_ONLY_BEFORE_SCORED_OUTCOME_VISIBILITY_AND_AFTER_REQUIRED_AVAILABILITY_ELIGIBILITY_AND_AUTHORITY_FACTS_ARE_OBSERVED",
+    "removed_or_unavailable_rows_rule": "PRESERVE_DURABLE_ROW_AND_REASON; DO_NOT_ERASE_FROM_REGISTRY"
+  },
+  "machine_readable_states": {
+    "scientific_eligibility": {
+      "tokens": [
+        "ELIGIBLE",
+        "INELIGIBLE",
+        "UNRESOLVED"
+      ],
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    "protocol_specification": {
+      "tokens": [
+        "COMPLETE",
+        "INCOMPLETE",
+        "INVALID"
+      ],
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    "policy_authorization": {
+      "tokens": [
+        "PERMITTED",
+        "BLOCKED",
+        "UNDECIDED"
+      ],
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    "implementation_availability": {
+      "tokens": [
+        "AVAILABLE",
+        "UNAVAILABLE",
+        "NOT_OBSERVED"
+      ],
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "note": "NOT_OBSERVED_IS_AN_AVAILABILITY_STATE_NOT_AN_EVIDENCE_CLASS"
+    },
+    "population_comparability": {
+      "tokens": [
+        "DIRECTLY_COMPARABLE",
+        "FAMILY_SPECIFIC_ONLY",
+        "NOT_COMPARABLE"
+      ],
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    "preregistration_timing": {
+      "tokens": [
+        "FROZEN_PRE_OUTCOME",
+        "POST_OUTCOME_ADDED_OR_CHANGED"
+      ],
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    }
+  },
+  "scored_entry_rule": {
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "all_required": [
+      "SCIENTIFIC_CAPABILITY_FULLY_SPECIFIED",
+      "ALL_MATERIAL_TREATMENT_AXES_DECLARED",
+      "COMPARISON_POPULATION_RELATIONSHIP_DECLARED",
+      "SCIENTIFIC_ELIGIBILITY_EQ_ELIGIBLE",
+      "POLICY_AUTHORIZATION_EQ_PERMITTED",
+      "IMPLEMENTATION_AVAILABILITY_EQ_AVAILABLE",
+      "PREREGISTRATION_TIMING_EQ_FROZEN_PRE_OUTCOME",
+      "ARM_INCLUDED_IN_PREREGISTERED_PRIMARY_ARM_SET",
+      "ALL_GOVERNING_PRIOR_GATE_EVIDENCE_SATISFIED"
+    ],
+    "failed_preexecution_condition_rule": "NO_FABRICATED_QUALITY_SCORE"
+  },
+  "comparison_constraints": {
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "treatment_delta_vector_required": true,
+    "material_axis_ids": [
+      "REPRESENTATION",
+      "INFORMATION_MODALITY",
+      "MODEL_CAPABILITY",
+      "PROVIDER_RUNTIME_IMPLEMENTATION",
+      "TREATMENT_DEFINING_CONFIGURATION",
+      "PRE_POST_PROCESSING_COMPOSITION",
+      "COVERAGE_SAMPLING"
+    ],
+    "one_axis_comparison": {
+      "valid_only_if_material_delta_count": 1,
+      "additional_requirements": [
+        "OTHER_MATERIAL_AXES_EQUAL_OR_PROSPECTIVELY_CONTROLLED_AS_NUISANCE",
+        "SAME_FROZEN_COMPARISON_POPULATION",
+        "SAME_SCIENTIFIC_TASK",
+        "EQUAL_INFORMATION_BUDGET_EXCEPT_WHEN_INFORMATION_BUDGET_IS_THE_DECLARED_AXIS"
+      ]
+    },
+    "bundled_comparison": {
+      "rule": "IF_MATERIAL_DELTA_COUNT_GREATER_THAN_ONE_THEN_LABEL_BUNDLED_UNLESS_A_PREREGISTERED_FACTORIAL_OR_MULTIFACTOR_DESIGN_IDENTIFIES_SEPARATE_EFFECTS",
+      "attribution_prohibition": "BUNDLED_COMPARISON_MUST_NOT_ATTRIBUTE_OBSERVED_DIFFERENCE_TO_ONE_COMPONENT"
+    },
+    "hidden_difference_rule": "NO_PROVIDER_MODEL_OR_RUNTIME_BRAND_LABEL_MAY_HIDE_A_MATERIAL_TREATMENT_DELTA",
+    "information_budget_rule": "ADDITIONAL_TRANSCRIPT_AUDIO_METADATA_FRAMES_CONTEXT_TEMPORAL_COVERAGE_CANDIDATES_OR_OTHER_INFORMATION_IS_TREATMENT_DEFINING_UNLESS_EXPLICITLY_THE_AXIS_UNDER_STUDY",
+    "population_denominator_rule": "FAILURE_UNSUPPORTED_UNIT_OR_UNAVAILABLE_ARM_MUST_NOT_SILENTLY_REDEFINE_THE_FROZEN_COMPARISON_POPULATION"
+  },
+  "availability_and_arm_disposition_rules": {
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "preexecution_ineligible": {
+      "quality_score": "NONE",
+      "interpretation": "NOT_EVIDENCE_OF_INFERIORITY"
+    },
+    "preexecution_policy_blocked": {
+      "quality_score": "NONE",
+      "interpretation": "NOT_CAPABILITY_FAILURE_AND_NOT_EVIDENCE_OF_INFERIORITY"
+    },
+    "preexecution_unavailable": {
+      "quality_score": "NONE",
+      "interpretation": "NEGATIVE_AVAILABILITY_RESULT_NOT_EVIDENCE_OF_INFERIORITY",
+      "registry_action": "PRESERVE_ROW_AND_REASON"
+    },
+    "availability_not_observed": {
+      "quality_score": "NONE",
+      "interpretation": "MUST_NOT_BE_RELABELED_AS_UNAVAILABLE"
+    },
+    "attempted_failure": {
+      "quality_score_primary_contribution": "ZERO",
+      "denominator_action": "RETAIN_FROZEN_UNIT",
+      "interpretation": "FAILURE_MISSINGNESS_EVIDENCE_DISTINCT_FROM_PREEXECUTION_UNAVAILABILITY"
+    },
+    "after_outcome_visibility": {
+      "primary_arm_set": "FROZEN",
+      "unavailable_failed_or_invalid_arm": "RECORD_DISPOSITION_DO_NOT_DELETE",
+      "newly_available_arm": "NEW_VERSIONED_EXPERIMENT_OR_EXPLICIT_SECONDARY_EXPLORATORY_ANALYSIS",
+      "post_outcome_configuration_change": "NEW_TREATMENT_IDENTITY"
+    }
+  },
+  "outcome_states": {
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "tokens": [
+      "BENCHMARK_NOT_RUN",
+      "INVALID_PROTOCOL",
+      "NO_ELIGIBLE_ARMS",
+      "DESCRIPTIVE_ONLY_RESULT",
+      "INSUFFICIENT_EVIDENCE",
+      "NO_ELIGIBLE_WINNER",
+      "EVIDENCE_SUPPORTS_BROADER_STUDY"
+    ],
+    "required_semantics": {
+      "BENCHMARK_NOT_RUN": "NO_VALID_SCORED_GATE1_EXECUTION; SUPERIORITY_REMAINS_NOT_OBSERVED",
+      "INVALID_PROTOCOL": "LOAD_BEARING_PREREGISTERED_RULE_VIOLATED; NO_WINNER_CLAIM_FOR_AFFECTED_SCOPE",
+      "NO_ELIGIBLE_ARMS": "NO_ARM_SATISFIES_REQUIRED_SCIENTIFIC_POLICY_EXECUTION_PREREGISTRATION_AND_PRIOR_GATE_CONDITIONS",
+      "DESCRIPTIVE_ONLY_RESULT": "VALID_MEASUREMENTS_EXIST_BUT_NO_PREREGISTERED_INFERENTIAL_WINNER_CLAIM_IS_SUPPORTED",
+      "INSUFFICIENT_EVIDENCE": "INTENDED_COMPARISON_VALID_BUT_EVIDENCE_NOT_DECISION_ADEQUATE",
+      "NO_ELIGIBLE_WINNER": "EVIDENCE_DECISION_ADEQUATE_BUT_NO_ELIGIBLE_ARM_MEETS_PROSPECTIVELY_FROZEN_BROADER_STUDY_CRITERION",
+      "EVIDENCE_SUPPORTS_BROADER_STUDY": "ONE_OR_MORE_ELIGIBLE_ARMS_MEET_PROSPECTIVELY_FROZEN_RULE; REQUIRES_SEPARATE_OWNER_COORDINATOR_DECISION"
+    }
+  },
+  "arm_set_amendment_rules": {
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "before_outcome_visibility": {
+      "allowed": true,
+      "requirements": [
+        "VERSION_AMENDMENT",
+        "RECORD_REASON_FOR_ADDITION_OR_REMOVAL",
+        "PRESERVE_FROZEN_POPULATION_OR_CREATE_SEPARATE_VERSIONED_EXPERIMENT",
+        "DECLARE_ALL_MATERIAL_TREATMENT_AXES_FOR_ADDED_ARMS",
+        "RERUN_ELIGIBILITY_AND_COMPARABILITY_REVIEW",
+        "UPDATE_ROOT_T_MULTIPLICITY_AND_STATISTICAL_OBLIGATIONS_BEFORE_EXECUTION",
+        "PRESERVE_REMOVED_OR_UNAVAILABLE_ARMS_IN_DURABLE_REGISTRY"
+      ]
+    },
+    "after_outcome_visibility": {
+      "primary_membership_change_allowed": false,
+      "rule": "NEW_OR_CHANGED_ARM_CANNOT_ENTER_ORIGINAL_PRIMARY_ANALYSIS"
+    }
+  },
+  "cross_gate_convergence_with_root_t": {
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "gate1_fixed_inputs_to_t": [
+      "INDEPENDENT_SAMPLING_CLUSTER_IS_THE_RESAMPLING_UNIT",
+      "PAIRED_COMPARISONS_PRESERVE_PAIRED_CLUSTERS",
+      "FROZEN_STRATA_ARE_PRESERVED",
+      "FAILURES_REMAIN_IN_FAILURE_INCLUSIVE_PRIMARY_ANALYSIS"
+    ],
+    "pending_common_statistical_bindings": [
+      "EXACT_CONFIDENCE_INTERVAL_CONSTRUCTION",
+      "CONFIDENCE_LEVEL",
+      "MULTIPLICITY_FAMILY_AND_ADJUSTMENT_CONVENTION",
+      "SMALL_SAMPLE_FALLBACK",
+      "ARM_SET_AMENDMENT_MULTIPLICITY_UPDATE_PROTOCOL"
+    ],
+    "machine_implementation_of_root_t_method": "DEFERRED_INTERFACE_BINDING",
+    "execution_gate": "COMPATIBLE_ROOT_T_METHOD_MUST_BE_FROZEN_BEFORE_INFERENTIAL_SCORED_EXECUTION"
+  },
+  "scientific_nonclaims": [
+    "NO_REPRESENTATION_CAPABILITY_MODEL_PROVIDER_MODALITY_FUSION_RUNTIME_OR_RETRIEVAL_METHOD_IS_CLAIMED_SUPERIOR",
+    "NO_NAMED_IMPLEMENTATION_IS_CLAIMED_CURRENTLY_AVAILABLE_ELIGIBLE_AFFORDABLE_FAST_OR_POLICY_PERMITTED",
+    "PROVIDER_DOCUMENTATION_DOES_NOT_PROVE_ACCOUNT_RUNTIME_BEHAVIOR",
+    "PROVIDER_IDENTITY_IS_NOT_A_SCIENTIFIC_CAPABILITY_DEFINITION",
+    "MISSING_BLOCKED_OR_UNAVAILABLE_ARM_IS_NOT_CLAIMED_INFERIOR",
+    "FUTURE_ARM_SET_IS_NOT_CLAIMED_EXECUTABLE",
+    "NO_EXACT_MODEL_CHECKPOINT_PROVIDER_OR_RUNTIME_IDENTITY_IS_FROZEN",
+    "SEMANTIC_PROVIDER_OR_MODEL_TIMESTAMPS_ARE_NOT_EXACT_EDIT_BOUNDARIES",
+    "GATE1_RESULTS_DO_NOT_ESTABLISH_ARCHIVE_SCALE_RELIABILITY_OR_JUSTIFY_GATE2_INFRASTRUCTURE",
+    "GATE1_RESULTS_DO_NOT_CONSTITUTE_HUMAN_EDITORIAL_DECISION_OR_GATE3_QC",
+    "PROTOCOL_OR_SYNTHETIC_WORK_IS_NOT_EMPIRICAL_EVIDENCE",
+    "PROTOCOL_COMPLETION_DOES_NOT_AUTHORIZE_GATE1_EXECUTION",
+    "GATE1_RESULT_DOES_NOT_AUTOMATICALLY_PROMOTE_ANY_CAPABILITY_IMPLEMENTATION_OR_PROVIDER_INTO_PRODUCTION"
+  ],
+  "adversarial_guards": {
+    "current_model_or_provider_lock_in": {
+      "question": "DOES_THIS_MATRIX_FORCE_CURRENTLY_KNOWN_MODELS_OR_PROVIDERS_INTO_THE_FUTURE_BENCHMARK",
+      "required_answer": "NO",
+      "control": "CONCRETE_PROVIDER_MODEL_CHECKPOINT_RUNTIME_IDENTITIES_REMAIN_DEFERRED_INTERFACE_BINDING_AND_FUTURE_POPULATION_REQUIRED"
+    },
+    "outcome_informed_arm_dropping": {
+      "question": "CAN_AN_UNAVAILABLE_ARM_BE_SILENTLY_DROPPED_AFTER_OUTCOME_VISIBILITY",
+      "required_answer": "NO",
+      "control": "PRIMARY_ARM_SET_FREEZES_AT_OUTCOME_VISIBILITY_AND_UNAVAILABLE_FAILED_OR_INVALID_ARMS_RETAIN_EXPLICIT_DISPOSITIONS"
+    },
+    "synthetic_to_real_capability_leakage": {
+      "question": "CAN_A_SYNTHETIC_CAPABILITY_DESCRIPTOR_BE_MISTAKEN_FOR_REAL_MEASURED_CAPABILITY",
+      "required_answer": "NO",
+      "control": "DESCRIPTORS_DEFINE_SCIENTIFIC_CONTRACT_ONLY; ACTUAL_AVAILABILITY_AND_CAPABILITY_REQUIRE_LATER_OBSERVATION_AND_AUTHORITY"
+    }
+  }
+}
