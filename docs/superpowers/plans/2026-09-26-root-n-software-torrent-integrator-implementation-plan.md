@@ -764,7 +764,11 @@ Expected: 0 failed.
 Run a static assertion/test from `test_receipt_honest_path_preservation.py` plus:
 
 ```bash
-git diff AFTER_M_PRE_REPAIR_UNION..HEAD -- src/gate3/functional_prototype.py
+PRE_REPAIR_SHA="$(
+  PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -c \
+  'import json; p=json.load(open(".orchestration/software-architecture-completion-20260925-v1/goals/root-n/MERGE_CHECKPOINTS.json")); print(p["AFTER_M_PRE_REPAIR_UNION"])'
+)"
+git diff "$PRE_REPAIR_SHA"..HEAD -- src/gate3/functional_prototype.py
 ```
 
 Expected: empty diff.
@@ -902,7 +906,17 @@ Any other Root-N-authored path: STOP.
 Compare `AFTER_M_PRE_REPAIR_UNION` to candidate:
 
 ```bash
-git diff --stat AFTER_M_PRE_REPAIR_UNION..HEAD --   scripts/verify-workspace.sh   src/gate3/functional_prototype.py   src/gate3/receipt.py   src/gate3/evidence.py   src/gate3/refinement.py   src/gate3/qc.py
+PRE_REPAIR_SHA="$(
+  PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -c \
+  'import json; p=json.load(open(".orchestration/software-architecture-completion-20260925-v1/goals/root-n/MERGE_CHECKPOINTS.json")); print(p["AFTER_M_PRE_REPAIR_UNION"])'
+)"
+git diff --stat "$PRE_REPAIR_SHA"..HEAD -- \
+  scripts/verify-workspace.sh \
+  src/gate3/functional_prototype.py \
+  src/gate3/receipt.py \
+  src/gate3/evidence.py \
+  src/gate3/refinement.py \
+  src/gate3/qc.py
 ```
 
 Expected: empty.
