@@ -177,6 +177,28 @@ def validate_joined_generation_root(
 #: parsing a platform errno or a Python-internal message.
 SYMLINK_INDIRECTION_REFUSAL = "GENERATION_ROOT_SYMLINK_INDIRECTION"
 
+#: The FIXED managed entry names directly beneath ONE generation directory.
+#:
+#: These are the names the writer actually joins inside ``generations/<id>``: the
+#: ``GenerationPaths`` layout in ``persistent_local_index.storage``
+#: (``generation_paths``) maps exactly these six names -- ``manifest.json``,
+#: ``index.sqlite``, ``vectors.f32``, ``writer.lock``, ``thumbs``, ``staging``.
+#: ``storage`` imports THIS module, so the names cannot be imported from the
+#: layout here without an import cycle; they are therefore declared beside the
+#: confinement primitive and PINNED to the real ``generation_paths()`` output by
+#: ``tests/test_model_space.py::test_fl2r6bd1_descendant_name_list_is_the_real_generation_layout``
+#: (and mirrored by a coverage guard in ``tests/test_storage.py``), so adding,
+#: renaming or dropping a managed descendant in either place fails a test rather
+#: than silently un-guarding a managed path.
+GENERATION_DESCENDANT_ENTRY_NAMES: tuple[str, ...] = (
+    "manifest.json",
+    "index.sqlite",
+    "vectors.f32",
+    "writer.lock",
+    "thumbs",
+    "staging",
+)
+
 
 def validate_confined_generation_root(
     generations_dir: Path, generation_id: object
@@ -219,7 +241,18 @@ def validate_confined_generation_root(
        still the LEXICAL ``generations/<one component>`` that rule 1's directory
        plus the pure lexical validator already fixed, so a symlink AT that final
        component is the only way the selected child can differ from the single
-       real component those rules proved.
+       real component those rules proved;
+    3. when that child EXISTS and IS a real directory, no FIXED managed
+       DESCENDANT of it (``GENERATION_DESCENDANT_ENTRY_NAMES`` -- the
+       ``manifest.json`` / ``index.sqlite`` / ``vectors.f32`` / ``writer.lock`` /
+       ``thumbs`` / ``staging`` entries the writer joins) may already exist as a
+       symlink (``os.path.lexists`` + ``os.path.islink``, so a DANGLING
+       descendant symlink counts).  Rules 1 and 2 both pass when the child is a
+       real directory, so without rule 3 a pre-existing descendant symlink still
+       redirected ``writer.lock``, ``index.sqlite``, ``vectors.f32`` and the
+       thumbnail tree outside ``index_root``.  Like rule 1 this is deliberately
+       target-agnostic: a managed descendant that is a symlink at all is refused,
+       including one that points back inside the generation tree.
 
     The explicit operator-supplied ``index_root`` is never redefined here: only
     managed descendants of its ``generations`` directory are checked.  This is a
@@ -243,6 +276,21 @@ def validate_confined_generation_root(
     # with the same name), so a dangling alias is refused exactly like a live one.
     if os.path.lexists(str(joined)) and os.path.islink(str(joined)):
         _refuse("SELECTED_GENERATION_IS_SYMLINK", joined)
+
+    # Rule 3.  The child may now only be ABSENT or a REAL directory: rule 2
+    # refused every symlink at ``joined`` (live or dangling), so ``isdir`` cannot
+    # be observing an indirection.  A real child directory that already CONTAINS
+    # a symlink at a fixed managed descendant name would still be FOLLOWED by
+    # every managed write (``WriterLock``'s ``mkdir(exist_ok=True)`` plus
+    # ``os.open(..., O_CREAT)``, ``vectors.touch``, ``connect_db``, the manifest
+    # write and the thumbnail tree), so each fixed descendant is checked with the
+    # same ``lexists`` + ``islink`` refusal that makes a dangling link count.
+    # Iteration order is the declared tuple order, so the refusal is deterministic.
+    if os.path.isdir(str(joined)):
+        for name in GENERATION_DESCENDANT_ENTRY_NAMES:
+            descendant = joined / name
+            if os.path.lexists(str(descendant)) and os.path.islink(str(descendant)):
+                _refuse("MANAGED_GENERATION_DESCENDANT_IS_SYMLINK", descendant)
     return joined
 
 

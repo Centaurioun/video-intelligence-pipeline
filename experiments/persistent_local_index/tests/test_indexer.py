@@ -1386,3 +1386,142 @@ def test_fl2d1_refusal_does_not_consume_the_writer_lock(index_root: Path, tmp_pa
     # The legitimate generation's lock is immediately acquirable again.
     with WriterLock(lock_path):
         pass
+
+
+# ==========================================================================
+# FL2R6B-D1 (ROOT L): rule 3 at the ``index_inputs`` PRE-LOCK join
+# ==========================================================================
+#
+# The FL2-D1 nodes above prove the pre-lock join refuses an ESCAPING
+# ``generation_id``.  They do not cover the residual that L2-R6b's two rules left
+# open: a REAL (non-symlink) ``generations/<valid-id>`` directory CONTAINING a
+# pre-existing symlink at a fixed managed descendant name.  ``index_inputs``
+# derives ``generation_paths(generation_root).lock`` and ``WriterLock`` follows
+# ``<id>/writer.lock``, so the pre-lock path itself escaped: the chronological
+# RED created ``external/escaped.lock`` before any storage-layer refusal could
+# run (probes/probe_all.py case e11b).  A full honest index additionally wrote
+# ``external/thumbs/0.jpg`` (case e11c).
+#
+# The SAME shared ``validate_confined_generation_root`` primitive now carries
+# rule 3, so this node and the storage-layer nodes cannot drift apart.
+
+#: Test-side mirror of the production descendant-name tuple.
+_FL2R6BD1_DESCENDANT_NAMES = (
+    "manifest.json",
+    "index.sqlite",
+    "vectors.f32",
+    "writer.lock",
+    "thumbs",
+    "staging",
+)
+
+
+@pytest.mark.parametrize("name", _FL2R6BD1_DESCENDANT_NAMES)
+def test_fl2r6bd1_index_inputs_prelock_refuses_symlinked_descendant(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+):
+    """RED pre-fix: the PRE-LOCK join wrote an artifact outside ``index_root``.
+
+    The snapshot covers the whole sandbox, the tmp parent and a private CWD, so
+    an artifact created by the pre-lock ``WriterLock`` cannot hide outside the
+    snapshot boundary.  Nothing may be created ANYWHERE for a refused call.
+    """
+    sandbox = tmp_path / "sandbox"
+    media = sandbox / "media"
+    media.mkdir(parents=True)
+    index_root = sandbox / "index"
+    generations_dir = index_root / "generations"
+    generations_dir.mkdir(parents=True)
+    external = sandbox / "external"
+    external.mkdir()
+    private_cwd = tmp_path / "private-cwd"
+    private_cwd.mkdir()
+    monkeypatch.chdir(private_cwd)
+
+    spec = make_spec()
+    child = generations_dir / spec.generation_id
+    child.mkdir()
+    target = external / f"escaped-{name}"
+    if name in ("thumbs", "staging"):
+        target.mkdir()
+    os.symlink(str(target), str(child / name))
+
+    before_sandbox = _fl2d1_snapshot(sandbox)
+    before_external = _fl2d1_snapshot(external)
+    before_parent = _fl2d1_snapshot(tmp_path)
+    before_cwd = _fl2d1_cwd_snapshot(Path.cwd())
+
+    with pytest.raises(
+        ValueError,
+        match=(
+            "GENERATION_ROOT_SYMLINK_INDIRECTION:"
+            "MANAGED_GENERATION_DESCENDANT_IS_SYMLINK"
+        ),
+    ):
+        index_inputs(media, index_root, spec, make_image_embedder())
+
+    created = sorted(_fl2d1_snapshot(sandbox) - before_sandbox)
+    assert created == [], (
+        f"the pre-lock join escaped through the {name!r} symlink: {created}"
+    )
+    assert _fl2d1_snapshot(external) == before_external, "the external target changed"
+    assert _fl2d1_snapshot(tmp_path) == before_parent, "artifact outside the sandbox"
+    cwd_created = sorted(_fl2d1_cwd_snapshot(Path.cwd()) - before_cwd)
+    assert cwd_created == [], f"artifact in the CWD: {cwd_created}"
+    assert os.path.islink(str(child / name)), "the managed symlink was unlinked"
+    assert os.readlink(str(child / name)) == str(target)
+
+
+def test_fl2r6bd1_positive_control_honest_index_writes_thumbs_inside(
+    index_root: Path, tmp_path: Path
+):
+    """POSITIVE CONTROL: an honest full index writes its thumbnails INSIDE.
+
+    A synthetic 1 s video is indexed normally; the thumbnail tree and every other
+    managed artifact must land inside the generation directory, and the
+    surrounding tmp tree must gain NOTHING outside ``index_root``.
+    """
+    media = tmp_path / "media"
+    synth_video(media / "clip.mp4", colour="red", seconds=1.0)
+    spec = make_spec()
+    prefix = index_root.name + "/"
+    before_outside = {
+        relative
+        for relative in _fl2d1_snapshot(tmp_path)
+        if relative != index_root.name and not relative.startswith(prefix)
+    }
+
+    summary = index_inputs(media, index_root, spec, make_image_embedder())
+
+    generation = open_or_create_generation(index_root, spec)
+    assert summary.indexed == 1
+    assert generation.root.is_dir() and not generation.root.is_symlink()
+    thumbnails = sorted(generation.thumbs.glob("*.jpg"))
+    assert thumbnails, "the honest index wrote no thumbnail"
+    conn = connect_db(generation)
+    try:
+        committed_rows, _ = read_committed_counts(conn)
+    finally:
+        conn.close()
+    assert committed_rows > 0
+    assert len(thumbnails) == committed_rows
+    for thumbnail in thumbnails:
+        assert not thumbnail.is_symlink()
+        assert generation.root in thumbnail.parents
+
+    after_outside = {
+        relative
+        for relative in _fl2d1_snapshot(tmp_path)
+        if relative != index_root.name and not relative.startswith(prefix)
+    }
+    leaked = sorted(after_outside - before_outside)
+    assert leaked == [], f"the honest index wrote outside index_root: {leaked}"
+
+    # A fresh ABSENT honest 64-hex child still initializes normally.
+    absent_root = tmp_path / "index-root-absent"
+    absent_spec = make_spec(model_identity="absent-control-model")
+    created = open_or_create_generation(absent_root, absent_spec)
+    assert created.root.is_dir() and not created.root.is_symlink()
+    assert created.manifest.is_file() and created.database.is_file()
+    assert created.root.name == absent_spec.generation_id
+    assert len(absent_spec.generation_id) == 64

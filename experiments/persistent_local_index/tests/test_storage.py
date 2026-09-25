@@ -1721,3 +1721,197 @@ def test_l2r6b_open_honest_real_directory_initializes_and_resumes(tmp_path: Path
     assert second.manifest.is_file()
     assert load_manifest(second.manifest)["generation_id"] == spec.generation_id
 
+
+
+# ---------------------------------------------------------------------------
+# FL2R6B-D1 (ROOT L): rule 3 -- fixed managed DESCENDANTS of a REAL child dir.
+#
+# Both L2-R6b storage nodes above prove the join SITE refuses a redirected
+# ``generations`` directory or a redirected ``generations/<id>`` child.  They do
+# not prove anything about a REAL child directory that CONTAINS a pre-existing
+# symlink at one of the fixed managed descendant names; that residual redirected
+# ``writer.lock``, ``vectors.f32``, ``index.sqlite`` and the thumbnail tree
+# outside ``index_root`` (chronological RED: ``external/escaped.lock``,
+# ``external/escaped.f32`` and a 40960-byte ``external/escaped.sqlite``).
+# ---------------------------------------------------------------------------
+
+#: Test-side mirror of the production descendant-name tuple; the pin node
+#: immediately below prevents silent coverage loss in THIS layer.
+_FL2R6BD1_DESCENDANT_NAMES = (
+    "manifest.json",
+    "index.sqlite",
+    "vectors.f32",
+    "writer.lock",
+    "thumbs",
+    "staging",
+)
+
+
+def test_fl2r6bd1_descendant_names_mirror_the_generation_layout():
+    """COVERAGE GUARD: the names exercised here are the real managed names."""
+    import dataclasses
+
+    from persistent_local_index.model_space import (
+        GENERATION_DESCENDANT_ENTRY_NAMES,
+    )
+
+    layout = generation_paths(Path("/fl2r6bd1-layout-probe"))
+    actual = {
+        getattr(layout, field.name).name
+        for field in dataclasses.fields(layout)
+        if field.name != "root"
+    }
+    assert set(GENERATION_DESCENDANT_ENTRY_NAMES) == actual
+    assert tuple(sorted(_FL2R6BD1_DESCENDANT_NAMES)) == tuple(
+        sorted(GENERATION_DESCENDANT_ENTRY_NAMES)
+    ), "this file exercises a stale descendant-name set"
+
+
+@pytest.mark.parametrize("name", _FL2R6BD1_DESCENDANT_NAMES)
+def test_fl2r6bd1_open_refuses_symlinked_descendant_of_a_real_child(
+    tmp_path: Path, name: str
+):
+    """RED pre-fix: a symlinked managed descendant redirected the whole open.
+
+    The child is a REAL directory, so both L2-R6b rules pass.  The symlink is
+    DANGLING for the file-shaped names (``manifest.json``/``index.sqlite``/
+    ``vectors.f32``/``writer.lock``), which is exactly the shape that made the
+    pre-fix open CREATE an external artifact, and LIVE (a real external
+    directory) for ``thumbs``/``staging``.
+    """
+    index_root = tmp_path / "index"
+    (index_root / "generations").mkdir(parents=True)
+    external = tmp_path / "external"
+    external.mkdir()
+
+    spec = _spec()
+    child = index_root / "generations" / spec.generation_id
+    child.mkdir()
+    target = external / f"escaped-{name}"
+    if name in ("thumbs", "staging"):
+        target.mkdir()
+    os.symlink(str(target), str(child / name))
+
+    before_external = _l2r6b_snapshot(external)
+    before_managed = _l2r6b_snapshot(index_root)
+
+    with pytest.raises(
+        ValueError,
+        match=(
+            "GENERATION_ROOT_SYMLINK_INDIRECTION:"
+            "MANAGED_GENERATION_DESCENDANT_IS_SYMLINK"
+        ),
+    ) as refusal:
+        open_or_create_generation(index_root, spec)
+
+    after_external = _l2r6b_snapshot(external)
+    escaped = sorted(set(after_external) - set(before_external))
+    assert not escaped, (
+        f"open_or_create_generation escaped through the {name!r} symlink: "
+        f"{escaped} (refusal was {refusal.value!r})"
+    )
+    assert after_external == before_external, "the external target was mutated"
+    assert _l2r6b_snapshot(index_root) == before_managed, (
+        "the refused generation tree was mutated"
+    )
+    assert os.path.islink(str(child / name)), (
+        f"the pre-existing {name!r} symlink was unlinked or replaced"
+    )
+    assert os.readlink(str(child / name)) == str(target)
+    assert str(child / name) in str(refusal.value)
+
+
+def test_fl2r6bd1_open_live_external_symlink_target_is_byte_unchanged(tmp_path: Path):
+    """A LIVE external target of a managed descendant symlink is never touched."""
+    index_root = tmp_path / "index"
+    (index_root / "generations").mkdir(parents=True)
+    external = tmp_path / "external"
+    external.mkdir()
+
+    spec = _spec()
+    child = index_root / "generations" / spec.generation_id
+    child.mkdir()
+    sentinel = external / "escaped.sqlite"
+    sentinel.write_bytes(b"EXTERNAL-SENTINEL-BYTES")
+    os.symlink(str(sentinel), str(child / "index.sqlite"))
+
+    before_external = _l2r6b_snapshot(external)
+    with pytest.raises(
+        ValueError,
+        match=(
+            "GENERATION_ROOT_SYMLINK_INDIRECTION:"
+            "MANAGED_GENERATION_DESCENDANT_IS_SYMLINK"
+        ),
+    ):
+        open_or_create_generation(index_root, spec)
+
+    assert sentinel.read_bytes() == b"EXTERNAL-SENTINEL-BYTES"
+    assert _l2r6b_snapshot(external) == before_external
+    assert os.path.islink(str(child / "index.sqlite"))
+
+
+def test_fl2r6bd1_open_dangling_descendant_symlink_is_refused(tmp_path: Path):
+    """A DANGLING managed descendant symlink is refused and NOT materialized."""
+    index_root = tmp_path / "index"
+    (index_root / "generations").mkdir(parents=True)
+    spec = _spec()
+    child = index_root / "generations" / spec.generation_id
+    child.mkdir()
+    absent_target = tmp_path / "never-created.lock"
+    os.symlink(str(absent_target), str(child / "writer.lock"))
+    assert os.path.lexists(str(child / "writer.lock"))
+    assert not os.path.lexists(str(absent_target))
+
+    before_managed = _l2r6b_snapshot(index_root)
+    with pytest.raises(
+        ValueError,
+        match=(
+            "GENERATION_ROOT_SYMLINK_INDIRECTION:"
+            "MANAGED_GENERATION_DESCENDANT_IS_SYMLINK"
+        ),
+    ):
+        open_or_create_generation(index_root, spec)
+
+    assert not os.path.lexists(str(absent_target)), (
+        "the dangling descendant target was created"
+    )
+    assert _l2r6b_snapshot(index_root) == before_managed
+    assert os.path.islink(str(child / "writer.lock"))
+
+
+def test_fl2r6bd1_positive_control_real_child_with_real_entries_resumes(
+    tmp_path: Path,
+):
+    """POSITIVE CONTROL: a real child whose managed names are REAL still opens.
+
+    A real generation directory containing REAL (non-symlink) files and
+    directories -- including a real ``thumbs`` tree -- must resume normally and
+    its existing bytes must survive the resume untouched.
+    """
+    index_root = tmp_path / "index"
+    spec = _spec()
+    first = open_or_create_generation(index_root, spec)
+    assert first.manifest.is_file() and first.database.is_file()
+
+    # The honest writer's own entries are REAL, never symlinks.
+    for path in (
+        first.manifest,
+        first.database,
+        first.vectors,
+        first.lock,
+        first.thumbs,
+        first.staging,
+    ):
+        assert not os.path.islink(str(path)), path
+    (first.thumbs / "0.jpg").write_bytes(b"real-thumb")
+    (first.staging / "0.jpg").write_bytes(b"real-staged")
+
+    before = _l2r6b_snapshot(first.root)
+    second = open_or_create_generation(index_root, spec)
+
+    assert second.root == first.root
+    assert second.root.is_dir() and not second.root.is_symlink()
+    assert (second.thumbs / "0.jpg").read_bytes() == b"real-thumb"
+    assert (second.staging / "0.jpg").read_bytes() == b"real-staged"
+    assert _l2r6b_snapshot(second.root) == before, "the honest resume mutated bytes"
+    assert load_manifest(second.manifest)["generation_id"] == spec.generation_id

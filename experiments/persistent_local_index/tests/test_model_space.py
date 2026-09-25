@@ -629,3 +629,248 @@ def test_l2r6b_filesystem_primitive_is_shared_by_both_join_sites():
     assert (
         storage.validate_confined_generation_root is validate_confined_generation_root
     )
+
+
+# ---------------------------------------------------------------------------
+# FL2R6B-D1 (ROOT L): the THIRD confinement rule -- fixed managed DESCENDANTS
+# of a REAL generation child directory.
+#
+# The two L2-R6b rules prove that the managed ``generations`` directory is not a
+# symlink (rule 1) and that nothing already exists at ``generations/<id>`` as a
+# symlink (rule 2).  A REAL (non-symlink) ``generations/<id>`` directory that
+# CONTAINS a pre-existing symlink at one of the fixed managed descendant names
+# therefore still redirected every managed write outside ``index_root``.
+# Reproduced pre-fix (chronological RED, probes/probe_all.py case e11):
+# ``external/escaped.lock`` (0 bytes), ``external/escaped.f32`` (0 bytes), a
+# 40960-byte ``external/escaped.sqlite`` and ``external/thumbs/0.jpg``.
+#
+# Rule 3 extends the SAME shared primitive: when the selected child EXISTS and IS
+# a real directory, a pre-existing SYMLINK at any FIXED managed descendant name
+# is refused with the SAME typed token family.  ``lexists`` + ``islink`` is what
+# makes a DANGLING descendant symlink a refusal too.  It remains an explicit
+# REFUSAL: nothing is unlinked, created or "repaired".
+#
+# The owner's frozen contract is broader than the two implemented rules -- "any
+# managed generation join that resolves outside ``index_root/generations/<one
+# component>`` must refuse" -- and this residual is the SAME artifact class as
+# the escape L2-R6b closed.
+# ---------------------------------------------------------------------------
+
+#: Test-side mirror of the production descendant-name tuple.  The pin node below
+#: binds BOTH this literal and the production tuple to the REAL
+#: ``generation_paths()`` layout, so neither can rot silently.
+_FL2R6BD1_DESCENDANT_NAMES = (
+    "manifest.json",
+    "index.sqlite",
+    "vectors.f32",
+    "writer.lock",
+    "thumbs",
+    "staging",
+)
+
+
+def test_fl2r6bd1_descendant_name_list_is_the_real_generation_layout():
+    """PIN: the rule's name list must BE the layout, not a hand-copy that rots.
+
+    ``storage`` imports ``model_space``, so the primitive cannot import the
+    layout at module level; the tuple therefore lives beside the identity code
+    and is bound here to the ACTUAL ``generation_paths()`` output.  Adding,
+    renaming or dropping a managed descendant in either place fails this node.
+    """
+    import dataclasses
+
+    import persistent_local_index.model_space as model_space
+    from persistent_local_index.storage import generation_paths, GenerationPaths
+
+    names = getattr(model_space, "GENERATION_DESCENDANT_ENTRY_NAMES", None)
+    assert names is not None, (
+        "the shared confinement primitive declares no fixed managed "
+        "descendant-name list, so nothing fixes the names it checks"
+    )
+
+    layout = generation_paths(Path("/fl2r6bd1-layout-probe"))
+    assert isinstance(layout, GenerationPaths)
+    actual = {
+        getattr(layout, field.name).name
+        for field in dataclasses.fields(layout)
+        if field.name != "root"
+    }
+    assert set(names) == actual, (
+        "the rule's descendant names drifted from the real generation layout: "
+        f"rule={sorted(names)} layout={sorted(actual)}"
+    )
+    assert tuple(names) == tuple(_FL2R6BD1_DESCENDANT_NAMES), (
+        "the production name list and the test mirror disagree"
+    )
+    assert len(set(names)) == len(names), "the descendant name list has duplicates"
+
+
+def _fl2r6bd1_real_child_with_symlinked_descendant(
+    tmp_path: Path, name: str, *, dangling: bool = False
+) -> tuple[Path, Path, Path]:
+    """REAL generation child containing ONE symlink at managed descendant ``name``.
+
+    ``dangling=False`` gives a LIVE target (a real external directory for the
+    directory-shaped names, a sentinel external FILE for the file-shaped ones) so
+    the refusal can be checked against a byte-identical external tree.
+    """
+    import os
+
+    generations_dir = tmp_path / "index" / "generations"
+    generations_dir.mkdir(parents=True)
+    external = tmp_path / "external"
+    external.mkdir()
+    child = generations_dir / ("a" * 64)
+    child.mkdir()
+    target = external / f"escaped-{name}"
+    if not dangling:
+        if name in ("thumbs", "staging"):
+            target.mkdir()
+        else:
+            target.write_bytes(b"EXTERNAL-SENTINEL")
+    os.symlink(str(target), str(child / name))
+    return child, external, target
+
+
+@pytest.mark.parametrize("name", _FL2R6BD1_DESCENDANT_NAMES)
+def test_fl2r6bd1_validator_refuses_symlinked_descendant_of_a_real_child(
+    tmp_path: Path, name: str
+):
+    """RED pre-fix: a real child dir with a symlinked managed descendant escaped."""
+    import os
+
+    from persistent_local_index.model_space import validate_confined_generation_root
+
+    child, external, _target = _fl2r6bd1_real_child_with_symlinked_descendant(
+        tmp_path, name
+    )
+    generations_dir = child.parent
+    before_external = _l2r6b_dir_fingerprint(external)
+    before_child = _l2r6b_dir_fingerprint(child)
+
+    with pytest.raises(
+        ValueError,
+        match=(
+            "GENERATION_ROOT_SYMLINK_INDIRECTION:"
+            "MANAGED_GENERATION_DESCENDANT_IS_SYMLINK"
+        ),
+    ) as refusal:
+        validate_confined_generation_root(generations_dir, "a" * 64)
+
+    assert str(child / name) in str(refusal.value), (
+        "the typed refusal must name the refused descendant"
+    )
+    assert _l2r6b_dir_fingerprint(external) == before_external, (
+        f"the external target of the {name!r} symlink was mutated"
+    )
+    assert _l2r6b_dir_fingerprint(child) == before_child, (
+        "the refused generation child was mutated (refusal must not clean up)"
+    )
+    assert os.path.islink(str(child / name)), "the managed symlink was unlinked"
+
+
+@pytest.mark.parametrize("name", _FL2R6BD1_DESCENDANT_NAMES)
+def test_fl2r6bd1_validator_refuses_dangling_descendant_symlink(
+    tmp_path: Path, name: str
+):
+    """A DANGLING managed descendant symlink (``lexists`` true) is refused too."""
+    import os
+
+    from persistent_local_index.model_space import validate_confined_generation_root
+
+    child, _external, target = _fl2r6bd1_real_child_with_symlinked_descendant(
+        tmp_path, name, dangling=True
+    )
+    assert os.path.lexists(str(child / name)) and not (child / name).exists()
+    before_child = _l2r6b_dir_fingerprint(child)
+
+    with pytest.raises(
+        ValueError,
+        match=(
+            "GENERATION_ROOT_SYMLINK_INDIRECTION:"
+            "MANAGED_GENERATION_DESCENDANT_IS_SYMLINK"
+        ),
+    ):
+        validate_confined_generation_root(child.parent, "a" * 64)
+
+    assert not os.path.lexists(str(target)), (
+        "the dangling descendant target was created by the refusal"
+    )
+    assert _l2r6b_dir_fingerprint(child) == before_child
+    assert os.path.islink(str(child / name))
+
+
+def test_fl2r6bd1_validator_descendant_rule_is_deterministic():
+    """The rule must refuse the SAME descendant first, every time.
+
+    Each repetition uses a different temporary root, so only the typed REASON and
+    the refused descendant's fixed NAME are compared -- the absolute path is
+    expected to differ.
+    """
+    import os
+    import tempfile
+
+    from persistent_local_index.model_space import validate_confined_generation_root
+
+    token = (
+        "GENERATION_ROOT_SYMLINK_INDIRECTION:"
+        "MANAGED_GENERATION_DESCENDANT_IS_SYMLINK"
+    )
+    verdicts = []
+    for _ in range(3):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            generations_dir = base / "index" / "generations"
+            child = generations_dir / ("a" * 64)
+            child.mkdir(parents=True)
+            for name in _FL2R6BD1_DESCENDANT_NAMES:
+                os.symlink(str(base / f"t-{name}"), str(child / name))
+            try:
+                validate_confined_generation_root(generations_dir, "a" * 64)
+                verdicts.append("ACCEPTED")
+            except ValueError as exc:
+                message = str(exc)
+                assert message.startswith(token + ":")
+                verdicts.append(Path(message.split(":", 2)[2]).name)
+    assert verdicts == ["manifest.json"] * 3, (
+        f"non-deterministic descendant refusal: {verdicts}"
+    )
+
+
+def test_fl2r6bd1_positive_controls_real_descendants_still_pass(tmp_path: Path):
+    """POSITIVE CONTROLS: honest real trees are never falsely refused."""
+    import os
+
+    from persistent_local_index.model_space import validate_confined_generation_root
+
+    generations_dir = tmp_path / "index" / "generations"
+    real_child = generations_dir / ("c" * 64)
+    real_child.mkdir(parents=True)
+    (real_child / "manifest.json").write_text("{}", encoding="utf-8")
+    (real_child / "index.sqlite").write_bytes(b"")
+    (real_child / "vectors.f32").write_bytes(b"\x00\x00\x80?")
+    (real_child / "writer.lock").write_bytes(b"")
+    (real_child / "thumbs").mkdir()
+    (real_child / "thumbs" / "0.jpg").write_bytes(b"thumb")
+    (real_child / "staging").mkdir()
+    assert validate_confined_generation_root(generations_dir, "c" * 64) == real_child
+
+    # An EMPTY real child directory still passes (no descendant exists yet).
+    empty_child = generations_dir / ("e" * 64)
+    empty_child.mkdir()
+    assert validate_confined_generation_root(generations_dir, "e" * 64) == empty_child
+
+    # An ABSENT honest 64-hex child still passes (first-index case).
+    absent = "d" * 64
+    assert validate_confined_generation_root(generations_dir, absent) == (
+        generations_dir / absent
+    )
+    assert not (generations_dir / absent).exists(), "the validator created a path"
+
+    # A real child whose managed names exist as REAL entries of any type passes.
+    for name in ("manifest.json", "index.sqlite", "vectors.f32", "writer.lock"):
+        assert not os.path.islink(str(real_child / name))
+
+    # The pre-existing REAL files were neither unlinked nor rewritten.
+    assert (real_child / "manifest.json").read_text(encoding="utf-8") == "{}"
+    assert (real_child / "thumbs" / "0.jpg").read_bytes() == b"thumb"
