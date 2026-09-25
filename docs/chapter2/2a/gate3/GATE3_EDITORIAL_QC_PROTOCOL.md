@@ -1,10 +1,10 @@
-# Gate 3 Editorial / QC Validation Protocol — Stage 02 Editorial Review Core
+# Gate 3 Editorial / QC Validation Protocol — Stage 03 Temporal / Technical QC Core
 
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-s`  
 **Chapter:** `2A_NOW_CHATGPT`  
-**Stage:** `02-editorial-attribution-reviewer`  
-**Status:** Stage-01 frame retained; Stage-02 editorial usefulness, attribution, reviewer, and blinding core frozen. Later Root-S stages remain unexecuted.  
+**Stage:** `03-temporal-technical-qc`  
+**Status:** Stage-01 frame and Stage-02 editorial/reviewer core retained; Stage-03 source-native temporal and technical-QC core frozen. Stage 04 and later Root-S stages remain unexecuted.  
 **Chapter-1 interface dependency:** `NONE_FOR_FROZEN_CORE`
 
 ## 1. Authority and scope
@@ -518,4 +518,200 @@ As of Stage 02:
 - production render/export: none;
 - Gate promotion: none.
 
-Stage 03 and later are not executed here. The next safe action is owner-controlled launch of Root-S Stage 03.
+At Stage-02 closeout, Stage 03 and later were not executed. The Stage-03 sections below now supersede that historical stop boundary; Stage 04 and later remain unexecuted.
+
+
+## 31. Stage-03 temporal authority
+
+Stage 03 freezes the implementation-neutral temporal and technical-QC rules for future authorized Gate-3 validation. It does not execute media, render output, inspect protected/archive bytes, or bind current software APIs.
+
+An **exact source-boundary claim** is valid only when it is attributable to all of the following concepts:
+
+- immutable source-content identity and source revision/version;
+- the exact source stream identity to which the boundary belongs;
+- presentation timestamp value(s) obtained from the source stream rather than inferred from semantic/provider time;
+- that stream's source-native rational timebase;
+- explicit endpoint/inclusion semantics sufficient to distinguish which presented unit begins or ends the interval;
+- deterministic mapping/provenance whenever a proxy, timeline, render, or other non-source coordinate is involved.
+
+A seconds value may be derived from source PTS and timebase for display or comparison, but it is not a substitute coordinate authority. In particular, **frame identity must never be derived as seconds × nominal FPS**, including after rounding.
+
+If a source stream lacks usable presentation timestamps, presents ambiguous/non-unique boundary evidence, contains an unresolved discontinuity, or cannot be deterministically mapped to the requested boundary, the exact-boundary claim is blocked rather than guessed.
+
+## 32. Presentation PTS, frame identity, and decode-order separation
+
+Presentation timing and decode transport are distinct domains.
+
+For exact temporal QC:
+
+- presentation PTS is authoritative for when a presentation unit belongs on the presentation timeline;
+- a frame/sample identity may support the claim only when it is obtained from actual source-native enumeration/inspection and remains tied to its measured presentation PTS/timebase;
+- DTS, decode-order position, packet order, demux order, or a decoder's internal sequence number must not be silently treated as presentation PTS;
+- a packet timestamp is acceptable only when the recorded field is explicitly the presentation timestamp for the relevant stream/unit and its interpretation is preserved;
+- codec reordering, including B-frame-like decode/presentation reordering, must not be flattened into a decode-order equals presentation-order assumption.
+
+Where presentation identity remains ambiguous after deterministic inspection, the state is unresolved/blocked; no nominal-rate arithmetic may repair the missing evidence.
+
+## 33. Source-versus-render identity and provenance
+
+Technical QC must establish what source material the render is claimed to contain before judging whether the render is technically faithful.
+
+The frozen provenance chain is conceptually:
+
+`source content/revision + source stream`
+→ `source-native boundary evidence`
+→ `attributable human decision`
+→ `versioned edit plan`
+→ `render identity/version`
+→ `render stream(s)`
+→ `technical QC evidence`.
+
+Future QC therefore requires, as applicable:
+
+- immutable source identity and revision;
+- selected source stream identity;
+- immutable decision and edit-plan revision;
+- immutable render identity/version;
+- render stream identity;
+- source-to-plan-to-render lineage or mapping reference;
+- measurement record identifying the exact source/render artifact revision and stream inspected.
+
+Mutable filenames, UI labels, export names, treatment labels, or receipt self-assertions are not sufficient provenance.
+
+A wrong source revision, wrong source stream, wrong render revision, missing source-to-render mapping, or provenance mismatch blocks a positive technical disposition even if the output appears playable.
+
+## 34. Duration and PTS-continuity concepts
+
+Temporal continuity is evaluated from observed presentation timing, not from an assumed constant frame cadence.
+
+Future technical QC must distinguish at least:
+
+1. **source presentation sequence** — the ordered presentation PTS/timebase evidence for the selected source interval;
+2. **planned mapping** — the declared relationship between selected source intervals and the intended output timeline;
+3. **render presentation sequence** — the measured presentation PTS/timebase evidence for the produced render streams;
+4. **expected discontinuities/transforms** — cuts, retimes, trims, transitions, resampling, or other explicitly attributable transformations allowed by the edit plan;
+5. **unexplained discontinuities** — gaps, overlaps, repeated or missing presentation units, timing jumps, or drift not accounted for by source behavior or the declared plan.
+
+Variable frame duration is not itself a defect. VFR material may have non-uniform PTS deltas. QC must compare actual presentation evidence and the declared mapping rather than force a constant nominal cadence.
+
+Duration claims used for exact QC must be tied to measured presentation intervals and, where needed, presentation-unit/sample duration evidence. Container- or UI-reported aggregate seconds may support orientation but cannot replace the source-native boundary evidence.
+
+For audio/video relationships, each stream retains its own identity and timebase. Any synchronization/drift conclusion must be derived from attributable measured timing/mapping evidence, not from nominal video FPS or an unlabeled wall-clock estimate.
+
+## 35. Frozen technical-QC categories
+
+Stage 03 freezes these implementation-neutral technical categories:
+
+1. **provenance / identity integrity** — the inspected source, plan, render, and revisions are the intended attributable artifacts;
+2. **stream identity integrity** — the intended video/audio/data stream(s), where applicable, are the ones selected, mapped, rendered, and inspected;
+3. **boundary fidelity** — start/end boundaries are supported by source-native presentation PTS/timebase evidence and the declared mapping;
+4. **temporal continuity / duration fidelity** — presentation sequence, duration, discontinuities, and transforms agree with source evidence and the declared plan;
+5. **decode / render integrity** — applicable streams can be decoded/rendered through the inspected region without unexplained failure or corruption;
+6. **content completeness** — no unexplained truncation, omission, duplication, or loss of required presented video frames/audio samples/segments is present;
+7. **audio/video relationship where applicable** — stream presence and relative timing remain consistent with the declared source/plan/render mapping;
+8. **declared deliverable conformance** — any future format/stream/property requirement is checked against the declared deliverable contract without turning a current implementation symbol into scientific truth.
+
+Exact command lines, tool flags, implementation classes/functions, receipt APIs, numerical tolerances, and final machine field names remain Chapter-2B bindings.
+
+## 36. Unacceptable technical artifact families
+
+A future render/QC target is technically unacceptable for a positive disposition when a load-bearing defect includes, as applicable:
+
+- output truncation or premature termination not declared by the plan;
+- wrong source, wrong revision, wrong stream, or wrong mapped interval;
+- missing required frames/presentation units;
+- missing, truncated, duplicated, or unintended audio where audio is applicable;
+- unexplained timing drift, PTS discontinuity, overlap, gap, duplication, reordering, or duration mismatch relative to the declared mapping;
+- decode failure or render failure affecting the reviewed region/output;
+- corruption or unreadable output that prevents valid inspection;
+- source-to-render provenance mismatch or unresolvable lineage;
+- exact-boundary evidence that depends on semantic/provider seconds, nominal-FPS arithmetic, DTS/decode order, or another non-authoritative coordinate substitution;
+- a self-declared QC/pass/receipt flag presented in place of attributable measurement.
+
+Whether a non-load-bearing defect is editorially acceptable remains a separate human judgment. Stage 03 does not freeze final severity thresholds or numerical tolerances.
+
+## 37. Evidence-class rules for technical and human QC
+
+The assertion-level evidence class is determined by how the claim was established, not by the section of the rubric in which it appears.
+
+### 37.1 MEASURED
+
+A technical claim is `MEASURED` only when it is supported by an inspection/measurement record bound to the exact immutable source/render artifact revision and relevant stream, with enough method/tool/configuration identity and observed values to make the claim auditable and reproducible.
+
+Examples include attributable source/render PTS values, stream identities, measured presentation intervals, detected decode failures, measured duration relationships, or byte-/stream-bound property checks.
+
+A receipt field, filename, operator statement, expected value copied from a plan, or self-declared `qc_pass=true`-like flag is metadata/claim state, not `MEASURED` evidence by itself.
+
+### 37.2 VISUALLY_OBSERVED and AUDIO_OBSERVED
+
+A claim that a human actually saw a visual defect is `VISUALLY_OBSERVED` only when the review event identifies the exact artifact/revision and applicable coverage. A claim that a human actually heard an audio defect is `AUDIO_OBSERVED` under the equivalent attributable conditions.
+
+Technical measurements may direct a reviewer to a region, but they cannot be relabeled as human observation when no human observation occurred. Likewise, human observation does not become `MEASURED` merely because a timestamp was written next to it.
+
+### 37.3 EDITORIAL_INFERENCE
+
+Whether a technically measurable or human-observed condition is acceptable for the declared editorial purpose remains `EDITORIAL_INFERENCE`.
+
+A technically conformant render can still be editorially unsuitable, and an editorially liked render cannot cure invalid temporal evidence, provenance, or a wrong-stream defect.
+
+### 37.4 MATCHED
+
+Where a future workflow establishes a correspondence through an approved matching operation rather than direct measurement, that correspondence remains `MATCHED`. A matched correspondence does not independently establish exact source-boundary PTS.
+
+## 38. Byte-/artifact-bound evidence and self-certification prohibition
+
+Positive technical QC requires evidence bound to the actual immutable artifact revision being judged.
+
+The scientific core therefore requires future measurement packages to retain, conceptually:
+
+- exact inspected artifact identity/revision;
+- exact relevant stream identity;
+- measurement/inspection method identity and configuration/version sufficient for audit;
+- the observed values or failure facts supporting the claim;
+- provenance linking source measurements, plan mapping, and render measurements where a cross-artifact claim is made.
+
+A machine-readable receipt or verifier may summarize such evidence later, but its own `PASS`, `COMPLETE`, checksum-present, or equivalent self-declaration cannot substitute for the underlying artifact-bound evidence. Chapter 2B may bind concrete receipt/verifier schemas only if this distinction is preserved.
+
+## 39. Stage-03 decision-state closure
+
+| Material decision | Decision state |
+| --- | --- |
+| Exact boundaries require attributable source stream presentation PTS + source-native timebase + explicit endpoint semantics | `FROZEN_SCIENTIFIC_CORE` |
+| Semantic/provider seconds and seconds × nominal FPS are non-binding and cannot establish exact frame identity | `FROZEN_SCIENTIFIC_CORE` |
+| DTS/decode order/packet order cannot silently substitute for presentation PTS | `FROZEN_SCIENTIFIC_CORE` |
+| Source/render/revision/stream identity and source-to-render lineage are prerequisites for positive technical QC | `FROZEN_SCIENTIFIC_CORE` |
+| Technical-QC category families and evidence-class separation | `FROZEN_SCIENTIFIC_CORE` |
+| Self-declared receipt/QC status cannot substitute for artifact-bound measurement | `FROZEN_SCIENTIFIC_CORE` |
+| Exact implementation fields, APIs, verifier functions, command lines, tolerances, and final serialization | `DEFERRED_INTERFACE_BINDING` |
+| Candidate eligibility and any production-readiness conclusion | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` |
+
+## 40. Stage-03 adversarial check and stop boundary
+
+Stage 03 is acceptable only if all of the following remain true:
+
+1. Exact boundaries cannot be derived by **seconds × nominal FPS** or nominal-rate rounding.
+2. A self-declared receipt/QC/pass flag cannot substitute for artifact-bound `MEASURED` evidence.
+3. DTS, decode order, packet order, or an unlabeled packet timestamp cannot be silently treated as presentation PTS.
+4. Semantic/model/provider timestamps remain non-binding candidate evidence only.
+5. No protected/archive media was inspected, viewed, heard, decoded, rendered, or scored in this stage.
+6. No real visual or audio observation was fabricated; both remain `NOT_OBSERVED` for the real validation population.
+7. No current Chapter-1 API/schema/class/function/receipt/verifier symbol was frozen as scientific truth.
+8. No final tool command line, numerical tolerance, or current verifier/receipt API was prescribed.
+9. No provider/model activity, download, scored execution, production render/export, Gate promotion, or canonical-main mutation is authorized or claimed.
+10. No unresolved placeholder marker remains in the Stage-03 frozen core.
+
+As of Stage 03:
+
+- real Gate-3 editorial validation: `NOT_OBSERVED`;
+- real visual observation: `NOT_OBSERVED`;
+- real audio observation: `NOT_OBSERVED`;
+- real technical/render QC execution: `NOT_OBSERVED`;
+- production-readiness evidence: `NOT_OBSERVED`;
+- provider/model activity: none;
+- model download: none;
+- protected-media activity: none;
+- scored execution: none;
+- production render/export: none;
+- Gate promotion: none.
+
+Stage 04 and later are not executed here. The next safe action is to wait for the owner to send the Stage-04 launcher.
