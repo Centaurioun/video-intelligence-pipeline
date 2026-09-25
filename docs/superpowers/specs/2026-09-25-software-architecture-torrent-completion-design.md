@@ -530,12 +530,12 @@ Complete the remaining **reliability/recovery software machinery** needed before
 
 ### 8.2 Dependency
 
-L is a hard consumer of K's terminal milestone for its behavior-changing writer phase.
+L is a hard consumer of K's terminal milestone.
 
-Read-only discovery may begin before K finishes, but:
+L is deliberately **not launched** before K finishes. Its Goal starts only after K has produced an immutable terminal handoff:
 
 ```
-L_WRITER_START_REQUIRES=K_TERMINAL_SHA
+L_GOAL_START_REQUIRES=K_TERMINAL_SHA
 ```
 
 If K produces a contract delta affecting L, L binds that final accepted delta rather than an earlier assumption.
