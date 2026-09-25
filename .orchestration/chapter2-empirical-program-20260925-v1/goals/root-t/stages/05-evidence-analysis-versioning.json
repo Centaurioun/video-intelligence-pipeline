@@ -17,10 +17,10 @@
     "prior_root_head:7aeda4aaac88a26f8a2bbe7926fae39b8871e623"
   ],
   "produced_artifacts": [
-    "docs/chapter2/2a/common/CROSS_GATE_PREREGISTRATION_AND_EVIDENCE_CONTRACT.md@blob:370a1d72f4e4bdaf8e896df6c4ba346983cea1e7",
-    "docs/chapter2/2a/common/STATISTICAL_CONVENTIONS.md@blob:b1397051ce803f3902e2b6f716deaa707c51c30f",
-    "docs/chapter2/2a/common/EXPERIMENT_ID_AND_LINEAGE_CONTRACT.json@blob:85a04a64329bf5e0f9485c4abe2574657f751205",
-    "docs/chapter2/2a/common/CROSS_GATE_FALSIFICATION_MATRIX.md@blob:e42fc763b241a187aed17d855eb8f66d37275e24",
+    "docs/chapter2/2a/common/CROSS_GATE_PREREGISTRATION_AND_EVIDENCE_CONTRACT.md@blob:e9c99cab211f384a1a16cbddff7cad3d5f5f55e4",
+    "docs/chapter2/2a/common/STATISTICAL_CONVENTIONS.md@blob:eb95635e286057430283737f4d915926c2192436",
+    "docs/chapter2/2a/common/EXPERIMENT_ID_AND_LINEAGE_CONTRACT.json@blob:2291da099da9f36c09bb25e90815b458546914e5",
+    "docs/chapter2/2a/common/CROSS_GATE_FALSIFICATION_MATRIX.md@blob:ddfb449a7b5dc128732fc819da9be7927d95d230",
     ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-t/stages/05-evidence-analysis-versioning.json"
   ],
   "open_findings": [],

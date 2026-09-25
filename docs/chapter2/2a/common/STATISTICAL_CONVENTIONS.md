@@ -369,7 +369,7 @@ The expected-result schema defines structure and validation semantics, not prefe
 
 For already visible scored data, a result-bearing change to metric computation, statistical analysis, uncertainty construction, multiplicity handling, denominator treatment, exclusion logic, model specification, or another load-bearing analysis rule cannot retain the original preregistered primary-analysis identity.
 
-The changed procedure receives a new analysis/code identity and is reported explicitly as a later secondary, sensitivity/corrective, or exploratory analysis according to purpose. The original frozen analysis remains reconstructable and historically retained when its inputs remain valid.
+The changed procedure receives a new analysis/code identity and is reported explicitly as a later secondary analysis (including sensitivity/corrective analysis) or as exploratory analysis according to purpose. The original frozen analysis remains reconstructable and historically retained when its inputs remain valid.
 
 A formal new preregistration may designate the changed method as primary only for a new future run frozen before its outcomes are visible. Re-running old visible data under the changed method does not become prospectively primary by changing the label.
 

@@ -864,7 +864,7 @@ Before outcome visibility, a load-bearing change is handled prospectively:
 
 After outcome visibility, any result-bearing metric/statistics/analysis change is explicitly post-outcome for already visible data. It cannot retain the preregistered primary-analysis identity or be described as though it were frozen before the outcomes were known.
 
-For already visible data, a changed result-bearing analysis is reported as versioned secondary, sensitivity/corrective, or exploratory analysis according to its scientific purpose. The exact label may be Gate-specific, but its post-outcome status is mandatory.
+For already visible data, a changed result-bearing analysis is reported as a versioned secondary analysis (including sensitivity/corrective analysis) or as exploratory analysis according to its scientific purpose. The exact subtype label may be Gate-specific, but its post-outcome secondary/exploratory status is mandatory.
 
 A formal new preregistration can make the changed method primary only for a new future run whose scored outcomes are not yet visible under that new freeze. It does not retroactively convert a post-outcome reanalysis of old visible data into the old preregistered primary analysis.
 

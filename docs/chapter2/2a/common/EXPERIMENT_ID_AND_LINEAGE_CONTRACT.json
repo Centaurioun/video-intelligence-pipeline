@@ -504,7 +504,7 @@
     "decision_state": "FROZEN_SCIENTIFIC_CORE"
   },
   "analysis_versioning_discipline": {
-    "post_outcome_result_bearing_change": "A result-bearing metric/statistics/analysis change after outcome visibility receives a new immutable identity and later secondary/sensitivity/corrective/exploratory status for already visible data.",
+    "post_outcome_result_bearing_change": "A result-bearing metric/statistics/analysis change after outcome visibility receives a new immutable identity and later secondary status (including sensitivity/corrective analysis) or exploratory status for already visible data.",
     "new_primary_rule": "A changed method can be primary only under a formal new prospective preregistration/run frozen before that new run's outcomes are visible; old visible data are not retroactively primary.",
     "defect_correction_rule": "If a frozen primary implementation defect is discovered after outcome visibility, retain the original identity/history and bind any result-bearing fix to a new identity and later-analysis status for those data.",
     "non_result_bearing_rule": "Representation/packaging changes that cannot alter scored values, eligibility/disposition, denominator, uncertainty, multiplicity, threshold application, or result-validity judgment need not create a new scientific analysis identity, but cannot mutate the immutable freeze record.",
