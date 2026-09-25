@@ -443,3 +443,88 @@ def test_endpoint_selection_does_not_call_the_diagnostic_observed_pts(tmp_path: 
     )
     interval = _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
     assert (interval["start"], interval["end"]) == (40, 80)
+
+
+# --------------------------------------------------------------------------
+# Independent-review hardening of the D5/D6 boundary.
+# A Mapping may lie about keys() and a str subclass may lie about __eq__, so
+# both predicates are pinned to exact structural checks; and all authoritative
+# reads must complete before any artifact is written.
+# --------------------------------------------------------------------------
+
+class _TwoKeyMapping(dict):
+    """A Mapping that claims only num/den while carrying an extra key."""
+
+    def keys(self):
+        return ["num", "den"]
+
+
+class _EqualLiar(str):
+    """A str subclass that claims equality with anything."""
+
+    def __eq__(self, other):
+        return True
+
+    def __ne__(self, other):
+        return False
+
+    __hash__ = str.__hash__
+
+
+def test_timebase_mapping_lying_about_keys_refuses(tmp_path: Path, monkeypatch) -> None:
+    """D5: key-set validation must iterate the mapping, not trust keys()."""
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base=_TwoKeyMapping({"num": 1, "den": 1000, "display_rate": "25"}))
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    assert not (tmp_path / "out" / "review-bundle.json").exists()
+    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+
+
+def test_evidence_class_str_subclass_lying_about_equality_refuses(tmp_path: Path, monkeypatch) -> None:
+    """D6: the class predicate must be exact-type, not __eq__-based."""
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    measured["evidence_class"] = _EqualLiar("EDITORIAL_INFERENCE")
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    assert not (tmp_path / "out" / "review-bundle.json").exists()
+    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+
+
+def test_missing_evidence_digest_refuses_before_any_artifact_write(tmp_path: Path, monkeypatch) -> None:
+    """D-B: required authoritative reads must complete before the artifact write.
+
+    Otherwise a raw KeyError escapes after a partial artifact write, so
+    refusal-catching callers see neither a bundle nor a RealSourcePreparationRefusal.
+    """
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    del measured["evidence_digest"]
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    assert not (tmp_path / "out" / "review-bundle.json").exists()
+    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+
+
+@pytest.mark.parametrize("bad_id", ["../escaped", "../../pwned", "a/b", "", None, 7, "with space"])
+def test_unsafe_refinement_id_refuses_without_publishing(tmp_path: Path, monkeypatch, bad_id) -> None:
+    """D-C: refinement_id is a path component and must be a safe filename.
+
+    An unvalidated value can write an artifact outside output_root before the
+    bundle is ever validated.
+    """
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    measured["refinement_id"] = bad_id
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    assert not (tmp_path / "out" / "review-bundle.json").exists()
+    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+    # nothing may escape output_root
+    assert not (tmp_path / "escaped.json").exists()
+    assert not (tmp_path / "pwned.json").exists()

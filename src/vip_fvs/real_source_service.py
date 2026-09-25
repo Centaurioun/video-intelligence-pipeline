@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
@@ -277,13 +278,34 @@ def _measured_timebase(authoritative: Mapping[str, Any]) -> dict[str, int]:
     measured = authoritative.get("time_base")
     if not isinstance(measured, Mapping):
         raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED")
-    if set(measured.keys()) != {"num", "den"}:
+    # Iterate the mapping itself rather than trusting a caller-supplied keys()
+    # view: a Mapping may report only num/den while carrying extra entries.
+    if set(measured) != {"num", "den"}:
         raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED")
     num, den = measured.get("num"), measured.get("den")
     for value in (num, den):
-        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+        if type(value) is not int or value <= 0:
             raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED")
     return {"num": num, "den": den}
+
+
+def _refinement_id_filename(value: Any) -> str:
+    """Return ``value`` only when it is safe as a single artifact filename.
+
+    ``refinement_id`` becomes a path component when the authoritative record is
+    persisted, so an unvalidated value could write outside ``output_root`` before
+    the bundle is ever validated.  Accepted form is one bare filename segment of
+    ASCII letters, digits, dot, underscore and hyphen, which excludes separators,
+    traversal, leading dots and empty names.  No sanitization is performed: an
+    unsafe identifier refuses rather than being rewritten.
+    """
+    if type(value) is not str or not value:
+        raise _refuse("AUTHORITATIVE_REFINEMENT_ID_UNSAFE")
+    if len(value) > 128 or value.startswith(".") or ".." in value:
+        raise _refuse("AUTHORITATIVE_REFINEMENT_ID_UNSAFE")
+    if re.fullmatch(r"[A-Za-z0-9._-]+", value) is None:
+        raise _refuse("AUTHORITATIVE_REFINEMENT_ID_UNSAFE")
+    return value
 
 
 def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResult:
@@ -362,8 +384,11 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     # `binding_eligible` flag is a caller-supplied wrapper claim and must not be
     # trusted to promote a weaker class, so the authoritative class itself is
     # required to be exactly MEASURED before any artifact or bundle is published.
+    # The check is exact-type rather than `!=`: a str subclass can lie about
+    # equality and would otherwise satisfy both this gate and the bundle's own
+    # re-validation while carrying a weaker class string.
     authoritative_evidence_class = authoritative.get("evidence_class")
-    if authoritative_evidence_class != "MEASURED":
+    if type(authoritative_evidence_class) is not str or authoritative_evidence_class != "MEASURED":
         raise _refuse("AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH")
     if authoritative.get("source_revision_id") != probe.source_revision_id or authoritative.get("stream_index") != probe.selected_stream_index:
         raise _refuse("AUTHORITATIVE_REFINEMENT_SOURCE_SCOPE_MISMATCH")
@@ -380,26 +405,37 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     if (measured_tb["num"], measured_tb["den"]) != (probe.timebase_num, probe.timebase_den):
         raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_MISMATCH")
     tb = {"num": measured_tb["num"], "den": measured_tb["den"]}
-    # Re-check the owner-scoped authorization immediately before publication;
-    # source/query/runtime/index scope must still be current after retrieval and
-    # refinement work has completed.
-    _validate_prepare_authorization(request, source)
-    refinement_id = authoritative["refinement_id"]
-    refinement_path = request.output_root / "refinement" / f"{refinement_id}.json"
-    refinement_path.parent.mkdir(parents=True, exist_ok=True)
+    # Complete every read and validation this publication needs BEFORE the first
+    # byte is written.  A required field that is only dereferenced after the
+    # write would leave a partial artifact on disk and escape as a raw KeyError
+    # rather than a fail-closed refusal.
+    refinement_id = _refinement_id_filename(authoritative.get("refinement_id"))
+    evidence_digest = authoritative.get("evidence_digest")
+    if not isinstance(evidence_digest, str) or not evidence_digest:
+        raise _refuse("AUTHORITATIVE_REFINEMENT_EVIDENCE_DIGEST_MISSING")
     refinement_record = dict(authoritative)
     refinement_record["source_probe_artifact_ref"] = probe.canonical_probe_artifact_ref
     refinement_record["source_probe_digest"] = probe.probe_digest
     refinement_bytes = (json.dumps(refinement_record, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+    compact_refinement = {
+        "refinement_id": refinement_id, "status": "MEASURED",
+        "source_revision_id": probe.source_revision_id, "selected_stream_index": probe.selected_stream_index,
+        "source_pts_interval": source_pts, "timebase": tb, "attempt_id": request.attempt_id,
+        "evidence_class": authoritative_evidence_class,
+    }
+    # Re-check the owner-scoped authorization immediately before publication;
+    # source/query/runtime/index scope must still be current after retrieval and
+    # refinement work has completed.
+    _validate_prepare_authorization(request, source)
+    refinement_path = request.output_root / "refinement" / f"{refinement_id}.json"
+    refinement_path.parent.mkdir(parents=True, exist_ok=True)
     if refinement_path.exists() and refinement_path.read_bytes() != refinement_bytes:
         raise _refuse("AUTHORITATIVE_REFINEMENT_ARTIFACT_CONFLICT")
     refinement_path.write_bytes(refinement_bytes)
     refinement = {
-        "refinement_id": refinement_id, "status": "MEASURED",
-        "source_revision_id": probe.source_revision_id, "selected_stream_index": probe.selected_stream_index,
-        "source_pts_interval": source_pts, "timebase": tb, "attempt_id": request.attempt_id,
+        **compact_refinement,
         "evidence_artifact_ref": str(refinement_path),
-        "evidence_digest": authoritative["evidence_digest"], "evidence_class": authoritative_evidence_class,
+        "evidence_digest": evidence_digest,
     }
     semantic_space = request.runtime.semantic_space
     model_identity = str(getattr(semantic_space, "model_identity", "unknown"))
