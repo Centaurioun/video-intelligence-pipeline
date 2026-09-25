@@ -17,7 +17,7 @@ from .canonical import canonical_json_loads, sha256_hex
 from .comparison import ComparisonSpec, PinnedControls, TreatmentAxis, validate_comparison
 from .descriptors import validate_descriptor, validate_envelope
 from .errors import ErrorCode, Gate1Error
-from .splits import FrozenSplit, SourceRecord, SourceRelation, validate_split
+from .splits import FrozenSplit, RelationDeclaration, SourceRecord, SourceRelation, validate_split
 from .types import (
     AttemptId,
     ExecutionStatus,
@@ -54,6 +54,32 @@ _UNIT_DISPOSITION_REQUIRED = frozenset(
     {"unit_id", "disposition", "attempts", "terminal_attempt_id"}
 )
 _ATTEMPT_KEYS = frozenset({"attempt_id", "execution_status", "reason"})
+# The closed decision-rule vocabulary. Any other operator is a protocol defect, never a
+# reason to reinterpret the comparison direction.
+_COMPARISON_OPERATORS = frozenset({">=", "<="})
+# schemas/gate1/evaluation_report.v1.json declares exactly these keys with
+# additionalProperties:false; the emitted document matches it field for field.
+_EVALUATION_REPORT_KEYS = frozenset({
+    "schema_version", "execution_status", "validity", "outcome", "metric_name",
+    "metric_value", "threshold", "comparison", "accounted_units", "label_version",
+    "conclusion", "digest",
+})
+# Closed source_split.v1 shape, taken from the shipped schema defs.
+_SOURCE_SPLIT_SCHEMA_VERSION = "source_split.v1"
+_SOURCE_SPLIT_KEYS = frozenset({"schema_version", "members", "relations", "relations_digest"})
+_SOURCE_SPLIT_MEMBER_KEYS = frozenset(
+    {"occurrence_id", "revision_id", "byte_identity", "leakage_groups", "split", "custody", "canonicality"}
+)
+_SOURCE_SPLIT_MEMBER_REQUIRED = frozenset(
+    {"occurrence_id", "revision_id", "byte_identity", "leakage_groups", "split", "custody", "canonicality"}
+)
+_BYTE_IDENTITY_KEYS = frozenset({"digest_algorithm", "digest", "byte_count"})
+_SOURCE_SPLIT_RELATION_KEYS = frozenset(
+    {"left", "right", "relation_class", "evidence_class", "threshold", "review_rule", "declaration"}
+)
+_RELATION_DECLARATION_KEYS = frozenset(
+    {"relation_class", "evidence_class", "threshold", "review_rule"}
+)
 _REAL_CLAIM_TERMS = ("real_performance", "provider_result", "superiority", "winner", "promotion")
 _CLAIM_TERMS = ("winner", "promoted", "promotion", "superior")
 # Verifier-owned conclusion text: a persisted free-text conclusion must match the
@@ -190,28 +216,76 @@ def _verify_comparison(projection: Mapping[str, Any], descriptors: object) -> No
 
 
 def _verify_split(projection: Mapping[str, Any]) -> None:
+    if set(projection) != _SOURCE_SPLIT_KEYS:
+        _fail("INVALID_ARTIFACT_PAYLOAD",
+              "source_split.json keys must be exactly " + repr(sorted(_SOURCE_SPLIT_KEYS)))
+    if projection.get("schema_version") != _SOURCE_SPLIT_SCHEMA_VERSION:
+        _fail("UNSUPPORTED_SCHEMA_VERSION", "source_split.json schema_version")
     members = projection.get("members")
     if not isinstance(members, list) or not members:
         _fail("INVALID_SPLIT_MEMBERSHIP", "source_split.json declares no members")
     records = []
     for member in members:
+        if not isinstance(member, Mapping):
+            _fail("INVALID_SPLIT_MEMBERSHIP", "each split member must be an object")
+        if set(member) - _SOURCE_SPLIT_MEMBER_KEYS:
+            _fail("INVALID_SPLIT_MEMBERSHIP", "split member has an undeclared key")
+        if set(member) < _SOURCE_SPLIT_MEMBER_REQUIRED:
+            _fail("INVALID_SPLIT_MEMBERSHIP", "split member is missing required keys")
+        for name in ("occurrence_id", "revision_id", "split"):
+            value = member.get(name)
+            if not isinstance(value, str) or not value:
+                _fail("INVALID_SPLIT_MEMBERSHIP", f"split member {name} must be a non-empty string")
         identity = member.get("byte_identity")
+        if identity is not None:
+            if not isinstance(identity, Mapping) or set(identity) != _BYTE_IDENTITY_KEYS:
+                _fail("INVALID_SPLIT_MEMBERSHIP", "byte_identity must be exactly algorithm/digest/byte_count")
+        groups = member.get("leakage_groups", [])
+        if not isinstance(groups, list) or any(not isinstance(group, str) for group in groups):
+            _fail("INVALID_SPLIT_MEMBERSHIP", "leakage_groups must be an array of strings")
         records.append(SourceRecord(
             SourceOccurrenceId(member["occurrence_id"]),
             SourceRevisionId(member["revision_id"]),
             None if identity is None else ByteIdentity(
                 identity["digest_algorithm"], identity["digest"], identity["byte_count"]),
-            tuple(LeakageGroupId(group) for group in member.get("leakage_groups", [])),
+            tuple(LeakageGroupId(group) for group in groups),
             member["split"], member.get("custody", "UNKNOWN"), member.get("canonicality", "UNKNOWN"),
         ))
-    relations = tuple(
-        SourceRelation(
+    raw_relations = projection.get("relations", [])
+    if not isinstance(raw_relations, list):
+        _fail("INVALID_SOURCE_RELATION", "relations must be an array")
+    relations = []
+    for raw in raw_relations:
+        if not isinstance(raw, Mapping):
+            _fail("INVALID_SOURCE_RELATION", "each relation must be an object")
+        if set(raw) != _SOURCE_SPLIT_RELATION_KEYS:
+            _fail("INVALID_SOURCE_RELATION",
+                  "relation keys must be exactly " + repr(sorted(_SOURCE_SPLIT_RELATION_KEYS)))
+        declaration = raw.get("declaration")
+        if declaration is not None:
+            if not isinstance(declaration, Mapping) or set(declaration) != _RELATION_DECLARATION_KEYS:
+                _fail("INVALID_SOURCE_RELATION",
+                      "declaration keys must be exactly " + repr(sorted(_RELATION_DECLARATION_KEYS)))
+            declaration = RelationDeclaration(
+                declaration["relation_class"], declaration["evidence_class"],
+                declaration["threshold"], declaration["review_rule"],
+            )
+        for name in ("left", "right", "relation_class", "evidence_class"):
+            value = raw.get(name)
+            if not isinstance(value, str) or not value:
+                _fail("INVALID_SOURCE_RELATION", f"relation {name} must be a non-empty string")
+        relations.append(SourceRelation(
             SourceOccurrenceId(raw["left"]), SourceOccurrenceId(raw["right"]),
             raw["relation_class"], raw["evidence_class"],
-            raw.get("threshold"), raw.get("review_rule"), None,
-        )
-        for raw in projection.get("relations", [])
-    )
+            raw.get("threshold"), raw.get("review_rule"), declaration,
+        ))
+    relations = tuple(relations)
+    # The persisted digest binds the complete ordered relation/evidence state. It must be
+    # recomputed from those relations, never trusted as an opaque value: otherwise a
+    # self-consistent forged split retains a stale digest and verifies.
+    expected_digest = SourceRelation.relations_digest(relations)
+    if projection.get("relations_digest") != expected_digest:
+        _fail("FROZEN_SPLIT_CHANGED", "source_split.json relations_digest does not match its relations")
     validate_split(FrozenSplit(tuple(records)), relations)
 
 
@@ -352,6 +426,26 @@ def _recompute_metric(inputs: Mapping[str, Any]) -> float:
     return sum(values) / len(values)
 
 
+def _metric_operator(inputs: Mapping[str, Any]) -> str:
+    """Read the declared decision rule, refusing anything outside the closed vocabulary.
+
+    A silently coerced operator inverts the benchmark decision: a genuine FAIL under
+    ``>=`` must never verify as PASS because an out-of-vocabulary operator fell through
+    to ``<=``. Unknown, empty, non-string, and boolean operators therefore fail closed.
+    """
+    comparison = inputs.get("comparison")
+    if not isinstance(comparison, str) or comparison not in _COMPARISON_OPERATORS:
+        _fail("INVALID_METRIC_RULES", repr(comparison))
+    return comparison
+
+
+def _metric_threshold(inputs: Mapping[str, Any]) -> float:
+    threshold = inputs.get("threshold")
+    if isinstance(threshold, bool) or not isinstance(threshold, (int, float)):
+        _fail("INVALID_METRIC_RULES", f"threshold {threshold!r} is not numeric")
+    return float(threshold)
+
+
 def _recompute_outcome(execution_status: object, validity: str, inputs: Mapping[str, Any], metric: float) -> str:
     """Verifier-owned closed state matrix; no producer conclusion is consulted."""
     try:
@@ -362,8 +456,8 @@ def _recompute_outcome(execution_status: object, validity: str, inputs: Mapping[
         return "NO_CONCLUSION"
     if status in (ExecutionStatus.NOT_RUN, ExecutionStatus.BLOCKED):
         return "NO_CONCLUSION"
-    threshold = float(inputs["threshold"])
-    comparison = inputs["comparison"]
+    threshold = _metric_threshold(inputs)
+    comparison = _metric_operator(inputs)
     met = metric >= threshold if comparison == ">=" else metric <= threshold
     if status is ExecutionStatus.FAILED:
         return "FAIL"
@@ -413,6 +507,18 @@ def verify_run(root: Path) -> VerifiedRun:
     outcome = _recompute_outcome(result.get("execution_status"), validity, inputs, metric)
 
     report = _mapping(payloads["evaluation_report.json"], "evaluation_report.json")
+    # The report is a closed document: schemas/gate1/evaluation_report.v1.json declares
+    # additionalProperties:false with exactly these keys. Closing it here denies the
+    # channel that let winner/superiority prose ride in on an added key.
+    if set(report) != _EVALUATION_REPORT_KEYS:
+        _fail("UNKNOWN_ENVELOPE_FIELD",
+              "evaluation_report.json keys must be exactly " + repr(sorted(_EVALUATION_REPORT_KEYS)))
+    if report.get("execution_status") != result.get("execution_status"):
+        _fail("RECOMPUTATION_MISMATCH", "evaluation_report.json execution_status")
+    try:
+        report_status = ExecutionStatus(report.get("execution_status"))
+    except (ValueError, TypeError):
+        _fail("INVALID_EXECUTION_STATUS", repr(report.get("execution_status")))
     if report.get("metric_name") != inputs.get("metric_name") or report.get("metric_value") != metric:
         _fail("RECOMPUTATION_MISMATCH", "evaluation_report.json metric")
     if report.get("outcome") != outcome or report.get("validity") != validity:

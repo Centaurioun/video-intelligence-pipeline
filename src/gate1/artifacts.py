@@ -7,6 +7,7 @@ declared path set, including file/directory/symlink type.
 
 import hashlib
 import os
+import stat
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, Mapping
@@ -185,8 +186,26 @@ def walk_run_root(root: Path) -> tuple[WalkEntry, ...]:
         for name in filenames:
             child = current_path / name
             relative = child.relative_to(root).as_posix()
-            entries.append(WalkEntry(relative, "symlink" if child.is_symlink() else "file"))
+            entries.append(WalkEntry(relative, _entry_kind(child)))
     return tuple(sorted(entries, key=lambda entry: entry.relative))
+
+
+def _entry_kind(child: Path) -> str:
+    """Classify one directory entry without ever opening it.
+
+    A FIFO, socket, or device node sitting at a declared artifact path must never be
+    treated as a regular artifact: opening one blocks forever or consumes unbounded
+    memory, which would turn the trust-anchor walk into a hang instead of a refusal.
+    """
+    try:
+        if child.is_symlink():
+            return "symlink"
+        mode = child.lstat().st_mode
+    except OSError:
+        return "other"
+    if stat.S_ISREG(mode):
+        return "file"
+    return "other"
 
 
 @dataclass(frozen=True, slots=True)

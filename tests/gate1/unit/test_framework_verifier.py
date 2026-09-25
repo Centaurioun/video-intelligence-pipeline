@@ -464,3 +464,167 @@ def test_non_string_reason_is_rejected(tmp_path, reason):
     rewrite(root, "unit_dispositions.jsonl", rows)
     with pytest.raises(Gate1Error):
         verify_run(root)
+
+
+# --- Root-J Cycle-5 repairs: closed decision rule (lane L05/L07 CRITICAL) ---
+
+@pytest.mark.parametrize("operator", ["!=", "!", "=<", "", "GE", "NOT_A_COMPARISON", ">", "<", None, 1, True])
+def test_out_of_vocabulary_comparison_operator_is_refused(tmp_path, operator):
+    """An unknown operator must never be reinterpreted as one of the real ones.
+
+    The decision rule is a frozen protocol input. Coercing an out-of-vocabulary operator
+    to ``<=`` inverts the benchmark decision, so a genuine FAIL under ``>=`` would verify
+    as PASS. Every value outside the closed vocabulary must fail closed instead.
+    """
+    root = build(tmp_path / "operator")
+    inputs = payloads()["frozen_evaluation_inputs.json"]
+    inputs["comparison"] = operator
+    rewrite(root, "frozen_evaluation_inputs.json", inputs)
+    report = payloads()["evaluation_report.json"]
+    report["comparison"] = operator
+    rewrite(root, "evaluation_report.json", report)
+    with pytest.raises(Gate1Error):
+        verify_run(root)
+
+
+@pytest.mark.parametrize("threshold", ["0.5", True, None, [1]])
+def test_non_numeric_threshold_is_refused(tmp_path, threshold):
+    """A numeric string or boolean must not be coerced into a real threshold."""
+    root = build(tmp_path / "threshold")
+    inputs = payloads()["frozen_evaluation_inputs.json"]
+    inputs["threshold"] = threshold
+    rewrite(root, "frozen_evaluation_inputs.json", inputs)
+    with pytest.raises(Gate1Error):
+        verify_run(root)
+
+
+@pytest.mark.parametrize("claim", [
+    "arm-a is the winner; recommend promotion",
+    "arm-a shows real superiority",
+    "superior to the baseline",
+])
+def test_claim_language_in_an_added_report_key_is_rejected(tmp_path, claim):
+    """Closing the report document denies the winner-prose channel.
+
+    Before the closure, winner/superiority/promotion prose rode into a verified run on an
+    added key: only ``result.json`` was text-scanned, and its terms were underscore-shaped
+    so ordinary claim sentences were never matched.
+    """
+    root = build(tmp_path / "claim")
+    payload = payloads()["evaluation_report.json"]
+    payload["conclusion_text"] = claim
+    rewrite(root, "evaluation_report.json", payload)
+    with pytest.raises(Gate1Error):
+        verify_run(root)
+
+
+def test_report_and_result_execution_status_must_agree(tmp_path):
+    """The two persisted execution statuses are one fact and must not drift."""
+    root = build(tmp_path / "statusdrift")
+    payload = payloads()["evaluation_report.json"]
+    payload["execution_status"] = "FAILED"
+    rewrite(root, "evaluation_report.json", payload)
+    with pytest.raises(Gate1Error):
+        verify_run(root)
+
+
+def test_out_of_vocabulary_report_execution_status_is_rejected(tmp_path):
+    root = build(tmp_path / "statusoov")
+    payload = payloads()["evaluation_report.json"]
+    payload["execution_status"] = "PROBABLY_FINE"
+    rewrite(root, "evaluation_report.json", payload)
+    with pytest.raises(Gate1Error):
+        verify_run(root)
+
+
+def test_both_real_comparison_operators_still_verify(tmp_path):
+    """The closed vocabulary must keep both legitimate operators working."""
+    for index, (operator, expected) in enumerate(((">=", "PASS"), ("<=", "FAIL"))):
+        root = build(tmp_path / f"op{index}")
+        inputs = payloads()["frozen_evaluation_inputs.json"]
+        inputs["comparison"] = operator
+        rewrite(root, "frozen_evaluation_inputs.json", inputs)
+        report = payloads()["evaluation_report.json"]
+        report["comparison"] = operator
+        report["outcome"] = expected
+        report["conclusion"] = (
+            "the preregistered decision rule was met" if expected == "PASS"
+            else "the preregistered decision rule was not met"
+        )
+        rewrite(root, "evaluation_report.json", report)
+        result = payloads()["result.json"]
+        result["outcome"] = expected
+        rewrite(root, "result.json", result)
+        assert verify_run(root).report["outcome"] == expected
+
+
+# --- Root-J Cycle-5 repairs: frozen split integrity on the verify path (lane L03/L08) ---
+
+def _repair_manifest_digest(root, name, new_bytes):
+    """Rewrite an artifact and repair its manifest digest, so only semantic checks remain.
+
+    Without this the outer manifest digest refuses the tamper first, which would let a
+    missing semantic check pass unnoticed.
+    """
+    (root / name).write_bytes(new_bytes)
+    manifest_path = root / ARTIFACT_MANIFEST_PATH
+    manifest = json.loads(manifest_path.read_text())
+    entries = manifest["entries"] if isinstance(manifest, dict) and "entries" in manifest else manifest
+    for entry in entries:
+        if entry.get("path") == name:
+            entry["digest"] = hashlib.sha256(new_bytes).hexdigest()
+    manifest_path.write_bytes(canonical_json_bytes(manifest))
+
+
+def _forged_split(root, mutate):
+    document = payloads()["source_split.json"]
+    mutate(document)
+    new_bytes = canonical_json_bytes(document)
+    _repair_manifest_digest(root, "source_split.json", new_bytes)
+
+
+def test_forged_relations_digest_is_rejected(tmp_path):
+    """The persisted relations_digest must be recomputed, never trusted as opaque bytes."""
+    root = build(tmp_path / "reldigest")
+    _forged_split(root, lambda doc: doc.__setitem__("relations_digest", "0" * 64))
+    with pytest.raises(Gate1Error):
+        verify_run(root)
+
+
+def test_injected_relation_with_stale_digest_is_rejected(tmp_path):
+    """A relation injected after freezing must invalidate the split, not verify."""
+    root = build(tmp_path / "relinject")
+
+    def inject(doc):
+        doc["relations"] = [{
+            "left": "a", "right": "b", "relation_class": "MATCHED", "evidence_class": "MATCHED",
+            "threshold": None, "review_rule": None, "declaration": None,
+        }]
+
+    _forged_split(root, inject)
+    with pytest.raises(Gate1Error):
+        verify_run(root)
+
+
+def test_undeclared_split_member_key_is_rejected(tmp_path):
+    root = build(tmp_path / "memberkeys")
+    _forged_split(root, lambda doc: doc["members"][0].__setitem__("smuggled", 1))
+    with pytest.raises(Gate1Error):
+        verify_run(root)
+
+
+def test_missing_split_member_revision_fails_closed(tmp_path):
+    root = build(tmp_path / "memberrev")
+
+    def drop(doc):
+        del doc["members"][0]["revision_id"]
+
+    _forged_split(root, drop)
+    with pytest.raises(Gate1Error):
+        verify_run(root)
+
+
+def test_legitimate_split_still_verifies(tmp_path):
+    """The closure must not break a genuine run."""
+    root = build(tmp_path / "splitsok")
+    assert verify_run(root).report["outcome"] in {"PASS", "FAIL", "NO_CONCLUSION"}
