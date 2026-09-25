@@ -3,16 +3,16 @@
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-q`  
 **Phase:** `2A_NOW_CHATGPT`  
-**Stage:** `02-treatment-capability-population`  
+**Stage:** `03-estimands-failure-cost-latency`  
 **Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`  
-**Scientific scope:** interface-independent representation/capability treatment and comparison-population model  
+**Scientific scope:** interface-independent representation/capability treatment, frozen estimands, failure accounting, and cost/latency/resource measurement semantics  
 **Execution authority created here:** none
 
 ## 1. Purpose and scope
 
 Gate 1 asks which representation, modality, model/capability, provider/runtime implementation, or retrieval capability deserves broader study. This protocol freezes the scientific comparison model without presupposing which implementation, model, provider, account, runtime, API, or repository symbol will later be available or superior.
 
-Stage 01 established the benchmark frame. Stage 02 refines that frame by freezing:
+Stage 01 established the benchmark frame. Stage 02 refined that frame by freezing treatment/capability and comparison-population semantics. Stage 03 now freezes the quality estimands, denominator/failure accounting, measurement boundaries, uncertainty unit, and valid result-state semantics needed before any scored execution. The protocol therefore now freezes:
 
 - what constitutes a scientifically meaningful treatment axis;
 - what belongs to treatment identity versus nuisance/configuration or descriptive metadata;
@@ -367,28 +367,273 @@ If a capability is scientifically incapable of operating on a stratum, that limi
 
 The choice must not be made after seeing which option benefits the arm.
 
-## 9. Estimand families retained from Stage 01
+## 9. Stage-03 quality estimands
 
-Stage 02 does not finalize exact formulas. The benchmark must still preserve distinct quality, failure, latency, cost, and resource estimand families.
+### 9.1 Frozen notation and target population
 
-No single quality/cost/latency/resource scalar is assumed in advance.
+For each comparability family \(f\):
 
-Exact primary/secondary metrics, uncertainty, multiplicity, failure penalties, warm/cold timing conventions, and cost normalization are Stage-03/common-method work and must be frozen before scored execution.
+- \(P_f\) is the frozen comparison population defined before scored outcome visibility;
+- \(i\) indexes the independent task instances in \(P_f\);
+- \(a\) indexes a protocol-eligible arm;
+- \(w_i\) is the preregistered population/stratum weight for task \(i\). Equal weights are the default. Non-equal weights are permitted only when the target-population rationale and values are frozen before outcomes;
+- \(q_{ai}\in[0,1]\) is the arm's full-contract task-quality score after applying the failure/missingness rules in Section 10.
 
-## 10. Failure and missing-output accounting retained from Stage 01
+A family-specific task scoring function is part of the scientific protocol, not an implementation convenience. It must be frozen before any scored output is visible.
 
-A benchmark that reports only successful arm outputs is invalid.
+The scoring contract is output-role specific:
 
-The future evidence package must preserve:
+1. **ranked retrieval / reranking:** the task score is a normalized graded-relevance ranking score over a preregistered cutoff \(K_f\), with missing ranks contributing zero gain. `nDCG@K_f` is the default scientific score unless a family-specific preregistration justifies another normalized ranking score before outcomes;
+2. **structured observation / extraction:** the task score is the macro-average of the preregistered required-field rubric, normalized to \([0,1]\); omitted required fields contribute zero for those fields;
+3. **unranked set / coverage output:** the task score is a preregistered normalized set-quality score over the full required output universe, not merely over returned elements;
+4. **representation-generation arms:** a representation is not declared superior from an intrinsic embedding-distance statistic alone unless that statistic is itself the preregistered scientific task. Representation arms are ordinarily scored through a fixed downstream scientific task with all non-representation treatment axes controlled.
 
-- every eligible execution attempt;
-- success, partial, failure, unsupported/unavailable, invalid, and policy-blocked conditions without conflation;
-- missing-output coverage and exact affected units;
-- retry lineage as new attempts;
-- resource/cost consequences of failed and partial attempts;
-- the difference between no result, low-quality result, invalid result, and unavailable arm.
+If a future comparability family cannot be mapped to one of these roles, it requires a versioned pre-outcome protocol amendment defining its normalized task score. No new score may be introduced after scored results are visible.
 
-A partial result may contain individually valid assertions, but partial coverage cannot be upgraded to full benchmark success.
+### 9.2 Primary scientific quality estimand Q1 — failure-inclusive arm utility
+
+The primary arm-level scientific quality estimand is the frozen-population weighted mean:
+
+\[
+Q_a = \frac{\sum_{i\in P_f} w_i q_{ai}}{\sum_{i\in P_f} w_i}.
+\]
+
+This is explicitly **failure-inclusive**. An attempted eligible task cannot disappear because the arm failed, returned nothing, or returned only part of the required output.
+
+For a preregistered repeated-attempt design with \(R_f>1\) fixed attempt slots per task, the task score \(q_{ai}\) is the arithmetic mean over those fixed slots after each slot receives its own success/failure score under Section 10. An unscheduled retry does not replace a failed primary slot.
+
+### 9.3 Primary scientific quality estimand Q2 — paired treatment contrast
+
+For arms \(a\) and \(b\) that are directly comparable on the same frozen population, the primary comparative quality estimand is:
+
+\[
+\Delta Q_{a,b}
+= \frac{\sum_{i\in P_f} w_i(q_{ai}-q_{bi})}{\sum_{i\in P_f} w_i}.
+\]
+
+The pair is never reduced to "units where both arms succeeded." A failed or missing attempted output remains in the pair through its Section-10 task score.
+
+An arm that was scientifically ineligible, policy-blocked, or not executable before any attempt receives no fabricated \(q_{ai}\) values. Such an arm remains visible in the arm-state table but is not converted into a zero-quality treatment effect.
+
+### 9.4 Secondary quality and diagnostic metrics
+
+Secondary metrics may explain the primary estimand but may not replace it after outcomes are seen.
+
+At minimum, result packages must expose:
+
+- complete-evaluable output rate;
+- partial-output rate;
+- attempted-failure rate;
+- missing-output rate;
+- invalid-output rate;
+- delivered-output coverage against the full required contract;
+- success-conditional quality \(Q^{success}_a\), clearly labeled **survivor-conditioned / descriptive** and never substituted for \(Q_a\);
+- output-role component metrics, for example `Recall@K_f`, reciprocal rank, or success-at-\(K_f\) for ranked retrieval when those metrics are preregistered for that family;
+- stratum-specific primary quality and failure summaries when strata were frozen prospectively.
+
+A success-only table is allowed only as a secondary diagnostic table beside the failure-inclusive primary table.
+
+### 9.5 Retrieval/usefulness is not exact edit-boundary accuracy
+
+Gate-1 quality may evaluate whether an arm retrieves, ranks, identifies, or describes a **useful candidate region**.
+
+It must not convert a semantic/model/provider timestamp into an exact source-frame/edit-boundary claim.
+
+Therefore:
+
+- semantic/model timestamps may support candidate-region relevance or coarse localization metrics only when the metric is explicitly labeled as candidate localization;
+- no Gate-1 primary or secondary metric may claim exact cut-boundary error in frames, samples, or source-native PTS merely from semantic/model output;
+- VFR frame identity is never inferred by `seconds × nominal FPS`;
+- exact temporal-boundary accuracy requires deterministic source-native PTS/timebase/frame evidence and belongs to a separately authorized refinement/edit-QC question.
+
+This boundary is `FROZEN_SCIENTIFIC_CORE`.
+
+## 10. Stage-03 denominator, failure, and missing-output accounting
+
+### 10.1 Frozen denominator
+
+For an eligible attempted arm, the primary quality denominator is the entire preregistered \(P_f\), with the frozen weights \(w_i\).
+
+The following may not shrink that denominator after scored outcome visibility:
+
+- difficult tasks or strata;
+- no-result tasks;
+- arm runtime failures;
+- timeouts;
+- malformed or invalid arm outputs;
+- partial outputs;
+- unsupported behavior discovered only after execution;
+- retry success after an earlier failure.
+
+A scientifically necessary capability-family restriction may create a different population only if that restriction was declared before outcomes. It may not be retrofitted because an arm performed poorly.
+
+### 10.2 Terminal state and primary-quality contribution
+
+Each preregistered arm × task episode has exactly one primary terminal state for accounting.
+
+| Episode state | Primary quality contribution | Denominator treatment | Interpretation |
+| --- | ---: | --- | --- |
+| complete, protocol-valid, evaluable output | family task score in `[0,1]` | retained | ordinary scored unit |
+| partial but protocol-valid output | score against the **full required contract**; omitted required elements/ranks receive zero | retained | partial coverage is visible and cannot be upgraded to complete success |
+| attempted failure / terminal error | `0` | retained | arm failure, not a removable missing value |
+| attempted timeout | `0` | retained | failure; observed time-to-timeout remains latency evidence |
+| attempted missing/no output | `0` | retained | missing output is failure evidence, not silent exclusion |
+| arm-produced invalid output while benchmark protocol itself remains valid | `0` | retained | invalid arm output is an arm failure state |
+| pre-execution scientific ineligibility | no fabricated score | not entered as an attempted arm | preserve state; not evidence of inferiority |
+| pre-execution policy/authorization block | no fabricated score | not entered as an attempted arm | preserve state; not evidence of inferiority |
+| pre-execution implementation unavailable / not executable | no fabricated score | not entered as an attempted arm | preserve state; not evidence of inferiority |
+| benchmark/protocol contamination that invalidates the scientific comparison | no inferential score released for affected scope | affected scope is invalid, not silently deleted | yields `INVALID_PROTOCOL` unless contamination can be prospectively and demonstrably bounded |
+
+The distinction between **arm-produced invalid output** and **invalid benchmark protocol** is load-bearing. The first is a treatment failure. The second invalidates the affected scientific inference.
+
+### 10.3 Partial outputs
+
+Partial output is scored against the complete requested contract.
+
+Examples of the frozen principle:
+
+- a ranked output shorter than the required cutoff has zero gain at unfilled ranks;
+- a structured output with missing required fields receives zero for the missing fields;
+- a coverage/set output is evaluated against the full required universe, not only the items it returned.
+
+A partial result may still contain individually valid observations, but primary quality cannot condition on the subset the arm chose to return.
+
+### 10.4 Attempts, repetitions, and retries
+
+Every attempt is immutable and visible.
+
+- Planned replicate attempts occupy prospectively fixed attempt slots and all slots enter the primary repeated-attempt task score.
+- An unplanned retry is a new attempt with explicit parent/trigger lineage.
+- A successful retry never erases or rewrites the earlier failure.
+- Unless the preregistration explicitly defines retries as fixed primary attempt slots, unplanned retries are **secondary operational evidence**, not replacements for the primary scientific attempt.
+- Cost, latency, and resource accounting includes the consequences of failed, partial, and retried attempts according to Sections 11 and 12.
+
+### 10.5 Benchmark-system and reference-judgment failures
+
+A failure outside the treatment arm must not be mislabeled as arm inferiority.
+
+Examples include:
+
+- benchmark-runner corruption before the arm starts;
+- missing reference judgment required to score all arms;
+- broken common input material;
+- a common validator defect that makes the scientific result unknowable.
+
+Such failures require an explicit protocol/measurement disposition. If the affected scope cannot be bounded independently of arm outcomes, the result is `INVALID_PROTOCOL`; if valid measurements remain but planned inference cannot be supported, the result is `DESCRIPTIVE_ONLY_RESULT` or `INSUFFICIENT_EVIDENCE` as defined in Section 15.
+
+### 10.6 Failure estimands
+
+Quality and failure are reported separately.
+
+For each attempted arm:
+
+\[
+F_a = \frac{\#\{\text{attempted task episodes ending in failure, timeout, missing, or arm-invalid output}\}}{\#\{\text{preregistered attempted task episodes}\}}.
+\]
+
+The result package also reports the component proportions separately: failure, timeout, missing, partial, and arm-invalid-output.
+
+No failure rate is inferred for an arm that was never executed because it was ineligible, policy-blocked, or unavailable.
+
+### 10.7 No double counting
+
+A failed/missing episode contributes zero to failure-inclusive primary quality **and** remains visible in the failure estimand. This is not an accidental double penalty: the two estimands answer different questions.
+
+- \(Q_a\) asks what utility a user receives over the frozen task population when failures are part of real arm behavior.
+- \(F_a\) asks how often the arm fails to produce a complete valid episode.
+
+They are reported as separate dimensions and are never algebraically collapsed into a new post-hoc composite score.
+
+## 11. Latency measurement semantics
+
+### 11.1 Primary episode boundary
+
+Latency is measured over an arm-specific episode with a provider-neutral boundary:
+
+**start:** common benchmark inputs are ready in the frozen canonical form and the first arm-specific operation is about to begin;
+
+**terminal:** the arm has reached a terminal success, partial, missing, timeout, or failure state and the required artifact/state is durable enough for the common validator to classify that terminal state.
+
+This boundary includes arm-specific preprocessing, model/runtime invocation, provider transport/queue time when applicable, arm-specific post-processing, and any preregistered retry work that is part of the measured episode.
+
+It excludes:
+
+- common corpus preparation shared identically across arms;
+- human relevance judging after arm output;
+- unrelated scheduler delay or researcher think time;
+- downstream editorial refinement not part of the Gate-1 arm.
+
+Exact clocks, hooks, telemetry fields, and implementation symbols are `DEFERRED_INTERFACE_BINDING`.
+
+### 11.2 Cold and warm states
+
+Cold and warm latency are distinct estimands when reusable state can materially change latency.
+
+- **cold:** no reusable arm-specific state established by the benchmark is assumed before the episode, except immutable installation/runtime prerequisites that are outside the episode by protocol;
+- **warm:** a preregistered warm-up procedure has established the reusable state allowed for that arm.
+
+Cold and warm observations are never pooled into one unlabeled primary latency scalar.
+
+The exact implementation-specific warm-up action and observable cache/model-load state are deferred to 2B, but the scientific distinction is frozen here.
+
+### 11.3 Latency summaries and failure visibility
+
+For each declared state, result packages report at minimum:
+
+- median terminal episode latency;
+- 95th percentile terminal episode latency when sample size supports it;
+- paired per-task latency difference or ratio for directly comparable arms;
+- success-conditional latency as a secondary survivor-conditioned diagnostic;
+- timeout/failure counts beside latency summaries.
+
+Failed attempts retain their observed time to terminal failure or timeout. An arm is not allowed to appear "fast" merely because failed attempts were removed.
+
+A fast-failure pattern must be interpreted jointly with the separate failure estimand; latency never overrides scientific quality/failure adequacy by itself.
+
+## 12. Cost and resource measurement semantics
+
+### 12.1 Monetary cost
+
+The primary monetary quantity is **direct attributable episode cost per frozen task**, including:
+
+- arm-specific billable invocation/inference/processing;
+- arm-specific preprocessing or post-processing if separately billable;
+- failed and partial attempts;
+- preregistered retry work that belongs to the episode.
+
+List price, marketing price, or public documentation does not become measured cost automatically.
+
+If an actual attributable monetary charge is not available, the measured monetary value is `NOT_OBSERVED`; a separate descriptive price-model estimate may be reported only if labeled as such and frozen before outcome interpretation.
+
+Currency, tax treatment, provider billing granularity, pricing snapshot identity, and exact parser bindings are `DEFERRED_INTERFACE_BINDING`.
+
+Primary cost reporting uses the mean attributable cost per frozen task; paired cost differences are computed on the same task population where both arms were actually executed.
+
+### 12.2 Resource dimensions
+
+Resource measurements remain a vector, not a score.
+
+Where scientifically relevant and actually observable, the frozen conceptual dimensions include:
+
+- peak resident memory;
+- CPU time;
+- accelerator/device active time;
+- read/write bytes or equivalent storage-I/O quantity;
+- network ingress/egress bytes where network transport is part of the arm;
+- persistent storage growth attributable to the arm;
+- one-time initialization/model-load resource cost when the declared cold-start question includes it.
+
+Exact local/provider telemetry sources and units are bound in 2B. A quantity that cannot be observed truthfully remains `NOT_OBSERVED`.
+
+### 12.3 No post-hoc quality/cost/latency composite
+
+The benchmark does **not** preregister a weighted scalar such as:
+
+`quality - α × latency - β × cost - γ × memory`.
+
+No weights may be invented after outcomes are seen.
+
+Quality, failure, latency, cost, and resource dimensions are reported separately. A later broader-study rule may apply prospectively frozen adequacy constraints or a prospectively frozen multi-objective rule, but it must be versioned before scored outcome visibility and may not be reverse-engineered from the observed winner.
 
 ## 11. Leakage controls retained and refined
 
@@ -424,105 +669,212 @@ This Stage-02 protocol does **not** claim:
 - that Gate-1 execution is authorized merely because this protocol is complete;
 - that a Gate-1 result automatically promotes a model/provider/capability into production.
 
-## 13. Outcome semantics
+## 13. Uncertainty, resampling, and paired-comparison logic
 
-The frozen top-level outcome semantics remain:
+### 13.1 Independent uncertainty unit
 
-| Outcome | Meaning | Consequence |
-| --- | --- | --- |
-| `BENCHMARK_NOT_RUN` | no valid scored Gate-1 execution has occurred | all superiority claims remain `NOT_OBSERVED` |
-| `INVALID_PROTOCOL` | execution/evidence violates a load-bearing preregistered rule | no superiority/winner claim may be produced |
-| `NO_ELIGIBLE_ARMS` | no arm satisfies future scientific, policy, execution, and preregistration eligibility | preserve the negative availability result; do not invent a substitute |
-| `NO_ELIGIBLE_WINNER` | valid eligible evidence does not justify selecting any arm under the preregistered rule | legitimate terminal scientific result; no forced promotion |
-| `EVIDENCE_SUPPORTS_BROADER_STUDY` | one or more eligible arms satisfy a future preregistered rule for broader study | creates evidence for an owner/coordinator decision, not automatic production adoption or Gate promotion |
+Attempts and judgments are nested observations, not independent sampling units.
 
-Where scientifically incomparable capability families each produce valid evidence, the protocol may report family-specific results without manufacturing an overall winner.
+The resampling/inference unit is the **highest independent population-sampling cluster** declared by the preregistration.
 
-Current state remains `BENCHMARK_NOT_RUN`; superiority remains `NOT_OBSERVED`.
+- If each task instance is independently sampled and no source/query grouping creates dependence, the task instance is the resampling unit.
+- If multiple task instances share one source, query family, performer/event, or another sampling cluster that makes them dependent, the whole cluster is the resampling unit.
+- Attempt slots, retries, repeated model draws, and multiple judgments for the same task are carried with that cluster and are never resampled as if independent tasks.
 
-## 14. Stage-02 decision-state table
+This prevents pseudoreplication.
+
+### 13.2 Paired resampling
+
+For a direct arm contrast, resampling is paired by construction:
+
+1. sample the frozen independent clusters;
+2. preserve the frozen strata/target weights;
+3. carry every compared arm's outcomes for the sampled cluster together;
+4. recompute \(Q_a\), \(Q_b\), and \(\Delta Q_{a,b}\) on the same resampled cluster set.
+
+An arm failure remains inside the paired cluster through its zero task-quality contribution. Pairwise resampling must never select only clusters where both arms succeeded.
+
+### 13.3 Interval and multiplicity authority
+
+Gate 1 freezes the estimand, pairing, and resampling unit here.
+
+The exact confidence-interval construction, confidence level, small-sample fallback, and family-wise multiplicity convention are governed by the cross-Gate Root-T common methodology.
+
+If the Root-T common rule is not frozen and compatible before scored execution, the Gate-1 benchmark is **not inferentially execution-ready**.
+
+Any Gate-1-specific override must:
+
+- be scientifically justified;
+- be versioned before scored outcomes;
+- state the exact family of comparisons it applies to;
+- preserve the independent-cluster and paired-resampling principles above.
+
+### 13.4 Descriptive finite-population result
+
+If the benchmark intentionally measures the entire finite target population rather than a sample intended for broader generalization, the finite-population point estimates may be reported descriptively.
+
+That does not authorize a generalization claim beyond the measured population.
+
+If inferential uncertainty required by the preregistration cannot be produced validly, the result state is `DESCRIPTIVE_ONLY_RESULT` or `INSUFFICIENT_EVIDENCE`, not a fabricated confidence interval.
+
+## 14. Stage-03 decision-state table
 
 | Decision | State | Frozen meaning / boundary |
 | --- | --- | --- |
-| Treatment identity is a vector of all scientifically material differences | `FROZEN_SCIENTIFIC_CORE` | hidden multi-axis differences may not be attributed to one axis |
-| Representation, modality/information budget, capability, material configuration, composition, and coverage are treatment-defining when the materiality test is satisfied | `FROZEN_SCIENTIFIC_CORE` | axis membership is scientific, not API-driven |
-| Provider/runtime identity is provenance first, not a capability class | `FROZEN_SCIENTIFIC_CORE` | provider branding cannot substitute for capability semantics |
-| Exact model/checkpoint/provider/runtime identity | `DEFERRED_INTERFACE_BINDING` | bound only after immutable Chapter-1 candidate and later authorization |
-| Operation/input/output descriptors are not automatically causal treatment axes | `FROZEN_SCIENTIFIC_CORE` | they become axes only when deliberately manipulated and material |
-| One-axis claims require exactly one material delta and a common frozen population | `FROZEN_SCIENTIFIC_CORE` | otherwise use bundled/multifactor language |
-| Direct comparisons are paired by default on the same task instance/population | `FROZEN_SCIENTIFIC_CORE` | failures remain in denominator under later missingness rules |
-| Unpaired comparisons require prospectively distinct populations and weaker attribution | `FROZEN_SCIENTIFIC_CORE` | no hidden one-axis superiority claim |
-| Population membership/strata freeze before scored outcome visibility | `FROZEN_SCIENTIFIC_CORE` | no outcome-selected denominator |
-| Arm eligibility and availability remain independent semantic dimensions | `FROZEN_SCIENTIFIC_CORE` | absence reason must be preserved |
-| Exact machine-readable arm-state tokens/schema | `DEFERRED_INTERFACE_BINDING` | frozen in later Root-Q/2B work |
-| Primary arm-set additions/removals stop after scored outcome visibility | `FROZEN_SCIENTIFIC_CORE` | later arms require new versioned experiment or secondary/exploratory status |
-| Scored Gate-1 execution requires accepted prerequisite Gate evidence and separate authorization | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` | protocol completion creates no execution authority |
-| Exact validity-bearing Gate-0 milestone/receipt sufficient for Gate-1 | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` | must be supplied by governing authority; not guessed here |
-| Any Gate promotion or production adoption | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` | requires separately valid evidence and owner/coordinator authority |
+| Primary arm quality is failure-inclusive weighted task utility over the frozen comparison population | `FROZEN_SCIENTIFIC_CORE` | attempted failures/missing outputs do not shrink the denominator |
+| Primary direct comparison is the paired difference in failure-inclusive task utility | `FROZEN_SCIENTIFIC_CORE` | the same frozen units remain paired even when one arm fails |
+| Ranked retrieval/reranking uses a normalized graded-relevance ranking score by default; other output roles require a pre-outcome normalized full-contract score | `FROZEN_SCIENTIFIC_CORE` | score selection may not be changed after outcomes |
+| Partial outputs are scored against the full requested output contract | `FROZEN_SCIENTIFIC_CORE` | omitted required elements/ranks contribute zero rather than disappearing |
+| Attempted failure, timeout, missing output, and arm-invalid output contribute zero primary quality and remain separate failure states | `FROZEN_SCIENTIFIC_CORE` | survivor-only primary quality is prohibited |
+| Pre-execution ineligible, blocked, or unavailable arms receive no fabricated quality score | `FROZEN_SCIENTIFIC_CORE` | absence is not evidence of inferiority |
+| Planned replicate slots remain fixed; unplanned retries never erase failed primary attempts | `FROZEN_SCIENTIFIC_CORE` | retry lineage and consequences remain visible |
+| Latency episode starts immediately before arm-specific work and ends at a durable terminal state | `FROZEN_SCIENTIFIC_CORE` | common preparation and human judging are outside the Gate-1 episode |
+| Cold and warm latency are distinct states when reusable state is material | `FROZEN_SCIENTIFIC_CORE` | no unlabeled pooling |
+| Monetary cost is direct attributable episode cost; unobserved actual cost remains `NOT_OBSERVED` | `FROZEN_SCIENTIFIC_CORE` | list price is not silently upgraded to measurement |
+| Resource evidence remains a vector of physical dimensions | `FROZEN_SCIENTIFIC_CORE` | no post-hoc scalarization |
+| No quality/cost/latency/resource composite may be invented after outcomes | `FROZEN_SCIENTIFIC_CORE` | any multi-objective decision rule must be frozen prospectively |
+| Independent sampling cluster is the resampling unit; attempts/judgments are nested | `FROZEN_SCIENTIFIC_CORE` | avoids pseudoreplication |
+| Direct arm uncertainty preserves paired clusters and frozen strata | `FROZEN_SCIENTIFIC_CORE` | failures stay paired; success-only resampling is invalid |
+| Gate 1 consumes Root-T common interval/multiplicity defaults rather than selecting favorable defaults after outcomes | `FROZEN_SCIENTIFIC_CORE` | compatible Root-T method must exist before inferential execution |
+| Machine implementation/identifiers of the Root-T statistical method | `DEFERRED_INTERFACE_BINDING` | bound only after the common method is frozen |
+| Exact clocks, telemetry sources, billing parsers, currency normalization, warm-up commands, and machine-readable field names | `DEFERRED_INTERFACE_BINDING` | bound only after immutable Chapter-1 candidate / 2B |
+| Exact model/checkpoint/provider/runtime identity | `DEFERRED_INTERFACE_BINDING` | no provider/model commitment is frozen here |
+| Scored Gate-1 execution and any broader-study/winner decision | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` | requires accepted Gate-0 prerequisite evidence and separate authority |
+| Exact validity-bearing Gate-0 terminal milestone/receipt | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` | not guessed by Stage 03 |
 
-## 15. Deferred bindings
+## 15. Valid outcome states
 
-The following remain intentionally unfrozen at Stage 02:
+Outcome state is evaluated per scientifically coherent benchmark scope/comparability family.
 
-- concrete treatment-matrix rows;
+| Outcome | Meaning | Consequence |
+| --- | --- | --- |
+| `BENCHMARK_NOT_RUN` | no valid scored Gate-1 execution has occurred | superiority remains `NOT_OBSERVED` |
+| `INVALID_PROTOCOL` | a load-bearing preregistered rule was violated and contamination cannot be bounded away from the scientific inference | no superiority or winner claim for the affected scope |
+| `NO_ELIGIBLE_ARMS` | no arm satisfies the required scientific, policy, execution, preregistration, and prerequisite-evidence conditions | preserve the negative availability result; do not invent a substitute |
+| `DESCRIPTIVE_ONLY_RESULT` | valid measurements exist, but the design or available evidence does not support the preregistered inferential comparison/generalization | report descriptive estimates only; no inferential winner claim |
+| `INSUFFICIENT_EVIDENCE` | the intended comparison is scientifically valid but evidence is too incomplete, imprecise, or underpowered under the preregistered adequacy rule to support the decision | do not convert uncertainty into inferiority or force a winner |
+| `NO_ELIGIBLE_WINNER` | evidence is decision-adequate under the preregistered rule, but no eligible arm satisfies the broader-study criterion | legitimate terminal scientific result; no forced promotion |
+| `EVIDENCE_SUPPORTS_BROADER_STUDY` | one or more eligible arms satisfy the prospectively frozen broader-study rule | creates evidence for a separate owner/coordinator decision; not automatic production adoption or Gate promotion |
+
+`INSUFFICIENT_EVIDENCE` and `NO_ELIGIBLE_WINNER` are intentionally distinct.
+
+- `INSUFFICIENT_EVIDENCE` means the benchmark cannot support the intended decision.
+- `NO_ELIGIBLE_WINNER` means the benchmark can support the decision and the answer is that none qualifies.
+
+Where scientifically incomparable families each produce valid evidence, family-specific outcome states are reported without manufacturing an overall winner.
+
+Current state remains `BENCHMARK_NOT_RUN`; superiority remains `NOT_OBSERVED`.
+
+## 16. Result-package failure visibility requirements
+
+A valid Gate-1 result package must make unsuccessful behavior mechanically visible.
+
+At minimum it must contain, directly or through immutable referenced artifacts:
+
+1. the full preregistered arm registry, including arms that were ineligible, blocked, unavailable, or never executed;
+2. the frozen population/strata definition and denominator counts;
+3. a task × arm terminal-state matrix;
+4. the complete attempt ledger, including failed, partial, timeout, missing, invalid, and retried attempts with lineage;
+5. the failure-inclusive primary quality table;
+6. a separately labeled success-conditional quality table if reported;
+7. failure/missing/partial/invalid component rates;
+8. latency summaries with the exact episode boundary and cold/warm state;
+9. cost/resource summaries with measurement provenance and `NOT_OBSERVED` values preserved;
+10. uncertainty/resampling metadata identifying the independent sampling cluster, paired logic, strata, and Root-T statistical-method identity;
+11. protocol, sample/population, metric, and analysis-version identities;
+12. an explicit outcome-state record from Section 15.
+
+A package that exposes only successful outputs, only successful-arm means, or only successful-attempt latency/cost is invalid for primary interpretation.
+
+## 17. Deferred bindings and remaining open findings
+
+The following remain intentionally unfrozen because they depend on Stage 04, Root T, 2B, or future authorization rather than Stage-03 scientific semantics:
+
+- concrete treatment-matrix rows and final arm-state machine-readable tokens;
 - exact model/provider/checkpoint/runtime identities;
 - exact Chapter-1 class/function/schema/CLI/API bindings;
-- final machine-readable eligibility/availability tokens;
-- exact corpus size, stratum counts, and query inventory;
-- exact primary/secondary estimand formulas and thresholds;
-- uncertainty, multiplicity, and inferential procedures;
-- exact warm/cold latency convention and telemetry source;
-- exact monetary normalization and pricing snapshot mechanism;
+- exact machine-readable result-envelope field names;
+- exact corpus size, stratum counts, query inventory, and family-specific \(K_f\)/rubric parameter values that must be preregistered before scoring;
+- Root-T exact confidence-interval construction, confidence level, multiplicity family, and small-sample fallback;
+- exact clocks, process hooks, telemetry collectors, warm-up commands, billing parsers, currency conversion snapshot, and cost normalization implementation;
 - exact fusion/reranking parameters or modality weights;
 - exact execution packets, attempt manifests, and result validators;
+- exact broader-study adequacy/decision thresholds, which must be frozen prospectively before scored outcome visibility;
 - the exact validity-bearing Gate-0 milestone/receipt that later authorizes consideration of scored Gate-1 work.
 
-These are deliberate boundaries, not placeholders authorizing implementation choice.
+These are deliberate boundaries. None authorizes an executor to choose a favorable value after outcomes are visible.
 
-## 16. Open questions carried forward
+The remaining open scientific/governance questions for later Root-Q/T work are:
 
-1. Which provider-neutral arm families should populate the first treatment matrix under the Stage-02 treatment-axis rules?
-2. Which population strata are required to avoid a capability appearing strong only on one visual/task class?
-3. Which quality estimands are primary within each comparability family?
-4. How should failure/missingness enter quality estimands without double counting?
-5. Which latency/cost/resource boundaries are primary versus secondary?
-6. How do Root-T common uncertainty and multiplicity rules constrain future multi-arm comparisons?
-7. What exact machine-readable availability/eligibility vocabulary should Stage 04 freeze?
-8. Which exact validity-bearing Gate-0 evidence record will governing authority accept as the prerequisite for any real/scored Gate-1 execution?
+1. Which provider-neutral arm families populate the first treatment matrix under the Stage-02 treatment-axis rules?
+2. Which exact family-specific ranking cutoff/rubric parameters are preregistered for each comparability family?
+3. Which Root-T interval and multiplicity defaults become binding for Gate 1?
+4. What exact prospectively frozen adequacy/broader-study rule converts valid evidence into `NO_ELIGIBLE_WINNER` versus `EVIDENCE_SUPPORTS_BROADER_STUDY`?
+5. What exact machine-readable availability/eligibility vocabulary does Stage 04 freeze?
+6. Which exact validity-bearing Gate-0 evidence record will governing authority accept as the prerequisite for any real/scored Gate-1 execution?
 
-## 17. Stage-02 adversarial check
+## 18. Stage-03 adversarial check
 
-### 17.1 Hidden multi-axis contrast
+### 18.1 Survivor-denominator attack
 
-**Question:** Could two arms differ on multiple material axes while being described as a one-axis comparison?  
-**Control:** every direct contrast requires a treatment-delta vector; one-axis language is valid only with exactly one material delta and common population.
+**Question:** Can an unreliable arm look better by failing on difficult units and shrinking its denominator?  
+**Control:** no. Attempted failures, timeouts, missing outputs, and arm-invalid outputs remain in the frozen population and contribute zero to failure-inclusive primary quality. Success-only quality is secondary and explicitly survivor-conditioned.
 
-### 17.2 Provider branding
+### 18.2 Partial-output attack
 
-**Question:** Could provider branding substitute for a capability definition?  
-**Control:** no. Provider/model names are insufficient descriptors; every arm requires a provider-neutral capability description before binding.
+**Question:** Can an arm return only easy fields/candidates and be scored on that smaller output?  
+**Control:** no. Partial output is scored against the full required contract; omitted required elements contribute zero and partial coverage is reported separately.
 
-### 17.3 Outcome-informed arm membership
+### 18.3 Retry masking attack
 
-**Question:** Could arm eligibility be changed after observing quality outcomes?  
-**Control:** no. The primary arm set freezes before any scored quality, failure, cost, latency, or resource outcome becomes visible to arm-membership decision-makers.
+**Question:** Can a successful retry erase a failed first attempt?  
+**Control:** no. Attempts are immutable; planned slots are fixed and unplanned retries remain secondary operational evidence with full lineage/cost/latency consequences.
 
-### 17.4 Population shrinkage
+### 18.4 Inconsistent latency-boundary attack
 
-**Question:** Could an arm silently drop hard units because it cannot process them?  
-**Control:** no. The unit remains under the preregistered denominator/missingness rule, or the capability belongs to a prospectively distinct family-specific population.
+**Question:** Could cost/latency be compared across arms using inconsistent accounting boundaries?  
+**Control:** no. The provider-neutral episode starts immediately before arm-specific work and ends at the durable terminal state. Common preparation and human judging are excluded consistently; exact hooks are later implementation bindings.
 
-### 17.5 Operation/input-mode misclassification
+### 18.5 Fast-failure attack
 
-**Question:** Could a transport/input encoding difference be labeled a scientific treatment even when information content is unchanged?  
-**Control:** no. Operation/input/output descriptors are treatment axes only when deliberately manipulated and scientifically material.
+**Question:** Could an arm appear low-latency or low-cost because it fails quickly?  
+**Control:** failure-inclusive terminal latency/cost is reported together with failure rates; success-only performance is secondary. No scalar composite can trade failure away.
 
-### 17.6 Gate-0 assumption leakage
+### 18.6 Unmeasured-price attack
 
-**Question:** Could this protocol imply Gate-1 execution automatically follows from protocol completion?  
-**Control:** no. Scored execution remains `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` and separately owner-authorized.
+**Question:** Could public list pricing be presented as measured monetary cost?  
+**Control:** no. Unobserved actual attributable cost remains `NOT_OBSERVED`; any price-model estimate is separately labeled descriptive evidence.
 
-## 18. Interface-independence and scope scan
+### 18.7 Composite-score attack
+
+**Question:** Could analysts invent weights after seeing which arm wins under different quality/cost/latency/resource trade-offs?  
+**Control:** no. Post-hoc scalarization is prohibited. Any broader-study multi-objective rule must be prospectively frozen.
+
+### 18.8 Pseudoreplication attack
+
+**Question:** Could repeated attempts, multiple judgments, or many tasks from one source be treated as independent observations to make uncertainty look narrower?  
+**Control:** no. Resampling occurs at the highest independent population-sampling cluster; nested attempts/judgments move with the cluster.
+
+### 18.9 Exact-boundary authority attack
+
+**Question:** Does any metric imply exact edit-boundary authority from semantic/model timestamps?  
+**Control:** no. Gate-1 semantic timestamps remain candidate-region evidence only. Exact source-frame/PTS boundary claims require deterministic source-native evidence.
+
+### 18.10 Scope/interface scan
+
+Stage 03 introduces no:
+
+- provider/model commitment;
+- exact provider endpoint or API binding;
+- current Chapter-1 class/function/schema/CLI binding;
+- protected/archive-media assumption;
+- real-observation claim;
+- scored benchmark result;
+- exact cut-boundary claim;
+- production render/export authority;
+- Gate promotion.
+
+## 19. Interface-independence and scope scan
 
 The frozen scientific core intentionally contains no dependency on:
 
@@ -538,12 +890,12 @@ The frozen scientific core intentionally contains no dependency on:
 
 Any later occurrence of those implementation bindings belongs in `DEFERRED_INTERFACE_BINDING` work.
 
-Stage 02 performed no provider/model call, no model download, no protected-media access, no scored empirical execution, no production render/export, no Gate promotion, and no canonical-main mutation.
+Stage 03 performed no provider/model call, no model download, no protected-media access, no scored empirical execution, no production render/export, no Gate promotion, and no canonical-main mutation.
 
-## 19. Stage boundary
+## 20. Stage boundary
 
-This file now contains the Stage-01 benchmark frame plus the Stage-02 treatment, capability, eligibility, and comparison-population model.
+This file now contains the Stage-01 benchmark frame, the Stage-02 treatment/capability/population model, and the Stage-03 estimand, denominator/failure, latency, cost/resource, uncertainty-unit, and outcome-state rules.
 
-It does **not** create the concrete treatment matrix, finalize estimand formulas, execute a benchmark, call a provider/model, download a model, access protected/archive media, bind Chapter-1 interfaces, mutate canonical main, or promote any Gate.
+Stage 03 freezes the scientific accounting needed to prevent survivor bias and post-hoc scalarization. It does **not** create the concrete treatment matrix, bind exact model/provider/runtime identities, bind exact Chapter-1 interfaces, execute a benchmark, call a provider/model, download a model, access protected/archive media, measure real cost/latency/resources, mutate canonical main, or promote any Gate.
 
-Stage 03 and later work are not executed by this stage.
+Stage 04 and later work are not executed by this stage.
