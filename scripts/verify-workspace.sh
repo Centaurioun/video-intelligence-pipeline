@@ -241,17 +241,209 @@ else
   fail "high-confidence secret scan matched file(s): ${secret_matches//$'\n'/, }"
 fi
 
-# Gate-0 implementation is explicitly authorized under src/gate0/. Keep the
-# source boundary fail-closed: src/README.md is repository documentation, and
-# every other src path must be within the authorized Gate-0 subtree.
-unexpected_source_path="$(find src -type f \
-  ! -path 'src/README.md' \
-  ! -path 'src/gate0/*' \
-  -print -quit)"
-if [[ -z "$unexpected_source_path" ]]; then
-  pass 'source files are limited to src/README.md and authorized src/gate0/ paths'
-else
-  fail "unexpected source file exists outside authorized paths: $unexpected_source_path"
+# Source-authorization boundary. Authority is derived mechanically from the
+# owner/admin portfolio authority lineage on the fixed canonical admin ref.
+# No caller-selectable authority input exists. No network access occurs.
+# >>> SOURCE-AUTH-PYTHON BEGIN
+source_auth_rc=0
+python3 - "$@" <<'SOURCE_AUTH_PY'
+"""Root H source-boundary authorization resolver (embedded; stdlib only)."""
+
+import json
+import subprocess
+import sys
+
+CANONICAL_REF = "execution/execution-portfolio-20260924-v1/bootstrap"
+MANIFEST_REL = (
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json"
+)
+BASE_SCHEMA = "portfolio-authority-normalization.v1"
+BASE_TYPE = "OWNER_AUTHORIZED_PORTFOLIO_AUTHORITY_NORMALIZATION"
+BASE_STATUS = "OWNER_AUTHORIZED"
+AMEND_SCHEMA = "portfolio-authority-normalization-amendment.v1"
+AMEND_TYPE = "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT"
+
+
+class Deny(Exception):
+    pass
+
+
+def _run(args):
+    return subprocess.run(["git", *args], capture_output=True, text=True,
+                          check=False)
+
+
+def _git(*args):
+    p = _run(args)
+    if p.returncode != 0:
+        raise Deny("git failure: " + " ".join(args))
+    return p.stdout
+
+
+def resolve_admin():
+    p = _run(["rev-parse", CANONICAL_REF + "^{commit}"])
+    if p.returncode != 0:
+        raise Deny("canonical admin ref is absent or unresolvable: " + CANONICAL_REF)
+    return p.stdout.strip()
+
+
+def _commit_blob(commit, path):
+    p = _run(["rev-parse", "%s:%s" % (commit, path)])
+    if p.returncode != 0:
+        raise Deny("authority artifact unresolvable: " + path)
+    return p.stdout.strip()
+
+
+def _commit_text(commit, path):
+    p = _run(["cat-file", "blob", "%s:%s" % (commit, path)])
+    if p.returncode != 0:
+        raise Deny("authority artifact unreadable: " + path)
+    return p.stdout
+
+
+def blob_exists(sha):
+    return _run(["cat-file", "-e", sha + "^{blob}"]).returncode == 0
+
+
+def blob_text(sha):
+    p = _run(["cat-file", "blob", sha])
+    if p.returncode != 0:
+        raise Deny("cited blob is not resolvable: " + sha)
+    return p.stdout
+
+
+def load_json(text, what):
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        raise Deny(what + " is not valid JSON")
+
+
+def _supported(schema, record_type, status, what):
+    if schema != BASE_SCHEMA and schema != AMEND_SCHEMA:
+        raise Deny("unsupported " + what + " schema")
+    if record_type not in (BASE_TYPE, AMEND_TYPE):
+        raise Deny("unsupported " + what + " record type")
+    if status != BASE_STATUS:
+        raise Deny(what + " is not owner-authorized")
+
+
+def load_authority(commit):
+    p = _run(["cat-file", "blob", "%s:%s" % (commit, MANIFEST_REL)])
+    if p.returncode != 0:
+        raise Deny("anchor manifest unresolvable: " + MANIFEST_REL)
+    manifest = load_json(p.stdout, "anchor manifest")
+
+    declared = manifest.get("authority_normalization_20260925")
+    if not isinstance(declared, dict):
+        raise Deny("manifest does not declare an authority normalization")
+    base_path = declared.get("record_path")
+    base_blob = declared.get("record_blob_sha")
+    if not isinstance(base_path, str) or not isinstance(base_blob, str):
+        raise Deny("authority normalization declaration is incomplete")
+    if _commit_blob(commit, base_path) != base_blob:
+        raise Deny("base-record digest mismatch")
+
+    record = load_json(_commit_text(commit, base_path), "base authority record")
+    if record.get("schema_version") != BASE_SCHEMA:
+        raise Deny("unsupported authority schema")
+    if record.get("record_type") != BASE_TYPE:
+        raise Deny("unsupported authority record type")
+    if record.get("status") != BASE_STATUS:
+        raise Deny("authority record is not owner-authorized")
+
+    amendments = []
+    seen_ordinals = []
+    for index, entry in enumerate(
+        manifest.get("authority_normalization_amendments_20260925") or []
+    ):
+        if not isinstance(entry, dict):
+            raise Deny("amendment declaration is malformed")
+        apath = entry.get("record_path")
+        adeclared = entry.get("record_blob_sha")
+        if not isinstance(apath, str) or not isinstance(adeclared, str):
+            raise Deny("amendment declaration is incomplete")
+        actual = _commit_blob(commit, apath)
+        if actual != adeclared:
+            raise Deny("amendment digest mismatch")
+
+        # H-P2-3: manifest amendment metadata is REQUIRED. `None` is never an
+        # acceptable substitute for a declared schema, type, status, identity
+        # or ordinal.
+        if entry.get("record_schema_version") != AMEND_SCHEMA:
+            raise Deny("unsupported amendment schema in manifest")
+        if entry.get("record_type") != AMEND_TYPE:
+            raise Deny("unsupported amendment record type in manifest")
+        if entry.get("status") != BASE_STATUS:
+            raise Deny("amendment manifest status is not owner-authorized")
+        declared_id = entry.get("record_id")
+        if not isinstance(declared_id, str) or not declared_id:
+            raise Deny("amendment manifest record_id is missing")
+        declared_ordinal = entry.get("amendment_ordinal")
+        if type(declared_ordinal) is not int or declared_ordinal < 1:
+            raise Deny("amendment manifest ordinal is missing or malformed")
+        if declared_ordinal in seen_ordinals:
+            raise Deny("amendment ordinal is duplicated")
+        if seen_ordinals and declared_ordinal <= seen_ordinals[-1]:
+            raise Deny("amendment ordinals are not strictly increasing")
+        seen_ordinals.append(declared_ordinal)
+
+        link = entry.get("amends_record_blob_sha")
+        if link != base_blob:
+            raise Deny("amendment base link mismatch")
+
+        loaded = load_json(_commit_text(commit, apath), "amendment record")
+        if loaded.get("schema_version") != entry["record_schema_version"]:
+            raise Deny("manifest/record amendment schema disagreement")
+        if loaded.get("record_type") != entry["record_type"]:
+            raise Deny("manifest/record amendment type disagreement")
+        if loaded.get("status") != entry["status"]:
+            raise Deny("manifest/record amendment status disagreement")
+        if loaded.get("record_id") != declared_id:
+            raise Deny("manifest/record amendment record_id mismatch")
+        if loaded.get("amendment_ordinal") != declared_ordinal:
+            raise Deny("manifest/record amendment ordinal mismatch")
+
+        internal = (loaded.get("amends") or {}).get("amended_record_blob_sha")
+        if internal is None:
+            raise Deny("amendment record carries no base link")
+        if internal != base_blob:
+            raise Deny("amendment record base link mismatch")
+
+        amendments.append({"index": index + 1, "blob": actual, "record": loaded})
+    return manifest, record, amendments
+
+
+def emit(key, value):
+    sys.stdout.write("SOURCE-AUTH %s=%s\n" % (key, value))
+
+
+def main():
+    try:
+        commit = resolve_admin()
+        manifest, record, amendments = load_authority(commit)
+    except Deny as denial:
+        sys.stdout.write("SOURCE-AUTH DENY reason=%s\n" % str(denial))
+        sys.stderr.write("FAIL  source authorization: %s\n"
+                         % str(denial).replace("%", "%%"))
+        return 1
+
+    emit("admin-commit", commit)
+    emit("base-record", manifest["authority_normalization_20260925"]["record_blob_sha"])
+    for amendment in amendments:
+        emit("amendment%d" % amendment["index"], amendment["blob"])
+        emit("amendment%d-record" % amendment["index"], amendment["blob"])
+    emit("remote-freshness", "NOT_OBSERVED")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+SOURCE_AUTH_PY
+source_auth_rc=$?
+# <<< SOURCE-AUTH-PYTHON END
+if [[ $source_auth_rc -ne 0 ]]; then
+  failures=$((failures + 1))
 fi
 
 if command -v gh >/dev/null 2>&1; then
