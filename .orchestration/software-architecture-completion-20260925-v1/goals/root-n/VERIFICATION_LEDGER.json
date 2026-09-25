@@ -4,7 +4,7 @@
   "root_id": "root-n-software-torrent-integrator",
   "goal_id": "goal-20260925-root-n-software-torrent-integrator",
   "execution_branch": "execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
-  "terminal_state": "BLOCKED_AUTHORITY_SCOPE",
+  "terminal_state": "BLOCKED_VERIFICATION",
   "software_integration_candidate_sha": "d0548b6a39c37e62e692394c3b6ec07bc4df449e",
   "software_integration_candidate_sha_note": "Candidate reviewed and verified; the ledger you are reading is created at this same commit. If a later docs-only closeout commit exists, that descendant is CLOSEOUT_HEAD and NOT a relabelled candidate.",
   "closeout_head_sha": "81e886494d3e7b5e128a8934a72c7eb84b217e16",
@@ -12,6 +12,132 @@
   "frozen_canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
   "canonical_main_at_final_observation": "72c71b7474968fa2dc88ecf9145489226a4cc986",
   "canonical_main_frozen": true,
+  "bounded_certification_continuation": {
+    "epoch": "ROOT_N_BOUNDED_CERTIFICATION_CONTINUATION_20260926",
+    "authority": {
+      "launcher_commit": "fc2eb92c7253730f6b32800946d643eae9d383df",
+      "launcher_blob": "fba611cda62f2240c43fbcfece566ab250f5b55b",
+      "continuation_plan_blob": "dd5a42e97095c7e8f4e993f322e25cd3b1ffcebf",
+      "continuation_plan_commit": "0813cf440802c9487011585b805fced077e2a48e",
+      "blocker_adjudication_commit": "76fa21e711a1319eb5e686f2dc4e9e67c400ee89",
+      "blocker_adjudication_blob": "a610a0b102f2361a714c2542f609243b71d1fca5",
+      "admin_amendment_commit": "b8f869f1c740983a976bd59ae1ad9ca4427b9eed",
+      "admin_amendment_record_blob": "2921f1be7a667121c04903d9f4bc34f9c80223da",
+      "admin_amendment_record_blob_verified": true,
+      "amended_task_packet_blob": "dc9773926945fb192ba3800361fa41a1bcbe9345",
+      "amended_task_packet_blob_verified": true,
+      "amended_task_packet_authorizes_three_paths": {
+        "tests/gate3/test_aprime_honest_path.py": "PRESENT_RATIFICATION_ONLY",
+        "tests/gate3/test_third_continuation_honest_path.py": "PRESENT_RATIFICATION_ONLY",
+        "tests/vip_fvs/adversarial/test_local_semantic_identity.py": "PRESENT_ONLY_NEWLY_WRITABLE"
+      },
+      "amended_whole_tree_command_matches_amendment_verbatim": true
+    },
+    "task_1_continuation_inputs": {
+      "origin_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "origin_main_matches_required": true,
+      "origin_admin_bootstrap": "b8f869f1c740983a976bd59ae1ad9ca4427b9eed",
+      "origin_admin_matches_required": true,
+      "origin_root_n_head": "c14e17c5a55095f7106512f9e182c10a87692b38",
+      "origin_root_n_matches_required": true,
+      "local_worktree_head": "c14e17c5a55095f7106512f9e182c10a87692b38",
+      "local_worktree_head_matches_required": true,
+      "local_worktree_status_empty": true,
+      "stale_input_blocker": "NONE"
+    },
+    "task_1_amended_source_auth": {
+      "contract_test": {
+        "command": "python3 tests/scripts/test_verify_workspace_source_authorization.py",
+        "result": "67/67 passed",
+        "exit_code": 0
+      },
+      "runtime_first_run": {
+        "admin_commit_reported": "da477b047d6e3904437479ba4772fbff6581c54d",
+        "cause": "the verifier resolves the ref `execution/execution-portfolio-20260924-v1/bootstrap`, and git prefers the local branch ref over the remote-tracking ref; the local ref still pointed at the pre-amendment SHA",
+        "action": "non-destructive fast-forward of that local ref da477b04 -> b8f869f1 (verified ancestor, git update-ref with old-value CAS); no reset, no clean, no history rewrite"
+      },
+      "runtime_after_ref_fast_forward": {
+        "command": "bash scripts/verify-workspace.sh",
+        "log": "/tmp/rootn-cont-workspace2.log",
+        "admin_commit": "b8f869f1c740983a976bd59ae1ad9ca4427b9eed",
+        "current_root_identity": "RESOLVED:root-n-software-torrent-integrator",
+        "current_write_root": "root-n-software-torrent-integrator",
+        "unauthorized_count": 0,
+        "source_auth_deny_count": 0,
+        "output_complete": true,
+        "whole_verifier_exit_code": 1,
+        "unrelated_failures": [
+          "FAIL  local branch is not main",
+          "FAIL  reference-pack source/map integrity check failed",
+          "FAIL  prototype .env.local is absent or not ignored"
+        ],
+        "unrelated_failure_classification": "PRE_EXISTING_REPRODUCIBLE_BASELINE"
+      },
+      "amended_path_authority_note": "SOURCE-AUTH enumerates only `src/` (scripts/verify-workspace.sh enumerate_sources/tracked_sources both pass `-- src`), so the three amended tests/ paths are not and cannot be SOURCE-AUTH-classified. Their authority is the verified amended task packet blob dc9773926945fb192ba3800361fa41a1bcbe9345, which positively lists all three in exclusive_write_paths_or_domains."
+    },
+    "task_2_command_only_hypothesis": {
+      "status": "FALSIFIED_AS_SPECIFIED",
+      "command": "PYTHONPATH=src:experiments:experiments/persistent_local_index/tests:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/ experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
+      "run_before_any_new_edit": true,
+      "required_outcome": "collection succeeds; no import file mismatch; no ModuleNotFoundError conftest; exactly the four PROB-ROOT-N-001 failures remain; no other failure/error",
+      "observed_outcome": "11 failed, 4248 passed, 10 skipped, 11 xfailed in 179.25s",
+      "collection_classes": {
+        "import_file_mismatch": 0,
+        "no_module_named_conftest": 0,
+        "collection_errors": 0,
+        "collection_succeeded": true
+      },
+      "collection_hypothesis_held": true,
+      "result_hypothesis_held": false,
+      "failure_split": {
+        "PROB-ROOT-N-001_vip_fvs_nodes": 4,
+        "gate0_environment_conditional_nodes": 7,
+        "other": 0
+      },
+      "log": "/tmp/rootn-cont-preflight-wholetree.log",
+      "baseline_comparison": {
+        "worktree": "/tmp/rootn-cont-baseline",
+        "sha": "c14e17c5a55095f7106512f9e182c10a87692b38",
+        "command": "identical amended command",
+        "result": "11 failed, 4248 passed, 10 skipped, 11 xfailed in 191.81s",
+        "log": "/tmp/rootn-cont-baseline-wholetree.log",
+        "failure_set_identical_to_candidate": true
+      },
+      "gate0_environment_proof": {
+        "mixed_environment": {
+          "interpreter": "Python 3.14.7 project venv",
+          "pythonpath": "src:experiments",
+          "result": "tests/gate0 7 failed, 714 passed"
+        },
+        "sanctioned_environment": {
+          "interpreter": "Python 3.11.9 .venv-gate0",
+          "pythonpath": "unset",
+          "result": "tests/gate0 721 passed, 0 failed"
+        },
+        "both_on_identical_tree": true,
+        "interpretation": "the seven nodes assert live runtime/sandbox/interpreter identity and are environment-conditional, not product defects"
+      },
+      "stop_authority": "launcher section 5 ('If this hypothesis is false: STOP') and section 8 (exit 0 / 0 failed / 0 errors required)",
+      "actions_taken_after_stop": "NONE that mutate any file. No Gate-3 ratification edit, no fixture correction, no conftest edit, no package __init__.py, no product source change.",
+      "problem_id": "PROB-ROOT-N-003"
+    },
+    "task_3_ratification": {
+      "status": "NOT_PERFORMED_BECAUSE_CONTINUATION_STOPPED_AT_TASK_2",
+      "note": "The ratification check is read-only and remains valid for a future continuation; it was not required to conclude the Task-2 stop."
+    },
+    "task_4_fixture_correction": {
+      "status": "NOT_PERFORMED_BECAUSE_CONTINUATION_STOPPED_AT_TASK_2",
+      "note": "The authorized SampleTarget coverage_status 'SUCCEEDED' -> 'SELECTED' correction was deliberately NOT applied, because Task 2 gates it and its hypothesis was falsified.",
+      "file_unchanged": "tests/vip_fvs/adversarial/test_local_semantic_identity.py"
+    },
+    "tasks_5_to_7": {
+      "status": "NOT_PERFORMED_BECAUSE_CONTINUATION_STOPPED_AT_TASK_2"
+    },
+    "continuation_terminal_state": "BLOCKED_VERIFICATION",
+    "historical_blocked_candidate_retained": "d0548b6a39c37e62e692394c3b6ec07bc4df449e",
+    "historical_blocked_closeout_retained": "c14e17c5a55095f7106512f9e182c10a87692b38",
+    "new_certified_candidate": "NONE (no new candidate was certified in this continuation)"
+  },
   "root_n_admin_authority_sha": "da477b047d6e3904437479ba4772fbff6581c54d",
   "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
   "admin_base_inspected_sha": "41b5db6e677787ec88e0355dd70ea8fff10177db",

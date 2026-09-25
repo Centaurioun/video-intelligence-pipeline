@@ -109,6 +109,70 @@
         "Authorize a narrow Root-N (or successor) scope extension for tests/gate1/conftest.py and experiments/persistent_local_index/tests/conftest.py plus the package __init__.py files, then re-run Task 9 Step 5.",
         "Accept the per-root suite evidence as the substitute for the single combined invocation and carry the invocation-hygiene defect into the Root-O cold review.",
         "Record it as a new named cross-root convergence Problem for a separately authorized epoch."
+      ],
+      "bounded_certification_continuation_resolution": {
+        "status": "COLLECTION_DEFECT_RESOLVED_BY_AUTHORIZED_COMMAND_ONLY_AMENDMENT",
+        "authority": "owner-approved admin amendment b8f869f1c740983a976bd59ae1ad9ca4427b9eed",
+        "amended_command": "PYTHONPATH=src:experiments:experiments/persistent_local_index/tests:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/ experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
+        "observed": {
+          "import_file_mismatch_count": 0,
+          "no_module_named_conftest_count": 0,
+          "collection_error_count": 0,
+          "collection_succeeded": true,
+          "files_edited_to_achieve_this": "NONE (no conftest edit, no package __init__.py addition)"
+        },
+        "conclusion": "Both historical collection failure classes are gone with the command-only amendment, so this Problem's collection defect is closed without any file edit.",
+        "not_set_to_CLOSED_BY_COMMAND_ONLY_CERTIFICATION_AMENDMENT_because": "The amended command's overall RESULT requirement (exit 0 / 0 failed / 0 errors) was not met: it reports 11 failures, not the four PROB-ROOT-N-001 nodes. See PROB-ROOT-N-003 for the newly discovered, separately-caused second defect. Per launcher section 8 the closure label may be recorded only when the whole amended command passes."
+      }
+    },
+    {
+      "id": "PROB-ROOT-N-003",
+      "title": "The amended whole-tree command cannot satisfy its own required result: Gate-0 tests are environment-conditional and fail 7 nodes under the amended command's interpreter/PYTHONPATH",
+      "discovered_at_checkpoint": "BOUNDED_CERTIFICATION_CONTINUATION_TASK_2",
+      "discovered_by_command": "PYTHONPATH=src:experiments:experiments/persistent_local_index/tests:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/ experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
+      "blocker_state": "BLOCKED_VERIFICATION",
+      "blocks": [
+        "continuation plan Task 2 Step 1 required pre-fix outcome (exactly four PROB-ROOT-N-001 failures, no others)",
+        "continuation plan Task 5 Step 1 required post-fix outcome (exit 0, 0 failed, 0 errors)",
+        "continuation plan Task 6 Step 5 amended whole-tree proof"
+      ],
+      "classification": "ENVIRONMENT_CONDITIONAL_PRE_EXISTING_TEST_FRAGILITY_EXPOSED_BY_THE_AMENDED_COMMAND",
+      "observed": {
+        "amended_command_result_on_candidate": "11 failed, 4248 passed, 10 skipped, 11 xfailed in 179.25s",
+        "amended_command_result_on_blocked_head_c14e17c5": "11 failed, 4248 passed, 10 skipped, 11 xfailed in 191.81s",
+        "failure_split": {"PROB-ROOT-N-001_vip_fvs_nodes": 4, "gate0_environment_conditional_nodes": 7},
+        "gate0_environment_conditional_node_ids": [
+          "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_output_root_authored_executables_on_the_shipped_config",
+          "tests/gate0/integration/test_sandbox_identity_binding.py::test_real_declared_bwrap_path_must_equal_the_config_value",
+          "tests/gate0/integration/test_sandbox_identity_binding.py::test_declared_identity_must_equal_the_config_identity",
+          "tests/gate0/integration/test_sandbox_identity_binding.py::test_declared_real_binary_is_re_observed_and_matching_identity_is_accepted",
+          "tests/gate0/integration/test_sandbox_identity_binding.py::test_re_observation_of_a_declared_real_binary_mismatch_is_refused",
+          "tests/gate0/integration/test_sandbox_identity_binding.py::test_declared_real_binary_absent_from_the_host_is_refused",
+          "tests/gate0/unit/test_tool_identity.py::test_runtime_identity_uses_the_live_interpreter_and_declared_python_version"
+        ]
+      },
+      "root_cause": {
+        "mechanism": "The amended command runs the ENTIRE tests/ tree, including tests/gate0, under the project Python 3.14 interpreter with PYTHONPATH=src:experiments:experiments/persistent_local_index/tests:. Gate-0 is separately certified under the pre-existing Python 3.11 gate0 environment with PYTHONPATH unset (approved Root-N plan Task 1 Step 4, and the original Task 9 Step 2 commands). The seven named nodes assert sandbox/tool/interpreter runtime identity and therefore observe the LIVE interpreter and PYTHONPATH rather than the product contract.",
+        "fact_1_mixed_environment_fails": "tests/gate0 under 3.14 + PYTHONPATH=src:experiments: 7 failed, 714 passed.",
+        "fact_2_sanctioned_environment_passes": "tests/gate0 under .venv-gate0 Python 3.11 with PYTHONPATH unset: 721 passed, 0 failed (same tree, same candidate).",
+        "fact_3_identical_on_baseline": "The seven-node failure set is byte-identical on the blocked head c14e17c5a55095f7106512f9e182c10a87692b38 and on the current continuation tree; diff of the two FAILED lists is empty.",
+        "fact_4_not_a_product_defect": "src/gate0 itself is unchanged by this continuation (no product source is writable here), and the sanctioned Gate-0 suite plus the complete Gate-0 verifier battery pass.",
+        "fact_5_no_command_only_escape_observed": "The amended command's PYTHONPATH/interpreter pair is fixed by the amendment; excluding tests/gate0 or switching its interpreter would be a different command, and no third-party file edit is authorized."
+      },
+      "why_this_is_a_launcher_mandated_stop": "Launcher section 5 requires the pre-edit diagnostic to show 'exactly the four already-known PROB-ROOT-N-001 failures remain; no other failure/error', and to STOP if that hypothesis is false. The diagnostic shows 11 failures (4 + 7). Launcher section 8 independently requires exit 0 / 0 failed / 0 errors for the same command. Both required outcomes are unreachable as written.",
+      "root_n_action_taken": "STOPPED BEFORE ANY NEW EDIT. No Gate-3 diff was further modified, no fixture correction was applied, no conftest was edited, no package __init__.py was added, and no product source was touched. All evidence preserved.",
+      "preserved_evidence": {
+        "pre_edit_diagnostic_log": "/tmp/rootn-cont-preflight-wholetree.log",
+        "blocked_head_baseline_log": "/tmp/rootn-cont-baseline-wholetree.log",
+        "blocked_head_baseline_worktree": "/tmp/rootn-cont-baseline",
+        "baseline_gate0_failed_list": "/tmp/baseline-gate0-fails.txt",
+        "candidate_gate0_failed_list": "/tmp/current-gate0-fails.txt"
+      },
+      "product_impact": "NONE_OBSERVED. Gate-0 remains fully green under its own sanctioned environment (721 passed) and under the complete Gate-0 verifier battery (exit 0, 17 PASS axes).",
+      "resolution_options_for_owner": [
+        "Amend the whole-tree command to run tests/gate0 under its sanctioned Python 3.11 gate0 environment (or to exclude tests/gate0 from the mixed-interpreter command and certify it separately), then continue Tasks 3-7 unchanged.",
+        "Explicitly authorise recording the seven Gate-0 nodes as an environment-conditional pre-existing baseline and accept the amended command's result with 4 (then 0) PROB-ROOT-N-001 failures plus 7 reconciled environmental failures.",
+        "Authorise a separately scoped fix of the seven Gate-0 runtime-identity assertions so they are interpreter/PYTHONPATH independent, then re-run the amended command."
       ]
     }
   ]

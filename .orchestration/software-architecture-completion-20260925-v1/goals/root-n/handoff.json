@@ -3,10 +3,10 @@
   "program_id": "software-architecture-completion-20260925-v1",
   "root_id": "root-n-software-torrent-integrator",
   "goal_id": "goal-20260925-root-n-software-torrent-integrator",
-  "terminal_state": "BLOCKED_AUTHORITY_SCOPE",
-  "terminal_state_reason": "Plan Task 9 Step 5 (whole-tree combined invocation) is structurally unobtainable without editing two test-infrastructure files outside the exact Root-N write surface. Approved plan Global Constraints declare that a STOP condition and the approved launcher section 8 mandates STOP with BLOCKED_AUTHORITY_SCOPE. No other plan item is blocked.",
+  "terminal_state": "BLOCKED_VERIFICATION",
+  "terminal_state_reason": "The owner-amended whole-tree command resolves both historical collection failure classes with zero file edits (import file mismatch = 0, bare-conftest import failure = 0, collection errors = 0), but cannot satisfy its own required RESULT: it reports 11 failures, not the mandated four PROB-ROOT-N-001 nodes. The extra seven are environment-conditional tests/gate0 runtime-identity nodes that fail under the amended command's Python 3.14 + PYTHONPATH environment and pass under Gate-0's sanctioned Python 3.11 gate0 environment.",
   "root_o_performed": false,
-  "root_o_statement": "Root O cold review has NOT been performed and NOT been consumed. Root O begins only in a new fresh context after owner/coordinator disposition of this handoff.",
+  "root_o_statement": "Root O cold review has NOT been performed and NOT been consumed, in either the original Root-N run or this bounded certification continuation.",
   "identity": {
     "remote_branch": "execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
     "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-n",
@@ -348,5 +348,75 @@
     "verification_ledger": ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/VERIFICATION_LEDGER.json",
     "problems": ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/PROBLEMS.json",
     "handoff": ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/handoff.json"
+  },
+  "bounded_certification_continuation": {
+    "epoch": "ROOT_N_BOUNDED_CERTIFICATION_CONTINUATION_20260926",
+    "is_new_root": false,
+    "is_root_o": false,
+    "terminal_state": "BLOCKED_VERIFICATION",
+    "blocker_id": "PROB-ROOT-N-003",
+    "blocker_summary": "The owner-amended whole-tree command resolves both historical collection failure classes with zero file edits (import file mismatch = 0, bare-conftest import failure = 0, collection errors = 0), but cannot satisfy its own required RESULT: it reports 11 failures, not the mandated four PROB-ROOT-N-001 nodes. The extra seven are environment-conditional tests/gate0 runtime-identity nodes that fail under the amended command's Python 3.14 + PYTHONPATH environment and pass under Gate-0's sanctioned Python 3.11 gate0 environment.",
+    "stopped_before_any_new_edit": true,
+    "edits_made_in_continuation": "evidence JSON only (PROBLEMS.json, VERIFICATION_LEDGER.json, handoff.json); no product source, no test file, no conftest, no package __init__.py, no verifier",
+    "authority": {
+      "launcher_commit": "fc2eb92c7253730f6b32800946d643eae9d383df",
+      "continuation_plan_blob": "dd5a42e97095c7e8f4e993f322e25cd3b1ffcebf",
+      "blocker_adjudication_blob": "a610a0b102f2361a714c2542f609243b71d1fca5",
+      "admin_amendment_commit": "b8f869f1c740983a976bd59ae1ad9ca4427b9eed",
+      "admin_amendment_record_blob": "2921f1be7a667121c04903d9f4bc34f9c80223da",
+      "admin_amendment_record_blob_verified": true,
+      "amended_task_packet_blob": "dc9773926945fb192ba3800361fa41a1bcbe9345",
+      "amended_task_packet_blob_verified": true,
+      "amended_task_packet_authorizes_all_three_paths": true
+    },
+    "task_1_verified": {
+      "origin_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "origin_admin_bootstrap": "b8f869f1c740983a976bd59ae1ad9ca4427b9eed",
+      "origin_root_n_head": "c14e17c5a55095f7106512f9e182c10a87692b38",
+      "local_worktree_head": "c14e17c5a55095f7106512f9e182c10a87692b38",
+      "worktree_clean": true,
+      "source_auth_contract_test": "67/67 passed",
+      "source_auth_runtime": {
+        "admin_commit": "b8f869f1c740983a976bd59ae1ad9ca4427b9eed",
+        "current_root_identity": "RESOLVED:root-n-software-torrent-integrator",
+        "current_write_root": "root-n-software-torrent-integrator",
+        "unauthorized_count": 0,
+        "source_auth_deny_count": 0,
+        "output_complete": true
+      },
+      "admin_ref_fast_forward": "non-destructive da477b04 -> b8f869f1 so the verifier resolves the amended admin head; git update-ref with old-value CAS, no reset/clean/history rewrite"
+    },
+    "task_2_command_only_diagnostic": {
+      "run_before_any_new_edit": true,
+      "command": "PYTHONPATH=src:experiments:experiments/persistent_local_index/tests:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/ experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
+      "collection_hypothesis_held": true,
+      "import_file_mismatch_count": 0,
+      "no_module_named_conftest_count": 0,
+      "collection_error_count": 0,
+      "result": "11 failed, 4248 passed, 10 skipped, 11 xfailed in 179.25s",
+      "required_result": "exactly four PROB-ROOT-N-001 failures, no other failure/error",
+      "result_hypothesis_held": false,
+      "extra_failures": 7,
+      "extra_failure_class": "tests/gate0 environment-conditional runtime-identity nodes",
+      "log": "/tmp/rootn-cont-preflight-wholetree.log"
+    },
+    "baseline_comparison": {
+      "sha": "c14e17c5a55095f7106512f9e182c10a87692b38",
+      "result": "11 failed, 4248 passed, 10 skipped, 11 xfailed in 191.81s",
+      "failure_set_identical_to_candidate": true,
+      "log": "/tmp/rootn-cont-baseline-wholetree.log"
+    },
+    "not_performed": {
+      "task_3_ratification_check": "NOT_PERFORMED_BECAUSE_CONTINUATION_STOPPED_AT_TASK_2",
+      "task_4_sampletarget_fixture_correction": "NOT_PERFORMED_BECAUSE_CONTINUATION_STOPPED_AT_TASK_2",
+      "tasks_5_to_7": "NOT_PERFORMED_BECAUSE_CONTINUATION_STOPPED_AT_TASK_2",
+      "gate3_test_diffs_further_modified": false,
+      "fixture_file_modified": false,
+      "conftest_or_package_init_edited": false,
+      "product_source_changed": false
+    },
+    "new_certified_candidate": "NONE",
+    "historical_blocked_candidate_retained": "d0548b6a39c37e62e692394c3b6ec07bc4df449e",
+    "historical_blocked_closeout_retained": "c14e17c5a55095f7106512f9e182c10a87692b38"
   }
 }
