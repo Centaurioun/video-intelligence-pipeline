@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+import gate3.authority as _gate3_authority
 from persistent_local_index.model_space import semantic_space_id
 
 from vip_fvs.real_source_probe import RealSourceProbeBinding
@@ -57,10 +58,14 @@ def test_prepare_calls_refinement_adapter_and_persists_full_record(tmp_path: Pat
     monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: probe)
     monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", lambda *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generation-v3", hits=(SimpleNamespace(source_sha256=digest, source_path=str(source), rank=1, score=.9, pts=40, timebase_num=1, timebase_den=1000),)))
     calls = []
-    measured = {"refinement_id": "ref-v3", "evidence_digest": "b" * 64, "source_revision_id": "rev", "stream_index": 0,
+    measured = {"refinement_id": "ref-v3", "source_revision_id": "rev", "stream_index": 0,
                 "source_content_digest": digest, "start_ticks": 40, "end_ticks": 80, "time_base": {"num": 1, "den": 1000},
                 "produced_by_gate3_refinement_attempt": True, "byte_authority": {"container_path": str(source)},
                 "evidence_class": "MEASURED"}
+    # Bind the digest to this record's own Gate-3 evidence projection.
+    measured["evidence_digest"] = _gate3_authority.evidence_digest(
+        _gate3_authority.RECORD_KIND_REFINEMENT, measured,
+    )
     def adapter(*args, **kwargs):
         calls.append(kwargs); return SimpleNamespace(measured_refinement=measured, binding_eligible=True)
     request = RealSourceRequest(source, "target", _auth(source, index, "target", "rev", runtime), runtime, index, tmp_path / "out", run, "rev", "attempt", refinement_adapter=adapter)
