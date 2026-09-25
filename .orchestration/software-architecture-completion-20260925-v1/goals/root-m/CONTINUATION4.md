@@ -143,3 +143,26 @@ coordinator's `build_receipt` call was extracted (14 keywords, none of them the 
 `add: authoritative_subject_record=authoritative` with `no_new_resolver: true`. A SECOND unwired
 read-only caller was found (`src/gate3/functional_prototype.py:867`, M-owned but outside the approved
 plan's file list) and is recorded alongside, unedited.
+
+## Fresh falsification cycle (Task 6) + bounded repair (Task 7)
+
+Four independent non-author lanes ran read-only against the frozen candidate and committed their locks:
+`test_aprime_subject_identity_falsification.py` (109), `test_aprime_byte_authority_falsification.py` (41),
+`test_aprime_composition_falsification.py` (98), `test_aprime_honest_path.py` (112). A bounded repair lane
+added `test_aprime_totality_and_evidence_identity.py` (54) with `src/gate3/{evidence,receipt}.py`.
+
+- **No false claimability** from any of the ~36 attack families: stale canonical ID, recomputed
+  canonical-looking ID, alternate-subject impersonation, non-canonical alias key, cross-byte-source
+  subject reuse, MATCHED substitution, malformed shapes, `authoritative_subject_ref` mismatches,
+  non-binding/byte-stripped/tampered/stale-artifact/cross-container/wrong-stream authority, and fuzz.
+- **No honest false refusal**: every honest shape stayed correct, including the frozen Root-N call shape.
+- **Composition/precedence**: across 20 rows (10 constructible pre-existing blockers × authority
+  absent/present-valid) `m3_blocked_by` still names the PRE-EXISTING gate, proving the new gate was
+  appended last and did not reorder diagnosis; the invariant "claimable only with present+valid authority
+  AND every pre-existing axis passing" holds; the advisory-mode frozen pair always gates.
+- **Two findings repaired** (TF1-F1 totality; TF1-F2 declared-evidence-identity requirement). Two
+  pre-existing totality gaps were PROVED pre-existing at base and routed to N/O rather than bundled.
+- **The cross-root delta is exactly 3 nodes**, each re-proven causal, fail-closed and one-line-fixable.
+
+Final product state: `tests/gate3` 1628 passed / 0 failed; `tests/gate3 tests/vip_fvs` 3 failed / 2185
+passed; full `tests` 3 failed / 2431 passed; Root-G 8-file subset 132 passed; `compileall` clean.

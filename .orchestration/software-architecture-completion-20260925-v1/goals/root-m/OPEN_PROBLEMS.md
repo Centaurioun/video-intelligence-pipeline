@@ -292,3 +292,51 @@ binding; exact stream identity; stream-tail rederivation; suite-completeness der
 substance; discriminating-VFR evidence; run-manifest identity/inventory checks; the five-class evidence
 vocabulary; fail-closed malformed-input behaviour; source-native PTS/timebase authority; Root-G protected
 product behaviour.
+
+## Third continuation closure record for M3-OPEN-2 / M3-OPEN-3
+
+**M3-OPEN-2 — CLOSED by the final A-prime continuation.** Receipt-side positive M3 claimability now
+requires an explicit, canonically revalidated, byte-bound authoritative refinement record whose subject,
+interval, source, stream and evidence identity exactly match the verifier observation
+(`src/gate3/evidence.py::authoritative_observation_binding` + `src/gate3/receipt.py::build_receipt`
+`authoritative_subject_record`). Absence is diagnostic-but-nonclaimable
+(`SUBJECT_AUTHORITY_NOT_BOUND`); a MATCHED substitution is refused
+(`SUBJECT_AUTHORITY_KIND_NOT_ADMITTED`); a rehashed different-valid-PTS-member interval is refused
+(`SUBJECT_AUTHORITY_INTERVAL_MISMATCH`); a stale canonical subject ID is refused
+(`SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH`); a missing/malformed/foreign declared refinement
+evidence identity is refused (`SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID`); byte-authority failures are
+refused (`SUBJECT_AUTHORITY_NOT_BYTE_BOUND`, `SUBJECT_AUTHORITY_SOURCE_DIGEST_MISMATCH`,
+`SUBJECT_AUTHORITY_STREAM_MISMATCH`). The receipt seam is one of the two consumers of a SINGLE shared
+binding implementation, so the QC consuming seam keeps its accepted M3-R2 semantics exactly.
+
+**M3-OPEN-3 — remains `NON_LOAD_BEARING_SHARED_IDENTITY_CONTRACT_DEBT`, routed to N/O cold review.** It
+was NOT bundled, per the continuation prompt. Fresh falsification found no concrete pass/claimability
+forgery depending on `attestation_id`, `expected_total_tests` or the CONTENT of
+`producing_entry_point_ids`; the load-bearing disjointness direction is already refused. Enlarging
+`authority._ATTESTATION_EVIDENCE_FIELDS` would change the persisted identity of every attestation.
+
+## Fresh falsification cycle — findings and dispositions (final A-prime continuation)
+
+Four independent non-author lanes (TF1 subject identity, TF2 byte authority, TF3 composition/regression,
+TF4 honest path) plus a bounded repair lane (W3). Every lock is committed; every finding is adjudicated.
+
+| finding | severity | disposition |
+|---|---|---|
+| **TF1-F1** — the A-prime binding primitive propagated a traceback on a `dict` subclass whose `.get` raises, violating prompt §8's "must not raise" | MEDIUM, fail-closed contract | **CLOSED by W3** — a single totality boundary around `evidence._observation_binding_identity` makes both entry points and `qc.may_consume_for_binding_origin` return `None`. Parent-verified: all three seams return `None`, no exception. |
+| **TF1-F2** — the receipt-authority proof did not apply the mandated `authority.assert_evidence_digest(RECORD_KIND_REFINEMENT, record)`, so a record with a MISSING/`None` declared evidence digest was admitted as authority and reached claimability | MEDIUM, divergence from design §10 | **CLOSED by W3** — receipt-authority path only now requires the declared digest to be an exact 64-lowercase-hex `str` equal to the recomputation (`SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID`). Parent-verified that the honest producer always declares it (`refinement.py:558`, unchanged since base) so no honest path regresses, and that the QC consuming seam still tolerates absence (accepted M3-R2 semantics preserved). |
+| **TF2-F1** — junk in UNPROJECTED refinement fields is not refused | NON_LOAD_BEARING | Accepted as recorded. The refusal boundary is the frozen whitelist evidence projection; the identity is byte-identical to honest authority, so no forgery is gained. Adjacent to M3-OPEN-3. |
+| **TF2-F2 / F-TF3-01 / F-TF4-01** — `is_binding_eligible`, `QCReport.status`'s per-item loop and the pre-existing predicates can raise on adversarial Mapping subclasses | NON_LOAD_BEARING, PRE-EXISTING | Recorded, NOT bundled. F-TF4-01 was PROVED pre-existing by executing base `32a587a0:src/gate3/qc.py` and observing the same failure before any A-prime change. The A-prime surfaces are now total; the pre-existing QC/verification totality gap is routed to N/O as robustness debt with `build_receipt` proven total. |
+| **F-TF4-02** — `verify_verifier_report` raises when `subject_ref` has a raising `__eq__` | LOW, PRE-EXISTING | Recorded, byte-identical at base, adversarial-only, not bundled. |
+| **OBS-TF3-01** — `subject_authority_advisory=True` would let a MATCHED record be advisory-only and claimable, because `SUBJECT_AUTHORITY_KIND_NOT_ADMITTED` is not one of the two frozen always-gating axes | INFO | Recorded. Advisory mode is non-default and no production caller uses it; the two frozen axes (`SUBJECT_AUTHORITY_NOT_BOUND`, `SUBJECT_AUTHORITY_INTERVAL_MISMATCH`) always gate in both modes. Explicit constraint recorded: **advisory mode must never be wired from a production caller without first promoting `SUBJECT_AUTHORITY_KIND_NOT_ADMITTED` into the always-gating set.** |
+| false refusals | — | **NONE FOUND.** All honest shapes (CFR, VFR, tail/half-open, duplicate PTS, rational 30000/1001, B-frame, multi-subject, audio-first sole-video-trak-ordinal-1, `run_chain` F1/F2/F3 × {real,recipe}) remain correct. |
+
+## Root-N prerequisite (frozen, unedited)
+
+`ROOT_N_M_RECEIPT_AUTHORITY_WIRING` is recorded machine-readably in
+`root_n_receipt_authority_wiring.json`: `src/vip_fvs/coordinator.py` must add
+`authoritative_subject_record=authoritative` to its `build_receipt` call (the record is already the local
+`authoritative`) with `no_new_resolver: true`. Until then its receipt is correctly
+diagnostic-nonclaimable, which is the cause of exactly three `tests/vip_fvs/integration/**` nodes. A
+SECOND unwired M-owned caller (`src/gate3/functional_prototype.py:867`) is recorded in the same file and
+was deliberately left unedited (outside the approved plan's file list; its receipt is blocked first by
+the pre-existing `SUITE_COMPLETENESS_NOT_DERIVED`, so the omission is fail-closed).
