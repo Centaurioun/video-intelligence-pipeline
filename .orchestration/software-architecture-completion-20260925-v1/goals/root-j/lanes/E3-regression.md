@@ -1,0 +1,71 @@
+# E3 regression of J-R2..J-R7
+BASE_SHA=288ecaa90768832ffe2b05983b5be75b08937a67
+VERDICT=NO_REGRESSION
+REGRESSION_COUNT=0
+GATE1_SUITE=539 passed
+
+Lane: E3 (fresh independent regression falsification, READ-ONLY on the real repo).
+Implementer of the code under test: not this lane.
+
+Revision pin: every probe and both suite runs in this memo were executed against an
+immutable export of the commit under test,
+`git archive 288ecaa9 | tar -x -C /tmp/e3probe/pinned`, with per-file SHA-256 equality
+verified against `git show 288ecaa9:<path>`. Pin hashes:
+`src/gate1/verify.py a48a0f11…`, `src/gate1/comparison.py bacde697…`,
+`src/gate1/control.py 90bc0f09…`, `schemas/gate1/comparison.v1.json 2271039f…`.
+This was necessary because a concurrent sibling lane edited `src/gate1/verify.py`
+(20:11:05) and `tests/gate1/unit/test_framework_verifier.py` (20:11:25) inside the
+shared worktree while this lane was running (see EVIDENCE / caveat).
+
+## CHECK_MATRIX
+| check | result | evidence |
+| --- | --- | --- |
+| J-R2 schema/runtime coherence | PASS | `/tmp/e3probe/p1_schema_runtime.py` 9/9. All 14 registry `schema_version` identifiers resolve to shipped files (14/14, 0 unresolved). All 18 `schemas/gate1/*.json` declare draft 2020-12 `$schema` and use only keywords the shipped validator implements, recursively over every schema position (0 problems). `validate_registry(synthetic_v1_registry())` accepts; a drifted (`bogus.v9`) and a dropped (`None`) `payload_schema_version` on `result.json` both refuse `UNSUPPORTED_SCHEMA_VERSION`. Instrumented `schema_validator.validate_document` during `verify_run` recorded 25 calls covering all 14 registered payload labels (0 missing). The registry projection validates against `registry.v1.json` (14 ordered path consts). |
+| J-R3 payload closure | PASS | `/tmp/e3probe/p2_payload_closure.py` 5/5. 26 cases (top-level + nested undeclared key on each of the 13 payloads, each with the manifest digest repaired) + 2 manifest cases = 28 attacks: **0 accepted, 0 raw exceptions, 28 typed refusals**. 23/28 refused `INVALID_ARTIFACT_PAYLOAD`; the remaining 5 refused with other named codes (`RECOMPUTATION_MISMATCH` ranking_inputs nested, `FROZEN_DENOMINATOR_MISMATCH` labels nested, `MODE_OUT_OF_SCOPE` result.mode nested). Manifest top-level and nested keys both `INVALID_ARTIFACT_PAYLOAD`. |
+| J-R4 registry confinement | PASS | `/tmp/e3probe/p3_confinement.py` 21/21. `../` path, absolute path and NUL path each refuse `INVALID_ARTIFACT_PATH`, with and without a full payload set; after every attempt the whole arena was listed: **nothing written outside the destination, no `.staging` residue, destination absent**. `ArtifactRegistry` subclasses overriding `expected_paths` / `spec_for` (a) refuse `ARTIFACT_CLOSURE` when the payload set does not match and (b) are neutralized (override ignored, closed valid root) when it does — in both cases zero escape. A subclass whose `specs` lies only from the 4th read (post-`validate_registry`) cannot escape the frozen snapshot. Load path (`load_closed_run`) likewise; root bytes unchanged. No-partial-root probes: non-encodable payload → `NON_CANONICAL_ARTIFACT_BYTES`, empty root; stale `run.staging` → `ARTIFACT_CLOSURE`, empty root; non-empty destination → refused with pre-existing content preserved. |
+| J-R5 synthetic axes | PASS | `/tmp/e3probe/p4_axes.py` 18/18. For each of `config_digest`, `canonical_representation_ref`, `requested_model`: `run_synthetic` round-trips, an independent `verify_run` returns an identical report/artifact_bytes/manifest, `comparison.treatment.field` == axis, the changed material-field set is exactly `{axis}`, all other 20 material fields are pinned and agree with `pinned_controls`, and the declared treatment levels are index-bound to the descriptor rows. Omitting `treatment_axis` is byte-identical to the explicit `config_digest` default. All 13 observed-state axes (`resolved_model`, `*_status`, `provider_family`, `backend`, `runtime`, `api_revision`, `timing_semantics`) refuse `SYNTHETIC_RESOLUTION_FORBIDDEN` with no destination created. `canonical_space_ref`/unknown → `INVALID_SYNTHETIC_SPEC`; `operation`/`input_mode` → `TREATMENT_FIELD_FORBIDDEN`. |
+| J-R6 verifier state matrix | PASS | `/tmp/e3probe/p5_state_matrix.py` 11/11. Persisted roots in SUCCEEDED/FAILED/NOT_RUN/BLOCKED/INVALID_PROTOCOL each recompute to the independently-stated expected `(status, validity, outcome)`: `(SUCCEEDED,VALID,PASS)`, `(FAILED,VALID,FAIL)`, `(NOT_RUN,VALID,NO_CONCLUSION)`, `(BLOCKED,VALID,NO_CONCLUSION)`, `(SUCCEEDED,INVALID_PROTOCOL,NO_CONCLUSION)`; all five are observably distinct. For FAILED/NOT_RUN/BLOCKED/INVALID_PROTOCOL, a report-side, result-side and coordinated forged PASS are all refused `RECOMPUTATION_MISMATCH` (12/12 refusals) — the refusal comes from recomputation, not from an incidental digest. |
+| J-R7 producer independence | PASS | `/tmp/e3probe/p6_independence.py` 7/7. With every live `gate1` binding of `rank`, `evaluate`, `produce_synthetic_arms`, `run_synthetic` (7 bindings) replaced by a raising poison, and the poison proven live (`rank`/`run_synthetic` raise, no destination created), `verify_run` on an already-sealed root returned **identical** `report`, `artifact_bytes` and `manifest`. Originals restored. `gate1.verify` binds no producer module. Shipped independence file: `pytest tests/gate1/unit/test_verifier_independence.py -q` → **68 passed**. |
+| Exact synthetic nonclaim | PASS | `/tmp/e3probe/p7_nonclaim.py` 16/16. Exact constant accepted; 12 non-exact values refused `SYNTHETIC_NONCLAIM_VIOLATION`: comma-extension paraphrase, prefix paraphrase, a free-text real-performance paraphrase, empty string, whitespace-only, trailing newline, upper-case, int, `None`, list, object, bool. Only the exact constant was accepted. |
+| Descriptor synthetic-resolution refusal | PASS | `/tmp/e3probe/p8_descriptor_resolution.py` 20/20. Unit level: SYNTHETIC + non-null `resolved_model` (including `"0"`) → `SYNTHETIC_RESOLUTION_FORBIDDEN`; SYNTHETIC + any `*_status` OBSERVED → `SYNTHETIC_RESOLUTION_FORBIDDEN`; SYNTHETIC positive controls (requested_model, `resolved_model=None`, all-REQUESTED) accepted; OBSERVED + out-of-vocabulary status → `INVALID_OBSERVATION_STATUS`. Run level, all in a SYNTHETIC run: 7 observed `*_status` fields (model/provider/backend/runtime/api/timing/validation) → `SYNTHETIC_RESOLUTION_FORBIDDEN`; `resolved_model` → `SYNTHETIC_RESOLUTION_FORBIDDEN`; `fixture_kind=OBSERVED` → `FIXTURE_KIND_MISMATCH`. Untouched synthetic descriptors still verify. |
+| Arm/treatment index binding | PASS | `/tmp/e3probe/p9_index_binding.py` 7/7. Descriptor-row swap → `TREATMENT_VALUES_MISMATCH` (detail names `config_digest@arm-a`); reversed `comparison.arm_ids` → `RECOMPUTATION_MISMATCH` (arm_outputs order); treatment-level reorder alone → `TREATMENT_VALUES_MISMATCH`; reversed `arm_outputs` rows → `RECOMPUTATION_MISMATCH`. A fully coordinated swap (descriptor rows + `arm_ids` + `treatment.values` all reversed so `validate_comparison`'s own index check still agrees) is still refused `RECOMPUTATION_MISMATCH` by the arm_outputs order binding. Untouched copy still verifies. |
+
+Probe totals: **114 checks, 0 failures** (`/tmp/e3probe/E3_PROBE_OUTPUT.txt`).
+
+## FALSIFIED_HYPOTHESES
+- **H1 — "the continuation's edits to `comparison.py`/`control.py`/`verify.py`/`schemas` regressed a J-R2..J-R7 repair."** Falsified for all 9 invariants: 114/114 independent checks pass on the pinned commit.
+- **H2 — "the verifier's payload-schema pass is decorative, so an undeclared key can ride in on a repaired manifest digest."** Falsified: 28/28 digest-repaired undeclared-key attacks refused; and mutation M7 (deleting the `_verify_payload_schemas` call) makes the J-R2 probe go RED (coverage drops to 1/14 labels).
+- **H3 — "an `additionalProperties: false` schema is not actually load-bearing, because a later semantic check would catch everything."** Falsified by mutation M4 (disabling `additionalProperties` in `schema_validator._validate_object`): 7 of 28 closure attacks become ACCEPTED — so the schema pass is the load-bearing closure layer for `ranking_inputs.jsonl`, `candidate_outputs.jsonl`, `arm_outputs.jsonl`, `frozen_evaluation_inputs.json`, `result.json` (top level), `comparison.treatment` (nested) and `artifact_manifest.json` (top level).
+- **H4 — "treatment attribution is only set-compared, so a descriptor-row swap or a coordinated arm reversal would be certified."** Falsified: the per-index comparison in `comparison.validate_comparison` catches the swap (M2 makes the swap ACCEPTED, proving the check is the load-bearing one), and the arm_outputs order binding catches the coordinated triple reversal.
+- **H5 — "the residual state-matrix branches (FAILED / NOT_RUN / BLOCKED / INVALID_PROTOCOL) are dead code, so a forged PASS verifies."** Falsified: all four states recompute correctly and refuse forged PASS; mutation M1 (deleting the branches) makes 4 state recomputations and 4 coordinated forgeries ACCEPTED.
+- **H6 — "the synthetic nonclaim is enforced by a substring denylist, so a paraphrase passes."** Falsified: only the exact constant is accepted; M5 (relaxing the equality to `in` and dropping the `result.v1` `const`) is required to make a paraphrase pass — i.e. runtime equality *and* the shipped `const` are jointly load-bearing.
+- **H7 — "an observed-state treatment axis would be faked rather than refused."** Falsified for all 13 observed-state fields; M6 (removing the guard) degrades the refusal code from `SYNTHETIC_RESOLUTION_FORBIDDEN` to `INVALID_SYNTHETIC_SPEC`, which the probe detects.
+- **H8 — "`verify_run` still reaches producer computation, so poisoning the producers breaks verification."** Falsified: identical report/bytes/manifest with all 7 producer bindings poisoned; the 68-test independence file passes.
+
+## REGRESSIONS
+None. No CRITICAL, IMPORTANT, or MINOR regression was found in J-R2..J-R7 at BASE_SHA.
+
+## EVIDENCE
+Runnable probes (all under `/tmp/e3probe`, none in the repo):
+- `common.py` — harness; asserts `gate1` resolves under `E3_SRC`, so a probe can never silently run against the wrong tree.
+- `p1_schema_runtime.py` (J-R2, 9 checks), `p2_payload_closure.py` (J-R3, 5), `p3_confinement.py` (J-R4, 21), `p4_axes.py` (J-R5, 18), `p5_state_matrix.py` (J-R6, 11), `p6_independence.py` (J-R7, 7), `p7_nonclaim.py` (16), `p8_descriptor_resolution.py` (20), `p9_index_binding.py` (7).
+- Consolidated output: `/tmp/e3probe/E3_PROBE_OUTPUT.txt` (`SUMMARY total=… failed=0` for all nine; 114 PASS / 0 FAIL).
+- `mutate.py` + `mutation_results.json` — probe-teeth harness over a mutated **copy** (`E3_BASE=/tmp/e3probe/pinned`, mutants in `/tmp/e3probe/mut_M*`). 7/7 mutations detected RED:
+  - M1 `verify._recompute_outcome` non-PASS branches deleted → p5: all 4 non-PASS state recomputations and all 3 coordinated forged-PASS runs accepted.
+  - M2 `comparison` per-index treatment binding deleted → p9 `JR9.1`, `JR9.5` accepted.
+  - M3 `descriptors` SYNTHETIC `resolved_model` guard deleted → p8 `JR8.2-run-resolved-model-non-null` wrong code.
+  - M4 `schema_validator` `additionalProperties` enforcement disabled → p2 7 accepted closure attacks.
+  - M5 `verify` exact nonclaim relaxed + `result.v1` `const` dropped → p7 paraphrase accepted.
+  - M6 `control._OBSERVED_STATE_FIELDS` guard removed → p4 13 observed axes get `INVALID_SYNTHETIC_SPEC`.
+  - M7 `verify_run` `_verify_payload_schemas` call deleted → p1 payload coverage 1/14.
+- Suites, pinned export (`cd /tmp/e3probe/pinned`, `PYTHONPATH=pinned/src:pinned/experiments`, `.venv-gate1/bin/python -m pytest`):
+  - `tests/gate1` → **539 passed** (0 failed) in 2.80s.
+  - `tests/gate1/unit/test_verifier_independence.py` → **68 passed**.
+  - `tests` → 1148 passed, 3 failed. The 3 failures are environment-only and outside gate1: `tests/scripts/test_verify_workspace_source_authorization.py::test_real_gate0_chain_shape_is_traversable`, `::test_real_root_d_expansion_shape_is_traversable`, `::test_real_amendment_records_match_manifest_identity`; each shells out to `git -C REPO_ROOT show origin/…` and dies with `fatal: not a git repository` because the `/tmp` export has no `.git`.
+- Suites in the real worktree at the clean revision (run before the sibling lane's edit; first command of this lane showed a clean `git status`): `pytest tests/gate1 -q` → **539 passed**; `pytest tests -q` → **1151 passed** (43.18s), i.e. 1148 + the same 3 git-dependent tests passing in a real checkout. The pinned count and the clean-worktree count agree on GATE1_SUITE=539.
+
+Caveat (process, not a code regression): the shared worktree became dirty mid-lane. `git status` at 20:12 showed `M src/gate1/verify.py`, `M tests/gate1/unit/test_framework_verifier.py` plus sibling memos `E1-envelope-closure.md`, `E2-universe-binding.md`; the edit was a sibling lane tightening `_verify_envelope_references` artifact-ref targets and adding `invocation_refs`/`policy_decision_refs`/`resource_observation_refs` refusals. A `pytest tests/gate1` run executed at 20:11 against that half-updated tree reported 2 failures (`test_legitimate_synthetic_evaluation_reference_still_verifies[reviewer_refs…evaluation_report]`, `[…adjudication_refs…]`) which are artefacts of the sibling's in-flight test/implementation edit; they are **not** part of BASE_SHA and are not counted here. All E3 numbers above are from the pinned export or from clean-tree runs.
+
+For completeness, and separately from the BASE_SHA verdict: the sibling lanes then committed `bf861a9d` and `32098f37`, advancing the worktree HEAD to `32098f37` after all E3 probes had run. Re-running the identical nine probes against that HEAD source gave the same **114 PASS / 0 FAIL**, and `pytest tests/gate1 -q` at that HEAD → **556 passed**, `test_verifier_independence.py` → **68 passed**, i.e. the mid-run failures do not survive in the sibling's committed state. The sibling lanes' new envelope-ref behavior is not otherwise in this lane's scope and was not reviewed here.
+
+Repo writes by this lane: only this memo. No file under `src/`, `schemas/`, `tests/`, `scripts/`, `config/`, or `docs/` was created, modified, or deleted; no mutating git command was run on the real worktree.
