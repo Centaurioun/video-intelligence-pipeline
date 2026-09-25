@@ -353,3 +353,93 @@ def test_matching_measured_timebase_is_published_as_authority(tmp_path: Path, mo
     assert payload["refinement"]["timebase"] == {"num": 1, "den": 1000}
     assert (tmp_path / "out" / "review-bundle.json").exists()
     assert result.bundle.payload["refinement"]["status"] == "MEASURED"
+
+
+# --------------------------------------------------------------------------
+# D5 (owner decision) — the authoritative measured time_base shape is exact.
+# D6 — the service must never upgrade an authoritative evidence class.
+# D7 — guard: exact endpoint selection must not depend on the diagnostic helper.
+# --------------------------------------------------------------------------
+
+def test_measured_timebase_with_extra_keys_refuses_and_publishes_nothing(tmp_path: Path, monkeypatch) -> None:
+    """D5: an extra-key time_base must fail closed, not be normalized away.
+
+    Accepting the extra key would publish a compact num/den that real_plan's
+    exact-mapping comparison can still satisfy, so the inconsistency would only
+    surface much later as an unplannable sealed bundle.
+    """
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000, "display_rate": "25"})
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    assert not (tmp_path / "out" / "review-bundle.json").exists()
+    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+
+
+def test_authoritative_weaker_evidence_class_refuses_and_publishes_nothing(tmp_path: Path, monkeypatch) -> None:
+    """D6-A: the adapter's binding_eligible wrapper flag must never upgrade a class."""
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    measured["evidence_class"] = "EDITORIAL_INFERENCE"
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    assert not (tmp_path / "out" / "review-bundle.json").exists()
+    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+
+
+def test_authoritative_missing_evidence_class_refuses_and_publishes_nothing(tmp_path: Path, monkeypatch) -> None:
+    """D6-B: an absent class must refuse rather than default to MEASURED."""
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    del measured["evidence_class"]
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    assert not (tmp_path / "out" / "review-bundle.json").exists()
+    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+
+
+@pytest.mark.parametrize("other_class", ["MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "measured", ""])
+def test_authoritative_other_evidence_classes_refuse(tmp_path: Path, monkeypatch, other_class) -> None:
+    """D6: no case-variant or sibling class may be broadened into MEASURED."""
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    measured["evidence_class"] = other_class
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    assert not (tmp_path / "out" / "review-bundle.json").exists()
+
+
+def test_measured_evidence_class_positive_guard(tmp_path: Path, monkeypatch) -> None:
+    """D6-C: POSITIVE_GUARD — a validated MEASURED record still publishes and
+    the compact refinement sources its class from the authoritative record."""
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    payload = result.bundle.payload
+    assert payload["refinement"]["evidence_class"] == measured["evidence_class"]
+    assert payload["refinement"]["evidence_class"] == "MEASURED"
+    assert payload["refinement"]["status"] == "MEASURED"
+    assert (tmp_path / "out" / "review-bundle.json").exists()
+
+
+def test_endpoint_selection_does_not_call_the_diagnostic_observed_pts(tmp_path: Path, monkeypatch) -> None:
+    """D7 GUARD: exact endpoints must not depend on the diagnostic inventory.
+
+    `_observed_pts` is retained for diagnostics only; if endpoint selection ever
+    reached it again, packet PTS could re-enter exact authority.
+    """
+    import vip_fvs.real_source_service as service
+
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80), packets=(120,))
+    monkeypatch.setattr(
+        service, "_observed_pts",
+        lambda *a, **k: pytest.fail("endpoint selection consulted the diagnostic _observed_pts"),
+    )
+    interval = _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
+    assert (interval["start"], interval["end"]) == (40, 80)

@@ -266,10 +266,18 @@ def _measured_timebase(authoritative: Mapping[str, Any]) -> dict[str, int]:
     """Return the validated measured timebase from the authoritative refinement.
 
     A missing or structurally invalid measured timebase refuses rather than
-    degrading silently to the probe's declaration.
+    degrading silently to the probe's declaration.  The accepted shape is exact:
+    a mapping whose key set is exactly ``{"num", "den"}`` with both values exact
+    positive non-boolean integers.  An extra key is refused rather than
+    normalized away, because publishing a reduced num/den would satisfy the
+    downstream exact-mapping comparison while the persisted record still carried
+    the extension -- a publishable-but-unplannable bundle.  A future schema
+    extension is therefore an explicit compatibility decision, not silent.
     """
     measured = authoritative.get("time_base")
     if not isinstance(measured, Mapping):
+        raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED")
+    if set(measured.keys()) != {"num", "den"}:
         raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED")
     num, den = measured.get("num"), measured.get("den")
     for value in (num, den):
@@ -350,6 +358,13 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     authoritative = dict(getattr(refined, "measured_refinement", {}) or {})
     if not authoritative or not bool(getattr(refined, "binding_eligible", False)):
         raise _refuse("AUTHORITATIVE_REFINEMENT_NOT_BINDING_ELIGIBLE")
+    # D6: never upgrade an authoritative evidence class.  The adapter's
+    # `binding_eligible` flag is a caller-supplied wrapper claim and must not be
+    # trusted to promote a weaker class, so the authoritative class itself is
+    # required to be exactly MEASURED before any artifact or bundle is published.
+    authoritative_evidence_class = authoritative.get("evidence_class")
+    if authoritative_evidence_class != "MEASURED":
+        raise _refuse("AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH")
     if authoritative.get("source_revision_id") != probe.source_revision_id or authoritative.get("stream_index") != probe.selected_stream_index:
         raise _refuse("AUTHORITATIVE_REFINEMENT_SOURCE_SCOPE_MISMATCH")
     if authoritative.get("source_content_digest") != probe.source_sha256:
@@ -384,7 +399,7 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
         "source_revision_id": probe.source_revision_id, "selected_stream_index": probe.selected_stream_index,
         "source_pts_interval": source_pts, "timebase": tb, "attempt_id": request.attempt_id,
         "evidence_artifact_ref": str(refinement_path),
-        "evidence_digest": authoritative["evidence_digest"], "evidence_class": "MEASURED",
+        "evidence_digest": authoritative["evidence_digest"], "evidence_class": authoritative_evidence_class,
     }
     semantic_space = request.runtime.semantic_space
     model_identity = str(getattr(semantic_space, "model_identity", "unknown"))
