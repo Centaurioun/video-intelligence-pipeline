@@ -60,6 +60,7 @@ def build_edit_plan(
     policy_decision_ref: str | None = None,
     plan_scope: str = "SYNTHETIC_FIXTURE",
     pinned_source_digest: str | None = None,
+    prior_revision: Any | None = None,
 ) -> Any:
     """Build a versioned Gate-3 plan with all authority pins explicit.
 
@@ -67,6 +68,23 @@ def build_edit_plan(
     checks.  This bridge supplies its maps and refuses ambiguous/missing identity pins
     before construction.  Synthetic plans remain structurally useful but cannot become
     export eligible under the Gate-3 model.
+
+    Revision and lineage semantics
+    ------------------------------
+    ``plan_revision`` must be a positive non-boolean integer and MUST equal the explicit
+    decision's ``decided_on_revision`` pin: a decision made for revision N can never
+    authorize revision M != N.  Revision 1 is the root and must not carry a predecessor;
+    revision N > 1 MUST supply the immediate predecessor (``prior_revision``) with the same
+    ``plan_id``, ``plan_revision == N - 1`` and a compatible ``plan_scope`` (compared against
+    the post-downgrade effective scope).  Advancing a revision routes through
+    ``gate3.plan.new_revision``, which is the only production lineage constructor and derives
+    ``supersedes``/``derived_from_refs``/``prior_revision`` from the predecessor.
+
+    A new revision carries the caller's COMPLETE pin set for that revision -- the Gate-3
+    lineage model is REPLACEMENT, not accumulation.  Pins of earlier revisions are
+    deliberately NOT merged into the child: the predecessor and its authority trail stay
+    reachable through ``supersedes``/``derived_from_refs`` (and ``prior_revision``), not by
+    silently folding ancestor pins into the new revision's own pin maps.
     """
     if not isinstance(refinement, Mapping):
         raise TypeError("refinement must be a mapping")
@@ -76,10 +94,29 @@ def build_edit_plan(
         raise ValueError("refinement_id is required")
     if not isinstance(evidence_digest, str) or not evidence_digest:
         raise ValueError("evidence_digest is required")
+    if not isinstance(plan_revision, int) or isinstance(plan_revision, bool) or plan_revision < 1:
+        raise ValueError("plan_revision must be a positive integer")
     if decision is None:
         raise ValueError("an explicit editorial decision is required")
     if getattr(decision, "decided_on_refinement", None) != refinement_id:
         raise ValueError("decision must bind the selected refinement")
+    # M-DELTA-01: a decision pinned to revision N must not authorize revision M != N.  The
+    # absolute `decided_on_revision == plan_revision` predicate is deliberately NOT in
+    # `gate3.plan.EditPlanRevision.__post_init__` (it only range-checks
+    # `1 <= decided_on_revision <= plan_revision` there, which is correct for decisions
+    # INHERITED through prior-plan lineage).  The missing equality predicate on that shared
+    # constructor is a recorded PRODUCED_CONTRACT_DELTA owned by lanes N/O; this bridge
+    # enforces it for the freshly supplied decision without editing that module.
+    if getattr(decision, "decided_on_revision", None) != plan_revision:
+        raise ValueError("plan revision must match decision revision")
+    if plan_revision == 1:
+        if prior_revision is not None:
+            raise ValueError("revision 1 cannot have a prior revision")
+    elif prior_revision is None:
+        raise ValueError("revision after 1 requires the immediate prior revision")
+    elif (getattr(prior_revision, "plan_id", None) != plan_id
+          or getattr(prior_revision, "plan_revision", None) != plan_revision - 1):
+        raise ValueError("prior revision must have the same plan_id and immediately precede this revision")
     if not source_revision_ids:
         raise ValueError("source revision identity is required")
     if plan_scope == "SYNTHETIC_FIXTURE":
@@ -111,16 +148,52 @@ def build_edit_plan(
         except (TypeError, ValueError):
             effective_decision = decision
 
+    # S2-12: the predecessor's scope is compared against the EFFECTIVE (post-downgrade)
+    # scope, never the caller's raw plan_scope -- otherwise a legitimately downgraded
+    # revision chain would be refused for a scope it never actually claims.
+    if prior_revision is not None and getattr(prior_revision, "plan_scope", None) != effective_scope:
+        raise ValueError("prior revision must have a compatible plan scope")
+
+    pinned_refinements = {refinement_id: dict(refinement)}
+    pinned_decisions = {refinement_id: effective_decision}
+    pinned_evidence_digests = {refinement_id: evidence_digest}
+
+    if prior_revision is not None:
+        from gate3.plan import new_revision
+
+        # Lineage is derived by the sole production lineage constructor, never re-implemented
+        # here: new_revision sets supersedes=prior.digest, derived_from_refs=[prior.digest],
+        # prior_revision=prior, and carries forward the prior source_revision_ids /
+        # policy_decision_ref when the caller leaves them unset.
+        revised = new_revision(
+            prior_revision,
+            placements=list(placements),
+            pinned_refinements=pinned_refinements,
+            pinned_decisions=pinned_decisions,
+            source_revision_ids=list(source_revision_ids),
+            policy_decision_ref=policy_decision_ref,
+            pinned_evidence_digests=pinned_evidence_digests,
+        )
+        # LOAD-BEARING: new_revision IGNORES a caller-supplied plan_revision and derives
+        # `prev.plan_revision + 1`.  The chain checks above prove that derived value equals
+        # `plan_revision`, so the plan returned here is provably the revision the explicit
+        # decision pins.  A silent derivation drift must fail closed rather than return a
+        # plan that no decision authorizes.
+        if (getattr(revised, "plan_id", None) != plan_id
+                or getattr(revised, "plan_revision", None) != plan_revision):
+            raise ValueError("derived revision must be the revision the decision pins")
+        return revised
+
     return EditPlanRevision(
         plan_id,
         plan_revision,
         list(placements),
-        {refinement_id: dict(refinement)},
-        {refinement_id: effective_decision},
+        pinned_refinements,
+        pinned_decisions,
         list(source_revision_ids),
         plan_scope=effective_scope,
         policy_decision_ref=policy_decision_ref,
-        pinned_evidence_digests={refinement_id: evidence_digest},
+        pinned_evidence_digests=pinned_evidence_digests,
     )
 
 
