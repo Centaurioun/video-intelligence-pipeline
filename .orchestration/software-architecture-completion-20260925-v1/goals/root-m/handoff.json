@@ -560,27 +560,15 @@
     ]
   },
   "ROOT_G_COMPATIBILITY": {
-    "verdict": "NO WEAKENING; NO G-OWNED FILE TOUCHED",
-    "protected_files_read_only_and_unchanged": [
+    "verdict": "PASS - NO Root-G surface touched or weakened",
+    "protected_files_unchanged": [
       "src/vip_fvs/real_source_service.py",
       "src/vip_fvs/real_plan.py"
     ],
-    "consumed_through_4_seams": [
-      "real_preview_receipt.load_real_plan",
-      "real_preview_verifier duck-typed plan_artifacts/authorization",
-      "local_preview RealPlanArtifacts/mapping",
-      "K-owned cli.py"
-    ],
-    "invariants_preserved": [
-      "source-native measured PTS/timebase selection",
-      "persisted refinement evidence-digest binding",
-      "source/revision binding",
-      "exact revision/plan authority",
-      "D6 evidence-class closure",
-      "D7 endpoint non-use"
-    ],
-    "duplication_note": "The A1 audit and S5 recorded three M-side re-implementations of G guarantees (local_preview endpoint check, real_preview_verifier measured-PTS projection, real_preview_receipt bundle/decision/plan pins). They are not weaker in practice because their endpoints come from G, and Root M did not widen or relax them; recorded as M-OPEN items.",
-    "two_revision_chains": "Recorded as M-DELTA-03; the synthetic bridge is not a REAL authority (real_plan.py refusal codes untouched)."
+    "protected_diff": "git diff --stat 72c71b74 HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py is EMPTY",
+    "verify_py": "src/gate3/verify.py was NOT touched by this continuation (its +13/-1 versus BASE is the already-accepted M-R2 additive endpoint fields from the second continuation)",
+    "root_g_regression": "8-file subset 132 passed (identical baseline) at every lane and at the final product state",
+    "exit_gate": "closed transitively through the QC consumer (technical_qc_pass) rather than by editing src/gate3/verify.py, which is outside this continuation's expected surfaces"
   },
   "PROTECTED_MEDIA_ACTIVITY": "NONE",
   "PRODUCTION_RENDER_ACTIVITY": "NONE",
@@ -667,24 +655,29 @@
     "interface": "verify_verifier_report and build_receipt signatures are UNCHANGED; the K-owned coordinator's hardcoded stream_index=0 call path is green",
     "reporting": "the four endpoint absent axes are single-sourced in endpoint_membership_errors and reported EXACTLY ONCE; the six pre-existing FX-1 axes are byte-behaviour-identical to pre-continuation (differential over 22 cases: 0 deltas)"
   },
-  "PRODUCT_TERMINAL_SHA": "b456303a",
-  "PRODUCT_TERMINAL_SHA_NOTE": "b456303a is the last source/schema/test-changing commit of this continuation. FINAL_REMOTE_ROOT_M_SHA is the single docs-only child of it that carries this handoff; a commit cannot cite its own identity, so its exact hex is reported in the terminal response and equals the pushed branch tip.",
+  "PRODUCT_TERMINAL_SHA": "3f889d451c177c7bf370911218c98cc70e05e392",
+  "PRODUCT_TERMINAL_SHA_NOTE": "3f889d45 is the last source/test-changing commit of the third continuation (lane W-C). FINAL_REMOTE_ROOT_M_SHA is its single docs-only child carrying this handoff; a commit cannot cite its own identity, so its exact hex is reported in the terminal response and equals the pushed branch tip.",
   "FINAL_REMOTE_ROOT_M_SHA": "the single docs-only child commit of PRODUCT_TERMINAL_SHA (exact hex in the terminal response; equals the pushed branch tip)",
-  "PRODUCT_DELTA_PATH_COUNT": 31,
-  "FINAL_BRANCH_DELTA_PATH_COUNT": 71,
+  "PRODUCT_DELTA_PATH_COUNT": 37,
+  "FINAL_BRANCH_DELTA_PATH_COUNT": 88,
   "PATH_COUNT_DEFINITIONS": {
     "PRODUCT_DELTA_PATH_COUNT": "paths under src/, schemas/ or tests/ changed from BASE_SHA to PRODUCT_TERMINAL_SHA",
     "FINAL_BRANCH_DELTA_PATH_COUNT": "all paths (product + orchestration) changed from BASE_SHA to the final pushed branch tip",
-    "CHANGED_PATHS_THIS_CONTINUATION": "paths changed from the authorized continuation start ab113cb9 to the final pushed branch tip"
+    "CHANGED_PATHS_THIS_CONTINUATION": "paths changed from THIRD_CONTINUATION_START_SHA to the final pushed branch tip (exact count in the terminal response)"
   },
   "CHANGED_PATHS_THIS_CONTINUATION": [
+    "src/gate3/qc.py",
     "src/gate3/receipt.py",
-    "src/gate3/verify.py",
-    "tests/gate3/test_receipt_named_byte_binding.py",
+    "tests/gate3/test_receipt_attestation_digest_binding.py",
+    "tests/gate3/test_qc_observed_evidence_ref_binding.py",
+    "tests/gate3/test_third_continuation_falsification.py",
+    "tests/gate3/test_third_continuation_honest_path.py",
+    "tests/gate3/test_interval_and_subject_set_binding.py",
+    "tests/gate3/test_gate3_qc_receipt_negative_controls.py (1 authorized re-seal)",
     "tests/gate3/test_receipt_binding_falsification.py",
     "tests/gate3/test_receipt_honest_path_preservation.py",
-    "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
-    "(plus Root-M orchestration: CONTINUATION.md, continuation/{R1,R2,GM}.json, lanes/{WM,WM2,WM3,FM,HM}.json, OPEN_PROBLEMS.md, handoff.json)"
+    "tests/gate3/test_receipt_named_byte_binding.py",
+    "(plus Root-M orchestration: CONTINUATION3.md, continuation3/**, lanes/{WA,WB,WB2,WLU,F3_third_continuation,H3_third_continuation,WC}.json, OPEN_PROBLEMS.md, handoff.json)"
   ],
   "ROOT_G_REGRESSION": {
     "verdict": "PASS",
@@ -709,24 +702,31 @@
     "regression_result": "132 passed (baseline 132, unchanged) at both the pre-fix and post-fix product states"
   },
   "FRESH_FALSIFICATION_RESULT": {
-    "verdict": "PASS - no fail-open survived; no false refusal found",
-    "forgery_lane": "F-M (did not author the fix): 25 attack locks / 43 items covering stream-1-vs-forged-0, bool/float/str stream identity, wrong or mismatched named_input_digest, missing/empty/non-string/absent/directory/non-ISO-BMFF named bytes, ambiguous multi-video-trak containers, selector discipline, endpoint-not-a-member, a PROVEN decode-order-only tick (pts=(0,40,80,140) vs dts=(0,40,80,120)), a packet-only analogue, a nominal-FPS tick, malformed endpoint types, absent endpoint fields, non-admitted and str-subclass domains, forged and MISMATCH-duration tails, exactly-once axis reporting, frozen signatures, gate ordering, pre-existing-axis co-reporting, and 4 efficacy probes that prove the locks are load-bearing.",
-    "honest_path_lane": "H-M (did not author the fix): 0 findings; 89 locks; chain F1/F2/F3 x real/recipe, coordinator CFR claimable True and VFR unchanged, multi-subject, tail + half-open, duplicate PTS, rational 30000/1001, audio-first with sole video trak ordinal 1 reaching a COMPLETE claimable receipt, ctts-reordered and VFR non-uniform, receipt defaults, stream_index=None, 65 fuzz variants with ZERO uncaught exceptions. Old-vs-new parity on real producers: every honest accept identical; only forgeries moved accept -> refuse.",
+    "verdict": "PASS - every enumerated attestation-digest and observed-evidence-ref axis holds; no false refusal; no uncaught exception",
+    "lane_F3": "fresh forgery (did not author the repair): 106 locks / 28 functions. Locked absent/None, non-string, 63/65/non-hex/empty/uppercase/spaces, valid-shape-wrong, lying str subclass, uncomputable nan/inf/bytes/set/object (never raises), case-A drift, the case-B refused-by-independent-binding matrix, non-disjoint producers, QC arbitrary/malformed refs, exact-ref positives for both kinds, laundering, contradicted support digest, kind-specific MATCHED, M-R1/M-R2 re-locks, PASS-path ordering, and 4 efficacy probes.",
+    "lane_H3": "fresh honest-path/over-tightening (did not author the repair): 465 locks, 0 findings. Producer attestation digest == recompute, observed_evidence_ref == recompute, receipt errors==[], QC PASS, run_chain F1/F2/F3 x {real,recipe} all_checks_passed (blocked only on the pre-existing SUITE_COMPLETENESS_NOT_DERIVED), CFR claimable, VFR unchanged, audio-first sole-video-trak-ordinal-1 complete claimable receipt, 3-subject per-observation refs, tail + half-open, duplicate PTS, rational 30000/1001, 65+ fuzz variants with ZERO uncaught exceptions, signatures byte-identical, coordinator stream_index=0 path green, Root-G 132, M-R1/M-R2 falsifications still refuse.",
     "findings_found_and_fixed": [
-      "FM-F1 MEDIUM: parser faults (struct.error on a truncated stts, IndexError on a truncated ctts) escaped the measurement's narrow catch and RAISED instead of refusing -> repaired in lane W-M3 to refuse closed on ANY parser fault",
-      "FM-F2 LOW: int-subclass with a lying __eq__ bypassed endpoint membership -> repaired (_exact_int is now type(value) is int)",
-      "FM-F3 LOW: str-subclass with a lying __ne__ bypassed the domain admission -> repaired (type(domain) is str)",
-      "FM-F4 INFO: the fail-closed path parsed the named bytes twice -> repaired to exactly once"
+      "M3-R1 not consumed anywhere (R-A/R-B): fixed at the receipt and QC seams",
+      "M3-R2 ref never compared and 64-non-hex admitted (R-B): fixed",
+      "the QC digest gate RAISED on non-finite/non-serializable projected values (parent + R-A): fixed to fail closed (W-B2)",
+      "50 accepted locks pinned the pre-M3-R1 shape (W-A blocker WA-B1): fixtures made producer-faithful by W-LU with a byte-identical non-digest axis proof and ZERO assertions changed",
+      "the observation endpoint interval and the declared subject set were unbound in case B (F3-F1/F3-F2): closed at the QC seam and the receipt seam respectively (W-C)"
     ],
-    "recorded_adjudication": "WM3-N1 ACCEPTED ASYMMETRY: the bare NAMED_BYTES_UNMEASURABLE reason is preserved for OSError/ValueError (four independent falsification locks pin that exact string) while newly covered fault classes append their type name; both forms are refusals with a diagnosable reason and the requirement is never-raise / refuse-closed."
+    "recorded_residuals": [
+      "F3-F3 attestation metadata outside the shared evidence projection -> M3-OPEN-3",
+      "receipt-seam endpoint-interval identity -> M3-OPEN-2"
+    ]
   },
   "OPEN_LOAD_BEARING_SOFTWARE_BLOCKERS": "NONE",
   "REMAINING_N_O_RESIDUALS": [
-    "M-OPEN-12 attestation evidence_digest never recomputed (MEDIUM)",
-    "M-OPEN-13 _re_derive's own endpoints_are_pts_members boolean remains domain-blind (LOW)",
-    "M-OPEN-14 receipt.measurement_record drops byte-source naming fields, so verified_measurement_artifact cannot be the stream-identity authority (LOW)",
-    "M-OPEN-15 src/gate3/discriminating.py narrow catch raises on a malformed control container instead of refusing (LOW, same defect class as FM-F1, outside this continuation's two-defect scope)",
-    "plus the previously recorded M-DELTA-01/02/03/05/06/08/09/10 and M-OPEN-01..11, all still routed to N/O"
+    "M3-OPEN-2 receipt-seam endpoint-interval identity (needs the subject refinement or an origin resolver: the M-OPEN-01/M-OPEN-02 external plan-artifact readback family)",
+    "M3-OPEN-3 attestation metadata outside the shared evidence projection in src/gate3/authority.py",
+    "M-OPEN-13 source_frame/tick-domain verifier asymmetry (NON_LOAD_BEARING)",
+    "M-OPEN-14 persisted measurement-record byte-source naming redesign (NON_LOAD_BEARING_CONTRACT_DEBT)",
+    "M-OPEN-15 malformed discriminating-control exception normalization (NON_LOAD_BEARING_FAIL_CLOSED_ROBUSTNESS_DEBT)",
+    "M3-OPEN-1 composition limit of the attestation digest (superseded in part by W-C at the QC seam)",
+    "prior M-DELTA-01/02/03/05/06/08/09/10 and M-OPEN-01..11",
+    "generalized output-root architecture; cross-root revision-resume caller integration"
   ],
   "CONTINUATION_SYNOPSIS": "Owner continuation authority 7ac57b73 promoted M-DELTA-04 (HIGH) and M-DELTA-07 (MEDIUM) to CONFIRMED_LOAD_BEARING_ROOT_M_BLOCKERS and overruled Root-M's self-imposed read-only classification of src/gate3/receipt.py. Two independent read-only lanes reproduced both defects (both reached m3_would_be_claimable=True), one read-only lane proved the planned fix cannot weaken Root-G, writer lanes closed both defects with TDD, a bounded repair closed a reporting duplication the parent itself introduced, and two fresh independent lanes then attacked the fix (forgery) and the honest path (over-tightening) with 132 new locks.",
   "CONTINUATION_LANES": {
@@ -738,5 +738,93 @@
     "WM3": "repair: parser-fault fail-closed + exact types + single parse (FM-F1..F4)",
     "FM": "fresh falsification of the fix (43 items, 4 findings)",
     "HM": "fresh honest-path/over-tightening falsification (89 items, 0 findings)"
-  }
+  },
+  "THIRD_CONTINUATION_START_SHA": "be2fdf1e9a4d293765578db5980d7a075a2ff4a6",
+  "THIRD_CONTINUATION_START_BASELINE": {
+    "tests_gate3_vip_fvs": "993 passed",
+    "full_tests": "1239 passed",
+    "root_g_8_file_subset": "132 passed"
+  },
+  "THIRD_CONTINUATION_AUTHORITY": {
+    "continuation_prompt_blob": "4d03be8ca050d0d3193c728f842da73057bf1a6e",
+    "adjudication_blob": "1880a6f4d8fba5fa137a41a809da55167e8816be",
+    "authorized_continuation_start_sha": "be2fdf1e9a4d293765578db5980d7a075a2ff4a6",
+    "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "authorization_condition": "PASSED - the remote Root-M head was exactly the authorized start SHA and both binding blobs matched"
+  },
+  "M3_R1_ATTESTATION_EVIDENCE_DIGEST": {
+    "verdict": "PASS",
+    "defect": "The producer writes att['evidence_digest'] = authority.evidence_digest(RECORD_KIND_ATTESTATION, att) over the evidence projection, but no consumer recomputed it, so a missing, malformed, forged or post-persist-mutated digest was accepted. Reproduced by two independent read-only lanes: deleted / None / non-string / malformed / '0'*64 / unrehashed method-mutation all reached accepted=att, errors==[] and (via build_receipt) m3_would_be_claimable=True, and QCReport.status PASS.",
+    "fix": "src/gate3/receipt.py gained attestation_evidence_digest_errors (named axes ATTESTATION_EVIDENCE_DIGEST_ABSENT / _MALFORMED / _MISMATCH) appended after the accepted M-R1/M-R2 axes, delegating the recomputation to the sanctioned authority.assert_evidence_digest(RECORD_KIND_ATTESTATION, att) with exact-type 64-lowercase-hex discipline and an exception-safe UNCOMPUTABLE normalization so nothing raises. src/gate3/qc.py gained the same gate on the PASS path only (after every existing gate, so DRAFT/REVISE/earlier BLOCKED outcomes are unchanged) and, after a bounded repair, fails CLOSED on any recomputation exception instead of raising.",
+    "files": [
+      "src/gate3/receipt.py (attestation_evidence_digest_errors + append)",
+      "src/gate3/qc.py (PASS-path gate, raise-safe)"
+    ],
+    "verified": {
+      "receipt_seam": "absent/malformed/mismatch/uncomputable all refused with their own axis; honest producer accepted with errors==[]",
+      "qc_seam": "all of the above BLOCKED; honest producer PASS",
+      "exit_gate": "forged/missing digest -> QC BLOCKED -> technical_qc_pass False -> evaluate_exit_gate (False, ['technical_qc_pass']); honest -> (True, [])",
+      "verify_py_untouched": true
+    },
+    "self_hash_honesty": "Content-addressed tamper-EVIDENCE, not authenticity. An attacker who rewrites AND recomputes the digest can restate fields that have no external binding (method, configuration_digest, tool_and_runtime_identity, observed_result, and a different-but-valid endpoint interval). The property is the COMPOSITION of independent bindings, which the fresh falsification lane measured: subject_assertion_refs, verifier_attempt_id, named_inputs/named_input_digest, stream identity, non-member endpoints, verifier/producer disjointness, agreement, and the M3-R2 ref equality ALL still refuse under case B."
+  },
+  "M3_R2_OBSERVED_EVIDENCE_REF": {
+    "verdict": "PASS",
+    "defect": "gate3.qc.may_consume_for_binding_origin required observed_evidence_ref to be a 64-length string, recomputed the support record's evidence identity, and never compared the two (and the length-only filter admitted 64 NON-hex characters). Reproduced: an arbitrary 64-hex value yielded QC PASS while the consumed record's recomputed identity differed.",
+    "fix": "src/gate3/qc.py now requires the matched observation's observed_evidence_ref to EQUAL the kind-specific recomputed support identity, with exact-type (type(ref) is str), exact 64 length and lowercase-hex discipline; the docstring/code drift is fixed. The equality is REFINEMENT- or MATCHED-kind specific with no either-kind fallback.",
+    "files": [
+      "src/gate3/qc.py (_is_evidence_ref + the equality inside may_consume_for_binding_origin)"
+    ],
+    "verified": {
+      "before": "arbitrary 64-hex / 'z'*64 / uppercase / lying str subclass -> QC PASS",
+      "after": "all BLOCKED; exact matching ref -> PASS for both RECORD_KIND_REFINEMENT and RECORD_KIND_MATCHED; duplicate-evidence laundering and a contradicted declared support digest still refused"
+    },
+    "residual": "A MATCHED support record that declares NO evidence_digest is refused (verify._evidence_ref then falls back to the refinement-kind digest). No in-repo producer emits MATCHED support into QC; the honest MATCHED direction is unreachable today and its predicate-level positive control passes."
+  },
+  "M3_R2B_COMPOSITION_SEAMS_CLOSED": {
+    "defect": "Fresh falsification found two case-B seams whose independent counterpart was ALREADY available to the consumer: the observation's endpoint interval was bound to nothing (a rehashed different-but-valid PTS member interval was accepted by the receipt AND left QC at PASS while the consumed record asserted a different interval) and a ghost subject appended to subject_assertion_refs was accepted.",
+    "fix": "src/gate3/qc.py now requires the matched observation's time_domain/start_ticks/end_ticks/end_is_stream_tail to BE the consumed support record's (exact types, bool(record.get(...)) normalization, REFINEMENT-only so an honest MATCHED record is not falsely refused, reusing the single existing observation match). src/gate3/receipt.py now appends ATTESTATION_SUBJECT_SET_NOT_OBSERVED unless the declared subject list is exactly the observed subject set (order-insensitive, duplicate declared entries refused, appended last so SUBJECT_NOT_COVERED still co-reports).",
+    "verified": {
+      "interval": "every interval forgery PASS->BLOCKED at the QC seam; honest, stream-tail, absent-end_is_stream_tail-key and MATCHED all still PASS",
+      "subject_set": "ghost append / duplicate entry / omitted observed subject all refused; honest and shuffled-order still errors==[]",
+      "honest_controls": "CFR claimable True/None/[]; audio-first sole-video-trak-ordinal-1 still reaches a complete claimable receipt"
+    },
+    "receipt_seam_residual": "M3-OPEN-2: the RECEIPT seam remains interval-agnostic (no subject refinement / origin resolver available), so build_receipt.m3_would_be_claimable is unchanged for the interval forgery while the QC-consuming exit-gate fact technical_qc_pass does go BLOCKED. Promoted, not papered over."
+  },
+  "M_R1_RECEIPT_NAMED_BYTE_STREAM_BINDING": "PASS (unchanged, accepted; re-locked independently by the fresh falsification lane)",
+  "M_R2_RECEIPT_ENDPOINT_MEMBERSHIP": "PASS (unchanged, accepted; the endpoint-interval composition seam was additionally bound at the QC seam and independently re-locked)",
+  "THIRD_CONTINUATION_LANES": {
+    "R-A": "read-only M3-R1 reproduction + 15-consumer inventory + exit-gate probe (continuation3/RA_m3r1_reproduction.json)",
+    "R-B": "read-only M3-R2 reproduction + kind/exact-type/impact analysis (continuation3/RB_m3r2_reproduction.json)",
+    "W-A": "writer: M3-R1 receipt seam (29 tests)",
+    "W-B": "writer: M3-R1 QC seam + M3-R2 (32 tests, 1 authorized test re-seal)",
+    "W-LU": "lock update: pre-M3-R1 fixtures made producer-faithful (0 assertions changed)",
+    "W-B2": "repair: QC digest gate fails closed instead of raising (10 tests)",
+    "F3": "fresh forgery falsification (106 locks)",
+    "H3": "fresh honest-path/Root-G regression (465 locks, 0 findings)",
+    "W-C": "repair: QC interval binding + receipt subject-set equality (18 tests)"
+  },
+  "THIRD_CONTINUATION_TEST_DELTA": {
+    "base_be2fdf1e": {
+      "tests_gate3_vip_fvs": 993,
+      "full_tests": 1239
+    },
+    "final_product": {
+      "tests_gate3_vip_fvs": 1653,
+      "full_tests": 1899,
+      "failures": 0
+    },
+    "added_locks": 660,
+    "breakdown": {
+      "W-A": 29,
+      "W-B": 32,
+      "W-B2": 10,
+      "F3": 106,
+      "H3": 465,
+      "W-C": 18
+    },
+    "root_g_8_file_subset": "132 passed (unchanged)"
+  },
+  "THIRD_CONTINUATION_WORKSPACE_VERIFIER": "3 failures ('local branch is not main', 'reference-pack source/map integrity check failed', 'prototype .env.local is absent or not ignored'), reproduced identically in a pristine detached worktree at the previous product state and unchanged by this continuation",
+  "THIRD_CONTINUATION_CROSS_LANE_NOTE": "Two transient suite failures were observed while sibling lanes ran pytest + ffmpeg concurrently in the shared repository (a lease-lock RuntimeError and one test_vertical_slice run). Both pass 3/3 in isolation on the final head and are cross-lane lease/temp-root interference, not regressions."
 }

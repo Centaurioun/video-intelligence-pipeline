@@ -1,0 +1,185 @@
+{
+  "base_sha": "a1a1b007ad58d2939eb77c03a547fc4dda0b4241",
+  "base_sha_expected": "a1a1b007 (matches the brief's expectation; resolved from execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure)",
+  "blockers": [],
+  "branch": "agent/root-m/H3-third-honest",
+  "changed_paths": [
+    "tests/gate3/test_third_continuation_honest_path.py"
+  ],
+  "changed_paths_vs_base_stat": "1 file changed, 852 insertions(+)",
+  "findings": [],
+  "green_evidence": [
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3/test_third_continuation_honest_path.py -q -p no:cacheprovider",
+      "observed": "465 passed (0 failed) at a1a1b007+new file; re-verified 465 passed at the committed head 1363c979"
+    },
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "observed": "1529 passed in 52.35s (0 failed) at a1a1b007 + new file"
+    },
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. <venv>/python -m pytest tests -q -p no:cacheprovider",
+      "observed": "1775 passed in 88.75s (0 failed) at a1a1b007 + new file"
+    },
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. <venv>/python -m pytest tests -q -p no:cacheprovider --ignore=tests/gate3/test_third_continuation_honest_path.py",
+      "observed": "1310 passed at a1a1b007 WITHOUT the new file -> the 465 new tests account exactly for 1775 - 1310"
+    },
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. <venv>/python -m pytest <8 Root-G files> tests/gate3/test_third_continuation_honest_path.py tests/gate3/test_receipt_binding_falsification.py -q -p no:cacheprovider (exact committed head 1363c979)",
+      "observed": "640 passed in 24.12s (132 Root-G + 465 new + 43 M-R1/M-R2 falsification)"
+    },
+    {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/vip_fvs/integration/test_vertical_slice.py tests/vip_fvs/integration/test_cli_acceptance.py -q -p no:cacheprovider",
+      "observed": "5 passed in 8.30s (coordinator hardcoded stream_index=0 call path still works WITH the new test module present in the dynamic load-bearing inventory)"
+    },
+    {
+      "command": "<venv>/python -m py_compile tests/gate3/test_third_continuation_honest_path.py",
+      "observed": "PY_COMPILE_OK"
+    }
+  ],
+  "handoff_path_note": "Handoff written to lanes/H3_third_continuation.json (NOT lanes/F3.json) per the parent bookkeeping correction, to avoid colliding with committed lane provenance owned by the F3 forgery lane.",
+  "head_sha": "1363c9797d4aa751a895815faf84d2788843dee5",
+  "lane": "H3-third-honest",
+  "not_observed": [
+    {
+      "evidence": "(a) the ONLY in-repo attestation producer gate3.verify.build_verifier_attestation_from_re_derivation derives every observation ref through verify._evidence_ref, which hard-codes authority.RECORD_KIND_REFINEMENT, so a MATCHED-kind record without a declared digest receives the REFINEMENT-kind identity (asserted: _evidence_ref(matched_like) == evidence_digest(RECORD_KIND_REFINEMENT, matched_like) != evidence_digest(RECORD_KIND_MATCHED, matched_like)); (b) the only in-repo MATCHED artifact the honest vertical slice produces is the coordinator's ingress candidate stage (evidence_class 'MATCHED', binding_eligible False) which carries NO evidence_digest key and is never used as QC support (the coordinator consumes the MEASURED refinement); (c) gate3.evidence.may_consume_for_pass admits MATCHED only through matched_support_authority (match_relation_ref, mapping_artifact_ref, mapping_evidence_digest, subjects, relation, subject_origins, origin{kind:match_relation}, admitted mapping digests), a shape no in-repo producer emits.",
+      "id": "NO1",
+      "kind": "REACHABILITY",
+      "predicate_level_positive_control": "PASS: gate3.qc.may_consume_for_binding_origin returns the MATCHED-kind recomputed identity when the observation declares exactly it, and returns None for an arbitrary '0'*64 ref -> the M3-R2 equality does NOT refuse the honest MATCHED direction; only the end-to-end honest producer shape is unobservable. The adjudication accepted this as a documented residual.",
+      "shape": "MATCHED support record that DECLARES its own MATCHED-kind evidence_digest and uses that exact value as an observation observed_evidence_ref, consumed for a technical QC PASS (brief item 6)",
+      "status": "NOT_OBSERVED"
+    }
+  ],
+  "notes": {
+    "baseline_figure_correction": "The brief states full `tests` = 1281 passed at the fixed state. Measured directly at a1a1b007 (same command with --ignore of the new test file) the full-tree baseline is 1310 passed, and 1310 + 465 new = 1775 exactly, 0 failures. The same arithmetic cross-checks the gate3+vip_fvs figure: 1064 measured at a1a1b007 + 465 = 1529. The 1281 figure appears stale (it equals 1239 + 42, not 1239 + 71); it is reported here as a baseline-figure correction, not a finding.",
+    "cross_lane_lease_collision": "One non-reproducible failure was observed in a serial run of tests/gate3 tests/vip_fvs: tests/gate3/test_render_exit_gate_adversarial.py::test_real_chain_from_a_non_repo_cwd_fails_closed_on_the_verifier_verdict -> RuntimeError('lease held: owner_pid=29376 attempt_id=\\'f2-positive\\'') from src/gate3/lease.py:119. owner_pid 29376 was the sibling F3-third-falsify lane running the full tests tree concurrently in the shared repo. Re-run in isolation: 1 passed in 0.53s. Classified as a cross-lane process-global lease-lock artifact, not a regression (matches the parent's warning).",
+    "new_module_in_load_bearing_inventory": "tests/gate3 is a LOAD_BEARING_SURFACE, so the new module is now part of the DYNAMIC module inventory that vip_fvs.coordinator/_full_honest_receipt execute via runpy (import-only, exit 0) when deriving the suite axis. Verified: tests/vip_fvs/integration/test_vertical_slice.py and test_cli_acceptance.py still pass (5 passed) with the new module present, and the CFR slice still reaches m3_would_be_claimable True.",
+    "no_false_refusal_found": "No honest shape reachable from any in-repo producer was refused or made non-claimable by the M3-R1/M3-R2 bindings.",
+    "no_hand_authored_honest_attestation": "Every accepted shape is produced by gate3.verify/gate3.refinement/gate3.functional_prototype/vip_fvs. The only hand-built objects are (i) the NOT_OBSERVED MATCHED reachability probe, which is explicitly labelled a predicate-level control, and (ii) the robustness fuzz, whose assertion is 'no uncaught exception'.",
+    "scope": "No src/** or other test file modified; one changed path (the new test file). No push performed (per brief). Local synthetic ISO-BMFF fixturegen media only; no protected/archive media, provider, model, network, or production export.",
+    "str_subclass_time_domain": "observation.time_domain set to a str subclass that canonicalizes to 'source_pts' is refused by verify_verifier_report (exact-type endpoint authority: type(domain) is not str) but leaves QCReport.status PASS, because canonical JSON makes it byte-identical evidence and QC does not own domain typing. Unreachable from any in-repo producer (producers emit a plain str) and the receipt seam refuses; the honest CFR/vfr receipts stay claimable, so no end-to-end fail-open. Informational; not a finding.",
+    "top_level_observed_evidence_ref_is_not_a_consumed_field": "Setting a TOP-LEVEL attestation['observed_evidence_ref'] neither refuses the receipt seam nor changes QC status, because the attestation evidence projection (_ATTESTATION_EVIDENCE_FIELDS) and both consuming seams (gate3.qc.may_consume_for_binding_origin, gate3.receipt.endpoint_membership_errors) use the PER-OBSERVATION observations[i]['observed_evidence_ref'] only, which IS bound. Informational; no in-repo producer emits a top-level key of that name. Not a finding (a stray key is not a declared interface)."
+  },
+  "preserved": [
+    {
+      "honest_shape": "producer attestation declared identity: att['evidence_digest'] from gate3.verify.build_verifier_attestation_from_re_derivation",
+      "id": "P1",
+      "observed": "att['evidence_digest'] is an exact 64-char lowercase-hex str AND == authority.evidence_digest(RECORD_KIND_ATTESTATION, att) AND == authority.assert_evidence_digest(RECORD_KIND_ATTESTATION, att)"
+    },
+    {
+      "honest_shape": "producer observation ref: att['observations'][0]['observed_evidence_ref'] for a gate3.refinement.refine record",
+      "id": "P2",
+      "observed": "== authority.evidence_digest(RECORD_KIND_REFINEMENT, record) == record['evidence_digest']; may_consume_for_binding_origin returns exactly that identity"
+    },
+    {
+      "honest_shape": "receipt seam over the honest producer attestation",
+      "id": "P3",
+      "observed": "verify_verifier_report -> (attestation, errors == [])"
+    },
+    {
+      "honest_shape": "QC seam over the honest producer attestation + its own refinement support record",
+      "id": "P4",
+      "observed": "QCReport.status == 'PASS'; also PASS when supporting_evidence_refs is keyed by the declared evidence digest (the coordinator's keying)"
+    },
+    {
+      "honest_shape": "gate3.functional_prototype.run_chain F1/F2/F3 x {real, recipe} (6 cases)",
+      "id": "P5",
+      "observed": "all_checks_passed True; technical_qc PASS; verifier AGREE/PASS; m3_would_be_claimable False with m3_blocked_by == SUITE_COMPLETENESS_NOT_DERIVED and every evidence_error attributable to MODULE_EXECUTION_RECORD*/SUITE_COMPLETENESS_NOT_DERIVED (pre-existing: the harness is not the suite runner); persisted attestation digest valid; no M3-R1/M3-R2 axis"
+    },
+    {
+      "honest_shape": "vip_fvs.run_vertical_slice cfr_4s_shape (fake embedder)",
+      "id": "P6",
+      "observed": "all_checks_passed True; m3_would_be_claimable True; m3_blocked_by None; evidence_errors []; authoritative_rederivation.verifier_errors []; qc PASS"
+    },
+    {
+      "honest_shape": "vip_fvs.run_vertical_slice vfr_nonuniform (fake embedder)",
+      "id": "P7",
+      "observed": "all_checks_passed True; non-claimable ONLY on the pre-existing CANDIDATE_IDENTITY_UNBOUND; evidence_errors == ['DISCRIMINATING_CONTROL_DIGEST_NOT_SELECTED_CANDIDATE']; no M3 axis"
+    },
+    {
+      "honest_shape": "audio-first container whose SOLE video trak is ordinal 1 (gate3.fixturegen recipe audio_then_video) -> COMPLETE receipt via real producers",
+      "id": "P8",
+      "observed": "measured stream_index == 1, stream_handler 'vide'; observation measured_stream_index 1; receipt m3_would_be_claimable True / m3_blocked_by None / evidence_errors []; container_source_sha256 == measured digest (M-R1 over-tightening probe PASS)"
+    },
+    {
+      "honest_shape": "multi-subject attestation, 3 subjects over ONE container (gate3.verify + gate3.refinement)",
+      "id": "P9",
+      "observed": "each observation carries its OWN observed_evidence_ref == its own recomputed REFINEMENT identity (3 distinct refs) and its own time_domain=='source_pts'/endpoints_are_pts_members True/start+end ticks; the receipt seam accepts every subject with errors == []; QC PASS per subject and PASS for all three combined (distinct admitted evidence)"
+    },
+    {
+      "honest_shape": "stream-tail subject and half-open subject (separate and mixed in one attestation)",
+      "id": "P10",
+      "observed": "end_is_stream_tail recorded exactly; endpoints_are_pts_members True; receipt seam errors == []; QC PASS"
+    },
+    {
+      "honest_shape": "duplicate presentation PTS (recipe duplicate_pts_retained)",
+      "id": "P11",
+      "observed": "fixture genuinely retains duplicate PTS (len(set(pts)) < len(pts)); honest refinement accepted; errors == []; QC PASS"
+    },
+    {
+      "honest_shape": "rational timescale 30000/1001 (recipe cfr_30000_1001)",
+      "id": "P12",
+      "observed": "media_timescale == 30000; honest refinement accepted; errors == []; QC PASS"
+    },
+    {
+      "honest_shape": "robustness fuzz of the attestation (evidence_digest, observed_evidence_ref, every observation field, named_inputs, method, tool_and_runtime_identity, observations) with wrong JSON types incl. bytes/NaN/Inf/str-subclass/mixed-key mappings",
+      "id": "P13",
+      "observed": "ZERO uncaught exceptions from verify_verifier_report, build_receipt, QCReport.status and may_consume_for_binding_origin; all refusals returned as named error lists; the two load-bearing declarations (attestation.evidence_digest, observation.observed_evidence_ref) always refused and QC BLOCKED; build_receipt always returns a receipt dict with m3_would_be_claimable False"
+    },
+    {
+      "honest_shape": "public consumed signatures",
+      "id": "P14",
+      "observed": "inspect.signature(verify_verifier_report) and inspect.signature(build_receipt) are byte-identical to the frozen pre-repair declarations (only new private helpers were added between be2fdf1e and a1a1b007)"
+    },
+    {
+      "honest_shape": "src/vip_fvs/coordinator.py hardcoded stream_index=0 call path",
+      "id": "P15",
+      "observed": "tests/vip_fvs/integration/test_vertical_slice.py + test_cli_acceptance.py 5 passed with the new test module present in the dynamic load-bearing inventory; cfr authoritative_rederivation.verifier_errors == [] / qc_status PASS / manifest_status PASS / receipt_status PASS / m3_blocked_by None"
+    },
+    {
+      "honest_shape": "Root-G regression subset (the 8 adjudicated files)",
+      "id": "P16",
+      "observed": "132 passed; git diff --stat <canonical main> HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py EMPTY"
+    },
+    {
+      "honest_shape": "already-accepted M-R1/M-R2 falsification families",
+      "id": "P17",
+      "observed": "tests/gate3/test_receipt_binding_falsification.py 43 passed; the two new sibling falsification modules tests/gate3/test_qc_observed_evidence_ref_binding.py + tests/gate3/test_receipt_attestation_digest_binding.py 71 passed (they still refuse)"
+    },
+    {
+      "honest_shape": "the new M3-R1 axes are named and distinct",
+      "id": "P18",
+      "observed": "missing evidence_digest -> ATTESTATION_EVIDENCE_DIGEST_ABSENT; uppercase/ill-shaped -> ATTESTATION_EVIDENCE_DIGEST_MALFORMED; 64-hex wrong value -> ATTESTATION_EVIDENCE_DIGEST_MISMATCH:<computed>; the unmutated control reports errors == []"
+    }
+  ],
+  "pushed": false,
+  "regression": {
+    "full_tree": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. <venv>/python -m pytest tests -q -p no:cacheprovider",
+      "observed": "1775 passed in 88.75s (0 failures). Brief stated a full-tree baseline of 1281; the MEASURED a1a1b007 baseline (same command with --ignore of the new file) is 1310, and 1310 + 465 new = 1775 exactly. See notes.baseline_figure_correction."
+    },
+    "gate3": {
+      "command": "pytest tests/gate3 -q -p no:cacheprovider (subset of the gate3+vip_fvs run)",
+      "observed": "0 failures; gate3+vip_fvs combined 1529 passed with the new file (1064 baseline at a1a1b007 measured before the new file was added)"
+    },
+    "gate3_vip_fvs": {
+      "command": "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "observed": "1529 passed in 52.35s (brief baseline 1064 + 465 new = 1529, 0 failures)"
+    },
+    "root_g_files_untouched": {
+      "command": "git diff --stat 72c71b7474968fa2dc88ecf9145489226a4cc986 HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py",
+      "observed": "EMPTY (no output, exit 0) -> ROOT_G_COMPATIBILITY=PASS at the fixed state"
+    },
+    "root_g_subset": {
+      "command": "pytest tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py -q -p no:cacheprovider",
+      "observed": "132 passed in 0.33s (expected 132, 0 failures), both at a1a1b007 and at the committed head 1363c979"
+    },
+    "vip_fvs": {
+      "command": "pytest tests/vip_fvs -q -p no:cacheprovider (subset of the gate3+vip_fvs run)",
+      "observed": "0 failures; 1529 passed combined"
+    }
+  },
+  "role": "read-only honest-path + Root-G regression lane for the THIRD NARROW PROVENANCE REMEDIATION CONTINUATION (M3-R1 attestation evidence-digest binding, M3-R2 observed-evidence-ref binding). Did NOT author the repair; no src/** or other test file touched.",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/H3-third-honest"
+}

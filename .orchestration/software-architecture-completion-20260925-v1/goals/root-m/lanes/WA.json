@@ -1,0 +1,345 @@
+{
+  "lane": "WA-attestation-digest",
+  "role": "WRITER lane W-A - closes M3-R1 on the RECEIPT consumption path only",
+  "problem_ids": [
+    "M-OPEN-12",
+    "M3-R1"
+  ],
+  "base_sha": "be2fdf1e9a4d293765578db5980d7a075a2ff4a6",
+  "worktree": ".worktrees/software-architecture-completion-20260925-v1/root-m-lanes/WA-attestation-digest",
+  "branch": "agent/root-m/WA-attestation-digest",
+  "head_sha": "8bb6e46d4146c216a6a7f34b812f6a81984fef50",
+  "pushed": false,
+  "changed_paths": [
+    "src/gate3/receipt.py",
+    "tests/gate3/test_receipt_attestation_digest_binding.py"
+  ],
+  "diff_shape": "purely additive: +62 lines in receipt.py, no existing line modified, no signature/gate/axis-string change",
+  "red_evidence": {
+    "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3/test_receipt_attestation_digest_binding.py -q -p no:cacheprovider   # at base be2fdf1e",
+    "observed": "22 failed, 7 passed"
+  },
+  "green_evidence": {
+    "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3/test_receipt_attestation_digest_binding.py -q -p no:cacheprovider",
+    "observed": "29 passed"
+  },
+  "regression": {
+    "gate3_vip_fvs": {
+      "expected": "993 + 29 = 1022 passed, 0 failed",
+      "observed": "51 failed, 971 passed",
+      "verdict": "BLOCKED"
+    },
+    "full_tree": {
+      "expected": "1239 + 29 = 1268 passed, 0 failed",
+      "observed": "51 failed, 1217 passed",
+      "verdict": "BLOCKED"
+    },
+    "root_g_subset": {
+      "expected": "132 passed",
+      "observed": "132 passed",
+      "verdict": "PASS"
+    },
+    "accepted_locks_unchanged": {
+      "verdict": "NOT EDITABLE BY THIS LANE - 51 of 189 accepted read-only locks now fail",
+      "read_only_within_scope": [
+        "tests/gate3/test_receipt_binding_falsification.py",
+        "tests/gate3/test_receipt_honest_path_preservation.py",
+        "tests/gate3/test_receipt_named_byte_binding.py",
+        "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+      ],
+      "untouched": true,
+      "weakened": false,
+      "qc_negative_controls_and_vip_fvs_adversarial": "0 failures (tests/gate3/test_gate3_qc_receipt_negative_controls.py and tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py stay green)"
+    }
+  },
+  "forgery_matrix": [
+    {
+      "variant": "honest producer attestation (positive control)",
+      "observed_before": "accepted=att, errors=[]",
+      "observed_after": "accepted=att, errors=[]",
+      "axis": "-"
+    },
+    {
+      "variant": "evidence_digest KEY DELETED",
+      "observed_before": "accepted=att, errors=[]",
+      "observed_after": "refused",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_ABSENT"
+    },
+    {
+      "variant": "evidence_digest = None",
+      "observed_before": "accepted=att, errors=[]",
+      "observed_after": "refused",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_ABSENT"
+    },
+    {
+      "variant": "non-string (7 / True / [] / {})",
+      "observed_before": "accepted=att, errors=[]",
+      "observed_after": "refused",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_MALFORMED"
+    },
+    {
+      "variant": "malformed 63 hex chars",
+      "observed_before": "accepted=att, errors=[]",
+      "observed_after": "refused",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_MALFORMED"
+    },
+    {
+      "variant": "malformed 65 hex chars",
+      "observed_before": "accepted=att, errors=[]",
+      "observed_after": "refused",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_MALFORMED"
+    },
+    {
+      "variant": "64 chars incl. non-hex ('z')",
+      "observed_before": "accepted=att, errors=[]",
+      "observed_after": "refused",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_MALFORMED"
+    },
+    {
+      "variant": "empty string",
+      "observed_before": "accepted=att, errors=[]",
+      "observed_after": "refused",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_MALFORMED"
+    },
+    {
+      "variant": "64 UPPERCASE hex",
+      "observed_before": "accepted=att, errors=[]",
+      "observed_after": "refused",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_MALFORMED"
+    },
+    {
+      "variant": "64 spaces",
+      "observed_before": "accepted=att, errors=[]",
+      "observed_after": "refused",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_MALFORMED"
+    },
+    {
+      "variant": "valid shape, WRONG value ('0'*64)",
+      "observed_before": "accepted=att, errors=[]",
+      "observed_after": "refused",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_MISMATCH:<computed>"
+    },
+    {
+      "variant": "case A: observations[0].end_ticks mutated, no rehash",
+      "observed_before": "refused by ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER only; digest axis absent (unrehashed drift undetected)",
+      "observed_after": "refused",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_MISMATCH + ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER (co-report)"
+    },
+    {
+      "variant": "case A: observations[0].measured_stream_index mutated, no rehash",
+      "observed_before": "refused by the stream axes only; digest axis absent",
+      "observed_after": "refused",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_MISMATCH + stream axes (co-report)"
+    },
+    {
+      "variant": "case A: method mutated, no rehash",
+      "observed_before": "accepted=att, errors=[]",
+      "observed_after": "refused",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_MISMATCH"
+    },
+    {
+      "variant": "case A: configuration_digest mutated, no rehash",
+      "observed_before": "accepted=att, errors=[]",
+      "observed_after": "refused",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_MISMATCH"
+    },
+    {
+      "variant": "case A: tool_and_runtime_identity.platform mutated, no rehash",
+      "observed_before": "accepted=att, errors=[]",
+      "observed_after": "refused",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_MISMATCH"
+    },
+    {
+      "variant": "case A: subject_assertion_refs appended, no rehash",
+      "observed_before": "accepted=att, errors=[]",
+      "observed_after": "refused",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_MISMATCH"
+    },
+    {
+      "variant": "str SUBCLASS with lying __eq__/__ne__ carrying the TRUE hex",
+      "observed_before": "accepted=att, errors=[]",
+      "observed_after": "refused",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_MALFORMED"
+    },
+    {
+      "variant": "str SUBCLASS with lying __eq__/__ne__ carrying '0'*64",
+      "observed_before": "accepted=att, errors=[]",
+      "observed_after": "refused",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_MALFORMED"
+    },
+    {
+      "variant": "NaN in a projected observation field",
+      "observed_before": "refused by ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED (no raise)",
+      "observed_after": "refused, no raise",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_MISMATCH:UNCOMPUTABLE:ValueError"
+    },
+    {
+      "variant": "bytes in a projected observation field",
+      "observed_before": "refused by ENDPOINT_MEMBERSHIP_DOMAIN_NOT_ADMITTED (no raise)",
+      "observed_after": "refused, no raise",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_MISMATCH:UNCOMPUTABLE:TypeError"
+    },
+    {
+      "variant": "full build_receipt, honest producer",
+      "observed_before": "m3_would_be_claimable=True, no digest axis",
+      "observed_after": "m3_would_be_claimable=True, no digest axis",
+      "axis": "-"
+    },
+    {
+      "variant": "full build_receipt, evidence_digest deleted",
+      "observed_before": "m3_would_be_claimable=True",
+      "observed_after": "m3_would_be_claimable=False, m3_blocked_by=VERIFIER_REPORT_INVALID",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_ABSENT"
+    },
+    {
+      "variant": "full build_receipt, evidence_digest='0'*64",
+      "observed_before": "m3_would_be_claimable=True",
+      "observed_after": "m3_would_be_claimable=False, m3_blocked_by=VERIFIER_REPORT_INVALID",
+      "axis": "ATTESTATION_EVIDENCE_DIGEST_MISMATCH"
+    }
+  ],
+  "case_b_axes": [
+    {
+      "mutation_with_rehash": "observations[0].end_ticks",
+      "non_digest_axis": "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER",
+      "digest_axis_fired": false
+    },
+    {
+      "mutation_with_rehash": "observations[0].measured_stream_index",
+      "non_digest_axis": "NAMED_BYTE_STREAM_IDENTITY_MISMATCH / ATTESTATION_OBSERVATION_INCONSISTENT:STREAM_IDENTITY_NOT_VERIFIED",
+      "digest_axis_fired": false
+    },
+    {
+      "mutation_with_rehash": "subject_assertion_refs (subject dropped)",
+      "non_digest_axis": "SUBJECT_NOT_COVERED",
+      "digest_axis_fired": false
+    },
+    {
+      "mutation_with_rehash": "verifier_attempt_id",
+      "non_digest_axis": "VERIFIER_ATTEMPT_ID_NOT_BOUND_TO_RUN_ATTEMPT",
+      "digest_axis_fired": false
+    },
+    {
+      "mutation_with_rehash": "agreement=DISAGREE",
+      "non_digest_axis": "VERIFIER_DID_NOT_AGREE + MANDATORY_CHECK_NOT_PASS",
+      "digest_axis_fired": false
+    },
+    {
+      "mutation_with_rehash": "method",
+      "non_digest_axis": null,
+      "digest_axis_fired": false,
+      "residual": "projection-only field: no independent binding on this seam, so a rehashed mutation is NOT refused. Recorded, deliberately NOT locked (locking it would enshrine the behaviour); it is exactly why consuming the declaration is load-bearing and why it must not be over-claimed as authenticity."
+    },
+    {
+      "mutation_with_rehash": "configuration_digest",
+      "non_digest_axis": null,
+      "digest_axis_fired": false,
+      "residual": "same as method"
+    },
+    {
+      "mutation_with_rehash": "tool_and_runtime_identity",
+      "non_digest_axis": null,
+      "digest_axis_fired": false,
+      "residual": "same as method"
+    }
+  ],
+  "tests_added": [
+    "tests/gate3/test_receipt_attestation_digest_binding.py (29 tests): deleted key, None, 4 non-string types, 6 malformed shapes, wrong '0'*64, 6 case-A unrehashed mutations, 5 case-B rehashed mutations vs independent bindings, honest producer positive control, full honest build_receipt positive control, full build_receipt absent/forged refusals, 2 str-subclass non-admission cases"
+  ],
+  "interface_notes": [
+    "verify_verifier_report and build_receipt signatures unchanged; no existing axis string changed; no refusal condition changed; the gate list at receipt.py is untouched.",
+    "New public helper attestation_evidence_digest_errors(att) plus constants ATTESTATION_EVIDENCE_DIGEST_ABSENT / _MALFORMED / _MISMATCH.",
+    "Wired by errors.extend(...) placed AFTER verifier_observation_errors(...) and AFTER the M-R1/M-R2 errors.extend(...) calls: no early return, no reordering, all pre-existing axes keep co-reporting.",
+    "Projection and hash are NOT re-implemented: the verdict is delegated to gate3.authority.assert_evidence_digest(RECORD_KIND_ATTESTATION, att), imported function-locally.",
+    "Exact-type rule: type(value) is str (a str subclass is MALFORMED even with correct hex), mirroring this module's _exact_int / type(domain) is str and render_adapter.py.",
+    "No-raise hardening: authority.canonical_json raises ValueError on NaN/Infinity and json.dumps raises TypeError on bytes; both are normalized to ATTESTATION_EVIDENCE_DIGEST_MISMATCH:UNCOMPUTABLE:<ExcType> so the FM-F1 'fail closed by appending errors - never raising' contract holds.",
+    "Module-level only additively changed: no existing line in receipt.py was modified (git diff = +62/-0)."
+  ],
+  "blockers": [
+    {
+      "id": "WA-B1",
+      "status": "BLOCKED",
+      "summary": "The owner/coordinator-adjudicated M3-R1 closure requires the persisted evidence_digest to be PRESENT; 50 accepted read-only locks encode the pre-M3-R1 'no declaration required' contract via hand-authored positive controls that carry no evidence_digest key at all. They are read-only to this lane (explicitly: do NOT weaken, do NOT edit).",
+      "cause_group": "ABSENT axis on hand-authored positive controls",
+      "node_ids": [
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm01_real_stream_1_forged_stream_0_is_refused_and_cannot_reach_claimability",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm02_real_stream_0_with_coercible_stream_identity_is_refused[0.0]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm02_real_stream_0_with_coercible_stream_identity_is_refused[0]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm02_real_stream_0_with_coercible_stream_identity_is_refused[1.0]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm02_real_stream_0_with_coercible_stream_identity_is_refused[False]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm02_real_stream_0_with_coercible_stream_identity_is_refused[True]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm03_wrong_named_input_digest_and_measurement_record_disagreement_are_refused",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm04_missing_and_unresolvable_named_bytes_all_fail_closed",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm05_ambiguous_multiple_video_traks_is_refused_not_silently_selected",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm06_selector_discipline_parse_is_never_steered_by_caller_stream_index",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm08_endpoint_outside_measured_pts_with_self_declared_true_is_refused",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm09_decode_order_only_tick_is_not_a_presentation_endpoint",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm10_packet_only_tick_analogue_is_refused",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm11_nominal_fps_derived_endpoint_is_refused",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm12_malformed_endpoint_types_are_refused[7.0]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm12_malformed_endpoint_types_are_refused[7]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm12_malformed_endpoint_types_are_refused[True]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm12_malformed_endpoint_types_are_refused[forged3]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm12_malformed_endpoint_types_are_refused[forged4]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm13_absent_endpoint_fields_fail_closed_on_their_own_axis[end_is_stream_tail]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm13_absent_endpoint_fields_fail_closed_on_their_own_axis[end_ticks]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm13_absent_endpoint_fields_fail_closed_on_their_own_axis[start_ticks]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm13_absent_endpoint_fields_fail_closed_on_their_own_axis[time_domain]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named[True]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named[rendered_output]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named[semantic_seconds]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named[source_frame]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named[source_pts ]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named[timeline_time]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm15_str_subclass_domain_carrying_a_non_admitted_value_is_refused[DomainStr-rendered_output]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm15_str_subclass_domain_carrying_a_non_admitted_value_is_refused[DomainStr2-source_frame]",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm16_forged_stream_tail_end_is_refused_and_honest_tail_is_accepted",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm17_honest_measured_presentation_endpoints_start_and_end_are_accepted",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm18_absent_endpoint_axes_are_reported_exactly_once_on_the_full_report",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm19_public_signatures_are_unchanged_and_the_coordinator_call_path_fits",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm20_new_axis_only_refusal_yields_verifier_report_invalid",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm21_pre_existing_axes_co_report_alongside_the_new_axes",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm22_efficacy_stream_binding_check_is_load_bearing",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm23_efficacy_named_byte_measurement_itself_is_load_bearing",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm24_efficacy_endpoint_membership_check_is_load_bearing",
+        "tests/gate3/test_receipt_binding_falsification.py::test_fm25_efficacy_no_selector_rule_is_load_bearing",
+        "tests/gate3/test_receipt_named_byte_binding.py::test_absent_axis_positive_control_reports_none_of_the_ten_absent_axes",
+        "tests/gate3/test_receipt_named_byte_binding.py::test_mr1_full_receipt_with_forged_stream_identity_is_not_claimable",
+        "tests/gate3/test_receipt_named_byte_binding.py::test_mr1_honest_positive_control_is_accepted",
+        "tests/gate3/test_receipt_named_byte_binding.py::test_mr1_named_bytes_are_measured_once_with_no_caller_stream_selector",
+        "tests/gate3/test_receipt_named_byte_binding.py::test_mr2_full_receipt_with_endpoint_only_defect_is_not_claimable",
+        "tests/gate3/test_receipt_named_byte_binding.py::test_mr2_honest_member_and_stream_tail_endpoints_are_accepted",
+        "tests/gate3/test_receipt_named_byte_binding.py::test_wm3_f1_build_receipt_blocks_instead_of_raising_on_parser_fault[ctts-IndexError]",
+        "tests/gate3/test_receipt_named_byte_binding.py::test_wm3_f1_build_receipt_blocks_instead_of_raising_on_parser_fault[stts-error]",
+        "tests/gate3/test_receipt_named_byte_binding.py::test_wm3_f4_named_bytes_are_parsed_exactly_once_on_every_path"
+      ],
+      "repair": "Mechanical, non-weakening (strengthening): in each hand-authored helper (tests/gate3/test_receipt_binding_falsification.py::_att, tests/gate3/test_receipt_named_byte_binding.py::_attestation, and tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py::_attestation) add one line before returning: att[\"evidence_digest\"] = authority.evidence_digest(authority.RECORD_KIND_ATTESTATION, att). Every such control then becomes producer-faithful. Ownership conflict: those files belong to lanes F-M/H-M/W-M3, not to W-A.",
+      "note": "Not a weakening: the current controls assert acceptance of a shape the honest producer can never emit (the producer always declares its identity)."
+    },
+    {
+      "id": "WA-B2",
+      "status": "BLOCKED",
+      "summary": "One accepted read-only honest-path lock reshapes a REAL producer attestation without rehashing, which is exactly the case-A drift M3-R1 must refuse.",
+      "cause_group": "MISMATCH axis on a legitimately re-shaped producer shape",
+      "node_ids": [
+        "tests/gate3/test_receipt_honest_path_preservation.py::test_named_inputs_arity_and_byte_identity_make_the_first_input_faithful"
+      ],
+      "repair": "tests/gate3/test_receipt_honest_path_preservation.py::test_named_inputs_arity_and_byte_identity_make_the_first_input_faithful reassigns attestation['named_inputs'] and then asserts errors == []. Rehash after the reassignment (named_inputs is inside the attestation evidence projection), or assert the digest axis instead. Ownership: H-M lane.",
+      "observed": "AssertionError: assert ['ATTESTATION_EVIDENCE_DIGEST_MISMATCH:3b961603dfffe35b2652d945c27430c6c5e447306df53a06c1bad90e52d4be3f'] == []"
+    },
+    {
+      "id": "WA-B3",
+      "status": "ADJUDICATION_REQUIRED",
+      "summary": "The coordinator's step-4 expectation ('the accepted read-only locks must stay green and unmodified' plus 'zero failures, 993+new and 1239+new') is mutually unsatisfiable with the same step's mandated ABSENT/MALFORMED/MISMATCH closure. Both cannot hold; the lock updates in WA-B1/WA-B2 are the only way to land M3-R1 as adjudicated.",
+      "decision_needed": "Authorize a (small) lock-update lane for the two read-only test files, or explicitly narrow M3-R1 to present-but-invalid declarations only (which the adjudication ROOT_M_ADJ3 items 2-3 and the continuation section 3 do NOT permit)."
+    }
+  ],
+  "notes": [
+    "Scope discipline honoured: exactly the two exclusive paths were written; src/gate3/qc.py, verify.py, evidence.py, authority.py and all other test files were NOT touched. Nothing pushed.",
+    "No provider/model/media/production-render activity; locally generated synthetic ISO-BMFF under tmp_path only.",
+    "Forgery evidence above was captured twice: (a) the pytest RED run at base be2fdf1e (22 failed / 7 passed), and (b) an independent before/after probe run against `git show be2fdf1e:src/gate3/receipt.py` versus the fixed file, which is the source of the observed_before/observed_after columns.",
+    "The M-R1/M-R2 axes and all pre-existing axes still co-report: the appended digest axis appears ALONGSIDE, never instead of, them (see the case-A end_ticks and measured_stream_index rows).",
+    "Root-G protected surfaces (src/vip_fvs/real_source_service.py, src/vip_fvs/real_plan.py) untouched; Root-G 8-file subset stays 132 passed.",
+    "Recommended next safe action for the parent: DO NOT integrate head_sha 8bb6e46d as-is; adjudicate WA-B3, then commission the one-line-per-helper lock updates in WA-B1/WA-B2 and re-run the five mandates."
+  ]
+}

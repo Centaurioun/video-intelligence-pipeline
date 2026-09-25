@@ -1,0 +1,1380 @@
+{
+  "lane": "R-A (read-only reproduction lane) \u2014 Root-M THIRD NARROW PROVENANCE REMEDIATION CONTINUATION",
+  "defect": "M3-R1 ATTESTATION_EVIDENCE_DIGEST_BINDING (source finding M-OPEN-12)",
+  "head_sha_observed": "be2fdf1e9a4d293765578db5980d7a075a2ff4a6",
+  "head_observed_at": "end of lane (unchanged from lane start; a concurrent parent created untracked .orchestration/continuation3/** and CONT3.md only; `git diff HEAD -- src tests` is EMPTY, so product code and tests are unchanged)",
+  "write_mode": "READ-ONLY (no repo edit, no commit, no push); only this report was written",
+  "base_authority": {
+    "prompt_blob": "4d03be8ca050d0d3193c728f842da73057bf1a6e",
+    "prompt_blob_verification": "git hash-object /tmp/ROOT_M_CONT3.md == git rev-parse origin/planning/software-architecture-torrent-completion-v1:docs/handoffs/software-architecture-completion-20260925-v1/prompts/ROOT_M_THIRD_NARROW_PROVENANCE_REMEDIATION_CONTINUATION.md",
+    "adjudication_blob": "1880a6f4d8fba5fa137a41a809da55167e8816be",
+    "adjudication_blob_verification": "git hash-object /tmp/ROOT_M_ADJ3.md == 1880a6f4d8fba5fa137a41a809da55167e8816be (matches the prompt's expected adjudication blob); the file exists only on the planning branch, not in this worktree HEAD",
+    "authorized_continuation_start_sha": "be2fdf1e9a4d293765578db5980d7a075a2ff4a6",
+    "canonical_main_expected": "72c71b7474968fa2dc88ecf9145489226a4cc986"
+  },
+  "media_used": "locally generated synthetic ISO-BMFF only: gate3.fixturegen.build_mp4(media_timescale=1000, sample_deltas=(40,40,40,40)) -> pts_ticks (0,40,80,120), stream_index 0, plus gate3.fixturegen.build_recipe('vfr_nonuniform') for the discriminating report. No protected/archive media, no provider/network, no model, no ffmpeg needed for the reproduction fixtures (functional_prototype chains would use local ffmpeg and were not invoked).",
+  "hypothesis": "The attestation producer writes att['evidence_digest']=authority.evidence_digest(RECORD_KIND_ATTESTATION,att) (verify.py:146-147), but no Gate-3 attestation consumer recomputes it. Therefore missing/None/non-string/malformed/wrong-shape digests are accepted, post-persistence mutation of any evidence-bearing projection field is undetected, and both the receipt seam and the QC report reach their positive outcomes with a forged attestation.",
+  "baseline_tests_observed": {
+    "command_full": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests -q -p no:cacheprovider",
+    "result_full": "1239 passed in 74.70s",
+    "command_subset": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+    "result_subset": "993 passed in 19.16s",
+    "note": "both match the stated baseline exactly; re-run independently by this lane at head be2fdf1e..."
+  },
+  "reproduction": [
+    {
+      "variant": "1_honest_producer_positive_control",
+      "variant_class": "1_honest_positive_control",
+      "note": null,
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro_receipt.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "a81b0a45e20a1bff644a0bcd98db6118a076d3e070522d4066846a9ed938f54a",
+        "digest_equals_recomputation": true,
+        "m3_would_be_claimable": true,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": [],
+        "qc_status": "PASS"
+      },
+      "verdict": "POSITIVE_CONTROL_ACCEPTED"
+    },
+    {
+      "variant": "2_digest_key_deleted",
+      "variant_class": "2_digest_key_deleted",
+      "note": "key deleted",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro_receipt.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "None",
+        "digest_equals_recomputation": false,
+        "m3_would_be_claimable": true,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": [],
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "3_digest_none",
+      "variant_class": "3_digest_none",
+      "note": "None",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro_receipt.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "None",
+        "digest_equals_recomputation": false,
+        "m3_would_be_claimable": true,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": [],
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "4_digest_nonstring_int",
+      "variant_class": "4_digest_nonstring",
+      "note": "non-string int",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro_receipt.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "12345",
+        "digest_equals_recomputation": false,
+        "m3_would_be_claimable": true,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": [],
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "4_digest_nonstring_list",
+      "variant_class": "4_digest_nonstring",
+      "note": "non-string list",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "['0000000000000000000000000000000000000000000000000000000000000000']",
+        "digest_equals_recomputation": false,
+        "m3_would_be_claimable": null,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": null,
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "4_digest_nonstring_bool",
+      "variant_class": "4_digest_nonstring",
+      "note": "non-string bool",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "True",
+        "digest_equals_recomputation": false,
+        "m3_would_be_claimable": null,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": null,
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "5_digest_malformed_63hex",
+      "variant_class": "5_digest_malformed",
+      "note": "malformed 63hex",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro_receipt.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'",
+        "digest_equals_recomputation": false,
+        "m3_would_be_claimable": true,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": [],
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "5_digest_malformed_65hex",
+      "variant_class": "5_digest_malformed",
+      "note": "malformed 65hex",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'",
+        "digest_equals_recomputation": false,
+        "m3_would_be_claimable": null,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": null,
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "5_digest_malformed_64_nonhex",
+      "variant_class": "5_digest_malformed",
+      "note": "malformed 64_nonhex",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "'gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg'",
+        "digest_equals_recomputation": false,
+        "m3_would_be_claimable": null,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": null,
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "5_digest_malformed_empty",
+      "variant_class": "5_digest_malformed",
+      "note": "malformed empty",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "''",
+        "digest_equals_recomputation": false,
+        "m3_would_be_claimable": null,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": null,
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "5_digest_malformed_uppercase_hex",
+      "variant_class": "5_digest_malformed",
+      "note": "malformed uppercase_hex",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'",
+        "digest_equals_recomputation": false,
+        "m3_would_be_claimable": null,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": null,
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "6_digest_wrong_value_zeros",
+      "variant_class": "6_digest_wrong_value",
+      "note": "valid shape wrong value",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro_receipt.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "'0000000000000000000000000000000000000000000000000000000000000000'",
+        "digest_equals_recomputation": false,
+        "m3_would_be_claimable": true,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": [],
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "7_noRehash_obs_end_ticks_member",
+      "variant_class": "7_mutation_without_rehash",
+      "note": "obs.end_ticks 80->120 (a real PTS member); digest left stale",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro_receipt.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "'a81b0a45e20a1bff644a0bcd98db6118a076d3e070522d4066846a9ed938f54a'",
+        "digest_equals_recomputation": false,
+        "m3_would_be_claimable": true,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": [],
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "7_noRehash_method",
+      "variant_class": "7_mutation_without_rehash",
+      "note": "method mutated; digest stale",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro_receipt.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "'a81b0a45e20a1bff644a0bcd98db6118a076d3e070522d4066846a9ed938f54a'",
+        "digest_equals_recomputation": false,
+        "m3_would_be_claimable": true,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": [],
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "7_noRehash_configuration_digest",
+      "variant_class": "7_mutation_without_rehash",
+      "note": "configuration_digest mutated; digest stale",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro_receipt.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "'a81b0a45e20a1bff644a0bcd98db6118a076d3e070522d4066846a9ed938f54a'",
+        "digest_equals_recomputation": false,
+        "m3_would_be_claimable": true,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": [],
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "7_noRehash_tool_and_runtime_identity",
+      "variant_class": "7_mutation_without_rehash",
+      "note": "tool identity mutated; digest stale",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro_receipt.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "'a81b0a45e20a1bff644a0bcd98db6118a076d3e070522d4066846a9ed938f54a'",
+        "digest_equals_recomputation": false,
+        "m3_would_be_claimable": true,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": [],
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "7_noRehash_subject_assertion_refs_add",
+      "variant_class": "7_mutation_without_rehash",
+      "note": "phantom subject ref added; digest stale",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro_receipt.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "'a81b0a45e20a1bff644a0bcd98db6118a076d3e070522d4066846a9ed938f54a'",
+        "digest_equals_recomputation": false,
+        "m3_would_be_claimable": true,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": [],
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "8_rehash_obs_end_ticks_member",
+      "variant_class": "8_mutation_with_rehash_caseB",
+      "note": "obs.end_ticks 80->120 + recomputed digest",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro_receipt.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "'4e0099fe5f1106b38c167ed9a52c4ccf9c0a57e90445581cdc76ba10331c7e85'",
+        "digest_equals_recomputation": true,
+        "m3_would_be_claimable": true,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": [],
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "8_rehash_obs_end_ticks_nonmember",
+      "variant_class": "8_mutation_with_rehash_caseB",
+      "note": "obs.end_ticks ->7 non-member + recomputed digest",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro_receipt.py",
+      "observed": {
+        "accepted": false,
+        "errors": [
+          "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref_cd2cd63f7e25acf3"
+        ],
+        "evidence_digest_declared": "'2c7cce34d7553aa163a6b78a644846a436dc2b5d55b1ef34e5a01d3b2b782fae'",
+        "digest_equals_recomputation": true,
+        "m3_would_be_claimable": false,
+        "m3_blocked_by": "VERIFIER_REPORT_INVALID",
+        "receipt_evidence_errors": [
+          "ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER:ref_cd2cd63f7e25acf3"
+        ],
+        "qc_status": "PASS"
+      },
+      "verdict": "REFUSED_AS_REQUIRED"
+    },
+    {
+      "variant": "8_rehash_method",
+      "variant_class": "8_mutation_with_rehash_caseB",
+      "note": "method + recomputed digest",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro_receipt.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "'4ea9907b1b367c2b82457d27b7e3a9e3118ca43d16e01bebfdeb9613e383c3c7'",
+        "digest_equals_recomputation": true,
+        "m3_would_be_claimable": true,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": [],
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "8_rehash_configuration_digest",
+      "variant_class": "8_mutation_with_rehash_caseB",
+      "note": "configuration + recomputed digest",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro_receipt.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "'bd631334e03d7479e63083dc3dae73237b3e0db8fc70644f230dfa68ce6bb5af'",
+        "digest_equals_recomputation": true,
+        "m3_would_be_claimable": true,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": [],
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "8_rehash_tool_and_runtime_identity",
+      "variant_class": "8_mutation_with_rehash_caseB",
+      "note": "tool identity + recomputed digest",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro_receipt.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "'3141439c1b709f2af778484400f6e17bf09c17970c66ed1df6c7f4cde43b799f'",
+        "digest_equals_recomputation": true,
+        "m3_would_be_claimable": true,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": [],
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "8_rehash_subject_assertion_refs_add",
+      "variant_class": "8_mutation_with_rehash_caseB",
+      "note": "phantom ref + recomputed digest",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro_receipt.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "'54d879f38bb1b7f349d84143df178916e9c1cc7b2da72db8ae3dec1f7b0a842a'",
+        "digest_equals_recomputation": true,
+        "m3_would_be_claimable": true,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": [],
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "8_rehash_subject_assertion_refs_remove",
+      "variant_class": "8_mutation_with_rehash_caseB",
+      "note": "subject removed + recomputed digest",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro.py",
+      "observed": {
+        "accepted": false,
+        "errors": [
+          "MANDATORY_CHECK_NOT_PASS:attestation.subject_assertion_refs: MISSING",
+          "ATTESTATION_INVALID"
+        ],
+        "evidence_digest_declared": "'cb41900d398873bb0b1e404f78e6c2ea3bbe30fe3782069de563183892828c14'",
+        "digest_equals_recomputation": true,
+        "m3_would_be_claimable": null,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": null,
+        "qc_status": "BLOCKED"
+      },
+      "verdict": "REFUSED_AS_REQUIRED"
+    },
+    {
+      "variant": "8_rehash_verifier_attempt_id",
+      "variant_class": "8_mutation_with_rehash_caseB",
+      "note": "attempt id + recomputed digest",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro.py",
+      "observed": {
+        "accepted": false,
+        "errors": [
+          "VERIFIER_ATTEMPT_ID_NOT_BOUND_TO_RUN_ATTEMPT"
+        ],
+        "evidence_digest_declared": "'a81b0a45e20a1bff644a0bcd98db6118a076d3e070522d4066846a9ed938f54a'",
+        "digest_equals_recomputation": true,
+        "m3_would_be_claimable": null,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": null,
+        "qc_status": "PASS"
+      },
+      "verdict": "REFUSED_AS_REQUIRED"
+    },
+    {
+      "variant": "8_rehash_observed_evidence_ref_arbitrary_hex",
+      "variant_class": "8_mutation_with_rehash_caseB",
+      "note": "obs evidence ref -> arbitrary 64-hex + recomputed digest",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro_receipt.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "'637ada389bafb7796b31d0b84111aac0470f17444cda213f635f6a9bac042cc7'",
+        "digest_equals_recomputation": true,
+        "m3_would_be_claimable": true,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": [],
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "8_rehash_observed_evidence_ref_nonhex64",
+      "variant_class": "8_mutation_with_rehash_caseB",
+      "note": "obs evidence ref -> 64 non-hex chars + recomputed digest",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "'c60d6e5ea33297a452a498f92a08c1467f3ea5979871da3ef1aac793ad40cd1e'",
+        "digest_equals_recomputation": true,
+        "m3_would_be_claimable": null,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": null,
+        "qc_status": "PASS"
+      },
+      "verdict": "FAIL_OPEN_CONFIRMED"
+    },
+    {
+      "variant": "8_rehash_observed_evidence_ref_deleted",
+      "variant_class": "8_mutation_with_rehash_caseB",
+      "note": "obs evidence ref deleted + recomputed digest",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro.py",
+      "observed": {
+        "accepted": true,
+        "errors": [],
+        "evidence_digest_declared": "'7deb75a5f7b5e836fb38ccce5b27c85503cfedd357c1b0fc47df096cdb79b606'",
+        "digest_equals_recomputation": true,
+        "m3_would_be_claimable": null,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": null,
+        "qc_status": "BLOCKED"
+      },
+      "verdict": "ACCEPTED"
+    },
+    {
+      "variant": "8_rehash_named_input_digest",
+      "variant_class": "8_mutation_with_rehash_caseB",
+      "note": "named_input_digest forged + recomputed digest (named-byte re-hash)",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro.py",
+      "observed": {
+        "accepted": false,
+        "errors": [
+          "ATTESTATION_INVALID"
+        ],
+        "evidence_digest_declared": "'f02395446fe567099a7bade2cd2e8ed090f5e7b92a8458c879ea4283025c727b'",
+        "digest_equals_recomputation": true,
+        "m3_would_be_claimable": null,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": null,
+        "qc_status": "BLOCKED"
+      },
+      "verdict": "REFUSED_AS_REQUIRED"
+    },
+    {
+      "variant": "8_rehash_obs_measured_source_digest",
+      "variant_class": "8_mutation_with_rehash_caseB",
+      "note": "obs measured_source_digest forged + recomputed digest",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro.py",
+      "observed": {
+        "accepted": false,
+        "errors": [
+          "MANDATORY_CHECK_NOT_PASS:attestation.observations[ref_cd2cd63f7e25acf3].source_bytes_match: NOT_VERIFIED",
+          "ATTESTATION_OBSERVATION_INCONSISTENT:SOURCE_BYTES_NOT_VERIFIED:ref_cd2cd63f7e25acf3"
+        ],
+        "evidence_digest_declared": "'ff8fd42aa130208c075badcd168c2c169f2d7660e081243e7495f905c94bcc2e'",
+        "digest_equals_recomputation": true,
+        "m3_would_be_claimable": null,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": null,
+        "qc_status": "BLOCKED"
+      },
+      "verdict": "REFUSED_AS_REQUIRED"
+    },
+    {
+      "variant": "8_rehash_obs_start_ticks_nonmember",
+      "variant_class": "8_mutation_with_rehash_caseB",
+      "note": "obs start_ticks ->7 + recomputed digest",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro.py",
+      "observed": {
+        "accepted": false,
+        "errors": [
+          "ENDPOINT_MEMBERSHIP_START_NOT_A_PTS_MEMBER:ref_cd2cd63f7e25acf3"
+        ],
+        "evidence_digest_declared": "'70453db9d99e2b73e7ee72eaecd0d585d6e832bfd89d93e105f5cde030c06ce9'",
+        "digest_equals_recomputation": true,
+        "m3_would_be_claimable": null,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": null,
+        "qc_status": "PASS"
+      },
+      "verdict": "REFUSED_AS_REQUIRED"
+    },
+    {
+      "variant": "8_rehash_obs_claimed_stream_index_1",
+      "variant_class": "8_mutation_with_rehash_caseB",
+      "note": "obs claimed stream 1 + recomputed digest",
+      "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro.py",
+      "observed": {
+        "accepted": false,
+        "errors": [
+          "MANDATORY_CHECK_NOT_PASS:attestation.observations[ref_cd2cd63f7e25acf3].stream_identity_matches: NOT_VERIFIED",
+          "ATTESTATION_OBSERVATION_INCONSISTENT:STREAM_IDENTITY_NOT_VERIFIED:ref_cd2cd63f7e25acf3",
+          "NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref_cd2cd63f7e25acf3"
+        ],
+        "evidence_digest_declared": "'4486a133fc72db193691f0e156c9af7f4ce678c7ad1fdcefcc31f80b0a20f7a2'",
+        "digest_equals_recomputation": true,
+        "m3_would_be_claimable": null,
+        "m3_blocked_by": null,
+        "receipt_evidence_errors": null,
+        "qc_status": "BLOCKED"
+      },
+      "verdict": "REFUSED_AS_REQUIRED"
+    }
+  ],
+  "consumer_inventory": {
+    "command": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/consumers.py",
+    "method": "Each consumer was driven with ONE forged attestation (the honest producer attestation with `evidence_digest` deleted; step-2 variant 2) and its outcome recorded. `recomputes_evidence_identity=YES` means the consumer itself calls authority.evidence_digest/assert_evidence_digest(RECORD_KIND_ATTESTATION, att) or an equivalent recomputation.",
+    "found": "Exactly ONE of the fourteen Gate-3-local entry points recomputes the attestation evidence identity: `authority.assert_evidence_digest(RECORD_KIND_ATTESTATION, att)` (authority.py:279) \u2014 and it is called with RECORD_KIND_ATTESTATION by NOBODY in src/ (only RECORD_KIND_REFINEMENT callers exist: src/vip_fvs/real_source_service.py:472, src/vip_fvs/real_plan.py:178).",
+    "entries": [
+      {
+        "consumer": "gate3.authority.assert_evidence_digest(RECORD_KIND_ATTESTATION, att)",
+        "file_line": "src/gate3/authority.py:279-287",
+        "recomputes_evidence_identity": "YES",
+        "evidence": "accepts_missing_digest=false (returns authority.Refusal R_EVIDENCE_DIGEST_ABSENT); the ONLY recomputation in the tree. Unused for attestations."
+      },
+      {
+        "consumer": "gate3.evidence.is_verifier_produced(att)",
+        "file_line": "src/gate3/evidence.py:69-80",
+        "recomputes_evidence_identity": "NO",
+        "evidence": "accepts_missing_digest=true; checks only shape/provenance fields and _named_inputs_digest_ok (named bytes, not the attestation projection). Shared admission point for receipt.py:263, qc.py:94 and qc.py:112."
+      },
+      {
+        "consumer": "gate3.evidence.attestation_covers(att,record,digest)",
+        "file_line": "src/gate3/evidence.py:82-83",
+        "recomputes_evidence_identity": "NO",
+        "evidence": "accepts_missing_digest=true; delegates to is_verifier_produced + subject membership + named_input_digest equality."
+      },
+      {
+        "consumer": "gate3.evidence.may_consume_for_pass(record,att,digest)",
+        "file_line": "src/gate3/evidence.py:122-158",
+        "recomputes_evidence_identity": "NO",
+        "evidence": "accepts_missing_digest=true; FR-01/FR-14 byte-source/stream/class checks only."
+      },
+      {
+        "consumer": "gate3.verify.mandatory_checks_passed(report)",
+        "file_line": "src/gate3/verify.py:150-190",
+        "recomputes_evidence_identity": "NO",
+        "evidence": "accepts_missing_digest=true; required-field presence + agreement + observation_identity_errors; no digest."
+      },
+      {
+        "consumer": "gate3.verify.observation_identity_errors(att)",
+        "file_line": "src/gate3/verify.py:85-118",
+        "recomputes_evidence_identity": "NO",
+        "evidence": "accepts_missing_digest=true; re-derives outcome booleans from typed observation fields only."
+      },
+      {
+        "consumer": "gate3.qc.may_consume_for_binding_origin(record,att,digest)",
+        "file_line": "src/gate3/qc.py:43-83",
+        "recomputes_evidence_identity": "NO (it recomputes the SUPPORT record identity, never the attestation identity)",
+        "evidence": "accepts_missing_digest=true; also accepts an arbitrary 64-char observed_evidence_ref (length-only, not hex, not compared to the recomputed `identity` at qc.py:78-83) -> adjacent M3-R2 defect."
+      },
+      {
+        "consumer": "gate3.qc._consumed_subject_identity_ok(att,record,...)",
+        "file_line": "src/gate3/qc.py:23-41",
+        "recomputes_evidence_identity": "NO",
+        "evidence": "accepts_missing_digest=true; digest/stream identity only, no endpoints, no attempt."
+      },
+      {
+        "consumer": "gate3.qc._named_bytes_stream_index(att)",
+        "file_line": "src/gate3/qc.py:5-21",
+        "recomputes_evidence_identity": "NO",
+        "evidence": "accepts_missing_digest=true; re-measures named bytes for the STREAM index only."
+      },
+      {
+        "consumer": "gate3.qc.QCReport.status",
+        "file_line": "src/gate3/qc.py:107-150",
+        "recomputes_evidence_identity": "NO",
+        "evidence": "returns 'PASS' with a missing/None/non-string/malformed/wrong digest; PASS with a deleted evidence_digest key (step-2)."
+      },
+      {
+        "consumer": "gate3.receipt.verify_verifier_report",
+        "file_line": "src/gate3/receipt.py:256-290",
+        "recomputes_evidence_identity": "NO",
+        "evidence": "accepts all of step-2 variants 2-7; returns (att, []) for a deleted/None/int/list/bool/63-hex/65-hex/64-non-hex/empty/uppercase/zero digest."
+      },
+      {
+        "consumer": "gate3.receipt.build_receipt",
+        "file_line": "src/gate3/receipt.py:469-524",
+        "recomputes_evidence_identity": "NO",
+        "evidence": "m3_would_be_claimable=true, m3_blocked_by=null, evidence_errors=[] for a deleted digest (proved by full build_receipt over a real manifest/lease/module-execution/discriminating scaffold)."
+      },
+      {
+        "consumer": "gate3.functional_prototype.verifier_verdict_passed / build_technical_qc_report / evaluate_exit_gate",
+        "file_line": "src/gate3/functional_prototype.py:573-583, 598-620, 623-636",
+        "recomputes_evidence_identity": "NO",
+        "evidence": "verifier_verdict_passed(forged_report)=true; build_technical_qc_report(...,forged_report).status='PASS'; evaluate_exit_gate(checks,required,forged_report) -> ok=True, failed=[]."
+      },
+      {
+        "consumer": "src/vip_fvs/coordinator.py (run_vertical_slice)",
+        "file_line": "src/vip_fvs/coordinator.py:203-217 and :300 (build_receipt)",
+        "recomputes_evidence_identity": "NO",
+        "evidence": "It is a CALLER of gate3.qc.QCReport.status and gate3.receipt.verify_verifier_report/build_receipt with the real producer attestation; it adds no recomputation of its own. It therefore inherits both seams' current acceptance."
+      },
+      {
+        "consumer": "src/vip_fvs/real_receipt.py / real_preview_verifier.py / real_preview_qc.py",
+        "file_line": "src/vip_fvs/real_receipt.py (whole module), src/vip_fvs/real_preview_verifier.py (whole module), src/vip_fvs/real_preview_qc.py:11-61",
+        "recomputes_evidence_identity": "N/A \u2014 NOT a Gate-3 verifier-attestation consumer",
+        "evidence": "`grep -rn attestation src/vip_fvs/real_receipt.py src/vip_fvs/real_preview_verifier.py` = 0 matches; real_preview_verifier.py's docstring says it 'does not import Gate-3 verifier/QC'; real_preview_qc.py consumes its own PreviewVerification dataclass, not a Gate-3 attestation."
+      }
+    ]
+  },
+  "design_answers": {
+    "exit_gate_transitive": {
+      "question": "Is the harness EXIT GATE path closed TRANSITIVELY if the QC consumer gains the digest check (BASE_CHECKS includes technical_qc_pass; technical_qc is built from the attestation)?",
+      "answer": "YES for the harness exit gate \u2014 but ONLY for callers that pass required_checks(...)/BASE_CHECKS, and it does NOT close the persisted-report consumer (build_receipt).",
+      "probe": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/design_probes.py",
+      "observed": {
+        "proof_that_technical_qc_pass_is_in_the_required_set": "functional_prototype.py:71-89 BASE_CHECKS contains 'technical_qc_pass'; functional_prototype.py:562-570 required_checks() always starts from BASE_CHECKS.",
+        "current": "forged (evidence_digest-deleted) report -> build_technical_qc_report(...).status == 'PASS' -> checks['technical_qc_pass']=True -> evaluate_exit_gate(checks, required, forged_report) == (True, []).",
+        "with_QC_digest_check": "in-process monkeypatch making gate3.qc.is_verifier_produced also require authority.assert_evidence_digest(RECORD_KIND_ATTESTATION, att) -> qc_status='BLOCKED' -> technical_qc_pass=False -> evaluate_exit_gate == (False, ['technical_qc_pass']).",
+        "honest_control_under_the_same_patch": "the real-producer attestation still yields qc_status='PASS' (no false refusal).",
+        "caveats": [
+          "evaluate_exit_gate is conjunctive over the names in `required`, not over all checks: a caller that passes a required tuple WITHOUT 'technical_qc_pass' would not be closed. The harness (run_chain and main()) always uses required_checks(), so it is closed.",
+          "run_chain builds the QC report from the IN-MEMORY report returned by run_verification, not from the persisted verification-report.json. The M3-R1 threat (mutate the attestation AFTER persistence) therefore reaches the exit gate only if a caller feeds the persisted report into build_technical_qc_report. The persisted-report consumer in the declared chain is build_receipt, which is NOT transitively closed by the QC check and needs its own appended check.",
+          "the exit gate's second input, verifier_verdict_passed(report) (functional_prototype.py:573-583), also does not check the digest; the transitivity above is carried entirely by the technical_qc_pass check."
+        ]
+      }
+    },
+    "is_verifier_produced_option": {
+      "question": "Would adding the digest check to gate3.evidence.is_verifier_produced (a shared admission point) BREAK existing accepted locks by early-returning ATTESTATION_INVALID at receipt.py:263 before the M-R1/M-R2 axes are appended?",
+      "answer": "NOT VIABLE. It breaks 42 of the 43 locks in tests/gate3/test_receipt_binding_falsification.py and suppresses every M-R1/M-R2 axis behind a single early return.",
+      "probe": "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_receipt_binding_falsification.py -q -p no:cacheprovider -p digest_admission_plugin -rf --tb=no",
+      "observed": {
+        "baseline": "43 passed.",
+        "with_shared_admission_digest_check": "42 failed, 1 passed.",
+        "worst_case_detail": "test_fm01: expected 'NAMED_BYTE_STREAM_IDENTITY_MISMATCH:claimed_stream_index:ref-fm-1' in the error list, got errors == ['ATTESTATION_INVALID'] \u2014 the early return at src/gate3/receipt.py:263 (the prompt cites receipt.py:108; at this head the line is 263) fires before verifier_observation_errors/named_byte_stream_binding_errors/endpoint_membership_errors run.",
+        "in_process_confirmation": "design_probes.py (b_shared_admission_in_process): a mutated-stream attestation with the digest deleted yields ['MANDATORY_CHECK_NOT_PASS:...stream_identity_matches: NOT_VERIFIED','ATTESTATION_INVALID']; m_r1_axis_suppressed=true.",
+        "additional_coupling": "is_verifier_produced is also the shared admission point for qc.py:94 (__post_init__ verifier_attestation_ref) and qc.py:112 (status), so a digest-aware is_verifier_produced would also make QCReport construction-time behaviour depend on the digest.",
+        "conclusion": "The digest check must be an APPENDED axis at each load-bearing consumption seam (receipt.verify_verifier_report, QCReport.status), never inside the shared structural predicate."
+      }
+    }
+  },
+  "impact_map": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests -q -p no:cacheprovider   # 1239 passed\n# + proposed fix shape (naive recompute): 60 failed / 1179 passed\n# + proposed fix shape (exception-safe recompute): 52 failed / 1187 passed\n# + exception-safe recompute + correct digest in the two hand-built helpers: 3 failed / 1236 passed\n# see /tmp/ra_m3r1/{fix_shape_plugin,fix_shape_safe_plugin,fixture_update_plugin,digest_admission_plugin}.py",
+    "method": "EMPIRICAL oracle over the whole tree: the proposed fix shape was applied IN-PROCESS by a pytest plugin (no repo edit) and the complete `tests` tree was run. Baseline 1239 passed. Naive recompute shape: 60 failed / 1179 passed. Exception-safe recompute shape: 52 failed / 1187 passed. Exception-safe + correct digest attached to the two hand-built helpers: 3 failed / 1236 passed. The remaining 3 are the two mutation-site rehashes (cured by mutation_site_probe) and one MONKEYPATCH ARTIFACT (see below).",
+    "summary": {
+      "tests_broken_by_the_fix_shape": 52,
+      "of_which_require_weakening_an_assertion": 0,
+      "cured_by_one_helper_change_each": 49,
+      "cured_by_a_mutation_site_rehash": 2,
+      "monkeypatch_artifact_not_a_real_break": 1,
+      "broken_tests_outside_tests_gate3": 0
+    },
+    "monkeypatch_artifact": {
+      "test": "tests/gate3/test_receipt_binding_falsification.py::test_fm19_public_signatures_are_unchanged_and_the_coordinator_call_path_fits",
+      "file_line": "tests/gate3/test_receipt_binding_falsification.py:820",
+      "reason": "`inspect.signature(verify_verifier_report)` sees my in-process wrapper `(report, **kw)` instead of the real 5-parameter signature. An in-source edit preserves the public signature, so this test passes with the real fix; it fails here only because the probe monkeypatches."
+    },
+    "honest_producer_false_refusals": 0,
+    "entries": [
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm01_real_stream_1_forged_stream_0_is_refused_and_cannot_reach_claimability",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:340: AssertionError: assert 'VERIFIER_REPORT_INVALID' is None",
+        "assertion": "AssertionError: assert 'VERIFIER_REPORT_INVALID' is None",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm02_real_stream_0_with_coercible_stream_identity_is_refused[True]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:358: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm02_real_stream_0_with_coercible_stream_identity_is_refused[1.0]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:358: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm02_real_stream_0_with_coercible_stream_identity_is_refused[0]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:358: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm02_real_stream_0_with_coercible_stream_identity_is_refused[0.0]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:358: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm02_real_stream_0_with_coercible_stream_identity_is_refused[False]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:358: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm03_wrong_named_input_digest_and_measurement_record_disagreement_are_refused",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:388: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm04_missing_and_unresolvable_named_bytes_all_fail_closed",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:429: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm05_ambiguous_multiple_video_traks_is_refused_not_silently_selected",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:456: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm06_selector_discipline_parse_is_never_steered_by_caller_stream_index",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:480: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm08_endpoint_outside_measured_pts_with_self_declared_true_is_refused",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:540: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm09_decode_order_only_tick_is_not_a_presentation_endpoint",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:570: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm10_packet_only_tick_analogue_is_refused",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:608: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm11_nominal_fps_derived_endpoint_is_refused",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:633: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm12_malformed_endpoint_types_are_refused[True]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:652: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm12_malformed_endpoint_types_are_refused[7.0]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:652: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm12_malformed_endpoint_types_are_refused[7]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:652: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm12_malformed_endpoint_types_are_refused[forged3]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:652: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm12_malformed_endpoint_types_are_refused[forged4]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:652: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm13_absent_endpoint_fields_fail_closed_on_their_own_axis[time_domain]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:673: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm13_absent_endpoint_fields_fail_closed_on_their_own_axis[start_ticks]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:673: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm13_absent_endpoint_fields_fail_closed_on_their_own_axis[end_ticks]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:673: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm13_absent_endpoint_fields_fail_closed_on_their_own_axis[end_is_stream_tail]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:673: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named[source_frame]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:701: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named[semantic_seconds]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:701: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named[rendered_output]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:701: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named[timeline_time]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:701: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named[source_pts ]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:701: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm14_non_admitted_time_domain_is_refused_with_the_domain_named[True]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:701: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm15_str_subclass_domain_carrying_a_non_admitted_value_is_refused[DomainStr-rendered_output]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:722: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm15_str_subclass_domain_carrying_a_non_admitted_value_is_refused[DomainStr2-source_frame]",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:722: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm16_forged_stream_tail_end_is_refused_and_honest_tail_is_accepted",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:756: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm17_honest_measured_presentation_endpoints_start_and_end_are_accepted",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:782: AssertionError: (0, 40, ['ATTESTATION_EVIDENCE_DIGEST_ABSENT'])",
+        "assertion": "AssertionError: (0, 40, ['ATTESTATION_EVIDENCE_DIGEST_ABSENT'])",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm18_absent_endpoint_axes_are_reported_exactly_once_on_the_full_report",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:812: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm19_public_signatures_are_unchanged_and_the_coordinator_call_path_fits",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:820: AssertionError: assert ['report', 'kw'] == ['report', 's...r_attempt_id']",
+        "assertion": "AssertionError: assert ['report', 'kw'] == ['report', 's...r_attempt_id']",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm20_new_axis_only_refusal_yields_verifier_report_invalid",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:877: AssertionError: assert 'VERIFIER_REPORT_INVALID' is None",
+        "assertion": "AssertionError: assert 'VERIFIER_REPORT_INVALID' is None",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm21_pre_existing_axes_co_report_alongside_the_new_axes",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:920: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm22_efficacy_stream_binding_check_is_load_bearing",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:938: AssertionError: (None, ['ATTESTATION_EVIDENCE_DIGEST_ABSENT'])",
+        "assertion": "AssertionError: (None, ['ATTESTATION_EVIDENCE_DIGEST_ABSENT'])",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm23_efficacy_named_byte_measurement_itself_is_load_bearing",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:953: AssertionError: (None, ['ATTESTATION_EVIDENCE_DIGEST_ABSENT'])",
+        "assertion": "AssertionError: (None, ['ATTESTATION_EVIDENCE_DIGEST_ABSENT'])",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm24_efficacy_endpoint_membership_check_is_load_bearing",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:970: AssertionError: (None, ['ATTESTATION_EVIDENCE_DIGEST_ABSENT'])",
+        "assertion": "AssertionError: (None, ['ATTESTATION_EVIDENCE_DIGEST_ABSENT'])",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_binding_falsification.py",
+        "test_id": "tests/gate3/test_receipt_binding_falsification.py::test_fm25_efficacy_no_selector_rule_is_load_bearing",
+        "file_line": "tests/gate3/test_receipt_binding_falsification.py:991: AssertionError: (None, ['ATTESTATION_EVIDENCE_DIGEST_ABSENT'])",
+        "assertion": "AssertionError: (None, ['ATTESTATION_EVIDENCE_DIGEST_ABSENT'])",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_att` (tests/gate3/test_receipt_binding_falsification.py:118-170); assertions unchanged. Proved: wrapping _att to add the digest removes 41/41 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_named_byte_binding.py",
+        "test_id": "tests/gate3/test_receipt_named_byte_binding.py::test_mr1_full_receipt_with_forged_stream_identity_is_not_claimable",
+        "file_line": "tests/gate3/test_receipt_named_byte_binding.py:292: assert False is True",
+        "assertion": "assert False is True",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_attestation` (tests/gate3/test_receipt_named_byte_binding.py:69-117); assertions unchanged. Proved: wrapping _attestation to add the digest removes 9/9 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_named_byte_binding.py",
+        "test_id": "tests/gate3/test_receipt_named_byte_binding.py::test_mr1_honest_positive_control_is_accepted",
+        "file_line": "tests/gate3/test_receipt_named_byte_binding.py:402: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_attestation` (tests/gate3/test_receipt_named_byte_binding.py:69-117); assertions unchanged. Proved: wrapping _attestation to add the digest removes 9/9 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_named_byte_binding.py",
+        "test_id": "tests/gate3/test_receipt_named_byte_binding.py::test_mr1_named_bytes_are_measured_once_with_no_caller_stream_selector",
+        "file_line": "tests/gate3/test_receipt_named_byte_binding.py:432: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_attestation` (tests/gate3/test_receipt_named_byte_binding.py:69-117); assertions unchanged. Proved: wrapping _attestation to add the digest removes 9/9 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_named_byte_binding.py",
+        "test_id": "tests/gate3/test_receipt_named_byte_binding.py::test_mr2_honest_member_and_stream_tail_endpoints_are_accepted",
+        "file_line": "tests/gate3/test_receipt_named_byte_binding.py:544: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_attestation` (tests/gate3/test_receipt_named_byte_binding.py:69-117); assertions unchanged. Proved: wrapping _attestation to add the digest removes 9/9 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_named_byte_binding.py",
+        "test_id": "tests/gate3/test_receipt_named_byte_binding.py::test_mr2_full_receipt_with_endpoint_only_defect_is_not_claimable",
+        "file_line": "tests/gate3/test_receipt_named_byte_binding.py:602: assert False is True",
+        "assertion": "assert False is True",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_attestation` (tests/gate3/test_receipt_named_byte_binding.py:69-117); assertions unchanged. Proved: wrapping _attestation to add the digest removes 9/9 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_named_byte_binding.py",
+        "test_id": "tests/gate3/test_receipt_named_byte_binding.py::test_absent_axis_positive_control_reports_none_of_the_ten_absent_axes",
+        "file_line": "tests/gate3/test_receipt_named_byte_binding.py:660: assert None is not None",
+        "assertion": "assert None is not None",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_attestation` (tests/gate3/test_receipt_named_byte_binding.py:69-117); assertions unchanged. Proved: wrapping _attestation to add the digest removes 9/9 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_named_byte_binding.py",
+        "test_id": "tests/gate3/test_receipt_named_byte_binding.py::test_wm3_f1_build_receipt_blocks_instead_of_raising_on_parser_fault[stts-error]",
+        "file_line": "tests/gate3/test_receipt_named_byte_binding.py:837: assert False is True",
+        "assertion": "assert False is True",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_attestation` (tests/gate3/test_receipt_named_byte_binding.py:69-117); assertions unchanged. Proved: wrapping _attestation to add the digest removes 9/9 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_named_byte_binding.py",
+        "test_id": "tests/gate3/test_receipt_named_byte_binding.py::test_wm3_f1_build_receipt_blocks_instead_of_raising_on_parser_fault[ctts-IndexError]",
+        "file_line": "tests/gate3/test_receipt_named_byte_binding.py:837: assert False is True",
+        "assertion": "assert False is True",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_attestation` (tests/gate3/test_receipt_named_byte_binding.py:69-117); assertions unchanged. Proved: wrapping _attestation to add the digest removes 9/9 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_named_byte_binding.py",
+        "test_id": "tests/gate3/test_receipt_named_byte_binding.py::test_wm3_f4_named_bytes_are_parsed_exactly_once_on_every_path",
+        "file_line": "tests/gate3/test_receipt_named_byte_binding.py:940: AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...IGEST_ABSENT'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "attach the recomputed evidence_digest inside the hand-built helper `_attestation` (tests/gate3/test_receipt_named_byte_binding.py:69-117); assertions unchanged. Proved: wrapping _attestation to add the digest removes 9/9 failures."
+      },
+      {
+        "path": "tests/gate3/test_receipt_honest_path_preservation.py",
+        "test_id": "tests/gate3/test_receipt_honest_path_preservation.py::test_named_inputs_arity_and_byte_identity_make_the_first_input_faithful",
+        "file_line": "tests/gate3/test_receipt_honest_path_preservation.py:558: AssertionError: assert ['ATTESTATION...EST_MISMATCH'] == []",
+        "assertion": "AssertionError: assert ['ATTESTATION...EST_MISMATCH'] == []",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "add one rehash after the named_inputs mutation at :552 (`same_bytes['evidence_digest']=authority.evidence_digest(RECORD_KIND_ATTESTATION,same_bytes)`); assertion `errors==[]`/`accepted is not None` at :557-558 unchanged. Proved by mutation_site_probe: with rehash accepted=True errors=[]; without rehash refused."
+      },
+      {
+        "path": "tests/gate3/test_gate3_qc_receipt_negative_controls.py",
+        "test_id": "tests/gate3/test_gate3_qc_receipt_negative_controls.py::test_qc_two_subjects_sharing_one_evidence_identity_are_blocked",
+        "file_line": "tests/gate3/test_gate3_qc_receipt_negative_controls.py:269: AssertionError: assert 'BLOCKED' == 'PASS'",
+        "assertion": "AssertionError: assert 'BLOCKED' == 'PASS'",
+        "breaks": true,
+        "weakening": false,
+        "required_change": "add one rehash after the observations/subject_assertion_refs mutation at :258-261; the three status assertions (:269 PASS, :270 PASS, :272 BLOCKED) are unchanged. Proved by mutation_site_probe: with rehash first_subject=PASS, second_subject=PASS, both=BLOCKED."
+      },
+      {
+        "path": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+        "test_id": "(whole module)",
+        "file_line": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py:15 `_attestation` (no evidence_digest); assertions at :85, :99, :125",
+        "assertion": "all assertions are refusal-oriented (BLOCKED / named error membership); the module contains NO `errors == []` and NO `status == \"PASS\"`",
+        "breaks": false,
+        "weakening": false,
+        "required_change": "none \u2014 the digest check can only add a refusal axis here; observed 0 failures under the fix shape."
+      },
+      {
+        "path": "tests/gate3/test_gate3_qc_receipt_negative_controls.py",
+        "test_id": "`bound` fixture (all other tests)",
+        "file_line": "tests/gate3/test_gate3_qc_receipt_negative_controls.py:102-117",
+        "assertion": "`_baseline_report` asserts status==\"PASS\"",
+        "breaks": false,
+        "weakening": false,
+        "required_change": "none \u2014 `bound['attestation']` comes from the REAL producer build_verifier_attestation_from_re_derivation, so it already carries the correct digest."
+      },
+      {
+        "path": "tests/gate3/test_harness_exit_gate.py, tests/gate3/test_harness_render_safety.py, tests/gate3/test_render_exit_gate_adversarial.py, tests/gate3/test_render_admission_safety.py, tests/gate3/test_render_path_safety.py, tests/gate3/test_gate3_runmanifest_inventory.py, tests/gate3/test_admission_type_hardening.py, tests/gate3/test_fvs_synthetic.py",
+        "test_id": "(whole modules)",
+        "file_line": "n/a",
+        "assertion": "harness/render/runmanifest acceptance and QC PASS assertions",
+        "breaks": false,
+        "weakening": false,
+        "required_change": "none \u2014 observed 0 failures under the exception-safe fix shape."
+      },
+      {
+        "path": "tests/vip_fvs/integration/test_vertical_slice.py, tests/vip_fvs/unit/test_coordinator.py, tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py, tests/vip_fvs/adversarial/test_provenance_authority.py",
+        "test_id": "(vip_fvs acceptance/claimability suites)",
+        "file_line": "n/a",
+        "assertion": "coordinator vertical-slice claimability (gate3_receipt m3_would_be_claimable==True), QC status==\"PASS\"",
+        "breaks": false,
+        "weakening": false,
+        "required_change": "none \u2014 observed 0 failures in the whole tests/vip_fvs tree under the exception-safe fix shape; every attestation there is produced by gate3.verify.run_verification."
+      }
+    ]
+  },
+  "recommended_minimal_fix_shape": {
+    "shape": [
+      "Do NOT touch gate3.evidence.is_verifier_produced (design answer (b)).",
+      "gate3.receipt.verify_verifier_report (receipt.py:256-290): APPEND, next to the M-R1/M-R2 block at :285-289 and never as an early return, one attestation-evidence-identity axis computed over the FULL attested dict with authority.assert_evidence_digest(RECORD_KIND_ATTESTATION, att) \u2014 i.e. `authority.evidence_digest(RECORD_KIND_ATTESTATION, att)` compared to the persisted `att['evidence_digest']` after a 64-lowercase-hex shape check. Missing/malformed -> one named refusal; wrong value -> a distinct named refusal. Only appended AFTER `is_verifier_produced(att)` is true, so structurally invalid attestations keep their existing single ATTESTATION_INVALID axis.",
+      "gate3.qc.QCReport.status (qc.py:107-150): add the same check on the PASS path, immediately beside the existing FX-4 admission at qc.py:126 and before `return \"PASS\"` at :150 -> digest absent/malformed/mismatched returns the existing 'BLOCKED'. Do not add it to __post_init__ (that only sets verifier_attestation_ref and is not a PASS claim).",
+      "MANDATORY: wrap the recomputation in a broad try/except and normalize EVERY fault (ValueError from canonical_json refusing NaN/Infinity, TypeError from bytes/other non-JSON values, ...) to a named refusal. authority.assert_evidence_digest is NOT exception-safe on adversarial input: with a valid-shape declared digest and a NaN/bytes evidence field it RAISES out of canonical_json.",
+      "Optionally harden gate3.authority.assert_evidence_digest itself (or add a total sibling) with the same broad catch, since the receipt/QC callers both need it; that is the smallest shared surface that keeps the two seams total."
+    ],
+    "why_this_shape": [
+      "It is the ONLY shape that both refuses the M3-R1 forgeries and preserves M-R1/M-R2 axis co-reporting (design answer (b): the shared-admission variant destroys the axis vocabulary).",
+      "It does not weaken a single existing assertion: all 52 broken tests are curable by attaching a correct digest to a hand-built fixture / rehashing at a mutation site (impact_map).",
+      "Case-B honesty (per continuation \u00a75): the digest is a CHECK inside an evidence chain; it is NOT a signature. Adding it must not be sold as tamper-proofness, and it does not by itself catch a mutate-and-rehash of an endpoint to another valid PTS member (see open_questions R1)."
+    ],
+    "digest_check_only_does_not_close": [
+      "observation endpoint identity vs the subject refinement (open question R1)",
+      "observed_evidence_ref vs the consumed support identity (M3-R2, sibling lane)",
+      "QC path has no M-R2 endpoint rederivation and no attempt binding (step-2: 8_rehash_obs_end_ticks_nonmember, 8_rehash_obs_start_ticks_nonmember and 8_rehash_verifier_attempt_id are receipt-REFUSED but QC-PASS)."
+    ]
+  },
+  "fail_closed_axes": {
+    "new_axes_suggested": [
+      "ATTESTATION_EVIDENCE_DIGEST_ABSENT:<detail> \u2014 key missing, None, non-string, wrong length or non-lowercase-hex",
+      "ATTESTATION_EVIDENCE_DIGEST_MISMATCH:<recomputed> \u2014 valid 64-lowercase-hex shape but != recomputation",
+      "ATTESTATION_EVIDENCE_DIGEST_UNCOMPUTABLE:<ExcType> \u2014 the recommendation's exception-safe normalization (mandatory; without it the fuzz tests see a traceback)"
+    ],
+    "note": "authority.assert_evidence_digest conflates ABSENT and MALFORMED under the single reason R_EVIDENCE_DIGEST_ABSENT because _is_hex64() covers both (authority.py:282). If the parent wants the two diagnostic axes the continuation's required behaviour names, the seam must distinguish them locally or authority must split the reason.",
+    "existing_axes_preserved": [
+      "ATTESTATION_INVALID (early return, receipt.py:263) \u2014 unchanged",
+      "MANDATORY_CHECK_NOT_PASS:*",
+      "SUBJECT_NOT_COVERED",
+      "NAMED_INPUT_DIGEST_MISMATCH",
+      "VERIFIER_DID_NOT_AGREE",
+      "VERIFIER_ATTEMPT_ID_UNBOUND / _NOT_BOUND_TO_RUN_ATTEMPT",
+      "ATTESTATION_OBSERVATION_* (FX-1)",
+      "NAMED_BYTE_* / MEASUREMENT_STREAM_INDEX_* (M-R1)",
+      "ENDPOINT_MEMBERSHIP_* (M-R2)"
+    ]
+  },
+  "open_questions": [
+    {
+      "id": "R1",
+      "severity": "MEDIUM (new, uncovered by M3-R1)",
+      "title": "mutate-and-rehash of an observation endpoint to ANOTHER VALID PTS member is accepted by BOTH seams",
+      "evidence": "step-2/8_rehash_obs_end_ticks_member: observations[0].end_ticks 80 -> 120 (120 is in the measured pts_ticks (0,40,80,120)), digest recomputed -> receipt accepted, evidence_errors=[], m3_would_be_claimable=true, QC status='PASS'. Also 8_rehash_method / 8_rehash_configuration_digest / 8_rehash_tool_and_runtime_identity / 8_rehash_subject_assertion_refs_add (a PHANTOM subject ref) are all accepted by both seams.",
+      "why": "Nothing binds the observation's endpoint identity (or method/config/tool) to the subject refinement record: endpoint_membership_errors only checks membership in the measured PTS set, and build_receipt never receives the refinement record at all. subject_assertion_refs is never required to equal the observation refinement_ids, so a phantom subject ref is accepted.",
+      "consequence": "The continuation \u00a75 requirement 'Case B must still fail if the mutation breaks any independently bound fact, including subject_assertion_refs / endpoint identity' is NOT satisfiable by adding the digest check alone. The parent must decide whether to add (a) observation.endpoint == subject refinement endpoint binding and (b) subject_assertion_refs == set(observation.refinement_id) \u2014 both are NEW independent bindings, outside the digest check.",
+      "note": "These are self-rehash attacks, which continuation \u00a75 explicitly says a self-hash cannot defeat; they are only closed by composing independent bindings."
+    },
+    {
+      "id": "R2",
+      "severity": "MEDIUM (implementation constraint)",
+      "title": "authority.assert_evidence_digest RAISES on adversarial-but-JSON-serializable evidence fields",
+      "evidence": "tests/gate3/test_receipt_honest_path_preservation.py::test_fuzzing_the_four_new_endpoint_fields_never_raises[*-nan] / [*-b'bytes']: with a valid-shape declared digest and a NaN or bytes endpoint field, evidence_digest -> canonical_json raises ValueError('canonical_json refuses NaN/Infinity') / TypeError('Object of type bytes is not JSON serializable'). 8 tests fail with the naive append; 0 fail with the exception-safe append.",
+      "consequence": "The fix MUST normalize these to a named refusal. FM-F1's 'never raise, refuse closed' contract already establishes the pattern in this same module."
+    },
+    {
+      "id": "R3",
+      "severity": "LOW",
+      "title": "QC path is strictly weaker than the receipt path on M-R2/attempt axes",
+      "evidence": "step-2: 8_rehash_obs_end_ticks_nonmember, 8_rehash_obs_start_ticks_nonmember and 8_rehash_verifier_attempt_id are REFUSED by verify_verifier_report but QCReport.status == 'PASS'.",
+      "consequence": "If the harness exit gate is to be closed transitively by the QC check, note that the QC PASS still does not imply the receipt's M-R2 endpoint or attempt bindings. Consider whether QC should additionally consume endpoint membership / the expected attempt, or whether the exit gate should also require the receipt."
+    },
+    {
+      "id": "R4",
+      "severity": "LOW",
+      "title": "authority.assert_evidence_digest returns R_EVIDENCE_DIGEST_ABSENT for MALFORMED digests",
+      "consequence": "diagnosability only; see fail_closed_axes."
+    },
+    {
+      "id": "R5",
+      "severity": "INFO",
+      "title": "QCReport.__post_init__ still sets verifier_attestation_ref for a digest-invalid attestation",
+      "evidence": "qc.py:94 calls is_verifier_produced only; a digest-deleted attestation still yields verifier_attestation_ref in to_record() (while status stays BLOCKED).",
+      "consequence": "Not a PASS/claimability leak (status is BLOCKED and to_record carries edit_qc_status='BLOCKED'), but it is a persisted reference emitted from an unverified attestation identity. Decide whether the reference should also be gated."
+    },
+    {
+      "id": "R6",
+      "severity": "LOW (adjacent, sibling lane M3-R2)",
+      "title": "may_consume_for_binding_origin accepts a 64-char observed_evidence_ref that is not hex and never compares it to the recomputed support identity",
+      "evidence": "step-2: 8_rehash_observed_evidence_ref_arbitrary_hex ('a'*64) and 8_rehash_observed_evidence_ref_nonhex64 ('z'*64) -> receipt accepted, QC 'PASS'. qc.py:70-74 requires only `isinstance(str) and len==64`; the recomputed `identity` at qc.py:78-83 is returned but never compared to the observation.",
+      "consequence": "Confirmed M3-R2 as stated in the adjudication \u00a7'Additional structural hole'; belongs to the sibling RB lane, recorded here only because step-2 required the variant."
+    },
+    {
+      "id": "R7",
+      "severity": "INFO",
+      "title": "lane is read-only, so the probe scripts are ephemeral under /tmp/ra_m3r1",
+      "consequence": "The four pytest plugins and the four probe scripts are reproducible from the sources embedded below / the commands; they are NOT committed because this lane's only writable path is this report."
+    }
+  ],
+  "probe_artifacts": {
+    "scratch_dir": "/tmp/ra_m3r1 (EPHEMERAL, not committed)",
+    "scripts": [
+      "common.py (honest synthetic fixture builder)",
+      "receipt_harness.py (full build_receipt scaffold over a swappable report)",
+      "repro.py (step 2 variants)",
+      "repro_receipt.py (step 2 full-receipt claimability)",
+      "consumers.py (step 3)",
+      "design_probes.py (step 4)",
+      "mutation_site_probe.py (step 5 refinement)"
+    ],
+    "plugins": [
+      "fix_shape_plugin.py (naive proposed fix shape)",
+      "fix_shape_safe_plugin.py (exception-safe proposed fix shape)",
+      "fixture_update_plugin.py (safe shape + correct digest in the two hand-built helpers)",
+      "digest_admission_plugin.py (shared-admission option)"
+    ],
+    "fix_shape_safe_plugin_source": "\"\"\"Simulates the PROPOSED minimal fix shape in-process (read-only, no repo edit):\n\n  (i)  receipt.verify_verifier_report APPENDS a named attestation-evidence-digest refusal\n       (never an early return, so M-R1/M-R2 axes still report);\n  (ii) QCReport.status gains the same check on its PASS path only.\n\nUsed to produce an EMPIRICAL impact map over the whole test tree.\n\"\"\"\nfrom gate3 import authority\n\ndef _digest_error(a):\n    if not isinstance(a, dict):\n        return None\n    try:\n        res = authority.assert_evidence_digest(authority.RECORD_KIND_ATTESTATION, a)\n    except Exception as exc:\n        # FM-F1 lesson: the recomputation runs over ADVERSARIAL evidence fields, so any\n        # non-canonical-JSON value (NaN, bytes, set, ...) must become a NAMED refusal,\n        # never a propagated traceback.\n        return f\"ATTESTATION_EVIDENCE_DIGEST_UNCOMPUTABLE:{type(exc).__name__}\"\n    if isinstance(res, str):\n        return None\n    axis = \"ABSENT\" if res.reason == authority.R_EVIDENCE_DIGEST_ABSENT else \"MISMATCH\"\n    return f\"ATTESTATION_EVIDENCE_DIGEST_{axis}\"\n\ndef pytest_configure(config):\n    import gate3.receipt as receipt\n    import gate3.evidence as evidence\n    import gate3.qc as qc\n    _orig = receipt.verify_verifier_report\n    def verify_verifier_report(report, **kw):\n        att, errors = _orig(report, **kw)\n        if isinstance(report, dict):\n            a = report.get(\"attestation\")\n            if evidence.is_verifier_produced(a):\n                err = _digest_error(a)\n                if err is not None:\n                    return None, list(errors) + [err]\n        return att, errors\n    receipt.verify_verifier_report = verify_verifier_report\n    _orig_fget = qc.QCReport.status.fget\n    def _status(self):\n        s = _orig_fget(self)\n        if s != \"PASS\":\n            return s\n        return \"BLOCKED\" if _digest_error(self.verifier_attestation) is not None else s\n    qc.QCReport.status = property(_status)\n",
+    "digest_admission_plugin_source": "\"\"\"In-process monkeypatch: make gate3.evidence.is_verifier_produced ALSO require the\nattestation evidence_digest (the 'shared admission point' design option).\"\"\"\nfrom gate3 import authority, evidence\n\ndef _harden(orig):\n    def hardened(a):\n        if not orig(a):\n            return False\n        return isinstance(authority.assert_evidence_digest(authority.RECORD_KIND_ATTESTATION, a), str)\n    return hardened\n\ndef pytest_configure(config):\n    evidence.is_verifier_produced = _harden(evidence.is_verifier_produced)\n    import gate3.qc as qc\n    qc.is_verifier_produced = evidence.is_verifier_produced\n    import gate3.receipt as receipt\n    receipt.is_verifier_produced = evidence.is_verifier_produced\n"
+  },
+  "commands_run": [
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests -q -p no:cacheprovider   # 1239 passed",
+    "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/consumers.py",
+    "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro.py",
+    "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/repro_receipt.py",
+    "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/design_probes.py",
+    "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/ra_m3r1/mutation_site_probe.py",
+    "cd <root-m worktree> && PYTHONPATH=src:experiments:/tmp/ra_m3r1 /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_receipt_binding_falsification.py -q -p no:cacheprovider -p digest_admission_plugin -rf --tb=no",
+    "... -p fix_shape_plugin -rf --tb=no          # 60 failed, 1179 passed",
+    "... -p fix_shape_safe_plugin -rf --tb=no     # 52 failed, 1187 passed",
+    "... -p fixture_update_plugin -rf --tb=no     # 3 failed, 1236 passed",
+    "git -C <root-m worktree> rev-parse HEAD     # be2fdf1e9a4d293765578db5980d7a075a2ff4a6",
+    "git -C <root-m worktree> diff --stat HEAD -- src tests   # empty (product code and tests unchanged)",
+    "git hash-object /tmp/ROOT_M_CONT3.md        # 4d03be8ca050d0d3193c728f842da73057bf1a6e",
+    "git hash-object /tmp/ROOT_M_ADJ3.md         # 1880a6f4d8fba5fa137a41a809da55167e8816be"
+  ],
+  "read_only_audit": {
+    "head_at_end": "be2fdf1e9a4d293765578db5980d7a075a2ff4a6",
+    "git_diff_src_tests_docs": "EMPTY (no product/test/doc edit)",
+    "new_commits": "NONE (git log -1 still be2fdf1e)",
+    "pushed": "NO",
+    "untracked_created_by_parent_concurrently": [
+      "CONTINUATION3.md",
+      "continuation3/",
+      "lanes/WA.json",
+      "lanes/WB.json"
+    ],
+    "my_only_write": "this report"
+  }
+}

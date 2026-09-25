@@ -103,3 +103,154 @@ FRESH_FALSIFICATION_RESULT = M-R1 and M-R2 hold against every attack attempted; 
   it is a pre-existing surface outside M-R1/M-R2, outside the continuation's minimum-necessary path
   list, and it neither creates a fail-open nor blocks either closure. It is the same small,
   well-scoped hardening if the owner wants uniform parser-fault behaviour.
+
+---
+
+# Third continuation — attestation evidence identity + observed-evidence-ref binding
+
+Owner continuation authority: prompt blob `4d03be8ca050d0d3193c728f842da73057bf1a6e`; owner/coordinator
+adjudication blob `1880a6f4d8fba5fa137a41a809da55167e8816be`; authorized start
+`be2fdf1e9a4d293765578db5980d7a075a2ff4a6`. Full record: `CONTINUATION3.md` and
+`continuation3/{RA_m3r1_reproduction,RB_m3r2_reproduction}.json`.
+
+M-OPEN-12 is CLOSED (M3-R1). The observed-evidence-ref mismatch is CLOSED (M3-R2).
+
+```
+M3_R1_ATTESTATION_EVIDENCE_DIGEST = PASS
+M3_R2_OBSERVED_EVIDENCE_REF       = PASS
+M_R1_RECEIPT_NAMED_BYTE_STREAM_BINDING = PASS (unchanged, accepted)
+M_R2_RECEIPT_ENDPOINT_MEMBERSHIP_REDERIVATION = PASS (unchanged, accepted)
+```
+
+## Parent adjudications recorded in this continuation
+
+- **W-B's single test rewrite ACCEPTED.** `tests/gate3/test_gate3_qc_receipt_negative_controls.py::test_qc_two_subjects_sharing_one_evidence_identity_are_blocked`
+  hand-mutated an attestation without recomputing its `evidence_digest`, so under M3-R1 the
+  differential would have been decided by a stale declared digest instead of the per-evidence
+  coverage the test exists to measure. W-B re-sealed the record (7 lines) and preserved EVERY
+  assertion, including the two individual PASS positive controls and the ADJ-1 BLOCKED lock. That is
+  a strengthening, and `tests/gate3/**` receipt/QC-focused tests are inside the continuation's write
+  authority.
+- **W-LU's fixture update ACCEPTED as non-weakening.** The 50 failing accepted locks hand-authored
+  attestations with NO `evidence_digest` — a shape the honest producer
+  (`build_verifier_attestation_from_re_derivation`, which always sets it) can never emit. The
+  fixtures now declare the recomputed identity. Proof: replaying the identical 50 node ids against the
+  PRE-M3-R1 `receipt.py` yields a BYTE-IDENTICAL non-digest axis set (0 differences; 45 still refuse,
+  5 positive controls still accept), the new digest family fires on 0/50, and no assertion, axis string
+  or expected refusal was changed. `ASSERTIONS_CHANGED=[]`.
+- **W-B2's raise-safety repair ACCEPTED.** `authority.assert_evidence_digest` reaches
+  `canonical_json`, which refuses non-finite numbers and cannot serialize bytes, so the QC gate RAISED
+  (ValueError/TypeError) on an adversarial record instead of failing closed. It now returns `BLOCKED`
+  for any recomputation failure; 10 new locks. This is the same never-raise contract the second
+  continuation enforced for the named-byte measurement (FM-F1).
+- **W-B2's non-reproducible `test_vertical_slice` flake: ENVIRONMENTAL, not a regression.** It passes
+  3/3 in isolation on the integrated head; a sibling root's pytest process
+  (`experiments/persistent_local_index/tests`) and its ffmpeg children were running concurrently in the
+  shared repository, and the suite has a process-global lease lock. Recorded, not dismissed.
+- **No new named refusal AXIS at the QC seam (W-B2 item 2): ACCEPTED.** `QCReport.status` is a fixed
+  four-value enum; the primitive's named refusal (`AUTHORITY_EVIDENCE_DIGEST_ABSENT`/`_MISMATCH`)
+  normalizes to `BLOCKED`. Introducing a new status value would change the QC contract outside the
+  lane's authority.
+
+## M3-OPEN-1 (PROMOTED, explicitly disclosed) — composition limit of the attestation digest
+
+The attestation `evidence_digest` is CONTENT-ADDRESSED TAMPER-EVIDENCE, not authenticity. An attacker
+who can rewrite the attestation AND recompute the digest can restate any field that has no EXTERNAL
+binding. Parent-verified case-B matrix at the fixed head (mutate + rehash, receipt seam):
+
+| mutation | refused? | independent binding that fired |
+|---|---|---|
+| `subject_assertion_refs` emptied | YES | `ATTESTATION_INVALID` + `MANDATORY_CHECK_NOT_PASS` |
+| `verifier_attempt_id` changed | YES | `VERIFIER_ATTEMPT_ID_NOT_BOUND_TO_RUN_ATTEMPT` |
+| `named_input_digest` changed | YES | `ATTESTATION_INVALID` (named-input byte re-hash) |
+| `measured_stream_index` -> 1 | YES | `NAMED_BYTE_STREAM_IDENTITY_MISMATCH` + `MEASUREMENT_STREAM_INDEX_MISMATCH` + `ATTESTATION_OBSERVATION_INCONSISTENT` |
+| `end_ticks` -> non-member (7) | YES | `ENDPOINT_MEMBERSHIP_END_NOT_A_PTS_MEMBER` |
+| verifier id added to `producing_entry_point_ids` | YES | disjointness (`ATTESTATION_INVALID`) |
+| `agreement` -> DISAGREE | YES | `VERIFIER_DID_NOT_AGREE` |
+| `observed_evidence_ref` != consumed support identity | YES | M3-R2 equality (QC seam) |
+| `end_ticks` -> a DIFFERENT VALID PTS member (40) | **NO** | none — the interval is not bound to the subject refinement |
+| `method` changed | **NO** | none — no expected method is supplied to any consumer |
+| `configuration_digest` changed | **NO** | none |
+| `tool_and_runtime_identity` changed | **NO** | none |
+| `observed_result` replaced | **NO** | none |
+
+Closing the five NO rows requires an EXTERNAL expectation at the consumer: the subject refinement (to
+bind the interval) and/or an expected method/config/tool identity. That is precisely the
+external plan-artifact readback / attempt-identity family that the owner continuation prompt §6 routes
+to N/O (`M-OPEN-01`/`M-OPEN-02`), together with the earlier `M3-R2` scope ruling that the RECEIPT seam
+holds no consumed support record. Per prompt §5 this limit is disclosed rather than oversold: the
+security property IS the composition of the independent bindings above, and Root M does not claim that a
+self-hash protects against a rehash-capable attacker.
+
+## Remaining routed to N/O (unchanged)
+
+`M-OPEN-13` (source_frame/tick-domain verifier asymmetry — adjudicated NON_LOAD_BEARING),
+`M-OPEN-14` (persisted measurement-record byte-source naming redesign — NON_LOAD_BEARING_CONTRACT_DEBT),
+`M-OPEN-15` (malformed discriminating-control exception normalization —
+NON_LOAD_BEARING_FAIL_CLOSED_ROBUSTNESS_DEBT), `M3-OPEN-1` above, prior `M-DELTA-01/02/03/05/06/08/09/10`,
+prior `M-OPEN-01..11`, generalized output-root architecture, and cross-root revision-resume caller
+integration.
+
+## Third continuation — final closure record
+
+Fresh falsification (lane F3, `lanes/F3_third_continuation.json`) and honest-path/Root-G regression
+(lane H3, `lanes/H3_third_continuation.json`) ran against the fixed state, and the parent then closed
+the two composition seams whose independent counterpart was already available to the consumer (lane
+W-C, `lanes/WC.json`):
+
+```
+M3_R1_ATTESTATION_EVIDENCE_DIGEST = PASS
+M3_R2_OBSERVED_EVIDENCE_REF       = PASS
+FRESH_FALSIFICATION_RESULT        = every enumerated attestation-digest and observed-evidence-ref axis HOLDS
+                                    (F3: 106 locks); H3: 0 honest-path findings (465 locks)
+```
+
+Parent-verified at the final product state:
+
+- **Exit-gate transitivity CONFIRMED without touching `src/gate3/verify.py`** (which is outside this
+  continuation's surfaces): a missing/forged attestation digest yields `QCReport.status == "BLOCKED"`,
+  which makes `technical_qc_pass` False, which makes `evaluate_exit_gate` return
+  `(False, ['technical_qc_pass'])`. Honest control: `(True, [])`.
+- **Honest paths intact**: coordinator `cfr_4s_shape` → `m3_would_be_claimable=True / m3_blocked_by=None
+  / evidence_errors=[]`; `vfr_nonuniform` unchanged (`CANDIDATE_IDENTITY_UNBOUND`); audio-first
+  sole-video-trak-ordinal-1 still reaches a complete claimable receipt (H3 P8); Root-G 8-file subset
+  132 passed; `real_source_service.py` / `real_plan.py` untouched.
+- **W-C closed two §5 case-B seams whose counterpart was already in hand**: the QC seam now requires
+  the matched observation's endpoint interval (`time_domain`/`start_ticks`/`end_ticks`/
+  `end_is_stream_tail`, exact types, `bool(record.get(...))` normalization, REFINEMENT-only so an
+  honest MATCHED record is not falsely refused) to BE the consumed support record's interval; and the
+  receipt seam now requires the declared `subject_assertion_refs` to be exactly the observed subject
+  set (order-insensitive, duplicate declared entries refused, appended last so `SUBJECT_NOT_COVERED`
+  still co-reports).
+
+### M3-OPEN-2 (PROMOTED) — receipt-seam endpoint-interval identity
+
+`build_receipt`/`verify_verifier_report` cannot bind the attestation's observation interval to the
+subject refinement, because the receipt is given neither the refinement record nor an origin resolver.
+Parent-verified: a rehashed observation interval of `(40,80)` over measured PTS `(0,40,80,120)` against
+a consumed record asserting `(0,120)` is still ACCEPTED at the receipt seam (`errors == []`) although
+the QC seam now returns `BLOCKED` and the exit gate therefore fails on `technical_qc_pass` for any
+caller that consumes the QC report. Closing the receipt seam requires an external expectation — the
+subject refinement or an origin resolver at the consumer — which is the `M-OPEN-01`/`M-OPEN-02`
+external plan-artifact readback family routed to N/O by the continuation prompt §6. Recorded, not
+silently deferred; no test asserts the residual in either direction.
+
+### M3-OPEN-3 (PROMOTED) — attestation metadata outside the evidence projection
+
+`authority._ATTESTATION_EVIDENCE_FIELDS` omits `attestation_id`, `expected_total_tests` and the CONTENT
+of `producing_entry_point_ids` (the load-bearing disjointness direction IS refused). F3-F3 shows those
+fields can be rewritten even WITHOUT rehashing the attestation digest, and `attestation_id` is then
+persisted as the receipt's `verifier_attestation_id` and the QC record's `verifier_attestation_ref`.
+Root M did NOT enlarge the shared projection: the adjudication enumerated the projection's contents,
+and enlarging it changes the persisted evidence identity of every attestation — a shared-contract
+change, not a Root-M repair. Routed to N/O. `expected_total_tests` is a cross-check bound only (the
+manifest's own per-module records remain the derivation authority for suite completeness).
+
+### Informational (recorded, not load-bearing)
+
+- A `str` subclass whose canonical JSON equals `"source_pts"` is refused by the receipt seam
+  (exact type) but leaves QC `PASS`; it is unreachable from any producer because JSON round-tripping
+  normalizes subclasses, and the QC interval equality added by W-C uses exact types as well.
+- The top-level `attestation["observed_evidence_ref"]` is not part of the evidence projection and is
+  consumed nowhere (only the per-observation field is bound), so mutating it neither refuses nor
+  changes a PASS.
