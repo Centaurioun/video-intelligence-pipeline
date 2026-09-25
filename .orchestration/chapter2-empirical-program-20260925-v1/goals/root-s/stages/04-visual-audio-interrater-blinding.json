@@ -1,0 +1,34 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-s",
+  "stage": "04",
+  "stage_slug": "visual-audio-interrater-blinding",
+  "status": "COMPLETE",
+  "consumed_artifacts": [
+    "blob:bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "blob:50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "blob:5a4f6a0e664d50c7d5808c5f33654fd026f10e73",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-s/stages/03-temporal-technical-qc.json",
+    "blob:9537cffdc6e9579b9906a4475ef1beb829625773",
+    "blob:cd2fdf2f4c2aab39f3bb21754a743ea998b4f741"
+  ],
+  "produced_artifacts": [
+    "docs/chapter2/2a/gate3/GATE3_EDITORIAL_QC_PROTOCOL.md",
+    "docs/chapter2/2a/gate3/GATE3_REVIEW_RUBRIC.json",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-s/stages/04-visual-audio-interrater-blinding.json"
+  ],
+  "open_findings": [
+    "Exact named inter-rater coefficient, ordinal weighting rule, uncertainty procedure, and multiplicity treatment remain to be reconciled with Root T at Chapter-2A convergence before scored execution."
+  ],
+  "decision_states_used": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "main_mutated": false
+}
