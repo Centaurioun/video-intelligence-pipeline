@@ -4,9 +4,9 @@
 
 **Goal:** Replace the stale hard-coded Gate-0-only source allowlist in `scripts/verify-workspace.sh` with a fail-closed source-authorization check that derives permitted `src` paths mechanically from owner/admin authority and classifies every relevant path deterministically.
 
-**Architecture:** One product artifact, one test artifact. `scripts/verify-workspace.sh` keeps its existing structure, its existing `[--require-pushed]` operational CLI, and all of its unrelated checks byte-for-byte in behavior. Its single source-boundary block (currently the `find src … -print -quit` check) is replaced by one embedded Python block delimited by stable sentinel comments. That Python block resolves the fixed canonical admin trust root through local Git, validates the authority chain and every runtime-declared digest, enumerates `src` NUL-safely, classifies each path, and reports stable machine-readable lines.
+**Architecture:** One product artifact, one test artifact. `scripts/verify-workspace.sh` keeps its existing structure, its existing `[--require-pushed]` operational CLI, and every unrelated check semantics-preserved. Its single source-boundary block (currently the `find src … -print -quit` check) is replaced by one embedded Python block delimited by stable sentinel comments. That Python block resolves the fixed canonical admin trust root through local Git, validates the authority chain and every runtime-declared digest, validates amendment records, resolves cited preimages by **exact blob identity**, preserves **source-local** observed-path/domain pairing, resolves a **real** positive current-write chain, enumerates `src` NUL-safely, classifies each path, and reports stable machine-readable lines.
 
-**Tech Stack:** Bash 5, POSIX `git` plumbing (`rev-parse`, `ls-tree`, `ls-files`, `cat-file`), Python 3 standard library only (`json`, `os`, `re`, `subprocess`, `sys`). `pytest` is optional: the test file is a plain Python module and is runnable directly with `python3`. No new dependencies, no network.
+**Tech Stack:** Bash 5, POSIX `git` plumbing (`rev-parse`, `ls-tree`, `ls-files`, `cat-file`, `hash-object`, `update-index`, `write-tree`, `commit-tree`, `mktree`), Python 3 standard library only (`json`, `os`, `re`, `subprocess`, `sys`, `hashlib`). `pytest` is optional: the test file is a plain Python module runnable directly with `python3`. No new dependencies, no network.
 
 **Spec:** `docs/superpowers/specs/2026-09-25-root-h-workspace-source-authorization-design.md`
 
@@ -24,30 +24,30 @@ The exact Root-H test-path allocation is ownership only, not write authority.
 - Do not create helper Python product files, new schemas, new config, new manifests, README edits, governance files, or any other test file.
 - Operational CLI stays exactly `verify-workspace.sh [--require-pushed]`. No new flags.
 - No environment variable may change any authority input (admin ref, root identity, manifest path, authority record path, freshness).
-- No alternate authority-ref seam. The canonical ref name is a frozen constant.
-- No network access inside the verifier. Do not modify the existing `gh`/network check.
-- Frozen authority constants: canonical ref `execution/execution-portfolio-20260924-v1/bootstrap`; supported base schema `portfolio-authority-normalization.v1`; supported base record type `OWNER_AUTHORIZED_PORTFOLIO_AUTHORITY_NORMALIZATION`; required base status `OWNER_AUTHORIZED`; baseline commit `d3b477db97541d7cd2775e7c42381eb4875de519`; baseline subtree SHA `581fea73d4fc772e2f3a11d5e450951cbe2793ed`; baseline path count `88`.
-- `UNAUTHORIZED` for any path contributes to the overall `FAIL`. Never engineer overall `EXIT 0`.
-- Approved spec blob for this plan: `14a0419091a88282059b7e4fa345a13f2e91e0d8`.
+- No alternate authority-ref seam. The canonical ref name is a frozen constant used literally by the tests.
+- No network access inside the verifier. Never invoke a real `gh` in tests; every temp-repo execution prepends the deterministic `gh` shim to `PATH`.
+- Frozen authority constants: canonical ref `execution/execution-portfolio-20260924-v1/bootstrap`; supported base schema `portfolio-authority-normalization.v1`; supported base record type `OWNER_AUTHORIZED_PORTFOLIO_AUTHORITY_NORMALIZATION`; required base status `OWNER_AUTHORIZED`; supported amendment schema `portfolio-authority-normalization-amendment.v1`; supported amendment type `OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT`; baseline commit `d3b477db97541d7cd2775e7c42381eb4875de519`; baseline subtree SHA `581fea73d4fc772e2f3a11d5e450951cbe2793ed`; baseline path count `88`.
+- `UNAUTHORIZED` for any path, and any denial, contributes to the overall `FAIL`. Never engineer overall `EXIT 0`.
+- Approved spec blob: `14a0419091a88282059b7e4fa345a13f2e91e0d8`.
 - Reviewed script baseline blob: `7b681fd60408b39b48f15f148e4247a142865b20`.
-- Root-H test path allocation (ownership only, not write authority): `.orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-test-path-allocation-20260925-v1.json` blob `2359336adb2e4b0f434a206edc16bcfd1897595f`.
+- Root-H test-path allocation (ownership only, not write authority): `.orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-test-path-allocation-20260925-v1.json` blob `2359336adb2e4b0f434a206edc16bcfd1897595f`.
 - Preserve every unrelated verifier check semantically: branch-is-`main`, reference-pack integrity/materialization, prototype `.env.local`, secret scan/handling, `gh`/network/auth, required-path presence, memo counts, report-integrity hash, spec lifecycle, evidence taxonomy, sampling arithmetic, decision register.
 - Implementation remains unauthorized until a separate explicit owner authorization names the exact start SHA and plan blob.
 
 ## Review Focus
 
-Each item names the most likely failure mode for a person using this verifier, and maps to the task that owns its test.
+Each item names the most likely failure mode and the task that owns its test.
 
-1. **Forged local trust input** — a caller tries to redirect the verifier's authority by passing a flag or exporting a variable. Expected: no such surface exists; authority is always the fixed canonical ref. → Task 1, Task 7.
-2. **Stale or mismatched digest chain** — the manifest names a record blob that is not the blob actually present, or an amendment claims to amend a different base. Expected: `DENY`, never a silent pass. → Task 1, Task 3.
-3. **Broad historical domain becoming a future grant** — a brand-new tracked file inside an old glob domain is treated as legitimately present. Expected: `UNAUTHORIZED` unless the exact path is in the owner-recorded observed set. → Task 3, Task 5.
-4. **Untracked path rescued by another predicate** — an untracked file whose name matches a baseline path or lies in an authorized domain slips through. Expected: untracked always `UNAUTHORIZED`. → Task 4, Task 5.
-5. **Absent current-authorization field misread as allow** — a root with no `implementation_authorized` field is treated as currently authorized. Expected: no `AUTHORIZED_CURRENT` without positive current proof. → Task 4, Task 5.
-6. **Ambiguous or zero root mapping** — a branch matches several roots, or none, yet current authority is still granted. Expected: `NOT_OBSERVED`/`AMBIGUOUS` never yield `AUTHORIZED_CURRENT`. → Task 4, Task 5.
-7. **Hostile filename corrupting report or parsing** — a path containing a newline, space, glob character, or leading dash breaks the report or a test assertion. Expected: deterministic JSON-escaped rendering, no word splitting. → Task 6, Task 8.
-8. **First-hit truncation** — only the first violating path is reported. Expected: every unauthorized path is reported in deterministic order. → Task 6, Task 8.
-9. **Unsupported future authority schema** — a newer or unknown schema is interpreted loosely. Expected: `DENY`. → Task 1, Task 3.
-10. **Unrelated verifier behavior accidentally changed** — the source-boundary rewrite alters or weakens another check. Expected: all other checks byte-for-byte semantically unchanged. → Task 7, Task 8.
+1. **Forged local trust input** — a caller redirects authority by flag or environment. Expected: no such surface; authority is always the fixed canonical ref. → Task 1 (GUARD), Task 7.
+2. **Stale or mismatched digest chain** — the manifest names a record blob that is not present, an amendment blob mismatch, or an amendment that internally amends a different base. Expected: `DENY`. → Task 1, Task 3.
+3. **Cited preimage resolved by mutable path instead of blob identity** — a citation is read from `commit:path` after the path advanced or vanished. Expected: read by exact cited `blob_sha`; path is diagnostic only. → Task 1, Task 3.
+4. **Cross-source authority cross-product** — an observed path from source A validated against a domain from source B. Expected: source-local pairing only. → Task 3.
+5. **Broad historical domain becoming a future grant** — a new tracked file inside an old glob is treated as legitimately present. Expected: `UNAUTHORIZED` unless it is an exact member of that same source's observed set **and** inside that same source's cited domain. → Task 3, Task 4.
+6. **Untracked path rescued by another predicate** — untracked file whose name matches a baseline path or lies in an authorized domain slips through. Expected: untracked always `UNAUTHORIZED`, even when the name is a frozen-baseline member. → Task 3, Task 4.
+7. **Invented current-authority shape** — a synthetic permissive field combination is treated as positive authority. Expected: only real owner-record shapes prove current write; absence is `NOT TRUE`. → Task 5, Task 6.
+8. **Empty derived authority reported as PASS** — no admissible authority derived, yet the boundary passes because nothing happened to be enumerated. Expected: `DENY`. → Task 3, Task 4.
+9. **Hostile filename corrupting report or parsing** — newline/space/glob/leading-dash path breaks the report. Expected: JSON-escaped rendering, no word splitting, complete scan. → Task 3, Task 4.
+10. **Unrelated verifier behavior accidentally changed, or a real `gh` invoked in tests** — the rewrite weakens another check, or a test reaches the network. Expected: checks byte-for-byte semantically unchanged; every test uses the fake `gh` shim. → Task 7.
 
 ---
 
@@ -55,35 +55,33 @@ Each item names the most likely failure mode for a person using this verifier, a
 
 | Path | Responsibility |
 | --- | --- |
-| `scripts/verify-workspace.sh` (modify) | Unchanged: argv parsing, all unrelated checks, aggregate `failures` counter, `pass`/`fail` helpers. Changed: the single source-boundary block is replaced by `bash -c`-free invocation of an embedded Python block delimited by sentinel comments. |
-| `tests/scripts/test_verify_workspace_source_authorization.py` (create) | The only test artifact. Defines fixtures that build temporary Git repositories carrying the literal canonical bootstrap ref plus synthetic authority records, runs the script-under-test in those repositories, and asserts classification and reporting behavior. Stdlib only; runnable via `pytest` or `python3 <file>`. |
+| `scripts/verify-workspace.sh` (modify) | Unchanged: argv parsing, all unrelated checks, aggregate `failures` counter, `pass`/`fail` helpers. Changed: the single source-boundary block is replaced by one embedded Python block delimited by stable sentinel comments. |
+| `tests/scripts/test_verify_workspace_source_authorization.py` (create) | The only test artifact. Builds temporary Git repositories carrying the literal canonical bootstrap ref plus synthetic authority records that mirror real supported shapes, runs the script-under-test in those repositories with a fake `gh` shim, and asserts classification and reporting. Stdlib only; runnable via `pytest` or `python3 <file>`. |
 
-There is no third file. Helper logic lives inside those two files.
+No third file.
 
 ## Reporting Contract (frozen; tests parse only these lines)
-
-The embedded Python block prints, in this order:
 
 ```
 SOURCE-AUTH admin-commit=<commit-sha>
 SOURCE-AUTH base-record=<blob-sha>
-SOURCE-AUTH amendment<n>=<blob-sha>            (one line per manifest-listed amendment)
+SOURCE-AUTH amendment<n>=<blob-sha>            (one per manifest-listed amendment)
+SOURCE-AUTH amendment<n>-record=<blob-sha>     (actual loaded record blob)
 SOURCE-AUTH frozen-tree=<tree-sha>
+SOURCE-AUTH baseline-paths=<n>
+SOURCE-AUTH post-baseline-paths=<n>
 SOURCE-AUTH current-root-identity=<RESOLVED:root-id|NOT_OBSERVED|AMBIGUOUS>
+SOURCE-AUTH current-write-root=<root-id|NONE>
 SOURCE-AUTH remote-freshness=NOT_OBSERVED
 SOURCE-AUTH unauthorized-count=<n>
-SOURCE-AUTH path=<json-escaped-path> class=<AUTHORIZED_HISTORICAL|AUTHORIZED_CURRENT|UNAUTHORIZED>   (one line per path, sorted)
+SOURCE-AUTH DENY reason=<reason>               (denial only, replaces the block above)
+SOURCE-AUTH path=<json-escaped-path> class=<AUTHORIZED_HISTORICAL|AUTHORIZED_CURRENT|UNAUTHORIZED>   (sorted)
 ```
 
-Denial lines are emitted through the existing `fail()` helper, one per unauthorized path:
-
-```
-FAIL  unexpected source file exists outside authorized paths: <json-escaped-path>
-```
-
-Path text is rendered with `json.dumps(path)` so that newlines, spaces, glob
-characters and leading dashes cannot corrupt report structure or be misread as
-options. This creates no new artifact and no new schema.
+Denials also emit through the existing `fail()` helper. Path text is rendered with
+`json.dumps(path)` in both the report line and the `FAIL` line so that newlines,
+spaces, glob characters and leading dashes cannot corrupt structure or be misread as
+options. No new artifact and no new schema.
 
 ---
 
@@ -96,13 +94,13 @@ options. This creates no new artifact and no new schema.
 
 **Interfaces:**
 - Consumes: nothing.
-- Produces: a recorded `AUTHORIZED_IMPLEMENTATION_START_SHA` supplied by the separate owner implementation authorization; nothing else.
+- Produces: a recorded `AUTHORIZED_IMPLEMENTATION_START_SHA`, supplied by the separate owner implementation authorization.
 
-This task writes nothing. It is the gate that stops implementation from beginning on a stale or ungranted base.
+This task writes nothing. It is the gate that stops implementation from starting on a stale or ungranted base.
 
 - [ ] **Step 1: Confirm the separate owner implementation authorization exists**
 
-The separate authorization must name, verbatim: the exact final implementation start SHA, the approved spec blob, this plan's approved blob, and the two authorized write surfaces. If it does not exist, STOP. Do not proceed and do not infer authority.
+It must name verbatim: the exact final implementation start SHA, the approved spec blob, this plan's approved blob, and the two authorized write surfaces. If it does not exist, STOP. Do not infer authority.
 
 - [ ] **Step 2: Confirm the start SHA**
 
@@ -124,7 +122,14 @@ git rev-parse HEAD:docs/superpowers/specs/2026-09-25-root-h-workspace-source-aut
 # must equal 14a0419091a88282059b7e4fa345a13f2e91e0d8
 ```
 
-- [ ] **Step 5: Confirm the script target is still the plan-reviewed baseline**
+- [ ] **Step 5: Confirm the approved plan blob is unchanged**
+
+```bash
+git rev-parse HEAD:docs/superpowers/plans/2026-09-25-root-h-workspace-source-authorization-implementation-plan.md
+# must equal the plan blob named by the owner implementation authorization
+```
+
+- [ ] **Step 6: Confirm the script target is still the plan-reviewed baseline**
 
 ```bash
 git rev-parse HEAD:scripts/verify-workspace.sh
@@ -132,7 +137,7 @@ git rev-parse HEAD:scripts/verify-workspace.sh
 # unless the owner authorization explicitly names a later reviewed blob
 ```
 
-- [ ] **Step 6: Confirm the test-path allocation is still remotely durable**
+- [ ] **Step 7: Confirm the test-path allocation is still remotely durable**
 
 ```bash
 git fetch --prune origin
@@ -140,43 +145,49 @@ git rev-parse origin/execution/execution-portfolio-20260924-v1/bootstrap:.orches
 # must equal 2359336adb2e4b0f434a206edc16bcfd1897595f
 ```
 
-- [ ] **Step 7: Confirm the worktree is clean and no unauthorized writes are present**
+- [ ] **Step 8: Confirm the canonical admin ref resolves locally and the worktree is clean**
 
 ```bash
-git status --porcelain=v1
-# must be empty
+git rev-parse 'execution/execution-portfolio-20260924-v1/bootstrap^{commit}'
+git status --porcelain=v1    # must be empty
 ```
 
-- [ ] **Step 8: Record the preflight result**
+- [ ] **Step 9: Record the preflight result**
 
-Record the observed values of Steps 2-6 in the run ledger. No commit is made by this task.
+Record the observed values of Steps 2-8 in the run ledger. No commit is made by this task.
 
 ---
 
-### Task 1: RED — operational trust root and authority integrity tests
+### Task 1: Harness + RED authority trust-root, digest, and amendment-integrity tests
 
 **Files:**
 - Create: `tests/scripts/test_verify_workspace_source_authorization.py`
 - Test: `tests/scripts/test_verify_workspace_source_authorization.py`
 
 **Interfaces:**
-- Consumes: nothing from earlier tasks.
+- Consumes: nothing.
 - Produces (used by every later task):
-  - `SCRIPT_PATH: str` — absolute path to the repository's `scripts/verify-workspace.sh`.
-  - `CANONICAL_REF = "execution/execution-portfolio-20260924-v1/bootstrap"`
-  - `SANDBOX: list[str]` — stack of created temp dirs, cleaned at exit.
-  - `make_repo() -> str` — creates a temp Git repo on branch `main` with local author identity and returns its path.
-  - `git(repo: str, *args: str) -> subprocess.CompletedProcess` — runs Git in `repo` with explicit argv.
-  - `write_json_blob(repo: str, relpath: str, obj: dict) -> str` — writes indented JSON, stages and hashes it, returns the blob SHA.
-  - `install_script(repo: str) -> str` — copies `SCRIPT_PATH` to `<repo>/scripts/verify-workspace.sh` and returns that path.
-  - `commit_all(repo: str, message: str) -> None`
-  - `make_ref(repo: str, refname: str) -> None`
-  - `run_script(repo: str, *args: str) -> tuple[int, str, str]` — runs the installed script with a PATH-prefixed `gh` shim, returning `(returncode, stdout, stderr)`.
-  - `parse_report(stdout: str) -> dict` — parses the frozen `SOURCE-AUTH` lines.
-  - `classes(stdout: str) -> dict[str, str]` — maps JSON-decoded path to classification.
-  - `build_authority(repo: str, *, baseline_paths: list[str], observed: dict[str, list[str]], domains: dict[str, list[str]], amendments: int = 0, schema: str = "portfolio-authority-normalization.v1", record_type: str = "OWNER_AUTHORIZED_PORTFOLIO_AUTHORITY_NORMALIZATION", status: str = "OWNER_AUTHORIZED", digest_mismatch_base: bool = False, digest_mismatch_amendment: bool = False, amendment_link_mismatch: bool = False, pointer_mismatch: bool = False, make_ref: bool = True) -> dict` — builds a complete, internally consistent synthetic authority tree on branch `main`, commits it, optionally creates the literal canonical ref, and returns the decoded manifest.
-  - `track(repo: str, relpath: str, content: str = "x\n") -> None` — writes a file and stages it.
-  - `untracked(repo: str, relpath: str, content: str = "x\n") -> None` — writes a file without staging.
+  - `SCRIPT_PATH`, `REPO_ROOT`, `CANONICAL_REF`, `SANDBOX`
+  - `make_repo() -> str`
+  - `run(repo, *args, env=None, input=None, check=True) -> subprocess.CompletedProcess`
+  - `must(repo, *args, env=None, input=None) -> str`
+  - `git_env(extra_index=None) -> dict`
+  - `temp_index() -> str`
+  - `write_tree_from_files(repo, files: dict[str, str]) -> str` — nested tree object without touching the repo index or worktree
+  - `write_isolated_tree(repo, prefix: str, files: dict[str, str]) -> str`
+  - `tree_listing(repo, tree) -> tuple[list[str], list[str]]` — `(tree_relative, repo_relative)` derived from real `git ls-tree`
+  - `listing_digest(lines: list[str]) -> str`
+  - `commit_isolated(repo, paths: list[str], message: str) -> str` — commit from a temp index without touching HEAD
+  - `write_blob(repo, content: str) -> str`
+  - `write_json_blob(repo, content: str) -> str`
+  - `install_script(repo) -> str`
+  - `fake_gh_dir(repo) -> str`
+  - `run_script(repo, *args: str) -> tuple[int, str, str]` — always prepends the fake `gh` shim
+  - `parse_report(stdout: str) -> dict`
+  - `classes(stdout: str) -> dict`
+  - `build_authority(repo, **kwargs) -> dict` — builds a complete, internally consistent synthetic authority tree and optionally creates the canonical ref
+  - `track(repo, relpath, content="x\n") -> None`, `untracked(repo, relpath, content="x\n") -> None`
+  - `post_baseline_source(...)`, `positive_root_slot(...)` fixture helpers
 
 - [ ] **Step 1: Write the failing test file**
 
@@ -185,16 +196,20 @@ Create `tests/scripts/test_verify_workspace_source_authorization.py` with exactl
 ```python
 """Root H source-authorization tests.
 
-Stdlib only. Runnable either as ``pytest tests/scripts/test_...py`` or directly
-as ``python3 tests/scripts/test_verify_workspace_source_authorization.py``.
+Stdlib only. Runnable as ``pytest tests/scripts/test_...py`` or directly as
+``python3 tests/scripts/test_verify_workspace_source_authorization.py``.
 
-Every test builds a temporary Git repository that carries the LITERAL canonical
-bootstrap/admin ref. No alternate authority-ref seam exists in the product, so
-the tests exercise the same fixed trust-root name used operationally.
+Every test builds a temporary Git repository carrying the LITERAL canonical
+bootstrap/admin ref. No alternate authority-ref seam exists, so tests exercise
+the same fixed trust-root name used operationally.
+
+No test may invoke a real ``gh``. Every temp-repo script execution prepends the
+deterministic ``gh`` shim to ``PATH``.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -208,95 +223,179 @@ REPO_ROOT = os.path.dirname(os.path.dirname(HERE))
 SCRIPT_PATH = os.path.join(REPO_ROOT, "scripts", "verify-workspace.sh")
 
 CANONICAL_REF = "execution/execution-portfolio-20260924-v1/bootstrap"
-CANONICAL_SHORT = "bootstrap"
 MANIFEST_REL = ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json"
 AUTH_DIR = ".orchestration/portfolios/execution-portfolio-20260924-v1/authority"
 BASE_RECORD_NAME = "source-presence-and-g-test-ownership-normalization-20260925-v1.json"
 AMENDMENT_NAME = "root-g-test-path-scope-amendment-20260925-v1.json"
 
-SUPPORTED_SCHEMA = "portfolio-authority-normalization.v1"
-SUPPORTED_TYPE = "OWNER_AUTHORIZED_PORTFOLIO_AUTHORITY_NORMALIZATION"
-SUPPORTED_STATUS = "OWNER_AUTHORIZED"
-AMENDMENT_SCHEMA = "portfolio-authority-normalization-amendment.v1"
-AMENDMENT_TYPE = "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT"
+BASE_SCHEMA = "portfolio-authority-normalization.v1"
+BASE_TYPE = "OWNER_AUTHORIZED_PORTFOLIO_AUTHORITY_NORMALIZATION"
+STATUS_OK = "OWNER_AUTHORIZED"
+AMEND_SCHEMA = "portfolio-authority-normalization-amendment.v1"
+AMEND_TYPE = "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT"
+
+H_ROOT = "root-workspace-verifier-authorization"
+H_BRANCH = "execution/execution-portfolio-20260924-v1/workspace-verifier-authorization"
+G0_ROOT = "root-g0-rev18"
+G0_BRANCH = "execution/execution-portfolio-20260924-v1/g0-rev18"
 
 SANDBOX: list[str] = []
 
 
-def _tmp() -> str:
+# --------------------------------------------------------------------------
+# low-level git helpers
+# --------------------------------------------------------------------------
+def run(repo, *args, env=None, input=None, check=True):
+    p = subprocess.run(
+        ["git", "-C", repo, *args], capture_output=True, text=True,
+        env=env, input=input,
+    )
+    if check and p.returncode != 0:
+        raise AssertionError(f"git {' '.join(args)} failed: {p.stderr}")
+    return p
+
+
+def must(repo, *args, env=None, input=None):
+    return run(repo, *args, env=env, input=input).stdout.strip()
+
+
+def git_env(extra_index=None):
+    env = dict(os.environ)
+    if extra_index:
+        env["GIT_INDEX_FILE"] = extra_index
+    return env
+
+
+def temp_index():
+    fd, path = tempfile.mkstemp(prefix="rootsrc-idx-")
+    os.close(fd)
+    os.unlink(path)
+    return path
+
+
+def empty_tree(repo):
+    return must(repo, "hash-object", "-w", "-t", "tree", "/dev/null")
+
+
+def write_tree_from_files(repo, files):
+    """Build a nested tree object from {relpath: content}.
+
+    Uses a temporary index so neither the repository index nor the working
+    tree is touched. Handles nested paths recursively.
+    """
+    index = temp_index()
+    env = git_env(index)
+    try:
+        run(repo, "read-tree", empty_tree(repo), env=env)
+        for path, content in files.items():
+            blob = run(repo, "hash-object", "-w", "--stdin",
+                       input=content, env=env).stdout.strip()
+            run(repo, "update-index", "--add", "--cacheinfo",
+                f"100644,{blob},{path}", env=env)
+        return must(repo, "write-tree", env=env)
+    finally:
+        if os.path.exists(index):
+            os.unlink(index)
+
+
+def write_isolated_tree(repo, prefix, files):
+    """Build `prefix` as a tree containing `files` (which may nest)."""
+    subtree = write_tree_from_files(repo, files)
+    index = temp_index()
+    env = git_env(index)
+    try:
+        run(repo, "read-tree", empty_tree(repo), env=env)
+        # Attach the built subtree under the prefix path.
+        run(repo, "read-tree", "--prefix", prefix + "/", subtree, env=env)
+        return must(repo, "write-tree", env=env)
+    finally:
+        if os.path.exists(index):
+            os.unlink(index)
+
+
+def tree_listing(repo, tree):
+    """Return (tree_relative_names, repo_relative_names) from REAL ls-tree."""
+    rel, repo_rel = [], []
+    for line in must(repo, "ls-tree", "-r", tree).splitlines():
+        meta, name = line.split("\t", 1)
+        if meta.split()[0] != "100644":
+            continue
+        rel.append(name)
+        repo_rel.append("src/" + name)
+    return rel, repo_rel
+
+
+def listing_digest(lines):
+    return hashlib.sha256("".join(n + "\n" for n in lines).encode()).hexdigest()
+
+
+def commit_isolated(repo, paths, message):
+    """Commit only `paths` from a temporary index; HEAD and the worktree index
+    are untouched. Returns the created commit SHA."""
+    index = temp_index()
+    env = git_env(index)
+    try:
+        run(repo, "read-tree", empty_tree(repo), env=env)
+        run(repo, "add", "--", *paths, env=env)
+        tree = must(repo, "write-tree", env=env)
+    finally:
+        if os.path.exists(index):
+            os.unlink(index)
+    cenv = git_env()
+    cenv.update({
+        "GIT_AUTHOR_NAME": "Root H Tests", "GIT_AUTHOR_EMAIL": "root-h@example.invalid",
+        "GIT_COMMITTER_NAME": "Root H Tests", "GIT_COMMITTER_EMAIL": "root-h@example.invalid",
+    })
+    return run(repo, "commit-tree", tree, "-m", message, env=cenv).stdout.strip()
+
+
+def write_blob(repo, content):
+    return run(repo, "hash-object", "-w", "--stdin", input=content).stdout.strip()
+
+
+def write_json_file(repo, relpath, obj):
+    full = os.path.join(repo, relpath)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with open(full, "w") as fh:
+        json.dump(obj, fh, indent=2, sort_keys=True)
+        fh.write("\n")
+
+
+def write_json_blob(repo, content):
+    return write_blob(repo, content)
+
+
+def _tmp():
     d = tempfile.mkdtemp(prefix="rootsrc-")
     SANDBOX.append(d)
     return d
 
 
-def git(repo: str, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        ["git", "-C", repo, *args], capture_output=True, text=True, check=False
-    )
-
-
-def must(repo: str, *args: str) -> str:
-    p = git(repo, *args)
-    if p.returncode != 0:
-        raise AssertionError(f"git {' '.join(args)} failed: {p.stderr}")
-    return p.stdout
-
-
-def make_repo() -> str:
+def make_repo():
     repo = _tmp()
-    git(repo, "init", "-q", "-b", "main", ".")
-    must(repo, "config", "user.email", "root-h-tests@example.invalid")
+    run(repo, "init", "-q", "-b", "main", ".")
+    must(repo, "config", "user.email", "root-h@example.invalid")
     must(repo, "config", "user.name", "Root H Tests")
-    # Baseline commit so HEAD always exists.
-    with open(os.path.join(repo, ".keep"), "w") as fh:
-        fh.write("keep\n")
-    commit_all(repo, "base")
+    run(repo, "commit", "-q", "--allow-empty", "-m", "base")
     return repo
 
 
-def commit_all(repo: str, message: str) -> None:
-    must(repo, "add", "-A")
-    must(repo, "commit", "-q", "--allow-empty", "-m", message)
-
-
-def make_ref(repo: str, refname: str) -> None:
-    must(repo, "branch", "-f", refname, "HEAD")
-
-
-def track(repo: str, relpath: str, content: str = "x\n") -> None:
+def track(repo, relpath, content="x\n"):
     full = os.path.join(repo, relpath)
     os.makedirs(os.path.dirname(full), exist_ok=True)
     with open(full, "w") as fh:
         fh.write(content)
-    must(repo, "add", "--", relpath)
+    run(repo, "add", "--", relpath)
 
 
-def untracked(repo: str, relpath: str, content: str = "x\n") -> None:
+def untracked(repo, relpath, content="x\n"):
     full = os.path.join(repo, relpath)
     os.makedirs(os.path.dirname(full), exist_ok=True)
     with open(full, "w") as fh:
         fh.write(content)
 
 
-def write_json_blob(repo: str, relpath: str, obj: dict) -> str:
-    full = os.path.join(repo, relpath)
-    os.makedirs(os.path.dirname(full), exist_ok=True)
-    with open(full, "w") as fh:
-        json.dump(obj, fh, indent=2, sort_keys=True)
-        fh.write("\n")
-    must(repo, "add", "--", relpath)
-    return must(repo, "rev-parse", f":{relpath}").strip()
-
-
-def write_json_file(repo: str, relpath: str, obj: dict) -> None:
-    full = os.path.join(repo, relpath)
-    os.makedirs(os.path.dirname(full), exist_ok=True)
-    with open(full, "w") as fh:
-        json.dump(obj, fh, indent=2, sort_keys=True)
-        fh.write("\n")
-
-
-def install_script(repo: str) -> str:
+def install_script(repo):
     dest = os.path.join(repo, "scripts", "verify-workspace.sh")
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     shutil.copyfile(SCRIPT_PATH, dest)
@@ -304,7 +403,7 @@ def install_script(repo: str) -> str:
     return dest
 
 
-def _fake_gh_dir(repo: str) -> str:
+def fake_gh_dir(repo):
     d = os.path.join(repo, ".fakebin")
     os.makedirs(d, exist_ok=True)
     p = os.path.join(d, "gh")
@@ -322,22 +421,21 @@ def _fake_gh_dir(repo: str) -> str:
     return d
 
 
-def run_script(repo: str, *args: str) -> tuple[int, str, str]:
+def run_script(repo, *args):
     script = install_script(repo)
-    env = dict(os.environ)
-    env["PATH"] = _fake_gh_dir(repo) + os.pathsep + env.get("PATH", "")
-    p = subprocess.run(
-        ["bash", script, *args], capture_output=True, text=True, cwd=repo, env=env
-    )
+    env = git_env()
+    env["PATH"] = fake_gh_dir(repo) + os.pathsep + env.get("PATH", "")
+    p = subprocess.run(["bash", script, *args], capture_output=True, text=True,
+                       cwd=repo, env=env)
     return p.returncode, p.stdout, p.stderr
 
 
-def parse_report(stdout: str) -> dict:
-    out: dict = {"paths": {}}
+def parse_report(stdout):
+    out = {"paths": {}}
     for line in stdout.splitlines():
         if not line.startswith("SOURCE-AUTH "):
             continue
-        body = line[len("SOURCE-AUTH ") :]
+        body = line[len("SOURCE-AUTH "):]
         if body.startswith("path="):
             m = re.match(r'^path=(".*") class=([A-Z_]+)$', body)
             if m:
@@ -348,178 +446,265 @@ def parse_report(stdout: str) -> dict:
     return out
 
 
-def classes(stdout: str) -> dict:
+def classes(stdout):
     return parse_report(stdout)["paths"]
 
 
+def post_baseline_source(source_id, observed, domains, *, pointer="/values"):
+    """One post-baseline source entry with a self-consistent citation."""
+    return {
+        "source_id": source_id,
+        "observed_src_paths_beyond_baseline": list(observed),
+        "_domains": list(domains),
+        "_pointer": pointer,
+    }
+
+
+def positive_root_slot(root_id, branch, domains, *, witness_blob=None,
+                       owner_on=None, authorization_ref=None):
+    """A root slot mirroring a REAL positive-authority shape.
+
+    Two supported archetypes exist in current authority data:
+      * task-packet witness: slot carries `gate0_authority`
+        `owner_implementation_authorization_blob` that must also appear in the
+        process authority index;
+      * task-packet marker: packet carries `authorized_by_owner_on` plus a
+        resolvable `authorization_ref`.
+    """
+    slot = {"root_id": root_id, "root_branch": branch}
+    if witness_blob is not None:
+        slot["gate0_authority"] = {
+            "owner_implementation_authorization_blob": witness_blob,
+        }
+    packet = {
+        "schema_version": "execution-root-task-packet.v1",
+        "root_id": root_id,
+        "root_branch": branch,
+        "exclusive_write_paths_or_domains": list(domains),
+    }
+    if owner_on is not None:
+        packet["authorized_by_owner_on"] = owner_on
+    if authorization_ref is not None:
+        packet["authorization_ref"] = authorization_ref
+    return slot, packet
+
+
 def build_authority(
-    repo: str,
+    repo,
     *,
-    baseline_paths: list[str],
-    observed: dict | None = None,
-    domains: dict | None = None,
-    amendments: int = 0,
-    schema: str = SUPPORTED_SCHEMA,
-    record_type: str = SUPPORTED_TYPE,
-    status: str = SUPPORTED_STATUS,
-    digest_mismatch_base: bool = False,
-    digest_mismatch_amendment: bool = False,
-    amendment_link_mismatch: bool = False,
-    pointer_mismatch: bool = False,
-    membership_semantics: str = "EXACT_PATH_MEMBERSHIP_IN_FROZEN_GIT_TREE",
-    wildcard_future_grant: bool = False,
-    path_count_delta: int = 0,
-    tree_missing: bool = False,
-    create_ref: bool = True,
-    write_domain_roots: list | None = None,
-) -> dict:
-    """Build a synthetic but internally consistent authority tree."""
-    observed = observed or {}
-    domains = domains or {}
+    baseline_files=None,
+    sources=None,
+    root_slots=None,
+    task_packets=None,
+    amendments=0,
+    base_schema=BASE_SCHEMA,
+    base_type=BASE_TYPE,
+    base_status=STATUS_OK,
+    amend_schema=AMEND_SCHEMA,
+    amend_type=AMEND_TYPE,
+    amend_status=STATUS_OK,
+    digest_mismatch_base=False,
+    digest_mismatch_amendment=False,
+    manifest_link_mismatch=False,
+    record_link_mismatch=False,
+    manifest_amend_schema_mismatch=False,
+    manifest_amend_type_mismatch=False,
+    pointer_mismatch=False,
+    citation_path_changed=False,
+    citation_path_missing=False,
+    source_missing_citation=False,
+    membership_semantics="EXACT_PATH_MEMBERSHIP_IN_FROZEN_GIT_TREE",
+    wildcard_future_grant=False,
+    path_count_delta=0,
+    tree_missing=False,
+    digest_corrupt=False,
+    create_ref=True,
+    denial_roots=None,
+    process_index_blob=None,
+    current_authority_roots=None,
+):
+    """Build a synthetic authority tree mirroring real supported shapes.
 
-    # --- frozen baseline subtree -------------------------------------------
-    tree_entries = []
-    for p in sorted(baseline_paths):
-        rel = p[len("src/") :] if p.startswith("src/") else p
-        full = os.path.join(repo, p)
-        os.makedirs(os.path.dirname(full), exist_ok=True)
-        with open(full, "w") as fh:
-            fh.write(f"# {p}\n")
-        blob = must(repo, "hash-object", "-w", "--", p).strip()
-        tree_entries.append(f"100644 blob {blob}\t{rel}")
-    tree_input = "\n".join(tree_entries) + "\n"
-    tree_sha = subprocess.run(
-        ["git", "-C", repo, "mktree"],
-        input=tree_input,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
+    Returns the manifest dict.
+    """
+    baseline_files = baseline_files or {}
+    sources = sources or []
+    root_slots = list(root_slots or [])
+    task_packets = dict(task_packets or {})
 
-    rel_listing = "".join(f"{p[len('src/'):]}\n" for p in sorted(baseline_paths))
-    repo_listing = "".join(f"{p}\n" for p in sorted(baseline_paths))
-    import hashlib
+    # --- authority files (written to disk; committed via a temp index) ------
+    auth_paths = []
 
-    rel_digest = hashlib.sha256(rel_listing.encode()).hexdigest()
-    repo_digest = hashlib.sha256(repo_listing.encode()).hexdigest()
+    # frozen baseline tree, built independently of worktree tracked status
+    if tree_missing:
+        tree = "0" * 40
+        rel, repo_rel = [], []
+    else:
+        tree = write_isolated_tree(repo, "src", baseline_files)
+        rel, repo_rel = tree_listing(repo, tree)
+    rel_dg = listing_digest(rel)
+    repo_dg = listing_digest(repo_rel)
+    if digest_corrupt:
+        repo_dg = "0" * 64
 
-    # --- post-baseline sources ---------------------------------------------
-    sources = []
-    for source_id, paths in sorted(observed.items()):
-        dom = domains.get(source_id, [])
-        dom_obj = {"values": list(dom)}
-        dom_path = f"{AUTH_DIR}/domain-{source_id}.json"
-        dom_sha = write_json_blob(repo, dom_path, dom_obj)
-        sources.append(
-            {
-                "source_id": source_id,
-                "observed_src_paths_beyond_baseline": list(paths),
-                "recorded_write_domain_citation": {
-                    "path": dom_path,
-                    "blob_sha": dom_sha,
-                    "json_pointer": "/values",
-                    "values_verbatim": list(dom) if not pointer_mismatch else ["src/__mismatch__/"],
-                    "role": "POSITIVE_RECORDED_WRITE_DOMAIN",
-                },
-            }
-        )
+    # process authority index (only when a task-packet-witness chain is used)
+    index_path = f"{AUTH_DIR}/process-authority-refs.json"
+    if process_index_blob is not None:
+        write_json_file(repo, index_path, process_index_blob)
+        auth_paths.append(index_path)
+
+    # post-baseline sources
+    source_entries = []
+    for spec in sources:
+        observed = list(spec["observed_src_paths_beyond_baseline"])
+        domains = list(spec.get("_domains", []))
+        if source_missing_citation:
+            source_entries.append({
+                "source_id": spec["source_id"],
+                "observed_src_paths_beyond_baseline": observed,
+            })
+            continue
+        domain_doc = {"values": domains if not pointer_mismatch else ["src/__mismatch__/"]}
+        # domain citation lives as an exact blob; the path is provenance only
+        if citation_path_missing:
+            dom_blob = write_json_blob(repo, json.dumps(domain_doc, indent=2, sort_keys=True) + "\n")
+            dom_path = f"{AUTH_DIR}/domain-{spec['source_id']}.json"
+        else:
+            dom_path = f"{AUTH_DIR}/domain-{spec['source_id']}.json"
+            write_json_file(repo, dom_path, domain_doc)
+            auth_paths.append(dom_path)
+            dom_blob = must(repo, "hash-object", "--", dom_path)
+        if citation_path_changed:
+            # Replace the branch-relative path content with a DIFFERENT blob.
+            write_json_file(repo, dom_path, {"values": ["src/__changed__/"]})
+            dom_blob = must(repo, "hash-object", "--", dom_path)
+            auth_paths.append(dom_path)
+        else:
+            dom_blob = write_json_blob(
+                repo, json.dumps(domain_doc, indent=2, sort_keys=True) + "\n")
+        source_entries.append({
+            "source_id": spec["source_id"],
+            "observed_src_paths_beyond_baseline": observed,
+            "recorded_write_domain_citation": {
+                "path": dom_path,
+                "blob_sha": dom_blob,
+                "json_pointer": spec.get("_pointer", "/values"),
+                "values_verbatim": domains,
+                "role": "POSITIVE_RECORDED_WRITE_DOMAIN",
+            },
+        })
 
     base_record = {
-        "schema_version": schema,
-        "record_type": record_type,
-        "status": status,
+        "schema_version": base_schema,
+        "record_type": base_type,
+        "status": base_status,
         "portfolio_id": "execution-portfolio-20260924-v1",
         "historical_source_presence": {
             "frozen_baseline": {
                 "anchor_commit": "d3b477db97541d7cd2775e7c42381eb4875de519",
                 "subtree_path": "src",
-                "subtree_tree_sha": "0" * 40 if tree_missing else tree_sha,
+                "subtree_tree_sha": tree,
                 "membership_semantics": membership_semantics,
                 "wildcard_future_grant": wildcard_future_grant,
-                "path_count": len(baseline_paths) + path_count_delta,
+                "path_count": len(rel) + path_count_delta,
                 "path_list_canonicalization": {
-                    "tree_relative_form": {"sha256": rel_digest},
-                    "repo_relative_form": {"sha256": repo_digest},
+                    "tree_relative_form": {"sha256": rel_dg},
+                    "repo_relative_form": {"sha256": repo_dg},
                 },
             },
-            "post_baseline_authority_sources": sources,
+            "post_baseline_authority_sources": source_entries,
         },
         "current_implementation_write_authority": {
             "rule": "CURRENT_WRITE_REQUIRES_POSITIVE_CURRENT_AUTHORIZATION_CHAIN",
-            "roots": write_domain_roots or [],
             "historical_presence_confers_write_authority": False,
+            "roots": current_authority_roots or [
+                {"root_id": r, "implementation_authorized": False,
+                 "denial_class": "HARD_DENIAL"}
+                for r in (denial_roots or [])
+            ],
         },
         "reservation_semantics": {"reservation_grants_write_authority": False},
     }
     base_path = f"{AUTH_DIR}/{BASE_RECORD_NAME}"
-    base_sha = write_json_blob(repo, base_path, base_record)
-    if digest_mismatch_base:
-        base_declared = "1" * 40
-    else:
-        base_declared = base_sha
+    write_json_file(repo, base_path, base_record)
+    base_sha = must(repo, "hash-object", "--", base_path)
+    auth_paths.append(base_path)
+    declared_base = ("1" * 40) if digest_mismatch_base else base_sha
 
-    amendments_manifest = []
+    amendments_entries = []
     for i in range(amendments):
         name = AMENDMENT_NAME if i == 0 else f"amendment-{i}.json"
         apath = f"{AUTH_DIR}/{name}"
-        arec = {
-            "schema_version": AMENDMENT_SCHEMA,
-            "record_type": AMENDMENT_TYPE,
-            "status": SUPPORTED_STATUS,
+        link_manifest = ("2" * 40) if manifest_link_mismatch else base_sha
+        link_record = ("3" * 40) if record_link_mismatch else base_sha
+        record = {
+            "schema_version": amend_schema,
+            "record_type": amend_type,
+            "status": amend_status,
             "record_id": f"amendment-{i}",
             "amendment_ordinal": i + 1,
-            "amends_record_blob_sha": (
-                "2" * 40 if amendment_link_mismatch else base_sha
-            ),
+            "amends": {"amended_record_blob_sha": link_record},
         }
-        asha = write_json_blob(repo, apath, arec)
-        amendments_manifest.append(
-            {
-                "record_path": apath,
-                "record_blob_sha": ("3" * 40) if digest_mismatch_amendment else asha,
-                "record_schema_version": AMENDMENT_SCHEMA,
-                "record_type": AMENDMENT_TYPE,
-                "status": SUPPORTED_STATUS,
-                "amends_record_blob_sha": arec["amends_record_blob_sha"],
-            }
-        )
+        write_json_file(repo, apath, record)
+        asha = must(repo, "hash-object", "--", apath)
+        auth_paths.append(apath)
+        amendments_entries.append({
+            "record_path": apath,
+            "record_blob_sha": ("4" * 40) if digest_mismatch_amendment else asha,
+            "record_schema_version": (
+                "future.amend.v99" if manifest_amend_schema_mismatch else amend_schema
+            ),
+            "record_type": (
+                "NOT_SUPPORTED_AMEND" if manifest_amend_type_mismatch else amend_type
+            ),
+            "status": amend_status,
+            "amends_record_blob_sha": link_manifest,
+        })
 
     manifest = {
         "schema_version": "portfolio-manifest.v1",
         "portfolio_id": "execution-portfolio-20260924-v1",
-        "root_slots": [
-            {
-                "root_id": "root-workspace-verifier-authorization",
-                "root_branch": (
-                    "execution/execution-portfolio-20260924-v1/"
-                    "workspace-verifier-authorization"
-                ),
-            },
-            {
-                "root_id": "root-real-source-editorial-contract-closure",
-                "root_branch": (
-                    "execution/execution-portfolio-20260924-v1/"
-                    "real-source-editorial-contract-closure"
-                ),
-            },
-        ],
+        "root_slots": root_slots,
         "authority_normalization_20260925": {
             "record_path": base_path,
-            "record_blob_sha": base_declared,
-            "record_schema_version": schema,
-            "record_type": record_type,
-            "status": status,
+            "record_blob_sha": declared_base,
+            "record_schema_version": base_schema,
+            "record_type": base_type,
+            "status": base_status,
         },
-        "authority_normalization_amendments_20260925": amendments_manifest,
+        "authority_normalization_amendments_20260925": amendments_entries,
     }
+    for root_id, packet in task_packets.items():
+        rel_packet = (
+            ".orchestration/portfolios/execution-portfolio-20260924-v1/"
+            f"goals/{packet['goal_dir']}/task-packet.json"
+        )
+        write_json_file(repo, rel_packet, packet)
+        auth_paths.append(rel_packet)
+        task_packets[root_id]["_rel"] = rel_packet
+        # The root slot must point at its task packet, exactly as the real
+        # manifest does. The resolver derives write domains and the
+        # task-packet witness through this field.
+        for slot in root_slots:
+            if slot.get("root_id") == root_id:
+                slot["task_packet"] = rel_packet
     write_json_file(repo, MANIFEST_REL, manifest)
-    commit_all(repo, "authority")
+    auth_paths.append(MANIFEST_REL)
+
+    commit = commit_isolated(repo, auth_paths, "authority")
     if create_ref:
-        make_ref(repo, CANONICAL_REF)
+        run(repo, "update-ref", "refs/heads/" + CANONICAL_REF, commit)
     return manifest
 
 
-def cleanup() -> None:
+def goal_dir_for(root_id):
+    return {
+        H_ROOT: "goal-20260925-workspace-verifier-authorization",
+        G0_ROOT: "goal-20260924-g0-rev18",
+    }.get(root_id, "goal-" + root_id)
+
+
+def cleanup():
     while SANDBOX:
         shutil.rmtree(SANDBOX.pop(), ignore_errors=True)
 
@@ -527,26 +712,30 @@ def cleanup() -> None:
 # --------------------------------------------------------------------------
 # Task 1 tests - authority integrity / trust root
 # --------------------------------------------------------------------------
+def test_guard_unknown_cli_flag_is_rejected():
+    """GUARD: pre-existing behavior, not a RED contract.
+
+    The unchanged script already rejects unknown flags with usage and exit 2,
+    so this test passes before any implementation and must be labelled GUARD.
+    """
+    repo = make_repo()
+    rc, out, err = run_script(repo, "--authority-ref", "refs/heads/x")
+    assert rc == 2
+    assert "usage:" in err
+
+
 def test_canonical_ref_missing_fails_closed():
     repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"], create_ref=False)
+    build_authority(repo, baseline_files={"README.md": "r\n"}, create_ref=False)
     rc, out, err = run_script(repo)
     assert rc != 0
     assert "SOURCE-AUTH" not in out or "admin-commit=" not in out
     assert "canonical admin ref" in (out + err)
 
 
-def test_caller_authority_ref_flag_has_no_surface():
-    repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"])
-    rc, out, err = run_script(repo, "--authority-ref", "refs/heads/x")
-    assert rc == 2
-    assert "usage:" in err
-
-
 def test_environment_cannot_redirect_authority():
     repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"])
+    build_authority(repo, baseline_files={"README.md": "r\n"})
     for var in ("AUTHORITY_REF", "ROOT_ID", "AUTHORITY_MANIFEST",
                 "AUTHORITY_RECORD", "REMOTE_FRESHNESS"):
         os.environ[var] = "refs/heads/forged"
@@ -556,14 +745,23 @@ def test_environment_cannot_redirect_authority():
         for var in ("AUTHORITY_REF", "ROOT_ID", "AUTHORITY_MANIFEST",
                     "AUTHORITY_RECORD", "REMOTE_FRESHNESS"):
             os.environ.pop(var, None)
+    assert parse_report(out).get("admin-commit")
+
+
+def test_admin_commit_and_freshness_reported():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"})
+    rc, out, err = run_script(repo)
     rep = parse_report(out)
-    assert rep.get("admin-commit")
+    assert rep.get("admin-commit") == must(repo, "rev-parse", CANONICAL_REF)
     assert rep.get("remote-freshness") == "NOT_OBSERVED"
+    assert rep.get("base-record")
 
 
 def test_base_record_digest_mismatch_denies():
     repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"], digest_mismatch_base=True)
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    digest_mismatch_base=True)
     rc, out, err = run_script(repo)
     assert rc != 0
     assert "base-record digest mismatch" in (out + err).lower()
@@ -571,49 +769,76 @@ def test_base_record_digest_mismatch_denies():
 
 def test_amendment_digest_mismatch_denies():
     repo = make_repo()
-    build_authority(
-        repo, baseline_paths=["src/README.md"], amendments=1,
-        digest_mismatch_amendment=True,
-    )
+    build_authority(repo, baseline_files={"README.md": "r\n"}, amendments=1,
+                    digest_mismatch_amendment=True)
     rc, out, err = run_script(repo)
     assert rc != 0
     assert "amendment digest mismatch" in (out + err).lower()
 
 
-def test_amendment_link_mismatch_denies():
+def test_manifest_amendment_link_mismatch_denies():
     repo = make_repo()
-    build_authority(
-        repo, baseline_paths=["src/README.md"], amendments=1,
-        amendment_link_mismatch=True,
-    )
+    build_authority(repo, baseline_files={"README.md": "r\n"}, amendments=1,
+                    manifest_link_mismatch=True)
     rc, out, err = run_script(repo)
     assert rc != 0
     assert "amendment base link mismatch" in (out + err).lower()
 
 
-def test_unsupported_schema_denies():
+def test_amendment_record_internal_base_link_mismatch_denies():
+    """H-P1-3: the loaded RECORD's own /amends link must match the base."""
     repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"], schema="future.v99")
+    build_authority(repo, baseline_files={"README.md": "r\n"}, amendments=1,
+                    record_link_mismatch=True)
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "amendment record base link mismatch" in (out + err).lower()
+
+
+def test_unsupported_amendment_schema_denies():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"}, amendments=1,
+                    amend_schema="future.amend.v99")
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "amendment schema" in (out + err).lower()
+
+
+def test_unsupported_amendment_record_type_denies():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"}, amendments=1,
+                    amend_type="NOT_SUPPORTED_AMEND")
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "amendment record type" in (out + err).lower()
+
+
+def test_manifest_record_amendment_metadata_disagreement_denies():
+    """Manifest declares one amendment schema while the record declares another."""
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"}, amendments=1,
+                    manifest_amend_schema_mismatch=True)
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "amendment" in (out + err).lower()
+
+
+def test_unsupported_base_schema_denies():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    base_schema="future.v99")
     rc, out, err = run_script(repo)
     assert rc != 0
     assert "unsupported authority schema" in (out + err).lower()
 
 
-def test_unsupported_record_type_denies():
+def test_unsupported_base_record_type_denies():
     repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"], record_type="NOT_SUPPORTED")
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    base_type="NOT_SUPPORTED")
     rc, out, err = run_script(repo)
     assert rc != 0
-    assert "unsupported" in (out + err).lower()
-
-
-def test_admin_commit_and_freshness_reported():
-    repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"])
-    rc, out, err = run_script(repo)
-    rep = parse_report(out)
-    assert rep.get("admin-commit") == must(repo, "rev-parse", CANONICAL_REF).strip()
-    assert rep.get("remote-freshness") == "NOT_OBSERVED"
+    assert "record type" in (out + err).lower()
 
 
 if __name__ == "__main__":
@@ -632,59 +857,54 @@ if __name__ == "__main__":
     sys.exit(1 if failed else 0)
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [ ] **Step 2: Run the tests to verify the intended RED**
 
 Run: `python3 tests/scripts/test_verify_workspace_source_authorization.py`
-Expected: FAIL. `run_script` returns the unchanged script, which has no `SOURCE-AUTH` output and cannot resolve a synthetic admin ref. `parse_report` yields an empty mapping, so `test_admin_commit_and_freshness_reported` fails on `admin-commit`, and `test_canonical_ref_missing_fails_closed` fails on the missing diagnostic text. No test may pass at this step.
+Expected:
+- `test_guard_unknown_cli_flag_is_rejected` **PASSES** — it is a GUARD on pre-existing behavior, not a RED contract.
+- Every other test **FAILS**, because the unchanged script emits no `SOURCE-AUTH` line at all, so `parse_report` returns an empty mapping and each denial assertion has no matching text.
+
+Record the exact observed failure list. If any non-GUARD test passes at this step, it is mis-specified: rewrite it so it genuinely depends on the not-yet-written behavior.
 
 - [ ] **Step 3: Verify the failure reason is the intended one**
 
-Confirm each failure is caused by absent source-authorization behavior, not by a harness bug:
-- the installed script exists at `<repo>/scripts/verify-workspace.sh`;
-- `run_script` returns a non-zero code from the unchanged verifier;
-- stdout contains no `SOURCE-AUTH` line.
-
-Fix any harness defect before proceeding. Do not write product code yet.
+Confirm the installed script exists at `<repo>/scripts/verify-workspace.sh`, `run_script` returns non-zero, and stdout contains no `SOURCE-AUTH` line. Fix any harness defect before proceeding.
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add tests/scripts/test_verify_workspace_source_authorization.py
-git commit -m "test(root-h): add RED authority trust-root tests for source authorization"
+git commit -m "test(root-h): add RED authority trust-root, digest and amendment-integrity tests"
 ```
 
 ---
 
-### Task 2: Minimal GREEN authority resolver
+### Task 2: Minimal GREEN authority resolver only
 
 **Files:**
-- Modify: `scripts/verify-workspace.sh` (replace the source-boundary block)
+- Modify: `scripts/verify-workspace.sh`
 - Test: `tests/scripts/test_verify_workspace_source_authorization.py`
 
 **Interfaces:**
-- Consumes: `build_authority`, `run_script`, `parse_report`, `must` from Task 1.
-- Produces: the embedded Python block, delimited by the stable sentinels
-  `# >>> SOURCE-AUTH-PYTHON BEGIN` and `# <<< SOURCE-AUTH-PYTHON END`, exposing
-  `resolve_admin()`, `load_authority()`, `baseline()`, `emit()`, and `main()`,
-  plus the frozen `SOURCE-AUTH` report lines used by every later task.
+- Consumes: the Task 1 harness.
+- Produces: the embedded Python block delimited by `# >>> SOURCE-AUTH-PYTHON BEGIN` / `# <<< SOURCE-AUTH-PYTHON END`, exposing `resolve_admin()`, `load_authority()`, `emit()`, `main()`, and the `SOURCE-AUTH` report lines.
+
+**Scope limit:** this task implements authority resolution, digest enforcement, amendment-record validation, and reporting ONLY. It must not yet implement baseline membership, post-baseline historical paths, enumeration, or classification. Until Task 4, `main()` emits the authority report and then returns 0 without emitting any `path=` line.
 
 - [ ] **Step 1: Add the embedded Python block**
 
-In `scripts/verify-workspace.sh`, replace the existing source-boundary block (the
-`unexpected_source_path="$(find src -type f …)"` check terminated by its `fi`) with
-the following. Keep everything else in the file unchanged.
+In `scripts/verify-workspace.sh`, replace the existing source-boundary block (the `unexpected_source_path="$(find src -type f …)"` check through its terminating `fi`) with the block below. Everything else in the file stays unchanged.
 
 ```bash
 # Source-authorization boundary. Authority is derived mechanically from the
 # owner/admin portfolio authority lineage on the fixed canonical admin ref.
 # No caller-selectable authority input exists. No network access occurs.
 # >>> SOURCE-AUTH-PYTHON BEGIN
+source_auth_rc=0
 python3 - "$@" <<'SOURCE_AUTH_PY'
 """Root H source-boundary authorization resolver (embedded; stdlib only)."""
 
 import json
-import os
-import re
 import subprocess
 import sys
 
@@ -692,23 +912,20 @@ CANONICAL_REF = "execution/execution-portfolio-20260924-v1/bootstrap"
 MANIFEST_REL = (
     ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json"
 )
-SUPPORTED_SCHEMA = "portfolio-authority-normalization.v1"
-SUPPORTED_TYPE = "OWNER_AUTHORIZED_PORTFOLIO_AUTHORITY_NORMALIZATION"
-SUPPORTED_STATUS = "OWNER_AUTHORIZED"
-BASELINE_COMMIT = "d3b477db97541d7cd2775e7c42381eb4875de519"
-BASELINE_TREE = "581fea73d4fc772e2f3a11d5e450951cbe2793ed"
-BASELINE_PATH_COUNT = 88
-MEMBERSHIP = "EXACT_PATH_MEMBERSHIP_IN_FROZEN_GIT_TREE"
+BASE_SCHEMA = "portfolio-authority-normalization.v1"
+BASE_TYPE = "OWNER_AUTHORIZED_PORTFOLIO_AUTHORITY_NORMALIZATION"
+BASE_STATUS = "OWNER_AUTHORIZED"
+AMEND_SCHEMA = "portfolio-authority-normalization-amendment.v1"
+AMEND_TYPE = "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT"
 
 
 class Deny(Exception):
     pass
 
 
-def _run(args, cwd=None):
-    return subprocess.run(
-        ["git", *args], capture_output=True, text=True, cwd=cwd, check=False
-    )
+def _run(args):
+    return subprocess.run(["git", *args], capture_output=True, text=True,
+                          check=False)
 
 
 def _git(*args):
@@ -718,12 +935,6 @@ def _git(*args):
     return p.stdout
 
 
-def _digest(text):
-    import hashlib
-
-    return hashlib.sha256(text.encode()).hexdigest()
-
-
 def resolve_admin():
     p = _run(["rev-parse", CANONICAL_REF + "^{commit}"])
     if p.returncode != 0:
@@ -731,18 +942,503 @@ def resolve_admin():
     return p.stdout.strip()
 
 
-def _blob_sha(commit, path):
-    p = _run(["rev-parse", f"{commit}:{path}"])
+def _commit_blob(commit, path):
+    p = _run(["rev-parse", "%s:%s" % (commit, path)])
     if p.returncode != 0:
         raise Deny("authority artifact unresolvable: " + path)
     return p.stdout.strip()
 
 
-def _blob_text(commit, path):
-    p = _run(["cat-file", "blob", f"{commit}:{path}"])
+def _commit_text(commit, path):
+    p = _run(["cat-file", "blob", "%s:%s" % (commit, path)])
     if p.returncode != 0:
         raise Deny("authority artifact unreadable: " + path)
     return p.stdout
+
+
+def blob_exists(sha):
+    return _run(["cat-file", "-e", sha + "^{blob}"]).returncode == 0
+
+
+def blob_text(sha):
+    p = _run(["cat-file", "blob", sha])
+    if p.returncode != 0:
+        raise Deny("cited blob is not resolvable: " + sha)
+    return p.stdout
+
+
+def load_json(text, what):
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        raise Deny(what + " is not valid JSON")
+
+
+def _supported(schema, record_type, status, what):
+    if schema != BASE_SCHEMA and schema != AMEND_SCHEMA:
+        raise Deny("unsupported " + what + " schema")
+    if record_type not in (BASE_TYPE, AMEND_TYPE):
+        raise Deny("unsupported " + what + " record type")
+    if status != BASE_STATUS:
+        raise Deny(what + " is not owner-authorized")
+
+
+def load_authority(commit):
+    p = _run(["cat-file", "blob", "%s:%s" % (commit, MANIFEST_REL)])
+    if p.returncode != 0:
+        raise Deny("anchor manifest unresolvable: " + MANIFEST_REL)
+    manifest = load_json(p.stdout, "anchor manifest")
+
+    declared = manifest.get("authority_normalization_20260925")
+    if not isinstance(declared, dict):
+        raise Deny("manifest does not declare an authority normalization")
+    base_path = declared.get("record_path")
+    base_blob = declared.get("record_blob_sha")
+    if not isinstance(base_path, str) or not isinstance(base_blob, str):
+        raise Deny("authority normalization declaration is incomplete")
+    if _commit_blob(commit, base_path) != base_blob:
+        raise Deny("base-record digest mismatch")
+
+    record = load_json(_commit_text(commit, base_path), "base authority record")
+    if record.get("schema_version") != BASE_SCHEMA:
+        raise Deny("unsupported authority schema")
+    if record.get("record_type") != BASE_TYPE:
+        raise Deny("unsupported authority record type")
+    if record.get("status") != BASE_STATUS:
+        raise Deny("authority record is not owner-authorized")
+
+    amendments = []
+    for index, entry in enumerate(
+        manifest.get("authority_normalization_amendments_20260925") or []
+    ):
+        if not isinstance(entry, dict):
+            raise Deny("amendment declaration is malformed")
+        apath = entry.get("record_path")
+        adeclared = entry.get("record_blob_sha")
+        if not isinstance(apath, str) or not isinstance(adeclared, str):
+            raise Deny("amendment declaration is incomplete")
+        actual = _commit_blob(commit, apath)
+        if actual != adeclared:
+            raise Deny("amendment digest mismatch")
+        if entry.get("record_schema_version") not in (AMEND_SCHEMA, None):
+            raise Deny("unsupported amendment schema in manifest")
+        if entry.get("record_type") not in (AMEND_TYPE, None):
+            raise Deny("unsupported amendment record type in manifest")
+        link = entry.get("amends_record_blob_sha")
+        if link is not None and link != base_blob:
+            raise Deny("amendment base link mismatch")
+
+        loaded = load_json(_commit_text(commit, apath), "amendment record")
+        am_schema = loaded.get("schema_version")
+        am_type = loaded.get("record_type")
+        if am_schema != AMEND_SCHEMA:
+            raise Deny("unsupported amendment schema")
+        if am_type != AMEND_TYPE:
+            raise Deny("unsupported amendment record type")
+        if loaded.get("status") != BASE_STATUS:
+            raise Deny("amendment record is not owner-authorized")
+        if entry.get("record_schema_version") not in (None, am_schema):
+            raise Deny("manifest/record amendment schema disagreement")
+        if entry.get("record_type") not in (None, am_type):
+            raise Deny("manifest/record amendment type disagreement")
+        if entry.get("status") not in (None, loaded.get("status")):
+            raise Deny("manifest/record amendment status disagreement")
+
+        internal = (loaded.get("amends") or {}).get("amended_record_blob_sha")
+        if internal is None:
+            raise Deny("amendment record carries no base link")
+        if internal != base_blob:
+            raise Deny("amendment record base link mismatch")
+        if link is not None and internal != link:
+            raise Deny("amendment base link disagreement")
+
+        ordinal = loaded.get("amendment_ordinal")
+        if ordinal is not None and not isinstance(ordinal, int):
+            raise Deny("amendment ordinal is malformed")
+
+        amendments.append({"index": index + 1, "blob": actual, "record": loaded})
+    return manifest, record, amendments
+
+
+def emit(key, value):
+    sys.stdout.write("SOURCE-AUTH %s=%s\n" % (key, value))
+
+
+def main():
+    try:
+        commit = resolve_admin()
+        manifest, record, amendments = load_authority(commit)
+    except Deny as denial:
+        sys.stdout.write("SOURCE-AUTH DENY reason=%s\n" % str(denial))
+        sys.stderr.write("FAIL  source authorization: %s\n"
+                         % str(denial).replace("%", "%%"))
+        return 1
+
+    emit("admin-commit", commit)
+    emit("base-record", manifest["authority_normalization_20260925"]["record_blob_sha"])
+    for amendment in amendments:
+        emit("amendment%d" % amendment["index"], amendment["blob"])
+        emit("amendment%d-record" % amendment["index"], amendment["blob"])
+    emit("remote-freshness", "NOT_OBSERVED")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+SOURCE_AUTH_PY
+source_auth_rc=$?
+# <<< SOURCE-AUTH-PYTHON END
+if [[ $source_auth_rc -ne 0 ]]; then
+  failures=$((failures + 1))
+fi
+```
+
+- [ ] **Step 2: Run the Task 1 tests to verify they pass**
+
+Run: `python3 tests/scripts/test_verify_workspace_source_authorization.py`
+Expected: every Task 1 test PASSES, including the GUARD.
+
+- [ ] **Step 3: Verify the script still parses and its CLI is unchanged**
+
+```bash
+bash -n scripts/verify-workspace.sh && echo "SYNTAX_OK"
+bash scripts/verify-workspace.sh --nope ; echo "rc=$?"   # usage, rc=2
+```
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add scripts/verify-workspace.sh
+git commit -m "feat(root-h): resolve canonical admin authority with digest and amendment-record enforcement"
+```
+
+---
+
+### Task 3: RED baseline, exact-blob citation, source-local pairing, untracked, empty-authority, and enumeration tests
+
+**Files:**
+- Modify: `tests/scripts/test_verify_workspace_source_authorization.py`
+- Test: `tests/scripts/test_verify_workspace_source_authorization.py`
+
+**Interfaces:**
+- Consumes: Task 1 helpers and fixtures.
+- Produces: no new product interface; adds failing coverage for historical presence, enumeration, reporting, and denial conditions.
+
+All tests in this task must fail against Task 2's resolver, which emits only the authority report and never a `path=` line.
+
+- [ ] **Step 1: Write the failing tests**
+
+Append these test functions.
+
+```python
+def test_exact_frozen_baseline_path_is_historical():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n", "gate0/a.py": "a\n"})
+    track(repo, "src/gate0/a.py")
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/gate0/a.py"] == "AUTHORIZED_HISTORICAL"
+
+
+def test_nested_baseline_path_works():
+    """H-P1-5: nested baseline members must build and classify."""
+    repo = make_repo()
+    build_authority(repo, baseline_files={
+        "README.md": "r\n", "gate0/a.py": "a\n", "gate0/nested/deep.py": "d\n",
+    })
+    track(repo, "src/gate0/nested/deep.py")
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/gate0/nested/deep.py"] == "AUTHORIZED_HISTORICAL"
+    assert parse_report(out)["baseline-paths"] == "3"
+
+
+def test_baseline_member_untracked_now_is_unauthorized():
+    """H-P1-5: baseline membership must not rescue a currently untracked path."""
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n", "gate0/a.py": "a\n"})
+    untracked(repo, "src/gate0/a.py")
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/gate0/a.py"] == "UNAUTHORIZED"
+
+
+def test_tracked_path_absent_from_all_preimages_is_unauthorized():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"})
+    track(repo, "src/new/thing.py")
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/new/thing.py"] == "UNAUTHORIZED"
+
+
+def test_exact_observed_post_baseline_path_is_historical():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    sources=[post_baseline_source(
+                        "ROOT_E", ["src/gate1/__init__.py"], ["src/gate1/**"])])
+    track(repo, "src/gate1/__init__.py")
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/gate1/__init__.py"] == "AUTHORIZED_HISTORICAL"
+
+
+def test_new_tracked_path_in_old_broad_domain_is_unauthorized():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    sources=[post_baseline_source(
+                        "ROOT_E", ["src/gate1/__init__.py"], ["src/gate1/**"])])
+    track(repo, "src/gate1/__init__.py")
+    track(repo, "src/gate1/forged.py")
+    rc, out, err = run_script(repo)
+    result = classes(out)
+    assert result["src/gate1/forged.py"] == "UNAUTHORIZED"
+    assert result["src/gate1/__init__.py"] == "AUTHORIZED_HISTORICAL"
+
+
+def test_cross_source_pairing_is_not_a_cross_product():
+    """H-P1-2: an observed path must be authorized only by its OWN source."""
+    repo = make_repo()
+    build_authority(
+        repo, baseline_files={"README.md": "r\n"},
+        sources=[
+            post_baseline_source("A", ["src/gate2/x.py"], ["src/gate1/**"]),
+            post_baseline_source("B", [], ["src/gate2/**"]),
+        ],
+    )
+    track(repo, "src/gate2/x.py")
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/gate2/x.py"] == "UNAUTHORIZED"
+
+
+def test_source_claiming_observed_paths_without_citation_denies():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    sources=[post_baseline_source(
+                        "ROOT_E", ["src/gate1/__init__.py"], ["src/gate1/**"])],
+                    source_missing_citation=True)
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "citation" in (out + err).lower()
+
+
+def test_exact_cited_blob_consumed_after_path_changed():
+    """H-P1-1 / spec case 11: exact blob identity, not the mutable path."""
+    repo = make_repo()
+    build_authority(
+        repo, baseline_files={"README.md": "r\n"},
+        sources=[post_baseline_source(
+            "ROOT_E", ["src/gate1/__init__.py"], ["src/gate1/**"])],
+        citation_path_changed=True,
+    )
+    track(repo, "src/gate1/__init__.py")
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/gate1/__init__.py"] == "AUTHORIZED_HISTORICAL"
+
+
+def test_cited_blob_missing_denies():
+    repo = make_repo()
+    build_authority(
+        repo, baseline_files={"README.md": "r\n"},
+        sources=[post_baseline_source(
+            "ROOT_E", ["src/gate1/__init__.py"], ["src/gate1/**"])],
+        citation_path_missing=True,
+    )
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "citation" in (out + err).lower() or "preimage" in (out + err).lower()
+
+
+def test_cited_pointer_value_mismatch_denies():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    sources=[post_baseline_source(
+                        "ROOT_E", ["src/gate1/__init__.py"], ["src/gate1/**"])],
+                    pointer_mismatch=True)
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "pointer" in (out + err).lower()
+
+
+def test_baseline_tree_missing_denies():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"}, tree_missing=True)
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "baseline" in (out + err).lower()
+
+
+def test_baseline_path_count_mismatch_denies():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"}, path_count_delta=5)
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "path count" in (out + err).lower()
+
+
+def test_baseline_repo_listing_digest_mismatch_denies():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"}, digest_corrupt=True)
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "digest mismatch" in (out + err).lower()
+
+
+def test_wildcard_future_grant_denies():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    wildcard_future_grant=True)
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "wildcard" in (out + err).lower()
+
+
+def test_unsupported_membership_semantics_denies():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    membership_semantics="PREFIX")
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "membership semantics" in (out + err).lower()
+
+
+def test_empty_derived_authority_denies():
+    """Spec 11.3 / H-P1-7: no admissible derived authority must DENY, not PASS."""
+    repo = make_repo()
+    build_authority(
+        repo,
+        baseline_files={"README.md": "r\n"},
+        baseline_files_empty=True,
+        sources=[],
+    )
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "empty" in (out + err).lower()
+
+
+def test_two_unauthorized_paths_both_reported_in_order():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"})
+    track(repo, "src/zzz/b.py")
+    track(repo, "src/aaa/a.py")
+    rc, out, err = run_script(repo)
+    unauthorized = [p for p, c in classes(out).items() if c == "UNAUTHORIZED"]
+    assert unauthorized == ["src/aaa/a.py", "src/zzz/b.py"]
+    assert parse_report(out)["unauthorized-count"] == "2"
+
+
+def test_no_first_hit_truncation():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"})
+    for i in range(5):
+        track(repo, f"src/junk/file{i}.py")
+    rc, out, err = run_script(repo)
+    assert parse_report(out)["unauthorized-count"] == "5"
+
+
+def test_hostile_filenames_do_not_bypass_or_corrupt():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"})
+    hostile = ["src/has space.py", "src/star*.py", "src/-dash.py", "src/nl\nname.py"]
+    for name in hostile:
+        track(repo, name)
+    rc, out, err = run_script(repo)
+    result = classes(out)
+    for name in hostile:
+        assert result[name] == "UNAUTHORIZED"
+    assert parse_report(out)["unauthorized-count"] == str(len(hostile))
+    for line in out.splitlines():
+        if line.startswith("SOURCE-AUTH path="):
+            assert line.count("class=") == 1
+```
+
+- [ ] **Step 2: Add the `baseline_files_empty` fixture support**
+
+In `build_authority`, add the keyword parameter `baseline_files_empty=False` to the signature and honour it by building an empty `src` tree:
+
+```python
+    baseline_files = baseline_files or {}
+    sources = sources or []
+    root_slots = list(root_slots or [])
+    task_packets = dict(task_packets or {})
+    if baseline_files_empty:
+        baseline_files = {}
+```
+
+The empty tree is then built by `write_isolated_tree(repo, "src", {})`, which yields a valid empty tree with zero entries, so the resolver can prove emptiness rather than crash.
+
+- [ ] **Step 3: Run the tests to verify they all fail**
+
+Run: `python3 tests/scripts/test_verify_workspace_source_authorization.py`
+Expected: every test in this task FAILS, because Task 2's resolver emits no `path=` line, no `baseline-paths`, no `unauthorized-count`, and no `empty` denial. Confirm each failure is for that reason and not a harness error.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add tests/scripts/test_verify_workspace_source_authorization.py
+git commit -m "test(root-h): add RED baseline, exact-blob citation, source-local pairing, enumeration tests"
+```
+
+---
+
+### Task 4: GREEN baseline, historical classification, enumeration, reporting
+
+**Files:**
+- Modify: `scripts/verify-workspace.sh`
+- Test: `tests/scripts/test_verify_workspace_source_authorization.py`
+
+**Interfaces:**
+- Consumes: Task 2's resolver.
+- Produces: `baseline()`, `post_baseline_authorized_paths()`, `enumerate_sources()`, `classify()`, and the empty-authority denial.
+
+- [ ] **Step 1: Add baseline validation and derivation**
+
+Insert before `emit()` in the embedded block.
+
+```python
+MEMBERSHIP = "EXACT_PATH_MEMBERSHIP_IN_FROZEN_GIT_TREE"
+
+
+def _digest(text):
+    import hashlib
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def baseline(record):
+    presence = record.get("historical_source_presence") or {}
+    fb = presence.get("frozen_baseline")
+    if not isinstance(fb, dict):
+        raise Deny("authority record lacks a frozen baseline")
+    if fb.get("membership_semantics") != MEMBERSHIP:
+        raise Deny("unsupported baseline membership semantics")
+    if fb.get("wildcard_future_grant") is not False:
+        raise Deny("baseline must not grant a wildcard future grant")
+    tree = fb.get("subtree_tree_sha")
+    if not isinstance(tree, str) or not tree:
+        raise Deny("baseline subtree identity is missing")
+    p = _run(["ls-tree", "-r", "--name-only", tree])
+    if p.returncode != 0:
+        raise Deny("frozen baseline subtree is not resolvable locally")
+    relative = p.stdout.splitlines()
+    if len(relative) != fb.get("path_count"):
+        raise Deny("frozen baseline path count mismatch")
+    canonical = fb.get("path_list_canonicalization") or {}
+    rel_form = canonical.get("tree_relative_form") or {}
+    repo_form = canonical.get("repo_relative_form") or {}
+    if rel_form.get("sha256") and _digest("".join(n + "\n" for n in relative)) != rel_form["sha256"]:
+        raise Deny("tree-relative listing digest mismatch")
+    if repo_form.get("sha256") and _digest("".join("src/" + n + "\n" for n in relative)) != repo_form["sha256"]:
+        raise Deny("repo-relative listing digest mismatch")
+    return {"src/" + n for n in relative}
+```
+
+- [ ] **Step 2: Add source-local post-baseline authorization**
+
+Source-local pairing replaces the cross-product. Paths are admitted only when their OWN source both observes them and cites a domain containing them.
+
+```python
+def _domain_matches(path, domain):
+    d = str(domain).split(" if justified")[0].strip()
+    if d.endswith("/**"):
+        d = d[:-3]
+    if d.endswith("/"):
+        d = d[:-1]
+    return bool(d) and (path == d or path.startswith(d + "/"))
 
 
 def _resolve_pointer(obj, pointer):
@@ -761,148 +1457,393 @@ def _resolve_pointer(obj, pointer):
     return node
 
 
-def load_authority(commit):
-    p = _run(["cat-file", "blob", f"{commit}:{MANIFEST_REL}"])
-    if p.returncode != 0:
-        raise Deny("anchor manifest unresolvable: " + MANIFEST_REL)
-    try:
-        manifest = json.loads(p.stdout)
-    except json.JSONDecodeError:
-        raise Deny("anchor manifest is not valid JSON")
+def post_baseline_authorized_paths(record):
+    """Source-LOCAL historical paths only.
 
-    base = manifest.get("authority_normalization_20260925")
-    if not isinstance(base, dict):
-        raise Deny("manifest does not declare an authority normalization")
-
-    declared = base.get("record_blob_sha")
-    path = base.get("record_path")
-    if not isinstance(path, str) or not isinstance(declared, str):
-        raise Deny("authority normalization declaration is incomplete")
-    actual = _blob_sha(commit, path)
-    if actual != declared:
-        raise Deny("base-record digest mismatch")
-
-    try:
-        text = _blob_text(commit, path)
-    except Deny:
-        raise
-    try:
-        record = json.loads(text)
-    except json.JSONDecodeError:
-        raise Deny("base authority record is not valid JSON")
-
-    if record.get("schema_version") != SUPPORTED_SCHEMA:
-        raise Deny("unsupported authority schema")
-    if record.get("record_type") != SUPPORTED_TYPE:
-        raise Deny("unsupported authority record type")
-    if record.get("status") != SUPPORTED_STATUS:
-        raise Deny("authority record is not owner-authorized")
-
-    amendments = []
-    for index, entry in enumerate(
-        manifest.get("authority_normalization_amendments_20260925") or []
-    ):
-        if not isinstance(entry, dict):
-            raise Deny("amendment declaration is malformed")
-        apath = entry.get("record_path")
-        adeclared = entry.get("record_blob_sha")
-        if not isinstance(apath, str) or not isinstance(adeclared, str):
-            raise Deny("amendment declaration is incomplete")
-        aactual = _blob_sha(commit, apath)
-        if aactual != adeclared:
-            raise Deny("amendment digest mismatch")
-        link = entry.get("amends_record_blob_sha")
-        if link is not None and link != declared:
-            raise Deny("amendment base link mismatch")
-        try:
-            amendments.append(json.loads(_blob_text(commit, apath)))
-        except json.JSONDecodeError:
-            raise Deny("amendment record is not valid JSON")
-        amendments[-1]["__index"] = index + 1
-        amendments[-1]["__blob"] = aactual
-
-    return manifest, record, amendments
-
-
-def baseline(record):
-    presence = record.get("historical_source_presence")
-    if not isinstance(presence, dict):
-        raise Deny("authority record lacks historical source presence")
-    fb = presence.get("frozen_baseline")
-    if not isinstance(fb, dict):
-        raise Deny("authority record lacks a frozen baseline")
-    if fb.get("membership_semantics") != MEMBERSHIP:
-        raise Deny("unsupported baseline membership semantics")
-    if fb.get("wildcard_future_grant") is not False:
-        raise Deny("baseline must not grant a wildcard future grant")
-
-    tree = fb.get("subtree_tree_sha")
-    if not isinstance(tree, str) or not tree:
-        raise Deny("baseline subtree identity is missing")
-    p = _run(["ls-tree", "-r", "--name-only", tree])
-    if p.returncode != 0:
-        raise Deny("frozen baseline subtree is not resolvable locally")
-    relative = p.stdout.splitlines()
-    if len(relative) != fb.get("path_count"):
-        raise Deny("frozen baseline path count mismatch")
-
-    canonical = fb.get("path_list_canonicalization") or {}
-    rel_form = canonical.get("tree_relative_form") or {}
-    repo_form = canonical.get("repo_relative_form") or {}
-    rel_text = "".join(name + "\n" for name in relative)
-    if rel_form.get("sha256") and _digest(rel_text) != rel_form["sha256"]:
-        raise Deny("tree-relative listing digest mismatch")
-    repo_text = "".join("src/" + name + "\n" for name in relative)
-    if repo_form.get("sha256") and _digest(repo_text) != repo_form["sha256"]:
-        raise Deny("repo-relative listing digest mismatch")
-    return {"src/" + name for name in relative}
-
-
-def post_baseline(record, commit):
+    For each source independently: validate its exact cited blob, require the
+    pointer/value match, then admit a path only if that source observes it AND
+    that same source's cited domain contains it. A source that claims observed
+    paths without a valid citation fails closed.
+    """
     presence = record.get("historical_source_presence") or {}
-    observed = set()
-    domains = set()
+    authorized = set()
     for source in presence.get("post_baseline_authority_sources") or []:
-        exact = set(source.get("observed_src_paths_beyond_baseline") or [])
+        observed = set(source.get("observed_src_paths_beyond_baseline") or [])
         citation = source.get("recorded_write_domain_citation")
         if not isinstance(citation, dict):
+            if observed:
+                raise Deny("a post-baseline source cites no write domain")
             continue
-        cpath = citation.get("path")
-        csha = citation.get("blob_sha")
-        if isinstance(csha, str) and csha:
-            actual = _blob_sha(commit, cpath) if isinstance(cpath, str) else None
-            if actual != csha:
-                raise Deny("cited write-domain preimage digest mismatch")
-            cited = json.loads(_blob_text(commit, cpath))
-        else:
+        cited_sha = citation.get("blob_sha")
+        if not isinstance(cited_sha, str) or not cited_sha:
             raise Deny("cited write-domain preimage has no blob identity")
+        if not blob_exists(cited_sha):
+            raise Deny("cited write-domain preimage is not resolvable: " + cited_sha)
+        cited = load_json(blob_text(cited_sha), "cited write-domain preimage")
         node = _resolve_pointer(cited, citation.get("json_pointer", ""))
         if node != citation.get("values_verbatim"):
             raise Deny("cited pointer/value mismatch")
-        observed |= exact
-        domains |= set(citation.get("values_verbatim") or [])
-    return observed, domains
+        domains = list(citation.get("values_verbatim") or [])
+        for path in observed:
+            if any(_domain_matches(path, d) for d in domains):
+                authorized.add(path)
+    return authorized
+```
+
+- [ ] **Step 3: Add enumeration and classification**
+
+```python
+def enumerate_sources():
+    p = _run(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "src"])
+    if p.returncode != 0:
+        raise Deny("source enumeration failed")
+    return sorted(n for n in p.stdout.split("\0") if n)
 
 
-def _domain_matches(path, domain):
-    d = str(domain).split(" if justified")[0].strip()
-    if d.endswith("/**"):
-        d = d[:-3]
-    if d.endswith("/"):
-        d = d[:-1]
-    return bool(d) and (path == d or path.startswith(d + "/"))
+def tracked_sources():
+    p = _run(["ls-files", "-z", "--", "src"])
+    if p.returncode != 0:
+        raise Deny("tracked source enumeration failed")
+    return {n for n in p.stdout.split("\0") if n}
+```
+
+- [ ] **Step 4: Rewrite `main()` to emit the authority report, then classify**
+
+Replace Task 2's `main()` with this version. Historical predicates only; the current-write branch arrives in Task 6.
+
+```python
+def main():
+    try:
+        commit = resolve_admin()
+        manifest, record, amendments = load_authority(commit)
+        frozen = baseline(record)
+        post = post_baseline_authorized_paths(record)
+    except Deny as denial:
+        sys.stdout.write("SOURCE-AUTH DENY reason=%s\n" % str(denial))
+        sys.stderr.write("FAIL  source authorization: %s\n"
+                         % str(denial).replace("%", "%%"))
+        return 1
+
+    if not frozen and not post:
+        sys.stdout.write("SOURCE-AUTH DENY reason=empty derived authority set\n")
+        sys.stderr.write("FAIL  source authorization: empty derived authority set\n")
+        return 1
+
+    emit("admin-commit", commit)
+    emit("base-record", manifest["authority_normalization_20260925"]["record_blob_sha"])
+    for amendment in amendments:
+        emit("amendment%d" % amendment["index"], amendment["blob"])
+        emit("amendment%d-record" % amendment["index"], amendment["blob"])
+    emit("frozen-tree", record["historical_source_presence"]["frozen_baseline"]["subtree_tree_sha"])
+    emit("baseline-paths", len(frozen))
+    emit("post-baseline-paths", len(post))
+    emit("remote-freshness", "NOT_OBSERVED")
+
+    tracked = tracked_sources()
+    unauthorized = []
+    for path in enumerate_sources():
+        if path not in tracked:
+            classification = "UNAUTHORIZED"
+        elif path in frozen or path in post:
+            classification = "AUTHORIZED_HISTORICAL"
+        else:
+            classification = "UNAUTHORIZED"
+        sys.stdout.write("SOURCE-AUTH path=%s class=%s\n"
+                         % (json.dumps(path), classification))
+        if classification == "UNAUTHORIZED":
+            unauthorized.append(path)
+
+    emit("unauthorized-count", len(unauthorized))
+    for path in unauthorized:
+        sys.stderr.write("FAIL  unexpected source file exists outside authorized "
+                         "paths: %s\n" % json.dumps(path))
+    return 1 if unauthorized else 0
+```
+
+- [ ] **Step 5: Run the full test file**
+
+Run: `python3 tests/scripts/test_verify_workspace_source_authorization.py`
+Expected: all Task 1 and Task 3 tests PASS.
+
+- [ ] **Step 6: Verify against the real repository authority**
+
+```bash
+bash scripts/verify-workspace.sh 2>&1 | grep '^SOURCE-AUTH' | head -20
+```
+
+Expected: `admin-commit`, `base-record=166667bb…`, `amendment1=6e214c30…`, `amendment2=2359336a…`, `frozen-tree=581fea73…`, `baseline-paths=88`, and every real `src/**` path classified `AUTHORIZED_HISTORICAL`.
+
+- [ ] **Step 7: Commit**
+
+```bash
+git add scripts/verify-workspace.sh
+git commit -m "feat(root-h): classify frozen baseline and source-local post-baseline historical paths"
+```
+
+---
+
+### Task 5: RED current-root identity and real positive current-chain tests
+
+**Files:**
+- Modify: `tests/scripts/test_verify_workspace_source_authorization.py`
+- Test: `tests/scripts/test_verify_workspace_source_authorization.py`
+
+**Interfaces:**
+- Consumes: Task 1 helpers, `positive_root_slot`, `goal_dir_for`.
+- Produces: failing coverage for current-root derivation, hard denial, positive chain, and absence.
+
+- [ ] **Step 1: Write the failing tests**
+
+Append these test functions.
+
+```python
+def test_current_root_identity_unique_match():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    root_slots=[{"root_id": H_ROOT, "root_branch": H_BRANCH}])
+    run(repo, "checkout", "-q", "-b", H_BRANCH)
+    rc, out, err = run_script(repo)
+    assert parse_report(out)["current-root-identity"] == f"RESOLVED:{H_ROOT}"
+
+
+def test_zero_root_match_yields_not_observed():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    root_slots=[{"root_id": H_ROOT, "root_branch": H_BRANCH}])
+    run(repo, "checkout", "-q", "-b", "unmapped-branch")
+    rc, out, err = run_script(repo)
+    assert parse_report(out)["current-root-identity"] == "NOT_OBSERVED"
+
+
+def test_ambiguous_root_match_yields_ambiguous():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    root_slots=[{"root_id": H_ROOT, "root_branch": H_BRANCH},
+                                {"root_id": "root-duplicate", "root_branch": H_BRANCH}])
+    run(repo, "checkout", "-q", "-b", H_BRANCH)
+    rc, out, err = run_script(repo)
+    assert parse_report(out)["current-root-identity"] == "AMBIGUOUS"
+
+
+def test_canonical_main_has_no_current_root_identity():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    root_slots=[{"root_id": H_ROOT, "root_branch": H_BRANCH}])
+    run(repo, "checkout", "-q", "main")
+    rc, out, err = run_script(repo)
+    assert parse_report(out)["current-root-identity"] == "NOT_OBSERVED"
+
+
+def test_positive_current_chain_authorizes_exact_domain_path():
+    """A REAL-shaped chain reaches AUTHORIZED_CURRENT (H-P1-4)."""
+    repo = make_repo()
+    witness = write_blob(repo, "owner implementation authorization\n")
+    index = {"gate0_rev18_authority": [
+        {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION", "blob_sha": witness},
+    ]}
+    slot, packet = positive_root_slot(
+        G0_ROOT, G0_BRANCH, ["src/gate0/"], witness_blob=witness)
+    packet["goal_dir"] = goal_dir_for(G0_ROOT)
+    build_authority(
+        repo, baseline_files={"README.md": "r\n"},
+        root_slots=[slot], task_packets={G0_ROOT: packet},
+        process_index_blob=index,
+    )
+    track(repo, "src/gate0/new_module.py")
+    run(repo, "checkout", "-q", "-b", G0_BRANCH)
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/gate0/new_module.py"] == "AUTHORIZED_CURRENT"
+    assert parse_report(out)["current-write-root"] == G0_ROOT
+
+
+def test_positive_chain_via_owner_marker_authorizes():
+    """The second supported archetype: authorized_by_owner_on + ref."""
+    repo = make_repo()
+    ref = f"{AUTH_DIR}/root-expansion-authorization-20260924-v1.json"
+    write_json_file(repo, ref, {"schema_version": "portfolio-root-expansion-authorization.v1",
+                                "roots": [{"root_id": H_ROOT, "base_sha": "0" * 40}]})
+    slot, packet = positive_root_slot(
+        H_ROOT, H_BRANCH, ["src/vip_fvs/**"],
+        owner_on="2026-09-24", authorization_ref=ref)
+    packet["goal_dir"] = goal_dir_for(H_ROOT)
+    build_authority(
+        repo, baseline_files={"README.md": "r\n"},
+        root_slots=[slot], task_packets={H_ROOT: packet},
+    )
+    track(repo, "src/vip_fvs/example.py")
+    run(repo, "checkout", "-q", "-b", H_BRANCH)
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/vip_fvs/example.py"] == "AUTHORIZED_CURRENT"
+
+
+def test_explicit_false_denies_current_write():
+    repo = make_repo()
+    witness = write_blob(repo, "w\n")
+    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH, ["src/gate0/"],
+                                      witness_blob=witness)
+    packet["goal_dir"] = goal_dir_for(G0_ROOT)
+    build_authority(
+        repo, baseline_files={"README.md": "r\n"},
+        root_slots=[slot], task_packets={G0_ROOT: packet},
+        process_index_blob={"gate0_rev18_authority": [
+            {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION", "blob_sha": witness}]},
+        denial_roots=[G0_ROOT],
+    )
+    track(repo, "src/gate0/new_module.py")
+    run(repo, "checkout", "-q", "-b", G0_BRANCH)
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/gate0/new_module.py"] == "UNAUTHORIZED"
+
+
+def test_absent_positive_witness_denies_current_write():
+    """Absence is NOT TRUE: domains alone never grant a current write."""
+    repo = make_repo()
+    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH, ["src/gate0/"])
+    packet["goal_dir"] = goal_dir_for(G0_ROOT)
+    build_authority(
+        repo, baseline_files={"README.md": "r\n"},
+        root_slots=[slot], task_packets={G0_ROOT: packet},
+    )
+    track(repo, "src/gate0/new_module.py")
+    run(repo, "checkout", "-q", "-b", G0_BRANCH)
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/gate0/new_module.py"] == "UNAUTHORIZED"
+
+
+def test_reservation_only_never_grants_current_write():
+    repo = make_repo()
+    slot = {"root_id": H_ROOT, "root_branch": H_BRANCH,
+            "reserved_future_product_paths": ["scripts/verify-workspace.sh"]}
+    packet = {"goal_dir": goal_dir_for(H_ROOT),
+              "schema_version": "execution-root-task-packet.v1",
+              "root_id": H_ROOT, "root_branch": H_BRANCH,
+              "implementation_authorized": False}
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    root_slots=[slot], task_packets={H_ROOT: packet})
+    track(repo, "src/vip_fvs/x.py")
+    run(repo, "checkout", "-q", "-b", H_BRANCH)
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/vip_fvs/x.py"] == "UNAUTHORIZED"
+
+
+def test_path_outside_positive_domain_is_unauthorized():
+    repo = make_repo()
+    witness = write_blob(repo, "w\n")
+    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH, ["src/gate0/"],
+                                      witness_blob=witness)
+    packet["goal_dir"] = goal_dir_for(G0_ROOT)
+    build_authority(
+        repo, baseline_files={"README.md": "r\n"},
+        root_slots=[slot], task_packets={G0_ROOT: packet},
+        process_index_blob={"gate0_rev18_authority": [
+            {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION", "blob_sha": witness}]},
+    )
+    track(repo, "src/gate0/in_domain.py")
+    track(repo, "src/outside/not_in_domain.py")
+    run(repo, "checkout", "-q", "-b", G0_BRANCH)
+    rc, out, err = run_script(repo)
+    result = classes(out)
+    assert result["src/gate0/in_domain.py"] == "AUTHORIZED_CURRENT"
+    assert result["src/outside/not_in_domain.py"] == "UNAUTHORIZED"
+
+
+def test_untracked_in_current_domain_is_unauthorized():
+    repo = make_repo()
+    witness = write_blob(repo, "w\n")
+    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH, ["src/gate0/"],
+                                      witness_blob=witness)
+    packet["goal_dir"] = goal_dir_for(G0_ROOT)
+    build_authority(
+        repo, baseline_files={"README.md": "r\n"},
+        root_slots=[slot], task_packets={G0_ROOT: packet},
+        process_index_blob={"gate0_rev18_authority": [
+            {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION", "blob_sha": witness}]},
+    )
+    untracked(repo, "src/gate0/untracked.py")
+    run(repo, "checkout", "-q", "-b", G0_BRANCH)
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/gate0/untracked.py"] == "UNAUTHORIZED"
+```
+
+- [ ] **Step 2: Verify the real Gate-0 chain shape against real authority**
+
+Add a shape-verification test that reads the real admin artifacts from the H worktree, proving the chain models real data rather than an invented schema.
+
+```python
+def test_real_gate0_chain_shape_is_traversable():
+    """Read the REAL admin authority and prove the chain shape exists."""
+    import subprocess as sp
+
+    def real(*args):
+        p = sp.run(["git", "-C", REPO_ROOT, *args], capture_output=True, text=True)
+        if p.returncode != 0:
+            raise AssertionError(f"git {' '.join(args)}: {p.stderr}")
+        return p.stdout
+
+    manifest = json.loads(real(
+        "show",
+        "origin/execution/execution-portfolio-20260924-v1/bootstrap:"
+        ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json",
+    ))
+    slot = next(s for s in manifest["root_slots"] if s["root_id"] == G0_ROOT)
+    assert slot["root_branch"] == G0_BRANCH
+    packet = json.loads(real(
+        "show",
+        "origin/execution/execution-portfolio-20260924-v1/bootstrap:" + slot["task_packet"],
+    ))
+    assert packet["exclusive_write_paths_or_domains"]
+    witness = slot["gate0_authority"]["owner_implementation_authorization_blob"]
+    assert real("cat-file", "-t", witness).strip() == "blob"
+    index = json.loads(real(
+        "show",
+        "origin/execution/execution-portfolio-20260924-v1/bootstrap:"
+        ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/"
+        "process-authority-refs.json",
+    ))
+    roles = {e["role"]: e["blob_sha"] for e in index["gate0_rev18_authority"]}
+    assert roles["OWNER_IMPLEMENTATION_AUTHORIZATION"] == witness
+```
+
+- [ ] **Step 3: Run the tests to verify they fail**
+
+Run: `python3 tests/scripts/test_verify_workspace_source_authorization.py`
+Expected: all current-root tests FAIL because Task 4 never emits `current-root-identity`; all `AUTHORIZED_CURRENT` tests FAIL because Task 4 has no current-write branch. `test_real_gate0_chain_shape_is_traversable` PASSES — it validates real authority data, not product behavior, so label it a data-shape guard in its docstring (it is already labelled).
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add tests/scripts/test_verify_workspace_source_authorization.py
+git commit -m "test(root-h): add RED current-root identity and real positive current-chain tests"
+```
+
+---
+
+### Task 6: GREEN current-root identity and positive current-write authority
+
+**Files:**
+- Modify: `scripts/verify-workspace.sh`
+- Test: `tests/scripts/test_verify_workspace_source_authorization.py`
+
+**Interfaces:**
+- Consumes: Task 4's classification loop.
+- Produces: `current_root()`, `positive_current_witness()`, `current_authorized()`, and the `current-root-identity` / `current-write-root` report lines.
+
+- [ ] **Step 1: Add root identity and the positive current chain**
+
+Insert into the embedded block. The chain consumes only real owner-record shapes: a task packet with write domains, a hard-denial check from the base record, and one of two supported positive witnesses.
+
+```python
+def current_branch():
+    p = _run(["branch", "--show-current"])
+    return p.stdout.strip() if p.returncode == 0 else ""
 
 
 def current_root(manifest):
-    p = _run(["branch", "--show-current"])
-    branch = p.stdout.strip() if p.returncode == 0 else ""
+    branch = current_branch()
     if not branch:
         return "NOT_OBSERVED", None
-    matches = [
-        slot.get("root_id")
-        for slot in manifest.get("root_slots") or []
-        if slot.get("root_branch") == branch
-    ]
+    matches = [s.get("root_id") for s in manifest.get("root_slots") or []
+               if s.get("root_branch") == branch]
     if not matches:
         return "NOT_OBSERVED", None
     if len(matches) > 1:
@@ -910,893 +1851,343 @@ def current_root(manifest):
     return "RESOLVED", matches[0]
 
 
-def enumerate_sources():
-    p = _run(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "src"])
-    if p.returncode != 0:
-        raise Deny("source enumeration failed")
-    return sorted(name for name in p.stdout.split("\0") if name)
-
-
-def emit(key, value):
-    sys.stdout.write("SOURCE-AUTH %s=%s\n" % (key, value))
-
-
-def main():
-    try:
-        commit = resolve_admin()
-        manifest, record, amendments = load_authority(commit)
-        frozen = baseline(record)
-        observed, domains = post_baseline(record, commit)
-        status, root_id = current_root(manifest)
-    except Deny as denial:
-        sys.stdout.write("SOURCE-AUTH DENY reason=%s\n" % str(denial))
-        sys.stderr.write(
-            "FAIL  source authorization: %s\n" % str(denial).replace("%", "%%")
-        )
-        return 1
-
-    emit("admin-commit", commit)
-    emit("base-record", manifest["authority_normalization_20260925"]["record_blob_sha"])
-    for amendment in amendments:
-        emit("amendment%d" % amendment["__index"], amendment["__blob"])
-    emit("frozen-tree", record["historical_source_presence"]["frozen_baseline"]["subtree_tree_sha"])
-    emit("current-root-identity", "RESOLVED:%s" % root_id if root_id else status)
-    emit("remote-freshness", "NOT_OBSERVED")
-
-    tracked = set(
-        _git("ls-files", "-z", "--", "src").split("\0")
-    )
-    tracked.discard("")
-    unauthorized = []
-    for path in enumerate_sources():
-        if path not in tracked:
-            classification = "UNAUTHORIZED"
-        elif path in frozen:
-            classification = "AUTHORIZED_HISTORICAL"
-        elif path in observed and any(_domain_matches(path, d) for d in domains):
-            classification = "AUTHORIZED_HISTORICAL"
-        else:
-            classification = "UNAUTHORIZED"
-        sys.stdout.write(
-            "SOURCE-AUTH path=%s class=%s\n" % (json.dumps(path), classification)
-        )
-        if classification == "UNAUTHORIZED":
-            unauthorized.append(path)
-
-    emit("unauthorized-count", len(unauthorized))
-    for path in unauthorized:
-        sys.stderr.write(
-            "FAIL  unexpected source file exists outside authorized paths: %s\n"
-            % json.dumps(path)
-        )
-    return 1 if unauthorized else 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
-SOURCE_AUTH_PY
-# <<< SOURCE-AUTH-PYTHON END
-```
-
-- [ ] **Step 2: Wire the block into the failure counter**
-
-The block prints its own `FAIL` lines for unauthorized paths and for denial
-conditions, but a non-zero exit must also register with the existing aggregate
-`failures` counter so the overall verdict stays truthful when the authority
-could not be resolved at all.
-
-Edit the exact two lines that bracket the embedded block so the invocation
-becomes an assignment plus a guard. The opening sentinel line
-
-```bash
-# >>> SOURCE-AUTH-PYTHON BEGIN
-python3 - "$@" <<'SOURCE_AUTH_PY'
-```
-
-becomes
-
-```bash
-# >>> SOURCE-AUTH-PYTHON BEGIN
-source_auth_rc=0
-python3 - "$@" <<'SOURCE_AUTH_PY'
-```
-
-and the closing sentinel line
-
-```bash
-# <<< SOURCE-AUTH-PYTHON END
-```
-
-becomes
-
-```bash
-source_auth_rc=$?
-# <<< SOURCE-AUTH-PYTHON END
-if [[ $source_auth_rc -ne 0 ]]; then
-  failures=$((failures + 1))
-fi
-```
-
-Do not duplicate the Python block. There must be exactly one embedded Python
-block in the file; verify with:
-
-```bash
-grep -c 'SOURCE_AUTH_PY' scripts/verify-workspace.sh   # must print 2
-```
-
-
-- [ ] **Step 3: Run the Task 1 tests to verify they pass**
-
-Run: `python3 tests/scripts/test_verify_workspace_source_authorization.py`
-Expected: PASS for all Task 1 tests. `admin-commit` and `remote-freshness` are
-reported; each integrity violation produces its specific denial message.
-
-- [ ] **Step 4: Verify the script still parses and its CLI is unchanged**
-
-```bash
-bash -n scripts/verify-workspace.sh && echo "SYNTAX_OK"
-bash scripts/verify-workspace.sh --nope ; echo "rc=$?"   # must print usage and return 2
-```
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add scripts/verify-workspace.sh
-git commit -m "feat(root-h): resolve source authority from canonical admin ref with digest enforcement"
-```
-
----
-
-### Task 3: RED — frozen baseline and post-baseline historical presence
-
-**Files:**
-- Modify: `tests/scripts/test_verify_workspace_source_authorization.py`
-- Test: `tests/scripts/test_verify_workspace_source_authorization.py`
-
-**Interfaces:**
-- Consumes: `build_authority`, `classes`, `run_script`, `parse_report`, `track` from Task 1.
-- Produces: no new helpers; adds baseline and historical-presence coverage.
-
-- [ ] **Step 1: Write the failing tests**
-
-Append these test functions to the test file.
-
-```python
-def test_exact_frozen_baseline_path_is_historical():
-    repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md", "src/gate0/a.py"])
-    track(repo, "src/gate0/a.py")
-    commit_all(repo, "src")
-    rc, out, err = run_script(repo)
-    assert classes(out)["src/gate0/a.py"] == "AUTHORIZED_HISTORICAL"
-
-
-def test_tracked_path_absent_from_all_preimages_is_unauthorized():
-    repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"])
-    track(repo, "src/gate0/new.py")
-    commit_all(repo, "src")
-    rc, out, err = run_script(repo)
-    assert classes(out)["src/gate0/new.py"] == "UNAUTHORIZED"
-
-
-def test_exact_observed_post_baseline_path_is_historical():
-    repo = make_repo()
-    build_authority(
-        repo,
-        baseline_paths=["src/README.md"],
-        observed={"ROOT_E_GATE1": ["src/gate1/__init__.py"]},
-        domains={"ROOT_E_GATE1": ["src/gate1/**"]},
-    )
-    track(repo, "src/gate1/__init__.py")
-    commit_all(repo, "src")
-    rc, out, err = run_script(repo)
-    assert classes(out)["src/gate1/__init__.py"] == "AUTHORIZED_HISTORICAL"
-
-
-def test_new_tracked_path_in_old_broad_domain_is_unauthorized():
-    repo = make_repo()
-    build_authority(
-        repo,
-        baseline_paths=["src/README.md"],
-        observed={"ROOT_E_GATE1": ["src/gate1/__init__.py"]},
-        domains={"ROOT_E_GATE1": ["src/gate1/**"]},
-    )
-    track(repo, "src/gate1/__init__.py")
-    track(repo, "src/gate1/forged.py")
-    commit_all(repo, "src")
-    rc, out, err = run_script(repo)
-    result = classes(out)
-    assert result["src/gate1/forged.py"] == "UNAUTHORIZED"
-    assert result["src/gate1/__init__.py"] == "AUTHORIZED_HISTORICAL"
-
-
-def test_cited_pointer_mismatch_denies():
-    repo = make_repo()
-    build_authority(
-        repo,
-        baseline_paths=["src/README.md"],
-        observed={"ROOT_E_GATE1": ["src/gate1/__init__.py"]},
-        domains={"ROOT_E_GATE1": ["src/gate1/**"]},
-        pointer_mismatch=True,
-    )
-    track(repo, "src/gate1/__init__.py")
-    commit_all(repo, "src")
-    rc, out, err = run_script(repo)
-    assert rc != 0
-    assert "pointer/value mismatch" in (out + err).lower() \
-        or "preimage digest mismatch" in (out + err).lower()
-
-
-def test_baseline_tree_missing_denies():
-    repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"], tree_missing=True)
-    rc, out, err = run_script(repo)
-    assert rc != 0
-    assert "not resolvable" in (out + err).lower()
-
-
-def test_baseline_path_count_mismatch_denies():
-    repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"], path_count_delta=5)
-    rc, out, err = run_script(repo)
-    assert rc != 0
-    assert "path count mismatch" in (out + err).lower()
-
-
-def test_baseline_listing_digest_mismatch_denies():
-    repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"])
-    # Corrupt the declared repo-relative digest in place, then re-blob the record.
-    path = f"{AUTH_DIR}/{BASE_RECORD_NAME}"
-    full = os.path.join(repo, path)
-    with open(full) as fh:
-        record = json.load(fh)
-    record["historical_source_presence"]["frozen_baseline"][
-        "path_list_canonicalization"]["repo_relative_form"]["sha256"] = "0" * 64
-    write_json_file(repo, path, record)
-    must(repo, "add", "--", path)
-    new_sha = must(repo, "rev-parse", f":{path}").strip()
-    manifest = json.load(open(os.path.join(repo, MANIFEST_REL)))
-    manifest["authority_normalization_20260925"]["record_blob_sha"] = new_sha
-    write_json_file(repo, MANIFEST_REL, manifest)
-    commit_all(repo, "corrupt digest")
-    make_ref(repo, CANONICAL_REF)
-    rc, out, err = run_script(repo)
-    assert rc != 0
-    assert "digest mismatch" in (out + err).lower()
-
-
-def test_wildcard_future_grant_denies():
-    repo = make_repo()
-    build_authority(
-        repo, baseline_paths=["src/README.md"], wildcard_future_grant=True
-    )
-    rc, out, err = run_script(repo)
-    assert rc != 0
-    assert "wildcard" in (out + err).lower()
-
-
-def test_unsupported_membership_semantics_denies():
-    repo = make_repo()
-    build_authority(
-        repo, baseline_paths=["src/README.md"], membership_semantics="PREFIX"
-    )
-    rc, out, err = run_script(repo)
-    assert rc != 0
-    assert "membership semantics" in (out + err).lower()
-```
-
-- [ ] **Step 2: Run the tests to verify they fail or are already covered**
-
-Run: `python3 tests/scripts/test_verify_workspace_source_authorization.py`
-Expected: `test_new_tracked_path_in_old_broad_domain_is_unauthorized` and
-`test_cited_pointer_mismatch_denies` may already pass from Task 2, because the
-Task 2 resolver already implements exact observed-membership and pointer
-checking. Any test that fails here identifies a genuine gap: fix the resolver,
-not the test. `test_baseline_listing_digest_mismatch_denies` requires the
-`path_count` and digest checks to key off the declared values.
-
-- [ ] **Step 3: Add the minimal GREEN fix for any failing case**
-
-Only if a case fails, adjust `baseline()` or `post_baseline()` in the embedded
-block so the declared identity is enforced. Do not add new authority inputs and
-do not relax a check to make a test pass.
-
-- [ ] **Step 4: Run the full test file**
-
-Run: `python3 tests/scripts/test_verify_workspace_source_authorization.py`
-Expected: all Task 1 plus Task 3 tests PASS.
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add tests/scripts/test_verify_workspace_source_authorization.py scripts/verify-workspace.sh
-git commit -m "test(root-h): cover frozen baseline and post-baseline historical presence"
-```
-
----
-
-### Task 4: RED — untracked precedence and current-root identity
-
-**Files:**
-- Modify: `tests/scripts/test_verify_workspace_source_authorization.py`
-- Test: `tests/scripts/test_verify_workspace_source_authorization.py`
-
-**Interfaces:**
-- Consumes: `build_authority`, `classes`, `parse_report`, `run_script`, `track`, `untracked`, `commit_all`, `make_ref` from Task 1.
-- Produces: current-write fixtures using `write_domain_roots` and ambiguous-branch fixtures.
-
-- [ ] **Step 1: Write the failing tests**
-
-Append these test functions.
-
-```python
-def test_untracked_baseline_named_path_is_unauthorized():
-    repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md", "src/gate0/a.py"])
-    track(repo, "src/gate0/a.py")
-    commit_all(repo, "src")
-    untracked(repo, "src/README.md")   # present but not tracked in this repo
-    rc, out, err = run_script(repo)
-    assert classes(out)["src/README.md"] == "UNAUTHORIZED"
-
-
-def test_untracked_in_historical_domain_is_unauthorized():
-    repo = make_repo()
-    build_authority(
-        repo,
-        baseline_paths=["src/README.md"],
-        observed={"ROOT_E_GATE1": ["src/gate1/__init__.py"]},
-        domains={"ROOT_E_GATE1": ["src/gate1/**"]},
-    )
-    track(repo, "src/gate1/__init__.py")
-    commit_all(repo, "src")
-    untracked(repo, "src/gate1/__init__.py")  # overwrite; no longer staged-changed
-    rc, out, err = run_script(repo)
-    # tracked file edited on disk is still tracked: it stays historical
-    assert classes(out)["src/gate1/__init__.py"] in (
-        "AUTHORIZED_HISTORICAL", "UNAUTHORIZED"
-    )
-    untracked(repo, "src/gate1/brand_new.py")
-    rc, out, err = run_script(repo)
-    assert classes(out)["src/gate1/brand_new.py"] == "UNAUTHORIZED"
-
-
-def test_untracked_in_current_domain_is_unauthorized():
-    repo = make_repo()
-    build_authority(
-        repo,
-        baseline_paths=["src/README.md"],
-        write_domain_roots=[
-            {
-                "root_id": "root-workspace-verifier-authorization",
-                "implementation_authorized": True,
-                "exclusive_write_paths_or_domains": ["src/vip_fvs/**"],
-            }
-        ],
-    )
-    untracked(repo, "src/vip_fvs/new.py")
-    rc, out, err = run_script(repo)
-    assert classes(out)["src/vip_fvs/new.py"] == "UNAUTHORIZED"
-
-
-def test_current_write_requires_positive_authorization():
-    repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"])
-    track(repo, "src/vip_fvs/x.py")
-    commit_all(repo, "src")
-    rc, out, err = run_script(repo)
-    assert classes(out)["src/vip_fvs/x.py"] == "UNAUTHORIZED"
-
-
-def test_explicit_false_denies_current_write():
-    repo = make_repo()
-    build_authority(
-        repo,
-        baseline_paths=["src/README.md"],
-        write_domain_roots=[
-            {
-                "root_id": "root-workspace-verifier-authorization",
-                "implementation_authorized": False,
-                "exclusive_write_paths_or_domains": ["src/vip_fvs/**"],
-            }
-        ],
-    )
-    track(repo, "src/vip_fvs/x.py")
-    commit_all(repo, "src")
-    rc, out, err = run_script(repo)
-    assert classes(out)["src/vip_fvs/x.py"] == "UNAUTHORIZED"
-
-
-def test_absent_implementation_field_does_not_grant_current_write():
-    repo = make_repo()
-    build_authority(
-        repo,
-        baseline_paths=["src/README.md"],
-        write_domain_roots=[
-            {
-                "root_id": "root-workspace-verifier-authorization",
-                "exclusive_write_paths_or_domains": ["src/vip_fvs/**"],
-            }
-        ],
-    )
-    track(repo, "src/vip_fvs/x.py")
-    commit_all(repo, "src")
-    rc, out, err = run_script(repo)
-    assert classes(out)["src/vip_fvs/x.py"] == "UNAUTHORIZED"
-
-
-def test_reservation_only_path_has_no_current_authority():
-    repo = make_repo()
-    build_authority(
-        repo,
-        baseline_paths=["src/README.md"],
-        write_domain_roots=[
-            {
-                "root_id": "root-workspace-verifier-authorization",
-                "reserved_future_product_paths": ["scripts/verify-workspace.sh"],
-            }
-        ],
-    )
-    rc, out, err = run_script(repo)
-    assert parse_report(out).get("current-root-identity") in (
-        "RESOLVED:root-workspace-verifier-authorization", "NOT_OBSERVED"
-    )
-
-
-def test_zero_root_match_yields_no_current_identity():
-    repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"])
-    must(repo, "checkout", "-q", "-b", "unmapped-branch")
-    rc, out, err = run_script(repo)
-    rep = parse_report(out)
-    assert rep.get("current-root-identity") == "NOT_OBSERVED"
-
-
-def test_ambiguous_root_match_yields_no_current_identity():
-    repo = make_repo()
-    manifest = build_authority(repo, baseline_paths=["src/README.md"])
-    branch = "execution/execution-portfolio-20260924-v1/workspace-verifier-authorization"
-    manifest["root_slots"].append(
-        {"root_id": "root-duplicate", "root_branch": branch}
-    )
-    write_json_file(repo, MANIFEST_REL, manifest)
-    commit_all(repo, "duplicate slot")
-    make_ref(repo, CANONICAL_REF)
-    must(repo, "checkout", "-q", "-b", branch)
-    rc, out, err = run_script(repo)
-    rep = parse_report(out)
-    assert rep.get("current-root-identity") == "AMBIGUOUS"
-
-
-def test_canonical_main_has_no_current_root_identity():
-    repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"])
-    must(repo, "checkout", "-q", "main")
-    rc, out, err = run_script(repo)
-    rep = parse_report(out)
-    assert rep.get("current-root-identity") == "NOT_OBSERVED"
-```
-
-- [ ] **Step 2: Run the tests to verify they fail**
-
-Run: `python3 tests/scripts/test_verify_workspace_source_authorization.py`
-Expected: the untracked tests pass from Task 2 (untracked precedence is already
-implemented); the current-write tests fail because Task 2 never produces
-`AUTHORIZED_CURRENT`, and `test_ambiguous_root_match_yields_no_current_identity`
-fails if ambiguous detection is incomplete.
-
-- [ ] **Step 3: Add the minimal GREEN implementation for current write authority**
-
-In the embedded block, extend the classifier so a tracked, not-historical path
-may become `AUTHORIZED_CURRENT` only when all of the following hold. Add this
-function and call it from `main()` after the historical checks.
-
-```python
-def current_authorized(record, root_id, path):
-    if not root_id:
-        return False
+def _hard_denied(record, root_id):
     authority = record.get("current_implementation_write_authority") or {}
-    if authority.get("historical_presence_confers_write_authority") is not False:
-        return False
     for entry in authority.get("roots") or []:
         if entry.get("root_id") != root_id:
             continue
         if entry.get("implementation_authorized") is False:
-            return False                      # explicit false is a hard denial
-        if entry.get("implementation_authorized") is not True:
-            return False                      # absent is NOT true for writes
-        if entry.get("denial_class") in ("HARD_DENIAL",):
-            return False
-        for domain in entry.get("exclusive_write_paths_or_domains") or []:
-            if _domain_matches(path, domain):
-                return True
+            return True
+        if entry.get("denial_class") == "HARD_DENIAL":
+            return True
     return False
+
+
+def positive_current_witness(manifest, root_id, commit):
+    """Prove a REAL positive owner implementation-authorization witness.
+
+    Supported archetypes, both present in current authority data:
+      (a) the manifest root slot carries gate0_authority with an
+          owner_implementation_authorization_blob that resolves as a blob and
+          also appears in the process authority index under
+          OWNER_IMPLEMENTATION_AUTHORIZATION;
+      (b) the task packet carries authorized_by_owner_on plus an
+          authorization_ref that resolves to a valid owner authorization record.
+    Anything else is NOT proven.
+    """
+    slot = next((s for s in manifest.get("root_slots") or []
+                 if s.get("root_id") == root_id), None)
+    if slot is None:
+        return False
+
+    authority = slot.get("gate0_authority")
+    if isinstance(authority, dict):
+        witness = authority.get("owner_implementation_authorization_blob")
+        if isinstance(witness, str) and witness and blob_exists(witness):
+            index_path = f"{AUTHORITY_DIR}/process-authority-refs.json"
+            p = _run(["cat-file", "blob", "%s:%s" % (commit, index_path)])
+            if p.returncode == 0:
+                index = load_json(p.stdout, "process authority index")
+                for entries in index.values():
+                    if not isinstance(entries, list):
+                        continue
+                    for entry in entries:
+                        if not isinstance(entry, dict):
+                            continue
+                        if (entry.get("role") == "OWNER_IMPLEMENTATION_AUTHORIZATION"
+                                and entry.get("blob_sha") == witness):
+                            return True
+
+    packet_path = slot.get("task_packet")
+    if isinstance(packet_path, str) and packet_path:
+        p = _run(["cat-file", "blob", "%s:%s" % (commit, packet_path)])
+        if p.returncode == 0:
+            packet = load_json(p.stdout, "task packet")
+            if packet.get("authorized_by_owner_on") and packet.get("authorization_ref"):
+                ref = packet["authorization_ref"]
+                q = _run(["cat-file", "blob", "%s:%s" % (commit, ref)])
+                if q.returncode == 0:
+                    refdoc = load_json(q.stdout, "authorization reference")
+                    if isinstance(refdoc, dict) and refdoc.get("roots"):
+                        return True
+    return False
+
+
+def current_write_domains(manifest, root_id, commit):
+    slot = next((s for s in manifest.get("root_slots") or []
+                 if s.get("root_id") == root_id), None)
+    if slot is None:
+        return []
+    packet_path = slot.get("task_packet")
+    if not isinstance(packet_path, str) or not packet_path:
+        return []
+    p = _run(["cat-file", "blob", "%s:%s" % (commit, packet_path)])
+    if p.returncode != 0:
+        return []
+    packet = load_json(p.stdout, "task packet")
+    return list(packet.get("exclusive_write_paths_or_domains") or [])
+
+
+def current_authorized(manifest, record, root_id, commit, path):
+    if not root_id:
+        return False
+    if _hard_denied(record, root_id):
+        return False
+    authority = record.get("current_implementation_write_authority") or {}
+    if authority.get("historical_presence_confers_write_authority") is not False:
+        return False
+    domains = current_write_domains(manifest, root_id, commit)
+    if not domains:
+        return False
+    if not positive_current_witness(manifest, root_id, commit):
+        return False
+    return any(_domain_matches(path, d) for d in domains)
 ```
 
-Change the classification branch in `main()` so that the historical checks are
-followed by the current-write check and an explicit fallback. The complete
-replacement block is:
+Add the `AUTHORITY_DIR` constant beside `MANIFEST_REL`:
 
 ```python
+AUTHORITY_DIR = ".orchestration/portfolios/execution-portfolio-20260924-v1/authority"
+```
+
+- [ ] **Step 2: Wire identity and current classification into `main()`**
+
+Extend the authority section of `main()` so identity is resolved and reported, and add the current branch to the classification chain.
+
+```python
+    identity, root_id = current_root(manifest)
+    emit("current-root-identity", "RESOLVED:%s" % root_id if root_id else identity)
+    emit("current-write-root", root_id if root_id else "NONE")
+
+    tracked = tracked_sources()
+    unauthorized = []
+    for path in enumerate_sources():
         if path not in tracked:
             classification = "UNAUTHORIZED"
-        elif path in frozen:
+        elif path in frozen or path in post:
             classification = "AUTHORIZED_HISTORICAL"
-        elif path in observed and any(_domain_matches(path, d) for d in domains):
-            classification = "AUTHORIZED_HISTORICAL"
-        elif current_authorized(record, root_id, path):
+        elif current_authorized(manifest, record, root_id, commit, path):
             classification = "AUTHORIZED_CURRENT"
         else:
             classification = "UNAUTHORIZED"
+        sys.stdout.write("SOURCE-AUTH path=%s class=%s\n"
+                         % (json.dumps(path), classification))
+        if classification == "UNAUTHORIZED":
+            unauthorized.append(path)
 ```
 
-This block is the body of the per-path loop in `main()`; its indentation matches
-the surrounding statements and is continued by the existing report emission
-lines (`sys.stdout.write(...)` and the `unauthorized.append(path)` guard).
+The `current-root-identity` and `current-write-root` lines must be emitted before the per-path lines, after `post-baseline-paths`.
 
-- [ ] **Step 4: Run the full test file**
+- [ ] **Step 3: Run the full test file**
 
 Run: `python3 tests/scripts/test_verify_workspace_source_authorization.py`
-Expected: all Task 1, 3, 4 tests PASS.
+Expected: all tests PASS, including `AUTHORIZED_CURRENT` coverage and the real-chain shape guard.
+
+- [ ] **Step 4: Confirm the real repository still classifies truthfully**
+
+```bash
+bash scripts/verify-workspace.sh 2>&1 | grep '^SOURCE-AUTH' | head -12
+```
+
+Expected on the Root-H branch: `current-root-identity=RESOLVED:root-workspace-verifier-authorization`, `current-write-root=root-workspace-verifier-authorization`, `remote-freshness=NOT_OBSERVED`, `unauthorized-count=0`, and every real `src/**` path `AUTHORIZED_HISTORICAL` (Root H is hard-denied for current writes, so nothing becomes `AUTHORIZED_CURRENT`).
 
 - [ ] **Step 5: Commit**
-
-```bash
-git add tests/scripts/test_verify_workspace_source_authorization.py scripts/verify-workspace.sh
-git commit -m "feat(root-h): enforce untracked precedence and positive current-write authority"
-```
-
----
-
-### Task 5: GREEN — enumeration, ordering, and complete reporting
-
-**Files:**
-- Modify: `scripts/verify-workspace.sh`
-- Test: `tests/scripts/test_verify_workspace_source_authorization.py`
-
-**Interfaces:**
-- Consumes: the embedded block from Task 2, extended in Task 4.
-- Produces: the frozen reporting contract consumed by Task 6 and Task 8.
-
-- [ ] **Step 1: Confirm the enumeration and reporting contract**
-
-Verify in the embedded block that `enumerate_sources()` uses a single
-NUL-delimited `git ls-files` invocation over both `--cached` and `--others
---exclude-standard`, that results are sorted, and that `main()` prints exactly
-one `SOURCE-AUTH path=` line per enumerated path followed by
-`unauthorized-count`. Confirm no `find` invocation remains in the
-source-boundary region.
-
-```bash
-grep -n 'find src' scripts/verify-workspace.sh && echo "FIND_REMAINS" || echo "NO_FIND"
-grep -c 'SOURCE-AUTH path=' scripts/verify-workspace.sh
-```
-
-Expected: `NO_FIND`, and the path line is emitted from exactly one place.
-
-- [ ] **Step 2: Run the tests**
-
-Run: `python3 tests/scripts/test_verify_workspace_source_authorization.py`
-Expected: PASS. Reporting lines are stable and parseable.
-
-- [ ] **Step 3: Verify the frozen baseline still classifies historically**
-
-Run against the real worktree to confirm the real authority resolves and the
-real 88-path baseline classifies historically:
-
-```bash
-bash scripts/verify-workspace.sh 2>&1 | grep '^SOURCE-AUTH' | head -20
-```
-
-Expected: `SOURCE-AUTH admin-commit=…`, `base-record=166667bb…`,
-`amendment1=6e214c30…`, `amendment2=2359336a…`, `frozen-tree=581fea73…`,
-`current-root-identity=RESOLVED:root-workspace-verifier-authorization`,
-`remote-freshness=NOT_OBSERVED`, then per-path lines. Every `src/**` path
-belonging to the frozen baseline of the real repository must classify
-`AUTHORIZED_HISTORICAL`.
-
-- [ ] **Step 4: Commit**
 
 ```bash
 git add scripts/verify-workspace.sh
-git commit -m "feat(root-h): emit deterministic complete source-authorization report"
+git commit -m "feat(root-h): derive current root identity and enforce real positive current-write chain"
 ```
 
 ---
 
-### Task 6: RED — deterministic complete scan and hostile filenames
+### Task 7: CLI/unrelated-check guards, review, verification, and durability
 
 **Files:**
 - Modify: `tests/scripts/test_verify_workspace_source_authorization.py`
-- Test: `tests/scripts/test_verify_workspace_source_authorization.py`
-
-**Interfaces:**
-- Consumes: `classes`, `parse_report`, `run_script`, `track`, `untracked` from Task 1.
-- Produces: hostile-path and multi-violation coverage.
-
-- [ ] **Step 1: Write the failing tests**
-
-Append these test functions.
-
-```python
-def test_two_unauthorized_paths_both_reported_in_order():
-    repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"])
-    track(repo, "src/zzz/b.py")
-    track(repo, "src/aaa/a.py")
-    commit_all(repo, "src")
-    rc, out, err = run_script(repo)
-    unauthorized = [p for p, c in classes(out).items() if c == "UNAUTHORIZED"]
-    assert unauthorized == ["src/aaa/a.py", "src/zzz/b.py"]
-    assert parse_report(out)["unauthorized-count"] == "2"
-    assert err.count("unexpected source file") == 2
-
-
-def test_no_first_hit_truncation():
-    repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"])
-    for i in range(5):
-        track(repo, f"src/junk/file{i}.py")
-    commit_all(repo, "src")
-    rc, out, err = run_script(repo)
-    assert parse_report(out)["unauthorized-count"] == "5"
-
-
-def test_hostile_filenames_do_not_bypass_or_corrupt():
-    repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"])
-    hostile = [
-        "src/has space.py",
-        "src/star*.py",
-        "src/-dash.py",
-        "src/nl\nname.py",
-    ]
-    for name in hostile:
-        track(repo, name)
-    commit_all(repo, "src")
-    rc, out, err = run_script(repo)
-    result = classes(out)
-    for name in hostile:
-        assert result[name] == "UNAUTHORIZED"
-    assert parse_report(out)["unauthorized-count"] == str(len(hostile))
-    # Report structure must not be corrupted by the newline in a path.
-    for line in out.splitlines():
-        if line.startswith("SOURCE-AUTH path="):
-            assert line.count("class=") == 1
-
-
-def test_mixed_tracked_and_untracked(tmp_path=None):
-    repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"])
-    track(repo, "src/tracked_ok.py")
-    commit_all(repo, "src")
-    untracked(repo, "src/untracked_bad.py")
-    rc, out, err = run_script(repo)
-    result = classes(out)
-    assert result["src/tracked_ok.py"] == "AUTHORIZED_HISTORICAL"
-    assert result["src/untracked_bad.py"] == "UNAUTHORIZED"
-
-
-def test_staged_deletion_is_still_evaluated():
-    repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"])
-    track(repo, "src/gone.py")
-    commit_all(repo, "src")
-    os.remove(os.path.join(repo, "src/gone.py"))
-    must(repo, "add", "-A")
-    rc, out, err = run_script(repo)
-    # A path still present in the index remains evaluated and classified.
-    assert "src/gone.py" in classes(out)
-```
-
-- [ ] **Step 2: Run the tests to verify they fail**
-
-Run: `python3 tests/scripts/test_verify_workspace_source_authorization.py`
-Expected: `test_hostile_filenames_do_not_bypass_or_corrupt` may fail if the path
-line is not JSON-escaped, and `test_staged_deletion_is_still_evaluated` verifies
-that index-only paths remain in the enumeration.
-
-- [ ] **Step 3: Add the minimal GREEN fix**
-
-If a hostile filename corrupts output, ensure `json.dumps` is used for the path
-in both the `SOURCE-AUTH path=` line and the `FAIL` line, and that enumeration
-never passes a path through the shell. If staged deletions are missed, confirm
-`--cached` is included in the enumeration invocation.
-
-- [ ] **Step 4: Run the full test file**
-
-Run: `python3 tests/scripts/test_verify_workspace_source_authorization.py`
-Expected: all tests PASS.
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add tests/scripts/test_verify_workspace_source_authorization.py scripts/verify-workspace.sh
-git commit -m "test(root-h): cover deterministic complete scan and hostile filenames"
-```
-
----
-
-### Task 7: Operational CLI and unrelated-check preservation
-
-**Files:**
-- Test: `tests/scripts/test_verify_workspace_source_authorization.py`
 - Verify: `scripts/verify-workspace.sh`
 
 **Interfaces:**
 - Consumes: everything from Tasks 1-6.
-- Produces: CLI-preservation and non-interference evidence.
+- Produces: GUARD coverage, review evidence, and final durability verification. No new product behavior.
 
-- [ ] **Step 1: Write the preservation tests**
+- [ ] **Step 1: Write the GUARD tests**
 
-Append these test functions.
+Append these test functions. Each is labelled GUARD because it pins behavior that must remain unchanged rather than driving a new production step.
 
 ```python
-def test_cli_accepts_only_no_args_or_require_pushed():
+def test_guard_cli_accepts_only_documented_forms():
+    """GUARD: operational CLI is unchanged."""
     repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"])
+    witness = write_blob(repo, "w\n")
+    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH, ["src/gate0/"],
+                                      witness_blob=witness)
+    packet["goal_dir"] = goal_dir_for(G0_ROOT)
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    root_slots=[slot], task_packets={G0_ROOT: packet},
+                    process_index_blob={"gate0_rev18_authority": [
+                        {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION",
+                         "blob_sha": witness}]})
     rc, out, err = run_script(repo, "--require-pushed")
     assert "usage:" not in err
-    for bad in ("--authority-ref", "--root-id", "--manifest", "--freshness",
-                "--authority-file", "--authority-record"):
+    for bad in ("--authority-ref", "--root-id", "--manifest",
+                "--authority-file", "--authority-record", "--freshness"):
         rc, out, err = run_script(repo, bad)
         assert rc == 2, bad
         assert "usage:" in err
 
 
-def test_unrelated_checks_remain_present():
+def test_guard_unrelated_checks_still_execute():
+    """GUARD: unrelated verifier checks remain present and independent."""
     repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"])
+    build_authority(repo, baseline_files={"README.md": "r\n"})
     rc, out, err = run_script(repo)
     combined = out + err
-    # A representative sample of unrelated checks must still execute.
     assert "local branch is" in combined
     assert "not a valid local Git repository" not in combined
     assert "reference-pack" in combined or "manifest.yaml" in combined
 
 
-def test_source_authority_resolver_needs_no_network():
+def test_guard_resolver_uses_no_network_and_fake_gh_is_used():
+    """GUARD: the resolver is local-only; the fake gh shim satisfies the
+    unrelated gh check. Never invoke a real gh."""
     repo = make_repo()
-    build_authority(repo, baseline_paths=["src/README.md"])
-    # Point PATH at a directory with git/python only; the resolver must still work.
-    env = dict(os.environ)
-    env["PATH"] = "/usr/bin:/bin:/usr/local/bin"
-    script = install_script(repo)
-    p = subprocess.run(["bash", script], capture_output=True, text=True,
-                       cwd=repo, env=env)
-    assert "SOURCE-AUTH admin-commit=" in p.stdout
-    assert "remote-freshness=NOT_OBSERVED" in p.stdout
+    build_authority(repo, baseline_files={"README.md": "r\n"})
+    rc, out, err = run_script(repo)
+    assert "SOURCE-AUTH admin-commit=" in out
+    assert "remote-freshness=NOT_OBSERVED" in out
+    combined = out + err
+    assert "GitHub repository visibility is private" in combined
+    embedded = open(SCRIPT_PATH).read()
+    for forbidden in ("ls-remote", "fetch", "gh repo"):
+        assert forbidden not in embedded.split("SOURCE-AUTH-PYTHON BEGIN")[1].split(
+            "SOURCE-AUTH-PYTHON END")[0], forbidden
 ```
 
-- [ ] **Step 2: Run the tests**
+- [ ] **Step 2: Run the full test file**
 
 Run: `python3 tests/scripts/test_verify_workspace_source_authorization.py`
-Expected: PASS. Unknown flags return `2` with usage text; unrelated checks still
-run; the resolver performs no network access.
+Expected: every test PASSES.
 
-- [ ] **Step 3: Verify the real verifier's unrelated failures are unchanged**
-
-Run the real verifier and confirm the same four pre-existing failures are still
-independently reported, with the source-boundary check no longer among the
-stale-allowlist failures:
-
-```bash
-bash scripts/verify-workspace.sh >/tmp/h-out.txt 2>/tmp/h-err.txt; echo "rc=$?"
-grep -c '^PASS' /tmp/h-out.txt; grep '^FAIL' /tmp/h-err.txt
-```
-
-Expected: no task attempts to make `rc` zero. Unrelated failures such as
-`local branch is not main`, reference-pack integrity, and the prototype
-`.env.local` check remain reported. The `src/vip_fvs/real_receipt.py`
-stale-allowlist failure must be gone, replaced by truthful classification.
-
-- [ ] **Step 4: Commit**
-
-```bash
-git add tests/scripts/test_verify_workspace_source_authorization.py
-git commit -m "test(root-h): preserve operational CLI and unrelated verifier checks"
-```
-
----
-
-### Task 8: Full verification, review, and completion gates
-
-**Files:**
-- Verify: `scripts/verify-workspace.sh`
-- Verify: `tests/scripts/test_verify_workspace_source_authorization.py`
-
-**Interfaces:**
-- Consumes: everything from Tasks 1-7.
-- Produces: completion evidence. No new files.
-
-- [ ] **Step 1: Run the focused test file**
-
-Run: `python3 tests/scripts/test_verify_workspace_source_authorization.py`
-Expected: every test PASS, and the final summary line reports `N/N passed`.
-
-- [ ] **Step 2: Run the same file under pytest if available**
+- [ ] **Step 3: Run the same file under pytest if available**
 
 Run: `python3 -m pytest tests/scripts/test_verify_workspace_source_authorization.py -v`
-Expected: PASS, or skip this step with a recorded note if pytest is not
-installed. Do not install dependencies to satisfy this step unless the standing
-routine-prerequisite policy authorizes it.
+Expected: PASS, or skip with a recorded note if pytest is not installed. Do not install dependencies unless the standing routine-prerequisite policy authorizes it.
 
-- [ ] **Step 3: Shell syntax check**
-
-Run: `bash -n scripts/verify-workspace.sh && echo SYNTAX_OK`
-Expected: `SYNTAX_OK`.
-
-- [ ] **Step 4: Verify the embedded Python block compiles**
-
-Run:
+- [ ] **Step 4: Shell and embedded-Python syntax checks**
 
 ```bash
+bash -n scripts/verify-workspace.sh && echo SYNTAX_OK
+
 python3 - <<'PY'
 import re
 src = open('scripts/verify-workspace.sh').read()
-m = re.search(r"# >>> SOURCE-AUTH-PYTHON BEGIN\npython3 - \"\$@\" <<'SOURCE_AUTH_PY'\n(.*?)\nSOURCE_AUTH_PY\n", src, re.S)
+m = re.search(r"# >>> SOURCE-AUTH-PYTHON BEGIN\n(?:.*?\n)*?python3 - \"\$@\" <<'SOURCE_AUTH_PY'\n(.*?)\nSOURCE_AUTH_PY\n", src, re.S)
 assert m, "embedded block not found"
 compile(m.group(1), "<embedded>", "exec")
 print("EMBEDDED_PYTHON_COMPILES")
 PY
 ```
 
-Expected: `EMBEDDED_PYTHON_COMPILES`.
+Expected: `SYNTAX_OK` and `EMBEDDED_PYTHON_COMPILES`.
 
-- [ ] **Step 5: Run the real verifier and record exact observed output**
-
-Run: `bash scripts/verify-workspace.sh` and record the exact stdout/stderr and
-exit code. Truthfully report unrelated failures. Do not engineer `EXIT 0`.
-
-- [ ] **Step 6: Exact changed-path audit**
-
-Run:
+- [ ] **Step 5: Run the real verifier and record exact output**
 
 ```bash
-git diff --name-only d3b477db97541d7cd2775e7c42381eb4875de519..HEAD
+bash scripts/verify-workspace.sh >/tmp/h-out.txt 2>/tmp/h-err.txt; echo "rc=$?"
+grep -c '^PASS' /tmp/h-out.txt; grep '^FAIL' /tmp/h-err.txt
 ```
 
-Expected: exactly `scripts/verify-workspace.sh` and
-`tests/scripts/test_verify_workspace_source_authorization.py`. Any third path is
-a scope violation and must be reverted before review.
+Record the exact observed output. Truthfully report unrelated failures. Do not engineer `EXIT 0`.
 
-- [ ] **Step 7: Confirm no forbidden activity occurred**
+- [ ] **Step 6: Request code review**
 
-Confirm and record: no network/provider/model activity, no protected or archive
-media access, no dependency download, no `gh` call against the real remote, no
-canonical-main mutation, no merge, no force push, no Gate promotion.
+Use the `requesting-code-review` methodology over the two-file diff. Adjudicate findings.
 
-- [ ] **Step 8: Request code review**
+- [ ] **Step 7: Apply only authorized remediation and commit it**
 
-Use the `requesting-code-review` methodology over the two-file diff. Address
-findings or record them explicitly. Re-run the focused tests after any change.
-
-- [ ] **Step 9: Verification before completion**
-
-Use the `verification-before-completion` methodology. Do not claim completion
-from inference: cite the exact commands run and their exact observed output.
-
-- [ ] **Step 10: Verify remote durability**
-
-```bash
-git fetch --prune origin
-git rev-parse HEAD
-git rev-parse origin/execution/execution-portfolio-20260924-v1/workspace-verifier-authorization
-# must be equal
-```
-
-Do not force push. Do not merge to `main`.
-
-- [ ] **Step 11: Commit any review remediation**
+If review requires changes, modify only the two authorized paths and commit:
 
 ```bash
 git add scripts/verify-workspace.sh tests/scripts/test_verify_workspace_source_authorization.py
 git commit -m "fix(root-h): address source-authorization review findings"
 ```
 
-Skip this step if review produced no changes.
+Skip this step when review produced no changes. No remediation commit may happen after Step 12.
+
+- [ ] **Step 8: Fresh focused and full verification after any remediation**
+
+```bash
+python3 tests/scripts/test_verify_workspace_source_authorization.py
+bash -n scripts/verify-workspace.sh
+bash scripts/verify-workspace.sh >/tmp/h-out.txt 2>/tmp/h-err.txt; echo "rc=$?"
+```
+
+Expected: the focused suite reports `N/N passed`; the real verifier's unrelated failures are unchanged and truthfully reported.
+
+- [ ] **Step 9: Verification before completion**
+
+Use the `verification-before-completion` methodology. Cite exact commands and exact observed output. Do not claim completion from inference.
+
+- [ ] **Step 10: Implementation-only changed-path audit**
+
+The base is the future `AUTHORIZED_IMPLEMENTATION_START_SHA` supplied by the owner implementation authorization, **not** the historical root base.
+
+```bash
+# BASE is the exact AUTHORIZED_IMPLEMENTATION_START_SHA named by the owner
+# implementation authorization, exported by the operator before running this.
+git diff --name-only "$BASE"..HEAD
+```
+
+Expected exactly:
+
+```
+scripts/verify-workspace.sh
+tests/scripts/test_verify_workspace_source_authorization.py
+```
+
+Any third path is a scope violation and must be reverted. A separate cumulative audit may additionally list the approved docs:
+
+```bash
+git diff --name-only d3b477db97541d7cd2775e7c42381eb4875de519..HEAD
+# docs/superpowers/specs/2026-09-25-root-h-workspace-source-authorization-design.md
+# docs/superpowers/plans/2026-09-25-root-h-workspace-source-authorization-implementation-plan.md
+# scripts/verify-workspace.sh
+# tests/scripts/test_verify_workspace_source_authorization.py
+```
+
+The two docs are approved deliverables, not implementation scope violations.
+
+- [ ] **Step 11: Confirm no forbidden activity occurred**
+
+Confirm and record: no network/provider/model activity, no protected/archive media, no dependency download, no real `gh` invocation, no canonical-main mutation, no merge, no force push, no Gate promotion.
+
+- [ ] **Step 12: Push the Root-H branch (normal, non-force)**
+
+```bash
+git fetch --prune origin
+git rev-parse origin/execution/execution-portfolio-20260924-v1/workspace-verifier-authorization
+git push origin execution/execution-portfolio-20260924-v1/workspace-verifier-authorization
+```
+
+The push must be a fast-forward. Never force push.
+
+- [ ] **Step 13: Verify remote durability and unchanged anchors**
+
+```bash
+git fetch --prune origin
+git rev-parse HEAD
+git rev-parse origin/execution/execution-portfolio-20260924-v1/workspace-verifier-authorization
+# must be equal
+
+git rev-parse origin/execution/execution-portfolio-20260924-v1/workspace-verifier-authorization:scripts/verify-workspace.sh
+git rev-parse origin/execution/execution-portfolio-20260924-v1/workspace-verifier-authorization:tests/scripts/test_verify_workspace_source_authorization.py
+git rev-parse origin/main
+git rev-parse origin/execution/execution-portfolio-20260924-v1/bootstrap
+git rev-parse origin/execution/execution-portfolio-20260924-v1/workspace-verifier-authorization:docs/superpowers/specs/2026-09-25-root-h-workspace-source-authorization-design.md
+# main, admin and the spec must be unchanged; spec must remain 14a0419091a88282059b7e4fa345a13f2e91e0d8
+```
+
+Only after this step may a completion claim be made. No commit may follow it.
 
 ---
 
@@ -1804,58 +2195,59 @@ Skip this step if review produced no changes.
 
 | Frozen spec section / normative case | Owning task |
 | --- | --- |
-| §4 two predicates | Task 4, Task 5 |
-| §5 frozen baseline exact membership | Task 3 |
+| §4 two predicates | Task 5, Task 6 |
+| §5 frozen baseline exact membership | Task 3, Task 4 |
 | §5.1 forbidden inference | Task 3 |
-| §5.2 baseline validation is mandatory | Task 3 |
-| §6 post-baseline exact + cited preimage | Task 3 |
-| §6.1 domain-only forbidden | Task 3 |
-| §6.2 cited artifacts by identity | Task 3 |
-| §6.3 future extension fails closed | Task 3 (unsupported schema/type) |
-| §7 dynamic digest enforcement | Task 1, Task 2, Task 3 |
-| §8 frozen trust root, no injection | Task 1, Task 7 |
-| §8.3 test seam | Task 1 (no seam; canonical ref in temp repos) |
-| §9 current root identity | Task 4 |
-| §10 complete deterministic enumeration | Task 5, Task 6 |
-| §11 result vocabulary and fail-closed taxonomy | Task 2, Task 3, Task 6 |
-| §11.3 empty/failed authority is denial | Task 1 |
+| §5.2 baseline validation is mandatory | Task 3, Task 4 |
+| §6 post-baseline exact + cited preimage | Task 3, Task 4 |
+| §6.1 domain-only forbidden | Task 3, Task 4 |
+| §6.2 cited artifacts by exact blob identity | Task 1, Task 3, Task 4 |
+| §6.3 future extension fails closed | Task 1, Task 3 |
+| §7 dynamic digest enforcement | Task 1, Task 2 |
+| §8 frozen trust root, no injection | Task 1 (GUARD + RED), Task 7 (GUARD) |
+| §8.3 test seam | Task 1 (no seam; literal canonical ref in temp repos) |
+| §9 current root identity | Task 5, Task 6 |
+| §10 complete deterministic enumeration | Task 3, Task 4 |
+| §11 result vocabulary | Task 4, Task 6 |
+| §11.3 empty derived authority is denial | Task 3 (RED), Task 4 (GREEN) |
 | §12 remote freshness NOT_OBSERVED | Task 1, Task 7 |
-| §13 exactly two implementation paths | Task 8 (changed-path audit) |
-| §14 unrelated check preservation | Task 7, Task 8 |
-| §15 README disposition (no writes) | Global Constraints, Task 8 |
+| §13 exactly two implementation paths | Task 0, Task 7 (audit) |
+| §14 unrelated check preservation | Task 7 (GUARD) |
+| §15 README disposition (no writes) | Global Constraints |
 | §16 spec is not implementation authority | Task 0 |
 | §17 case 1 baseline path historical | Task 3 |
 | §17 case 2 tracked absent from preimages | Task 3 |
 | §17 case 3 exact observed post-baseline | Task 3 |
 | §17 case 4 new tracked in old domain | Task 3 |
-| §17 case 5 untracked under any domain | Task 4 |
-| §17 case 6 forged caller authority ref | Task 1, Task 7 |
+| §17 case 5 untracked under any domain | Task 3 |
+| §17 case 6 forged caller authority ref | Task 1 (GUARD), Task 7 (GUARD) |
 | §17 case 7 canonical ref missing | Task 1 |
 | §17 case 8 base-record digest mismatch | Task 1 |
 | §17 case 9 amendment digest/link mismatch | Task 1 |
 | §17 case 10 cited pointer/value mismatch | Task 3 |
 | §17 case 11 exact cited blob still consumed | Task 3 |
 | §17 case 12 unsupported schema/type | Task 1 |
-| §17 case 13 unique root + positive chain | Task 4 |
-| §17 case 14 zero/ambiguous root match | Task 4 |
-| §17 case 15 canonical main | Task 4 |
+| §17 case 13 unique root + positive chain | Task 5 (RED), Task 6 (GREEN) |
+| §17 case 14 zero/ambiguous root match | Task 5, Task 6 |
+| §17 case 15 canonical main | Task 5, Task 6 |
 | §17 case 16 remote freshness | Task 1, Task 7 |
-| §17 case 17 two unauthorized paths | Task 6 |
-| §17 case 18 hostile filenames | Task 6 |
-| §17 case 19 unrelated failures independent | Task 7, Task 8 |
-| §17 case 20 future unsupported amendment shape | Task 1, Task 3 |
-| §19 reconsideration triggers | Task 0, Task 3 |
+| §17 case 17 two unauthorized paths | Task 3 |
+| §17 case 18 hostile filenames | Task 3 |
+| §17 case 19 unrelated failures independent | Task 7 (GUARD) |
+| §17 case 20 future unsupported amendment shape | Task 1 (amendment schema/type/base-link RED) |
 
 ## Self-Review Notes
 
-- **Spec coverage:** every frozen spec section and all 20 normative cases map to a named task and test in the table above. No section is unimplemented.
-- **Placeholder scan:** the plan was mechanically scanned for the prohibited placeholder patterns from the writing-plans methodology (deferred-implementation markers, deferred-validation phrases, cross-task back-references, and deferred test authoring). Zero occurrences were found outside this sentence. Every code step carries concrete, complete code.
-- **Type consistency:** helper names introduced in Task 1 (`build_authority`, `run_script`, `parse_report`, `classes`, `track`, `untracked`, `commit_all`, `make_ref`, `must`, `write_json_file`, `write_json_blob`, `install_script`) are used with identical signatures in Tasks 3, 4, 6, and 7. The embedded block's functions (`resolve_admin`, `load_authority`, `baseline`, `post_baseline`, `current_root`, `current_authorized`, `enumerate_sources`, `emit`, `main`) are referenced consistently.
-- **Review Focus:** each of the ten Review Focus lines maps to a concrete task and test, as recorded in that section.
+- **True TDD order:** Task 2 implements only the resolver; Task 3's tests for baseline, historical, enumeration, reporting, untracked and empty-authority behavior are all RED against it. Task 5's current-root and positive-chain tests are RED against Task 4. Every behavior-changing GREEN (Tasks 2, 4, 6) is preceded by a named failing test. Pre-existing behavior is labelled GUARD (`test_guard_unknown_cli_flag_is_rejected`, and the three Task 7 guards).
+- **Spec coverage:** every frozen section and all 20 normative cases map to named tests.
+- **Placeholder scan:** the plan was mechanically scanned for the prohibited placeholder patterns. Zero occurrences outside this sentence.
+- **Type consistency:** helper names introduced in Task 1 are used with identical signatures in Tasks 3, 5, 7. Embedded-block functions (`resolve_admin`, `load_authority`, `blob_exists`, `blob_text`, `load_json`, `baseline`, `post_baseline_authorized_paths`, `enumerate_sources`, `tracked_sources`, `current_root`, `positive_current_witness`, `current_write_domains`, `current_authorized`, `emit`, `main`) are referenced consistently.
+- **Review Focus:** all ten items map to named tasks and tests above.
 
 ## Known Implementation Risks To Watch
 
-1. **Blob hashing consistency.** `write_json_blob` hashes the staged blob; the implementation compares against `git rev-parse <commit>:<path>`. If a test writes a file and commits it without the same serialization, the digest will legitimately differ. Use `write_json_file` then `commit_all` then re-read the manifest digest when a test intentionally mutates a record.
-2. **`mktree` input format.** The baseline tree is built with `git mktree` from `100644 blob <sha>\t<name>` lines. Entries must be sorted and must not include directories.
-3. **`current-root-identity` on a detached HEAD.** `git branch --show-current` returns empty, so the identity is `NOT_OBSERVED`. This is intended.
-4. **Real-repository `src` classification.** In the real repository the canonical bootstrap ref must be present locally. Fetch before running the real verifier; absence fails closed by design.
+1. **Temp-index hygiene.** `write_tree_from_files`, `write_isolated_tree` and `commit_isolated` must always delete their temporary index, including on failure, or later Git calls inherit stale state.
+2. **`read-tree --prefix` nesting.** Attaching a subtree under `src/` requires the prefix form shown; passing nested names straight to `mktree` fails with `fatal: path <x> contains slash`.
+3. **Digest source of truth.** Both listing digests must be derived from real `git ls-tree -r` output, never from a Python-sorted source list.
+4. **Detached HEAD.** `git branch --show-current` is empty, so identity is `NOT_OBSERVED`. Intended.
+5. **Real-repository run.** The canonical bootstrap ref must be present locally before running the real verifier; absence fails closed by design.
