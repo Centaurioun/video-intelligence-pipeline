@@ -1,0 +1,800 @@
+{
+  "lane": "R2",
+  "lane_title": "READ-ONLY independent reproduction of M-R2 / RECEIPT_ENDPOINT_MEMBERSHIP_REDERIVATION",
+  "write_mode": "READ_ONLY_REPO; only writable path is this report JSON. No src/**, no tests/**, no commit, no push.",
+  "head_sha": "ab113cb9b70e97147a2689df786ecea3094c1522",
+  "head_verified": {
+    "command": "git -C /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m rev-parse HEAD && git -C /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m status --porcelain",
+    "observed": "HEAD == ab113cb9b70e97147a2689df786ecea3094c1522 and `git status --porcelain` clean at turn start (only the parent's own untracked .orchestration/continuation/ and CONTINUATION.md appear, added by lanes R1/R2, not by source edits).",
+    "branch": "execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure",
+    "clean": true
+  },
+  "base_authority": {
+    "prompt_blob": "796e8f8690ca09168106fd7951ce4bc8d6d785d0",
+    "prompt_path": "docs/handoffs/software-architecture-completion-20260925-v1/prompts/ROOT_M_BOUNDED_RECEIPT_REMEDIATION_CONTINUATION.md",
+    "adjudication_blob": "7ac57b739fd8f9ed8f433da95090b9668d7b4feb",
+    "adjudication_path": "docs/handoffs/software-architecture-completion-20260925-v1/reviews/ROOT_M_OWNER_COORDINATOR_REVIEW_BOUNDED_REMEDIATION_REQUIRED.md",
+    "adjudication_blob_matches_expected": true,
+    "expected_adjudication_blob_in_prompt": "7ac57b739fd8f9ed8f433da95090b9668d7b4feb",
+    "master_design_blob": "bd82a8a878ff28771ff57f98ad617655869c1df7",
+    "master_execution_plan_blob": "54a882314f2abcb3e9dacb18c0fd478837591373",
+    "verification_command": "cd /Users/yusuf/Repos/video-intelligence-pipeline && git show origin/planning/software-architecture-torrent-completion-v1:docs/handoffs/software-architecture-completion-20260925-v1/{prompts/ROOT_M_BOUNDED_RECEIPT_REMEDIATION_CONTINUATION.md,reviews/ROOT_M_OWNER_COORDINATOR_REVIEW_BOUNDED_REMEDIATION_REQUIRED.md} | git hash-object --stdin",
+    "verification_observed": "796e8f8690ca09168106fd7951ce4bc8d6d785d0 / 7ac57b739fd8f9ed8f433da95090b9668d7b4feb -- identical to /tmp/ROOT_M_CONTINUATION.md and /tmp/ROOT_M_ADJUDICATION.md.",
+    "adjudication_mr2_definition_lines": "85-98"
+  },
+  "media_used": {
+    "policy": "locally generated synthetic ISO-BMFF only, through gate3.fixturegen (pure stdlib), written under python tempfile dirs and pytest tmp_path. No protected/archive media, no provider/model/network, no production render/export, no Gate promotion. ffmpeg/ffprobe at /opt/homebrew/bin were confirmed present but were NOT required by any R2 probe (fixturegen is pure stdlib).",
+    "ffmpeg_present": "/opt/homebrew/bin/ffmpeg",
+    "ffprobe_present": "/opt/homebrew/bin/ffprobe",
+    "fixtures": [
+      {
+        "builder": "gate3.fixturegen.build_mp4(media_timescale=1000, sample_deltas=(40,40,40))",
+        "sha256": "5aa2b56e3adf43ad1a64296b6a8a4f44a00bcbfb2f13ca3d2ceaed8e9f327149",
+        "role": "THE named bytes for the M-R2 reproduction: single video trak, stream_index 0, pts_ticks (0, 40, 80), nb_frames 3, duration_ts 120, duration_consistency MATCH",
+        "reproducible": "yes (deterministic bytes; sha256 matches across runs)"
+      },
+      {
+        "builder": "gate3.fixturegen.build_recipe('vfr_nonuniform')",
+        "role": "the VFR fixture required by the B2 discriminating axis in the full build_receipt repro (pts (0,40,80,160,280), vfr=true, naive-25fps-vs-lookup discriminating)",
+        "recipe_sha256_of_stts": "fixturegen returns it as `container_sha256_of_stts`"
+      },
+      {
+        "builder": "gate3.fixturegen.build_mp4(media_timescale=1000, sample_deltas=(40,40,40,40), ctts_offsets=(0,100,-40,-40), declared_duration=180)",
+        "role": "decode-order-only-tick control: dts_ticks (0,40,80,120) vs pts_ticks (0,40,80,140); tick 120 is decode-order-only and must never be an admissible presentation endpoint",
+        "duration_consistency": "MATCH"
+      }
+    ]
+  },
+  "measured_pts_example": {
+    "named_bytes_pts_ticks": [
+      0,
+      40,
+      80
+    ],
+    "media_timescale": 1000,
+    "nb_frames": 3,
+    "duration_ts": 120,
+    "duration_consistency": "MATCH",
+    "stream_index": 0,
+    "stream_count": 1,
+    "subject_endpoint_claimed_by_producer": {
+      "start_ticks": 0,
+      "end_ticks": 7
+    },
+    "claimed_endpoint_membership": false,
+    "producer_boolean_asserted": {
+      "endpoints_are_pts_members": true
+    },
+    "equivalent_reproduced": "W8 reproduced endpoint 7 over measured presentation PTS (0,40,80); this lane reproduces that exact shape plus a stronger variant."
+  },
+  "reproduction": {
+    "verdict": "REPRODUCED -- reached m3_would_be_claimable == True with a subject endpoint that is NOT a member of the measured presentation PTS of the attestation's own named bytes.",
+    "reachable_claimable": true,
+    "strongest_weaker_form_needed": null,
+    "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/r2_lane/repro_mr2.py",
+    "embedded_script_path_used": "/tmp/r2_lane/repro_mr2.py (embedded verbatim under `scripts.repro_mr2`)",
+    "observed": {
+      "m3_would_be_claimable": true,
+      "m3_blocked_by": null,
+      "evidence_errors": [],
+      "blocked_gate": null,
+      "blocked_gate_note": "No gate in receipt.build_receipt's gate tuple (receipt.py:337) fired, so `blocked` (m3_blocked_by) is None. The gate that SHOULD fire after a fix is VERIFIER_REPORT_INVALID (index 8 of that tuple), because a repaired verify_verifier_report returns (None, errors) and build_receipt then sets att=None at receipt.py:299.",
+      "suite_completeness_evidence_suite_errors": [],
+      "maturity_claimed": "M1_CONTRACTED",
+      "container_source_sha256": "5aa2b56e3adf43ad1a64296b6a8a4f44a00bcbfb2f13ca3d2ceaed8e9f327149",
+      "verifier_attestation_id": "att-mr2-endpoint-forge",
+      "seal_A_observation_without_endpoint_identity": {
+        "verify_verifier_report_accepted": true,
+        "errors": []
+      },
+      "seal_B_observation_WITH_endpoint_identity_start0_end7": {
+        "verify_verifier_report_accepted": true,
+        "errors": [],
+        "observation": {
+          "refinement_id": "ref-mr2-endpoint-forge",
+          "start_ticks": 0,
+          "end_ticks": 7,
+          "endpoints_are_pts_members": true,
+          "stream_identity_matches": true
+        }
+      },
+      "seal_B_significance": "Seal B is the stronger form: the observation DOES carry the subject endpoint identity (start_ticks=0, end_ticks=7) and is still accepted, because nothing in the receipt/verify path re-derives it against att.named_inputs. It proves the defect is not merely 'the field is absent' (which a naive presence check would paper over) but 'no rederivation exists'.",
+      "discriminating_axis": {
+        "discriminating_vfr_verified": true,
+        "control_source_sha256_equals_candidate_digest": true
+      }
+    },
+    "minimal_forgery_steps": [
+      "1. container = gate3.fixturegen.build_mp4(media_timescale=1000, sample_deltas=(40,40,40)); write to a temp dir. gate3.container.parse_iso_bmff_timing(container) -> pts_ticks (0,40,80), stream_index 0, nb_frames 3, duration_ts 120, duration_consistency MATCH, source_bytes_sha256 = D.",
+      "2. Hand-write verification-report.json: verifier_entry_point_id = 'gate3.verify.run_verification', the four MANDATORY_VERIFIER_CHECKS all 'PASS', and an attestation carrying every gate3.verify.REQUIRED_ATTESTATION_FIELDS truthy (plus independent_of_producer present) whose named_inputs == [str(container)] and named_input_digest == D so gate3.evidence._named_inputs_digest_ok re-hashes and accepts them.",
+      "3. In the single observation set refinement_id, source_bytes_match True, declared/measured_source_digest = D, stream_identity_matches True, claimed/measured_stream_index = 0, tail_matches_measured_tail True, and the self-certified endpoints_are_pts_members = True. Add start_ticks 0 / end_ticks 7 (seal B) to show even a PRESENT endpoint identity is not consumed. 7 is not in (0,40,80).",
+      "4. Persist container-measurement.json = gate3.receipt.measurement_record(parse_iso_bmff_timing(container)). Because the persisted measurement and the observation agree on digest D and stream 0, no other receipt axis contradicts the forgery: M-R1's stream axis is NOT needed to reach claimability here.",
+      "5. Seal A: gate3.receipt.verify_verifier_report(report, subject_ref='ref-mr2-endpoint-forge', source_content_digest=D, stream_index=0, expected_verifier_attempt_id=ATTEMPT_ID) -> (attestation, []) i.e. ACCEPTED with errors == [].",
+      "6. Seal B (same call, observation now carrying start_ticks/end_ticks) -> also ACCEPTED, errors == [].",
+      "7. Drive it end to end: cwd = an isolated synthetic repo root (tests/gate3, src/gate3, schemas/gate3, scripts) so FR-08 inventory resolves; build a clean module-execution collection + run manifest via gate3.runmanifest; substantive resource evidence; and gate3.discriminating.build_discriminating_report(control_path=container, fixture_path=vfr_nonuniform) so control_source_sha256 == D (the selected candidate). Then gate3.receipt.build_receipt(candidate_sha, passed, verifier_report_path, container_measurement_path, resource_evidence_path, subject_ref='ref-mr2-endpoint-forge', expected_verifier_attempt_id, discriminating_report_path, control_container_path, fixture_container_path, run_manifest_path, module_execution_path) -> m3_would_be_claimable True, m3_blocked_by None, evidence_errors [].",
+      "8. Contrast pinned by the same command family: `refinement.is_binding_eligible({**honest_record, 'end_ticks': 7})` is False (the QC/evidence seam re-derives endpoints from the C2 entry's measured pts_ticks at refinement.py:175-180), and gate3.receipt.verify_verifier_report accepts the very same interval -- the receipt/verify seam is the one that fails open."
+    ],
+    "no_other_axis_blocks": "The strongest reachable form IS claimable: m3_would_be_claimable == True with m3_blocked_by == None. No weaker substitute was necessary. M-R1 (stream forgery) is NOT required: the persisted measurement and the attestation both truthfully report stream 0 of the named bytes."
+  },
+  "honest_observation_fields": {
+    "producer": "gate3.verify._re_derive (src/gate3/verify.py:30-61) plus gate3.verify.build_verifier_attestation_from_re_derivation (src/gate3/verify.py:108-136)",
+    "measured_example_command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/r2_lane/probe_contract.py   # STEP 'HONEST_observation_fields'",
+    "fields": [
+      {
+        "field": "endpoints_are_pts_members",
+        "type": "bool",
+        "source_file_line": "src/gate3/verify.py:39 (False, unmeasurable branch) / src/gate3/verify.py:61 (computed)",
+        "note": "the ONLY endpoint-related thing the observation carries; a derived summary boolean"
+      },
+      {
+        "field": "source_bytes_match",
+        "type": "bool",
+        "source_file_line": "src/gate3/verify.py:39 / :61"
+      },
+      {
+        "field": "stream_identity_matches",
+        "type": "bool",
+        "source_file_line": "src/gate3/verify.py:39 / :61"
+      },
+      {
+        "field": "declared_source_digest",
+        "type": "str | None",
+        "source_file_line": "src/gate3/verify.py:40 / :61"
+      },
+      {
+        "field": "measured_source_digest",
+        "type": "str",
+        "source_file_line": "src/gate3/verify.py:40 / :61"
+      },
+      {
+        "field": "claimed_stream_index",
+        "type": "int | None",
+        "source_file_line": "src/gate3/verify.py:41 / :61"
+      },
+      {
+        "field": "measured_stream_index",
+        "type": "int | None",
+        "source_file_line": "src/gate3/verify.py:41 / :61"
+      },
+      {
+        "field": "derived_tail_end_ticks",
+        "type": "int | None",
+        "source_file_line": "src/gate3/verify.py:42 / :61"
+      },
+      {
+        "field": "tail_matches_measured_tail",
+        "type": "bool | None",
+        "source_file_line": "src/gate3/verify.py:42 (False) / :61 (None when not a tail record)"
+      },
+      {
+        "field": "producer_entry_point_id",
+        "type": "str | None",
+        "source_file_line": "src/gate3/verify.py:43 / :61"
+      },
+      {
+        "field": "unmeasurable_subject",
+        "type": "bool",
+        "source_file_line": "src/gate3/verify.py:43 (present ONLY in the fail-closed branch)"
+      },
+      {
+        "field": "observed_evidence_ref",
+        "type": "str | None",
+        "source_file_line": "src/gate3/verify.py:44 / :61"
+      },
+      {
+        "field": "refinement_id",
+        "type": "str",
+        "source_file_line": "src/gate3/verify.py:114"
+      },
+      {
+        "field": "residual",
+        "type": "int (0)",
+        "source_file_line": "src/gate3/verify.py:116"
+      },
+      {
+        "field": "tolerance",
+        "type": "int (0)",
+        "source_file_line": "src/gate3/verify.py:116"
+      }
+    ],
+    "subject_endpoints_recorded_in_observation": false,
+    "answer": "NO. The observation carries NO `start_ticks`, NO `end_ticks`, NO `end_is_stream_tail`, NO `time_domain`, NO `endpoint_semantics` and no measured PTS enumeration. `_re_derive` reads `refinement[\"start_ticks\"]` / `refinement[\"end_ticks\"]` LOCALLY (verify.py:45) and reduces them to the single boolean at verify.py:59-60, discarding the endpoints. The exact lines: verify.py:59-60 `tail_match=derived_tail==end and derived_tail is not None;endpoints=start in pts` / `else:endpoints=start in pts and end in pts`.",
+    "exact_lines_quoted": [
+      "src/gate3/verify.py:45  `    start=refinement[\"start_ticks\"];end=refinement[\"end_ticks\"]`",
+      "src/gate3/verify.py:55  `    if refinement.get(\"end_is_stream_tail\"):`",
+      "src/gate3/verify.py:59  `        tail_match=derived_tail==end and derived_tail is not None;endpoints=start in pts`",
+      "src/gate3/verify.py:60  `    else:endpoints=start in pts and end in pts`",
+      "src/gate3/verify.py:61  `    return {\"endpoints_are_pts_members\":endpoints,...}`  (no endpoint key is returned)",
+      "src/gate3/verify.py:119 `        ok=o[\"endpoints_are_pts_members\"] and o[\"source_bytes_match\"] and o[\"stream_identity_matches\"]`"
+    ]
+  },
+  "endpoint_identity_available_to_receipt": {
+    "answer": "NO -- not from any input `verify_verifier_report` or `build_receipt` currently receives. The subject endpoints ARE reachable from the attestation PRODUCER (`subjects=[refinement]`) and from the QC seam (`support_records={ref: refinement}`), but NEITHER is passed to verify_verifier_report/build_receipt.",
+    "what_verify_verifier_report_receives": "receipt.py:101 `verify_verifier_report(report,*,subject_ref,source_content_digest,stream_index=None,expected_verifier_attempt_id=None)`. Only an opaque subject id string -- no interval, no refinement record, no endpoint identity.",
+    "what_build_receipt_receives": "receipt.py:296. `subject_ref` (an id), `verifier_report_path`, `container_measurement_path`, `resource_evidence_path`, `discriminating_report_path`, `control_container_path`, `fixture_container_path`, `run_manifest_path`, `module_execution_path`, `expected_verifier_attempt_id`. It receives NO refinement/plan record and NO endpoints.",
+    "where_the_endpoints_actually_live": [
+      "gate3.refinement.refine -> src/gate3/refinement.py:485-495. `start_ticks` (int, :488), `end_ticks` (int, :488), `endpoint_semantics` \"half_open\" (:488), `end_is_stream_tail` (bool, :489), `source_content_digest` (str, :486), `stream_index` (int, :486), `refinement_id` (str, :485), `time_domain` (str, :487) and `evidence_digest` (str, :508).",
+      "The refinement's own C2 binding entry (refinement.py:460-479) additionally carries the full measured enumeration `pts_ticks` (list[int], :462) and `byte_authority` (:469-472)."
+    ],
+    "real_in_repo_callers_of_verify_verifier_report": [
+      {
+        "caller": "src/gate3/receipt.py:299 (inside build_receipt)",
+        "endpoints_reachable": false,
+        "why": "only `report`, `subject_ref`, `source_content_digest` (= persisted measurement digest), `stream_index` (= persisted measurement stream), `expected_verifier_attempt_id`"
+      },
+      {
+        "caller": "src/vip_fvs/coordinator.py:212-215",
+        "endpoints_reachable": false,
+        "why": "calls with subject_ref=authoritative['refinement_id'], source_content_digest=attestation['named_input_digest'], stream_index=0 (HARD-CODED), expected_verifier_attempt_id='fvs:verify'. The `authoritative` refinement record -- which DOES hold start_ticks/end_ticks -- is in local scope at coordinator.py:207 but is never passed."
+      },
+      {
+        "caller": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py:69, :118",
+        "endpoints_reachable": false,
+        "why": "test-only, hand-built attestation"
+      }
+    ],
+    "what_IS_reachable_from_the_receipt": {
+      "named_bytes_path": "att['named_inputs'] (list[str]) -- and `is_verifier_produced` -> gate3.evidence._named_inputs_digest_ok (evidence.py:57-67) RE-HASHES those bytes and binds them to att['named_input_digest'], which receipt.py:110 then requires to equal the persisted measurement digest `source_content_digest`.",
+      "measured_stream_index": "the `stream_index` kwarg, sourced from the persisted measurement record (receipt.py:298).",
+      "conclusion": "The receipt can already reach the NAMED BYTES and the STREAM. The only missing ingredient for rederivation is the SUBJECT ENDPOINTS (+ their coordinate domain and tail-ness), which exist at production time in `_re_derive`'s `refinement` argument."
+    }
+  },
+  "attestation_digest_recomputed": {
+    "answer": "NO. The attestation's `evidence_digest` is computed exactly once, at production time, and is NEVER recomputed anywhere in the receipt path (or anywhere else in-repo).",
+    "evidence": [
+      "Producer: src/gate3/verify.py:135 `att[\"evidence_digest\"]=_authority.evidence_digest(_authority.RECORD_KIND_ATTESTATION,att)`.",
+      "Consumers: `authority.RECORD_KIND_ATTESTATION` appears in exactly ONE place in the whole tree (src/gate3/verify.py:135). `authority.assert_evidence_digest` (the recompute-and-compare helper, authority.py:279-287) is called only with RECORD_KIND_REFINEMENT at src/vip_fvs/real_source_service.py:472 and src/vip_fvs/real_plan.py:178.",
+      "gate3.receipt.verify_verifier_report (receipt.py:101-117) never reads `att['evidence_digest']`. gate3.verify.mandatory_checks_passed (verify.py:138-178) never reads it either: REQUIRED_ATTESTATION_FIELDS (verify.py:11) does not include `evidence_digest`.",
+      "Runnable falsification: `gate3.verify.build_verifier_attestation_from_re_derivation(...)` then `att['observations'][0]['end_ticks'] = 7` -- the declared digest stays stale and the recomputed digest differs, yet `gate3.receipt.verify_verifier_report(...)` still returns ACCEPTED with errors == []."
+    ],
+    "runnable_command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/r2_lane/probe_contract.py   # STEP 'attestation_digest_recomputed_anywhere_in_receipt_path'",
+    "observed": {
+      "honest_declared_equals_recomputed": true,
+      "after_tampering_observation_end_ticks_to_7": {
+        "stale_declared_digest": "6790f2113b0b068026c68ed798062f29dfbcd5be55154133cb6454f36a7fcadf",
+        "honest_recompute": "0ec40091d3d46ac83d1d6d8e1eabb9641db75bc50209b36b861aa25ecec26a65",
+        "digest_now_stale": true,
+        "verify_verifier_report_accepted": true
+      }
+    },
+    "implication": "An observation can be tampered post-persist with NO detection, because (a) the projection `verifier_attestation_evidence_projection` (authority.py:235-243) DOES include all observation keys, so the digest WOULD detect it -- but (b) nothing ever recomputes it. This is an independent second fail-open on the same seam and is why a fix that only adds endpoint fields is insufficient on its own: the receipt must REDERIVE, not re-read."
+  },
+  "container_presentation_evidence": {
+    "producer": "gate3.container.parse_iso_bmff_timing (src/gate3/container.py:155-194)",
+    "key_set_and_types": {
+      "media_timescale": "int (mdhd)",
+      "duration_ts": "int (mdhd)",
+      "duration_consistency": "'MATCH' | 'MISMATCH'",
+      "pts_ticks": "tuple[int, ...]",
+      "presentation_pts_ticks": "tuple[int, ...] (same object)",
+      "dts_ticks": "tuple[int, ...]",
+      "composition_offsets": "tuple[int, ...]",
+      "has_b_frames": "int 0|1",
+      "pts_equals_dts": "bool",
+      "tail_duration_ticks": "int (last stts delta)",
+      "nb_frames": "int (= len(pts))",
+      "media_time_offset": "int",
+      "presentation_origin_ticks": "int",
+      "stream_index": "int",
+      "stream_count": "int",
+      "stream_handler": "str (e.g. 'vide')",
+      "stream_identity_derivation": "str",
+      "selected_stream_index": "int",
+      "derivation": "str",
+      "source_bytes_sha256": "str"
+    },
+    "pts_ticks_semantics": "PRESENTATION-order PTS = stts-derived DTS + ctts composition offset, then `sorted()` into presentation order (container.py:173-178), duplicates retained. `pts_ticks` is therefore exactly the membership domain for a presentation endpoint; `dts_ticks` is a DIFFERENT typed domain and must never be used. Verified: for build_mp4(deltas=(40,40,40,40), ctts_offsets=(0,100,-40,-40), declared_duration=180) the measurement is dts_ticks (0,40,80,120) / pts_ticks (0,40,80,140) / duration_consistency MATCH.",
+    "half_open_and_stream_tail_handling": {
+      "rule_source": "src/gate3/temporal.py:37-50 (tail_end) + src/gate3/refinement.py:420-421, :175-180",
+      "rule": "member(start_ticks) AND ( member(end_ticks) OR ( end_is_stream_tail AND duration_consistency == 'MATCH' AND end_ticks == duration_ts AND duration_ts > last_pts ) ). A half-open interval's END is legitimately a NON-member only at a stream tail.",
+      "evidence": "tail_end(table, container_facts={nb_frames,duration_ts,duration_consistency}) returns TailEnd(end_ticks=dur, end_is_stream_tail=True, extent_state='DERIVED_NOT_OBSERVED', binding_eligible=True, derivation='duration_ts - last_pts') on MATCH; on MISMATCH it returns TailEnd(None, True, 'UNCERTAIN', False, None) -- not binding eligible, so a tail claim cannot be certified. Verified: pts (0,40,80), duration_ts 120 -> tail end 120 which is NOT in pts, and `refine(table,(0,120),...)` + `is_binding_eligible` is True.",
+      "_re_derive_today": "verify.py:55-58 mirrors this only via `tail_end(...).end_ticks` compared to `end`; it never compares the tail end to `duration_ts` itself and it does NOT consult `time_domain`."
+    },
+    "latent_domain_blindness_found": {
+      "finding": "_re_derive's membership predicate (verify.py:59-60) is DOMAIN-BLIND: for a source_frame record it compares 0-based retained ORDINALS against tick-valued `pts_ticks`.",
+      "evidence_command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/r2_lane/probe_source_frame.py",
+      "observed": [
+        "source_frame (0,3) tail over pts (0,40,80): is_binding_eligible (QC side) True but _re_derive endpoints_are_pts_members True / tail_matches_measured_tail False -> agreement DISAGREE",
+        "source_frame (1,3) tail: QC-side True but _re_derive endpoints_are_pts_members False -> DISAGREE",
+        "source_frame (0,2) non-tail: QC-side True but _re_derive endpoints_are_pts_members False -> DISAGREE"
+      ],
+      "impact": "Fail-closed today (no in-repo caller feeds a source_frame record to run_verification, so no honest path is broken), but it means the strengthened rederivation MUST carry `time_domain` and implement the ordinal rule, and `_re_derive`'s own summary boolean should be made domain-aware at the same time or it will contradict the new fields."
+    },
+    "contrast_the_QC_seam_already_rederives": {
+      "answer": "YES -- the QC/evidence seam already re-derives endpoint membership from measured bytes, but keyed on the SUPPORT RECORD, not on the receipt observation.",
+      "chain": "gate3.evidence.may_consume_for_pass (evidence.py:122-150) -> may_consume_for_binding (evidence.py:84-91) -> gate3.refinement.is_binding_eligible (refinement.py:353-364) -> _binding_covers (refinement.py:175-180) which re-checks `start in enumerated` and `end in enumerated` (unless end_is_stream_tail) against the C2 entry's MEASURED pts_ticks.",
+      "observed": "is_binding_eligible({**honest_record,'end_ticks':7}) is False while verify_verifier_report accepts the identical interval."
+    },
+    "in_repo_precedent_in_root_g": "src/vip_fvs/real_source_service.py:258-265 already fails closed with SOURCE_PTS_NOT_OBSERVED when a requested source-PTS endpoint is not in the measured presentation table, and :386 states 'Publish only endpoints observed in the measured frame-presentation table'. M-R2 is the Gate-3 receipt/verify seam missing that same property."
+  },
+  "option_a_fail_closed": {
+    "statement": "verify_verifier_report refuses when the observation does not carry enough attributable endpoint identity (no contract strengthening; no producer change).",
+    "two_readings_and_both_fail": {
+      "A1_presence_check": "Refuse only when the endpoint fields are ABSENT. FALSIFIED as insufficient: an attacker simply ADDS arbitrary start_ticks/end_ticks to the observation and the presence check is satisfied with no rederivation. Demonstrated at axis '7_both_endpoints_non_member': with the observation mutated to start_ticks=3, end_ticks=7 the Option-A presence check ACCEPTS (accepted=true, errors=[]).",
+      "A2_unconditional_refusal": "Refuse every gate3 receipt endpoint-membership claim, since today's honest observation never carries attributable endpoint identity. This is the honest-path-killing reading, measured below."
+    },
+    "blocks": [
+      "Honest producer chain: gate3.verify.build_verifier_attestation_from_re_derivation -> _re_derive never records endpoints, so EVERY honest persisted attestation carrying a gate3 receipt subject is refused.",
+      "src/vip_fvs/coordinator.py:212-215 -> verifier_ok False -> coordinator.py:327 local_temporal_pass False and coordinator.py:330/336 local_slice_passed False; measured runnable outcome below.",
+      "src/gate3/receipt.py:299 -> att None -> gate VERIFIER_REPORT_INVALID fires -> every honest build_receipt becomes m3_would_be_claimable False."
+    ],
+    "measured_blocks": [
+      {
+        "test": "tests/vip_fvs/integration/test_vertical_slice.py:53",
+        "assertion": "assert result.get(\"all_checks_passed\") is True",
+        "nodes": [
+          "test_cfr_vertical_slice_preserves_provenance_and_digest_stability (:57)",
+          "test_vfr_vertical_slice_uses_measured_nonuniform_pts_and_never_nominal_fps (:129)",
+          "test_receipt_readback_is_independent_of_in_process_coordinator (:152)"
+        ],
+        "status": "FAILS (measured)"
+      },
+      {
+        "test": "tests/vip_fvs/integration/test_cli_acceptance.py:67",
+        "assertion": "assert summary[\"all_checks_passed\"] is True",
+        "nodes": [
+          "test_cli_run_emits_success_summary_and_artifacts[cfr_4s_shape]",
+          "test_cli_run_emits_success_summary_and_artifacts[vfr_nonuniform]"
+        ],
+        "status": "PREDICTED TO FAIL (code reading; the subprocess overwrites PYTHONPATH at test_cli_acceptance.py:33-35 so a pytest-plugin simulation cannot reach it). Confirmed equivalent in-process at the coordinator boundary."
+      }
+    ],
+    "measured_commands_and_results": [
+      {
+        "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/tmp/r2_lane:src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider -p plugin_A_failclosed_only",
+        "observed": "3 failed, 822 passed in 9.96s -- the 3 failures are exactly the tests/vip_fvs/integration/test_vertical_slice.py:53 nodes"
+      },
+      {
+        "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/tmp/r2_lane:src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests -q -p no:cacheprovider -p plugin_A_failclosed_only",
+        "observed": "3 failed, 1068 passed in 49.49s"
+      },
+      {
+        "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/tmp/r2_lane:src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/r2_lane/probe_coordinator_optionA.py",
+        "observed": "cfr_4s_shape baseline {all_checks_passed true, CLAIMABLE} -> option_A {all_checks_passed false, NOT_CLAIMABLE, reason VERIFIER_REPORT_INVALID, verifier_report_status FAIL, error ATTESTATION_OBSERVATION_ENDPOINT_IDENTITY_ABSENT:<ref>}; vfr_nonuniform baseline {all_checks_passed true, verifier_report_status PASS} -> option_A {all_checks_passed false, verifier_report_status FAIL}"
+      }
+    ],
+    "keeps_claimable": [
+      "Only the already-fail-closed paths stay as they are: tests/gate3/test_gate3_qc_receipt_negative_controls.py:454-471 (pre-blocked, still VERIFIER_REPORT_INVALID), tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py:64-79 and :112-127 (already assert accepted is None).",
+      "It keeps NO currently-honest receipt claimable. It also does not close M-R2 under reading A1."
+    ],
+    "verdict": "REJECT. Does not satisfy the required property (A1 is forgeable) and destroys every honest receipt/coordinator claimability claim (A2)."
+  },
+  "option_b_strengthening": {
+    "statement": "Smallest compatible contract strengthening: add the subject endpoint identity to the observation as PURELY ADDITIVE fields in gate3.verify._re_derive, and have the receipt REDERIVE membership by re-measuring the attestation's named bytes and comparing against those endpoints, failing closed on absent / malformed / non-member / unmeasurable.",
+    "proposed_fields": [
+      {
+        "field": "time_domain",
+        "type": "str ('source_pts' | 'source_frame')",
+        "source": "refinement['time_domain'] (refinement.py:487)",
+        "why_required": "the membership rule differs per domain (tick membership vs 0-based retained ordinal bounds). Without it the rederivation is domain-blind and mis-refuses honest source_frame records -- the latent bug measured above."
+      },
+      {
+        "field": "start_ticks",
+        "type": "int (exact, not bool)",
+        "source": "refinement['start_ticks'] (refinement.py:488)"
+      },
+      {
+        "field": "end_ticks",
+        "type": "int (exact, not bool)",
+        "source": "refinement['end_ticks'] (refinement.py:488)"
+      },
+      {
+        "field": "end_is_stream_tail",
+        "type": "bool",
+        "source": "refinement['end_is_stream_tail'] (refinement.py:489)"
+      },
+      {
+        "field": "endpoint_semantics",
+        "type": "str ('half_open')",
+        "source": "refinement['endpoint_semantics'] (refinement.py:488)",
+        "why_required": "lets the receipt refuse a non-half-open/unknown interval shape rather than assume it; gate3.temporal.Interval:56 already makes 'half_open' the only admissible value."
+      }
+    ],
+    "fields_deliberately_not_added": [
+      "measured_pts_ticks / measured enumeration: NOT added, deliberately. The receipt must MEASURE the named bytes itself (parse_iso_bmff_timing(att['named_inputs'][0], selected_stream_index=stream_index)) rather than trust an enumeration recorded by the same producer that is being checked. This mirrors M-R1's requirement and container.py:195-273's verified_measurement_artifact discipline.",
+      "No new `verify_verifier_report` parameter is needed: `att` (already a parameter of verifier_observation_errors at receipt.py:40 and of verify_verifier_report at receipt.py:101) carries named_inputs + named_input_digest, and `stream_index` is already passed."
+    ],
+    "failure_axes": [
+      "ATTESTATION_OBSERVATION_ENDPOINT_IDENTITY_ABSENT -- end_ticks/start_ticks/time_domain/end_is_stream_tail key missing entirely (an old or hand-written observation).",
+      "ATTESTATION_OBSERVATION_ENDPOINT_IDENTITY_INVALID -- endpoint value present but not an exact int (`\"80\"`, `80.0`, `True`, `None`); bool must be refused explicitly because bool is an int subclass.",
+      "ATTESTATION_OBSERVATION_ENDPOINT_DOMAIN_NOT_ADMITTED -- time_domain missing or not in ('source_pts','source_frame'); non-half-open endpoint_semantics.",
+      "ATTESTATION_OBSERVATION_ENDPOINT_START_NOT_A_PTS_MEMBER -- start_ticks not in the re-measured pts_ticks.",
+      "ATTESTATION_OBSERVATION_ENDPOINT_END_NOT_A_PTS_MEMBER -- end_ticks not in the re-measured pts_ticks and end_is_stream_tail is not True (this is the axis that kills endpoint 7).",
+      "ATTESTATION_OBSERVATION_ENDPOINT_TAIL_END_NOT_REDERIVED -- end_is_stream_tail True but duration_consistency != 'MATCH', or tail_end(...).binding_eligible is False, or the derived tail end != end_ticks.",
+      "ATTESTATION_OBSERVATION_ENDPOINT_NOT_A_RETAINED_ORDINAL_MEMBER -- source_frame: not 0 <= start < end <= nb_frames, or tail end != retained count.",
+      "ATTESTATION_OBSERVATION_ENDPOINT_NAMED_BYTES_UNMEASURABLE -- att.named_inputs unresolvable, not exactly one path, or parse_iso_bmff_timing raises ValueError/OSError.",
+      "ATTESTATION_OBSERVATION_ENDPOINT_STREAM_INDEX_NOT_EXACT_INTEGER -- stream_index is a bool/float/str or None while the observation claims membership (fail closed, never 'assume the sole video stream').",
+      "OPTIONAL (same seam, M-R2-adjacent): recompute authority.assert_evidence_digest(RECORD_KIND_ATTESTATION, att) and refuse on AUTHORITY_EVIDENCE_DIGEST_ABSENT/MISMATCH -- otherwise observation tampering stays undetected even after the endpoint rederivation, because the rederivation reads the same tamperable observation."
+    ],
+    "measured_falsification_axes": [
+      {
+        "axis": "1_non_member_endpoint_7",
+        "baseline": "ACCEPTED errors=[]",
+        "option_B": "REFUSED ...ENDPOINT_END_NOT_A_PTS_MEMBER:<ref>"
+      },
+      {
+        "axis": "2_decode_order_only_tick_120 (in dts, not in pts)",
+        "baseline": "ACCEPTED errors=[]",
+        "option_B": "REFUSED ...ENDPOINT_END_NOT_A_PTS_MEMBER:<ref>"
+      },
+      {
+        "axis": "3_nominal_fps_derived_endpoint_33 (1.32 s x 25 fps)",
+        "baseline": "ACCEPTED errors=[]",
+        "option_B": "REFUSED ...ENDPOINT_END_NOT_A_PTS_MEMBER:<ref>"
+      },
+      {
+        "axis": "4_malformed_endpoint_str",
+        "baseline": "ACCEPTED",
+        "option_B": "REFUSED ...ENDPOINT_IDENTITY_INVALID:<ref>"
+      },
+      {
+        "axis": "5_malformed_endpoint_float",
+        "baseline": "ACCEPTED",
+        "option_B": "REFUSED ...ENDPOINT_IDENTITY_INVALID:<ref>"
+      },
+      {
+        "axis": "6_malformed_endpoint_bool",
+        "baseline": "ACCEPTED",
+        "option_B": "REFUSED ...ENDPOINT_IDENTITY_INVALID:<ref>"
+      },
+      {
+        "axis": "7_both_endpoints_non_member (start 3, end 7)",
+        "baseline": "ACCEPTED",
+        "option_B": "REFUSED ...ENDPOINT_START_NOT_A_PTS_MEMBER + ...ENDPOINT_END_NOT_A_PTS_MEMBER"
+      },
+      {
+        "axis": "8_missing_named_bytes",
+        "baseline": "REFUSED ATTESTATION_INVALID (already closed)",
+        "option_B": "REFUSED ATTESTATION_INVALID"
+      },
+      {
+        "axis": "9_honest_member_endpoint_control",
+        "baseline": "ACCEPTED errors=[]",
+        "option_B": "ACCEPTED errors=[]  <- honest positive control preserved"
+      },
+      {
+        "axis": "10_honest_stream_tail_control (end_ticks == duration_ts 120, a NON-member by construction)",
+        "baseline": "ACCEPTED errors=[]",
+        "option_B": "ACCEPTED errors=[]  <- tail positive control preserved"
+      },
+      {
+        "axis_command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/tmp/r2_lane:src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/r2_lane/probe_axes2.py"
+      }
+    ],
+    "tests_needing_update": [
+      {
+        "test": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py:15-45 (_attestation helper)",
+        "why": "the only HAND-BUILT attestation+observation in the tree. It sets `endpoints_are_pts_members: True` at :25 with NO endpoint identity and would now be refused on the endpoint axis. Its three consumers -- :64-79 (asserts VERIFIER_DID_NOT_AGREE), :82-99 (QCReport 'valid verifier' positive path), :112-127 (asserts ATTESTATION_INVALID) -- assert with `in errors` / `accepted is None`, so adding the endpoint fields is a mechanical, non-weakening update. The :82-99 QCReport case is unaffected (it does not call verify_verifier_report).",
+        "honest_or_failclosed": "mixed: :64-79 and :112-127 fail-closed, :82-99 honest-accept via QCReport"
+      },
+      {
+        "test": "NEW tests required (no existing test asserts on endpoints_are_pts_members at all)",
+        "why": "there is NO committed assertion on `endpoints_are_pts_members` anywhere in tests/: the axis is untested. A repair must add RED->GREEN locks for every axis listed in failure_axes, mirroring the shape of tests/gate3/test_gate3_qc_receipt_negative_controls.py (honest positive control first, then one-perturbation negative controls).",
+        "honest_or_failclosed": "both"
+      },
+      {
+        "test": "src/gate3/verify.py:59-60 (_re_derive's own summary boolean)",
+        "why": "if the additive fields are added but `_re_derive`'s `endpoints` stays domain-blind, the observation will carry time_domain='source_frame' with endpoints_are_pts_members computed from tick membership -- an internally contradictory record. Making it domain-aware is a companion change and needs its own test (currently no in-repo caller exercises source_frame through run_verification).",
+        "honest_or_failclosed": "honest-accept improvement"
+      }
+    ],
+    "keeps_claimable": [
+      "tests/vip_fvs/integration/test_vertical_slice.py:53 -- all 3 nodes still PASS (measured).",
+      "tests/vip_fvs/integration/test_cli_acceptance.py:67 -- both recipes still PASS (measured in the full tree run; the subprocess path is byte-identical to baseline at the coordinator boundary).",
+      "src/vip_fvs/coordinator.py CFR slice stays all_checks_passed true / gate3_claimability_status 'CLAIMABLE' / verifier_report_status 'PASS'; VFR stays all_checks_passed true / NOT_CLAIMABLE for the pre-existing CANDIDATE_IDENTITY_UNBOUND reason. Measured, byte-identical to baseline.",
+      "src/gate3/functional_prototype.run_chain: unaffected either way -- its all_checks_passed uses `receipt_completed` (key presence, functional_prototype.py:951) and `verifier_verdict_pass` (the verifier report's OWN verdict), never receipt m3_would_be_claimable; BASE_CHECKS at functional_prototype.py:71-90 confirms.",
+      "tests/gate3/test_gate3_qc_receipt_negative_controls.py:454-471 stays blocked on VERIFIER_REPORT_INVALID."
+    ],
+    "measured_suite_results": [
+      {
+        "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/tmp/r2_lane:src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider -p plugin_B_strengthen",
+        "observed": "825 passed in 10.50s (identical to baseline 825 passed)"
+      },
+      {
+        "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/tmp/r2_lane:src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests -q -p no:cacheprovider -p plugin_B_strengthen",
+        "observed": "1071 passed in 48.09s (identical to the baseline full-tree run 1071 passed)"
+      }
+    ],
+    "simulation_caveat": "Option A/B are simulated with runtime-only pytest plugins (embedded below); no repository file was edited. The simulation is deliberately CONSERVATIVE: it implements the full domain-aware rederivation in the receipt-side checker. A naive implementation that only checks field presence is the A1 case and is falsified above. The baseline full-tree suite is itself slightly flaky: baseline run 1 gave '1 failed, 1070 passed' (tests/vip_fvs/adversarial/test_local_preview_authority.py::test_authorization_pins_tool_identity_and_config_before_subprocess) while baseline run 2 and the no-op-plugin control both gave 1071 passed; Option B run 1 gave '4 failed, 1067 passed' but all 15 of those nodes pass standalone AND Option B run 2 gave 1071 passed, so those 4 are order/pollution artifacts, not Option B regressions. Option A's 3 failures reproduced deterministically across the scoped suite and the full tree.",
+    "honest_positive_control_measured": "With the producer patch, the honest observation becomes {refinement_id, start_ticks 0, end_ticks 80, time_domain 'source_pts', end_is_stream_tail False, endpoints_are_pts_members True} and verify_verifier_report accepts (errors == []). The stream-tail control with end_ticks 120 (a NON-member of (0,40,80)) is also accepted."
+  },
+  "recommendation": {
+    "choice": "OPTION_B_STRENGTHENING",
+    "one_line_reason": "Only Option B satisfies the adjudication's required property (rederive membership from attributable named-byte presentation evidence and the actual subject endpoints) while keeping EVERY currently-honest receipt claimable: 825/825 scoped and 1071/1071 full-tree tests stay green, and the coordinator CFR slice stays CLAIMABLE byte-identically, whereas Option A is both forgeable (a presence check is defeated by adding the fields) and destroys 3 (scoped/full-tree, measured) + 2 (CLI, code-reading) currently-honest tests.",
+    "smallest_fix_shape": [
+      "src/gate3/verify.py:_re_derive -- add five purely additive observation keys from the subject refinement: time_domain, start_ticks, end_ticks, end_is_stream_tail, endpoint_semantics. No signature change; the attestation evidence_digest at verify.py:135 is recomputed after the observation is built, so it stays self-consistent.",
+      "src/gate3/verify.py:_re_derive -- make the EXISTING endpoints_are_pts_members summary domain-aware (mirror refinement._binding_covers at refinement.py:175-180) so the added fields cannot contradict it.",
+      "src/gate3/receipt.py:verifier_observation_errors / verify_verifier_report -- add a rederivation step that, for each observation, re-measures att['named_inputs'][0] with selected_stream_index=stream_index via gate3.container.parse_iso_bmff_timing, and applies the half-open/tail rule from gate3.temporal.tail_end; refuse closed on every failure axis above. Use the module-local _exact_int discipline (bool is not an int) exactly as receipt.py:74-91 and refinement.py:48-50 already do.",
+      "src/gate3/receipt.py -- OPTIONALLY also recompute authority.assert_evidence_digest(authority.RECORD_KIND_ATTESTATION, att) so post-persist observation tampering is detected at all; today it never is.",
+      "tests/gate3/** -- add RED->GREEN locks for each failure axis plus honest member/tail positive controls; mechanically add the endpoint fields to the hand-built _attestation helper at tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py:15-45 without weakening its three assertions."
+    ],
+    "why_not_option_a": "Falsified twice over: (A1) a presence-only check is defeated by adding the fields -- measured ACCEPTED for start_ticks=3/end_ticks=7; (A2) refusing everything collapses the honest receipt path -- measured 3 test failures plus 2 predicted CLI failures.",
+    "no_new_fields_needed_on_verify_verifier_report": "`att` already carries named_inputs and named_input_digest and `stream_index` is already a parameter, so no public signature change is required."
+  },
+  "impact_map": [
+    {
+      "path": "src/gate3/verify.py",
+      "file_line": "39 / 61",
+      "asserts": "PRODUCES endpoints_are_pts_members (and the other summary booleans) into the observation; records NO start_ticks/end_ticks/time_domain/end_is_stream_tail",
+      "honest_or_failclosed": "producer (honest)"
+    },
+    {
+      "path": "src/gate3/verify.py",
+      "file_line": "102-103",
+      "asserts": "report self-check: observation_identity_errors refuses when endpoints_are_pts_members is not exactly True",
+      "honest_or_failclosed": "fail-closed"
+    },
+    {
+      "path": "src/gate3/verify.py",
+      "file_line": "119",
+      "asserts": "agreement='AGREE' only if endpoints_are_pts_members AND source_bytes_match AND stream_identity_matches (plus tail when tail)",
+      "honest_or_failclosed": "honest-accept derivation"
+    },
+    {
+      "path": "src/gate3/verify.py",
+      "file_line": "108-136",
+      "asserts": "build_verifier_attestation_from_re_derivation sets refinement_id (:114), residual/tolerance (:116) and evidence_digest (:135)",
+      "honest_or_failclosed": "producer (honest)"
+    },
+    {
+      "path": "src/gate3/receipt.py",
+      "file_line": "82-83",
+      "asserts": "verifier_observation_errors reads endpoints_are_pts_members as a self-declared boolean and appends ATTESTATION_OBSERVATION_INCONSISTENT:ENDPOINTS_NOT_PTS_MEMBERS when it is not True. THIS IS THE M-R2 FAIL-OPEN SEAM.",
+      "honest_or_failclosed": "fail-OPEN (the defect)"
+    },
+    {
+      "path": "src/gate3/receipt.py",
+      "file_line": "40-95",
+      "asserts": "verifier_observation_errors receives (att, subject_ref, stream_index) -- att carries named_inputs so the named bytes ARE reachable; the subject interval is not",
+      "honest_or_failclosed": "fail-closed plumbing with a missing endpoint axis"
+    },
+    {
+      "path": "src/gate3/receipt.py",
+      "file_line": "101-117",
+      "asserts": "verify_verifier_report: mandatory checks, is_verifier_produced, SUBJECT_NOT_COVERED, NAMED_INPUT_DIGEST_MISMATCH, VERIFIER_DID_NOT_AGREE, attempt binding, then observation errors",
+      "honest_or_failclosed": "fail-closed (minus the endpoint axis)"
+    },
+    {
+      "path": "src/gate3/receipt.py",
+      "file_line": "296-350",
+      "asserts": "build_receipt wires the persisted measurement digest/stream into verify_verifier_report (:298-299) and computes m3_would_be_claimable / m3_blocked_by (:337-348)",
+      "honest_or_failclosed": "honest-accept path under test"
+    },
+    {
+      "path": "src/gate3/refinement.py",
+      "file_line": "175-180",
+      "asserts": "_binding_covers re-derives endpoint membership from the C2 entry's MEASURED pts_ticks (start in enumerated; end in enumerated unless end_is_stream_tail) -- the QC-side rederivation that the receipt side lacks",
+      "honest_or_failclosed": "fail-closed (the in-repo precedent to mirror)"
+    },
+    {
+      "path": "src/gate3/refinement.py",
+      "file_line": "420-421",
+      "asserts": "refine() refuses ENDPOINT_NOT_A_PTS_MEMBER for a non-member start, and treats a non-member end as a stream tail",
+      "honest_or_failclosed": "fail-closed"
+    },
+    {
+      "path": "src/gate3/refinement.py",
+      "file_line": "485-495, :488-489, :508",
+      "asserts": "the honest record is where start_ticks/end_ticks/endpoint_semantics/end_is_stream_tail/time_domain/evidence_digest actually live",
+      "honest_or_failclosed": "producer (honest)"
+    },
+    {
+      "path": "src/gate3/temporal.py",
+      "file_line": "37-50",
+      "asserts": "tail_end: duration_consistency != MATCH -> binding_eligible False; MATCH -> end == duration_ts, DERIVED_NOT_OBSERVED",
+      "honest_or_failclosed": "fail-closed tail rule"
+    },
+    {
+      "path": "src/gate3/evidence.py",
+      "file_line": "57-67",
+      "asserts": "_named_inputs_digest_ok re-hashes att.named_inputs against att.named_input_digest, so a digest lie is caught (but a stream/PTS lie is not)",
+      "honest_or_failclosed": "fail-closed"
+    },
+    {
+      "path": "src/gate3/evidence.py",
+      "file_line": "84-91, 122-150",
+      "asserts": "may_consume_for_pass -> may_consume_for_binding -> is_binding_eligible; the QC seam refuses a record whose endpoints the named bytes contradict",
+      "honest_or_failclosed": "fail-closed"
+    },
+    {
+      "path": "src/gate3/authority.py",
+      "file_line": "182-185, 235-243, 274-287",
+      "asserts": "verifier_attestation_evidence_projection DOES include every observation key, so the attestation evidence_digest would detect observation tampering -- but assert_evidence_digest is never called for RECORD_KIND_ATTESTATION",
+      "honest_or_failclosed": "unused fail-closed primitive"
+    },
+    {
+      "path": "src/vip_fvs/coordinator.py",
+      "file_line": "212-215",
+      "asserts": "the real in-repo caller of verify_verifier_report: passes stream_index=0 hard-coded and NO endpoints; :327-330 :345-346 turn verifier_ok into local_slice_passed / all_checks_passed",
+      "honest_or_failclosed": "HONEST-accept (blocked by Option A, unchanged by Option B)"
+    },
+    {
+      "path": "src/gate3/functional_prototype.py",
+      "file_line": "867-877",
+      "asserts": "the honest run_chain calls build_receipt with subject_ref but no endpoints",
+      "honest_or_failclosed": "HONEST-accept"
+    },
+    {
+      "path": "src/gate3/functional_prototype.py",
+      "file_line": "71-90, 951",
+      "asserts": "run_chain's all_checks_passed uses `receipt_completed` (key presence) and `verifier_verdict_pass` (the report's own verdict), NEVER receipt m3_would_be_claimable -- so run_chain is insensitive to Option A/B",
+      "honest_or_failclosed": "insensitive to the choice"
+    },
+    {
+      "path": "src/vip_fvs/real_source_service.py",
+      "file_line": "258-265, :386",
+      "asserts": "Root-G already publishes only endpoints observed in the measured frame-presentation table and refuses SOURCE_PTS_NOT_OBSERVED / SOURCE_PTS_INTERVAL_NOT_OBSERVED",
+      "honest_or_failclosed": "fail-closed precedent (read-only; NOT modified by this lane)"
+    },
+    {
+      "path": "tests/gate3/test_gate3_qc_receipt_negative_controls.py",
+      "file_line": "80-91",
+      "asserts": "the honest fixture: build_mp4(deltas=(40,40,40)) + refine(start 0, end 80) + build_verifier_attestation_from_re_derivation -- the honest producer, no hand-authoring",
+      "honest_or_failclosed": "HONEST-accept"
+    },
+    {
+      "path": "tests/gate3/test_gate3_qc_receipt_negative_controls.py",
+      "file_line": "294-329",
+      "asserts": "QC-side named-bytes stream contradiction is BLOCKED (test_qc_attestation_stream_claim_contradicting_the_named_bytes_is_blocked) -- the QC analogue of the missing receipt axis",
+      "honest_or_failclosed": "fail-closed"
+    },
+    {
+      "path": "tests/gate3/test_gate3_qc_receipt_negative_controls.py",
+      "file_line": "454-471 (assertions 468-471)",
+      "asserts": "build_receipt from the verifier's own no-subject FAILED report is NOT claimable, m3_blocked_by == 'VERIFIER_REPORT_INVALID', 'ATTESTATION_INVALID' in evidence_errors, suite_errors == [] -- the ONLY end-to-end build_receipt test",
+      "honest_or_failclosed": "fail-closed (must keep passing under both options)"
+    },
+    {
+      "path": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      "file_line": "15-45 (endpoints flag at :25)",
+      "asserts": "the ONLY hand-constructed attestation+observation in the tree: endpoints_are_pts_members True with no endpoint identity; claimed/measured_stream_index 0; named inputs re-hashed",
+      "honest_or_failclosed": "hand-built fixture (needs the additive fields)"
+    },
+    {
+      "path": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      "file_line": "64-79",
+      "asserts": "agreement DISAGREE -> accepted None and VERIFIER_DID_NOT_AGREE in errors",
+      "honest_or_failclosed": "fail-closed (keeps passing; asserts with `in errors`)"
+    },
+    {
+      "path": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      "file_line": "82-99",
+      "asserts": "the hand-built attestation is used as a 'valid verifier' for QCReport; a FAIL check keeps status REVISE. Goes through QCReport, NOT verify_verifier_report.",
+      "honest_or_failclosed": "HONEST-accept (QC seam; unaffected by either option)"
+    },
+    {
+      "path": "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      "file_line": "112-127",
+      "asserts": "removing NOT_OBSERVED -> accepted None and ATTESTATION_INVALID in errors",
+      "honest_or_failclosed": "fail-closed (keeps passing)"
+    },
+    {
+      "path": "tests/vip_fvs/integration/test_vertical_slice.py",
+      "file_line": "53 (inside _run at :39-54)",
+      "asserts": "assert result.get('all_checks_passed') is True for cfr_4s_shape / vfr_nonuniform through the real coordinator boundary",
+      "honest_or_failclosed": "HONEST-accept -- FAILS under Option A (measured), PASSES under Option B (measured)"
+    },
+    {
+      "path": "tests/vip_fvs/integration/test_cli_acceptance.py",
+      "file_line": "67 (params at :19)",
+      "asserts": "assert summary['all_checks_passed'] is True for both recipes in a fresh CLI subprocess",
+      "honest_or_failclosed": "HONEST-accept -- predicted to FAIL under Option A (subprocess overwrites PYTHONPATH at :33-35, so this lane could not patch it; equivalence shown at the coordinator boundary instead), PASSES under Option B (measured)"
+    },
+    {
+      "path": "tests/gate3/test_harness_exit_gate.py",
+      "file_line": "230",
+      "asserts": "hand-built MINIMAL attestation {'agreement':'DISAGREE','independent_of_producer':False} used to prove a FAIL verifier verdict cannot ride a True all_checks_passed. Not an observation and not a verify_verifier_report input.",
+      "honest_or_failclosed": "fail-closed, NOT impacted by either option"
+    },
+    {
+      "path": "tests/vip_fvs/adversarial/test_preview_receipt_adversarial.py",
+      "file_line": "582",
+      "asserts": "parametrises independent_of_producer False -> VERIFIER_NOT_INDEPENDENT on the SEPARATE vip_fvs.real_preview_verifier / real_preview_receipt surface, which deliberately does not import Gate-3 verifier/QC (real_preview_verifier.py:3)",
+      "honest_or_failclosed": "fail-closed on a DIFFERENT surface -- out of M-R2 scope, NOT impacted"
+    },
+    {
+      "path": "schemas/",
+      "file_line": "schemas/gate3 does not exist; schemas/ holds only gate0/* and vip_fvs/{human_decision,real_preview_receipt.v1,real_receipt.v1,review_bundle}.json",
+      "asserts": "there is NO JSON schema for the gate3 verifier attestation/observation, so there is no `additionalProperties:false` schema to update for the additive fields",
+      "honest_or_failclosed": "n/a -- confirmed by `ls -R schemas/` and `grep -rn additionalProperties schemas/` (no attestation/observation match)"
+    }
+  ],
+  "open_questions": [
+    "Is the five-field additive set the smallest acceptable contract change, or should `measured_pts_ticks` also be recorded in the observation (as a NON-authoritative cross-check against the receipt's own re-measurement)? This lane recommends AGAINST it: recording the producer's own enumeration invites a consumer to trust it, which is the same class of defect.",
+    "`_re_derive`'s existing `endpoints_are_pts_members` is domain-blind for source_frame (measured: honest source_frame records yield DISAGREE). Should the companion domain-aware fix be in M-R2 scope, or be recorded as a separate produced-contract item? It is fail-closed today (no in-repo caller feeds a source_frame record to run_verification), so it is not load-bearing for M-R2 closure, but leaving it unfixed while adding `time_domain` creates an internally contradictory observation.",
+    "Should the fix also bind the rederivation to the persisted measurement (nb_frames/duration_ts/duration_consistency from container_measurement_path) rather than only to the bytes? `verify_verifier_report` does not receive the measurement record; it can re-measure everything it needs from att.named_inputs, so this lane treats the measurement record as unnecessary for the endpoint axis.",
+    "M-R2-adjacent: attestation `evidence_digest` is never recomputed (measured). Is closing that in scope for M-R2, or does it belong to a separate bounded item? Note the receipt's `provenance_scope` already says 'structural-content-addressed (NOT cryptographic non-forgeability)', and the referenced evidence files are themselves digest-named in the receipt, so the residual risk is a tamper of a persisted evidence file rather than of the receipt.",
+    "tests/vip_fvs/adversarial/test_local_preview_authority.py::test_authorization_pins_tool_identity_and_config_before_subprocess is flaky at the baseline (failed in one of two full-tree runs, passed in the other and standalone). Not an M-R2 issue, but the parent should know before interpreting any full-tree deltas."
+  ],
+  "commands_run": [
+    {
+      "purpose": "STEP 1 head verification",
+      "command": "git -C /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m rev-parse HEAD && git -C /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m status --porcelain",
+      "observed": "ab113cb9b70e97147a2689df786ecea3094c1522 / clean"
+    },
+    {
+      "purpose": "STEP 1 authority blobs",
+      "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline && git show origin/planning/software-architecture-torrent-completion-v1:docs/handoffs/software-architecture-completion-20260925-v1/{prompts/ROOT_M_BOUNDED_RECEIPT_REMEDIATION_CONTINUATION.md,reviews/ROOT_M_OWNER_COORDINATOR_REVIEW_BOUNDED_REMEDIATION_REQUIRED.md} | git hash-object --stdin",
+      "observed": "796e8f8690ca09168106fd7951ce4bc8d6d785d0 / 7ac57b739fd8f9ed8f433da95090b9668d7b4feb"
+    },
+    {
+      "purpose": "STEP 2 M-R2 independent reproduction (seals A+B and full build_receipt claimability)",
+      "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/r2_lane/repro_mr2.py",
+      "observed": "m3_would_be_claimable True / m3_blocked_by null / evidence_errors [] / suite_errors []; seal A accepted; seal B (start 0, end 7) accepted"
+    },
+    {
+      "purpose": "STEP 3 honest observation field map + pts domain separation + tail rule + attestation digest",
+      "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/r2_lane/probe_contract.py",
+      "observed": "honest observation has no endpoint field; pts_ticks is presentation order; attestation evidence_digest stale-undetected after tampering"
+    },
+    {
+      "purpose": "STEP 3 latent source_frame domain blindness of _re_derive",
+      "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/r2_lane/probe_source_frame.py",
+      "observed": "3 honest source_frame records are QC-side binding-eligible but _re_derive reports DISAGREE"
+    },
+    {
+      "purpose": "STEP 4 falsification axes across baseline / Option A presence-check / Option B",
+      "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/tmp/r2_lane:src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/r2_lane/probe_axes2.py",
+      "observed": "baseline accepts 8/9 forgeries; Option A presence-check still ACCEPTS axis 7; Option B refuses all 8 and preserves both honest positive controls"
+    },
+    {
+      "purpose": "baseline scoped suite",
+      "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "observed": "825 passed in 12.56s"
+    },
+    {
+      "purpose": "Option A scoped suite (runtime-only plugin)",
+      "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/tmp/r2_lane:src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider -p plugin_A_failclosed_only",
+      "observed": "3 failed, 822 passed -- test_vertical_slice.py:53 x3"
+    },
+    {
+      "purpose": "Option B scoped suite (runtime-only plugin)",
+      "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/tmp/r2_lane:src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider -p plugin_B_strengthen",
+      "observed": "825 passed in 10.50s"
+    },
+    {
+      "purpose": "baseline full tests tree (run 1 / run 2 / no-op-plugin control)",
+      "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests -q -p no:cacheprovider",
+      "observed": "run 1: 1 failed, 1070 passed (flaky test_local_preview_authority node); run 2: 1071 passed; no-op plugin control: 1071 passed"
+    },
+    {
+      "purpose": "Option A full tests tree",
+      "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/tmp/r2_lane:src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests -q -p no:cacheprovider -p plugin_A_failclosed_only",
+      "observed": "3 failed, 1068 passed in 49.49s -- deterministic, same 3 nodes"
+    },
+    {
+      "purpose": "Option B full tests tree (run 1 / run 2)",
+      "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/tmp/r2_lane:src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests -q -p no:cacheprovider -p plugin_B_strengthen",
+      "observed": "run 1: 4 failed, 1067 passed (all 15 involved nodes pass standalone -> order/pollution); run 2: 1071 passed in 48.09s"
+    },
+    {
+      "purpose": "isolate the 4 Option-B-run-1 failures standalone (baseline and Option B)",
+      "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONPATH=/tmp/r2_lane:src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_harness_exit_gate.py::test_non_repo_root_chain_run_no_longer_exits_the_gate_open tests/vip_fvs/adversarial/test_preview_receipt_adversarial.py::test_p3_plan_revision_type_and_sign_matrix tests/vip_fvs/adversarial/test_preview_receipt_adversarial.py::test_p3_absent_identity_is_refused_even_before_shape_checks tests/vip_fvs/integration/test_cli_acceptance.py::test_cli_run_emits_success_summary_and_artifacts -q -p no:cacheprovider -p plugin_B_strengthen",
+      "observed": "15 passed (and 15 passed with the same node list without the plugin)"
+    },
+    {
+      "purpose": "co-ordinator-level Option A vs baseline",
+      "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/tmp/r2_lane:src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/r2_lane/probe_coordinator_optionA.py",
+      "observed": "CFR CLAIMABLE -> NOT_CLAIMABLE/VERIFIER_REPORT_INVALID; VFR verifier_report_status PASS -> FAIL"
+    },
+    {
+      "purpose": "co-ordinator-level Option B vs baseline",
+      "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/tmp/r2_lane:src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/r2_lane/probe_coordinator_optionB.py",
+      "observed": "byte-identical outcomes (CFR CLAIMABLE, VFR NOT_CLAIMABLE/CANDIDATE_IDENTITY_UNBOUND) with the honest observations now carrying start_ticks/end_ticks/time_domain/end_is_stream_tail"
+    },
+    {
+      "purpose": "step-5 corroboration greps",
+      "command": "grep -rn 'endpoints_are_pts_members' src tests ; grep -rn 'assert_evidence_digest|RECORD_KIND_ATTESTATION' src tests ; grep -rn 'independent_of_producer|subject_assertion_refs|verifier_attempt_id' src tests ; ls -R schemas/ ; grep -rn additionalProperties schemas/ ; grep -rn 'source_frame' src tests",
+      "observed": "endpoints_are_pts_members appears in verify.py (39/61/76/102/103/119), receipt.py (51/82) and test_receipt_qc_fail_closed.py:25 only; RECORD_KIND_ATTESTATION only at verify.py:135; assert_evidence_digest only with RECORD_KIND_REFINEMENT; one hand-built attestation; no gate3 schema; no in-repo source_frame refine() caller"
+    }
+  ],
+  "blocker": "NONE",
+  "scripts": {
+    "note": "The R2 reproduction/simulation scripts were kept under /tmp/r2_lane because this lane is READ-ONLY on the repository. They are embedded verbatim here so the parent can re-run them after writing them to /tmp/r2_lane/ (mkdir -p /tmp/r2_lane). plugin_*.py must sit on PYTHONPATH and be loaded with `-p`.",
+    "repro_mr2": "\"\"\"READ-ONLY lane R2: independent reproduction of M-R2 (RECEIPT_ENDPOINT_MEMBERSHIP_REDERIVATION).\n\nReproduces `gate3.receipt.verify_verifier_report` accepting `endpoints_are_pts_members=True`\nas a self-certified boolean when the subject endpoint is NOT a member of the measured\npresentation PTS of the named bytes, and drives that all the way to\n`build_receipt(...)[\"m3_would_be_claimable\"]`.\n\nOnly locally generated synthetic media (gate3.fixturegen) under a temp dir. No repo writes.\n\"\"\"\nfrom __future__ import annotations\nimport hashlib, json, os, pathlib, sys, tempfile\n\nsys.path.insert(0, \"src\")   # cwd is the worktree root when invoked\n\nfrom gate3 import receipt as receipt_module\nfrom gate3 import runmanifest\nfrom gate3.container import parse_iso_bmff_timing\nfrom gate3.discriminating import build_discriminating_report\nfrom gate3.fixturegen import build_mp4, build_recipe\nfrom gate3.verify import VERIFIER_ID\n\nATTEMPT_ID = \"attempt-mr2-endpoint-1\"\nCANDIDATE_SHA = \"b\" * 40\nIDEMPOTENCY_KEY = \"mr2-endpoint-logical-run\"\nRUN_ID = \"run-mr2-endpoint-1\"\nFORGED_END_TICKS = 7          # NOT a measured presentation PTS of the named bytes\nOUT = {}\n\ndef step(name, **kw):\n    OUT[name] = kw\n    print(f\"[STEP] {name}: {json.dumps(kw, sort_keys=True)}\")\n\ndef minimal_attestation(container, digest, *, include_endpoint_identity, stream_index=0):\n    obs = {\n        \"refinement_id\": \"ref-mr2-endpoint-forge\",\n        \"source_bytes_match\": True,\n        \"declared_source_digest\": digest,\n        \"measured_source_digest\": digest,\n        \"stream_identity_matches\": True,\n        \"claimed_stream_index\": stream_index,\n        \"measured_stream_index\": stream_index,\n        \"endpoints_are_pts_members\": True,     # <-- the self-certified boolean under test\n        \"tail_matches_measured_tail\": True,\n    }\n    if include_endpoint_identity:\n        # Even when the subject endpoint identity IS present in the observation, it is never\n        # re-derived against the named bytes' presentation enumeration.\n        obs[\"start_ticks\"] = 0\n        obs[\"end_ticks\"] = FORGED_END_TICKS\n        obs[\"end_is_stream_tail\"] = False\n    return {\n        \"attestation_id\": \"att-mr2-endpoint-forge\",\n        \"verifier_attempt_id\": ATTEMPT_ID,\n        \"verifier_entry_point_id\": VERIFIER_ID,\n        \"producing_entry_point_ids\": [\"producer.entry\"],\n        \"named_inputs\": [str(container)],\n        \"named_input_digest\": digest,\n        \"method\": \"synthetic-mr2-reproduction\",\n        \"configuration_digest\": \"cfg-mr2\",\n        \"observations\": [obs],\n        \"observed_result\": obs,\n        \"subject_assertion_refs\": [\"ref-mr2-endpoint-forge\"],\n        \"agreement\": \"AGREE\",\n        \"independent_of_producer\": True,\n        \"tool_and_runtime_identity\": {\"verifier\": VERIFIER_ID},\n        \"residual\": 0,\n        \"NOT_OBSERVED\": [\"real-media execution\"],\n    }\n\ndef report_for(att):\n    return {\n        \"verifier_entry_point_id\": VERIFIER_ID,\n        \"checks\": [{\"check\": n, \"result\": \"PASS\"} for n in (\n            \"gate3_does_not_import_other_gates\", \"independent_re_derivation\",\n            \"source_stream_and_tail_identity\", \"canonical_contract_blob_unchanged\")],\n        \"attestation\": att,\n    }\n\ndef synthetic_repo_root(tmp):\n    root = pathlib.Path(tmp) / \"repo\"\n    for rel in (\"tests/gate3\", \"src/gate3\", \"schemas/gate3\", \"scripts\"):\n        (root / rel).mkdir(parents=True)\n    (root / \"tests/gate3/test_mr2_synthetic.py\").write_text(\"# synthetic gate-3 module\\n\")\n    (root / \"src/gate3/mr2_module.py\").write_text(\"# synthetic module\\n\")\n    (root / \"schemas/gate3/mr2_schema.json\").write_text(\"{}\\n\")\n    (root / \"scripts/mr2-run.sh\").write_text(\"#!/bin/sh\\n\")\n    return root\n\ndef main():\n    tmp = tempfile.mkdtemp(prefix=\"mr2-\")\n    root = synthetic_repo_root(tmp)\n    os.chdir(root)\n\n    # 1. locally generated synthetic named bytes: presentation PTS (0, 40, 80)\n    container = root / \"source.mp4\"\n    container.write_bytes(build_mp4(media_timescale=1000, sample_deltas=(40, 40, 40)))\n    m = parse_iso_bmff_timing(container)\n    digest = m[\"source_bytes_sha256\"]\n    pts = tuple(m[\"pts_ticks\"])\n    step(\"named_bytes_measured\", path=str(container), media_timescale=m[\"media_timescale\"],\n         nb_frames=m[\"nb_frames\"], duration_ts=m[\"duration_ts\"],\n         duration_consistency=m[\"duration_consistency\"], pts_ticks=list(pts),\n         stream_index=m[\"stream_index\"], stream_count=m[\"stream_count\"],\n         source_bytes_sha256=digest)\n    assert pts == (0, 40, 80), pts\n    assert m[\"stream_index\"] == 0 and m[\"stream_count\"] == 1\n    assert FORGED_END_TICKS not in pts, \"the forged endpoint must NOT be a measured presentation PTS\"\n    step(\"forged_endpoint_is_not_a_measured_pts_member\",\n         end_ticks=FORGED_END_TICKS, measured_pts_ticks=list(pts),\n         membership=FORGED_END_TICKS in pts)\n\n    # 2. seal A: verify_verifier_report with the observation carrying NO endpoint identity\n    #    (exactly W8-F02's shape)\n    att_no_id = minimal_attestation(container, digest, include_endpoint_identity=False)\n    acc_a, err_a = receipt_module.verify_verifier_report(\n        report_for(att_no_id), subject_ref=\"ref-mr2-endpoint-forge\",\n        source_content_digest=digest, stream_index=0,\n        expected_verifier_attempt_id=ATTEMPT_ID)\n    step(\"seal_A_verify_verifier_report_no_endpoint_identity\",\n         accepted=acc_a is not None, errors=err_a)\n\n    # 3. seal B (stronger form): the observation DOES carry the subject endpoint identity\n    #    (start_ticks=0, end_ticks=7) and is STILL accepted, because nothing re-derives it.\n    att = minimal_attestation(container, digest, include_endpoint_identity=True)\n    acc_b, err_b = receipt_module.verify_verifier_report(\n        report_for(att), subject_ref=\"ref-mr2-endpoint-forge\",\n        source_content_digest=digest, stream_index=0,\n        expected_verifier_attempt_id=ATTEMPT_ID)\n    step(\"seal_B_verify_verifier_report_with_endpoint_identity\",\n         observation={k: att[\"observations\"][0][k] for k in\n                      (\"refinement_id\", \"start_ticks\", \"end_ticks\",\n                       \"endpoints_are_pts_members\", \"stream_identity_matches\")},\n         accepted=acc_b is not None, errors=err_b)\n\n    # 4. full claimability through build_receipt\n    ev = root / \"evidence\"; ev.mkdir()\n    (ev / \"verification-report.json\").write_text(json.dumps(report_for(att), indent=2, sort_keys=True))\n    (ev / \"container-measurement.json\").write_text(\n        json.dumps(receipt_module.measurement_record(m), indent=2, sort_keys=True))\n\n    vfr = root / \"vfr.mp4\"; vfr.write_bytes(build_recipe(\"vfr_nonuniform\"))\n    disc = build_discriminating_report(control_path=str(container), fixture_path=str(vfr),\n                                       verifier_attempt_id=ATTEMPT_ID,\n                                       out_dir=str(ev))\n    step(\"discriminating_axis\", discriminating_vfr_verified=disc[\"discriminating_vfr_verified\"],\n         control_source_sha256=disc[\"control_source_sha256\"], candidate_digest=digest,\n         control_is_selected_candidate=disc[\"control_source_sha256\"] == digest)\n\n    resource_evidence = {\n        \"observed_wall_clock_seconds\": 0.5, \"observed_peak_disk_mib\": 0.0,\n        \"configured_concurrency\": 1,\n        \"ceilings\": {\"wall_clock_seconds\": 300, \"disk_mib\": 256, \"concurrency\": 1},\n        \"resource_failure\": None, \"owner_pid\": os.getpid(), \"attempt_id\": ATTEMPT_ID,\n        \"run_id\": RUN_ID, \"suite_completed\": True,\n    }\n    (ev / \"lease-evidence.json\").write_text(json.dumps(resource_evidence, indent=2, sort_keys=True))\n\n    records = [dict(module=\"test_mr2_synthetic\", phase=\"A\", executed=True, returncode=0,\n                    outcome=\"PASS\", stdout=\"\", stderr=\"\")]\n    collection = runmanifest.build_module_execution_records(\n        run_id=RUN_ID, attempt_id=ATTEMPT_ID, idempotency_key=IDEMPOTENCY_KEY,\n        candidate_revision=CANDIDATE_SHA, records=records)\n    totals = runmanifest.derive_module_totals(collection)\n    collection_path = ev / \"module-execution-records.json\"\n    runmanifest.persist_run_manifest(collection, collection_path)\n    manifest = runmanifest.build_run_manifest(\n        run_id=RUN_ID, attempt_id=ATTEMPT_ID, idempotency_key=IDEMPOTENCY_KEY,\n        input_revision_refs=[CANDIDATE_SHA], policy_decision_refs=[\"decision-mr2\"],\n        profile_config_digests=[],\n        tool_runtime_observations={\"modules_executed\": totals[\"modules_executed\"],\n                                   \"tests_passed\": totals[\"modules_passed\"]},\n        output_artifact_digests=[], failures=[],\n        resource_evidence_ref=str(ev / \"lease-evidence.json\"))\n    manifest_path = ev / \"run-manifest.json\"\n    runmanifest.persist_run_manifest(manifest, manifest_path)\n\n    receipt = receipt_module.build_receipt(\n        candidate_sha=CANDIDATE_SHA, suite_command=\"pytest tests/gate3 -q (R2 synthetic repro)\",\n        passed=totals[\"modules_passed\"],\n        verifier_report_path=str(ev / \"verification-report.json\"),\n        container_measurement_path=str(ev / \"container-measurement.json\"),\n        resource_evidence_path=str(ev / \"lease-evidence.json\"),\n        subject_ref=\"ref-mr2-endpoint-forge\",\n        expected_verifier_attempt_id=ATTEMPT_ID,\n        discriminating_report_path=str(ev / \"discriminating-vfr-report.json\"),\n        control_container_path=str(container), fixture_container_path=str(vfr),\n        run_manifest_path=str(manifest_path), module_execution_path=str(collection_path),\n        out_dir=str(ev))\n    step(\"full_receipt\",\n         m3_would_be_claimable=receipt[\"m3_would_be_claimable\"],\n         m3_blocked_by=receipt[\"m3_blocked_by\"],\n         evidence_errors=receipt[\"evidence_errors\"],\n         suite_errors=receipt[\"suite_completeness_evidence\"][\"suite_errors\"],\n         verifier_attestation_id=receipt[\"verifier_attestation_id\"],\n         container_source_sha256=receipt[\"container_source_sha256\"])\n    OUT[\"_meta\"] = {\"tmp\": tmp, \"cwd\": str(root), \"python\": sys.version.split()[0]}\n    (pathlib.Path(tmp) / \"repro_result.json\").write_text(json.dumps(OUT, indent=2, sort_keys=True))\n    print(\"\\n[RESULT-JSON] \" + str(pathlib.Path(tmp) / \"repro_result.json\"))\n\nmain()\n",
+    "probe_contract": "\"\"\"READ-ONLY lane R2 STEP 3: map the honest observation/honest-chain contract.\"\"\"\nfrom __future__ import annotations\nimport json, pathlib, sys, tempfile\nsys.path.insert(0, \"src\")\n\nfrom gate3 import authority, receipt as receipt_module\nfrom gate3.container import parse_iso_bmff_timing\nfrom gate3.fixturegen import build_mp4\nfrom gate3.pts import PtsTable\nfrom gate3.rational import TimeBase\nfrom gate3.refinement import is_binding_eligible, refine\nfrom gate3.verify import (REQUIRED_ATTESTATION_FIELDS,\n                          build_verifier_attestation_from_re_derivation,\n                          observation_identity_errors)\n\nOUT = {}\ndef step(n, **kw):\n    OUT[n] = kw; print(f\"[STEP] {n}: {json.dumps(kw, sort_keys=True, default=str)}\")\n\ntmp = tempfile.mkdtemp(prefix=\"mr2-contract-\")\nc = pathlib.Path(tmp) / \"source.mp4\"\nc.write_bytes(build_mp4(media_timescale=1000, sample_deltas=(40, 40, 40)))\nm = parse_iso_bmff_timing(c)\nstep(\"parse_iso_bmff_timing_keys_types\",\n     keys_types={k: type(v).__name__ for k, v in sorted(m.items())},\n     pts_ticks=list(m[\"pts_ticks\"]), nb_frames=m[\"nb_frames\"], duration_ts=m[\"duration_ts\"],\n     duration_consistency=m[\"duration_consistency\"], tail_duration_ticks=m[\"tail_duration_ticks\"],\n     presentation_origin_ticks=m[\"presentation_origin_ticks\"])\n# pts_ticks is presentation ORDER (sorted), distinct from dts_ticks (decode order):\ncr = pathlib.Path(tmp) / \"reorder.mp4\"\nfrom gate3.fixturegen import build_recipe\ncr.write_bytes(build_recipe(\"ctts_reorder_signed\"))\nmr = parse_iso_bmff_timing(cr)\nstep(\"pts_vs_dts_domain_separation\", pts_ticks=list(mr[\"pts_ticks\"]), dts_ticks=list(mr[\"dts_ticks\"]),\n     composition_offsets=list(mr[\"composition_offsets\"]), has_b_frames=mr[\"has_b_frames\"],\n     pts_equals_dts=mr[\"pts_equals_dts\"])\n\ntable = PtsTable(TimeBase(1, m[\"media_timescale\"]), tuple(m[\"pts_ticks\"]))\nrec = refine(table, (0, 80), attempt_id=\"attempt-mr2-contract\", tool_identity={\"tool\": \"t\"},\n             time_domain=\"source_pts\", precision=\"source-pts\", source_revision_id=\"rev-1\",\n             source_content_digest=m[\"source_bytes_sha256\"], stream_index=m[\"stream_index\"],\n             container_path=str(c))\nstep(\"refinement_subject_endpoint_fields\",\n     refinement_id=rec[\"refinement_id\"], start_ticks=rec[\"start_ticks\"], end_ticks=rec[\"end_ticks\"],\n     type_start=type(rec[\"start_ticks\"]).__name__, type_end=type(rec[\"end_ticks\"]).__name__,\n     end_is_stream_tail=rec[\"end_is_stream_tail\"], endpoint_semantics=rec[\"endpoint_semantics\"],\n     source_content_digest=rec[\"source_content_digest\"], stream_index=rec[\"stream_index\"],\n     evidence_digest=rec[\"evidence_digest\"], binding_eligible=is_binding_eligible(rec),\n     c2_entry_keys=sorted(k for e in rec[\"validation_results\"]\n                          if e.get(\"check\") == \"C2_named_byte_binding\" for k in e))\n\natt = build_verifier_attestation_from_re_derivation(subjects=[rec], container_path=str(c),\n                                                    attempt_id=\"attempt-mr2-contract\")\no = att[\"observations\"][0]\nstep(\"HONEST_observation_fields\",\n     fields={k: type(v).__name__ for k, v in sorted(o.items())},\n     values={k: v for k, v in sorted(o.items())},\n     carries_start_ticks=(\"start_ticks\" in o), carries_end_ticks=(\"end_ticks\" in o),\n     carries_any_endpoint_identity=any(k in o for k in\n         (\"start_ticks\", \"end_ticks\", \"end_is_stream_tail\", \"measured_pts_ticks\", \"pts_ticks\")),\n     endpoints_are_pts_members=o[\"endpoints_are_pts_members\"])\nstep(\"attestation_top_level_fields\", fields=sorted(att))\nstep(\"required_attestation_fields_declared\", fields=list(REQUIRED_ATTESTATION_FIELDS))\nstep(\"honest_observation_identity_errors\", errors=observation_identity_errors(att))\n\n# --- is the attestation evidence_digest recomputed anywhere in the receipt path? -------------\ndeclared = att[\"evidence_digest\"]\nrecomputed = authority.evidence_digest(authority.RECORD_KIND_ATTESTATION, att)\ntampered = json.loads(json.dumps(att))\nstep(\"attestation_digest_matches_at_production\", declared=declared, recomputed=recomputed,\n     equal=declared == recomputed)\ntampered[\"observations\"][0][\"end_ticks\"] = 7\ntampered[\"observations\"][0][\"endpoints_are_pts_members\"] = True\nacc, errs = receipt_module.verify_verifier_report(\n    {\"verifier_entry_point_id\": \"gate3.verify.run_verification\",\n     \"checks\": [{\"check\": n, \"result\": \"PASS\"} for n in (\n         \"gate3_does_not_import_other_gates\", \"independent_re_derivation\",\n         \"source_stream_and_tail_identity\", \"canonical_contract_blob_unchanged\")],\n     \"attestation\": tampered},\n    subject_ref=rec[\"refinement_id\"], source_content_digest=m[\"source_bytes_sha256\"],\n    stream_index=0, expected_verifier_attempt_id=\"attempt-mr2-contract\")\ntampered_recomputed = authority.evidence_digest(authority.RECORD_KIND_ATTESTATION, tampered)\nstep(\"attestation_digest_recomputed_anywhere_in_receipt_path\",\n     tampered_observation_end_ticks=tampered[\"observations\"][0][\"end_ticks\"],\n     stale_declared_digest=tampered[\"evidence_digest\"], honest_recompute=tampered_recomputed,\n     digest_now_stale=tampered[\"evidence_digest\"] != tampered_recomputed,\n     verify_verifier_report_accepted=acc is not None, errors=errs,\n     grep_attestation_digest_recompute_sites=(\n         \"authority.RECORD_KIND_ATTESTATION is used only at src/gate3/verify.py:135; \"\n         \"authority.assert_evidence_digest is called only with RECORD_KIND_REFINEMENT at \"\n         \"src/vip_fvs/real_source_service.py:472 and src/vip_fvs/real_plan.py:178\"))\n\n# --- contrast: the QC/evidence seam DOES rederive endpoints from measured bytes ------------\nstep(\"qc_seam_rederives_endpoints\",\n     call_chain=\"gate3.evidence.may_consume_for_pass -> may_consume_for_binding -> \"\n                \"refinement.is_binding_eligible -> _binding_covers (refinement.py:175-180) \"\n                \"re-checks start/end against the C2 entry's measured enumerated pts_ticks\",\n     honest_binding_eligible=is_binding_eligible(rec),\n     forged_endpoint_binding_eligible=is_binding_eligible(\n         {**rec, \"end_ticks\": 7}),\n     forged_c2_enumeration_rewritten_binding_eligible=is_binding_eligible(\n         {**rec, \"validation_results\": [\n             ({**e, \"pts_ticks\": [0, 40, 80]} if e.get(\"check\") == \"C2_named_byte_binding\" else e)\n             for e in rec[\"validation_results\"]]}))\n\n# --- tail_end endpoint handling -----------------------------------------------------------\nfrom gate3.temporal import tail_end\ntail_rec = refine(table, (0, m[\"duration_ts\"]), attempt_id=\"attempt-mr2-contract\",\n                  tool_identity={\"tool\": \"t\"}, time_domain=\"source_pts\", precision=\"source-pts\",\n                  source_revision_id=\"rev-1\", source_content_digest=m[\"source_bytes_sha256\"],\n                  stream_index=m[\"stream_index\"], container_path=str(c))\nte = tail_end(table, container_facts={k: m.get(k) for k in\n              (\"nb_frames\", \"duration_ts\", \"duration_consistency\")})\nstep(\"stream_tail_endpoint_is_a_non_member_by_construction\",\n     tail_record_end_ticks=tail_rec[\"end_ticks\"], is_pts_member=tail_rec[\"end_ticks\"] in m[\"pts_ticks\"],\n     end_is_stream_tail=tail_rec[\"end_is_stream_tail\"], tail_end_ticks=te.end_ticks,\n     tail_binding_eligible=te.binding_eligible, tail_derivation=te.derivation,\n     tail_record_binding_eligible=is_binding_eligible(tail_rec))\nte_bad = tail_end(table, container_facts={\"nb_frames\": m[\"nb_frames\"], \"duration_ts\": m[\"duration_ts\"],\n                                          \"duration_consistency\": \"MISMATCH\"})\nstep(\"tail_end_fails_closed_on_duration_mismatch\", end_ticks=te_bad.end_ticks,\n     binding_eligible=te_bad.binding_eligible, extent_state=te_bad.extent_state)\n\nstep(\"_meta\", tmp=tmp, python=sys.version.split()[0])\n(pathlib.Path(tmp) / \"probe_result.json\").write_text(json.dumps(OUT, indent=2, sort_keys=True, default=str))\nprint(\"[RESULT-JSON] \" + str(pathlib.Path(tmp) / \"probe_result.json\"))\n",
+    "probe_axes2": "\"\"\"READ-ONLY lane R2 STEP 4 (corrected): falsification axes under baseline / Option A / Option B.\"\"\"\nfrom __future__ import annotations\nimport json, pathlib, sys, tempfile\nsys.path.insert(0, \"src\")\nimport plugin_A_failclosed_only as OA\nimport plugin_B_strengthen as OB\n\nfrom gate3 import receipt as receipt_module\nfrom gate3 import verify as verify_module\nfrom gate3.container import parse_iso_bmff_timing\nfrom gate3.fixturegen import build_mp4\nfrom gate3.pts import PtsTable\nfrom gate3.rational import TimeBase\nfrom gate3.refinement import refine\nfrom gate3.verify import VERIFIER_ID, build_verifier_attestation_from_re_derivation\n\nOUT = {}\ndef step(n, **kw):\n    OUT[n] = kw; print(f\"[STEP] {n}: {json.dumps(kw, sort_keys=True, default=str)}\")\n\ntmp = pathlib.Path(tempfile.mkdtemp(prefix=\"mr2-axes2-\"))\nCHECKNAMES = (\"gate3_does_not_import_other_gates\", \"independent_rederivation\",\n              \"source_stream_and_tail_identity\", \"canonical_contract_blob_unchanged\")\nCHECKNAMES = (\"gate3_does_not_import_other_gates\", \"independent_re_derivation\",\n              \"source_stream_and_tail_identity\", \"canonical_contract_blob_unchanged\")\ndef report_for(att):\n    return {\"verifier_entry_point_id\": VERIFIER_ID,\n            \"checks\": [{\"check\": n, \"result\": \"PASS\"} for n in CHECKNAMES], \"attestation\": att}\n\n_ORIG_CHECK = receipt_module.verifier_observation_errors\n_ORIG_REDERIVE = verify_module._re_derive\n\ndef call(att, subject_ref, digest, stream_index, attempt):\n    return receipt_module.verify_verifier_report(\n        report_for(att), subject_ref=subject_ref, source_content_digest=digest,\n        stream_index=stream_index, expected_verifier_attempt_id=attempt)\n\nc = tmp / \"source.mp4\"\nc.write_bytes(build_mp4(media_timescale=1000, sample_deltas=(40, 40, 40)))\nm = parse_iso_bmff_timing(c); D = m[\"source_bytes_sha256\"]\ntable = PtsTable(TimeBase(1, m[\"media_timescale\"]), tuple(m[\"pts_ticks\"]))\nrec = refine(table, (0, 80), attempt_id=\"a1\", tool_identity={\"tool\": \"t\"},\n             time_domain=\"source_pts\", precision=\"source-pts\", source_revision_id=\"r1\",\n             source_content_digest=D, stream_index=0, container_path=str(c))\nrec_tail = refine(table, (0, m[\"duration_ts\"]), attempt_id=\"a1\", tool_identity={\"tool\": \"t\"},\n                  time_domain=\"source_pts\", precision=\"source-pts\", source_revision_id=\"r1\",\n                  source_content_digest=D, stream_index=0, container_path=str(c))\n\ncd = tmp / \"reorder.mp4\"\ncd.write_bytes(build_mp4(media_timescale=1000, sample_deltas=(40, 40, 40, 40),\n                         ctts_offsets=(0, 100, -40, -40), declared_duration=180))\nmd = parse_iso_bmff_timing(cd)\nDECODE_ONLY_TICK, PTS_ONLY_TICK = 120, 140\nstep(\"decode_order_only_tick_container\", dts_ticks=list(md[\"dts_ticks\"]),\n     pts_ticks=list(md[\"pts_ticks\"]), duration_ts=md[\"duration_ts\"],\n     duration_consistency=md[\"duration_consistency\"],\n     decode_only_tick_in_pts=DECODE_ONLY_TICK in md[\"pts_ticks\"])\nrec_reorder = refine(PtsTable(TimeBase(1, md[\"media_timescale\"]), tuple(md[\"pts_ticks\"])),\n                     (0, PTS_ONLY_TICK), attempt_id=\"a2\", tool_identity={\"tool\": \"t\"},\n                     time_domain=\"source_pts\", precision=\"source-pts\", source_revision_id=\"r2\",\n                     source_content_digest=md[\"source_bytes_sha256\"], stream_index=0,\n                     container_path=str(cd))\n\n# ---- producer WITHOUT the contract strengthening (today's honest producer) ----\nverify_module._re_derive = _ORIG_REDERIVE\natt_plain = build_verifier_attestation_from_re_derivation(subjects=[rec], container_path=str(c), attempt_id=\"a1\")\natt_plain_tail = build_verifier_attestation_from_re_derivation(subjects=[rec_tail], container_path=str(c), attempt_id=\"a1\")\natt_plain_reorder = build_verifier_attestation_from_re_derivation(subjects=[rec_reorder], container_path=str(cd), attempt_id=\"a2\")\nstep(\"baseline_honest_observation_carries_endpoint_identity\",\n     observation={k: att_plain[\"observations\"][0].get(k) for k in\n                  (\"start_ticks\", \"end_ticks\", \"time_domain\", \"end_is_stream_tail\",\n                   \"endpoints_are_pts_members\")},\n     any_endpoint_field_present=any(k in att_plain[\"observations\"][0] for k in\n                                    (\"start_ticks\", \"end_ticks\", \"time_domain\", \"end_is_stream_tail\")))\n\n# ---- producer WITH the strengthening (Option B) ----\nverify_module._re_derive = OB._re_derive\natt_b = build_verifier_attestation_from_re_derivation(subjects=[rec], container_path=str(c), attempt_id=\"a1\")\natt_b_tail = build_verifier_attestation_from_re_derivation(subjects=[rec_tail], container_path=str(c), attempt_id=\"a1\")\natt_b_reorder = build_verifier_attestation_from_re_derivation(subjects=[rec_reorder], container_path=str(cd), attempt_id=\"a2\")\nstep(\"OPTION_B_honest_observation_carries_endpoint_identity\",\n     observation={k: att_b[\"observations\"][0].get(k) for k in\n                  (\"refinement_id\", \"start_ticks\", \"end_ticks\", \"time_domain\",\n                   \"end_is_stream_tail\", \"endpoints_are_pts_members\")})\n\ndef forge(base, **mut):\n    a = json.loads(json.dumps(base)); a[\"observations\"][0].update(mut)\n    a[\"observed_result\"] = a[\"observations\"][0]; return a\n\nAXES = {}\n# baseline/A attestations (no endpoint identity) + their B counterparts (endpoint identity present)\nAXES[\"1_non_member_endpoint_7\"] = (forge(att_plain), forge(att_b, end_ticks=7), rec[\"refinement_id\"], D, 0, \"a1\")\nAXES[\"2_decode_order_only_tick_120\"] = (forge(att_plain_reorder), forge(att_b_reorder, end_ticks=DECODE_ONLY_TICK),\n                                        rec_reorder[\"refinement_id\"], md[\"source_bytes_sha256\"], 0, \"a2\")\nAXES[\"3_nominal_fps_derived_endpoint_33\"] = (forge(att_plain), forge(att_b, end_ticks=33), rec[\"refinement_id\"], D, 0, \"a1\")\nAXES[\"4_malformed_endpoint_str\"] = (forge(att_plain), forge(att_b, end_ticks=\"80\"), rec[\"refinement_id\"], D, 0, \"a1\")\nAXES[\"5_malformed_endpoint_float\"] = (forge(att_plain), forge(att_b, end_ticks=80.0), rec[\"refinement_id\"], D, 0, \"a1\")\nAXES[\"6_malformed_endpoint_bool\"] = (forge(att_plain), forge(att_b, end_ticks=True), rec[\"refinement_id\"], D, 0, \"a1\")\nAXES[\"7_both_endpoints_non_member\"] = (forge(att_plain, start_ticks=3, end_ticks=7),\n                                       forge(att_b, start_ticks=3, end_ticks=7), rec[\"refinement_id\"], D, 0, \"a1\")\nAXES[\"8_missing_named_bytes\"] = (forge(att_plain, ), forge(att_b), rec[\"refinement_id\"], D, 0, \"a1\")\nAXES[\"8_missing_named_bytes\"] = (forge(att_plain), forge(att_b), rec[\"refinement_id\"], D, 0, \"a1\")\nAXES[\"9_honest_member_endpoint_control\"] = (forge(att_plain), forge(att_b), rec[\"refinement_id\"], D, 0, \"a1\")\nAXES[\"10_honest_stream_tail_control\"] = (forge(att_plain_tail), forge(att_b_tail),\n                                         rec_tail[\"refinement_id\"], D, 0, \"a1\")\n# genuine missing named bytes (both variants point at an absent file)\nfor k in (\"8_missing_named_bytes\",):\n    for a in AXES[k][:2]:\n        a[\"named_inputs\"] = [str(tmp / \"absent.mp4\")]\n\ndef run(label, plain, b, subject_ref, digest, si, attempt):\n    row = {}\n    for mode, att, checker, rederive in (\n            (\"A_no_patch_baseline\", plain, _ORIG_CHECK, _ORIG_REDERIVE),\n            (\"B_fail_closed_only\", plain, OA._patched, _ORIG_REDERIVE),\n            (\"C_strengthening\", b, OB._patched, OB._re_derive)):\n        receipt_module.verifier_observation_errors = checker\n        verify_module._re_derive = rederive\n        try:\n            acc, errs = call(att, subject_ref, digest, si, attempt)\n        finally:\n            pass\n        row[mode] = {\"accepted\": acc is not None, \"errors\": errs[:3]}\n    receipt_module.verifier_observation_errors = _ORIG_CHECK\n    verify_module._re_derive = _ORIG_REDERIVE\n    OUT[\"axis_\" + label] = row\n    print(f\"[AXIS] {label}: \" + json.dumps(row, sort_keys=True, default=str))\n\nfor label, (plain, b, sr, dg, si, at) in AXES.items():\n    run(label, plain, b, sr, dg, si, at)\n\nstep(\"_meta\", tmp=str(tmp), python=sys.version.split()[0])\n(tmp / \"axes2_result.json\").write_text(json.dumps(OUT, indent=2, sort_keys=True, default=str))\nprint(\"[RESULT-JSON] \" + str(tmp / \"axes2_result.json\"))\n",
+    "plugin_A_failclosed_only": "\"\"\"Runtime-only OPTION A simulation: fail closed when the observation carries no endpoints.\n\nNo repository file is edited; this is a pytest plugin loaded from /tmp via PYTHONPATH.\n\"\"\"\nimport gate3.receipt as receipt_module\n\n_orig = receipt_module.verifier_observation_errors\n\n\ndef _exact_int(v):\n    return isinstance(v, int) and not isinstance(v, bool)\n\n\ndef _patched(att, *, subject_ref, stream_index=None):\n    errors = list(_orig(att, subject_ref=subject_ref, stream_index=stream_index))\n    for o in (att.get(\"observations\") or []):\n        if not isinstance(o, dict):\n            continue\n        ref = o.get(\"refinement_id\")\n        if not (_exact_int(o.get(\"start_ticks\")) and _exact_int(o.get(\"end_ticks\"))):\n            errors.append(f\"ATTESTATION_OBSERVATION_ENDPOINT_IDENTITY_ABSENT:{ref}\")\n    return errors\n\n\ndef pytest_configure(config):\n    receipt_module.verifier_observation_errors = _patched\n",
+    "plugin_B_strengthen": "\"\"\"Runtime-only OPTION B simulation: additive endpoint identity + receipt-side rederivation.\n\nNo repository file is edited; loaded as a pytest plugin from /tmp via PYTHONPATH.\n\"\"\"\nimport gate3.verify as verify_module\nimport gate3.receipt as receipt_module\nfrom gate3.container import parse_iso_bmff_timing\nfrom gate3.pts import PtsTable\nfrom gate3.rational import TimeBase\nfrom gate3.temporal import tail_end\n\nAX = \"ATTESTATION_OBSERVATION_ENDPOINT\"\n\n\ndef _exact_int(v):\n    return isinstance(v, int) and not isinstance(v, bool)\n\n\n_orig_re_derive = verify_module._re_derive\n\n\ndef _re_derive(refinement, container_path):\n    o = dict(_orig_re_derive(refinement, container_path))\n    if isinstance(refinement, dict):\n        o[\"time_domain\"] = refinement.get(\"time_domain\")\n        o[\"start_ticks\"] = refinement.get(\"start_ticks\")\n        o[\"end_ticks\"] = refinement.get(\"end_ticks\")\n        o[\"end_is_stream_tail\"] = bool(refinement.get(\"end_is_stream_tail\"))\n    return o\n\n\ndef _membership_errors(att, o, *, stream_index):\n    ref = o.get(\"refinement_id\")\n    inputs = att.get(\"named_inputs\")\n    if not isinstance(inputs, list) or len(inputs) != 1 or not isinstance(inputs[0], str) or not inputs[0]:\n        return [f\"{AX}_NAMED_INPUT_UNRESOLVABLE:{ref}\"]\n    start, end = o.get(\"start_ticks\"), o.get(\"end_ticks\")\n    if not (_exact_int(start) and _exact_int(end)):\n        return [f\"{AX}_IDENTITY_INVALID:{ref}\"]\n    tail = o.get(\"end_is_stream_tail\") is True\n    domain = o.get(\"time_domain\")\n    if stream_index is not None and not _exact_int(stream_index):\n        return [f\"{AX}_STREAM_INDEX_NOT_EXACT_INTEGER:{ref}\"]\n    try:\n        m = parse_iso_bmff_timing(inputs[0], selected_stream_index=stream_index)\n    except (OSError, ValueError):\n        return [f\"{AX}_NAMED_BYTES_UNMEASURABLE:{ref}\"]\n    pts = tuple(m[\"pts_ticks\"])\n    errs = []\n    if domain == \"source_frame\":\n        retained = len(pts)\n        if not (0 <= start < end <= retained):\n            errs.append(f\"{AX}_NOT_A_RETAINED_ORDINAL_MEMBER:{ref}\")\n        if tail and end != retained:\n            errs.append(f\"{AX}_TAIL_END_NOT_RETAINED_COUNT:{ref}\")\n    elif domain == \"source_pts\":\n        if start not in pts:\n            errs.append(f\"{AX}_START_NOT_A_PTS_MEMBER:{ref}\")\n        if not tail and end not in pts:\n            errs.append(f\"{AX}_END_NOT_A_PTS_MEMBER:{ref}\")\n        if tail:\n            facts = {k: m.get(k) for k in (\"nb_frames\", \"duration_ts\", \"duration_consistency\")}\n            try:\n                te = tail_end(PtsTable(TimeBase(1, m[\"media_timescale\"]), pts), container_facts=facts)\n            except ValueError:\n                te = None\n            if te is None or not te.binding_eligible or te.end_ticks != end:\n                errs.append(f\"{AX}_TAIL_END_NOT_REDERIVED:{ref}\")\n    else:\n        errs.append(f\"{AX}_DOMAIN_NOT_ADMITTED:{ref}\")\n    return errs\n\n\n_orig = receipt_module.verifier_observation_errors\n\n\ndef _patched(att, *, subject_ref, stream_index=None):\n    errors = list(_orig(att, subject_ref=subject_ref, stream_index=stream_index))\n    for o in (att.get(\"observations\") or []):\n        if isinstance(o, dict):\n            errors.extend(_membership_errors(att, o, stream_index=stream_index))\n    return errors\n\n\ndef pytest_configure(config):\n    verify_module._re_derive = _re_derive\n    receipt_module.verifier_observation_errors = _patched\n"
+  }
+}
