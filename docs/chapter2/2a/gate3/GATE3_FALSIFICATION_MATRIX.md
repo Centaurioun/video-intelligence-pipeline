@@ -1,8 +1,8 @@
-# Gate 3 Falsification Matrix — Stage 05
+# Gate 3 Falsification Matrix — Stage 06 Terminal Reconciliation
 
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-s`  
-**Stage:** `05-falsification-rubric-evidence`  
+**Stage:** `06-final-reconciliation-handoff`  
 **Role:** interface-independent adversarial falsification of Gate-3 editorial/QC evidence paths  
 **Chapter-1 interface dependency:** `NONE_FOR_FROZEN_CORE`
 
@@ -48,3 +48,15 @@ The Stage-05 scan of Stage-04 Root-S protocol/rubric observed no frozen-core dep
 3. A reviewer criterion cannot change after seeing candidate quality and still be represented as the original preregistered criterion without a new version.
 
 No protected/archive media, provider/model activity, model download, scored execution, production render/export, or Gate promotion occurred in producing this matrix.
+
+## Stage-06 terminal reconciliation
+
+The twelve Stage-05 attack controls remain unchanged and load-bearing. Final reconciliation found no Markdown/JSON disagreement requiring a scientific-core change and no new false-pass route that warrants weakening or replacing those controls.
+
+Root-T terminal common-method references are handoff blob `cd2e480612b736ceaa02491b29d41d4d4807ca9e`, statistical-conventions blob `bd5752f48327dccbac30a582eda04f7fa19b455d`, and cross-gate preregistration/evidence-contract blob `08a092ea41767c68d5bf8f59978e6632c186c0e7`. They are read-only inputs here.
+
+`S-T-IRR-01` remains `OPEN_FOR_2A_CONVERGENCE`. Root T leaves agreement measures Gate-specific when scientifically justified, while supplying a two-sided 95% interval default, dependence-aware inference, and strong familywise control with Holm as the fallback adjusted-p procedure when applicable. Root S still does **not** select the exact agreement coefficient, ordinal weighting, interval algorithm/small-sample behavior, or confirmatory multiplicity family in this stage. Those choices must be prospectively reconciled/versioned before scored execution; any scientifically necessary departure from a Root-T common default requires the common override/conflict record.
+
+Terminal nonclaims remain explicit: real Gate-3 editorial validation, real protected/archive-media visual/audio observation, real technical/render QC execution, real-media inter-rater results, and production-readiness evidence are `NOT_OBSERVED`. Provider/model activity, model download, protected-media activity, scored execution, production render/export, Gate promotion, and canonical-main mutation are none.
+
+Stage 06 is terminal Root-S work only. It does not execute 2A convergence or any later stage.

@@ -2,9 +2,9 @@
   "schema_role": "chapter2a_gate3_scientific_review_rubric",
   "program_id": "chapter2-empirical-program-20260925-v1",
   "root_id": "root-s",
-  "stage": "05",
-  "stage_slug": "falsification-rubric-evidence",
-  "version": "v4",
+  "stage": "06",
+  "stage_slug": "final-reconciliation-handoff",
+  "version": "v5",
   "status": "FROZEN_SCIENTIFIC_CORE",
   "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
   "evidence_rules": {
@@ -587,17 +587,87 @@
         "criteria_version_integrity"
       ],
       "reconcile_with_root_t_before_scored_execution": [
-        "exact_named_agreement_coefficient",
-        "ordinal_weighting_rule",
-        "uncertainty_or_interval_procedure",
-        "small_sample_behavior",
-        "multiplicity_treatment"
-      ]
+        "exact_named_agreement_or_reliability_coefficient",
+        "ordinal_weighting_rule_when_applicable",
+        "uncertainty_or_interval_algorithm",
+        "small_sample_behavior_or_precision_limitation_rule",
+        "multiplicity_family_and_treatment_for_confirmatory_agreement_claims"
+      ],
+      "root_t_terminal_snapshot": {
+        "handoff_blob": "cd2e480612b736ceaa02491b29d41d4d4807ca9e",
+        "statistical_conventions_blob": "bd5752f48327dccbac30a582eda04f7fa19b455d",
+        "cross_gate_preregistration_evidence_contract_blob": "08a092ea41767c68d5bf8f59978e6632c186c0e7"
+      },
+      "root_t_common_defaults_relevant": [
+        "agreement_measures_remain_gate_specific_when_scientifically_justified",
+        "two_sided_95_percent_interval_unless_prospectively_justified_alternative",
+        "dependence_aware_inference_or_resampling_at_valid_independent_or_cluster_unit",
+        "strong_familywise_control_for_multiple_independently_decision_enabling_inferential_claims",
+        "holm_step_down_is_default_adjusted_p_procedure_when_no_better_preregistered_simultaneous_method_exists"
+      ],
+      "stage06_resolution": "OPEN_FOR_2A_CONVERGENCE_NO_METHOD_SELECTED"
     }
   ],
   "decision_states_used": [
     "FROZEN_SCIENTIFIC_CORE",
     "DEFERRED_INTERFACE_BINDING",
     "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
-  ]
+  ],
+  "terminal_reconciliation": {
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "stage06_scientific_semantics_changed_from_stage05": false,
+    "root_s_terminal_status": "READY_FOR_OWNER_COORDINATOR_2A_CONVERGENCE_REVIEW",
+    "canonical_evidence_classes": [
+      "MEASURED",
+      "MATCHED",
+      "VISUALLY_OBSERVED",
+      "AUDIO_OBSERVED",
+      "EDITORIAL_INFERENCE"
+    ],
+    "not_observed_is_evidence_class": false,
+    "cross_artifact_consistency": {
+      "editorial_usefulness": "CONSISTENT",
+      "attribution_and_lineage": "CONSISTENT",
+      "source_native_pts_timebase_rules": "CONSISTENT",
+      "technical_qc_non_substitution": "CONSISTENT",
+      "human_visual_audio_observation": "CONSISTENT",
+      "inter_rater_disagreement_adjudication": "CONSISTENT",
+      "blinding": "CONSISTENT",
+      "evidence_classes": "CONSISTENT",
+      "falsification_matrix_projection": "CONSISTENT"
+    },
+    "no_real_validation": {
+      "real_gate3_editorial_validation": "NOT_OBSERVED",
+      "real_visual_observation": "NOT_OBSERVED",
+      "real_audio_observation": "NOT_OBSERVED",
+      "real_technical_or_render_qc_execution": "NOT_OBSERVED",
+      "real_media_inter_rater_result": "NOT_OBSERVED",
+      "production_readiness_evidence": "NOT_OBSERVED"
+    },
+    "human_observation_dependencies": [
+      "separate_authorization_for_real_validation_activity",
+      "eligible_human_reviewer",
+      "exact_immutable_target_and_revision",
+      "modality_actually_accessed",
+      "declared_construct",
+      "declared_review_coverage",
+      "reviewer_identity_or_approved_pseudonymous_reference",
+      "blinding_or_exposure_state",
+      "attributable_observation_record"
+    ],
+    "deferred_interface_bindings": [
+      "exact_api_cli_class_function_and_repository_paths",
+      "final_review_result_receipt_provenance_and_qc_schema_fields_and_serialization",
+      "executable_validators_pts_timebase_comparison_helpers_render_run_manifest_wiring",
+      "statistics_scripts_libraries_rng_and_seed_realization",
+      "randomization_and_blinding_implementation_details"
+    ],
+    "root_t_terminal_snapshot": {
+      "handoff_blob": "cd2e480612b736ceaa02491b29d41d4d4807ca9e",
+      "statistical_conventions_blob": "bd5752f48327dccbac30a582eda04f7fa19b455d",
+      "cross_gate_preregistration_evidence_contract_blob": "08a092ea41767c68d5bf8f59978e6632c186c0e7"
+    },
+    "convergence_executed": false,
+    "scored_execution_executed": false
+  }
 }

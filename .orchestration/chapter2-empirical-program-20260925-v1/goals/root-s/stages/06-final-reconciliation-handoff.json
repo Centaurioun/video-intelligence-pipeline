@@ -1,0 +1,46 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-s",
+  "stage": "06",
+  "stage_slug": "final-reconciliation-handoff",
+  "status": "COMPLETE",
+  "consumed_artifacts": [
+    "blob:bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "blob:50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "blob:5a4f6a0e664d50c7d5808c5f33654fd026f10e73",
+    "blob:04c6792f0278a0bfb0cc2b14a6a75b557f0855bb",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-s/stages/01-bootstrap-scope-validation-question.json@blob:f53e1975eb741de1da541342d33951c5a975f354",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-s/stages/02-editorial-attribution-reviewer.json@blob:d61c6c43dea1992c9aa5b6d15db13ed78806f94e",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-s/stages/03-temporal-technical-qc.json@blob:a032b5fe14d4367d6050c35fe3d2650bce0d8d90",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-s/stages/04-visual-audio-interrater-blinding.json@blob:fdda7e0f7e3a43d083af6b74428d4015dd7a8b17",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-s/stages/05-falsification-rubric-evidence.json@blob:ff730282ff773eb802535de14fc075e890c8f06d",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-t/handoff.json@blob:cd2e480612b736ceaa02491b29d41d4d4807ca9e",
+    "docs/chapter2/2a/common/STATISTICAL_CONVENTIONS.md@blob:bd5752f48327dccbac30a582eda04f7fa19b455d",
+    "docs/chapter2/2a/common/CROSS_GATE_PREREGISTRATION_AND_EVIDENCE_CONTRACT.md@blob:08a092ea41767c68d5bf8f59978e6632c186c0e7",
+    "blob:88f6eb0b6a95f67b49f87ae2cba6259faf9cc55f",
+    "blob:80103021cb25e5fa3e7f997ae9c51b2027265b1f",
+    "blob:7473699cb4d7d0cfa8ca12f20648a48b6c08098a",
+    "blob:e244a7fdc7270abdbb91582d0d74d7578b0ba6d3"
+  ],
+  "produced_artifacts": [
+    "docs/chapter2/2a/gate3/GATE3_EDITORIAL_QC_PROTOCOL.md",
+    "docs/chapter2/2a/gate3/GATE3_REVIEW_RUBRIC.json",
+    "docs/chapter2/2a/gate3/GATE3_FALSIFICATION_MATRIX.md",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-s/handoff.json",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-s/stages/06-final-reconciliation-handoff.json"
+  ],
+  "open_findings": [
+    "S-T-IRR-01: exact named agreement/reliability coefficient, ordinal weighting rule, uncertainty/interval algorithm, small-sample behavior, and multiplicity family/treatment remain open for Chapter-2A convergence against terminal Root-T common defaults before scored execution."
+  ],
+  "decision_states_used": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "main_mutated": false
+}

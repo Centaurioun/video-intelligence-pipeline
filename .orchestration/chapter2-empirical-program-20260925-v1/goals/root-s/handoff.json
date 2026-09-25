@@ -1,0 +1,106 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-s",
+  "root_name": "Gate-3 Editorial/QC Validation Architecture",
+  "phase": "2A_NOW_CHATGPT",
+  "terminal_stage": "06",
+  "terminal_stage_slug": "final-reconciliation-handoff",
+  "status": "ROOT_S_TERMINAL_COMPLETE_PENDING_2A_CONVERGENCE",
+  "assigned_branch": "planning/chapter2-empirical-program-20260925-v1/root-s-gate3-validation-protocol",
+  "frozen_2a_anchor": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+  "stage06_input_head": "0f787be1036a5a18a4939196e23d89c8f9f1be3c",
+  "main_observed_before_stage06": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "stage06_prompt_blob": "04c6792f0278a0bfb0cc2b14a6a75b557f0855bb",
+  "binding_design_blob": "bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+  "binding_plan_blob": "50fda6c9870591238fd9131deb7bef1f8e3753fa",
+  "binding_prompt_decomposition_blob": "5a4f6a0e664d50c7d5808c5f33654fd026f10e73",
+  "prior_stage_receipt_blobs": {
+    "01-bootstrap-scope-validation-question": "f53e1975eb741de1da541342d33951c5a975f354",
+    "02-editorial-attribution-reviewer": "d61c6c43dea1992c9aa5b6d15db13ed78806f94e",
+    "03-temporal-technical-qc": "a032b5fe14d4367d6050c35fe3d2650bce0d8d90",
+    "04-visual-audio-interrater-blinding": "fdda7e0f7e3a43d083af6b74428d4015dd7a8b17",
+    "05-falsification-rubric-evidence": "ff730282ff773eb802535de14fc075e890c8f06d"
+  },
+  "terminal_artifacts": {
+    "docs/chapter2/2a/gate3/GATE3_EDITORIAL_QC_PROTOCOL.md": "88f6eb0b6a95f67b49f87ae2cba6259faf9cc55f",
+    "docs/chapter2/2a/gate3/GATE3_REVIEW_RUBRIC.json": "80103021cb25e5fa3e7f997ae9c51b2027265b1f",
+    "docs/chapter2/2a/gate3/GATE3_FALSIFICATION_MATRIX.md": "7473699cb4d7d0cfa8ca12f20648a48b6c08098a"
+  },
+  "stage06_scientific_semantics_changed_from_stage05": false,
+  "scientific_core_reconciliation": {
+    "editorial_usefulness": "CONSISTENT",
+    "attribution_and_lineage": "CONSISTENT",
+    "source_native_pts_timebase_rules": "CONSISTENT",
+    "technical_qc": "CONSISTENT",
+    "human_visual_audio_observation": "CONSISTENT",
+    "inter_rater_disagreement_adjudication": "CONSISTENT",
+    "blinding": "CONSISTENT",
+    "evidence_classes": "CONSISTENT",
+    "markdown_json_equivalence": "CONSISTENT",
+    "falsification_matrix_alignment": "CONSISTENT"
+  },
+  "root_t_read_only_terminal_snapshot": {
+    "handoff_blob": "cd2e480612b736ceaa02491b29d41d4d4807ca9e",
+    "statistical_conventions_blob": "bd5752f48327dccbac30a582eda04f7fa19b455d",
+    "cross_gate_preregistration_evidence_contract_blob": "08a092ea41767c68d5bf8f59978e6632c186c0e7"
+  },
+  "convergence_conflicts": [
+    {
+      "conflict_id": "S-T-IRR-01",
+      "classification": "CROSS_GATE_CONVERGENCE_REQUIRED",
+      "status": "OPEN_FOR_2A_CONVERGENCE",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE",
+      "root_s_terminal_position": "Independent pre-adjudication replication, full assignment-denominator accounting, raw-rating immutability, chance-aware categorical analysis when applicable, order-sensitive ordinal analysis when applicable, criterion-version integrity, uncertainty/abstention handling, and downstream-only adjudication are frozen.",
+      "root_t_terminal_defaults": "Agreement measures remain Gate-specific when scientifically justified; default uncertainty is two-sided 95% absent a prospectively justified alternative; inference/resampling preserves the valid independent/cluster unit; multiple independently decision-enabling inferential claims default to strong familywise control, with Holm as the fallback adjusted-p procedure absent a better preregistered simultaneous method.",
+      "convergence_requirement": "Before scored execution, prospectively select/version the exact named agreement/reliability coefficient, ordinal weighting rule when applicable, uncertainty/interval algorithm, small-sample behavior or precision-limitation rule, and multiplicity family/treatment for confirmatory agreement claims. Record a Gate-specific override if a Root-T common default is scientifically inappropriate.",
+      "convergence_executed": false
+    }
+  ],
+  "deferred_bindings": [
+    "Exact Chapter-1 API/CLI/class/function/repository path bindings.",
+    "Final review-form/result-envelope/receipt/provenance/QC schema field names and serialization.",
+    "Executable validators, PTS/timebase comparison helpers, render/run manifest wiring, and statistics scripts/libraries.",
+    "Randomization/blinding implementation, seeds, and machine realization of the frozen reviewer protocol."
+  ],
+  "human_observation_dependencies": [
+    "Separate authorization for real validation activity.",
+    "Eligible human reviewer bound to an attributable review event.",
+    "Exact immutable reviewed target and revision.",
+    "Actual access to the claimed visual and/or audio modality.",
+    "Declared construct and review coverage.",
+    "Reviewer identity or approved pseudonymous reference with auditable linkage.",
+    "Blinding/exposure state and attributable observation record."
+  ],
+  "no_real_validation_statement": {
+    "real_gate3_editorial_validation": "NOT_OBSERVED",
+    "real_visual_observation": "NOT_OBSERVED",
+    "real_audio_observation": "NOT_OBSERVED",
+    "real_technical_render_qc_execution": "NOT_OBSERVED",
+    "real_media_inter_rater_result": "NOT_OBSERVED",
+    "production_readiness_evidence": "NOT_OBSERVED"
+  },
+  "decision_state_summary": {
+    "FROZEN_SCIENTIFIC_CORE": "Editorial usefulness/attribution, source-native temporal authority, technical-QC evidence discipline, human visual/audio observation, reviewer replication/disagreement/adjudication/blinding, criteria versioning, and falsification rules.",
+    "DEFERRED_INTERFACE_BINDING": "Accepted-software APIs/CLIs/schemas/fields/paths, executable QC and PTS helpers, render/run wiring, statistical libraries/scripts, and randomization/blinding implementation.",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE": "Candidate eligibility and any future production-readiness conclusion, plus any downstream branch whose applicability depends on valid prior-Gate evidence."
+  },
+  "open_findings": [
+    "S-T-IRR-01: exact agreement/reliability coefficient, ordinal weighting rule, uncertainty/interval algorithm, small-sample behavior, and multiplicity family/treatment remain open for Chapter-2A convergence against terminal Root-T common defaults before scored execution."
+  ],
+  "decision_states_used": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "production_render_export": "NONE",
+  "gate_promotion": "NONE",
+  "convergence_executed": false,
+  "main_mutated": false,
+  "force_push_used": false,
+  "next_safe_action": "OWNER_COORDINATOR_REVIEW_ROOT_S_TERMINAL; DO_NOT_RUN_CONVERGENCE"
+}

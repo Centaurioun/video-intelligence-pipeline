@@ -1,10 +1,10 @@
-# Gate 3 Editorial / QC Validation Protocol — Stage 05 Falsification / Evidence Discipline Core
+# Gate 3 Editorial / QC Validation Protocol — Stage 06 Final Reconciliation / Terminal Handoff
 
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-s`  
 **Chapter:** `2A_NOW_CHATGPT`  
-**Stage:** `05-falsification-rubric-evidence`  
-**Status:** Stage-01 through Stage-04 scientific cores retained; Stage-05 adversarial falsification, rubric integrity, criteria versioning, and evidence discipline frozen. Stage 06 remains unexecuted.  
+**Stage:** `06-final-reconciliation-handoff`  
+**Status:** Stages 01–05 scientific cores retained and reconciled; Stage 06 publishes the terminal Root-S handoff for owner/coordinator 2A convergence review. Convergence and scored execution are not performed here.  
 **Chapter-1 interface dependency:** `NONE_FOR_FROZEN_CORE`
 
 ## 1. Authority and scope
@@ -1038,5 +1038,72 @@ Stage-05 adversarial answers:
 
 As of Stage 05, real Gate-3 editorial validation, real visual/audio observation, real technical/render QC execution, real-media inter-rater results, and production-readiness evidence remain `NOT_OBSERVED`. Provider/model activity, model download, protected-media activity, scored execution, and production render/export remain none; no Gate promotion occurred.
 
-Stage 06 is not executed. The next safe action is to wait for the owner to send the Stage-06 launcher.
+At Stage-05 closeout, Stage 06 had not yet executed. Sections 61–64 below are the Stage-06 terminal reconciliation and supersede only that historical stop instruction; they do not alter the frozen Stage-01–05 scientific semantics.
+
+## 61. Stage-06 terminal reconciliation
+
+Stage 06 performed document-only reconciliation of the cumulative Root-S artifacts. No new empirical observation, execution, render, media inspection, or Gate decision was introduced.
+
+| Reconciled surface | Terminal Root-S state |
+| --- | --- |
+| Editorial usefulness | Remains an attributable human/editorial judgment and therefore `EDITORIAL_INFERENCE`; it is not sensory observation or machine measurement. |
+| Source / candidate / decision / plan / render attribution | Immutable role-specific identity, revision, lineage, stream, and target binding remain required for positive disposition. |
+| Exact temporal authority | Exact boundaries require source-native presentation PTS, rational timebase, exact stream/revision identity, endpoint semantics, and deterministic mapping where coordinates cross domains. Semantic/model/provider seconds and seconds × nominal FPS remain non-binding. |
+| Technical QC | Primitive artifact-bound measurements/inspection evidence remain distinct from producer/verifier/receipt summaries; self-certification cannot create missing `MEASURED` evidence. |
+| Human visual/audio observation | `VISUALLY_OBSERVED` and `AUDIO_OBSERVED` require an actual eligible human event on the exact immutable target revision with modality, construct, coverage, and reviewer provenance. Missing observation remains `NOT_OBSERVED`. |
+| Inter-rater / disagreement / adjudication | Independent pre-adjudication ratings, assignment denominator preservation, raw-rating immutability, abstention/uncertainty handling, and downstream-only adjudication remain frozen. |
+| Blinding | Bias-relevant identity and prior outcome information remain hidden when nonessential; unplanned exposure is recorded and cannot be labeled blinded. |
+| Evidence taxonomy | Exactly `MEASURED`, `MATCHED`, `VISUALLY_OBSERVED`, `AUDIO_OBSERVED`, and `EDITORIAL_INFERENCE`; `NOT_OBSERVED` remains a state marker only. |
+| Markdown / JSON projection | The terminal rubric projects the same evidence, temporal, human-observation, falsification, decision-state, and convergence rules as this protocol. |
+| Chapter-1 binding | `NONE_FOR_FROZEN_CORE`; exact executable/API/CLI/schema/tool bindings remain Chapter-2B `DEFERRED_INTERFACE_BINDING`. |
+
+No Stage-06 reconciliation item requires weakening or reopening the Stage-01–05 frozen core.
+
+## 62. Root-T convergence binding: S-T-IRR-01
+
+Root T is now terminal at handoff blob `cd2e480612b736ceaa02491b29d41d4d4807ca9e`, with common statistical conventions blob `bd5752f48327dccbac30a582eda04f7fa19b455d` and cross-gate preregistration/evidence contract blob `08a092ea41767c68d5bf8f59978e6632c186c0e7`. These are read-only inputs to this reconciliation; Root S does not edit sibling/common artifacts and does not execute convergence.
+
+Root T preserves Gate-specific ownership of scientifically justified agreement measures. Its common defaults relevant to Root S are:
+
+- a two-sided 95% uncertainty interval unless a prospectively justified Gate-specific alternative is frozen;
+- dependence-aware inference/resampling at the scientifically valid independent or clustered unit;
+- strong familywise control when multiple preregistered inferential claims can independently enable the same positive conclusion;
+- Holm's step-down adjusted-p procedure as the fallback when adjusted p-values are used and no more appropriate preregistered simultaneous method exists.
+
+Therefore **S-T-IRR-01 remains OPEN_FOR_2A_CONVERGENCE** rather than being silently resolved here. Convergence must prospectively select and version the exact named agreement/reliability coefficient, ordinal weighting rule when applicable, uncertainty/interval algorithm and small-sample behavior, and the multiplicity family/treatment for any confirmatory agreement claims. If Root S requires a scientifically justified departure from a Root-T common default, convergence must record the Gate-specific override under the Root-T conflict/override procedure before scored outcome visibility.
+
+This is a methods-binding dependency, not an implementation dependency and not evidence that real inter-rater performance has been observed.
+
+## 63. Deferred interface bindings and human-observation dependencies
+
+The following remain `DEFERRED_INTERFACE_BINDING` for Chapter 2B against an owner-accepted immutable Chapter-1 software candidate:
+
+- exact API/CLI/class/function names and repository paths;
+- final review-form, result-envelope, receipt, provenance, and QC schema field names/serialization;
+- executable validators, PTS/timebase comparison helpers, render/run manifest wiring, and statistics scripts/libraries;
+- randomization/blinding implementation details, seeds, and machine realization of the frozen reviewer protocol.
+
+Future `VISUALLY_OBSERVED` or `AUDIO_OBSERVED` evidence additionally depends on separately authorized real validation activity with an eligible human reviewer, exact immutable reviewed target/revision, modality actually accessed, declared construct, review coverage, reviewer identity or approved pseudonymous reference, blinding/exposure state, and attributable observation record. A synthetic/generated rehearsal or a machine measurement cannot satisfy that dependency.
+
+Candidate eligibility and any production-readiness conclusion remain `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` plus future separately authorized validation evidence.
+
+## 64. Terminal no-real-validation statement and stop boundary
+
+Stage 06 makes the following explicit terminal nonclaims:
+
+- real Gate-3 editorial validation: `NOT_OBSERVED`;
+- real protected/archive-media visual observation: `NOT_OBSERVED`;
+- real protected/archive-media audio observation: `NOT_OBSERVED`;
+- real technical/render QC execution: `NOT_OBSERVED`;
+- real-media inter-rater result: `NOT_OBSERVED`;
+- production-readiness evidence: `NOT_OBSERVED`;
+- provider/model activity: none;
+- model download: none;
+- protected-media activity: none;
+- scored execution: none;
+- production render/export: none;
+- Gate promotion: none;
+- canonical-main mutation by Root S: none.
+
+Root S is terminal for Chapter 2A. The next safe action is owner/coordinator review of the Root-S terminal handoff. **Do not run 2A convergence, Chapter 2B binding, real/scored validation, protected-media activity, production render/export, or any later stage from this root.**
 
