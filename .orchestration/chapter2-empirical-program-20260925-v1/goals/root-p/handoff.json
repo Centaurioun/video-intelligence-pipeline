@@ -1,0 +1,122 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-p",
+  "root_scope": "Gate-0 Diagnostic Evaluation Architecture",
+  "handoff_kind": "2A_TERMINAL_ROOT_HANDOFF",
+  "status": "READY_FOR_OWNER_COORDINATOR_2A_CONVERGENCE_REVIEW",
+  "authority": {
+    "stage06_prompt_blob": "2dbb7a43a370c2053beabc1a9daaa40153b5f279",
+    "frozen_2a_anchor": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+    "binding_design_blob": "bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "binding_orchestration_plan_blob": "50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "binding_prompt_decomposition_blob": "5a4f6a0e664d50c7d5808c5f33654fd026f10e73",
+    "assigned_branch": "planning/chapter2-empirical-program-20260925-v1/root-p-gate0-diagnostic-protocol",
+    "pre_stage06_head": "d44d7a459ece6e5334bae62b67145589e5cc2847",
+    "reconciliation_head_before_handoff": "35bb2950f711ca0f4439905ad99b1e1e9883c598"
+  },
+  "consumed_stage_receipts": [
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-p/stages/01-bootstrap-scope-question.json@b61222cace2bcfe25dbf58eaaaee9ca06c86c747",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-p/stages/02-population-baseline-queries-labels.json@417095135bdd95b63aab588926f251b75d1ff735",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-p/stages/03-estimands-denominators-missingness.json@1f0a0be292f5c2f02521c94828b97639cf9ebafe",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-p/stages/04-prereg-contract-decision-states.json@063d301c51cd906f52e4448010cbed1d50218275",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-p/stages/05-falsification-interface-independence.json@af0ef72b6082badcf86ed13baaa9192ca1e302e8"
+  ],
+  "terminal_artifacts": [
+    {
+      "path": "docs/chapter2/2a/gate0/GATE0_DIAGNOSTIC_PROTOCOL.md",
+      "blob": "51267178741da77464153a2cd8776c2a7abd806c"
+    },
+    {
+      "path": "docs/chapter2/2a/gate0/GATE0_PREREGISTRATION_CONTRACT.json",
+      "blob": "f8fba9b6dc2035ac21c57ab0bec4ad35939d9fbe"
+    },
+    {
+      "path": "docs/chapter2/2a/gate0/GATE0_FALSIFICATION_MATRIX.md",
+      "blob": "32152ecb39d2076640ee35782ccb294fefbeaea9"
+    }
+  ],
+  "scientific_identity": {
+    "protocol_version": "gate0-diagnostic-preregistration-v1.1.0",
+    "analysis_version": "gate0-primary-analysis-v1.0.0",
+    "primary_estimand": "paired_query_macro_grade2_hit_at_10_difference",
+    "symbol": "Delta_10",
+    "primary_positive_query_denominator": 24,
+    "primary_dependence_unit": "QUERY",
+    "bootstrap": "family-stratified paired nonparametric bootstrap over query IDs",
+    "bootstrap_replicates": 20000,
+    "bootstrap_seed": 2026092504,
+    "diagnostic_thresholds": {
+      "semantic_hit_at_10": "20/24 minimum",
+      "paired_lift": "5/24 minimum",
+      "semantic_family_hit_at_10": "3/6 minimum in each of four families"
+    },
+    "stage06_scientific_semantics_changed": false
+  },
+  "decision_state_summary": {
+    "FROZEN_SCIENTIFIC_CORE": [
+      "two-arm Gate-0 diagnostic topology and narrow interpretation",
+      "population/query/label/leakage and candidate-opportunity fairness rules",
+      "primary estimand, fixed denominator, missingness/exclusion semantics, query-level uncertainty",
+      "protocol/analysis identities, bootstrap seed, thresholds, terminal diagnostic-state semantics",
+      "synthetic-to-real evidence-upgrade prohibition"
+    ],
+    "DEFERRED_INTERFACE_BINDING": [
+      "exact Python/module/function/class names",
+      "CLI commands and flags",
+      "repository schema paths",
+      "runner/adapter entry points",
+      "exact metric/bootstrap code and RNG-library realization",
+      "candidate-opportunity and blinded-review software realization",
+      "immutable Chapter-1/O software-candidate binding and executable artifact wiring"
+    ],
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE": [
+      "broader Gate-1 representation/model/provider/capability study",
+      "stronger comparator or metadata+semantic fusion study",
+      "Gate promotion or production claims"
+    ]
+  },
+  "convergence_conflicts": [
+    {
+      "id": "P-CONV-01",
+      "classification": "CROSS_GATE_CONVERGENCE_REQUIRED",
+      "item": "residual cross-query dependence among distinct intents sharing sources, sessions, or events",
+      "root_p_constraint": "Convergence may add a dependence diagnostic/sensitivity but may not silently replace the frozen query-level primary estimand, denominator, or family-stratified paired query bootstrap."
+    },
+    {
+      "id": "P-CONV-02",
+      "classification": "CROSS_GATE_CONVERGENCE_REQUIRED",
+      "item": "common experiment/run identity and cross-root version-linking convention",
+      "root_p_constraint": "Common identity/versioning must preserve Gate-0 protocol/analysis identities, prior-version provenance, and pre-score freeze chronology."
+    },
+    {
+      "id": "P-CONV-03",
+      "classification": "CROSS_GATE_CONVERGENCE_REQUIRED",
+      "item": "common multiplicity/reporting convention",
+      "root_p_constraint": "Common reporting must preserve Gate-0's one-primary-estimand and no-secondary-or-family-rescue semantics."
+    }
+  ],
+  "verification_before_handoff": {
+    "branch_descends_from_frozen_anchor": true,
+    "anchor_behind_by": 0,
+    "placeholder_or_conflict_marker_scan": "PASS",
+    "json_parse": "PASS",
+    "markdown_json_semantic_equivalence": "PASS",
+    "changed_paths_stage06_so_far": [
+      "docs/chapter2/2a/gate0/GATE0_DIAGNOSTIC_PROTOCOL.md",
+      "docs/chapter2/2a/gate0/GATE0_PREREGISTRATION_CONTRACT.json"
+    ],
+    "changed_paths_authorized_only": true,
+    "canonical_main_head_observed": "72c71b7474968fa2dc88ecf9145489226a4cc986"
+  },
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "real_human_observation": "NONE",
+  "production_render_export": "NONE",
+  "gate_promotion": "NONE",
+  "main_mutated": false,
+  "force_push_used": false,
+  "next_safe_action": "OWNER_COORDINATOR_REVIEW_ROOT_P_TERMINAL; DO_NOT_RUN_CONVERGENCE"
+}
