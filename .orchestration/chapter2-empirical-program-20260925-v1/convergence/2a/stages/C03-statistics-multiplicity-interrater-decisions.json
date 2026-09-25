@@ -1,0 +1,116 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "phase": "2A_CONVERGENCE",
+  "stage": "C03",
+  "stage_slug": "statistics-multiplicity-interrater-decisions",
+  "status": "COMPLETE",
+  "authority": {
+    "c03_prompt_blob": "f0ec5fd36a7c5057b5f69ce6bd468a6d06cb71a7",
+    "frozen_convergence_start": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+    "pre_c03_remote_branch_head": "7f8245803a991389d30863f9d4a807ee6c7afddb",
+    "canonical_main_observed_before_c03": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "terminal_root_t_statistics_blob": "bd5752f48327dccbac30a582eda04f7fa19b455d"
+  },
+  "consumed_artifacts": [
+    {
+      "kind": "C03_PROMPT",
+      "blob": "f0ec5fd36a7c5057b5f69ce6bd468a6d06cb71a7"
+    },
+    {
+      "kind": "C01_TERMINAL_INPUT_MANIFEST",
+      "blob": "e841d8e572f6db8e937eeabd3df93b7202b5c798"
+    },
+    {
+      "kind": "C02_RECEIPT",
+      "blob": "f60bf75e3f12db3ddf18b9fc64f6f74c2c9ef9b1"
+    },
+    {
+      "kind": "C02_CONFLICT_WORKBENCH_INPUT",
+      "blob": "75d5c018260f6b5336fb50c9fb39eb540e23a7a3"
+    },
+    {
+      "root": "P",
+      "terminal_head": "d8e189314736b282e2bcdb840273d1f7ad87989e",
+      "statistical_protocol_blob": "51267178741da77464153a2cd8776c2a7abd806c"
+    },
+    {
+      "root": "Q",
+      "terminal_head": "67f16630a750193949f74cb64033cf810fb628f6",
+      "statistical_protocol_blob": "12f8d94719f1018537fd4e193905be448b94f2bb"
+    },
+    {
+      "root": "R",
+      "terminal_head": "8adf04772d40d6dd1087deb442b7cb5a2ff82f16",
+      "statistical_protocol_blob": "47c1266ee83408a3b0b427e2831cd8df5e1aefe7"
+    },
+    {
+      "root": "S",
+      "terminal_head": "90a624ffb43b596a71c5dfdd60deb8838f384c69",
+      "statistical_protocol_blob": "88f6eb0b6a95f67b49f87ae2cba6259faf9cc55f"
+    },
+    {
+      "root": "T",
+      "terminal_head": "a7bcb67b37e238d5c1b2d21d9004074da13d65d5",
+      "statistical_conventions_blob": "bd5752f48327dccbac30a582eda04f7fa19b455d"
+    }
+  ],
+  "produced_artifacts": [
+    {
+      "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/working/C03_STATISTICAL_RECONCILIATION.md",
+      "blob": "c77bb5adf5f15505454de0c99fb60b05bb030b87"
+    },
+    {
+      "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/working/CONFLICT_WORKBENCH.json",
+      "blob": "8c87756f8c39a968c0334bc2b023e4bcfd724bed"
+    },
+    {
+      "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/stages/C03-statistics-multiplicity-interrater-decisions.json"
+    }
+  ],
+  "blocking_conflicts": [],
+  "resolved_conflicts": [
+    "P-CONV-01",
+    "P-CONV-03",
+    "Q-T-UNCERTAINTY-MULTIPLICITY",
+    "Q-T-BROADER-STUDY-ADEQUACY",
+    "R06-CM-01_GATE2_THRESHOLD_REPEAT_OWNERSHIP",
+    "R06-CM-05_UNCERTAINTY_MULTIPLICITY_DEFAULTS",
+    "R06-CM-06_STATISTICAL_CENSORING_METHOD_ONLY",
+    "S-T-IRR-01"
+  ],
+  "deferred_interface_items": [
+    "Exact software realization of the Gate-0 provenance query-relation graph and leave-one-dependence-component-out sensitivity report.",
+    "Exact Gate-1 statistical library, bootstrap replicate count, RNG/seed serialization, result-envelope fields and report implementation for the frozen paired-cluster and simultaneous-interval rules.",
+    "Exact Gate-3 Krippendorff-alpha/bootstrap statistical library and numerical implementation, RNG/seed/replicate mechanics, result fields and serialization."
+  ],
+  "conditional_prior_evidence_items": [
+    "Q-GATE1-BROADER-STUDY-NUMERIC-CRITERIA",
+    "R06-CM-01_GATE2_THRESHOLD_REPEAT_OWNERSHIP",
+    "R06-CM-06_STATISTICAL_CENSORING_METHOD_ONLY"
+  ],
+  "inherited_conditional_prior_evidence_items": [
+    "Q-P-GATE0-PREREQUISITE"
+  ],
+  "statistical_override_records": [
+    "C03-OVERRIDE-P-CONV-01"
+  ],
+  "open_findings": [],
+  "verification_before_receipt": {
+    "c03_reconciliation_nonempty": true,
+    "conflict_workbench_json_parse": "PASS",
+    "blocking_conflict_count": 0,
+    "c03_resolved_conflict_count": 8,
+    "unauthorized_changed_paths_before_receipt": [],
+    "conflict_marker_scan": "PASS",
+    "placeholder_scan": "PASS",
+    "secret_like_pattern_scan": "PASS"
+  },
+  "root_history_rewritten": false,
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "chapter2b_started": false,
+  "main_mutated": false,
+  "force_push_used": false
+}
