@@ -1,0 +1,23 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "phase": "2A",
+  "anchor_sha": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+  "anchor_ref": "planning/chapter2-empirical-program-20260925-v1/2a-anchor",
+  "approved_design_blob": "bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+  "approved_plan_blob": "50fda6c9870591238fd9131deb7bef1f8e3753fa",
+  "prompt_decomposition_blob": "5a4f6a0e664d50c7d5808c5f33654fd026f10e73",
+  "canonical_main_observed": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "root_branches": {
+    "P": "planning/chapter2-empirical-program-20260925-v1/root-p-gate0-diagnostic-protocol",
+    "Q": "planning/chapter2-empirical-program-20260925-v1/root-q-gate1-benchmark-protocol",
+    "R": "planning/chapter2-empirical-program-20260925-v1/root-r-gate2-scale-protocol",
+    "S": "planning/chapter2-empirical-program-20260925-v1/root-s-gate3-validation-protocol",
+    "T": "planning/chapter2-empirical-program-20260925-v1/root-t-cross-gate-methods",
+    "convergence": "planning/chapter2-empirical-program-20260925-v1/2a-convergence"
+  },
+  "implementation_authorized": false,
+  "real_empirical_execution_authorized": false,
+  "provider_activity_authorized": false,
+  "protected_media_authorized": false,
+  "gate_promotion_authorized": false
+}
