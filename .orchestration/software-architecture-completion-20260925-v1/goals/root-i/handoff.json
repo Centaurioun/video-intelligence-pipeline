@@ -410,7 +410,7 @@
   },
   "CONTINUATION_START_SHA": "acd875a1b3a945885034d212fc88ff31fdd0332a",
   "PRODUCT_TERMINAL_SHA": "14eb24687360aac2bbe45c18f31781f6de07fd03",
-  "FINAL_REMOTE_ROOT_I_SHA": "PENDING_FINAL_STATE_COMMIT",
+  "FINAL_REMOTE_ROOT_I_SHA": "d9be587b2a370e750887cbbd8fef6a0d676f181d",
   "CONTINUATION_AUTHORITY": {
     "prompt": "docs/handoffs/software-architecture-completion-20260925-v1/prompts/ROOT_I_BOUNDED_REMEDIATION_CONTINUATION.md",
     "prompt_blob": "c126c5796b7d3f213e4577fb9d5b9ceb27d692c8",
@@ -516,5 +516,32 @@
     "V2-002 caller --config as sandbox identity anchor without load_config validation",
     "V2-003 synthetic transport persisting a sandbox block when the configured binaries are absent",
     "signed/live Stage-B probe, real archive/media/model/provider work, Gate-0 empirical outcome (separate authority)"
-  ]
+  ],
+  "SHA_SEMANTICS": {
+    "PRODUCT_TERMINAL_SHA": "14eb24687360aac2bbe45c18f31781f6de07fd03 (last source/schema/test-changing commit)",
+    "FINAL_REMOTE_ROOT_I_SHA": "d9be587b2a370e750887cbbd8fef6a0d676f181d (branch tip after durable state/handoff commit)"
+  },
+  "FINAL_INVARIANTS": {
+    "PROVIDER_ACTIVITY": "NONE",
+    "MODEL_DOWNLOAD": "NONE",
+    "PROTECTED_MEDIA_ACTIVITY": "NONE",
+    "GATE_PROMOTION": "NONE",
+    "MAIN_MUTATED": "NO",
+    "FORCE_PUSH_USED": "NO",
+    "INSTALLS_PERFORMED": "NONE",
+    "NEW_SRC_FILES_CREATED": "NONE"
+  },
+  "SUCCESS_CONDITIONS": {
+    "ROOT_I_LOAD_BEARING_SOFTWARE_BLOCKERS": "NONE",
+    "SANDBOX_CONFIG_PATH_BINDING": "PASS",
+    "UNCHECKABLE_SANDBOX_BINARY_FAIL_CLOSED": "PASS",
+    "HERMETIC_TEST_SEAM_ISOLATED": "PASS",
+    "EVIDENCE_CLASS_DISCIPLINE": "PASS",
+    "PRODUCER_SCHEMA_COHERENCE": "PASS",
+    "FROZEN_TEMPORAL_STATUS_CONTRACT": "PASS",
+    "MEASURED_REPEATABILITY_PATH": "PASS",
+    "UNMEASURED_REPEAT_CANNOT_PASS": "PASS",
+    "GATE0_SUITE": "PASS (623)",
+    "GATE0_VERIFIER_FULL_BATTERY": "PASS (23 flags, 0 non-zero)"
+  }
 }
