@@ -1,0 +1,39 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-r",
+  "stage": "03",
+  "stage_slug": "restart-recovery-contention",
+  "status": "COMPLETE",
+  "consumed_artifacts": [
+    "prompt_blob:9d5478f5e530a467b88846072aba23b9ddfd00ba",
+    "frozen_2a_anchor:e292e4ea966526a2ceec974454e26c40435f6f1f",
+    "stage02_head:888393ce034277b29f80d55f895b7035795b4b73",
+    "stage02_receipt_blob:7c38ec2883f2eb113833be8deb8aedf308a61098",
+    "stage02_protocol_blob:034937650cd5f6e1956a3bd63f67490fc2055254",
+    "stage02_workload_matrix_blob:d816d2654775f858fa8cfa8d54266cb11e5e91cf",
+    "design_blob:bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "plan_blob:50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "prompt_decomposition_blob:5a4f6a0e664d50c7d5808c5f33654fd026f10e73"
+  ],
+  "produced_artifacts": [
+    "docs/chapter2/2a/gate2/GATE2_SCALE_RELIABILITY_PROTOCOL.md",
+    "docs/chapter2/2a/gate2/GATE2_WORKLOAD_MATRIX.json",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-r/stages/03-restart-recovery-contention.json"
+  ],
+  "open_findings": [
+    "Exact interruption/fault controls, restart/reopen/resume entry points, durability/commit observability, logical-effect keys, integrity validators, process topology, and result serialization remain DEFERRED_INTERFACE_BINDING for Chapter 2B.",
+    "Partial-state resume, manifest/index consistency, multi-process overlap, and concurrent-writer overlap are CONDITIONAL_ON_PRIOR_GATE_EVIDENCE and are NOT_APPLICABLE when accepted final software lacks the corresponding semantics.",
+    "Naturally occurring failure incidence and representative reliability remain NOT_OBSERVED in this design-only stage; constructed scenarios may measure behavior under constructed conditions but cannot supply real failure-incidence evidence."
+  ],
+  "decision_states_used": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "main_mutated": false
+}

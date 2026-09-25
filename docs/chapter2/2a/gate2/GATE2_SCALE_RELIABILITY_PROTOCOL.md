@@ -3,7 +3,7 @@
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-r` — Gate-2 Reliability / Scale Empirical Architecture  
 **Chapter:** 2A — ChatGPT-now, interface-independent protocol design  
-**Stages completed:** 01–02 — bootstrap/scope; workload tiers/resource metrics  
+**Stages completed:** 01–03 — bootstrap/scope; workload tiers/resource metrics; restart/recovery/contention/idempotency  
 **Authority class:** protocol/scientific design only; no empirical execution or infrastructure adoption  
 **Frozen 2A anchor:** `e292e4ea966526a2ceec974454e26c40435f6f1f`
 
@@ -536,4 +536,191 @@ Stage 02 freezes the Gate-2 workload-dimension model, tier-role semantics, repre
 
 No empirical performance or reliability result was produced. No provider/model call, model download, protected-media activity, scored execution, production render/export, infrastructure adoption, Gate promotion, or main mutation is authorized or implied.
 
-Stage 03 remains separately launcher-gated. Do not execute restart/recovery/contention/idempotency design from this stage.
+At Stage 02 close, Stage 03 remained separately launcher-gated. The separately authorized Stage 03 extension follows below; this historical Stage 02 stop statement did not itself authorize that continuation.
+
+---
+
+## 31. Stage 03 extension — restart, recovery, contention, and idempotency
+
+Stage 03 freezes interface-independent reliability scenario families, condition provenance, recovery/idempotency concepts, recovery estimands, and contention questions. It does not prescribe a fault-injection mechanism, process launcher, persistence implementation, queue, scheduler, cache, database, vector service, or multi-writer architecture.
+
+A Stage 03 scenario is a scientific condition. Its implementation is deferred until Chapter 2B can bind the condition to accepted final software without changing the frozen scientific meaning.
+
+No empirical reliability result is created by defining these scenarios.
+
+## 32. Scenario provenance and evidence-state distinction
+
+Every interruption/recovery condition carries one scenario-origin marker in addition to the canonical assertion-level evidence class. These origin markers are provenance/state descriptors, **not** new evidence classes:
+
+| Scenario-origin marker | Meaning | Permitted claim boundary |
+| --- | --- | --- |
+| `NONE_REFERENCE` | No interruption/failure is intentionally introduced for the reference condition. | Supports reference-condition measurements only. It does not prove failures cannot occur elsewhere. |
+| `PROTOCOL_CONSTRUCTED` | The experiment deliberately creates the interruption/fault condition according to a preregistered scenario. | Outcomes may be `MEASURED` behavior under that constructed condition. The constructed event itself must not be described as naturally observed, production incidence, or archive-scale reliability evidence. |
+| `OBSERVED_UNPLANNED_RUNTIME_EVENT` | An interruption/failure occurs without being deliberately created by the protocol during an otherwise authorized run. | The occurrence and attributable recovery behavior may be recorded as observed runtime evidence for that run. Generalized failure incidence still requires an appropriate authorized population and sampling design. |
+
+`NOT_OBSERVED` remains an availability/state marker. If no naturally occurring failure has been observed, the protocol must say so rather than using a constructed crash to fill that evidentiary gap.
+
+A constructed interruption can therefore produce measured recovery metrics while real-world failure frequency remains `NOT_OBSERVED`. Those statements are compatible and must not be collapsed.
+
+## 33. Restart, reopen, resume, and interruption scenario families
+
+The frozen Stage 03 scenario families are:
+
+1. **UNINTERRUPTED_REFERENCE** — complete the declared workload without a protocol-constructed interruption. This is the reference for recovery and contention contrasts, not proof of production reliability.
+2. **CLEAN_RESTART_FROM_COMPLETED_STATE** — complete a declared durable state, stop cleanly, start a fresh eligible execution context, and validate that the completed durable state remains usable and logically unchanged except for effects explicitly requested after restart.
+3. **REOPEN_COMPLETED_DURABLE_STATE** — reopen an already completed durable state in a fresh eligible context without requiring recomputation merely to recover visibility of that state. Exact reopen entry points are deferred.
+4. **RESUME_PARTIAL_STATE_AFTER_CONSTRUCTED_INTERRUPTION** — after a preregistered constructed interruption leaves a partial state that the accepted software is capable of representing, resume or continue toward the original declared completion target. If final software has no resumable partial-state semantics, this scenario is `NOT_APPLICABLE`; Chapter 2A does not require adding them.
+5. **RESTART_AFTER_CONSTRUCTED_ABRUPT_INTERRUPTION** — restart after a deliberately constructed abrupt interruption and validate retained work, lost/recomputed work, duplicate effects, consistency, and final completeness. Stage 03 does not freeze the signal, kill primitive, crash tool, or exact interruption point implementation.
+6. **RECOVERY_AFTER_OBSERVED_UNPLANNED_EVENT** — if an unplanned interruption/failure is actually observed during separately authorized execution, preserve it as its own attributable recovery episode. This family may not be populated synthetically and may remain `NOT_OBSERVED`.
+7. **RETRY_AFTER_TERMINAL_FAILURE** — launch a new attempt after a terminal failure when retry is allowed by the frozen execution packet. The retry receives a new identity and never rewrites the failed attempt.
+
+For any interruption family, the prospective scenario definition must identify the scientific interruption window relative to declared workload progress or durability semantics without hard-coding an implementation-specific signal, PID, path, API, or storage primitive.
+
+Where the final software cannot expose a scientifically necessary progress/durability boundary, Chapter 2B must record an observability/binding gap rather than inventing a boundary from outcome data.
+
+## 34. Recovery success and recovery completeness
+
+Recovery success is not equivalent to process restart, command success, or exit status zero.
+
+A recovery episode is **validated complete** only when all applicable preregistered conditions hold:
+
+- the recovery/restart/resume attempt reaches its declared terminal execution condition;
+- every logical effect that should have survived the frozen pre-interruption durability frontier is still present and valid;
+- effects that were not durably committed before the interruption are either correctly recomputed/completed or explicitly remain pending according to the frozen workload semantics;
+- no extra duplicate logical effects were created beyond the prospectively declared expected multiplicity;
+- no required logical effect silently disappeared;
+- all applicable manifest/index or equivalent authoritative-to-derived consistency checks pass;
+- no integrity validator reports contradictory or corrupt durable state;
+- attempt, retry, interruption, and recovery lineage is complete enough to attribute every counted effect and failure.
+
+If execution exits successfully but any required integrity/completeness condition fails or is unavailable, the episode is not silently promoted to validated recovery success. Its execution outcome and recovery-validation outcome remain separate.
+
+## 35. Idempotency and integrity concepts
+
+Stage 03 freezes the following concepts without freezing storage implementation:
+
+**Idempotency.** Repeating an operation under a preregistered equivalence relation and logical target must not create more logical effects than the expected multiplicity. Idempotency is judged on logical durable effects, not only on identical bytes, identical process output, or zero exit status.
+
+**Duplicate prevention.** After repeated, retried, reopened, restarted, or resumed execution, the count of extra logically equivalent durable effects above the prospectively declared expected multiplicity is zero for an idempotency-success claim. The equivalence rule and expected multiplicity must be frozen before outcome visibility.
+
+**Committed-row preservation.** A committed row is a protocol-neutral durable logical record that crossed the prospectively declared durability boundary before interruption. The exact database/table/storage representation is deferred. Recovery must preserve every applicable committed row and its required identity/content semantics unless the frozen workload explicitly defines a valid supersession operation.
+
+**Manifest/index consistency.** When accepted final software has an authoritative manifest-to-derived/index relationship, post-recovery validation must detect missing required derived entries, dangling entries, contradictory identity/revision bindings, or multiplicity violations under the frozen scientific equivalence rules. If no such relationship exists in final software, this concept is `NOT_APPLICABLE`; Stage 03 does not require inventing one.
+
+**Recovery completeness.** The validated post-recovery state contains every effect that should survive, contains no unauthorized duplicate effect, accounts for work that must be recomputed or remains pending, and passes all applicable integrity/consistency checks.
+
+Exact canonicalization, record keys, schemas, commit markers, manifest fields, index identifiers, and validator commands remain `DEFERRED_INTERFACE_BINDING`.
+
+## 36. Recovery and idempotency estimands
+
+The frozen estimand families are:
+
+| Estimand | Scientific definition | Important denominator / missingness rule |
+| --- | --- | --- |
+| `validated_recovery_success_proportion` | Recovery episodes satisfying every applicable completion/integrity requirement in Section 34 divided by all eligible launched recovery episodes. | Failed, timed-out, integrity-failed, and incomplete episodes stay in the denominator; preregistered exclusions remain ledgered. |
+| `recovery_time_to_validated_eligible_state_seconds` | Elapsed time from the declared recovery/restart/resume launch boundary until the first point at which the preregistered eligible state is both operational and validated complete. | If validated completeness is never reached, do not substitute process-exit time as success; retain observed/censored/failure status under the later statistical contract. |
+| `committed_unit_preservation_fraction` | Applicable pre-interruption committed logical units preserved validly after recovery divided by applicable committed logical units at the frozen durability frontier. | Zero eligible committed units makes the fraction `NOT_APPLICABLE`, not 1. |
+| `committed_unit_loss_count` | Number of applicable pre-interruption committed logical units missing or invalid after recovery. | Count against the frozen durability frontier; never drop lost units because a retry later succeeds. |
+| `recomputed_required_work_count` | Required logical work units repeated because they had not crossed the frozen durability frontier or because recovery validly required recomputation. | Report separately from duplicate logical effects; legitimate recomputation is not automatically an idempotency failure. |
+| `duplicate_logical_effect_count` | Durable logical effects above the prospectively declared expected multiplicity under the frozen equivalence rule. | Count after each relevant recovery/retry episode and at final validation. |
+| `missing_required_effect_count` | Required logical effects absent at the applicable validation boundary. | Zero only when the complete required-effect set is observable and checked. |
+| `consistency_violation_count` | Applicable integrity/manifest/index/equivalence violations detected by the preregistered validation contract. | Unavailable validator evidence is unavailable, not zero. |
+| `recovery_attempt_count_to_validated_success` | Number of launched recovery/retry attempts in the episode through first validated success, if success occurs. | All failed recovery attempts remain separately countable and attributable. |
+| `recovery_failure_count` | Count of recovery attempts that fail execution, time out, remain incomplete, or fail required integrity/completeness validation. | Never reduced because a later recovery attempt succeeds. |
+
+Uncertainty estimators, censoring details, and multiplicity conventions must remain compatible with the later frozen Root-T statistical contract; Root R does not create a conflicting cross-gate default.
+
+## 37. Attempt, retry, interruption, and recovery lineage
+
+Every reliability episode must preserve a lineage graph sufficient to count attempts without overwriting history. The scientific identity semantics include, at minimum:
+
+- workload-matrix version and workload profile/tier;
+- scenario family and scenario-origin marker;
+- repetition ordinal;
+- unique attempt identity;
+- recovery-episode identity when recovery is applicable;
+- motivating/parent attempt identity;
+- retry or recovery ordinal within the episode;
+- interruption-event identity and constructed-versus-observed provenance;
+- declared pre-interruption durability frontier identity or `NOT_APPLICABLE`;
+- execution outcome;
+- recovery-validation outcome;
+- metric availability and integrity/consistency validation availability;
+- exclusion state and preregistered reason.
+
+A repeated attempt is never the same record as the attempt it repeats. A recovery attempt cannot mutate the historical status of its parent. A successful retry or later repair cannot erase a prior failure, timeout, interruption, duplicate, loss, or integrity violation.
+
+An episode with multiple failed recovery attempts followed by success therefore contributes one eventual validated-success episode **and** preserves each failed attempt in attempt-level failure accounting. Episode-level and attempt-level estimands must not be substituted for one another.
+
+Exact cross-gate IDs and serialization fields remain deferred to the common Chapter-2 identity contract.
+
+## 38. Contention and multi-process scenarios
+
+Contention scenarios ask whether otherwise comparable work degrades or fails when eligible work overlaps. They do **not** authorize adding worker pools, concurrent writers, a durable scheduler, queues, services, or distributed infrastructure.
+
+The frozen contention scenario classes are:
+
+1. **ISOLATED_ACTOR_REFERENCE** — one eligible actor/workload path with no protocol-constructed competing actor.
+2. **SAME_ROLE_OVERLAP** — two or more eligible actors perform the same scientific operation role with prospectively frozen overlap semantics.
+3. **CROSS_ROLE_OVERLAP** — eligible actors perform different scientific operation roles while sharing a declared resource/state surface.
+4. **MULTI_PROCESS_OVERLAP_IF_ALREADY_SUPPORTED** — the same scientific workload is exercised from multiple processes only if the accepted final software already supports such invocation semantics. Stage 03 does not require adding them.
+5. **CONCURRENT_WRITER_OVERLAP_IF_ALREADY_SUPPORTED** — concurrent writer behavior is studied only if accepted final software already exposes and claims eligible concurrent-writer semantics. If it does not, the scenario is `NOT_APPLICABLE`; lack of multi-writer support is not, by itself, a measured Gate-2 reliability deficit and is not permission to adopt multi-writer infrastructure.
+
+Each activated contention scenario prospectively declares scientific actor roles, concurrency level, intended overlap window, shared resource/state category, workload identity, and reference condition. Exact processes, thread models, worker counts beyond the scientific concurrency level, IPC, locks, queues, and launch commands are Chapter 2B bindings.
+
+Contention estimands compare the activated contention condition with its prospectively paired isolated reference using the same workload profile wherever scientifically feasible. Candidate summaries include latency/throughput change, failure/recovery proportion change, resource change, duplicate/missing effect counts, and integrity/consistency violation counts. Root T governs common uncertainty conventions.
+
+Uncontrolled background load remains a recorded uncertainty/state observation; it must not be silently treated as equivalent competing load across attempts.
+
+## 39. Machine-readable workload-matrix projection
+
+`GATE2_WORKLOAD_MATRIX.json` projects the Stage 03 scientific contract with:
+
+- reliability scenario families;
+- scenario-origin/evidence-state distinctions;
+- recovery/idempotency concepts and estimands;
+- recovery-episode lineage rules;
+- contention scenario classes and activation conditions;
+- additional deferred bindings and anti-gaming invariants.
+
+Machine-readable identifiers are protocol labels, not required product/API/schema symbols.
+
+## 40. Stage 03 decision-state table
+
+| Material Stage 03 decision | Decision state | Disposition |
+| --- | --- | --- |
+| Restart/reopen/resume/interruption scenario families and their scientific meanings. | `FROZEN_SCIENTIFIC_CORE` | Frozen. |
+| Constructed versus unplanned-observed scenario provenance must remain distinct and may not be represented as a new evidence class. | `FROZEN_SCIENTIFIC_CORE` | Frozen. |
+| Validated recovery success requires applicable completeness and integrity checks; process exit zero alone is insufficient. | `FROZEN_SCIENTIFIC_CORE` | Frozen. |
+| Idempotency, duplicate prevention, committed-row preservation, conditional manifest/index consistency, and recovery completeness concepts. | `FROZEN_SCIENTIFIC_CORE` | Frozen. |
+| Recovery/idempotency estimand families and all-attempt/all-recovery accounting. | `FROZEN_SCIENTIFIC_CORE` | Frozen. |
+| Retries/recovery attempts receive new identities and never overwrite motivating attempts. | `FROZEN_SCIENTIFIC_CORE` | Frozen. |
+| Contention is an empirical comparison against an isolated reference, not an infrastructure-adoption instruction. | `FROZEN_SCIENTIFIC_CORE` | Frozen. |
+| Exact interruption primitive, restart/resume/reopen entry point, durability marker, storage key, validator command, process topology, actor launcher, and serialization fields. | `DEFERRED_INTERFACE_BINDING` | Chapter 2B only. |
+| Activation of partial-state resume, manifest/index consistency checks, multi-process overlap, and concurrent-writer overlap. | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` | Activate only when accepted final software/prior-gate evidence makes the scenario scientifically applicable. |
+| Naturally occurring failure incidence, representative reliability/scale measurement, and scored contention execution. | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` | Remain unobserved/unauthorized here; require later authorized execution. |
+
+## 41. Stage 03 adversarial checks
+
+Stage 03 is invalid if a later binding permits any of the following:
+
+- replacing or hiding an original failed attempt with a successful retry;
+- describing a protocol-constructed interruption as a naturally observed or production failure;
+- calling recovery successful solely because a process restarted or exited zero;
+- treating unavailable integrity/consistency validation as a zero violation count;
+- assigning a preservation fraction of 1 when there were no eligible committed units;
+- counting legitimate recomputation of non-durable work as a duplicate without applying the frozen equivalence/durability rules;
+- dropping failed recovery attempts after eventual success;
+- silently changing the durability frontier, logical-equivalence rule, or expected multiplicity after outcome visibility;
+- requiring a manifest/index relationship, resume capability, multi-process topology, or concurrent-writer semantics that accepted final software does not have;
+- using a contention scenario as permission to add multi-writer, queue, scheduler, service, cache, persistence, or distributed infrastructure;
+- binding a signal, PID scheme, API/CLI name, path, schema field, database key, lock primitive, or fault-injection tool into the frozen scientific core;
+- inferring provider/model/protected-media/scored-execution authority from this protocol.
+
+## 42. Stage 03 disposition and stop boundary
+
+Stage 03 freezes the Gate-2 reliability scenario taxonomy, constructed-versus-observed provenance distinction, recovery/idempotency integrity concepts, recovery estimands, lineage/accounting rules, and contention questions.
+
+No real failure frequency, recovery rate, contention deficit, or infrastructure need was measured. No provider/model call, model download, protected-media activity, scored execution, production render/export, infrastructure adoption, Gate promotion, or canonical-main mutation is authorized or implied.
+
+Stage 04 remains separately launcher-gated. Do not execute mechanism-eligibility and decision-rule work from this stage.

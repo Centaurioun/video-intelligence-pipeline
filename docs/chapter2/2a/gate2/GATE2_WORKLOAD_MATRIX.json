@@ -1,10 +1,10 @@
 {
-  "schema_version": "gate2-workload-matrix-2a-stage02-v1",
+  "schema_version": "gate2-workload-matrix-2a-stage03-v1",
   "program_id": "chapter2-empirical-program-20260925-v1",
   "root_id": "root-r",
-  "stage": "02",
-  "stage_slug": "workload-tiers-resource-metrics",
-  "purpose": "Interface-independent Gate-2 workload, tier, resource-metric, and attempt-accounting contract.",
+  "stage": "03",
+  "stage_slug": "restart-recovery-contention",
+  "purpose": "Interface-independent Gate-2 workload, resource, restart/recovery, idempotency, contention, and all-attempt accounting contract.",
   "authority": {
     "empirical_execution_authorized": false,
     "provider_or_model_activity_authorized": false,
@@ -274,7 +274,16 @@
       "terminal_execution_outcome",
       "completion_or_partial_output_status",
       "metric_availability_map",
-      "exclusion_status_and_preregistered_reason"
+      "exclusion_status_and_preregistered_reason",
+      "scenario_family",
+      "scenario_origin_marker",
+      "recovery_episode_identity_when_applicable",
+      "motivating_or_parent_attempt_identity",
+      "retry_or_recovery_ordinal",
+      "interruption_event_identity_when_applicable",
+      "pre_interruption_durability_frontier_identity_or_not_applicable",
+      "recovery_validation_outcome",
+      "integrity_and_consistency_validation_availability"
     ],
     "terminal_execution_outcomes": [
       "COMPLETED",
@@ -290,7 +299,16 @@
     "partial_output_never_deletes_attempt": true,
     "metric_missingness_never_imputed_as_zero": true,
     "excluded_attempts_remain_in_denominator_ledger": true,
-    "exact_cross_gate_serialization": "DEFERRED_INTERFACE_BINDING"
+    "exact_cross_gate_serialization": "DEFERRED_INTERFACE_BINDING",
+    "event_history_rules": {
+      "repeated_attempt_gets_new_identity": true,
+      "retry_gets_new_identity": true,
+      "recovery_attempt_gets_new_identity": true,
+      "successful_retry_never_mutates_parent_failure": true,
+      "eventual_recovery_success_never_erases_prior_recovery_failures": true,
+      "constructed_interruption_never_relabelled_observed_unplanned": true,
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    }
   },
   "conditional_dependencies": [
     {
@@ -316,6 +334,22 @@
     {
       "dimension_or_metric": "accelerator_resource_metrics",
       "prerequisite": "eligible_capability_uses_accelerator_and_measurement_is_authorized_available"
+    },
+    {
+      "dimension_or_metric": "partial_state_resume_scenarios",
+      "prerequisite": "accepted_final_software_represents_eligible_resumable_partial_state"
+    },
+    {
+      "dimension_or_metric": "manifest_index_consistency",
+      "prerequisite": "accepted_final_software_has_authoritative_manifest_to_derived_or_index_relationship"
+    },
+    {
+      "dimension_or_metric": "multi_process_overlap",
+      "prerequisite": "accepted_final_software_already_supports_eligible_multi_process_invocation_semantics"
+    },
+    {
+      "dimension_or_metric": "concurrent_writer_overlap",
+      "prerequisite": "accepted_final_software_already_supports_eligible_concurrent_writer_semantics"
     }
   ],
   "deferred_interface_bindings": [
@@ -326,7 +360,13 @@
     "cache_reset_and_warmup_commands",
     "telemetry_and_resource_collectors",
     "result_envelope_field_mappings",
-    "cross_gate_identity_serialization"
+    "cross_gate_identity_serialization",
+    "fault_injection_and_interruption_controls",
+    "restart_resume_reopen_entrypoints",
+    "durability_commit_boundary_observer",
+    "logical_effect_equivalence_and_canonicalization_keys",
+    "integrity_and_consistency_validator_bindings",
+    "contention_process_topology_and_overlap_control"
   ],
   "anti_gaming_invariants": [
     "tier_role_or_value_cannot_change_after_outcome_visibility_without_new_prospective_matrix_version",
@@ -335,6 +375,290 @@
     "failed_partial_timed_out_interrupted_retried_and_metric_incomplete_attempts_remain_visible",
     "success_conditioned_metrics_cannot_replace_all_attempt_primary_accounting",
     "unavailable_measurements_are_not_zero",
-    "conditional_dimensions_not_activated_are_not_applicable_not_zero"
-  ]
+    "conditional_dimensions_not_activated_are_not_applicable_not_zero",
+    "constructed_interruption_never_counts_as_naturally_observed_failure_incidence",
+    "process_exit_zero_never_substitutes_for_validated_recovery_completeness",
+    "eventual_retry_or_recovery_success_never_erases_prior_failure_attempts",
+    "zero_committed_unit_denominator_is_not_applicable_not_perfect_preservation",
+    "unavailable_integrity_or_consistency_validation_is_not_zero_violations",
+    "durability_frontier_equivalence_rule_and_expected_multiplicity_cannot_change_after_outcome_visibility",
+    "contention_scenarios_do_not_authorize_multi_writer_queue_scheduler_service_or_distributed_infrastructure",
+    "unsupported_resume_manifest_index_multi_process_or_concurrent_writer_semantics_are_not_applicable_not_requirements"
+  ],
+  "scenario_origin_markers": [
+    {
+      "id": "NONE_REFERENCE",
+      "meaning": "No interruption/failure is intentionally introduced for the reference condition.",
+      "evidence_semantics": "REFERENCE_CONDITION_ONLY_NOT_PROOF_OF_FAILURE_ABSENCE",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "PROTOCOL_CONSTRUCTED",
+      "meaning": "The protocol deliberately creates the interruption/fault condition.",
+      "evidence_semantics": "MEASURED_OUTCOMES_MAY_DESCRIBE_BEHAVIOR_UNDER_CONSTRUCTED_CONDITION_BUT_EVENT_IS_NOT_NATURALLY_OBSERVED_FAILURE_OR_INCIDENCE",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "OBSERVED_UNPLANNED_RUNTIME_EVENT",
+      "meaning": "An interruption/failure occurs without being deliberately created by the protocol during an otherwise authorized run.",
+      "evidence_semantics": "EVENT_AND_ATTRIBUTABLE_RUN_BEHAVIOR_MAY_BE_OBSERVED_FOR_THAT_RUN; GENERALIZED_INCIDENCE_REQUIRES_AUTHORIZED_POPULATION_DESIGN",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    }
+  ],
+  "evidence_state_distinctions": {
+    "canonical_evidence_classes_unchanged": true,
+    "scenario_origin_markers_are_not_evidence_classes": true,
+    "constructed_event_cannot_fill_real_failure_incidence_gap": true,
+    "real_failure_incidence_without_authorized_observation": "NOT_OBSERVED",
+    "decision_state": "FROZEN_SCIENTIFIC_CORE"
+  },
+  "reliability_scenario_families": [
+    {
+      "id": "UNINTERRUPTED_REFERENCE",
+      "family": "REFERENCE",
+      "scenario_origin": "NONE_REFERENCE",
+      "meaning": "Declared workload completes without a protocol-constructed interruption.",
+      "activation": "CORE_REFERENCE",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "CLEAN_RESTART_FROM_COMPLETED_STATE",
+      "family": "RESTART",
+      "scenario_origin": "NONE_REFERENCE",
+      "meaning": "Fresh eligible execution context starts after a clean stop from completed durable state and validates retained usable state.",
+      "activation": "WHEN_COMPLETED_DURABLE_STATE_EXISTS",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "REOPEN_COMPLETED_DURABLE_STATE",
+      "family": "REOPEN",
+      "scenario_origin": "NONE_REFERENCE",
+      "meaning": "Completed durable state is reopened in a fresh eligible context without requiring recomputation merely to regain visibility.",
+      "activation": "WHEN_ACCEPTED_SOFTWARE_EXPOSES_REOPENABLE_DURABLE_STATE",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "id": "RESUME_PARTIAL_STATE_AFTER_CONSTRUCTED_INTERRUPTION",
+      "family": "RESUME",
+      "scenario_origin": "PROTOCOL_CONSTRUCTED",
+      "meaning": "A partial state left by a constructed interruption is resumed toward the original completion target.",
+      "activation": "ONLY_IF_ACCEPTED_SOFTWARE_REPRESENTS_ELIGIBLE_RESUMABLE_PARTIAL_STATE",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "id": "RESTART_AFTER_CONSTRUCTED_ABRUPT_INTERRUPTION",
+      "family": "INTERRUPTION_RECOVERY",
+      "scenario_origin": "PROTOCOL_CONSTRUCTED",
+      "meaning": "Restart after a preregistered abrupt constructed interruption; validate retained/lost/recomputed work, duplicates, consistency, and completeness.",
+      "activation": "WHEN_RESTART_RECOVERY_IS_SCIENTIFICALLY_APPLICABLE",
+      "fault_injection_implementation": "DEFERRED_INTERFACE_BINDING",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "RECOVERY_AFTER_OBSERVED_UNPLANNED_EVENT",
+      "family": "OBSERVED_RECOVERY",
+      "scenario_origin": "OBSERVED_UNPLANNED_RUNTIME_EVENT",
+      "meaning": "Preserve and analyze a naturally unplanned runtime interruption/failure if it actually occurs during authorized execution.",
+      "activation": "ONLY_WHEN_EVENT_IS_ACTUALLY_OBSERVED",
+      "absent_event_state": "NOT_OBSERVED",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "id": "RETRY_AFTER_TERMINAL_FAILURE",
+      "family": "RETRY",
+      "scenario_origin": "OBSERVED_UNPLANNED_RUNTIME_EVENT_OR_PRIOR_CONSTRUCTED_SCENARIO",
+      "meaning": "A new attempt follows a terminal failure when retry is prospectively allowed; parent failure remains immutable history.",
+      "activation": "WHEN_FROZEN_EXECUTION_PACKET_ALLOWS_RETRY",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    }
+  ],
+  "recovery_integrity_concepts": [
+    {
+      "id": "IDEMPOTENCY",
+      "meaning": "Equivalent repeated/resumed execution against the same declared logical target does not create more logical durable effects than prospectively expected multiplicity.",
+      "exact_equivalence_and_keys": "DEFERRED_INTERFACE_BINDING",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "DUPLICATE_PREVENTION",
+      "meaning": "Extra logically equivalent durable effects above prospectively declared expected multiplicity are zero for an idempotency-success claim.",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "COMMITTED_ROW_PRESERVATION",
+      "meaning": "Every applicable protocol-neutral durable logical record that crossed the frozen pre-interruption durability boundary remains present and valid after recovery unless frozen workload semantics define valid supersession.",
+      "storage_representation": "DEFERRED_INTERFACE_BINDING",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "MANIFEST_INDEX_CONSISTENCY",
+      "meaning": "If accepted final software has an authoritative manifest-to-derived/index relationship, recovery validation detects missing, dangling, contradictory-identity/revision, and multiplicity violations.",
+      "activation": "ONLY_IF_SUCH_RELATIONSHIP_EXISTS_IN_ACCEPTED_FINAL_SOFTWARE",
+      "absent_relationship": "NOT_APPLICABLE",
+      "validator_binding": "DEFERRED_INTERFACE_BINDING",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "id": "RECOVERY_COMPLETENESS",
+      "meaning": "Post-recovery state contains every effect that should survive, no unauthorized duplicate effect, accounts for recomputed/pending required work, and passes all applicable integrity/consistency checks.",
+      "exit_zero_alone_is_sufficient": false,
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    }
+  ],
+  "recovery_estimands": [
+    {
+      "metric_id": "validated_recovery_success_proportion",
+      "numerator": "eligible_recovery_episodes_meeting_all_applicable_completion_and_integrity_requirements",
+      "denominator": "all_eligible_launched_recovery_episodes",
+      "failures_remain_in_denominator": true,
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "metric_id": "recovery_time_to_validated_eligible_state_seconds",
+      "unit": "seconds",
+      "boundary": "declared_recovery_restart_or_resume_launch_to_first_validated_complete_eligible_state",
+      "unsuccessful_episode_handling": "retain_observed_or_censored_failure_status_do_not_substitute_exit_time_as_success",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "metric_id": "committed_unit_preservation_fraction",
+      "numerator": "valid_applicable_pre_interruption_committed_logical_units_preserved_after_recovery",
+      "denominator": "applicable_committed_logical_units_at_frozen_durability_frontier",
+      "zero_denominator": "NOT_APPLICABLE",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "metric_id": "committed_unit_loss_count",
+      "unit": "count",
+      "meaning": "Applicable pre-interruption committed logical units missing or invalid after recovery.",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "metric_id": "recomputed_required_work_count",
+      "unit": "count",
+      "meaning": "Required logical work units legitimately repeated because they were not durably committed or recovery validly required recomputation.",
+      "not_automatically_duplicate": true,
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "metric_id": "duplicate_logical_effect_count",
+      "unit": "count",
+      "meaning": "Durable logical effects above the prospectively declared expected multiplicity under the frozen equivalence rule.",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "metric_id": "missing_required_effect_count",
+      "unit": "count",
+      "meaning": "Required logical effects absent at the applicable recovery-validation boundary.",
+      "unavailable_full_validation": "UNAVAILABLE_NOT_ZERO",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "metric_id": "consistency_violation_count",
+      "unit": "count",
+      "meaning": "Applicable integrity/manifest/index/equivalence violations detected by the preregistered validation contract.",
+      "unavailable_validator": "UNAVAILABLE_NOT_ZERO",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "metric_id": "recovery_attempt_count_to_validated_success",
+      "unit": "attempts",
+      "meaning": "Launched recovery/retry attempts in the episode through first validated success, when success occurs.",
+      "failed_attempts_remain_separately_countable": true,
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "metric_id": "recovery_failure_count",
+      "unit": "attempts",
+      "meaning": "Recovery attempts that fail execution, time out, remain incomplete, or fail required integrity/completeness validation.",
+      "later_success_does_not_reduce_count": true,
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    }
+  ],
+  "recovery_episode_accounting": {
+    "identity_semantics": [
+      "recovery_episode_identity",
+      "scenario_family",
+      "scenario_origin_marker",
+      "motivating_or_parent_attempt_identity",
+      "retry_or_recovery_ordinal",
+      "interruption_event_identity",
+      "pre_interruption_durability_frontier_identity_or_not_applicable",
+      "execution_outcome",
+      "recovery_validation_outcome",
+      "integrity_and_consistency_validation_availability"
+    ],
+    "recovery_validation_outcomes": [
+      "NOT_APPLICABLE",
+      "RECOVERED_VALIDATED_COMPLETE",
+      "EXECUTION_COMPLETED_INTEGRITY_OR_COMPLETENESS_FAILED",
+      "RECOVERY_ATTEMPT_FAILED",
+      "RECOVERY_TIMEOUT",
+      "RECOVERY_INCOMPLETE_OR_REQUIRED_WORK_MISSING",
+      "RECOVERY_VALIDATION_UNAVAILABLE"
+    ],
+    "eventual_success_never_overwrites_failed_recovery_attempts": true,
+    "episode_level_and_attempt_level_estimands_are_distinct": true,
+    "exact_cross_gate_serialization": "DEFERRED_INTERFACE_BINDING",
+    "decision_state": "FROZEN_SCIENTIFIC_CORE"
+  },
+  "contention_scenario_classes": [
+    {
+      "id": "ISOLATED_ACTOR_REFERENCE",
+      "meaning": "One eligible actor/workload path without protocol-constructed competing actor.",
+      "activation": "CORE_REFERENCE_WHEN_CONTENTION_IS_STUDIED",
+      "decision_state": "FROZEN_SCIENTIFIC_CORE"
+    },
+    {
+      "id": "SAME_ROLE_OVERLAP",
+      "meaning": "Two or more eligible actors execute the same scientific operation role with prospectively frozen overlap semantics.",
+      "activation": "WHEN_OPERATION_ROLE_AND_OVERLAP_ARE_SCIENTIFICALLY_APPLICABLE",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "id": "CROSS_ROLE_OVERLAP",
+      "meaning": "Eligible actors execute different scientific operation roles while sharing a declared resource/state category.",
+      "activation": "WHEN_BOTH_ROLES_EXIST_IN_ACCEPTED_SOFTWARE",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "id": "MULTI_PROCESS_OVERLAP_IF_ALREADY_SUPPORTED",
+      "meaning": "Exercise eligible workload from multiple processes only if accepted final software already supports such invocation semantics.",
+      "absent_support": "NOT_APPLICABLE_NOT_PERMISSION_TO_ADD_MULTI_PROCESS_INFRASTRUCTURE",
+      "process_topology": "DEFERRED_INTERFACE_BINDING",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    },
+    {
+      "id": "CONCURRENT_WRITER_OVERLAP_IF_ALREADY_SUPPORTED",
+      "meaning": "Study concurrent writer behavior only when accepted final software already exposes eligible concurrent-writer semantics.",
+      "absent_support": "NOT_APPLICABLE_NOT_A_DEFICIT_BY_ITSELF_NOT_PERMISSION_TO_ADOPT_MULTI_WRITER_INFRASTRUCTURE",
+      "process_topology": "DEFERRED_INTERFACE_BINDING",
+      "decision_state": "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+    }
+  ],
+  "contention_contract": {
+    "comparison_reference": "PROSPECTIVELY_PAIRED_ISOLATED_ACTOR_REFERENCE",
+    "hold_workload_profile_constant_where_scientifically_feasible": true,
+    "required_declarations": [
+      "scientific_actor_roles",
+      "concurrency_level",
+      "intended_overlap_window",
+      "shared_resource_or_state_category",
+      "workload_profile_identity",
+      "paired_reference_condition"
+    ],
+    "candidate_estimand_families": [
+      "latency_change",
+      "throughput_change",
+      "failure_or_recovery_proportion_change",
+      "resource_change",
+      "duplicate_logical_effect_count_change",
+      "missing_required_effect_count_change",
+      "consistency_violation_count_change"
+    ],
+    "uncontrolled_background_load": "RECORD_AS_UNCONTROLLED_OR_NOT_OBSERVED",
+    "infrastructure_adoption_inference_authorized": false,
+    "exact_process_thread_worker_lock_queue_launcher_bindings": "DEFERRED_INTERFACE_BINDING",
+    "decision_state": "FROZEN_SCIENTIFIC_CORE"
+  }
 }
