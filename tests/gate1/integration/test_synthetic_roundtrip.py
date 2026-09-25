@@ -1,4 +1,8 @@
+import hashlib
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -44,6 +48,62 @@ def test_valid_synthetic_run_is_repeatable_and_verifiable(tmp_path):
     rendered = json.dumps(left.report).lower()
     for term in ("winner", "promot", "superior", "real_"):
         assert term not in rendered
+
+
+_XPROC_DETERMINISM_PROBE = '''
+import hashlib, json, os, pathlib, sys, tempfile
+from gate1.control import run_synthetic
+
+spec = json.loads(sys.argv[1])
+with tempfile.TemporaryDirectory() as destination:
+    verified = run_synthetic(spec, pathlib.Path(destination))
+    digest = hashlib.sha256()
+    for name in sorted(verified.artifact_bytes):
+        digest.update(name.encode("utf-8"))
+        digest.update(verified.artifact_bytes[name])
+    sys.stdout.write(digest.hexdigest())
+'''
+
+
+def test_run_root_bytes_are_identical_across_separate_interpreter_processes(tmp_path):
+    """The sealed-run identity must not depend on in-process state or hash ordering.
+
+    ``test_valid_synthetic_run_is_repeatable_and_verifiable`` only proves repeatability
+    inside one interpreter, where the same ``PYTHONHASHSEED`` and import state apply.
+    A framework whose sealed artifact identity changed across processes would not be a
+    reproducible benchmark substrate, so the round trip is repeated in fresh
+    interpreters under different ``PYTHONHASHSEED`` values and the complete run-root
+    byte digest must agree exactly.
+    """
+    script = tmp_path / "xproc_probe.py"
+    script.write_text(_XPROC_DETERMINISM_PROBE, encoding="utf-8")
+    payload = json.dumps(spec())
+
+    env_base = dict(os.environ)
+    env_base["PYTHONPATH"] = os.pathsep.join(
+        [entry for entry in sys.path if entry] + [str(Path(__file__).resolve().parents[3] / "src")]
+    )
+
+    digests = {}
+    for seed in ("0", "1", "2", "3"):
+        env = dict(env_base)
+        env["PYTHONHASHSEED"] = seed
+        completed = subprocess.run(
+            [sys.executable, str(script), payload],
+            env=env, capture_output=True, text=True, timeout=120, check=False,
+        )
+        assert completed.returncode == 0, (seed, completed.stderr)
+        digests[seed] = completed.stdout.strip()
+
+    assert len(set(digests.values())) == 1, digests
+
+    # The out-of-process digest must equal the in-process run-root digest.
+    verified = run_synthetic(spec(), tmp_path / "inproc")
+    in_process = hashlib.sha256()
+    for name in sorted(verified.artifact_bytes):
+        in_process.update(name.encode("utf-8"))
+        in_process.update(verified.artifact_bytes[name])
+    assert digests["0"] == in_process.hexdigest()
 
 
 def test_evaluation_revision_does_not_change_sealed_ranking(tmp_path):
