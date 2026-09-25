@@ -2,9 +2,9 @@
   "schema_role": "chapter2a_gate3_scientific_review_rubric",
   "program_id": "chapter2-empirical-program-20260925-v1",
   "root_id": "root-s",
-  "stage": "02",
-  "stage_slug": "editorial-attribution-reviewer",
-  "version": "v1",
+  "stage": "03",
+  "stage_slug": "temporal-technical-qc",
+  "version": "v2",
   "status": "FROZEN_SCIENTIFIC_CORE",
   "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
   "evidence_rules": {
@@ -14,8 +14,17 @@
       "EDITORIAL_INFERENCE->MEASURED",
       "EDITORIAL_INFERENCE->VISUALLY_OBSERVED",
       "EDITORIAL_INFERENCE->AUDIO_OBSERVED",
-      "semantic_or_provider_timestamp->exact_source_boundary"
-    ]
+      "semantic_or_provider_timestamp->exact_source_boundary",
+      "seconds_x_nominal_fps->exact_frame_identity",
+      "semantic_or_provider_seconds->exact_source_boundary",
+      "dts_or_decode_order->presentation_pts",
+      "packet_order->presentation_pts",
+      "self_declared_qc_or_receipt_flag->MEASURED"
+    ],
+    "temporal_exactness_evidence_class": "MEASURED",
+    "visual_defect_human_observation_evidence_class": "VISUALLY_OBSERVED",
+    "audio_defect_human_observation_evidence_class": "AUDIO_OBSERVED",
+    "technical_acceptability_or_editorial_acceptability_judgment_evidence_class": "EDITORIAL_INFERENCE"
   },
   "allowed_responses": [
     "ACCEPTABLE",
@@ -79,7 +88,10 @@
       "source_revision_identity",
       "source_stream_identity_when_relevant",
       "source_native_coordinate_domain",
-      "mapping_or_provenance_reference_when_non_source_coordinates_are_used"
+      "mapping_or_provenance_reference_when_non_source_coordinates_are_used",
+      "source_stream_time_base_when_exact_timing_matters",
+      "source_presentation_pts_reference_when_exact_timing_matters",
+      "endpoint_inclusion_semantics_when_exact_timing_matters"
     ],
     "candidate": [
       "immutable_candidate_identity_and_version",
@@ -106,7 +118,10 @@
       "originating_plan_identity_and_version",
       "source_revision_lineage_reference",
       "render_or_export_configuration_reference",
-      "qc_or_review_package_linkage"
+      "qc_or_review_package_linkage",
+      "source_to_render_mapping_reference_when_exact_timing_matters",
+      "render_stream_identity_when_relevant",
+      "technical_qc_measurement_artifact_reference_when_applicable"
     ]
   },
   "response_semantics": {
@@ -156,5 +171,115 @@
   "provider_activity": "NONE",
   "model_download": "NONE",
   "protected_media_activity": "NONE",
-  "scored_execution": "NONE"
+  "scored_execution": "NONE",
+  "temporal_technical_qc": {
+    "decision_state": "FROZEN_SCIENTIFIC_CORE",
+    "exact_boundary_authority": {
+      "required_concepts": [
+        "immutable_source_identity_and_revision",
+        "exact_source_stream_identity",
+        "presentation_pts_obtained_from_source_stream",
+        "source_stream_rational_time_base",
+        "explicit_endpoint_or_inclusion_semantics",
+        "deterministic_mapping_provenance_for_non_source_coordinates"
+      ],
+      "display_seconds_are_authority": false,
+      "semantic_or_provider_seconds_are_binding": false,
+      "seconds_times_nominal_fps_is_forbidden": true,
+      "dts_or_decode_order_may_substitute_for_presentation_pts": false,
+      "unresolved_or_ambiguous_exact_boundary": "BLOCKED_NOT_GUESSED"
+    },
+    "technical_categories": [
+      {
+        "id": "provenance_identity_integrity",
+        "required": true,
+        "evidence_requirement": "MEASURED_OR_ATTRIBUTABLE_PROVENANCE_EVIDENCE"
+      },
+      {
+        "id": "stream_identity_integrity",
+        "required": true,
+        "evidence_requirement": "MEASURED"
+      },
+      {
+        "id": "boundary_fidelity",
+        "required": true,
+        "evidence_requirement": "MEASURED_SOURCE_NATIVE_PRESENTATION_PTS_TIMEBASE"
+      },
+      {
+        "id": "temporal_continuity_duration_fidelity",
+        "required": true,
+        "evidence_requirement": "MEASURED"
+      },
+      {
+        "id": "decode_render_integrity",
+        "required": true,
+        "evidence_requirement": "MEASURED"
+      },
+      {
+        "id": "content_completeness",
+        "required": true,
+        "evidence_requirement": "MEASURED_WHERE_MACHINE_DETECTABLE;HUMAN_OBSERVATION_MAY_SUPPLEMENT"
+      },
+      {
+        "id": "audio_video_relationship_when_applicable",
+        "required": false,
+        "evidence_requirement": "MEASURED_FOR_TIMING;AUDIO_OR_VISUAL_OBSERVATION_FOR_HUMAN_PERCEPTION"
+      },
+      {
+        "id": "declared_deliverable_conformance",
+        "required": false,
+        "evidence_requirement": "MEASURED_AGAINST_DECLARED_CONTRACT"
+      }
+    ],
+    "continuity_rules": {
+      "variable_pts_deltas_are_not_inherently_defects": true,
+      "constant_nominal_frame_cadence_must_not_be_assumed": true,
+      "source_sequence_plan_mapping_and_render_sequence_must_remain_distinct": true,
+      "expected_discontinuities_or_transforms_must_be_attributable_to_plan": true,
+      "unexplained_gaps_overlaps_duplicates_missing_units_or_drift_require_resolution": true
+    },
+    "unacceptable_artifact_families": [
+      "unplanned_truncation_or_premature_termination",
+      "wrong_source_revision_or_stream_or_interval",
+      "missing_required_video_presentation_units",
+      "missing_truncated_duplicated_or_unintended_audio_when_applicable",
+      "unexplained_timing_drift_pts_discontinuity_overlap_gap_duplication_reordering_or_duration_mismatch",
+      "decode_or_render_failure_affecting_reviewed_output",
+      "corruption_or_unreadable_output_preventing_valid_inspection",
+      "source_to_render_provenance_mismatch_or_unresolvable_lineage",
+      "semantic_seconds_nominal_fps_or_decode_order_substituted_for_exact_source_timing",
+      "self_declared_qc_status_substituted_for_artifact_bound_measurement"
+    ],
+    "measurement_evidence_requirements": [
+      "exact_immutable_artifact_identity_and_revision",
+      "exact_relevant_stream_identity",
+      "inspection_or_measurement_method_identity",
+      "tool_or_method_version_and_configuration_sufficient_for_audit",
+      "observed_values_or_failure_facts",
+      "cross_artifact_provenance_mapping_when_claim_spans_source_plan_and_render"
+    ],
+    "human_observation_rules": {
+      "visually_observed_requires_exact_artifact_revision_and_coverage": true,
+      "audio_observed_requires_exact_artifact_revision_and_coverage": true,
+      "machine_measurement_cannot_be_relabelled_as_human_observation": true,
+      "human_observation_cannot_be_relabelled_as_measured": true,
+      "editorial_acceptability_remains": "EDITORIAL_INFERENCE"
+    },
+    "self_certification_rule": "A receipt/verifier/QC flag may summarize evidence but cannot substitute for underlying artifact-bound measurement.",
+    "deferred_bindings": {
+      "decision_state": "DEFERRED_INTERFACE_BINDING",
+      "items": [
+        "exact_api_cli_class_function_or_schema_symbols",
+        "exact_receipt_or_verifier_api",
+        "final_tool_command_lines_and_flags",
+        "numeric_tolerances_or_severity_thresholds",
+        "final_machine_field_names_and_serialization"
+      ]
+    }
+  },
+  "technical_qc_outcome_semantics": {
+    "TECHNICALLY_CONFORMANT_LIKE": "All applicable frozen technical criteria are supported by attributable evidence with no unresolved load-bearing defect.",
+    "TECHNICAL_REVISION_REQUIRED_LIKE": "An attributable technical defect requires a new plan/render/output revision before positive validation.",
+    "TECHNICAL_BLOCKED_LIKE": "Required identity, source-native timing, mapping, or measurement evidence is insufficient to make a valid technical disposition."
+  }
 }
