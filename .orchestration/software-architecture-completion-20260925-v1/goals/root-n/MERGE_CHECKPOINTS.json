@@ -315,10 +315,10 @@
     },
     {
       "name": "AFTER_DEF8_REPAIR",
-      "sha": null,
+      "sha": "fb50323a4414823ca99621ce1c12ef248fcc22ce",
       "kind": "root_n_product_repair",
       "target_file": "src/vip_fvs/source_adapter.py",
-      "note": "sha is filled in by the commit that carries this checkpoint; see checkpoint_evidence.AFTER_DEF8_REPAIR_commit.",
+      "note": "Product repair commit recorded.",
       "evidence": {
         "def8_focused_tests": {
           "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py -q -p no:cacheprovider",
@@ -338,7 +338,8 @@
           "helper_added_to_K_INTERFACE_SURFACE": false
         },
         "source_binding_fields_changed": false,
-        "k_public_signatures_changed": false
+        "k_public_signatures_changed": false,
+        "commit": "fb50323a4414823ca99621ce1c12ef248fcc22ce"
       }
     }
   ],
