@@ -1,0 +1,89 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "root_id": "root-p",
+  "stage": "05",
+  "stage_slug": "falsification-interface-independence",
+  "status": "COMPLETE",
+  "authority": {
+    "prompt_blob": "f44a0fce909f0649da3c21734872f32f8836665e",
+    "frozen_2a_anchor": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+    "binding_design_blob": "bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "binding_orchestration_plan_blob": "50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "binding_prompt_decomposition_blob": "5a4f6a0e664d50c7d5808c5f33654fd026f10e73",
+    "assigned_branch": "planning/chapter2-empirical-program-20260925-v1/root-p-gate0-diagnostic-protocol",
+    "pre_stage_head": "cca5d14b7594aca9ed11168e67f23ed418a67882"
+  },
+  "consumed_artifacts": [
+    "blob:f44a0fce909f0649da3c21734872f32f8836665e",
+    "blob:bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "blob:50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "blob:5a4f6a0e664d50c7d5808c5f33654fd026f10e73",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-p/stages/04-prereg-contract-decision-states.json@063d301c51cd906f52e4448010cbed1d50218275",
+    "docs/chapter2/2a/gate0/GATE0_DIAGNOSTIC_PROTOCOL.md@9f11d166f496d2270021a2bd59862a3762c24aea",
+    "docs/chapter2/2a/gate0/GATE0_PREREGISTRATION_CONTRACT.json@4b5ef944ce1c07d9d209328138501bca338bf10f"
+  ],
+  "produced_artifacts": [
+    "docs/chapter2/2a/gate0/GATE0_FALSIFICATION_MATRIX.md",
+    "docs/chapter2/2a/gate0/GATE0_DIAGNOSTIC_PROTOCOL.md",
+    "docs/chapter2/2a/gate0/GATE0_PREREGISTRATION_CONTRACT.json",
+    ".orchestration/chapter2-empirical-program-20260925-v1/goals/root-p/stages/05-falsification-interface-independence.json"
+  ],
+  "produced_document_blobs": {
+    "gate0_falsification_matrix": "32152ecb39d2076640ee35782ccb294fefbeaea9",
+    "gate0_diagnostic_protocol": "2b216c9985b684b8d17360f1a2c3cceab238d9d1",
+    "gate0_preregistration_contract": "32eb62438e6d8e25da7d69a86179ad1516306c04"
+  },
+  "protocol_version": "gate0-diagnostic-preregistration-v1.1.0",
+  "analysis_version": "gate0-primary-analysis-v1.0.0",
+  "root_p_closed": [
+    "query_origin_leakage_and_duplicate_intent_occupancy",
+    "label_leakage_into_ranking_or_configuration",
+    "denominator_shrinkage_and_survivor_only_analysis",
+    "valid_no_result_laundering",
+    "metadata_baseline_information_and_candidate_opportunity_unfairness",
+    "outcome_selected_primary_metric_or_secondary_rescue",
+    "post_outcome_exclusion_or_denominator_repair",
+    "candidate_frame_window_pseudoreplication",
+    "semantic_timestamp_as_exact_edit_boundary",
+    "synthetic_to_real_evidence_upgrade",
+    "premature_chapter1_api_or_provider_model_commitment"
+  ],
+  "open_findings": [
+    "CROSS_GATE_CONVERGENCE_REQUIRED: distinct non-paraphrase query intents may still share sessions/sources/events; Root T / 2A convergence must explicitly decide whether an added dependence diagnostic or sensitivity is required without silently replacing Gate-0's frozen query-level primary estimand, denominator, or paired query bootstrap.",
+    "DEFERRED_INTERFACE_BINDING: exact Python/module/CLI/schema/runner/adapter bindings, exact metric/bootstrap code and RNG-library realization, candidate-opportunity implementation, review UI/serialization, and immutable Chapter-1/O interface binding remain 2B work.",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE: broader Gate-1 representation/provider/capability study, stronger comparator/fusion work, Gate promotion, or production claims require valid prior evidence plus separate later authority.",
+    "Future execution-instance values including actual source identities, final query/gold-label manifests, and the exact single semantic treatment configuration remain NOT_SELECTED_OR_OBSERVED; Stage 05 authorizes none of their execution."
+  ],
+  "residual_classifications": [
+    "ROOT_P_CLOSED",
+    "CROSS_GATE_CONVERGENCE_REQUIRED",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "decision_states_used": [
+    "FROZEN_SCIENTIFIC_CORE",
+    "DEFERRED_INTERFACE_BINDING",
+    "CONDITIONAL_ON_PRIOR_GATE_EVIDENCE"
+  ],
+  "verification_before_receipt": {
+    "branch_head_checked": "4437baf66d074769459f2c4ea8e8afd5df935f34",
+    "branch_descends_from_frozen_anchor": true,
+    "branch_behind_anchor_by": 0,
+    "changed_paths_authorized_only": true,
+    "required_outputs_nonempty": true,
+    "markdown_json_semantic_map_reconciled": true,
+    "json_parsed": true,
+    "trailing_whitespace_conflict_placeholder_scan": "PASS",
+    "concrete_chapter1_interface_or_provider_commitment_scan": "PASS",
+    "canonical_main_head_observed": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "stage05_matrix_absent_on_canonical_main": true
+  },
+  "chapter1_interface_dependency": "NONE_FOR_FROZEN_CORE",
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "real_human_observation": "NONE",
+  "main_mutated": false,
+  "force_push_used": false
+}
