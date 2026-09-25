@@ -410,7 +410,7 @@
   },
   "CONTINUATION_START_SHA": "acd875a1b3a945885034d212fc88ff31fdd0332a",
   "PRODUCT_TERMINAL_SHA": "14eb24687360aac2bbe45c18f31781f6de07fd03",
-  "FINAL_REMOTE_ROOT_I_SHA": "d9be587b2a370e750887cbbd8fef6a0d676f181d",
+  "FINAL_REMOTE_ROOT_I_SHA": "cf69317984f405c018fa9b7a0413d497bf72e226",
   "CONTINUATION_AUTHORITY": {
     "prompt": "docs/handoffs/software-architecture-completion-20260925-v1/prompts/ROOT_I_BOUNDED_REMEDIATION_CONTINUATION.md",
     "prompt_blob": "c126c5796b7d3f213e4577fb9d5b9ceb27d692c8",
@@ -519,7 +519,7 @@
   ],
   "SHA_SEMANTICS": {
     "PRODUCT_TERMINAL_SHA": "14eb24687360aac2bbe45c18f31781f6de07fd03 (last source/schema/test-changing commit)",
-    "FINAL_REMOTE_ROOT_I_SHA": "d9be587b2a370e750887cbbd8fef6a0d676f181d (branch tip after durable state/handoff commit)"
+    "FINAL_REMOTE_ROOT_I_SHA": "cf69317984f405c018fa9b7a0413d497bf72e226 (branch tip after durable state/handoff commits)"
   },
   "FINAL_INVARIANTS": {
     "PROVIDER_ACTIVITY": "NONE",
