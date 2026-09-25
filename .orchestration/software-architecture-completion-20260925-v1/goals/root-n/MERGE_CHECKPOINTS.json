@@ -1,0 +1,121 @@
+{
+  "schema": "software-architecture-completion.root-n-merge-checkpoints.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-n-software-torrent-integrator",
+  "goal_id": "goal-20260925-root-n-software-torrent-integrator",
+  "execution_branch": "execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
+  "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-n",
+  "frozen_canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "root_n_admin_authority_sha": "da477b047d6e3904437479ba4772fbff6581c54d",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_base_inspected_sha": "41b5db6e677787ec88e0355dd70ea8fff10177db",
+  "logical_checkpoint_semantics": "Logical checkpoint names are metadata only, never Git tags or refs. Shell commands must resolve the recorded SHA from this file.",
+  "merge_order": [
+    "I",
+    "J",
+    "K",
+    "L",
+    "M"
+  ],
+  "merge_method": "git merge --no-ff --no-edit <exact durable head>",
+  "frozen_builder_inputs": {
+    "I": {
+      "durable_head": "9a71350365d94e296255991d9628aeaf213bf459",
+      "product_terminal": "49a4ad780a3e6791ea34bc5e6ddb6c009e40a22f",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-i-gate0-runtime-closure"
+    },
+    "J": {
+      "durable_head": "5cc12163cb251b3fc0b48d5785f5690a1701342e",
+      "product_terminal": "bf861a9de7925f91aecdb9c88ffda026864f0c55",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-j-gate1-framework-closure"
+    },
+    "K": {
+      "durable_head": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+      "product_terminal": "ba4e0f84d957c048fd77f6b48e32506fd5975b73",
+      "public_interface_digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-k-semantic-multisource-closure"
+    },
+    "L": {
+      "durable_head": "10d496d723fcee601fe6e274e5325a3591fb74a9",
+      "product_terminal": "a04daad5a6494328d06561c8984fcb28a841d220",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-l-gate2-reliability-completion"
+    },
+    "M": {
+      "durable_head": "b6265e3d758b7d66937852165f7432f78b22a170",
+      "product_terminal": "ead6206a449c39ed8396220f1a6340ba56dc4f87",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure"
+    }
+  },
+  "checkpoints": [
+    {
+      "name": "N_BASE",
+      "sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "kind": "frozen_canonical_main",
+      "preflight_verified": {
+        "frozen_inputs_fetched_exact": true,
+        "main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+        "root_i_sha": "9a71350365d94e296255991d9628aeaf213bf459",
+        "root_j_sha": "5cc12163cb251b3fc0b48d5785f5690a1701342e",
+        "root_k_sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+        "root_l_sha": "10d496d723fcee601fe6e274e5325a3591fb74a9",
+        "root_m_sha": "b6265e3d758b7d66937852165f7432f78b22a170",
+        "admin_base_sha": "41b5db6e677787ec88e0355dd70ea8fff10177db",
+        "ancestry_all_exit_0": true,
+        "ancestry_pairs": [
+          "49a4ad780a3e6791ea34bc5e6ddb6c009e40a22f -> 9a71350365d94e296255991d9628aeaf213bf459",
+          "bf861a9de7925f91aecdb9c88ffda026864f0c55 -> 5cc12163cb251b3fc0b48d5785f5690a1701342e",
+          "ba4e0f84d957c048fd77f6b48e32506fd5975b73 -> 0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+          "a04daad5a6494328d06561c8984fcb28a841d220 -> 10d496d723fcee601fe6e274e5325a3591fb74a9",
+          "ead6206a449c39ed8396220f1a6340ba56dc4f87 -> b6265e3d758b7d66937852165f7432f78b22a170",
+          "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f -> 10d496d723fcee601fe6e274e5325a3591fb74a9"
+        ],
+        "runtimes": {
+          "project_venv": "Python 3.14.7 (main, Aug  5 2026, 10:29:49) [Clang 21.0.0 (clang-2100.1.1.101)]",
+          "gate0_venv": "Python 3.11.9 (v3.11.9:de54cf5be3, Apr  2 2024, 07:12:50) [Clang 13.0.0 (clang-1300.0.29.30)]",
+          "ffmpeg": "/opt/homebrew/bin/ffmpeg",
+          "ffprobe": "/opt/homebrew/bin/ffprobe"
+        }
+      },
+      "context_commit": "0c1a627d8a22ad2ea2b15c43272f856e9bf9b0cf"
+    }
+  ],
+  "pre_merge_evidence": {
+    "workspace_source_authorization_test": {
+      "command": "python3 tests/scripts/test_verify_workspace_source_authorization.py",
+      "exit_code": 0,
+      "result": "67/67 passed"
+    },
+    "workspace_verifier_premerge": {
+      "command": "bash scripts/verify-workspace.sh",
+      "log": "/tmp/root-n-workspace-premerge.log",
+      "exit_code": 1,
+      "source_auth": {
+        "admin_commit": "da477b047d6e3904437479ba4772fbff6581c54d",
+        "current_root_identity": "RESOLVED:root-n-software-torrent-integrator",
+        "current_write_root": "root-n-software-torrent-integrator",
+        "unauthorized_count": 0,
+        "source_auth_deny_count": 0,
+        "output_complete": true
+      },
+      "unrelated_failures": [
+        "FAIL  local branch is not main",
+        "FAIL  reference-pack source/map integrity check failed",
+        "FAIL  prototype .env.local is absent or not ignored"
+      ],
+      "unrelated_failure_classification": "PRE_EXISTING_REPRODUCIBLE_BASELINE",
+      "reproduced_on_frozen_main": {
+        "worktree": "/tmp/rootn-frozen-main",
+        "sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+        "log": "/tmp/root-n-workspace-frozen-main.log",
+        "exit_code": 1,
+        "identical_failures": [
+          "FAIL  local branch is not main",
+          "FAIL  reference-pack source/map integrity check failed",
+          "FAIL  prototype .env.local is absent or not ignored"
+        ]
+      }
+    }
+  },
+  "checkpoint_evidence": {},
+  "status": "IN_PROGRESS"
+}
