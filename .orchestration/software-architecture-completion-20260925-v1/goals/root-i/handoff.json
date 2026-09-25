@@ -1,0 +1,244 @@
+{
+  "STATUS": "TERMINAL_PENDING_FINAL_VERIFICATION",
+  "PROGRAM_ID": "software-architecture-completion-20260925-v1",
+  "ROOT_ID": "root-i-gate0-runtime-software-closure",
+  "BASE_SHA": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "TERMINAL_SHA": "9470af5447eb84e20d325ee2f6dba2f19164609d",
+  "REMOTE_BRANCH": "execution/software-architecture-completion-20260925-v1/root-i-gate0-runtime-closure",
+  "REMOTE_DURABILITY": "CONFIRMED",
+  "HISTORICAL_A_SHA": "fbe5b0ca6670aae527ec2fa120eee929ca17ef4d",
+  "HISTORICAL_A_RELATIONSHIP": "DIVERGENT_SIBLING_NOT_ANCESTOR",
+  "DESIGN_BLOB": "bd82a8a878ff28771ff57f98ad617655869c1df7",
+  "PLAN_BLOB": "54a882314f2abcb3e9dacb18c0fd478837591373",
+  "ANCHOR_VERIFICATION": "ALL_FROZEN_ANCHORS_MATCHED_EXACTLY_AT_START",
+
+  "CHANGED_PATHS": [
+    "scripts/verify-gate0.py",
+    "src/gate0/adapters/decoder.py",
+    "src/gate0/cli.py",
+    "src/gate0/launcher_attestation.py",
+    "src/gate0/policy.py",
+    "src/gate0/stages/preflight.py",
+    "src/gate0/stages/report.py",
+    "src/gate0/temporal.py",
+    "schemas/gate0/policy_decisions.json",
+    "schemas/gate0/ranked_candidates.json",
+    "schemas/gate0/run_manifest.json",
+    "schemas/gate0/runtime_and_failure_ledger.json",
+    "schemas/gate0/window_sample_manifest.json",
+    "tests/gate0/conftest.py",
+    "tests/gate0/integration/test_preflight_attestation_equality.py",
+    "tests/gate0/integration/test_repeat_measured.py",
+    "tests/gate0/integration/test_sandbox_identity_binding.py",
+    "tests/gate0/integration/test_verifier_flags.py",
+    "tests/gate0/unit/test_launcher_command_safety.py",
+    "tests/gate0/unit/test_policy_fields.py",
+    "tests/gate0/unit/test_report_determinism.py",
+    "tests/gate0/unit/test_schema_validation.py",
+    "tests/gate0/unit/test_schema_validator_fidelity.py",
+    "tests/gate0/unit/test_temporal_identifier_conformance.py",
+    "tests/gate0/unit/test_tool_identity.py"
+  ],
+  "CHANGED_PATHS_DELTA": "25 files, +6556/-37",
+  "CHANGED_PATHS_SCOPE_AUDIT": "ALL_CHANGES_INSIDE_ROOT_I_WRITE_AUTHORITY (zero out-of-scope paths; no sibling-root, canonical-main, or protected-media path touched)",
+  "NEW_FILES_UNDER_SRC": "NONE (deliberate: a new src/ file is classified UNAUTHORIZED by the Root H resolver and fails scripts/verify-workspace.sh — see PROB-ROOT-I-001)",
+
+  "PUBLIC_INTERFACES_CHANGED": [
+    {"interface": "gate0.policy.PolicyDecision", "change": "validation tightened inside __post_init__ only", "breaking": false, "note": "no field added/removed/reordered/renamed; 12-field positional construction at src/vip_fvs/coordinator.py:93 still succeeds (independently replayed)"},
+    {"interface": "gate0.temporal.sample_targets", "change": "identifier formation conformed to the frozen opaque-id contract; interval_id now validated at the boundary; new named IdentifierContractError", "breaking": false, "note": "signatures, SampleTarget field set/order, and all temporal semantics unchanged (14 cases, 0 payload mismatches vs base 72c71b74)"},
+    {"interface": "gate0.adapters.decoder", "change": "additive public API: observe_tool_identity, tool_environment_records, build_runtime_identity, ToolIdentity, ToolIdentityError, ABSENCE_MARKER, RUNTIME_KEYS", "breaking": false, "note": "pre-existing DecodedFrame/SyntheticDecoder behaviour unchanged"},
+    {"interface": "gate0.stages.report.render_gate_decision", "change": "decided_at now defaults to the pinned 1970 epoch instead of datetime.now()", "breaking": false, "note": "caller override still wins; makes the digest reproducible"},
+    {"interface": "gate0.stages.report.compare_replay_projections", "change": "NEW tri-state comparison primitive (EQUAL/DIFFERENT/COMPARISON_NOT_PERFORMED)", "breaking": false, "note": "additive; equal is tri-state so a refusal can never be read as equality"},
+    {"interface": "gate0.launcher_attestation", "change": "os.popen removed; probe_binary_command_identity added; attestation_identity_refusal added; path binding conditional on config path checkability", "breaking": true, "note": "INTENTIONAL security change: a self-declared sandbox no longer disarms host re-observation. Named refusals SANDBOX_BINARY_PATH / SANDBOX_BINARY_IDENTITY / SANDBOX_BINARY_IDENTITY_NOT_OBSERVED / SANDBOX_BINARY_IDENTITY_MIXED."},
+    {"interface": "gate0.cli exit/status contract", "change": "preflight may now return BLOCKED_PREREQUISITE with a new named reason where it previously persisted a self-declared attestation", "breaking": true, "note": "INTENTIONAL fail-closed change; the frozen repeatability test contract (exit 20, status NOT_OBSERVED, argv_digest 5034e67e..., exactly 4 ledger events for the synthetic transport) is preserved"},
+    {"interface": "scripts/verify-gate0.py", "change": "embedded stdlib JSON-Schema subset validator; 12 previously no-op flags implemented; new exit 31 VERIFY_UNIMPLEMENTED; --deny-network/--no-provider now real AST checks", "breaking": false, "note": "0/2/30 exit contract preserved; 31 is additive for a check that cannot be executed"}
+  ],
+
+  "CONSUMED_CONTRACT_REFS": [
+    "docs/superpowers/specs/2026-09-25-software-architecture-torrent-completion-design.md (blob bd82a8a8)",
+    "docs/superpowers/plans/2026-09-25-software-architecture-torrent-completion-execution-plan.md (blob 54a88231)",
+    "AGENTS.md items 6,7,10,13,14,17,20,22,23,24,25,26,27,37,38,39,40,41,42,43,45,46,47,48,49,50,58",
+    "docs/architecture/SUBAGENT_LANE_PROTOCOL.md",
+    "docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md",
+    "docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md",
+    "docs/portfolio/portfolio-v1/resource-policy-v4.yaml",
+    "docs/portfolio/portfolio-v1/DEEPSEEK_HARNESS_CONTROLLER_PROFILE.md",
+    "docs/implementation-spec-v1.1.md (sections 2 and 6)",
+    "schemas/gate0/registry.json (the 13 artifact owners)",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-g0-rev18/task-packet.json (admin write authority + 35 frozen_refs)",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260925-v2.json"
+  ],
+
+  "PRODUCED_CONTRACT_DELTAS": [
+    {
+      "delta_id": "DELTA-ROOT-I-001",
+      "surface": "schemas/gate0/policy_decisions.json sensitivity_consent enum",
+      "change": "added SYNTHETIC",
+      "reason": "Root K's live src/vip_fvs/coordinator.py:94 constructs PolicyDecision with sensitivity_consent='SYNTHETIC'; the schema enum lacked it. The schema was the stale side.",
+      "consumers": ["src/vip_fvs/coordinator.py (Root K, read-only to Root I)", "src/gate0/policy.py"],
+      "compatibility_impact": "Additive enum widening; nothing that previously validated can now fail."
+    },
+    {
+      "delta_id": "DELTA-ROOT-I-002",
+      "surface": "schemas/gate0/run_manifest.json",
+      "change": "new $defs.artifact_type = the exact 13 registry filenames, referenced by envelope.artifact_type and ref.artifact_type; $defs.id left strict (still rejects dots); representation enums reconciled to MEAN_TARGET_SLOTS / L2 / COSINE / float64 / SUCCEEDED|FAILED",
+      "reason": "The schema rejected the frozen producer's own output: gate0.contracts.types.ARTIFACT_TYPES holds dotted filenames, and contracts/validator.py:293 REQUIRES pooling=='MEAN_TARGET_SLOTS' which the schema forbade, making the verifier self-contradictory.",
+      "consumers": ["src/gate0/contracts/types.py (frozen, authoritative)", "src/vip_fvs/source_adapter.py:113 (live producer)", "scripts/verify-gate0.py"],
+      "compatibility_impact": "Removes a false FAIL; no previously-valid artifact becomes invalid."
+    },
+    {
+      "delta_id": "DELTA-ROOT-I-003",
+      "surface": "schemas/gate0/runtime_and_failure_ledger.json",
+      "change": "added decision, outcome, timestamp, artifact_id, trigger, quarantine_destination, actor, errors, payload_ref; made the EGRESS_BLOCKED conditional reachable and constraining (deny/blocked/zero-bytes/null-payload)",
+      "reason": "The event schema contradicted the frozen validator (which requires decision/outcome) and the frozen emitter src/gate0/failure.py:94 (which emits trigger/quarantine_destination/actor/errors). The EGRESS_BLOCKED if/then was provably unreachable, an unconstrained false-green surface.",
+      "consumers": ["src/gate0/contracts/validator.py", "src/gate0/failure.py", "src/gate0/launcher_attestation.py", "scripts/verify-gate0.py"],
+      "compatibility_impact": "Additive property declaration plus one genuinely new constraint (a violating EGRESS_BLOCKED row is now rejected, exit 30)."
+    },
+    {
+      "delta_id": "DELTA-ROOT-I-004",
+      "surface": "schemas/gate0/window_sample_manifest.json",
+      "change": "coverage_status += SUCCEEDED; pts_status += MIXED_TIME_BASE, MISSING_TIE_EVIDENCE, MISSING_PTS, NO_COVERAGE; payload now DECLARES stream_index, dts_ticks, frame_index, source_frame_identity (additionalProperties:false retained)",
+      "reason": "src/gate0/temporal.py (admin-frozen) already emits these values; the schema was the stale side.",
+      "consumers": ["src/gate0/temporal.py", "src/gate0/contracts/validator.py"],
+      "compatibility_impact": "Additive; no loosening of additionalProperties."
+    },
+    {
+      "delta_id": "DELTA-ROOT-I-005",
+      "surface": "schemas/gate0/ranked_candidates.json",
+      "change": "record_schema_version const gate0.ranked_candidate.v1 -> gate0.v1",
+      "reason": "src/gate0/contracts/types.py:18 (frozen) sets every artifact's record_schema_version to gate0.v1; the old const was unreachable.",
+      "consumers": ["src/gate0/contracts/types.py", "src/gate0/ranking.py"],
+      "compatibility_impact": "Corrects an unreachable constraint."
+    }
+  ],
+
+  "UNPLANNED_SHARED_SURFACES": [
+    {
+      "problem_id": "PROB-ROOT-I-001",
+      "severity": "MATERIAL",
+      "summary": "The Root H source-boundary resolver authorizes only the historical g0-rev18 branch; the 2026-09-25 software-completion branches are unresolvable (current-root-identity=NOT_OBSERVED, current-write-root=NONE), so a NEW file under src/ is classified UNAUTHORIZED and fails scripts/verify-workspace.sh (measured unauthorized-count=1). Modifying an existing tracked src path stays AUTHORIZED_HISTORICAL; paths outside src/ are never enumerated at all (an unclassified hole, NOT a permission grant).",
+      "root_i_action": "Did NOT edit scripts/verify-workspace.sh (explicitly forbidden by root-h-test-path-allocation-20260925-v1.json and root-expansion-authorization-20260925-v2.json). Kept every new file inside the declared non-src write authority and created NO new src/ file. Recorded as a contract delta for Roots N/O.",
+      "owner_return_required": false,
+      "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/problems/PROB-ROOT-I-001-source-authorization-scope.json"
+    }
+  ],
+
+  "TEST_ENTRYPOINTS": {
+    "focused_and_wider_gate0_suite_primary": "cd .worktrees/software-architecture-completion-20260925-v1/root-i && env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+    "gate0_verifier_full_battery": "env -u PYTHONPATH .venv-gate0/bin/python scripts/verify-gate0.py --config --digests --schemas --repeatability --repeat-comparison-closure --synthetic-only --deny-network --secrets --redaction --prohibited-artifacts --no-provider --sampling --target-conservation --selected-stream --representations --ranking --determinism --metrics --decision-precedence --retention --rollback --invalidation",
+    "workspace_verifier_root_h": "bash scripts/verify-workspace.sh (run from the canonical main checkout; the branch==main check is by design and fails on any execution branch)",
+    "note": "tests/gate0/conftest.py makes the suite self-contained: no ambient PYTHONPATH is required (it was 20 collection errors before)."
+  },
+
+  "VERIFICATION_RESULTS": {
+    "baseline_before_work": "179 passed, 0 failed, 0 skipped",
+    "terminal": "478 passed, 0 failed, 0 skipped, 0 errors",
+    "test_growth": "179 -> 478 (+299 tests added by this root)",
+    "env_used": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0 (Python 3.11.9, pytest 8.3.3) — pre-existing, no install performed",
+    "gate0_verifier_flags": "ALL 22 flags perform real work; 0 remain silent no-ops. 12 were measured exit-0-with-empty-output before this root and are now implemented with mutation-proven non-vacuity.",
+    "verifier_efficacy": "--schemas exits 0 on clean schemas; --schemas --candidate-root tests/gate0/fixtures/semantic-closure exits 30 with 169 SCHEMA_INVALID lines (the only in-tree candidate root is genuinely non-conformant) — the check has real teeth.",
+    "secret_audit": "PASS — the Root H high-confidence scan reports no tracked-file matches (0/9 patterns). Gate-0 --secrets and --redaction PASS.",
+    "path_audit": "PASS — zero changed paths outside Root I write authority.",
+    "provider_network_audit": "PASS — no requests/urllib.request/boto3/provider SDK/socket/ssl/http.client surface in src/gate0/**; --no-provider now fails closed on any such surface.",
+    "main_mutation": "origin/main == 72c71b7474968fa2dc88ecf9145489226a4cc986 == the frozen base; canonical main NOT mutated",
+    "force_push": "NONE — every push was verified fast-forward-safe before pushing"
+  },
+
+  "SURVEY_RESULT": {
+    "lanes": 8,
+    "classification": {
+      "ALREADY_MAINLINE": ["discovery-authorization/policy-decision envelope", "five-class evidence taxonomy", "exact Rational PTS/timebase temporal core", "deny-by-default egress guard", "literal-bwrap no-network sandbox contract"],
+      "REUSABLE_AS_IS": [],
+      "REUSABLE_WITH_ADAPTATION": ["historical runtime_profile.py probe/digest/refusal machinery", "historical adapters/ffmpeg_native.py tool-identity + PTS parser", "historical macOS Stage-B pure-software half (49 rows)"],
+      "OBSOLETE": ["historical feasibility/macos_stage_a.py + its script/test", "6 orphan golden fixtures"],
+      "CONFLICTS_WITH_CURRENT_AUTHORITY": ["31 macOS Stage-B live-probe rows (need separate signed-probe authority)", "the premise that 'C2' is a Root-I runtime-policy deliverable (C2 is the Stage-B hostname/resolver denial design, status NOT IMPLEMENTATION AUTHORITY, spec absent from this tree)", "historical model-capable stage-A lockfile under the frozen no-install rule"],
+      "NEWLY_REQUIRED": []
+    },
+    "gaps_found": 8,
+    "durable_map": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/survey/GAP_MAP.json"
+  },
+
+  "REUSED_FROM_HISTORICAL_A": [
+    "runtime_profile.py: the probe/digest/named-refusal SHAPE was reused as design inspiration for the new runtime identity observer; its constants (Python 3.14.7 / Darwin-only / macos_native_dev_cpu_v1) were REJECTED as conflicting with current authority.",
+    "adapters/ffmpeg_native.py: the tool-identity measurement IDEA (path, version line, sha256, MEASURED-not-inferred architecture, named fail-closed errors) was reused; its defects (PTS-tick frame_id collision on duplicate PTS, hard-raise instead of per-target named coverage, unchecked presentation order) were NOT restored.",
+    "Useful negative result: the A003 survey established that A's whole macOS Stage-B family is DEFERRED, so no Stage-B code was salvaged."
+  ],
+
+  "OBSOLETE_HISTORICAL_A": [
+    "src/gate0/feasibility/__init__.py and macos_stage_a.py (superseded by the current extract stage + decoder/siglip adapters)",
+    "scripts/gate0-macos-stage-a.py",
+    "tests/gate0/integration/test_macos_stage_a.py and test_stage_b_v1_evidence_freeze.py",
+    "tests/gate0/fixtures/golden/{arms,artifact_contracts,inventory,labels,lifecycle,ranking}.json (zero consumers)",
+    "requirements/gate0-macos-stage-a.{in,lock}"
+  ],
+
+  "NEW_SOFTWARE_CLOSED": [
+    "Self-contained Gate-0 test suite (tests/gate0/conftest.py) — 20 collection errors eliminated",
+    "Fail-closed PolicyDecision field validation (sensitivity_consent, allowed_artifact_types, provider_model_boundary, retention_class)",
+    "Opaque-id conformance for all Gate-0-produced identifiers, plus named IntervalContractError and mapping_ref correctness",
+    "Deterministic tool/runtime identity observation and the run_manifest runtime materializer (7 declared keys; measured architecture, never host-inferred)",
+    "Embedded stdlib-only JSON-Schema subset validator with real instance enforcement, named refusal for unsupported keywords, no jsonschema dependency",
+    "All 12 previously no-op verifier flags implemented with mutation-proven non-vacuity",
+    "Real --deny-network / --no-provider checks (previously string stubs over a comment)",
+    "Sandbox attestation fail-closed hardening: shell injection removed, per-binary synthetic scope, config-bound paths, zero-digest fail-open closed",
+    "Reproducible gate-decision clock and a tri-state replay comparison primitive",
+    "Schema/producer/validator reconciliation eliminating the verifier's self-contradiction (four deltas)"
+  ],
+
+  "OPEN_PROBLEM_IDS": [
+    "PROB-ROOT-I-001 (source-authorization scope; MATERIAL, contract delta for Root H/N/O)",
+    "GAP-I-009 (macOS Stage-B probe software family — DEFERRED_NOT_EXECUTED, requires separate signed-probe authority)",
+    "GAP-I-010 (Gate-2 crash-safe resume, durable scheduler, quarantine/GC, cross-run retry — ROOT L scope, explicitly not absorbed)",
+    "GAP-I-011 (policy revalidation at every stage boundary/cache read — deferred; 9 of 11 CLI stage bodies are intentional NOT_STUBs, so there is no substantive boundary to revalidate yet)",
+    "GAP-I-012 (integration tests are cwd-dependent — DEFERRED_NON_BLOCKING; the declared entrypoint runs from the worktree root and is green)",
+    "FALSIFY-F2-003 (src/gate0/labels.py:65 synthesizes evidence_class=VISUALLY_OBSERVED when a reviewer omits it, and copies a supplied NOT_OBSERVED into the evidence_class slot — REAL and MATERIAL, recorded for a follow-up lane; not in an active repair lease)",
+    "FALSIFY-F2-005 (coverage_status/pts_status enums were widened past implementation-spec section 9.2 and NON_MONOTONE/DISCONTINUOUS/OUT_OF_RANGE are never emitted, so a non-monotone-but-covering sequence reads VALID/SUCCEEDED — requires a spec-vs-code adjudication: DETECT non-monotonic PTS, or narrow the enum)",
+    "FALSIFY-F4-012 (decide_gate can PASS on an asserted caller-supplied repeat_status with no measured comparison — latent; the report stage that would wire it is unwired)",
+    "FALSIFY-F2-004/GAP-I-007 (cli._repeat still records equal:True and observed_input_digest==expected literal, and the CLI wiring of the new tri-state primitive was deliberately left to a later lane because cli.py lease was held elsewhere)",
+    "FALSIFY-F4-008 (the Gate-0 suite is cwd-dependent; same as GAP-I-012)",
+    "RECORDED-NOT-FIXED (src/gate0/adapters/siglip_local.py uses transformers from_pretrained; pre-existing, unchanged by this root, and offline-guarded — a latent model-acquisition surface that the frozen runtime already marks NOT_OBSERVED)"
+  ],
+
+  "DEFERRED_EMPIRICAL_WORK": [
+    "No live signed/provider-shaped sandbox probe was executed (requires separate authorization).",
+    "No real-archive or protected-media execution.",
+    "No scored/held-out real diagnostic evaluation; runtime_feasibility remains NOT_OBSERVED.",
+    "No model/checkpoint download and no provider/cloud call.",
+    "Gate-0 promotion was NOT performed or claimed.",
+    "The real bwrap/Linux sandbox path remains NOT_OBSERVED on this Darwin host because /usr/bin/bwrap and /usr/bin/python3.11 do not exist here; the correct local behaviour after the hardening is a NAMED fail-closed refusal rather than a false success."
+  ],
+
+  "BLOCKER": "NONE",
+  "PROVIDER_ACTIVITY": "NONE",
+  "MODEL_DOWNLOAD": "NONE",
+  "PROTECTED_MEDIA_ACTIVITY": "NONE",
+  "GATE_PROMOTION": "NONE",
+  "MAIN_MUTATED": "NO",
+  "FORCE_PUSH_USED": "NO",
+
+  "CYCLE_STATUS": {
+    "1_SURVEY": "COMPLETE (8 read-only lanes, durable GAP_MAP.json)",
+    "2_PARTITION": "COMPLETE (DAG + exclusive writer ownership matrix; single-writer-per-branch enforced with disjoint leases)",
+    "3_BUILD": "COMPLETE (8 build lanes across 3 waves; TDD RED->GREEN recorded per lane)",
+    "4_FALSIFY": "COMPLETE (4 independent read-only adversarial lanes; 24 real defects, 4 load-bearing)",
+    "5_REPAIR": "COMPLETE (5 TDD repair lanes; all 4 load-bearing defects fixed and independently re-verified)",
+    "6_PROVE": "COMPLETE for the deterministic battery; final adversarial re-verification lane V1 report pending at handoff-authoring time"
+  },
+
+  "ORCHESTRATION_ARTIFACTS": {
+    "gap_map": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/survey/GAP_MAP.json",
+    "dag_and_ownership": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/survey/DAG_AND_OWNERSHIP.json",
+    "build_scheduler_state": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/survey/BUILD_SCHEDULER_STATE.json",
+    "survey_lane_reports": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/survey/A001..A008.json",
+    "build_lane_reports": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/lanes/G1..G8.json",
+    "falsification_ledger": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/falsify/FALSIFICATION_LEDGER.json",
+    "falsification_lane_reports": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/falsify/F1..F4.json",
+    "repair_lane_reports": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/problems/repair-R1..R5.json",
+    "authorization_problem": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/problems/PROB-ROOT-I-001-source-authorization-scope.json",
+    "verification_lane_report": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/verify/V1.json",
+    "push_authority_proof": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/PUSH_AUTHORITY_PROOF.json"
+  },
+
+  "NEXT_SAFE_ACTION": "OWNER_COORDINATOR_REVIEW_TERMINAL_HANDOFF; DO_NOT_MERGE_MAIN"
+}
