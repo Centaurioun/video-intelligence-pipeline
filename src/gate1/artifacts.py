@@ -134,6 +134,30 @@ class ArtifactRegistry:
         _fail("ARTIFACT_CLOSURE", f"{path}: path is not declared by the registry")
 
 
+@dataclass(frozen=True, slots=True)
+class ValidatedRegistry:
+    """The immutable result of validating a registry, and the only thing consumers use.
+
+    A caller-supplied registry may be a subclass that overrides ``expected_paths``,
+    ``spec_for``, or ``digest``, so re-reading the caller's object after validation lets
+    a declaration that validation never saw reach ``write_run`` or ``load_closed_run``.
+    Consumers therefore operate exclusively on this plain snapshot, whose fields are a
+    tuple and a frozenset and whose accessors live on a class the caller cannot influence.
+    """
+
+    run_shape: str
+    specs: tuple[ArtifactSpec, ...]
+    expected_paths: frozenset[str]
+    digest: str
+    _by_path: Mapping[str, ArtifactSpec]
+
+    def spec_for(self, path: str) -> ArtifactSpec:
+        spec = self._by_path.get(path)
+        if spec is None:
+            _fail("ARTIFACT_CLOSURE", f"{path}: path is not declared by the registry")
+        return spec
+
+
 def _require_valid_declaration(spec: ArtifactSpec) -> None:
     """Every declared field of one artifact must be closed and coherent.
 
@@ -170,19 +194,29 @@ def _require_valid_declaration(spec: ArtifactSpec) -> None:
         _fail("DUPLICATE_ARTIFACT_ID", f"{spec.artifact_id}: duplicate parent declaration")
 
 
-def validate_registry(registry: ArtifactRegistry) -> None:
-    """Fail closed on duplicate, dangling, stage-inappropriate, or schema-less references.
+def validate_registry(registry: ArtifactRegistry) -> ValidatedRegistry:
+    """Validate a registry and return the immutable snapshot consumers must use.
 
-    Every declared artifact must name a shipped JSON Schema document for the schema
-    identifier it declares, and must declare the payload-local ``schema_version`` value
-    that document constrains. Without that, a registry entry can describe a contract no
-    runtime check can enforce.
+    Fail closed on duplicate, dangling, stage-inappropriate, escaping, or schema-less
+    references. Every declared artifact must name a shipped JSON Schema document for the
+    schema identifier it declares, and must declare the payload-local ``schema_version``
+    value that document constrains. Without that, a registry entry can describe a
+    contract no runtime check can enforce.
+
+    The declaration tuple is read exactly once, from the materialized ``specs`` field,
+    and everything afterwards operates on that snapshot rather than on the caller's
+    object, so an overriding subclass cannot substitute a different declaration between
+    validation and use.
     """
     if not isinstance(registry, ArtifactRegistry):
         _fail("INVALID_REGISTRY", "expected ArtifactRegistry")
+    declared = tuple(registry.specs)
+    for spec in declared:
+        if not isinstance(spec, ArtifactSpec):
+            _fail("INVALID_REGISTRY", f"specs entries must be ArtifactSpec, got {type(spec).__name__}")
     known: dict[str, ArtifactSpec] = {}
     paths: set[str] = set()
-    for spec in registry.specs:
+    for spec in declared:
         if not isinstance(spec.artifact_id, str) or not spec.artifact_id:
             _fail("INVALID_ARTIFACT_ID", repr(spec.artifact_id))
         if spec.artifact_id in known:
@@ -191,9 +225,9 @@ def validate_registry(registry: ArtifactRegistry) -> None:
             _fail("DUPLICATE_ARTIFACT_PATH", spec.path)
         known[spec.artifact_id] = spec
         paths.add(spec.path)
-    for spec in registry.specs:
+    for spec in declared:
         _require_valid_declaration(spec)
-    for spec in registry.specs:
+    for spec in declared:
         for parent in spec.parents:
             if parent not in known:
                 _fail("DANGLING_ARTIFACT_REFERENCE", f"{spec.artifact_id} -> {parent}")
@@ -201,7 +235,7 @@ def validate_registry(registry: ArtifactRegistry) -> None:
                 _fail("STAGE_INAPPROPRIATE_REFERENCE", f"{spec.artifact_id} -> {parent}")
     # The order rule alone cannot exclude a cycle among equal-order artifacts.
     done: set[str] = set()
-    for spec in registry.specs:
+    for spec in declared:
         stack: list[tuple[str, bool]] = [(spec.artifact_id, False)]
         on_path: set[str] = set()
         while stack:
@@ -223,7 +257,7 @@ def validate_registry(registry: ArtifactRegistry) -> None:
     # exactly when that document constrains one. A JSONL artifact's schema describes a
     # row, so it carries no document-level schema_version.
     validators = _schema_module()
-    for spec in registry.specs:
+    for spec in declared:
         try:
             schema = validators.load_schema(spec.schema_version)
         except Gate1Error:
@@ -242,6 +276,14 @@ def validate_registry(registry: ArtifactRegistry) -> None:
                 _fail("UNSUPPORTED_SCHEMA_VERSION",
                       f"{spec.artifact_id}: declared payload schema_version "
                       f"{spec.payload_schema_version!r} does not equal the shipped constraint {expected!r}")
+    snapshot = ValidatedRegistry(
+        run_shape=registry.run_shape,
+        specs=declared,
+        expected_paths=frozenset(spec.path for spec in declared),
+        digest=registry_digest(ArtifactRegistry(registry.run_shape, declared)),
+        _by_path={spec.path: spec for spec in declared},
+    )
+    return snapshot
 
 
 def _schema_module():
@@ -355,8 +397,7 @@ def write_run(
     registry: ArtifactRegistry | None = None,
 ) -> ArtifactManifest:
     """Serialize exactly the declared artifact set into a fresh synthetic run root."""
-    registry = registry or synthetic_v1_registry()
-    validate_registry(registry)
+    registry = validate_registry(registry or synthetic_v1_registry())
     if not isinstance(payloads, Mapping):
         _fail("INVALID_ARTIFACT_PAYLOAD", "expected a mapping of artifact path to payload")
     expected = registry.expected_paths - {ARTIFACT_MANIFEST_PATH}
@@ -395,8 +436,7 @@ def write_run(
 
 def load_closed_run(root: Path, registry: ArtifactRegistry | None = None) -> dict[str, Any]:
     """Validate exact run-root closure and return the canonical artifact payloads."""
-    registry = registry or synthetic_v1_registry()
-    validate_registry(registry)
+    registry = validate_registry(registry or synthetic_v1_registry())
     root = Path(root)
     expected = registry.expected_paths
     walk = walk_run_root(root)
