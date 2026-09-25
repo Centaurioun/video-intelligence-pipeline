@@ -381,6 +381,10 @@ def load_closed_run(root: Path, registry: ArtifactRegistry | None = None) -> dic
 
     manifest_path = root / ARTIFACT_MANIFEST_PATH
     manifest = _decode(registry.spec_for(ARTIFACT_MANIFEST_PATH), manifest_path.read_bytes(), ARTIFACT_MANIFEST_PATH)
+    # The manifest is a schema-closed document too: validate it against its own shipped
+    # schema, so an undeclared top-level key cannot ride into a verified run result.
+    _schema_module().validate_document(
+        manifest, registry.spec_for(ARTIFACT_MANIFEST_PATH).schema_version, ARTIFACT_MANIFEST_PATH)
     if not isinstance(manifest, Mapping) or manifest.get("schema_version") != MANIFEST_SCHEMA_VERSION:
         _fail("UNSUPPORTED_SCHEMA_VERSION", f"{ARTIFACT_MANIFEST_PATH}: manifest version")
     if manifest.get("run_shape") != registry.run_shape:

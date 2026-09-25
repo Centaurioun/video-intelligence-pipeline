@@ -18,7 +18,7 @@ from gate1.artifacts import (
     write_run,
 )
 from gate1.canonical import canonical_json_bytes, canonical_jsonl_bytes
-from gate1.errors import Gate1Error
+from gate1.errors import ErrorCode, Gate1Error
 
 EXPECTED_PATHS = {
     "comparison.json",
@@ -284,14 +284,23 @@ def test_cyclic_parent_reference_fails_closed():
 
 
 def test_manifest_entry_must_be_closed():
-    """T9-4: an entry with a missing or extra key must fail closed."""
+    """T9-4: an entry with a missing or extra key must fail closed.
+
+    The manifest is now validated against artifact_manifest.v1 at load, so the closed
+    schema layer names the missing and undeclared entry keys before the semantic
+    manifest checks run. Either typed refusal is acceptable; the entry must not pass.
+    """
     root = tmp_path_run()
     manifest = json.loads((root / ARTIFACT_MANIFEST_PATH).read_text())
     manifest["entries"][0] = {k: v for k, v in manifest["entries"][0].items() if k != "producer"}
     manifest["entries"][0]["smuggled"] = True
     (root / ARTIFACT_MANIFEST_PATH).write_bytes(canonical_json_bytes(manifest))
-    with pytest.raises(Gate1Error, match="INVALID_ARTIFACT_MANIFEST"):
+    with pytest.raises(Gate1Error) as caught:
         load_closed_run(root)
+    assert caught.value.code in {
+        ErrorCode.INVALID_ARTIFACT_PAYLOAD, ErrorCode.INVALID_ARTIFACT_MANIFEST,
+    }
+    assert "producer" in caught.value.detail
 
 
 def test_manifest_entry_producer_must_match_the_registry():

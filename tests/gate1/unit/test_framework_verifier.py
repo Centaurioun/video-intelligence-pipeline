@@ -654,3 +654,78 @@ def test_legitimate_split_still_verifies(tmp_path):
     """The closure must not break a genuine run."""
     root = build(tmp_path / "splitsok")
     assert verify_run(root).report["outcome"] in {"PASS", "FAIL", "NO_CONCLUSION"}
+
+
+# --- Root-J continuation: complete artifact payload closure (J-R3) ---
+
+_CLOSED_ARTIFACTS = (
+    "comparison.json",
+    "capability_descriptors.jsonl",
+    "source_split.json",
+    "frozen_population.json",
+    "ranking_inputs.jsonl",
+    "candidate_outputs.jsonl",
+    "arm_outputs.jsonl",
+    "ranked_outputs.jsonl",
+    "unit_dispositions.jsonl",
+    "frozen_evaluation_inputs.json",
+    "evaluation_envelope.json",
+    "evaluation_report.json",
+    "result.json",
+)
+
+
+@pytest.mark.parametrize("artifact", _CLOSED_ARTIFACTS)
+def test_re_digested_artifact_with_an_undeclared_key_cannot_verify(tmp_path, artifact):
+    """Every declared artifact is closed, not just the historically tested subset.
+
+    The artifact is rewritten AND its manifest entry digest is recomputed, so the outer
+    digest cannot be what refuses it: the artifact's own declared schema must.
+    """
+    root = build(tmp_path / artifact.replace(".", "-"))
+    spec = synthetic_v1_registry().spec_for(artifact)
+    if spec.encoding == "jsonl":
+        rows = [json.loads(line) for line in (root / artifact).read_text().splitlines() if line.strip()]
+        rows[0] = {**rows[0], "smuggled_extra_field": 1}
+        rewrite(root, artifact, rows)
+    else:
+        document = json.loads((root / artifact).read_text())
+        document["smuggled_extra_field"] = 1
+        rewrite(root, artifact, document)
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.INVALID_ARTIFACT_PAYLOAD
+    assert "undeclared" in caught.value.detail or "smuggled_extra_field" in caught.value.detail
+
+
+def test_artifact_manifest_undeclared_key_cannot_verify(tmp_path):
+    """The manifest is the trust anchor and is itself a schema-closed document."""
+    root = build(tmp_path / "manifestkeys")
+    manifest_path = root / ARTIFACT_MANIFEST_PATH
+    manifest = json.loads(manifest_path.read_text())
+    manifest["smuggled"] = 1
+    manifest_path.write_bytes(canonical_json_bytes(manifest))
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.INVALID_ARTIFACT_PAYLOAD
+
+
+def test_re_digested_malformed_row_shapes_fail_closed_for_every_jsonl_artifact(tmp_path):
+    """Malformed row shapes must be typed refusals, per artifact, under the same attack."""
+    import dataclasses  # noqa: F401  (kept local: only this test needs it)
+    malformed = {
+        "ranking_inputs.jsonl": {"scores": "not-an-object"},
+        "ranked_outputs.jsonl": {"ranking": "not-an-array"},
+        "candidate_outputs.jsonl": {"candidate_id": 7},
+        "arm_outputs.jsonl": {"arm_id": 7},
+        "capability_descriptors.jsonl": {"capability_id": 7},
+        "unit_dispositions.jsonl": {"attempts": 5},
+    }
+    for artifact, patch in malformed.items():
+        root = build(tmp_path / f"shape-{artifact.replace('.', '-')}")
+        rows = [json.loads(line) for line in (root / artifact).read_text().splitlines() if line.strip()]
+        rows[0] = {**rows[0], **patch}
+        rewrite(root, artifact, rows)
+        with pytest.raises(Gate1Error) as caught:
+            verify_run(root)
+        assert caught.value.code is ErrorCode.INVALID_ARTIFACT_PAYLOAD, (artifact, caught.value.code)
