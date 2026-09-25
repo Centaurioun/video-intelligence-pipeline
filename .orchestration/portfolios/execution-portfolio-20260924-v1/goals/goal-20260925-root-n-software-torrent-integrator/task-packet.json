@@ -15,7 +15,7 @@
   "design_phase_only": false,
   "authorized_by_owner_on": "2026-09-26",
   "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-n-software-torrent-integrator-authorization-20260926-v1.json",
-  "authorization_scope_statement": "Owner-approved Root-N implementation plus the 2026-09-26 bounded certification amendment. The amendment ratifies only the exact existing Root-N diffs in tests/gate3/test_aprime_honest_path.py and tests/gate3/test_third_continuation_honest_path.py, and newly authorizes only the stale fixture-literal correction in tests/vip_fvs/adversarial/test_local_semantic_identity.py (coverage_status SUCCEEDED -> SELECTED). No product scope expands. The amended whole-tree proof is command-only: --import-mode=importlib with experiments/persistent_local_index/tests added to PYTHONPATH. No conftest.py or package __init__.py edits are authorized unless separately owner-approved after falsification of that command.",
+  "authorization_scope_statement": "Owner-approved Root-N implementation plus two bounded certification amendments. The first ratifies exactly two existing Gate-3 test diffs and newly authorizes only the stale SampleTarget coverage_status fixture correction in tests/vip_fvs/adversarial/test_local_semantic_identity.py. The second changes verification composition only: Gate-0 is certified separately under its sanctioned Python 3.11 environment with PYTHONPATH unset, while the Python 3.14 whole-tree proof excludes tests/gate0 and covers all remaining repository tests plus persistent-local-index tests using --import-mode=importlib and the experiment tests directory on PYTHONPATH. No product scope expands; no additional test write path, conftest edit, package __init__.py addition, verifier edit, waiver, or baseline-failure acceptance is authorized.",
   "milestone_candidate": "Integrate the exact accepted Roots I-M into one remotely durable Root-N software candidate, close only DEF-8 and the frozen A-prime coordinator convergence delta, preserve Root-H authority semantics, and produce a complete cold-review handoff for Root O.",
   "parallel_class": "INDEPENDENT",
   "dependency_class": "DEPENDENT_ON_ACCEPTED_I_J_K_L_M",
@@ -167,7 +167,7 @@
     "editing scripts/verify-workspace.sh",
     "wiring authoritative_subject_record into src/gate3/functional_prototype.py"
   ],
-  "implementation_acceptance_criteria": "ROOT_N_COMPLETE_CANDIDATE_READY_FOR_ROOT_O, supported by the plan's Task 9 mandatory verification battery and Task 10 durable handoff. Any unlisted product/test/admin/orchestration write need is a BLOCKED_AUTHORITY_SCOPE stop condition.",
+  "implementation_acceptance_criteria": "ROOT_N_COMPLETE_CANDIDATE_READY_FOR_ROOT_O supported by environment-partitioned final certification: Gate-0 suite+verifier under sanctioned Python 3.11/PYTHONPATH-unset, plus the Python 3.14 non-Gate-0 whole-tree command, plus all remaining original Root-N certification proofs. No waiver of the seven wrong-environment Gate-0 failures is permitted.",
   "expected_test_entrypoints": [
     "tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py",
     "tests/gate3/test_receipt_authoritative_subject_binding.py",
@@ -221,7 +221,8 @@
     "J-DELTA-2",
     "DELTA-L-3",
     "PROB-ROOT-N-001",
-    "PROB-ROOT-N-002"
+    "PROB-ROOT-N-002",
+    "PROB-ROOT-N-003"
   ],
   "open_problem_ids": [
     "V-REPEAT-001",
@@ -240,7 +241,8 @@
   },
   "substantive_goal_started": false,
   "authorization_amendments": [
-    ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-n-bounded-certification-amendment-20260926-v1.json"
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-n-bounded-certification-amendment-20260926-v1.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-n-environment-partitioned-certification-amendment-20260926-v1.json"
   ],
   "bounded_certification_amendment": {
     "status": "OWNER_AUTHORIZED",
@@ -259,6 +261,40 @@
     "amended_whole_tree_command": "PYTHONPATH=src:experiments:experiments/persistent_local_index/tests:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/ experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
     "conftest_edits_authorized": false,
     "package_init_edits_authorized": false,
+    "product_scope_expansion": false,
+    "root_o_authorized": false
+  },
+  "environment_partitioned_certification_amendment": {
+    "status": "OWNER_AUTHORIZED",
+    "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-n-environment-partitioned-certification-amendment-20260926-v1.json",
+    "owner_approved_on": "2026-09-26",
+    "root_n_remote_head_at_approval": "7049270315261630f86545c93c53e21a56dbb0e3",
+    "problem_closed_or_targeted": "PROB-ROOT-N-003",
+    "proof_partition": {
+      "gate0": {
+        "interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+        "python_family": "3.11",
+        "pythonpath": "UNSET",
+        "suite_command": "env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+        "verifier_command": "env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --config --digests --schemas --repeatability --repeat-comparison-closure --synthetic-only --deny-network --secrets --redaction --prohibited-artifacts --no-provider --sampling --target-conservation --selected-stream --representations --ranking --determinism --metrics --decision-precedence --retention --rollback --invalidation",
+        "required": "suite 0 failed/errors and verifier exit 0"
+      },
+      "non_gate0_whole_tree": {
+        "interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+        "python_family": "3.14",
+        "pythonpath": "src:experiments:experiments/persistent_local_index/tests:.",
+        "command": "PYTHONPATH=src:experiments:experiments/persistent_local_index/tests:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/ experiments/persistent_local_index/tests --ignore=tests/gate0 --ignore=experiments/persistent_local_index/tests/test_embedding.py -q -p no:cacheprovider",
+        "pre_fixture_fix_expected": "collection succeeds; no import-file mismatch; no conftest import error; exactly the four PROB-ROOT-N-001 failures remain; no other failure/error",
+        "post_fixture_fix_required": "exit 0; 0 failed/errors; skips/xfails/xpasses reconciled"
+      }
+    },
+    "supersedes_only": {
+      "prior_command_requirement": "The single mixed-interpreter whole-tree command from bounded certification amendment v1",
+      "effect": "Replace only that proof composition requirement. Preserve all v1 write-scope, ratification, fixture-fix, and prohibitions unchanged."
+    },
+    "no_waiver": true,
+    "gate0_runtime_identity_tests_modified": false,
+    "extra_write_paths_added": [],
     "product_scope_expansion": false,
     "root_o_authorized": false
   }

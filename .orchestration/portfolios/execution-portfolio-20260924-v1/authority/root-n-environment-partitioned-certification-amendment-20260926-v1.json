@@ -1,0 +1,118 @@
+{
+  "schema_version": "portfolio-authority-normalization-amendment.v1",
+  "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+  "record_id": "root-n-environment-partitioned-certification-amendment-20260926-v1",
+  "status": "OWNER_AUTHORIZED",
+  "recorded_on": "2026-09-26",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_base_sha": "b8f869f1c740983a976bd59ae1ad9ca4427b9eed",
+  "amendment_ordinal": 2,
+  "scope_statement": "Additive Root-N verification-composition amendment only. It resolves PROB-ROOT-N-003 by certifying Gate-0 under its sanctioned Python 3.11 environment with PYTHONPATH unset and certifying the rest of the repository in the Python 3.14 whole-tree invocation with tests/gate0 excluded. It grants no new write paths, no waivers, no product changes, and no test-infrastructure changes.",
+  "owner_authorization_source": {
+    "authority_class": "EXPLICIT_OWNER_DIRECTION",
+    "description": "Owner explicitly approved 'Root-N environment-partitioned certification amendment' in the coordinator session on 2026-09-26 after independent verification of PROB-ROOT-N-003."
+  },
+  "amends": {
+    "prior_root_n_bounded_certification_amendment": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-n-bounded-certification-amendment-20260926-v1.json",
+    "root_n_task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260925-root-n-software-torrent-integrator/task-packet.json",
+    "root_n_manifest_slot": "manifest.root_slots[root_id=root-n-software-torrent-integrator]",
+    "amendment_type": "VERIFICATION_COMPOSITION_ONLY",
+    "prior_write_authority_preserved": true,
+    "prior_ratification_preserved": true,
+    "prior_fixture_fix_authority_preserved": true,
+    "historical_blocked_evidence_preserved": true
+  },
+  "problem_evidence": {
+    "id": "PROB-ROOT-N-003",
+    "blocked_root_n_head": "7049270315261630f86545c93c53e21a56dbb0e3",
+    "amended_mixed_command_observed": "11 failed, 4248 passed, 10 skipped, 11 xfailed",
+    "split": {
+      "prob_root_n_001": 4,
+      "gate0_wrong_environment": 7,
+      "other": 0
+    },
+    "collection_errors": 0,
+    "gate0_sanctioned_environment_observed": "721 passed, 0 failed",
+    "reason": "Seven Gate-0 nodes intentionally measure live sandbox/tool/interpreter identity and are bound to the frozen Gate-0 Python 3.11 runtime contract; the mixed Python 3.14 process is not the sanctioned Gate-0 proof environment."
+  },
+  "certification_partition": {
+    "gate0": {
+      "proof_role": "GATE0_SANCTIONED_RUNTIME_PROOF",
+      "suite_command": "env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+      "verifier_command": "env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --config --digests --schemas --repeatability --repeat-comparison-closure --synthetic-only --deny-network --secrets --redaction --prohibited-artifacts --no-provider --sampling --target-conservation --selected-stream --representations --ranking --determinism --metrics --decision-precedence --retention --rollback --invalidation",
+      "required_result": "suite 0 failed/errors; verifier exit 0",
+      "interpreter_contract": "Python 3.11 gate0 environment",
+      "pythonpath_contract": "unset"
+    },
+    "non_gate0_whole_tree": {
+      "proof_role": "REPOSITORY_NON_GATE0_COMBINED_PROOF",
+      "command": "PYTHONPATH=src:experiments:experiments/persistent_local_index/tests:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/ experiments/persistent_local_index/tests --ignore=tests/gate0 --ignore=experiments/persistent_local_index/tests/test_embedding.py -q -p no:cacheprovider",
+      "diagnostic_before_fixture_fix": "Must collect cleanly and leave exactly four PROB-ROOT-N-001 failures, no others.",
+      "final_after_fixture_fix": "Must exit 0 with 0 failed/errors; reconcile skips/xfails/xpasses.",
+      "interpreter_contract": "Python 3.14 project environment"
+    },
+    "composition_rule": "Both proof partitions are jointly mandatory. Neither substitutes for the other. A failure in either partition blocks Root-N completion."
+  },
+  "no_waiver_rule": {
+    "seven_gate0_wrong_environment_failures_accepted_as_pass": false,
+    "baseline_waiver_authorized": false,
+    "rationale": "The wrong-environment failures are excluded by selecting the correct proof environment, not waived."
+  },
+  "write_scope_effect": {
+    "added_paths": [],
+    "product_scope_expansion": false,
+    "test_scope_expansion": false,
+    "conftest_edits_authorized": false,
+    "package_init_edits_authorized": false,
+    "gate0_test_edits_authorized": false,
+    "verifier_edits_authorized": false
+  },
+  "preserved_v1_authority": {
+    "ratify_existing_test_diffs_only": [
+      "tests/gate3/test_aprime_honest_path.py",
+      "tests/gate3/test_third_continuation_honest_path.py"
+    ],
+    "newly_authorized_test_fix": {
+      "path": "tests/vip_fvs/adversarial/test_local_semantic_identity.py",
+      "exact_change": "SampleTarget coverage_status positional literal SUCCEEDED -> SELECTED only"
+    }
+  },
+  "continuation_requirements": [
+    "Reverify exact main/admin/Root-N refs before continuation.",
+    "Run Gate-0 under the sanctioned Python 3.11 environment and require full green plus verifier battery green.",
+    "Before any new test edit, run the non-Gate-0 whole-tree diagnostic and require exactly the four PROB-ROOT-N-001 failures and no others.",
+    "Verify the two ratified Gate-3 files remain byte-identical to d0548b6a39c37e62e692394c3b6ec07bc4df449e.",
+    "Apply only the already-authorized SELECTED fixture correction.",
+    "Require affected module, full tests/vip_fvs, and non-Gate-0 whole-tree proof green.",
+    "Rerun all remaining original Root-N mandatory certification proofs on the exact new candidate.",
+    "Preserve PROB-ROOT-N-003 historical blocked evidence and append closure only after both environment partitions pass.",
+    "Do not begin Root O until Root N is independently accepted."
+  ],
+  "prohibited_scope": [
+    "any new product source mutation",
+    "any new test write path beyond bounded certification amendment v1",
+    "editing the seven Gate-0 runtime-identity tests",
+    "waiving the seven Gate-0 wrong-environment failures",
+    "tests/gate1/conftest.py edit",
+    "experiments/persistent_local_index/tests/conftest.py edit",
+    "any package __init__.py addition",
+    "scripts/verify-workspace.sh edit",
+    "canonical-main mutation or merge",
+    "provider/cloud/model activity",
+    "dependency/model installation or download",
+    "protected/archive media",
+    "production render/export",
+    "Gate promotion",
+    "Root-O cold review",
+    "destructive Git or force push"
+  ],
+  "non_effects": {
+    "product_scope_expansion": "NONE",
+    "test_write_scope_expansion": "NONE",
+    "gate0_contract_change": "NONE",
+    "gate0_test_semantics_change": "NONE",
+    "canonical_main_mutation": "NONE",
+    "root_o_authorization": "NONE"
+  }
+}

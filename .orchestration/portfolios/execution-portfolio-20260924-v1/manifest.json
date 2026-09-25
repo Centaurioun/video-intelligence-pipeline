@@ -3584,7 +3584,7 @@
         "ffmpeg_or_model_heavy_exec": "local synthetic/generated tests only; serial_or_explicit_lease",
         "heavy_local_exec": "serial_or_explicit_lease; max 1 without new accepted measurement"
       },
-      "implementation_acceptance_criteria": "ROOT_N_COMPLETE_CANDIDATE_READY_FOR_ROOT_O supported by the plan's Task 9 mandatory verification battery and Task 10 durable handoff.",
+      "implementation_acceptance_criteria": "Root-N success requires the environment-partitioned certification composition recorded in the environment-partitioned amendment plus all original mandatory Root-N proofs.",
       "implementation_authorized": true,
       "known_consumers": [
         "Root O cold review",
@@ -3678,7 +3678,8 @@
         "J-DELTA-2",
         "DELTA-L-3",
         "PROB-ROOT-N-001",
-        "PROB-ROOT-N-002"
+        "PROB-ROOT-N-002",
+        "PROB-ROOT-N-003"
       ],
       "reserved_source_presence_authority_paths": [
         "src/gate1/schema_validator.py",
@@ -3708,6 +3709,14 @@
         "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-n-bounded-certification-amendment-20260926-v1.json",
         "scope": "EXACT_PATHS_ONLY; two existing Gate-3 diffs ratified, one stale VIP-FVS fixture correction newly authorized; no product expansion",
         "amended_whole_tree_proof": "--import-mode=importlib + experiments/persistent_local_index/tests on PYTHONPATH; no conftest/package edits authorized"
+      },
+      "environment_partitioned_certification_amendment": {
+        "status": "OWNER_AUTHORIZED",
+        "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-n-environment-partitioned-certification-amendment-20260926-v1.json",
+        "scope": "VERIFICATION_COMMAND_COMPOSITION_ONLY; no new write paths and no product scope expansion",
+        "gate0_runtime": "Python 3.11 .venv-gate0 with PYTHONPATH unset",
+        "non_gate0_whole_tree": "Python 3.14 .venv; --import-mode=importlib; --ignore=tests/gate0; experiment test dir on PYTHONPATH",
+        "waivers_authorized": false
       }
     }
   ],
