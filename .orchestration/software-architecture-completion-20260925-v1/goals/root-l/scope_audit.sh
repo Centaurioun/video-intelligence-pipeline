@@ -36,8 +36,11 @@ while IFS= read -r p; do
     .orchestration/software-architecture-completion-20260925-v1/goals/root-l/*) cls="AUTHORIZED_ROOTL_STATE" ;;
     experiments/persistent_local_index/indexer.py|\
     experiments/persistent_local_index/storage.py|\
+    experiments/persistent_local_index/model_space.py|\
     experiments/persistent_local_index/tests/test_indexer.py|\
-    experiments/persistent_local_index/tests/test_storage.py) cls="AUTHORIZED_DEF4_AMENDMENT" ;;
+    experiments/persistent_local_index/tests/test_storage.py|\
+    experiments/persistent_local_index/tests/test_model_space.py) cls="AUTHORIZED_DEF4_AMENDMENT" ;;
+    tests/vip_fvs/adversarial/test_k_resume_determinism.py) cls="AUTHORIZED_L2_R1_XFAIL_FILE" ;;
     config/gate2/*) cls="AUTHORIZED_GATE2_CONFIG_IF_JUSTIFIED" ;;
     *) cls="UNAUTHORIZED"; unauthorized="${unauthorized}${p}"$'\n' ;;
   esac
