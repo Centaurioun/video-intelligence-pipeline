@@ -1028,8 +1028,8 @@ def test_foreign_or_dangling_envelope_reference_is_refused(tmp_path, field, tag,
 @pytest.mark.parametrize("field,tag,value", [
     ("gold_label_refs", "artifact_id", "frozen_evaluation_inputs"),
     ("judgment_refs", "artifact_id", "frozen_evaluation_inputs"),
-    ("reviewer_refs", "artifact_id", "evaluation_report"),
-    ("adjudication_refs", "artifact_id", "evaluation_report"),
+    ("reviewer_refs", "artifact_id", "frozen_evaluation_inputs"),
+    ("adjudication_refs", "artifact_id", "frozen_evaluation_inputs"),
     ("capability_ref", "capability_id", "cap-arm-a"),
     ("report_artifact_ref", "report_artifact_id", "evaluation_report"),
     ("evaluation_input_refs", "artifact_id", "frozen_evaluation_inputs"),
@@ -1057,3 +1057,111 @@ def test_envelope_reference_with_the_wrong_tag_is_refused(tmp_path):
     _rewrite_envelope(root, capability_ref={"artifact_id": "ranked_outputs"})
     with pytest.raises(Gate1Error):
         verify_run(root)
+
+
+# --- Second-continuation falsification E1: omitted ref fields + field-specific authority ---
+
+@pytest.mark.parametrize("field,tag,value", [
+    ("invocation_refs", "invocation_id", "gemini-real-invocation-1"),
+    ("policy_decision_refs", "policy_decision_id", "egress-approved-2026"),
+    ("resource_observation_refs", "evaluation_input_id", "real-gpu-telemetry"),
+])
+def test_real_world_invocation_and_resource_refs_are_refused(tmp_path, field, tag, value):
+    """E1-D1: these typed-ref fields were omitted from the closure table entirely.
+
+    A synthetic run declares no real invocation, policy decision or resource
+    observation, so any such reference is a fabricated real-world identity.
+    """
+    root = build(tmp_path / f"e1-{field}")
+    _rewrite_envelope(root, **{field: [{tag: value}]})
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.INVALID_TYPED_REFERENCE
+
+
+@pytest.mark.parametrize("field,tag,value", [
+    ("ranking_artifact_ref", "artifact_id", "evaluation_report"),
+    ("evaluation_input_refs", "artifact_id", "evaluation_report"),
+    ("gold_label_refs", "artifact_id", "comparison"),
+    ("report_artifact_ref", "report_artifact_id", "comparison"),
+    ("judgment_refs", "artifact_id", "comparison"),
+    ("reviewer_refs", "artifact_id", "evaluation_report"),
+])
+def test_artifact_ref_must_name_the_specific_declared_artifact(tmp_path, field, tag, value):
+    """E1-D2: a global artifact set let a ref point at the wrong artifact entirely."""
+    root = build(tmp_path / f"e1-{field}-{value}")
+    ref = {tag: value}
+    scalar = field in {"ranking_artifact_ref", "report_artifact_ref"}
+    _rewrite_envelope(root, **{field: ref if scalar else [ref]})
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.INVALID_TYPED_REFERENCE
+
+
+@pytest.mark.parametrize("field,tag,value", [
+    ("ranking_artifact_ref", "artifact_id", "ranked_outputs"),
+    ("evaluation_input_refs", "artifact_id", "frozen_evaluation_inputs"),
+    ("gold_label_refs", "artifact_id", "frozen_evaluation_inputs"),
+    ("report_artifact_ref", "report_artifact_id", "evaluation_report"),
+])
+def test_correctly_targeted_artifact_ref_still_verifies(tmp_path, field, tag, value):
+    root = build(tmp_path / f"e1ok-{field}")
+    ref = {tag: value}
+    scalar = field in {"ranking_artifact_ref", "report_artifact_ref"}
+    _rewrite_envelope(root, **{field: ref if scalar else [ref]})
+    assert verify_run(root).report["outcome"] in {"PASS", "FAIL", "NO_CONCLUSION"}
+
+
+# --- Second-continuation falsification E2: exact candidate coverage + query_ref cardinality ---
+
+def _omit_candidate(root, candidate, rows=None):
+    """Drop one candidate from ranking inputs and outputs, repairing the envelope digest."""
+    inputs = [dict(row) for row in payloads()["ranking_inputs.jsonl"]]
+    outputs = [dict(row) for row in payloads()["ranked_outputs.jsonl"]]
+    for row in inputs:
+        if rows is None or row["query_id"] in rows:
+            row["scores"] = {k: v for k, v in row["scores"].items() if k != candidate}
+    for row in outputs:
+        if rows is None or row["query_id"] in rows:
+            row["ranking"] = [c for c in row["ranking"] if c != candidate]
+    rewrite(root, "ranking_inputs.jsonl", inputs)
+    rewrite(root, "ranked_outputs.jsonl", outputs)
+    envelope = json.loads((root / "evaluation_envelope.json").read_text())
+    envelope["ranking_artifact_digest"] = sha256_hex(outputs)
+    rewrite(root, "evaluation_envelope.json", envelope)
+
+
+def test_candidate_omitted_from_every_ranking_is_refused(tmp_path):
+    """E2-1: subset coverage let a shortened ranking flip the outcome and still verify."""
+    root = build(tmp_path / "omit-all")
+    _omit_candidate(root, "c3")
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
+
+
+def test_candidate_omitted_from_one_row_is_refused(tmp_path):
+    root = build(tmp_path / "omit-one")
+    _omit_candidate(root, "c3", rows={"q1"})
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
+
+
+def test_ranking_input_cannot_introduce_an_unknown_candidate(tmp_path):
+    root = build(tmp_path / "extra-cand")
+    inputs = [dict(row) for row in payloads()["ranking_inputs.jsonl"]]
+    inputs[0]["scores"] = {**inputs[0]["scores"], "c9": 1.0}
+    rewrite(root, "ranking_inputs.jsonl", inputs)
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
+
+
+def test_envelope_query_refs_reject_a_duplicate(tmp_path):
+    """E2-2: exact cardinality, matching comparison.query_ids' own duplicate refusal."""
+    root = build(tmp_path / "dup-qrefs")
+    _rewrite_envelope(root, query_refs=[{"query_id": "q1"}, {"query_id": "q1"}, {"query_id": "q2"}])
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH

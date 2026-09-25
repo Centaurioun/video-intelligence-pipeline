@@ -651,9 +651,11 @@ def _require_binding_to_declared_universe(payloads: Mapping[str, Any], envelope:
     ranking_rows = payloads.get("ranking_inputs.jsonl")
     if not isinstance(ranking_rows, list) or not ranking_rows:
         _fail("INVALID_ARTIFACT_PAYLOAD", "ranking_inputs.jsonl declares no rows")
-    # The authority query population is the PREREGISTERED comparison contract, never the
-    # artifact under check. Deriving it from ranking_inputs.jsonl would let a consistently
-    # re-digested relabel/drop/add redefine its own universe and still verify.
+    # The authority query population is the PREREGISTERED comparison contract rather than
+    # the ranking artifact. This removes self-declaration by the artifact under check: a
+    # ranking can no longer define its own query set. It does NOT establish an out-of-band
+    # ground truth, because comparison.json is itself a run artifact -- binding the
+    # preregistration to an external expectation is a later convergence concern.
     declared_query_ids = universe["queries"]
     query_ids = set()
     for index, row in enumerate(ranking_rows):
@@ -666,10 +668,19 @@ def _require_binding_to_declared_universe(payloads: Mapping[str, Any], envelope:
                   f"ranking_inputs.jsonl[{index}] names query {query!r} outside the preregistered universe")
         query_ids.add(query)
         scores = row["scores"]
-        undeclared = {str(candidate) for candidate in scores} - universe["candidates"]
-        if undeclared:
+        # Exact coverage, not a subset. The producer contract requires every ranking input
+        # to score exactly the frozen candidate universe, so a subset check would let a
+        # re-digested ranking silently omit a candidate -- which can flip the top-1 result
+        # while still verifying.
+        scored = [str(candidate) for candidate in scores]
+        if len(set(scored)) != len(scored):
+            _fail("RECOMPUTATION_MISMATCH", f"ranking_inputs.jsonl[{index}] repeats a candidate")
+        if set(scored) != set(universe["candidates"]):
+            missing = sorted(set(universe["candidates"]) - set(scored))
+            foreign = sorted(set(scored) - set(universe["candidates"]))
             _fail("RECOMPUTATION_MISMATCH",
-                  f"ranking_inputs.jsonl[{index}] scores undeclared candidates {sorted(undeclared)}")
+                  f"ranking_inputs.jsonl[{index}] does not cover the frozen candidate universe "
+                  f"(missing={missing}, foreign={foreign})")
     # Exact cardinality: the recorded query set must BE the preregistered set, not a subset.
     if query_ids != set(declared_query_ids):
         missing = sorted(set(declared_query_ids) - query_ids)
@@ -695,6 +706,12 @@ def _require_binding_to_declared_universe(payloads: Mapping[str, Any], envelope:
             extra = {str(candidate) for candidate in row["ranking"]} - universe["candidates"]
             if extra:
                 _fail("RECOMPUTATION_MISMATCH", f"{name}[{index}] ranks undeclared candidates {sorted(extra)}")
+            # A ranking must be a total ordering of the frozen candidate universe; omitting
+            # a candidate would let a shortened ranking verify while changing the outcome.
+            if len(row["ranking"]) != len(universe["candidates"]):
+                _fail("RECOMPUTATION_MISMATCH",
+                      f"{name}[{index}] does not rank the frozen candidate universe "
+                      f"({len(row['ranking'])} of {len(universe['candidates'])})")
 
     # The recorded ranking row set must be exactly the declared arm x query universe.
     expected_keys = {(arm, query) for arm in universe["arms"] for query in query_ids}
@@ -722,7 +739,9 @@ def _require_binding_to_declared_universe(payloads: Mapping[str, Any], envelope:
             if not isinstance(ref, Mapping) or set(ref) != {"query_id"} or not isinstance(ref["query_id"], str):
                 _fail("INVALID_TYPED_REFERENCE", "evaluation_envelope.json query_refs entries must be {query_id}")
             named.add(ref["query_id"])
-        if named != set(universe["queries"]):
+        # Exact cardinality, not just set equality: a repeated query_ref would otherwise
+        # verify even though comparison.query_ids refuses duplicates.
+        if named != set(universe["queries"]) or len(named) != len(envelope_queries):
             _fail("RECOMPUTATION_MISMATCH",
                   "evaluation_envelope.json query_refs do not match the preregistered query universe")
 
@@ -757,21 +776,31 @@ def _verify_envelope_references(envelope: Mapping[str, Any], universe: Mapping[s
     expected_tags = {
         "capability_ref": ("capability_id", universe["descriptors"]),
         "split_ref": ("split_id", split_ids),
-        "ranking_artifact_ref": ("artifact_id", artifact_ids),
-        "report_artifact_ref": ("report_artifact_id", artifact_ids),
-        "evaluation_input_refs": ("artifact_id", artifact_ids),
+        # A field that names a SPECIFIC artifact must resolve to that artifact, not merely
+        # to any declared artifact: otherwise ranking_artifact_ref could point at the
+        # evaluation report and gold_label_refs at the comparison document.
+        "ranking_artifact_ref": ("artifact_id", frozenset({"ranked_outputs"})),
+        "report_artifact_ref": ("report_artifact_id", frozenset({"evaluation_report"})),
+        "evaluation_input_refs": ("artifact_id", frozenset({"frozen_evaluation_inputs"})),
         "query_refs": ("query_id", universe["queries"]),
-        "gold_label_refs": ("artifact_id", artifact_ids),
-        "judgment_refs": ("artifact_id", artifact_ids),
-        "reviewer_refs": ("artifact_id", artifact_ids),
-        "adjudication_refs": ("artifact_id", artifact_ids),
-        "label_version_ref": ("artifact_id", artifact_ids),
+        "gold_label_refs": ("artifact_id", frozenset({"frozen_evaluation_inputs"})),
+        "judgment_refs": ("artifact_id", frozenset({"frozen_evaluation_inputs"})),
+        "reviewer_refs": ("artifact_id", frozenset({"frozen_evaluation_inputs"})),
+        "adjudication_refs": ("artifact_id", frozenset({"frozen_evaluation_inputs"})),
+        "label_version_ref": ("artifact_id", frozenset({"frozen_evaluation_inputs"})),
         "source_refs": ("source_occurrence_id", universe["source_occurrences"]),
         "revision_refs": ("source_revision_id", universe["source_revisions"]),
         "execution_input_refs": ("artifact_id", artifact_ids),
         "output_artifact_refs": ("artifact_id", artifact_ids),
         "coverage_refs": ("unit_id", unit_ids),
         "failure_refs": ("unit_id", unit_ids),
+        # The synthetic run shape declares no real invocation, policy decision, or
+        # resource observation. These fields are typed ref fields in the contract, so if
+        # one is present it names a real-world identity this run never had and must be
+        # refused rather than archived as a fabricated observation.
+        "invocation_refs": ("invocation_id", frozenset()),
+        "policy_decision_refs": ("policy_decision_id", frozenset()),
+        "resource_observation_refs": ("evaluation_input_id", frozenset()),
     }
     for field, (tag, allowed) in expected_tags.items():
         if field not in envelope:
