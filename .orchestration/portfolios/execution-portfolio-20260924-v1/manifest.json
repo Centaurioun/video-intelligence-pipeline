@@ -3978,5 +3978,83 @@
     "gate_promotion": "NONE",
     "canonical_main_mutation": "NONE",
     "force_push_used": false
+  },
+  "owner_authorization_ref_normalization_20260925": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+  "authority_normalization_20260925": {
+    "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+    "record_blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
+    "record_schema_version": "portfolio-authority-normalization.v1",
+    "record_type": "OWNER_AUTHORIZED_PORTFOLIO_AUTHORITY_NORMALIZATION",
+    "status": "OWNER_AUTHORIZED",
+    "applied_on": "2026-09-25",
+    "relationship": "ADDITIVE_NON_DESTRUCTIVE",
+    "rewrites_previous_authority": false,
+    "authorization_source": "Explicit owner-supplied common admin authority normalization prompt delivered to a fresh DeepSeek admin session dedicated to execution-portfolio v1 bootstrap/admin authority work, 2026-09-25.",
+    "additive_to": [
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260925-v2.json"
+    ],
+    "preserves": {
+      "owner_authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+      "owner_authorization_ref_expansion_20260925": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260925-v2.json",
+      "root_G_implementation_authorized": false,
+      "root_H_implementation_authorized": false,
+      "root_G_current_phase": "DESIGN_REQUIRED",
+      "root_H_current_phase": "DESIGN_REQUIRED",
+      "root_G_launch_state": "READY_FOR_DESIGN",
+      "root_H_launch_state": "READY_FOR_DESIGN",
+      "product_implementation_started_for_G_H": false,
+      "substantive_root_goals_started_for_G_H": false
+    },
+    "normalized": {
+      "historical_presence_and_current_write_authority": "EXPLICITLY_DISTINCT_PREDICATES",
+      "historical_presence_is_not_a_write_grant": true,
+      "reservation_is_not_write_authority": true,
+      "explicit_implementation_authorized_false_is_hard_denial": true,
+      "schema_evolution_is_not_retroactive_revocation": true,
+      "frozen_source_baseline": {
+        "anchor_commit": "d3b477db97541d7cd2775e7c42381eb4875de519",
+        "subtree_path": "src",
+        "subtree_tree_sha": "581fea73d4fc772e2f3a11d5e450951cbe2793ed",
+        "membership_semantics": "EXACT_PATH_MEMBERSHIP_IN_FROZEN_GIT_TREE",
+        "wildcard_future_grant": false
+      },
+      "root_G_exact_test_path_ownership": {
+        "allocation_class": "EXACT_PATH_SIBLING_ALLOCATION",
+        "allocated_to_root": "root-real-source-editorial-contract-closure",
+        "paths": [
+          "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+          "tests/vip_fvs/unit/test_real_plan_revision_binding.py"
+        ],
+        "scope": "ONLY_THESE_TWO_EXACT_PATHS",
+        "supersedes_root_D_broad_tests_vip_fvs_glob_for_these_paths_only": true,
+        "other_tests_vip_fvs_paths_transferred": 0,
+        "grants_write_authority": false,
+        "authorizes_test_file_creation": false
+      },
+      "offline_remote_freshness": "NOT_OBSERVED_UNLESS_A_SEPARATE_FETCH_OR_SYNC_OBSERVATION_IS_SUPPLIED"
+    },
+    "does_not": [
+      "authorize product code",
+      "authorize tests",
+      "authorize a Root-G or Root-H spec",
+      "authorize an implementation plan",
+      "approve any Root-G or Root-H design",
+      "mark Root G or Root H READY_FOR_IMPLEMENTATION",
+      "promote any Gate",
+      "change scientific evidence or Gate maturity",
+      "mutate canonical main",
+      "mutate a sibling root branch",
+      "edit scripts/verify-workspace.sh",
+      "change root-expansion-authorization-20260924-v1.json",
+      "change root-expansion-authorization-20260925-v2.json"
+    ],
+    "consumption": {
+      "role": "HIGHER_AUTHORITY_PREIMAGE_FOR_ROOT_H_SOURCE_BOUNDARY_VERIFIER_DESIGN",
+      "design_only": true,
+      "consumption_authorizes_implementation": false,
+      "second_governance_manifest_created": false,
+      "fail_closed_required_on_missing_or_malformed_record": true
+    }
   }
 }

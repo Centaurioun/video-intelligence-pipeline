@@ -1,0 +1,923 @@
+{
+  "schema_version": "portfolio-authority-normalization.v1",
+  "record_type": "OWNER_AUTHORIZED_PORTFOLIO_AUTHORITY_NORMALIZATION",
+  "record_id": "source-presence-and-g-test-ownership-normalization-20260925-v1",
+  "status": "OWNER_AUTHORIZED",
+  "recorded_on": "2026-09-25",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/execution-portfolio-20260924-v1/admin",
+  "admin_head_at_write": "a7778985e69604ddbe5b54830765af6adcd77d42",
+  "canonical_main_observed_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+  "portfolio_anchor_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "scope_statement": "Bounded admin/governance metadata normalization only. This record admits a frozen historical source-presence baseline, distinguishes historical source presence from current implementation write authority, and resolves one recorded Root-D/Root-G test-path ownership conflict for exactly two paths. It authorizes no product code, no tests, no verifier edit, no spec, no implementation plan, no Gate promotion, and no canonical-main mutation.",
+  "owner_authorization_source": {
+    "authority_class": "EXPLICIT_OWNER_DIRECTION",
+    "description": "Owner-supplied 'Common Admin Authority Normalization' prompt delivered directly to a fresh DeepSeek session dedicated to execution-portfolio v1 bootstrap/admin authority work on 2026-09-25. That delivery authorizes only the bounded bootstrap/admin metadata writes defined by that prompt.",
+    "read_only_mirror": {
+      "branch": "handoff/chatgpt-continuation-20260925-v2",
+      "commit": "525258f00360624a7beb3bf16bf8ccaeb3fd8b13",
+      "path": "docs/handoffs/2026-09-25-chatgpt-continuation-v2/root-g-h/outputs/00_ADMIN_AUTHORITY_NORMALIZATION_PROMPT.md",
+      "blob_sha": "336e587492585851a00cc1638e00464b0088b806",
+      "role": "COORDINATOR_MIRROR_OF_OWNER_PROMPT",
+      "byte_identity_with_this_session_prompt_asserted": false
+    },
+    "coordinator_synthesis_ref": {
+      "branch": "handoff/chatgpt-continuation-20260925-v2",
+      "commit": "525258f00360624a7beb3bf16bf8ccaeb3fd8b13",
+      "path": "docs/handoffs/2026-09-25-chatgpt-continuation-v2/root-g-h/phase-2/FINAL_G_H_SYNTHESIS.md",
+      "blob_sha": "7951c27d04587a25db3a048c7010323b9979f553",
+      "role": "READ_ONLY_COORDINATOR_SYNTHESIS",
+      "reported_status_block": {
+        "COMMON_ADMIN_AUTHORITY_NORMALIZATION_REQUIRED": "YES",
+        "NEW_PORTFOLIO_REQUIRED": "NO",
+        "ROOT_G_IMPLEMENTATION_AUTHORIZED": "NO",
+        "ROOT_H_IMPLEMENTATION_AUTHORIZED": "NO"
+      }
+    },
+    "phase1_assessment_ref": {
+      "branch": "handoff/chatgpt-continuation-20260925-v2",
+      "commit": "525258f00360624a7beb3bf16bf8ccaeb3fd8b13",
+      "path": "docs/handoffs/2026-09-25-chatgpt-continuation-v2/root-g-h/phase-1/INDEPENDENT_G_H_ASSESSMENT.md",
+      "blob_sha": "ae7c1fac603a5f0b5170b7de03a27bdee6b92f38",
+      "role": "READ_ONLY_INDEPENDENT_ASSESSMENT"
+    }
+  },
+  "additive_relationship": {
+    "relationship": "ADDITIVE_NON_DESTRUCTIVE",
+    "supersedes": null,
+    "rewrites_previous_authority": false,
+    "preserved_unchanged": [
+      {
+        "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+        "blob_sha": "fa8ce1aa74f86c379aaa23e47b8f62166c50c035",
+        "disposition": "PRESERVED_UNCHANGED"
+      },
+      {
+        "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260925-v2.json",
+        "blob_sha": "ce93a736295da7154bb1052fe4a3d3fec3ea07cc",
+        "disposition": "PRESERVED_UNCHANGED"
+      }
+    ],
+    "narrow_interpretation_amendment": {
+      "targets": "the Root-D broad tests/vip_fvs/** exclusive domain versus the Root-G exact two-new-test-path reservation conflict recorded at .orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260925-v2.json /roots/0/ownership_overlap_disposition",
+      "effect": "Resolves that recorded conflict ONLY for the two exact paths enumerated in root_g_test_ownership_normalization. All other content of the v1 and v2 authority records remains in force unchanged.",
+      "prior_records_rewritten": false,
+      "prior_records_retained_as_historical_provenance": true,
+      "silent_glob_broadening": false
+    }
+  },
+  "semantic_model": {
+    "distinct_predicates": [
+      "HISTORICAL_SOURCE_PRESENCE_AUTHORIZED",
+      "CURRENT_IMPLEMENTATION_WRITE_AUTHORIZED"
+    ],
+    "non_implication": "HISTORICAL_SOURCE_PRESENCE_AUTHORIZED does not imply CURRENT_IMPLEMENTATION_WRITE_AUTHORIZED.",
+    "historical_source_presence_definition": "A tracked source path is legitimately present because it belongs to an explicitly admitted frozen source snapshot, or to an accepted/authorized historical root output admitted by an exact recorded positive authority preimage.",
+    "current_implementation_write_authority_definition": "A root may create or modify a source path now only under a positive CURRENT authorization chain naming that root and that path or domain.",
+    "explicit_false_rule": "An explicit current implementation_authorized=false is a HARD_DENIAL of current implementation writes for that root. It is not a reservation and not a deferral-with-default-allow.",
+    "reservation_rule": "A reservation is not current write authority.",
+    "existence_rule": "Current worktree or branch file existence is never the authority source for either predicate.",
+    "branch_advancement_rule": "A root branch advancing beyond a recorded head is an observation, not an authorization and not an acceptance."
+  },
+  "historical_source_presence": {
+    "is_not_a_write_grant": true,
+    "frozen_baseline": {
+      "baseline_id": "G_H_BASE_SRC_TREE_20260925",
+      "anchor_commit": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "anchor_role": "CANONICAL_MAIN_AND_EXPLICIT_ROOT_BASE_SHA_FOR_ROOTS_G_AND_H",
+      "anchor_selection_verified": {
+        "canonical_main_observed": "d3b477db97541d7cd2775e7c42381eb4875de519",
+        "root_G_head_observed": "d3b477db97541d7cd2775e7c42381eb4875de519",
+        "root_H_head_observed": "d3b477db97541d7cd2775e7c42381eb4875de519",
+        "v2_record_declared_root_base_sha": "d3b477db97541d7cd2775e7c42381eb4875de519",
+        "root_base_matches_live_canonical_main": true,
+        "coordinator_synthesis_still_applicable": true,
+        "alternate_anchor_required": false
+      },
+      "subtree_path": "src",
+      "subtree_tree_sha": "581fea73d4fc772e2f3a11d5e450951cbe2793ed",
+      "membership_semantics": "EXACT_PATH_MEMBERSHIP_IN_FROZEN_GIT_TREE",
+      "wildcard_future_grant": false,
+      "path_count": 88,
+      "path_list_canonicalization": {
+        "repo_relative_form": {
+          "command": "git ls-tree -r --name-only d3b477db97541d7cd2775e7c42381eb4875de519 -- src",
+          "prefix": "src/",
+          "line_terminator": "LF",
+          "byte_length": 2265,
+          "sha256": "edab64739b2c5fd3f907a6407976c802a9b486c2453a67f086931999b89d0162"
+        },
+        "tree_relative_form": {
+          "command": "git ls-tree -r --name-only 581fea73d4fc772e2f3a11d5e450951cbe2793ed",
+          "prefix": null,
+          "line_terminator": "LF",
+          "byte_length": 1913,
+          "sha256": "e6e213937c39889cf0e3771f368d9c95f0edaadd8605075cae4f1d1db95f97b1"
+        },
+        "equivalence": "The two forms are byte-equivalent after prefixing each tree-relative line with 'src/'."
+      },
+      "authoritative_resolution": "The subtree object identified by subtree_tree_sha is self-verifying: 'git ls-tree -r 581fea73d4fc772e2f3a11d5e450951cbe2793ed' reproduces the exact path and blob listing without requiring the anchor commit object. Resolving by tree SHA is the mechanically preferred offline mechanism.",
+      "path_list_includes_src_readme": true,
+      "authority_scope_limits": {
+        "covers_subtree": "src",
+        "does_not_cover": [
+          "tests/**",
+          "schemas/**",
+          "config/**",
+          "scripts/**",
+          "docs/**",
+          "experiments/**",
+          "any path not present in subtree_tree_sha"
+        ],
+        "note": "This record deliberately scopes the frozen baseline to the src subtree named by owner ruling R3. No broader subtree is admitted and no glob is created or widened."
+      }
+    },
+    "post_baseline_authority_sources": [
+      {
+        "source_id": "ROOT_A_GATE0_LINEAGE_SRC_PRESENCE",
+        "root_id": "root-g0-rev18",
+        "goal_id": "goal-20260924-g0-rev18",
+        "activity_status_at_observation": "ACTIVE",
+        "historical_accepted_output_provenance_kept_separate_from_current_write_authority": true,
+        "observed_branches": [
+          {
+            "branch": "execution/execution-portfolio-20260924-v1/g0-rev18",
+            "observed_head_sha": "fbe5b0ca6670aae527ec2fa120eee929ca17ef4d"
+          },
+          {
+            "branch": "execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
+            "observed_head_sha": "84117b6892f9dfa8ec22cd16538c5cdb2f2971ca"
+          }
+        ],
+        "lineage_note": {
+          "merge_base_with_canonical_main": "805e1e555185c3bde97e7a2cfe2b8efd31718465",
+          "portfolio_anchor_is_ancestor": false,
+          "observation": "The gate0 lineage diverges from canonical main before the portfolio anchor. Its src tree is neither a superset nor a subset of the frozen baseline: it adds gate0 feasibility/runtime paths and predates later canonical-main additions.",
+          "baseline_paths_absent_on_this_lineage_count": 52
+        },
+        "recorded_write_domain_citation": {
+          "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-g0-rev18/task-packet.json",
+          "blob_sha": "c2f02997e1ca1ac15a818b454baff31a9f942319",
+          "json_pointer": "/exclusive_write_paths_or_domains",
+          "values_verbatim": [
+            "src/gate0/",
+            "schemas/gate0/",
+            "tests/gate0/",
+            "scripts/verify-gate0.py",
+            "config/gate0/",
+            "requirements/gate0.lock"
+          ],
+          "role": "POSITIVE_RECORDED_WRITE_DOMAIN"
+        },
+        "positive_authority_preimages": [
+          {
+            "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/process-authority-refs.json",
+            "blob_sha": "70fa11e542ab0726023feb18e95b87d115faf61c",
+            "json_pointer": "/gate0_rev18_authority",
+            "role": "GATE0_REV18_OWNER_AUTHORITY_INDEX",
+            "resolution": "Resolve this array from the cited blob; it is the existing authoritative index of the Gate-0 Rev-18 approved plan, spec, owner plan approval, and owner implementation authorization. It is referenced rather than duplicated here.",
+            "entry_roles": [
+              "G0_REV18_APPROVED_PLAN",
+              "G0_REV18_SPEC",
+              "OWNER_PLAN_APPROVAL",
+              "OWNER_IMPLEMENTATION_AUTHORIZATION"
+            ],
+            "entry_blob_shas": [
+              "aad90adfedd616eee25b8302ce4f937130462bd6",
+              "21e651503bff6dc2b369ad45923d16a3af8adf1c",
+              "588072fab0a436881565b3ed522fc9ac8c7f222d",
+              "470d39c734e71aa32b7c82804e8ed5d73847bdf7"
+            ],
+            "entry_paths": [
+              "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md",
+              "docs/superpowers/specs/2026-09-20-gate0-recovery-evidence-dag-design.md",
+              "docs/agent-runs/run-20260923-gate0-rev18-plan-v7-final-review-v1/owner-final-implementation-plan-approval.md",
+              "docs/agent-runs/run-20260923-gate0-rev18-implementation-authorization-v1/owner-implementation-authorization.md"
+            ]
+          },
+          {
+            "path": "docs/superpowers/specs/2026-09-13-native-macos-gate0-execution-design-approval.md",
+            "blob_sha": "ebc00b3fea6c5b44fef6d9de92fa575fccb8b1a8",
+            "role": "OWNER_DESIGN_APPROVAL_FOR_NATIVE_MACOS_GATE0_EXECUTION_LAYER",
+            "resolvable_from": [
+              "execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
+              "execution/execution-portfolio-20260924-v1/g0-rev18"
+            ],
+            "present_on_canonical_main": false,
+            "present_on_admin_branch": false
+          }
+        ],
+        "observed_src_paths_beyond_baseline": [
+          "src/gate0/adapters/ffmpeg_native.py",
+          "src/gate0/feasibility/__init__.py",
+          "src/gate0/feasibility/macos_stage_a.py",
+          "src/gate0/feasibility/macos_stage_b_contract.py",
+          "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+          "src/gate0/feasibility/macos_stage_b_evidence_macho.py",
+          "src/gate0/feasibility/macos_stage_b_evidence_runtime.py",
+          "src/gate0/feasibility/macos_stage_b_network.py",
+          "src/gate0/feasibility/macos_stage_b_os_evidence.py",
+          "src/gate0/feasibility/macos_stage_b_probe_entrypoint.py",
+          "src/gate0/feasibility/macos_stage_b_receipt.py",
+          "src/gate0/feasibility/macos_stage_b_source_identity.py",
+          "src/gate0/feasibility/macos_stage_b_target_safety.py",
+          "src/gate0/feasibility/macos_stage_b_v3_predicates.py",
+          "src/gate0/feasibility/macos_stage_b_v3_schema.py",
+          "src/gate0/feasibility/macos_stage_b_verdict.py",
+          "src/gate0/feasibility/macos_stage_b_worker.py",
+          "src/gate0/runtime_profile.py"
+        ],
+        "path_enumeration_status": {
+          "verified_enumerated_in_cited_v7_plan": [
+            "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+            "src/gate0/feasibility/macos_stage_b_evidence_macho.py",
+            "src/gate0/feasibility/macos_stage_b_evidence_runtime.py"
+          ],
+          "not_enumerated_in_cited_v7_plan": [
+            "src/gate0/adapters/ffmpeg_native.py",
+            "src/gate0/feasibility/__init__.py",
+            "src/gate0/feasibility/macos_stage_a.py",
+            "src/gate0/feasibility/macos_stage_b_contract.py",
+            "src/gate0/feasibility/macos_stage_b_network.py",
+            "src/gate0/feasibility/macos_stage_b_os_evidence.py",
+            "src/gate0/feasibility/macos_stage_b_probe_entrypoint.py",
+            "src/gate0/feasibility/macos_stage_b_receipt.py",
+            "src/gate0/feasibility/macos_stage_b_source_identity.py",
+            "src/gate0/feasibility/macos_stage_b_target_safety.py",
+            "src/gate0/feasibility/macos_stage_b_v3_predicates.py",
+            "src/gate0/feasibility/macos_stage_b_v3_schema.py",
+            "src/gate0/feasibility/macos_stage_b_verdict.py",
+            "src/gate0/feasibility/macos_stage_b_worker.py",
+            "src/gate0/runtime_profile.py"
+          ],
+          "status": "PARTIAL_MECHANICAL_VERIFICATION",
+          "resolved_against": {
+            "path": "docs/superpowers/plans/2026-09-23-gate0-rev18-evidence-dag-implementation-plan-v7.md",
+            "blob_sha": "aad90adfedd616eee25b8302ce4f937130462bd6",
+            "resolution_method": "Quoted repo-relative path literals extracted from the frozen plan blob and compared against the observed A-lineage path set."
+          },
+          "honest_limitation": "This normalization record does NOT assert that every observed A-lineage src path is individually enumerated in an owner-approved plan. It asserts that the paths fall inside the positively recorded domain and cites the exact preimages from which a verifier must resolve per-path membership. Per-path members of the not-enumerated subset remain NOT_OBSERVED as individually enumerated and must be resolved against the cited preimages or denied."
+        },
+        "acceptance_disposition": "NOT_RECORDED_IN_PORTFOLIO_ADMIN_METADATA",
+        "historical_presence_does_not_grant_current_write_authority": true
+      },
+      {
+        "source_id": "ROOT_E_GATE1_SRC_PRESENCE",
+        "root_id": "root-gate1-framework",
+        "goal_id": "goal-20260924-gate1-framework",
+        "activity_status_at_observation": "ACTIVE_OR_UNRECORDED_ADVANCEMENT",
+        "historical_accepted_output_provenance_kept_separate_from_current_write_authority": true,
+        "observed_branches": [
+          {
+            "branch": "execution/execution-portfolio-20260924-v1/gate1-framework",
+            "observed_head_sha": "9b49e35a66d5bdea424eb12d3406bcabdb244773"
+          }
+        ],
+        "recorded_write_domain_citation": {
+          "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/task-packet.json",
+          "blob_sha": "dcff7bc5fa64e184149f7b7d909a6dc02ba8b648",
+          "json_pointer": "/exclusive_write_paths_or_domains",
+          "values_verbatim": [
+            "src/gate1/**",
+            "schemas/gate1/**",
+            "tests/gate1/**",
+            "config/gate1/** if justified"
+          ],
+          "role": "POSITIVE_RECORDED_WRITE_DOMAIN"
+        },
+        "positive_authority_preimages": [
+          {
+            "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+            "blob_sha": "fa8ce1aa74f86c379aaa23e47b8f62166c50c035",
+            "json_pointer": "/roots/1",
+            "role": "OWNER_AUTHORIZED_ROOT_EXPANSION_ENTRY",
+            "root_id": "root-gate1-framework"
+          },
+          {
+            "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json",
+            "blob_sha": "d9ed6124cb243332d4599b5137dfd256fe979e67",
+            "json_pointer": "/writer_disjointness/E",
+            "role": "RECORDED_SIBLING_ALLOCATION"
+          },
+          {
+            "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/state.json",
+            "blob_sha": "8c595e4c7ab0b1b91f2689213ca68a0964b3c080",
+            "json_pointer": "/status",
+            "role": "RECORDED_GOAL_STATE_AT_NORMALIZATION",
+            "recorded_value": "READY"
+          }
+        ],
+        "observed_src_paths_beyond_baseline": [
+          "src/gate1/__init__.py",
+          "src/gate1/accounting.py",
+          "src/gate1/artifacts.py",
+          "src/gate1/canonical.py",
+          "src/gate1/comparison.py",
+          "src/gate1/control.py",
+          "src/gate1/descriptors.py",
+          "src/gate1/errors.py",
+          "src/gate1/evaluation.py",
+          "src/gate1/lineage.py",
+          "src/gate1/ranking.py",
+          "src/gate1/splits.py",
+          "src/gate1/synthetic.py",
+          "src/gate1/types.py",
+          "src/gate1/verify.py"
+        ],
+        "path_enumeration_status": {
+          "status": "DOMAIN_MEMBERSHIP_VERIFIED",
+          "basis": "All observed E paths are within the recorded domain 'src/gate1/**'. This record cites that domain verbatim from the task packet and does not create or widen it."
+        },
+        "recorded_admin_metadata_disagreement": {
+          "manifest_current_remote_head_sha_field": "d3b477db97541d7cd2775e7c42381eb4875de519",
+          "goal_state_current_head_sha_field": "d3b477db97541d7cd2775e7c42381eb4875de519",
+          "live_observed_head_sha": "9b49e35a66d5bdea424eb12d3406bcabdb244773",
+          "interpretation": "Porfolio admin metadata records this root at its base SHA while the live remote branch has advanced. This record reports the discrepancy and makes no acceptance claim; it does not rewrite the recorded fields."
+        },
+        "acceptance_disposition": "NOT_RECORDED_IN_PORTFOLIO_ADMIN_METADATA",
+        "historical_presence_does_not_grant_current_write_authority": true
+      },
+      {
+        "source_id": "ROOT_F_GATE2_SRC_PRESENCE",
+        "root_id": "root-gate2-reliability",
+        "goal_id": "goal-20260924-gate2-reliability",
+        "activity_status_at_observation": "ACTIVE_OR_UNRECORDED_ADVANCEMENT",
+        "historical_accepted_output_provenance_kept_separate_from_current_write_authority": true,
+        "observed_branches": [
+          {
+            "branch": "execution/execution-portfolio-20260924-v1/gate2-reliability",
+            "observed_head_sha": "4feffa9c376b67f2380e5d391d736c184743c6ad"
+          }
+        ],
+        "recorded_write_domain_citation": {
+          "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/task-packet.json",
+          "blob_sha": "6551eda56b66e90b845933ba6fcee95dd165468a",
+          "json_pointer": "/exclusive_write_paths_or_domains",
+          "values_verbatim": [
+            "src/gate2/**",
+            "schemas/gate2/**",
+            "tests/gate2/**",
+            "config/gate2/** if justified"
+          ],
+          "role": "POSITIVE_RECORDED_WRITE_DOMAIN"
+        },
+        "positive_authority_preimages": [
+          {
+            "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+            "blob_sha": "fa8ce1aa74f86c379aaa23e47b8f62166c50c035",
+            "json_pointer": "/roots/2",
+            "role": "OWNER_AUTHORIZED_ROOT_EXPANSION_ENTRY",
+            "root_id": "root-gate2-reliability"
+          },
+          {
+            "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json",
+            "blob_sha": "d9ed6124cb243332d4599b5137dfd256fe979e67",
+            "json_pointer": "/writer_disjointness/F",
+            "role": "RECORDED_SIBLING_ALLOCATION"
+          },
+          {
+            "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/state.json",
+            "blob_sha": "184b941f7f5a13437991e7bf42af9448950131e6",
+            "json_pointer": "/status",
+            "role": "RECORDED_GOAL_STATE_AT_NORMALIZATION",
+            "recorded_value": "READY"
+          }
+        ],
+        "observed_src_paths_beyond_baseline": [
+          "src/gate2/__init__.py",
+          "src/gate2/contracts.py",
+          "src/gate2/measurement.py",
+          "src/gate2/preregistration.py",
+          "src/gate2/rootc_observe.py",
+          "src/gate2/workload.py"
+        ],
+        "path_enumeration_status": {
+          "status": "DOMAIN_MEMBERSHIP_VERIFIED",
+          "basis": "All observed F paths are within the recorded domain 'src/gate2/**'. This record cites that domain verbatim from the task packet and does not create or widen it."
+        },
+        "recorded_admin_metadata_disagreement": {
+          "manifest_current_remote_head_sha_field": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+          "goal_state_current_head_sha_field": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+          "live_observed_head_sha": "4feffa9c376b67f2380e5d391d736c184743c6ad",
+          "interpretation": "Porfolio admin metadata records this root at its base SHA while the live remote branch has advanced. This record reports the discrepancy and makes no acceptance claim; it does not rewrite the recorded fields."
+        },
+        "acceptance_disposition": "NOT_RECORDED_IN_PORTFOLIO_ADMIN_METADATA",
+        "historical_presence_does_not_grant_current_write_authority": true
+      }
+    ],
+    "roots_with_src_outputs_wholly_within_baseline": [
+      {
+        "root_id": "root-semantic-core",
+        "goal_id": "goal-20260924-semantic-core",
+        "branch": "execution/execution-portfolio-20260924-v1/semantic-core",
+        "observed_head_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+        "recorded_terminal_status": "GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS",
+        "src_paths_beyond_baseline_count": 0,
+        "baseline_paths_absent_count": 0,
+        "additional_src_presence_authority_required": false
+      },
+      {
+        "root_id": "root-multisource-operational-path",
+        "goal_id": "goal-20260924-multisource-path",
+        "branch": "execution/execution-portfolio-20260924-v1/multisource-operational-path",
+        "observed_head_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+        "recorded_terminal_status": "GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS",
+        "src_paths_beyond_baseline_count": 0,
+        "baseline_paths_absent_count": 0,
+        "additional_src_presence_authority_required": false
+      },
+      {
+        "root_id": "root-editorial-pipeline-generalization",
+        "goal_id": "goal-20260924-editorial-pipeline",
+        "branch": "execution/execution-portfolio-20260924-v1/editorial-pipeline",
+        "observed_head_sha": "332bce40bae94a636d32e02f82b8467d8ae41645",
+        "recorded_terminal_status": "NOT_TERMINAL_AUTHORIZED_READY",
+        "src_paths_beyond_baseline_count": 0,
+        "baseline_paths_absent_count": 0,
+        "additional_src_presence_authority_required": false,
+        "note": "Root D's src output path set is exactly the frozen baseline path set. Its historical src presence therefore needs no separate source; this record does not extend Root D's recorded ownership or write domain."
+      }
+    ]
+  },
+  "current_implementation_write_authority": {
+    "rule": "CURRENT_WRITE_REQUIRES_POSITIVE_CURRENT_AUTHORIZATION_CHAIN",
+    "historical_presence_confers_write_authority": false,
+    "reservation_confers_write_authority": false,
+    "exact_path_sibling_allocation_confers_write_authority": false,
+    "roots": [
+      {
+        "root_id": "root-real-source-editorial-contract-closure",
+        "label": "Root G — Real-Source Editorial Contract Closure",
+        "implementation_authorized": false,
+        "denial_class": "HARD_DENIAL",
+        "authority_refs": [
+          {
+            "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260925-v2.json",
+            "blob_sha": "ce93a736295da7154bb1052fe4a3d3fec3ea07cc",
+            "json_pointer": "/roots/0/implementation_authorized",
+            "value": false
+          },
+          {
+            "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260925-real-source-editorial-contract-closure/task-packet.json",
+            "blob_sha": "e8234c4117318a823c4e2651a8620b41539592d5",
+            "json_pointer": "/implementation_authorized",
+            "value": false
+          }
+        ],
+        "current_phase": "DESIGN_REQUIRED",
+        "launch_state": "READY_FOR_DESIGN",
+        "design_approval_required": true,
+        "product_write_authorized": false,
+        "test_write_authorized": false
+      },
+      {
+        "root_id": "root-workspace-verifier-authorization",
+        "label": "Root H — Workspace Verifier Authorization",
+        "implementation_authorized": false,
+        "denial_class": "HARD_DENIAL",
+        "authority_refs": [
+          {
+            "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260925-v2.json",
+            "blob_sha": "ce93a736295da7154bb1052fe4a3d3fec3ea07cc",
+            "json_pointer": "/roots/1/implementation_authorized",
+            "value": false
+          },
+          {
+            "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260925-workspace-verifier-authorization/task-packet.json",
+            "blob_sha": "eca71aaf386be165f0ead53b855eb45d681e37fb",
+            "json_pointer": "/implementation_authorized",
+            "value": false
+          }
+        ],
+        "current_phase": "DESIGN_REQUIRED",
+        "launch_state": "READY_FOR_DESIGN",
+        "design_approval_required": true,
+        "product_write_authorized": false,
+        "scripts_verify_workspace_write_authorized": false
+      }
+    ],
+    "other_roots": {
+      "determination_made_by_this_record": "NONE",
+      "note": "This record neither creates, widens, nor revokes current write authority for any other root. Existing recorded authority for those roots remains the only basis for their current writes.",
+      "reviewed_but_not_amended": [
+        {
+          "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+          "blob_sha": "fa8ce1aa74f86c379aaa23e47b8f62166c50c035",
+          "note": "Roots D, E, F write domains are cited verbatim elsewhere in this record; unmodified."
+        }
+      ]
+    }
+  },
+  "reservation_semantics": {
+    "reservation_grants_write_authority": false,
+    "reservation_effective_condition_source": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260925-real-source-editorial-contract-closure/task-packet.json /reservation_effective_condition",
+    "cited_verbatim": "Reservations constrain sibling allocation only. They grant no write authority; product writes require separate explicit Root-G design approval.",
+    "reservations_recorded_in_this_portfolio": {
+      "root_G": [
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+        "tests/vip_fvs/unit/test_real_plan_revision_binding.py"
+      ],
+      "root_H": [
+        "scripts/verify-workspace.sh"
+      ]
+    },
+    "state_machine": "RESERVED -> (separate explicit owner implementation authorization) -> WRITE_AUTHORIZED. There is no default transition from RESERVED to WRITE_AUTHORIZED."
+  },
+  "root_g_test_ownership_normalization": {
+    "owner_ruling": "R5",
+    "root_id": "root-real-source-editorial-contract-closure",
+    "conflict_ref": {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260925-v2.json",
+      "blob_sha": "ce93a736295da7154bb1052fe4a3d3fec3ea07cc",
+      "json_pointer": "/roots/0/ownership_overlap_disposition",
+      "recorded_disposition_verbatim": "Exact-path reservation vs pre-existing broad glob; reconciliation is deferred and requires explicit owner authority before any Root-G write. Recorded as a known path-ownership conflict, not silently resolved."
+    },
+    "conflicting_sibling_broad_domain": {
+      "root_id": "root-editorial-pipeline-generalization",
+      "recorded_domain_verbatim": "tests/vip_fvs/**",
+      "citation": [
+        {
+          "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json",
+          "blob_sha": "d9ed6124cb243332d4599b5137dfd256fe979e67",
+          "json_pointer": "/writer_disjointness/D/6",
+          "value": "tests/vip_fvs/**"
+        },
+        {
+          "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/task-packet.json",
+          "blob_sha": "d70809f02b207275614b194d93b2213d351eee6e",
+          "json_pointer": "/exclusive_write_paths_or_domains/6",
+          "value": "tests/vip_fvs/"
+        }
+      ],
+      "spelling_note": "The manifest records this same exclusive Root-D tests domain in glob form ('tests/vip_fvs/**') and the Root-D task packet records it in directory form ('tests/vip_fvs/'). Both citations are quoted verbatim from their own artifacts; no value was normalized or altered. This record treats them as the same recorded domain."
+    },
+    "absence_verification_context": {
+      "method": "git cat-file -e <rev>:<path> for each rev below",
+      "revs_checked": [
+        {
+          "commit_or_ref": "d3b477db97541d7cd2775e7c42381eb4875de519",
+          "role": "CANONICAL_MAIN"
+        },
+        {
+          "commit_or_ref": "a7778985e69604ddbe5b54830765af6adcd77d42",
+          "role": "ADMIN_BRANCH_HEAD"
+        },
+        {
+          "commit_or_ref": "d3b477db97541d7cd2775e7c42381eb4875de519",
+          "role": "ROOT_G_BRANCH_HEAD"
+        },
+        {
+          "commit_or_ref": "d3b477db97541d7cd2775e7c42381eb4875de519",
+          "role": "ROOT_H_BRANCH_HEAD"
+        },
+        {
+          "commit_or_ref": "332bce40bae94a636d32e02f82b8467d8ae41645",
+          "role": "ROOT_D_BRANCH_HEAD"
+        }
+      ],
+      "result": "ALL_ABSENT"
+    },
+    "exact_path_allocation": [
+      {
+        "path": "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+        "path_class": "CONTEMPLATED_FUTURE_TEST_FILE",
+        "allocated_to_root": "root-real-source-editorial-contract-closure",
+        "allocation_class": "EXACT_PATH_SIBLING_ALLOCATION",
+        "file_state_at_normalization": "ABSENT",
+        "absence_verification": "see /root_g_test_ownership_normalization/absence_verification_context"
+      },
+      {
+        "path": "tests/vip_fvs/unit/test_real_plan_revision_binding.py",
+        "path_class": "CONTEMPLATED_FUTURE_TEST_FILE",
+        "allocated_to_root": "root-real-source-editorial-contract-closure",
+        "allocation_class": "EXACT_PATH_SIBLING_ALLOCATION",
+        "file_state_at_normalization": "ABSENT",
+        "absence_verification": "see /root_g_test_ownership_normalization/absence_verification_context"
+      }
+    ],
+    "supersession": {
+      "supersedes_scope": "ONLY_THESE_TWO_EXACT_PATHS",
+      "supersedes": "the conflicting broad Root-D tests/vip_fvs/** test-domain interpretation, and only as applied to these two exact paths",
+      "does_not_supersede": "any other tests/vip_fvs/** path, any Root-D existing test file, or any other Root-D ownership or write domain",
+      "glob_widened": false,
+      "glob_created": false
+    },
+    "no_ownership_transfer_beyond_allocation": {
+      "other_tests_vip_fvs_paths_transferred": 0,
+      "transfer_glob": null,
+      "root_d_historical_work_preserved": true,
+      "root_d_historical_work_revoked": false,
+      "root_d_existing_test_files_editable_by_root_G": false
+    },
+    "allocation_grants_write_authority": false,
+    "allocation_authorizes_test_file_creation": false,
+    "root_g_implementation_authorized_after_this_record": false,
+    "remaining_requirement": "A later explicit owner implementation authorization is still required before either allocated test file may be created."
+  },
+  "schema_evolution_rule": {
+    "rule_id": "R2",
+    "statement": "For roots launched under older authority schemas, the absence of a field that was introduced later — especially implementation_authorized — must not by itself be interpreted as historical unauthorized execution.",
+    "positive_proof_required": "Historical authorization must be proven positively from the actual older authority record, task packet, or accepted handoff/head preimage.",
+    "observed_instance": {
+      "roots_launched_under": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+      "schema_version": "portfolio-root-expansion-authorization.v1",
+      "field_absent_in_that_schema": "implementation_authorized",
+      "roots_affected": [
+        "root-editorial-pipeline-generalization",
+        "root-gate1-framework",
+        "root-gate2-reliability"
+      ],
+      "field_present_in_later_schema": "portfolio-root-expansion-authorization.v1",
+      "schema_version_string_note": "Both the 2026-09-24 v1 record and the 2026-09-25 v2 record declare the same schema_version string. The later record instance introduced the implementation_authorized field without bumping that string. The distinction that matters here is record instance/generation, not the schema_version literal.",
+      "later_record_instance": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260925-v2.json",
+      "interpretation": "The absence of implementation_authorized in the 2026-09-24 v1 record and in v1-schema root task packets is a schema-generation artefact. It is not a retroactive denial of historical authority for work performed under those records.",
+      "does_not_imply": "This rule grants no current write authority and does not resurrect or extend any completed, expired, or exhausted authorization."
+    },
+    "controller_success_message_is_not_authority": true,
+    "forbidden_inferences": [
+      "Do not infer historical authorization from file existence alone.",
+      "Do not infer historical authorization from branch advancement alone.",
+      "Do not infer historical authorization from a commit message or controller report alone.",
+      "Do not infer possession of current write authority from a completed historical authorization."
+    ]
+  },
+  "explicit_false_and_reservation_rules": {
+    "explicit_false_is_hard_denial": true,
+    "explicit_false_roots": [
+      {
+        "root_id": "root-real-source-editorial-contract-closure",
+        "field": "implementation_authorized",
+        "value": false
+      },
+      {
+        "root_id": "root-workspace-verifier-authorization",
+        "field": "implementation_authorized",
+        "value": false
+      }
+    ],
+    "absent_field_is_not_false": true,
+    "absent_field_is_not_true": true,
+    "absent_field_requires_positive_preimage": true,
+    "reservation_is_not_authority": true,
+    "allocation_is_not_authority": true,
+    "historical_presence_is_not_authority": true
+  },
+  "h_consumption_semantics": {
+    "role": "HIGHER_AUTHORITY_PREIMAGE_FOR_ROOT_H_SOURCE_BOUNDARY_VERIFIER_DESIGN",
+    "consuming_root_id": "root-workspace-verifier-authorization",
+    "consumption_is_design_only": true,
+    "consumption_authorizes_implementation": false,
+    "second_product_side_governance_manifest_created": false,
+    "this_record_is_the_authority_preimage": true,
+    "discovery": "Referenced additively from the bootstrap/admin portfolio manifest (.orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json).",
+    "permitted_consumption": [
+      "Deciding whether an already-tracked src/** path is legitimately present under an explicit historical source-presence authority: either exact membership in the frozen baseline subtree, or membership in a cited post-baseline authority source domain.",
+      "Deciding whether a path is a reservation or an exact-path sibling allocation, and therefore explicitly NOT a write grant.",
+      "Reporting the exact resolved anchor commit, tree identity, and consumed artifact digests."
+    ],
+    "prohibited_consumption": [
+      "Deciding whether any root may now create or modify any path.",
+      "Deciding whether any root design is approved.",
+      "Deciding whether any Gate is promoted.",
+      "Treating this record's historical-presence finding as a write grant.",
+      "Treating this record as authorization for any product or test write."
+    ],
+    "embedded_authorization_table_prohibited": true,
+    "notes": [
+      "Only parser/schema constants may be embedded in the verifier.",
+      "Authorization facts must derive from an authority preimage, not from a hand-maintained allowlist.",
+      "A manual grant table would recreate the stale-allowlist drift this normalization exists to remove."
+    ],
+    "fail_closed_conditions": [
+      {
+        "condition": "record absent at the expected path",
+        "required_result": "DENY"
+      },
+      {
+        "condition": "record present but not valid JSON",
+        "required_result": "DENY"
+      },
+      {
+        "condition": "schema_version is not an understood value",
+        "required_result": "DENY"
+      },
+      {
+        "condition": "declared frozen baseline subtree object is not resolvable locally",
+        "required_result": "DENY"
+      },
+      {
+        "condition": "resolved baseline tree listing count or digest disagrees with the declared path_count or path_list digest",
+        "required_result": "DENY"
+      },
+      {
+        "condition": "evaluated path is neither in the frozen baseline subtree nor inside a cited post-baseline authority source's recorded domain",
+        "required_result": "DENY"
+      },
+      {
+        "condition": "consumer cannot prove positive current write authority from an authority artifact other than this normalization record",
+        "required_result": "DENY"
+      },
+      {
+        "condition": "consumer attempts to self-authorize from this record",
+        "required_result": "DENY"
+      }
+    ],
+    "self_authorization_prohibited": true
+  },
+  "freshness_semantics": {
+    "offline_attestation_scope": "An offline verifier can attest to the exact locally resolved admin commit and to the digests of the authority artifacts it actually consumed.",
+    "local_named_ref_proves_remote_equality": false,
+    "remote_freshness_requires_separate_observation": true,
+    "without_remote_observation_remote_freshness": "NOT_OBSERVED",
+    "silent_assumption_of_freshness_prohibited": true,
+    "recommended_remote_observation": "git ls-remote --heads origin execution/execution-portfolio-20260924-v1/bootstrap compared against the locally resolved admin commit.",
+    "reporting_requirement": "A verifier must report the exact resolved anchor commit and consumed digests, and must not present NOT_OBSERVED remote freshness as fresh.",
+    "offline_resolution_constraint_observed": {
+      "resource_policy_v4_referenced_but_path_absent_on_admin_branch": true,
+      "referenced_path": "docs/portfolio/portfolio-v1/resource-policy-v4.yaml",
+      "referenced_blob_sha": "f3def71662197d6699714ecba1b7561e6b97263e",
+      "path_present_on_admin_branch": false,
+      "path_present_on_canonical_main": true,
+      "note": "This is a pre-existing condition of the admin branch, recorded here so a fail-closed consumer does not silently treat a branch-relative path miss as authority absence. The referenced object is resolvable by SHA from a local object store that contains canonical main; a branch-relative path read is not sufficient."
+    }
+  },
+  "reconnaissance": {
+    "observed_remote_state": {
+      "method": "git fetch --prune origin; git ls-remote --heads origin",
+      "observed_on": "2026-09-25",
+      "observed_at_utc": "2026-09-25T00:14:02Z",
+      "admin_branch_head": "a7778985e69604ddbe5b54830765af6adcd77d42",
+      "canonical_main": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "root_G_real_source_editorial_contract_closure": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "root_H_workspace_verifier_authorization": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "root_A_g0_rev18": "fbe5b0ca6670aae527ec2fa120eee929ca17ef4d",
+      "root_A_g0_rev18_recovery_v2": "84117b6892f9dfa8ec22cd16538c5cdb2f2971ca",
+      "root_B_semantic_core": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+      "root_C_multisource_operational_path": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+      "root_D_editorial_pipeline": "332bce40bae94a636d32e02f82b8467d8ae41645",
+      "root_E_gate1_framework": "9b49e35a66d5bdea424eb12d3406bcabdb244773",
+      "root_F_gate2_reliability": "4feffa9c376b67f2380e5d391d736c184743c6ad",
+      "handoff_chatgpt_continuation_v2": "525258f00360624a7beb3bf16bf8ccaeb3fd8b13"
+    },
+    "stale_recorded_snapshot_comparison": {
+      "source": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260925-v2.json /live_root_head_snapshot_at_20260925_expansion",
+      "recorded_snapshot_is_point_in_time": true,
+      "advanced_since_recorded_snapshot": [
+        {
+          "root": "root-g0-rev18 (g0-rev18-recovery-v2)",
+          "recorded": "e477a42c107506b27f8827d0687bbd6865d6be8c",
+          "observed": "84117b6892f9dfa8ec22cd16538c5cdb2f2971ca"
+        },
+        {
+          "root": "root-gate1-framework",
+          "recorded": "0f46817ce89548eb9a6d6e67d2fe4a6d5f4cd2d8",
+          "observed": "9b49e35a66d5bdea424eb12d3406bcabdb244773"
+        },
+        {
+          "root": "root-gate2-reliability",
+          "recorded": "65c61b30ca6e32447732e7f874f3b0c77cd02b6c",
+          "observed": "4feffa9c376b67f2380e5d391d736c184743c6ad"
+        }
+      ],
+      "unchanged_since_recorded_snapshot": [
+        "root-semantic-core",
+        "root-multisource-operational-path",
+        "root-editorial-pipeline-generalization",
+        "root-real-source-editorial-contract-closure",
+        "root-workspace-verifier-authorization"
+      ],
+      "v2_record_rewritten": false,
+      "interpretation": "The v2 field is explicitly a point-in-time snapshot (its key names the date). Sibling head advancement is expected and is not an authority contradiction. The G/H root base SHA, the G/H implementation_authorized=false values, the recorded G-vs-D ownership conflict, and the reservation semantics were all independently re-verified live and are unchanged, so the normalization target remains valid."
+    },
+    "orientation_verification": {
+      "expected_canonical_main_used_by_G_and_H": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "verified_canonical_main": "d3b477db97541d7cd2775e7c42381eb4875de519",
+      "match": true,
+      "root_G_design_only": true,
+      "root_H_design_only": true,
+      "root_G_implementation_authorized": false,
+      "root_H_implementation_authorized": false,
+      "v2_record_records_G_test_path_conflict_with_root_D_broad_domain": true,
+      "reservations_grant_write_authority": false,
+      "material_disagreement_found": false
+    },
+    "gate_0_erratum_record_present_unchanged": {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/gate0-rev18-linked-worktree-path-erratum-v1.json",
+      "blob_sha": "1e192fd62ec247156734b1d39de8f9351b3947e5",
+      "modified_by_this_record": false
+    },
+    "bootstrap_handoff_present_unchanged": {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/bootstrap-handoff.json",
+      "blob_sha": "b96d04aa2a7d7e7a832237b3d64be46df53eed5b",
+      "modified_by_this_record": false
+    }
+  },
+  "falsification_cases": [
+    {
+      "case": 1,
+      "predicate": "A source path present in the frozen baseline tree.",
+      "required_behavior": "Historical presence may be proven.",
+      "represented_by": "historical_source_presence.frozen_baseline.subtree_tree_sha + membership_semantics",
+      "ambiguous": false
+    },
+    {
+      "case": 2,
+      "predicate": "A new source path merely present in the current worktree.",
+      "required_behavior": "Must not become authorized from existence.",
+      "represented_by": "semantic_model.existence_rule + current_implementation_write_authority.historical_presence_confers_write_authority=false",
+      "ambiguous": false
+    },
+    {
+      "case": 3,
+      "predicate": "Old root task packet with a positive write domain but no newer boolean.",
+      "required_behavior": "Historical authority can still be proven through an explicit old preimage.",
+      "represented_by": "schema_evolution_rule + historical_source_presence.post_baseline_authority_sources[].recorded_write_domain_citation",
+      "ambiguous": false
+    },
+    {
+      "case": 4,
+      "predicate": "G/H explicit implementation_authorized=false.",
+      "required_behavior": "Current product write remains denied.",
+      "represented_by": "current_implementation_write_authority.roots[].denial_class=HARD_DENIAL",
+      "ambiguous": false
+    },
+    {
+      "case": 5,
+      "predicate": "A reservation-only path.",
+      "required_behavior": "Current write denied.",
+      "represented_by": "reservation_semantics.reservation_grants_write_authority=false",
+      "ambiguous": false
+    },
+    {
+      "case": 6,
+      "predicate": "Root-G exact two test paths.",
+      "required_behavior": "Ownership ambiguity resolved but write still denied.",
+      "represented_by": "root_g_test_ownership_normalization (allocation) + current_implementation_write_authority.roots[0]",
+      "ambiguous": false
+    },
+    {
+      "case": 7,
+      "predicate": "Another tests/vip_fvs/** path.",
+      "required_behavior": "No ownership transfer.",
+      "represented_by": "root_g_test_ownership_normalization.no_ownership_transfer_beyond_allocation",
+      "ambiguous": false
+    },
+    {
+      "case": 8,
+      "predicate": "Locally resolved admin ref with no remote sync evidence.",
+      "required_behavior": "Exact local anchor reportable; remote freshness remains NOT_OBSERVED.",
+      "represented_by": "freshness_semantics",
+      "ambiguous": false
+    },
+    {
+      "case": 9,
+      "predicate": "Malformed or missing normalization record.",
+      "required_behavior": "Future Root H must fail closed rather than self-authorize.",
+      "represented_by": "h_consumption_semantics.fail_closed_conditions + self_authorization_prohibited",
+      "ambiguous": false
+    }
+  ],
+  "preserved_prohibitions": [
+    "no product code",
+    "no tests",
+    "no scripts/verify-workspace.sh edit",
+    "no Root-G src/vip_fvs/** edit",
+    "no Root-G test creation",
+    "no Root-H implementation",
+    "no Root-G/Root-H spec",
+    "no implementation plan",
+    "no change to root-expansion-authorization-20260924-v1.json",
+    "no change to root-expansion-authorization-20260925-v2.json",
+    "no canonical main mutation or merge",
+    "no sibling-root branch mutation",
+    "no Gate promotion",
+    "no protected/archive media",
+    "no provider/cloud/model activity",
+    "no model/checkpoint download",
+    "no production render/export",
+    "no destructive Git",
+    "no force push",
+    "no hard reset",
+    "no git clean",
+    "no branch/worktree deletion",
+    "no history rewriting"
+  ],
+  "non_effects": {
+    "gate_promotion": "NONE",
+    "product_implementation_authorized_by_this_record": false,
+    "product_paths_mutated_by_this_record": false,
+    "tests_created_by_this_record": false,
+    "scripts_verify_workspace_sh_edited_by_this_record": false,
+    "canonical_main_mutated_by_this_record": false,
+    "sibling_root_branches_mutated_by_this_record": false,
+    "v1_authority_record_modified_by_this_record": false,
+    "v2_authority_record_modified_by_this_record": false,
+    "spec_or_implementation_plan_created_by_this_record": false,
+    "scientific_evidence_or_gate_maturity_changed_by_this_record": false,
+    "g_h_design_approved_by_this_record": false,
+    "g_h_marked_ready_for_implementation_by_this_record": false,
+    "root_expansion_widened_by_this_record": false,
+    "glob_created_or_widened_by_this_record": false
+  }
+}
