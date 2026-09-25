@@ -102,6 +102,12 @@ class MultiSourceResult:
     sources: tuple[MultiSourceSourceResult, ...]
     hits: tuple[MultiSourceHit, ...]
     manifest_path: str | None = None
+    # Count of persisted hits this invocation deliberately withheld because the
+    # row could not be attributed to a requested binding AND named no foreign
+    # location -- the retained previous digest of a changed source, or a digest
+    # orphaned by a crashed append.  Reported rather than silently dropped so
+    # the accounting stays honest.
+    excluded_unattributed_hits: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -111,6 +117,7 @@ class MultiSourceResult:
             "invocation_ref": self.invocation_ref,
             "complete": self.complete,
             "semantic_timestamps": "CANDIDATE_ONLY",
+            "excluded_unattributed_hits": self.excluded_unattributed_hits,
             "sources": [source.to_dict() for source in self.sources],
             "hits": [hit.to_dict() for hit in self.hits],
         }
@@ -146,9 +153,25 @@ def run_multi_source(request: MultiSourceRequest) -> MultiSourceResult:
     if persisted_manifest.is_file():
         db = connect_db(generation_paths(persisted_manifest.parent), readonly=True)
         try:
+            # A generation written before the revision column existed is still
+            # resumable.  A read-only open never migrates by contract, so asking
+            # for the column unconditionally would replace a stable refusal with
+            # a raw sqlite3 error.  An absent column is read as NULL, which the
+            # guards below then treat as "no revision recorded".
+            columns = {
+                row["name"] for row in db.execute("PRAGMA table_info(source_locations)")
+            }
+            revision_expr = (
+                "source_revision_id" if "source_revision_id" in columns else "NULL"
+            )
             for binding in sources:
+                # (a) Every location already holding this content must agree that
+                # it is this exact path and this revision.  A byte-identical
+                # alias, or a location rebound to another revision, cannot be
+                # attributed and is refused before anything is written.
                 rows = db.execute(
-                    "SELECT path, source_revision_id FROM source_locations WHERE source_sha256=?",
+                    "SELECT path, " + revision_expr + " AS source_revision_id"
+                    " FROM source_locations WHERE source_sha256=?",
                     (binding.source_sha256,),
                 ).fetchall()
                 if any(
@@ -157,6 +180,26 @@ def run_multi_source(request: MultiSourceRequest) -> MultiSourceResult:
                     for row in rows
                 ):
                     raise ValueError("AMBIGUOUS_PERSISTED_SOURCE_BINDING")
+                # (b) The requested logical revision must not already describe
+                # DIFFERENT content at a DIFFERENT location.  Guard (a) alone
+                # passes for a never-seen digest, so newly presented bytes under
+                # an already-used revision at another path would be committed and
+                # one revision_id would end up naming two digests -- permanently
+                # breaking the identity lookup for this generation.  A content
+                # change at the SAME path is a legitimate lifecycle event (the
+                # storage layer supersedes the previous digest), so it is not
+                # refused here.
+                bound = db.execute(
+                    "SELECT path, source_sha256 FROM source_locations WHERE "
+                    + revision_expr + "=?",
+                    (binding.revision_id,),
+                ).fetchall()
+                if any(
+                    row["path"] != str(binding.source_path)
+                    and row["source_sha256"] != binding.source_sha256
+                    for row in bound
+                ):
+                    raise ValueError("SOURCE_REVISION_ALREADY_BOUND_TO_OTHER_CONTENT")
         finally:
             db.close()
     outcomes: list[MultiSourceSourceResult] = []
@@ -164,6 +207,12 @@ def run_multi_source(request: MultiSourceRequest) -> MultiSourceResult:
         disposition = "FAILED"
         error: str | None = None
         try:
+            # Use-time policy recheck, repeated immediately before this source is
+            # consumed.  A single up-front batch check would let an authorization
+            # that expires mid-run silently cover every later source.
+            from .source_adapter import recheck_source_policy
+
+            recheck_source_policy(binding)
             indexed = index_source(
                 binding,
                 index_root,
@@ -174,15 +223,24 @@ def run_multi_source(request: MultiSourceRequest) -> MultiSourceResult:
                 invocation_ref=request.invocation_ref,
             )
             summary = indexed.summary
+            results = tuple(getattr(summary, "results", ()))
+            # A source can be honestly INDEXED and still carry a non-fatal
+            # defect (a regenerable thumbnail that failed to publish).  Surface
+            # that detail instead of dropping it, so the accounting describes the
+            # source's real state rather than a spotless one.
+            detail = next((row.error for row in results if row.error), None)
             if getattr(summary, "failed", 0):
-                failed_rows = [row.error for row in summary.results if row.disposition == "FAILED"]
+                failed_rows = [row.error for row in results if row.disposition == "FAILED"]
                 error = ";".join(value for value in failed_rows if value) or "SOURCE_INDEX_FAILED"
             elif getattr(summary, "indexed", 0):
                 disposition = "INDEXED"
+                error = detail
             elif getattr(summary, "skipped", 0):
                 disposition = "SKIPPED_UNCHANGED"
+                error = detail
             elif getattr(summary, "reused", 0):
                 disposition = "REUSED_DUPLICATE"
+                error = detail
             else:
                 error = "SOURCE_NOT_ACCOUNTED_FOR"
         except Exception as exc:  # preserve a failed source while continuing the batch
@@ -234,13 +292,27 @@ def run_multi_source(request: MultiSourceRequest) -> MultiSourceResult:
         (binding.revision_id, binding.source_sha256, str(binding.source_path)): binding
         for binding in sources
     }
+    bound_paths = {str(binding.source_path) for binding in sources}
     hit_records: list[MultiSourceHit] = []
+    excluded_unattributed_hits = 0
     for hit in raw_hits:
         revision_id = getattr(hit, "source_revision_id", None)
         source_path = getattr(hit, "source_path", None)
         key = (str(revision_id or ""), str(hit.source_sha256), str(source_path or ""))
         binding = by_identity.get(key)
         if binding is None:
+            # Two persisted states are expected rather than foreign.  The index
+            # deliberately retains the PREVIOUS digest of a changed source until
+            # the new content commits, and a crashed append can leave a digest
+            # with no location row at all.  Neither may abort the whole
+            # invocation: aborting there would discard the per-source accounting
+            # that the documented per-source failure isolation exists to produce.
+            # Withholding the row and counting it keeps both isolation and
+            # accounting honest.  A row naming a location that was never
+            # requested is genuine foreign provenance and still fails closed.
+            if source_path is None or str(source_path) in bound_paths:
+                excluded_unattributed_hits += 1
+                continue
             raise ValueError("UNKNOWN_PERSISTED_SOURCE_PROVENANCE")
         hit_records.append(MultiSourceHit(
             query=str(hit.query), rank=int(hit.rank), score=float(hit.score), row_id=int(hit.row_id),
@@ -264,6 +336,7 @@ def run_multi_source(request: MultiSourceRequest) -> MultiSourceResult:
         generation_id=spec.generation_id, space_id=spec.space_id,
         invocation_ref=request.invocation_ref, complete=complete,
         sources=tuple(outcomes), hits=tuple(hit_records),
+        excluded_unattributed_hits=excluded_unattributed_hits,
         manifest_path=str(Path(request.run_dir) / "multisource-result.json") if request.run_dir else None,
     )
     if request.run_dir is not None:

@@ -62,6 +62,42 @@ def source_binding_order_key(binding: SourceBinding) -> tuple[bytes, bytes]:
     return (binding.revision_id.encode("utf-8"), str(binding.source_path).encode("utf-8"))
 
 
+def recheck_source_policy(binding: SourceBinding) -> None:
+    """Re-evaluate one binding's discovery authorization at the moment of use.
+
+    The decision is a live gate, never a boolean cached on the binding: the
+    clock is read here, so an authorization that expires or is revoked between
+    two uses of the same frozen binding is refused on the later use.  A batch
+    validated once up front can outlive its authorization across many sources,
+    so the use-time recheck must also be repeated immediately before each
+    source is consumed.
+    """
+    policy = getattr(binding.inventory, "policy_decision", None)
+    if policy is None or not all(hasattr(policy, name) for name in (
+        "decision", "effective_at_use", "purpose", "revision_scope", "policy_decision_id"
+    )) or policy.decision != "ALLOW" or not policy.effective_at_use:
+        raise ValueError("SOURCE_POLICY_NOT_EFFECTIVE_ALLOW")
+    if policy.purpose != "DISCOVER" or binding.revision_id not in policy.revision_scope:
+        raise ValueError("SOURCE_POLICY_REVISION_MISMATCH")
+    if binding.policy_decision_ref != policy.policy_decision_id:
+        raise ValueError("SOURCE_POLICY_REFERENCE_MISMATCH")
+    try:
+        require_allow(PolicyUseContext(
+            revision_id=binding.revision_id,
+            operation="DISCOVER",
+            purpose="DISCOVER",
+            artifact_type="source_manifest",
+            provider_model_boundary=policy.provider_model_boundary,
+            retention_class=policy.retention_class,
+            now=datetime.now(timezone.utc).isoformat(),
+            expected_egress_manifest_digest=policy.egress_manifest_digest,
+            discovery_decision=policy,
+            processing_decision=None,
+        ))
+    except PolicyDenied as exc:
+        raise ValueError(f"SOURCE_POLICY_NOT_EFFECTIVE_ALLOW:{exc}") from exc
+
+
 def order_source_bindings(bindings: tuple[SourceBinding, ...] | list[SourceBinding]) -> tuple[SourceBinding, ...]:
     """Validate a complete multi-source binding set and return stable order.
 
@@ -102,30 +138,7 @@ def order_source_bindings(bindings: tuple[SourceBinding, ...] | list[SourceBindi
             raise ValueError("AMBIGUOUS_DUPLICATE_CONTENT")
 
         inventory = binding.inventory
-        policy = getattr(inventory, "policy_decision", None)
-        if policy is None or not all(hasattr(policy, name) for name in (
-            "decision", "effective_at_use", "purpose", "revision_scope", "policy_decision_id"
-        )) or policy.decision != "ALLOW" or not policy.effective_at_use:
-            raise ValueError("SOURCE_POLICY_NOT_EFFECTIVE_ALLOW")
-        if policy.purpose != "DISCOVER" or revision not in policy.revision_scope:
-            raise ValueError("SOURCE_POLICY_REVISION_MISMATCH")
-        if binding.policy_decision_ref != policy.policy_decision_id:
-            raise ValueError("SOURCE_POLICY_REFERENCE_MISMATCH")
-        try:
-            require_allow(PolicyUseContext(
-                revision_id=revision,
-                operation="DISCOVER",
-                purpose="DISCOVER",
-                artifact_type="source_manifest",
-                provider_model_boundary=policy.provider_model_boundary,
-                retention_class=policy.retention_class,
-                now=datetime.now(timezone.utc).isoformat(),
-                expected_egress_manifest_digest=policy.egress_manifest_digest,
-                discovery_decision=policy,
-                processing_decision=None,
-            ))
-        except PolicyDenied as exc:
-            raise ValueError(f"SOURCE_POLICY_NOT_EFFECTIVE_ALLOW:{exc}") from exc
+        recheck_source_policy(binding)
         if binding.custody_state != "PRESERVED":
             raise ValueError("SOURCE_CUSTODY_NOT_PRESERVED")
         inventory_refs = getattr(inventory, "revision_refs", None)

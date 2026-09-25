@@ -96,10 +96,28 @@ def _fake_vector(value: str, *, salt: str) -> np.ndarray:
 
 
 def fake_image_embedder(paths: Sequence[Path]) -> np.ndarray:
-    """Deterministic image seam keyed by path text, not image/model contents."""
-    values = [_fake_vector(str(Path(path)), salt="image") for path in paths]
-    if not values:
+    """Deterministic image seam keyed by the image bytes it is handed.
+
+    Keying on content rather than on path text is what makes the synthetic
+    operational path reproducible.  The indexer stages frames under a
+    per-source unique directory, so a path-keyed seam returns different vectors
+    for byte-identical frames on every fresh index root and silently flips
+    retrieval rank order for the same command and the same inputs.
+
+    An unreadable path falls back to keying on the path text so the seam stays
+    total and deterministic rather than raising from inside an embedder.
+    """
+    if not paths:
         raise ValueError("NO_IMAGES")
+    values = []
+    for path in paths:
+        try:
+            payload = Path(path).read_bytes()
+        except OSError:
+            key = str(Path(path))
+        else:
+            key = hashlib.sha256(payload).hexdigest()
+        values.append(_fake_vector(key, salt="image"))
     return np.stack(values).astype(np.float32)
 
 
@@ -145,20 +163,38 @@ def _runtime_components(*, fake_embedder, image_embedder, text_embedder, semanti
 
 
 def _source_revision_id(binding: Any) -> str | None:
-    """Read a revision identifier from either supported SourceBinding shape."""
+    """Read a revision identifier from any supported source-binding shape.
+
+    Three shapes reach this adapter:
+
+    * the Gate-0 ``SourceBinding``, which carries ``revision_id`` (or a
+      ``revision_ref.revision_id``);
+    * a plain mapping with the same two keys;
+    * the Root-G real-source binding ``RealSourceProbeBinding``, which carries
+      the logical revision as ``source_revision_id`` and has neither
+      ``revision_id`` nor ``revision_ref``.
+
+    All three must yield the logical revision.  Ignoring the Root-G shape would
+    silently persist a NULL revision for every real source, so the identity of
+    the source that produced a persisted row could no longer be recovered.
+    """
     if isinstance(binding, dict):
         direct = binding.get("revision_id")
         revision_ref = binding.get("revision_ref")
+        probe_revision = binding.get("source_revision_id")
     else:
         direct = getattr(binding, "revision_id", None)
         revision_ref = getattr(binding, "revision_ref", None)
+        probe_revision = getattr(binding, "source_revision_id", None)
     if direct is not None:
         return str(direct)
     if isinstance(revision_ref, dict):
         value = revision_ref.get("revision_id")
     else:
         value = getattr(revision_ref, "revision_id", None)
-    return None if value is None else str(value)
+    if value is not None:
+        return str(value)
+    return None if probe_revision is None else str(probe_revision)
 
 
 def index_source(

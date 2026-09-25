@@ -1,0 +1,57 @@
+{
+  "schema": "root-k.red-green-evidence.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-k-semantic-multisource-operational-closure",
+  "pre_implementation_commit": "cafb54b730d4b4a0b6b0e9a1a0c0f9c5bcb7a1e2",
+  "note_on_commit": "the prepended port commit is 8ca80b96; the RED run was executed against the worktree containing the port plus the new RED test file, before any repair",
+  "red_command": "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/vip_fvs/adversarial/test_k_semantic_source_revision_identity.py -q -p no:cacheprovider",
+  "red_result": "5 failed, 3 passed",
+  "red_chronology": "CHRONOLOGICAL_RED_OBSERVED",
+  "red_failures": [
+    {
+      "test": "test_source_revision_id_reads_root_g_probe_binding_shape",
+      "defect": "D-K-1",
+      "observed": "retrieval_adapter._source_revision_id(RealSourceProbeBinding(...)) returned None instead of 'rev-root-g-0001'"
+    },
+    {
+      "test": "test_source_revision_id_still_accepts_mapping_shapes",
+      "defect": "D-K-1",
+      "observed": "_source_revision_id({'source_revision_id': 'rev-c'}) returned None"
+    },
+    {
+      "test": "test_root_g_real_source_revision_is_persisted_into_the_index",
+      "defect": "D-K-1",
+      "observed": "IndexResult.source_revision_id was None and the persisted source_locations.source_revision_id was None"
+    },
+    {
+      "test": "test_pre_k_generation_metadata_is_readable_read_only",
+      "defect": "D-K-2",
+      "observed": "sqlite3.OperationalError: no such column: source_revision_id raised from fetch_sample_metadata"
+    },
+    {
+      "test": "test_pre_k_generation_resume_refuses_cleanly_not_with_sqlite_error",
+      "defect": "D-K-2",
+      "observed": "sqlite3.OperationalError: no such column: source_revision_id raised at src/vip_fvs/coordinator.py:150 instead of a clean ValueError"
+    }
+  ],
+  "green_control_tests_in_the_same_file": [
+    "test_source_revision_id_prefers_gate0_binding_shape_over_probe_shape",
+    "test_gate0_binding_revision_is_still_persisted",
+    "test_readonly_open_of_pre_k_generation_does_not_migrate"
+  ],
+  "environment": {
+    "python": "3.14.7",
+    "interpreter": ".venv/bin/python",
+    "pytest": "8.3.3",
+    "numpy": "2.5.3",
+    "Pillow": "12.3.0",
+    "torch": "NOT_INSTALLED (not required by these tests)"
+  },
+  "prohibitions_respected": {
+    "network": "NONE",
+    "model_download": "NONE",
+    "provider_call": "NONE",
+    "protected_or_archive_media": "NONE",
+    "archive_scale_indexing": "NONE"
+  }
+}

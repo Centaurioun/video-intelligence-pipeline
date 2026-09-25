@@ -1,0 +1,77 @@
+{
+  "schema": "root-k.root-findings.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-k-semantic-multisource-operational-closure",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "discovered_at_commit": "8ca80b9609463eaaceacb84075b4e0abcc005c5d",
+  "method": "root independent verification, not child-reported",
+  "findings": [
+    {
+      "id": "D-K-1",
+      "title": "Root-G source_revision_id is silently dropped on the real-source path",
+      "severity": "MAJOR",
+      "status": "CONFIRMED",
+      "class": "K mission requirement violation: source identity/revision preservation + compatibility with Root-G real-source preparation",
+      "file": "src/vip_fvs/retrieval_adapter.py",
+      "symbol": "_source_revision_id",
+      "root_cause": "_source_revision_id() duck-types only `binding.revision_id` and `binding.revision_ref.revision_id`. The Root-G real-source binding `RealSourceProbeBinding` (src/vip_fvs/real_source_probe.py:28) exposes the revision as `source_revision_id: str` and has NEITHER `revision_id` NOR `revision_ref`. getattr returns None for both, so the function returns None.",
+      "consequence": "retrieval_adapter.index_source() passes source_revision_id=None into index_inputs(), so source_locations.source_revision_id is persisted as NULL for every real source. The K capability 'source revision identity preservation in indexed locations' is therefore ineffective on the only real-source path, and the persisted index cannot answer which revision produced a given sample row. MultiSourceRequest is unaffected because source_adapter.SourceBinding does expose revision_id.",
+      "root_g_impact": "NO functional break. Root-G's real_source_service always reads `probe.source_revision_id` directly (src/vip_fvs/real_source_service.py:394,425,482,510) and never reads `hit.source_revision_id`. Evidence: grep of real_source_service.py shows no read of the hit revision.",
+      "evidence": {
+        "source_level": "_source_revision_id(RealSourceProbeBinding(source_revision_id='rev-root-g-0001')) -> None",
+        "end_to_end": "index_source(probe, index_root, fake_embedder=True) -> IndexResult.source_revision_id=None; persisted source_locations row = {'source_revision_id': None} while probe.source_revision_id='rev-root-g-0001'",
+        "repro": "see findings record; minimal repro constructs a RealSourceProbeBinding and calls retrieval_adapter._source_revision_id, then index_source with injected deterministic media seams"
+      },
+      "fix_plan": "Extend _source_revision_id() with a third accepted shape: `binding.source_revision_id` (attribute or dict key), checked after revision_id and revision_ref.revision_id. Add a RED-first regression test asserting the Root-G probe binding's revision is persisted into source_locations.source_revision_id.",
+      "interface_impact": "NONE: _source_revision_id is private and is not part of the K_PUBLIC_INTERFACE_DIGEST surface, so the digest is unchanged by this fix. The exact substrate is bound by K_TERMINAL_SHA.",
+      "ownership": "K-owned writable surface (src/vip_fvs/retrieval_adapter.py); no PRODUCED_CONTRACT_DELTA required",
+      "independently_corroborated_by": "lane F4 as SEAM-GK-2 / finding F4-1 (HIGH)"
+    },
+    {
+      "id": "D-K-2",
+      "title": "A pre-K persisted generation is unreadable, breaking resumability across the K port",
+      "severity": "MAJOR",
+      "status": "CONFIRMED",
+      "class": "K mission requirement violation: resumability/retry semantics and deterministic restart/resume semantics are part of the operational API",
+      "files": [
+        "experiments/persistent_local_index/storage.py",
+        "experiments/persistent_local_index/search.py",
+        "src/vip_fvs/coordinator.py"
+      ],
+      "root_cause": "connect_db(readonly=True) returns early and never runs the ALTER TABLE migration (storage.py:262-269), by an explicit documented contract ('A read-only open never mutates schema'). But the query layer unconditionally projects source_locations.source_revision_id (search.py:336-344, used at search.py:390) and coordinator.run_multi_source's pre-flight unconditionally selects it (coordinator.py:146-161). Any generation whose schema predates the K port therefore raises a raw sqlite3.OperationalError instead of being read or refused cleanly.",
+      "consequence": "An index_root created before the K port cannot be queried (search_local_semantic / query_generation) nor resumed (run_multi_source) at all: the failure is an unhandled sqlite3.OperationalError escaping outside the per-source isolation try/except, so it also produces no honest per-source accounting. This is an upgrade/resume path, exactly the operational resumability contract K owns.",
+      "evidence": {
+        "reproduction": "Build a generation with SCHEMA_SQL minus the source_revision_id column, then: connect_db(paths, readonly=True).execute(_ROW_METADATA_SQL...) -> sqlite3.OperationalError: no such column: source_revision_id; and the coordinator pre-flight SELECT path, source_revision_id FROM source_locations -> same OperationalError.",
+        "readonly_did_not_mutate": true,
+        "contingency": "No pre-K generation artifact exists in-repo and Root-G's index-then-search flow opens for write (which migrates) before searching, so the impact is contingent on an operator supplying an older index_root. The raw-crash failure mode is a defect regardless."
+      },
+      "fix_plan": "Make the query layer schema-adaptive instead of assuming the current schema: (1) search.py projects source_revision_id only when the column exists, else projects an honest NULL, preserving the 'read-only open never mutates' contract; (2) coordinator.py's pre-flight uses the same tolerance so a pre-K generation yields a clean, honest ValueError refusal (AMBIGUOUS_PERSISTED_SOURCE_BINDING, because a NULL persisted revision cannot be bound to a requested revision) rather than a raw sqlite error. Do NOT make the read-only path migrate: that would violate the stated contract and mutate an operator's index on a read.",
+      "interface_impact": "NONE: no public signature changes. Not part of the K_PUBLIC_INTERFACE_DIGEST surface.",
+      "ownership": "K-owned writable surfaces; no PRODUCED_CONTRACT_DELTA required",
+      "independently_corroborated_by": "lane F4 as SEAM-PRIOR-1 / finding F4-7 (MEDIUM, CONFIRMED)"
+    }
+  ],
+  "design_observations": [
+    {
+      "id": "O-K-1",
+      "severity": "INFO",
+      "title": "Vestigial source_objects.source_revision column is never populated",
+      "detail": "source_objects has a `source_revision TEXT` column (storage.py:55) that the operational path always writes as None (indexer.py:135 sets metadata['source_revision']=None; storage.py:454-459 threads it). The real revision identity is location-scoped in the newer source_locations.source_revision_id. Not a correctness defect because nothing reads source_revision for identity, but a future reader could mistake it for the identity field.",
+      "disposition": "RECORDED_AS_OPEN_PROBLEM; not repaired because dropping a column is a destructive schema migration outside the software-closure need and would change the persisted schema digest."
+    },
+    {
+      "id": "O-K-2",
+      "severity": "INFO",
+      "title": "Cross-location identical-content rebinding is refused, so coordinator REUSED_DUPLICATE is hard to reach",
+      "detail": "order_source_bindings rejects AMBIGUOUS_DUPLICATE_CONTENT within a batch, and run_multi_source's pre-flight rejects AMBIGUOUS_PERSISTED_SOURCE_BINDING when an already-indexed digest is reachable from a location/revision that does not match the current binding. This is deliberate and documented fail-closed behaviour, not a defect, but it means the REUSED_DUPLICATE disposition documented in MultiSourceSourceResult is only reachable through the same-path content-change path.",
+      "disposition": "DOCUMENTED; behaviour verified against the module docstring rationale."
+    },
+    {
+      "id": "O-K-3",
+      "severity": "INFO",
+      "title": "Whole-file reads per source on the multi-source path",
+      "detail": "order_source_bindings hashes each source with `path.read_bytes()` and run_multi_source re-reads and re-hashes every source after indexing to detect mutation. Correct and fail-closed, but memory-resident whole-file reads are not archive-scale safe.",
+      "disposition": "DEFERRED_EMPIRICAL_WORK: streaming/chunked digesting belongs to the scale epoch, and K is explicitly forbidden from running archive-scale indexing. Not a software-closure defect."
+    }
+  ]
+}

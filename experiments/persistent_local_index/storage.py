@@ -80,6 +80,7 @@ CREATE TABLE IF NOT EXISTS source_locations (
 CREATE TABLE IF NOT EXISTS samples (
     row_id INTEGER PRIMARY KEY,
     source_sha256 TEXT NOT NULL REFERENCES source_objects(source_sha256),
+    source_location_path TEXT,
     stream_index INTEGER NOT NULL,
     pts INTEGER NOT NULL,
     timebase_num INTEGER NOT NULL,
@@ -276,6 +277,14 @@ def connect_db(paths: GenerationPaths, *, readonly: bool = False) -> sqlite3.Con
     }
     if "source_revision_id" not in location_columns:
         conn.execute("ALTER TABLE source_locations ADD COLUMN source_revision_id TEXT")
+    # A committed row records the location that produced it, so its logical
+    # revision stays recoverable even when a byte-identical alias is later
+    # registered under the same content digest.  Rows written before this column
+    # existed read back as NULL, which the query layer reports as an honest
+    # "no location recorded" rather than attributing them to an arbitrary path.
+    sample_columns = {row["name"] for row in conn.execute("PRAGMA table_info(samples)")}
+    if "source_location_path" not in sample_columns:
+        conn.execute("ALTER TABLE samples ADD COLUMN source_location_path TEXT")
     conn.commit()
     return conn
 
@@ -413,6 +422,7 @@ def append_source_segment(
     samples: Sequence[PersistedSample],
     normalized_vectors: np.ndarray,
     stream_index: int | None = None,
+    source_location_path: str | None = None,
 ) -> tuple[int, int]:
     """Append one source's vectors and commit its provenance in one transaction.
 
@@ -473,12 +483,14 @@ def append_source_segment(
         )
         conn.executemany(
             "INSERT OR REPLACE INTO samples ("
-            "row_id, source_sha256, stream_index, pts, timebase_num, timebase_den, pts_time,"
-            " timestamp_human, thumbnail_relpath, active) VALUES (?,?,?,?,?,?,?,?,?,1)",
+            "row_id, source_sha256, source_location_path, stream_index, pts, timebase_num,"
+            " timebase_den, pts_time, timestamp_human, thumbnail_relpath, active)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,1)",
             [
                 (
                     row_start + offset,
                     source_sha256,
+                    source_location_path,
                     stream,
                     int(sample.pts),
                     int(sample.timebase_num),

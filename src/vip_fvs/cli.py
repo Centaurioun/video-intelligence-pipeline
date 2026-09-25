@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -262,12 +263,20 @@ def _multisource_policy(record: Any):
 
     if not isinstance(record, dict):
         raise ValueError("SOURCE_POLICY_RECORD_REQUIRED")
+    # A serialized policy round-trips tuple fields as JSON arrays.  Accepting a
+    # bare string here would make fail-closed validation length-dependent:
+    # tuple("a") == ("a",) silently admits a malformed record for a
+    # single-character revision while refusing it for any longer one.
+    for field in ("revision_scope", "allowed_artifact_types"):
+        value = record.get(field)
+        if isinstance(value, (str, bytes)) or not isinstance(value, (list, tuple)):
+            raise ValueError(f"SOURCE_POLICY_FIELD_NOT_A_SEQUENCE:{field}")
     policy = PolicyDecision(
         policy_decision_id=record.get("policy_decision_id"),
-        revision_scope=tuple(record.get("revision_scope", ())),
+        revision_scope=tuple(record.get("revision_scope")),
         purpose=record.get("purpose"),
         sensitivity_consent=record.get("sensitivity_consent"),
-        allowed_artifact_types=tuple(record.get("allowed_artifact_types", ())),
+        allowed_artifact_types=tuple(record.get("allowed_artifact_types")),
         provider_model_boundary=record.get("provider_model_boundary"),
         retention_class=record.get("retention_class"),
         expires_at=record.get("expires_at"),
@@ -401,7 +410,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             local_semantic_config=local_config,
             pilot_authorization=authorization,
         )
-    except (OSError, TypeError, ValueError, RuntimeError) as exc:
+    except (OSError, TypeError, ValueError, RuntimeError, sqlite3.Error) as exc:
         print(json.dumps({"all_checks_passed": False, "error": str(exc)}, sort_keys=True))
         return 1
     print(json.dumps(result, sort_keys=True, separators=(",", ":")))

@@ -209,6 +209,7 @@ def index_one_source(
                 samples=samples,
                 normalized_vectors=vectors,
                 stream_index=stream.stream_index,
+                source_location_path=str(video),
             )
             with conn:
                 _upsert_location(conn, video, source_sha256, source_revision_id)
@@ -216,7 +217,19 @@ def index_one_source(
         finally:
             conn.close()
 
-        _publish_thumbnails(generation, row_start, thumbnail_paths)
+        # Rows and vectors are already committed at this point, so the source's
+        # true disposition is INDEXED.  Thumbnails are a regenerable cache: a
+        # publication failure must be reported as a defect on an INDEXED source,
+        # never as FAILED, because a FAILED entry whose evidence is live and
+        # searchable drives wrong retry/cleanup decisions and makes the durable
+        # receipt lie about commit state.
+        try:
+            _publish_thumbnails(generation, row_start, thumbnail_paths)
+        except Exception as exc:  # noqa: BLE001 - cache defect, rows are durable
+            return SourceIndexResult(
+                display_path, source_sha256, "INDEXED", row_start, row_end,
+                f"THUMBNAIL_PUBLICATION_FAILED:{type(exc).__name__}:{exc}",
+            )
         return SourceIndexResult(display_path, source_sha256, "INDEXED", row_start, row_end, None)
     except Exception as exc:  # noqa: BLE001 - a per-source failure must not abort the run
         _record_failure(generation, video, source_sha256, exc)

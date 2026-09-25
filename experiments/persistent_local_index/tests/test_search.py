@@ -145,9 +145,26 @@ def test_tie_order_uses_normalized_rational_pts_not_float_seconds():
 
 
 def test_pts_time_is_not_compared_as_float():
-    """Guard against reintroducing float timestamp comparison for ordering."""
-    source = inspect.getsource(search)
-    assert "Fraction" in source, "rational PTS comparison must use exact arithmetic"
+    """Ordering must use exact rational arithmetic, not float64.
+
+    Asserting that the source merely contains the word ``Fraction`` passes on the
+    import statement alone and tests no behaviour.  This exercises the property
+    directly: two adjacent integer ticks beyond float64's exact integer range are
+    indistinguishable as floats, yet exact rational comparison must order them.
+    """
+    from fractions import Fraction
+
+    beyond_float_exact = 2**53
+    lower = search.pts_instant(beyond_float_exact, 1, 1)
+    upper = search.pts_instant(beyond_float_exact + 1, 1, 1)
+
+    assert isinstance(upper, Fraction)
+    assert float(beyond_float_exact + 1) == float(beyond_float_exact), (
+        "the fixture must actually exceed float64 exact integer range"
+    )
+    assert upper > lower, "exact rational ordering must distinguish adjacent ticks"
+    # Distinct rational presentations of the same instant stay exactly equal.
+    assert search.pts_instant(2, 1, 3) == search.pts_instant(4, 1, 6)
 
 
 def test_exact_top_k_rejects_empty_matrix_and_bad_top_k():
@@ -172,7 +189,14 @@ def test_hit_carries_full_provenance():
     assert hit.timebase_den == 1000
     assert hit.thumbnail_path == "thumbs/0.jpg"
     assert hit.thumbnail_status == "PRESENT"
-    assert hit.query != "" or hit.query == ""
+    # Pin the remaining provenance fields explicitly.  A tautology here
+    # (e.g. ``hit.query != "" or hit.query == ""``) proves nothing and cannot
+    # fail under any implementation.
+    assert hit.rank == 1
+    assert hit.row_id == 0
+    assert hit.source_path == "/media/cccc.mp4"
+    assert hit.timebase_num == 1
+    assert hit.timestamp_human == "00:00:01.234"
 
 
 @requires_ffmpeg

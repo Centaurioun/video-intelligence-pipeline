@@ -1,5 +1,5 @@
 {
-  "K_PUBLIC_INTERFACE_DIGEST": "42eb8cdb25b2854827094814c1f45b4641239d06894fbd339091c72a7db908b5",
+  "K_PUBLIC_INTERFACE_DIGEST": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
   "digest_algorithm": "sha256(canonical-json of everything except this field)",
   "modules": {
     "persistent_local_index.indexer": {
@@ -119,13 +119,17 @@
         "public_methods": []
       },
       "SCHEMA_SQL": {
-        "digest": "5fd68c58e39e11698ab471afad7af2fcc2288346614d52dc99270cbbc5ffcc22",
+        "digest": "833a6680f7e26956c88ac2502e8f2692b81a4042044e51889c5d3e9c42e98650",
         "kind": "str",
-        "length": 1952
+        "length": 1983
       },
       "WriterLock": {
         "kind": "class",
         "public_methods": []
+      },
+      "append_source_segment": {
+        "kind": "callable",
+        "signature": "(paths:POSITIONAL_OR_KEYWORD:GenerationPaths,conn:POSITIONAL_OR_KEYWORD:sqlite3.Connection,source_sha256:KEYWORD_ONLY:str,source_metadata:KEYWORD_ONLY:Mapping[str, object],samples:KEYWORD_ONLY:Sequence[PersistedSample],normalized_vectors:KEYWORD_ONLY:np.ndarray,stream_index:KEYWORD_ONLY:int | None=None,source_location_path:KEYWORD_ONLY:str | None=None)->tuple[int, int]"
       },
       "connect_db": {
         "kind": "callable",
@@ -187,7 +191,8 @@
           "complete:bool",
           "sources:tuple[MultiSourceSourceResult, ...]",
           "hits:tuple[MultiSourceHit, ...]",
-          "manifest_path:str | None=None"
+          "manifest_path:str | None=None",
+          "excluded_unattributed_hits:int=0"
         ],
         "kind": "class",
         "public_methods": [
@@ -386,6 +391,10 @@
       "order_source_bindings": {
         "kind": "callable",
         "signature": "(bindings:POSITIONAL_OR_KEYWORD:tuple[SourceBinding, ...] | list[SourceBinding])->tuple[SourceBinding, ...]"
+      },
+      "recheck_source_policy": {
+        "kind": "callable",
+        "signature": "(binding:POSITIONAL_OR_KEYWORD:SourceBinding)->None"
       },
       "source_binding_order_key": {
         "kind": "callable",

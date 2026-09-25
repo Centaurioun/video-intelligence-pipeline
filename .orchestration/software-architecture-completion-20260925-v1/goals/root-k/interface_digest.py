@@ -29,7 +29,8 @@ from pathlib import Path
 K_INTERFACE_SURFACE: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "persistent_local_index.storage",
-        ("SCHEMA_SQL", "GenerationPaths", "generation_paths", "connect_db", "WriterLock"),
+        ("SCHEMA_SQL", "GenerationPaths", "generation_paths", "connect_db", "WriterLock",
+         "append_source_segment"),
     ),
     (
         "persistent_local_index.indexer",
@@ -53,7 +54,8 @@ K_INTERFACE_SURFACE: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
     (
         "vip_fvs.source_adapter",
-        ("SourceBinding", "inventory_source", "order_source_bindings", "source_binding_order_key"),
+        ("SourceBinding", "inventory_source", "order_source_bindings", "source_binding_order_key",
+         "recheck_source_policy"),
     ),
     (
         "vip_fvs.coordinator",
