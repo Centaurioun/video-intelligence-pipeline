@@ -1,5 +1,5 @@
 {
-  "STATUS": "TERMINAL_BOUNDED_REMEDIATION_COMPLETE",
+  "STATUS": "TERMINAL_FINAL_CLOSURE_COMPLETE",
   "PROGRAM_ID": "software-architecture-completion-20260925-v1",
   "ROOT_ID": "root-i-gate0-runtime-software-closure",
   "BASE_SHA": "72c71b7474968fa2dc88ecf9145489226a4cc986",
@@ -196,8 +196,15 @@
     "force_push": "NONE — every push was verified fast-forward-safe before pushing",
     "continuation_baseline": "478 passed",
     "continuation_terminal": "623 passed, 0 failed, 0 skipped, 0 errors",
-    "gate0_verifier_full_battery": "23 flags all exit 0; frozen exit matrix preserved (--schemas 0; --schemas --candidate-root semantic-closure 30; --foreign-keys 0; --manifest-closure 0)",
-    "changed_paths_scope": "all changes inside Root I write authority; no sibling-root, canonical-main or protected-media path touched"
+    "gate0_verifier_full_battery": "23 flags, zero non-zero exits; frozen exit matrix preserved (--schemas 0; --schemas --candidate-root semantic-closure 30; --foreign-keys 0; --manifest-closure 0)",
+    "changed_paths_scope": "all changes inside Root I write authority; no sibling-root, canonical-main or protected-media path touched",
+    "final_closure_baseline": "623 passed at the authorized continuation start",
+    "final_closure_terminal": "721 passed, 0 failed, 0 skipped, 0 errors, stable across two consecutive runs",
+    "targeted_final_locks": "319 passed across repeat / sandbox / temporal / evidence / provenance / monotone selections",
+    "machine_readable_state": "every Root-I durable *.json parses with stdlib json",
+    "scope": "all changes inside Root I write authority; no sibling-root, canonical-main or protected-media path touched; NO new src/ file created in either continuation",
+    "provider_network": "NONE — no requests/urllib.request/boto3/provider SDK/socket/ssl/http.client/httpx/aiohttp surface in src/gate0/**",
+    "installs": "NONE — all Python execution reused the pre-existing .venv-gate0"
   },
   "SURVEY_RESULT": {
     "lanes": 8,
@@ -309,7 +316,7 @@
     "verification_lane_report": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/verify/V1.json",
     "push_authority_proof": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/PUSH_AUTHORITY_PROOF.json"
   },
-  "NEXT_SAFE_ACTION": "OWNER_COORDINATOR_REVIEW_REMEDIATED_ROOT_I; DO_NOT_MERGE_MAIN",
+  "NEXT_SAFE_ACTION": "OWNER_COORDINATOR_REVIEW_FINAL_ROOT_I; DO_NOT_MERGE_MAIN",
   "ADVERSARIAL_REVERIFICATION": {
     "lane": "V1",
     "base_sha": "74c478e807fb98255674c3c1342b38919d41c39d",
@@ -409,8 +416,8 @@
     "root_disposition": "16 of 17 attacks refuted in full and the 4-cycle load-bearing repairs are confirmed effective. The reopened path-binding family is PARKED for architecture reconsideration per the bounded-remediation protocol because it exhausted three repair generations. Root I therefore does NOT claim 'no load-bearing software defect remains'; it claims the verified closure documented here plus the explicit residuals above."
   },
   "CONTINUATION_START_SHA": "acd875a1b3a945885034d212fc88ff31fdd0332a",
-  "PRODUCT_TERMINAL_SHA": "14eb24687360aac2bbe45c18f31781f6de07fd03",
-  "FINAL_REMOTE_ROOT_I_SHA": "cf69317984f405c018fa9b7a0413d497bf72e226",
+  "PRODUCT_TERMINAL_SHA": "49a4ad780a3e6791ea34bc5e6ddb6c009e40a22f",
+  "FINAL_REMOTE_ROOT_I_SHA": "EXTERNALLY_OBSERVED_AFTER_PUSH",
   "CONTINUATION_AUTHORITY": {
     "prompt": "docs/handoffs/software-architecture-completion-20260925-v1/prompts/ROOT_I_BOUNDED_REMEDIATION_CONTINUATION.md",
     "prompt_blob": "c126c5796b7d3f213e4577fb9d5b9ceb27d692c8",
@@ -473,53 +480,51 @@
   },
   "FRESH_FALSIFICATION_RESULT": {
     "lanes": [
-      "V2",
-      "V3"
+      "F-REPEAT",
+      "F-SANDBOX",
+      "F-TEMPORAL",
+      "V-REPEAT",
+      "V-SANDBOX-TEMPORAL"
     ],
-    "verdicts": {
-      "SANDBOX": "HELD",
-      "EVIDENCE_CLASS": "HELD",
-      "TEMPORAL_VOCABULARY_AND_PAIRS": "HELD",
-      "SCHEMA": "ONE_LOAD_BEARING_FOUND_AND_REPAIRED",
-      "REPEATABILITY": "NO_FALSE_EQUAL; ONE DESIGN LIMITATION REMAINS"
-    },
-    "real_defects_found": 5,
-    "repaired": [
-      "V3-001 (LOAD_BEARING, repaired by R6)",
-      "V2-001 (MATERIAL, repaired by R6)",
-      "V3-003 (MATERIAL, repaired by R6)",
-      "V2-005 (COSMETIC, repaired by R6)",
-      "V3-005 (COSMETIC, repaired by R6)"
-    ],
-    "design_limitations_carried": [
-      "V3-002 single-record repeat needs an independent baseline (repeat-interface change)",
-      "V2-004 sequence-level non-monotone detection across a window boundary (temporal-semantics change beyond the frozen 9.2 contract)",
-      "V2-002 caller --config as sandbox identity anchor without schema validation (owner adjudication)",
-      "V2-003 synthetic transport persists a sandbox block with both configured binaries absent (owner adjudication)"
-    ],
-    "ledger": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/verify/FRESH_FALSIFICATION_LEDGER.json"
+    "first_round_candidate": "5c9b42643f39ebcd245b33d110eaee6b1410f86e",
+    "repair_candidate": "0fb71996849e9d9d8f2bc3596dd94e74f39aa1c3",
+    "result": "the core architecture HELD under attack (mutation matrix fully detected, no-executor fail-closed, seam isolation, synthetic bypass refused, absent-binary fail-closed, cross-window monotonicity, DTS negative control, frozen namespaces). Repairs were then re-attacked: D1/D4/D5 repeat repairs and S1/S2/T1 sandbox+temporal repairs were REFUTED_CLOSED, with 5 repeat and 1 sandbox follow-on defects found and repaired. All those repairs are now closed at the product terminal.",
+    "records": [
+      "final-closure/FRESH_FALSIFICATION_RESULT.json",
+      "final-closure/F-REPEAT.json",
+      "final-closure/F-SANDBOX.json",
+      "final-closure/F-TEMPORAL.json",
+      "final-closure/V-REPEAT.json",
+      "final-closure/V-SANDBOX-TEMPORAL.json",
+      "final-closure/R7-repeat-repairs.json",
+      "final-closure/R8-sandbox-temporal-repairs.json",
+      "final-closure/R9-repeat-reattack-repairs.json"
+    ]
   },
   "OPEN_LOAD_BEARING_SOFTWARE_BLOCKERS": "NONE",
   "REMAINING_N_O_RESIDUALS": [
-    "GAP-I-009 macOS Stage-B probe software family (deferred; requires separate signed-probe authority)",
-    "GAP-I-010 Gate-2 crash-safe resume / durable scheduler / quarantine-GC / cross-run retry (Root L scope)",
-    "GAP-I-011 policy revalidation at every stage boundary and cache read (deferred; 9 of 11 CLI stage bodies are intentional NOT_OBSERVED stubs)",
-    "GAP-I-012 Gate-0 integration tests are cwd-dependent (non-blocking; the declared entrypoint is green)",
-    "PROB-ROOT-I-001 Root-H/new-root source-authority resolver normalization (Root N / admin reconciliation)",
-    "V1-004 latent non-ECMA inline regex flags (?i)(?m)(?s) unused by shipped schemas (validator-hardening debt)",
-    "V1-005 ECMA \\s fidelity (non-load-bearing validator fidelity debt)",
-    "V1-008 duplicate test-only preflight path (hygiene unless it gains a production caller)",
-    "V1-009 repair-record claim corrections (arm64e wording; the R4 arity-1 fallback collision does not reproduce)",
-    "V1-010 / V1-011 defense-in-depth static-analysis scope",
-    "V3-002 single-record repeat limitation (needs an independent baseline)",
-    "V2-004 sequence-level non-monotone detection across a window boundary",
-    "V2-002 caller --config as sandbox identity anchor without load_config validation",
-    "V2-003 synthetic transport persisting a sandbox block when the configured binaries are absent",
-    "signed/live Stage-B probe, real archive/media/model/provider work, Gate-0 empirical outcome (separate authority)"
+    "V-REPEAT-001 owner ruling required (unauthenticated-manifest trust boundary) — see OWNER_RULING_REQUIRED",
+    "F-SANDBOX-001 owner architecture decision required (attacker-authored schema-valid config) — see OWNER_RULING_REQUIRED",
+    "F-TEMPORAL-002 whole-sequence monotonicity also refuses inversions entirely outside the declared windows (over-refusal authorized by design 9.2's whole-sequence wording; owner may decide to bound the scan)",
+    "F-TEMPORAL-003 sample_targets trusts iterable order and never reads presentation_order (latent; the sole adapter is SyntheticDecoder)",
+    "F-TEMPORAL-004 equivalent declared bases (1/2 vs 2/4) are refused AMBIGUOUS/FAILED (fail-safe over-refusal)",
+    "V-ST-002 the binary digest is hashed before execution, so a self-modifying binary could persist a (version, digest) pair matching no single artifact",
+    "V-ST-004 a valid observation is discarded (NOT_OBSERVED) when a grandchild holds the probe's stdout, burning the full bound",
+    "V-ST-005 the same path is probed twice per preflight, so the end-to-end bound is 2x the per-probe bound",
+    "V-REPEAT-006 dead divergent repeat_observation_id",
+    "V-REPEAT-007 the record route reports a projection-only difference as COMPARISON_NOT_PERFORMED rather than DIFFERENT (design boundary; no production caller)",
+    "PROB-ROOT-I-001 Root-H/current-root source-authority resolver normalization (Root N)",
+    "GAP-I-009 macOS Stage-B probe software family (separate signed-probe authority)",
+    "GAP-I-010 Gate-2 crash-safe resume / durable scheduler / quarantine-GC (Root L)",
+    "GAP-I-011 policy revalidation for currently NOT_OBSERVED stage bodies",
+    "GAP-I-012 Gate-0 integration tests are cwd-dependent (non-blocking; declared entrypoint green)",
+    "V1-004 / V1-005 latent validator-hardening debt no shipped schema reaches",
+    "signed/live Stage-B probe, real archive/media/model/provider work, real Gate-0 diagnostic outcome, Gate promotion (separate authority)"
   ],
   "SHA_SEMANTICS": {
-    "PRODUCT_TERMINAL_SHA": "14eb24687360aac2bbe45c18f31781f6de07fd03 (last source/schema/test-changing commit)",
-    "FINAL_REMOTE_ROOT_I_SHA": "cf69317984f405c018fa9b7a0413d497bf72e226 (branch tip after durable state/handoff commits)"
+    "PRODUCT_TERMINAL_SHA": "last source/schema/test-changing commit",
+    "DURABLE_HANDOFF_PARENT_SHA": "commit immediately before the final handoff/state-only commit",
+    "FINAL_REMOTE_ROOT_I_SHA": "reported externally in the terminal response after the final non-force push and fetch read-back"
   },
   "FINAL_INVARIANTS": {
     "PROVIDER_ACTIVITY": "NONE",
@@ -543,5 +548,101 @@
     "UNMEASURED_REPEAT_CANNOT_PASS": "PASS",
     "GATE0_SUITE": "PASS (623)",
     "GATE0_VERIFIER_FULL_BATTERY": "PASS (23 flags, 0 non-zero)"
-  }
+  },
+  "FINAL_CLOSURE_START_SHA": "ca1666b21614589ef8d50a07418489490bf201b2",
+  "DURABLE_HANDOFF_PARENT_SHA": "49a4ad780a3e6791ea34bc5e6ddb6c009e40a22f",
+  "FINAL_CLOSURE_AUTHORITY": {
+    "prompt": "docs/handoffs/software-architecture-completion-20260925-v1/prompts/ROOT_I_FINAL_TRUE_REPLAY_SANDBOX_TEMPORAL_CLOSURE_CONTINUATION.md (blob f652cde5c7fa83a8d215e7a5fb27b7d47fd0494b)",
+    "approved_design": "docs/superpowers/specs/2026-09-25-root-i-repeatability-sandbox-temporal-final-closure-design.md (blob 92302098a6dd2b7adce81fe7d278d1b0a89d1e40)",
+    "approved_plan": "docs/superpowers/plans/2026-09-25-root-i-final-repeatability-sandbox-temporal-closure-plan.md (blob 70716839297ee8ae368f20791c8112aa9cb5b7ac)",
+    "master_design_blob": "bd82a8a878ff28771ff57f98ad617655869c1df7",
+    "master_plan_blob": "54a882314f2abcb3e9dacb18c0fd478837591373",
+    "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "approved_architecture": "APPROACH_A = TRUE_TWO-SIDE_REPLAY_ATTEMPT + CANONICAL_PROJECTION_COMPARISON",
+    "fail_closed_checks": "ALL PASSED at start (remote head == authorized start, main == frozen main, design/plan/master blobs matched, worktree clean, baseline 623 passed)"
+  },
+  "TRUE_REPEAT_ATTEMPT_SEPARATION": {
+    "status": "PASS",
+    "predecessor_authority": "the immutable REPORTED predecessor run supplies the frozen control identity; each repeat execution mints a NEW attempt identity before invoking the executor, and the observed observation is built from the independently produced record",
+    "independent_observation_type": "frozen gate0.repeat.RepeatObservation whose projection digest is always re-derived, and whose mode-bound frozen_input_digest is now re-derived from its OWN projection in __post_init__ so a caller cannot fabricate a shared identity",
+    "executor_boundary": "gate0.repeat.RepeatExecutor protocol returns a RECORD only — never equal, a comparison status, or a projection digest; injected solely through the keyword-only default-None repeat_executor seam of gate0.cli._repeat, which main() never passes and which no CLI argument, config key or environment variable can activate",
+    "production_no_executor": "exit 20, status COMPARISON_NOT_PERFORMED, equal null, evidence_state NOT_OBSERVED, reason REPEAT_EXECUTOR_UNAVAILABLE, appending NO comparison, attempt or transition",
+    "superseded_model": "the single-record self-comparison model is deleted: the _persisted_replay_record fresh-read route is gone, and a self-inconsistent predecessor is refused directly by name (REPEAT_PREDECESSOR_INCONSISTENT / REPEAT_PREDECESSOR_PROVENANCE_ABSENT)"
+  },
+  "INDEPENDENT_REPEAT_PROJECTION_COMPARISON": {
+    "status": "PASS",
+    "canonical_projection": "REPEAT_IDENTITY_KEYS, including the identity-bearing runtime container; observation-only host data (host, rss, timing, timing_ms, thermal, temperature) is excluded from identity",
+    "mutation_matrix": "all identity mutations detected as DIFFERENT with sensible first_difference: ranked_candidates identity, candidate ORDER, exact score, representation identity, source/window/target identity, metrics/config identity, tool/runtime identity. ranked_candidates identity, candidate ORDER, exact score and tool_environment_digest each leave frozen_input_digest UNCHANGED and are still detected — the original V3-002 hole is closed.",
+    "observation_only_exclusion": "differing only in timing_ms / rss / host / thermal / temperature still measures EQUAL",
+    "first_difference_evidence": "DIFFERENT carries the named path, e.g. $.ranked_candidates[0].candidate_id"
+  },
+  "SAME_RECORD_SELF_COMPARISON_CANNOT_MEASURE_EQUAL": {
+    "status": "PASS",
+    "same_object": "COMPARISON_NOT_PERFORMED / REPEAT_OBSERVATIONS_NOT_INDEPENDENT",
+    "same_attempt_id": "COMPARISON_NOT_PERFORMED / REPEAT_OBSERVATIONS_NOT_INDEPENDENT",
+    "copied_bytes": "two dict copies, two fresh json.loads reads of the same file, and two byte-identical files at different paths all refuse; independence is no longer tested by object identity alone",
+    "record_route": "the legacy record route can no longer measure EQUAL at all; a measured EQUAL requires two provenance-bearing RepeatObservation sides; a detectable declared-vs-persisted disagreement is still reported DIFFERENT"
+  },
+  "REPEAT_IDENTITY_MUTATION_DETECTED": {
+    "status": "PASS",
+    "coverage": "14 new tests plus a verifier check; the schema violation that let a non-conformant producer row persist with rc 0 is closed",
+    "sealed_row_integrity": "the sealed-row revalidation now enforces the MEASURED EQUAL invariants it echoes (equal is True, evidence_state MEASURED, expected == observed == requested input digest, null/empty first_difference, two present equal projection digests); the write-side guard validates per-element ids, created_at/evidence_state types and uniqueItems BEFORE persisting",
+    "schema_coherence": "the seven fields the real producer writes (sample_manifest_digest, representation_digests, ranking_digest, metrics_digest, frozen_input, frozen_input_digests, frozen_input_digest) are now declared via closed subschemas with additionalProperties still false, so a GENUINE repeat-writing root scores 0 on BOTH --schemas and --repeat-comparison-closure while a malformed row scores 30 on both. Previously a genuine root passed closure but failed schemas (7 SCHEMA_INVALID)."
+  },
+  "PRODUCTION_CONFIG_SCHEMA_BINDING": {
+    "status": "PASS",
+    "rule": "PRODUCTION_SANDBOX_IDENTITY_AUTHORITY = SCHEMA_VALIDATED_CONFIG + HOST_OBSERVATION_OF_CONFIGURED_BINARY",
+    "implementation": "cli._preflight_binding consumes the caller --config ONLY through gate0.config.load_config with a repository-relative dependency lock, so a raw JSON read is never authority",
+    "refusal": "any schema-invalid config (non-object, malformed JSON, unknown sandbox key, invalid enum/version, malformed sandbox shape, missing field, wrong type, frozen-invariant drift) -> exit 20, BLOCKED_PREREQUISITE, reason SANDBOX_CONFIG, no sandbox block, zero sentinel events; 28 configs verified, manifest and ledger byte-identical on every refusal"
+  },
+  "ABSENT_CONFIGURED_BINARY_FAIL_CLOSED": {
+    "status": "PASS",
+    "rule": "an unobservable configured launcher/interpreter binary always wins with SANDBOX_CONFIGURED_BINARY_UNAVAILABLE, regardless of what the attestation declares",
+    "verified": "on this host /usr/bin/bwrap and /usr/bin/python3.11 are both absent, so the shipped config plus any synthetic-marker declaration refuses with no sandbox block and zero new sentinel events; order-independent when only one role is unobservable",
+    "liveness": "the host-observation probes are now bounded in TIME (30s per probe, timeout -> NOT_OBSERVED) and in BYTES (64 KiB cap via a temporary-file sink under a child RLIMIT_FSIZE, no capture_output). A 256 MiB flood now yields NOT_OBSERVED in ~0.13s with no RSS growth; previously 1 GiB of stdout produced a 1.07 GB manifest and 3.90 GB peak RSS."
+  },
+  "PRODUCTION_SYNTHETIC_BYPASS": "REFUSED",
+  "PRODUCTION_SYNTHETIC_BYPASS_DETAIL": {
+    "status": "REFUSED",
+    "finding": "F-SANDBOX-002 was confirmed and repaired: the host observation had been used only as a boolean gate and then discarded, so the persisted sandbox block could assert an identity the same call had just contradicted (a persisted synthetic/zero placeholder while the observation returned a real version and digest).",
+    "repair": "the OBSERVED version and digest are now the persisted source of truth for placeholder declarations, and a declaration asserting a CONCRETE identity that disagrees with the observation is refused with SANDBOX_BINARY_IDENTITY before anything is persisted. A 12-row persistence matrix confirmed 4/4 accepted runs persist exactly the independently observed values, placeholders never reach the manifest, and a stateful binary whose second probe differs is refused.",
+    "hermetic_seam": "the test-only probe seam remains keyword-only, defaults None, appears nowhere in cli.py, and is inert through a CLI argument (exit 40), a config key (SANDBOX_CONFIG) and 6 environment variable names"
+  },
+  "GLOBAL_PRESENTATION_MONOTONICITY": {
+    "status": "PASS",
+    "rule": "an observable strict decrease in source-native presentation timing over the whole observed sequence may not silently yield all VALID/SELECTED, even across window boundaries; duplicates are not a decrease; DTS/decode inversion alone never triggers it; no seconds x nominal FPS inference",
+    "implementation": "_presentation_sequence_non_monotone(sequence) converts each frame to an exact Rational(raw_pts_ticks * time_base_num, time_base_den), skips absent-PTS and non-positive-timebase frames, and reports a strict decrease by cross-multiplication; the fact is computed ONCE before the window/target loops",
+    "measured": "cross-window strict decrease detected at every offset including the mission sequence; within-window decrease detected; duplicates never flagged; missing PTS never erases an independently observable decrease; mixed timebase AMBIGUOUS/FAILED; monotone VFR valid; DTS inversion with monotone presentation PTS valid (4 shapes); 38 invalid-timebase scenarios all AMBIGUOUS/FAILED rather than OUT_OF_RANGE with no VALID/SELECTED sibling; 6000-10000 fuzz trials with zero crashes",
+    "invalid_timebase_repair": "the binding clause 'mixed/invalid timebase stays honestly AMBIGUOUS/FAILED' is now satisfied for INVALID timebases too; previously a non-positive timebase was silently dropped and reported OUT_OF_RANGE/FAILED while siblings could still claim VALID/SELECTED"
+  },
+  "FROZEN_TEMPORAL_STATUS_NAMESPACE": "PRESERVED",
+  "FROZEN_TEMPORAL_STATUS_NAMESPACE_DETAIL": {
+    "status": "PRESERVED",
+    "coverage_status": "PLANNED/SELECTED/FAILED/OMITTED/QUARANTINED/EMPTY",
+    "pts_status": "VALID/MISSING/NON_MONOTONE/DISCONTINUOUS/OUT_OF_RANGE/WRONG_STREAM/AMBIGUOUS",
+    "no_new_status_names": true,
+    "reachable_pairs": "exactly (VALID,SELECTED) (MISSING,FAILED) (NON_MONOTONE,FAILED) (OUT_OF_RANGE,FAILED) (AMBIGUOUS,FAILED) across 19 scenarios and 10000 fuzz trials",
+    "golden_oracle_unchanged": "tests/gate0/fixtures/golden/temporal.json byte-identical (sha256 5a3ea0d4...); all seven catalog sequences are globally non-decreasing in exact rational PTS so the oracle needed no change"
+  },
+  "OWNER_RULING_REQUIRED": [
+    {
+      "id": "V-REPEAT-001",
+      "severity": "MATERIAL",
+      "title": "the sealed-row authority is a free field of the same attacker-writable manifest",
+      "detail": "a globally self-consistent hand-forged run_manifest.json (a sealed row plus a hand-written attempt-side observation reference) still returns EQUAL/MEASURED with ZERO executor calls and passes the verifier. This is an unauthenticated-manifest trust boundary: without a signature/MAC keyed outside the writing process or an external append-only baseline, a self-consistent forgery is indistinguishable from a genuine replay.",
+      "what_a_real_fix_requires": "either a signature/MAC whose key is not available to the manifest writer, or an append-only baseline held outside the run directory. Both are NEW architecture decisions outside the approved design; no signature infrastructure and no new trust anchor were added.",
+      "scope_note": "This is a tamper-evidence limit, not a violation of the approved rule: no production path manufactures EQUAL by literal assignment, and a measured EQUAL still requires two provenance-distinct observations."
+    },
+    {
+      "id": "F-SANDBOX-001",
+      "severity": "MATERIAL",
+      "title": "an attacker-authored schema-valid config naming its own binaries is accepted",
+      "detail": "the frozen rule SCHEMA_VALIDATED_CONFIG + HOST_OBSERVATION_OF_CONFIGURED_BINARY constrains no path, so if a caller supplies a schema-valid config whose declared launcher/interpreter binaries exist and are observable, they are accepted. /bin/sh was accepted as the configured launcher.",
+      "mitigating_facts": [
+        "the EXECUTED launcher is not taken from the caller --config: ARGV_TEMPLATE hardcodes /usr/bin/bwrap and launcher_attestation.main reads the SHIPPED config, so a caller-nominated path is never what runs",
+        "the persisted identity is now the real OBSERVED version/digest rather than the self-declared placeholder, which materially reduces the earlier evidence-poisoning variant"
+      ],
+      "what_a_real_fix_requires": "an authorized path allow-list, a rooted/signed config, or declared-vs-observed digest equality as an acceptance rule — an owner architecture decision. No allow-list was added and no schema was widened."
+    }
+  ]
 }
