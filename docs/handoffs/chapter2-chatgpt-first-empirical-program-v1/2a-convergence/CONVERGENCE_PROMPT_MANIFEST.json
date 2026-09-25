@@ -1,0 +1,53 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "phase": "2A_CONVERGENCE",
+  "prompt_set_sha": "d3ad22e53d547c0ebb25d9c5445bd939728d9061",
+  "convergence_branch": "planning/chapter2-empirical-program-20260925-v1/2a-convergence",
+  "frozen_start_sha": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+  "binding_design_blob": "bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+  "binding_plan_blob": "50fda6c9870591238fd9131deb7bef1f8e3753fa",
+  "decomposition_blob": "1ca7a5909e44d3d13e26a61ae635873b3e53ec6a",
+  "prompt_count": 5,
+  "prompts": [
+    {
+      "stage": "C01",
+      "file": "C01_TERMINAL_INTAKE_AND_INPUT_PINNING.md",
+      "blob": "74bd3c4a4f52069ca7a4df3dd9259e3ddf16d806",
+      "bytes": 7988,
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a-convergence/C01_TERMINAL_INTAKE_AND_INPUT_PINNING.md",
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d3ad22e53d547c0ebb25d9c5445bd939728d9061/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a-convergence/C01_TERMINAL_INTAKE_AND_INPUT_PINNING.md"
+    },
+    {
+      "stage": "C02",
+      "file": "C02_IDENTITY_LINEAGE_MISSINGNESS_EVIDENCE_RECONCILIATION.md",
+      "blob": "9731a3f24210dd5ee39237d8034572cc96519a51",
+      "bytes": 8966,
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a-convergence/C02_IDENTITY_LINEAGE_MISSINGNESS_EVIDENCE_RECONCILIATION.md",
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d3ad22e53d547c0ebb25d9c5445bd939728d9061/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a-convergence/C02_IDENTITY_LINEAGE_MISSINGNESS_EVIDENCE_RECONCILIATION.md"
+    },
+    {
+      "stage": "C03",
+      "file": "C03_STATISTICS_MULTIPLICITY_INTERRATER_DECISION_RECONCILIATION.md",
+      "blob": "f0ec5fd36a7c5057b5f69ce6bd468a6d06cb71a7",
+      "bytes": 9244,
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a-convergence/C03_STATISTICS_MULTIPLICITY_INTERRATER_DECISION_RECONCILIATION.md",
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d3ad22e53d547c0ebb25d9c5445bd939728d9061/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a-convergence/C03_STATISTICS_MULTIPLICITY_INTERRATER_DECISION_RECONCILIATION.md"
+    },
+    {
+      "stage": "C04",
+      "file": "C04_FROZEN_PROTOCOL_SET_COMPOSITION.md",
+      "blob": "83adbcf3772b182b75e45d8c6dcbcafecb33e186",
+      "bytes": 8220,
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a-convergence/C04_FROZEN_PROTOCOL_SET_COMPOSITION.md",
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d3ad22e53d547c0ebb25d9c5445bd939728d9061/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a-convergence/C04_FROZEN_PROTOCOL_SET_COMPOSITION.md"
+    },
+    {
+      "stage": "C05",
+      "file": "C05_ADVERSARIAL_VERIFICATION_AND_TERMINAL_FREEZE.md",
+      "blob": "8aff97b4730014c6650d3dc59b17be5ab2e22374",
+      "bytes": 8946,
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a-convergence/C05_ADVERSARIAL_VERIFICATION_AND_TERMINAL_FREEZE.md",
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/d3ad22e53d547c0ebb25d9c5445bd939728d9061/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a-convergence/C05_ADVERSARIAL_VERIFICATION_AND_TERMINAL_FREEZE.md"
+    }
+  ]
+}
