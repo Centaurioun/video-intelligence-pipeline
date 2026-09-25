@@ -136,6 +136,56 @@
           "duration_s": 10.74
         }
       }
+    },
+    {
+      "name": "AFTER_K",
+      "sha": "b9a93a05b82d9a91445f0d6d36c4633887fba904",
+      "kind": "history_preserving_merge_of_exact_durable_head",
+      "merged_input": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+      "merge_method": "git merge --no-ff --no-edit 0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+      "merge_conflict": false,
+      "evidence": {
+        "vip_fvs_suite": {
+          "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs -q -p no:cacheprovider",
+          "exit_code": 1,
+          "passed": 496,
+          "failed": 4,
+          "errors": 0,
+          "skipped": 0,
+          "xfail": 12,
+          "xpass": 0,
+          "duration_s": 6.93,
+          "failures_are_explained": true,
+          "explained_by_problem_id": "PROB-ROOT-N-001",
+          "failure_classification": "PRE_EXISTING_REPRODUCIBLE_BASELINE_INHERITED_FROM_ACCEPTED_ROOT_I"
+        },
+        "persistent_local_index": {
+          "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
+          "exit_code": 0,
+          "passed": 165,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 10,
+          "duration_s": 6.48,
+          "skips_explained": "pre-existing sanctioned skip set; the only sanctioned exclusion is experiments/persistent_local_index/tests/test_embedding.py"
+        },
+        "root_g_132_protected_regression": {
+          "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q -p no:cacheprovider tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py",
+          "exit_code": 0,
+          "passed": 132,
+          "failed": 0,
+          "errors": 0,
+          "exact_expected_count_matched": true
+        },
+        "k_public_interface_digest": {
+          "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-k/interface_digest.py",
+          "exit_code": 0,
+          "digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+          "digest_matches_frozen": true,
+          "missing_symbols": "none",
+          "python": "Python 3.14.7 (main, Aug  5 2026, 10:29:49) [Clang 21.0.0 (clang-2100.1.1.101)]"
+        }
+      }
     }
   ],
   "pre_merge_evidence": {

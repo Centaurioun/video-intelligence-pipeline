@@ -1,0 +1,64 @@
+{
+  "schema": "software-architecture-completion.root-n-problems.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-n-software-torrent-integrator",
+  "goal_id": "goal-20260925-root-n-software-torrent-integrator",
+  "problems": [
+    {
+      "id": "PROB-ROOT-N-001",
+      "title": "Inherited stale SampleTarget literal in tests/vip_fvs/adversarial/test_local_semantic_identity.py after Root-I temporal status-vocabulary change",
+      "discovered_at_checkpoint": "AFTER_K",
+      "discovered_at_sha": "b9a93a05b82d9a91445f0d6d36c4633887fba904",
+      "discovered_by_command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs -q -p no:cacheprovider",
+      "observed": "4 failed, 496 passed, 12 xfailed",
+      "failing_nodes": [
+        "tests/vip_fvs/adversarial/test_local_semantic_identity.py::test_identity_changes_for_every_semantic_generation_input[model-weights-a-weights-b]",
+        "tests/vip_fvs/adversarial/test_local_semantic_identity.py::test_identity_changes_for_every_semantic_generation_input[processor-aaaa...-dddd...]",
+        "tests/vip_fvs/adversarial/test_local_semantic_identity.py::test_identity_changes_for_every_semantic_generation_input[preprocessing-bbbb...-eeee...]",
+        "tests/vip_fvs/adversarial/test_local_semantic_identity.py::test_identity_changes_for_every_semantic_generation_input[sampling-cccc...-ffff...]"
+      ],
+      "observed_failure_text": "AssertionError: assert 'FAILED' == 'SUCCEEDED' (first.representation_status == second.representation_status == \"SUCCEEDED\")",
+      "classification": "PRE_EXISTING_REPRODUCIBLE_BASELINE_INHERITED_FROM_ACCEPTED_ROOT_I",
+      "systematic_debugging": {
+        "phase_1_root_cause": "tests/vip_fvs/adversarial/test_local_semantic_identity.py builds SampleTarget positionally as (..., \"VALID\", \"SUCCEEDED\", \"frame_0\"), i.e. pts_status='VALID', coverage_status='SUCCEEDED'. Root I's accepted remediation I4-temporal-status froze the reachable temporal status pairs to VALID/SELECTED, MISSING/FAILED, NON_MONOTONE/FAILED, OUT_OF_RANGE/FAILED, AMBIGUOUS/FAILED. sample coverage_status='SUCCEEDED' is therefore no longer a producible pair, and src/gate0/arms/semantic.py (Root-I repaired) now compares coverage_status != 'SELECTED', so embed_windows honestly returns representation_status='FAILED' with failure_reason='SAMPLE_FAILED'. The assertion is therefore against a stale test literal, not against a product regression.",
+        "phase_2_pattern": "tests/gate0/unit/test_arms.py already uses the frozen pair (\"VALID\", \"SELECTED\", \"f0\") and passes. The Root-I-repaired producer/receiver pair is internally consistent; this one adversarial test was never updated because it lives outside Root I's lease.",
+        "phase_3_hypothesis": "The 4 failures are inherited unchanged from the accepted Root-I branch and are not an integration defect created by combining accepted roots.",
+        "phase_4_proof": {
+          "pristine_root_i_head_worktree": "/tmp/rootn-rooti-head",
+          "pristine_root_i_head_sha": "9a71350365d94e296255991d9628aeaf213bf459",
+          "pristine_root_i_command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/adversarial/test_local_semantic_identity.py -q -p no:cacheprovider",
+          "pristine_root_i_result": "4 failed, 4 passed",
+          "pristine_root_i_full_suite_result": "4 failed, 361 passed",
+          "pristine_root_k_head_result": "8 passed (Root K alone precedes Root I's vocabulary change and still uses the old literal successfully)",
+          "frozen_main_result": "8 passed",
+          "conclusion": "The failures exist on accepted Root-I head BEFORE any Root-N merge; J and K do not touch src/gate0/temporal.py or src/gate0/arms/semantic.py. Root N neither introduces nor changes this state."
+        }
+      },
+      "root_n_write_authority": {
+        "file_in_root_n_write_scope": false,
+        "root_n_product_write_scope": [
+          "src/vip_fvs/source_adapter.py",
+          "src/vip_fvs/coordinator.py"
+        ],
+        "root_n_test_write_scope": [
+          "tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py",
+          "tests/gate3/test_receipt_authoritative_subject_binding.py",
+          "tests/gate3/test_receipt_honest_path_preservation.py"
+        ],
+        "note": "tests/vip_fvs/adversarial/test_local_semantic_identity.py is not in the Root-N write scope. Repairing it would require BLOCKED_AUTHORITY_SCOPE widening, which Root N must not do without owner approval."
+      },
+      "root_n_ownership_ruling": {
+        "root_i_review_contract": "Root N owns only the already-known cross-root convergence item PROB-ROOT-I-001 and any NEW integration defect actually caused by combining accepted roots.",
+        "this_problem_is_new_integration_defect": false,
+        "disposition": "INHERITED_NON_BLOCKING_RESIDUAL_RECORDED"
+      },
+      "product_impact": "NONE_OBSERVED. Root I's own verification records show the real sampling -> representation path reaches representation_status=SUCCEEDED with the frozen VALID/SELECTED pair; only this hand-built stale test literal fails. No production caller passes coverage_status='SUCCEEDED' to embed_windows.",
+      "non_blocking_justification": "Reproduced identically on the immutable accepted Root-I head before any Root-N merge; outside Root-N write authority; no product code path affected; Root I's owner/coordinator acceptance already lists the frozen temporal-status vocabulary as a preserved contract, so this is the expected cost of an unfixed out-of-lease test literal.",
+      "resolution_options_for_owner": [
+        "Accept as an inherited residual and carry it into the Root-O cold review.",
+        "Authorize a successor scope (e.g. a Root-I follow-up lane) to update the stale literal to the frozen VALID/SELECTED pair."
+      ],
+      "root_n_action_taken": "RECORDED_AND_CARRIED_FORWARD; no write attempted outside Root-N authority."
+    }
+  ]
+}
