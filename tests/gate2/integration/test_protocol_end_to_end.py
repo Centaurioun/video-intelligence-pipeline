@@ -1131,21 +1131,21 @@ def test_invalid_or_incomplete_end_to_end_attempt_never_becomes_clean_negative(t
 
 
 # =========================================================================== #
-# Node 3b -- REPORTED DIVERGENCE probe (non-strict xfail; product NOT edited)
+# Node 3b -- FINDING F1 aligned behaviour (mandatory; was the stale xfail pin)
 # =========================================================================== #
-@pytest.mark.xfail(strict=False, reason=(
-    "KNOWN PRODUCER/VERIFIER DIVERGENCE, reported as a bounded repair task for the"
-    " owner of src/gate2/verify.py: for a COMPLETED attempt whose REQUIRED cell is an"
-    " honest NOT_OBSERVED row, gate2.measurement/gate2.decision return"
-    " INSUFFICIENT_EVIDENCE with attempt validity VALID (pinned by"
-    " tests/gate2/unit/test_decision.py::test_required_not_observed_and_invalid_attempt_cannot_be_negative),"
-    " while verify.py derives the attempt INVALID and recomputes INVALID_PROTOCOL"
-    " (NOT_OBSERVED_IS_NOT_SATISFACTION + CLAIMED_VALIDITY_DIFFERS_FROM_RECOMPUTATION)."
-    " This probe asserts the desired agreement; it XPASSes once verify.py stops"
-    " feeding required-cell coverage into derived attempt validity."
-))
 def test_completed_attempt_with_an_honest_not_observed_required_cell_is_insufficient(tmp_path):
-    """The COMPLETED counterpart of node 3(e): honest omission, not protocol invalidity."""
+    """The COMPLETED counterpart of node 3(e): honest omission, not protocol invalidity.
+
+    FINDING F1, now FIXED: this node was a non-strict xfail reporting the
+    producer/verifier divergence.  It is now a MANDATORY assertion of the aligned
+    behaviour -- the same treatment the stale DEF-4 pin received.  The producer
+    reading is pinned by
+    tests/gate2/unit/test_decision.py::test_required_not_observed_and_invalid_attempt_cannot_be_negative:
+    for a COMPLETED attempt whose REQUIRED cell is an honest, reasoned
+    NOT_OBSERVED row, the attempt stays VALID, the protocol stays VALID, and the
+    disposition is INSUFFICIENT_EVIDENCE.  verify.py must recompute exactly that
+    instead of deriving the attempt INVALID and returning INVALID_PROTOCOL.
+    """
     run = run_protocol(
         preregistration_payload(label="completedomission", threshold=THRESHOLD_CLEAN),
         tmp_path / "completedomission", work_root=tmp_path / "completedomission-state",
@@ -1160,9 +1160,17 @@ def test_completed_attempt_with_an_honest_not_observed_required_cell_is_insuffic
     cell = next(row for row in _rows(run.bundle_root, "observations.jsonl")
                 if row["attempt_id"] == "attempt-3")
     assert cell["availability"] == "NOT_OBSERVED" and cell["value"] is None
+    # the attempt is retained and still declared VALID: honest omission is an
+    # availability status, not a validity defect
+    attempt_row = next(row for row in _rows(run.bundle_root, "attempts.jsonl")
+                       if row["attempt_id"] == "attempt-3")
+    assert attempt_row["terminal_state"] == "COMPLETED"
+    assert attempt_row["validity"] == "VALID"
     assert run.decision.disposition is Disposition.INSUFFICIENT_EVIDENCE
     assert run.report.recomputed_disposition is Disposition.INSUFFICIENT_EVIDENCE
     assert run.report.recomputed_disposition is not Disposition.NO_DEFICIT_OBSERVED
+    assert run.report.protocol_validity is ProtocolValidity.VALID
+    assert run.report.recomputed_disposition is not Disposition.INVALID_PROTOCOL
     assert run.report.valid is True, run.report.failures
 
 

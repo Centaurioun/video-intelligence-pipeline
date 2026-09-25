@@ -1150,25 +1150,22 @@ def _recompute_disposition(payload: Any, attempts: List[Dict[str, Any]], cells: 
     derived_validity: Dict[str, str] = {}
     for row in attempts:
         if row["terminal_state"] == "COMPLETED":
-            covered = True
+            structurally_covered = True
             for metric_id, spec in specs.items():
                 if not spec.get("required"):
                     continue
                 if row["attempt_id"] not in _denominator_ids(spec, valid_attempts):
                     continue
                 cell = next((item for item in cells if item.get("attempt_id") == row["attempt_id"]
-                             and item.get("metric_id") == metric_id and item.get("usable")
-                             and item.get("availability") == "OBSERVED"), None)
+                             and item.get("metric_id") == metric_id), None)
                 if cell is None:
-                    present = next((item for item in cells if item.get("attempt_id") == row["attempt_id"]
-                                    and item.get("metric_id") == metric_id), None)
-                    _refuse(failures, "REQUIRED_CELL_MISSING" if present is None
-                            else "NOT_OBSERVED_IS_NOT_SATISFACTION",
-                            f"{metric_id}:{row['attempt_id']}")
-                    covered = False
+                    _refuse(failures, "REQUIRED_CELL_MISSING", f"{metric_id}:{row['attempt_id']}")
+                    structurally_covered = False
+                elif not cell.get("usable"):
+                    structurally_covered = False
             if row.get("fresh_identity_violated"):
-                covered = False
-            derived_validity[row["attempt_id"]] = "VALID" if covered else "INVALID"
+                structurally_covered = False
+            derived_validity[row["attempt_id"]] = "VALID" if structurally_covered else "INVALID"
         else:
             derived_validity[row["attempt_id"]] = row["validity"]
     for row in attempts:
@@ -1225,7 +1222,12 @@ def _recompute_disposition(payload: Any, attempts: List[Dict[str, Any]], cells: 
             elif not cell.get("usable"):
                 required_complete = False
             elif cell.get("availability") != "OBSERVED":
-                _refuse(failures, "NOT_OBSERVED_IS_NOT_SATISFACTION", f"{metric_id}:{attempt_id}")
+                # An honest, reasoned NOT_OBSERVED row is an availability status,
+                # never a satisfaction claim and never a validity defect: it makes
+                # required-observation coverage incomplete, which lands at the
+                # DISPOSITION level as INSUFFICIENT_EVIDENCE (the producer's
+                # reading).  It deliberately records no failure, because a
+                # failure would mark a legitimately published bundle invalid.
                 required_complete = False
 
     failure_accounting = bool(attempts) and len({row["attempt_id"] for row in attempts}) == len(attempts) \

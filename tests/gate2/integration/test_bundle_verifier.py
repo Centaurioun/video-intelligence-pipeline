@@ -44,7 +44,7 @@ from gate2.contracts import (
     VerificationReport,
 )
 from gate2.decision import derive_disposition
-from gate2.measurement import reconcile_attempts
+from gate2.measurement import AccountingError, reconcile_attempts
 from gate2.preregistration import seal_preregistration
 from gate2.workload import WorkloadSpec, build_workload, workload_document
 
@@ -1011,8 +1011,13 @@ def test_verifier_rejects_semantic_tamper_after_all_digests_recomputed(tmp_path)
         ("fault injection no longer confirmed", "confirmed-required",
          {"preregistration": _sealed(_preregistration_payload(confirmation_required=True))},
          recovery_not_confirmed, ("RECOVERY_NOT_OBSERVED", "RECOMPUTED_DISPOSITION_MISMATCH")),
+        # FINDING F1: an honest, reasoned NOT_OBSERVED row is an availability
+        # status and a DISPOSITION-level omission, never an attempt-validity
+        # defect, so the refusal here is the disposition disagreement alone.  The
+        # derived disposition falls to INSUFFICIENT_EVIDENCE while the untouched
+        # decision still claims NO_DEFICIT_OBSERVED; the attack is still refused.
         ("NOT_OBSERVED relabelled as satisfaction", "default", None, not_observed_reason,
-         ("NOT_OBSERVED_IS_NOT_SATISFACTION", "RECOMPUTED_DISPOSITION_MISMATCH")),
+         ("RECOMPUTED_DISPOSITION_MISMATCH",)),
         ("cell record ids swapped between attempts", "default", None, swap_cell_record_ids,
          ("CELL_BINDING_MISMATCH",)),
         ("run identity relabelled consistently everywhere", "default", None, run_id_relabel,
@@ -1032,6 +1037,87 @@ def test_verifier_rejects_semantic_tamper_after_all_digests_recomputed(tmp_path)
         _assert_hash_consistent(root)  # premise: the digest shortcut is fully closed
         _assert_refused(root, *codes)
     _assert_accepted(_publish(tmp_path, "semantic-control"))
+
+
+# =========================================================================== #
+# Node 8b - FINDING F1: honest required NOT_OBSERVED round trip
+# =========================================================================== #
+def test_honest_required_not_observed_round_trip_matches_the_producer(tmp_path):
+    """FINDING F1 round trip: producer and verifier agree on a COMPLETED attempt
+    whose REQUIRED cell is an honest, reasoned NOT_OBSERVED row.
+
+    The producer's pinned reading (gate2.measurement.required_observations_complete
+    + gate2.decision.derive_disposition) is: the attempt stays VALID, the protocol
+    stays VALID, ``required_observations_complete`` is False, and the disposition
+    is INSUFFICIENT_EVIDENCE.  The verifier must recompute exactly that, so a
+    legitimately published bundle VERIFIES instead of being refused with
+    INVALID_PROTOCOL.
+
+    Falsifier: verify.py feeds required-cell coverage back into derived ATTEMPT
+    validity, which makes the attempt INVALID, the protocol INVALID, and the
+    recomputation INVALID_PROTOCOL -- refusing a bundle the producer published.
+    """
+    preregistration = _sealed(_preregistration_payload())
+    attempts = tuple(_attempt(f"attempt-{index}") for index in (1, 2, 3))
+    recovery = tuple(_recovery(f"attempt-{index}") for index in (1, 2, 3))
+    observations = (
+        _latency_observation("attempt-1", 42),
+        _latency_observation("attempt-2", 44),
+        # the honest omission: no value, an explicit reason, cell retained
+        _latency_observation("attempt-3", None, availability=Availability.NOT_OBSERVED,
+                             reason="the required synthetic observation was not obtained"),
+    )
+
+    # -- premise: the producer itself derives INSUFFICIENT_EVIDENCE --------- #
+    accounting = reconcile_attempts(preregistration, attempts, observations).accounting
+    assert accounting.protocol_valid is True
+    assert accounting.required_observations_complete is False
+    decision = derive_disposition(preregistration, accounting, recovery)
+    assert decision.disposition is Disposition.INSUFFICIENT_EVIDENCE
+    assert decision.validity is ProtocolValidity.VALID
+
+    # -- the producer publishes it, and the verifier AGREES ----------------- #
+    root = _publish(tmp_path, "honest-not-observed", preregistration=preregistration,
+                    attempts=attempts, observations=observations, recovery=recovery)
+    cells = {row["attempt_id"]: row for row in _rows(root, "observations.jsonl")
+             if not row["is_assertion"]}
+    assert cells["attempt-3"]["availability"] == "NOT_OBSERVED"
+    assert cells["attempt-3"]["value"] is None
+    assert cells["attempt-3"]["reason"].strip()
+    report = _assert_accepted(root, recomputed_disposition=Disposition.INSUFFICIENT_EVIDENCE,
+                              eligible_candidate_id=None)
+    assert report.protocol_validity is ProtocolValidity.VALID
+    assert report.recomputed_disposition is not Disposition.INVALID_PROTOCOL
+    assert report.recomputed_disposition is not Disposition.NO_DEFICIT_OBSERVED
+
+    # -- companion leg: a DROPPED required cell is still refused ------------ #
+    # The producer refuses to even reconcile it, so no honest publication exists.
+    dropped = observations[:2]
+    with pytest.raises(AccountingError) as refusal:
+        reconcile_attempts(preregistration, attempts, dropped)
+    assert "required metric cell missing" in str(refusal.value)
+
+    # An attacker-forged bundle that drops the required cell and claims the
+    # matching INSUFFICIENT_EVIDENCE disposition is refused by the verifier's own
+    # structural recomputation (absence is invalidity, never a satisfaction).
+    forged_root = _publish(tmp_path, "dropped-required-cell", preregistration=preregistration,
+                           attempts=attempts, observations=observations, recovery=recovery)
+    _write_payload(forged_root, "observations.jsonl",
+                   [row for row in _rows(forged_root, "observations.jsonl")
+                    if row["attempt_id"] != "attempt-3"])
+    forged = _payload(forged_root, "decision.json")
+    forged.update({"validity": "VALID", "disposition": "INSUFFICIENT_EVIDENCE",
+                   "eligible_candidate_id": None,
+                   "reasons": ["INSUFFICIENT_REQUIRED_OBSERVATION_NOT_OBSERVED"],
+                   "supporting_attempt_ids": ["attempt-1", "attempt-2"]})
+    _write_payload(forged_root, "decision.json", forged)
+    refused = _assert_refused(forged_root, "REQUIRED_CELL_MISSING")
+    assert refused.recomputed_disposition is Disposition.INVALID_PROTOCOL
+    assert refused.protocol_validity is ProtocolValidity.INVALID
+
+    # -- positive control: the relaxation is not an always-refusing verifier - #
+    _assert_accepted(_publish(tmp_path, "f1-control"),
+                     recomputed_disposition=Disposition.NO_DEFICIT_OBSERVED)
 
 
 # =========================================================================== #
