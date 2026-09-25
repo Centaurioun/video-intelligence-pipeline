@@ -50,6 +50,23 @@ def comparison_document():
     return spec.to_canonical_projection()
 
 
+_REPORT_DIGEST_FIELDS = (
+    "schema_version", "execution_status", "validity", "outcome", "metric_name",
+    "metric_value", "threshold", "comparison", "accounted_units", "label_version",
+)
+
+
+def _report(**fields):
+    """Build an evaluation_report whose digest is computed from its own declared fields.
+
+    The verifier recomputes this digest, so a fixture must not hard-code it.
+    """
+    document = {name: fields[name] for name in _REPORT_DIGEST_FIELDS}
+    report = dict(fields)
+    report["digest"] = sha256_hex(document)
+    return report
+
+
 def payloads():
     population = freeze_population([UnitId("u1"), UnitId("u2")], [])
     members = [
@@ -95,12 +112,12 @@ def payloads():
             ]),
             "evaluation_input_refs": [{"artifact_id": "frozen_evaluation_inputs"}],
         },
-        "evaluation_report.json": {
-            "schema_version": "gate1.evaluation_report.v1", "execution_status": "SUCCEEDED",
-            "validity": "VALID", "outcome": "PASS", "metric_name": "mean_label", "metric_value": 0.9,
-            "threshold": 0.5, "comparison": ">=", "accounted_units": 2, "label_version": "labels-v1",
-            "conclusion": "the preregistered decision rule was met", "digest": "a" * 64,
-        },
+        "evaluation_report.json": _report(
+            schema_version="gate1.evaluation_report.v1", execution_status="SUCCEEDED",
+            validity="VALID", outcome="PASS", metric_name="mean_label", metric_value=0.9,
+            threshold=0.5, comparison=">=", accounted_units=2, label_version="labels-v1",
+            conclusion="the preregistered decision rule was met",
+        ),
         "result.json": {
             "schema_version": "result.v1", "mode": "SYNTHETIC", "execution_status": "SUCCEEDED",
             "validity": "VALID", "outcome": "PASS",
@@ -577,7 +594,7 @@ def test_both_real_comparison_operators_still_verify(tmp_path):
             "the preregistered decision rule was met" if expected == "PASS"
             else "the preregistered decision rule was not met"
         )
-        rewrite(root, "evaluation_report.json", report)
+        rewrite(root, "evaluation_report.json", _report(**report))
         result = payloads()["result.json"]
         result["outcome"] = expected
         rewrite(root, "result.json", result)

@@ -62,6 +62,22 @@ def _rewrite(root, path, payload):
     manifest_path.write_bytes(canonical_json_bytes(manifest))
 
 
+def _reseal_report(report):
+    """Recompute the report's own digest after a field change.
+
+    The verifier recomputes evaluation_report.json.digest from the report's declared
+    fields, so any test that rewrites a report field must reseal it first.
+    """
+    from gate1.canonical import sha256_hex
+    report["digest"] = sha256_hex({
+        name: report.get(name) for name in (
+            "schema_version", "execution_status", "validity", "outcome", "metric_name",
+            "metric_value", "threshold", "comparison", "accounted_units", "label_version",
+        )
+    })
+    return report
+
+
 def _persist_state(root, execution_status, attempt_status, disposition, reason):
     rows = []
     for row in payloads()["unit_dispositions.jsonl"]:
@@ -84,7 +100,7 @@ def _persist_state(root, execution_status, attempt_status, disposition, reason):
     report = payloads()["evaluation_report.json"]
     report["execution_status"] = execution_status
     report["validity"] = validity
-    _rewrite(root, "evaluation_report.json", report)
+    _rewrite(root, "evaluation_report.json", _reseal_report(report))
 
     result = payloads()["result.json"]
     result["execution_status"] = execution_status
@@ -119,7 +135,7 @@ def _verify_aligning_outcome(root):
             "FAIL": "the preregistered decision rule was not met",
             "NO_CONCLUSION": "no benchmark outcome conclusion is available",
         }[candidate]
-        raw_report = canonical_json_bytes(report)
+        raw_report = canonical_json_bytes(_reseal_report(report))
         (root / "evaluation_report.json").write_bytes(raw_report)
         result = json.loads((root / "result.json").read_text())
         result["outcome"] = candidate
@@ -181,7 +197,7 @@ def test_forged_pass_is_rejected_in_every_non_pass_state(tmp_path, label, status
     report = json.loads((root / "evaluation_report.json").read_text())
     report["outcome"] = "PASS"
     report["conclusion"] = "the preregistered decision rule was met"
-    raw_report = canonical_json_bytes(report)
+    raw_report = canonical_json_bytes(_reseal_report(report))
     (root / "evaluation_report.json").write_bytes(raw_report)
     result = json.loads((root / "result.json").read_text())
     result["outcome"] = "PASS"

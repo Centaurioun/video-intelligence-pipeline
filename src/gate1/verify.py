@@ -136,8 +136,11 @@ def _verify_evidence_classes(payloads: Mapping[str, Any]) -> None:
     for path, payload in payloads.items():
         for item in _walk(payload):
             if isinstance(item, Mapping) and "evidence_class" in item:
-                if item["evidence_class"] not in _EVIDENCE_CLASSES:
-                    _fail("INVALID_EVIDENCE_CLASS", f"{path}: {item['evidence_class']!r}")
+                value = item["evidence_class"]
+                # A non-string value is not a class name at all; set membership would
+                # raise TypeError for an unhashable value, escaping the closed vocabulary.
+                if not isinstance(value, str) or value not in _EVIDENCE_CLASSES:
+                    _fail("INVALID_EVIDENCE_CLASS", f"{path}: {value!r}")
 
 
 def _reject_label_material(path: str, payload: object, unit_ids: frozenset[str]) -> None:
@@ -565,6 +568,23 @@ def verify_run(root: Path) -> VerifiedRun:
                             ("accounted_units", summary.planned_denominator)):
         if report.get(field) != expected:
             _fail("RECOMPUTATION_MISMATCH", f"evaluation_report.json {field}")
+    # Every sibling digest field is recomputed; the report's own digest must be too.
+    # It binds the report's declared document, so a tampered digest -- or a field that
+    # disagrees with the digest it claims -- is refused rather than carried as opaque.
+    report_document = {
+        "schema_version": report.get("schema_version"),
+        "execution_status": report.get("execution_status"),
+        "validity": report.get("validity"),
+        "outcome": report.get("outcome"),
+        "metric_name": report.get("metric_name"),
+        "metric_value": report.get("metric_value"),
+        "threshold": report.get("threshold"),
+        "comparison": report.get("comparison"),
+        "accounted_units": report.get("accounted_units"),
+        "label_version": report.get("label_version"),
+    }
+    if report.get("digest") != sha256_hex(report_document):
+        _fail("RECOMPUTATION_MISMATCH", "evaluation_report.json digest")
     if result.get("validity") != validity or result.get("outcome") != outcome:
         _fail("RECOMPUTATION_MISMATCH", "result.json outcome")
 
