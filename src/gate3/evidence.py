@@ -241,68 +241,81 @@ def _observation_binding_identity(record,attestation,*,source_content_digest,exp
     8. the matching observation's ``observed_evidence_ref`` must be an evidence reference AND equal
        the recomputed identity.
     """
-    from gate3 import authority
-    if not isinstance(record,dict):return None
-    evidence_class=record.get("evidence_class")
-    if type(evidence_class) is not str or evidence_class not in ("MEASURED","MATCHED"):return None
-    refinement_kind=evidence_class=="MEASURED"
-    kind=authority.RECORD_KIND_REFINEMENT if refinement_kind else authority.RECORD_KIND_MATCHED
-    declared_source=record.get("source_content_digest")
-    # `type(source_content_digest) is str` is deliberate on BOTH sides: a lying `str` SUBCLASS on the
-    # right of `==` gets its reflected `__eq__` tried first, so a value-only comparison is not a
-    # byte-source identity proof.
-    if type(declared_source) is not str or type(source_content_digest) is not str:return None
-    if declared_source!=source_content_digest:return None
-    # An identity that cannot be INDEPENDENTLY recomputed is not evidence: `authority.evidence_digest`
-    # reaches `canonical_json`, which refuses NaN/Infinity (ValueError) and cannot serialize
-    # bytes/sets/arbitrary objects (TypeError).  The consumer contract is "refuse closed, never
-    # raise", so ANY recomputation fault is a refusal and never a traceback.
-    try:identity=authority.evidence_digest(kind,record)
-    except Exception:return None
-    if not identity:return None
-    declared_identity=record.get("evidence_digest")
-    if declared_identity is not None:
-        # A declared identity is a CHECK on the recomputation, and it must be an EXACT ``str``: a
-        # ``str`` SUBCLASS that lies in ``__ne__`` would otherwise be admitted as the record's own
-        # identity without ever being that identity.
-        if type(declared_identity) is not str or declared_identity!=identity:return None
-    subject=subject_identity(record)
-    if type(subject) is not str or not subject:return None
-    if expected_subject_ref is not None:
-        # Type-check BEFORE the equality: a `str` SUBCLASS that lies in `__eq__` must not be able to
-        # claim it is the expected subject.
-        if type(expected_subject_ref) is not str or expected_subject_ref!=subject:return None
-    if refinement_kind:
-        if require_canonical_subject:
-            # A CONSUMER must not trust the record's stored subject id: it is rederived from the
-            # record's own identity-bearing material through the SINGLE producer helper, so a
-            # rewritten interval with a rehashed evidence digest cannot keep the old subject identity.
-            from gate3.refinement import canonical_refinement_id
-            canonical=canonical_refinement_id(attempt_id=record.get("attempt_id"),
-                                              source_revision_id=record.get("source_revision_id"),
-                                              stream_index=record.get("stream_index"),
-                                              start_ticks=record.get("start_ticks"),
-                                              end_ticks=record.get("end_ticks"),
-                                              time_domain=record.get("time_domain"),
-                                              source_content_digest=record.get("source_content_digest"))
-            if canonical is None or canonical!=subject:return None
-        # The sanctioned byte-authority predicate re-measures the bytes the C2 entry names.  A
-        # self-declared MEASURED/source_* shape is not authority, and `is_binding_eligible` is not
-        # total on adversarial input (the container walker's fault vocabulary is open-ended), so its
-        # own faults are refusals too.
-        try:
-            if not may_consume_for_binding(record):return None
+    # TOTALITY BOUNDARY (owner-approved prompt section 8; findings TF1-F1 / F-TF3-01).
+    # The primitive's contract is "refuse closed, never raise": ANY fault raised while this
+    # implementation inspects the record or the attestation -- including a ``dict`` SUBCLASS
+    # whose own ``.get``/``__getitem__``/``__contains__``/``__eq__``/``__len__`` misbehaves, or
+    # a hostile object smuggled into an observation field -- is the documented refusal ``None``
+    # and never a traceback.  This is the SINGLE implementation behind both public binding
+    # entry points, so ``authoritative_observation_binding``, ``observed_support_origin`` and
+    # therefore ``gate3.qc.may_consume_for_binding_origin`` all inherit totality from here.
+    # The existing accepted refusal CONDITIONS above are untouched: none of them is relaxed,
+    # reordered or renamed, and every ``return None`` keeps its exact predicate.
+    try:
+        from gate3 import authority
+        if not isinstance(record,dict):return None
+        evidence_class=record.get("evidence_class")
+        if type(evidence_class) is not str or evidence_class not in ("MEASURED","MATCHED"):return None
+        refinement_kind=evidence_class=="MEASURED"
+        kind=authority.RECORD_KIND_REFINEMENT if refinement_kind else authority.RECORD_KIND_MATCHED
+        declared_source=record.get("source_content_digest")
+        # `type(source_content_digest) is str` is deliberate on BOTH sides: a lying `str` SUBCLASS on the
+        # right of `==` gets its reflected `__eq__` tried first, so a value-only comparison is not a
+        # byte-source identity proof.
+        if type(declared_source) is not str or type(source_content_digest) is not str:return None
+        if declared_source!=source_content_digest:return None
+        # An identity that cannot be INDEPENDENTLY recomputed is not evidence: `authority.evidence_digest`
+        # reaches `canonical_json`, which refuses NaN/Infinity (ValueError) and cannot serialize
+        # bytes/sets/arbitrary objects (TypeError).  The consumer contract is "refuse closed, never
+        # raise", so ANY recomputation fault is a refusal and never a traceback.
+        try:identity=authority.evidence_digest(kind,record)
         except Exception:return None
-    observations=attestation.get("observations") if isinstance(attestation,dict) else None
-    if not isinstance(observations,list):return None
-    matching=[o for o in observations if isinstance(o,dict) and o.get("refinement_id")==subject]
-    if len(matching)!=1:return None
-    observation=matching[0]
-    if refinement_kind and not interval_identity(observation,record):return None
-    reference=observation.get("observed_evidence_ref")
-    if not is_evidence_reference(reference):return None
-    if reference!=identity:return None
-    return identity
+        if not identity:return None
+        declared_identity=record.get("evidence_digest")
+        if declared_identity is not None:
+            # A declared identity is a CHECK on the recomputation, and it must be an EXACT ``str``: a
+            # ``str`` SUBCLASS that lies in ``__ne__`` would otherwise be admitted as the record's own
+            # identity without ever being that identity.
+            if type(declared_identity) is not str or declared_identity!=identity:return None
+        subject=subject_identity(record)
+        if type(subject) is not str or not subject:return None
+        if expected_subject_ref is not None:
+            # Type-check BEFORE the equality: a `str` SUBCLASS that lies in `__eq__` must not be able to
+            # claim it is the expected subject.
+            if type(expected_subject_ref) is not str or expected_subject_ref!=subject:return None
+        if refinement_kind:
+            if require_canonical_subject:
+                # A CONSUMER must not trust the record's stored subject id: it is rederived from the
+                # record's own identity-bearing material through the SINGLE producer helper, so a
+                # rewritten interval with a rehashed evidence digest cannot keep the old subject identity.
+                from gate3.refinement import canonical_refinement_id
+                canonical=canonical_refinement_id(attempt_id=record.get("attempt_id"),
+                                                  source_revision_id=record.get("source_revision_id"),
+                                                  stream_index=record.get("stream_index"),
+                                                  start_ticks=record.get("start_ticks"),
+                                                  end_ticks=record.get("end_ticks"),
+                                                  time_domain=record.get("time_domain"),
+                                                  source_content_digest=record.get("source_content_digest"))
+                if canonical is None or canonical!=subject:return None
+            # The sanctioned byte-authority predicate re-measures the bytes the C2 entry names.  A
+            # self-declared MEASURED/source_* shape is not authority, and `is_binding_eligible` is not
+            # total on adversarial input (the container walker's fault vocabulary is open-ended), so its
+            # own faults are refusals too.
+            try:
+                if not may_consume_for_binding(record):return None
+            except Exception:return None
+        observations=attestation.get("observations") if isinstance(attestation,dict) else None
+        if not isinstance(observations,list):return None
+        matching=[o for o in observations if isinstance(o,dict) and o.get("refinement_id")==subject]
+        if len(matching)!=1:return None
+        observation=matching[0]
+        if refinement_kind and not interval_identity(observation,record):return None
+        reference=observation.get("observed_evidence_ref")
+        if not is_evidence_reference(reference):return None
+        if reference!=identity:return None
+        return identity
+    except Exception:
+        return None
 
 def authoritative_observation_binding(record,attestation,*,source_content_digest,
                                      expected_subject_ref:str|None=None)->str|None:

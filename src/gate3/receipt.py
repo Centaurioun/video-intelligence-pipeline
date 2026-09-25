@@ -660,7 +660,8 @@ def _subject_authority_diagnosis(record,attestation,*,subject_ref,source_content
         if type(evidence_class) is not str or evidence_class!="MEASURED":
             return {"present":True,"axes":[SUBJECT_AUTHORITY_KIND_NOT_ADMITTED],
                     "primitive_bound":False}
-        from gate3.authority import RECORD_KIND_REFINEMENT,evidence_digest
+        from gate3.authority import (RECORD_KIND_REFINEMENT,assert_evidence_digest,evidence_digest,
+                                     is_refusal)
         from gate3.evidence import (authoritative_observation_binding,interval_identity_matches,
                                     is_evidence_ref,may_consume_for_binding,subject_identity)
         from gate3.refinement import canonical_refinement_id
@@ -692,17 +693,46 @@ def _subject_authority_diagnosis(record,attestation,*,subject_ref,source_content
                 or authoritative_subject_ref!=subject
                 or authoritative_subject_ref!=canonical):
             axes.append(SUBJECT_AUTHORITY_CANONICAL_SUBJECT_MISMATCH)
-        # (3) EVIDENCE IDENTITY: independently recomputed, with the declaration as a CHECK only.
+        # (3) EVIDENCE IDENTITY: independently RECOMPUTED, and -- on THIS receipt-AUTHORITY path
+        # only -- the DECLARED refinement evidence identity is a REQUIRED authoritative assertion.
+        # Owner-approved design §10 mandates that the authoritative subject record independently pass
+        # the sanctioned front door
+        # ``authority.assert_evidence_digest(authority.RECORD_KIND_REFINEMENT, record)`` ("must not
+        # refuse").  A MISSING / ``None`` / malformed / wrong declaration is therefore a refusal BY
+        # CAUSE here, and the honest producer always declares it
+        # (``gate3.refinement.refine`` sets ``record["evidence_digest"]``), so no honest path
+        # regresses.
+        #
+        # THE QC CONSUMING SEAM DELIBERATELY KEEPS THE ACCEPTED M3-R2 SEMANTICS: there, a
+        # self-declared digest is a CHECK when present and never a required assertion (the identity
+        # is independently recomputed and the matching observation must carry it).  This presence
+        # requirement is the RECEIPT AUTHORITY proof ONLY, not the consuming-seam check; it is
+        # implemented here and NOT in ``gate3.evidence._observation_binding_identity`` so the
+        # accepted M3-R2 locks and the MATCHED residual lock cannot break.
         try:
             identity=evidence_digest(RECORD_KIND_REFINEMENT,record)
         except Exception:
             identity=None
         if not identity:
             axes.append(SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID)
+        # The declaration must be an EXACT ``str`` BEFORE the sanctioned check consults it, because
+        # the front door's own ``_is_hex64`` reads ``len()``/``set()`` from the attacker-controlled
+        # value: a ``str`` SUBCLASS whose ``__len__`` raises makes the sanctioned check FAULT, and a
+        # ``str`` SUBCLASS whose ``__ne__`` returns False is ACCEPTED by it -- which would admit even
+        # a WRONG 64-character declaration past a bare ``declared != identity`` comparison.  The
+        # exact-type discipline closes both, and the sanctioned check is then the DELEGATED authority
+        # for presence / exact-64-lowercase-hex / equality.  It is never allowed to raise: any fault
+        # is the same refusal.
         declared_identity=record.get("evidence_digest")
-        if declared_identity is not None and (type(declared_identity) is not str
-                                              or declared_identity!=identity):
+        if type(declared_identity) is not str:
             axes.append(SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID)
+        else:
+            try:
+                declared_verdict=assert_evidence_digest(RECORD_KIND_REFINEMENT,record)
+            except Exception:
+                declared_verdict=None
+            if is_refusal(declared_verdict) or declared_verdict!=identity:
+                axes.append(SUBJECT_AUTHORITY_EVIDENCE_IDENTITY_INVALID)
         # (4) SOURCE identity: the record's own byte source must be the receipt's measured source.
         declared_source=record.get("source_content_digest")
         if (type(declared_source) is not str or type(source_content_digest) is not str
