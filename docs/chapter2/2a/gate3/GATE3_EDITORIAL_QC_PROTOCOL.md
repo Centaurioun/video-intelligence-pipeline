@@ -1,10 +1,10 @@
-# Gate 3 Editorial / QC Validation Protocol — Stage 03 Temporal / Technical QC Core
+# Gate 3 Editorial / QC Validation Protocol — Stage 04 Human Observation / Inter-Rater Core
 
 **Program:** `chapter2-empirical-program-20260925-v1`  
 **Root:** `root-s`  
 **Chapter:** `2A_NOW_CHATGPT`  
-**Stage:** `03-temporal-technical-qc`  
-**Status:** Stage-01 frame and Stage-02 editorial/reviewer core retained; Stage-03 source-native temporal and technical-QC core frozen. Stage 04 and later Root-S stages remain unexecuted.  
+**Stage:** `04-visual-audio-interrater-blinding`  
+**Status:** Stage-01 frame, Stage-02 editorial/reviewer core, and Stage-03 source-native temporal/technical-QC core retained; Stage-04 human visual/audio observation, inter-rater, disagreement/adjudication, and blinding core frozen. Stage 05 and later Root-S stages remain unexecuted.  
 **Chapter-1 interface dependency:** `NONE_FOR_FROZEN_CORE`
 
 ## 1. Authority and scope
@@ -238,7 +238,7 @@ Deferred within later Root-S 2A stages:
 
 - Stage 02: editorial usefulness, source attribution, human-decision review, reviewer protocol;
 - Stage 03: temporal-boundary QC, technical render/QC, source-native PTS rules;
-- Stage 04: visual/audio observation, inter-rater analysis, blinding;
+- Stage 04: visual/audio observation, inter-rater analysis, and blinding are frozen in Sections 41–51 below; exact software serialization remains deferred to Chapter 2B;
 - Stage 05: adversarial falsification, detailed rubric closure, evidence-discipline checks;
 - Stage 06: final Root-S reconciliation and handoff.
 
@@ -714,4 +714,223 @@ As of Stage 03:
 - production render/export: none;
 - Gate promotion: none.
 
-Stage 04 and later are not executed here. The next safe action is to wait for the owner to send the Stage-04 launcher.
+At Stage-03 closeout, Stage 04 and later were not executed. Sections 41–51 below now supersede that historical stop boundary. Stage 05 and later remain unexecuted.
+
+
+## 41. Stage-04 human-observation evidence gate
+
+Stage 04 freezes the implementation-neutral rules under which a future authorized human review may support `VISUALLY_OBSERVED` or `AUDIO_OBSERVED` claims. It performs no observation now.
+
+A statement may become `VISUALLY_OBSERVED` only when a human reviewer actually inspects the visual modality of the exact immutable target revision under an attributable review event. A statement may become `AUDIO_OBSERVED` only when a human reviewer actually listens to the audio modality of the exact immutable target revision under an attributable review event.
+
+For either modality, the observation record must retain at least:
+
+- immutable review-event identity;
+- reviewer identity or approved pseudonymous reviewer reference;
+- reviewer role/qualification category relevant to the observed construct;
+- exact target identity and revision;
+- modality actually assessed;
+- the declared observation question or condition family;
+- review coverage sufficient to delimit what was inspected, such as the reviewed interval/segment set or an explicit whole-target coverage declaration;
+- observation response state;
+- review protocol/rubric version and reviewer-package version;
+- order/presentation assignment sufficient to distinguish repeated reviews;
+- conflict/familiarity state and blinding/unblinding state;
+- uncertainty, abstention, or invalid-package reason when applicable.
+
+Display, playback, monitoring, accessibility, or environment details must also be retained when they are scientifically material to whether the reviewer could validly perceive the construct. Exact machine field names and capture mechanisms remain `DEFERRED_INTERFACE_BINDING`.
+
+An observation is scoped to that reviewer, target revision, modality, construct, and coverage. It must not be generalized to uninspected regions, another target revision, another reviewer, another modality, or the entire reviewer population.
+
+## 42. Visual-observation contract
+
+A valid visual-observation opportunity has these mutually distinguishable states:
+
+- **condition observed** — the reviewer reports the specified visual condition within the declared coverage; evidence class: `VISUALLY_OBSERVED`;
+- **no specified condition observed within coverage** — the reviewer actually inspected the declared coverage and reports that the specified condition was not seen there; evidence class: `VISUALLY_OBSERVED`, but the negative claim is limited to that coverage;
+- **uncertain** — the reviewer was eligible to inspect but cannot make a defensible observation from what was presented;
+- **abstain** — qualification, independence, sensory access, policy/access, conflict, or another declared reason prevents a valid observation;
+- **not observed / not assessed** — no qualifying visual observation exists.
+
+`NOT_OBSERVED` is an availability/state marker, never an evidence class. A missing field, empty note, absence of a defect comment, or a favorable editorial judgment must never be interpreted as “no visual defect observed.”
+
+A machine measurement may identify a region for human inspection, but it cannot create `VISUALLY_OBSERVED` evidence. Likewise, a visual observation does not become `MEASURED` merely because the reviewer records an approximate or exact reference coordinate.
+
+## 43. Audio-observation contract
+
+Audio uses the same evidence discipline with the modality kept separate.
+
+A valid audio-observation opportunity has these mutually distinguishable states:
+
+- **condition observed** — the reviewer reports the specified audible condition within the declared coverage; evidence class: `AUDIO_OBSERVED`;
+- **no specified condition observed within coverage** — the reviewer actually listened to the declared coverage and reports that the specified condition was not heard there; evidence class: `AUDIO_OBSERVED`, limited to that coverage;
+- **uncertain**;
+- **abstain**;
+- **not observed / not assessed**.
+
+No audio conclusion may be inferred from a silent reviewer note, from visual review, from technical stream-presence metadata, or from editorial acceptability. In particular, “no audio comment” means no audio conclusion unless an attributable audio-observation state explicitly says otherwise.
+
+Measured stream presence, sample timing, loudness-like measurements, decode status, or synchronization measurements remain `MEASURED` when established by measurement. Human perception of an audible defect remains `AUDIO_OBSERVED`. Whether that condition is acceptable for the declared editorial purpose remains `EDITORIAL_INFERENCE`.
+
+## 44. Modality and editorial-inference separation
+
+The review model must expose visual observation, audio observation, and editorial inference as separate fields or field groups. One cannot silently satisfy another.
+
+At minimum the scientific projection distinguishes:
+
+1. **visual observation record** — expected evidence class when observed: `VISUALLY_OBSERVED`;
+2. **audio observation record** — expected evidence class when observed: `AUDIO_OBSERVED`;
+3. **editorial acceptability/usefulness judgment** — evidence class: `EDITORIAL_INFERENCE`.
+
+A reviewer may base an editorial inference on one or more observations or measurements, but the inference record must reference those supports rather than overwrite them. Conversely, an editorial judgment such as `ACCEPTABLE` does not prove that a visual or audio modality was assessed.
+
+If a modality is not applicable to the target or question, use an explicit not-applicable state distinct from `NOT_OBSERVED`. If a modality should have been assessed but was not, preserve `NOT_OBSERVED`/not-assessed rather than converting it to not-applicable.
+
+## 45. Reviewer replication strategy
+
+Inter-rater evidence exists only when two or more eligible reviewers independently assess the same immutable target revision, same declared construct, same rubric/protocol version, and materially equivalent reviewer-facing evidence before any adjudication or exposure to one another's responses.
+
+The frozen replication rules are:
+
+- a single review may support only that reviewer's attributable observation or inference; it cannot support a population-level agreement claim;
+- where an inter-rater claim is intended, each analyzable review unit requires at least two eligible pre-adjudication reviewer responses;
+- reviewers complete the primary rating independently; other reviewers' ratings, aggregate scores, adjudication outcomes, and treatment/provider/model identity remain hidden until the independent rating is locked unless the protocol explicitly defines a non-independent collaborative review;
+- repeated ratings by the same reviewer are not interchangeable with independent raters and must be labeled as repeat/intra-rater observations;
+- if the same reviewer sees the same target revision again, prior exposure/familiarity is recorded and the repeat cannot be represented as independent unless the later frozen protocol explicitly justifies that design;
+- reviewer assignment and any planned replication depth must be set before scored outcome visibility for the applicable protocol version.
+
+For **nominal/categorical judgments**, the agreement analysis must respect category identity and category prevalence rather than relying only on raw percent agreement. For **ordinal judgments**, the analysis must respect category order and use a prespecified order-sensitive/weighted agreement approach when weighting is scientifically justified. Binary judgments are a categorical special case.
+
+Root S intentionally does not select the final named agreement coefficient, weighting matrix, confidence-interval procedure, or multi-rater implementation. Those common statistical choices must be reconciled with Root T before the Chapter-2A frozen protocol set and preregistered before scored execution. This deferral cannot be used to erase the replication, denominator, missingness, or pre-adjudication requirements frozen here.
+
+## 46. Disagreement, adjudication, abstention, and insufficient evidence
+
+Raw independent responses are immutable scientific evidence records. Adjudication may add a later decision; it must never replace, delete, average away, or relabel the pre-adjudication ratings.
+
+Disagreement handling distinguishes at least:
+
+- **substantive disagreement** — eligible reviewers chose different substantive categories or report conflicting modality observations;
+- **uncertainty** — an eligible reviewer cannot make a defensible directional judgment;
+- **abstention** — the reviewer declines or is ineligible to judge for a declared reason;
+- **not observed / not assessed** — the required modality observation did not occur;
+- **not applicable** — the construct genuinely does not apply;
+- **invalid review package** — wrong/mismatched target, broken provenance, unusable presentation, or another package defect invalidates the review opportunity.
+
+A future adjudication event, when the protocol requires one, must:
+
+- occur only after primary independent responses are locked;
+- identify the adjudicator and qualification/role;
+- identify which review events are being adjudicated;
+- preserve the original ratings unchanged;
+- record what additional evidence, if any, was exposed;
+- record the adjudication rationale and resulting decision;
+- record whether treatment/provider/system identity was revealed;
+- remain distinguishable from the inter-rater dataset.
+
+Adjudication resolves a downstream decision when permitted; it does not retroactively manufacture agreement. Agreement statistics use the preregistered pre-adjudication ratings unless the later frozen analysis plan explicitly defines a separate adjudicated analysis.
+
+No rubric may force a substantive answer when the correct state is `UNCERTAIN`, `ABSTAIN`, `NOT_APPLICABLE`, `NOT_OBSERVED`, or invalid-package/blocked.
+
+## 47. Blinding, randomized presentation, and order effects
+
+Blinding is applied only to information that is nonessential to valid review and plausibly capable of biasing the target judgment. Governance retains the hidden mapping needed for attribution and analysis.
+
+Where scientifically useful and safe, reviewer-facing packages use neutral labels and hide nonessential provider/model/system/arm identity, implementation symbols, prior scores/rankings, cost/latency results, and producer/operator identity. The package must still expose enough information to verify that the intended target revision, declared editorial purpose, applicable source/revision/stream attribution, policy restrictions, and relevant coordinate/mapping status are valid.
+
+Presentation-order rules are:
+
+- when multiple eligible targets or variants are reviewed, order must be randomized or counterbalanced within the relevant reviewer/assignment structure unless a documented scientific, safety, accessibility, or provenance reason requires fixed order;
+- assignment retains an auditable presentation-assignment identity and the order position/session or block needed to study order effects;
+- paired or comparative presentation is used only when the declared construct is comparative; absolute-usefulness or defect judgments must not silently become pairwise preference judgments;
+- repeated variants of the same underlying source/target should not be placed in a systematically revealing sequence; any unavoidable adjacency or grouping is recorded;
+- reviewers must not receive prior reviewer responses or aggregate outcomes before locking their own primary rating;
+- planned breaks, session-size controls, or other fatigue mitigations may be defined later, but any observed session/order information needed to assess fatigue/carryover cannot be discarded.
+
+Unblinding is permitted for safety, attribution validation, protocol-defined adjudication, or package-defect investigation. Record the reason, scope, timing, information revealed, and whether the affected review remains eligible for the blinded primary analysis. Unplanned pre-rating unblinding means the review cannot be represented as blinded.
+
+Exact randomization algorithm, seed serialization, assignment software, and final form fields are `DEFERRED_INTERFACE_BINDING`; the scientific requirement for auditable assignment and order-effect control is `FROZEN_SCIENTIFIC_CORE`.
+
+## 48. Inter-rater denominator and analysis contract
+
+The inter-rater analysis population is defined from assigned review opportunities before looking at favorable/unfavorable outcomes. At minimum, reporting must preserve:
+
+- total assigned review opportunities;
+- completed eligible substantive ratings;
+- `UNCERTAIN` responses;
+- `ABSTAIN` responses;
+- `NOT_APPLICABLE` responses;
+- `NOT_OBSERVED`/not-assessed modality opportunities;
+- invalid-package/blocked opportunities;
+- pre-adjudication disagreements;
+- adjudication events, if any, as a separate downstream layer.
+
+Missing, abstained, uncertain, invalid, or not-observed opportunities may affect whether an agreement coefficient is mathematically analyzable, but they do not disappear from the frozen denominator/accounting ledger. Any statistic-specific analyzable subset must be reported alongside the full assignment accounting and its exclusion rule.
+
+Percent agreement may be descriptive but is not sufficient as the sole inter-rater reliability analysis when a chance-aware categorical/ordinal method is applicable. The exact named statistic, uncertainty procedure, weighting rule, small-sample behavior, and multiplicity treatment are coordinated with Root T and frozen before scored execution.
+
+No agreement statistic upgrades the evidence class of the underlying records. High agreement among editorial ratings remains agreement among `EDITORIAL_INFERENCE`; high agreement among visual observations remains agreement among `VISUALLY_OBSERVED` records.
+
+## 49. Machine-readable rubric projection
+
+`GATE3_REVIEW_RUBRIC.json` Stage 04 must explicitly encode:
+
+- separate visual-observation, audio-observation, and editorial-inference fields;
+- the expected evidence class for each observed human field;
+- explicit `NOT_OBSERVED`/not-assessed behavior for missing modality observations;
+- reviewer provenance and modality coverage requirements;
+- independent replication rules for any agreement claim;
+- categorical-versus-ordinal analysis requirements without selecting a Root-S-only final statistic;
+- disagreement/adjudication preservation;
+- blinding, unblinding, randomized/counterbalanced presentation, and order metadata;
+- the prohibition on treating missing comments as evidence of sensory absence.
+
+The JSON is a scientific projection, not a Chapter-1 product schema.
+
+## 50. Stage-04 decision-state closure
+
+| Material decision | Decision state |
+| --- | --- |
+| Conditions and provenance required for `VISUALLY_OBSERVED` and `AUDIO_OBSERVED` | `FROZEN_SCIENTIFIC_CORE` |
+| Visual, audio, and editorial-inference fields remain separate | `FROZEN_SCIENTIFIC_CORE` |
+| Negative sensory observation requires actual attributable review and remains coverage-scoped | `FROZEN_SCIENTIFIC_CORE` |
+| Single-reviewer evidence cannot be generalized into inter-rater agreement | `FROZEN_SCIENTIFIC_CORE` |
+| Independent pre-adjudication replication, denominator preservation, and raw-rating immutability | `FROZEN_SCIENTIFIC_CORE` |
+| Categorical analyses are chance-aware; ordinal analyses are order-sensitive when applicable | `FROZEN_SCIENTIFIC_CORE` |
+| Final named agreement statistic/weighting/CI/multiplicity procedure is coordinated with Root T before 2A freeze | `FROZEN_SCIENTIFIC_CORE` |
+| Bias-relevant identity is blinded when nonessential; assignment/order effects remain auditable | `FROZEN_SCIENTIFIC_CORE` |
+| Exact form/schema names, randomization implementation, seeds, software bindings, and serialization | `DEFERRED_INTERFACE_BINDING` |
+| Candidate eligibility and production-readiness conclusions | `CONDITIONAL_ON_PRIOR_GATE_EVIDENCE` |
+
+## 51. Stage-04 adversarial check and stop boundary
+
+Stage 04 is acceptable only if all of the following remain true:
+
+1. One reviewer's observation remains one attributable review record; it is never generalized to all reviewers or represented as inter-rater agreement.
+2. A missing audio field, no audio comment, or visual-only review cannot be interpreted as “no audio defect”; absent qualifying audio review is explicitly `NOT_OBSERVED`/not assessed.
+3. The rubric permits uncertainty, abstention, not-applicable, not-observed, invalid-package, and blocked states rather than forcing a substantive judgment.
+4. Adjudication preserves original independent responses and cannot inflate the preregistered agreement analysis.
+5. Reviewer-facing treatment/provider/system identity is hidden when nonessential, but blinding never erases target/provenance/safety information required for validity.
+6. Presentation order is randomized or counterbalanced when useful and safe, with enough metadata retained to audit order/carryover effects.
+7. No protected/archive media was inspected, viewed, heard, decoded, rendered, or scored in this stage.
+8. No real visual or audio observation was fabricated; both remain `NOT_OBSERVED` for the real validation population.
+9. No semantic/model/provider timestamp was upgraded into an exact source boundary, and no frame identity was inferred using seconds × nominal FPS.
+10. No current Chapter-1 API/schema/class/function symbol, final randomization implementation, or final statistical coefficient was frozen as scientific truth.
+11. No provider/model activity, download, scored execution, production render/export, Gate promotion, or canonical-main mutation is authorized or claimed.
+12. No unresolved implementation placeholder is introduced by Stage 04.
+
+As of Stage 04:
+
+- real Gate-3 editorial validation: `NOT_OBSERVED`;
+- real visual observation: `NOT_OBSERVED`;
+- real audio observation: `NOT_OBSERVED`;
+- real technical/render QC execution: `NOT_OBSERVED`;
+- inter-rater result on real validation media: `NOT_OBSERVED`;
+- production-readiness evidence: `NOT_OBSERVED`;
+- provider/model activity: none;
+- model download: none;
+- protected-media activity: none;
+- scored execution: none;
+- production render/export: none;
+- Gate promotion: none.
+
+Stage 05 and later are not executed. The next safe action is to wait for the owner to send the Stage-05 launcher.
