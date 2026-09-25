@@ -9,6 +9,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+import gate3.authority as _gate3_authority
+
 from vip_fvs.local_semantic import checked_runtime
 from persistent_local_index.model_space import semantic_space_id
 from vip_fvs.real_source_probe import RealSourceProbeBinding
@@ -55,7 +57,9 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
         selected_stream_index=0,
         timebase_num=1,
         timebase_den=1000,
-            ffprobe_json={"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "stream_index": 0, "pts_ticks": [40, 80]},
+            ffprobe_json={"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "stream_index": 0,
+                          "frames": [{"stream_index": 0, "best_effort_timestamp": "40"},
+                                     {"stream_index": 0, "best_effort_timestamp": "80"}]},
         probe_digest="b" * 64,
         probe_artifact_ref=str(run_dir / "probe-canonical.json"),
         raw_probe_artifact_ref=str(run_dir / "probe-raw.json"),
@@ -67,10 +71,16 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
         "vip_fvs.source_adapter._synthetic_probe",
         lambda *a, **k: pytest.fail("real preparation used synthetic probe"),
     )
-    measured = {"refinement_id": "ref-v3-test", "evidence_digest": "b" * 64, "source_revision_id": "rev-generated-1",
+    measured = {"refinement_id": "ref-v3-test", "source_revision_id": "rev-generated-1",
                 "stream_index": 0, "source_content_digest": source_digest, "start_ticks": 40, "end_ticks": 80,
                 "time_base": {"num": 1, "den": 1000}, "produced_by_gate3_refinement_attempt": True,
                 "evidence_class": "MEASURED", "byte_authority": {"container_path": str(source)}}
+    # Bind the digest to this record's own Gate-3 evidence projection so the
+    # fixture models a genuinely authoritative refinement rather than a
+    # placeholder that the service must refuse.
+    measured["evidence_digest"] = _gate3_authority.evidence_digest(
+        _gate3_authority.RECORD_KIND_REFINEMENT, measured,
+    )
     request_runtime = _runtime()
     monkeypatch.setattr("vip_fvs.real_source_service.refine_retrieval_candidate",
                         lambda *a, **k: SimpleNamespace(measured_refinement=measured, binding_eligible=True))
@@ -78,6 +88,7 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
         "vip_fvs.real_source_service.retrieve_local_semantic",
         lambda *a, **k: SimpleNamespace(space_id=semantic_space_id(request_runtime.semantic_space), generation_id="generated-generation-v5", hits=(SimpleNamespace(
             source_sha256=source_digest, source_path=str(source), rank=1, score=0.9, pts=40,
+            timebase_num=1, timebase_den=1000,
             timestamp_human="00:00:00.040",
         ),)),
     )

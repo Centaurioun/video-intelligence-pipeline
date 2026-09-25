@@ -241,17 +241,538 @@ else
   fail "high-confidence secret scan matched file(s): ${secret_matches//$'\n'/, }"
 fi
 
-# Gate-0 implementation is explicitly authorized under src/gate0/. Keep the
-# source boundary fail-closed: src/README.md is repository documentation, and
-# every other src path must be within the authorized Gate-0 subtree.
-unexpected_source_path="$(find src -type f \
-  ! -path 'src/README.md' \
-  ! -path 'src/gate0/*' \
-  -print -quit)"
-if [[ -z "$unexpected_source_path" ]]; then
-  pass 'source files are limited to src/README.md and authorized src/gate0/ paths'
-else
-  fail "unexpected source file exists outside authorized paths: $unexpected_source_path"
+# Source-authorization boundary. Authority is derived mechanically from the
+# owner/admin portfolio authority lineage on the fixed canonical admin ref.
+# No caller-selectable authority input exists. No network access occurs.
+# >>> SOURCE-AUTH-PYTHON BEGIN
+source_auth_rc=0
+python3 - "$@" <<'SOURCE_AUTH_PY'
+"""Root H source-boundary authorization resolver (embedded; stdlib only)."""
+
+import json
+import subprocess
+import sys
+
+CANONICAL_REF = "execution/execution-portfolio-20260924-v1/bootstrap"
+MANIFEST_REL = (
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json"
+)
+AUTHORITY_DIR = ".orchestration/portfolios/execution-portfolio-20260924-v1/authority"
+BASE_SCHEMA = "portfolio-authority-normalization.v1"
+BASE_TYPE = "OWNER_AUTHORIZED_PORTFOLIO_AUTHORITY_NORMALIZATION"
+BASE_STATUS = "OWNER_AUTHORIZED"
+AMEND_SCHEMA = "portfolio-authority-normalization-amendment.v1"
+AMEND_TYPE = "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT"
+PACKET_SCHEMA = "execution-root-task-packet.v1"
+EXPANSION_SCHEMA = "portfolio-root-expansion-authorization.v1"
+EXPANSION_TYPE = "OWNER_AUTHORIZED_ROOT_EXPANSION"
+EXPANSION_PORTFOLIO = "execution-portfolio-20260924-v1"
+
+
+class Deny(Exception):
+    pass
+
+
+def _run(args):
+    return subprocess.run(["git", *args], capture_output=True, text=True,
+                          check=False)
+
+
+def resolve_admin():
+    p = _run(["rev-parse", CANONICAL_REF + "^{commit}"])
+    if p.returncode != 0:
+        raise Deny("canonical admin ref is absent or unresolvable: " + CANONICAL_REF)
+    return p.stdout.strip()
+
+
+def _commit_blob(commit, path):
+    p = _run(["rev-parse", "%s:%s" % (commit, path)])
+    if p.returncode != 0:
+        raise Deny("authority artifact unresolvable: " + path)
+    return p.stdout.strip()
+
+
+def _commit_text(commit, path):
+    p = _run(["cat-file", "blob", "%s:%s" % (commit, path)])
+    if p.returncode != 0:
+        raise Deny("authority artifact unreadable: " + path)
+    return p.stdout
+
+
+def blob_exists(sha):
+    return _run(["cat-file", "-e", sha + "^{blob}"]).returncode == 0
+
+
+def blob_text(sha):
+    p = _run(["cat-file", "blob", sha])
+    if p.returncode != 0:
+        raise Deny("cited blob is not resolvable: " + sha)
+    return p.stdout
+
+
+def load_json(text, what):
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        raise Deny(what + " is not valid JSON")
+
+
+def load_authority(commit):
+    p = _run(["cat-file", "blob", "%s:%s" % (commit, MANIFEST_REL)])
+    if p.returncode != 0:
+        raise Deny("anchor manifest unresolvable: " + MANIFEST_REL)
+    manifest = load_json(p.stdout, "anchor manifest")
+
+    declared = manifest.get("authority_normalization_20260925")
+    if not isinstance(declared, dict):
+        raise Deny("manifest does not declare an authority normalization")
+    base_path = declared.get("record_path")
+    base_blob = declared.get("record_blob_sha")
+    if not isinstance(base_path, str) or not isinstance(base_blob, str):
+        raise Deny("authority normalization declaration is incomplete")
+    if _commit_blob(commit, base_path) != base_blob:
+        raise Deny("base-record digest mismatch")
+
+    record = load_json(_commit_text(commit, base_path), "base authority record")
+    if record.get("schema_version") != BASE_SCHEMA:
+        raise Deny("unsupported authority schema")
+    if record.get("record_type") != BASE_TYPE:
+        raise Deny("unsupported authority record type")
+    if record.get("status") != BASE_STATUS:
+        raise Deny("authority record is not owner-authorized")
+    # The manifest's OWN base declaration must agree with the record it names,
+    # exactly as amendment declarations are cross-checked.
+    declared_schema = declared.get("record_schema_version")
+    if declared_schema is not None and declared_schema != record.get("schema_version"):
+        raise Deny("manifest/record base schema disagreement")
+    declared_type = declared.get("record_type")
+    if declared_type is not None and declared_type != record.get("record_type"):
+        raise Deny("manifest/record base record type disagreement")
+    declared_status = declared.get("status")
+    if declared_status is not None and declared_status != record.get("status"):
+        raise Deny("manifest/record base status disagreement")
+
+    amendments = []
+    seen_ordinals = []
+    for index, entry in enumerate(
+        manifest.get("authority_normalization_amendments_20260925") or []
+    ):
+        if not isinstance(entry, dict):
+            raise Deny("amendment declaration is malformed")
+        apath = entry.get("record_path")
+        adeclared = entry.get("record_blob_sha")
+        if not isinstance(apath, str) or not isinstance(adeclared, str):
+            raise Deny("amendment declaration is incomplete")
+        actual = _commit_blob(commit, apath)
+        if actual != adeclared:
+            raise Deny("amendment digest mismatch")
+
+        # H-P2-3: manifest amendment metadata is REQUIRED. `None` is never an
+        # acceptable substitute for a declared schema, type, status, identity
+        # or ordinal.
+        if entry.get("record_schema_version") != AMEND_SCHEMA:
+            raise Deny("unsupported amendment schema in manifest")
+        if entry.get("record_type") != AMEND_TYPE:
+            raise Deny("unsupported amendment record type in manifest")
+        if entry.get("status") != BASE_STATUS:
+            raise Deny("amendment manifest status is not owner-authorized")
+        declared_id = entry.get("record_id")
+        if not isinstance(declared_id, str) or not declared_id:
+            raise Deny("amendment manifest record_id is missing")
+        declared_ordinal = entry.get("amendment_ordinal")
+        if type(declared_ordinal) is not int or declared_ordinal < 1:
+            raise Deny("amendment manifest ordinal is missing or malformed")
+        if declared_ordinal in seen_ordinals:
+            raise Deny("amendment ordinal is duplicated")
+        if seen_ordinals and declared_ordinal <= seen_ordinals[-1]:
+            raise Deny("amendment ordinals are not strictly increasing")
+        seen_ordinals.append(declared_ordinal)
+
+        link = entry.get("amends_record_blob_sha")
+        if link != base_blob:
+            raise Deny("amendment base link mismatch")
+
+        loaded = load_json(_commit_text(commit, apath), "amendment record")
+        if loaded.get("schema_version") != entry["record_schema_version"]:
+            raise Deny("manifest/record amendment schema disagreement")
+        if loaded.get("record_type") != entry["record_type"]:
+            raise Deny("manifest/record amendment type disagreement")
+        if loaded.get("status") != entry["status"]:
+            raise Deny("manifest/record amendment status disagreement")
+        if loaded.get("record_id") != declared_id:
+            raise Deny("manifest/record amendment record_id mismatch")
+        if loaded.get("amendment_ordinal") != declared_ordinal:
+            raise Deny("manifest/record amendment ordinal mismatch")
+
+        internal = (loaded.get("amends") or {}).get("amended_record_blob_sha")
+        if internal is None:
+            raise Deny("amendment record carries no base link")
+        if internal != base_blob:
+            raise Deny("amendment record base link mismatch")
+
+        amendments.append({"index": index + 1, "blob": actual, "record": loaded})
+    return manifest, record, amendments
+
+
+MEMBERSHIP = "EXACT_PATH_MEMBERSHIP_IN_FROZEN_GIT_TREE"
+
+
+def _digest(text):
+    import hashlib
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def baseline(record):
+    presence = record.get("historical_source_presence") or {}
+    fb = presence.get("frozen_baseline")
+    if not isinstance(fb, dict):
+        raise Deny("authority record lacks a frozen baseline")
+    if fb.get("membership_semantics") != MEMBERSHIP:
+        raise Deny("unsupported baseline membership semantics")
+    if fb.get("wildcard_future_grant") is not False:
+        raise Deny("baseline must not grant a wildcard future grant")
+    tree = fb.get("subtree_tree_sha")
+    if not isinstance(tree, str) or not tree:
+        raise Deny("baseline subtree identity is missing")
+    p = _run(["ls-tree", "-r", "--name-only", tree])
+    if p.returncode != 0:
+        raise Deny("frozen baseline subtree is not resolvable locally")
+    relative = p.stdout.splitlines()
+    if len(relative) != fb.get("path_count"):
+        raise Deny("frozen baseline path count mismatch")
+    canonical = fb.get("path_list_canonicalization") or {}
+    rel_form = canonical.get("tree_relative_form") or {}
+    repo_form = canonical.get("repo_relative_form") or {}
+    # Both listing digests are REQUIRED. An absent digest is denied, not
+    # treated as "nothing to check": an omitted digest must never widen what
+    # the frozen baseline admits.
+    rel_declared = rel_form.get("sha256")
+    repo_declared = repo_form.get("sha256")
+    if not isinstance(rel_declared, str) or not rel_declared:
+        raise Deny("tree-relative listing digest is missing")
+    if not isinstance(repo_declared, str) or not repo_declared:
+        raise Deny("repo-relative listing digest is missing")
+    if _digest("".join(n + "\n" for n in relative)) != rel_declared:
+        raise Deny("tree-relative listing digest mismatch")
+    if _digest("".join("src/" + n + "\n" for n in relative)) != repo_declared:
+        raise Deny("repo-relative listing digest mismatch")
+    return {"src/" + n for n in relative}
+
+
+def _domain_matches(path, domain):
+    d = str(domain).split(" if justified")[0].strip()
+    if d.endswith("/**"):
+        d = d[:-3]
+    if d.endswith("/"):
+        d = d[:-1]
+    return bool(d) and (path == d or path.startswith(d + "/"))
+
+
+def _resolve_pointer(obj, pointer):
+    node = obj
+    for part in str(pointer).strip("/").split("/"):
+        if part == "":
+            continue
+        if part.isdigit():
+            if not isinstance(node, list) or int(part) >= len(node):
+                return None
+            node = node[int(part)]
+        else:
+            if not isinstance(node, dict) or part not in node:
+                return None
+            node = node[part]
+    return node
+
+
+def post_baseline_authorized_paths(record):
+    """Source-LOCAL historical paths only.
+
+    For each source independently: validate its exact cited blob, require the
+    pointer/value match, then admit a path only if that source observes it AND
+    that same source's cited domain contains it. A source that claims observed
+    paths without a valid citation fails closed.
+    """
+    presence = record.get("historical_source_presence") or {}
+    authorized = set()
+    for source in presence.get("post_baseline_authority_sources") or []:
+        observed = set(source.get("observed_src_paths_beyond_baseline") or [])
+        citation = source.get("recorded_write_domain_citation")
+        if not isinstance(citation, dict):
+            if observed:
+                raise Deny("a post-baseline source cites no domain citation")
+            continue
+        cited_sha = citation.get("blob_sha")
+        if not isinstance(cited_sha, str) or not cited_sha:
+            raise Deny("cited write-domain preimage has no blob identity")
+        if not blob_exists(cited_sha):
+            raise Deny("cited write-domain preimage is not resolvable: " + cited_sha)
+        cited = load_json(blob_text(cited_sha), "cited write-domain preimage")
+        declared_values = citation.get("values_verbatim")
+        if not isinstance(declared_values, list) or not declared_values:
+            raise Deny("cited write-domain values are absent")
+        node = _resolve_pointer(cited, citation.get("json_pointer", ""))
+        if node is None or node != declared_values:
+            raise Deny("cited pointer/value mismatch")
+        domains = list(declared_values)
+        for path in observed:
+            if any(_domain_matches(path, d) for d in domains):
+                authorized.add(path)
+    return authorized
+
+
+def enumerate_sources():
+    p = _run(["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "src"])
+    if p.returncode != 0:
+        raise Deny("source enumeration failed")
+    return sorted(n for n in p.stdout.split("\0") if n)
+
+
+def tracked_sources():
+    p = _run(["ls-files", "-z", "--", "src"])
+    if p.returncode != 0:
+        raise Deny("tracked source enumeration failed")
+    return {n for n in p.stdout.split("\0") if n}
+
+
+def emit(key, value):
+    sys.stdout.write("SOURCE-AUTH %s=%s\n" % (key, value))
+
+
+def current_branch():
+    p = _run(["branch", "--show-current"])
+    return p.stdout.strip() if p.returncode == 0 else ""
+
+
+def current_root(manifest):
+    branch = current_branch()
+    if not branch:
+        return "NOT_OBSERVED", None
+    matches = [s.get("root_id") for s in manifest.get("root_slots") or []
+               if s.get("root_branch") == branch]
+    if not matches:
+        return "NOT_OBSERVED", None
+    if len(matches) > 1:
+        return "AMBIGUOUS", None
+    return "RESOLVED", matches[0]
+
+
+def _hard_denied(record, root_id):
+    authority = record.get("current_implementation_write_authority") or {}
+    for entry in authority.get("roots") or []:
+        if entry.get("root_id") != root_id:
+            continue
+        if entry.get("implementation_authorized") is not True:
+            return True
+        if entry.get("denial_class") == "HARD_DENIAL":
+            return True
+    return False
+
+
+def resolved_slot(manifest, root_id, branch=None):
+    """Locate the resolved root's slot.
+
+    When `branch` is supplied the match is branch-exact, so two slots sharing a
+    root_id can never lend each other domains or witnesses.
+    """
+    for slot in manifest.get("root_slots") or []:
+        if slot.get("root_id") != root_id:
+            continue
+        if branch is not None and slot.get("root_branch") != branch:
+            continue
+        return slot
+    return None
+
+
+def load_validated_packet(slot, commit, *, require_domains=False):
+    """H-P2-4: the task packet must be the SAME root and SAME branch before its
+    domains or its witness may be used. Nothing is derived from a packet whose
+    identity disagrees with the resolved manifest slot."""
+    path = slot.get("task_packet")
+    if not isinstance(path, str) or not path:
+        raise Deny("resolved root has no task packet")
+    p = _run(["cat-file", "blob", "%s:%s" % (commit, path)])
+    if p.returncode != 0:
+        raise Deny("task packet unresolvable")
+    packet = load_json(p.stdout, "task packet")
+    if packet.get("schema_version") != PACKET_SCHEMA:
+        raise Deny("unsupported task packet schema")
+    if packet.get("root_id") != slot.get("root_id"):
+        raise Deny("task packet root_id mismatch")
+    if packet.get("root_branch") != slot.get("root_branch"):
+        raise Deny("task packet root_branch mismatch")
+    domains = packet.get("exclusive_write_paths_or_domains")
+    if require_domains:
+        if not isinstance(domains, (list, tuple)) or not domains:
+            raise Deny("task packet records no write domains")
+        for domain in domains:
+            if not isinstance(domain, str) or not domain:
+                raise Deny("task packet write domain is malformed")
+    return packet, list(domains or [])
+
+
+def _expansion_authorizes(refdoc, slot):
+    """H-P2-4: the expansion record must be the supported owner-expansion shape
+    AND contain the resolved root for this exact branch. A record authorizing
+    only another root never grants current write authority."""
+    if refdoc.get("schema_version") != EXPANSION_SCHEMA:
+        return False
+    if refdoc.get("record_type") != EXPANSION_TYPE:
+        return False
+    if refdoc.get("portfolio_id") != EXPANSION_PORTFOLIO:
+        return False
+    roots = refdoc.get("roots")
+    if not isinstance(roots, list):
+        return False
+    for entry in roots:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("root_id") != slot.get("root_id"):
+            continue
+        if entry.get("branch") != slot.get("root_branch"):
+            continue
+        if (entry.get("goal_id") and slot.get("goal_id")
+                and entry["goal_id"] != slot["goal_id"]):
+            continue
+        return True
+    return False
+
+
+def positive_current_witness(manifest, slot, commit):
+    """Prove a REAL positive owner implementation-authorization witness.
+
+    Supported archetypes, both present in current authority data:
+      (a) Gate-0: the trusted manifest root slot carries gate0_authority whose
+          owner_implementation_authorization_blob resolves as a blob AND appears
+          in the process authority index under
+          role OWNER_IMPLEMENTATION_AUTHORIZATION;
+      (b) owner expansion: the validated same-root task packet carries
+          authorized_by_owner_on plus an authorization_ref resolving to a
+          supported owner-expansion record that names THIS root and branch.
+    Anything else is NOT proven.
+    """
+    authority = slot.get("gate0_authority")
+    if isinstance(authority, dict):
+        witness = authority.get("owner_implementation_authorization_blob")
+        if isinstance(witness, str) and witness and blob_exists(witness):
+            index_path = f"{AUTHORITY_DIR}/process-authority-refs.json"
+            p = _run(["cat-file", "blob", "%s:%s" % (commit, index_path)])
+            if p.returncode == 0:
+                index = load_json(p.stdout, "process authority index")
+                for entries in index.values():
+                    if not isinstance(entries, list):
+                        continue
+                    for entry in entries:
+                        if not isinstance(entry, dict):
+                            continue
+                        if (entry.get("role") == "OWNER_IMPLEMENTATION_AUTHORIZATION"
+                                and entry.get("blob_sha") == witness):
+                            return True
+
+    packet, _ = load_validated_packet(slot, commit)
+    if packet.get("authorized_by_owner_on") and packet.get("authorization_ref"):
+        ref = packet["authorization_ref"]
+        q = _run(["cat-file", "blob", "%s:%s" % (commit, ref)])
+        if q.returncode != 0:
+            return False
+        return _expansion_authorizes(
+            load_json(q.stdout, "authorization reference"), slot)
+    return False
+
+
+def current_authorized(manifest, record, root_id, commit, path, branch=None):
+    if not root_id:
+        return False
+    if _hard_denied(record, root_id):
+        return False
+    authority = record.get("current_implementation_write_authority") or {}
+    if authority.get("historical_presence_confers_write_authority") is not False:
+        return False
+    slot = resolved_slot(manifest, root_id, branch)
+    if slot is None:
+        return False
+    try:
+        _, domains = load_validated_packet(slot, commit, require_domains=True)
+    except Deny:
+        return False
+    if not positive_current_witness(manifest, slot, commit):
+        return False
+    return any(_domain_matches(path, d) for d in domains)
+
+
+def main():
+    # Any authority-shape problem is fail-closed. A malformed record must never
+    # produce a truncated report: D1/D6.
+    shape_errors = (Deny, AttributeError, TypeError, KeyError, ValueError)
+    try:
+        commit = resolve_admin()
+        manifest, record, amendments = load_authority(commit)
+        frozen = baseline(record)
+        post = post_baseline_authorized_paths(record)
+    except shape_errors as denial:
+        sys.stdout.write("SOURCE-AUTH DENY reason=%s\n" % str(denial))
+        sys.stderr.write("FAIL  source authorization: %s\n"
+                         % str(denial).replace("%", "%%"))
+        return 1
+
+    if not frozen and not post:
+        sys.stdout.write("SOURCE-AUTH DENY reason=empty derived authority set\n")
+        sys.stderr.write("FAIL  source authorization: empty derived authority set\n")
+        return 1
+
+    emit("admin-commit", commit)
+    emit("base-record", manifest["authority_normalization_20260925"]["record_blob_sha"])
+    for amendment in amendments:
+        emit("amendment%d" % amendment["index"], amendment["blob"])
+    emit("frozen-tree", record["historical_source_presence"]["frozen_baseline"]["subtree_tree_sha"])
+    emit("baseline-paths", len(frozen))
+    emit("post-baseline-paths", len(post))
+    emit("remote-freshness", "NOT_OBSERVED")
+
+    identity, root_id = current_root(manifest)
+    branch = current_branch()
+    emit("current-root-identity", "RESOLVED:%s" % root_id if root_id else identity)
+    emit("current-write-root", root_id if root_id else "NONE")
+
+    # Enumeration and classification are inside the handler so that a malformed
+    # authority shape denies the whole boundary instead of emitting a partial
+    # report.
+    try:
+        tracked = tracked_sources()
+        unauthorized = []
+        for path in enumerate_sources():
+            if path not in tracked:
+                classification = "UNAUTHORIZED"
+            elif path in frozen or path in post:
+                classification = "AUTHORIZED_HISTORICAL"
+            elif current_authorized(manifest, record, root_id, commit, path,
+                                    branch):
+                classification = "AUTHORIZED_CURRENT"
+            else:
+                classification = "UNAUTHORIZED"
+            sys.stdout.write("SOURCE-AUTH path=%s class=%s\n"
+                             % (json.dumps(path), classification))
+            if classification == "UNAUTHORIZED":
+                unauthorized.append(path)
+    except shape_errors as denial:
+        sys.stdout.write("SOURCE-AUTH DENY reason=%s\n" % str(denial))
+        sys.stderr.write("FAIL  source authorization: %s\n"
+                         % str(denial).replace("%", "%%"))
+        return 1
+
+    emit("unauthorized-count", len(unauthorized))
+    for path in unauthorized:
+        sys.stderr.write("FAIL  unexpected source file exists outside authorized "
+                         "paths: %s\n" % json.dumps(path))
+    return 1 if unauthorized else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+SOURCE_AUTH_PY
+source_auth_rc=$?
+# <<< SOURCE-AUTH-PYTHON END
+if [[ $source_auth_rc -ne 0 ]]; then
+  failures=$((failures + 1))
 fi
 
 if command -v gh >/dev/null 2>&1; then
