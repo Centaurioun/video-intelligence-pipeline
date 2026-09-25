@@ -136,7 +136,9 @@
     "continuation_terminal_state": "BLOCKED_VERIFICATION",
     "historical_blocked_candidate_retained": "d0548b6a39c37e62e692394c3b6ec07bc4df449e",
     "historical_blocked_closeout_retained": "c14e17c5a55095f7106512f9e182c10a87692b38",
-    "new_certified_candidate": "NONE (no new candidate was certified in this continuation)"
+    "new_certified_candidate": "NONE (no new candidate was certified in this continuation)",
+    "continuation_evidence_commit": "7634f872a68be3c1d2ded525d133835e84224d7f",
+    "continuation_closeout_head_resolution_note": "The Root-N head advances to the docs-only commit that carries this note. Resolve the current final head with: git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator ; the historical blocked closeout c14e17c5 is retained unchanged and no new tested product candidate exists."
   },
   "root_n_admin_authority_sha": "da477b047d6e3904437479ba4772fbff6581c54d",
   "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
