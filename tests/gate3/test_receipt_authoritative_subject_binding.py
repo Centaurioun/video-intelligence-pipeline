@@ -672,3 +672,453 @@ def test_non_binding_refusal_identity_path_is_unchanged_and_the_strict_helper_re
         attempt_id=ATTEMPT_ID, source_revision_id="rev-w1-ap-1",
         stream_index=measured["stream_index"], start_ticks=requested[0], end_ticks=requested[1],
         time_domain="source_pts", source_content_digest=measured["source_bytes_sha256"]) is None
+
+
+# ============================================================================================
+# TASK 3 -- the neutral authoritative observation-binding primitive
+# ============================================================================================
+class _ExplodingResolver:
+    """A caller-supplied resolver whose every access is a test failure.
+
+    The primitive must never call a caller-supplied method/resolver: a record's own
+    ``_origin_resolver`` / ``_admitted_mapping_digests`` keys are consumption inputs of the QC
+    MATCHED PASS path (``evidence.may_consume_for_pass``), never authority for this primitive.
+    """
+
+    def get(self, *_args, **_kwargs):
+        raise AssertionError("the primitive must never consult a caller-supplied resolver")
+
+    def __getitem__(self, _key):
+        raise AssertionError("the primitive must never consult a caller-supplied resolver")
+
+    def __contains__(self, _key):
+        raise AssertionError("the primitive must never consult a caller-supplied resolver")
+
+
+def _authoritative_binding(record, attestation, *, source_content_digest, expected_subject_ref=None):
+    """The Task-3 primitive, imported FUNCTION-LOCALLY (see ``_canonical_refinement_id``)."""
+    from gate3.evidence import authoritative_observation_binding
+
+    return authoritative_observation_binding(record, attestation,
+                                             source_content_digest=source_content_digest,
+                                             expected_subject_ref=expected_subject_ref)
+
+
+@pytest.fixture
+def bound(tmp_path):
+    """One honest refinement subject plus its honest producer attestation (no receipt scaffold)."""
+    container = _write_cfr(tmp_path, name="bound.mp4")
+    measured, record = _honest_refinement(container, attempt_id="attempt-w1-ap-bound",
+                                          revision="rev-w1-ap-bound")
+    attestation = build_verifier_attestation_from_re_derivation(
+        subjects=[record], container_path=str(container), attempt_id="attempt-w1-ap-bound")
+    assert attestation["agreement"] == "AGREE", attestation["observations"]
+    assert attestation["observations"][0]["observed_evidence_ref"] == authority.evidence_digest(
+        REFINEMENT, record)
+    return {"container": container, "measurement": measured, "record": record,
+            "attestation": attestation, "digest": measured["source_bytes_sha256"]}
+
+
+def _matched_record(digest) -> dict:
+    """A MATCHED support record whose match is attributable (mirrors the accepted QC fixtures)."""
+    mapping_digest = "c" * 64
+    return {
+        "refinement_id": "ref-w1-ap-matched-1",
+        "evidence_class": "MATCHED",
+        "method_kind": "deterministic",
+        "replay_availability": "replayable",
+        "source_content_digest": digest,
+        "stream_index": 0,
+        "match_relation_ref": "match:rel-w1-ap-1",
+        "mapping_artifact_ref": "mapping:w1-ap-1",
+        "mapping_evidence_digest": mapping_digest,
+        "subjects": ["subject-w1-ap-a", "subject-w1-ap-b"],
+        "relation": "same-source-interval",
+        "coordinate_space_key": "source_pts",
+        "subject_origins": [
+            {"kind": authority.ORIGIN_NAMED_BYTES, "ref": "named:w1-ap-a"},
+            {"kind": authority.ORIGIN_NAMED_BYTES, "ref": "named:w1-ap-b"},
+        ],
+        "origin": {"kind": authority.ORIGIN_MATCH_RELATION, "ref": "match:rel-w1-ap-1"},
+        "_origin_resolver": {
+            (authority.ORIGIN_NAMED_BYTES, "named:w1-ap-a"): "d" * 64,
+            (authority.ORIGIN_NAMED_BYTES, "named:w1-ap-b"): "e" * 64,
+            (authority.ORIGIN_MATCH_RELATION, "match:rel-w1-ap-1"): "f" * 64,
+        },
+        "_admitted_mapping_digests": {mapping_digest},
+    }
+
+
+def _retarget_matched(bound, record, reference):
+    """Re-target the honest observation at a MATCHED subject carrying ``reference``."""
+    forged = _mutate_first_observation(bound["attestation"], lambda o: (
+        o.__setitem__("refinement_id", record["refinement_id"]),
+        o.__setitem__("observed_evidence_ref", reference)))
+    forged["subject_assertion_refs"] = [record["refinement_id"]]
+    return _rehash_attestation(forged)
+
+
+# ------------------------------------------------------------------ honest identity
+def test_authoritative_binding_returns_the_recomputed_refinement_identity(bound):
+    """The honest refinement's independently recomputed evidence identity, with and without a pin."""
+    record = bound["record"]
+    expected = authority.evidence_digest(REFINEMENT, record)
+    assert record["evidence_digest"] == expected
+
+    assert _authoritative_binding(record, bound["attestation"],
+                                  source_content_digest=bound["digest"]) == expected
+    assert _authoritative_binding(record, bound["attestation"],
+                                  source_content_digest=bound["digest"],
+                                  expected_subject_ref=record["refinement_id"]) == expected
+    # An UNPINNED call is the same question the QC consuming seam asks; a record that declares no
+    # digest at all is still identified by the RECOMPUTATION (the accepted M3-R2 positive control).
+    undeclared = {key: value for key, value in record.items() if key != "evidence_digest"}
+    assert _authoritative_binding(undeclared, bound["attestation"],
+                                  source_content_digest=bound["digest"]) == expected
+
+
+def test_authoritative_binding_never_consults_a_caller_supplied_resolver(bound):
+    """The record's own resolver/admitted-mapping keys are NOT authority for this primitive."""
+    record = dict(bound["record"], _origin_resolver=_ExplodingResolver(),
+                  _admitted_mapping_digests=_ExplodingResolver())
+    expected = authority.evidence_digest(REFINEMENT, record)
+
+    assert _authoritative_binding(record, bound["attestation"],
+                                  source_content_digest=bound["digest"]) == expected
+
+
+# ------------------------------------------------------------------ subject identity refusals
+def test_authoritative_binding_refuses_a_stale_canonical_subject_id(bound):
+    """Interval rewrite + refinement rehash while the STORED subject id stays behind."""
+    record = bound["record"]
+    pts = list(bound["measurement"]["pts_ticks"])
+    forged = dict(record, start_ticks=pts[1], end_ticks=pts[2])
+    forged["evidence_digest"] = authority.evidence_digest(REFINEMENT, forged)
+
+    assert forged["refinement_id"] == record["refinement_id"]
+    assert _authoritative_binding(forged, bound["attestation"],
+                                  source_content_digest=bound["digest"]) is None
+
+
+@pytest.mark.parametrize("expected", [
+    pytest.param("ref_" + "0" * 16, id="other_canonical_looking_ref"),
+    pytest.param("", id="empty"),
+    pytest.param(0, id="int"),
+    pytest.param(True, id="bool"),
+    pytest.param(_LyingStr("ref_0123456789abcdef"), id="str_subclass"),
+], ids=lambda value: None)
+def test_authoritative_binding_refuses_a_wrong_expected_subject_ref(bound, expected):
+    """When the caller pins a subject, the record's own subject identity must equal it exactly."""
+    assert _authoritative_binding(bound["record"], bound["attestation"],
+                                  source_content_digest=bound["digest"],
+                                  expected_subject_ref=expected) is None
+
+
+def test_authoritative_binding_expected_subject_ref_none_is_no_expectation(bound):
+    """``expected_subject_ref=None`` means "no pin", never "match the literal None"."""
+    record = bound["record"]
+    assert _authoritative_binding(record, bound["attestation"], source_content_digest=bound["digest"],
+                                  expected_subject_ref=None) == authority.evidence_digest(
+        REFINEMENT, record)
+
+
+def test_authoritative_binding_refuses_a_fully_recomputed_alternate_subject(bound):
+    """A canonical-looking alternate subject id still cannot be the SELECTED subject.
+
+    The alternate record is INTERNALLY irreproachable -- canonical subject id, canonical evidence
+    digest, binding-eligible bytes, the same source and the same interval -- so only the caller's
+    pinned SELECTION can refuse it.
+    """
+    record = bound["record"]
+    forged = dict(record, source_revision_id=record["source_revision_id"] + "-alternate")
+    forged["refinement_id"] = _producer_identity(**_identity_kwargs(forged))
+    forged["evidence_digest"] = authority.evidence_digest(REFINEMENT, forged)
+    assert forged["refinement_id"] != record["refinement_id"]
+    assert is_binding_eligible(forged) is True, forged
+
+    # Pinned to the ORIGINALLY selected subject it is refused on the caller's own selection ...
+    assert _authoritative_binding(forged, bound["attestation"],
+                                  source_content_digest=bound["digest"],
+                                  expected_subject_ref=record["refinement_id"]) is None
+    # ... and even when an attestation is re-targeted at the ALTERNATE subject, the unpinned call
+    # identifies that alternate subject and never the originally selected one.
+    retargeted = _rehash_attestation(_mutate_first_observation(
+        bound["attestation"], lambda o: o.__setitem__("refinement_id", forged["refinement_id"])))
+    assert _authoritative_binding(forged, retargeted,
+                                  source_content_digest=bound["digest"]) == forged["evidence_digest"]
+    # A subject-key change alone does NOT move the evidence identity (``source_revision_id`` is not
+    # part of the refinement evidence projection): the SELECTED SUBJECT is what the pin protects, and
+    # that is exactly why the receipt side must cross-bind caller/stored/attestation subject ids IN
+    # ADDITION to the evidence identity.
+    assert forged["evidence_digest"] == record["evidence_digest"]
+    assert _authoritative_binding(forged, retargeted, source_content_digest=bound["digest"],
+                                  expected_subject_ref=record["refinement_id"]) is None
+
+
+# ------------------------------------------------------------------ record evidence identity
+DECLARED_DIGEST_REFUSALS = (
+    pytest.param("0" * 64, id="valid_shape_wrong"),
+    pytest.param("z" * 64, id="non_hex_64"),
+    pytest.param("A" * 64, id="uppercase_hex_64"),
+    pytest.param("0" * 63, id="short_63"),
+    pytest.param(0, id="int"),
+    pytest.param(_LyingStr("0" * 64), id="str_subclass"),
+)
+
+
+@pytest.mark.parametrize("declared", DECLARED_DIGEST_REFUSALS)
+def test_authoritative_binding_refuses_a_mismatched_or_malformed_declared_digest(bound, declared):
+    """A declared ``evidence_digest`` is a CHECK on the recomputation, never an assertion."""
+    forged = dict(bound["record"], evidence_digest=declared)
+
+    assert _authoritative_binding(forged, bound["attestation"],
+                                  source_content_digest=bound["digest"]) is None
+
+
+#: Adversarial values placed INSIDE an evidence-bearing field of the refinement projection.
+#: ``authority.canonical_json`` refuses NaN/Infinity (``ValueError``) and cannot serialize
+#: ``bytes``/``set``/arbitrary objects (``TypeError``), so the recomputation is genuinely impossible.
+UNCOMPUTABLE_IDENTITY_CASES = (
+    pytest.param("time_base", {"num": float("nan"), "den": 1000}, id="time_base_nan"),
+    pytest.param("time_base", {"num": float("inf"), "den": 1000}, id="time_base_pos_inf"),
+    pytest.param("time_base", {"num": float("-inf"), "den": 1000}, id="time_base_neg_inf"),
+    pytest.param("time_base", {"num": b"raw", "den": 1000}, id="time_base_bytes"),
+    pytest.param("time_base", {"num": {1, 2}, "den": 1000}, id="time_base_set"),
+    pytest.param("time_base", {"num": object(), "den": 1000}, id="time_base_object"),
+    pytest.param("endpoint_semantics", b"raw", id="endpoint_semantics_bytes"),
+)
+
+
+@pytest.mark.parametrize("field,value", [(c.values[0], c.values[1]) for c in UNCOMPUTABLE_IDENTITY_CASES],
+                         ids=[c.id for c in UNCOMPUTABLE_IDENTITY_CASES])
+def test_authoritative_binding_never_raises_on_an_uncomputable_identity(bound, field, value):
+    """An identity that CANNOT be recomputed is refused closed -- never a traceback."""
+    forged = dict(bound["record"], **{field: value})
+
+    assert _authoritative_binding(forged, bound["attestation"],
+                                  source_content_digest=bound["digest"]) is None
+
+
+# ------------------------------------------------------------------ byte authority / source
+@pytest.mark.parametrize("mutation", [
+    pytest.param({"validation_results": []}, id="byte_binding_entry_removed"),
+    pytest.param({"produced_by_gate3_refinement_attempt": False}, id="not_produced_by_refinement"),
+    pytest.param({"evidence_class": "VISUALLY_OBSERVED"}, id="not_measured_or_matched"),
+    pytest.param({"evidence_class": None}, id="evidence_class_absent"),
+    pytest.param({"evidence_class": "measured"}, id="evidence_class_wrong_case"),
+], ids=lambda value: None)
+def test_authoritative_binding_refuses_a_non_binding_or_wrong_kind_record(bound, mutation):
+    """MEASURED refinement authority requires the sanctioned byte-authority predicate."""
+    forged = dict(bound["record"], **mutation)
+
+    assert _authoritative_binding(forged, bound["attestation"],
+                                  source_content_digest=bound["digest"]) is None
+
+
+def test_authoritative_binding_refuses_a_wrong_source_digest(bound):
+    """An identity OF other bytes is not an identity of the receipt's bytes."""
+    other = "b" * 64
+    assert other != bound["digest"]
+
+    assert _authoritative_binding(bound["record"], bound["attestation"],
+                                  source_content_digest=other) is None
+    assert _authoritative_binding(dict(bound["record"], source_content_digest=other),
+                                  bound["attestation"],
+                                  source_content_digest=bound["digest"]) is None
+
+
+# ------------------------------------------------------------------ observation isolation
+def test_authoritative_binding_refuses_a_missing_matching_observation(bound):
+    """No observation names the consumed subject -> no identity."""
+    other = _rehash_attestation(_mutate_first_observation(
+        bound["attestation"], lambda o: o.__setitem__("refinement_id", "ref-not-this-subject")))
+    empty = _rehash_attestation(dict(bound["attestation"], observations=[], observed_result=[]))
+    no_list = dict(bound["attestation"], observations=None)
+
+    assert _authoritative_binding(bound["record"], other, source_content_digest=bound["digest"]) is None
+    assert _authoritative_binding(bound["record"], empty, source_content_digest=bound["digest"]) is None
+    assert _authoritative_binding(bound["record"], no_list, source_content_digest=bound["digest"]) is None
+
+
+def test_authoritative_binding_refuses_a_duplicate_matching_observation(bound):
+    """EXACTLY ONE observation may identify the consumed subject (no duplicate laundering)."""
+    duplicated = copy.deepcopy(bound["attestation"])
+    duplicated["observations"] = [dict(duplicated["observations"][0]),
+                                  dict(duplicated["observations"][0])]
+    duplicated["observed_result"] = [dict(o) for o in duplicated["observations"]]
+    duplicated = _rehash_attestation(duplicated)
+
+    assert _authoritative_binding(bound["record"], duplicated,
+                                  source_content_digest=bound["digest"]) is None
+
+
+@pytest.mark.parametrize("reference", [
+    pytest.param("0" * 64, id="well_shaped_not_the_identity"),
+    pytest.param("z" * 64, id="non_hex_64"),
+    pytest.param("A" * 64, id="uppercase_64"),
+    pytest.param(None, id="none"),
+    pytest.param(0, id="int"),
+    pytest.param(_LyingStr("0" * 64), id="str_subclass"),
+    pytest.param(_LyingStr("short"), id="str_subclass_short"),
+], ids=lambda value: None)
+def test_authoritative_binding_refuses_a_wrong_observed_evidence_ref(bound, reference):
+    """The declared reference must BE the independently recomputed identity, of exact type."""
+    forged = _rehash_attestation(_mutate_first_observation(
+        bound["attestation"], lambda o: o.__setitem__("observed_evidence_ref", reference)))
+
+    assert _authoritative_binding(bound["record"], forged,
+                                  source_content_digest=bound["digest"]) is None
+
+
+def test_authoritative_binding_refuses_an_absent_observed_evidence_ref(bound):
+    forged = _rehash_attestation(_mutate_first_observation(
+        bound["attestation"], lambda o: o.pop("observed_evidence_ref", None)))
+
+    assert _authoritative_binding(bound["record"], forged,
+                                  source_content_digest=bound["digest"]) is None
+
+
+# ------------------------------------------------------------------ exact interval identity
+INTERVAL_MISMATCHES = (
+    ("start_ticks", 40, None),
+    ("end_ticks", 40, None),
+    ("time_domain", "source_frame", None),
+    ("time_domain", 7, None),
+    ("time_domain", _LyingStr("source_pts"), None),
+    ("end_is_stream_tail", True, None),
+    ("end_is_stream_tail", 0, None),
+    ("end_is_stream_tail", 1, None),
+    ("end_is_stream_tail", "yes", None),
+    ("start_ticks", False, None),
+    ("start_ticks", 0.0, None),
+    ("start_ticks", _LyingInt(0), None),
+    ("end_ticks", 120.0, None),
+    ("end_ticks", _LyingInt(120), None),
+    ("start_ticks", None, None),
+)
+
+
+@pytest.mark.parametrize("field,value", [(c[0], c[1]) for c in INTERVAL_MISMATCHES],
+                         ids=[f"{c[0]}={c[1]!r}" for c in INTERVAL_MISMATCHES])
+def test_authoritative_binding_refuses_any_interval_identity_mismatch(bound, field, value):
+    """The observation interval must BE the authoritative record's interval, exactly typed."""
+    forged = _rehash_attestation(_mutate_first_observation(
+        bound["attestation"], lambda o: o.__setitem__(field, value)))
+
+    assert _authoritative_binding(bound["record"], forged,
+                                  source_content_digest=bound["digest"]) is None
+
+
+RECORD_ENDPOINT_MUTATIONS = (
+    ("start_ticks", False),
+    ("start_ticks", 0.0),
+    ("start_ticks", _LyingInt(0)),
+    ("end_ticks", 120.0),
+    ("end_ticks", _LyingInt(120)),
+    ("stream_index", True),
+    ("stream_index", 0.0),
+    ("time_domain", _LyingStr("source_pts")),
+)
+
+
+@pytest.mark.parametrize("field,value", RECORD_ENDPOINT_MUTATIONS,
+                         ids=[f"{f}={v!r}" for f, v in RECORD_ENDPOINT_MUTATIONS])
+def test_authoritative_binding_refuses_non_exact_record_identity_types(bound, field, value):
+    """A non-exact record-side identity component cannot mint a canonical subject."""
+    forged = dict(bound["record"], **{field: value})
+
+    assert _authoritative_binding(forged, bound["attestation"],
+                                  source_content_digest=bound["digest"]) is None
+
+
+# ------------------------------------------------------------------ MATCHED kind preservation
+def test_authoritative_binding_preserves_matched_kind_semantics(bound):
+    """MATCHED is admitted on its OWN evidence identity and carries no interval/byte proofs.
+
+    Parent adjudication A-prime-1: the primitive performs KIND-SPECIFIC proofs, so the accepted
+    MATCHED positive control has to keep working.  A MATCHED record can therefore never BE refinement
+    interval authority: it returns the MATCHED identity (never the REFINEMENT one), which is exactly
+    why the successor receipt lane additionally requires ``evidence_class == "MEASURED"``.
+    """
+    record = _matched_record(bound["digest"])
+    matched_identity = authority.evidence_digest(MATCHED, record)
+    refinement_identity = authority.evidence_digest(REFINEMENT, record)
+    assert matched_identity != refinement_identity, "the projections must diverge for this lock"
+    assert "evidence_digest" not in record
+    attestation = _retarget_matched(bound, record, matched_identity)
+
+    assert _authoritative_binding(record, attestation,
+                                  source_content_digest=bound["digest"]) == matched_identity
+    assert _authoritative_binding(record, attestation, source_content_digest=bound["digest"],
+                                  expected_subject_ref=record["refinement_id"]) == matched_identity
+    # The MATCHED record is NOT identified with any refinement evidence identity.
+    assert _authoritative_binding(record, attestation,
+                                  source_content_digest=bound["digest"]) != refinement_identity
+    # This is not an implementation artifact of the interval equality: the MATCHED record carries no
+    # byte-bound interval at all, so no refinement-authority proof could ever be satisfied by it.
+    assert not [field for field in INTERVAL_FIELDS if field in record]
+
+
+def test_authoritative_binding_matched_refusals_are_kind_preserving(bound):
+    """MATCHED keeps the accepted ref/identity/expected-subject discipline and nothing more."""
+    record = _matched_record(bound["digest"])
+    matched_identity = authority.evidence_digest(MATCHED, record)
+
+    assert _authoritative_binding(record, _retarget_matched(bound, record, "0" * 64),
+                                  source_content_digest=bound["digest"]) is None
+    assert _authoritative_binding(record, _retarget_matched(bound, record, matched_identity),
+                                  source_content_digest=bound["digest"],
+                                  expected_subject_ref="ref_" + "0" * 16) is None
+    assert _authoritative_binding(dict(record, evidence_digest="0" * 64),
+                                  _retarget_matched(bound, record, matched_identity),
+                                  source_content_digest=bound["digest"]) is None
+    assert _authoritative_binding(record, _retarget_matched(bound, record, matched_identity),
+                                  source_content_digest="b" * 64) is None
+    # The MATCHED resolver keys are deliberately NOT authority: the primitive returns the identity
+    # even when they are poisoned (the QC PASS path remains the place that consumes them).
+    poisoned = dict(record, _origin_resolver=_ExplodingResolver(),
+                    _admitted_mapping_digests=_ExplodingResolver())
+    assert _authoritative_binding(poisoned, _retarget_matched(bound, record, matched_identity),
+                                  source_content_digest=bound["digest"]) == matched_identity
+
+
+# ------------------------------------------------------------------ never raises
+NON_RECORD_CASES = (
+    pytest.param(None, id="none"),
+    pytest.param([], id="list"),
+    pytest.param("record", id="string"),
+    pytest.param(0, id="int"),
+    pytest.param(object(), id="object"),
+)
+
+
+@pytest.mark.parametrize("record", NON_RECORD_CASES)
+def test_authoritative_binding_never_raises_on_a_non_record(bound, record):
+    assert _authoritative_binding(record, bound["attestation"],
+                                  source_content_digest=bound["digest"]) is None
+
+
+NON_ATTESTATION_CASES = (
+    pytest.param(None, id="none"),
+    pytest.param({}, id="empty"),
+    pytest.param("attestation", id="string"),
+    pytest.param(0, id="int"),
+    pytest.param({"observations": "not-a-list"}, id="observations_not_a_list"),
+    pytest.param({"observations": [None, 5, "x"]}, id="observations_not_objects"),
+    pytest.param({"observations": [{}]}, id="observation_without_subject"),
+)
+
+
+@pytest.mark.parametrize("attestation", NON_ATTESTATION_CASES)
+def test_authoritative_binding_never_raises_on_a_malformed_attestation(bound, attestation):
+    assert _authoritative_binding(bound["record"], attestation,
+                                  source_content_digest=bound["digest"]) is None
+
+
+def test_authoritative_binding_never_raises_on_a_lying_subclass_identity(bound):
+    """A record whose own identity components lie can never return an identity -- and never raises."""
+    lying = dict(bound["record"], attempt_id=_LyingStr(bound["record"]["attempt_id"]),
+                 stream_index=_LyingInt(bound["record"]["stream_index"]))
+
+    assert _authoritative_binding(lying, bound["attestation"],
+                                  source_content_digest=bound["digest"]) is None

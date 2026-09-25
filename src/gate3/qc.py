@@ -1,5 +1,12 @@
 from dataclasses import dataclass,field
 from gate3.evidence import _exact_int,is_verifier_produced,may_consume_for_pass,subject_identity
+# A-prime unification (M3-OPEN-2): the exact-type evidence-reference discipline and the exact
+# interval-identity predicate are imported from their single owner (`gate3.evidence`), and the
+# module-level names are deliberately kept and resolved at CALL time by the wrapper below, because
+# the accepted QC efficacy locks neutralize them through THIS module.
+from gate3.evidence import interval_identity_matches as _interval_identity_matches
+from gate3.evidence import is_evidence_ref as _is_evidence_ref
+from gate3.evidence import observed_support_origin
 from gate3.verify import observation_identity_errors
 
 def _named_bytes_stream_index(att):
@@ -45,129 +52,32 @@ def _consumed_subject_identity_ok(att,record,*,digest,named_stream):
     if record_stream!=named_stream:return False
     return True
 
-def _interval_identity_matches(observation,record):
-    """The observation's ENDPOINT INTERVAL must BE the consumed record's interval.
-
-    ``gate3.verify._re_derive`` records these four fields VERBATIM from the subject refinement, so
-    in the honest producer the observation interval IS the consumed record's interval.  Nothing
-    re-checked that equality after persistence, so a case-B forger could mutate the observation's
-    interval to a DIFFERENT-BUT-VALID presentation PTS member and correctly recompute the
-    attestation ``evidence_digest``: ``endpoints_are_pts_members`` stays ``True``, every other
-    binding is untouched, and an attestation that observed evidence over ``(40,80)`` was accepted
-    while the report consumed a record asserting ``(0,120)`` (ADJ-3 §5: a rehashed mutation that
-    breaks endpoint identity must still fail).  The consumed record is ALREADY passed in
-    ``support_records`` and the matched observation is ALREADY isolated by the caller, so its own
-    interval is available here and no new input and no second observation lookup is required.
-
-    Identity is compared EXACTLY as ``_re_derive`` derives it, with no coercion:
-
-    * ``time_domain``: both sides must be EXACT ``str`` and equal (a ``str`` subclass whose ``__eq__``
-      lies is not the record's domain);
-    * ``start_ticks`` / ``end_ticks``: both sides must be EXACT ``int`` and equal (``False == 0``,
-      ``120.0 == 120`` and an ``int`` subclass with a lying ``__eq__`` all coerce/match under a bare
-      ``==``);
-    * ``end_is_stream_tail``: the observation must carry a real ``bool`` equal to
-      ``bool(record.get("end_is_stream_tail"))`` -- the exact expression ``_re_derive`` uses -- so an
-      honest non-tail record that OMITS the key still matches an observation carrying ``False``.
-
-    Applied to the REFINEMENT kind only: a MATCHED support record's authority comes from
-    ``matched_support_authority`` and it carries no byte-bound interval, so requiring an interval
-    equality there would be a FALSE REFUSAL of an honest MATCHED path.
-    """
-    domain=observation.get("time_domain");record_domain=record.get("time_domain")
-    if type(domain) is not str or type(record_domain) is not str:return False
-    if domain!=record_domain:return False
-    start=observation.get("start_ticks");record_start=record.get("start_ticks")
-    if type(start) is not int or type(record_start) is not int:return False
-    if start!=record_start:return False
-    end=observation.get("end_ticks");record_end=record.get("end_ticks")
-    if type(end) is not int or type(record_end) is not int:return False
-    if end!=record_end:return False
-    tail=observation.get("end_is_stream_tail")
-    if not isinstance(tail,bool):return False
-    return tail==bool(record.get("end_is_stream_tail"))
-
-_LOWER_HEX=set("0123456789abcdef")
-
-def _is_evidence_ref(value):
-    """M3-R2 shape AND type discipline for ``observed_evidence_ref``.
-
-    The declared reference must be an exact ``str`` of exactly 64 LOWERCASE-hex characters.  Three
-    separate fail-opens are closed here, each of which the shape-only ``isinstance``/``len`` filter
-    admitted:
-
-    * ``type(value) is str`` never consults a caller-supplied dunder, so a ``str`` SUBCLASS that
-      overrides ``__len__`` (reporting 64 for a short string) cannot satisfy the length check and
-      one that overrides ``__eq__``/``__ne__`` cannot lie its way past the equality in the caller;
-    * the length is read from the EXACT type, not from a subclass's ``__len__``; and
-    * the 64 characters must be the lowercase-hex alphabet, so ``"z"*64`` / ``"A"*64`` are not
-      evidence identities -- an arbitrary 64-character value is not provenance.
-    """
-    return type(value) is str and len(value)==64 and set(value)<=_LOWER_HEX
+# M3-OPEN-2 / A-prime: the interval and evidence-reference disciplines are now owned by ONE
+# implementation in `gate3.evidence` and are imported above.  The module-level names stay bound
+# HERE because the accepted QC efficacy locks neutralize them through THIS module to prove the
+# consuming seam is load-bearing; `may_consume_for_binding_origin` resolves them at call time.
 
 def may_consume_for_binding_origin(record,attestation,*,source_content_digest):
     """The consumed item's own RECOMPUTED evidence identity, or None when it is not identified.
 
-    A support item that cannot name its own evidence cannot be consumed for a technical PASS: the
-    subject key is not an evidence identity (Spec §13.2 item 3).  This is the CONSUMING SEAM for
-    Task 10's ``observed_evidence_ref`` interface, so five properties are required beyond the
-    item's shape:
+    THIN DELEGATION (owner-approved A-prime plan, Task 3 Step 3).  The single binding implementation
+    lives in :func:`gate3.evidence.observed_support_origin`; this public QC seam keeps its name,
+    signature and semantics, and passes the two module-level seam predicates through so the accepted
+    QC efficacy locks (which neutralize ``gate3.qc._is_evidence_ref`` /
+    ``gate3.qc._interval_identity_matches`` to prove this seam is load-bearing) still govern it.
 
-    * the record must be bound to the same resolved bytes this report consumes
-      (``source_content_digest``), so the identity returned is an identity OF that byte source;
-    * the attestation must actually RECORD the evidence it observed for this item's subject -- an
-      observation bound to the subject whose ``observed_evidence_ref`` is a 64-character
-      LOWERCASE-HEX evidence identity of EXACT type ``str``.  An observation that names no
-      evidence never supports consuming the item;
-    * the identity returned is RECOMPUTED from the record's own evidence projection.  A
-      self-declared ``evidence_digest`` is a *check*, never an assertion (Spec §15.5): if it is
-      present it must equal the recomputation, otherwise the record is not evidence-identified
-      (§15.6).  Trusting the declaration would let a forger hand two copies of ONE evidence two
-      different identities and defeat the per-evidence coverage set outright; and
-    * M3-R2: that declared reference must **BE** the consumed evidence identity -- it must EQUAL
-      the recomputation, not merely look like a digest.  Without this equality an attestation may
-      claim it observed evidence A while the report consumes evidence B for the same subject.  An
-      arbitrary 64-character value is not evidence provenance (owner/coordinator ADJ-3, M3-R2); and
-    * W-C: the matched observation's ENDPOINT INTERVAL must **BE** the consumed record's interval.
-      ``verify._re_derive`` records ``time_domain``/``start_ticks``/``end_ticks``/
-      ``end_is_stream_tail`` VERBATIM from the subject, but nothing re-checked that equality after
-      persistence, so a case-B forger could record a DIFFERENT-BUT-VALID PTS member interval,
-      recompute the attestation digest, and still have the report consume this record (ADJ-3 §5).
-      The record's own interval is already available here, so no new input is needed.  The check is
-      REFINEMENT-only: a MATCHED support record carries no byte-bound interval and is exempt.
+    Every accepted property is unchanged: the record must be bound to the same resolved bytes this
+    report consumes; the identity returned is RECOMPUTED from the record's own evidence projection
+    (a self-declared ``evidence_digest`` is a *check*, never an assertion, Spec §15.5/§15.6); the
+    declared reference must **BE** that identity, not merely look like a 64-character digest (M3-R2);
+    the matched observation's endpoint interval must **BE** the consumed REFINEMENT record's interval
+    (W-C, ADJ-3 §5); and the record's subject key, evidence-class admission and byte-authority
+    predicate are applied by the shared implementation.  There is no second divergent copy of the
+    interval or evidence-reference logic in this module.
     """
-    if not isinstance(record,dict):return None
-    from gate3 import authority
-    from gate3.evidence import subject_identity
-    if record.get("source_content_digest")!=source_content_digest:return None
-    sid=subject_identity(record)
-    if not sid:return None
-    observations=attestation.get("observations") if isinstance(attestation,dict) else None
-    if not isinstance(observations,list):return None
-    observed=[o for o in observations
-              if isinstance(o,dict) and o.get("refinement_id")==sid
-              and _is_evidence_ref(o.get("observed_evidence_ref"))]
-    if len(observed)!=1:return None
-    kind=(authority.RECORD_KIND_MATCHED
-          if record.get("evidence_class")=="MATCHED"
-          else authority.RECORD_KIND_REFINEMENT)
-    # W-C: reuse the SINGLE observation match isolated above -- no second lookup.  An observation
-    # whose endpoint interval is not the consumed record's interval is not identified with the
-    # evidence this report consumes, so it takes the existing not-identified contract (None).
-    if record.get("evidence_class")!="MATCHED":
-        if not _interval_identity_matches(observed[0],record):return None
-    try:identity=authority.evidence_digest(kind,record)
-    except Exception:return None
-    if not identity:return None
-    # M3-R2: the declared reference must BE the identity of the record this report CONSUMES, not
-    # merely a 64-character string.  The kind-specific identity is the ONLY accepted one: no
-    # "either kind" fallback, which would re-open the binding.  (Residual: a MATCHED support record
-    # that declares no `evidence_digest` is refused, because `verify._evidence_ref` then falls back
-    # to the REFINEMENT-kind digest; no in-repo producer emits MATCHED support into QC today.)
-    if observed[0]["observed_evidence_ref"]!=identity:return None
-    declared=record.get("evidence_digest")
-    if declared is not None and declared!=identity:return None
-    return identity
+    return observed_support_origin(record,attestation,source_content_digest=source_content_digest,
+                                   is_evidence_reference=_is_evidence_ref,
+                                   interval_identity=_interval_identity_matches)
 
 @dataclass(frozen=True)
 class QCReport:

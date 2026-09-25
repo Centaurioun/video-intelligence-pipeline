@@ -156,3 +156,204 @@ def may_consume_for_pass(r,a,*,source_content_digest=None):
     admitted=r.get("_admitted_mapping_digests") or set()
     return bool(matched_support_authority(r,origin_resolver=resolver,
                                           admitted_mapping_digests=admitted).admitted)
+
+
+# ============================================================================================
+# Root-M final A-prime closure (M3-OPEN-2): the neutral authoritative observation/evidence binding
+# ============================================================================================
+_LOWER_HEX=frozenset("0123456789abcdef")
+
+def is_evidence_ref(value)->bool:
+    """M3-R2 shape AND type discipline for ``observed_evidence_ref`` (single implementation).
+
+    The declared reference must be an exact ``str`` of exactly 64 LOWERCASE-hex characters.  Three
+    separate fail-opens are closed, each of which a shape-only ``isinstance``/``len`` filter admits:
+
+    * ``type(value) is str`` never consults a caller-supplied dunder, so a ``str`` SUBCLASS that
+      overrides ``__len__`` (reporting 64 for a short string) cannot satisfy the length check and one
+      that overrides ``__eq__``/``__ne__`` cannot lie its way past the identity equality;
+    * the length is read from the EXACT type, not from a subclass's ``__len__``; and
+    * the 64 characters must be the lowercase-hex alphabet, so ``"z"*64`` / ``"A"*64`` are not
+      evidence identities -- an arbitrary 64-character value is not provenance.
+
+    Owned here (moved verbatim from ``gate3.qc``) so the QC seam and the A-prime authority primitive
+    share ONE implementation; ``gate3.qc._is_evidence_ref`` remains importable for compatibility.
+    """
+    return type(value) is str and len(value)==64 and set(value)<=_LOWER_HEX
+
+def interval_identity_matches(observation,record)->bool:
+    """The observation's ENDPOINT INTERVAL must BE the REFINEMENT record's interval (single copy).
+
+    ``gate3.verify._re_derive`` records these four fields VERBATIM from the subject refinement, so in
+    the honest producer the observation interval IS the consumed record's interval.  Nothing
+    re-checked that equality after persistence, so a case-B forger could mutate the observation's
+    interval to a DIFFERENT-BUT-VALID presentation PTS member and correctly recompute the attestation
+    ``evidence_digest``: every other binding is untouched (W-C / ADJ-3 §5).
+
+    Identity is compared EXACTLY as ``_re_derive`` derives it, with no coercion:
+
+    * ``time_domain``: both sides must be EXACT ``str`` and equal (a ``str`` subclass whose ``__eq__``
+      lies is not the record's domain);
+    * ``start_ticks`` / ``end_ticks``: both sides must be EXACT ``int`` and equal (``False == 0``,
+      ``120.0 == 120`` and an ``int`` subclass with a lying ``__eq__`` all coerce/match under ``==``);
+    * ``end_is_stream_tail``: the observation must carry a real ``bool`` equal to
+      ``bool(record.get("end_is_stream_tail"))`` -- the exact expression ``_re_derive`` uses -- so an
+      honest non-tail record that OMITS the key still matches an observation carrying ``False``.
+
+    Applied to the REFINEMENT kind only: a MATCHED support record carries no byte-bound interval.
+    Owned here (moved verbatim from ``gate3.qc``) so there is no second divergent implementation;
+    ``gate3.qc._interval_identity_matches`` remains importable for compatibility.
+    """
+    domain=observation.get("time_domain");record_domain=record.get("time_domain")
+    if type(domain) is not str or type(record_domain) is not str:return False
+    if domain!=record_domain:return False
+    start=observation.get("start_ticks");record_start=record.get("start_ticks")
+    if type(start) is not int or type(record_start) is not int:return False
+    if start!=record_start:return False
+    end=observation.get("end_ticks");record_end=record.get("end_ticks")
+    if type(end) is not int or type(record_end) is not int:return False
+    if end!=record_end:return False
+    tail=observation.get("end_is_stream_tail")
+    if not isinstance(tail,bool):return False
+    return tail==bool(record.get("end_is_stream_tail"))
+
+def _observation_binding_identity(record,attestation,*,source_content_digest,expected_subject_ref,
+                                  is_evidence_reference,interval_identity,require_canonical_subject):
+    """The SINGLE implementation behind both public binding surfaces below.
+
+    Fail-closed order (any refusal -> ``None``); it NEVER raises on malformed/adversarial input and
+    NEVER calls a caller-supplied method or resolver:
+
+    1. ``record`` must be a ``dict`` whose ``evidence_class`` is EXACTLY ``"MEASURED"`` or
+       ``"MATCHED"``; ``MEASURED`` is refinement-authority kind, everything else is not admitted;
+    2. the record's own declared ``source_content_digest`` must be an EXACT ``str`` equal to the
+       resolved digest this consumer is bound to;
+    3. the record's evidence identity is INDEPENDENTLY recomputed (never adopted from the record's
+       declaration) and a declared ``evidence_digest``, when present, is a CHECK on it;
+    4. the record's subject identity must be an exact non-empty ``str``, and ``expected_subject_ref``
+       (when supplied) must be an exact ``str`` equal to it;
+    5. REFINEMENT-kind byte authority: the canonical refinement subject id must be rederived from the
+       record's own identity fields and equal its stored ``refinement_id`` (when the caller requires
+       canonical authority), and the sanctioned ``may_consume_for_binding`` /
+       ``is_binding_eligible`` byte-authority predicate must pass;
+    6. EXACTLY ONE attestation observation may carry that subject identity;
+    7. REFINEMENT-kind interval identity must match the record exactly;
+    8. the matching observation's ``observed_evidence_ref`` must be an evidence reference AND equal
+       the recomputed identity.
+    """
+    from gate3 import authority
+    if not isinstance(record,dict):return None
+    evidence_class=record.get("evidence_class")
+    if type(evidence_class) is not str or evidence_class not in ("MEASURED","MATCHED"):return None
+    refinement_kind=evidence_class=="MEASURED"
+    kind=authority.RECORD_KIND_REFINEMENT if refinement_kind else authority.RECORD_KIND_MATCHED
+    declared_source=record.get("source_content_digest")
+    # `type(source_content_digest) is str` is deliberate on BOTH sides: a lying `str` SUBCLASS on the
+    # right of `==` gets its reflected `__eq__` tried first, so a value-only comparison is not a
+    # byte-source identity proof.
+    if type(declared_source) is not str or type(source_content_digest) is not str:return None
+    if declared_source!=source_content_digest:return None
+    # An identity that cannot be INDEPENDENTLY recomputed is not evidence: `authority.evidence_digest`
+    # reaches `canonical_json`, which refuses NaN/Infinity (ValueError) and cannot serialize
+    # bytes/sets/arbitrary objects (TypeError).  The consumer contract is "refuse closed, never
+    # raise", so ANY recomputation fault is a refusal and never a traceback.
+    try:identity=authority.evidence_digest(kind,record)
+    except Exception:return None
+    if not identity:return None
+    declared_identity=record.get("evidence_digest")
+    if declared_identity is not None:
+        # A declared identity is a CHECK on the recomputation, and it must be an EXACT ``str``: a
+        # ``str`` SUBCLASS that lies in ``__ne__`` would otherwise be admitted as the record's own
+        # identity without ever being that identity.
+        if type(declared_identity) is not str or declared_identity!=identity:return None
+    subject=subject_identity(record)
+    if type(subject) is not str or not subject:return None
+    if expected_subject_ref is not None:
+        # Type-check BEFORE the equality: a `str` SUBCLASS that lies in `__eq__` must not be able to
+        # claim it is the expected subject.
+        if type(expected_subject_ref) is not str or expected_subject_ref!=subject:return None
+    if refinement_kind:
+        if require_canonical_subject:
+            # A CONSUMER must not trust the record's stored subject id: it is rederived from the
+            # record's own identity-bearing material through the SINGLE producer helper, so a
+            # rewritten interval with a rehashed evidence digest cannot keep the old subject identity.
+            from gate3.refinement import canonical_refinement_id
+            canonical=canonical_refinement_id(attempt_id=record.get("attempt_id"),
+                                              source_revision_id=record.get("source_revision_id"),
+                                              stream_index=record.get("stream_index"),
+                                              start_ticks=record.get("start_ticks"),
+                                              end_ticks=record.get("end_ticks"),
+                                              time_domain=record.get("time_domain"),
+                                              source_content_digest=record.get("source_content_digest"))
+            if canonical is None or canonical!=subject:return None
+        # The sanctioned byte-authority predicate re-measures the bytes the C2 entry names.  A
+        # self-declared MEASURED/source_* shape is not authority, and `is_binding_eligible` is not
+        # total on adversarial input (the container walker's fault vocabulary is open-ended), so its
+        # own faults are refusals too.
+        try:
+            if not may_consume_for_binding(record):return None
+        except Exception:return None
+    observations=attestation.get("observations") if isinstance(attestation,dict) else None
+    if not isinstance(observations,list):return None
+    matching=[o for o in observations if isinstance(o,dict) and o.get("refinement_id")==subject]
+    if len(matching)!=1:return None
+    observation=matching[0]
+    if refinement_kind and not interval_identity(observation,record):return None
+    reference=observation.get("observed_evidence_ref")
+    if not is_evidence_reference(reference):return None
+    if reference!=identity:return None
+    return identity
+
+def authoritative_observation_binding(record,attestation,*,source_content_digest,
+                                     expected_subject_ref:str|None=None)->str|None:
+    """A-prime: the independently recomputed evidence identity of the record the matching
+    observation identifies, or ``None`` on ANY refusal (owner-approved design §16, prompt §8).
+
+    This is the authoritative SUBJECT-AUTHORITY primitive: it is the ONLY entry point that requires
+    the canonical refinement subject identity to be rederived from the record's own identity fields
+    and to equal its stored ``refinement_id``.  A caller-provided dictionary is therefore not
+    authority merely because the caller names it authoritative, and MATCHED support can never satisfy
+    the refinement proofs (see ``observed_support_origin`` for the kind-specific QC contract).
+
+    The record's own ``_origin_resolver`` / ``_admitted_mapping_digests`` keys are NOT authority here
+    and are never consulted: no caller-supplied method, callback or resolver is called.
+    """
+    return _observation_binding_identity(record,attestation,
+                                         source_content_digest=source_content_digest,
+                                         expected_subject_ref=expected_subject_ref,
+                                         is_evidence_reference=is_evidence_ref,
+                                         interval_identity=interval_identity_matches,
+                                         require_canonical_subject=True)
+
+def observed_support_origin(record,attestation,*,source_content_digest,
+                            is_evidence_reference=is_evidence_ref,
+                            interval_identity=interval_identity_matches)->str|None:
+    """The QC CONSUMING SEAM: the same single binding implementation, with QC's accepted semantics.
+
+    Parent adjudication A-prime-1 settles the kind-specific part: ``MEASURED`` support must satisfy
+    every refinement proof, while ``MATCHED`` keeps today's semantics exactly (kind admission, source
+    digest, evidence identity + declared cross-check, exactly-one observation, evidence-reference
+    shape/equality) because a MATCHED record carries no byte-bound interval.
+
+    The two seam predicates are INJECTED so the accepted QC efficacy locks, which neutralise
+    ``gate3.qc._interval_identity_matches`` / ``gate3.qc._is_evidence_ref`` to prove the seam is
+    load-bearing, still govern this path.  ``gate3.qc.may_consume_for_binding_origin`` passes its own
+    module-level names here, so there is exactly ONE implementation of both predicates
+    and no second divergent copy.
+
+    CANONICAL SUBJECT IDENTITY IS DELIBERATELY NOT REQUIRED HERE.  QC's accepted semantics treat a
+    support record's stored subject key as a LOOKUP KEY, not as a canonical identity assertion:
+    ``tests/gate3/test_third_continuation_falsification.py::test_f3_qc_duplicate_evidence_two_subjects_one_identity_is_blocked``
+    (an accepted M3-R2/ADJ-1 lock, zero edits allowed) requires a record whose stored subject id is a
+    NON-canonical alias to remain consumable so that two subject keys over ONE evidence identity are
+    caught by the per-evidence duplicate set.  Requiring canonical rederivation here would break that
+    accepted lock, and the owner's A-prime brief requires accepted QC positive/negative semantics to
+    remain unchanged.  Receipt-side subject authority therefore uses
+    ``authoritative_observation_binding``, which DOES require it.
+    """
+    return _observation_binding_identity(record,attestation,
+                                         source_content_digest=source_content_digest,
+                                         expected_subject_ref=None,
+                                         is_evidence_reference=is_evidence_reference,
+                                         interval_identity=interval_identity,
+                                         require_canonical_subject=False)
