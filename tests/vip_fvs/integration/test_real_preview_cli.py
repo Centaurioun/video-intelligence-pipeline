@@ -83,7 +83,7 @@ def test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch(monkeyp
         return SimpleNamespace(returncode=0, stdout=json.dumps(probe_payload).encode(), stderr=b"")
     monkeypatch.setattr(
         "vip_fvs.real_source_service.retrieve_local_semantic",
-        lambda *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generated-generation", hits=(SimpleNamespace(source_sha256=source_sha, source_path=str(source), rank=1, score=.9, pts=0),)),
+        lambda *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generated-generation", hits=(SimpleNamespace(source_sha256=source_sha, source_path=str(source), rank=1, score=.9, pts=0, timebase_num=1, timebase_den=25),)),
     )
     auth = {
         "authorization_id": "prepare-auth-v3", "source_path": str(source.resolve()),

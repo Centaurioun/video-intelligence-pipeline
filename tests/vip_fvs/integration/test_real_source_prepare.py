@@ -55,7 +55,9 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
         selected_stream_index=0,
         timebase_num=1,
         timebase_den=1000,
-            ffprobe_json={"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "stream_index": 0, "pts_ticks": [40, 80]},
+            ffprobe_json={"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "stream_index": 0,
+                          "frames": [{"stream_index": 0, "best_effort_timestamp": "40"},
+                                     {"stream_index": 0, "best_effort_timestamp": "80"}]},
         probe_digest="b" * 64,
         probe_artifact_ref=str(run_dir / "probe-canonical.json"),
         raw_probe_artifact_ref=str(run_dir / "probe-raw.json"),
@@ -78,6 +80,7 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
         "vip_fvs.real_source_service.retrieve_local_semantic",
         lambda *a, **k: SimpleNamespace(space_id=semantic_space_id(request_runtime.semantic_space), generation_id="generated-generation-v5", hits=(SimpleNamespace(
             source_sha256=source_digest, source_path=str(source), rank=1, score=0.9, pts=40,
+            timebase_num=1, timebase_den=1000,
             timestamp_human="00:00:00.040",
         ),)),
     )
