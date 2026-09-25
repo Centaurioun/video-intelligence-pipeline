@@ -173,11 +173,13 @@ Record the observed values of Steps 2-8 in the run ledger. No commit is made by 
   - `must(repo, *args, env=None, input=None) -> str`
   - `git_env(extra_index=None) -> dict`
   - `temp_index() -> str`
-  - `write_tree_from_files(repo, files: dict[str, str]) -> str` — nested tree object without touching the repo index or worktree
-  - `write_isolated_tree(repo, prefix: str, files: dict[str, str]) -> str`
-  - `tree_listing(repo, tree) -> tuple[list[str], list[str]]` — `(tree_relative, repo_relative)` derived from real `git ls-tree`
+  - `write_tree_from_files(repo, files: dict[str, str]) -> str` — nested tree object without touching the repo index or worktree; returns the tree OF those files (the `src` subtree when passed `src` contents)
+  - `tree_listing(repo, tree) -> tuple[list[str], list[str]]` — `(tree_relative, repo_relative)` derived from real `git ls-tree`, asserted free of `src/src/`
   - `listing_digest(lines: list[str]) -> str`
   - `commit_isolated(repo, paths: list[str], message: str) -> str` — commit from a temp index without touching HEAD
+  - `empty_tree(repo) -> str`, `temp_index() -> str`
+  - `write_json_file(repo, relpath: str, obj) -> None`
+  - `write_json_blob(repo, obj) -> str` — writes the object with `-w` and returns its blob SHA
   - `write_blob(repo, content: str) -> str`
   - `write_json_blob(repo, content: str) -> str`
   - `install_script(repo) -> str`
@@ -238,6 +240,13 @@ H_ROOT = "root-workspace-verifier-authorization"
 H_BRANCH = "execution/execution-portfolio-20260924-v1/workspace-verifier-authorization"
 G0_ROOT = "root-g0-rev18"
 G0_BRANCH = "execution/execution-portfolio-20260924-v1/g0-rev18"
+D_ROOT = "root-editorial-pipeline-generalization"
+D_BRANCH = "execution/execution-portfolio-20260924-v1/editorial-pipeline"
+
+PACKET_SCHEMA = "execution-root-task-packet.v1"
+EXPANSION_SCHEMA = "portfolio-root-expansion-authorization.v1"
+EXPANSION_TYPE = "OWNER_AUTHORIZED_ROOT_EXPANSION"
+EXPANSION_PORTFOLIO = "execution-portfolio-20260924-v1"
 
 SANDBOX: list[str] = []
 
@@ -298,15 +307,27 @@ def write_tree_from_files(repo, files):
             os.unlink(index)
 
 
-def write_isolated_tree(repo, prefix, files):
-    """Build `prefix` as a tree containing `files` (which may nest)."""
-    subtree = write_tree_from_files(repo, files)
+def write_tree_from_files(repo, files):
+    """Build a nested tree object from {relpath: content}.
+
+    Uses a temporary index so neither the repository index nor the working tree
+    is touched. Handles nested paths recursively.
+
+    The returned tree IS the tree of `files` at that nesting level. When the
+    caller passes the contents of `src`, the result is the `src` SUBTREE object
+    itself, which is exactly what `frozen_baseline.subtree_tree_sha` must hold.
+    """
     index = temp_index()
     env = git_env(index)
     try:
         run(repo, "read-tree", empty_tree(repo), env=env)
-        # Attach the built subtree under the prefix path.
-        run(repo, "read-tree", "--prefix", prefix + "/", subtree, env=env)
+        for path, content in files.items():
+            # -w is REQUIRED. `hash-object` without -w only computes a SHA and
+            # never writes the object, so a later `cat-file -e <sha>` fails.
+            blob = run(repo, "hash-object", "-w", "--stdin", input=content,
+                       env=env).stdout.strip()
+            run(repo, "update-index", "--add", "--cacheinfo",
+                f"100644,{blob},{path}", env=env)
         return must(repo, "write-tree", env=env)
     finally:
         if os.path.exists(index):
@@ -314,7 +335,12 @@ def write_isolated_tree(repo, prefix, files):
 
 
 def tree_listing(repo, tree):
-    """Return (tree_relative_names, repo_relative_names) from REAL ls-tree."""
+    """Return (tree_relative_names, repo_relative_names) from REAL ls-tree.
+
+    `tree` must be the `src` SUBTREE object. Tree-relative names are therefore
+    already `src`-relative (e.g. `gate0/a.py`), and prepending exactly one
+    `src/` yields the repo-relative form (e.g. `src/gate0/a.py`).
+    """
     rel, repo_rel = [], []
     for line in must(repo, "ls-tree", "-r", tree).splitlines():
         meta, name = line.split("\t", 1)
@@ -322,6 +348,11 @@ def tree_listing(repo, tree):
             continue
         rel.append(name)
         repo_rel.append("src/" + name)
+    assert not any(n.startswith("src/") for n in rel), (
+        "frozen baseline subtree must be the src SUBTREE, not a parent tree "
+        f"containing an src entry: {rel}"
+    )
+    assert not any(n.startswith("src/src/") for n in repo_rel), repo_rel
     return rel, repo_rel
 
 
@@ -497,6 +528,7 @@ def build_authority(
     root_slots=None,
     task_packets=None,
     amendments=0,
+    amend_ordinals=None,
     base_schema=BASE_SCHEMA,
     base_type=BASE_TYPE,
     base_status=STATUS_OK,
@@ -509,6 +541,9 @@ def build_authority(
     record_link_mismatch=False,
     manifest_amend_schema_mismatch=False,
     manifest_amend_type_mismatch=False,
+    manifest_amend_record_id_mismatch=False,
+    manifest_amend_ordinal_mismatch=False,
+    manifest_amend_missing_ordinal=False,
     pointer_mismatch=False,
     citation_path_changed=False,
     citation_path_missing=False,
@@ -522,25 +557,39 @@ def build_authority(
     denial_roots=None,
     process_index_blob=None,
     current_authority_roots=None,
+    extra_files=None,
 ):
     """Build a synthetic authority tree mirroring real supported shapes.
 
     Returns the manifest dict.
+
+    `extra_files` is a {relpath: obj} mapping of additional authority
+    documents to write and commit with the same commit (for example an owner
+    expansion authorization record referenced by a task packet).
+    `amend_ordinals` overrides the synthetic amendment ordinals so that
+    duplicate and non-monotonic cases can be built.
     """
     baseline_files = baseline_files or {}
     sources = sources or []
     root_slots = list(root_slots or [])
     task_packets = dict(task_packets or {})
+    extra_files = dict(extra_files or {})
 
     # --- authority files (written to disk; committed via a temp index) ------
     auth_paths = []
+    for relpath, obj in extra_files.items():
+        write_json_file(repo, relpath, obj)
+        auth_paths.append(relpath)
 
-    # frozen baseline tree, built independently of worktree tracked status
+    # H-P2-1: the frozen baseline field holds the `src` SUBTREE object, i.e.
+    # the tree OF the src contents, never a parent tree containing an `src`
+    # entry. `tree_listing` asserts this, so an `src/src/...` regression fails
+    # the test run immediately.
     if tree_missing:
         tree = "0" * 40
         rel, repo_rel = [], []
     else:
-        tree = write_isolated_tree(repo, "src", baseline_files)
+        tree = write_tree_from_files(repo, baseline_files)
         rel, repo_rel = tree_listing(repo, tree)
     rel_dg = listing_digest(rel)
     repo_dg = listing_digest(repo_rel)
@@ -565,29 +614,35 @@ def build_authority(
             })
             continue
         domain_doc = {"values": domains if not pointer_mismatch else ["src/__mismatch__/"]}
-        # domain citation lives as an exact blob; the path is provenance only
-        if citation_path_missing:
-            dom_blob = write_json_blob(repo, json.dumps(domain_doc, indent=2, sort_keys=True) + "\n")
-            dom_path = f"{AUTH_DIR}/domain-{spec['source_id']}.json"
-        else:
-            dom_path = f"{AUTH_DIR}/domain-{spec['source_id']}.json"
-            write_json_file(repo, dom_path, domain_doc)
-            auth_paths.append(dom_path)
-            dom_blob = must(repo, "hash-object", "--", dom_path)
+        dom_path = f"{AUTH_DIR}/domain-{spec['source_id']}.json"
+
+        # H-P2-2: create the ORIGINAL document and freeze its blob SHA as the
+        # citation identity. `write_json_blob` writes with -w, so the object is
+        # genuinely present in the object database.
+        cited_blob = write_json_blob(repo, domain_doc)
+        write_json_file(repo, dom_path, domain_doc)
+        auth_paths.append(dom_path)
+
         if citation_path_changed:
-            # Replace the branch-relative path content with a DIFFERENT blob.
-            write_json_file(repo, dom_path, {"values": ["src/__changed__/"]})
-            dom_blob = must(repo, "hash-object", "--", dom_path)
-            auth_paths.append(dom_path)
-        else:
-            dom_blob = write_json_blob(
-                repo, json.dumps(domain_doc, indent=2, sort_keys=True) + "\n")
+            # The branch-relative path advances to DIFFERENT content while the
+            # citation keeps pointing at the ORIGINAL blob.
+            changed_doc = {"values": ["src/__changed__/"]}
+            current_path_blob = write_json_blob(repo, changed_doc)
+            write_json_file(repo, dom_path, changed_doc)
+            assert current_path_blob != cited_blob, (
+                "path-change fixture must produce a different blob than the "
+                "cited blob, otherwise it does not exercise exact-blob identity"
+            )
+        if citation_path_missing:
+            os.unlink(os.path.join(repo, dom_path))
+            assert os.path.exists(os.path.join(repo, dom_path)) is False
+
         source_entries.append({
             "source_id": spec["source_id"],
             "observed_src_paths_beyond_baseline": observed,
             "recorded_write_domain_citation": {
                 "path": dom_path,
-                "blob_sha": dom_blob,
+                "blob_sha": cited_blob,
                 "json_pointer": spec.get("_pointer", "/values"),
                 "values_verbatim": domains,
                 "role": "POSITIVE_RECORDED_WRITE_DOMAIN",
@@ -627,12 +682,21 @@ def build_authority(
     }
     base_path = f"{AUTH_DIR}/{BASE_RECORD_NAME}"
     write_json_file(repo, base_path, base_record)
-    base_sha = must(repo, "hash-object", "--", base_path)
+    base_sha = write_json_blob(repo, base_record)
     auth_paths.append(base_path)
     declared_base = ("1" * 40) if digest_mismatch_base else base_sha
 
+    # H-P2-3: manifest amendment entries carry the SAME identity metadata as the
+    # real manifest: record_schema_version, record_type, status, record_id,
+    # amendment_ordinal, amends_record_blob_sha. None of these is optional.
+    ordinals = list(amend_ordinals) if amend_ordinals is not None else [
+        i + 1 for i in range(amendments)
+    ]
+    assert len(ordinals) == amendments, "amend_ordinals must cover every amendment"
+
     amendments_entries = []
     for i in range(amendments):
+        ordinal = ordinals[i]
         name = AMENDMENT_NAME if i == 0 else f"amendment-{i}.json"
         apath = f"{AUTH_DIR}/{name}"
         link_manifest = ("2" * 40) if manifest_link_mismatch else base_sha
@@ -642,13 +706,14 @@ def build_authority(
             "record_type": amend_type,
             "status": amend_status,
             "record_id": f"amendment-{i}",
-            "amendment_ordinal": i + 1,
+            "amendment_ordinal": ordinal,
             "amends": {"amended_record_blob_sha": link_record},
         }
         write_json_file(repo, apath, record)
-        asha = must(repo, "hash-object", "--", apath)
+        asha = write_json_blob(repo, record)
         auth_paths.append(apath)
-        amendments_entries.append({
+
+        entry = {
             "record_path": apath,
             "record_blob_sha": ("4" * 40) if digest_mismatch_amendment else asha,
             "record_schema_version": (
@@ -658,8 +723,17 @@ def build_authority(
                 "NOT_SUPPORTED_AMEND" if manifest_amend_type_mismatch else amend_type
             ),
             "status": amend_status,
+            "record_id": f"amendment-{i}",
+            "amendment_ordinal": ordinal,
             "amends_record_blob_sha": link_manifest,
-        })
+        }
+        if manifest_amend_record_id_mismatch and i == 0:
+            entry["record_id"] = "some-other-amendment-id"
+        if manifest_amend_ordinal_mismatch and i == 0:
+            entry["amendment_ordinal"] = ordinal + 7
+        if manifest_amend_missing_ordinal and i == 0:
+            del entry["amendment_ordinal"]
+        amendments_entries.append(entry)
 
     manifest = {
         "schema_version": "portfolio-manifest.v1",
@@ -701,7 +775,20 @@ def goal_dir_for(root_id):
     return {
         H_ROOT: "goal-20260925-workspace-verifier-authorization",
         G0_ROOT: "goal-20260924-g0-rev18",
+        D_ROOT: "goal-20260924-editorial-pipeline",
     }.get(root_id, "goal-" + root_id)
+
+
+def load_authority_for_test(repo):
+    """Test-side reader for the synthetic authority. Harness assertions only;
+    the product resolver under test is the embedded one in the script."""
+    commit = must(repo, "rev-parse", CANONICAL_REF)
+    manifest = json.loads(run(repo, "cat-file", "blob",
+                              f"{commit}:{MANIFEST_REL}").stdout)
+    base_path = manifest["authority_normalization_20260925"]["record_path"]
+    record = json.loads(run(repo, "cat-file", "blob",
+                            f"{commit}:{base_path}").stdout)
+    return manifest, record, commit
 
 
 def cleanup():
@@ -1008,6 +1095,7 @@ def load_authority(commit):
         raise Deny("authority record is not owner-authorized")
 
     amendments = []
+    seen_ordinals = []
     for index, entry in enumerate(
         manifest.get("authority_normalization_amendments_20260925") or []
     ):
@@ -1020,41 +1108,49 @@ def load_authority(commit):
         actual = _commit_blob(commit, apath)
         if actual != adeclared:
             raise Deny("amendment digest mismatch")
-        if entry.get("record_schema_version") not in (AMEND_SCHEMA, None):
+
+        # H-P2-3: manifest amendment metadata is REQUIRED. `None` is never an
+        # acceptable substitute for a declared schema, type, status, identity
+        # or ordinal.
+        if entry.get("record_schema_version") != AMEND_SCHEMA:
             raise Deny("unsupported amendment schema in manifest")
-        if entry.get("record_type") not in (AMEND_TYPE, None):
+        if entry.get("record_type") != AMEND_TYPE:
             raise Deny("unsupported amendment record type in manifest")
+        if entry.get("status") != BASE_STATUS:
+            raise Deny("amendment manifest status is not owner-authorized")
+        declared_id = entry.get("record_id")
+        if not isinstance(declared_id, str) or not declared_id:
+            raise Deny("amendment manifest record_id is missing")
+        declared_ordinal = entry.get("amendment_ordinal")
+        if type(declared_ordinal) is not int or declared_ordinal < 1:
+            raise Deny("amendment manifest ordinal is missing or malformed")
+        if declared_ordinal in seen_ordinals:
+            raise Deny("amendment ordinal is duplicated")
+        if seen_ordinals and declared_ordinal <= seen_ordinals[-1]:
+            raise Deny("amendment ordinals are not strictly increasing")
+        seen_ordinals.append(declared_ordinal)
+
         link = entry.get("amends_record_blob_sha")
-        if link is not None and link != base_blob:
+        if link != base_blob:
             raise Deny("amendment base link mismatch")
 
         loaded = load_json(_commit_text(commit, apath), "amendment record")
-        am_schema = loaded.get("schema_version")
-        am_type = loaded.get("record_type")
-        if am_schema != AMEND_SCHEMA:
-            raise Deny("unsupported amendment schema")
-        if am_type != AMEND_TYPE:
-            raise Deny("unsupported amendment record type")
-        if loaded.get("status") != BASE_STATUS:
-            raise Deny("amendment record is not owner-authorized")
-        if entry.get("record_schema_version") not in (None, am_schema):
+        if loaded.get("schema_version") != entry["record_schema_version"]:
             raise Deny("manifest/record amendment schema disagreement")
-        if entry.get("record_type") not in (None, am_type):
+        if loaded.get("record_type") != entry["record_type"]:
             raise Deny("manifest/record amendment type disagreement")
-        if entry.get("status") not in (None, loaded.get("status")):
+        if loaded.get("status") != entry["status"]:
             raise Deny("manifest/record amendment status disagreement")
+        if loaded.get("record_id") != declared_id:
+            raise Deny("manifest/record amendment record_id mismatch")
+        if loaded.get("amendment_ordinal") != declared_ordinal:
+            raise Deny("manifest/record amendment ordinal mismatch")
 
         internal = (loaded.get("amends") or {}).get("amended_record_blob_sha")
         if internal is None:
             raise Deny("amendment record carries no base link")
         if internal != base_blob:
             raise Deny("amendment record base link mismatch")
-        if link is not None and internal != link:
-            raise Deny("amendment base link disagreement")
-
-        ordinal = loaded.get("amendment_ordinal")
-        if ordinal is not None and not isinstance(ordinal, int):
-            raise Deny("amendment ordinal is malformed")
 
         amendments.append({"index": index + 1, "blob": actual, "record": loaded})
     return manifest, record, amendments
@@ -1140,11 +1236,23 @@ def test_exact_frozen_baseline_path_is_historical():
 
 
 def test_nested_baseline_path_works():
-    """H-P1-5: nested baseline members must build and classify."""
+    """H-P2-1: nested baseline members must build and classify.
+
+    Also asserts the frozen `src` subtree identity is the SUBTREE, so the
+    repo-relative form is `src/gate0/...` and never `src/src/...`.
+    """
     repo = make_repo()
     build_authority(repo, baseline_files={
         "README.md": "r\n", "gate0/a.py": "a\n", "gate0/nested/deep.py": "d\n",
     })
+    manifest, record, commit = load_authority_for_test(repo)
+    tree = record["historical_source_presence"]["frozen_baseline"]["subtree_tree_sha"]
+    rel, repo_rel = tree_listing(repo, tree)
+    # harness assertions on the frozen baseline identity itself
+    assert "gate0/a.py" in rel, rel
+    assert "src/gate0/a.py" in repo_rel, repo_rel
+    assert not any(p.startswith("src/src/") for p in repo_rel), repo_rel
+    # product classification through the same tree
     track(repo, "src/gate0/nested/deep.py")
     rc, out, err = run_script(repo)
     assert classes(out)["src/gate0/nested/deep.py"] == "AUTHORIZED_HISTORICAL"
@@ -1152,7 +1260,7 @@ def test_nested_baseline_path_works():
 
 
 def test_baseline_member_untracked_now_is_unauthorized():
-    """H-P1-5: baseline membership must not rescue a currently untracked path."""
+    """H-P2-1: baseline membership must not rescue a currently untracked path."""
     repo = make_repo()
     build_authority(repo, baseline_files={"README.md": "r\n", "gate0/a.py": "a\n"})
     untracked(repo, "src/gate0/a.py")
@@ -1218,7 +1326,12 @@ def test_source_claiming_observed_paths_without_citation_denies():
 
 
 def test_exact_cited_blob_consumed_after_path_changed():
-    """H-P1-1 / spec case 11: exact blob identity, not the mutable path."""
+    """H-P2-2 / spec case 11: exact blob identity, not the mutable path.
+
+    Mechanically proves both halves of the invariant:
+      * the current branch-relative path blob DIFFERS from the cited blob;
+      * the original cited blob is still present and is what classification uses.
+    """
     repo = make_repo()
     build_authority(
         repo, baseline_files={"README.md": "r\n"},
@@ -1226,9 +1339,86 @@ def test_exact_cited_blob_consumed_after_path_changed():
             "ROOT_E", ["src/gate1/__init__.py"], ["src/gate1/**"])],
         citation_path_changed=True,
     )
+    manifest, record, commit = load_authority_for_test(repo)
+    citation = record["historical_source_presence"][
+        "post_baseline_authority_sources"][0]["recorded_write_domain_citation"]
+    cited_blob = citation["blob_sha"]
+
+    # invariant 1: the path now holds a DIFFERENT blob
+    current_path_blob = must(repo, "hash-object", "-w", "--stdin",
+                             input=json.dumps({"values": ["src/__changed__/"]},
+                                              indent=2, sort_keys=True) + "\n")
+    assert current_path_blob != cited_blob
+    committed_path_blob = must(repo, "rev-parse", f"{commit}:{citation['path']}")
+    assert committed_path_blob != cited_blob, (
+        "the canonical admin commit must point at the later, changed path blob"
+    )
+
+    # invariant 2: the ORIGINAL cited blob still resolves
+    assert run(repo, "cat-file", "-e", cited_blob + "^{blob}").returncode == 0
+
+    # product classification still succeeds from the original cited blob
     track(repo, "src/gate1/__init__.py")
     rc, out, err = run_script(repo)
     assert classes(out)["src/gate1/__init__.py"] == "AUTHORIZED_HISTORICAL"
+
+
+def test_amendment_manifest_record_id_mismatch_denies():
+    """H-P2-3: manifest and loaded record must agree on record_id."""
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"}, amendments=1,
+                    manifest_amend_record_id_mismatch=True)
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "record_id mismatch" in (out + err).lower()
+
+
+def test_amendment_manifest_ordinal_mismatch_denies():
+    """H-P2-3: manifest and loaded record must agree on amendment_ordinal."""
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"}, amendments=1,
+                    manifest_amend_ordinal_mismatch=True)
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "ordinal mismatch" in (out + err).lower()
+
+
+def test_amendment_missing_manifest_ordinal_denies():
+    """H-P2-3: manifest ordinal is REQUIRED, never optional."""
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"}, amendments=1,
+                    manifest_amend_missing_ordinal=True)
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "ordinal" in (out + err).lower()
+
+
+def test_amendment_duplicate_ordinal_denies():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"}, amendments=2,
+                    amend_ordinals=[1, 1])
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "ordinal" in (out + err).lower()
+
+
+def test_amendment_non_monotonic_ordinal_denies():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"}, amendments=2,
+                    amend_ordinals=[2, 1])
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "increasing" in (out + err).lower()
+
+
+def test_amendment_ordinals_one_then_two_accepted():
+    """The current real manifest uses ordinals 1 then 2."""
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"}, amendments=2,
+                    amend_ordinals=[1, 2])
+    rc, out, err = run_script(repo)
+    rep = parse_report(out)
+    assert rep.get("amendment1") and rep.get("amendment2")
 
 
 def test_cited_blob_missing_denies():
@@ -1302,8 +1492,7 @@ def test_empty_derived_authority_denies():
     repo = make_repo()
     build_authority(
         repo,
-        baseline_files={"README.md": "r\n"},
-        baseline_files_empty=True,
+        baseline_files={},
         sources=[],
     )
     rc, out, err = run_script(repo)
@@ -1347,20 +1536,24 @@ def test_hostile_filenames_do_not_bypass_or_corrupt():
             assert line.count("class=") == 1
 ```
 
-- [ ] **Step 2: Add the `baseline_files_empty` fixture support**
+- [ ] **Step 2: Confirm the empty-baseline fixture path**
 
-In `build_authority`, add the keyword parameter `baseline_files_empty=False` to the signature and honour it by building an empty `src` tree:
+`test_empty_derived_authority_denies` needs no extra fixture support: `build_authority(repo, baseline_files={}, sources=[])` already produces a valid empty `src` subtree object with zero entries and no post-baseline sources. The resolver can therefore prove emptiness rather than crash. Confirm `write_tree_from_files(repo, {})` returns a real (non-null) empty tree:
 
-```python
-    baseline_files = baseline_files or {}
-    sources = sources or []
-    root_slots = list(root_slots or [])
-    task_packets = dict(task_packets or {})
-    if baseline_files_empty:
-        baseline_files = {}
+```bash
+python3 - <<'PY'
+# scratch check only; not part of the test file
+import subprocess, tempfile, os
+repo = tempfile.mkdtemp()
+subprocess.run(["git", "-C", repo, "init", "-q", "-b", "main", "."], check=True)
+subprocess.run(["git", "-C", repo, "config", "user.email", "t@t"], check=True)
+subprocess.run(["git", "-C", repo, "config", "user.name", "t"], check=True)
+empty = subprocess.run(["git", "-C", repo, "hash-object", "-w", "-t", "tree", "/dev/null"],
+                       capture_output=True, text=True, check=True).stdout.strip()
+print("empty tree object:", empty)
+assert len(empty) == 40
+PY
 ```
-
-The empty tree is then built by `write_isolated_tree(repo, "src", {})`, which yields a valid empty tree with zero entries, so the resolver can prove emptiness rather than crash.
 
 - [ ] **Step 3: Run the tests to verify they all fail**
 
@@ -1747,6 +1940,144 @@ def test_path_outside_positive_domain_is_unauthorized():
     assert result["src/outside/not_in_domain.py"] == "UNAUTHORIZED"
 
 
+def test_owner_expansion_with_unrelated_root_denies():
+    """H-P2-4: a record authorizing only another root grants nothing."""
+    repo = make_repo()
+    ref = f"{AUTH_DIR}/root-expansion-authorization-20260924-v1.json"
+    expansion = {
+        "schema_version": EXPANSION_SCHEMA,
+        "record_type": EXPANSION_TYPE,
+        "portfolio_id": EXPANSION_PORTFOLIO,
+        "roots": [{"root_id": "root-someone-else", "branch": D_BRANCH}],
+    }
+    slot, packet = positive_root_slot(
+        D_ROOT, D_BRANCH, ["src/gate3/"],
+        owner_on="2026-09-24", authorization_ref=ref)
+    packet["goal_dir"] = goal_dir_for(D_ROOT)
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    root_slots=[slot], task_packets={D_ROOT: packet},
+                    extra_files={ref: expansion})
+    track(repo, "src/gate3/x.py")
+    run(repo, "checkout", "-q", "-b", D_BRANCH)
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/gate3/x.py"] == "UNAUTHORIZED"
+
+
+def _expansion_fixture(expansion, *, packet_overrides=None):
+    repo = make_repo()
+    ref = f"{AUTH_DIR}/root-expansion-authorization-20260924-v1.json"
+    slot, packet = positive_root_slot(
+        D_ROOT, D_BRANCH, ["src/gate3/"],
+        owner_on="2026-09-24", authorization_ref=ref)
+    packet["goal_dir"] = goal_dir_for(D_ROOT)
+    packet.update(packet_overrides or {})
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    root_slots=[slot], task_packets={D_ROOT: packet},
+                    extra_files={ref: expansion})
+    track(repo, "src/gate3/x.py")
+    run(repo, "checkout", "-q", "-b", D_BRANCH)
+    return repo
+
+
+def test_valid_owner_expansion_reaches_current():
+    """The real Root-D-shaped archetype still reaches AUTHORIZED_CURRENT."""
+    repo = _expansion_fixture({
+        "schema_version": EXPANSION_SCHEMA,
+        "record_type": EXPANSION_TYPE,
+        "portfolio_id": EXPANSION_PORTFOLIO,
+        "roots": [{"root_id": D_ROOT, "branch": D_BRANCH}],
+    })
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/gate3/x.py"] == "AUTHORIZED_CURRENT"
+
+
+def test_owner_expansion_wrong_schema_denies():
+    repo = _expansion_fixture({
+        "schema_version": "wrong.v9",
+        "record_type": EXPANSION_TYPE,
+        "portfolio_id": EXPANSION_PORTFOLIO,
+        "roots": [{"root_id": D_ROOT, "branch": D_BRANCH}],
+    })
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/gate3/x.py"] == "UNAUTHORIZED"
+
+
+def test_owner_expansion_wrong_record_type_denies():
+    repo = _expansion_fixture({
+        "schema_version": EXPANSION_SCHEMA,
+        "record_type": "NOT_AN_OWNER_EXPANSION",
+        "portfolio_id": EXPANSION_PORTFOLIO,
+        "roots": [{"root_id": D_ROOT, "branch": D_BRANCH}],
+    })
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/gate3/x.py"] == "UNAUTHORIZED"
+
+
+def test_owner_expansion_wrong_branch_denies():
+    repo = _expansion_fixture({
+        "schema_version": EXPANSION_SCHEMA,
+        "record_type": EXPANSION_TYPE,
+        "portfolio_id": EXPANSION_PORTFOLIO,
+        "roots": [{"root_id": D_ROOT, "branch": "refs/heads/somewhere-else"}],
+    })
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/gate3/x.py"] == "UNAUTHORIZED"
+
+
+def test_task_packet_root_id_mismatch_denies_current():
+    repo = make_repo()
+    witness = run(repo, "hash-object", "-w", "--stdin", input="w\n").stdout.strip()
+    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH, ["src/gate0/"],
+                                      witness_blob=witness)
+    packet["goal_dir"] = goal_dir_for(G0_ROOT)
+    packet["root_id"] = "root-someone-else"
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    root_slots=[slot], task_packets={G0_ROOT: packet},
+                    process_index_blob={"gate0_rev18_authority": [
+                        {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION",
+                         "blob_sha": witness}]})
+    track(repo, "src/gate0/x.py")
+    run(repo, "checkout", "-q", "-b", G0_BRANCH)
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/gate0/x.py"] == "UNAUTHORIZED"
+
+
+def test_task_packet_root_branch_mismatch_denies_current():
+    repo = make_repo()
+    witness = run(repo, "hash-object", "-w", "--stdin", input="w\n").stdout.strip()
+    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH, ["src/gate0/"],
+                                      witness_blob=witness)
+    packet["goal_dir"] = goal_dir_for(G0_ROOT)
+    packet["root_branch"] = "refs/heads/somewhere-else"
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    root_slots=[slot], task_packets={G0_ROOT: packet},
+                    process_index_blob={"gate0_rev18_authority": [
+                        {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION",
+                         "blob_sha": witness}]})
+    track(repo, "src/gate0/x.py")
+    run(repo, "checkout", "-q", "-b", G0_BRANCH)
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/gate0/x.py"] == "UNAUTHORIZED"
+
+
+def test_task_packet_unsupported_schema_denies_current():
+    repo = make_repo()
+    witness = run(repo, "hash-object", "-w", "--stdin", input="w\n").stdout.strip()
+    slot, packet = positive_root_slot(G0_ROOT, G0_BRANCH, ["src/gate0/"],
+                                      witness_blob=witness)
+    packet["goal_dir"] = goal_dir_for(G0_ROOT)
+    packet["schema_version"] = "execution-root-task-packet.v99"
+    build_authority(repo, baseline_files={"README.md": "r\n"},
+                    root_slots=[slot], task_packets={G0_ROOT: packet},
+                    process_index_blob={"gate0_rev18_authority": [
+                        {"role": "OWNER_IMPLEMENTATION_AUTHORIZATION",
+                         "blob_sha": witness}]})
+    track(repo, "src/gate0/x.py")
+    run(repo, "checkout", "-q", "-b", G0_BRANCH)
+    rc, out, err = run_script(repo)
+    assert classes(out)["src/gate0/x.py"] == "UNAUTHORIZED"
+
+
 def test_untracked_in_current_domain_is_unauthorized():
     repo = make_repo()
     witness = write_blob(repo, "w\n")
@@ -1802,6 +2133,76 @@ def test_real_gate0_chain_shape_is_traversable():
     ))
     roles = {e["role"]: e["blob_sha"] for e in index["gate0_rev18_authority"]}
     assert roles["OWNER_IMPLEMENTATION_AUTHORIZATION"] == witness
+
+
+def test_real_root_d_expansion_shape_is_traversable():
+    """H-P2-4: prove the second archetype exists in REAL admin authority.
+
+    The Root-D-style witness must be a supported owner-expansion record naming
+    the resolved root AND branch, not merely any document with a `roots` list.
+    """
+    import subprocess as sp
+
+    ADMIN = "origin/execution/execution-portfolio-20260924-v1/bootstrap:"
+
+    def real(*args):
+        p = sp.run(["git", "-C", REPO_ROOT, *args], capture_output=True, text=True)
+        if p.returncode != 0:
+            raise AssertionError(f"git {' '.join(args)}: {p.stderr}")
+        return p.stdout
+
+    manifest = json.loads(real("show", ADMIN + MANIFEST_REL))
+    slot = next(s for s in manifest["root_slots"] if s["root_id"] == D_ROOT)
+    assert slot["root_branch"] == D_BRANCH
+
+    packet = json.loads(real("show", ADMIN + slot["task_packet"]))
+    assert packet["root_id"] == slot["root_id"]
+    assert packet["root_branch"] == slot["root_branch"]
+    assert packet["authorized_by_owner_on"]
+    assert packet["exclusive_write_paths_or_domains"]
+
+    expansion = json.loads(real("show", ADMIN + packet["authorization_ref"]))
+    assert expansion["schema_version"] == EXPANSION_SCHEMA
+    assert expansion["record_type"] == EXPANSION_TYPE
+    assert expansion["portfolio_id"] == EXPANSION_PORTFOLIO
+    matching = [e for e in expansion["roots"]
+                if e.get("root_id") == slot["root_id"]
+                and e.get("branch") == slot["root_branch"]]
+    assert matching, "the real expansion record must name the resolved root+branch"
+
+
+def test_real_amendment_records_match_manifest_identity():
+    """H-P2-3: the REAL manifest and amendment records agree on identity."""
+    import subprocess as sp
+
+    ADMIN = "origin/execution/execution-portfolio-20260924-v1/bootstrap:"
+
+    def real(*args):
+        p = sp.run(["git", "-C", REPO_ROOT, *args], capture_output=True, text=True)
+        if p.returncode != 0:
+            raise AssertionError(f"git {' '.join(args)}: {p.stderr}")
+        return p.stdout
+
+    manifest = json.loads(real("show", ADMIN + MANIFEST_REL))
+    entries = manifest["authority_normalization_amendments_20260925"]
+    assert entries, "the real manifest must list amendments"
+    seen = []
+    for entry in entries:
+        assert entry["record_schema_version"] == AMEND_SCHEMA
+        assert entry["record_type"] == AMEND_TYPE
+        assert entry["status"] == STATUS_OK
+        assert isinstance(entry["record_id"], str) and entry["record_id"]
+        assert type(entry["amendment_ordinal"]) is int
+        assert entry["amendment_ordinal"] >= 1
+        if seen:
+            assert entry["amendment_ordinal"] > seen[-1]
+        seen.append(entry["amendment_ordinal"])
+        record = json.loads(real("show", ADMIN + entry["record_path"]))
+        assert record["record_id"] == entry["record_id"]
+        assert record["amendment_ordinal"] == entry["amendment_ordinal"]
+        assert (record.get("amends") or {}).get("amended_record_blob_sha") == \
+            entry["amends_record_blob_sha"]
+    assert seen == [1, 2], seen
 ```
 
 - [ ] **Step 3: Run the tests to verify they fail**
@@ -1863,23 +2264,78 @@ def _hard_denied(record, root_id):
     return False
 
 
-def positive_current_witness(manifest, root_id, commit):
+def resolved_slot(manifest, root_id):
+    return next((s for s in manifest.get("root_slots") or []
+                 if s.get("root_id") == root_id), None)
+
+
+def load_validated_packet(slot, commit, *, require_domains=False):
+    """H-P2-4: the task packet must be the SAME root and SAME branch before its
+    domains or its witness may be used. Nothing is derived from a packet whose
+    identity disagrees with the resolved manifest slot."""
+    path = slot.get("task_packet")
+    if not isinstance(path, str) or not path:
+        raise Deny("resolved root has no task packet")
+    p = _run(["cat-file", "blob", "%s:%s" % (commit, path)])
+    if p.returncode != 0:
+        raise Deny("task packet unresolvable")
+    packet = load_json(p.stdout, "task packet")
+    if packet.get("schema_version") != PACKET_SCHEMA:
+        raise Deny("unsupported task packet schema")
+    if packet.get("root_id") != slot.get("root_id"):
+        raise Deny("task packet root_id mismatch")
+    if packet.get("root_branch") != slot.get("root_branch"):
+        raise Deny("task packet root_branch mismatch")
+    domains = packet.get("exclusive_write_paths_or_domains")
+    if require_domains:
+        if not isinstance(domains, (list, tuple)) or not domains:
+            raise Deny("task packet records no write domains")
+        for domain in domains:
+            if not isinstance(domain, str) or not domain:
+                raise Deny("task packet write domain is malformed")
+    return packet, list(domains or [])
+
+
+def _expansion_authorizes(refdoc, slot):
+    """H-P2-4: the expansion record must be the supported owner-expansion shape
+    AND contain the resolved root for this exact branch. A record authorizing
+    only another root never grants current write authority."""
+    if refdoc.get("schema_version") != EXPANSION_SCHEMA:
+        return False
+    if refdoc.get("record_type") != EXPANSION_TYPE:
+        return False
+    if refdoc.get("portfolio_id") != EXPANSION_PORTFOLIO:
+        return False
+    roots = refdoc.get("roots")
+    if not isinstance(roots, list):
+        return False
+    for entry in roots:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("root_id") != slot.get("root_id"):
+            continue
+        if entry.get("branch") != slot.get("root_branch"):
+            continue
+        if (entry.get("goal_id") and slot.get("goal_id")
+                and entry["goal_id"] != slot["goal_id"]):
+            continue
+        return True
+    return False
+
+
+def positive_current_witness(manifest, slot, commit):
     """Prove a REAL positive owner implementation-authorization witness.
 
     Supported archetypes, both present in current authority data:
-      (a) the manifest root slot carries gate0_authority with an
-          owner_implementation_authorization_blob that resolves as a blob and
-          also appears in the process authority index under
-          OWNER_IMPLEMENTATION_AUTHORIZATION;
-      (b) the task packet carries authorized_by_owner_on plus an
-          authorization_ref that resolves to a valid owner authorization record.
+      (a) Gate-0: the trusted manifest root slot carries gate0_authority whose
+          owner_implementation_authorization_blob resolves as a blob AND appears
+          in the process authority index under
+          role OWNER_IMPLEMENTATION_AUTHORIZATION;
+      (b) owner expansion: the validated same-root task packet carries
+          authorized_by_owner_on plus an authorization_ref resolving to a
+          supported owner-expansion record that names THIS root and branch.
     Anything else is NOT proven.
     """
-    slot = next((s for s in manifest.get("root_slots") or []
-                 if s.get("root_id") == root_id), None)
-    if slot is None:
-        return False
-
     authority = slot.get("gate0_authority")
     if isinstance(authority, dict):
         witness = authority.get("owner_implementation_authorization_blob")
@@ -1898,34 +2354,15 @@ def positive_current_witness(manifest, root_id, commit):
                                 and entry.get("blob_sha") == witness):
                             return True
 
-    packet_path = slot.get("task_packet")
-    if isinstance(packet_path, str) and packet_path:
-        p = _run(["cat-file", "blob", "%s:%s" % (commit, packet_path)])
-        if p.returncode == 0:
-            packet = load_json(p.stdout, "task packet")
-            if packet.get("authorized_by_owner_on") and packet.get("authorization_ref"):
-                ref = packet["authorization_ref"]
-                q = _run(["cat-file", "blob", "%s:%s" % (commit, ref)])
-                if q.returncode == 0:
-                    refdoc = load_json(q.stdout, "authorization reference")
-                    if isinstance(refdoc, dict) and refdoc.get("roots"):
-                        return True
+    packet, _ = load_validated_packet(slot, commit)
+    if packet.get("authorized_by_owner_on") and packet.get("authorization_ref"):
+        ref = packet["authorization_ref"]
+        q = _run(["cat-file", "blob", "%s:%s" % (commit, ref)])
+        if q.returncode != 0:
+            return False
+        return _expansion_authorizes(
+            load_json(q.stdout, "authorization reference"), slot)
     return False
-
-
-def current_write_domains(manifest, root_id, commit):
-    slot = next((s for s in manifest.get("root_slots") or []
-                 if s.get("root_id") == root_id), None)
-    if slot is None:
-        return []
-    packet_path = slot.get("task_packet")
-    if not isinstance(packet_path, str) or not packet_path:
-        return []
-    p = _run(["cat-file", "blob", "%s:%s" % (commit, packet_path)])
-    if p.returncode != 0:
-        return []
-    packet = load_json(p.stdout, "task packet")
-    return list(packet.get("exclusive_write_paths_or_domains") or [])
 
 
 def current_authorized(manifest, record, root_id, commit, path):
@@ -1936,10 +2373,14 @@ def current_authorized(manifest, record, root_id, commit, path):
     authority = record.get("current_implementation_write_authority") or {}
     if authority.get("historical_presence_confers_write_authority") is not False:
         return False
-    domains = current_write_domains(manifest, root_id, commit)
-    if not domains:
+    slot = resolved_slot(manifest, root_id)
+    if slot is None:
         return False
-    if not positive_current_witness(manifest, root_id, commit):
+    try:
+        _, domains = load_validated_packet(slot, commit, require_domains=True)
+    except Deny:
+        return False
+    if not positive_current_witness(manifest, slot, commit):
         return False
     return any(_domain_matches(path, d) for d in domains)
 ```
@@ -2234,20 +2675,32 @@ Only after this step may a completion claim be made. No commit may follow it.
 | §17 case 17 two unauthorized paths | Task 3 |
 | §17 case 18 hostile filenames | Task 3 |
 | §17 case 19 unrelated failures independent | Task 7 (GUARD) |
-| §17 case 20 future unsupported amendment shape | Task 1 (amendment schema/type/base-link RED) |
+| §17 case 20 future unsupported amendment shape | Task 1 (amendment schema/type/status/record_id/ordinal RED) |
+
+## H-P2 Correction Map
+
+| Review finding | Correction in this plan | Test / task |
+| --- | --- | --- |
+| H-P2-1 baseline subtree identity | `write_tree_from_files` result used directly as `subtree_tree_sha`; `write_isolated_tree` removed; `tree_listing` asserts no `src/src/` | `test_nested_baseline_path_works`, `test_baseline_member_untracked_now_is_unauthorized` (Task 3) |
+| H-P2-2 path-change fixture | `cited_blob` frozen from `write_json_blob`; path later mutated to a different blob; citation keeps the ORIGINAL | `test_exact_cited_blob_consumed_after_path_changed` (Task 3), asserts committed path blob != cited blob |
+| H-P2-3 amendment identity/ordinal | Manifest metadata REQUIRED; loaded record must match schema/type/status/record_id/ordinal; ordinals unique and strictly increasing | Six named amendment tests (Task 1) |
+| H-P2-4 root/packet binding | `load_validated_packet` enforces packet schema + same root_id + same root_branch + non-empty string domains; `_expansion_authorizes` enforces expansion schema/type/portfolio and a matching root+branch entry | Eight named binding tests (Task 5) plus two real-data shape guards |
 
 ## Self-Review Notes
 
-- **True TDD order:** Task 2 implements only the resolver; Task 3's tests for baseline, historical, enumeration, reporting, untracked and empty-authority behavior are all RED against it. Task 5's current-root and positive-chain tests are RED against Task 4. Every behavior-changing GREEN (Tasks 2, 4, 6) is preceded by a named failing test. Pre-existing behavior is labelled GUARD (`test_guard_unknown_cli_flag_is_rejected`, and the three Task 7 guards).
+- **True TDD order:** Task 2 implements only the authority resolver; Task 3's tests for baseline, historical, enumeration, reporting, untracked and empty-authority behavior are all RED against it. Task 5's current-root, packet-binding and positive-chain tests are RED against Task 4 (Task 4 has no current-write branch and emits no `current-root-identity`). Every behavior-changing GREEN (Tasks 2, 4, 6) is preceded by a named failing test. Pre-existing behavior is labelled GUARD (`test_guard_unknown_cli_flag_is_rejected`, the three Task 7 guards, and the real-data shape guards, which validate repository authority data rather than product behavior).
 - **Spec coverage:** every frozen section and all 20 normative cases map to named tests.
 - **Placeholder scan:** the plan was mechanically scanned for the prohibited placeholder patterns. Zero occurrences outside this sentence.
-- **Type consistency:** helper names introduced in Task 1 are used with identical signatures in Tasks 3, 5, 7. Embedded-block functions (`resolve_admin`, `load_authority`, `blob_exists`, `blob_text`, `load_json`, `baseline`, `post_baseline_authorized_paths`, `enumerate_sources`, `tracked_sources`, `current_root`, `positive_current_witness`, `current_write_domains`, `current_authorized`, `emit`, `main`) are referenced consistently.
+- **Type consistency:** helper names introduced in Task 1 are used with identical signatures in Tasks 3, 5, 7. Embedded-block functions (`resolve_admin`, `load_authority`, `blob_exists`, `blob_text`, `load_json`, `baseline`, `post_baseline_authorized_paths`, `enumerate_sources`, `tracked_sources`, `current_root`, `resolved_slot`, `load_validated_packet`, `_expansion_authorizes`, `positive_current_witness`, `current_authorized`, `emit`, `main`) are referenced consistently. `current_write_domains` was removed; domains now come only from the validated packet.
 - **Review Focus:** all ten items map to named tasks and tests above.
+- **Corrections A-D:** each maps to a named test in the H-P2 Correction Map.
 
 ## Known Implementation Risks To Watch
 
-1. **Temp-index hygiene.** `write_tree_from_files`, `write_isolated_tree` and `commit_isolated` must always delete their temporary index, including on failure, or later Git calls inherit stale state.
-2. **`read-tree --prefix` nesting.** Attaching a subtree under `src/` requires the prefix form shown; passing nested names straight to `mktree` fails with `fatal: path <x> contains slash`.
-3. **Digest source of truth.** Both listing digests must be derived from real `git ls-tree -r` output, never from a Python-sorted source list.
-4. **Detached HEAD.** `git branch --show-current` is empty, so identity is `NOT_OBSERVED`. Intended.
-5. **Real-repository run.** The canonical bootstrap ref must be present locally before running the real verifier; absence fails closed by design.
+1. **Temp-index hygiene.** `write_tree_from_files` and `commit_isolated` must always delete their temporary index, including on failure, or later Git calls inherit stale state.
+2. **`hash-object` needs `-w`.** Without `-w`, `hash-object` only computes a SHA and never writes the object, so a later `cat-file -e <sha>` fails. Every blob a citation depends on must be written with `-w` (use `write_json_blob`).
+3. **Frozen baseline identity is the SUBTREE.** `frozen_baseline.subtree_tree_sha` must be the tree OF the `src` contents (`write_tree_from_files(repo, baseline_files)`), never a parent tree containing an `src` entry. Otherwise tree-relative names gain a leading `src/` and classification looks for `src/src/...`. `tree_listing` asserts this.
+4. **Digest source of truth.** Both listing digests must be derived from real `git ls-tree -r` output, never from a Python-sorted source list.
+5. **Detached HEAD.** `git branch --show-current` is empty, so identity is `NOT_OBSERVED`. Intended.
+6. **Real-repository run.** The canonical bootstrap ref must be present locally before running the real verifier; absence fails closed by design.
+7. **Fixture blob scoping.** A witness blob created in one temporary repository does not exist in another. Create each witness inside the repository under test.
