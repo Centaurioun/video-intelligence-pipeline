@@ -71,6 +71,7 @@ CREATE TABLE IF NOT EXISTS source_objects (
 CREATE TABLE IF NOT EXISTS source_locations (
     path TEXT PRIMARY KEY,
     source_sha256 TEXT NOT NULL REFERENCES source_objects(source_sha256),
+    source_revision_id TEXT,
     last_observed_size INTEGER NOT NULL,
     last_observed_mtime_ns INTEGER NOT NULL,
     last_observed_at TEXT NOT NULL
@@ -270,6 +271,11 @@ def connect_db(paths: GenerationPaths, *, readonly: bool = False) -> sqlite3.Con
     conn.execute("PRAGMA foreign_keys=ON")
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA_SQL)
+    location_columns = {
+        row["name"] for row in conn.execute("PRAGMA table_info(source_locations)")
+    }
+    if "source_revision_id" not in location_columns:
+        conn.execute("ALTER TABLE source_locations ADD COLUMN source_revision_id TEXT")
     conn.commit()
     return conn
 

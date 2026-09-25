@@ -175,6 +175,23 @@ def test_hit_carries_full_provenance():
     assert hit.query != "" or hit.query == ""
 
 
+@requires_ffmpeg
+def test_query_returns_revision_from_ranked_source_location(tmp_path: Path):
+    media = tmp_path / "media"
+    source = synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    index_root = tmp_path / "idx"
+    spec = make_spec()
+    index_inputs(
+        source, index_root, spec, make_image_embedder(), source_revision_id="revision-17"
+    )
+    hit = query_generation(
+        index_root, spec, ["red"], make_text_embedder(), top_k=1
+    )["red"][0]
+    assert hit.source_revision_id == "revision-17"
+    assert hit.source_path == str(source)
+    assert hit.source_sha256 == sha256_file(source)
+
+
 # --- query surface non-actions --------------------------------------------
 
 

@@ -7,6 +7,7 @@ from typing import Any, Callable, Mapping, Protocol
 
 from . import local_semantic
 from .pilot_authorization import load_pilot_authorization, require_pilot_authorization
+from .source_adapter import SourceBinding
 
 class CoordinatorNotConfigured(RuntimeError):
     """Invocation before integration services are installed."""
@@ -28,6 +29,246 @@ def _write_json(path: Path, value: Any) -> str:
     payload = json.dumps(value, sort_keys=True, indent=2, default=str) + "\n"
     path.write_text(payload, encoding="utf-8")
     return hashlib.sha256(payload.encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class MultiSourceRequest:
+    """One deterministic local invocation over a complete authorized binding set."""
+
+    sources: tuple[SourceBinding, ...]
+    query: str
+    index_root: Path
+    invocation_ref: str
+    runtime: local_semantic.CheckedLocalSemanticRuntime
+    top_k: int = 5
+    run_dir: Path | None = None
+
+
+@dataclass(frozen=True)
+class MultiSourceSourceResult:
+    revision_id: str
+    content_id: str
+    source_path: str
+    source_sha256: str
+    inventory_digest: str
+    policy_decision_ref: str
+    custody_state: str
+    selected_stream_index: int
+    selection_source: str
+    invocation_ref: str
+    generation_id: str
+    space_id: str
+    disposition: str
+    error: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return dict(self.__dict__)
+
+
+@dataclass(frozen=True)
+class MultiSourceHit:
+    query: str
+    rank: int
+    score: float
+    row_id: int
+    source_revision_id: str
+    content_id: str
+    source_path: str
+    source_sha256: str
+    inventory_digest: str
+    policy_decision_ref: str
+    selected_stream_index: int
+    selection_source: str
+    invocation_ref: str
+    generation_id: str
+    space_id: str
+    pts: int
+    timebase_num: int
+    timebase_den: int
+    semantic_timestamp_status: str
+    thumbnail_path: str | None
+    thumbnail_status: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return dict(self.__dict__)
+
+
+@dataclass(frozen=True)
+class MultiSourceResult:
+    generation_id: str
+    space_id: str
+    invocation_ref: str
+    complete: bool
+    sources: tuple[MultiSourceSourceResult, ...]
+    hits: tuple[MultiSourceHit, ...]
+    manifest_path: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "schema": "vip_fvs.multisource_result.v1",
+            "generation_id": self.generation_id,
+            "space_id": self.space_id,
+            "invocation_ref": self.invocation_ref,
+            "complete": self.complete,
+            "semantic_timestamps": "CANDIDATE_ONLY",
+            "sources": [source.to_dict() for source in self.sources],
+            "hits": [hit.to_dict() for hit in self.hits],
+        }
+
+
+def run_multi_source(request: MultiSourceRequest) -> MultiSourceResult:
+    """Index/resume each authorized source in stable order, then search once.
+
+    The persistent semantic generation remains the resume state.  This layer
+    writes only an optional invocation receipt and does not create a second
+    index or source truth store.
+    """
+    from .retrieval_adapter import index_source, search_index
+    from .source_adapter import order_source_bindings
+    from persistent_local_index.model_space import build_generation_spec
+    from persistent_local_index.storage import connect_db, generation_paths
+
+    if not isinstance(request, MultiSourceRequest):
+        raise ValueError("INVALID_MULTISOURCE_REQUEST")
+    if not isinstance(request.query, str) or not request.query.strip():
+        raise ValueError("INVALID_MULTISOURCE_QUERY")
+    if not isinstance(request.invocation_ref, str) or not request.invocation_ref.strip():
+        raise ValueError("INVALID_INVOCATION_REF")
+    if isinstance(request.top_k, bool) or not isinstance(request.top_k, int) or request.top_k < 1:
+        raise ValueError("INVALID_TOP_K")
+    if not isinstance(request.runtime, local_semantic.CheckedLocalSemanticRuntime):
+        raise ValueError("CHECKED_LOCAL_RUNTIME_REQUIRED")
+
+    sources = order_source_bindings(request.sources)
+    index_root = Path(request.index_root)
+    spec = build_generation_spec(request.runtime.semantic_space)
+    persisted_manifest = index_root / "generations" / spec.generation_id / "manifest.json"
+    if persisted_manifest.is_file():
+        db = connect_db(generation_paths(persisted_manifest.parent), readonly=True)
+        try:
+            for binding in sources:
+                rows = db.execute(
+                    "SELECT path, source_revision_id FROM source_locations WHERE source_sha256=?",
+                    (binding.source_sha256,),
+                ).fetchall()
+                if any(
+                    row["path"] != str(binding.source_path)
+                    or row["source_revision_id"] != binding.revision_id
+                    for row in rows
+                ):
+                    raise ValueError("AMBIGUOUS_PERSISTED_SOURCE_BINDING")
+        finally:
+            db.close()
+    outcomes: list[MultiSourceSourceResult] = []
+    for binding in sources:
+        disposition = "FAILED"
+        error: str | None = None
+        try:
+            indexed = index_source(
+                binding,
+                index_root,
+                image_embedder=request.runtime.image_embedder,
+                text_embedder=request.runtime.text_embedder,
+                semantic_space=request.runtime.semantic_space,
+                fake_embedder=request.runtime.fake,
+                invocation_ref=request.invocation_ref,
+            )
+            summary = indexed.summary
+            if getattr(summary, "failed", 0):
+                failed_rows = [row.error for row in summary.results if row.disposition == "FAILED"]
+                error = ";".join(value for value in failed_rows if value) or "SOURCE_INDEX_FAILED"
+            elif getattr(summary, "indexed", 0):
+                disposition = "INDEXED"
+            elif getattr(summary, "skipped", 0):
+                disposition = "SKIPPED_UNCHANGED"
+            elif getattr(summary, "reused", 0):
+                disposition = "REUSED_DUPLICATE"
+            else:
+                error = "SOURCE_NOT_ACCOUNTED_FOR"
+        except Exception as exc:  # preserve a failed source while continuing the batch
+            error = f"{type(exc).__name__}:{exc}"
+        outcomes.append(MultiSourceSourceResult(
+            revision_id=binding.revision_id,
+            content_id=binding.revision_ref.content_id,
+            source_path=str(binding.source_path),
+            source_sha256=binding.source_sha256,
+            inventory_digest=binding.inventory.inventory_digest,
+            policy_decision_ref=binding.policy_decision_ref,
+            custody_state=binding.custody_state,
+            selected_stream_index=binding.revision_ref.selected_stream_index,
+            selection_source=binding.revision_ref.selection_source,
+            invocation_ref=request.invocation_ref,
+            generation_id=spec.generation_id,
+            space_id=spec.space_id,
+            disposition=disposition,
+            error=error,
+        ))
+
+    for binding in sources:
+        try:
+            observed = hashlib.sha256(Path(binding.source_path).read_bytes()).hexdigest()
+        except OSError as exc:
+            raise ValueError(f"SOURCE_UNREADABLE_AFTER_INDEX:{binding.source_path}") from exc
+        if observed != binding.source_sha256:
+            raise ValueError(f"SOURCE_MUTATED_DURING_MULTISOURCE_RUN:{binding.source_path}")
+
+    # A generation may predate this invocation; if no source succeeded and no
+    # persisted generation exists, return visible failures without hiding them
+    # behind a missing-index exception.
+    manifest = index_root / "generations" / spec.generation_id / "manifest.json"
+    raw_hits: tuple[Any, ...] = ()
+    if manifest.is_file():
+        searched = search_index(
+            index_root,
+            request.query,
+            top_k=request.top_k,
+            image_embedder=request.runtime.image_embedder,
+            text_embedder=request.runtime.text_embedder,
+            semantic_space=request.runtime.semantic_space,
+            fake_embedder=request.runtime.fake,
+            invocation_ref=request.invocation_ref,
+        )
+        raw_hits = searched.hits
+
+    by_identity = {
+        (binding.revision_id, binding.source_sha256, str(binding.source_path)): binding
+        for binding in sources
+    }
+    hit_records: list[MultiSourceHit] = []
+    for hit in raw_hits:
+        revision_id = getattr(hit, "source_revision_id", None)
+        source_path = getattr(hit, "source_path", None)
+        key = (str(revision_id or ""), str(hit.source_sha256), str(source_path or ""))
+        binding = by_identity.get(key)
+        if binding is None:
+            raise ValueError("UNKNOWN_PERSISTED_SOURCE_PROVENANCE")
+        hit_records.append(MultiSourceHit(
+            query=str(hit.query), rank=int(hit.rank), score=float(hit.score), row_id=int(hit.row_id),
+            source_revision_id=binding.revision_id, content_id=binding.revision_ref.content_id,
+            source_path=str(binding.source_path), source_sha256=binding.source_sha256,
+            inventory_digest=binding.inventory.inventory_digest,
+            policy_decision_ref=binding.policy_decision_ref,
+            selected_stream_index=binding.revision_ref.selected_stream_index,
+            selection_source=binding.revision_ref.selection_source,
+            invocation_ref=request.invocation_ref, generation_id=spec.generation_id,
+            space_id=spec.space_id, pts=int(hit.pts), timebase_num=int(hit.timebase_num),
+            timebase_den=int(hit.timebase_den), semantic_timestamp_status="CANDIDATE_ONLY",
+            thumbnail_path=hit.thumbnail_path, thumbnail_status=str(hit.thumbnail_status),
+        ))
+
+    complete = all(
+        outcome.disposition in {"INDEXED", "SKIPPED_UNCHANGED", "REUSED_DUPLICATE"}
+        for outcome in outcomes
+    )
+    provisional = MultiSourceResult(
+        generation_id=spec.generation_id, space_id=spec.space_id,
+        invocation_ref=request.invocation_ref, complete=complete,
+        sources=tuple(outcomes), hits=tuple(hit_records),
+        manifest_path=str(Path(request.run_dir) / "multisource-result.json") if request.run_dir else None,
+    )
+    if request.run_dir is not None:
+        _write_json(Path(request.run_dir) / "multisource-result.json", provisional.to_dict())
+    return provisional
 
 class FunctionalVerticalSliceServices:
     """Compose bounded stages and persist a digest-bound synthetic-only receipt."""

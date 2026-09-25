@@ -18,6 +18,11 @@ from persistent_local_index.model_space import (
     build_generation_spec,
 )
 from vip_fvs import retrieval_adapter as adapter
+from vip_fvs.local_semantic import (
+    fake_runtime, index_local_semantic, retrieve_local_semantic,
+    search_local_semantic,
+)
+from types import SimpleNamespace
 
 
 def _real_space() -> SemanticSpace:
@@ -79,7 +84,7 @@ def test_real_mode_never_falls_back_to_fake_helpers(monkeypatch, tmp_path):
 
     monkeypatch.setattr(adapter, "fake_image_embedder", forbidden)
     monkeypatch.setattr(adapter, "fake_text_embedder", forbidden)
-    monkeypatch.setattr(adapter, "index_inputs", lambda *args: None)
+    monkeypatch.setattr(adapter, "index_inputs", lambda *args, **kwargs: None)
     monkeypatch.setattr(adapter, "query_generation", lambda *_args, **_kwargs: {"query": ()})
 
     result = adapter.retrieve(
@@ -98,7 +103,7 @@ def test_real_mode_never_falls_back_to_fake_helpers(monkeypatch, tmp_path):
 
 def test_explicit_real_configuration_cannot_be_overridden_by_fake_flag(monkeypatch, tmp_path):
     """A supplied real space must not be silently replaced by synthetic identity."""
-    monkeypatch.setattr(adapter, "index_inputs", lambda *args: None)
+    monkeypatch.setattr(adapter, "index_inputs", lambda *args, **kwargs: None)
     monkeypatch.setattr(adapter, "query_generation", lambda *_args, **_kwargs: {"query": ()})
 
     result = adapter.retrieve(
@@ -120,7 +125,7 @@ def test_real_mode_propagates_semantic_space_and_invocation_ref(monkeypatch, tmp
     expected = build_generation_spec(space)
     observed = {}
 
-    def index(source, root, spec, image_embedder):
+    def index(source, root, spec, image_embedder, *, source_revision_id=None):
         observed["index"] = (Path(source), Path(root), spec, image_embedder)
 
     def query(root, spec, texts, text_embedder, *, top_k):
@@ -148,3 +153,113 @@ def test_real_mode_propagates_semantic_space_and_invocation_ref(monkeypatch, tmp
     assert result.space_id == expected.space_id
     assert result.invocation_ref == "run-42/attempt-7"
     assert result.fake_embedder_used is False
+
+
+def test_explicit_index_then_persisted_search_preserves_identity_and_source_revision(
+    monkeypatch, tmp_path
+):
+    runtime = fake_runtime()
+    binding = {"source_path": tmp_path / "source.mp4", "revision_id": "rev-7"}
+    expected = build_generation_spec(runtime.semantic_space)
+    hit = adapter.SearchHit(
+        query="query", rank=0, score=1.0, row_id=2,
+        source_path=str(binding["source_path"]), source_sha256="a" * 64,
+        pts=123, timebase_num=1, timebase_den=90000,
+        timestamp_human="00:00:01.366", thumbnail_path="thumb.jpg",
+        thumbnail_status="PRESENT",
+    )
+    calls = {}
+
+    def index_inputs(source, root, spec, image_embedder, *, source_revision_id):
+        calls["index"] = (source, root, spec, source_revision_id)
+        return object()
+
+    def query_generation(root, spec, texts, text_embedder, *, top_k):
+        calls["query"] = (root, spec, tuple(texts), top_k)
+        return {texts[0]: (hit,)}
+
+    monkeypatch.setattr(adapter, "index_inputs", index_inputs)
+    monkeypatch.setattr(adapter, "query_generation", query_generation)
+
+    indexed = index_local_semantic(
+        binding, tmp_path / "index", runtime=runtime,
+        invocation_ref="run-7/attempt-1",
+    )
+    searched = search_local_semantic(
+        tmp_path / "index", "query", runtime=runtime,
+        invocation_ref="run-7/attempt-2", top_k=3,
+    )
+
+    assert calls["index"][2] == expected
+    assert calls["index"][3] == "rev-7"
+    assert indexed.generation_id == expected.generation_id
+    assert indexed.space_id == expected.space_id
+    assert indexed.invocation_ref == "run-7/attempt-1"
+    assert indexed.source_revision_id == "rev-7"
+    assert indexed.fake is True
+    assert searched.generation_id == expected.generation_id
+    assert searched.space_id == expected.space_id
+    assert searched.invocation_ref == "run-7/attempt-2"
+    assert searched.fake is True
+    assert searched.hits == (hit,)
+    assert (searched.hits[0].pts, searched.hits[0].timebase_num,
+            searched.hits[0].timebase_den, searched.hits[0].source_sha256,
+            searched.hits[0].source_path) == (
+                123, 1, 90000, "a" * 64, str(binding["source_path"])
+            )
+
+
+def test_combined_retrieval_is_index_then_search_compatibility_composition(
+    monkeypatch, tmp_path
+):
+    runtime = fake_runtime()
+    events = []
+
+    def index(source_binding, index_root, *, runtime, invocation_ref):
+        events.append(("index", invocation_ref))
+        return SimpleNamespace(generation_id="g", space_id="s", source_revision_id="rev")
+
+    def search(index_root, query, *, runtime, invocation_ref, top_k):
+        events.append(("search", invocation_ref))
+        return SimpleNamespace(generation_id="g", space_id="s", hits=(),
+                               invocation_ref=invocation_ref, fake=True,
+                               source_revision_ids=("rev",))
+
+    monkeypatch.setattr("vip_fvs.local_semantic.index_local_semantic", index)
+    monkeypatch.setattr("vip_fvs.local_semantic.search_local_semantic", search)
+    result = retrieve_local_semantic(
+        {"source_path": tmp_path / "source.mp4", "revision_id": "rev"},
+        "q", tmp_path / "index", runtime=runtime, invocation_ref="run/attempt",
+    )
+    assert events == [("index", "run/attempt"), ("search", "run/attempt")]
+    assert result.generation_id == "g"
+    assert result.space_id == "s"
+    assert result.invocation_ref == "run/attempt"
+    assert result.fake is True
+    assert result.source_revision_ids == ("rev",)
+
+
+def test_source_revision_can_be_read_from_nested_revision_ref(monkeypatch, tmp_path):
+    seen = {}
+
+    def index_inputs(source, root, spec, image_embedder, *, source_revision_id):
+        seen["revision"] = source_revision_id
+        return object()
+
+    monkeypatch.setattr(adapter, "index_inputs", index_inputs)
+    result = index_local_semantic(
+        {"source_path": tmp_path / "source.mp4",
+         "revision_ref": {"revision_id": "rev-nested"}},
+        tmp_path / "index", runtime=fake_runtime(),
+    )
+    assert seen["revision"] == "rev-nested"
+    assert result.source_revision_id == "rev-nested"
+
+
+def test_one_source_index_rejects_directory_bindings(tmp_path):
+    source_dir = tmp_path / "sources"
+    source_dir.mkdir()
+    with pytest.raises(ValueError, match="SOURCE_BINDING_MUST_BE_FILE"):
+        index_local_semantic(
+            {"source_path": source_dir}, tmp_path / "index", runtime=fake_runtime()
+        )

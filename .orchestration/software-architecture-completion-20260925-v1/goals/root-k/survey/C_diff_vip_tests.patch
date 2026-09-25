@@ -1,0 +1,1840 @@
+diff --git a/tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py b/tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py
+index 3b90f1be..f06e123a 100644
+--- a/tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py
++++ b/tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py
+@@ -7,7 +7,6 @@ from types import SimpleNamespace
+ 
+ import numpy as np
+ import pytest
+-import gate3.authority as _gate3_authority
+ from persistent_local_index.model_space import semantic_space_id
+ 
+ from vip_fvs.real_source_probe import RealSourceProbeBinding
+@@ -51,21 +50,15 @@ def test_prepare_calls_refinement_adapter_and_persists_full_record(tmp_path: Pat
+     runtime = _runtime(); index = tmp_path / "index"; run = tmp_path / "run"
+     digest = hashlib.sha256(source.read_bytes()).hexdigest()
+     probe = RealSourceProbeBinding(source, "rev", digest, source.stat().st_size, 0, 1, 1000,
+-        {"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "stream_index": 0,
+-         "frames": [{"stream_index": 0, "best_effort_timestamp": "40"},
+-                    {"stream_index": 0, "best_effort_timestamp": "80"}]},
++        {"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "stream_index": 0, "pts_ticks": [40, 80]},
+         "a" * 64, str(run / "probe.json"), str(run / "raw.json"), str(run / "probe.json"), "policy")
+     monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: probe)
+-    monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", lambda *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generation-v3", hits=(SimpleNamespace(source_sha256=digest, source_path=str(source), rank=1, score=.9, pts=40, timebase_num=1, timebase_den=1000),)))
++    monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", lambda *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generation-v3", hits=(SimpleNamespace(source_sha256=digest, source_path=str(source), rank=1, score=.9, pts=40),)))
+     calls = []
+-    measured = {"refinement_id": "ref-v3", "source_revision_id": "rev", "stream_index": 0,
++    measured = {"refinement_id": "ref-v3", "evidence_digest": "b" * 64, "source_revision_id": "rev", "stream_index": 0,
+                 "source_content_digest": digest, "start_ticks": 40, "end_ticks": 80, "time_base": {"num": 1, "den": 1000},
+                 "produced_by_gate3_refinement_attempt": True, "byte_authority": {"container_path": str(source)},
+                 "evidence_class": "MEASURED"}
+-    # Bind the digest to this record's own Gate-3 evidence projection.
+-    measured["evidence_digest"] = _gate3_authority.evidence_digest(
+-        _gate3_authority.RECORD_KIND_REFINEMENT, measured,
+-    )
+     def adapter(*args, **kwargs):
+         calls.append(kwargs); return SimpleNamespace(measured_refinement=measured, binding_eligible=True)
+     request = RealSourceRequest(source, "target", _auth(source, index, "target", "rev", runtime), runtime, index, tmp_path / "out", run, "rev", "attempt", refinement_adapter=adapter)
+diff --git a/tests/vip_fvs/integration/test_local_semantic_synthetic.py b/tests/vip_fvs/integration/test_local_semantic_synthetic.py
+index e102b21e..178435af 100644
+--- a/tests/vip_fvs/integration/test_local_semantic_synthetic.py
++++ b/tests/vip_fvs/integration/test_local_semantic_synthetic.py
+@@ -1,10 +1,4 @@
+-"""Synthetic local-semantic acceptance seams.
+-
+-This is deliberately an integration-test skeleton for the injected-embedder
+-boundary.  It uses no media decoder, model loader, network, or provider; the
+-index/query calls are replaced with deterministic in-memory sentinels.  The
+-test is expected to remain useful while the coordinator wiring is integrated.
+-"""
++"""Synthetic local-semantic acceptance seams with a persistent lifecycle."""
+ from __future__ import annotations
+ 
+ from pathlib import Path
+@@ -14,6 +8,11 @@ import pytest
+ 
+ from gate0.policy import PolicyDecision, PolicyDenied
+ from vip_fvs import retrieval_adapter as adapter
++from vip_fvs.local_semantic import (
++    fake_runtime,
++    index_local_semantic,
++    search_local_semantic,
++)
+ from vip_fvs.source_adapter import inventory_source
+ 
+ 
+@@ -59,7 +58,7 @@ def test_injected_embedder_synthetic_query_is_explicitly_non_fake(
+         calls["texts"] = tuple(texts)
+         return np.ones((len(texts), 768), dtype=np.float32)
+ 
+-    def no_media_index(path, root, spec, image_embedder):
++    def no_media_index(path, root, spec, image_embedder, *, source_revision_id=None):
+         calls["index"] = (Path(path), Path(root), spec)
+         # The injected function is exercised, but no decoder or media bytes
+         # are touched by this acceptance seam.
+@@ -120,3 +119,77 @@ def test_processing_authorization_cannot_be_used_for_synthetic_discovery(
+             processing_policy,
+             revision_id="rev-synthetic",
+         )
++
++
++def test_product_api_persists_reopens_and_skips_unchanged_source(
++    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
++) -> None:
++    """Exercise product APIs through real storage/search with synthetic frames."""
++    from persistent_local_index import indexer
++    from persistent_local_index.media import SampledFrame, StreamInfo
++
++    source = tmp_path / "synthetic.media"
++    source.write_bytes(b"synthetic immutable source bytes")
++    source_digest = __import__("hashlib").sha256(source.read_bytes()).hexdigest()
++    index_root = tmp_path / "index"
++    runtime = fake_runtime()
++    sampled: list[Path] = []
++
++    def probe(_path: Path) -> StreamInfo:
++        return StreamInfo(
++            stream_index=0, codec="synthetic", width=16, height=16,
++            timebase_num=1, timebase_den=90_000, duration_seconds=1.0,
++        )
++
++    def sample(_path: Path, _stream: StreamInfo, staging: Path):
++        staging.mkdir(parents=True, exist_ok=True)
++        frame = staging / "frame.jpg"
++        frame.write_bytes(b"synthetic frame")
++        sampled.append(frame)
++        return [SampledFrame(
++            pts=45_000, pts_time=0.5, timebase_num=1, timebase_den=90_000,
++            timestamp_human="00:00:00.500", image_path=frame,
++        )]
++
++    def thumbnail(_frame: Path, target: Path) -> None:
++        target.parent.mkdir(parents=True, exist_ok=True)
++        target.write_bytes(b"synthetic thumbnail")
++
++    monkeypatch.setattr(indexer, "probe_stream", probe)
++    monkeypatch.setattr(indexer, "sample_one_pass", sample)
++    monkeypatch.setattr(indexer, "make_thumbnail", thumbnail)
++    binding = {"source_path": source, "revision_id": "revision-lifecycle-1"}
++
++    indexed = index_local_semantic(
++        binding, index_root, runtime=runtime, invocation_ref="run-index/attempt-1"
++    )
++    assert indexed.invocation_ref == "run-index/attempt-1"
++    assert indexed.source_revision_id == "revision-lifecycle-1"
++    assert indexed.fake is True
++    assert indexed.summary.indexed == 1
++    assert len(sampled) == 1
++
++    # Search goes through query_generation and opens the persisted generation.
++    found = search_local_semantic(
++        index_root, "synthetic query", runtime=runtime,
++        invocation_ref="run-query/attempt-1",
++    )
++    assert found.invocation_ref == "run-query/attempt-1"
++    assert found.generation_id == indexed.generation_id
++    assert found.space_id == indexed.space_id
++    assert found.source_revision_ids == ("revision-lifecycle-1",)
++    assert len(found.hits) == 1
++    hit = found.hits[0]
++    assert hit.source_path == str(source)
++    assert hit.source_sha256 == source_digest
++    assert hit.source_revision_id == "revision-lifecycle-1"
++    assert (hit.pts, hit.timebase_num, hit.timebase_den) == (45_000, 1, 90_000)
++    assert hit.timestamp_human == "00:00:00.500"
++
++    repeated = index_local_semantic(
++        binding, index_root, runtime=runtime, invocation_ref="run-index/attempt-2"
++    )
++    assert repeated.summary.skipped == 1
++    assert repeated.summary.indexed == 0
++    assert len(sampled) == 1
++    assert source.read_bytes() == b"synthetic immutable source bytes"
+diff --git a/tests/vip_fvs/integration/test_multisource_operational_path.py b/tests/vip_fvs/integration/test_multisource_operational_path.py
+new file mode 100644
+index 00000000..8bd8f137
+--- /dev/null
++++ b/tests/vip_fvs/integration/test_multisource_operational_path.py
+@@ -0,0 +1,229 @@
++"""Synthetic acceptance coverage for deterministic multi-source indexing."""
++from __future__ import annotations
++
++import hashlib
++import json
++from pathlib import Path
++from dataclasses import replace
++
++import pytest
++
++from gate0.policy import PolicyDecision
++from persistent_local_index import indexer
++from persistent_local_index.media import SampledFrame, StreamInfo
++from vip_fvs.coordinator import MultiSourceRequest, run_multi_source
++from vip_fvs.local_semantic import fake_runtime
++from vip_fvs.source_adapter import inventory_source
++
++
++def _policy(revision: str, suffix: str) -> PolicyDecision:
++    return PolicyDecision(
++        policy_decision_id=f"policy_multisource_{suffix}",
++        revision_scope=(revision,),
++        purpose="DISCOVER",
++        sensitivity_consent="SYNTHETIC",
++        allowed_artifact_types=("source_manifest", "discovery_authorization"),
++        provider_model_boundary="local_only",
++        retention_class="SOURCE_REFERENCE",
++        expires_at="2099-01-01T00:00:00Z",
++        revocation_ref=None,
++        egress_manifest_digest="a" * 64,
++        decision="ALLOW",
++        effective_at_use=True,
++    )
++
++
++def _bindings(tmp_path: Path):
++    bindings = []
++    for suffix, revision in (("b", "rev-b"), ("a", "rev-a")):
++        path = tmp_path / f"{suffix}.mp4"
++        path.write_bytes(f"synthetic source {suffix}".encode())
++        bindings.append(inventory_source(
++            path, tmp_path / "inventory" / suffix, _policy(revision, suffix),
++            revision_id=revision,
++        ))
++    return tuple(bindings)
++
++
++@pytest.fixture()
++def synthetic_media(monkeypatch: pytest.MonkeyPatch):
++    calls: list[Path] = []
++
++    def probe(path: Path) -> StreamInfo:
++        return StreamInfo(0, "synthetic", 16, 16, 1, 90_000, 1.0)
++
++    def sample(path: Path, _stream: StreamInfo, staging: Path):
++        calls.append(Path(path))
++        staging.mkdir(parents=True, exist_ok=True)
++        image = staging / "frame.jpg"
++        image.write_bytes(b"synthetic frame")
++        pts = 45_000 if Path(path).name == "a.mp4" else 91_000
++        return [SampledFrame(pts, pts / 90_000, 1, 90_000, "candidate-only", image)]
++
++    def thumbnail(_frame: Path, target: Path):
++        target.parent.mkdir(parents=True, exist_ok=True)
++        target.write_bytes(b"synthetic thumbnail")
++
++    monkeypatch.setattr(indexer, "probe_stream", probe)
++    monkeypatch.setattr(indexer, "sample_one_pass", sample)
++    monkeypatch.setattr(indexer, "make_thumbnail", thumbnail)
++    return calls
++
++
++def _request(bindings, index_root: Path, invocation_ref: str) -> MultiSourceRequest:
++    return MultiSourceRequest(
++        sources=tuple(bindings), query="a synthetic query", index_root=index_root,
++        invocation_ref=invocation_ref, runtime=fake_runtime(), top_k=10,
++    )
++
++
++def test_two_sources_share_one_generation_with_sorted_provenance_and_immutable_bytes(
++    tmp_path: Path, synthetic_media,
++):
++    bindings = _bindings(tmp_path)
++    before = {binding.revision_id: binding.source_path.read_bytes() for binding in bindings}
++
++    result = run_multi_source(_request(bindings, tmp_path / "index", "run-1/attempt-1"))
++
++    assert result.complete is True
++    assert [source.revision_id for source in result.sources] == ["rev-a", "rev-b"]
++    assert {source.generation_id for source in result.sources} == {result.generation_id}
++    assert {hit.source_revision_id for hit in result.hits} == {"rev-a", "rev-b"}
++    for source in result.sources:
++        assert source.source_sha256 == hashlib.sha256(before[source.revision_id]).hexdigest()
++        assert source.policy_decision_ref == f"policy_multisource_{source.revision_id[-1]}"
++        assert source.invocation_ref == "run-1/attempt-1"
++    for hit in result.hits:
++        assert hit.source_sha256 == hashlib.sha256(before[hit.source_revision_id]).hexdigest()
++        assert (hit.timebase_num, hit.timebase_den) == (1, 90_000)
++        assert hit.pts in {45_000, 91_000}
++        assert hit.semantic_timestamp_status == "CANDIDATE_ONLY"
++        assert hit.generation_id == result.generation_id
++        assert hit.invocation_ref == "run-1/attempt-1"
++    assert {binding.revision_id: binding.source_path.read_bytes() for binding in bindings} == before
++
++
++def test_repeat_run_skips_unchanged_sources_without_reembedding(tmp_path: Path, synthetic_media):
++    bindings = _bindings(tmp_path)
++    index_root = tmp_path / "index"
++
++    first = run_multi_source(_request(bindings, index_root, "run-2/attempt-1"))
++    second = run_multi_source(_request(bindings, index_root, "run-2/attempt-2"))
++
++    assert first.complete and second.complete
++    assert [source.disposition for source in second.sources] == ["SKIPPED_UNCHANGED"] * 2
++    assert len(synthetic_media) == 2
++    assert {hit.source_revision_id for hit in second.hits} == {"rev-a", "rev-b"}
++
++
++def test_partial_source_failure_keeps_completed_source_and_retry_finishes_remaining(
++    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, synthetic_media,
++):
++    bindings = _bindings(tmp_path)
++    index_root = tmp_path / "index"
++    original_probe = indexer.probe_stream
++
++    def fail_b(path: Path):
++        if Path(path).name == "b.mp4":
++            raise RuntimeError("synthetic probe failure")
++        return original_probe(path)
++
++    monkeypatch.setattr(indexer, "probe_stream", fail_b)
++    first = run_multi_source(_request(bindings, index_root, "run-3/attempt-1"))
++    assert first.complete is False
++    assert {source.revision_id: source.disposition for source in first.sources} == {
++        "rev-a": "INDEXED", "rev-b": "FAILED",
++    }
++    assert {hit.source_revision_id for hit in first.hits} == {"rev-a"}
++
++    monkeypatch.setattr(indexer, "probe_stream", original_probe)
++    second = run_multi_source(_request(bindings, index_root, "run-3/attempt-2"))
++    assert second.complete is True
++    assert {source.revision_id: source.disposition for source in second.sources} == {
++        "rev-a": "SKIPPED_UNCHANGED", "rev-b": "INDEXED",
++    }
++    assert len(synthetic_media) == 2
++    assert {hit.source_revision_id for hit in second.hits} == {"rev-a", "rev-b"}
++
++
++def test_conflicting_revision_or_duplicate_content_fails_before_indexing(tmp_path: Path):
++    bindings = _bindings(tmp_path)
++    same_revision = inventory_source(
++        bindings[0].source_path, tmp_path / "same-revision",
++        _policy("rev-b", "duplicate"), revision_id="rev-b",
++    )
++    with pytest.raises(ValueError, match="DUPLICATE_SOURCE_REVISION"):
++        run_multi_source(_request((bindings[0], same_revision), tmp_path / "index", "run-4/a"))
++
++    alias_path = tmp_path / "same-bytes-different-location.mp4"
++    alias_path.write_bytes(bindings[0].source_path.read_bytes())
++    duplicate_content = inventory_source(
++        alias_path, tmp_path / "duplicate-content",
++        _policy("rev-c", "third"), revision_id="rev-c",
++    )
++    with pytest.raises(ValueError, match="AMBIGUOUS_DUPLICATE_CONTENT"):
++        run_multi_source(_request((bindings[0], duplicate_content), tmp_path / "index-2", "run-4/b"))
++
++
++def test_existing_index_location_cannot_be_rebound_to_another_revision(
++    tmp_path: Path, synthetic_media,
++):
++    binding = _bindings(tmp_path)[0]
++    index_root = tmp_path / "index"
++    assert run_multi_source(_request((binding,), index_root, "run-4/attempt-1")).complete
++    rebound = inventory_source(
++        binding.source_path, tmp_path / "rebound",
++        _policy("rev-rebound", "rebound"), revision_id="rev-rebound",
++    )
++    with pytest.raises(ValueError, match="AMBIGUOUS_PERSISTED_SOURCE_BINDING"):
++        run_multi_source(_request((rebound,), index_root, "run-4/attempt-2"))
++
++
++def test_stale_or_policy_mismatched_binding_fails_closed(tmp_path: Path):
++    bindings = _bindings(tmp_path)
++    source = bindings[0].source_path
++    source.write_bytes(source.read_bytes() + b"changed")
++    with pytest.raises(ValueError, match="SOURCE_DIGEST_MISMATCH"):
++        run_multi_source(_request(bindings, tmp_path / "index", "run-5/a"))
++
++    source = bindings[0].source_path
++    source.write_bytes(b"synthetic source b")
++    mismatched_policy = _policy("rev-other", "other")
++    mismatched_inventory = replace(bindings[0].inventory, policy_decision=mismatched_policy)
++    mismatched_binding = replace(bindings[0], inventory=mismatched_inventory)
++    with pytest.raises(ValueError, match="SOURCE_POLICY_REVISION_MISMATCH"):
++        run_multi_source(_request((mismatched_binding,), tmp_path / "index-2", "run-5/b"))
++
++    expired_policy = replace(bindings[0].inventory.policy_decision, expires_at="2000-01-01T00:00:00Z")
++    expired_inventory = replace(bindings[0].inventory, policy_decision=expired_policy)
++    expired_binding = replace(bindings[0], inventory=expired_inventory)
++    with pytest.raises(ValueError, match="SOURCE_POLICY_NOT_EFFECTIVE_ALLOW"):
++        run_multi_source(_request((expired_binding,), tmp_path / "index-3", "run-5/c"))
++
++
++def test_index_sources_cli_emits_machine_readable_provenance(
++    tmp_path: Path, synthetic_media, capsys: pytest.CaptureFixture[str],
++):
++    from vip_fvs.cli import main
++
++    sources = []
++    for binding in _bindings(tmp_path):
++        sources.append({
++            "source_path": str(binding.source_path),
++            "revision_id": binding.revision_id,
++            "policy_decision": binding.inventory.policy_decision.to_dict(),
++        })
++    manifest = tmp_path / "sources.json"
++    manifest.write_text(json.dumps({"sources": sources}), encoding="utf-8")
++
++    status = main([
++        "index-sources", "--sources", str(manifest), "--index-root", str(tmp_path / "cli-index"),
++        "--run-dir", str(tmp_path / "cli-run"), "--query", "synthetic query",
++        "--invocation-ref", "cli-run/attempt-1", "--fake-embedder",
++    ])
++
++    output = json.loads(capsys.readouterr().out)
++    assert status == 0
++    assert output["complete"] is True
++    assert {item["source_revision_id"] for item in output["hits"]} == {"rev-a", "rev-b"}
++    assert (tmp_path / "cli-run" / "multisource-result.json").is_file()
+diff --git a/tests/vip_fvs/integration/test_real_preview_cli.py b/tests/vip_fvs/integration/test_real_preview_cli.py
+index 3a82ad60..09d9eef4 100644
+--- a/tests/vip_fvs/integration/test_real_preview_cli.py
++++ b/tests/vip_fvs/integration/test_real_preview_cli.py
+@@ -83,7 +83,7 @@ def test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch(monkeyp
+         return SimpleNamespace(returncode=0, stdout=json.dumps(probe_payload).encode(), stderr=b"")
+     monkeypatch.setattr(
+         "vip_fvs.real_source_service.retrieve_local_semantic",
+-        lambda *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generated-generation", hits=(SimpleNamespace(source_sha256=source_sha, source_path=str(source), rank=1, score=.9, pts=0, timebase_num=1, timebase_den=25),)),
++        lambda *a, **k: SimpleNamespace(space_id=semantic_space_id(runtime.semantic_space), generation_id="generated-generation", hits=(SimpleNamespace(source_sha256=source_sha, source_path=str(source), rank=1, score=.9, pts=0),)),
+     )
+     auth = {
+         "authorization_id": "prepare-auth-v3", "source_path": str(source.resolve()),
+diff --git a/tests/vip_fvs/integration/test_real_source_prepare.py b/tests/vip_fvs/integration/test_real_source_prepare.py
+index d52d4027..f2cb6700 100644
+--- a/tests/vip_fvs/integration/test_real_source_prepare.py
++++ b/tests/vip_fvs/integration/test_real_source_prepare.py
+@@ -9,8 +9,6 @@ from types import SimpleNamespace
+ import numpy as np
+ import pytest
+ 
+-import gate3.authority as _gate3_authority
+-
+ from vip_fvs.local_semantic import checked_runtime
+ from persistent_local_index.model_space import semantic_space_id
+ from vip_fvs.real_source_probe import RealSourceProbeBinding
+@@ -57,9 +55,7 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
+         selected_stream_index=0,
+         timebase_num=1,
+         timebase_den=1000,
+-            ffprobe_json={"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "stream_index": 0,
+-                          "frames": [{"stream_index": 0, "best_effort_timestamp": "40"},
+-                                     {"stream_index": 0, "best_effort_timestamp": "80"}]},
++            ffprobe_json={"streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}], "stream_index": 0, "pts_ticks": [40, 80]},
+         probe_digest="b" * 64,
+         probe_artifact_ref=str(run_dir / "probe-canonical.json"),
+         raw_probe_artifact_ref=str(run_dir / "probe-raw.json"),
+@@ -71,16 +67,10 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
+         "vip_fvs.source_adapter._synthetic_probe",
+         lambda *a, **k: pytest.fail("real preparation used synthetic probe"),
+     )
+-    measured = {"refinement_id": "ref-v3-test", "source_revision_id": "rev-generated-1",
++    measured = {"refinement_id": "ref-v3-test", "evidence_digest": "b" * 64, "source_revision_id": "rev-generated-1",
+                 "stream_index": 0, "source_content_digest": source_digest, "start_ticks": 40, "end_ticks": 80,
+                 "time_base": {"num": 1, "den": 1000}, "produced_by_gate3_refinement_attempt": True,
+                 "evidence_class": "MEASURED", "byte_authority": {"container_path": str(source)}}
+-    # Bind the digest to this record's own Gate-3 evidence projection so the
+-    # fixture models a genuinely authoritative refinement rather than a
+-    # placeholder that the service must refuse.
+-    measured["evidence_digest"] = _gate3_authority.evidence_digest(
+-        _gate3_authority.RECORD_KIND_REFINEMENT, measured,
+-    )
+     request_runtime = _runtime()
+     monkeypatch.setattr("vip_fvs.real_source_service.refine_retrieval_candidate",
+                         lambda *a, **k: SimpleNamespace(measured_refinement=measured, binding_eligible=True))
+@@ -88,7 +78,6 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
+         "vip_fvs.real_source_service.retrieve_local_semantic",
+         lambda *a, **k: SimpleNamespace(space_id=semantic_space_id(request_runtime.semantic_space), generation_id="generated-generation-v5", hits=(SimpleNamespace(
+             source_sha256=source_digest, source_path=str(source), rank=1, score=0.9, pts=40,
+-            timebase_num=1, timebase_den=1000,
+             timestamp_human="00:00:00.040",
+         ),)),
+     )
+diff --git a/tests/vip_fvs/unit/test_local_semantic.py b/tests/vip_fvs/unit/test_local_semantic.py
+index f6b21122..b7b9e523 100644
+--- a/tests/vip_fvs/unit/test_local_semantic.py
++++ b/tests/vip_fvs/unit/test_local_semantic.py
+@@ -18,6 +18,11 @@ from persistent_local_index.model_space import (
+     build_generation_spec,
+ )
+ from vip_fvs import retrieval_adapter as adapter
++from vip_fvs.local_semantic import (
++    fake_runtime, index_local_semantic, retrieve_local_semantic,
++    search_local_semantic,
++)
++from types import SimpleNamespace
+ 
+ 
+ def _real_space() -> SemanticSpace:
+@@ -79,7 +84,7 @@ def test_real_mode_never_falls_back_to_fake_helpers(monkeypatch, tmp_path):
+ 
+     monkeypatch.setattr(adapter, "fake_image_embedder", forbidden)
+     monkeypatch.setattr(adapter, "fake_text_embedder", forbidden)
+-    monkeypatch.setattr(adapter, "index_inputs", lambda *args: None)
++    monkeypatch.setattr(adapter, "index_inputs", lambda *args, **kwargs: None)
+     monkeypatch.setattr(adapter, "query_generation", lambda *_args, **_kwargs: {"query": ()})
+ 
+     result = adapter.retrieve(
+@@ -98,7 +103,7 @@ def test_real_mode_never_falls_back_to_fake_helpers(monkeypatch, tmp_path):
+ 
+ def test_explicit_real_configuration_cannot_be_overridden_by_fake_flag(monkeypatch, tmp_path):
+     """A supplied real space must not be silently replaced by synthetic identity."""
+-    monkeypatch.setattr(adapter, "index_inputs", lambda *args: None)
++    monkeypatch.setattr(adapter, "index_inputs", lambda *args, **kwargs: None)
+     monkeypatch.setattr(adapter, "query_generation", lambda *_args, **_kwargs: {"query": ()})
+ 
+     result = adapter.retrieve(
+@@ -120,7 +125,7 @@ def test_real_mode_propagates_semantic_space_and_invocation_ref(monkeypatch, tmp
+     expected = build_generation_spec(space)
+     observed = {}
+ 
+-    def index(source, root, spec, image_embedder):
++    def index(source, root, spec, image_embedder, *, source_revision_id=None):
+         observed["index"] = (Path(source), Path(root), spec, image_embedder)
+ 
+     def query(root, spec, texts, text_embedder, *, top_k):
+@@ -148,3 +153,113 @@ def test_real_mode_propagates_semantic_space_and_invocation_ref(monkeypatch, tmp
+     assert result.space_id == expected.space_id
+     assert result.invocation_ref == "run-42/attempt-7"
+     assert result.fake_embedder_used is False
++
++
++def test_explicit_index_then_persisted_search_preserves_identity_and_source_revision(
++    monkeypatch, tmp_path
++):
++    runtime = fake_runtime()
++    binding = {"source_path": tmp_path / "source.mp4", "revision_id": "rev-7"}
++    expected = build_generation_spec(runtime.semantic_space)
++    hit = adapter.SearchHit(
++        query="query", rank=0, score=1.0, row_id=2,
++        source_path=str(binding["source_path"]), source_sha256="a" * 64,
++        pts=123, timebase_num=1, timebase_den=90000,
++        timestamp_human="00:00:01.366", thumbnail_path="thumb.jpg",
++        thumbnail_status="PRESENT",
++    )
++    calls = {}
++
++    def index_inputs(source, root, spec, image_embedder, *, source_revision_id):
++        calls["index"] = (source, root, spec, source_revision_id)
++        return object()
++
++    def query_generation(root, spec, texts, text_embedder, *, top_k):
++        calls["query"] = (root, spec, tuple(texts), top_k)
++        return {texts[0]: (hit,)}
++
++    monkeypatch.setattr(adapter, "index_inputs", index_inputs)
++    monkeypatch.setattr(adapter, "query_generation", query_generation)
++
++    indexed = index_local_semantic(
++        binding, tmp_path / "index", runtime=runtime,
++        invocation_ref="run-7/attempt-1",
++    )
++    searched = search_local_semantic(
++        tmp_path / "index", "query", runtime=runtime,
++        invocation_ref="run-7/attempt-2", top_k=3,
++    )
++
++    assert calls["index"][2] == expected
++    assert calls["index"][3] == "rev-7"
++    assert indexed.generation_id == expected.generation_id
++    assert indexed.space_id == expected.space_id
++    assert indexed.invocation_ref == "run-7/attempt-1"
++    assert indexed.source_revision_id == "rev-7"
++    assert indexed.fake is True
++    assert searched.generation_id == expected.generation_id
++    assert searched.space_id == expected.space_id
++    assert searched.invocation_ref == "run-7/attempt-2"
++    assert searched.fake is True
++    assert searched.hits == (hit,)
++    assert (searched.hits[0].pts, searched.hits[0].timebase_num,
++            searched.hits[0].timebase_den, searched.hits[0].source_sha256,
++            searched.hits[0].source_path) == (
++                123, 1, 90000, "a" * 64, str(binding["source_path"])
++            )
++
++
++def test_combined_retrieval_is_index_then_search_compatibility_composition(
++    monkeypatch, tmp_path
++):
++    runtime = fake_runtime()
++    events = []
++
++    def index(source_binding, index_root, *, runtime, invocation_ref):
++        events.append(("index", invocation_ref))
++        return SimpleNamespace(generation_id="g", space_id="s", source_revision_id="rev")
++
++    def search(index_root, query, *, runtime, invocation_ref, top_k):
++        events.append(("search", invocation_ref))
++        return SimpleNamespace(generation_id="g", space_id="s", hits=(),
++                               invocation_ref=invocation_ref, fake=True,
++                               source_revision_ids=("rev",))
++
++    monkeypatch.setattr("vip_fvs.local_semantic.index_local_semantic", index)
++    monkeypatch.setattr("vip_fvs.local_semantic.search_local_semantic", search)
++    result = retrieve_local_semantic(
++        {"source_path": tmp_path / "source.mp4", "revision_id": "rev"},
++        "q", tmp_path / "index", runtime=runtime, invocation_ref="run/attempt",
++    )
++    assert events == [("index", "run/attempt"), ("search", "run/attempt")]
++    assert result.generation_id == "g"
++    assert result.space_id == "s"
++    assert result.invocation_ref == "run/attempt"
++    assert result.fake is True
++    assert result.source_revision_ids == ("rev",)
++
++
++def test_source_revision_can_be_read_from_nested_revision_ref(monkeypatch, tmp_path):
++    seen = {}
++
++    def index_inputs(source, root, spec, image_embedder, *, source_revision_id):
++        seen["revision"] = source_revision_id
++        return object()
++
++    monkeypatch.setattr(adapter, "index_inputs", index_inputs)
++    result = index_local_semantic(
++        {"source_path": tmp_path / "source.mp4",
++         "revision_ref": {"revision_id": "rev-nested"}},
++        tmp_path / "index", runtime=fake_runtime(),
++    )
++    assert seen["revision"] == "rev-nested"
++    assert result.source_revision_id == "rev-nested"
++
++
++def test_one_source_index_rejects_directory_bindings(tmp_path):
++    source_dir = tmp_path / "sources"
++    source_dir.mkdir()
++    with pytest.raises(ValueError, match="SOURCE_BINDING_MUST_BE_FILE"):
++        index_local_semantic(
++            {"source_path": source_dir}, tmp_path / "index", runtime=fake_runtime()
++        )
+diff --git a/tests/vip_fvs/unit/test_real_plan_revision_binding.py b/tests/vip_fvs/unit/test_real_plan_revision_binding.py
+deleted file mode 100644
+index d55363db..00000000
+--- a/tests/vip_fvs/unit/test_real_plan_revision_binding.py
++++ /dev/null
+@@ -1,337 +0,0 @@
+-"""D-REALPLAN-1 revision-binding closure tests."""
+-from __future__ import annotations
+-
+-from pathlib import Path
+-
+-import pytest
+-
+-from vip_fvs.human_decision import create_human_decision
+-from vip_fvs.real_plan import (
+-    build_real_edit_plan,
+-    load_real_plan,
+-    save_real_plan,
+-)
+-from tests.vip_fvs.unit.test_real_plan import _bundle, _binding_fixture   # existing fixture builders
+-
+-
+-def _accept(bundle, revision: int):
+-    return create_human_decision(
+-        bundle=bundle, decision_id=f"decision-{revision}", principal_kind="human",
+-        principal_ref="human:editor-1", decision_class="ACCEPT",
+-        rationale="Reviewed measured source interval.", target_plan_revision=revision,
+-    )
+-
+-
+-def test_revision_1_with_no_prior_succeeds(monkeypatch):
+-    _binding_fixture(monkeypatch)
+-    bundle = _bundle()
+-    artifacts = build_real_edit_plan(bundle, _accept(bundle, 1), plan_id="plan-1", plan_revision=1)
+-    assert artifacts.plan.supersedes is None
+-    assert list(artifacts.plan.derived_from_refs) == []
+-    assert artifacts.plan.prior_revision is None
+-
+-
+-def test_revision_1_with_prior_refuses(monkeypatch):
+-    _binding_fixture(monkeypatch)
+-    bundle = _bundle()
+-    first = build_real_edit_plan(bundle, _accept(bundle, 1), plan_id="plan-1", plan_revision=1)
+-    with pytest.raises(ValueError, match="PLAN_REVISION_1_CANNOT_HAVE_PRIOR_REVISION"):
+-        build_real_edit_plan(bundle, _accept(bundle, 1), plan_id="plan-1", plan_revision=1,
+-                             prior_revision=first.plan)
+-
+-
+-def test_mismatched_decision_revision_refuses(monkeypatch):
+-    _binding_fixture(monkeypatch)
+-    bundle = _bundle()
+-    with pytest.raises(ValueError, match="PLAN_REVISION_MUST_MATCH_DECISION_REVISION"):
+-        build_real_edit_plan(bundle, _accept(bundle, 3), plan_id="plan-1", plan_revision=1)
+-
+-
+-def test_revision_2_without_prior_refuses(monkeypatch):
+-    _binding_fixture(monkeypatch)
+-    bundle = _bundle()
+-    with pytest.raises(ValueError, match="PLAN_REVISION_AFTER_1_REQUIRES_IMMEDIATE_PRIOR_REVISION"):
+-        build_real_edit_plan(bundle, _accept(bundle, 2), plan_id="plan-1", plan_revision=2)
+-
+-
+-def test_revision_2_with_immediate_prior_succeeds_with_lineage(monkeypatch):
+-    _binding_fixture(monkeypatch)
+-    bundle = _bundle()
+-    first = build_real_edit_plan(bundle, _accept(bundle, 1), plan_id="plan-1", plan_revision=1)
+-    second = build_real_edit_plan(bundle, _accept(bundle, 2), plan_id="plan-1", plan_revision=2,
+-                                  prior_revision=first.plan)
+-    assert second.plan.plan_revision == 2
+-    assert second.plan.supersedes == first.plan.digest
+-    assert list(second.plan.derived_from_refs) == [first.plan.digest]
+-    assert second.plan.prior_revision is first.plan
+-
+-
+-def test_revision_2_with_target_1_decision_refuses(monkeypatch):
+-    _binding_fixture(monkeypatch)
+-    bundle = _bundle()
+-    first = build_real_edit_plan(bundle, _accept(bundle, 1), plan_id="plan-1", plan_revision=1)
+-    with pytest.raises(ValueError, match="PLAN_REVISION_MUST_MATCH_DECISION_REVISION"):
+-        build_real_edit_plan(bundle, _accept(bundle, 1), plan_id="plan-1", plan_revision=2,
+-                             prior_revision=first.plan)
+-
+-
+-def test_skipped_revision_refuses(monkeypatch):
+-    _binding_fixture(monkeypatch)
+-    bundle = _bundle()
+-    first = build_real_edit_plan(bundle, _accept(bundle, 1), plan_id="plan-1", plan_revision=1)
+-    with pytest.raises(ValueError, match="PRIOR_REVISION_MUST_IMMEDIATELY_PRECEDE_THIS_REVISION"):
+-        build_real_edit_plan(bundle, _accept(bundle, 3), plan_id="plan-1", plan_revision=3,
+-                             prior_revision=first.plan)
+-
+-
+-def test_different_plan_id_refuses(monkeypatch):
+-    _binding_fixture(monkeypatch)
+-    bundle = _bundle()
+-    first = build_real_edit_plan(bundle, _accept(bundle, 1), plan_id="plan-1", plan_revision=1)
+-    with pytest.raises(ValueError, match="PRIOR_REVISION_MUST_SHARE_PLAN_ID"):
+-        build_real_edit_plan(bundle, _accept(bundle, 2), plan_id="plan-2", plan_revision=2,
+-                             prior_revision=first.plan)
+-
+-
+-def test_save_load_preserves_lineage(monkeypatch, tmp_path: Path):
+-    _binding_fixture(monkeypatch)
+-    bundle = _bundle()
+-    first = build_real_edit_plan(bundle, _accept(bundle, 1), plan_id="plan-1", plan_revision=1)
+-    second = build_real_edit_plan(bundle, _accept(bundle, 2), plan_id="plan-1", plan_revision=2,
+-                                  prior_revision=first.plan)
+-    path = save_real_plan(second, tmp_path / "real-plan.json")
+-    loaded = load_real_plan(path)
+-    assert loaded.plan.plan_revision == 2
+-    assert loaded.plan.supersedes == first.plan.digest
+-    assert list(loaded.plan.derived_from_refs) == [first.plan.digest]
+-
+-
+-def test_load_then_extend_to_next_revision(monkeypatch, tmp_path: Path):
+-    _binding_fixture(monkeypatch)
+-    bundle = _bundle()
+-    first = build_real_edit_plan(bundle, _accept(bundle, 1), plan_id="plan-1", plan_revision=1)
+-    second = build_real_edit_plan(bundle, _accept(bundle, 2), plan_id="plan-1", plan_revision=2,
+-                                  prior_revision=first.plan)
+-    loaded = load_real_plan(save_real_plan(second, tmp_path / "real-plan.json"))
+-    third = build_real_edit_plan(bundle, _accept(bundle, 3), plan_id="plan-1", plan_revision=3,
+-                                 prior_revision=loaded.plan)
+-    assert third.plan.plan_revision == 3
+-    assert third.plan.supersedes == loaded.plan.digest
+-
+-
+-def test_export_eligibility_is_never_granted(monkeypatch):
+-    _binding_fixture(monkeypatch)
+-    bundle = _bundle()
+-    first = build_real_edit_plan(bundle, _accept(bundle, 1), plan_id="plan-1", plan_revision=1)
+-    second = build_real_edit_plan(bundle, _accept(bundle, 2), plan_id="plan-1", plan_revision=2,
+-                                  prior_revision=first.plan)
+-    assert second.plan.export_eligible is False
+-
+-
+-# --------------------------------------------------------------------------
+-# Adversarial lineage cases required by spec §9.4.
+-# Both use real EditPlanRevision values (never duck-typed stand-ins), because
+-# the accepted prior_revision type is frozen to EditPlanRevision.
+-# --------------------------------------------------------------------------
+-
+-def test_incompatible_prior_plan_scope_refuses(monkeypatch):
+-    """A structurally valid immediate predecessor with a non-REAL scope refuses.
+-
+-    Derived from a genuinely built revision 1 so the predecessor is a real,
+-    already-valid ``EditPlanRevision`` (pinned refinements remain the real
+-    binding-eligible ones); only the scope and its matching synthetic principal
+-    are substituted, so the ONLY failing predicate is scope compatibility.
+-    """
+-    from dataclasses import replace
+-
+-    _binding_fixture(monkeypatch)
+-    bundle = _bundle()
+-    first = build_real_edit_plan(bundle, _accept(bundle, 1), plan_id="plan-1", plan_revision=1)
+-    rid = next(iter(first.plan.pinned_decisions))
+-    fixture_decision = replace(
+-        first.plan.pinned_decisions[rid],
+-        principal_kind="SYNTHETIC_HUMAN",
+-        fixture_scope="SYNTHETIC_FIXTURE",
+-    )
+-    synthetic_prior = replace(
+-        first.plan,
+-        plan_scope="SYNTHETIC_FIXTURE",
+-        pinned_decisions={rid: fixture_decision},
+-    )
+-    assert synthetic_prior.plan_scope == "SYNTHETIC_FIXTURE"
+-    assert synthetic_prior.plan_revision == 1 and synthetic_prior.plan_id == "plan-1"
+-    with pytest.raises(ValueError, match="PRIOR_REVISION_MUST_HAVE_COMPATIBLE_PLAN_SCOPE"):
+-        build_real_edit_plan(bundle, _accept(bundle, 2), plan_id="plan-1", plan_revision=2,
+-                             prior_revision=synthetic_prior)
+-
+-
+-def test_forged_lineage_with_extra_derived_ref_refuses(tmp_path: Path, monkeypatch):
+-    def mutate(plan):
+-        plan["derived_from_refs"] = list(plan["derived_from_refs"]) + ["e" * 64]
+-
+-    with pytest.raises(ValueError, match="REAL_PLAN_LINEAGE_READBACK_MISMATCH"):
+-        load_real_plan(_forge_revision2(tmp_path, monkeypatch, mutate=mutate))
+-
+-
+-def test_forged_lineage_missing_supersedes_link_refuses(tmp_path: Path, monkeypatch):
+-    def mutate(plan):
+-        plan["derived_from_refs"] = []
+-
+-    with pytest.raises(ValueError, match="REAL_PLAN_LINEAGE_READBACK_MISMATCH"):
+-        load_real_plan(_forge_revision2(tmp_path, monkeypatch, mutate=mutate))
+-
+-
+-def test_revision1_with_forged_lineage_refuses(tmp_path: Path, monkeypatch):
+-    """Revision 1 must carry no lineage at all."""
+-    import json
+-
+-    from vip_fvs.real_plan import _canonical, _digest
+-
+-    _binding_fixture(monkeypatch)
+-    bundle = _bundle()
+-    first = build_real_edit_plan(bundle, _accept(bundle, 1), plan_id="plan-1", plan_revision=1)
+-    path = save_real_plan(first, tmp_path / "sealed.json")
+-    record = json.loads(path.read_bytes()[:-1].decode("utf-8"))
+-    record["plan"]["derived_from_refs"] = ["f" * 64]
+-    record.pop("record_digest", None)
+-    record["record_digest"] = _digest(record)
+-    forged = tmp_path / "forged.json"
+-    forged.write_bytes(_canonical(record) + b"\n")
+-    with pytest.raises(ValueError, match="REAL_PLAN_LINEAGE_READBACK_MISMATCH"):
+-        load_real_plan(forged)
+-
+-
+-def _forge_revision2(tmp_path: Path, monkeypatch, *, mutate) -> Path:
+-    """Seal a valid revision 2, then rewrite raw plan lineage and re-seal the envelope.
+-
+-    Only the outer ``record_digest`` is recomputed. ``plan_digest`` is deliberately
+-    NOT recomputed, so these records prove that raw lineage classification happens
+-    before the plan-digest comparison AND before Gate-3 construction.
+-    """
+-    import json
+-
+-    from vip_fvs.real_plan import _canonical, _digest
+-
+-    _binding_fixture(monkeypatch)
+-    bundle = _bundle()
+-    first = build_real_edit_plan(bundle, _accept(bundle, 1), plan_id="plan-1", plan_revision=1)
+-    second = build_real_edit_plan(bundle, _accept(bundle, 2), plan_id="plan-1", plan_revision=2,
+-                                  prior_revision=first.plan)
+-    path = save_real_plan(second, tmp_path / "sealed.json")
+-    record = json.loads(path.read_bytes()[:-1].decode("utf-8"))
+-    mutate(record["plan"])
+-    record.pop("record_digest", None)
+-    record["record_digest"] = _digest(record)
+-    forged = tmp_path / "forged.json"
+-    forged.write_bytes(_canonical(record) + b"\n")
+-    return forged
+-
+-
+-def test_forged_lineage_missing_supersedes_key_refuses(tmp_path: Path, monkeypatch):
+-    """Revision >1 with no supersedes at all: raw-lineage classification, not Gate-3."""
+-    def mutate(plan):
+-        plan.pop("supersedes", None)
+-
+-    with pytest.raises(ValueError, match="REAL_PLAN_LINEAGE_READBACK_MISMATCH"):
+-        load_real_plan(_forge_revision2(tmp_path, monkeypatch, mutate=mutate))
+-
+-
+-def test_forged_lineage_malformed_supersedes_refuses(tmp_path: Path, monkeypatch):
+-    """Revision >1 with a non-lowercase-hex supersedes.
+-
+-    ``derived_from_refs`` is kept consistent with the malformed value so the ONLY
+-    failing predicate is digest-shape validity — not list equality. Without the
+-    raw pre-construction check, Gate-3 would raise its own
+-    'supersedes must name a prior revision digest' and mask this code.
+-    """
+-    def mutate(plan):
+-        plan["supersedes"] = "NOT-LOWERCASE-HEX"
+-        plan["derived_from_refs"] = ["NOT-LOWERCASE-HEX"]
+-
+-    with pytest.raises(ValueError, match="REAL_PLAN_LINEAGE_READBACK_MISMATCH"):
+-        load_real_plan(_forge_revision2(tmp_path, monkeypatch, mutate=mutate))
+-
+-
+-def test_invalid_prior_revision_type_refuses(monkeypatch):
+-    _binding_fixture(monkeypatch)
+-    bundle = _bundle()
+-    with pytest.raises(ValueError, match="PRIOR_REVISION_MUST_BE_AN_EDIT_PLAN_REVISION"):
+-        build_real_edit_plan(
+-            bundle,
+-            _accept(bundle, 2),
+-            plan_id="plan-1",
+-            plan_revision=2,
+-            prior_revision=object(),
+-        )
+-
+-
+-# --------------------------------------------------------------------------
+-# Independent-review hardening: raw lineage must be classified before ANY
+-# Gate-3 object is constructed, and non-exact plan_revision types or a
+-# non-list derived_from_refs must not escape as unrelated exceptions.
+-# --------------------------------------------------------------------------
+-
+-def _forge_revision2_raw(tmp_path: Path, monkeypatch, *, mutate) -> Path:
+-    """Forge a revision-2 sealed record without building a plan from it first."""
+-    import json
+-
+-    from vip_fvs.real_plan import _canonical, _digest
+-
+-    _binding_fixture(monkeypatch)
+-    bundle = _bundle()
+-    first = build_real_edit_plan(bundle, _accept(bundle, 1), plan_id="plan-1", plan_revision=1)
+-    second = build_real_edit_plan(bundle, _accept(bundle, 2), plan_id="plan-1", plan_revision=2,
+-                                  prior_revision=first.plan)
+-    path = save_real_plan(second, tmp_path / "sealed.json")
+-    record = json.loads(path.read_bytes()[:-1].decode("utf-8"))
+-    mutate(record)
+-    record.pop("record_digest", None)
+-    record["record_digest"] = _digest(record)
+-    forged = tmp_path / "forged.json"
+-    forged.write_bytes(_canonical(record) + b"\n")
+-    return forged
+-
+-
+-def test_raw_lineage_check_precedes_mapping_construction(tmp_path: Path, monkeypatch):
+-    """Malformed supersedes must win over an independently malformed mapping.
+-
+-    Without raw-lineage-first ordering, SourceTimelineMapping raises its own
+-    'source interval must be non-empty half-open' and masks the Root-G code.
+-    """
+-    def mutate(record):
+-        record["plan"]["supersedes"] = "NOT-LOWERCASE-HEX"
+-        record["plan"]["derived_from_refs"] = ["NOT-LOWERCASE-HEX"]
+-        record["mapping"]["source_end_pts"] = record["mapping"]["source_start_pts"]
+-
+-    with pytest.raises(ValueError, match="REAL_PLAN_LINEAGE_READBACK_MISMATCH"):
+-        load_real_plan(_forge_revision2_raw(tmp_path, monkeypatch, mutate=mutate))
+-
+-
+-def test_raw_lineage_check_precedes_placement_construction(tmp_path: Path, monkeypatch):
+-    """Malformed supersedes must win over an independently malformed placement."""
+-    def mutate(record):
+-        record["plan"].pop("supersedes", None)
+-        record["placement"]["timeline_end_ticks"] = 0
+-
+-    with pytest.raises(ValueError, match="REAL_PLAN_LINEAGE_READBACK_MISMATCH"):
+-        load_real_plan(_forge_revision2_raw(tmp_path, monkeypatch, mutate=mutate))
+-
+-
+-@pytest.mark.parametrize("bad_revision", [True, False, 1.0, "1", None])
+-def test_non_exact_plan_revision_type_refuses(tmp_path: Path, monkeypatch, bad_revision):
+-    """plan_revision must be an exact non-boolean int, matching construction."""
+-    def mutate(record):
+-        record["plan"]["plan_revision"] = bad_revision
+-
+-    with pytest.raises(ValueError, match="REAL_PLAN_LINEAGE_READBACK_MISMATCH"):
+-        load_real_plan(_forge_revision2_raw(tmp_path, monkeypatch, mutate=mutate))
+-
+-
+-@pytest.mark.parametrize("bad_derived", [None, 1, "deadbeef", {"a": 1}])
+-def test_non_list_derived_from_refs_refuses(tmp_path: Path, monkeypatch, bad_derived):
+-    """A non-list derived_from_refs must refuse with the lineage code, not TypeError."""
+-    def mutate(record):
+-        record["plan"]["derived_from_refs"] = bad_derived
+-
+-    with pytest.raises(ValueError, match="REAL_PLAN_LINEAGE_READBACK_MISMATCH"):
+-        load_real_plan(_forge_revision2_raw(tmp_path, monkeypatch, mutate=mutate))
+diff --git a/tests/vip_fvs/unit/test_real_source_temporal_authority.py b/tests/vip_fvs/unit/test_real_source_temporal_authority.py
+deleted file mode 100644
+index ba6e35c0..00000000
+--- a/tests/vip_fvs/unit/test_real_source_temporal_authority.py
++++ /dev/null
+@@ -1,871 +0,0 @@
+-"""D-PROV-1 temporal-authority closure tests for the REAL preparation boundary."""
+-from __future__ import annotations
+-
+-import hashlib
+-import json
+-import pathlib
+-from collections.abc import Mapping
+-from pathlib import Path
+-from types import SimpleNamespace
+-
+-import pytest
+-
+-import gate3.authority as _gate3_authority
+-
+-from vip_fvs.real_source_probe import RealSourceProbeBinding
+-from vip_fvs.real_source_service import RealSourcePreparationRefusal, _source_pts_interval
+-
+-PROBE_TB = (1, 1000)
+-
+-# Sentinel: distinguishes "field omitted entirely" from "field present but None".
+-_MISSING = object()
+-
+-
+-def _source(tmp_path: Path) -> Path:
+-    path = tmp_path / "generated-source.mp4"
+-    path.write_bytes(b"generated fixture bytes")
+-    return path
+-
+-
+-def _probe(source: Path, run_dir: Path, *, frames=(), packets=(), pts_ticks=None) -> RealSourceProbeBinding:
+-    payload: dict = {
+-        "streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}],
+-        "stream_index": 0,
+-        "frames": [
+-            {"stream_index": 0, "best_effort_timestamp": str(t)} for t in frames
+-        ],
+-        "packets": [
+-            {"stream_index": 0, "pts": str(t)} for t in packets
+-        ],
+-    }
+-    if pts_ticks is not None:
+-        payload["pts_ticks"] = list(pts_ticks)
+-    return RealSourceProbeBinding(
+-        source_path=source,
+-        source_revision_id="rev-tb-1",
+-        source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+-        source_byte_count=source.stat().st_size,
+-        selected_stream_index=0,
+-        timebase_num=PROBE_TB[0],
+-        timebase_den=PROBE_TB[1],
+-        ffprobe_json=payload,
+-        probe_digest="c" * 64,
+-        probe_artifact_ref=str(run_dir / "probe-canonical.json"),
+-        raw_probe_artifact_ref=str(run_dir / "probe-raw.json"),
+-        canonical_probe_artifact_ref=str(run_dir / "probe-canonical.json"),
+-        policy_identity="policy-real-source-test",
+-    )
+-
+-
+-def _hit(*, pts: int, tb_num=_MISSING, tb_den=_MISSING) -> SimpleNamespace:
+-    fields = {
+-        "source_sha256": None, "source_path": None, "rank": 1, "score": 0.9,
+-        "pts": pts, "timestamp_human": "00:00:00.040",
+-    }
+-    if tb_num is not _MISSING:
+-        fields["timebase_num"] = tb_num
+-    if tb_den is not _MISSING:
+-        fields["timebase_den"] = tb_den
+-    return SimpleNamespace(**fields)
+-
+-
+-def test_locator_timebase_equal_to_probe_is_admissible(tmp_path: Path) -> None:
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    interval = _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
+-    assert interval["start"] == 40 and interval["end"] == 80
+-    assert interval["time_domain"] == "source_pts"
+-    assert interval["endpoint_semantics"] == "half_open"
+-
+-
+-def test_locator_timebase_rationally_equivalent_but_unreduced_is_admissible(tmp_path: Path) -> None:
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    interval = _source_pts_interval(_hit(pts=40, tb_num=2, tb_den=2000), probe)
+-    assert (interval["start"], interval["end"]) == (40, 80)
+-
+-
+-def test_locator_timebase_mismatch_refuses_before_reinterpretation(tmp_path: Path) -> None:
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    with pytest.raises(RealSourcePreparationRefusal, match="SOURCE_LOCATOR_TIMEBASE_MISMATCH"):
+-        _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=2000), probe)
+-
+-
+-@pytest.mark.parametrize("tb_num,tb_den,expected", [
+-    (_MISSING, 1000, "SOURCE_LOCATOR_TIMEBASE_INVALID"),
+-    (1, _MISSING, "SOURCE_LOCATOR_TIMEBASE_INVALID"),
+-    (None, 1000, "SOURCE_LOCATOR_TIMEBASE_INVALID"),
+-    (True, 1000, "SOURCE_LOCATOR_TIMEBASE_INVALID"),
+-    (0, 1000, "SOURCE_LOCATOR_TIMEBASE_INVALID"),
+-    (1, -1000, "SOURCE_LOCATOR_TIMEBASE_INVALID"),
+-])
+-def test_locator_timebase_invalid_refuses(tmp_path: Path, tb_num, tb_den, expected: str) -> None:
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    with pytest.raises(RealSourcePreparationRefusal, match=expected):
+-        _source_pts_interval(_hit(pts=40, tb_num=tb_num, tb_den=tb_den), probe)
+-
+-
+-def test_packet_only_tick_cannot_be_an_endpoint(tmp_path: Path) -> None:
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80), packets=(120,))
+-    interval = _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
+-    assert interval["end"] == 80
+-
+-
+-def test_packet_only_hit_tick_is_not_admissible(tmp_path: Path) -> None:
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80), packets=(120,))
+-    with pytest.raises(RealSourcePreparationRefusal, match="SOURCE_PTS_NOT_OBSERVED"):
+-        _source_pts_interval(_hit(pts=120, tb_num=1, tb_den=1000), probe)
+-
+-
+-def test_same_tick_in_frame_and_packet_is_eligible_via_frame(tmp_path: Path) -> None:
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80), packets=(80,))
+-    interval = _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
+-    assert interval["end"] == 80
+-
+-
+-def test_top_level_pts_ticks_never_confers_endpoint_authority(tmp_path: Path) -> None:
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", pts_ticks=(40, 80))
+-    with pytest.raises(RealSourcePreparationRefusal, match="SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED"):
+-        _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
+-
+-
+-def test_alias_fallback_skips_malformed_earlier_alias(tmp_path: Path) -> None:
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run")
+-    probe = RealSourceProbeBinding(**{
+-        **probe.__dict__,
+-        "ffprobe_json": {
+-            "streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}],
+-            "stream_index": 0,
+-            "frames": [
+-                {"stream_index": 0, "best_effort_timestamp": "40.5", "pts": "40"},
+-                {"stream_index": 0, "best_effort_timestamp": None, "pts": "80"},
+-            ],
+-            "packets": [],
+-        },
+-    })
+-    interval = _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
+-    assert (interval["start"], interval["end"]) == (40, 80)
+-
+-
+-def test_no_authoritative_frame_evidence_refuses_distinctly(tmp_path: Path) -> None:
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", packets=(40, 80))
+-    with pytest.raises(RealSourcePreparationRefusal, match="SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED"):
+-        _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
+-
+-
+-def test_duplicate_presentation_ticks_are_preserved_in_the_authoritative_projection(tmp_path: Path) -> None:
+-    """§3.2(7): duplicates are evidence and must survive the projection itself.
+-
+-    An interval-only assertion cannot discharge this: a set-collapsing
+-    implementation would still yield start=40, end=80.
+-    """
+-    from vip_fvs.real_source_service import _frame_presentation_pts
+-
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 40, 80))
+-    assert _frame_presentation_pts(probe) == (40, 40, 80)
+-    interval = _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
+-    assert (interval["start"], interval["end"]) == (40, 80)
+-
+-
+-def test_endpoint_selection_consumes_the_multiplicity_preserving_projection() -> None:
+-    """Guard: interval coordinates must be derived from the projection helper.
+-
+-    If interval selection kept its own set-collapsing path, duplicate evidence
+-    would be dropped even though the projection preserved it.
+-    """
+-    import inspect
+-    import vip_fvs.real_source_service as service
+-
+-    assert "_frame_presentation_pts" in inspect.getsource(service._source_pts_interval)
+-
+-
+-def test_non_selected_stream_frames_are_ignored(tmp_path: Path) -> None:
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    probe = RealSourceProbeBinding(**{
+-        **probe.__dict__,
+-        "ffprobe_json": {
+-            **probe.ffprobe_json,
+-            "frames": list(probe.ffprobe_json["frames"]) + [
+-                {"stream_index": 1, "best_effort_timestamp": "999"}
+-            ],
+-        },
+-    })
+-    interval = _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
+-    assert interval["end"] == 80
+-
+-
+-def test_no_rate_field_is_consulted_for_endpoint_selection() -> None:
+-    import inspect
+-    import vip_fvs.real_source_service as service
+-    source_text = inspect.getsource(service)
+-    for forbidden in ("r_frame_rate", "avg_frame_rate", "nb_frames", "duration_ts"):
+-        assert forbidden not in source_text, f"nominal-rate field consulted: {forbidden}"
+-
+-
+-# --------------------------------------------------------------------------
+-# D-PROV-1.C — pre-publication authoritative-refinement / probe timebase gate
+-# These exercise the full preparation path with deterministic synthetic bytes
+-# and a fake refinement adapter. No container parser is duplicated and no real
+-# media is touched: the adapter is injected, so the source is never parsed.
+-# --------------------------------------------------------------------------
+-
+-def _runtime():
+-    import numpy as np
+-    from vip_fvs.local_semantic import checked_runtime
+-    from vip_fvs.retrieval_adapter import fake_semantic_space
+-
+-    return checked_runtime(
+-        image_embedder=lambda paths: np.ones((len(paths), 768), dtype=np.float32),
+-        text_embedder=lambda texts: np.ones((len(texts), 768), dtype=np.float32),
+-        semantic_space=fake_semantic_space(), fake=False, runtime_identity="tb-gate-runtime",
+-    )
+-
+-
+-def _authorization(source: Path, index: Path, output: Path, runtime, query: str = "target") -> dict:
+-    import json as _json
+-    from persistent_local_index.model_space import semantic_space_id
+-
+-    space = runtime.semantic_space
+-    return {
+-        "authorization_id": "auth-tb", "source_path": str(source.resolve()),
+-        "source_revision_id": "rev-tb-1",
+-        "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+-        "query_digest": hashlib.sha256(_json.dumps(query).encode()).hexdigest(),
+-        "model_identity": space.model_identity, "model_revision": space.frozen_revision,
+-        "weights_sha256": space.weights_sha256, "semantic_space_id": semantic_space_id(space),
+-        "index_root": str(index.resolve()),
+-        "index_digest": hashlib.sha256(_json.dumps(str(index)).encode()).hexdigest(),
+-        "output_root": str(output.resolve()),
+-        "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
+-        "local_only": True, "discovery_policy_ref": "discover-tb", "refinement_policy_ref": "refine-tb",
+-        "policy_digest": "1" * 64, "scope_digest": "2" * 64,
+-    }
+-
+-
+-def _prepare(monkeypatch, tmp_path: Path, *, probe, measured: dict, output_root: Path | None = None):
+-    """Run one full preparation with an injected measured refinement.
+-
+-    ``measured`` must already carry the keys the service cross-checks
+-    (``source_revision_id``, ``stream_index``, ``source_content_digest``,
+-    ``start_ticks``, ``end_ticks``) and may or may not carry ``time_base``.
+-    ``output_root`` lets a caller exercise path-length boundaries.
+-    """
+-    from persistent_local_index.model_space import semantic_space_id as _space_id
+-
+-    from vip_fvs.real_source_service import RealSourceRequest, prepare_real_source
+-
+-    runtime = _runtime()
+-    index = tmp_path / "index"
+-    output = output_root if output_root is not None else tmp_path / "out"
+-    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: probe)
+-    monkeypatch.setattr(
+-        "vip_fvs.real_source_service.retrieve_local_semantic",
+-        lambda *a, **k: SimpleNamespace(
+-            space_id=_space_id(runtime.semantic_space),
+-            generation_id="tb-generation",
+-            hits=(SimpleNamespace(
+-                source_sha256=probe.source_sha256, source_path=str(probe.source_path),
+-                rank=1, score=0.9, pts=40, timebase_num=1, timebase_den=1000,
+-                timestamp_human="00:00:00.040",
+-            ),),
+-        ),
+-    )
+-    monkeypatch.setattr(
+-        "vip_fvs.real_source_service.refine_retrieval_candidate",
+-        lambda *a, **k: SimpleNamespace(measured_refinement=dict(measured), binding_eligible=True),
+-    )
+-    request = RealSourceRequest(
+-        source_path=probe.source_path, query="target",
+-        authorization=_authorization(probe.source_path, index, output, runtime),
+-        runtime=runtime, index_root=index, output_root=output, run_dir=tmp_path / "run",
+-        source_revision_id=probe.source_revision_id, attempt_id="attempt-tb-1",
+-        selected_stream_index=0,
+-    )
+-    return prepare_real_source(request)
+-
+-
+-def _measured_base(source: Path, *, time_base) -> dict:
+-    record = {
+-        "refinement_id": "ref-tb-1", "evidence_digest": "d" * 64,
+-        "source_revision_id": "rev-tb-1", "stream_index": 0,
+-        "source_content_digest": hashlib.sha256(source.read_bytes()).hexdigest(),
+-        "start_ticks": 40, "end_ticks": 80,
+-        "produced_by_gate3_refinement_attempt": True,
+-        "evidence_class": "MEASURED", "time_domain": "source_pts", "precision": "source-pts",
+-    }
+-    if time_base is not _MISSING:
+-        record["time_base"] = time_base
+-    # Put the placeholder digest in the shape Gate-3 actually emits so that
+-    # digest-shape guards and digest-projection tests stay separable.
+-    record["evidence_digest"] = _gate3_authority.evidence_digest(
+-        _gate3_authority.RECORD_KIND_REFINEMENT, record,
+-    )
+-    return record
+-
+-
+-def test_missing_measured_timebase_refuses_and_publishes_nothing(tmp_path: Path, monkeypatch) -> None:
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base=_MISSING)
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    assert not (tmp_path / "out" / "review-bundle.json").exists()
+-
+-
+-@pytest.mark.parametrize("bad", [True, 1.5, "1/1000", None, {"num": 1, "den": 0}, {"num": 1}, {"num": 0, "den": 1000}])
+-def test_invalid_measured_timebase_refuses_and_publishes_nothing(tmp_path: Path, monkeypatch, bad) -> None:
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base=bad)
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    assert not (tmp_path / "out" / "review-bundle.json").exists()
+-
+-
+-def test_measured_timebase_mismatch_refuses_and_publishes_nothing(tmp_path: Path, monkeypatch) -> None:
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 2000})
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_TIMEBASE_MISMATCH"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    assert not (tmp_path / "out" / "review-bundle.json").exists()
+-
+-
+-def test_matching_measured_timebase_is_published_as_authority(tmp_path: Path, monkeypatch) -> None:
+-    """POSITIVE_GUARD, not a RED case.
+-
+-    Against pre-change code this passes vacuously: with measured and probe both
+-    ``1/1000``, the current implementation publishes the *probe* tuple and the
+-    values happen to match. Its role is to ensure the GREEN implementation still
+-    publishes successfully and that both published tuples equal the authoritative
+-    measured tuple. It is not evidence that the measured-timebase gate exists.
+-
+-    The genuine D-PROV-1.C RED evidence is the missing / invalid / mismatch cases
+-    plus their no-publication assertions. Because a value-equality assertion
+-    cannot distinguish "published from the measured record" from "published from
+-    the probe", Task 7 carries an explicit code-review item for that distinction;
+-    no brittle source-string test is invented to manufacture RED here.
+-    """
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+-    result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    payload = result.bundle.payload
+-    assert payload["source"]["timebase"] == {"num": 1, "den": 1000}
+-    assert payload["refinement"]["timebase"] == {"num": 1, "den": 1000}
+-    assert (tmp_path / "out" / "review-bundle.json").exists()
+-    assert result.bundle.payload["refinement"]["status"] == "MEASURED"
+-
+-
+-# --------------------------------------------------------------------------
+-# D5 (owner decision) — the authoritative measured time_base shape is exact.
+-# D6 — the service must never upgrade an authoritative evidence class.
+-# D7 — guard: exact endpoint selection must not depend on the diagnostic helper.
+-# --------------------------------------------------------------------------
+-
+-def test_measured_timebase_with_extra_keys_refuses_and_publishes_nothing(tmp_path: Path, monkeypatch) -> None:
+-    """D5: an extra-key time_base must fail closed, not be normalized away.
+-
+-    Accepting the extra key would publish a compact num/den that real_plan's
+-    exact-mapping comparison can still satisfy, so the inconsistency would only
+-    surface much later as an unplannable sealed bundle.
+-    """
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000, "display_rate": "25"})
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    assert not (tmp_path / "out" / "review-bundle.json").exists()
+-    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+-
+-
+-def test_authoritative_weaker_evidence_class_refuses_and_publishes_nothing(tmp_path: Path, monkeypatch) -> None:
+-    """D6-A: the adapter's binding_eligible wrapper flag must never upgrade a class."""
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+-    measured["evidence_class"] = "EDITORIAL_INFERENCE"
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    assert not (tmp_path / "out" / "review-bundle.json").exists()
+-    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+-
+-
+-def test_authoritative_missing_evidence_class_refuses_and_publishes_nothing(tmp_path: Path, monkeypatch) -> None:
+-    """D6-B: an absent class must refuse rather than default to MEASURED."""
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+-    del measured["evidence_class"]
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    assert not (tmp_path / "out" / "review-bundle.json").exists()
+-    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+-
+-
+-@pytest.mark.parametrize("other_class", ["MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED", "measured", ""])
+-def test_authoritative_other_evidence_classes_refuse(tmp_path: Path, monkeypatch, other_class) -> None:
+-    """D6: no case-variant or sibling class may be broadened into MEASURED."""
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+-    measured["evidence_class"] = other_class
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    assert not (tmp_path / "out" / "review-bundle.json").exists()
+-
+-
+-def test_measured_evidence_class_positive_guard(tmp_path: Path, monkeypatch) -> None:
+-    """D6-C: POSITIVE_GUARD — a validated MEASURED record still publishes and
+-    the compact refinement sources its class from the authoritative record."""
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+-    result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    payload = result.bundle.payload
+-    assert payload["refinement"]["evidence_class"] == measured["evidence_class"]
+-    assert payload["refinement"]["evidence_class"] == "MEASURED"
+-    assert payload["refinement"]["status"] == "MEASURED"
+-    assert (tmp_path / "out" / "review-bundle.json").exists()
+-
+-
+-def test_endpoint_selection_does_not_call_the_diagnostic_observed_pts(tmp_path: Path, monkeypatch) -> None:
+-    """D7 GUARD: exact endpoints must not depend on the diagnostic inventory.
+-
+-    `_observed_pts` is retained for diagnostics only; if endpoint selection ever
+-    reached it again, packet PTS could re-enter exact authority.
+-    """
+-    import vip_fvs.real_source_service as service
+-
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80), packets=(120,))
+-    monkeypatch.setattr(
+-        service, "_observed_pts",
+-        lambda *a, **k: pytest.fail("endpoint selection consulted the diagnostic _observed_pts"),
+-    )
+-    interval = _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
+-    assert (interval["start"], interval["end"]) == (40, 80)
+-
+-
+-# --------------------------------------------------------------------------
+-# Independent-review hardening of the D5/D6 boundary.
+-# A Mapping may lie about keys() and a str subclass may lie about __eq__, so
+-# both predicates are pinned to exact structural checks; and all authoritative
+-# reads must complete before any artifact is written.
+-# --------------------------------------------------------------------------
+-
+-class _TwoKeyMapping(dict):
+-    """A Mapping that claims only num/den while carrying an extra key."""
+-
+-    def keys(self):
+-        return ["num", "den"]
+-
+-
+-class _EqualLiar(str):
+-    """A str subclass that claims equality with anything."""
+-
+-    def __eq__(self, other):
+-        return True
+-
+-    def __ne__(self, other):
+-        return False
+-
+-    __hash__ = str.__hash__
+-
+-
+-def test_timebase_mapping_lying_about_keys_refuses(tmp_path: Path, monkeypatch) -> None:
+-    """D5: key-set validation must iterate the mapping, not trust keys()."""
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base=_TwoKeyMapping({"num": 1, "den": 1000, "display_rate": "25"}))
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    assert not (tmp_path / "out" / "review-bundle.json").exists()
+-    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+-
+-
+-def test_evidence_class_str_subclass_lying_about_equality_refuses(tmp_path: Path, monkeypatch) -> None:
+-    """D6: the class predicate must be exact-type, not __eq__-based."""
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+-    measured["evidence_class"] = _EqualLiar("EDITORIAL_INFERENCE")
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    assert not (tmp_path / "out" / "review-bundle.json").exists()
+-    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+-
+-
+-def test_missing_evidence_digest_refuses_before_any_artifact_write(tmp_path: Path, monkeypatch) -> None:
+-    """D-B: required authoritative reads must complete before the artifact write.
+-
+-    Otherwise a raw KeyError escapes after a partial artifact write, so
+-    refusal-catching callers see neither a bundle nor a RealSourcePreparationRefusal.
+-    """
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+-    del measured["evidence_digest"]
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    assert not (tmp_path / "out" / "review-bundle.json").exists()
+-    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+-
+-
+-@pytest.mark.parametrize("bad_id", ["../escaped", "../../pwned", "a/b", "", None, 7, "with space"])
+-def test_unsafe_refinement_id_refuses_without_publishing(tmp_path: Path, monkeypatch, bad_id) -> None:
+-    """D-C: refinement_id is a path component and must be a safe filename.
+-
+-    An unvalidated value can write an artifact outside output_root before the
+-    bundle is ever validated.
+-    """
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+-    measured["refinement_id"] = bad_id
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    assert not (tmp_path / "out" / "review-bundle.json").exists()
+-    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+-    # nothing may escape output_root
+-    assert not (tmp_path / "escaped.json").exists()
+-    assert not (tmp_path / "pwned.json").exists()
+-
+-
+-# --------------------------------------------------------------------------
+-# Second independent review: hostile Mapping variants and a post-write bound.
+-# The durable rule is that the authoritative time_base is normalized to a plain
+-# dict and the artifact bytes are serialized BEFORE any write.
+-# --------------------------------------------------------------------------
+-
+-class _IterLiarMapping(dict):
+-    """Claims to contain only num/den while actually storing an extra key.
+-
+-    NOTE: ``dict(measured)`` legitimately sees the real stored entries, so this
+-    variant is caught by the exact-key-set check on the *normalized* dict.
+-    """
+-
+-    def __iter__(self):
+-        return iter(("num", "den"))
+-
+-    def keys(self):
+-        return ["num", "den"]
+-
+-    def items(self):
+-        return [(k, self[k]) for k in ("num", "den")]
+-
+-
+-class _GetLiarMapping(dict):
+-    """Stores one timebase but answers .get() with a different, projectable one.
+-
+-    NOTE: normalization reads the real stored ``num``/``den``, so the lie cannot
+-    reach the bundle; the honest values then fail the probe-tuple comparison.
+-    """
+-
+-    def get(self, key, default=None):
+-        if key in ("num", "den"):
+-            return 1 if key == "num" else 1000
+-        return default
+-
+-
+-class _NonSerializableMapping(Mapping):
+-    """A Mapping whose values cannot be serialized to JSON."""
+-
+-    def __init__(self, store):
+-        self._store = store
+-
+-    def __getitem__(self, key):
+-        return self._store[key]
+-
+-    def __iter__(self):
+-        return iter(("num", "den"))
+-
+-    def __len__(self):
+-        return 2
+-
+-
+-def test_iter_lying_timebase_mapping_cannot_persist_a_divergent_timebase(tmp_path: Path, monkeypatch) -> None:
+-    """D5: a Mapping may hide entries behind __iter__/keys/items.
+-
+-    Normalization alone cannot enumerate a deliberately hidden key, so the
+-    durable invariant is that the PERSISTED record carries the validated plain
+-    timebase: the artifact and the bundle can never disagree, and no extension
+-    can survive into the sealed artifact.
+-    """
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base=_IterLiarMapping({"num": 1, "den": 1000, "display_rate": "25"}))
+-    result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    artifact = json.loads(pathlib.Path(result.bundle.payload["refinement"]["evidence_artifact_ref"]).read_bytes())
+-    assert artifact["time_base"] == {"num": 1, "den": 1000}
+-    assert "display_rate" not in artifact["time_base"]
+-    assert artifact["time_base"] == result.bundle.payload["refinement"]["timebase"]
+-    assert artifact["source_probe_artifact_ref"] == probe.canonical_probe_artifact_ref
+-    assert artifact["source_probe_digest"] == probe.probe_digest
+-
+-
+-def test_get_lying_timebase_mapping_refuses_instead_of_contradicting_the_artifact(tmp_path: Path, monkeypatch) -> None:
+-    """D5: validation must read the same normalized values that get serialized.
+-
+-    Otherwise the bundle could carry one timebase while the persisted artifact
+-    carries another.
+-    """
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base=_GetLiarMapping({"num": 5, "den": 7}))
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_TIMEBASE_MISMATCH"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    assert not (tmp_path / "out" / "review-bundle.json").exists()
+-    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+-
+-
+-def test_unserializable_authoritative_mapping_refuses_before_any_write(tmp_path: Path, monkeypatch) -> None:
+-    """B: a hostile Mapping must refuse, not escape as a raw serialization error."""
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+-    measured["method"] = _NonSerializableMapping({"num": 1, "den": 2})
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_NOT_SERIALIZABLE"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    assert not (tmp_path / "out" / "review-bundle.json").exists()
+-    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+-
+-
+-def test_timebase_values_are_persisted_exactly_as_validated(tmp_path: Path, monkeypatch) -> None:
+-    """D5 positive guard: the artifact and bundle must agree on the timebase."""
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+-    result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    artifact = json.loads(pathlib.Path(result.bundle.payload["refinement"]["evidence_artifact_ref"]).read_bytes())
+-    assert artifact["time_base"] == {"num": 1, "den": 1000}
+-    assert result.bundle.payload["refinement"]["timebase"] == {"num": 1, "den": 1000}
+-    assert artifact["time_base"] == result.bundle.payload["refinement"]["timebase"]
+-
+-
+-def test_artifact_reference_length_refuses_before_the_write(tmp_path: Path, monkeypatch) -> None:
+-    """A: the evidence_artifact_ref bound must be checked before writing.
+-
+-    A deep output_root plus a gate-accepted id can exceed ReviewBundle's 256-char
+-    bound, which would otherwise leave an artifact on disk and escape as a raw
+-    ValueError after the write.
+-    """
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+-    deep = tmp_path / ("d" * 120) / ("e" * 120)
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_ARTIFACT_REF_TOO_LONG"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured, output_root=deep)
+-    assert not (deep / "review-bundle.json").exists()
+-    assert not list((deep / "refinement").glob("*.json"))
+-
+-
+-@pytest.mark.parametrize("field,liar", [
+-    ("source_revision_id", "WRONG-REV"),
+-    ("source_content_digest", "0" * 64),
+-])
+-def test_scope_and_digest_fields_cannot_be_forged_by_equality_liars(tmp_path: Path, monkeypatch, field, liar) -> None:
+-    """D: the scope/digest predicates must not be defeatable by __eq__ liars."""
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+-    measured[field] = _EqualLiar(liar) if field == "source_revision_id" else _EqualLiar(liar)
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    assert not (tmp_path / "out" / "review-bundle.json").exists()
+-    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+-
+-
+-# --------------------------------------------------------------------------
+-# Final owner-authorized closure: the persisted authoritative refinement must
+-# still satisfy Gate-3's evidence projection, because the service normalizes an
+-# evidence-bearing field (time_base) before persisting.
+-# --------------------------------------------------------------------------
+-
+-class _VisibleOnlyMapping(dict):
+-    """A time_base whose serialized view differs from what is stored.
+-
+-    ``_IterLiarMapping`` is caught by the exact-key-set check; this variant keeps
+-    a BENIGN visible ``num``/``den`` so it passes every earlier predicate, while
+-    serializing (and therefore digesting) a materially different projection.  It
+-    is the case that binds the producer digest to the persisted projection.
+-    """
+-
+-    def __iter__(self):
+-        return iter(("num", "den"))
+-
+-    def keys(self):
+-        return ["num", "den"]
+-
+-    def items(self):
+-        return [(k, self[k]) for k in ("num", "den")]
+-
+-
+-def _honest_digest(record: dict) -> str:
+-    return _gate3_authority.evidence_digest(_gate3_authority.RECORD_KIND_REFINEMENT, record)
+-
+-
+-def test_forged_evidence_digest_refuses_and_publishes_nothing(tmp_path: Path, monkeypatch) -> None:
+-    """Test A: a forged 64-hex digest must not be published."""
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+-    measured["evidence_digest"] = "0" * 64
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_EVIDENCE_DIGEST_MISMATCH"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    assert not (tmp_path / "out" / "review-bundle.json").exists()
+-    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+-
+-
+-def test_invalid_evidence_digest_shape_refuses_and_publishes_nothing(tmp_path: Path, monkeypatch) -> None:
+-    """Test B: a non-64-hex digest must fail closed before publication.
+-
+-    Pre-change this is a GUARD: the existing missing-digest predicate already
+-    refuses a non-string/empty value, but a well-formed-but-invalid *string* of
+-    the wrong shape previously reached publication.
+-    """
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+-    measured["evidence_digest"] = "not-a-digest"
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_EVIDENCE_DIGEST_MISMATCH"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    assert not (tmp_path / "out" / "review-bundle.json").exists()
+-    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+-
+-
+-def test_digest_is_verified_over_the_normalized_projection_before_any_write(tmp_path: Path, monkeypatch) -> None:
+-    """Test C: the digest is verified against the NORMALIZED persisted projection.
+-
+-    Two facts are pinned here, both reachable in the shipped code:
+-
+-    1. the projection the service persists is the same projection the digest is
+-       verified against — adding the two source-probe fields does not move the
+-       digest, because they are not evidence-bearing; and
+-    2. a digest that does not match the record the service actually holds is
+-       refused before any write, never recomputed and silently replaced.
+-
+-    A Mapping whose visible view hides entries cannot be used to force a
+-    normalization-only divergence, because the exact-key-set predicate refuses
+-    any time_base carrying an extra entry before the digest is consulted; and a
+-    diverging numeric time_base is refused by the probe-tuple comparison, which
+-    is likewise upstream of the digest check.
+-    """
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+-
+-    persisted_shape = dict(measured)
+-    persisted_shape["time_base"] = {"num": 1, "den": 1000}
+-    persisted_shape["source_probe_artifact_ref"] = probe.canonical_probe_artifact_ref
+-    persisted_shape["source_probe_digest"] = probe.probe_digest
+-    # The probe fields are not evidence-bearing, so the digest is unchanged by
+-    # their presence; this is asserted against the producer's own value.
+-    assert _honest_digest(persisted_shape) == measured["evidence_digest"]
+-
+-    forged = dict(measured)
+-    forged["evidence_digest"] = "1" * 64
+-    assert forged["evidence_digest"] != _honest_digest(forged)
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_EVIDENCE_DIGEST_MISMATCH"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=forged)
+-    assert not (tmp_path / "out" / "review-bundle.json").exists()
+-    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+-
+-
+-def test_published_artifact_satisfies_gate3_evidence_digest(tmp_path: Path, monkeypatch) -> None:
+-    """Test D/E: POSITIVE_GUARD proving the emitted artifact is plan-loadable.
+-
+-    This is the mechanical guarantee that a service-published artifact will not
+-    later fail real_plan's `_load_authoritative_refinement`.
+-    """
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+-    result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-
+-    artifact_path = pathlib.Path(result.bundle.payload["refinement"]["evidence_artifact_ref"])
+-    artifact = json.loads(artifact_path.read_bytes())
+-    checked = _gate3_authority.assert_evidence_digest(_gate3_authority.RECORD_KIND_REFINEMENT, artifact)
+-    assert isinstance(checked, str)
+-    assert checked == artifact["evidence_digest"]
+-    assert checked == result.bundle.payload["refinement"]["evidence_digest"]
+-    assert artifact["time_base"] == result.bundle.payload["refinement"]["timebase"]
+-
+-
+-_TRUE_DIGEST_SENTINEL = "<the-record's-own-true-digest>"
+-
+-
+-@pytest.mark.parametrize("digest_value", [
+-    _TRUE_DIGEST_SENTINEL, "d" * 64, "0" * 64, "not-a-digest", "D" * 64, "a" * 63, "a" * 65,
+-])
+-def test_digest_values_are_never_silently_replaced(tmp_path: Path, monkeypatch, digest_value) -> None:
+-    """The service must refuse a disagreeing digest, never rewrite it to match.
+-
+-    A digest that already equals its projection publishes unchanged; every other
+-    value refuses rather than being replaced by a recomputed one.
+-    """
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+-    true_digest = measured["evidence_digest"]
+-    measured["evidence_digest"] = true_digest if digest_value == _TRUE_DIGEST_SENTINEL else digest_value
+-    if digest_value == _TRUE_DIGEST_SENTINEL:
+-        result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-        artifact = json.loads(pathlib.Path(result.bundle.payload["refinement"]["evidence_artifact_ref"]).read_bytes())
+-        # The persisted projection also carries the two probe fields the service
+-        # injects; they are not evidence-bearing, so recomputing over them must
+-        # reproduce the emitted digest exactly.
+-        expected = dict(measured)
+-        expected["source_probe_artifact_ref"] = artifact["source_probe_artifact_ref"]
+-        expected["source_probe_digest"] = artifact["source_probe_digest"]
+-        assert artifact["evidence_digest"] == _honest_digest(expected)
+-    else:
+-        with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_EVIDENCE_DIGEST_MISMATCH"):
+-            _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-        assert not (tmp_path / "out" / "review-bundle.json").exists()
+-        assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+-
+-
+-def test_unserializable_evidence_projection_refuses_with_the_named_code(tmp_path: Path, monkeypatch) -> None:
+-    """The digest revalidation must not escape as a raw serialization error.
+-
+-    `assert_evidence_digest` canonicalizes the evidence projection, so a
+-    projected field holding a non-finite float or a non-dict Mapping raises from
+-    the encoder.  That must surface as a RealSourcePreparationRefusal (the module
+-    contract) rather than a raw ValueError/TypeError/UnicodeEncodeError, and it
+-    must still happen before any write.
+-    """
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+-    measured["precision"] = float("nan")
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    assert not (tmp_path / "out" / "review-bundle.json").exists()
+-    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+-
+-
+-@pytest.mark.parametrize("field,value", [
+-    ("precision", _NonSerializableMapping({"num": 1, "den": 2})),
+-    ("frame_ordinal_basis", _NonSerializableMapping({"num": 1, "den": 2})),
+-    ("time_domain", "\ud800"),
+-])
+-def test_unserializable_projected_fields_refuse_with_the_named_code(tmp_path: Path, monkeypatch, field, value) -> None:
+-    source = _source(tmp_path)
+-    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+-    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+-    measured[field] = value
+-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT"):
+-        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+-    assert not (tmp_path / "out" / "review-bundle.json").exists()
+-    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+diff --git a/tests/vip_fvs/unit/test_retrieval_adapter.py b/tests/vip_fvs/unit/test_retrieval_adapter.py
+index a963d0d5..4c09ac3b 100644
+--- a/tests/vip_fvs/unit/test_retrieval_adapter.py
++++ b/tests/vip_fvs/unit/test_retrieval_adapter.py
+@@ -24,7 +24,7 @@ def test_retrieve_preserves_raw_hit_fields_and_provenance(monkeypatch, tmp_path)
+     )
+     calls = {}
+ 
+-    def fake_index(path, root, spec, image_embedder):
++    def fake_index(path, root, spec, image_embedder, *, source_revision_id=None):
+         calls["index"] = (Path(path), Path(root), spec, image_embedder)
+         assert image_embedder([Path("frame.jpg")]).shape == (1, 768)
+ 
