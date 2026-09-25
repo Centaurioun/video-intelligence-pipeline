@@ -1,0 +1,139 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "phase": "2A_CONVERGENCE",
+  "stage": "C04",
+  "stage_slug": "frozen-protocol-set-composition",
+  "status": "COMPLETE",
+  "authority": {
+    "c04_prompt_blob": "83adbcf3772b182b75e45d8c6dcbcafecb33e186",
+    "frozen_convergence_start": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+    "pre_c04_remote_branch_head": "ca8452f72dcf24a58c0d8be1a1e4da4ae13705b0",
+    "canonical_main_observed_before_c04": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "binding_design_blob": "bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+    "binding_orchestration_plan_blob": "50fda6c9870591238fd9131deb7bef1f8e3753fa",
+    "binding_convergence_decomposition_blob": "1ca7a5909e44d3d13e26a61ae635873b3e53ec6a"
+  },
+  "consumed_artifacts": [
+    {
+      "kind": "C01_TERMINAL_INPUT_MANIFEST",
+      "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/TERMINAL_INPUT_MANIFEST.json",
+      "blob": "e841d8e572f6db8e937eeabd3df93b7202b5c798"
+    },
+    {
+      "kind": "C01_RECEIPT",
+      "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/stages/C01-terminal-intake-input-pinning.json",
+      "blob": "0df5bbcb66b517b753393db587edf5ac3c15d308"
+    },
+    {
+      "kind": "C02_RECONCILIATION",
+      "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/working/C02_COMMON_METHOD_RECONCILIATION.md",
+      "blob": "563a03e03ffe8830bc9d7247010163a9b98dc66b"
+    },
+    {
+      "kind": "C02_RECEIPT",
+      "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/stages/C02-identity-lineage-missingness-evidence.json",
+      "blob": "f60bf75e3f12db3ddf18b9fc64f6f74c2c9ef9b1"
+    },
+    {
+      "kind": "C03_RECONCILIATION",
+      "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/working/C03_STATISTICAL_RECONCILIATION.md",
+      "blob": "c77bb5adf5f15505454de0c99fb60b05bb030b87"
+    },
+    {
+      "kind": "C03_CONFLICT_WORKBENCH",
+      "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/working/CONFLICT_WORKBENCH.json",
+      "blob": "8c87756f8c39a968c0334bc2b023e4bcfd724bed"
+    },
+    {
+      "kind": "C03_RECEIPT",
+      "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/stages/C03-statistics-multiplicity-interrater-decisions.json",
+      "blob": "ad1a0979b10b93bbd4213fea7e8bd2e1adc97c0c"
+    }
+  ],
+  "produced_artifacts": [
+    {
+      "path": "docs/chapter2/2a/frozen/CHAPTER_2A_FROZEN_PROTOCOL_SET.md",
+      "blob": "85ec2d690cb51898aeaf8faeee716094b9063ea3"
+    },
+    {
+      "path": "docs/chapter2/2a/frozen/CONFLICT_LEDGER.json",
+      "blob": "452a99990111d1120d7cab2f7d19a2cd97b0e3d4"
+    },
+    {
+      "path": "docs/chapter2/2a/frozen/PROTOCOL_BLOB_MANIFEST.json",
+      "blob": "fbfd5967a25e20be16b592983acc270cc838c24d"
+    },
+    {
+      "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/stages/C04-frozen-protocol-set-composition.json"
+    }
+  ],
+  "blocking_conflicts": [],
+  "resolved_conflicts": [
+    "P-CONV-02",
+    "Q-P-GATE0-PREREQUISITE",
+    "Q-R-SHARED-METHOD-SURFACE",
+    "Q-S-SHARED-METHOD-SURFACE",
+    "R06-CM-02_RUN_ATTEMPT_REPLICATE_BOUNDARY",
+    "R06-CM-03_DENOMINATOR_VS_LEDGER_RETENTION",
+    "R06-CM-04_MISSINGNESS_DISPOSITION_CROSSWALK",
+    "R06-CM-06_CENSORING_AND_VERSIONING_OWNERSHIP",
+    "S-T-EVIDENCE-TEMPORAL-HUMAN-OBSERVATION-CHECK",
+    "P-CONV-01",
+    "P-CONV-03",
+    "Q-T-UNCERTAINTY-MULTIPLICITY",
+    "Q-T-BROADER-STUDY-ADEQUACY",
+    "R06-CM-01_GATE2_THRESHOLD_REPEAT_OWNERSHIP",
+    "R06-CM-05_UNCERTAINTY_MULTIPLICITY_DEFAULTS",
+    "R06-CM-06_STATISTICAL_CENSORING_METHOD_ONLY",
+    "S-T-IRR-01"
+  ],
+  "deferred_interface_items": [
+    "Exact machine-readable experiment/run/attempt identity grammar, registry, fields and serialization for the Gate-0/common lineage mapping.",
+    "Exact Gate-2 run/attempt/retry/independent-repeat ledger serialization.",
+    "Exact executable field/enum/schema realization of the Gate-2-to-common missingness/disposition crosswalk.",
+    "Exact software realization of the Gate-0 provenance query-relation graph and leave-one-dependence-component-out sensitivity report.",
+    "Exact Gate-1 statistical library, bootstrap replicate count, RNG/seed serialization, result-envelope fields and report implementation for the frozen paired-cluster and simultaneous-interval rules.",
+    "Exact Gate-3 Krippendorff-alpha/bootstrap statistical library and numerical implementation, RNG/seed/replicate mechanics, result fields and serialization."
+  ],
+  "conditional_prior_evidence_items": [
+    "Q-P-GATE0-PREREQUISITE",
+    "Q-GATE1-BROADER-STUDY-NUMERIC-CRITERIA",
+    "R06-CM-01_GATE2_THRESHOLD_REPEAT_OWNERSHIP",
+    "R06-CM-06_STATISTICAL_CENSORING_METHOD_ONLY"
+  ],
+  "explicit_no_conflict_checks": [
+    "Q-R-SHARED-METHOD-SURFACE",
+    "Q-S-SHARED-METHOD-SURFACE",
+    "S-T-EVIDENCE-TEMPORAL-HUMAN-OBSERVATION-CHECK"
+  ],
+  "counts": {
+    "blocking_conflict_count": 0,
+    "resolved_conflict_count": 17,
+    "deferred_interface_count": 6,
+    "conditional_prior_evidence_count": 4,
+    "explicit_no_conflict_check_count": 3
+  },
+  "open_findings": [],
+  "verification_before_receipt": {
+    "c01_status": "COMPLETE",
+    "c02_status": "COMPLETE",
+    "c03_status": "COMPLETE",
+    "final_workbench_blob": "8c87756f8c39a968c0334bc2b023e4bcfd724bed",
+    "workbench_json_parse": "PASS",
+    "blocking_conflict_count": 0,
+    "required_frozen_outputs_nonempty": true,
+    "generated_json_parse_by_construction": "PASS",
+    "intended_changed_paths_convergence_owned_only": true,
+    "prompt_blob_matches_expected": true
+  },
+  "root_history_rewritten": false,
+  "provider_activity": "NONE",
+  "model_download": "NONE",
+  "protected_media_activity": "NONE",
+  "scored_execution": "NONE",
+  "production_render_export": "NONE",
+  "gate_promotion": "NONE",
+  "chapter2b_started": false,
+  "main_mutated": false,
+  "force_push_used": false
+}

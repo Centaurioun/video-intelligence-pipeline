@@ -1,0 +1,632 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "phase": "2A_CONVERGENCE",
+  "stage": "C04",
+  "stage_slug": "frozen-protocol-set-composition",
+  "artifact_role": "FINAL_IMMUTABLE_CONVERGENCE_PROJECTION",
+  "source_workbench": {
+    "path": ".orchestration/chapter2-empirical-program-20260925-v1/convergence/2a/working/CONFLICT_WORKBENCH.json",
+    "blob": "8c87756f8c39a968c0334bc2b023e4bcfd724bed",
+    "reconciled_through_stage": "C03"
+  },
+  "allowed_resolution_states": [
+    "RESOLVED",
+    "RESOLVED_NO_CONFLICT",
+    "RESOLVED_DEFERRED_INTERFACE",
+    "RESOLVED_CONDITIONAL_ON_PRIOR_EVIDENCE"
+  ],
+  "root_conflict_and_check_rows": [
+    {
+      "conflict_id": "P-CONV-02",
+      "check": "Gate-0 protocol/analysis identity and version chronology versus common experiment/run/attempt/analysis lineage",
+      "source_roots": [
+        "P",
+        "T"
+      ],
+      "category": "T-C02-IDENTITY-LINEAGE-FREEZE",
+      "related_categories": [
+        "T-C06-ANALYSIS-VERSIONING",
+        "T-C07-INTERFACE-BINDING"
+      ],
+      "root_positions": {
+        "P": "Preserve Gate-0 protocol gate0-diagnostic-preregistration-v1.1.0, analysis gate0-primary-analysis-v1.0.0, prior-version provenance, pre-score freeze chronology, primary estimand and fixed denominator 24.",
+        "T": "Experiment groups protocol versions; protocol versions, runs, attempts and analyses are distinct immutable identities; retries are new attempts under an unchanged run; material scientific changes/version-bearing analysis changes cannot reuse prior identity."
+      },
+      "resolution_status": "RESOLVED",
+      "disposition_class": "RESOLVED",
+      "resolution": "Treat Gate-0 v1.0.0→v1.1.0 as immutable protocol-version chronology within the same conceptual Gate-0 experiment family; retain gate0-primary-analysis-v1.0.0 as the immutable primary analysis identity. No scored Gate-0 run or attempt is instantiated by 2A. A future scored execution receives a run identity bound to the then-governing frozen protocol/analysis bundle; a technical retry is a new attempt under that run, while an independent repeat after eligible completion is a new run by default. Exact experiment/run/attempt ID grammar, fields and registry are deferred to 2B. Gate-0 Delta_10, denominator 24, thresholds and query-level primary science are unchanged.",
+      "owner": "CONVERGENCE; P RETAINS GATE-0 PRIMARY SCIENCE; T RETAINS COMMON IDENTITY GOVERNANCE",
+      "blocking": false
+    },
+    {
+      "conflict_id": "Q-P-GATE0-PREREQUISITE",
+      "check": "Gate-1 scored-execution prerequisite on future validity-bearing Gate-0 evidence",
+      "source_roots": [
+        "Q",
+        "P",
+        "T"
+      ],
+      "category": "T-C08-PRIOR-GATE-CONDITIONAL",
+      "related_categories": [],
+      "root_positions": {
+        "Q": "No exact Gate-0 prerequisite SHA is frozen; governing authority must later identify an exact validity-bearing Gate-0 terminal milestone/receipt and separately authorize scored Gate-1 execution.",
+        "P": "Broader Gate-1 study is conditional on valid Gate-0 evidence and separate authority; Gate-0 completion does not promote a Gate.",
+        "T": "A prior-Gate condition remains unsatisfied until the preregistered prerequisite evidence exists; resolution instantiates the frozen condition without rewriting it."
+      },
+      "resolution_status": "RESOLVED_CONDITIONAL_ON_PRIOR_EVIDENCE",
+      "disposition_class": "RESOLVED_CONDITIONAL",
+      "resolution": "Freeze only the dependency semantics. No Gate-0 result SHA is invented, no current root/protocol/handoff SHA is treated as validity-bearing outcome evidence, and no Gate-1 execution is authorized. Future satisfaction requires an exact validity-bearing Gate-0 evidence reference plus separate owner/coordinator execution authority.",
+      "owner": "FUTURE OWNER/COORDINATOR EVIDENCE BINDING; Q RETAINS GATE-1 SCIENCE",
+      "blocking": false
+    },
+    {
+      "conflict_id": "Q-R-SHARED-METHOD-SURFACE",
+      "check": "Identity, missingness, exclusion, evidence, temporal and analysis-versioning compatibility between Gate 1 and Gate 2",
+      "source_roots": [
+        "Q",
+        "R",
+        "T"
+      ],
+      "category": "T-C03-MISSINGNESS-EXCLUSION-DENOMINATOR",
+      "related_categories": [
+        "T-C02-IDENTITY-LINEAGE-FREEZE",
+        "T-C05-EVIDENCE-PROVENANCE",
+        "T-C06-ANALYSIS-VERSIONING"
+      ],
+      "root_positions": {
+        "Q": "Repeated attempts are not independent task instances; attempted failures remain failure-inclusive; unavailable arms do not redefine the frozen population; NOT_OBSERVED availability is not inferiority or zero; post-outcome treatment/analysis changes are versioned.",
+        "R": "All eligible attempts/retries/recoveries remain attributable; survivor masking is forbidden; metric unavailability is not zero; analysis denominators follow prospectively frozen Gate-2 estimand/exclusion rules.",
+        "T": "Typed append-only run/attempt lineage, explicit missingness/dispositions, no silent denominator shrinkage, canonical evidence taxonomy and immutable versioning govern shared surfaces."
+      },
+      "resolution_status": "RESOLVED_NO_CONFLICT",
+      "disposition_class": "RESOLVED",
+      "resolution": "NO_CONFLICT. Q and R use compatible lineage, failure-inclusive accounting, missingness/exclusion provenance, evidence-strength and versioning semantics. Gate-specific numerical estimands remain owned by their Gates. Neither root uses semantic/model timing as exact edit authority; no temporal contradiction is present on this shared-method surface.",
+      "owner": "Q AND R PRIMARY SCIENCE; T COMMON GOVERNANCE",
+      "blocking": false
+    },
+    {
+      "conflict_id": "Q-S-SHARED-METHOD-SURFACE",
+      "check": "Identity, missingness, exclusion, evidence, temporal and analysis-versioning compatibility between Gate 1 and Gate 3",
+      "source_roots": [
+        "Q",
+        "S",
+        "T"
+      ],
+      "category": "T-C05-EVIDENCE-PROVENANCE",
+      "related_categories": [
+        "T-C02-IDENTITY-LINEAGE-FREEZE",
+        "T-C03-MISSINGNESS-EXCLUSION-DENOMINATOR",
+        "T-C06-ANALYSIS-VERSIONING"
+      ],
+      "root_positions": {
+        "Q": "NOT_OBSERVED is an availability marker; missing/failed/unavailable states cannot be converted to quality; semantic/model timestamps are not exact edit boundaries; post-outcome primary changes are versioned.",
+        "S": "Canonical five evidence classes are preserved; NOT_OBSERVED is not evidence; exact timing requires source-native presentation PTS/timebase/frame mapping; human visual/audio observations require attributable reviewer/target/modality/coverage provenance.",
+        "T": "Evidence cannot be silently strengthened; semantic/provider time is candidate evidence only; human observation, provenance and version history remain explicit."
+      },
+      "resolution_status": "RESOLVED_NO_CONFLICT",
+      "disposition_class": "RESOLVED",
+      "resolution": "NO_CONFLICT. Q's benchmark evidence/availability rules and S's human-observation/temporal rules are compatible. Gate-1 semantic/provider/model timestamps cannot acquire exact editorial authority downstream; Gate-3 exact timing remains source-native. Missing review/observation never becomes a negative observation or favorable quality result.",
+      "owner": "Q AND S PRIMARY SCIENCE; T COMMON GOVERNANCE",
+      "blocking": false
+    },
+    {
+      "conflict_id": "R06-CM-02_RUN_ATTEMPT_REPLICATE_BOUNDARY",
+      "check": "Retry/recovery attempt versus independent repetition boundary",
+      "source_roots": [
+        "R",
+        "T"
+      ],
+      "category": "T-C02-IDENTITY-LINEAGE-FREEZE",
+      "related_categories": [
+        "T-C07-INTERFACE-BINDING"
+      ],
+      "root_positions": {
+        "R": "Retries/recovery attempts are lineage-bearing attempts and are not independent replicates; independent repeats after eligible success default to new runs.",
+        "T": "A fresh invocation after technical failure/abort is a new attempt under the unchanged run; an independent repeat after eligible completion is a new run by default."
+      },
+      "resolution_status": "RESOLVED",
+      "disposition_class": "RESOLVED",
+      "resolution": "Freeze the shared semantic split exactly as above. Retry/recovery history is append-preserved and cannot increase independent replicate count by relabeling. A scientifically necessary exception would require prospective Gate-specific justification/override; exact serialization remains deferred.",
+      "owner": "T COMMON IDENTITY GOVERNANCE; R GATE-2 REPETITION SCIENCE",
+      "blocking": false
+    },
+    {
+      "conflict_id": "R06-CM-03_DENOMINATOR_VS_LEDGER_RETENTION",
+      "check": "Audit/lineage retention versus numerical estimand denominator",
+      "source_roots": [
+        "R",
+        "T"
+      ],
+      "category": "T-C03-MISSINGNESS-EXCLUSION-DENOMINATOR",
+      "related_categories": [],
+      "root_positions": {
+        "R": "Every planned/eligible launch, retry, failure, unavailable metric and exclusion remains auditable; numerical denominators follow the prospectively frozen Gate-2 estimand/exclusion rule.",
+        "T": "Missing/failure/invalid/unavailable/not-assessed states do not silently disappear; EXCLUDED may affect a particular analysis denominator only under a valid prospectively frozen rule while lineage remains retained."
+      },
+      "resolution_status": "RESOLVED",
+      "disposition_class": "RESOLVED",
+      "resolution": "Audit retention and numerical inclusion are distinct. Preserve every disposition and lineage event in the Gate-2 ledger. Apply numerical denominator consequences only from the prospectively frozen Gate-2 estimand/exclusion rule. No retry success, exclusion, missing metric or later convenience may erase the historical denominator/accounting record.",
+      "owner": "R GATE-2 ESTIMAND; T COMMON PROVENANCE/DENOMINATOR GOVERNANCE",
+      "blocking": false
+    },
+    {
+      "conflict_id": "R06-CM-04_MISSINGNESS_DISPOSITION_CROSSWALK",
+      "check": "Gate-2 validity/unavailability states versus common missingness/disposition categories",
+      "source_roots": [
+        "R",
+        "T"
+      ],
+      "category": "T-C03-MISSINGNESS-EXCLUSION-DENOMINATOR",
+      "related_categories": [
+        "T-C05-EVIDENCE-PROVENANCE"
+      ],
+      "root_positions": {
+        "R": "Uses terminal execution outcomes, INVALID_PROTOCOL, PRECONDITION_UNMET, INSUFFICIENT_EVIDENCE, metric unavailability and NOT_OBSERVED while requiring all-attempt lineage and no zero imputation.",
+        "T": "Common analysis dispositions distinguish NO_RESULT, RUNTIME_FAILURE, INVALID_PROTOCOL, UNAVAILABLE_ARM, NOT_ASSESSED and EXCLUDED; NOT_OBSERVED is an availability/state marker, not a disposition or evidence class."
+      },
+      "resolution_status": "RESOLVED",
+      "disposition_class": "RESOLVED",
+      "resolution": "Freeze a cause-aware crosswalk. Gate-2 decision states are not flattened into common missingness tokens, and NOT_OBSERVED never substitutes for a disposition. The most specific causally supported common disposition is recorded while Gate-2 event/decision provenance is retained.",
+      "crosswalk": [
+        {
+          "gate2_condition": "Eligible attempted execution fails, times out, is cancelled, or is interrupted before an eligible result is produced",
+          "common_disposition": "RUNTIME_FAILURE",
+          "notes": "Retain FAILED/TIMEOUT/CANCELLED/INTERRUPTED_* and constructed-versus-unplanned provenance; a constructed interruption is not an observed production failure."
+        },
+        {
+          "gate2_condition": "Eligible completed opportunity yields no eligible target result and no more specific failure/invalidity/unavailability cause applies",
+          "common_disposition": "NO_RESULT",
+          "notes": "Does not automatically remove the unit from the Gate-2 denominator."
+        },
+        {
+          "gate2_condition": "Frozen protocol/integrity rule is violated",
+          "common_disposition": "INVALID_PROTOCOL",
+          "notes": "Preserve underlying attempt/artifact lineage; no silent denominator repair."
+        },
+        {
+          "gate2_condition": "A planned capability/arm cannot be instantiated under frozen availability/eligibility conditions",
+          "common_disposition": "UNAVAILABLE_ARM",
+          "notes": "Not runtime failure and not evidence of inferiority/adequacy."
+        },
+        {
+          "gate2_condition": "A required planned assessment/measurement is not performed or recorded",
+          "common_disposition": "NOT_ASSESSED",
+          "notes": "Associated evidence availability is NOT_OBSERVED; no negative/zero inference."
+        },
+        {
+          "gate2_condition": "A prospectively valid eligibility/exclusion rule removes a unit from a particular analysis population",
+          "common_disposition": "EXCLUDED",
+          "notes": "Lineage and reason/timing remain retained; numerical denominator effect follows the frozen Gate-2 estimand."
+        },
+        {
+          "gate2_condition": "Metric or validation evidence is unavailable/not collected",
+          "common_disposition": "CAUSE_DEPENDENT",
+          "notes": "NOT_OBSERVED remains an availability marker. Use NOT_ASSESSED if the planned assessment was not performed, RUNTIME_FAILURE if execution failure caused absence, or another more specific supported disposition; never invent zero/success/negative."
+        },
+        {
+          "gate2_condition": "NOT_LAUNCHED_PREREQUISITE_FAILURE or PRECONDITION_UNMET",
+          "common_disposition": "CAUSE_DEPENDENT_OR_NO_ANALYSIS_DISPOSITION",
+          "notes": "If a planned arm is actually unavailable, UNAVAILABLE_ARM may apply. If prior-Gate/authorization prerequisites are merely unsatisfied, preserve PRECONDITION_UNMET/conditional state without fabricating a scored-result disposition."
+        },
+        {
+          "gate2_condition": "INSUFFICIENT_EVIDENCE",
+          "common_disposition": "NOT_A_COMMON_MISSINGNESS_DISPOSITION",
+          "notes": "This is a Gate-2 decision state. Preserve the underlying common disposition(s) and NOT_OBSERVED marker(s) that caused insufficiency."
+        },
+        {
+          "gate2_condition": "VALID_NO_DEFICIT / DEFICIT_OBSERVED_MECHANISM_NOT_ELIGIBLE / ELIGIBLE_FOR_LATER_EVALUATION",
+          "common_disposition": "NOT_A_MISSINGNESS_DISPOSITION",
+          "notes": "These are Gate-2 scientific decision outcomes, not missingness/evidence classes."
+        }
+      ],
+      "owner": "T COMMON DISPOSITION TAXONOMY; R GATE-2 DECISION SEMANTICS",
+      "blocking": false
+    },
+    {
+      "conflict_id": "R06-CM-06_CENSORING_AND_VERSIONING_OWNERSHIP",
+      "check": "Non-statistical versioning consequence for Gate-2 material scientific changes",
+      "source_roots": [
+        "R",
+        "T"
+      ],
+      "category": "T-C06-ANALYSIS-VERSIONING",
+      "related_categories": [
+        "T-C03-MISSINGNESS-EXCLUSION-DENOMINATOR"
+      ],
+      "root_positions": {
+        "R": "Gate 2 owns decision-bearing censoring treatment; workload-matrix versioning alone cannot legalize a change to estimand/denominator/exclusion science.",
+        "T": "Material changes to estimand, metric, denominator, exclusion, population, treatment or decision rule require a new protocol version; result-bearing analysis changes require a new analysis identity/version."
+      },
+      "resolution_status": "RESOLVED",
+      "disposition_class": "RESOLVED",
+      "resolution_scope": "NON_STATISTICAL_PART_ONLY",
+      "resolution": "A workload-matrix-only version is sufficient only for workload-profile changes that preserve the frozen scientific protocol. Any change that materially alters a Gate-2 estimand, denominator, exclusion/missingness rule, decision rule or result-bearing analysis requires the applicable common protocol and/or analysis version transition, with prior history retained. Exact censoring estimator/statistical treatment is not adjudicated in C02 and remains for C03 where applicable.",
+      "owner": "R GATE-2 SCIENTIFIC RULE; T COMMON VERSIONING GOVERNANCE",
+      "blocking": false
+    },
+    {
+      "conflict_id": "S-T-EVIDENCE-TEMPORAL-HUMAN-OBSERVATION-CHECK",
+      "check": "Gate-3 evidence classes, temporal authority and human-observation provenance against T-C05 and project invariants",
+      "source_roots": [
+        "S",
+        "T"
+      ],
+      "category": "T-C05-EVIDENCE-PROVENANCE",
+      "related_categories": [
+        "T-C02-IDENTITY-LINEAGE-FREEZE",
+        "T-C06-ANALYSIS-VERSIONING"
+      ],
+      "root_positions": {
+        "S": "MEASURED/MATCHED/VISUALLY_OBSERVED/AUDIO_OBSERVED/EDITORIAL_INFERENCE remain distinct; NOT_OBSERVED is a marker; exact timing requires source-native presentation PTS/timebase and mapping; human observation requires attributable reviewer, target revision, modality, construct and coverage; editorial usefulness remains EDITORIAL_INFERENCE.",
+        "T": "Canonical five classes only; no silent upgrade; semantic/model/provider timestamps are candidate evidence only; exact timing is source-native; observation and correction lineage is immutable."
+      },
+      "resolution_status": "RESOLVED_NO_CONFLICT",
+      "disposition_class": "RESOLVED",
+      "resolution": "NO_CONFLICT. Root S is stricter in Gate-specific review provenance without weakening the common contract. Its human visual/audio observation rules, missing-observation handling, source-native temporal authority, editorial-inference separation and immutable revision lineage are compatible with T-C05 and canonical project invariants. S's inter-rater statistical-method question is deliberately not adjudicated here.",
+      "owner": "S GATE-3 REVIEW SCIENCE; T COMMON EVIDENCE GOVERNANCE",
+      "blocking": false
+    },
+    {
+      "conflict_id": "P-CONV-01",
+      "check": "Gate-0 frozen query-level primary bootstrap versus residual cross-query dependence from shared sources/sessions/events",
+      "source_roots": [
+        "P",
+        "T"
+      ],
+      "category": "T-C04-STATISTICAL-INFERENCE",
+      "related_categories": [
+        "T-C01-PRIMARY-SCIENCE",
+        "T-C06-ANALYSIS-VERSIONING"
+      ],
+      "root_positions": {
+        "P": "Primary Delta_10 is a 24-positive-query paired estimand with a 95% four-family-stratified paired query-ID bootstrap, 20,000 replicates and percentile limits; convergence may add a dependence diagnostic/sensitivity but may not replace the primary estimand, denominator or bootstrap.",
+        "T": "Inference/resampling must preserve scientifically relevant dependence and must not create pseudo-replication; Gate-specific primary science may depart only through an explicit prospective override record."
+      },
+      "resolution_status": "RESOLVED",
+      "disposition_class": "RESOLVED",
+      "resolution": "Retain Root-P's frozen query-level primary estimand and family-stratified paired query bootstrap exactly. Before outcome visibility build a provenance-only graph linking positive query IDs that share a scientifically supported source-relation component, recording/session, or underlying event; connected components define dependence components for a descriptive leave-one-component-out influence sensitivity. Report component membership/counts and the range/change in paired Delta_10 after removing each component from both arms. Unknown relation evidence remains NOT_OBSERVED. The sensitivity produces no replacement primary interval/p-value, cannot alter the primary 24-query denominator, and cannot rescue/fail the primary decision. A future decision-bearing change to dependence treatment requires a new Gate-0 protocol/analysis version.",
+      "override_record_id": "C03-OVERRIDE-P-CONV-01",
+      "owner": "P RETAINS GATE-0 PRIMARY SCIENCE; CONVERGENCE FREEZES DESCRIPTIVE DEPENDENCE SENSITIVITY; T RETAINS COMMON GOVERNANCE",
+      "blocking": false
+    },
+    {
+      "conflict_id": "P-CONV-03",
+      "check": "Gate-0 one-primary/no-rescue rule versus common multiplicity/reporting governance",
+      "source_roots": [
+        "P",
+        "T"
+      ],
+      "category": "T-C04-STATISTICAL-INFERENCE",
+      "related_categories": [
+        "T-C01-PRIMARY-SCIENCE"
+      ],
+      "root_positions": {
+        "P": "Exactly one primary estimand; family and secondary analyses are descriptive and cannot rescue the primary diagnostic criterion.",
+        "T": "One primary inferential claim needs no multiplicity correction solely because descriptive metrics exist; multiple independently decision-enabling claims require strong familywise control."
+      },
+      "resolution_status": "RESOLVED",
+      "disposition_class": "RESOLVED",
+      "resolution": "Apply Root-T's single-primary rule. No multiplicity correction is added merely because Gate-0 descriptive family/secondary/sensitivity outputs are reported, and none may become a replacement confirmatory result. Any later protocol creating multiple independently decision-enabling Gate-0 claims must prospectively define a new family and common strong-familywise-control rule under a new applicable version.",
+      "owner": "P GATE-0 PRIMARY SCIENCE; T COMMON MULTIPLICITY GOVERNANCE",
+      "blocking": false
+    },
+    {
+      "conflict_id": "Q-T-UNCERTAINTY-MULTIPLICITY",
+      "check": "Exact prospective Gate-1 interval, cluster resampling, small-sample behavior, multiplicity, arm-set amendment and analysis-versioning convention",
+      "source_roots": [
+        "Q",
+        "T"
+      ],
+      "category": "T-C04-STATISTICAL-INFERENCE",
+      "related_categories": [
+        "T-C06-ANALYSIS-VERSIONING"
+      ],
+      "root_positions": {
+        "Q": "Gate 1 owns estimand, independent population-sampling cluster, frozen strata/weights, direct-comparison pairing and failure-inclusive primary accounting; exact interval construction, confidence level, small-sample fallback and multiplicity were left to T convergence.",
+        "T": "Default two-sided 95% interval; preserve independent/cluster and paired structure; do not manufacture precision from too few independent units; multiple independently decision-enabling claims require strong familywise control; design-specific simultaneous intervals are permitted."
+      },
+      "resolution_status": "RESOLVED",
+      "disposition_class": "RESOLVED",
+      "resolution": "For inferential direct Gate-1 contrasts use a two-sided 95% percentile paired-cluster bootstrap over Q's highest independent cluster, preserving frozen strata/weights and carrying compared arms jointly with failure-inclusive contributions. If independent information/strata cannot support a defensible interval or the resampling distribution is degenerate, report the point estimate/counts/limitation and use INSUFFICIENT_EVIDENCE for decisions requiring inference; never fall back to lower-level pseudo-replicates. Within each comparable family, m is the pre-outcome number of primary contrasts that can independently enable the same broader-study state. For m>1 use Bonferroni simultaneous percentile intervals from the same joint bootstrap at per-contrast coverage 1-0.05/m (tails 0.025/m and 1-0.025/m); for m=1 use ordinary 95%. Holm remains the adjusted-p fallback if p-values are additionally used. Any pre-outcome arm-set amendment versions/refreezes the family and m; post-outcome additions are new-version or secondary/exploratory only.",
+      "deferred_implementation": "Bootstrap replicate count, RNG/seed serialization, library and result-envelope fields are later Chapter-2B bindings and must be frozen before scored outcome visibility.",
+      "owner": "Q RETAINS GATE-1 ESTIMAND/CLUSTER/PAIR SCIENCE; T COMMON UNCERTAINTY/MULTIPLICITY GOVERNANCE",
+      "blocking": false
+    },
+    {
+      "conflict_id": "Q-T-BROADER-STUDY-ADEQUACY",
+      "check": "Prospective distinction among INSUFFICIENT_EVIDENCE, NO_ELIGIBLE_WINNER and EVIDENCE_SUPPORTS_BROADER_STUDY",
+      "source_roots": [
+        "Q",
+        "T"
+      ],
+      "category": "T-C04-STATISTICAL-INFERENCE",
+      "related_categories": [
+        "T-C08-PRIOR-GATE-CONDITIONAL",
+        "T-C06-ANALYSIS-VERSIONING"
+      ],
+      "root_positions": {
+        "Q": "INSUFFICIENT_EVIDENCE means the intended decision cannot be supported; NO_ELIGIBLE_WINNER means evidence is decision-adequate but none qualifies; EVIDENCE_SUPPORTS_BROADER_STUDY means one or more eligible arms satisfy a prospectively frozen broader-study rule and is not adoption/promotion.",
+        "T": "Decision thresholds remain Gate-specific and prospectively frozen; uncertainty/multiplicity and effect magnitude remain distinct; prior-Gate-dependent values cannot be guessed."
+      },
+      "resolution_status": "RESOLVED_CONDITIONAL_ON_PRIOR_EVIDENCE",
+      "disposition_class": "RESOLVED_CONDITIONAL",
+      "resolution": "Freeze the state logic now. A future authorized Gate-1 version must pre-outcome freeze eligible arm/comparator relations, decision-bearing estimands, practical margins/guardrails, joint-versus-independent predicates, implied multiplicity family and estimability requirements. INSUFFICIENT_EVIDENCE applies when any required decision-bearing quantity/uncertainty/evidence requirement cannot be defensibly satisfied. If decision-adequate, NO_ELIGIBLE_WINNER applies when zero eligible arms satisfy the complete preregistered predicate; EVIDENCE_SUPPORTS_BROADER_STUDY applies when one or more eligible arms satisfy it. Multiple arms may satisfy; the state does not rank/select one, authorize adoption, or promote a Gate. Incomparable families remain separate. Exact family-specific numerical margins/guardrails remain conditional on valid Gate-0 prerequisite evidence, prospectively bound Gate-1 families, and separate execution authority.",
+      "owner": "Q GATE-1 DECISION SCIENCE; T COMMON UNCERTAINTY/MULTIPLICITY GOVERNANCE; FUTURE EVIDENCE BINDS FAMILY-SPECIFIC NUMERIC CRITERIA",
+      "blocking": false
+    },
+    {
+      "conflict_id": "R06-CM-01_GATE2_THRESHOLD_REPEAT_OWNERSHIP",
+      "check": "Gate-2 materiality-threshold and repeat/confirmation ownership against terminal Root-T governance",
+      "source_roots": [
+        "R",
+        "T"
+      ],
+      "category": "T-C08-PRIOR-GATE-CONDITIONAL",
+      "related_categories": [
+        "T-C04-STATISTICAL-INFERENCE"
+      ],
+      "root_positions": {
+        "R": "Gate-2 materiality thresholds and repeat/confirmation rules are Gate-2-owned and conditional on prior evidence; T does not own those values.",
+        "T": "Practical decision thresholds are Gate-specific; retry attempts are not independent scientific replicates; common uncertainty/multiplicity governance remains shared."
+      },
+      "resolution_status": "RESOLVED_CONDITIONAL_ON_PRIOR_EVIDENCE",
+      "disposition_class": "RESOLVED_CONDITIONAL",
+      "resolution": "Confirm terminal R ownership. Gate 2 prospectively freezes its materiality thresholds and independent repeat/confirmation depth only after the relevant authorized prior-Gate capability/population/workload evidence exists. Retry/recovery attempts cannot inflate independent-repeat count. C03 guesses no numerical threshold or repeat count; T supplies only common uncertainty/multiplicity governance.",
+      "owner": "R GATE-2 SCIENCE; T COMMON STATISTICAL GOVERNANCE; FUTURE PRIOR EVIDENCE BINDS VALUES",
+      "blocking": false
+    },
+    {
+      "conflict_id": "R06-CM-05_UNCERTAINTY_MULTIPLICITY_DEFAULTS",
+      "check": "Gate-2 adoption of terminal Root-T uncertainty and multiplicity defaults",
+      "source_roots": [
+        "R",
+        "T"
+      ],
+      "category": "T-C04-STATISTICAL-INFERENCE",
+      "related_categories": [
+        "T-C06-ANALYSIS-VERSIONING"
+      ],
+      "root_positions": {
+        "R": "Requires uncertainty/multiplicity handling, intentionally did not invent conflicting common defaults, and terminally stated compatibility with T.",
+        "T": "Default two-sided 95% interval, dependence-aware inference/resampling, retries not independent, strong familywise control for multiple independently decision-enabling claims, Holm adjusted-p fallback."
+      },
+      "resolution_status": "RESOLVED",
+      "disposition_class": "RESOLVED",
+      "resolution": "Bind Gate 2 to the terminal Root-T defaults with no C03 Gate-2 override. The eventual exact Gate-2 estimator follows its prospectively frozen estimand/workload structure; descriptive diagnostics cannot rescue a failed decision-bearing criterion. Any later departure from T defaults requires the common prospective override/versioning process.",
+      "owner": "R GATE-2 ESTIMAND; T COMMON UNCERTAINTY/MULTIPLICITY GOVERNANCE",
+      "blocking": false
+    },
+    {
+      "conflict_id": "R06-CM-06_STATISTICAL_CENSORING_METHOD_ONLY",
+      "check": "Gate-2 decision-bearing censoring treatment under common versioning/governance",
+      "source_roots": [
+        "R",
+        "T"
+      ],
+      "category": "T-C04-STATISTICAL-INFERENCE",
+      "related_categories": [
+        "T-C03-MISSINGNESS-EXCLUSION-DENOMINATOR",
+        "T-C06-ANALYSIS-VERSIONING",
+        "T-C08-PRIOR-GATE-CONDITIONAL"
+      ],
+      "root_positions": {
+        "R": "Gate 2 owns decision-bearing censoring treatment; exact censoring estimator was not scientifically frozen because it depends on the eventual Gate-2 estimand/workload.",
+        "T": "No universal imputation/censoring estimator; any scored censoring treatment must be Gate-specific, prospective and consistent with the frozen estimand/denominator; material changes are version-bearing."
+      },
+      "resolution_status": "RESOLVED_CONDITIONAL_ON_PRIOR_EVIDENCE",
+      "disposition_class": "RESOLVED_CONDITIONAL",
+      "resolution": "Gate 2 owns any censoring rule that changes an estimand, denominator, failure interpretation or decision rule. Timeout/interruption/failure/unavailable metric cannot be silently recoded as uncensored success or dropped. If a future evidence-selected Gate-2 estimand contains decision-bearing censoring, its censoring endpoint, estimator/treatment, assumptions, denominator consequences and sensitivity/limitation handling must be frozen prospectively before outcome visibility. If no censoring estimator is scientifically needed, preserve explicit dispositions rather than invent one. A post-outcome change requires the applicable new protocol/analysis version. The exact estimator remains conditional on the future Gate-2 workload/estimand, not an unresolved T-owned universal method.",
+      "owner": "R GATE-2 CENSORING SCIENCE; T COMMON GOVERNANCE; FUTURE PRIOR EVIDENCE BINDS ANY REQUIRED ESTIMATOR",
+      "blocking": false
+    },
+    {
+      "conflict_id": "S-T-IRR-01",
+      "check": "Gate-3 prospective inter-rater coefficient family, ordinal weighting, uncertainty, small-sample and multiplicity treatment",
+      "source_roots": [
+        "S",
+        "T"
+      ],
+      "category": "T-C04-STATISTICAL-INFERENCE",
+      "related_categories": [
+        "T-C05-EVIDENCE-PROVENANCE",
+        "T-C06-ANALYSIS-VERSIONING"
+      ],
+      "root_positions": {
+        "S": "Independent pre-adjudication replication, denominator preservation, raw-rating immutability, chance-aware categorical analysis, order-sensitive ordinal analysis and criterion-version integrity are frozen; exact coefficient/weighting/CI/small-sample/multiplicity awaited convergence.",
+        "T": "Agreement measures remain Gate-specific; default two-sided 95% uncertainty, dependence-aware resampling, no pseudo-replication, and strong familywise control when multiple claims independently enable the same positive conclusion."
+      },
+      "resolution_status": "RESOLVED",
+      "disposition_class": "RESOLVED",
+      "resolution": "Use Krippendorff's alpha for Gate-3 pre-adjudication inter-rater agreement: nominal distance for binary/nominal constructs and standard Krippendorff ordinal disagreement distance for ordered constructs, with rubric category order frozen pre-outcome and ordinal distances derived under the standard ordinal-alpha definition from the pooled pre-adjudication category distribution. Compute constructs separately for visual observation, audio observation and editorial inference. Use a two-sided 95% percentile cluster bootstrap over the highest independent review-target/source-session-event cluster, carrying all eligible pre-adjudication ratings together. Repeated same-reviewer ratings and adjudications are not independent raters. If alpha/interval is undefined or independent-cluster support is non-defensible, report accounting/descriptive agreement and NOT_ESTIMABLE; when reliability is decision-required, use INSUFFICIENT_EVIDENCE rather than lower-level pseudo-replication. Descriptive IRR needs no correction; multiple agreement claims that can independently enable the same positive decision require strong FWER (Holm if adjusted p-values are used), while a prospectively joint all-required rule cannot be rescued by a high-agreement different construct.",
+      "deferred_implementation": "Exact statistical library/numerical implementation, RNG/seed/replicate mechanics, result fields and serialization are later Chapter-2B bindings.",
+      "owner": "S GATE-3 REVIEW/RELIABILITY SCIENCE; T COMMON STATISTICAL GOVERNANCE",
+      "blocking": false
+    }
+  ],
+  "deferred_interface_resolutions": [
+    {
+      "item_id": "C04-DEFERRED-01",
+      "source_text": "Exact machine-readable experiment/run/attempt identity grammar, registry, fields and serialization for the Gate-0/common lineage mapping.",
+      "resolution_status": "RESOLVED_DEFERRED_INTERFACE",
+      "operational_binding_state": "UNBOUND_FOR_2A",
+      "blocking": false,
+      "rule": "Scientific meaning is frozen where applicable; exact executable/interface realization is deferred to Chapter 2B and is not represented as completed in 2A."
+    },
+    {
+      "item_id": "C04-DEFERRED-02",
+      "source_text": "Exact Gate-2 run/attempt/retry/independent-repeat ledger serialization.",
+      "resolution_status": "RESOLVED_DEFERRED_INTERFACE",
+      "operational_binding_state": "UNBOUND_FOR_2A",
+      "blocking": false,
+      "rule": "Scientific meaning is frozen where applicable; exact executable/interface realization is deferred to Chapter 2B and is not represented as completed in 2A."
+    },
+    {
+      "item_id": "C04-DEFERRED-03",
+      "source_text": "Exact executable field/enum/schema realization of the Gate-2-to-common missingness/disposition crosswalk.",
+      "resolution_status": "RESOLVED_DEFERRED_INTERFACE",
+      "operational_binding_state": "UNBOUND_FOR_2A",
+      "blocking": false,
+      "rule": "Scientific meaning is frozen where applicable; exact executable/interface realization is deferred to Chapter 2B and is not represented as completed in 2A."
+    },
+    {
+      "item_id": "C04-DEFERRED-04",
+      "source_text": "Exact software realization of the Gate-0 provenance query-relation graph and leave-one-dependence-component-out sensitivity report.",
+      "resolution_status": "RESOLVED_DEFERRED_INTERFACE",
+      "operational_binding_state": "UNBOUND_FOR_2A",
+      "blocking": false,
+      "rule": "Scientific meaning is frozen where applicable; exact executable/interface realization is deferred to Chapter 2B and is not represented as completed in 2A."
+    },
+    {
+      "item_id": "C04-DEFERRED-05",
+      "source_text": "Exact Gate-1 statistical library, bootstrap replicate count, RNG/seed serialization, result-envelope fields and report implementation for the frozen paired-cluster and simultaneous-interval rules.",
+      "resolution_status": "RESOLVED_DEFERRED_INTERFACE",
+      "operational_binding_state": "UNBOUND_FOR_2A",
+      "blocking": false,
+      "rule": "Scientific meaning is frozen where applicable; exact executable/interface realization is deferred to Chapter 2B and is not represented as completed in 2A."
+    },
+    {
+      "item_id": "C04-DEFERRED-06",
+      "source_text": "Exact Gate-3 Krippendorff-alpha/bootstrap statistical library and numerical implementation, RNG/seed/replicate mechanics, result fields and serialization.",
+      "resolution_status": "RESOLVED_DEFERRED_INTERFACE",
+      "operational_binding_state": "UNBOUND_FOR_2A",
+      "blocking": false,
+      "rule": "Scientific meaning is frozen where applicable; exact executable/interface realization is deferred to Chapter 2B and is not represented as completed in 2A."
+    }
+  ],
+  "conditional_prior_evidence_resolutions": [
+    {
+      "item_id": "Q-P-GATE0-PREREQUISITE",
+      "required_future_bindings": [
+        "Exact validity-bearing Gate-0 empirical terminal milestone/receipt",
+        "Separate owner/coordinator authorization for scored Gate-1 execution"
+      ],
+      "current_state": "UNSATISFIED",
+      "resolution_status": "RESOLVED_CONDITIONAL_ON_PRIOR_EVIDENCE",
+      "operational_satisfaction": "UNSATISFIED",
+      "blocking": false,
+      "rule": "The conditional branch is frozen without fabricating prerequisite evidence or downstream execution authority."
+    },
+    {
+      "item_id": "Q-GATE1-BROADER-STUDY-NUMERIC-CRITERIA",
+      "required_future_bindings": [
+        "Exact validity-bearing Gate-0 empirical prerequisite evidence",
+        "Concrete prospectively bound Gate-1 arm/comparability family",
+        "Pre-outcome family-specific practical margins/guardrails and separate scored-execution authority"
+      ],
+      "current_state": "UNSATISFIED",
+      "resolution_status": "RESOLVED_CONDITIONAL_ON_PRIOR_EVIDENCE",
+      "operational_satisfaction": "UNSATISFIED",
+      "blocking": false,
+      "rule": "The conditional branch is frozen without fabricating prerequisite evidence or downstream execution authority."
+    },
+    {
+      "item_id": "R06-CM-01_GATE2_THRESHOLD_REPEAT_OWNERSHIP",
+      "required_future_bindings": [
+        "Authorized prior-Gate capability/population/workload evidence relevant to Gate 2",
+        "Prospectively frozen Gate-2 materiality thresholds",
+        "Prospectively frozen independent repeat/confirmation depth"
+      ],
+      "current_state": "UNSATISFIED",
+      "resolution_status": "RESOLVED_CONDITIONAL_ON_PRIOR_EVIDENCE",
+      "operational_satisfaction": "UNSATISFIED",
+      "blocking": false,
+      "rule": "The conditional branch is frozen without fabricating prerequisite evidence or downstream execution authority."
+    },
+    {
+      "item_id": "R06-CM-06_STATISTICAL_CENSORING_METHOD_ONLY",
+      "required_future_bindings": [
+        "Future evidence-selected Gate-2 estimand/workload demonstrating whether decision-bearing censoring exists",
+        "If required, prospectively frozen censoring endpoint, estimator/treatment, assumptions and denominator consequences"
+      ],
+      "current_state": "UNSATISFIED",
+      "resolution_status": "RESOLVED_CONDITIONAL_ON_PRIOR_EVIDENCE",
+      "operational_satisfaction": "UNSATISFIED",
+      "blocking": false,
+      "rule": "The conditional branch is frozen without fabricating prerequisite evidence or downstream execution authority."
+    }
+  ],
+  "statistical_override_records": [
+    {
+      "override_id": "C03-OVERRIDE-P-CONV-01",
+      "gate_root": "P",
+      "conflict_id": "P-CONV-01",
+      "protocol_identity": "gate0-diagnostic-preregistration-v1.1.0",
+      "analysis_identity": "gate0-primary-analysis-v1.0.0",
+      "common_default_replaced": "Primary resampling/modeling at the highest cluster required to preserve every relevant dependence dimension.",
+      "replacement_rule": "Retain the sealed Root-P 24-query four-family-stratified paired query-ID bootstrap (20,000 replicates; two-sided 95% percentile interval) as primary; expose residual source/session/event dependence through a pre-outcome provenance relation graph and descriptive leave-one-dependence-component-out influence sensitivity only.",
+      "scientific_reason": "Changing the primary resampling unit during convergence would rewrite Root-P's sealed query-level useful-moment discovery estimand and balanced query-family analysis.",
+      "affected_estimand": "Gate-0 Delta_10",
+      "effect_scale": "paired difference in query-level useful-moment discovery",
+      "unit_of_inference": "query ID for the sealed primary analysis",
+      "dependence_structure": "semantic/metadata arm pairing within query; four primary query families preserved; residual cross-query provenance dependence surfaced separately",
+      "uncertainty_rule": "Root-P 95% percentile family-stratified paired query bootstrap remains primary; descriptive dependence sensitivity has no replacement CI/p-value",
+      "multiplicity_rule": "exactly one primary claim; secondary/family/dependence sensitivities cannot rescue the primary",
+      "missing_denominator_implication": "none for the primary 24-query denominator; sensitivity-only component removal never redefines primary inclusion",
+      "threshold_implication": "none",
+      "timing_relative_to_outcome_visibility": "PRE_OUTCOME_C03",
+      "version_consequence": "Any future decision-bearing replacement of the primary dependence treatment requires a new applicable Gate-0 protocol/analysis version; root history remains immutable.",
+      "decision_state": "RESOLVED"
+    }
+  ],
+  "root_t_authority_separation": {
+    "r_historical_intermediate_t_snapshot": "HISTORY_ONLY",
+    "terminal_root_t_head": "a7bcb67b37e238d5c1b2d21d9004074da13d65d5",
+    "terminal_root_t_handoff_blob": "cd2e480612b736ceaa02491b29d41d4d4807ca9e",
+    "terminal_root_t_artifact_blobs": [
+      "08a092ea41767c68d5bf8f59978e6632c186c0e7",
+      "bd5752f48327dccbac30a582eda04f7fa19b455d",
+      "04d6aa3a80dd18b220a719ff34a500e487b712a0",
+      "97581f4426e6fc35b70902c84116950fcf49656e"
+    ],
+    "convergence_interpretation": "TERMINAL_ROOT_T_SUPERSEDES_R_HISTORICAL_INTERMEDIATE_T_SNAPSHOT_WITHOUT_REWRITING_ROOT_R_HISTORY"
+  },
+  "counts": {
+    "blocking_conflict_count": 0,
+    "resolved_conflict_count": 17,
+    "explicit_no_conflict_check_count": 3,
+    "deferred_interface_count": 6,
+    "conditional_prior_evidence_count": 4
+  },
+  "blocking_conflicts": [],
+  "resolved_conflict_ids": [
+    "P-CONV-02",
+    "Q-P-GATE0-PREREQUISITE",
+    "Q-R-SHARED-METHOD-SURFACE",
+    "Q-S-SHARED-METHOD-SURFACE",
+    "R06-CM-02_RUN_ATTEMPT_REPLICATE_BOUNDARY",
+    "R06-CM-03_DENOMINATOR_VS_LEDGER_RETENTION",
+    "R06-CM-04_MISSINGNESS_DISPOSITION_CROSSWALK",
+    "R06-CM-06_CENSORING_AND_VERSIONING_OWNERSHIP",
+    "S-T-EVIDENCE-TEMPORAL-HUMAN-OBSERVATION-CHECK",
+    "P-CONV-01",
+    "P-CONV-03",
+    "Q-T-UNCERTAINTY-MULTIPLICITY",
+    "Q-T-BROADER-STUDY-ADEQUACY",
+    "R06-CM-01_GATE2_THRESHOLD_REPEAT_OWNERSHIP",
+    "R06-CM-05_UNCERTAINTY_MULTIPLICITY_DEFAULTS",
+    "R06-CM-06_STATISTICAL_CENSORING_METHOD_ONLY",
+    "S-T-IRR-01"
+  ],
+  "explicit_no_conflict_check_ids": [
+    "Q-R-SHARED-METHOD-SURFACE",
+    "Q-S-SHARED-METHOD-SURFACE",
+    "S-T-EVIDENCE-TEMPORAL-HUMAN-OBSERVATION-CHECK"
+  ],
+  "conditional_conflict_row_ids": [
+    "Q-P-GATE0-PREREQUISITE",
+    "Q-T-BROADER-STUDY-ADEQUACY",
+    "R06-CM-01_GATE2_THRESHOLD_REPEAT_OWNERSHIP",
+    "R06-CM-06_STATISTICAL_CENSORING_METHOD_ONLY"
+  ],
+  "open_findings": [],
+  "root_history_rewritten": false,
+  "empirical_activity": {
+    "provider_activity": "NONE",
+    "model_download": "NONE",
+    "protected_media_activity": "NONE",
+    "scored_execution": "NONE",
+    "production_render_export": "NONE",
+    "gate_promotion": "NONE",
+    "chapter2b_started": false
+  }
+}
