@@ -1,0 +1,605 @@
+{
+  "STATUS": "GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS",
+  "PROGRAM_ID": "software-architecture-completion-20260925-v1",
+  "ROOT_ID": "root-m-editorial-render-qc-software-closure",
+  "GOAL_ID": "goal-905e274c-209f-4ee6-88bb-65dada22f0ab",
+  "EXECUTION_BRANCH": "execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure",
+  "BASE_SHA": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "TERMINAL_SHA": "ecc802d588520afc3fd1b4115b1b02ce8a85c7b5",
+  "TERMINAL_SHA_NOTE": "Content terminal head: all source, schema, test and evidence changes. The handoff.json commit is a docs-only child that introduces no source/test change; N should integrate the pushed execution-branch head.",
+  "HANDOFF_COMMIT_SHA": "docs-only child of TERMINAL_SHA (a commit cannot cite its own identity)",
+  "REMOTE_DURABILITY": {
+    "remote": "origin",
+    "ref": "refs/heads/execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure",
+    "local_head_equals_remote_head": true,
+    "force_push_used": false,
+    "canonical_main_sha_observed": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "canonical_main_sha_local": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "base_is_ancestor_of_main": true
+  },
+  "CHANGED_PATHS": {
+    "count": 55,
+    "source_and_schema": [
+      "schemas/vip_fvs/human_decision.json",
+      "schemas/vip_fvs/real_preview_receipt.v1.json",
+      "src/gate3/functional_prototype.py",
+      "src/gate3/render_adapter.py",
+      "src/vip_fvs/editorial_plan.py",
+      "src/vip_fvs/human_decision.py",
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "src/vip_fvs/real_preview_verifier.py"
+    ],
+    "tests": [
+      "tests/gate3/test_admission_type_hardening.py",
+      "tests/gate3/test_gate3_qc_receipt_negative_controls.py",
+      "tests/gate3/test_gate3_runmanifest_inventory.py",
+      "tests/gate3/test_harness_exit_gate.py",
+      "tests/gate3/test_harness_render_safety.py",
+      "tests/gate3/test_render_admission_safety.py",
+      "tests/gate3/test_render_exit_gate_adversarial.py",
+      "tests/gate3/test_render_path_safety.py",
+      "tests/vip_fvs/adversarial/test_editorial_authority_hardening.py",
+      "tests/vip_fvs/adversarial/test_editorial_revision_adversarial.py",
+      "tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py",
+      "tests/vip_fvs/adversarial/test_preview_receipt_adversarial.py",
+      "tests/vip_fvs/unit/test_editorial_plan_revision.py",
+      "tests/vip_fvs/unit/test_human_decision.py",
+      "tests/vip_fvs/unit/test_human_decision_schema.py",
+      "tests/vip_fvs/unit/test_real_preview_receipt.py"
+    ],
+    "orchestration": [
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/CONTEXT.md",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/DISPOSITIONS.md",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/GAP_MAP.md",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/OPEN_PROBLEMS.md",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/PARTITION.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/evidence/A1_consistency.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/evidence/M-F1-exit-gate-fail-open.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/F1.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/F2.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/F3.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W1.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W10.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W12.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W2.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W3.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W4.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W5.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W6.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W6b.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W7.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W8.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W9.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S1_human_decision.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S1_human_decision.md",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S2_editorial_plan.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S3_render_safety.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S4_qc_receipt.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S5_root_g_compat.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S6_historical_d.json",
+      ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S6_historical_d.md"
+    ],
+    "all": [
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/CONTEXT.md"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/DISPOSITIONS.md"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/GAP_MAP.md"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/OPEN_PROBLEMS.md"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/PARTITION.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/evidence/A1_consistency.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/evidence/M-F1-exit-gate-fail-open.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/F1.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/F2.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/F3.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W1.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W10.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W12.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W2.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W3.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W4.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W5.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W6.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W6b.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W7.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W8.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/lanes/W9.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S1_human_decision.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S1_human_decision.md"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S2_editorial_plan.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S3_render_safety.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S4_qc_receipt.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S5_root_g_compat.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S6_historical_d.json"
+      },
+      {
+        "status": "A",
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S6_historical_d.md"
+      },
+      {
+        "status": "M",
+        "path": "schemas/vip_fvs/human_decision.json"
+      },
+      {
+        "status": "M",
+        "path": "schemas/vip_fvs/real_preview_receipt.v1.json"
+      },
+      {
+        "status": "M",
+        "path": "src/gate3/functional_prototype.py"
+      },
+      {
+        "status": "M",
+        "path": "src/gate3/render_adapter.py"
+      },
+      {
+        "status": "M",
+        "path": "src/vip_fvs/editorial_plan.py"
+      },
+      {
+        "status": "M",
+        "path": "src/vip_fvs/human_decision.py"
+      },
+      {
+        "status": "M",
+        "path": "src/vip_fvs/real_preview_qc.py"
+      },
+      {
+        "status": "M",
+        "path": "src/vip_fvs/real_preview_receipt.py"
+      },
+      {
+        "status": "M",
+        "path": "src/vip_fvs/real_preview_verifier.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/gate3/test_admission_type_hardening.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/gate3/test_gate3_qc_receipt_negative_controls.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/gate3/test_gate3_runmanifest_inventory.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/gate3/test_harness_exit_gate.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/gate3/test_harness_render_safety.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/gate3/test_render_admission_safety.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/gate3/test_render_exit_gate_adversarial.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/gate3/test_render_path_safety.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/vip_fvs/adversarial/test_editorial_authority_hardening.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/vip_fvs/adversarial/test_editorial_revision_adversarial.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/vip_fvs/adversarial/test_preview_qc_verifier_binding.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/vip_fvs/adversarial/test_preview_receipt_adversarial.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/vip_fvs/unit/test_editorial_plan_revision.py"
+      },
+      {
+        "status": "M",
+        "path": "tests/vip_fvs/unit/test_human_decision.py"
+      },
+      {
+        "status": "A",
+        "path": "tests/vip_fvs/unit/test_human_decision_schema.py"
+      },
+      {
+        "status": "M",
+        "path": "tests/vip_fvs/unit/test_real_preview_receipt.py"
+      }
+    ]
+  },
+  "PUBLIC_INTERFACES_CHANGED": [
+    {
+      "surface": "src/vip_fvs/editorial_plan.py",
+      "delta": "build_edit_plan gained keyword-only `prior_revision`; new refusal messages including 'plan revision must match decision revision' and PRIOR_REVISION_MUST_BE_AN_EDIT_PLAN_REVISION; a predecessor must now be a real gate3.plan.EditPlanRevision; post-new_revision lineage assertions (supersedes / derived_from_refs)."
+    },
+    {
+      "surface": "src/vip_fvs/human_decision.py",
+      "delta": "create_human_decision now refuses a ReviewBundle that is not awaiting an editorial decision; principal_ref normalized (all whitespace removed, lowercased) against an extended fixture/synthetic/model/tool prefix denylist; _validate_payload now runs gate3.schema_subset.validate against the checked-in schema (first runtime consumer in the repository)."
+    },
+    {
+      "surface": "src/gate3/render_adapter.py",
+      "delta": "new module-private _refuse_source_output_alias (identity-only, not output-root containment); plan_scope admission tightened from a denylist to a TYPE-EXACT allowlist; placement_id must be an exact non-empty str; duplicate inline placement ids refused before the first write; no numeric coercion of segment ticks."
+    },
+    {
+      "surface": "src/gate3/functional_prototype.py",
+      "delta": "render_media_ffmpeg and the source generators refuse output that aliases the immutable source; new public helpers verify_rendered_interval_conformance (with keyword-only allow_producer_declared_frame_count=False), verifier_verdict_passed, build_technical_qc_checks, build_technical_qc_report, evaluate_exit_gate; BASE_CHECKS gained verifier_verdict_pass; summary gained failed_required_checks; technical QC check results are now derived from measured facts."
+    },
+    {
+      "surface": "src/vip_fvs/real_preview_verifier.py",
+      "delta": "verify_preview now INDEPENDENTLY measures the named source bytes and requires equality with authorization.source_sha256 (new codes SOURCE_BYTES_IDENTITY_MISMATCH / SOURCE_BYTES_IDENTITY_NOT_MEASURABLE); the evidence-declared source_bytes_sha256 became an additional cross-check. No parameter added or removed (strict_artifact_digests deliberately retained, still dead)."
+    },
+    {
+      "surface": "src/vip_fvs/real_preview_qc.py",
+      "delta": "TechnicalQC.evaluate treats verification.measured_output_streams as the only authority; a caller value may only confirm it; new reason code OUTPUT_STREAM_MEASUREMENT_CONTRADICTION."
+    },
+    {
+      "surface": "src/vip_fvs/real_preview_receipt.py + schemas/vip_fvs/real_preview_receipt.v1.json",
+      "delta": "persisted lineage identity block (lifecycle.refinement_id / lifecycle.refinement_evidence_digest / lifecycle.plan_revision / preview.producer_attempt_id) bound into the record digest and preview_digest preimage; optional keyword-only plan_artifacts= on create/load; new named errors PREVIEW_LINEAGE_IDENTITY_REQUIRED / _MALFORMED / _MISMATCH; the four identity keys are now REQUIRED (breaking for hand-authored records, not builder output)."
+    },
+    {
+      "surface": "schemas/vip_fvs/human_decision.json",
+      "delta": "added $defs.payload.allOf/if-then coupling decision_class -> disposition/plan_action/requested_modification. The closed payload property set (18 props), required list, additionalProperties and the top-level property set are BYTE-FOR-BYTE UNCHANGED (parent-verified)."
+    }
+  ],
+  "CONSUMED_CONTRACT_REFS": [
+    {
+      "ref": "docs/superpowers/specs/2026-09-25-software-architecture-torrent-completion-design.md",
+      "blob": "bd82a8a878ff28771ff57f98ad617655869c1df7",
+      "use": "binding master design; section 9 Root M"
+    },
+    {
+      "ref": "docs/superpowers/plans/2026-09-25-software-architecture-torrent-completion-execution-plan.md",
+      "blob": "54a882314f2abcb3e9dacb18c0fd478837591373",
+      "use": "binding plan; Task 5 Root M"
+    },
+    {
+      "ref": "docs/superpowers/specs/2026-09-25-root-g-real-source-temporal-revision-closure-design.md",
+      "use": "Root-G protected measured temporal/evidence contract; its section 8 NO-DELTA table adjudicated as Root-G-scoped (A1)"
+    },
+    {
+      "ref": "docs/superpowers/plans/2026-09-25-root-g-real-source-temporal-revision-closure-implementation-plan.md",
+      "use": "Root-G 'never edit' list honored verbatim"
+    },
+    {
+      "ref": "docs/audits/2026-09-15-gate3-functional-prototype-completion-reconciliation.md",
+      "use": "recorded known limitations F-1, F-2, F-3 closed or bounded here"
+    },
+    {
+      "ref": "execution/execution-portfolio-20260924-v1/editorial-pipeline @ 332bce40bae94a636d32e02f82b8467d8ae41645",
+      "use": "read-only historical D salvage; merge base b54f6e2d19cb8b080477669705c115865553034c"
+    },
+    {
+      "ref": "docs/architecture/CANONICAL_CONTRACTS.md blob c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "use": "Gate-3 canonical contract blob self-check; unchanged by Root M"
+    }
+  ],
+  "PRODUCED_CONTRACT_DELTAS": [
+    {
+      "id": "M-DELTA-01",
+      "severity": "MEDIUM",
+      "surface": "src/gate3/plan.py:94,163",
+      "summary": "EditPlanRevision enforces only a range bound on decided_on_revision and hashes only decision_id; a stale-pin plan is accepted and digest-collides. Closed at the M bridge only."
+    },
+    {
+      "id": "M-DELTA-02",
+      "severity": "MEDIUM",
+      "surface": "src/vip_fvs/cli.py:235 (K-owned)",
+      "summary": "REAL plan_revision>1 unreachable from the CLI; no prior_revision is threaded."
+    },
+    {
+      "id": "M-DELTA-03",
+      "severity": "LOW",
+      "surface": "src/vip_fvs/real_plan.py + src/vip_fvs/editorial_plan.py",
+      "summary": "Two revision-chain implementations coexist; the synthetic bridge must not become a REAL authority."
+    },
+    {
+      "id": "M-DELTA-04",
+      "severity": "HIGH",
+      "surface": "src/gate3/receipt.py:101-117,296-300",
+      "summary": "verify_verifier_report accepts an attestation whose claimed/measured stream index contradicts the named bytes (container.verified_measurement_artifact never called) reaching m3_would_be_claimable==True. Gate-3 promotion machinery; outside Root M's mission; NOT repaired."
+    },
+    {
+      "id": "M-DELTA-05",
+      "severity": "MEDIUM",
+      "surface": "src/gate3/schema_subset.py:26-51",
+      "summary": "validator ignores $ref/anyOf/pattern/maxLength, so those constraints in four schemas are no-ops. human_decision.json was made load-bearing and its $ref-free coupling is enforced."
+    },
+    {
+      "id": "M-DELTA-06",
+      "severity": "MEDIUM",
+      "surface": "absent paths referenced by M-owned code and src/gate3/AGENTS.md",
+      "summary": "scripts/run-gate3-suite.sh, scripts/verify-gate3.py, scripts/make-gate3-receipt.py, docs/gates/gate3/SELECTED_CANDIDATE_EXECUTION_CONTRACT.md, docs/gate3/evidence/receipt.json, schemas/gate3 and several tests/gate3 module names do not exist (11 references)."
+    },
+    {
+      "id": "M-DELTA-07",
+      "severity": "MEDIUM",
+      "surface": "src/gate3/receipt.py:40-95",
+      "summary": "endpoints_are_pts_members consumed as an unattributable self-declared boolean."
+    },
+    {
+      "id": "M-DELTA-08",
+      "severity": "LOW-MEDIUM",
+      "surface": "src/gate3/plan.py:163",
+      "summary": "derived_from_refs/prior_revision are outside the plan-digest preimage."
+    },
+    {
+      "id": "M-DELTA-09",
+      "severity": "LOW",
+      "surface": "src/vip_fvs/real_source_probe.py",
+      "summary": "Unowned in every root packet while enforcing source identity; Root M did not modify it."
+    },
+    {
+      "id": "M-DELTA-10",
+      "severity": "LOW",
+      "surface": "src/gate3/qc.py:92 vs src/gate3/ingress.py:13 vs src/vip_fvs/pilot_report.py:11",
+      "summary": "Evidence-class vocabulary declared three times instead of once."
+    }
+  ],
+  "UNPLANNED_SHARED_SURFACES": [
+    {
+      "path": "src/vip_fvs/real_source_probe.py",
+      "status": "unowned in every root task packet; READ-ONLY to Root M; not modified"
+    },
+    {
+      "path": "scripts/**",
+      "status": "outside Root M write authority; three referenced Gate-3 runner/verifier/receipt scripts are absent"
+    },
+    {
+      "path": "docs/gates/gate3/** and docs/gate3/**",
+      "status": "outside Root M write authority; referenced but absent"
+    },
+    {
+      "path": "src/gate3/{plan,refinement,temporal,authority,evidence,verify,container,pts,rational,mapping,placement,receipt,runmanifest,lease,relations,discriminating,ingress,ordinal,schema_subset,gate_guard,fixturegen,attestation}.py",
+      "status": "nominally inside the src/gate3/** glob but self-restricted READ-ONLY by adjudication A5; verified unchanged"
+    }
+  ],
+  "TEST_ENTRYPOINTS": [
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "result": "825 passed"
+    },
+    {
+      "command": "... pytest tests -q -p no:cacheprovider",
+      "result": "1071 passed"
+    },
+    {
+      "command": "... pytest tests/gate3 -q",
+      "result": "265 passed"
+    },
+    {
+      "command": "... pytest tests/vip_fvs/unit -q",
+      "result": "287 passed"
+    },
+    {
+      "command": "... pytest tests/vip_fvs/adversarial -q",
+      "result": "247 passed"
+    },
+    {
+      "command": "... pytest tests/vip_fvs/integration -q",
+      "result": "26 passed"
+    },
+    {
+      "command": "bash scripts/verify-workspace.sh",
+      "result": "3 pre-existing failures, identical at base"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. ... -m compileall -q src/gate3 src/vip_fvs tests/gate3 tests/vip_fvs",
+      "result": "OK"
+    }
+  ],
+  "VERIFICATION_RESULTS": {
+    "m_suite_base": "366 passed",
+    "m_suite_terminal": "825 passed",
+    "m_suite_delta": "+459 tests, 0 failures",
+    "full_tree_base": "612 passed",
+    "full_tree_terminal": "1071 passed",
+    "full_tree_delta": "+459 tests, 0 failures",
+    "baseline_provenance": "clean detached worktree at BASE_SHA 72c71b74 (sibling root-i worktree was REJECTED as a baseline because Root I has advanced it to 19dfe49f with uncommitted changes)",
+    "workspace_verifier_terminal": "3 failures: 'local branch is not main', 'reference-pack source/map integrity check failed', 'prototype .env.local is absent or not ignored' -- all three reproduce identically in the clean base worktree, so they are pre-existing worktree/environment conditions, not Root M regressions",
+    "fail_open_closures": [
+      {
+        "id": "F-1",
+        "before": "all_checks_passed True and exit 0 while the independent verifier reported FAIL (reproduced from a non-repo-root cwd)",
+        "after": "non-repo-root: exit 1, all_checks_passed False, failed_checks ['verifier_verdict_pass','technical_qc_pass']; repo-root: exit 0, verdict PASS, qc PASS",
+        "evidence": "parent-run CLI probe both directions"
+      },
+      {
+        "id": "F-2",
+        "after": "produced decodable media is re-measured and its duration and frame positions are bound to the requested source-native intervals as exact rationals; conforming 30/30 frames on F1/real and 36/36 on F2/real, and 1-frame/30-frame self-certification is refused by default"
+      },
+      {
+        "id": "F-3",
+        "after": "technical QC check results are derived from measured facts (derived checks, all evidence_class MEASURED); a FAIL verifier verdict now yields technical_qc REVISE instead of PASS"
+      }
+    ],
+    "protected_paths_changed": "NONE (verified by name-level audit against the protected list)",
+    "binary_cache_large_files": "NONE",
+    "secret_scan": "NO_SECRET_PATTERNS on every changed path",
+    "changed_path_audit": "every changed path is inside the Root-M writable authority"
+  },
+  "OPEN_PROBLEM_IDS": [
+    "M-OPEN-01",
+    "M-OPEN-02",
+    "M-OPEN-03",
+    "M-OPEN-04",
+    "M-OPEN-05",
+    "M-OPEN-06",
+    "M-OPEN-07",
+    "M-OPEN-08",
+    "M-OPEN-09",
+    "M-OPEN-10",
+    "M-OPEN-11"
+  ],
+  "OPEN_PROBLEMS_DETAIL_PATH": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/OPEN_PROBLEMS.md",
+  "DEFERRED_EMPIRICAL_WORK": [
+    "Real (non-generated) media execution and any protected/archive media processing: NOT_AUTHORIZED, NOT_OBSERVED.",
+    "Visual and audio editorial quality observation: NOT_OBSERVED. No Root-M artifact claims VISUALLY_OBSERVED or AUDIO_OBSERVED; generated-media checks are technical MEASURED assertions only.",
+    "Production render and export authorization: NONE.",
+    "Real human editorial authority remains unreachable by construction (principal_authority_evidence is hard None), so export_eligible is False on every surface Root M touched.",
+    "Gate-3 promotion and the M-DELTA-04 receipt-gate repair."
+  ],
+  "HISTORICAL_D_SHA": "332bce40bae94a636d32e02f82b8467d8ae41645",
+  "HISTORICAL_D_RESULT": {
+    "d_merge_base": "b54f6e2d19cb8b080477669705c115865553034c",
+    "finding": "D's ENTIRE source/schema delta was absent from current main (never merged); its 10 product/schema/test paths are all inside the Root-M writable surface.",
+    "reused_from_historical_d": [
+      "render_adapter _refuse_source_output_alias + its test file (superset)",
+      "render_media_ffmpeg source/output alias guard",
+      "human_decision create-time awaiting/undecided-bundle refusal",
+      "human_decision.json decision_class coupling (plus a runtime consumer D never had)",
+      "editorial_plan prior_revision route, positive-int plan_revision and decided_on_revision binding (adapted to current Gate-3 pin semantics)"
+    ],
+    "obsolete_historical_d": [
+      "D-era variants that would let a synthetic/fixture principal reach plan_scope REAL or export_eligible",
+      "D's test_editorial_plan_revision.py as written (superseded by test_real_plan_revision_binding.py)",
+      "D's adapter alias test verbatim (dies with KeyError: placement_id)",
+      "D's blanket constructor-level revision equality (conflicts with the protected REAL lineage rule)",
+      "D's pinned_evidence_digests inheritance on the prior route (drops ancestor pins)",
+      "D state/lane JSONs (out-of-scope salvage, 19 paths)"
+    ],
+    "overclaims_recorded": [
+      "D's schema does NOT reject whitespace-only MODIFY requested_modification (minLength 1 admits '  '); D's test case was a false discriminator",
+      "D's 'ROOT_D_FRONTIER_COMPLETE' claim covers only the dispatched lane set: the QC/receipt/verifier half had zero changed artifacts and heavy ffmpeg was never run",
+      "D's 'numpy absent' NOT_OBSERVED no longer holds (numpy 2.5.3 present; 366 passed at base)"
+    ]
+  },
+  "ROOT_G_COMPATIBILITY": {
+    "verdict": "NO WEAKENING; NO G-OWNED FILE TOUCHED",
+    "protected_files_read_only_and_unchanged": [
+      "src/vip_fvs/real_source_service.py",
+      "src/vip_fvs/real_plan.py"
+    ],
+    "consumed_through_4_seams": [
+      "real_preview_receipt.load_real_plan",
+      "real_preview_verifier duck-typed plan_artifacts/authorization",
+      "local_preview RealPlanArtifacts/mapping",
+      "K-owned cli.py"
+    ],
+    "invariants_preserved": [
+      "source-native measured PTS/timebase selection",
+      "persisted refinement evidence-digest binding",
+      "source/revision binding",
+      "exact revision/plan authority",
+      "D6 evidence-class closure",
+      "D7 endpoint non-use"
+    ],
+    "duplication_note": "The A1 audit and S5 recorded three M-side re-implementations of G guarantees (local_preview endpoint check, real_preview_verifier measured-PTS projection, real_preview_receipt bundle/decision/plan pins). They are not weaker in practice because their endpoints come from G, and Root M did not widen or relax them; recorded as M-OPEN items.",
+    "two_revision_chains": "Recorded as M-DELTA-03; the synthetic bridge is not a REAL authority (real_plan.py refusal codes untouched)."
+  },
+  "PROTECTED_MEDIA_ACTIVITY": "NONE",
+  "PRODUCTION_RENDER_ACTIVITY": "NONE",
+  "PROVIDER_ACTIVITY": "NONE",
+  "MODEL_DOWNLOAD": "NONE",
+  "GATE_PROMOTION": "NONE",
+  "MAIN_MUTATED": "NO",
+  "FORCE_PUSH_USED": "NO",
+  "MEDIA_USED": "locally generated synthetic ffmpeg testsrc2 / committed fixture recipes only",
+  "STATE_PATH": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/",
+  "SUPPORTING_ARTIFACTS": {
+    "gap_map": "GAP_MAP.md",
+    "partition": "PARTITION.json",
+    "dispositions": "DISPOSITIONS.md",
+    "open_problems": "OPEN_PROBLEMS.md",
+    "survey": "survey/S1..S6",
+    "lane_handoffs": "lanes/",
+    "evidence": "evidence/"
+  },
+  "BLOCKER": "NONE",
+  "NEXT_SAFE_ACTION": "OWNER_COORDINATOR_REVIEW_TERMINAL_HANDOFF; DO_NOT_MERGE_MAIN"
+}
