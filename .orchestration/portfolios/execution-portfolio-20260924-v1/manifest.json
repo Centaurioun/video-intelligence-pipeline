@@ -3498,6 +3498,203 @@
         "blob_sha": "f3def71662197d6699714ecba1b7561e6b97263e"
       },
       "substantive_goal_started": false
+    },
+    {
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "capability_outcome": "Integrate the exact accepted Roots I-M into one remotely durable Root-N software candidate, close only DEF-8 and the frozen A-prime coordinator convergence delta, and preserve Root-H authority semantics.",
+      "cross_root_merge_authorized": true,
+      "cross_root_merge_order": "I -> J -> K -> L -> M",
+      "cross_root_merge_scope_exact_heads": [
+        "9a71350365d94e296255991d9628aeaf213bf459",
+        "5cc12163cb251b3fc0b48d5785f5690a1701342e",
+        "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+        "10d496d723fcee601fe6e274e5325a3591fb74a9",
+        "b6265e3d758b7d66937852165f7432f78b22a170"
+      ],
+      "current_phase": "IMPLEMENTATION_AUTHORIZED",
+      "current_remote_head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "dependencies": [
+        "9a71350365d94e296255991d9628aeaf213bf459",
+        "5cc12163cb251b3fc0b48d5785f5690a1701342e",
+        "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+        "10d496d723fcee601fe6e274e5325a3591fb74a9",
+        "b6265e3d758b7d66937852165f7432f78b22a170"
+      ],
+      "dependency_class": "DEPENDENT_ON_ACCEPTED_I_J_K_L_M",
+      "design_approval_required": false,
+      "design_phase_only": false,
+      "exclusive_write_paths_or_domains": [
+        "src/gate1/schema_validator.py",
+        "src/gate2/artifacts.py",
+        "src/gate2/decision.py",
+        "src/gate2/faults.py",
+        "src/gate2/recovery.py",
+        "src/gate2/verify.py",
+        "src/vip_fvs/source_adapter.py",
+        "src/vip_fvs/coordinator.py",
+        "tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py",
+        "tests/gate3/test_receipt_authoritative_subject_binding.py",
+        "tests/gate3/test_receipt_honest_path_preservation.py",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/CONTEXT.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/MERGE_CHECKPOINTS.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/REPAIR_EVIDENCE.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/VERIFICATION_LEDGER.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/PROBLEMS.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/handoff.json"
+      ],
+      "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY; IMPLEMENTATION_PHASE",
+      "exclusive_write_paths_or_domains_semantics": "EXACT_PATHS_ONLY. Wildcards (src/**, tests/**) are prohibited. No 'whatever exists is authorized' rule. No branch-is-main weakening.",
+      "expected_read_paths": [
+        "AGENTS.md",
+        "docs/INDEX.md",
+        "docs/superpowers/specs/2026-09-26-root-n-software-torrent-integrator-design.md",
+        "docs/superpowers/plans/2026-09-26-root-n-software-torrent-integrator-implementation-plan.md",
+        "docs/handoffs/software-architecture-completion-20260925-v1/root-n/IMMUTABLE_INPUTS.json",
+        "docs/handoffs/software-architecture-completion-20260925-v1/ROOT_N_LANE_D_ADJUDICATION.md",
+        "scripts/verify-workspace.sh",
+        "src/gate3/functional_prototype.py",
+        "src/gate3/receipt.py",
+        "src/gate3/evidence.py",
+        "src/gate3/refinement.py",
+        "src/gate3/qc.py",
+        ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json",
+        ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/",
+        ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/",
+        "canonical main",
+        "all I/J/K/L/M builder branches"
+      ],
+      "expected_test_entrypoints": [
+        "tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py",
+        "tests/gate3/test_receipt_authoritative_subject_binding.py",
+        "tests/gate3/test_receipt_honest_path_preservation.py"
+      ],
+      "expected_test_entrypoints_state": "AUTHORIZED_IMPLEMENTATION_PHASE",
+      "goal_id": "goal-20260925-root-n-software-torrent-integrator",
+      "handoff": ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/handoff.json",
+      "handoff_path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/handoff.json",
+      "heavy_resource_restrictions": {
+        "dependency_installation": "PROHIBITED_IN_ROOT_N",
+        "provider_or_model_execution": "PROHIBITED_IN_ROOT_N",
+        "ffmpeg_or_model_heavy_exec": "local synthetic/generated tests only; serial_or_explicit_lease",
+        "heavy_local_exec": "serial_or_explicit_lease; max 1 without new accepted measurement"
+      },
+      "implementation_acceptance_criteria": "ROOT_N_COMPLETE_CANDIDATE_READY_FOR_ROOT_O supported by the plan's Task 9 mandatory verification battery and Task 10 durable handoff.",
+      "implementation_authorized": true,
+      "known_consumers": [
+        "Root O cold review",
+        "src/vip_fvs/coordinator.py",
+        "src/vip_fvs/source_adapter.py"
+      ],
+      "lane_d_ruling": {
+        "ruling": "ROOT_N_D_RESOLUTION = ACCEPTED",
+        "vip_fvs_coordinator": "CLAIMABILITY_CAPABLE = YES; ROOT_N_CHANGE = authoritative_subject_record=authoritative; NEW_RESOLVER = NO",
+        "gate3_functional_prototype": "DIAGNOSTIC_ONLY_NONCLAIMABLE; ROOT_N_AUTHORITY_WIRING = PROHIBITED",
+        "a_prime_semantics": "WEAKENING = PROHIBITED; ADVISORY_BYPASS = PROHIBITED; NOMINAL_FPS_EQUIVALENCE = PROHIBITED; EVIDENCE_TAXONOMY_CHANGE = PROHIBITED"
+      },
+      "launch_state": "READY_FOR_IMPLEMENTATION",
+      "model_policy": {
+        "requested_family": "LUNA",
+        "requested_reasoning": "medium",
+        "resolve_and_freeze_at_goal_start": true,
+        "silent_family_fallback_allowed": false,
+        "note": "Historical portfolio field. Current DeepSeek Harness controller profile governs DeepSeek execution."
+      },
+      "no_main_merge_rule": "Root N must not merge to canonical main. Canonical-main integration requires separate explicit owner authorization.",
+      "no_sibling_branch_mutation_rule": "Root N must not mutate sibling Root branches; it consumes their exact durable heads by history-preserving merge only.",
+      "open_problem_ids": [
+        "V-REPEAT-001",
+        "F-SANDBOX-001",
+        "E2-3",
+        "U1",
+        "U3",
+        "U5",
+        "FL2R6B-S1",
+        "M3-OPEN-3"
+      ],
+      "parallel_class": "INDEPENDENT",
+      "portfolio_anchor_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+      "portfolio_id": "execution-portfolio-20260924-v1",
+      "post_design_execution_terminal_states": [
+        "ROOT_N_COMPLETE_CANDIDATE_READY_FOR_ROOT_O",
+        "BLOCKED_STALE_IMMUTABLE_INPUT",
+        "BLOCKED_ANCESTRY_MISMATCH",
+        "BLOCKED_ENVIRONMENT_PREREQUISITE",
+        "BLOCKED_INTEGRATION_CONFLICT_<ROOT>",
+        "BLOCKED_EXPECTED_RED_MISMATCH",
+        "BLOCKED_AUTHORITY_SCOPE",
+        "BLOCKED_VERIFICATION",
+        "BLOCKED_CANONICAL_MAIN_MOVED",
+        "BLOCKED_REMOTE_DIVERGENCE"
+      ],
+      "prohibited_scope": [
+        "canonical-main mutation or merge",
+        "provider/cloud/model calls",
+        "model downloads",
+        "dependency installation (pip/Homebrew/equivalent)",
+        "protected/archive media access or execution",
+        "real archive execution",
+        "production render/export",
+        "Gate promotion",
+        "runtime-policy expansion",
+        "executable allow-list architecture",
+        "hostile whole-manifest trust-anchor architecture",
+        "Chapter-2 benchmark/scientific protocol work",
+        "Root-O cold review",
+        "force push",
+        "hard reset",
+        "git clean",
+        "rebase of accepted history",
+        "reflog expiration",
+        "pruning",
+        "deletion of failed evidence states",
+        "wildcard src/** authorization",
+        "wildcard tests/** authorization",
+        "the 'whatever exists is authorized' rule",
+        "branch-is-main weakening",
+        "editing scripts/verify-workspace.sh",
+        "wiring authoritative_subject_record into src/gate3/functional_prototype.py"
+      ],
+      "read_only_paths": [
+        "scripts/verify-workspace.sh",
+        "src/gate3/functional_prototype.py",
+        "src/gate3/receipt.py",
+        "src/gate3/evidence.py",
+        "src/gate3/refinement.py",
+        "src/gate3/qc.py",
+        "canonical main",
+        "all I/J/K/L/M builder branches"
+      ],
+      "relevant_problem_ids": [
+        "DEF-8",
+        "A-PRIME-COORDINATOR-CONVERGENCE",
+        "PROB-ROOT-I-001",
+        "J-DELTA-1",
+        "J-DELTA-2",
+        "DELTA-L-3"
+      ],
+      "reserved_source_presence_authority_paths": [
+        "src/gate1/schema_validator.py",
+        "src/gate2/artifacts.py",
+        "src/gate2/decision.py",
+        "src/gate2/faults.py",
+        "src/gate2/recovery.py",
+        "src/gate2/verify.py"
+      ],
+      "resource_policy_binding": {
+        "source": "docs/portfolio/portfolio-v1/resource-policy-v4.yaml",
+        "note": "Root-N explicit scope is narrower than the general prerequisite-recovery policy; no dependency installation, provider/model activity, protected media, or production export is authorized."
+      },
+      "root_base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "root_branch": "execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
+      "root_id": "root-n-software-torrent-integrator",
+      "root_initial_head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "schema_version": "execution-root-task-packet.v1",
+      "stale_base_rule": "Preserve exact ROOT_BASE_SHA 72c71b7474968fa2dc88ecf9145489226a4cc986; no silent rebase, merge, or base-field rewrite.",
+      "state_path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-n/MERGE_CHECKPOINTS.json",
+      "substantive_goal_started": false,
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260925-root-n-software-torrent-integrator/task-packet.json",
+      "terminal_success_state": "ROOT_N_COMPLETE_CANDIDATE_READY_FOR_ROOT_O",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-n"
     }
   ],
   "root_topology": [
@@ -3589,6 +3786,15 @@
       "implementation_authorized": false,
       "design_approval_required": true,
       "parallel_class": "INDEPENDENT"
+    },
+    {
+      "branch": "execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
+      "goal_id": "goal-20260925-root-n-software-torrent-integrator",
+      "initial_head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "launch_state": "READY_FOR_IMPLEMENTATION",
+      "root_id": "root-n-software-torrent-integrator",
+      "substantive_base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-n"
     }
   ],
   "s0_inventory_path": "/Users/yusuf/.codex/visualizations/2026/09/24/01a0d1fb-7dc8-7600-8180-0549050eed45/s0-local-inventory.txt",
@@ -4057,7 +4263,10 @@
       "fail_closed_required_on_missing_or_malformed_record": true
     }
   },
-  "owner_authorization_ref_normalization_amendments_20260925": [".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g-test-path-scope-amendment-20260925-v1.json", ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-test-path-allocation-20260925-v1.json"],
+  "owner_authorization_ref_normalization_amendments_20260925": [
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g-test-path-scope-amendment-20260925-v1.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-test-path-allocation-20260925-v1.json"
+  ],
   "authority_normalization_amendments_20260925": [
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g-test-path-scope-amendment-20260925-v1.json",
@@ -4223,5 +4432,21 @@
         "rewrite history"
       ]
     }
-  ]
+  ],
+  "owner_authorization_ref_root_n_expansion_20260926": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-n-software-torrent-integrator-authorization-20260926-v1.json",
+  "root_n_expansion_record_20260926": {
+    "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-n-software-torrent-integrator-authorization-20260926-v1.json",
+    "record_schema_version": "portfolio-root-expansion-authorization.v1",
+    "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
+    "status": "OWNER_AUTHORIZED",
+    "root_id": "root-n-software-torrent-integrator",
+    "goal_id": "goal-20260925-root-n-software-torrent-integrator",
+    "root_branch": "execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
+    "root_base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "additive": true,
+    "rewrites_previous_authority": false,
+    "canonical_main_integration_authorized": false,
+    "gate_promotion_authorized": false,
+    "note": "Additive exact one-root projection for Root N. It adds one root slot, one task packet, and one owner expansion authority record, and leaves every historical authority record unchanged."
+  }
 }
