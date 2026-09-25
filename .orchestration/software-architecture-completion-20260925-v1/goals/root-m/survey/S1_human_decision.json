@@ -1,0 +1,257 @@
+{
+  "lane": "S1_human_decision",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m",
+  "write_mode": "READ_ONLY (report artifacts only, no commits)",
+  "d_sha": "332bce40bae94a636d32e02f82b8467d8ae41645",
+  "d_merge_base": "b54f6e2d19cb8b080477669705c115865553034c",
+  "read_scope": [
+    "src/vip_fvs/human_decision.py",
+    "src/gate3/editorial.py",
+    "schemas/vip_fvs/human_decision.json",
+    "tests/vip_fvs/unit/test_human_decision.py",
+    "tests/vip_fvs/adversarial/test_editorial_authority.py",
+    "tests/vip_fvs/unit/test_real_plan.py",
+    "tests/vip_fvs/unit/test_real_plan_revision_binding.py",
+    "tests/vip_fvs/adversarial/test_real_plan_authority.py",
+    "tests/vip_fvs/integration/test_editorial_resume.py",
+    "tests/vip_fvs/unit/test_review_bundle.py",
+    "tests/vip_fvs/unit/test_local_preview.py",
+    "tests/vip_fvs/unit/test_real_preview_receipt.py",
+    "tests/vip_fvs/integration/test_real_preview_cli.py",
+    "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+    "src/vip_fvs/review_bundle.py",
+    "src/vip_fvs/real_plan.py",
+    "src/vip_fvs/real_preview_receipt.py",
+    "src/vip_fvs/editorial_plan.py",
+    "src/vip_fvs/cli.py",
+    "src/gate3/schema_subset.py",
+    "src/gate3/plan.py",
+    "historical D: 332bce40 human_decision.py / human_decision.json / test_human_decision_schema.py / test_human_decision.py"
+  ],
+  "answers": {
+    "q1_invariants_enforced_at_creation": [
+      "PY: closed 19-key payload set src/vip_fvs/human_decision.py:24-30,55",
+      "PY: non-empty decision_id/principal_ref/refinement_id/source_revision_id :56-58",
+      "PY: 64-hex bundle_record_digest/bundle_dependency_digest/refinement_evidence_digest/source_sha256 :59-61",
+      "PY: principal_kind must be exactly 'human' :62-63",
+      "PY: principal_ref.lower() must not start with fixture:/synthetic:/model:/tool: :64-65",
+      "PY: target_plan_revision exact non-bool int >= 1 :66-68",
+      "PY: decision_class in {ACCEPT,REJECT,MODIFY} :69-71",
+      "PY: non-blank rationale :72-73",
+      "PY: evidence_class must be EDITORIAL_INFERENCE :74-75",
+      "PY: decision_class -> disposition/plan_action/requested_modification coupling :76-90 (see F1)",
+      "PY: accepted_sub_interval_ref null or non-blank string; == reviewed refinement_id when reviewed_refinement_id is passed :91-96",
+      "PY: supersedes null or 64-hex digest :97-98",
+      "PY: record envelope exactly 5 fields; record_type/record_schema_version consts; record_digest recompute; record_id == decision_id :108-118",
+      "PY: sealed-file canonical-bytes + trailing LF; canonical JSON must round-trip :236-237",
+      "PY: load with bundle_path re-resolves bundle pins AND requires review_status == AWAITING_EDITORIAL_DECISION and decision is None :238-246",
+      "SCHEMA (declarative only): envelope/payload closed, type/enum/const/minLength/minimum src schemas/vip_fvs/human_decision.json:6-7,18-40",
+      "SCHEMA has NO allOf/if-then coupling on current main (verified programmatically)"
+    ],
+    "q2_coupling_enforcement": {
+      "verdict": "ENFORCED_IN_PYTHON_ONLY",
+      "python_site": "src/vip_fvs/human_decision.py:76-90 (ACCEPT->ACCEPTED_FOR_PLAN/BUILD_REAL_PLAN/no-modification; REJECT->REJECTED/NONE/no-modification; MODIFY->MODIFICATION_REQUESTED/NONE/non-blank modification)",
+      "python_site_reached_from": [
+        "src/vip_fvs/human_decision.py:112 (HumanDecisionArtifact.from_record -> _validate_payload)",
+        "src/vip_fvs/human_decision.py:151 (create_human_decision -> _validate_payload)"
+      ],
+      "schema_site": "NONE. schemas/vip_fvs/human_decision.json:34-39 declares disposition/plan_action/requested_modification as independent enums/types with additionalProperties:false; there is no allOf/if-then block (D's delta is absent).",
+      "schema_validated_at_runtime": "NO",
+      "validator_call_sites_for_human_decision_schema": "NOT_ENFORCED — repository-wide search finds zero loaders of schemas/vip_fvs/human_decision.json outside docs/CONTEXT; the only consumers of gate3.schema_subset.validate are tests/vip_fvs/unit/test_real_preview_receipt.py:56-58 and tests/vip_fvs/unit/test_real_receipt.py:80-120, which load schemas/vip_fvs/real_preview_receipt.v1.json and real_receipt.v1.json. No src/ module imports gate3.schema_subset at all.",
+      "proof": "PYTHONPATH=src:experiments:. .venv/bin/python probe: validate(record, schema['$defs']['payload']) returns [] for 9/9 inconsistent decision_class/disposition/plan_action/requested_modification combinations on current main; only principal_kind/evidence_class/target_plan_revision sub-cases are rejected."
+    },
+    "q3_emitted_payload_keys": {
+      "emitter": "src/vip_fvs/human_decision.py:138-150",
+      "present": true,
+      "keys": ["decision_id","bundle_record_digest","bundle_dependency_digest","principal_kind","principal_ref","refinement_id","refinement_evidence_digest","source_revision_id","source_sha256","target_plan_revision","decision_class","rationale","disposition","plan_action","evidence_class","requested_modification","accepted_sub_interval_ref","supersedes"],
+      "note": "disposition/plan_action are factory-derived at :146-147 and never accepted from the caller; requested_modification is caller-supplied and validated at :79,84,89 only via _validate_payload."
+    },
+    "q4_refuse_non_awaiting_bundle": {
+      "create_human_decision": "ABSENT — src/vip_fvs/human_decision.py:135-137 checks only isinstance(bundle, ReviewBundle); the review_status/decision guard D added is not present.",
+      "load_human_decision": "PRESENT but opt-in — src/vip_fvs/human_decision.py:245-246 requires review_status == AWAITING_EDITORIAL_DECISION and decision is None, executed only when bundle_path is supplied (:238).",
+      "public_constructors_guard": "ReviewBundle.create (:258) and ReviewBundle.from_record (:270) both funnel through _validate_payload, which already enforces the same predicate at src/vip_fvs/review_bundle.py:108-109 ('ReviewBundle must await an editorial decision and have null decision').",
+      "residual_bypass": "ReviewBundle is a plain frozen dataclass (src/vip_fvs/review_bundle.py:247-250) with no __post_init__, so ReviewBundle(_payload, digest) constructs an unvalidated bundle; create_human_decision(user_bundle) therefore accepts a not-awaiting/already-decided bundle. Empirically confirmed: both D test cases reach create_human_decision and raise nothing (fail-open)."
+    },
+    "q5_d_tests_worth_retaining": [
+      {
+        "test": "tests/vip_fvs/unit/test_human_decision.py::test_decision_creation_rejects_bundle_not_awaiting_editorial_decision (D 332bce40, added in D diff)",
+        "retain": true,
+        "semantics_on_current_main": "PASSES on current main WITHOUT any source change, but not for the stated reason: ReviewBundle(altered_payload, digest) does not validate, and create_human_decision also does not validate, so the test's pytest.raises match='await an editorial decision' would NOT be satisfied. In the D form, ReviewBundle(altered, digest) actually SUCCEEDS and create_human_decision SUCCEEDS, i.e. the D test body as written FAILS on current main (assertion would not raise) — I measured exactly this (both cases: 'NO ERROR (fail-open)'). A rename/target fix (construct via ReviewBundle.create and assert ValueError from review_bundle:108) would pass on main today and is a cheap regression."
+      },
+      {
+        "test": "tests/vip_fvs/unit/test_human_decision_schema.py (D 332bce40)",
+        "retain": true,
+        "semantics_on_current_main": "MOSTLY FAILS. test_schema_admits_supported_decision_relationships passes. test_schema_rejects_inconsistent_decisions fails 9 of 12 parametrized cases (all decision_class/disposition/plan_action/requested_modification cases are admitted by the current schema; principal_kind=model, evidence_class=MEASURED, target_plan_revision=0 are already rejected). Verified by direct validate() probe."
+      },
+      {
+        "test": "tests/vip_fvs/adversarial/test_real_plan_authority.py (already mainline)",
+        "retain": true,
+        "semantics_on_current_main": "PASSES today; covers pin substitution, unreviewed accepted_sub_interval_ref, and fabricated principal authority. No D work required."
+      },
+      {
+        "test": "tests/vip_fvs/adversarial/test_editorial_authority.py (already mainline)",
+        "retain": true,
+        "semantics_on_current_main": "PASSES today; covers missing-decision refusal, synthetic-leak refusal, overlap refusal, export_eligible False."
+      }
+    ],
+    "q6_bugs_and_fail_open": [
+      "Schema is dead weight: D's conditional schema would be decorative even if merged, because nothing validates schemas/vip_fvs/human_decision.json at runtime or in tests (F2).",
+      "load_human_decision(path) without bundle_path skips accepted_sub_interval_ref review binding (src/vip_fvs/human_decision.py:238-244); the from_record path (:112) passes reviewed_refinement_id=None, so a self-consistent forged record carrying an unreviewed accepted_sub_interval_ref loads successfully (F4).",
+      "principal_ref whitespace: :64 lowercases but does not strip before the fixture-prefix test, while :56-58 only checks .strip() is non-empty; '  fixture:human' is admitted (F8).",
+      "supersession is directory-local: _resolve_superseded scans only the target file's parent glob (:170-181), so a decision chain split across run directories cannot be superseded, and _check_existing_target (:188-190) intentionally refuses in-place replacement even with a valid supersedes link (test-pinned at test_human_decision.py:218-225) (F6).",
+      "Exact revision binding (decided_on_revision == plan_revision) exists only in src/vip_fvs/real_plan.py:256-257, not in the human-decision artifact; persisted decisions can pin any positive target_plan_revision (OK by design, but note the asymmetry).",
+      "real_authority_eligible at plan level (src/gate3/plan.py:110) is a scope-only declaration; the true fail-closed gate is export_eligible via principal_authority_evidence (src/gate3/plan.py:152-160, src/gate3/editorial.py:18-25 always None). No export authority leaks, but recall/plan-level 'eligible' must never be read as authority."
+    ]
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "kind": "OK",
+      "surface": "src/vip_fvs/human_decision.py",
+      "evidence": "src/vip_fvs/human_decision.py:76-90",
+      "detail": "decision_class -> disposition/plan_action/requested_modification coupling IS enforced on current main, in Python, on both create and record-readback paths. Probe: forged envelopes with MODIFY+null, MODIFY+whitespace, REJECT+BUILD_REAL_PLAN, ACCEPT+disposition=null are all refused.",
+      "proposed_action": "None. Treat D's Python delta as defence in depth only, not as required enforcement."
+    },
+    {
+      "id": "F2",
+      "kind": "GAP",
+      "surface": "schemas/vip_fvs/human_decision.json",
+      "evidence": "schemas/vip_fvs/human_decision.json:34-39 (no allOf/if-then); only validate() call sites are tests/vip_fvs/unit/test_real_preview_receipt.py:56-58 and tests/vip_fvs/unit/test_real_receipt.py:80-120",
+      "detail": "The coupling is NOT enforced in the schema file on current main, and the schema file itself is validated by NOTHING (no runtime loader, no test). 9/9 inconsistent decision_class/disposition/plan_action/requested_modification records are admitted by gate3.schema_subset.validate against the current payload schema.",
+      "proposed_action": "If the D schema coupling is merged, wire it to a validator at the human-decision load/record boundary (or add a schema test), otherwise record it as documentation-only and do not claim schema enforcement in any receipt or contract."
+    },
+    {
+      "id": "F3",
+      "kind": "RISK",
+      "surface": "src/vip_fvs/human_decision.py:138-151",
+      "evidence": "src/vip_fvs/human_decision.py:146-147",
+      "detail": "The public factory derives disposition/plan_action from decision_class rather than accepting them, so the coupling is structurally guaranteed on this path; an inconsistent triple can only arise via a hand-forged envelope. Combined with F2 this means the schema+coupling delta adds no new runtime protection for factory-created decisions.",
+      "proposed_action": "Classify D's schema delta by its actual value (external/forged-record validation), not as a gap in factory behaviour."
+    },
+    {
+      "id": "F4",
+      "kind": "GAP",
+      "surface": "src/vip_fvs/human_decision.py (load path)",
+      "evidence": "src/vip_fvs/human_decision.py:112 and :238-244",
+      "detail": "HumanDecisionArtifact.from_record calls _validate_payload with reviewed_refinement_id=None, so accepted_sub_interval_ref is only shape-checked. A digest-valid record claiming an unreviewed sub-interval ref loads fine via load_human_decision(path) (no bundle_path). Only load_human_decision(..., bundle_path=...) and real_plan._validate_pins (src/vip_fvs/real_plan.py:135-137) close it.",
+      "proposed_action": "Keep the bundle_path form mandatory on every historical readback call site; consider requiring bundle_path when accepted_sub_interval_ref is non-null."
+    },
+    {
+      "id": "F5",
+      "kind": "GAP",
+      "surface": "src/vip_fvs/review_bundle.py + src/vip_fvs/human_decision.py",
+      "evidence": "src/vip_fvs/review_bundle.py:247-250 (no __post_init__); src/vip_fvs/human_decision.py:135-137",
+      "detail": "ReviewBundle(_payload, digest) bypasses _validate_payload entirely, and create_human_decision does not re-check review_status/decision. Measured: with review_status='DECIDED', decision=None AND with decision={'decision_id':...}, create_human_decision returned an artifact with no error ('NO ERROR (fail-open)'). Public constructors (create/from_record/load_review_bundle) already enforce the predicate at review_bundle.py:108-109, so reachability requires an in-process private constructor.",
+      "proposed_action": "REUSABLE_WITH_ADAPTATION: add D's 3-line guard at create_human_decision (and/or a ReviewBundle __post_init__), with a test that constructs the invalid bundle correctly (the D test body as written does not exercise it)."
+    },
+    {
+      "id": "F6",
+      "kind": "RISK",
+      "surface": "src/vip_fvs/human_decision.py (supersedes)",
+      "evidence": "src/vip_fvs/human_decision.py:166-181, :184-190, :199-202",
+      "detail": "Supersession resolution is directory-local ({target.parent} glob, .json only, malformed files silently skipped at :175-176), requires the prior to be same-lineage (:157-163 compares the 6 dependency pins, not decision_class), and in-place replacement is refused even when the new decision correctly supersedes the existing one (:188-190). Consequences: cross-directory chains cannot be superseded; a differing decision written over an existing path always errors; lineage allows ACCEPT to supersede REJECT (permitted, but unenforced ordering).",
+      "proposed_action": "Decide explicitly whether supersession is same-directory-only (document it in the schema/contract) and whether the chain tip must be the superseded decision; if not, leave as-is and record the constraint."
+    },
+    {
+      "id": "F7",
+      "kind": "RISK",
+      "surface": "src/vip_fvs/human_decision.py:43-44, :97-98",
+      "evidence": "src/vip_fvs/human_decision.py:97-98",
+      "detail": "supersedes is shape-validated only; a self-referential (decision's own digest) or forward digest is admitted by create_human_decision and only fails later at save time (src/vip_fvs/human_decision.py:181). No cycle/duplicate-supersession detection exists on readback.",
+      "proposed_action": "Optional hardening: refuse supersedes == the decision's own record digest at creation, and refuse a second decision superseding an already-superseded digest."
+    },
+    {
+      "id": "F8",
+      "kind": "GAP",
+      "surface": "src/vip_fvs/human_decision.py:64-65",
+      "evidence": "src/vip_fvs/human_decision.py:56-58, :64-65",
+      "detail": "principal_ref fixture-prefix spoofing: the guard tests principal_ref.lower().startswith(...) without stripping, while the non-empty check uses .strip(). '  fixture:editor' (leading whitespace) is admitted as a real human principal by create_human_decision and by from_record. This is the same class of defect D fixed with .lower().",
+      "proposed_action": "Normalize (strip) principal_ref before the prefix test, or require an explicit principal registry/attestation (principal_authority_evidence stays None, so export remains blocked)."
+    },
+    {
+      "id": "F9",
+      "kind": "DELTA",
+      "surface": "src/gate3/editorial.py",
+      "evidence": "git diff b54f6e2d 332bce40 -- src/gate3/editorial.py => empty",
+      "detail": "Historical D's gate3 EditorialDecision authority surface (principal_kind whitelist, real_authority_eligible, principal_authority_evidence=None, fixture prefix set) is byte-identical to current main. D has NO delta on this file; the authority semantics are already mainline.",
+      "proposed_action": "No port required. Keep tests/vip_fvs/adversarial/test_editorial_authority.py and test_real_plan_authority.py as-is."
+    },
+    {
+      "id": "F10",
+      "kind": "OK",
+      "surface": "authority boundary (human_decision -> real_plan -> gate3 plan)",
+      "evidence": "src/gate3/editorial.py:18-25, src/gate3/plan.py:152-160, src/vip_fvs/real_plan.py:119-138, :141-148, :250-257",
+      "detail": "No export/authority fail-open found: export_eligible requires principal_authority_evidence which is hard-None at this maturity; only ACCEPT + ACCEPTED_FOR_PLAN + BUILD_REAL_PLAN passes _validate_pins; MODIFY's requested_modification is intentionally dropped at projection (src/vip_fvs/real_plan.py:145-148) and MODIFY cannot reach plan construction at all (:125-126).",
+      "proposed_action": "None. Preserve."
+    },
+    {
+      "id": "F11",
+      "kind": "RISK",
+      "surface": "src/vip_fvs/real_plan.py (readback authority recomputation)",
+      "evidence": "src/vip_fvs/real_plan.py:367, src/gate3/plan.py:110",
+      "detail": "load_real_plan reconstructs EditorialDecision from the sealed record and omits fixture_scope and requested_modification; plan-level real_authority_eligible is scope-only (plan_scope=='REAL'). A forged sealed record whose plan_scope is REAL is therefore reported real_authority_eligible=True even though it does not re-prove principal authority. export_eligible remains False (principal_authority_evidence), so this is a labelling/recall risk, not an authority leak.",
+      "proposed_action": "If any downstream consumer reads real_authority_eligible, require it to re-derive eligibility from the human decision artifact instead of the plan record."
+    }
+  ],
+  "d_delta_classification": [
+    {
+      "delta": "schemas/vip_fvs/human_decision.json — allOf/if-then decision_class -> disposition/plan_action/requested_modification coupling (D 332bce40, 28 added lines)",
+      "class": "REUSABLE_WITH_ADAPTATION",
+      "justification": "Semantically correct and compatible with gate3.schema_subset (which supports allOf/if-then at src/gate3/schema_subset.py:37-40), but on current main no code path loads this schema, so merging it alone changes no runtime behaviour (F2); it needs a load/record-boundary validator (or at minimum a schema test) to be load-bearing."
+    },
+    {
+      "delta": "src/vip_fvs/human_decision.py — refuse a bundle whose review_status != AWAITING_EDITORIAL_DECISION or whose decision is non-null (D 332bce40, 3 added lines)",
+      "class": "REUSABLE_AS_IS",
+      "justification": "Cheap, fail-closed defence against the unvalidated private ReviewBundle constructor (F5); redundant for public constructors (review_bundle.py:108-109) and for the load path (human_decision.py:245-246), but non-redundant for the create path."
+    },
+    {
+      "delta": "tests/vip_fvs/unit/test_human_decision_schema.py (D, 64-line new file)",
+      "class": "REUSABLE_WITH_ADAPTATION",
+      "justification": "Only meaningful once the schema coupling is merged; on current main 9/12 reject cases fail (measured), so it is a RED-for-the-schema-delta test, not a pass-now regression. The 'MODIFY requested_modification=\\'  \\'' case additionally requires D's minLength:1 (Python already rejects it, schema does not)."
+    },
+    {
+      "delta": "tests/vip_fvs/unit/test_human_decision.py — test_decision_creation_rejects_bundle_not_awaiting_editorial_decision (D, 17 added lines)",
+      "class": "REUSABLE_WITH_ADAPTATION",
+      "justification": "The D body does not pass on current main (measured: both parametrized cases reach create_human_decision without error because the private constructor skips payload validation); it must be rebuilt around a correctly constructed invalid bundle or a direct create_human_decision guard to become a real regression."
+    },
+    {
+      "delta": "src/gate3/editorial.py authority surface (mentioned in the D cycle as decision binding)",
+      "class": "ALREADY_MAINLINE",
+      "justification": "git diff b54f6e2d 332bce40 -- src/gate3/editorial.py is empty; the whitelist/real_authority_eligible/principal_authority_evidence and fixture-prefix semantics are already on current main (F9)."
+    },
+    {
+      "delta": "Any D-era variant that would let a synthetic/fixture principal reach plan_scope REAL or export_eligible",
+      "class": "OBSOLETE",
+      "justification": "Current main is stricter (editorial_plan.py:100-112 downgrade + gate3/plan.py:95 refusal + export_eligible gated on principal_authority_evidence which is always None); no D variant is needed to close this."
+    }
+  ],
+  "tests_to_retain": [
+    "tests/vip_fvs/unit/test_human_decision.py (all 18 existing tests; PASS on main — 79-test focused run green)",
+    "tests/vip_fvs/integration/test_editorial_resume.py (PASS on main)",
+    "tests/vip_fvs/adversarial/test_editorial_authority.py (PASS on main; already-mainline D-era authority contract)",
+    "tests/vip_fvs/adversarial/test_real_plan_authority.py (PASS on main)",
+    "tests/vip_fvs/unit/test_real_plan.py + test_real_plan_revision_binding.py (PASS on main; revision/lineage binding)",
+    "NEW (from D, adapted): bundle-not-awaiting refusal at create_human_decision — only after the source guard is added or the test constructs the invalid bundle through a validated path",
+    "NEW (from D, adapted): schema coupling test — only as the RED proof for the schema delta, and only if a validator call site is added"
+  ],
+  "open_questions": [
+    "Does the Root-M authority authorize schemas/vip_fvs/human_decision.json to change at all? docs/superpowers/specs/2026-09-25-root-g-real-source-temporal-revision-closure-design.md:341 records 'NO DELTA' for this file (Root-G authority), while root-m/CONTEXT.md:44 lists it in the M writable surface. If both apply, the schema edit is a PRODUCED_CONTRACT_DELTA that needs explicit owner adjudication before merge.",
+    "Is there any planned receipt/verifier field that asserts human_decision schema validation? If not, the D schema delta is documentation-only and should be labelled as such.",
+    "Should supersession be permitted across run directories, and must a superseding decision reference the current chain tip?",
+    "Should D's stricter 'record envelope must be schema-validated' be enforced at load_human_decision (making the schema load-bearing) or is Python _validate_payload the single accepted enforcement point?"
+  ],
+  "commands_run": [
+    "git rev-parse HEAD (worktree root-m) -> 72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "git show 332bce40:src/vip_fvs/human_decision.py; :schemas/vip_fvs/human_decision.json; :tests/vip_fvs/unit/test_human_decision_schema.py",
+    "git diff --stat b54f6e2d 332bce40 -- src/vip_fvs/human_decision.py schemas/vip_fvs/human_decision.json tests/vip_fvs/unit/test_human_decision.py tests/vip_fvs/unit/test_human_decision_schema.py src/gate3/editorial.py -> 4 files, +111/-1; editorial.py unchanged",
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/s1/probe_main.py -> current schema has allOf: False; 9/9 coupling-inconsistent payloads admitted; 3/12 reject-cases rejected (principal_kind, evidence_class, target_plan_revision)",
+    "PYTHONPATH=src:experiments:. .venv/bin/python /tmp/s1/probe_bundle.py -> both D 'not awaiting' cases: NO ERROR (fail-open) at create_human_decision",
+    "PYTHONPATH=src:experiments:. .venv/bin/python /tmp/s1/probe_sem.py -> forged MODIFY/REJECT/ACCEPT inconsistencies refused by Python _validate_payload; extra payload key refused; fixture/synthetic/model/tool principal_ref refused; '  human:editor' admitted; supersedes self admitted",
+    "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/vip_fvs/unit/test_human_decision.py tests/vip_fvs/integration/test_editorial_resume.py tests/vip_fvs/adversarial/test_editorial_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/adversarial/test_real_plan_authority.py -q -p no:cacheprovider -> 79 passed in 0.18s",
+    "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider -> 366 passed in 1.96s (matches CONTEXT.md baseline)",
+    "grep -rn 'schemas/vip_fvs|jsonschema|human_decision.json|schema_subset' --include=*.py (repo root-m) -> no src/ consumer of human_decision.json or gate3.schema_subset"
+  ],
+  "blockers": []
+}

@@ -1,0 +1,382 @@
+{
+  "lane": "S3",
+  "lane_title": "Render safety survey (READ-ONLY) for M-owned surface",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "d_sha": "332bce40bae94a636d32e02f82b8467d8ae41645",
+  "d_merge_base": "b54f6e2d19cb8b080477669705c115865553034c",
+  "d_is_ancestor_of_base": true,
+  "head_sha_at_survey": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "read_scope": [
+    "src/gate3/render_adapter.py",
+    "src/gate3/functional_prototype.py",
+    "src/gate3/mapping.py",
+    "src/gate3/placement.py",
+    "src/gate3/pts.py",
+    "src/gate3/temporal.py",
+    "src/gate3/timeline.py",
+    "src/vip_fvs/local_preview.py",
+    "src/vip_fvs/real_preview_qc.py",
+    "tests/gate3/test_fvs_synthetic.py",
+    "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+    "tests/vip_fvs/integration/test_exact_interval_generated_media.py",
+    "tests/vip_fvs/adversarial/test_local_preview_authority.py",
+    "tests/vip_fvs/unit/test_local_preview.py",
+    "git:diff b54f6e2d..332bce40 -- src/gate3/render_adapter.py src/gate3/functional_prototype.py tests/gate3/test_render_path_safety.py",
+    "git:show 332bce40:tests/gate3/test_render_path_safety.py",
+    "supplementary (evidence only): src/vip_fvs/coordinator.py, src/vip_fvs/real_preview_receipt.py, src/vip_fvs/real_preview_verifier.py, src/gate3/plan.py, src/gate3/runmanifest.py, src/gate3/lease.py, src/gate3/verify.py, src/gate3/discriminating.py, src/gate3/fixturegen.py, src/gate3/receipt.py"
+  ],
+  "read_scope_note": "Supplementary files were read only to corroborate guards/bindings at the render boundary (e.g. coordinator's SyntheticRenderAdapter call site, receipt output-root revalidation). No supplementary file is proposed for change by this lane.",
+
+  "render_entrypoints": [
+    {
+      "id": "E1",
+      "name": "render_adapter.render_synthetic",
+      "file_line": "src/gate3/render_adapter.py:172-196 (write at :188)",
+      "writes_source_derived_artifact": true,
+      "derivation": "reads source_path bytes (:179), embeds sha256(src) digest inside the envelope and blob (:182-187), then p.write_bytes(blob) (:188).",
+      "callable_with_out_path_as_source": "YES - direct path, symlink alias, and hardlink alias all accepted",
+      "guards_present": ["non-empty mapping_artifact_ref (:174)", "non-empty producer_attempt_id (:176)", "_checked_placement (:178)", "ISO-BMFF-ish source admission: len>=8 and src[4:8]==b'ftyp' (:181)"],
+      "guards_vs_source_alias": "NONE",
+      "callers": "NONE in src/ (grep repo-wide, excluding external/ and .git/: zero call sites); exported module-level public function; referenced only in the functional_prototype module docstring line 24."
+    },
+    {
+      "id": "E2",
+      "name": "render_adapter.SyntheticRenderAdapter.render",
+      "file_line": "src/gate3/render_adapter.py:233-273 (write at :253)",
+      "writes_source_derived_artifact": true,
+      "derivation": "writes a G3RENDER envelope of the plan dict; artifact digest = sha256(bytes actually written) (:254); MappingArtifact built over the enumerated segments (:262-270).",
+      "callable_with_out_path_as_source": "YES for the write itself: out_path is taken verbatim from kwargs (:247) and written with no alias, root, or source check. Source is never an argument to this method, so the only source-identity coupling is absent.",
+      "guards_present": ["plan is a mapping (:243)", "plan_scope not in ('REAL','PRODUCTION') (:244-245)", "placements checked/resolved via _plan_placements (:246,:299-321)", "plan-id-scoped A.7 cross-bind (_plan_cross_bind :150-169)"],
+      "guards_vs_source_alias": "NONE",
+      "callers": "src/vip_fvs/coordinator.py:183 (out_path=str(root/'render.synthetic')); src/gate3/functional_prototype.py:396 (out_path=str(out/'synthetic-render-envelope.bin')). Both supply a non-source output path, so today's call sites are benign."
+    },
+    {
+      "id": "E3",
+      "name": "functional_prototype.render_media_ffmpeg",
+      "file_line": "src/gate3/functional_prototype.py:192-216 (ffmpeg invocation at :209-211)",
+      "writes_source_derived_artifact": true,
+      "derivation": "re-encodes source-native PTS intervals from source_path into a real decodable mp4 at out_path; artifact sha256 = sha256_file(out) (:214).",
+      "callable_with_out_path_as_source": "YES via hardlink/symlink alias - PROVEN DESTRUCTIVE. Direct out==source is incidentally refused by ffmpeg itself ('Output ... same as Input #0 - exiting'), but a hardlink or symlink to the source resolves to a different pathname string, ffmpeg's own check does not fire, and the source inode is physically rewritten.",
+      "guards_present": ["require_tool('ffmpeg') (:198)", "post-run returncode/file/non-empty checks (:212-213)"],
+      "guards_vs_source_alias": "NONE (no source/output identity check on current main)",
+      "callers": "src/gate3/functional_prototype.py:409 only (passes source['path'] and out/'rendered_media.mp4'). Zero test callers: no test file in tests/ imports functional_prototype."
+    },
+    {
+      "id": "E4",
+      "name": "functional_prototype.generate_real_synthetic_source",
+      "file_line": "src/gate3/functional_prototype.py:109-124 (ffmpeg -y at :116-119)",
+      "writes_source_derived_artifact": true,
+      "derivation": "generates new synthetic source media at out/name; no pre-existing source is read.",
+      "callable_with_out_path_as_source": "YES in principle: `-y` + same path silently overwrites any file already at out/name; no alias/root guard. Today the path is always a fresh caller-supplied out_dir, so no current call site collides.",
+      "guards_present": ["require_tool('ffmpeg') (:112)", "post-run existence check (:120)"],
+      "guards_vs_source_alias": "NONE"
+    },
+    {
+      "id": "E5",
+      "name": "functional_prototype.generate_recipe_source",
+      "file_line": "src/gate3/functional_prototype.py:127-135 (delegates to gate3.fixturegen.generate_fixture; write at src/gate3/fixturegen.py:115)",
+      "writes_source_derived_artifact": true,
+      "derivation": "materializes a committed synthetic fixture recipe into out_dir/name.",
+      "callable_with_out_path_as_source": "YES: fixturegen.write_bytes at fixturegen.py:115 has no alias/root guard and silently truncates an existing file at the same path.",
+      "guards_present": ["none at this seam"],
+      "guards_vs_source_alias": "NONE"
+    },
+    {
+      "id": "E6",
+      "name": "LocalPreviewAdapter.render_preview",
+      "file_line": "src/vip_fvs/local_preview.py:251-449 (publication at :436)",
+      "writes_source_derived_artifact": true,
+      "derivation": "ffmpeg over the measured source-native interval (:393-398), publication by os.link(temp, final) (:436) so an existing authoritative preview is never overwritten (FileExistsError -> OUTPUT_EXISTS :437-438).",
+      "callable_with_out_path_as_source": "NO - explicitly refused. source/output-role overlap is refused at :283-284 (`not source.is_file() or _inside(source, root)` -> PATH_ESCAPE), final path is _inside-revalidated (:385-386), and the write goes to a private mkdtemp child (:391-392) before hard-link publication.",
+      "guards_present": ["authorization type/scope (:257-258)", "record-digest recheck (:259-260)", "revoked/expiry (:261-269)", "export/production refusal (:270-271)", "plan/placement/mapping digest pins (:272-277)", "absolute+local-only paths (:278-279,_local_path :43-50)", "authorized output_root equality (:280-281)", "tool identity + closed config digest (:287-293)", "timeout ceiling (:294-296)", "source_pts half_open int-interval validation (:303-309)", "timebase equality with mapping (:310-312)", "source PTS evidence artifact digest + boundary membership (:313-348)", "source digest before/after (:353-359,:430-432)", "output probe: exactly one video stream, timebase, duration_ts == end-start (:408-429)", "max_output_bytes (:405)", "non-overwriting hard-link publication (:434-439)"],
+      "guards_vs_source_alias": "PRESENT (root-overlap + _inside + non-overwriting link publication)"
+    },
+    {
+      "id": "E7",
+      "name": "LocalPreviewAdapter.render_preview ffmpeg temp output",
+      "file_line": "src/vip_fvs/local_preview.py:391-398 (temp_dir/temp created under the authorized root)",
+      "writes_source_derived_artifact": true,
+      "derivation": "the intermediate media file that becomes the published preview.",
+      "callable_with_out_path_as_source": "NO: temp is `root/.{final.name}.XXXX/render.mp4`, inside the authorized root, and final publication is link-based non-overwriting.",
+      "guards_present": ["same guard set as E6"],
+      "guards_vs_source_alias": "PRESENT"
+    },
+    {
+      "id": "E8",
+      "name": "run_chain (harness orchestrator that calls E2/E3 and writes the render-adjacent evidence set)",
+      "file_line": "src/gate3/functional_prototype.py:293-629 (source gen :323-329, adapter render :395-401, media render :408-411, evidence writes :431,:455,:501,:556,:627)",
+      "writes_source_derived_artifact": true,
+      "derivation": "writes chain-evidence/summary/staging/container-measurement JSON that embed the source digest, the rendered artifact digest and the intervals.",
+      "callable_with_out_path_as_source": "NO for the source file itself (all writes are fixed child names under out_dir); but out_dir is entirely caller-supplied and unconstrained - no allowed-root parameter or check anywhere in the function.",
+      "guards_present": ["source immutability re-measurement (:524)", "post-render verify_rendered_output (:401)"],
+      "guards_vs_source_alias": "N/A (never writes the source path)",
+      "output_root_guard": "NONE"
+    },
+    {
+      "id": "E9",
+      "name": "supporting evidence writers reachable from the render chain (not source-media writers)",
+      "file_line": "src/gate3/discriminating.py:26, src/gate3/verify.py:196, src/gate3/lease.py:177, src/gate3/runmanifest.py:118, src/gate3/receipt.py:350",
+      "writes_source_derived_artifact": false,
+      "derivation": "derived measurement/attestation artifacts, not media derived from source bytes.",
+      "callable_with_out_path_as_source": "NO (fixed child filenames under a caller-supplied evidence_dir; could clobber an unrelated file of the same name in that dir).",
+      "guards_present": ["runmanifest uses mkstemp+fsync+os.replace (runmanifest.py:106-118), the others write in place"],
+      "guards_vs_source_alias": "N/A"
+    }
+  ],
+
+  "findings": [
+    {
+      "id": "S3-01",
+      "kind": "GAP",
+      "surface": "src/gate3/render_adapter.py:172-196 (write at :188)",
+      "evidence": "src/gate3/render_adapter.py:188",
+      "detail": "`render_synthetic(source_path=..., out_path=...)` writes the rendered envelope with `p.write_bytes(blob)` unconditionally, with no source/output identity check. PROVEN at runtime: with `out_path=source_path` the function returns normally (`artifact_id=render_<digest>`) and the source file is rewritten from 118 bytes of fixture bytes to a 350-byte G3RENDER envelope. The same holds when out_path is a symlink or a hardlink to the source. D's `_refuse_source_output_alias` (present at 332bce40:src/gate3/render_adapter.py:46, called at :187) is absent on current main.",
+      "proposed_action": "Port D's `_refuse_source_output_alias` verbatim (resolve() equality plus samefile() when both exist, OSError -> ValueError) and call it as the FIRST statement of `render_synthetic`, before any read or write. Retain the D test `test_render_synthetic_refuses_output_aliasing_source_before_write`.",
+      "destructive_scenario": "Any caller (or future feature) that derives out_path from the plan/source name - e.g. out_path=source_path, or a preview/export path that is a symlink or hardlink farm entry into the source - silently destroys immutable source media in place; the function then reports success with a digest over the destroyed file, so nothing in the returned artifact signals that the source was overwritten."
+    },
+    {
+      "id": "S3-02",
+      "kind": "GAP",
+      "surface": "src/gate3/functional_prototype.py:192-216 (ffmpeg at :209-211)",
+      "evidence": "src/gate3/functional_prototype.py:209-211",
+      "detail": "`render_media_ffmpeg` has no source/output identity check and no `runner=` seam on current main. PROVEN DESTRUCTIVE with the real /opt/homebrew/bin/ffmpeg and a valid generated source: when out_path is a HARDLINK of the source the call succeeds and the source inode is rewritten (3086 -> 1878 bytes, digest changed); identically for a SYMLINK (samefile True in both cases). Only the direct out_path==source_path case is refused, and it is refused incidentally by ffmpeg's own 'Output ... same as Input #0 - exiting' guard, not by this module. D's guard (332bce40:functional_prototype.py:200-208) and D's `runner=None` seam (332bce40 line :192 signature, :220 invocation) are both absent from main.",
+      "proposed_action": "Add the alias guard before `require_tool('ffmpeg')`/argv construction, and add `runner=None` to the keyword-only signature so the refusal is testable before any subprocess. This is backward compatible: the sole call site (functional_prototype.py:409) passes no runner, and no other caller exists.",
+      "destructive_scenario": "A pipeline that renders a preview/export for a source while the output path is a hardlink or symlink into the source (a plausible dedupe/aliasing layout, or a re-run against a previously linked output) physically overwrites contractually immutable source media, and the module raises nothing - it returns `{'path':..., 'sha256': sha256_file(out) ...}` describing the overwritten file as the render result."
+    },
+    {
+      "id": "S3-03",
+      "kind": "GAP",
+      "surface": "src/gate3/render_adapter.py:233-273 (write at :253)",
+      "evidence": "src/gate3/render_adapter.py:252-253",
+      "detail": "`SyntheticRenderAdapter.render` takes `out_path` straight from kwargs and writes it with `p.write_bytes(blob)` with no alias guard and no output-root guard. The adapter is nevertheless reachable with a caller-supplied path from two production call sites (coordinator.py:183, functional_prototype.py:396). D's guard here is UNREACHABLE in the D form: D gates it on `kwargs.get('source_path')` (332bce40:render_adapter.py:266), but `render()` has no `source_path` parameter on either main or D, so that branch is dead code.",
+      "proposed_action": "Do not port D's `kwargs['source_path']` gate literally. Add an explicit optional `source_path=None` keyword to `render()` (plumbed to `_refuse_source_output_alias` when supplied), and/or refuse an `out_path` that is inside the source's directory tree, so the guard is live rather than dead.",
+      "destructive_scenario": "A plan record whose `placements` carry no `placement_id` reaches the write at :253 and then raises `KeyError:'placement_id'` at :265-267 - the file has ALREADY been written (PROVEN: a 239-byte file remained on disk after the exception). If that out_path is the source path or an alias, the source is destroyed and the exception is indistinguishable from a harmless shape error."
+    },
+    {
+      "id": "S3-04",
+      "kind": "GAP",
+      "surface": "src/gate3/render_adapter.py:53-59 vs :263-267",
+      "evidence": "src/gate3/render_adapter.py:253 and src/gate3/render_adapter.py:263-267",
+      "detail": "Side effect precedes a later unchecked precondition. `_checked_placement` admits an inline dict segment carrying only `timeline_start_ticks`/`timeline_end_ticks`, but the MappingArtifact construction immediately after the write indexes `seg['placement_id']` and `seg['timeline_end_ticks']`. A plan with `{'plan_scope':'SYNTHETIC_FIXTURE','placements':[{'timeline_start_ticks':0,'timeline_end_ticks':10}]}` writes the envelope, then raises `KeyError: 'placement_id'` (not a ValueError/refusal), leaving the output file behind. Documented contract says 'an id that resolves to nothing is still refused as an unrecognized placement shape', which does not describe a raw KeyError after a successful write.",
+      "proposed_action": "Validate the full checked-segment shape (placement_id required) in `_checked_placement` so admission fails closed BEFORE the write, and raise the canonical ValueError rather than letting a KeyError escape.",
+      "destructive_scenario": "Fail-open partial write: a refused-by-intent render leaves an unattributed artifact on disk that no artifact record references, and an alias out_path would have destroyed the source before the error surfaced."
+    },
+    {
+      "id": "S3-05",
+      "kind": "GAP",
+      "surface": "src/gate3/render_adapter.py:244-245, :363-366; src/gate3/functional_prototype.py:200-210; src/vip_fvs/local_preview.py:283-284",
+      "evidence": "src/gate3/render_adapter.py:244-245",
+      "detail": "No output-root guard exists on any gate3 render writer. `SyntheticRenderAdapter.render` will write to any caller-supplied absolute path (`p.parent.mkdir(parents=True, exist_ok=True)`), `render_media_ffmpeg` likewise writes wherever out_path points, and `run_chain(out_dir=...)` accepts an unconstrained directory and writes 6+ evidence files there. Enforced-root surfaces exist only in the vip_fvs preview family: `local_preview.py:280-281` (output_root must equal the authorization) and `real_preview_receipt.py:74-81` (SUCCEEDED receipt artifacts must `relative_to` the authorized root).",
+      "proposed_action": "Add an explicit, required `output_root` (or allowed-roots) parameter to the gate3 render entrypoints and refuse any out_path not `_inside` it, mirroring local_preview's `_inside` check. At minimum, refuse `out_path` whose resolved parent is not the resolved out_dir passed to `run_chain`.",
+      "destructive_scenario": "A path supplied from a plan/CLI/config (e.g. a relative or traversal-bearing out_path, or an absolute path into the source archive tree) is honoured verbatim, so a synthetic-scope run can create or truncate files anywhere the process can write, including inside a protected/archive media tree."
+    },
+    {
+      "id": "S3-06",
+      "kind": "RISK",
+      "surface": "src/gate3/render_adapter.py:244-245 and :363-366",
+      "evidence": "src/gate3/render_adapter.py:16 and src/gate3/render_adapter.py:244-245",
+      "detail": "The synthetic-scope boundary is a NAME-MATCH denylist, not a scope identity check. `PRODUCTION_SCOPES=('REAL','PRODUCTION')` (:16) and the guard is exactly `plan.get('plan_scope') not in PRODUCTION_SCOPES`. A REAL-scoped plan is correctly refused, but a plan whose `plan_scope` KEY IS ABSENT, is lowercase ('real'), or is any unrecognised token ('REAL_ARCHIVE') passes the render boundary. By contrast `EditPlanRevision.__post_init__` enforces an allowlist (`plan_scope not in ('REAL','SYNTHETIC_FIXTURE')` -> ValueError, plan.py:159), so the typed producer is stricter than the render consumer. The adapter's own artifact always stamps `scope='SYNTHETIC_FIXTURE'` (:256), so an unlabelled plan gets a SYNTHETIC_FIXTURE-labelled artifact.",
+      "proposed_action": "Invert to an allowlist: `_require(plan.get('plan_scope') == SYNTHETIC_SCOPE, ...)`, so only the checked synthetic scope is admitted and every unknown/missing/cased variant fails closed. Keep `render_plan`'s pre-check consistent with it.",
+      "destructive_scenario": "A REAL-scoped or unlabelled plan that reaches the adapter through a hand-built dict (rather than the typed EditPlanRevision) is materialized as a SYNTHETIC_FIXTURE artifact, i.e. a real-scoped plan acquires a synthetic label downstream - the inverse of the intended fail-closed direction."
+    },
+    {
+      "id": "S3-07",
+      "kind": "RISK",
+      "surface": "src/gate3/functional_prototype.py:470-480",
+      "evidence": "src/gate3/functional_prototype.py:473-474",
+      "detail": "The harness synthesizes execution records rather than observing them: `records = [dict(module=f'harness-local:{s}', phase='B', executed=True, returncode=0, outcome='PASS', ...) for s in steps]`. Every step is hard-coded PASS, including 'render' and 'verifier', regardless of what actually happened. This is deferred to a downstream cross-check (`receipt.module_execution_errors` refuses harness-local names per the comment at :465-469), and `__pycache__`/no-test evidence shows `functional_prototype.py` has no test in tests/, so the substitution is not currently under regression coverage. Note also that `plan_not_export_eligible` (:567) and `no_production_or_real_human_authority` (:585-589) are computed FROM the objects under test, so they cannot detect a producer that returns `export_eligible=True`.",
+      "proposed_action": "Either derive `outcome`/`returncode` from the real step results (wrapping each step and recording its exception), or drop the per-step PASS claim and record only the module names. Add a negative test that a plan/decision/artifact claiming export eligibility fails the chain.",
+      "destructive_scenario": "A generated chain-evidence/run-manifest set asserts 11 PASS execution records for steps that may not have run, and a green-looking harness summary (`all_checks_passed`) can be produced even when the renderer/verifier misbehaved, because the guard properties are read from the same objects being checked."
+    },
+    {
+      "id": "S3-08",
+      "kind": "RISK",
+      "surface": "src/gate3/render_adapter.py:265-270; src/gate3/mapping.py:288-295",
+      "evidence": "src/gate3/render_adapter.py:266 and src/gate3/mapping.py:288-295",
+      "detail": "The render-produced MappingArtifact sets `digest=<sha256 of the rendered output bytes>` (:266) and `parents=(<rendered bytes digest>,)+placement_ids` (:267). mapping.py itself documents (lines 288-291) that this byte digest satisfies NEITHER accepted form of `_digest_names_the_artifact` (recomputed evidence identity, or sha256(mapping_id)). Measured on main: `mapping_is_attributable(rec) is False` while `rec['digest'] == artifact['digest']` is True. Separately, `SyntheticRenderAdapter.render` never computes a source digest at all - the adapter artifact carries no `parents`/source binding (only `render_synthetic`, the zero-caller function, binds `parents=[source_digest]`), so E2 output has no lineage to source identity.",
+      "proposed_action": "Have the producer emit the evidence projection (`mapping_evidence_digest`) or `sha256(mapping_id)` in the mapping's `digest` field, and bind the source digest into the adapter artifact's `parents` so every rendered artifact carries source lineage.",
+      "destructive_scenario": "A consumer that requires an attributable mapping (Spec 11.1) rejects the render chain's own mapping, so the rendered hop cannot be independently re-derived from the artifact alone; the artifact-to-source lineage is only recoverable from the surrounding harness evidence JSON."
+    },
+    {
+      "id": "S3-09",
+      "kind": "RISK",
+      "surface": "src/gate3/functional_prototype.py:109-119 / :116-119; :127-135",
+      "evidence": "src/gate3/functional_prototype.py:116-118",
+      "detail": "`generate_real_synthetic_source` and `generate_recipe_source` run ffmpeg/fixturegen with an overwrite-permitting `-y` (or bare `write_bytes`, fixturegen.py:115) against a caller-supplied `out_dir/name` and perform no identity or allowed-root check. Today both are only reached from `run_chain` with fresh directories, so no current call site is destructive, but nothing at the seam prevents it.",
+      "proposed_action": "Route both through the same source/output alias refusal and an allowed-root check used for the render writers.",
+      "destructive_scenario": "Reusing a run directory that already contains an authoritative source (or passing a source path as out_dir/name) silently truncates that file while reporting it as the freshly generated source for the run."
+    },
+    {
+      "id": "S3-10",
+      "kind": "OK",
+      "surface": "src/vip_fvs/local_preview.py:251-449",
+      "evidence": "src/vip_fvs/local_preview.py:283-284 and src/vip_fvs/local_preview.py:436",
+      "detail": "The REAL preview materialization path is the one render surface on main that is genuinely fail-closed. Source/output role overlap is refused (`not source.is_file() or _inside(source, root)` -> PATH_ESCAPE), the final name is a sanitized single-component `{plan_id}.preview.mp4` revalidated with `_inside`, rendering happens in a private mkdtemp child, and publication is `os.link` + FileExistsError -> OUTPUT_EXISTS so an existing authoritative preview is never overwritten. Source integrity is measured before AND after the render (:353-359, :430-432). `_inside` was probed for symlinked-prefix asymmetry (/tmp vs /private/tmp on macOS, all four spelling combinations) and returned correct results in every case, so the overlap check cannot be defeated by mixed path spellings.",
+      "proposed_action": "Keep as the reference pattern; reuse its `_inside` and non-overwriting-link publication approach when adding guards to the gate3 writers. No change required.",
+      "destructive_scenario": null
+    },
+    {
+      "id": "S3-11",
+      "kind": "OK",
+      "surface": "src/vip_fvs/real_preview_verifier.py:290 / src/vip_fvs/real_preview_receipt.py:74-81",
+      "evidence": "src/vip_fvs/real_preview_verifier.py:290",
+      "detail": "A second, independent source/output collision refusal exists in the verifier (`if source.resolve() == output.resolve(): raise ValueError('SOURCE_OUTPUT_COLLISION')`), and the receipt revalidates every SUCCEEDED artifact against an explicitly required `authorized_output_root` (`path.relative_to(root)`, receipt.py:74-81). Together these give the REAL preview family both an alias refusal and an output-root boundary.",
+      "proposed_action": "No change. Note the verifier's check is resolve-equality only; local_preview's samefile/inode coverage plus non-overwriting publication is the stronger guarantee.",
+      "destructive_scenario": null
+    },
+    {
+      "id": "S3-12",
+      "kind": "OK",
+      "surface": "src/vip_fvs/local_preview.py:42-56, :384-386",
+      "evidence": "src/vip_fvs/local_preview.py:43-50",
+      "detail": "Pre-publication path hardening is present and correct for the preview surface: URI/scheme-bearing refs are refused (LOCAL_SOURCE_REQUIRED), relative paths are refused (ABSOLUTE_PATH_REQUIRED), and the plan id is rejected if it is not a single safe path component (PATH_ESCAPE, :381-383), so `final` cannot traverse out of the authorized root.",
+      "proposed_action": "No change.",
+      "destructive_scenario": null
+    },
+    {
+      "id": "S3-13",
+      "kind": "RISK",
+      "surface": "src/gate3/render_adapter.py:172-196 - dormant public API",
+      "evidence": "src/gate3/render_adapter.py:172",
+      "detail": "`render_synthetic` is the single most dangerous writer in the surveyed surface (it will overwrite its own source unconditionally, finding S3-01) and it is also the least exercised: a repo-wide grep excluding external/ and .git/ finds ZERO call sites, no test imports it, and no module in tests/ imports functional_prototype at all. The 366-test baseline in tests/gate3+tests/vip_fvs gives it no coverage.",
+      "proposed_action": "Either wire it into the chain with the alias guard plus a test, or stop exporting it; a dormant unconditional-overwrite writer is the highest-value target for the D guard port.",
+      "destructive_scenario": "First use of the function by any future lane is very likely to be its first execution, so an out_path mistake fails destructively with no prior RED signal."
+    },
+    {
+      "id": "S3-14",
+      "kind": "OK",
+      "surface": "exact-interval render options (both REAL and prototype paths)",
+      "evidence": "src/vip_fvs/local_preview.py:393-398 and src/vip_fvs/functional_prototype.py:200-210",
+      "detail": "Both render instantiations drive trimming from source-native tick/timebase values, not seconds x nominal fps: local_preview passes `-copyts` with `trim=start_pts={start}:end_pts={end}` (integers from the pinned half_open source_pts refinement) and pins `-video_track_timescale {tb['den']}` + `-fps_mode passthrough`, then verifies the OUTPUT timebase equals the source timebase and `duration_ts == end-start`; functional_prototype builds each filter from `Fraction(int(ticks), int(timescale))` for that interval's own tick pair (select_intervals returns measured PTS tick pairs) and never multiplies by a nominal rate (the `rate` in CASES feeds testsrc2 source GENERATION only).",
+      "proposed_action": "No change to the tick-native approach. See S3-15 for the one residual precision note.",
+      "destructive_scenario": null
+    },
+    {
+      "id": "S3-15",
+      "kind": "RISK",
+      "surface": "src/gate3/functional_prototype.py:201-203",
+      "evidence": "src/gate3/functional_prototype.py:201-203",
+      "detail": "The prototype path converts the exact rational tick boundary to a float seconds literal for ffmpeg (`s = float(_seconds(start_ticks, timescale))`, formatted `{s:.9f}`). The value is correct at 9 decimals for any realistic tick/timescale pair, but it is a float round-trip of a value that is exact-rational in the measurement domain, and nothing re-verifies that ffmpeg snapped to the intended tick afterwards. `LocalPreviewAdapter` avoids this by using integer `start_pts`/`end_pts`.",
+      "proposed_action": "Prefer the integer `trim=start_pts=...:end_pts=...` form (as local_preview does) and/or assert the rendered output's first PTS/duration_ts against the requested tick interval after the render.",
+      "destructive_scenario": "A timescale/tick pair whose float seconds rounds to a different frame boundary would silently render a neighbouring frame while the artifact still reports the requested interval as its source binding."
+    },
+    {
+      "id": "S3-16",
+      "kind": "DELTA",
+      "surface": "src/gate3/functional_prototype.py:192 signature (D injectable runner seam)",
+      "evidence": "git show 332bce40:src/gate3/functional_prototype.py (line 192 signature, line 220 invocation)",
+      "detail": "Already resolved on main: current main's `render_media_ffmpeg` signature IS `(source_path, out_path, intervals, *, timescale, runner=None)` and the invocation IS `(subprocess.run if runner is None else runner)(...)`. The only thing main lacks relative to D is the alias guard. The seam does not conflict with anything: it is a keyword-only parameter with a default, the sole caller (functional_prototype.py:409) passes no runner, and it is independent of the separate `LocalPreviewAdapter(runner=...)` seam in vip_fvs.",
+      "proposed_action": "No port needed for the seam. Port only the alias guard, and write the guard's regression test using the existing seam (that is exactly what D's test does).",
+      "destructive_scenario": null
+    },
+    {
+      "id": "S3-17",
+      "kind": "DELTA",
+      "surface": "tests/gate3/test_render_path_safety.py (D test, absent on main)",
+      "evidence": "git show 332bce40:tests/gate3/test_render_path_safety.py",
+      "detail": "D's 4 tests are the right regression set for S3-01/S3-02, but `test_synthetic_adapter_refuses_source_path_output_alias` cannot be reused verbatim: it calls `SyntheticRenderAdapter().render(plan, source_path=source, out_path=source)`, while on main `source_path` is not a parameter and is swallowed by `**kwargs`; the call dies earlier with `KeyError: 'placement_id'` (measured) instead of the expected `ValueError('source media cannot be the render output')`. The two `render_media_ffmpeg` tests (hardlink + symlink, asserting `runner` was never invoked and the source bytes are unchanged) are reusable as-is. `test_render_synthetic_refuses_output_aliasing_source_before_write` is reusable as-is.",
+      "proposed_action": "Retain the render_synthetic and both render_media_ffmpeg tests verbatim; rewrite the adapter test once `render()` actually accepts a source identity to compare against. Missing coverage to add: direct out_path==source_path for render_media_ffmpeg (currently only incidental ffmpeg refusal), and a negative test for an unknown/missing `plan_scope`.",
+      "destructive_scenario": null
+    },
+    {
+      "id": "S3-18",
+      "kind": "OK",
+      "surface": "authority flags in the surveyed render surface",
+      "evidence": "src/gate3/render_adapter.py:195-196, :212-215, :257-259 and src/gate3/plan.py:138-153",
+      "detail": "No surveyed render entrypoint can be induced to report export/production authority. Rendered artifacts are stamped `production_eligible=False`/`production_renderer_selected=False` (checked properties, and `verify_rendered_output` refuses an artifact that claims `production_eligible is not False` or a non-synthetic scope; `SyntheticRenderAdapter.production_renderer_selected` is a class-level checked property, :231). `EditPlanRevision.export_eligible` is a positive capability predicate that requires `principal_authority_evidence` on the pinned decision (:150-153) and is unreachable in this epoch; `real_authority_eligible` is a separate property that is explicitly never an alias of it (:118). Preview/QC/verifier/receipt records hard-code and re-verify False (local_preview.py:146-147, :270-271; real_preview_qc.py:37; real_preview_verifier.py:314; real_preview_receipt.py:119).",
+      "proposed_action": "No change. Keep any new render surface on this pattern (checked/derived flag, never a caller-declared literal).",
+      "destructive_scenario": null
+    }
+  ],
+
+  "d_delta_classification": [
+    {
+      "delta": "src/gate3/render_adapter.py - new `_refuse_source_output_alias(source_path, out_path)` helper (resolve() equality + samefile + OSError -> ValueError)",
+      "class": "REUSABLE_AS_IS",
+      "justification": "The helper is self-contained, depends only on pathlib, and its exact refusal semantics were proven to be the missing guard (S3-01); no current-main API or authority changed it."
+    },
+    {
+      "delta": "src/gate3/render_adapter.py:187 - call `_refuse_source_output_alias(source_path, out_path)` as the first statement of `render_synthetic`",
+      "class": "NEWLY_REQUIRED",
+      "justification": "Absent on main and the function overwrites its own source at all three alias forms (S3-01); this is a confinement/immutability requirement (AGENTS.md:8, Gate-3:source media is immutable), not a re-derivation of existing behaviour."
+    },
+    {
+      "delta": "src/gate3/render_adapter.py:266 - guard inside `SyntheticRenderAdapter.render` gated on `kwargs.get('source_path')`",
+      "class": "REUSABLE_WITH_ADAPTATION",
+      "justification": "The guard is required (S3-03) but its D trigger is dead code because `render()` has no `source_path` parameter on main or D; it must be re-expressed against a real source identity (new optional keyword and/or output-path confinement) rather than ported literally."
+    },
+    {
+      "delta": "src/gate3/functional_prototype.py - alias guard before argv construction in `render_media_ffmpeg`",
+      "class": "NEWLY_REQUIRED",
+      "justification": "Proven destructive for hardlink and symlink aliases with the real local ffmpeg (S3-02); main has no equivalent guard anywhere on this function."
+    },
+    {
+      "delta": "src/gate3/functional_prototype.py:192/:220 - injectable `runner=None` keyword seam",
+      "class": "ALREADY_MAINLINE",
+      "justification": "Current main already has both the parameter and the call-site switch; nothing to port (S3-16)."
+    },
+    {
+      "delta": "tests/gate3/test_render_path_safety.py - `test_render_synthetic_refuses_output_aliasing_source_before_write`",
+      "class": "REUSABLE_AS_IS",
+      "justification": "Matches current main's `render_synthetic` keyword-only signature exactly and asserts both the refusal and the source bytes being unchanged; it fails RED on main only because the guard is missing."
+    },
+    {
+      "delta": "tests/gate3/test_render_path_safety.py - the two `render_media_ffmpeg` hardlink/symlink tests with the `runner=` lambda",
+      "class": "REUSABLE_AS_IS",
+      "justification": "Written against the already-mainline runner seam and assert the strongest property available (guard fires BEFORE any subprocess: `invoked == []`); they become the RED->GREEN proof for S3-02."
+    },
+    {
+      "delta": "tests/gate3/test_render_path_safety.py - `test_synthetic_adapter_refuses_source_path_output_alias`",
+      "class": "REUSABLE_WITH_ADAPTATION",
+      "justification": "Its intent is required but its call shape does not match main (`source_path` is swallowed by `**kwargs`, and the call currently dies with `KeyError:'placement_id'` after the write), so it must be rewritten against whatever live source-identity seam S3-03 introduces."
+    },
+    {
+      "delta": "D's `_refuse_source_output_alias` not being applied to `generate_real_synthetic_source` / `generate_recipe_source` / `run_chain` out_dir",
+      "class": "NEWLY_REQUIRED",
+      "justification": "D never covered these writers either; main's `-y`/`write_bytes` at caller-supplied paths leaves the same class of hole (S3-05, S3-09), outside D's delta but inside the render-safety objective."
+    }
+  ],
+
+  "tests_to_retain": [
+    "tests/vip_fvs/unit/test_local_preview.py (5 tests: source-pts binding, bounded RENDER_FAILED diagnostic, temp state preservation, stale/expired authorization refusing before subprocess)",
+    "tests/vip_fvs/adversarial/test_local_preview_authority.py (tool identity/config digest pinning before subprocess; duplicate selected stream fails closed with no output written)",
+    "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py (real-tool lifecycle: exact PTS cut, source digest unchanged, one video stream, output timebase 1/1000, duration_ts=40, private staging cleaned, rerun -> OUTPUT_EXISTS)",
+    "tests/vip_fvs/integration/test_exact_interval_generated_media.py (generated 60fps/600-timescale source cut at start_pts=10 end_pts=20 preserves exactly one frame at pts=0 with duration_ts=10)",
+    "tests/gate3/test_fvs_synthetic.py (deterministic container timing probe: pts_ticks == (0,13,25,38), duration_consistency MATCH)",
+    "tests/vip_fvs/adversarial/test_real_cli_isolation.py (REAL CLI branches must not enter SyntheticRenderAdapter/gate3 receipt)",
+    "D tests to port: tests/gate3/test_render_path_safety.py - render_synthetic direct-alias, render_media_ffmpeg hardlink, render_media_ffmpeg symlink (see S3-17)"
+  ],
+
+  "open_questions": [
+    "Is `render_synthetic` (zero callers, unconditional overwrite) intended to remain public API for the M completion, or should it be retired when the adapter path gains the guard?",
+    "What is the authoritative allowed non-production output root for the gate3 harness writers (run_chain/discriminating/verify/lease/receipt)? No allowed-root concept exists in src/gate3 today, so a port needs an owner-chosen root (run out_dir? a configured evidence root?).",
+    "Should the synthetic render boundary switch from a denylist to an allowlist (`plan_scope == SYNTHETIC_SCOPE`)? This is a behaviour tightening on a frozen T1-T11-adjacent module (render_adapter) and needs owner ruling per src/gate3/AGENTS.md ('T1-T11 are frozen').",
+    "Is aligning the render-produced mapping `digest` to `mapping_evidence_digest` in scope for M, or is it deferred to a later authorized epoch (mapping.py:288-291 already records it as a deliberate residual)?",
+    "Does the harness-step PASS synthesis in functional_prototype.py:473-474 need an M-side fix, given functional_prototype.py has no test coverage at all in tests/?"
+  ],
+
+  "commands_run": [
+    "cd .worktrees/software-architecture-completion-20260925-v1/root-m && git rev-parse HEAD  -> 72c71b7474968fa2dc88ecf9145489226a4cc986 (clean worktree; only untracked .orchestration/)",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline diff b54f6e2d 332bce40 -- src/gate3/render_adapter.py src/gate3/functional_prototype.py tests/gate3/test_render_path_safety.py",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline diff --stat b54f6e2d 332bce40 -- src/ tests/ schemas/  -> 10 files, +379/-7",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline show 332bce40:tests/gate3/test_render_path_safety.py",
+    "git merge-base --is-ancestor b54f6e2d HEAD -> YES (D's merge base is an ancestor of the survey base)",
+    "grep -rn 'render_media_ffmpeg' (repo-wide, excluding external/ and .git/) -> definition src/gate3/functional_prototype.py:192, single call site :409, zero test/script callers",
+    "grep -rn 'render_synthetic' -> definition src/gate3/render_adapter.py:172 + docstring mention functional_prototype.py:24; ZERO call sites",
+    "grep -rn 'SyntheticRenderAdapter' src/ tests/ -> coordinator.py:183, functional_prototype.py:395, tests/vip_fvs/adversarial/test_real_cli_isolation.py:15",
+    "grep -rn 'write_bytes|write_text|os.replace|os.link|shutil.copy' src/gate3/ src/vip_fvs/local_preview.py src/vip_fvs/real_preview_receipt.py -> writer inventory in render_entrypoints[]",
+    "grep -rn '_inside|relative_to|authorized_root|PATH_ESCAPE' src/vip_fvs src/gate3 -> root guards at local_preview.py:55,281,284,386 and real_preview_receipt.py:79; none in gate3 render writers",
+    "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider -> 366 passed in 2.23s (matches CONTEXT.md baseline)",
+    "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/vip_fvs/unit/test_local_preview.py tests/vip_fvs/adversarial/test_local_preview_authority.py tests/vip_fvs/integration/test_local_preview_real_tools_generated.py tests/vip_fvs/integration/test_exact_interval_generated_media.py tests/gate3/test_fvs_synthetic.py -q -> 11 passed in 0.30s",
+    "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/gate3/test_render_path_safety.py -> ERROR: file not found (D test absent on main, as CONTEXT.md states)",
+    "ad-hoc probe A: render_synthetic(source_path=src, out_path=src) -> returned artifact, source bytes changed (118B fixture -> 350B envelope); same for symlink and hardlink out_path",
+    "ad-hoc probe B: render_media_ffmpeg(src, hardlink_of_src, [(0,40)], timescale=1000) with real /opt/homebrew/bin/ffmpeg -> succeeded, source rewritten 3086 -> 1878 bytes; identical for symlink; direct out==src refused by ffmpeg's own 'same as Input' check",
+    "ad-hoc probe C: SyntheticRenderAdapter().render({'plan_scope':'SYNTHETIC_FIXTURE','placements':[{'timeline_start_ticks':0,'timeline_end_ticks':10}]}, out_path=o) -> KeyError 'placement_id' with a 239-byte file left on disk",
+    "ad-hoc probe D: plan_scope truth table -> 'REAL'/'PRODUCTION' refused; missing key / 'real' / 'REAL_ARCHIVE' not refused by the scope check",
+    "ad-hoc probe E: local_preview._inside under /tmp vs /private/tmp prefix mixing (4 spelling combinations, source inside root) -> correct result in all cases",
+    "ad-hoc probe F: SyntheticRenderAdapter.render(...) success path -> mapping.digest == artifact bytes digest, mapping_is_attributable(record) is False"
+  ],
+
+  "verification_status": "All findings above are either direct source-line evidence or observed runtime output from the commands listed in commands_run. No repository file was modified; the only file written by this lane is this report. No commit, no push.",
+  "blockers": []
+}

@@ -1,0 +1,41 @@
+{
+  "lane": "W1-render-alias",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/W1-render-alias",
+  "branch": "agent/root-m/W1-render-alias",
+  "head_sha": "ce015ac70b2e5041dba5686c57d37bb946a79a67",
+  "changed_paths": [
+    "src/gate3/render_adapter.py",
+    "tests/gate3/test_render_path_safety.py"
+  ],
+  "red_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_render_path_safety.py -q -p no:cacheprovider",
+    "observed": "At base SHA 72c71b74 (unmodified render_adapter.py), before implementation: '5 failed, 1 passed in 0.03s'. All five alias cases failed with 'Failed: DID NOT RAISE <class ValueError>': test_render_synthetic_refuses_output_equal_to_source, test_render_synthetic_refuses_symlink_alias_of_source, test_render_synthetic_refuses_hardlink_alias_of_source, test_synthetic_render_adapter_refuses_source_path_output_alias, test_render_synthetic_refuses_relative_alias_of_absolute_source. The one passing test was the positive control (distinct out_path). First run additionally exposed an unrelated KeyError: 'placement_id' in the adapter case, so the fixture was given the contract-required placement_id and re-run; RED is thereby attributable to the missing guard alone, not to a malformed fixture. Direct evidence the alias write is destructive: os.symlink write-through probe showed writing via the symlink replaced source bytes (b'x' -> b'y')."
+  },
+  "green_evidence": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_render_path_safety.py -q -p no:cacheprovider",
+    "observed": "6 passed in 0.01s"
+  },
+  "regression": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+    "observed": "372 passed in 3.18s, 0 failed (= 366 baseline at BASE_SHA + 6 new tests). No pre-existing test changed behavior."
+  },
+  "tests_added": [
+    "tests/gate3/test_render_path_safety.py::test_render_synthetic_refuses_output_equal_to_source",
+    "tests/gate3/test_render_path_safety.py::test_render_synthetic_refuses_symlink_alias_of_source",
+    "tests/gate3/test_render_path_safety.py::test_render_synthetic_refuses_hardlink_alias_of_source",
+    "tests/gate3/test_render_path_safety.py::test_synthetic_render_adapter_refuses_source_path_output_alias",
+    "tests/gate3/test_render_path_safety.py::test_render_synthetic_still_renders_to_a_distinct_output",
+    "tests/gate3/test_render_path_safety.py::test_render_synthetic_refuses_relative_alias_of_absolute_source"
+  ],
+  "blockers": [],
+  "notes": [
+    "Implementation recovered from historical Root-D (diff b54f6e2d..332bce40 -- src/gate3/render_adapter.py) and re-adapted to current main; no public name added/renamed/renumbered.",
+    "Added ONE module-level helper _refuse_source_output_alias(source_path,out_path) between _require and _checked_placement: resolved-path equality plus Path.samefile() inode check when both paths exist, raising ValueError('could not verify source/output identity') on OSError so it fails closed as ValueError rather than OSError.",
+    "Called as the FIRST statement of render_synthetic (before the mapping_artifact_ref/producer_attempt_id checks and before any read/write), and in SyntheticRenderAdapter.render after out_path resolution but BEFORE the first write, only when kwargs.get('source_path') is not None. Ordering is load-bearing: Path.write_bytes follows a symlink, so a post-write check would already have destroyed the source.",
+    "All six tests use synthetic in-tmp-path ISO-BMFF fixtures (b'\\x00\\x00\\x00\\x08ftypisom') only; no real/protected/archive media. The function under test is never stubbed. Symlink/hardlink creation skips gracefully only if the filesystem refuses the operation; on this host both succeeded, so all six ran (no skips).",
+    "Positive control asserts artifact_id, artifact_type=='rendered_output', parents==[source_digest], G3RENDER magic bytes, verify_rendered_output() is True, and source digest unchanged. It also passes on unmodified base SHA, confirming it is a genuine control rather than a tautology.",
+    "Scope discipline: git show --name-only HEAD lists exactly the two authorized paths; worktree clean after commit. Nothing committed or written under src/vip_fvs/**, and no push performed.",
+    "Downstream residual for the root: src/gate3/functional_prototype.py::render_media_ffmpeg has the SAME alias hole historically closed by D (plus an injectable runner= seam), but it is OUTSIDE this lane's write set and was deliberately not touched. It remains an open item for a separate lane."
+  ]
+}

@@ -1,0 +1,315 @@
+{
+  "lane": "S2",
+  "title": "editorial plan revision semantics / decision<->revision binding",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "write_mode": "READ_ONLY (report file only)",
+  "d_sha": "332bce40bae94a636d32e02f82b8467d8ae41645",
+  "d_merge_base": "b54f6e2d19cb8b080477669705c115865553034c",
+  "read_scope": [
+    "src/vip_fvs/editorial_plan.py",
+    "src/gate3/plan.py",
+    "src/vip_fvs/refinement_adapter.py",
+    "src/gate3/refinement.py",
+    "src/gate3/editorial.py",
+    "src/gate3/placement.py",
+    "src/gate3/functional_prototype.py (plan construction only)",
+    "src/vip_fvs/real_plan.py (READ-ONLY, protected)",
+    "src/vip_fvs/human_decision.py (READ-ONLY, protected)",
+    "src/vip_fvs/coordinator.py (READ-ONLY, protected)",
+    "src/vip_fvs/review_bundle.py (READ-ONLY, protected)",
+    "src/vip_fvs/cli.py (READ-ONLY, protected)",
+    "tests/vip_fvs/unit/test_editorial_plan.py",
+    "tests/vip_fvs/unit/test_real_plan_revision_binding.py",
+    "tests/vip_fvs/unit/test_real_plan.py",
+    "tests/vip_fvs/adversarial/test_editorial_authority.py",
+    "tests/vip_fvs/adversarial/test_real_plan_authority.py",
+    "tests/vip_fvs/integration/test_editorial_resume.py",
+    "git objects: 332bce40, b54f6e2d (src/vip_fvs/editorial_plan.py, tests/vip_fvs/unit/test_editorial_plan.py, tests/vip_fvs/unit/test_editorial_plan_revision.py)"
+  ],
+  "findings": [
+    {
+      "id": "S2-1",
+      "kind": "GAP",
+      "surface": "gate3/plan.py EditPlanRevision.__post_init__",
+      "evidence": "src/gate3/plan.py:94",
+      "detail": "The only decision<->revision predicate is `if not 1<=d.decided_on_revision<=self.plan_revision`. There is NO equality check `d.decided_on_revision == self.plan_revision`. PROVEN by execution: EditPlanRevision('plan-1', 5, [], {ref-1: refinement}, {ref-1: decision(decided_on_revision=1)}, ['s'], plan_scope='SYNTHETIC_FIXTURE', pinned_evidence_digests={'ref-1':'e'}) is ACCEPTED (probe printed 'ACCEPTED rev= 5 decision rev= 1', with is_binding_eligible stubbed). rev=5/decision_rev=4 is likewise accepted. This is exactly the check missing; the >=1 lower bound and <=plan_revision upper bound are both present and working (rev=0 and rev=1-with-decision_rev=9 are refused).",
+      "proposed_action": "In M-writable surface only (src/vip_fvs/editorial_plan.py), add the strict equality predicate on the FRESH-construction path; do NOT edit src/gate3/plan.py (out of M writable surface). Optionally record PRODUCED_CONTRACT_DELTA asking Root-G/Gate-3 to add `d.decided_on_revision == self.plan_revision` for newly supplied decisions while keeping the <= bound for LINEAGE-INHERITED decisions (real_plan.py:251-257 documents that distinction)."
+    },
+    {
+      "id": "S2-2",
+      "kind": "GAP",
+      "surface": "vip_fvs/editorial_plan.py build_edit_plan fresh-construction path",
+      "evidence": "src/vip_fvs/editorial_plan.py:52-124 (no prior_revision parameter in the signature; line 114 constructs EditPlanRevision directly), src/vip_fvs/editorial_plan.py:79-82",
+      "detail": "build_edit_plan validates decision is non-None and decision.decided_on_refinement == refinement_id, but NEVER reads decision.decided_on_revision. PROVEN: build_edit_plan(plan_revision=5, decision=editorial_decision(plan_revision=1)) was ACCEPTED ('BUILT rev= 5 decision_rev= 1 structural= True'). Same call with plan_revision=2 builds a rev-2 plan that is structurally valid. So on the synthetic bridge (the one the coordinator uses) a decision targeting revision 1 can be the authority for revision 5.",
+      "proposed_action": "Add `if getattr(decision,'decided_on_revision',None) != plan_revision: raise ValueError('plan revision must match decision revision')` after editorial_plan.py:82 (D's exact text/behaviour), plus D's positive-int guard. This is the minimal REUSABLE_WITH_ADAPTATION delta."
+    },
+    {
+      "id": "S2-3",
+      "kind": "GAP",
+      "surface": "vip_fvs/editorial_plan.py build_edit_plan revision chain",
+      "evidence": "src/vip_fvs/editorial_plan.py:52-63 (signature, no prior_revision), :114-124 (direct construction), src/gate3/plan.py:170 (new_revision exists but is not reachable from this module)",
+      "detail": "There is NO prior-revision concept in build_edit_plan at all. PROVEN: build_edit_plan(..., prior_revision=<rev1 plan>) raises TypeError: build_edit_plan() got an unexpected keyword argument 'prior_revision'. And build_edit_plan(plan_revision=2) with no prior builds a plan whose supersedes is None, derived_from_refs == [], prior_revision is None (probe 'BUILT rev= 2 supersedes= None derived= [] prior= None'). So the synthetic bridge can mint a revision >= 2 with zero lineage and no rejection.",
+      "proposed_action": "Port D's chain block (rev1 => prior must be None; rev>1 => prior required, same plan_id, prior.plan_revision == plan_revision-1, compatible plan_scope) and route prior_revision is not None through gate3.plan.new_revision exactly as D did."
+    },
+    {
+      "id": "S2-4",
+      "kind": "OK",
+      "surface": "gate3/plan.py new_revision",
+      "evidence": "src/gate3/plan.py:170; src/vip_fvs/real_plan.py:272-281 (sole production call site)",
+      "detail": "new_revision is called from exactly ONE production site: src/vip_fvs/real_plan.py:272/274. No test calls gate3.plan.new_revision. new_revision is byte-identical between b54f6e2d and 332bce40 and current main (signature `new_revision(prev,*,placements,pinned_refinements,pinned_decisions,source_revision_ids=None,policy_decision_ref=None,pinned_evidence_digests=None)`). It forwards prior_revision=prev, supersedes=prev.digest, derived_from_refs=[prev.digest], and plan_revision=prev.plan_revision+1 (so a caller-supplied plan_revision is IGNORED on this route).",
+      "proposed_action": "Keep. This is the correct existing route for the D adaptation; the D port must not re-implement it."
+    },
+    {
+      "id": "S2-5",
+      "kind": "OK",
+      "surface": "plan_revision > 1 reachability",
+      "evidence": "src/vip_fvs/real_plan.py:211-222, :268-281; tests/vip_fvs/unit/test_real_plan_revision_binding.py:57-119; src/vip_fvs/cli.py:126,235",
+      "detail": "plan_revision > 1 IS reachable on current main, but ONLY through vip_fvs.real_plan.build_real_edit_plan(prior_revision=...) (Root-G D-REALPLAN-1). Confirmed by the 32 passing tests in test_real_plan_revision_binding.py + test_editorial_plan.py. It is NOT reachable through vip_fvs.editorial_plan.build_edit_plan (drops prior_revision => TypeError) and NOT reachable through the CLI: cli.py:126 exposes --plan-revision but cli.py:235 calls build_real_edit_plan without prior_revision, so `resume-real --plan-revision 2` fails closed with PLAN_REVISION_AFTER_1_REQUIRES_IMMEDIATE_PRIOR_REVISION (a dead-end flag, not a hole).",
+      "proposed_action": "No action required for safety; note the CLI cannot currently advance a REAL plan revision because it cannot load/pass the prior sealed plan."
+    },
+    {
+      "id": "S2-6",
+      "kind": "OK",
+      "surface": "EditPlanRevision construction sites (answer to Q1)",
+      "evidence": "src/gate3/plan.py:170; src/vip_fvs/real_plan.py:159; src/vip_fvs/editorial_plan.py:114; src/gate3/functional_prototype.py:380; tests/vip_fvs/adversarial/test_editorial_authority.py:89 (test only)",
+      "detail": "FOUR distinct non-test gates construct an EditPlanRevision: (1) vip_fvs.real_plan._construct_real_plan (real_plan.py:159, used both by build_real_edit_plan:262 and load_real_plan:369); (2) vip_fvs.editorial_plan.build_edit_plan (editorial_plan.py:114, synthetic bridge, sole caller coordinator.py:177); (3) gate3.plan.new_revision (plan.py:170, factory, called from real_plan.py:274); (4) gate3.functional_prototype (functional_prototype.py:380, always plan_revision=1). Only (1) and (3) enforce decision<->revision equality; (2) and (4) do not, and (4) is hard-wired to 1.",
+      "proposed_action": "Apply the equality predicate at (2) to match (1). (4) is a frozen prototype path pinned to rev 1; leave it."
+    },
+    {
+      "id": "S2-7",
+      "kind": "GAP",
+      "surface": "lineage fields through build_edit_plan",
+      "evidence": "src/vip_fvs/editorial_plan.py:114-124; src/gate3/plan.py:53, :68-70, :163, :166",
+      "detail": "build_edit_plan only ever constructs a FRESH EditPlanRevision and never supplies supersedes, derived_from_refs or prior_revision. Consequence: every plan the synthetic bridge emits has supersedes=None, derived_from_refs=(), prior_revision=None, regardless of plan_revision. Answer to Q3: it does NOT re-derive from a prior revision; lineage is unconditionally empty. Verified by probe for plan_revision=2 and =5.",
+      "proposed_action": "Same as S2-3: add D's prior_revision route so lineage is derived by new_revision (which sets supersedes/derived_from_refs/prior_revision) rather than being absent."
+    },
+    {
+      "id": "S2-8",
+      "kind": "RISK",
+      "surface": "lineage integrity / digest coverage",
+      "evidence": "src/gate3/plan.py:68-70 (only checks supersedes shape and, if prior_revision is supplied, supersedes==prior.digest), :163 (digest preimage does NOT include derived_from_refs or prior_revision), :166 (to_record emits derived_from_refs)",
+      "detail": "PROVEN by probe: two plans identical except derived_from_refs have the SAME digest (['a'*64] vs [] vs ['x'*64,'y'*64] all produced digest 077c6185...). A plan with supersedes set and derived_from_refs==[] is accepted and export_plan_structurally_valid is True. So on the synthetic surface a revision can carry a forged/absent/multi-entry derived_from_refs with no rejection and no digest change. Root-G's real surface is protected from this: load_real_plan classifies raw lineage BEFORE any Gate-3 construction (real_plan.py:336-362) and requires raw_derived == [raw_supersedes].",
+      "proposed_action": "Whatever M-level revision helper is added must mirror real_plan.py:344-362's raw-lineage classification (single-element derived_from_refs == [supersedes], rev1 => both absent). Do not rely on EditPlanRevision alone; it neither checks the derived/supersedes link nor folds it into the digest."
+    },
+    {
+      "id": "S2-9",
+      "kind": "RISK",
+      "surface": "EditPlanRevision.plan_revision type strictness",
+      "evidence": "src/gate3/plan.py:53, :94, :121-122 (structural validity DOES test exact int/bool)",
+      "detail": "PROVEN by probe: plan_revision=True and plan_revision=1.0 are ACCEPTED by __post_init__ (they satisfy `1 <= d.decided_on_revision <= self.plan_revision`) and produce the SAME digest as plan_revision=1; strings/None raise uncaught TypeError from the <= comparison rather than a typed ValueError. export_plan_structurally_valid correctly returns False for True/1.0 (plan.py:121), so the authority predicate is safe, but the construction-side type guard D added to build_edit_plan is genuinely load-bearing and is absent on current main.",
+      "proposed_action": "Carry D's `not isinstance(plan_revision,int) or isinstance(plan_revision,bool) or plan_revision < 1` guard into build_edit_plan verbatim; do not attempt to change gate3/plan.py."
+    },
+    {
+      "id": "S2-10",
+      "kind": "GAP",
+      "surface": "new_revision lineage erasure (pin replacement)",
+      "evidence": "src/gate3/plan.py:170 (pinned_refinements/pinned_decisions/pinned_evidence_digests passed straight through; prior pins not merged)",
+      "detail": "PROVEN by probe on the real factory: new_revision(prev, ..., pinned_refinements={'r2':...}, pinned_decisions={'r2':...}, pinned_evidence_digests={'r2':'e-r2'}) yields a rev-2 plan whose pinned_refinements is ONLY ['r2'] — rev-1's r1 refinement/decision/evidence pins are gone. So the gate-3 factory implements REPLACEMENT, not accumulation, and derived_from_refs only ever records the immediate predecessor digest (single hop), never an ancestor chain. Also PROVEN: new_revision(prev, ..., pinned_decisions={'r1': decision(decided_on_revision=1)}) on prev at rev 1 is ACCEPTED at rev 2 with structural validity True, i.e. the stale-decision hole (S2-1) survives the factory route too, because 1 <= 1 <= 2.",
+      "proposed_action": "Document the replacement semantics explicitly in the M-level helper and decide whether the synthetic revision chain must preserve prior decisions as an authority trail. If yes, that is a NEWLY_REQUIRED capability that cannot be satisfied by gate3.plan.new_revision as-is (it would require a Gate-3 change => PRODUCED_CONTRACT_DELTA, not an M edit)."
+    },
+    {
+      "id": "S2-11",
+      "kind": "OK",
+      "surface": "first-revision (rev 1) decision binding",
+      "evidence": "src/vip_fvs/real_plan.py:250-257; src/vip_fvs/editorial_plan.py:79-82; src/gate3/plan.py:94",
+      "detail": "Answer to Q4. On the REAL surface there is NO hole: real_plan.build_real_edit_plan projects target_plan_revision into EditorialDecision.decided_on_revision (real_plan.py:146) and then enforces exact equality at real_plan.py:256-257 (PLAN_REVISION_MUST_MATCH_DECISION_REVISION), tested at test_real_plan_revision_binding.py:43-47 and :69-75. On the SYNTHETIC surface the hole is exact and total: editorial_plan.build_edit_plan checks only `decided_on_refinement` (editorial_plan.py:81-82) and Gate-3 checks only the range (plan.py:94), so rev 1 can be built with a decision whose decided_on_revision is anything in [1, plan_revision]; for plan_revision=1 that is only 1, which is why rev 1 is accidentally safe while rev>=2 is not.",
+      "proposed_action": "The exact hole to close is the missing equality predicate at editorial_plan.py:79-94 for freshly supplied decisions. Rev-1 safety on the synthetic path is incidental (range collapse), not enforced."
+    },
+    {
+      "id": "S2-12",
+      "kind": "RISK",
+      "surface": "plan_scope downgrade interaction (editorial_plan.py:100-112)",
+      "evidence": "src/vip_fvs/editorial_plan.py:100-112 (downgrade), :114-121 (effective_scope used for construction); D's lost check at (D) editorial_plan.py `if prior_revision is not None and getattr(prior_revision,'plan_scope',None) != effective_scope`",
+      "detail": "Answer to Q5 (scope part). The REAL->SYNTHETIC_FIXTURE downgrade at :102-104 happens BEFORE construction, and `dataclasses.replace(decision, principal_kind='SYNTHETIC_HUMAN', fixture_scope='SYNTHETIC_FIXTURE')` (:110) rewrites principal_kind/fixture_scope but PRESERVES decided_on_revision (replace only overrides the named fields). That is benign for the equality predicate. However, current main has no prior_revision parameter, so the downgrade's scope must be compared against prior_revision.plan_scope AFTER the downgrade, exactly as D did — D's check used effective_scope (post-downgrade), which is the correct ordering. Note there is a live asymmetry: real_plan.py:221 requires prior_revision.plan_scope == 'REAL' unconditionally while build_edit_plan would compare against the possibly-downgraded effective_scope.",
+      "proposed_action": "Port D's prior/effective_scope compatibility check AFTER the downgrade block (i.e. after editorial_plan.py:112), not before; and keep real_plan.py:221 untouched (protected)."
+    },
+    {
+      "id": "S2-13",
+      "kind": "DELTA",
+      "surface": "pinned_evidence_digests on the prior-revision route",
+      "evidence": "src/gate3/plan.py:170 (pinned_evidence_digests=dict(pinned_evidence_digests if pinned_evidence_digests is not None else prev.pinned_evidence_digests)); src/vip_fvs/editorial_plan.py:123; src/gate3/plan.py:101-108",
+      "detail": "Answer to Q5 (evidence-pin part). D's route passes pinned_evidence_digests={refinement_id: evidence_digest} for the NEW refinement only. Since gate3.plan.new_revision REPLACES rather than merges (S2-10), all prior revisions' evidence pins are dropped from the child revision. Gate-3's own consistency check (plan.py:101-108) only requires, per pinned refinement, that a declared pin exists and equals that refinement's evidence_digest — it does not require the prior revision's pins to survive. So D's route is constructible but silently loses the prior authority trail. There is no incompatibility with pinned_evidence_digests as such; the incompatibility is with the expectation of a cumulative lineage.",
+      "proposed_action": "Either (a) accept replacement semantics and record it in the M memo, or (b) implement `{**prev.pinned_evidence_digests, **new_pins}` at the M helper and add a regression test; note (b) is decorative unless a consumer reads ancestor pins, since nothing currently does."
+    },
+    {
+      "id": "S2-14",
+      "kind": "OK",
+      "surface": "refinement mapping vs is_binding_eligible (Q6)",
+      "evidence": "src/gate3/plan.py:12, :73; src/gate3/refinement.py:353-364, :229-252, :294-351; src/vip_fvs/refinement_adapter.py:157-169",
+      "detail": "Answer to Q6. gate3.plan imports the predicate at module scope (plan.py:12) and calls the bare name (plan.py:73), so `monkeypatch.setattr('gate3.plan.is_binding_eligible', ...)` is the seam. EXECUTED proof: a plain shape-only mapping {'refinement_id','evidence_digest','source_revision_id','source_content_digest'} is REFUSED by the real predicate ('not an authoritatively binding-eligible gate3 refinement (FR-01 byte-bound evidence required)'); it is ACCEPTED only because the tests stub the predicate. The tests that pass do so through four distinct mechanisms: (a) tests/vip_fvs/adversarial/test_editorial_authority.py:18-24 `_refinement()` returns a non-binding plain mapping and :71/:85/:103/:122 monkeypatch gate3.plan.is_binding_eligible to `lambda record: True`; (b) tests/vip_fvs/unit/test_editorial_plan.py:19-24 install_gate3_editorial + :57-65 replaces the WHOLE gate3.plan module with a FakePlan, so the real __post_init__ never runs and the predicate is never exercised; (c) the genuine binding path is tests/vip_fvs/unit/test_real_plan.py:24-64 `_bundle()`, which re-measures real synthetic MP4 bytes via vip_fvs.refinement_adapter.refine_retrieval_candidate (refinement_adapter.py:157-169) and serializes refinement+probe artifacts to disk; :67-72 `_binding_fixture(monkeypatch)` is now a NO-OP (`return None`) because current main uses the real byte-bound predicate; (d) that real fixture is re-used by test_real_plan_revision_binding.py:14 (`from tests.vip_fvs.unit.test_real_plan import _bundle, _binding_fixture`) and :17-22 `_accept`.",
+      "proposed_action": "Any new synthetic-revision test must either build a genuine byte-bound refinement via the real_plan.py `_bundle()` path or explicitly document its monkeypatch of gate3.plan.is_binding_eligible; a third test file that swaps gate3.plan wholesale must be understood as NOT covering __post_init__."
+    },
+    {
+      "id": "S2-15",
+      "kind": "RISK",
+      "surface": "fail-open path with a stale decision (Q7)",
+      "evidence": "src/gate3/plan.py:94, :132-136, :152-160; src/vip_fvs/editorial_plan.py:114-124",
+      "detail": "Answer to Q7: YES, with a precise boundary. A revision CAN be built that pins a stale decision (decided_on_revision < plan_revision) and be accepted: proven at rev 5 with decided_on_revision 1 and 4, both on the direct constructor and via build_edit_plan. It survives every downstream Gate-3 predicate I exercised: export_plan_structurally_valid ignores decided_on_revision entirely (plan.py:132-136 checks only decided_on_refinement==rid) and returns True; the plan digest is IDENTICAL to the correctly-bound plan (plan.py:163 hashes only decision_id, not decided_on_revision). The one remaining backstop is export_eligible (plan.py:152-160), which requires pinned.principal_authority_evidence; gate3/editorial.py:21-27 returns None unconditionally at this maturity, so export_eligible is False for every such plan today — the stale submission is fail-CLOSED only for export. Note also that a placement's editorial_decision_ref is never compared against the pinned decision's decision_id (probe: placement bound to 'decision-rev-1' coexisting with pinned decision 'decision-rev-5' was accepted at rev 5).",
+      "proposed_action": "Treat as a latent-authority fail-open: close it at the M bridge (S2-2) AND record it for Gate-3 (S2-1) because the digest collision also makes two semantically different plans indistinguishable by digest on any surface that relies on plan.digest alone."
+    },
+    {
+      "id": "S2-16",
+      "kind": "OK",
+      "surface": "coordinator/review_bundle plan-revision behaviour (protected, read-only)",
+      "evidence": "src/vip_fvs/coordinator.py:169-181, :350; src/vip_fvs/review_bundle.py:122-185; src/vip_fvs/cli.py:126,235",
+      "detail": "There is NO revision resume/increment logic anywhere outside real_plan.py. coordinator.py:169-178 hard-codes plan_revision=1 for both the decision (editorial_decision(..., plan_revision=1)) and the plan (build_edit_plan(..., plan_revision=1)); the produced edit_plan dict (:179-181, emitted at :350) carries no revision-chain fields at all. review_bundle.py's `revision` fields are SOURCE revision/model revision/generation revision (review_bundle.py:122,125,127,133,154,168,185), not plan revisions. cli.py:126 exposes --plan-revision but cli.py:235 cannot pass a prior plan, so revisions >=2 are unreachable from the CLI. Confirmed no plan resumption anywhere: 'resume-real' only rebuilds a rev-1 plan from a sealed bundle+decision.",
+      "proposed_action": "No edit (protected). Flag to Root M that an end-to-end synthetic revision-resume path does not exist yet; the CLI 'resume-real' name is about resuming a pausing decision, not advancing a plan revision."
+    },
+    {
+      "id": "S2-17",
+      "kind": "OK",
+      "surface": "regression baseline",
+      "evidence": "COMMAND: PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "detail": "OBSERVED at BASE_SHA 72c71b74: `366 passed in 2.25s` — exactly matches CONTEXT.md's recorded baseline. Targeted run of tests/vip_fvs/unit/test_real_plan_revision_binding.py + tests/vip_fvs/unit/test_editorial_plan.py: `32 passed in 0.11s`.",
+      "proposed_action": "Use 366 passed as the frozen regression target for any M change on this surface."
+    }
+  ],
+  "d_delta_classification": [
+    {
+      "d_delta": "build_edit_plan gains `prior_revision: Any | None = None` parameter",
+      "class": "REUSABLE_WITH_ADAPTATION",
+      "justification": "Current main's build_edit_plan signature (editorial_plan.py:52-63) has no prior_revision at all and passing it raises TypeError; the parameter must be re-added and retyped as `EditPlanRevision | None` to match real_plan.py:203's already-stricter annotation."
+    },
+    {
+      "d_delta": "plan_revision must be a positive non-boolean integer",
+      "class": "REUSABLE_AS_IS",
+      "justification": "Absent from current main (editorial_plan.py:52-82 has no type guard; probe shows plan_revision=True/1.0 are accepted by Gate-3). D's exact guard at the merge base's successor is directly portable; it is a pure bridge-level guard, no Gate-3 change needed."
+    },
+    {
+      "d_delta": "`decision.decided_on_revision == plan_revision` in build_edit_plan",
+      "class": "NEWLY_REQUIRED",
+      "justification": "This is the load-bearing missing predicate: on current main the check exists ONLY for REAL plans (real_plan.py:256, D-REALPLAN-1) and is absent from both the synthetic bridge and Gate-3's __post_init__ (plan.py:94). ported verbatim this closes S2-2."
+    },
+    {
+      "d_delta": "revision-chain validation (rev1 forbids prior; rev>1 requires prior with same plan_id, immediately preceding revision, compatible plan_scope)",
+      "class": "REUSABLE_WITH_ADAPTATION",
+      "justification": "Directly reusable, but only if the prior_revision is routed through gate3.plan.new_revision; the `prior.plan_revision == plan_revision - 1` check is strictly necessary because new_revision DERIVES plan_revision from prev and would otherwise silently ignore the caller's plan_revision (probe: new_revision(prev=rev1) always yields rev 2). Use effective_scope (post-downgrade) for the scope comparison."
+    },
+    {
+      "d_delta": "prior_revision is routed through gate3.plan.new_revision instead of constructing EditPlanRevision directly",
+      "class": "REUSABLE_AS_IS",
+      "justification": "gate3.plan.new_revision is byte-identical between the D era and current main (plan.py:170) and is the only production lineage constructor (real_plan.py:274); the same pattern is already proven on the REAL surface, so the synthetic bridge should adopt it unchanged."
+    },
+    {
+      "d_delta": "pinned_refinements / pinned_decisions / pinned_evidence_digests extracted into local variables before branching",
+      "class": "REUSABLE_AS_IS",
+      "justification": "Pure refactor of editorial_plan.py:114-124 with no behaviour change on the fresh path; safe to take, and required for the new_revision branch to pass the same three maps."
+    },
+    {
+      "d_delta": "plan_scope compatibility check between prior_revision and the (possibly downgraded) effective_scope",
+      "class": "REUSABLE_WITH_ADAPTATION",
+      "justification": "Correct in D but must be placed AFTER editorial_plan.py:100-112's REAL->SYNTHETIC_FIXTURE downgrade, and must be reconciled with the protected real_plan.py:221 which unconditionally requires prior_revision.plan_scope == 'REAL' (a stricter, none-downgraded rule)."
+    },
+    {
+      "d_delta": "editorial_plan.py's inherited `pinned_evidence_digests={refinement_id: evidence_digest}` behaviour on the prior route",
+      "class": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "justification": "gate3.plan.new_revision replaces rather than merges pin maps (probe: rev-2 pinned_refinements == only the new rid), so D's route drops every prior revision's refinement/decision/evidence pin; accepting that silently is inconsistent with Root-G's lineage-readback discipline (real_plan.py:336-376) which treats lineage as integrity-bearing rather than cosmetic."
+    },
+    {
+      "d_delta": "D test file tests/vip_fvs/unit/test_editorial_plan_revision.py (117 lines; FakeDecision + module-substitution stubs)",
+      "class": "OBSOLETE",
+      "justification": "Absent from current main (confirmed) and superseded in capability by tests/vip_fvs/unit/test_real_plan_revision_binding.py:25-337, which drives REAL EditPlanRevision values and byte-bound refinements instead of duck-typed SimpleNamespace priors; its assertions (e.g. `captured['kwargs'].get('prior_revision') is None`) target a stub seam that no longer models the real constructor."
+    },
+    {
+      "d_delta": "D's `if getattr(decision,'decided_on_revision',None) != plan_revision` semantics vs Gate-3's `1 <= decided_on_revision <= plan_revision`",
+      "class": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "justification": "Real_plan.py:251-257 explicitly rules that Gate-3's range bound must STAY because it is correct for decisions INHERITED through prior-plan lineage; a blanket equality change inside gate3/plan.py would break that frozen rule. The equality predicate therefore belongs only on the newly-supplied-decision path at the bridge (editorial_plan.build_edit_plan / real_plan.build_real_edit_plan), never in __post_init__ as a replacement for the bound."
+    },
+    {
+      "d_delta": "D's D-REALPLAN grade revision-chain work on the REAL surface (real_plan.py prior_revision, lineage readback)",
+      "class": "ALREADY_MAINLINE",
+      "justification": "real_plan.py:203-282 plus load_real_plan raw-lineage classification at :336-362 already implement the stronger REAL-side form of D's chain rules with frozen refusal codes (PRIOR_REVISION_MUST_IMMEDIATELY_PRECEDE_THIS_REVISION, PLAN_REVISION_MUST_MATCH_DECISION_REVISION, REAL_PLAN_LINEAGE_READBACK_MISMATCH), covered by 32 passing tests. No re-port needed; real_plan.py is protected/READ-ONLY."
+    },
+    {
+      "d_delta": "gate3.plan.EditPlanRevision field set / new_revision signature",
+      "class": "ALREADY_MAINLINE",
+      "justification": "src/gate3/plan.py:53 and :170 are unchanged between the D era and current main (verified by `git show 332bce40:src/gate3/plan.py` tail vs `git show b54f6e2d:src/gate3/plan.py` tail), so D's route needs no field/signature reconciliation."
+    }
+  ],
+  "tests_to_retain": [
+    {
+      "path": "tests/vip_fvs/unit/test_real_plan_revision_binding.py",
+      "lines": "25-119, 137-165, 168-252, 255-265, 295-337",
+      "why": "Frozen REAL-surface revision-chain contract (rev1-no-prior, immediate-prior required, decision-revision equality, plan_id/scope compatibility, save/load lineage readback, forged-lineage refusal codes). Must not be weakened."
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_real_plan.py",
+      "lines": "24-72",
+      "why": "The only genuine byte-bound refinement/bundle fixture (`_bundle()`); `_binding_fixture()` is already a documented no-op. Any new synthetic-revision test should reuse this rather than invent a plain mapping."
+    },
+    {
+      "path": "tests/vip_fvs/adversarial/test_editorial_authority.py",
+      "lines": "56-144",
+      "why": "Retain as the frozen synthetic-scope/authority-negative contract, but note it is only sound BECAUSE of the is_binding_eligible monkeypatches at :71/:85/:103/:122; any new revision test must not assume its plain `_refinement()` (line 18) satisfies the real predicate."
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_editorial_plan.py",
+      "lines": "1-88",
+      "why": "Retain the bridge-level pre-construction refusals (rationale, fixture scope, missing decision, source-digest pin). Understand that :57-65 substitutes a FakePlan so Gate-3 __post_init__ is not covered here."
+    },
+    {
+      "path": "tests/vip_fvs/adversarial/test_real_plan_authority.py",
+      "lines": "10-86",
+      "why": "Frozen REAL-plan authority negatives (REJECT/MODIFY never build, pin substitution, fabricated principal, unreviewed sub-interval)."
+    },
+    {
+      "path": "tests/vip_fvs/integration/test_editorial_resume.py",
+      "lines": "1-25",
+      "why": "Frozen pause/resume contract: ACCEPT yields BUILD_REAL_PLAN and the sealed bundle stays AWAITING_EDITORIAL_DECISION; sets the boundary a plan-revision resume must not cross."
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_editorial_plan_revision.py (D, 332bce40)",
+      "lines": "n/a",
+      "why": "DO NOT port as-is (OBSOLETE); mine only the four assertions worth re-expressing against real EditPlanRevision values: rev1 no-prior, positive non-boolean plan_revision, sequential revision links prior, chain requires immediate prior + same plan_id + compatible scope, and `plan revision must match decision revision`."
+    }
+  ],
+  "integration_constraints": [
+    "src/gate3/plan.py is OUTSIDE Root M's writable surface (CONTEXT.md M writable surface lists src/gate3/** as writable only in the broad list, but src/gate3/plan.py is the shared Gate-3 contract consumed by src/vip_fvs/real_plan.py; any change there is a shared-surface/contract delta and must be recorded as PRODUCED_CONTRACT_DELTA, not silently edited). The minimal closing change is in src/vip_fvs/editorial_plan.py only.",
+    "src/vip_fvs/real_plan.py is READ-ONLY to Root M (CONTEXT.md:37). Its prior_revision chain logic (real_plan.py:209-222) and decided_on_revision equality (real_plan.py:256) are the reference semantics the synthetic bridge must mirror, not modify.",
+    "src/vip_fvs/coordinator.py and src/vip_fvs/review_bundle.py are READ-ONLY (CONTEXT.md:37). The coordinator hard-codes plan_revision=1 in two places (coordinator.py:171, :177); if a synthetic revision chain is wanted end-to-end, the coordinator call site must be changed under separate ownership.",
+    "src/vip_fvs/cli.py is READ-ONLY (CONTEXT.md:38). Its `--plan-revision` flag (cli.py:126) currently cannot advance a REAL plan because build_real_edit_plan is called without prior_revision (cli.py:235) and no CLI path loads the prior sealed plan.",
+    "gate3.plan.new_revision IGNORES a caller-supplied plan_revision and derives prev.plan_revision+1 (plan.py:170); any M helper that accepts plan_revision AND prior_revision must validate plan_revision == prior.plan_revision + 1 itself, or the two can disagree.",
+    "EditPlanRevision.digest does not cover derived_from_refs or prior_revision (plan.py:163) and hashes only decision_id from pinned decisions, not decided_on_revision; no downstream consumer may treat plan.digest as evidence of decision<->revision correctness.",
+    "Gate-3 requires real byte-bound evidence: is_binding_eligible re-measures the container bytes named in the refinement's byte_authority field (refinement.py:294-364), so fixture refinements must name an existing container path; plain mappings can only pass while gate3.plan.is_binding_eligible is monkeypatched.",
+    "Test baseline is 366 passed for `tests/gate3 tests/vip_fvs` at 72c71b74; any M change on this surface must keep that number monotone (no weakening of existing revision/lineage refusals).",
+    "Evidence-class/pins discipline: the refinement's evidence_digest must appear in pinned_evidence_digests and equal the refinement's own evidence_digest (plan.py:101-108); a revision helper must not synthesize or relax these pins."
+  ],
+  "open_questions": [
+    "Should the M-level synthetic revision chain ADOPT gate3.plan.new_revision's replacement semantics (child pins only the new refinement; supersedes/derived_from_refs are single-hop), or is a cumulative authority trail across revisions required by the M mission's 'explicit human decision -> revision/versioned edit plan' chain? Nothing in current main reads ancestor pins, so replacement is presently unobservable.",
+    "Is `plan_revision > 1` needed at all on the synthetic/editorial bridge for Root M's chain, given the coordinator only ever emits revision 1 (coordinator.py:171,177) and the CLI cannot advance REAL revisions (cli.py:235)? If not, a fail-closed refusal of any plan_revision != 1 on the synthetic bridge may be the smaller, safer change than porting the whole prior_revision route.",
+    "Should the missing Gate-3 equality predicate (plan.py:94) be requested from the Gate-3 owner as a PRODUCED_CONTRACT_DELTA (adding `d.decided_on_revision == self.plan_revision` for newly supplied decisions while preserving the <= bound for lineage-inherited ones as documented at real_plan.py:251-255)? Without it, any future non-bridge EditPlanRevision constructor re-opens the stale-decision hole.",
+    "Does Root M need an end-to-end synthetic revision-resume path (sealed plan -> next revision) with its own lineage readback equivalent to load_real_plan's raw-lineage classification (real_plan.py:336-362)? If yes, that is a new capability, not a D port, because the synthetic bridge has no save/load surface.",
+    "Should placement.editorial_decision_ref be required to equal the pinned decision's decision_id? No current predicate or test checks it (probe: a rev-5 plan accepted a placement bound to a different decision id)."
+  ],
+  "commands_run": [
+    "git rev-parse HEAD  -> 72c71b7474968fa2dc88ecf9145489226a4cc986 (matches CONTEXT BASE_SHA)",
+    "git status --porcelain  -> only '?? .orchestration/software-architecture-completion-20260925-v1/' untracked; no tracked modifications",
+    "grep -rn 'new_revision' src tests experiments  -> src/vip_fvs/real_plan.py:272,274; src/gate3/plan.py:64,170 (comment + def); src/gate3/placement.py:35 (comment)",
+    "grep -rn 'EditPlanRevision(' src tests  -> gate3/plan.py:170; gate3/functional_prototype.py:380; vip_fvs/editorial_plan.py:114; vip_fvs/real_plan.py:159; tests/vip_fvs/adversarial/test_editorial_authority.py:89",
+    "grep -rn 'build_edit_plan|create_edit_plan' src tests  -> production caller coordinator.py:169,177; tests test_editorial_plan.py, test_editorial_authority.py",
+    "grep -rn 'build_real_edit_plan' src tests  -> src/vip_fvs/real_plan.py:200 (def), src/vip_fvs/cli.py:235; tests: test_real_plan.py, test_real_plan_revision_binding.py, test_local_preview.py, test_real_plan_authority.py, test_v4_refinement_evidence.py, test_local_preview_real_tools_generated.py, test_real_preview_cli.py",
+    "grep -rn 'decided_on_revision' src tests  -> gate3/editorial.py:10,29; gate3/plan.py:94; vip_fvs/real_plan.py:146,252,256,367; tests/vip_fvs/unit/test_editorial_plan.py:13 only",
+    "git show 332bce40:src/vip_fvs/editorial_plan.py  -> D adds prior_revision param + positive-int guard + decided_on_revision==plan_revision + chain block + scope check + new_revision route",
+    "git show 332bce40:tests/vip_fvs/unit/test_editorial_plan_revision.py  -> 117-line stub-based revision test (absent on main)",
+    "git show 332bce40:src/gate3/plan.py | tail -5  vs  git show b54f6e2d:src/gate3/plan.py | tail -5  -> new_revision byte-identical across D, merge-base, and current main",
+    "git diff b54f6e2d 332bce40 -- src/vip_fvs/editorial_plan.py tests/vip_fvs/unit/test_editorial_plan.py  -> 38 insertions / 3 deletions in src, 15 insertions in tests",
+    "test -f tests/vip_fvs/unit/test_editorial_plan_revision.py  -> ABSENT; tests/gate3/test_render_path_safety.py ABSENT; tests/vip_fvs/unit/test_human_decision_schema.py ABSENT",
+    "git merge-base --is-ancestor 332bce40 HEAD  -> exit 1 (D is NOT an ancestor of HEAD)",
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_editorial_plan.py -q -p no:cacheprovider  -> 32 passed in 0.11s",
+    "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider  -> 366 passed in 2.25s",
+    "PROBE /tmp/s2probe/test_s2_probe.py (pytest, gate3.plan.is_binding_eligible stubbed to True)  -> 'ACCEPTED rev= 5 decision rev= 1'; build_edit_plan(..., prior_revision=prev) -> TypeError: got an unexpected keyword argument 'prior_revision'",
+    "PROBE /tmp/s2probe/test_s2_probe2.py  -> 'BUILT rev= 2 supersedes= None derived= [] prior= None decision_rev= 2'; 'BUILT rev= 5 decision_rev= 1 structural= True'; plain mapping refused without stub; new_revision with decided_on_revision=9 at rev 2 refused ('pinned decision must name an existing plan revision')",
+    "PROBE /tmp/s2probe/test_s2_probe3.py  -> digest('stale')==digest('current') True; structural True with decision_rev=1 at rev 5; placement decision-ref mismatch accepted",
+    "PROBE /tmp/s2probe/test_s2_probe4.py  -> plan_revision=True and 1.0 ACCEPTED (digest collides with 1); 0 and -1 refused by the <= bound; '1'/None raise TypeError; rev5+decision_rev4 ACCEPTED",
+    "PROBE /tmp/s2probe/test_s2_probe5.py  -> new_revision rev2: pins replaced (['r2']), evidence map replaced, supersedes==prev.digest True; stale decision (rev1) accepted at rev 2 with structural True",
+    "PROBE /tmp/s2probe/test_s2_probe6.py  -> derived_from_refs not covered by digest (['a'*64]==[]==['x','y']); supersedes with empty derived accepted, structural True",
+    "PYTHONPATH=src:experiments:. python -c 'is_binding_eligible(plain) -> False; build_edit_plan(plain mapping) -> ValueError: not an authoritatively binding-eligible gate3 refinement'",
+    "grep -n 'revision|resume|edit_plan' src/vip_fvs/coordinator.py src/vip_fvs/review_bundle.py src/vip_fvs/cli.py  -> coordinator plan_revision=1 twice (no resume/increment); review_bundle revision fields are source/model/generation revisions; cli --plan-revision at :126 used at :235 without prior_revision"
+  ],
+  "notes": [
+    "Read-only lane: no repository file was created, modified, or deleted except this report. No commit, no push. Probe files live only under /tmp/s2probe and are NOT repository artifacts.",
+    "All 'PROVEN' claims above were observed by executing pytest probes against the worktree at BASE_SHA with PYTHONPATH=src:experiments:. — no probe solely asserts reading.",
+    "Head SHA == BASE SHA == 72c71b7474968fa2dc88ecf9145489226a4cc986; the worktree was not advanced."
+  ]
+}

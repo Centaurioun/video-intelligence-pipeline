@@ -1,0 +1,59 @@
+{
+  "lane": "W3-decision-binding",
+  "title": "WRITER lane W3 — explicit human-decision binding closure (Root M)",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/W3-decision-binding",
+  "branch": "agent/root-m/W3-decision-binding",
+  "head_sha": "67c0fda10980b04516cb59c0fa84e776b8f3c670",
+  "pushed": false,
+  "changed_paths": [
+    "schemas/vip_fvs/human_decision.json",
+    "src/vip_fvs/human_decision.py",
+    "tests/vip_fvs/unit/test_human_decision_schema.py",
+    "tests/vip_fvs/unit/test_human_decision.py"
+  ],
+  "red_evidence": {
+    "command": "cd <lane worktree> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/unit/test_human_decision_schema.py tests/vip_fvs/unit/test_human_decision.py -q -p no:cacheprovider",
+    "observed": "15 failed, 32 passed in 0.16s (pre-implementation, unmodified base)",
+    "per_defect": {
+      "a_schema_coupling_absent": "9/9 coupling-inconsistent payloads ADMITTED by gate3.schema_subset.validate against the checked-in payload subschema (test_schema_rejects_inconsistent_decisions[changes0..changes8] FAILED) + test_schema_declares_conditional_coupling FAILED. Matches the S1 survey's measured 9/9.",
+      "b_no_awaiting_guard": "test_decision_creation_rejects_bundle_not_awaiting_editorial_decision[DECIDED-None] and [AWAITING_EDITORIAL_DECISION-decision1] both FAILED with 'DID NOT RAISE' — create_human_decision accepts a DECIDED bundle and an already-decided bundle (fail-open).",
+      "c_principal_ref_whitespace": "test_whitespace_prefixed_fixture_principal_is_rejected FAILED for '  fixture:human', '\\tfixture:editor', '  synthetic:model' (DID NOT RAISE). NOTE: 'fixture:human  ' (TRAILING whitespace) already PASSED pre-fix — startswith() is defeated only by LEADING whitespace."
+    }
+  },
+  "green_evidence": {
+    "command": "cd <lane worktree> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+    "observed": "388 passed in 2.88s (0 failures) on the committed HEAD; tree clean",
+    "targeted_command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/unit/test_human_decision_schema.py tests/vip_fvs/unit/test_human_decision.py -q -p no:cacheprovider",
+    "targeted_observed": "49 passed in 0.11s"
+  },
+  "regression": {
+    "command": "cd <lane worktree> && PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+    "observed": "388 passed, 0 failures. 366 (CONTEXT.md baseline at BASE_SHA) + 22 new tests (16 in test_human_decision_schema.py, 6 in test_human_decision.py). No pre-existing test changed or removed."
+  },
+  "tests_added": [
+    "tests/vip_fvs/unit/test_human_decision_schema.py (NEW, 129 lines): test_schema_declares_conditional_coupling; test_schema_admits_supported_decision_relationships (D positive cases, all 3 decision classes); test_schema_rejects_inconsistent_decisions (D's full 12-case negative parametrization, unchanged); test_runtime_payload_validation_consumes_the_checked_in_schema (proves the schema is load-bearing, not decorative); test_missing_checked_in_schema_fails_closed.",
+    "tests/vip_fvs/unit/test_human_decision.py (additive, +29 lines, 6 new tests): test_decision_creation_rejects_bundle_not_awaiting_editorial_decision (2 params, invalid bundle built via ReviewBundle(payload, record_digest) per S1 F5); test_whitespace_prefixed_fixture_principal_is_rejected (4 params)."
+  ],
+  "interface_notes": [
+    "SCHEMA (schemas/vip_fvs/human_decision.json): added $defs.payload.allOf with three if/then clauses — ACCEPT => disposition const ACCEPTED_FOR_PLAN, plan_action const BUILD_REAL_PLAN, requested_modification type null; REJECT => REJECTED / NONE / null; MODIFY => MODIFICATION_REQUESTED / NONE / {type string, minLength 1}.",
+    "HARD CONSTRAINT SATISFIED: the payload property SET is byte-for-byte unchanged. Verified programmatically vs 72c71b74 — properties set identical (18 properties), `required` list identical, additionalProperties identical, top-level property set identical. No property added, removed, or renamed; the change is purely additive conditional coupling.",
+    "SCHEMA IS NOW LOAD-BEARING (was previously loaded by NOTHING). src/vip_fvs/human_decision.py::_validate_payload ends with an enforced call to gate3.schema_subset.validate(payload, _payload_schema()). This makes it the first runtime consumer of schemas/vip_fvs/human_decision.json in the repository.",
+    "SCHEMA PATH: _SCHEMA_PATH = Path(__file__).resolve().parents[2] / 'schemas' / 'vip_fvs' / 'human_decision.json' — resolved from the module location, never the process cwd. Verified by running _payload_schema() from /private/tmp: resolved correctly (object, 3 allOf clauses).",
+    "FAIL CLOSED: missing/unreadable/non-JSON schema, or a document with no $defs.payload, raises ValueError('human decision schema is unavailable: ...') / ('... declares no payload subschema: ...'). An ImportError of gate3.schema_subset also raises ValueError rather than skipping validation. `_payload_schema` is lru_cache(maxsize=1); exceptions are not cached.",
+    "AWAITING GUARD: create_human_decision now refuses (ValueError, substring 'await an editorial decision') unless bundle.payload review_status == 'AWAITING_EDITORIAL_DECISION' AND decision is None. Placed as the first check after `bp = bundle.payload`. Message: 'ReviewBundle must await an editorial decision and have null decision' (identical wording to review_bundle.py:109).",
+    "PRINCIPAL IDENTITY: _validate_payload now tests payload['principal_ref'].strip().lower().startswith(('fixture:','synthetic:','model:','tool:')).",
+    "FINDING (subset-validator limitation, informational): gate3.schema_subset has NO `$ref` support, so every $ref-based property ($defs/id, $defs/digest, supersedes.anyOf) is a NO-OP there; only inline type/const/enum/minLength/minimum are enforced. The new coupling works because its if/then clauses use inline const/type/minLength. Consequently the schema remains WEAKER than Python _validate_payload, which is why the runtime call was placed at the END of _validate_payload (Python's more specific errors fire first, preserving existing message-matching tests).",
+    "FINDING (schema-identity divergence, informational): the checked-in schema has no principal_ref fixture-prefix guard (schema cannot express it without `pattern`, which the subset validator does not implement), so defect (c) is closed in Python only. Also, `minLength: 1` cannot reject a whitespace-only MODIFY requested_modification ('  ' has length 2); D's negative case for that input is nevertheless rejected because the candidate still carries the ACCEPT disposition/plan_action and so fails the MODIFY `then` consts. Whitespace-only MODIFY is refused by Python _validate_payload, not by the schema."
+  ],
+  "blockers": [],
+  "notes": [
+    "TDD discipline: RED was observed on the unmodified base BEFORE any implementation (15 failed / 32 passed), then minimal implementation, then GREEN (388 passed). No implementation preceded the RED run.",
+    "TDD-RED chronology is genuine (not test-efficacy recovery): the RED run happened first in this lane at base SHA 72c71b74.",
+    "Historical Root-D recovery used: `git show 332bce40:schemas/vip_fvs/human_decision.json`, `git show 332bce40:tests/vip_fvs/unit/test_human_decision_schema.py`, `git diff b54f6e2d 332bce40 -- src/vip_fvs/human_decision.py tests/vip_fvs/unit/test_human_decision.py`.",
+    "D's schema test body was retained unchanged for all 12 negative cases and all positive cases; only the schema lookup was hardened (repo root derived from __file__ instead of cwd-relative Path('schemas/...')).",
+    "D's original test body for defect (b) asserted that the PRIVATE constructor raises; it does not on current main, so per the task instruction the invalid bundle is constructed directly via ReviewBundle(payload, record_digest) and the assertion targets create_human_decision — which is the actual fail-open site.",
+    "src/vip_fvs/review_bundle.py was NOT modified (READ-ONLY honored). No writes outside the four authorized paths; no push performed.",
+    "Commit: 67c0fda1 'feat(vip_fvs): enforce human-decision coupling, awaiting state, and principal identity' — exactly the four authorized paths, tree clean afterwards."
+  ]
+}

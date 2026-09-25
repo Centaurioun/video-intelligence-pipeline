@@ -1,0 +1,826 @@
+{
+  "lane": "S6_historical_d",
+  "question": "COMPLETE evidence-backed inventory of historical Root-D editorial-pipeline work, with per-artifact classification and overclaim detection",
+  "read_mode": "READ_ONLY; no repository file modified except this report and S6_historical_d.md; D's branch was never checked out or run",
+  "d_sha": "332bce40bae94a636d32e02f82b8467d8ae41645",
+  "d_merge_base": "b54f6e2d19cb8b080477669705c115865553034c",
+  "canonical_main_tip_observed": "cafb54b7fcfb9b3f27214b40d9fc9c2592f1611a",
+  "root_m_worktree_head_at_survey_start": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "root_m_worktree_head_at_survey_end": "9df03fae0bbc3e84d01a524e8387b99a5322f9bb",
+  "worktree_moved_during_survey": true,
+  "memo_path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-m/survey/S6_historical_d.md",
+  "d_commits": [
+    {
+      "sha": "bd291c8b8fe13ff28e6f9eae9859a1985ebab295",
+      "date": "2026-09-24 19:37:25 +0300",
+      "subject": "Generalize editorial decision and safe render path",
+      "role": "capability commit",
+      "files_changed": 29,
+      "insertions": 885,
+      "deletions": 7,
+      "summary": "All ten code/schema/test deltas plus all nineteen orchestration artifacts (handoff.json, state.json, lanes/LANE-D01..D17.json). Declared capability_code_head in D's handoff."
+    },
+    {
+      "sha": "332bce40bae94a636d32e02f82b8467d8ae41645",
+      "date": "2026-09-24 19:38:55 +0300",
+      "subject": "Record Root-D editorial pipeline completion state",
+      "role": "record-state commit",
+      "files_changed": 2,
+      "insertions": 15,
+      "deletions": 16,
+      "summary": "Rewrites only handoff.json (5+/-) and state.json (26+/-) to declare completion, open problems and contract deltas. No code change."
+    }
+  ],
+  "classification_counts": {
+    "counting_unit": "distinct repository paths = D's 29 changed paths + 9 unchanged-but-relevant dependency paths = 38",
+    "ALREADY_MAINLINE": 9,
+    "REUSABLE_AS_IS": 22,
+    "REUSABLE_WITH_ADAPTATION": 3,
+    "OBSOLETE": 0,
+    "CONFLICTS_WITH_CURRENT_AUTHORITY": 2,
+    "NEWLY_REQUIRED": 2,
+    "TOTAL": 38
+  },
+  "classification_counts_by_entry": {
+    "counting_unit": "entries in artifacts[] (LANE-D01..D12.json are summarised as one entry because they are 12 structurally identical read-only lane records) = 27 entries covering those 38 paths",
+    "ALREADY_MAINLINE": 9,
+    "REUSABLE_AS_IS": 11,
+    "REUSABLE_WITH_ADAPTATION": 3,
+    "OBSOLETE": 0,
+    "CONFLICTS_WITH_CURRENT_AUTHORITY": 2,
+    "NEWLY_REQUIRED": 2,
+    "TOTAL": 27
+  },
+  "d_changed_path_count": 29,
+  "d_changed_code_schema_test_path_count": 10,
+  "d_changed_orchestration_path_count": 19,
+  "artifacts": [
+    {
+      "path": "src/gate3/render_adapter.py",
+      "change_kind": "MODIFIED (+16, bd291c8b)",
+      "changed_by_d": true,
+      "in_m_writable_surface": true,
+      "classification": "ALREADY_MAINLINE",
+      "already_implemented_at": "execution/software-architecture-completion-20260925-v1/root-m-editorial-render-qc-closure @ 9df03fae (canonical main cafb54b7 does NOT have it)",
+      "justification": "D adds `_refuse_source_output_alias` (resolved-path compare + `Path.samefile` inode check + `OSError -> ValueError`) called before the first write by `render_synthetic` and before the blob write by `SyntheticRenderAdapter.render`. A sibling M lane already landed the identical guard at 9df03fae, so re-porting would duplicate. D also leaves the guard inert on the sole in-repo call site because `coordinator.py:183` passes no `source_path` kwarg.",
+      "evidence": "D diff hunk `@@ -43,6 +43,19 @@` + `@@ -171,6 +184,7 @@` + `@@ -248,6 +262,8 @@`; sibling commit 9df03fae `src/gate3/render_adapter.py | 28 ++++++` (cherry-picked from ce015ac7) with the same function; `git diff --stat b54f6e2d cafb54b7 -- src/gate3/render_adapter.py` empty; `grep -rn 'samefile|_refuse_source_output_alias' src/ tests/` -> 0 hits at 72c71b74, hits at 9df03fae; D tests `test_render_synthetic_refuses_output_aliasing_source_before_write` and `test_synthetic_adapter_refuses_source_path_output_alias` FAILED at 72c71b74 (20 failed/5 passed) and PASSED at 9df03fae (21 failed/37 passed)"
+    },
+    {
+      "path": "tests/gate3/test_render_path_safety.py",
+      "change_kind": "ADDED (+73, bd291c8b)",
+      "changed_by_d": true,
+      "in_m_writable_surface": true,
+      "classification": "ALREADY_MAINLINE",
+      "already_implemented_at": "root-m execution branch @ 9df03fae (137-line, 6-test superset)",
+      "justification": "A root-m lane committed its own version of this exact path with a superset of D's coverage (equal-path, symlink, hardlink, relative-vs-absolute alias, SyntheticRenderAdapter kwarg, plus a positive control that a distinct output still renders). D's 4-test version must not be re-added; the path now collides by filename with different content.",
+      "evidence": "sibling commit 9df03fae `tests/gate3/test_render_path_safety.py | 137 ++++`; function names at 9df03fae: test_render_synthetic_refuses_output_equal_to_source, ..._refuses_symlink_alias_of_source, ..._refuses_hardlink_alias_of_source, test_synthetic_render_adapter_refuses_source_path_output_alias, test_render_synthetic_still_renders_to_a_distinct_output, test_render_synthetic_refuses_relative_alias_of_absolute_source"
+    },
+    {
+      "path": "src/gate3/functional_prototype.py",
+      "change_kind": "MODIFIED (+15/-4, bd291c8b)",
+      "changed_by_d": true,
+      "in_m_writable_surface": true,
+      "classification": "REUSABLE_AS_IS",
+      "justification": "D adds (a) the same source/output alias guard to `render_media_ffmpeg` ahead of `require_tool('ffmpeg')` so a refused render never invokes ffmpeg, and (b) an injectable `runner=None` seam substituted for `subprocess.run`. Both are still ABSENT on the root-m branch head, and a hardlink at `out_path` makes ffmpeg open and truncate the source inode, so the guard is a genuine source-immutability fix, not a cosmetic one. Apply cleanly (file byte-identical base<->main), but note `local_preview.py` already carries a richer runner seam, so the seam itself is a lower-fidelity analogue.",
+      "evidence": "D diff hunks `@@ -189,12 +189,22 @@` and `@@ -204,11 +214,10 @@`; `grep -n 'runner|samefile|cannot be the render output' src/gate3/functional_prototype.py` at 9df03fae -> only unrelated 'runner' mentions (lines 14, 226, 467, 633); D tests test_render_media_ffmpeg_refuses_hardlink_alias_before_runner and test_render_media_ffmpeg_refuses_symlink_alias_before_runner FAIL at 9df03fae with `TypeError: render_media_ffmpeg() got an unexpected keyword argument 'runner'`"
+    },
+    {
+      "path": "schemas/vip_fvs/human_decision.json",
+      "change_kind": "MODIFIED (+28/-1, bd291c8b)",
+      "changed_by_d": true,
+      "in_m_writable_surface": true,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "justification": "D adds `allOf` with three `if`/`then` clauses coupling decision_class -> disposition, plan_action and requested_modification; nine D cases are RED on the root-m branch head. It applies with zero friction because `src/gate3/schema_subset.py:37-39` already implements `allOf` + `if`/`then` (present at b54f6e2d too). ADAPTATION: `requested_modification: {type: string, minLength: 1}` does NOT reject a whitespace-only string (probe returns `[]`), so MODIFY still admits a blank-but-nonempty request. Root G's spec calls this schema 'closed / NO DELTA' while its own reconsideration trigger records the owner requirement for a human_decision delta -- M must record that tension explicitly.",
+      "evidence": "D diff hunk `@@ -37,7 +37,33 @@`; `git show b54f6e2d:src/gate3/schema_subset.py` contains `for clause in schema.get('allOf',[])` / `if 'if' in clause`; probe at 9df03fae: `gate3.schema_subset.validate(D-schema payload with MODIFY + requested_modification='  ' + consistent disposition/plan_action)` -> `[]`; 9 FAILED / 4 PASSED for test_human_decision_schema.py at 9df03fae; Root G spec lines 341 and 474"
+    },
+    {
+      "path": "src/vip_fvs/editorial_plan.py",
+      "change_kind": "MODIFIED (+38/-3, bd291c8b)",
+      "changed_by_d": true,
+      "in_m_writable_surface": true,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "justification": "D adds a positive-non-boolean-int `plan_revision` check, `decision.decided_on_revision == plan_revision`, revision-1-has-no-prior, revision-N-requires-the-immediate-prior (same plan_id, revision N-1, compatible plan_scope), and routes N>=2 through `gate3.plan.new_revision` so supersedes/derived_from_refs/prior_revision are supplied by Gate-3 rather than fabricated. Root G's own approved spec calls this 'Root D's accepted bridge' and cites it as the strongest precedent (spec line 30/342). ADAPTATION: the bridge takes no measured source-PTS/timebase input at all, so a revision can advance on a re-measured timebase; and its refusal wording diverges from Root G's named `PLAN_REVISION_*` codes on the parallel REAL path.",
+      "evidence": "D diff hunks `@@ -60,6 +60,7 @@`, `@@ -76,10 +77,22 @@`, `@@ -111,16 +124,35 @@`; current main `src/vip_fvs/editorial_plan.py:77-95` lacks all of it; `src/gate3/plan.py:170` provides `new_revision(prev,*,placements,pinned_refinements,pinned_decisions,source_revision_ids=None,policy_decision_ref=None,pinned_evidence_digests=None)` and matches D's keyword call; 7 FAILED / 1 PASSED for test_editorial_plan_revision.py and 1 FAILED / 3 PASSED for test_editorial_plan.py at 9df03fae; Root G spec lines 30, 342"
+    },
+    {
+      "path": "src/vip_fvs/human_decision.py",
+      "change_kind": "MODIFIED (+3, bd291c8b)",
+      "changed_by_d": true,
+      "in_m_writable_surface": true,
+      "classification": "REUSABLE_AS_IS",
+      "justification": "D makes `create_human_decision` refuse a bundle whose `review_status != AWAITING_EDITORIAL_DECISION` or whose `decision` is already non-null. `ReviewBundle.create`/`from_record` already reject such payloads (`review_bundle.py:108`) and `load_human_decision(bundle_path=...)` rejects them at load time (`human_decision.py:245-246`), so D closes exactly one real remaining bypass: a directly constructed `ReviewBundle(payload, digest)`, which its own test exercises and which is RED on the branch head.",
+      "evidence": "D diff hunk `@@ -135,6 +135,9 @@`; current main `src/vip_fvs/human_decision.py:135-140` lacks the guard; existing load-time guard at `src/vip_fvs/human_decision.py:245-246` with a different message ('is not awaiting an editorial decision') so D's regex match cannot be satisfied by it; 2 FAILED / 27 PASSED for the D version of test_human_decision.py at 9df03fae with `Failed: DID NOT RAISE <class 'ValueError'>`"
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_editorial_plan.py",
+      "change_kind": "MODIFIED (+15, bd291c8b)",
+      "changed_by_d": true,
+      "in_m_writable_surface": true,
+      "classification": "REUSABLE_AS_IS",
+      "justification": "Adds `test_plan_revision_must_match_explicit_decision_revision`, reusing the file's existing `install_gate3_editorial` stub and `editorial_decision` helper (both present on current main). RED on the branch head but for a harness reason: the stub replaces `gate3` with a package-less module, so current main hits `from gate3.plan import EditPlanRevision` before any revision check and raises `ModuleNotFoundError: No module named 'gate3.plan'; 'gate3' is not a package`. No test change is needed; the implementation must place the revision check ahead of that lazy import (as D does).",
+      "evidence": "D diff hunk `@@ -74,6 +74,21 @@`; run at 9df03fae: `1 failed, 3 passed` with traceback `src/vip_fvs/editorial_plan.py:95: ModuleNotFoundError`; D's implementation validates at lines 80-83, before its `from gate3.plan import EditPlanRevision`"
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_editorial_plan_revision.py",
+      "change_kind": "ADDED (+117, bd291c8b)",
+      "changed_by_d": true,
+      "in_m_writable_surface": true,
+      "classification": "REUSABLE_AS_IS",
+      "justification": "Eight tests covering revision-1-no-prior, positive non-boolean integer revision, `new_revision` derivation with `supersedes`/`derived_from_refs`/`pinned_evidence_digests` propagation, immediate-prior requirement, same-plan_id and compatible-scope rules. Every helper it needs exists on current main (`vip_fvs.editorial_plan.editorial_decision`, `gate3.plan.new_revision`/`EditPlanRevision`); 1 test already passes and 7 are RED at the branch head, three of them as `ModuleNotFoundError` artifacts of the deliberately package-less `gate3` stub.",
+      "evidence": "D file body lines 1-117; run at 9df03fae: 7 FAILED / 1 PASSED; `src/gate3/plan.py:170` (new_revision) and `src/gate3/editorial.py:9-10` (EditorialDecision.decided_on_revision) present on current main"
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_human_decision.py",
+      "change_kind": "MODIFIED (+17, bd291c8b)",
+      "changed_by_d": true,
+      "in_m_writable_surface": true,
+      "classification": "REUSABLE_AS_IS",
+      "justification": "Adds one parametrized test with two cases that construct a `ReviewBundle` directly (bypassing `create`/`from_record`) with a non-awaiting review_status or a pre-existing decision, then require `create_human_decision` to refuse. It reuses the file's existing `bundle()`/`decision_args()`/`ReviewBundle` helpers unchanged, so it is drop-in; 2/2 RED at the branch head with a clean `DID NOT RAISE`.",
+      "evidence": "D diff hunk `@@ -95,6 +95,23 @@`; run of the D version at 9df03fae: `2 failed, 27 passed in 0.12s`, `Failed: DID NOT RAISE <class 'ValueError'>`"
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_human_decision_schema.py",
+      "change_kind": "ADDED (+64, bd291c8b)",
+      "changed_by_d": true,
+      "in_m_writable_surface": true,
+      "classification": "REUSABLE_WITH_ADAPTATION",
+      "justification": "Thirteen tests over the decision-class/disposition/plan_action/modification matrix; 9 RED / 4 PASS at the branch head, and the 4 that already pass (admit-test plus principal_kind/evidence_class/target_plan_revision) are not new discriminators. ADAPTATION: (a) the schema is loaded with `Path('schemas/vip_fvs/human_decision.json')`, i.e. CWD-relative, so the file only runs from the repo root; (b) `changes8` (`MODIFY` + `requested_modification='  '`) passes only because the shared fixture leaves `disposition`/`plan_action` inconsistent for MODIFY -- against D's own schema with consistent fields the validator returns `[]`, so this case must be replaced with an isolated whitespace assertion.",
+      "evidence": "D file body lines 1-64; run at 9df03fae: changes0..changes8 FAILED, changes9..changes11 PASSED, admit-test PASSED; whitespace probe output `MODIFY with whitespace-only requested_modification -> []`"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/handoff.json",
+      "change_kind": "ADDED then MODIFIED (bd291c8b, rewritten in 332bce40)",
+      "changed_by_d": true,
+      "in_m_writable_surface": false,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "justification": "The handoff declares `contract_deltas: [D-PROV-1, D-REALPLAN-1]` and `open_problem_ids: [D-PROV-1, D-REALPLAN-1, D-ENV-1]` with `blocker_state: ROOT_D_FRONTIER_COMPLETE; OUT_OF_SCOPE_CONTRACT_DELTAS_DEFERRED_TO_CONVERGENCE`. Current authority has closed both product deltas explicitly (Root G 788e6342 closes D-PROV-1, 427dd1db closes D-REALPLAN-1, 7759b686 re-applies review findings), so reading this handoff as the live frontier would regress to a superseded authority. Treat as historical provenance only.",
+      "evidence": "D handoff.json `contract_deltas`/`open_problem_ids`/`blocker_state` fields (inlined in the memo section 6); `git show --stat --oneline 788e6342` and `427dd1db`; Root G spec line 342 calls the bridge accepted"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/state.json",
+      "change_kind": "ADDED then MODIFIED (bd291c8b, rewritten in 332bce40)",
+      "changed_by_d": true,
+      "in_m_writable_surface": false,
+      "classification": "CONFLICTS_WITH_CURRENT_AUTHORITY",
+      "justification": "Same staleness as the handoff, plus `produced_contract_deltas` marks D-PROV-1 `PROVISIONAL_NEEDS_CONVERGENCE` and D-REALPLAN-1 `CONFIRMED_OUT_OF_SCOPE` and `open_problems` marks both `OPEN_CONTRACT_BOUNDARY`. Both are closed on current main, and D's `tests.full_integration = NOT_OBSERVED` (numpy missing in D's environment) no longer holds in the repo venv. Use the file for D's claimed outcomes, never as frontier guidance.",
+      "evidence": "state.json `open_problems`, `produced_contract_deltas`, `tests.full_integration`, `status` fields (inlined in the memo section 6); 788e6342/427dd1db; `cafb54b7` venv numpy 2.5.3 and `tests/gate3 tests/vip_fvs` -> 372 passed at 9df03fae"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D01..D12.json",
+      "change_kind": "ADDED (bd291c8b), 12 files",
+      "changed_by_d": true,
+      "in_m_writable_surface": false,
+      "classification": "REUSABLE_AS_IS",
+      "justification": "Read-only analysis lanes (contract/functional inventory, refinement adapter audit, human-decision artifact analysis, plan versioning, source-native PTS/timebase audit, semantic-timestamp firewall, prototype gap map, render boundary audit, QC/receipt lineage analysis, test falsifier matrix, coordinator/CLI consumer map, Root-B/C overlap). All are TERMINAL_INACTIVE with `changed_paths: []` and `test_results: READ_ONLY_NO_TESTS`, i.e. they produced claims, not code. Useful as the provenance of D's audit findings; not importable into the M tree.",
+      "evidence": "the 12 lane JSON bodies in the memo section 6; `git diff --name-status b54f6e2d 332bce40` shows all 19 orchestration paths as A"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D13.json",
+      "change_kind": "ADDED (bd291c8b)",
+      "changed_by_d": true,
+      "in_m_writable_surface": false,
+      "classification": "REUSABLE_AS_IS",
+      "justification": "Records the human-decision awaiting-state guard task and, uniquely, the recorded process deviation D-ENV-1: the lane created /tmp/root-d-lane-d13 and installed pytest/numpy/Pillow via uv over the package registry despite packet S1 forbidding dependency installation. Its `test_results` field (29 passed) is root-attributed text, not a lane observation. Valuable as the honest record of the only known process deviation.",
+      "evidence": "LANE-D13 body in the memo section 6; state.json `process_deviations[0]` and `open_problems[D-ENV-1]`"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D14.json",
+      "change_kind": "ADDED (bd291c8b)",
+      "changed_by_d": true,
+      "in_m_writable_surface": false,
+      "classification": "REUSABLE_AS_IS",
+      "justification": "Editorial-decision-to-plan-revision binding lane. Its `test_results` is explicitly hedged ('Chronological RED not observed; efficacy recovery result not conclusive due stub import issue'), which is honest and matches the harness defect I independently reproduced (package-less `gate3` stub). Retain as provenance for the editorial_plan delta.",
+      "evidence": "LANE-D14 body in the memo section 6; reproduced `ModuleNotFoundError: No module named 'gate3.plan'` at 9df03fae"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D15.json",
+      "change_kind": "ADDED (bd291c8b)",
+      "changed_by_d": true,
+      "in_m_writable_surface": false,
+      "classification": "REUSABLE_AS_IS",
+      "justification": "Render-path safety lane. Claims '4 passed using existing .venv-gate0; root combined suite: 64 passed. No FFmpeg execution.' The 4-vs-4 test count is consistent with D's own test file and with my run (`test_render_path_safety.py` has exactly 4 tests); the `No FFmpeg execution` statement is consistent with both D tests short-circuiting before `require_tool('ffmpeg')`.",
+      "evidence": "LANE-D15 body in the memo section 6; my collection/run at 72c71b74 shows test_render_path_safety.py = 4 tests, 4 failed before the sibling commit"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D16.json",
+      "change_kind": "ADDED (bd291c8b)",
+      "changed_by_d": true,
+      "in_m_writable_surface": false,
+      "classification": "REUSABLE_AS_IS",
+      "justification": "Human-decision schema lane. Self-contradictory as committed: `blocker` says pytest is unavailable ('No module named pytest; no dependency installed') while `test_results` asserts 'Root focused combined suite: 64 passed; JSON parse/schema assertions included.' The 64-passed value is root-attributed rather than lane-observed. Retain the schema content; do not treat the lane's test statement as lane evidence.",
+      "evidence": "LANE-D16 body in the memo section 6 (`blocker` vs `test_results` fields); my own run of D's schema file at 9df03fae: 9 failed / 4 passed"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D17.json",
+      "change_kind": "ADDED (bd291c8b)",
+      "changed_by_d": true,
+      "in_m_writable_surface": false,
+      "classification": "REUSABLE_AS_IS",
+      "justification": "Sequential-revision lane. Records the same honest caveat as D14 ('Chronological RED not observed ... confounded for part of tests by package stub import issue') and an open problem that ordinary pytest collection fails because NumPy is absent in D's environment. That environment claim is now false for the repo venv (numpy 2.5.3 present, full suite green), so it must not be inherited by M.",
+      "evidence": "LANE-D17 body in the memo section 6; `venv/bin/python -c 'import numpy'` -> numpy 2.5.3; `tests/gate3 tests/vip_fvs` -> 372 passed at 9df03fae"
+    },
+    {
+      "path": "src/vip_fvs/local_preview.py",
+      "change_kind": "UNCHANGED_BY_D (M-owned dependency)",
+      "changed_by_d": false,
+      "in_m_writable_surface": true,
+      "classification": "ALREADY_MAINLINE",
+      "justification": "Already provides the M-owned real preview render path with an injected `self.runner(...)` seam, `-copyts`, `-fps_mode passthrough`, `-video_track_timescale str(tb['den'])` driven by the measured timebase, PATH_ESCAPE containment via `_inside(final, root)`, and private temp-dir staging with hard-link publication. D's `render_media_ffmpeg(runner=)` seam is a lower-fidelity analogue of this existing surface. Residual gap: no resolved-path/samefile alias refusal before render+publication.",
+      "evidence": "src/vip_fvs/local_preview.py:388-401 (temp dir, ffmpeg_argv with copyts/timescale/fps_mode, self.runner), :381-384 (_inside/PATH_ESCAPE); `grep -rn 'samefile' src/` -> 0 hits at 72c71b74"
+    },
+    {
+      "path": "src/vip_fvs/real_plan.py",
+      "change_kind": "UNCHANGED_BY_D (D recorded it as PRODUCED_CONTRACT_DELTA D-REALPLAN-1)",
+      "changed_by_d": false,
+      "in_m_writable_surface": false,
+      "classification": "ALREADY_MAINLINE",
+      "justification": "Root G implemented the mirrored semantics with named refusals: plan-identity validation, `PRIOR_REVISION_MUST_BE_AN_EDIT_PLAN_REVISION`, revision-1-cannot-have-prior, revision-after-1-requires-immediate-prior, immediate-precedence, same plan_id, REAL scope, and `PLAN_REVISION_MUST_MATCH_DECISION_REVISION`. D's own open problem D-REALPLAN-1 is therefore closed; D correctly refused to edit this protected path.",
+      "evidence": "src/vip_fvs/real_plan.py:203-263; commit 427dd1db `src/vip_fvs/real_plan.py | 79 +++++-` and 7759b686"
+    },
+    {
+      "path": "src/vip_fvs/real_source_service.py",
+      "change_kind": "UNCHANGED_BY_D (D recorded it as PRODUCED_CONTRACT_DELTA D-PROV-1)",
+      "changed_by_d": false,
+      "in_m_writable_surface": false,
+      "classification": "ALREADY_MAINLINE",
+      "justification": "Root G closed D-PROV-1: `_locator_timebase` cross-checks the locator timebase against the probe timebase by exact rational equivalence, and `_measured_timebase` plus the pre-publication check require the authoritative measured timebase to equal the probe timebase before anything is persisted. D correctly recorded this as out of its write domain rather than editing it.",
+      "evidence": "src/vip_fvs/real_source_service.py:237-257 (_locator_timebase / _source_pts_interval) and :436-455 (measured timebase pre-publication check); commit 788e6342 `src/vip_fvs/real_source_service.py | 108 ++++++-`"
+    },
+    {
+      "path": "src/gate3/schema_subset.py",
+      "change_kind": "UNCHANGED_BY_D (required by D's schema delta)",
+      "changed_by_d": false,
+      "in_m_writable_surface": true,
+      "classification": "ALREADY_MAINLINE",
+      "justification": "The narrow stdlib validator already walks `allOf` and applies `if`/`then` (the `if` clause is validated and the `then` clause is applied only when the `if` produces no errors), and it is byte-identical between D's merge base and current main. D's schema addition is therefore enforceable without touching the validator.",
+      "evidence": "src/gate3/schema_subset.py:37-39 (`for clause in schema.get('allOf',[])` / `if 'if' in clause`); `git show b54f6e2d:src/gate3/schema_subset.py` identical; `git diff b54f6e2d 72c71b74 -- src/gate3/schema_subset.py` empty"
+    },
+    {
+      "path": "src/gate3/plan.py",
+      "change_kind": "UNCHANGED_BY_D (consumed by D's editorial_plan delta)",
+      "changed_by_d": false,
+      "in_m_writable_surface": true,
+      "classification": "ALREADY_MAINLINE",
+      "justification": "`new_revision(prev,*,...)` already supplies `plan_revision+1`, `supersedes=prev.digest`, `derived_from_refs=[prev.digest]`, inherited plan_scope/policy_decision_ref/pinned_evidence_digests and `prior_revision=prev`. D merely consumes it for N>=2 instead of fabricating lineage, which is the correct reuse boundary.",
+      "evidence": "src/gate3/plan.py:170; D diff hunk `@@ -111,16 +124,35 @@` calling `from gate3.plan import new_revision` and returning `new_revision(prior_revision, ...)`"
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_real_plan_revision_binding.py",
+      "change_kind": "UNCHANGED_BY_D (Root G coverage)",
+      "changed_by_d": false,
+      "in_m_writable_surface": false,
+      "classification": "ALREADY_MAINLINE",
+      "justification": "Twenty-two tests already cover the REAL revision chain (no-prior, immediate-prior, skipped revision, mismatched decision revision, different plan_id, incompatible scope, lineage readback/extension, forged lineage refusals, non-exact revision type, raw-lineage ordering). This is the authority-side counterpart of D's synthetic-bridge revision tests and reduces the marginal regression value of D's editorial_plan revision file.",
+      "evidence": "tests/vip_fvs/unit/test_real_plan_revision_binding.py function list (25-331); commit 427dd1db `... | 265 +++++++++++++`"
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "change_kind": "UNCHANGED_BY_D (Root G coverage)",
+      "changed_by_d": false,
+      "in_m_writable_surface": false,
+      "classification": "ALREADY_MAINLINE",
+      "justification": "Root G's 355-line measured-temporal-authority suite is the current authority for locator/probe timebase equivalence and frame/packet endpoint handling; D's temporal claims (LANE-D05/D06) are superseded by it and must be re-read against it rather than against D's lane text.",
+      "evidence": "commit 788e6342 `tests/vip_fvs/unit/test_real_source_temporal_authority.py | 355 +++++++++++++`; also `tests/vip_fvs/adversarial/test_temporal_authority.py` exists at D's head and on current main unchanged"
+    },
+    {
+      "path": "src/vip_fvs/real_preview_receipt.py",
+      "change_kind": "UNCHANGED_BY_D",
+      "changed_by_d": false,
+      "in_m_writable_surface": true,
+      "classification": "NEWLY_REQUIRED",
+      "justification": "D wrote no receipt artifact at all (lane D09 only analysed QC/receipt lineage), yet this M-owned module publishes a receipt to a caller-supplied path (`target.parent.mkdir(...)`) with no resolved-path/samefile refusal. M's chain ends in 'receipt/provenance verification', so the aliasing guard D invented for render output must be applied here too.",
+      "evidence": "src/vip_fvs/real_preview_receipt.py:167 (`target = Path(path); target.parent.mkdir(parents=True, exist_ok=True)`); `git diff --name-status b54f6e2d 332bce40` contains no receipt/QC path"
+    },
+    {
+      "path": "src/vip_fvs/real_preview_qc.py",
+      "change_kind": "UNCHANGED_BY_D",
+      "changed_by_d": false,
+      "in_m_writable_surface": true,
+      "classification": "NEWLY_REQUIRED",
+      "justification": "The QC half of D's declared 'editorial pipeline' mission has zero code delta: D changed no QC, receipt, verifier or preview file. M's chain requires safe non-production render/QC, so the QC verdict surface must be wired to the measured output timebase/duration and the alias refusal; D provides a precedent for neither.",
+      "evidence": "`git diff --name-status b54f6e2d 332bce40` lists only schemas/vip_fvs/human_decision.json, src/gate3/{functional_prototype,render_adapter}.py, src/vip_fvs/{editorial_plan,human_decision}.py and five test files; real_preview_qc.py:42-49 depends on measured_output_timebase/duration_ticks but has no D-derived hardening"
+    }
+  ],
+  "d_claimed_outcomes": [
+    "Root-D editorial pipeline generalization COMPLETE_WITH_OUT_OF_SCOPE_CONTRACT_DELTAS_DEFERRED (state.json.status; handoff.blocker_state=ROOT_D_FRONTIER_COMPLETE).",
+    "Focused suite: 64 passed in 0.08s using the existing .venv-gate0 via an in-process vip_fvs package stub (handoff.focused_result; state.json.tests.focused_result; echoed in LANE-D14/D15/D16/D17).",
+    "Added fail-closed resolved-path and hardlink alias guards for synthetic render output; no source media opened or mutated (state.json.source_immutability).",
+    "Gate-3 editorial decision to plan revision binding with immediate-prior lineage and positive-non-boolean plan_revision (LANE-D14/D17 task statements).",
+    "Human decision awaiting-state guard with tests (LANE-D13).",
+    "Human-decision JSON Schema cross-field constraints with tests (LANE-D16).",
+    "Semantic timestamps remain candidate ingress only (semantic_seconds, MATCHED, binding_eligible=false); exact boundaries come from measured integer source PTS only; no seconds x nominal FPS conversion (state.json.semantic_timestamp_status / temporal_authority_status; LANE-D05/D06).",
+    "Two produced contract deltas recorded instead of edited: D-PROV-1 (src/vip_fvs/real_source_service.py locator/frame endpoint authority) and D-REALPLAN-1 (src/vip_fvs/real_plan.py::build_real_edit_plan decision-vs-plan revision).",
+    "One recorded process deviation D-ENV-1: LANE-D13 installed pytest/numpy/Pillow via uv over the package registry despite packet S1 forbidding dependency installation; no repo/lockfile mutation, environment not used for root verification.",
+    "production_eligible=false; main_mutated=false; force_push_used=false; sibling_root_mutated=false.",
+    "Full integration NOT_OBSERVED (ordinary pytest collection imports unavailable numpy from the vip_fvs package); heavy ffmpeg NOT_RUN; static checks (git diff --check, py_compile, JSON parse) passed.",
+    "Workspace verifier ran and failed exactly four unrelated checks (execution branch is not main; reference-pack integrity; absent/unignored prototype .env.local; Gate-0-only source allowlist flagging pre-existing src/vip_fvs/real_receipt.py); staged secret scan passed.",
+    "Parallelism: 17 distinct lanes dispatched, all terminal; observed high-water 'at least 7 concurrent active in one captured status snapshot'."
+  ],
+  "claimed_vs_verified": [
+    {
+      "claim": "Focused suite 64 passed over the seven declared test entrypoints.",
+      "status": "CLAIMED_SCOPE_CORROBORATED_GREEN_UNVERIFIED",
+      "method": "Arithmetic reconciliation of test collection against current-branch files plus observation of the RED set; D's branch was NOT run.",
+      "evidence": "29 (D test_human_decision) + 4 (D test_editorial_plan) + 8 (test_editorial_plan_revision) + 13 (test_human_decision_schema) + 4 (test_render_path_safety) + 6 (tests/gate3/test_fvs_synthetic.py + tests/vip_fvs/adversarial/test_temporal_authority.py, collected on the branch) = 64 exactly. Because 21 of D's 58 modified/added tests are RED against branch code without D's delta, the suite is genuinely discriminating; the claimed PASS itself cannot be verified without running D's branch, which this lane is forbidden to do."
+    },
+    {
+      "claim": "No source media was opened or mutated; alias guards are fail-closed for synthetic render output.",
+      "status": "VERIFIED_BY_CODE_READ_WITH_SCOPE_LIMIT",
+      "method": "Read D's diff and current/sibling code; grep for equivalent guards.",
+      "evidence": "Guard exists in `render_synthetic` (unconditional) and `SyntheticRenderAdapter.render` (only when `kwargs['source_path']` is present). The sole in-repo caller `coordinator.py:183` passes no `source_path`, so that branch is inert in-repo; `render_media_ffmpeg` was NOT covered by D's commit at all until the sibling fix, and even at 9df03fae `functional_prototype` remains unguarded."
+    },
+    {
+      "claim": "D's schema constraints reject an inconsistent decision matrix including a whitespace-only MODIFY request.",
+      "status": "REFUTED_FOR_THE_WHITESPACE_CASE",
+      "method": "Executed `gate3.schema_subset.validate` against D's own schema blob with consistent disposition/plan_action and `requested_modification='  '`.",
+      "evidence": "Observed `[]` (no errors). `minLength: 1` admits whitespace. Test case changes8 passes on D only because the fixture leaves `disposition=ACCEPTED_FOR_PLAN`/`plan_action=BUILD_REAL_PLAN`."
+    },
+    {
+      "claim": "D's full integration is NOT_OBSERVED because numpy is unavailable.",
+      "status": "TRUE_IN_D_ENV_ONLY_NO_LONGER_TRUE",
+      "method": "Imported numpy in the repo venv and ran the full suite on the branch.",
+      "evidence": "`python -c 'import numpy'` -> 2.5.3; `tests/gate3 tests/vip_fvs` -> 366 passed at 72c71b74 and 372 passed at 9df03fae. `src/vip_fvs/__init__.py:9` imports `.coordinator`, not numpy, so the D-era blockage was environment-specific."
+    },
+    {
+      "claim": "D-PROV-1 and D-REALPLAN-1 are open out-of-scope contract deltas requiring convergence.",
+      "status": "SUPERSEDED_BY_CURRENT_AUTHORITY",
+      "method": "Read root-m state and main history.",
+      "evidence": "Root G commits 788e6342 (D-PROV-1) and 427dd1db + 7759b686 (D-REALPLAN-1) with 355 and 265 new test lines respectively; Root G spec line 342 calls D's bridge accepted."
+    },
+    {
+      "claim": "Workspace verifier failed exactly four unrelated checks; staged secret scan passed.",
+      "status": "NOT_VERIFIED",
+      "method": "Not reproducible at this time; the verifier surface and root identity have since changed (Root H landed a workspace-authority verifier at 2a0b8782).",
+      "evidence": "Recorded only in D's state.json; no retained verifier output in the D artifact set."
+    },
+    {
+      "claim": "17 distinct lanes dispatched, at least 7 concurrent active in one captured status snapshot.",
+      "status": "PARTIALLY_CORROBORATED",
+      "method": "Counted committed lane artifacts.",
+      "evidence": "17 LANE-D01..D17.json files exist and are all TERMINAL_INACTIVE; the concurrency high-water is self-declared and unverifiable from the artifacts."
+    },
+    {
+      "claim": "model_resolution: requested_family LUNA, resolved gpt-6-luna, reasoning medium, frozen for the goal.",
+      "status": "NOT_OBSERVED_BY_D_OWN_ADMISSION",
+      "method": "Read state.json.",
+      "evidence": "state.json.model_resolution.effective_model_metadata = 'NOT_EXPOSED_BY_CHILD_STATUS_API'; lane files declare `model: gpt-6-luna`, `reasoning: medium` as declarations only."
+    }
+  ],
+  "overclaims": [
+    {
+      "id": "S6-OVERCLAIM-1",
+      "severity": "HIGH",
+      "artifact": "tests/vip_fvs/unit/test_human_decision_schema.py::test_schema_rejects_inconsistent_decisions[changes8]",
+      "claim": "The parameter case {decision_class: MODIFY, requested_modification: '  '} is rejected as schema-inconsistent (also echoed by LANE-D16 'JSON parse/schema assertions included' and by state.json's schema claim).",
+      "reality": "D's own schema returns zero errors for that payload once disposition/plan_action are set consistently; `minLength: 1` does not reject whitespace. The case passes on D only because the shared fixture leaves disposition=ACCEPTED_FOR_PLAN / plan_action=BUILD_REAL_PLAN, which the MODIFY `then` clause rejects for an unrelated reason.",
+      "evidence": "probe: `gate3.schema_subset.validate(<D schema $defs.payload>, MODIFY + disposition=MODIFICATION_REQUESTED + plan_action=NONE + requested_modification='  ')` -> `[]`",
+      "action_for_M": "Do not inherit this case as a discriminator; replace it with an isolated whitespace assertion and add a whitespace-refusing constraint (e.g. pattern '\\\\S') to the schema."
+    },
+    {
+      "id": "S6-OVERCLAIM-2",
+      "severity": "HIGH",
+      "artifact": "handoff.json blocker_state ROOT_D_FRONTIER_COMPLETE + state.json status COMPLETE_WITH_OUT_OF_SCOPE_CONTRACT_DELTAS_DEFERRED",
+      "claim": "The Root-D editorial-pipeline frontier is complete.",
+      "reality": "The delta set covers only decision/plan/schema/render-alias. The QC/receipt/verifier half of the declared pipeline has ZERO changed artifacts, `tests.heavy_ffmpeg = NOT_RUN`, `tests.full_integration = NOT_OBSERVED`, and the render half reached only the Gate-3 synthetic adapter plus two alias guards. 'Frontier complete' describes the dispatched lane set, not the mission chain.",
+      "evidence": "`git diff --name-status b54f6e2d 332bce40` (29 paths, none of them QC/receipt/preview/verifier); state.json.tests.heavy_ffmpeg='NOT_RUN'; state.json.tests.full_integration='NOT_OBSERVED'",
+      "action_for_M": "Do not treat D as supplying QC/receipt coverage; M must create it (see NEWLY_REQUIRED artifacts real_preview_qc.py and real_preview_receipt.py)."
+    },
+    {
+      "id": "S6-OVERCLAIM-3",
+      "severity": "MEDIUM",
+      "artifact": "lanes/LANE-D16.json",
+      "claim": "Same record asserts `blocker: pytest unavailable ... no dependency installed` and `test_results: Root focused combined suite: 64 passed`.",
+      "reality": "The lane cannot have produced the schema assertion result it is credited with; the 64-passed field is root-attributed text written into the lane record. The claim is not forged evidence of a lane run, but it is not lane-observed either.",
+      "evidence": "LANE-D16 body fields `blocker` vs `test_results` (memo section 6)",
+      "action_for_M": "Attribute the 64-passed figure to the root verification, not to LANE-D16."
+    },
+    {
+      "id": "S6-OVERCLAIM-4",
+      "severity": "MEDIUM",
+      "artifact": "lanes/LANE-D13.json + state.json.produced/projected D-ENV-1",
+      "claim": "'29 passed using temporary /tmp environment after installing pytest, numpy, Pillow through uv' — an unverifiable green result produced in an environment that D itself records as created in violation of the packet's no-install restriction.",
+      "reality": "The environment was deleted, the exact resolved versions were not preserved (state.json says so explicitly), and the installation was unauthorized. The test count 29 is nonetheless consistent with the D version of test_human_decision.py (27 passed + 2 failed = 29 on the branch head).",
+      "evidence": "LANE-D13 test_results; state.json.process_deviations[0].details ('Exact resolved versions not preserved'); my run of the D file: 29 tests collected, 27 passed / 2 failed",
+      "action_for_M": "Treat the 29-passed figure as a count, not as verified behaviour; re-derive the guard's efficacy on the branch."
+    },
+    {
+      "id": "S6-OVERCLAIM-5",
+      "severity": "LOW",
+      "artifact": "state.json.tests.workspace_verifier",
+      "claim": "The workspace verifier ran and failed exactly four named unrelated checks; the staged secret scan passed.",
+      "reality": "No verifier output is retained in the D artifact set, and the verifier surface has since changed (Root H landed a workspace-authority verifier at 2a0b8782). This is a NOT_OBSERVED claim presented beside verified outcomes.",
+      "evidence": "state.json.tests.workspace_verifier prose only; commit 2a0b8782 'Merge Root H workspace-authority verifier'",
+      "action_for_M": "Do not cite D's verifier result as evidence of anything; M must run the current verifier itself."
+    }
+  ],
+  "superseded_by_current": [
+    {
+      "d_item": "D-PROV-1 — real_source_service interval selector does not compare locator timebase with probe timebase and merges frame/packet PTS",
+      "superseded_by": "Root G commit 788e6342 (src/vip_fvs/real_source_service.py +108; tests/vip_fvs/unit/test_real_source_temporal_authority.py +355), refined by 2fb06b79, 6b821a12, 3bd32ee2, 367c4c41, 6c24873e, 3bd32ee2",
+      "current_evidence": "src/vip_fvs/real_source_service.py:237-257 (_locator_timebase exact rational equivalence; _source_pts_interval), :436-455 (pre-publication measured-timebase check)",
+      "consequence_for_M": "D's open problem is closed; M must not re-open it and must consume the Root G interface as read-only authority."
+    },
+    {
+      "d_item": "D-REALPLAN-1 — build_real_edit_plan projects decision.target_plan_revision but does not compare it with the plan_revision argument",
+      "superseded_by": "Root G commits 427dd1db (+79 src/vip_fvs/real_plan.py, +265 tests/vip_fvs/unit/test_real_plan_revision_binding.py) and 7759b686",
+      "current_evidence": "src/vip_fvs/real_plan.py:203-263 with PLAN_REVISION_1_CANNOT_HAVE_PRIOR_REVISION / PLAN_REVISION_AFTER_1_REQUIRES_IMMEDIATE_PRIOR_REVISION / PRIOR_REVISION_MUST_IMMEDIATELY_PRECEDE_THIS_REVISION / PRIOR_REVISION_MUST_SHARE_PLAN_ID / PRIOR_REVISION_MUST_HAVE_COMPATIBLE_PLAN_SCOPE / PLAN_REVISION_MUST_MATCH_DECISION_REVISION",
+      "consequence_for_M": "D's REAL-path analogue is mainline; only D's Gate-3-bridge (synthetic scope) revision binding is still absent."
+    },
+    {
+      "d_item": "D's src/gate3/render_adapter.py alias guard and tests/gate3/test_render_path_safety.py",
+      "superseded_by": "root-m sibling commit 9df03fae (cherry-picked from ce015ac7), 28 lines in render_adapter.py + a 137-line 6-test file",
+      "current_evidence": "9df03fae diff for src/gate3/render_adapter.py adds the identical `_refuse_source_output_alias`; root-m test file has 6 tests vs D's 4",
+      "consequence_for_M": "Already consumed on the execution branch; do not re-port. Filename collision on tests/gate3/test_render_path_safety.py."
+    },
+    {
+      "d_item": "D's environment-blockage claim (numpy unavailable -> full integration NOT_OBSERVED)",
+      "superseded_by": "current repo venv",
+      "current_evidence": "numpy 2.5.3; 366 passed at 72c71b74 and 372 passed at 9df03fae for tests/gate3 tests/vip_fvs",
+      "consequence_for_M": "M can and should run the full suite; D's NOT_OBSERVED status is not inherited."
+    },
+    {
+      "d_item": "D's lane temporal claims (LANE-D05/D06: source-native PTS/timebase audit, semantic timestamp firewall)",
+      "superseded_by": "Root G measured temporal authority surface and its test suite",
+      "current_evidence": "src/vip_fvs/real_source_service.py:142-257; tests/vip_fvs/unit/test_real_source_temporal_authority.py; pre-existing tests/vip_fvs/adversarial/test_temporal_authority.py",
+      "consequence_for_M": "Re-audit M's temporal interfaces against Root G, not against D's lane text."
+    }
+  ],
+  "unique_d_functionality": [
+    {
+      "id": "D-UNIQ-1",
+      "functionality": "Gate-3-bridge revision chain for SYNTHETIC-scope plans: positive non-boolean-int plan_revision, `decision.decided_on_revision == plan_revision`, revision-1-rejects-prior, revision-N-requires-immediate-prior with same plan_id and compatible plan_scope, and derivation through `gate3.plan.new_revision` instead of fabricated lineage.",
+      "where": "src/vip_fvs/editorial_plan.py (+38/-3, hunks @@ -60,6 +60,7 @@, @@ -76,10 +77,22 @@, @@ -111,16 +124,35 @@)",
+      "why_unique": "Root G implemented the equivalent rules only for the REAL path (`real_plan.build_real_edit_plan`); the Gate-3 bridge used by coordinator.py:177 for the synthetic vertical slice still has none of them. Root G's spec calls D's bridge 'accepted' precedent (line 30/342).",
+      "state_on_branch_head": "ABSENT; 7 of 8 D tests RED"
+    },
+    {
+      "id": "D-UNIQ-2",
+      "functionality": "Source/output alias refusal for the FFmpeg prototype media renderer plus an injectable `runner=` seam: resolved-path compare + `Path.samefile` inode check + `OSError -> ValueError`, executed before `require_tool('ffmpeg')` so a refused render never spawns the tool. This is the only guard that covers the HARDLINK case, where ffmpeg would open and truncate the source inode.",
+      "where": "src/gate3/functional_prototype.py (hunks @@ -189,12 +189,22 @@ and @@ -204,11 +214,10 @@)",
+      "why_unique": "The sibling commit 9df03fae applied the same guard only to src/gate3/render_adapter.py, which writes bytes via Python; it does not cover the ffmpeg renderer at all. No `runner=` seam exists on render_media_ffmpeg ({subprocess.run} is called directly).",
+      "state_on_branch_head": "ABSENT; 2 D tests RED with TypeError on the `runner` kwarg; hardlink-at-out_path therefore still destroys the source inode"
+    },
+    {
+      "id": "D-UNIQ-3",
+      "functionality": "Create-time refusal in `create_human_decision` of a ReviewBundle that is not awaiting an editorial decision (direct-constructor bypass closure).",
+      "where": "src/vip_fvs/human_decision.py (+3, hunk @@ -135,6 +135,9 @@)",
+      "why_unique": "ReviewBundle.create/from_record refuse such payloads (review_bundle.py:108) and load_human_decision refuses them at load time (human_decision.py:245-246), but nothing refuses them at decision creation from a directly constructed ReviewBundle.",
+      "state_on_branch_head": "ABSENT; 2 D params RED with `DID NOT RAISE`"
+    },
+    {
+      "id": "D-UNIQ-4",
+      "functionality": "Machine-enforced decision_class -> {disposition, plan_action, requested_modification} coupling declared as JSON-Schema `allOf`/`if`-`then` on `$defs.payload`.",
+      "where": "schemas/vip_fvs/human_decision.json (+28/-1, hunk @@ -37,7 +37,33 @@)",
+      "why_unique": "The code computes the mapping (human_decision.py:146-147) but the sealed schema leaves the three fields free-form enums, so an inconsistent record can be schema-valid. Root G declared the payload 'closed / NO DELTA' (spec line 341) while simultaneously listing a human_decision delta as an owner reconsideration trigger (line 474).",
+      "state_on_branch_head": "ABSENT; 9 of 13 D schema cases RED. Note the whitespace hole (S6-OVERCLAIM-1) means D's own version is incomplete."
+    },
+    {
+      "id": "D-UNIQ-5",
+      "functionality": "Explicit revision-scope compatibility rule for inherited plan scope: a prior revision must carry a plan_scope compatible with the effective scope of the new plan (including the synthetic-downgrade path where the decision is re-projected to SYNTHETIC_FIXTURE).",
+      "where": "src/vip_fvs/editorial_plan.py (`prior_revision must have a compatible plan scope` check placed after the real->synthetic downgrade computation)",
+      "why_unique": "Root G's real_plan checks `prior_revision.plan_scope != 'REAL'` only; D's check is expressed against the post-downgrade effective scope, which is the only place the downgrade interaction is handled.",
+      "state_on_branch_head": "ABSENT; covered by test_revision_chain_rejects_incompatible_scope (RED)"
+    },
+    {
+      "id": "D-UNIQ-6",
+      "functionality": "Durable, honest negative-evidence record: D's state.json retains NOT_OBSERVED for full integration, NOT_RUN for heavy ffmpeg, its own process deviation D-ENV-1 (unauthorized uv install with unpreserved versions), and two PRODUCED_CONTRACT_DELTA records instead of edits to protected paths.",
+      "where": ".orchestration/.../state.json + LANE-D13/D14/D17.json",
+      "why_unique": "It is the only machine-readable provenance for the Root-D editorial work and for the D-PROV-1/D-REALPLAN-1 problem statements that Root G then closed.",
+      "state_on_branch_head": "PRESENT (out of M's writable surface; historical evidence only)"
+    }
+  ],
+  "tests_to_retain": [
+    {
+      "file": "tests/vip_fvs/unit/test_editorial_plan_revision.py",
+      "tests": [
+        "test_first_revision_is_one_and_has_no_prior (PASSES on branch head; guard against regressing revision 1 into a prior-derived plan)",
+        "test_plan_revision_must_be_positive_non_boolean_integer[True] and [0] (RED; boolean must not be accepted as an int revision)",
+        "test_sequential_revision_uses_gate3_new_revision_and_links_prior (RED; supersedes/derived_from_refs/pinned_evidence_digests propagation and refusal to use EditPlanRevision directly)",
+        "test_revision_chain_requires_immediate_prior[2-None] and [3-prior1] (RED; no orphan revisions, no skipped revisions)",
+        "test_revision_chain_rejects_different_plan_or_scope (RED)",
+        "test_revision_chain_rejects_incompatible_scope (RED)"
+      ],
+      "verdict_on_branch_head": "1 passed / 7 failed; three failures are ModuleNotFoundError artifacts of the package-less gate3 stub",
+      "retain_rationale": "Covers the Gate-3-bridge revision chain that Root G's REAL path does not cover; no helper is missing on current main."
+    },
+    {
+      "file": "tests/vip_fvs/unit/test_editorial_plan.py",
+      "tests": [
+        "test_plan_revision_must_match_explicit_decision_revision (RED; a newly supplied decision must target exactly this plan revision)"
+      ],
+      "verdict_on_branch_head": "1 failed / 3 passed; failure is `ModuleNotFoundError: No module named 'gate3.plan'; 'gate3' is not a package`, so the implementation must perform the revision check before the lazy gate3.plan import",
+      "retain_rationale": "Cheapest possible regression for the decision-to-revision pin; reuses the file's existing stub."
+    },
+    {
+      "file": "tests/vip_fvs/unit/test_human_decision.py",
+      "tests": [
+        "test_decision_creation_rejects_bundle_not_awaiting_editorial_decision[DECIDED-None] (RED)",
+        "test_decision_creation_rejects_bundle_not_awaiting_editorial_decision[AWAITING_EDITORIAL_DECISION-decision1] (RED)"
+      ],
+      "verdict_on_branch_head": "2 failed / 27 passed; clean `DID NOT RAISE`",
+      "retain_rationale": "Only test in the tree that exercises a directly constructed ReviewBundle; drop-in because bundle()/decision_args() already exist."
+    },
+    {
+      "file": "tests/vip_fvs/unit/test_human_decision_schema.py",
+      "tests": [
+        "test_schema_rejects_inconsistent_decisions[changes0..changes7] (8 genuine discriminators, all RED)",
+        "test_schema_rejects_inconsistent_decisions[changes8] MUST BE REWRITTEN as an isolated whitespace-only assertion (see S6-OVERCLAIM-1)",
+        "test_schema_rejects_inconsistent_decisions[changes9..changes11] already pass on the branch head (principal_kind/evidence_class/target_plan_revision) -> not new regressions",
+        "test_schema_admits_supported_decision_relationships (admission control; passes before and after the change, worth keeping to catch over-tightening)"
+      ],
+      "verdict_on_branch_head": "9 failed / 4 passed",
+      "retain_rationale": "The only schema-level coupling test; needs a CWD-independent schema path and the changes8 rewrite."
+    },
+    {
+      "file": "tests/gate3/test_render_path_safety.py",
+      "tests": [
+        "test_render_media_ffmpeg_refuses_hardlink_alias_before_runner (RED at branch head; the hardlink case is the real ffmpeg truncation hazard)",
+        "test_render_media_ffmpeg_refuses_symlink_alias_before_runner (RED at branch head)"
+      ],
+      "verdict_on_branch_head": "the two render_synthetic / SyntheticRenderAdapter tests now PASS (consumed at 9df03fae); the two render_media_ffmpeg tests still FAIL",
+      "retain_rationale": "Root-m's committed 6-test file covers only render_adapter; these two are the sole coverage for the ffmpeg renderer and must be re-homed into the existing file rather than added as a second file with the same name."
+    }
+  ],
+  "interfaces_needing_adaptation": [
+    {
+      "interface": "src/vip_fvs/editorial_plan.py::build_edit_plan",
+      "d_shape": "adds only `prior_revision: Any | None = None`; pins refinement_id, evidence_digest and source_revision_ids, and validates decision.decided_on_revision == plan_revision",
+      "root_g_authority": "src/vip_fvs/real_source_service.py:237-257 (_locator_timebase / _source_pts_interval with exact rational timebase equivalence, source_pts interval, half_open endpoints) and :436-455 (pre-publication measured-timebase equality)",
+      "adaptation": "Thread the authoritative measured source interval (time_domain='source_pts', endpoint_semantics='half_open') and measured timebase {num,den} through the bridge so a revision cannot advance on a re-measured or mismatched timebase, and so the plan's exact boundaries are source-native PTS rather than a digest-only lineage.",
+      "evidence": "D hunk `@@ -60,6 +60,7 @@`; D's function signature has no timebase parameter; current branch head src/vip_fvs/editorial_plan.py:52-60 has neither prior_revision nor any timebase input"
+    },
+    {
+      "interface": "src/vip_fvs/editorial_plan.py refusal vocabulary",
+      "d_shape": "prose ValueError strings: 'plan_revision must be a positive integer', 'plan revision must match decision revision', 'revision 1 cannot have a prior revision', 'revision after 1 requires the immediate prior revision', 'prior revision must have the same plan_id and immediately precede this revision', 'prior revision must have a compatible plan scope'",
+      "root_g_authority": "src/vip_fvs/real_plan.py:205-229 named codes PLAN_REVISION_1_CANNOT_HAVE_PRIOR_REVISION / PLAN_REVISION_AFTER_1_REQUIRES_IMMEDIATE_PRIOR_REVISION / PRIOR_REVISION_MUST_IMMEDIATELY_PRECEDE_THIS_REVISION / PRIOR_REVISION_MUST_SHARE_PLAN_ID / PRIOR_REVISION_MUST_HAVE_COMPATIBLE_PLAN_SCOPE / PLAN_REVISION_MUST_MATCH_DECISION_REVISION",
+      "adaptation": "Adopt the Root G code vocabulary on the bridge path (or map D's messages to it) so the two revision authorities do not diverge in diagnosability, and so a caller cannot distinguish authority by wording alone.",
+      "evidence": "D hunks `@@ -76,10 +77,22 @@`; src/vip_fvs/real_plan.py:205-258"
+    },
+    {
+      "interface": "src/gate3/functional_prototype.py::render_media_ffmpeg(source_path, out_path, intervals, *, timescale, runner=None)",
+      "d_shape": "`timescale` is a bare caller-supplied integer; no `-copyts`; no `-fps_mode passthrough`; runner seam signature `runner(cmd, text=True, capture_output=True)`",
+      "root_g_authority": "src/vip_fvs/local_preview.py:394-401 already renders with `-copyts`, `-fps_mode passthrough`, `-video_track_timescale str(tb['den'])` derived from the measured timebase, and an injected `self.runner(list(argv), shell=False, capture_output=True, check=False, timeout=...)`",
+      "adaptation": "Derive `timescale` from the authoritative measured timebase (not a caller literal), add `-copyts` + passthrough semantics, and use the existing local_preview runner calling convention so one runner injection contract serves both render paths. Only then is D's alias guard testable by the same seam.",
+      "evidence": "D hunk `@@ -189,12 +189,22 @@` and `@@ -204,11 +214,10 @@`; src/vip_fvs/local_preview.py:394-401"
+    },
+    {
+      "interface": "_refuse_source_output_alias(source_path, out_path) publication coverage",
+      "d_shape": "applied to render_synthetic and SyntheticRenderAdapter.render only",
+      "root_g_authority": "M chain terminal steps: safe non-production render/QC then receipt/provenance verification (Root M CONTEXT mission chain)",
+      "adaptation": "Apply the same resolved-path + samefile refusal before (a) the local_preview staging/publication boundary (local_preview.py:388-406, temp dir -> hard-link publication) and (b) the receipt publish path (real_preview_receipt.py:167). Source media must never be reachable as any output target.",
+      "evidence": "9df03fae guard covers src/gate3/render_adapter.py only; `grep -rn 'samefile' src/` -> no hits in local_preview.py or real_preview_receipt.py"
+    },
+    {
+      "interface": "schemas/vip_fvs/human_decision.json $defs.payload",
+      "d_shape": "allOf/if-then coupling decision_class -> disposition/plan_action/requested_modification with requested_modification {type: string, minLength: 1} for MODIFY",
+      "root_g_authority": "Root G spec line 341 declares this schema 'closed / NO DELTA' while line 474 records 'Owner requires human decisions to carry plan identity (schema + human_decision.py delta; unauthorized here)' as a reconsideration trigger",
+      "adaptation": "Add the coupling, replace minLength with a whitespace-refusing constraint, and record the schema reopening as an explicit contract delta against Root G's 'closed' statement before editing (M's writable surface grants the path; Root G's spec did not authorize it).",
+      "evidence": "D hunk `@@ -37,7 +37,33 @@`; whitespace probe -> `[]`; Root G spec lines 341 and 474"
+    },
+    {
+      "interface": "src/vip_fvs/human_decision.py::create_human_decision revision binding",
+      "d_shape": "create-time awaiting-state refusal only; `target_plan_revision` is accepted as a bare positive integer",
+      "root_g_authority": "src/vip_fvs/real_plan.py:256 PLAN_REVISION_MUST_MATCH_DECISION_REVISION enforces the exact-revision predicate on the REAL path; the JSON schema cannot express the cross-record relationship",
+      "adaptation": "Bind the created decision's target_plan_revision to the plan revision at the point where a decision and a plan are joined, so the create-time guard and the plan-side predicate agree on one rule rather than two.",
+      "evidence": "D hunk `@@ -135,6 +135,9 @@`; src/vip_fvs/real_plan.py:252-258 comment explicitly notes Gate-3's own bound cannot substitute for the exact predicate"
+    }
+  ],
+  "out_of_scope_salvage": [
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/handoff.json",
+      "reason": "Outside M's writable surface (.orchestration/software-architecture-completion-20260925-v1/goals/root-m/**).",
+      "disposition": "OUT_OF_SCOPE_SALVAGE: read-only historical evidence; do not copy into the M goal tree."
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/state.json",
+      "reason": "Outside M's writable surface.",
+      "disposition": "OUT_OF_SCOPE_SALVAGE: read-only historical evidence; its open_problem/contract_delta fields are superseded by Root G."
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D01.json",
+      "reason": "Outside M's writable surface.",
+      "disposition": "OUT_OF_SCOPE_SALVAGE"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D02.json",
+      "reason": "Outside M's writable surface.",
+      "disposition": "OUT_OF_SCOPE_SALVAGE"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D03.json",
+      "reason": "Outside M's writable surface.",
+      "disposition": "OUT_OF_SCOPE_SALVAGE"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D04.json",
+      "reason": "Outside M's writable surface.",
+      "disposition": "OUT_OF_SCOPE_SALVAGE"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D05.json",
+      "reason": "Outside M's writable surface.",
+      "disposition": "OUT_OF_SCOPE_SALVAGE"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D06.json",
+      "reason": "Outside M's writable surface.",
+      "disposition": "OUT_OF_SCOPE_SALVAGE"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D07.json",
+      "reason": "Outside M's writable surface.",
+      "disposition": "OUT_OF_SCOPE_SALVAGE"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D08.json",
+      "reason": "Outside M's writable surface.",
+      "disposition": "OUT_OF_SCOPE_SALVAGE"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D09.json",
+      "reason": "Outside M's writable surface.",
+      "disposition": "OUT_OF_SCOPE_SALVAGE"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D10.json",
+      "reason": "Outside M's writable surface.",
+      "disposition": "OUT_OF_SCOPE_SALVAGE"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D11.json",
+      "reason": "Outside M's writable surface.",
+      "disposition": "OUT_OF_SCOPE_SALVAGE"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D12.json",
+      "reason": "Outside M's writable surface.",
+      "disposition": "OUT_OF_SCOPE_SALVAGE"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D13.json",
+      "reason": "Outside M's writable surface.",
+      "disposition": "OUT_OF_SCOPE_SALVAGE"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D14.json",
+      "reason": "Outside M's writable surface.",
+      "disposition": "OUT_OF_SCOPE_SALVAGE"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D15.json",
+      "reason": "Outside M's writable surface.",
+      "disposition": "OUT_OF_SCOPE_SALVAGE"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D16.json",
+      "reason": "Outside M's writable surface.",
+      "disposition": "OUT_OF_SCOPE_SALVAGE"
+    },
+    {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/lanes/LANE-D17.json",
+      "reason": "Outside M's writable surface.",
+      "disposition": "OUT_OF_SCOPE_SALVAGE"
+    }
+  ],
+  "out_of_scope_summary": {
+    "count": 19,
+    "all_under": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/**",
+    "note": "All ten code/schema/test paths D changed are INSIDE M's writable surface, so no code-side salvage is out of scope. D also touched no protected M surface (src/vip_fvs/{real_source_service,real_plan,review_bundle,cli,local_semantic,retrieval_adapter,source_adapter,coordinator}.py, Root-H verifier, Gate-0/1/2 families, master design/plan) and no forbidden artifact (no media, no credentials, no model weights, no vector store, no generated build output)."
+  },
+  "test_portability": [
+    {
+      "test_file": "tests/vip_fvs/unit/test_editorial_plan_revision.py",
+      "runs_unmodified_on_branch_head": true,
+      "helpers_required": ["vip_fvs.editorial_plan.build_edit_plan", "vip_fvs.editorial_plan.editorial_decision", "gate3 (stubbed as a package-less module)", "gate3.editorial.EditorialDecision (stubbed)", "gate3.plan.new_revision / EditPlanRevision (stubbed per test)"],
+      "missing_on_current_main": [],
+      "observed": "collected and ran; 1 passed / 7 failed",
+      "adaptation_needed": "None in the test. The three ModuleNotFoundError failures are caused by the test's own `gate3` stub having no __path__, combined with the current bridge performing `from gate3.plan import EditPlanRevision` before any revision validation; the implementation must validate first (as D does) or the stub must gain a __path__."
+    },
+    {
+      "test_file": "tests/vip_fvs/unit/test_editorial_plan.py",
+      "runs_unmodified_on_branch_head": true,
+      "helpers_required": ["vip_fvs.editorial_plan.build_edit_plan / editorial_decision", "install_gate3_editorial stub"],
+      "missing_on_current_main": [],
+      "observed": "collected and ran; 3 passed / 1 failed with ModuleNotFoundError: No module named 'gate3.plan'; 'gate3' is not a package",
+      "adaptation_needed": "None in the test; ordering constraint on the implementation (see above)."
+    },
+    {
+      "test_file": "tests/vip_fvs/unit/test_human_decision.py",
+      "runs_unmodified_on_branch_head": true,
+      "helpers_required": ["tests.vip_fvs.unit.test_review_bundle.payload", "vip_fvs.review_bundle.ReviewBundle / save_review_bundle", "vip_fvs.human_decision.create_human_decision / load_human_decision / save_human_decision", "local bundle() and decision_args() helpers (present in the D version of the file)"],
+      "missing_on_current_main": [],
+      "observed": "collected and ran; 27 passed / 2 failed with a clean `DID NOT RAISE`",
+      "adaptation_needed": "None. Note the repo has no tests/__init__.py; `tests.vip_fvs.unit.test_review_bundle` resolves through PEP-420 namespace packages, so the canonical invocation must keep the repo root on PYTHONPATH (`PYTHONPATH=src:experiments:.`)."
+    },
+    {
+      "test_file": "tests/vip_fvs/unit/test_human_decision_schema.py",
+      "runs_unmodified_on_branch_head": true,
+      "helpers_required": ["gate3.schema_subset.validate", "schemas/vip_fvs/human_decision.json resolved from the CWD"],
+      "missing_on_current_main": [],
+      "observed": "collected and ran; 4 passed / 9 failed",
+      "adaptation_needed": "Yes. The schema path is CWD-relative (`Path('schemas/vip_fvs/human_decision.json')`), so the file only works when pytest is invoked from the repo root; and case changes8 must be rewritten because it is not a real discriminator."
+    },
+    {
+      "test_file": "tests/gate3/test_render_path_safety.py",
+      "runs_unmodified_on_branch_head": true,
+      "helpers_required": ["gate3.functional_prototype.render_media_ffmpeg (with the `runner=` kwarg)", "gate3.render_adapter.render_synthetic / SyntheticRenderAdapter"],
+      "missing_on_current_main": ["the `runner=` keyword parameter of render_media_ffmpeg", "the source/output alias guard inside render_media_ffmpeg"],
+      "observed": "collected and ran; at 72c71b74 4 failed / 0 passed, at 9df03fae 2 passed / 2 failed (the two render_media_ffmpeg cases still fail with `TypeError: render_media_ffmpeg() got an unexpected keyword argument 'runner'`)",
+      "adaptation_needed": "Yes. The path now collides by filename with root-m's committed 6-test file at 9df03fae; the two surviving tests must be merged into that file rather than added as a duplicate path, and the ffmpeg renderer must gain the guard and the seam."
+    },
+    {
+      "environment_finding": "D's environment blocker does not reproduce: the repo venv has pytest 8.3.3 and numpy 2.5.3, `src/vip_fvs/__init__.py:9` imports only `.coordinator`, and `tests/gate3 tests/vip_fvs` runs fully (366 passed at 72c71b74; 372 passed at 9df03fae). No package stub is needed for M's canonical invocation.",
+      "evidence": "canonical invocation from Root M CONTEXT: `PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest <paths> -q -p no:cacheprovider`"
+    }
+  ],
+  "open_questions": [
+    {
+      "id": "S6-Q1",
+      "question": "The root-m execution branch is behind canonical main: worktree BASE-era HEAD 72c71b74 vs canonical main tip cafb54b7 (Root K advanced with 8ca80b96 'port semantic + multi-source operational surfaces from historical C' and cafb54b7). Does M need to re-base before integrating D-derived editorial/render/QC salvage?",
+      "why_it_matters": "Root K is performing the same class of historical port that M is performing for D; if Root K's port touches vip_fvs coordinator/editorial-adjacent surfaces, M's integration base is stale. None of the ten D-touched paths changed in cafb54b7, so D's delta itself is unaffected.",
+      "owner": "Root M parent / integrator",
+      "evidence": "git rev-parse HEAD in the main checkout = cafb54b7; git log --oneline 72c71b74..HEAD = {8ca80b96, cafb54b7}; git diff --stat b54f6e2d cafb54b7 -- <10 D-touched paths> contains no D-touched path"
+    },
+    {
+      "id": "S6-Q2",
+      "question": "May M edit schemas/vip_fvs/human_decision.json at all, given Root G spec line 341 declares that schema and src/vip_fvs/human_decision.py 'closed / NO DELTA' while line 474 lists the human_decision/schema delta as an unauthorized owner reconsideration trigger, and M's CONTEXT explicitly lists both paths as writable?",
+      "why_it_matters": "It is the difference between REUSABLE_WITH_ADAPTATION and CONFLICTS_WITH_CURRENT_AUTHORITY for two artifacts, and it determines whether the 9 RED schema cases may be closed inside M.",
+      "owner": "Root M parent / owner adjudication",
+      "evidence": "Root G spec lines 341, 474; Root M CONTEXT.md lines 44-49 (M writable surface)"
+    },
+    {
+      "id": "S6-Q3",
+      "question": "For revision N>=2 on the Gate-3 bridge, must the newly supplied decision target exactly revision N, or is an inherited decision with decided_on_revision < N admissible (Gate-3's own bound is 1 <= decided_on_revision <= plan_revision)?",
+      "why_it_matters": "D's bridge enforces the exact predicate unconditionally; Root G's real_plan enforces it only for a newly supplied decision and explicitly keeps Gate-3's looser inherited bound intact. If M applies D verbatim to a bridge that also receives inherited decisions, legitimate lineage could be refused.",
+      "owner": "Root M parent / policy",
+      "evidence": "D hunk `@@ -76,10 +77,22 @@`; src/vip_fvs/real_plan.py:250-258 comment"
+    },
+    {
+      "id": "S6-Q4",
+      "question": "Should M keep D's synthetic-bridge revision authority in editorial_plan.py at all, given Root G already provides the REAL-path authority and the coordinator's vertical slice only ever builds revision 1?",
+      "why_it_matters": "If the bridge is never driven past revision 1 in-repo, the 8 D revision tests are dead regression weight rather than live coverage; if M's mission chain includes explicit revision/versioned edit plans (it does), the bridge is exactly where That chain lives.",
+      "owner": "Root M parent",
+      "evidence": "src/vip_fvs/coordinator.py:177 calls build_edit_plan(plan_revision=1) with no prior revision; Root M CONTEXT mission chain requires 'revision/versioned edit plan'"
+    },
+    {
+      "id": "S6-Q5",
+      "question": "Does the tests/gate3/test_render_path_safety.py filename collision need resolution before any further render-path work (root-m's 6-test file at 9df03fae vs D's 4-test file)?",
+      "why_it_matters": "Two different files with the same path in two trees; a naive cherry-pick or patch of D's test file would delete root-m's broader coverage.",
+      "owner": "Root M parent / integrator",
+      "evidence": "9df03fae tests/gate3/test_render_path_safety.py (137 lines, 6 tests) vs D's 73-line 4-test version"
+    },
+    {
+      "id": "S6-Q6",
+      "question": "Should the hardlink/symlink refusal be extended to the M-owned preview and receipt publication paths, or is ffmpeg's own non-overwriting behaviour plus local_preview's hard-link publication sufficient?",
+      "why_it_matters": "Determines whether NEWLY_REQUIRED real_preview_receipt.py / real_preview_qc.py work is genuinely load-bearing source-immutability protection or only defence-in-depth.",
+      "owner": "Root M parent",
+      "evidence": "src/vip_fvs/local_preview.py:388-406 (temp staging + hard-link publication); src/vip_fvs/real_preview_receipt.py:167; `grep -rn 'samefile' src/` -> no hits"
+    }
+  ],
+  "commands_run": [
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline log --oneline b54f6e2d..332bce40",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline log --format='%H %ci %s' b54f6e2d..332bce40",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline diff --stat b54f6e2d 332bce40",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline diff --name-status b54f6e2d 332bce40",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline diff b54f6e2d 332bce40 -- <each of the 29 changed paths>",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline diff b54f6e2d 332bce40   # full diff, 1154 lines, inlined in the memo",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline ls-tree -r --name-only 332bce40 | grep -i editorial-pipeline",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline ls-tree -r --name-only 332bce40 tests/vip_fvs/adversarial/ tests/gate3/",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline show 332bce40:.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-editorial-pipeline/handoff.json",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline show 332bce40:.orchestration/.../goal-20260924-editorial-pipeline/state.json",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline show 332bce40:.orchestration/.../lanes/LANE-D01.json .. LANE-D17.json",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline show b54f6e2d:src/gate3/schema_subset.py",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline diff b54f6e2d 72c71b74 -- src/gate3/schema_subset.py   # empty",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline diff --stat b54f6e2d 72c71b74 -- <7 D-touched product/schema/test paths>   # empty",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline diff --stat b54f6e2d cafb54b7 -- <10 D-touched paths>   # empty",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/.../root-m diff --stat b54f6e2d 9df03fae -- <10 D-touched paths>   # render_adapter.py + test_render_path_safety.py only",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline log --oneline -5 main -- src/vip_fvs/real_plan.py src/vip_fvs/real_source_service.py src/vip_fvs/editorial_plan.py src/vip_fvs/human_decision.py schemas/vip_fvs/human_decision.json src/gate3/render_adapter.py",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline log --oneline -4 main -- tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/adversarial/test_temporal_authority.py",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline show --stat --oneline 788e6342 427dd1db 7759b686 9df03fae",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline show 9df03fae -- src/gate3/render_adapter.py",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline show b54f6e2d:src/vip_fvs/human_decision.py | sed -n '235,260p'",
+    "grep -rn \"cannot be the render output|samefile|_refuse_source_output_alias\" src/ tests/",
+    "grep -rn \"build_edit_plan|render_synthetic|SyntheticRenderAdapter|render_media_ffmpeg\" src/ tests/ experiments/",
+    "grep -rn \"review_status|AWAITING_EDITORIAL_DECISION\" src/vip_fvs/human_decision.py src/vip_fvs/review_bundle.py",
+    "grep -rn \"vip_fvs/human_decision\" --include=*.py --include=*.json --include=*.md .   # schema consumers",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline show 332bce40:schemas/vip_fvs/human_decision.json > /tmp/s6d/hd_d.json",
+    "PYTHONPATH=src .venv/bin/python -c \"from gate3.schema_subset import validate; ...\"   # whitespace probe -> []",
+    "git show 332bce40:<each D test file> > /tmp/s6d/dport/<name>",
+    "cd <root-m worktree>  # evidence SHA 9df03fae (re-confirmed; earlier runs at 72c71b74 gave the same failures for the pre-fix subset)",
+    "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest /tmp/s6d/dport/test_editorial_plan_revision.py /tmp/s6d/dport/test_human_decision_schema.py /tmp/s6d/dport/test_render_path_safety.py /tmp/s6d/dport/test_editorial_plan.py /tmp/s6d/dport/test_human_decision.py -p no:cacheprovider -v   # 21 failed, 37 passed in 0.15s",
+    "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest /tmp/s6d/dport/test_editorial_plan_revision.py /tmp/s6d/dport/test_human_decision_schema.py /tmp/s6d/dport/test_render_path_safety.py -q -p no:cacheprovider   # 72c71b74: 20 failed, 5 passed",
+    "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest /tmp/s6d/dport/test_editorial_plan.py -q -p no:cacheprovider   # 1 failed, 3 passed",
+    "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest /tmp/s6d/dport/test_human_decision.py -q -p no:cacheprovider   # 2 failed, 27 passed",
+    "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider   # 9df03fae: 372 passed; 72c71b74: 366 passed",
+    "PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_fvs_synthetic.py tests/vip_fvs/adversarial/test_temporal_authority.py --collect-only -q   # 6 tests collected",
+    "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -c 'import numpy; print(numpy.__version__)'   # 2.5.3",
+    "grep -rn \"vip_fvs\" docs/superpowers/specs/2026-09-25-root-g-real-source-temporal-revision-closure-design.md"
+  ],
+  "verification_boundaries": [
+    "D's branch was not checked out, executed, or benchmarked; all D-green claims remain CLAIMED and are labelled as such.",
+    "Verification performed was static (code/diff/doc reads) plus empirical execution of D's committed TEST FILES against root-m product code at 9df03fae (and earlier at 72c71b74).",
+    "No FFmpeg was executed; render-path findings rest on code reading plus tests that short-circuit before tool invocation.",
+    "Canonical main advanced to cafb54b7 during this survey; the root-m worktree advanced from 72c71b74 to 9df03fae. All SHA-sensitive claims name the SHA they were observed at.",
+    "No claim of production, export, Gate promotion, provider, or archive-media behaviour is made or implied."
+  ]
+}

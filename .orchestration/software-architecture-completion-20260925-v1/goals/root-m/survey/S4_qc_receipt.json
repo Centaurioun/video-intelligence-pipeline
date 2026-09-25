@@ -1,0 +1,452 @@
+{
+  "lane": "S4",
+  "lane_title": "current-main non-production preview -> QC -> receipt -> verifier chain survey",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m",
+  "write_mode": "READ_ONLY_EXCEPT_LANE_REPORT",
+  "read_scope": [
+    "src/vip_fvs/local_preview.py",
+    "src/vip_fvs/real_preview_qc.py",
+    "src/vip_fvs/real_preview_receipt.py",
+    "src/vip_fvs/real_preview_verifier.py",
+    "src/vip_fvs/real_receipt.py",
+    "src/vip_fvs/cli.py (read-only context: _preview_real, _parser)",
+    "src/gate3/qc.py",
+    "src/gate3/receipt.py",
+    "src/gate3/verify.py",
+    "src/gate3/runmanifest.py",
+    "src/gate3/schema_subset.py (validator used only by tests)",
+    "schemas/vip_fvs/real_preview_receipt.v1.json",
+    "schemas/vip_fvs/real_receipt.v1.json",
+    "tests/vip_fvs/unit/test_real_preview_receipt.py",
+    "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py",
+    "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+    "tests/vip_fvs/integration/test_real_preview_cli.py",
+    "git diff b54f6e2d 332bce40 (D delta classification)"
+  ],
+  "chain_table": [
+    {
+      "hop": "0. orchestration (CLI)",
+      "from": "src/vip_fvs/cli.py:37 _preview_real(args: Any) -> dict[str, Any]",
+      "to": "LocalPreviewAdapter.render_preview",
+      "identity_provenance_carried": "plan_path, source path, output_root, ffprobe/ffmpeg executable paths, run_id, attempt_id, preview authorization JSON",
+      "fail_closed_on_mismatch": "YES - cli.py:50 authorization.output_root != output_root raises; CLI returns 1 when receipt status != SUCCEEDED (cli.py:80-83, 260-262)",
+      "evidence": "src/vip_fvs/cli.py:37-83",
+      "note": "CLI passes plan_artifacts+authorization+probe_runner+source_probe_runner to verify_preview (cli.py:58-64), i.e. the sealed-authority branch is the production path."
+    },
+    {
+      "hop": "1. preview producer",
+      "from": "src/vip_fvs/local_preview.py:251 LocalPreviewAdapter.render_preview(self, artifacts: RealPlanArtifacts, *, authorization: PreviewAuthorization, source_path, output_root, ffprobe_executable, ffmpeg_executable, timeout_seconds=None, producer_attempt_id='') -> PreviewArtifact",
+      "to": "src/vip_fvs/local_preview.py:179 PreviewArtifact(output_path, output_bytes, output_sha256, source_sha256_before/after, source_byte_count_before/after, source_revision_id, selected_stream_index, source_timebase_num/den, source_start_pts, source_end_pts, plan_digest, placement_digest, mapping_digest, authorization_digest, ffprobe_argv, ffmpeg_argv, ffprobe_tool, ffmpeg_tool, production_eligible=False, export_eligible=False, mapping_state='NOT_OBSERVED', producer_attempt_id, measured_source_pts)",
+      "identity_provenance_carried": "plan_digest, placement_digest, mapping_digest, authorization.record_digest, source_revision_id, source sha256 before+after, byte counts, selected stream index, source timebase, source start/end PTS ticks, measured_source_pts, ffprobe/ffmpeg tool path+sha256, tool_config_digest (via authorization), review_bundle_record_digest, review_bundle_dependency_digest, human_decision_digest (via authorization)",
+      "fail_closed_on_mismatch": "YES - STALE (plan/placement/mapping/source-revision/auth-digest/expiry/revoked), INVALID_SCOPE, PATH_ESCAPE, TOOL_IDENTITY_MISMATCH, TOOL_CONFIG_MISMATCH, INVALID_TIMING_DOMAIN, SOURCE_PTS_EVIDENCE_REQUIRED/INVALID/NOT_OBSERVED, SOURCE_DIGEST_MISMATCH, PROBE_FAILED, PROBE_MISMATCH, RENDER_FAILED, OUTPUT_PROBE_FAILED, OUTPUT_EXISTS",
+      "evidence": "src/vip_fvs/local_preview.py:251-449",
+      "note": "Publication is hard-link based and non-overwriting (local_preview.py:436-439); temp staged in a private child dir (391-392)."
+    },
+    {
+      "hop": "2. independent verifier",
+      "from": "src/vip_fvs/real_preview_verifier.py:188 verify_preview(artifact: PreviewArtifact, *, source_path, attempt_id: str, expected_plan_digest=None, expected_placement_digest=None, expected_mapping_digest=None, expected_authorization_digest=None, expected_stream_index=None, expected_timebase=None, measured_source_pts=None, probe_runner=None, plan_artifacts=None, authorization=None, source_evidence_path=None, source_probe_runner=None, strict_artifact_digests=True) -> PreviewVerification",
+      "to": "src/vip_fvs/real_preview_verifier.py:154 PreviewVerification(status, attempt_id, source_sha256, output_sha256, source_byte_count, output_byte_count, artifact_id, checks, reason_codes, independent_of_producer=True, production_eligible=False, export_eligible=False, measured_output_streams, measured_output_timebase, measured_output_duration_ticks, expected_output_duration_ticks)",
+      "identity_provenance_carried": "recomputed source sha256 + byte count, recomputed output sha256 + byte count, attempt_id, synthetic identity artifact_id = sha256({attempt_id, output digest, source digest, plan digest}) (verifier.py:350-352), measured output stream count/timebase/duration_ticks, expected duration ticks",
+      "fail_closed_on_mismatch": "YES - raises ValueError on ARTIFACT_TYPE_INVALID, ATTEMPT_REQUIRED, producer/producer-independent digest mismatch, SOURCE_REVISION_MISMATCH, PTS_INTERVAL_MISMATCH, TIMEBASE_MISMATCH, PTS_NOT_MEASURED, STREAM_TAIL_NOT_SUPPORTED, SOURCE/PRODUCER_STREAM_MISMATCH, SOURCE/OUTPUT digest+byte mismatch, SOURCE_OUTPUT_COLLISION, INVALID_SCOPE, OUTPUT_* probe failures, FFPROBE/FFMPEG_TOOL_DIGEST/BINDING_MISMATCH",
+      "evidence": "src/vip_fvs/real_preview_verifier.py:188-361",
+      "note": "artifact_id is NOT propagated into the receipt; only status/digest/attempt_id are."
+    },
+    {
+      "hop": "3. technical QC",
+      "from": "src/vip_fvs/real_preview_qc.py:29 TechnicalQC.evaluate(verification: PreviewVerification, *, measured_output_streams: int | None = None) -> TechnicalQCReport",
+      "to": "src/vip_fvs/real_preview_qc.py:10 TechnicalQCReport(status, verification_artifact_id, reason_codes, checks, production_eligible=False, export_eligible=False)",
+      "identity_provenance_carried": "verification_artifact_id (= verification.artifact_id), status, reason_codes; to_record() hardcodes NOT_OBSERVED = ['visual editorial suitability','production render correctness','audio observation','provider/cloud inference']",
+      "fail_closed_on_mismatch": "PARTIAL - BLOCKED on VERIFIER_NOT_PASS, VERIFIER_NOT_INDEPENDENT, INVALID_SCOPE, OUTPUT_STREAM_NOT_OBSERVED, OUTPUT_TIMING_NOT_OBSERVED, OUTPUT_TIMING_CONTRADICTION. But the caller-supplied measured_output_streams overrides the verifier's own measurement and can only widen (real_preview_qc.py:39-41).",
+      "evidence": "src/vip_fvs/real_preview_qc.py:19-50",
+      "note": "QC consumes no artifact bytes and does not bind plan/authorization/output digests; a PASS here means 'the verifier object said PASS'."
+    },
+    {
+      "hop": "4. receipt compose",
+      "from": "src/vip_fvs/real_preview_receipt.py:200 build_real_preview_receipt(*, plan_artifacts, authorization, preview, verifier: Mapping, technical_qc: Mapping, run_id, attempt_id, plan_ref, verifier_ref='verifier.json', technical_qc_ref='technical-qc.json') -> RealPreviewReceipt",
+      "to": "src/vip_fvs/real_preview_receipt.py:108 RealPreviewReceipt.create(record, *, authorized_output_root=None)",
+      "identity_provenance_carried": "source{revision,sha256,byte_count,stream,timebase}; lifecycle{bundle ref+digest+dependency_digest, decision ref+digest, plan ref+digest, placement_digest, mapping_digest}; authorization{id, digest, policy_identity, scope}; preview{output ref+sha256+byte_count, source sha before/after, byte counts before/after, start/end PTS, preview_digest}; verifier/technical_qc{status, attempt_id, artifact digest, artifact_ref, evidence_class='MEASURED'}; tooling{ffprobe_digest, ffmpeg_digest, configuration_digest}",
+      "fail_closed_on_mismatch": "YES in the builder (PREVIEW_PROVENANCE_REQUIRED, UPSTREAM_LIFECYCLE_UNRESOLVED, PLAN_DIGEST_MISMATCH, REVIEW_BUNDLE_DIGEST_MISMATCH, HUMAN_DECISION_DIGEST_MISMATCH, UPSTREAM_LIFECYCLE_LINEAGE_MISMATCH at real_preview_receipt.py:206-243); but those checks run ONLY when verifier.status=='PASS' AND technical_qc.status=='PASS' (line 209).",
+      "evidence": "src/vip_fvs/real_preview_receipt.py:200-296"
+    },
+    {
+      "hop": "5. receipt load/seal",
+      "from": "src/vip_fvs/real_preview_receipt.py:188 load_real_preview_receipt(path, *, authorized_output_root=None) -> RealPreviewReceipt",
+      "to": "src/vip_fvs/real_preview_receipt.py:57 _success_artifact_boundary(value, *, authorized_output_root)",
+      "identity_provenance_carried": "record_digest over the 16 _FIELDS (real_preview_receipt.py:22,35-36); on SUCCEEDED re-checks absolute refs, root containment, real output bytes vs declared output_sha256/output_byte_count, and sha256 of the verifier/technical_qc files vs their declared digests",
+      "fail_closed_on_mismatch": "PARTIAL - raises on digest/canonical-encoding mismatch, artifact digest mismatch, root escape. It does NOT re-resolve lifecycle refs, does NOT re-run any verifier, and does NOT check the attestation contents.",
+      "evidence": "src/vip_fvs/real_preview_receipt.py:57-89,188-197",
+      "note": "Confirmed by PROBE_A: a receipt whose lifecycle refs point at nonexistent files loads as SUCCEEDED."
+    }
+  ],
+  "receipt_binding_matrix": [
+    {
+      "field": "rendered artifact measured bytes/digest (output_sha256, output_byte_count)",
+      "written_at": "src/vip_fvs/real_preview_receipt.py:278 (from preview.output_sha256 / preview.output_bytes)",
+      "reverified_at": "src/vip_fvs/real_preview_receipt.py:82-85 (_success_artifact_boundary re-hashes the real output file and compares byte count); producer-side recompute at src/vip_fvs/local_preview.py:433",
+      "status": "BOUND"
+    },
+    {
+      "field": "plan digest",
+      "written_at": "src/vip_fvs/real_preview_receipt.py:270 (plan_artifacts.plan_digest)",
+      "reverified_at": "src/vip_fvs/real_preview_receipt.py:216-218 (sealed_plan.plan_digest == plan_artifacts.plan_digest) and :272 binding via authorization.plan_digest checked in local_preview.py:272; NOT re-verified on receipt load",
+      "status": "BOUND_AT_BUILD_ONLY"
+    },
+    {
+      "field": "plan revision",
+      "written_at": "NOWHERE - no field exists in schemas/vip_fvs/real_preview_receipt.v1.json or in _FIELDS",
+      "reverified_at": "n/a",
+      "status": "GAP"
+    },
+    {
+      "field": "source revision (source_revision_id) + source sha256 + byte count + stream + timebase",
+      "written_at": "src/vip_fvs/real_preview_receipt.py:253-259",
+      "reverified_at": "src/vip_fvs/local_preview.py:301-302,311-312,358; src/vip_fvs/real_preview_verifier.py:235,243-244,260-265,304-309; receipt-level: only digest shape (real_preview_receipt.py:135-149); on load the recorded source sha is never compared to the real source",
+      "status": "BOUND_AT_BUILD_ONLY"
+    },
+    {
+      "field": "refinement evidence digest",
+      "written_at": "NOWHERE in the receipt. Build-time lineage check only at src/vip_fvs/real_preview_receipt.py:237-238 (refinement.evidence_digest == bundle.refinement.evidence_digest, decision.refinement_evidence_digest == same); verifier installs it at src/vip_fvs/real_preview_verifier.py:249",
+      "reverified_at": "src/vip_fvs/real_preview_verifier.py:96-97 (EVIDENCE_DIGEST_MISMATCH) against the pinned refinement digest; never against the receipt",
+      "status": "GAP"
+    },
+    {
+      "field": "producer attempt id",
+      "written_at": "Carried only inside PreviewArtifact.producer_attempt_id (src/vip_fvs/local_preview.py:205,446); the receipt's verifier/technical_qc attempt_id are copies of the caller's attempt_id (real_preview_receipt.py:287,289). No receipt field records preview.producer_attempt_id.",
+      "reverified_at": "src/vip_fvs/real_preview_verifier.py:207-208 only refuses when artifact.producer_attempt_id == verifier attempt_id (a collision guard); equality with the receipt attempt is never required",
+      "status": "GAP"
+    },
+    {
+      "field": "tool identity (ffprobe_digest, ffmpeg_digest)",
+      "written_at": "src/vip_fvs/real_preview_receipt.py:291",
+      "reverified_at": "src/vip_fvs/local_preview.py:288-291; src/vip_fvs/real_preview_verifier.py:295-303 (re-hashes the tool files and re-binds to authorization digests); never re-verified from the receipt",
+      "status": "BOUND_AT_BUILD_ONLY"
+    },
+    {
+      "field": "tool/config identity (tooling.configuration_digest)",
+      "written_at": "src/vip_fvs/real_preview_receipt.py:291-292 (sha256 over ffprobe_argv + ffmpeg_argv, including absolute source and temp output paths)",
+      "reverified_at": "NEVER - no reader recomputes it; the authorization's separate tool_config_digest (local_preview.py:71-96) is not carried in the receipt at all",
+      "status": "TRUSTED_NOT_RECOMPUTED"
+    },
+    {
+      "field": "authorization digest (authorization.authorization_digest)",
+      "written_at": "src/vip_fvs/real_preview_receipt.py:273-276 (authorization.record_digest, id, policy_identity, scope)",
+      "reverified_at": "src/vip_fvs/local_preview.py:259-260 and src/vip_fvs/real_preview_verifier.py:79-81, 233-234 (AUTHORIZATION_DIGEST_MISMATCH recompute via authorization.compute_digest()); never re-verified from the receipt; the authorization preimage (tool_config_digest, expires_at, revoked, source_sha256) is not in the receipt",
+      "status": "BOUND_AT_BUILD_ONLY"
+    },
+    {
+      "field": "review bundle record digest + dependency digest + decision digest",
+      "written_at": "src/vip_fvs/real_preview_receipt.py:266-269",
+      "reverified_at": "src/vip_fvs/real_preview_receipt.py:222-225 (load_review_bundle/load_human_decision recompute record_digest); never re-verified on receipt load",
+      "status": "BOUND_AT_BUILD_ONLY"
+    },
+    {
+      "field": "verifier artifact digest + technical_qc artifact digest",
+      "written_at": "src/vip_fvs/real_preview_receipt.py:248-252, 287-290",
+      "reverified_at": "src/vip_fvs/real_preview_receipt.py:86-89 (re-hashes the files); the file CONTENTS are never re-validated as a verifier/QC attestation, and the digest can fall back to sha256 of the caller-supplied mapping when the ref is not a file (real_preview_receipt.py:248-252)",
+      "status": "PARTIAL"
+    },
+    {
+      "field": "preview_digest",
+      "written_at": "src/vip_fvs/real_preview_receipt.py:284-285 = sha256({output_sha256, output_bytes, plan_digest})",
+      "reverified_at": "NEVER",
+      "status": "TRUSTED_NOT_RECOMPUTED",
+      "note": "Omits source digest, interval, and refinement evidence digest, so it adds no binding beyond output_sha256."
+    },
+    {
+      "field": "mapping_state (PreviewArtifact.mapping_state)",
+      "written_at": "src/vip_fvs/local_preview.py:204 default 'NOT_OBSERVED', passed positionally at :446",
+      "reverified_at": "src/vip_fvs/real_preview_verifier.py:318-319 accepts only {'MEASURED','NOT_OBSERVED'}; never surfaced in the receipt",
+      "status": "OK_NO_UPGRADE"
+    }
+  ],
+  "verifier_recompute_matrix": [
+    {"field": "source sha256 (before/after)", "verifier_action": "RECOMPUTES", "evidence": "src/vip_fvs/real_preview_verifier.py:292,304-307", "trusted": false},
+    {"field": "source byte count", "verifier_action": "RECOMPUTES", "evidence": "src/vip_fvs/real_preview_verifier.py:292,308-309", "trusted": false},
+    {"field": "output sha256", "verifier_action": "RECOMPUTES", "evidence": "src/vip_fvs/real_preview_verifier.py:293,310-311", "trusted": false},
+    {"field": "output byte count (>0)", "verifier_action": "RECOMPUTES", "evidence": "src/vip_fvs/real_preview_verifier.py:293,312-313", "trusted": false},
+    {"field": "source/output distinctness", "verifier_action": "RECOMPUTES", "evidence": "src/vip_fvs/real_preview_verifier.py:290-291", "trusted": false},
+    {"field": "plan_digest / placement_digest / mapping_digest", "verifier_action": "RECOMPUTES from plan objects", "evidence": "src/vip_fvs/real_preview_verifier.py:62-75, 223-234", "trusted": false},
+    {"field": "authorization_digest (via compute_digest())", "verifier_action": "RECOMPUTES", "evidence": "src/vip_fvs/real_preview_verifier.py:79-81, 233-234", "trusted": false},
+    {"field": "source_revision_id", "verifier_action": "COMPARES to pinned refinement", "evidence": "src/vip_fvs/real_preview_verifier.py:59-61, 235-236", "trusted": false},
+    {"field": "source_pts_interval start/end (producer claims)", "verifier_action": "COMPARES to sealed interval and to measured PTS adjacency", "evidence": "src/vip_fvs/real_preview_verifier.py:241-242, 266-277", "trusted": false},
+    {"field": "source timebase (artifact num/den)", "verifier_action": "COMPARES to sealed timebase AND to an independent ffprobe of the real source", "evidence": "src/vip_fvs/real_preview_verifier.py:238-239, 243-244, 259-265", "trusted": false},
+    {"field": "selected_stream_index", "verifier_action": "COMPARES to sealed value AND to independent ffprobe", "evidence": "src/vip_fvs/real_preview_verifier.py:240, 259-263", "trusted": false},
+    {"field": "ffprobe/ffmpeg tool digests", "verifier_action": "RECOMPUTES by hashing tool path bytes when plan_artifacts is supplied", "evidence": "src/vip_fvs/real_preview_verifier.py:294-303", "trusted": false, "note": "skipped entirely when plan_artifacts is None (legacy branch)."},
+    {"field": "measured_source_pts (producer observation)", "verifier_action": "COMPARES to independently re-read evidence ticks when sealed authority is supplied", "evidence": "src/vip_fvs/real_preview_verifier.py:278-279", "trusted": false},
+    {"field": "pinned refinement evidence artifact bytes", "verifier_action": "RECOMPUTES sha256 and compares to the pinned digest", "evidence": "src/vip_fvs/real_preview_verifier.py:96-97, 249", "trusted": false},
+    {"field": "evidence.source_bytes_sha256 -> authorization source_sha256", "verifier_action": "TRUSTS (conditional)", "evidence": "src/vip_fvs/real_preview_verifier.py:250-251 - the check only runs when the evidence object declares source_bytes_sha256", "trusted": true, "finding": "S4-F10"},
+    {"field": "evidence.stream_index / evidence.media_timescale", "verifier_action": "TRUSTS (conditional on presence)", "evidence": "src/vip_fvs/real_preview_verifier.py:252-255", "trusted": true},
+    {"field": "pinned refinement source_probe_digest vs evidence_artifact_ref", "verifier_action": "TRUSTS the ref/digest pairing (two independent field pairs, no 3-way consistency)", "evidence": "src/vip_fvs/local_preview.py:314-317 and src/vip_fvs/real_preview_verifier.py:246,249", "trusted": true, "finding": "S4-F11"},
+    {"field": "measured output stream count / timebase / duration_ts", "verifier_action": "RECOMPUTES via ffprobe runner only when probe_runner is supplied", "evidence": "src/vip_fvs/real_preview_verifier.py:320-349; None otherwise and QC then BLOCKs (real_preview_qc.py:42-43)", "trusted": false},
+    {"field": "expected_output_duration_ticks", "verifier_action": "COMPUTES as end_pts - start_pts (source-domain ticks, no timescale conversion)", "evidence": "src/vip_fvs/real_preview_verifier.py:323", "trusted": false},
+    {"field": "receipt.record_digest", "verifier_action": "RECOMPUTED over the record itself (self-seal, no external anchor)", "evidence": "src/vip_fvs/real_preview_receipt.py:35-36,195", "trusted": false},
+    {"field": "receipt.tooling.configuration_digest", "verifier_action": "NEVER RECOMPUTED by any reader", "evidence": "src/vip_fvs/real_preview_receipt.py:291-292", "trusted": true, "finding": "S4-F08"},
+    {"field": "receipt.preview.preview_digest", "verifier_action": "NEVER RECOMPUTED", "evidence": "src/vip_fvs/real_preview_receipt.py:284-285", "trusted": true, "finding": "S4-F08"},
+    {"field": "receipt.verifier/technical_qc CONTENTS", "verifier_action": "NEVER RE-VALIDATED; only file bytes are hashed", "evidence": "src/vip_fvs/real_preview_receipt.py:86-89", "trusted": true, "finding": "S4-F04"}
+  ],
+  "schema_vs_runtime_gaps": [
+    {
+      "schema": "schemas/vip_fvs/real_preview_receipt.v1.json",
+      "item": "status enum includes REFUSED (line 14)",
+      "runtime": "build_real_preview_receipt only ever writes SUCCEEDED or FAILED (src/vip_fvs/real_preview_receipt.py:262)",
+      "classification": "DECLARED_NEVER_EMITTED"
+    },
+    {
+      "schema": "schemas/vip_fvs/real_preview_receipt.v1.json",
+      "item": "no refusal reason/message field anywhere (contrast real_receipt.v1.json:26 refusal{reason_code,message})",
+      "runtime": "a REFUSED preview receipt would record no reason; there is no refusal emission path at all",
+      "classification": "UNIMPLEMENTED_PROVENANCE_FIELD"
+    },
+    {
+      "schema": "schemas/vip_fvs/real_preview_receipt.v1.json",
+      "item": "attestation requires exactly status/attempt_id/digest/artifact_ref/evidence_class (lines 91-101)",
+      "runtime": "_required_map enforces the identical exact key set (src/vip_fvs/real_preview_receipt.py:125-126) and evidence_class=='MEASURED' (line 127)",
+      "classification": "OK"
+    },
+    {
+      "schema": "schemas/vip_fvs/real_preview_receipt.v1.json",
+      "item": "no field for refinement evidence digest, plan revision, producer attempt id, refinement_id, selected_stream_index at lifecycle level, authorization expiry/revocation, or authorization tool_config_digest",
+      "runtime": "also absent from _FIELDS (src/vip_fvs/real_preview_receipt.py:22)",
+      "classification": "SCHEMA_AND_RUNTIME_BOTH_MISSING"
+    },
+    {
+      "schema": "schemas/vip_fvs/real_preview_receipt.v1.json",
+      "item": "declared fields never emitted or validated",
+      "runtime": "NONE FOUND - every declared property/required field has a runtime writer and validator; the two gaps are the reverse direction (REFUSED status declared; provenance fields absent)",
+      "classification": "OK"
+    },
+    {
+      "schema": "schemas/vip_fvs/real_receipt.v1.json",
+      "item": "artifacts requires review_bundle_ref/digest/dependency_digest/probe_ref/probe_digest (line 20)",
+      "runtime": "RealReceipt.create validates with allow_empty=True (src/vip_fvs/real_receipt.py:98), so an artifacts object missing all five is accepted while the schema would reject it; no runtime call is made to a validator",
+      "classification": "SCHEMA_STRICTER_THAN_RUNTIME"
+    },
+    {
+      "schema": "schemas/vip_fvs/real_receipt.v1.json",
+      "item": "source.required includes source_sha256, and runtime _SOURCE_FIELDS includes it",
+      "runtime": "src/vip_fvs/real_receipt.py:110-111 guards `if 'source_sha256' in source`, which cannot be false given _closed_mapping at :95",
+      "classification": "DEAD_GUARD"
+    }
+  ],
+  "findings": [
+    {
+      "id": "S4-F01",
+      "kind": "GAP",
+      "surface": "receipt",
+      "evidence": "src/vip_fvs/real_preview_receipt.py:188-197,108-158,57-89",
+      "detail": "load_real_preview_receipt re-validates only container shapes, digest shape, the self-seal, and the output/attestation file digests. It never re-resolves lifecycle.review_bundle_ref / decision_ref / plan_ref, never reloads the sealed plan/bundle/decision, and never re-runs the verifier. RealPreviewReceipt.create is a public seam (used directly by tests) that accepts caller-authored SUCCEEDED records. PROBE_A: a receipt built with lifecycle refs 'bundle:missing.json'/'plan:missing.json' (nonexistent) and attestation files whose entire content is {\"status\":\"PASS\"} loads as SUCCEEDED. PROBE_A2: rebinding lifecycle.plan_digest/review_bundle_digest to fresh digests still loads.",
+      "proposed_action": "Add a load-time re-resolution path (given an expected output root / plan / bundle / decision, recompute digests and compare) and/or a non-forgeable external anchor recorded outside the receipt; at minimum mark load_real_preview_receipt as structural-only in its docstring and keep build_real_preview_receipt as the only authority-producing entry point."
+    },
+    {
+      "id": "S4-F02",
+      "kind": "GAP",
+      "surface": "qc",
+      "evidence": "src/vip_fvs/real_preview_qc.py:39-41",
+      "detail": "`measured_output_streams` is a caller override of the verifier's own independently measured stream count. PROBE_C2: TechnicalQC.evaluate(replace(v, measured_output_streams=3), measured_output_streams=1) returns PASS while the verifier measured 3. PROBE_C3: evaluate(replace(v, measured_output_streams=None), measured_output_streams=1) returns PASS even though the verifier observed nothing. The receipt then records technical_qc.status='PASS' (real_preview_receipt.py:289) and the artifact digest matches, so nothing downstream can detect the contradiction.",
+      "proposed_action": "Delete the override (always consume verification.measured_output_streams), or require the override to be an independently measured value plus record it in the QC artifact and compare it to the verifier value."
+    },
+    {
+      "id": "S4-F03",
+      "kind": "GAP",
+      "surface": "receipt",
+      "evidence": "src/vip_fvs/real_preview_receipt.py:86-89,287-290",
+      "detail": "The receipt's SUCCEEDED invariant is 'verifier.status == PASS and technical_qc.status == PASS' plus byte-digest equality of the two referenced files. The file contents are never parsed or re-validated as a verifier attestation or QC report, and the receipt's own check is only the declared status string. A hand-written verifier.json containing {\"status\":\"PASS\"} satisfies the whole SUCCEEDED path (exercised by tests/vip_fvs/unit/test_real_preview_receipt.py:88-101).",
+      "proposed_action": "On SUCCEEDED, load the referenced verifier/QC artifacts through their real loaders (PreviewVerification / TechnicalQCReport shape), check status, attempt id, and that the QC's verification_artifact_id equals the verifier identity, before accepting the digest."
+    },
+    {
+      "id": "S4-F04",
+      "kind": "GAP",
+      "surface": "receipt",
+      "evidence": "schemas/vip_fvs/real_preview_receipt.v1.json:7,16-101; src/vip_fvs/real_preview_receipt.py:22,253-295",
+      "detail": "No receipt field carries the pinned refinement evidence digest, its refinement id, the plan revision, or the producer attempt id. The build-time lineage check (real_preview_receipt.py:237-238,243) confirms the refinement evidence digest, but nothing is persisted; the schema/runtime key sets are exactly equal, so this is an absence, not an unimplemented field. preview_digest (line 284) omits it too.",
+      "proposed_action": "Extend the schema and _FIELDS with lifecycle.refinement_evidence_digest, lifecycle.plan_revision, lifecycle.refinement_id, and preview.producer_attempt_id, and re-verify each at load."
+    },
+    {
+      "id": "S4-F05",
+      "kind": "RISK",
+      "surface": "receipt",
+      "evidence": "src/vip_fvs/real_preview_receipt.py:248-252,87-89",
+      "detail": "artifact_digest() falls back to sha256 of the caller-supplied verifier/QC mapping when the ref is not an existing file, so `verifier.digest` can be a digest of in-memory data with no backing artifact. The SUCCEEDED boundary then requires the file to exist, so the fallback is only reachable for FAILED records today, but the declared digest is not tied to a file for those records.",
+      "proposed_action": "Require verifier_ref/technical_qc_ref to resolve to a real file for every status, or record a distinct 'no backing artifact' marker."
+    },
+    {
+      "id": "S4-F06",
+      "kind": "GAP",
+      "surface": "receipt",
+      "evidence": "src/vip_fvs/real_preview_receipt.py:287-290 (attempt_id copy), src/vip_fvs/local_preview.py:205,446, src/vip_fvs/real_preview_verifier.py:207-208",
+      "detail": "The verifier/QC attempt_id written into the receipt is the caller's attempt_id, not the verifier's own independent attempt identity; the producer attempt id is never compared to the receipt attempt. cli.py:56 derives the producer id as f'{attempt_id}:producer', so the only attempt-related check (verifier rejects artifact.producer_attempt_id == attempt_id) is satisfied by construction whenever the CLI is used, and is not performed at all in general.",
+      "proposed_action": "Bind attempt identity in both directions (producer attempt recorded in the artifact and receipt; verifier refuses when the producer attempt equals, is missing, or is unrelated to the receipt attempt)."
+    },
+    {
+      "id": "S4-F07",
+      "kind": "WEAK_TEST",
+      "surface": "verifier",
+      "evidence": "src/vip_fvs/real_preview_verifier.py:201",
+      "detail": "strict_artifact_digests is accepted and documented but never read anywhere in the function body. PROBE_B: plan_digest='' with strict_artifact_digests=False still raises PLAN_DIGEST_MISMATCH, and the valid case passes identically under True and False. No test asserts the parameter changes behavior, and test_verifier_requires_sealed_authority_digests_by_default (tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py:243-264) never varies it, so deleting the parameter leaves every test green.",
+      "proposed_action": "Remove the dead parameter (or implement and test the intended relaxation explicitly); do not leave an unused switch on a verification entry point."
+    },
+    {
+      "id": "S4-F08",
+      "kind": "GAP",
+      "surface": "verifier",
+      "evidence": "src/vip_fvs/real_preview_verifier.py:280-287",
+      "detail": "When neither plan_artifacts nor authorization is supplied, verify_preview verifies PTS only against the caller-supplied measured_source_pts / expected_timebase / expected_stream_index arguments and performs no sealed-authority, plan-digest, tool-digest, or evidence-artifact checks. PROBE_B2 confirms this branch returns PASS. No CLI call uses it (cli.py:58-64 always passes authority), but the exported API accepts it.",
+      "proposed_action": "Make plan_artifacts+authorization mandatory (fail closed when absent) or clearly namespace the legacy helper so it cannot be mistaken for verification."
+    },
+    {
+      "id": "S4-F09",
+      "kind": "GAP",
+      "surface": "verifier",
+      "evidence": "src/vip_fvs/real_preview_verifier.py:250-251",
+      "detail": "The evidence-artifact -> source binding is conditional: the check `if evidence.get('source_bytes_sha256') and evidence.get('source_bytes_sha256') != auth_values['source_sha256']` is skipped when the evidence artifact omits source_bytes_sha256. PROBE_B3: an evidence file containing only stream_index/media_timescale/pts_ticks passes verification with no source-byte identity at all. The same conditionality applies to evidence.stream_index/media_timescale (lines 252-255), where absence is silently allowed.",
+      "proposed_action": "Require source_bytes_sha256 (and stream_index/media_timescale) to be present and equal, failing closed with a distinct reason code when absent."
+    },
+    {
+      "id": "S4-F10",
+      "kind": "RISK",
+      "surface": "verifier",
+      "evidence": "src/vip_fvs/local_preview.py:314-317 vs src/vip_fvs/real_preview_verifier.py:246,249",
+      "detail": "The evidence reference and the digest it is checked against come from two independent field pairs: ref = source_probe_artifact_ref or evidence_artifact_ref; digest = source_probe_digest if source_probe_artifact_ref else evidence_digest. Nothing enforces that the pair is consistent, so a refinement carrying source_probe_artifact_ref=A and evidence_artifact_ref=B can be hashed against A by the producer and against B by the verifier. The Gate-3 refinement record does carry both pairs (src/vip_fvs/real_plan.py:181-183), so divergence is representable.",
+      "proposed_action": "Resolve the evidence ref/digest as a single typed pair and refuse when both pairs are present and disagree."
+    },
+    {
+      "id": "S4-F11",
+      "kind": "RISK",
+      "surface": "receipt",
+      "evidence": "src/vip_fvs/real_preview_receipt.py:291-292",
+      "detail": "tooling.configuration_digest is sha256 over the ffprobe and ffmpeg argv tuples, which embed absolute source and temporary output paths, so the 'configuration' digest is really a request digests and is machine/run specific. It is never recomputed by any reader, and the authorization's own closed tool_config_digest (src/vip_fvs/local_preview.py:71-96) - the value that actually binds executable+options - is not carried in the receipt.",
+      "proposed_action": "Carry authorization.tool_config_digest into the receipt (or recompute configuration_digest from a path-independent argv template) and re-verify it at load."
+    },
+    {
+      "id": "S4-F12",
+      "kind": "RISK",
+      "surface": "receipt",
+      "evidence": "src/vip_fvs/real_preview_receipt.py:209-243",
+      "detail": "The whole upstream lineage block (plan/bundle/decision re-load and digest reconciliation) is inside `if verifier.get('status') == 'PASS' and technical_qc.get('status') == 'PASS'`. A FAILED/REFUSED receipt therefore carries arbitrary review_bundle_ref/decision_ref/plan_ref and arbitrary lifecycle digests with only shape validation (DIGEST_FIELDS regex). It is non-claimable, but a FAILED receipt cannot be used to diagnose which lineage actually failed.",
+      "proposed_action": "Resolve lineage unconditionally and record the resolved/unresolved state per ref instead of skipping the checks on failure."
+    },
+    {
+      "id": "S4-F13",
+      "kind": "RISK",
+      "surface": "receipt",
+      "evidence": "src/vip_fvs/real_preview_receipt.py:57-89,164-185",
+      "detail": "A SUCCEEDED receipt re-hashes verifier.json/technical-qc.json but has no freshness/currency notion, and the artifacts are not attempt-bound inside the receipt beyond the copied attempt_id. Because cli.py:68-71 writes the artifacts before the receipt, an old PASS pair for the same attempt can be re-presented with a different output only if the output digest check also passes, so the practical exposure is limited to receipts built directly through create().",
+      "proposed_action": "Record the verifier/QC artifact digests AND their verification_artifact_id/attempt linkage in one place and re-check it at load."
+    },
+    {
+      "id": "S4-F14",
+      "kind": "WEAK_TEST",
+      "surface": "tests",
+      "evidence": "tests/vip_fvs/unit/test_real_preview_receipt.py:88-101,110-122; tests/vip_fvs/integration/test_real_preview_cli.py:15-33,46-50; tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py:71-84",
+      "detail": "(a) The SUCCEEDED tests hand-write verifier.json/technical-qc.json as {\"status\":\"PASS\"}, so the guard 'the referenced artifact is a genuine verifier/QC record' has no test and could not fail if deleted. (b) test_preview_real_dispatches_to_sealed_preview_chain monkeypatches cli._preview_real entirely, so it tests argparse only. (c) test_preview_real_implementation_uses_distinct_receipt_and_no_synthetic_claims is an inspect.getsource substring scan; it stays green if the function body is gutted. (d) test_qc_pass_requires_verified_nonproduction_artifact constructs the duration fields by hand (measured=expected=30), so it cannot detect a wrong expected_output_duration_ticks computation. (e) The receipt test fixtures use placeholder refs such as 'bundle:a'/'plan:a', so the schema/runtime agreement is never checked against a builder-produced record.",
+      "proposed_action": "Add a builder-produced receipt schema test, replace the monkeypatched dispatch test with an adapter-level assertion, and add a negative test where the referenced attestation exists but is not a verifier record."
+    },
+    {
+      "id": "S4-F15",
+      "kind": "GAP",
+      "surface": "schema-validation",
+      "evidence": "schemas/vip_fvs/real_preview_receipt.v1.json:1-103; src/gate3/schema_subset.py:1-45",
+      "detail": "The only validator available (gate3.schema_subset.validate) is called exclusively from tests: tests/vip_fvs/unit/test_real_preview_receipt.py:55-58, tests/vip_fvs/unit/test_real_receipt.py:80,104. No runtime code path (real_preview_receipt.create/load, cli._preview_real) invokes it; runtime enforcement is hand-written assert-style checks (_required_map/_sha/_success_artifact_boundary).",
+      "proposed_action": "Either wire schema_subset.validate into save/load (and document that it is a narrow subset validator), or state explicitly that the schema is a documentation artifact and keep the hand-written checks as the contract."
+    },
+    {
+      "id": "S4-F16",
+      "kind": "OK",
+      "surface": "verifier",
+      "evidence": "src/vip_fvs/real_preview_verifier.py:266-279",
+      "detail": "Interval/PTS boundary re-derivation is correct on the sealed-authority path: start must be a measured PTS, end must equal the first strictly greater measured PTS, a terminal interval raises STREAM_TAIL_NOT_SUPPORTED instead of being accepted, and the producer's measured_source_pts must equal the independently re-read set. PROBE_B4 shows a non-adjacent end (100->191 with 137 measured between) is refused with PTS_NOT_MEASURED. The interval end convention is established upstream as 'next observed presentation PTS' (src/vip_fvs/real_source_service.py:254-264), so end-start is a real tick duration. Note the producer-side local_preview only checks membership (src/vip_fvs/local_preview.py:347-348) and is weaker than the verifier.",
+      "proposed_action": "None required for the verifier path; consider aligning local_preview's adjacency check with the verifier's."
+    },
+    {
+      "id": "S4-F17",
+      "kind": "RISK",
+      "surface": "qc/verifier",
+      "evidence": "src/vip_fvs/real_preview_qc.py:48-49",
+      "detail": "TechnicalQCReport.checks is generated as four entries all carrying the same result derived from the global status, so the QC artifact cannot say which check failed; the discriminating information lives only in reason_codes (real_preview_qc.py:32-46), which the receipt does not carry. A reader of a SUCCEEDED receipt can see technical_qc.status but not what was actually checked.",
+      "proposed_action": "Populate per-check results from the individual predicates and carry reason_codes into the receipt's technical_qc section."
+    },
+    {
+      "id": "S4-F18",
+      "kind": "OK",
+      "surface": "evidence-class",
+      "evidence": "src/vip_fvs/real_preview_receipt.py:127-128,294; src/vip_fvs/real_preview_qc.py:19-24; src/vip_fvs/real_preview_verifier.py:318-319; src/gate3/qc.py:92-93",
+      "detail": "No silent evidence-class widening exists in this chain. The receipt hardcodes verifier/technical_qc evidence_class='MEASURED' and refuses any other value; MEASURED is the strongest class so this is not an upgrade of a weaker assertion. QC's NOT_OBSERVED list names 'VISUALLY_OBSERVED'/'AUDIO_OBSERVED' as unavailable statuses rather than as classes. gate3.qc.QCReport forces MEASURED for qc_scope='technical' and forces status BLOCKED for qc_scope='editorial'. PreviewArtifact.mapping_state is restricted to {'MEASURED','NOT_OBSERVED'} and is never promoted (it is not surfaced at all). No EDITORIAL_INFERENCE->MEASURED upgrade path found in these modules.",
+      "proposed_action": "None required."
+    },
+    {
+      "id": "S4-F19",
+      "kind": "OK",
+      "surface": "producer",
+      "evidence": "src/vip_fvs/local_preview.py:383-386,391-392,434-439",
+      "detail": "The producer cannot publish onto its own source: source/output role overlap is refused (line 283-284), the render is staged in a private child of the authorized root with a genuinely nonexistent pathname, and publication is a non-overwriting os.link that refuses OUTPUT_EXISTS. This is the same class of guard historical D added to gate3/render_adapter.py and gate3/functional_prototype.py (see DELTA-2/DELTA-3).",
+      "proposed_action": "None required."
+    },
+    {
+      "id": "S4-F20",
+      "kind": "GAP",
+      "surface": "test-coverage",
+      "evidence": "tests/gate3/test_fvs_synthetic.py (only file in tests/gate3, 1 test)",
+      "detail": "The Gate-3 modules under survey (src/gate3/qc.py, receipt.py, verify.py, runmanifest.py) have no dedicated in-repo test module in this worktree; the only tests exercising gate3.receipt/verify/qc are 5 tests in tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py:64-127, and verify.py's mandatory-check logic is only reached through them. The extensive N-numbered negative controls referenced in the receipt/verify comments are not present in this checkout.",
+      "proposed_action": "Confirm whether the Gate-3 negative-control suite lives in another milestone worktree; if not, the receipt/verify/qc guards are effectively untested here and should be treated as unverified surfaces."
+    },
+    {
+      "id": "DELTA-1",
+      "kind": "DELTA",
+      "surface": "whole-repository D delta",
+      "evidence": "git -C /Users/yusuf/Repos/video-intelligence-pipeline diff --stat b54f6e2d 332bce40",
+      "detail": "29 files, +884/-7. Nothing in the S4 read scope: src/vip_fvs/local_preview.py, real_preview_qc.py, real_preview_receipt.py, real_preview_verifier.py, real_receipt.py, src/gate3/{qc,receipt,verify,runmanifest}.py, schemas/vip_fvs/real_preview_receipt.v1.json are untouched (targeted diff --stat returns empty).",
+      "proposed_action": "No S4 merge obligation from D."
+    },
+    {
+      "id": "DELTA-2",
+      "kind": "DELTA",
+      "surface": "render path safety (adjacent to preview producer)",
+      "evidence": "git diff b54f6e2d 332bce40 -- src/gate3/functional_prototype.py",
+      "detail": "Adds the source/output alias guard inside render_media_ffmpeg (`aliases = source.resolve()==out.resolve()` plus samefile fallback, raising 'source media cannot be the render output') and an injectable `runner=None` seam for subprocess.run. LocalPreviewAdapter.render_preview today achieves the same fail-closed property by a different mechanism (temp staging + non-overwriting os.link, src/vip_fvs/local_preview.py:283-284,391-392,436-439) and has no injectable-subprocess-name seam, but it does have an injectable `runner` in its constructor (src/vip_fvs/local_preview.py:248-249).",
+      "proposed_action": "No port required; note the overlapping intent so the two mechanisms are not duplicated later."
+    },
+    {
+      "id": "DELTA-3",
+      "kind": "DELTA",
+      "surface": "gate3/render_adapter.py (synthetic renderer, out of S4 direct scope)",
+      "evidence": "git diff b54f6e2d 332bce40 -- src/gate3/render_adapter.py",
+      "detail": "Adds _refuse_source_output_alias() and calls it from render_synthetic and SyntheticRenderAdapter.render. This is the synthetic-render twin of the guard above; the preview chain never imports gate3/render_adapter.",
+      "proposed_action": "Flag for the render-path lane, not for S4."
+    },
+    {
+      "id": "DELTA-4",
+      "kind": "DELTA",
+      "surface": "editorial plan / human decision / schema",
+      "evidence": "git diff b54f6e2d 332bce40 -- src/vip_fvs/editorial_plan.py src/vip_fvs/human_decision.py schemas/vip_fvs/human_decision.json tests/vip_fvs/unit/test_editorial_plan_revision.py tests/vip_fvs/unit/test_human_decision_schema.py",
+      "detail": "prior_revision= parameter, positive plan_revision, decided_on_revision == plan_revision, revision-chain validation, new_revision route; human_decision refuses a bundle whose review_status != AWAITING_EDITORIAL_DECISION or whose decision is already non-null; allOf/if-then coupling of decision_class -> disposition/plan_action/requested_modification. This is the plan-revision surface that S4-F04 shows the preview receipt does not bind. Not S4's write scope; recorded as the upstream delta the receipt revision field should reference.",
+      "proposed_action": "S4-F04 (add lifecycle.plan_revision) is the receipt-side consequence; the plan-side work belongs to the editorial-plan lane."
+    }
+  ],
+  "open_questions": [
+    "Is RealPreviewReceipt.create intended as an authority-producing entry point (it is used directly by tests and is the only constructor), or is load_real_preview_receipt explicitly documented as structural-only? The module docstring only distinguishes the profile from real_receipt.",
+    "Where do the Gate-3 N-numbered negative controls referenced in src/gate3/receipt.py:9 and verify.py comments live? They are absent from this worktree, so the receipt/verify/qc guard efficacy cannot be measured here.",
+    "Is strict_artifact_digests semantically dead by design (kept for API compatibility) or an unfinished relaxation? It is unread in src/vip_fvs/real_preview_verifier.py.",
+    "Should a REFUSED preview receipt exist at all? The schema declares it but no runtime path emits it and no refusal reason field exists.",
+    "For SUCCEEDED receipts, should the verifier/QC artifact contents be re-parsed (not merely re-hashed) at load time, and if not, what prevents a hand-written {\"status\":\"PASS\"} attestation from satisfying the seal? (PROBE_A demonstrates it does.)"
+  ],
+  "commands_run": [
+    "read (full text): src/vip_fvs/local_preview.py, real_preview_qc.py, real_preview_receipt.py, real_preview_verifier.py, real_receipt.py, src/gate3/qc.py, receipt.py, verify.py, runmanifest.py, schemas/vip_fvs/real_preview_receipt.v1.json, schemas/vip_fvs/real_receipt.v1.json, tests/vip_fvs/unit/test_real_preview_receipt.py, tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py, tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py, tests/vip_fvs/integration/test_real_preview_cli.py",
+    "grep -n '_preview_real' -A 120 src/vip_fvs/cli.py",
+    "grep -rn 'schema_subset' --include=*.py .  -> only tests (test_real_receipt.py:80,104; test_real_preview_receipt.py:56)",
+    "grep -rn 'VISUALLY_OBSERVED|AUDIO_OBSERVED|EDITORIAL_INFERENCE|MATCHED' src/vip_fvs/*.py src/gate3/*.py",
+    "grep -rn 'REFUSED' src/vip_fvs/*.py src/gate3/*.py",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline diff --stat b54f6e2d 332bce40  -> 29 files, +884/-7",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline diff --stat b54f6e2d 332bce40 -- <S4 read scope>  -> EMPTY (D touches no S4 file)",
+    "git -C /Users/yusuf/Repos/video-intelligence-pipeline diff b54f6e2d 332bce40 -- src/gate3/render_adapter.py src/gate3/functional_prototype.py",
+    "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/gate3 tests/vip_fvs -q -p no:cacheprovider  -> 366 passed in 2.37s (matches CONTEXT baseline)",
+    "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/vip_fvs -q -p no:cacheprovider  -> 365 passed in 2.08s",
+    "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/gate3 -q -p no:cacheprovider  -> 1 passed (tests/gate3 holds only test_fvs_synthetic.py)",
+    "PROBE_A (in-memory, no repo write, temp dir only): forged SUCCEEDED receipt with nonexistent lifecycle refs and {\"status\":\"PASS\"} attestation files -> loads as SUCCEEDED; rebound lifecycle digests also load; placeholder refs -> SUCCEEDED",
+    "PROBE_B: strict_artifact_digests=True and False behave identically (both refuse plan_digest='' with PLAN_DIGEST_MISMATCH; both pass the valid sealed case); legacy no-authority branch returns PASS; evidence without source_bytes_sha256 passes with no source binding; non-adjacent interval end refused with PTS_NOT_MEASURED",
+    "PROBE_C: TechnicalQC.evaluate default with measured streams=1,timebase,duration -> PASS; override measured_output_streams=1 on a verification that measured 3 -> PASS; override on a verification that measured None -> PASS"
+  ],
+  "verification_note": "All observed behavior above was produced by the exact commands listed in commands_run against base 72c71b7474968fa2dc88ecf9145489226a4cc986. No repository file was modified; only this report was written under the lane's survey/ directory. Probes ran from /tmp and wrote only to tempfile.mkdtemp() directories.",
+  "blockers": []
+}
