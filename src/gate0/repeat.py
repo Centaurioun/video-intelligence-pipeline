@@ -3,11 +3,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from pathlib import Path
+from typing import Any, Protocol
 
 from gate0.canonical_json import canonical_bytes
 from gate0.failure import AttemptRecord
-from gate0.identity import digest_bytes
+from gate0.identity import digest_bytes, validate_digest
 
 
 def idempotency_key(run_id: str, stage: str, input_digest: str, config_digest: str, tool_environment_digest: str) -> str:
@@ -52,13 +53,19 @@ _RUNTIME_IDENTITY_CONTAINERS = frozenset({"runtime"})
 
 # The identity-bearing top-level fields of a persisted run record (spec section
 # 6 repeatability projection: source/window/target mapping, representations,
-# ranking, complete candidate identity/order, and the metrics/config digests).
+# ranking, complete candidate identity/order, the metrics/config digests, and
+# the declared identity-bearing runtime/tool fields).  `runtime` is projected as
+# a container: `repeat_projection` strips its observation-only members
+# (`timing_ms`/`rss`/`host`/`thermal`/`temperature`) and keeps the declared
+# identity members, so a changed `tool_environment_digest` is a measured
+# difference while a changed timing is not.
 REPEAT_IDENTITY_KEYS: tuple[str, ...] = (
     "config_digest",
     "metrics_digest",
     "ranking_digest",
     "ranked_candidates",
     "representation_digests",
+    "runtime",
     "sample_manifest_digest",
     "source_revision_ids",
 )
@@ -143,6 +150,97 @@ def compare_replays(expected: Any, observed: Any) -> RepeatComparison:
     left, right = repeat_projection(expected), repeat_projection(observed)
     difference = _first_difference(left, right)
     return RepeatComparison(difference is None, difference)
+
+
+# The two modes that a repeat attempt can be bound to. Only these may name a
+# repeat observation: an unknown mode is a provenance error, not a new mode.
+REPEAT_MODES = frozenset({"frozen-index", "full-pipeline"})
+
+
+@dataclass(frozen=True)
+class RepeatObservation:
+    """An immutable, independently identified repeat projection observation.
+
+    APPROACH_A requires two DISTINCT provenance identities behind every
+    ``MEASURED EQUAL`` repeat: the frozen predecessor authority and the
+    independently produced repeat attempt observation. This type carries that
+    identity (``attempt_id``/``predecessor_run_id``/``mode``) together with the
+    canonical identity projection it observed.
+
+    ``projection_digest`` is NEVER trusted as an input claim: ``__post_init__``
+    re-derives it from ``projection`` and refuses a caller-authored digest. A
+    caller cannot mint a matching digest for a projection that was not
+    canonicalised by this module.
+    """
+
+    attempt_id: str
+    predecessor_run_id: str
+    mode: str
+    frozen_input_digest: str
+    projection: Mapping[str, Any]
+    projection_digest: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.attempt_id, str) or not self.attempt_id:
+            raise ValueError("repeat observation identity is required")
+        if not isinstance(self.predecessor_run_id, str) or not self.predecessor_run_id:
+            raise ValueError("repeat observation identity is required")
+        if self.mode not in REPEAT_MODES:
+            raise ValueError("unknown repeat mode")
+        # Exact lowercase sha256 hex, not a length-only check.
+        validate_digest(self.frozen_input_digest)
+        if not isinstance(self.projection, Mapping):
+            raise ValueError("repeat observation projection unavailable")
+        expected = digest_bytes(canonical_bytes(repeat_projection(self.projection)))
+        if self.projection_digest != expected:
+            raise ValueError("repeat observation projection digest mismatch")
+
+
+def build_repeat_observation(*, attempt_id: str, predecessor_run_id: str, mode: str,
+                             frozen_input_digest_value: str,
+                             produced_record: Mapping[str, Any]) -> RepeatObservation:
+    """Build a repeat observation, always re-deriving its projection identity.
+
+    The caller supplies provenance and the produced record; the projection and
+    its digest are computed here, so a caller-authored projection digest can
+    never become measured identity. The parameter is named
+    ``frozen_input_digest_value`` because it must not shadow the module
+    function :func:`frozen_input_digest`.
+    """
+    projected = repeat_identity_projection(produced_record)
+    if not isinstance(projected, Mapping):
+        raise ValueError("repeat observation projection unavailable")
+    canonical = repeat_projection(projected)
+    return RepeatObservation(
+        attempt_id=attempt_id,
+        predecessor_run_id=predecessor_run_id,
+        mode=mode,
+        frozen_input_digest=frozen_input_digest_value,
+        projection=canonical,
+        projection_digest=digest_bytes(canonical_bytes(canonical)),
+    )
+
+
+class RepeatExecutor(Protocol):
+    """The mode-specific boundary that produces an independent repeat record.
+
+    It is invoked exactly once per measured repeat attempt with the frozen
+    predecessor record and the run/config/input locations, and returns the
+    independently produced repeat RECORD (a mapping shaped like a persisted run
+    record).
+
+    The return value is a RECORD and nothing else: it must NOT return ``equal``,
+    a comparison status, or a projection digest. Comparison identity is derived
+    from the produced record by :func:`build_repeat_observation` and decided by
+    the sealed comparison closure, so a repeat attempt can never assert its own
+    equality. A production invocation has no executor (the seam is keyword-only
+    and absent from ``main``), so the production CLI fails closed instead of
+    replaying predecessor bytes.
+    """
+
+    def __call__(self, *, mode: str, predecessor: Mapping[str, Any], run_dir: Path,
+                 config_path: Path, input_root: Path) -> Mapping[str, Any]:
+        ...
 
 
 def frozen_input_digest(mode: str, manifest: Mapping[str, Any]) -> str:

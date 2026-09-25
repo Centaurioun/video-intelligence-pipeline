@@ -6,10 +6,18 @@ import json
 import os
 import sys
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 
-from gate0.identity import opaque_id
+from gate0.canonical_json import canonical_bytes
+from gate0.identity import digest_bytes, opaque_id, validate_opaque_id
 from gate0.failure import AttemptRecord
+from gate0.repeat import (
+    RepeatExecutor,
+    build_repeat_observation,
+    frozen_input_digest,
+    repeat_identity_projection,
+)
 from gate0.stages.lifecycle import advance_stage
 from gate0.stages.report import (
     COMPARISON_NOT_PERFORMED,
@@ -157,7 +165,119 @@ def _stage_parser() -> argparse.ArgumentParser:
 COMPARISON_RECORD_FIELDS = {"comparison_id", "attempt_id", "mode", "expected_input_digest",
                             "observed_input_digest", "equal", "evidence_state",
                             "source_revision_ids", "metrics_digest", "created_at",
-                            "first_difference"}
+                            "first_difference", "expected_observation_id",
+                            "observed_observation_id", "expected_projection_digest",
+                            "observed_projection_digest"}
+
+# The named refusal for a production repeat invocation that has no authorized
+# mode-specific executor. Production never fabricates a repeat success from the
+# predecessor's own bytes.
+REPEAT_EXECUTOR_UNAVAILABLE = "REPEAT_EXECUTOR_UNAVAILABLE"
+
+
+def _is_sha256(value: object) -> bool:
+    return isinstance(value, str) and len(value) == 64 and all(char in "0123456789abcdef" for char in value)
+
+
+def _refusal_payload(mode: str, run_id: str, reason: str) -> dict[str, object]:
+    """The machine-readable fail-closed projection shared by every refusal."""
+    return {"command": "repeat", "mode": mode, "run_id": run_id,
+            "status": COMPARISON_NOT_PERFORMED, "equal": None,
+            "evidence_state": "NOT_OBSERVED", "reason": reason}
+
+
+def _runtime_tool_environment_digest(manifest: Mapping[str, object]) -> str:
+    """The predecessor's declared tool identity, with the historical default."""
+    runtime = manifest.get("runtime")
+    value = runtime.get("tool_environment_digest") if isinstance(runtime, Mapping) else None
+    return value if _is_sha256(value) else "0" * 64
+
+
+def _stored_mode_digest(manifest: Mapping[str, object], mode: str) -> str | None:
+    """The predecessor's own persisted mode-bound frozen-input digest claim."""
+    digests = manifest.get("frozen_input_digests")
+    if isinstance(digests, Mapping):
+        value = digests.get(mode)
+        if isinstance(value, str):
+            return value
+    if mode == "frozen-index":
+        value = manifest.get("frozen_input_digest")
+        if isinstance(value, str):
+            return value
+    return None
+
+
+def _sealed_comparison(*, mode: str, digest: str, predecessor_run_id: str,
+                       manifest: Mapping[str, object]) -> dict[str, object] | None:
+    """The mode-scoped sealed comparison for this exact request, if still valid.
+
+    Idempotency key: ``(predecessor_run_id, mode, frozen_input_digest,
+    config_digest, tool_environment_digest)``. A stored ``equal: true`` literal
+    is NEVER sufficient authority: the row must carry the full provenance shape
+    (both observation identities, a re-derived baseline projection digest and
+    matching projection digests) and its referenced repeat attempt must still
+    exist as a ``SUCCEEDED`` repeat attempt bound to the same input/config/tool
+    identity. A stale or self-inconsistent sealed row is not returned, so the
+    caller re-measures through the independently produced observation.
+    """
+    config_digest = manifest.get("config_digest")
+    if not _is_sha256(config_digest):
+        return None
+    tool_environment_digest = _runtime_tool_environment_digest(manifest)
+    expected_observation_id = f"predecessor:{predecessor_run_id}"
+    try:
+        baseline_digest = digest_bytes(canonical_bytes(repeat_identity_projection(manifest)))
+    except (TypeError, ValueError):
+        return None
+    attempts = {row.get("attempt_id"): row for row in manifest.get("attempts", [])
+                if isinstance(row, Mapping)}
+    for row in manifest.get("repeat_comparisons", []):
+        if not isinstance(row, Mapping) or set(row) != COMPARISON_RECORD_FIELDS:
+            continue
+        if row.get("mode") != mode or row.get("expected_input_digest") != digest:
+            continue
+        if row.get("equal") is not True or row.get("evidence_state") != "MEASURED":
+            continue
+        if row.get("expected_observation_id") != expected_observation_id:
+            continue
+        observed_observation_id = row.get("observed_observation_id")
+        if not isinstance(observed_observation_id, str) or not observed_observation_id:
+            continue
+        if observed_observation_id == expected_observation_id:
+            continue
+        try:
+            validate_opaque_id(observed_observation_id)
+        except ValueError:
+            continue
+        if row.get("attempt_id") != observed_observation_id:
+            continue
+        expected_projection_digest = row.get("expected_projection_digest")
+        if not _is_sha256(expected_projection_digest):
+            continue
+        if expected_projection_digest != row.get("observed_projection_digest"):
+            continue
+        if expected_projection_digest != baseline_digest:
+            continue
+        attempt = attempts.get(observed_observation_id)
+        if not isinstance(attempt, Mapping):
+            continue
+        if attempt.get("stage") != "repeat" or attempt.get("stage_status") != "SUCCEEDED":
+            continue
+        if attempt.get("input_digest") != digest or attempt.get("config_digest") != config_digest:
+            continue
+        if attempt.get("tool_environment_digest") != tool_environment_digest:
+            continue
+        return dict(row)
+    return None
+
+
+def _sealed_payload(mode: str, run_id: str, row: Mapping[str, object]) -> dict[str, object]:
+    """Project a re-validated sealed comparison onto the CLI vocabulary."""
+    return {"command": "repeat", "mode": mode, "run_id": run_id, "status": EQUAL,
+            "equal": True, "evidence_state": "MEASURED",
+            "expected_input_digest": row.get("expected_input_digest"),
+            "observed_input_digest": row.get("observed_input_digest"),
+            "first_difference": row.get("first_difference"), "reason": ""}
 
 
 def _persisted_replay_record(manifest_path: Path) -> dict | None:
@@ -191,7 +311,7 @@ def _outcome_payload(mode: str, run_id: str, outcome: ReplayComparisonOutcome) -
     }
 
 
-def _repeat(argv: list[str]) -> int:
+def _repeat(argv: list[str], *, repeat_executor: RepeatExecutor | None = None) -> int:
     # argparse accepts repeated options; the exact contract permits each once.
     names = {"--mode", "--predecessor-run-id", "--frozen-input-digest", "--run", "--config", "--input-root", "--output-root", "--run-id"}
     if any(argv.count(name) != 1 for name in names):
@@ -201,12 +321,14 @@ def _repeat(argv: list[str]) -> int:
     except SystemExit:
         return 40
     digest = args.frozen_input_digest
-    if len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
+    if not _is_sha256(digest):
         return 20
     run = Path(args.run).resolve()
     output_root = Path(args.output_root).resolve()
     if args.predecessor_run_id != args.run_id or run != output_root / args.run_id:
         return 20
+    config_path = Path(args.config).resolve()
+    input_root = Path(args.input_root).resolve()
     manifest_path = run / "run_manifest.json"
     # `_load_json` enforces a JSON *object*: valid JSON that is not an object
     # (`[]`, `"text"`, `5`) is the same named MALFORMED_MANIFEST refusal as
@@ -238,6 +360,19 @@ def _repeat(argv: list[str]) -> int:
         ("source_revision_ids", "sample_manifest_digest", "representation_digests",
          "ranking_digest", "metrics_digest", "config_digest")
     )
+    if consistent:
+        # The predecessor's OWN persisted mode-bound digest claim must agree
+        # with the identity its bytes carry. A stale/rewritten claim is a
+        # self-inconsistent predecessor and is refused before any executor runs
+        # (and before any success evidence could be appended).
+        try:
+            rederived = frozen_input_digest(args.mode, manifest)
+        except (TypeError, ValueError):
+            consistent = False
+        else:
+            stored_claim = _stored_mode_digest(manifest, args.mode)
+            if stored_claim is not None and stored_claim != rederived:
+                consistent = False
     if not consistent:
         expected_record = dict(manifest)
         expected_record["frozen_input_digest"] = digest
@@ -260,24 +395,60 @@ def _repeat(argv: list[str]) -> int:
     for comparison in comparisons:
         if not isinstance(comparison, dict) or set(comparison) != COMPARISON_RECORD_FIELDS:
             return 20
-    # No digest comparison happens here: the caller's --frozen-input-digest is a
-    # CLAIM, and whether it agrees with the persisted bytes (or with the
-    # record's own persisted `frozen_input_digests` claim) is DECIDED by the
-    # measurement boundary below, which re-derives both identities from the
-    # persisted frozen_input bytes. Deciding it here would suppress the measured
-    # evidence for a refused comparison.
-    #
-    # MEASURED boundary: the outcome is produced only by the sealed closure.
-    # The persisted record is re-read from disk so its evidence is a fresh
-    # observation of the bytes, not a stored assertion. There is deliberately no
-    # "stored record already says equal" short-circuit: a persisted
-    # `equal: true` is an assertion, not a measurement, so every invocation
-    # re-measures.
-    expected_record = dict(manifest)
-    expected_record["frozen_input_digest"] = digest
-    observed_record = _persisted_replay_record(manifest_path)
-    outcome = measure_repeat_comparison(mode=args.mode, expected_record=expected_record,
-                                        observed_record=observed_record,
+    # PRODUCTION FAIL-CLOSED: no authorized mode-specific executor exists, so
+    # the ordinary production CLI cannot produce an independent repeat
+    # observation. It must NOT replay the predecessor's own bytes into a
+    # fabricated EQUAL. Nothing is compared, appended or transitioned.
+    if repeat_executor is None:
+        print(json.dumps(_refusal_payload(args.mode, args.run_id, REPEAT_EXECUTOR_UNAVAILABLE),
+                         sort_keys=True))
+        return 20
+    # Mode-scoped idempotency: an EXACT previously sealed comparison for this
+    # (predecessor, mode, frozen input, config, tool environment) key is
+    # returned without invoking the executor and without appending rows. A
+    # stored `equal: true` literal alone is never sufficient authority.
+    sealed = _sealed_comparison(mode=args.mode, digest=digest,
+                                predecessor_run_id=args.predecessor_run_id, manifest=manifest)
+    if sealed is not None:
+        print(json.dumps(_sealed_payload(args.mode, args.run_id, sealed), sort_keys=True))
+        return 0
+    try:
+        predecessor_digest = frozen_input_digest(args.mode, manifest)
+    except (TypeError, ValueError):
+        print(json.dumps(_refusal_payload(args.mode, args.run_id, "REPEAT_FROZEN_INPUT_UNAVAILABLE"),
+                         sort_keys=True))
+        return 20
+    # The repeat attempt identity is minted BEFORE the executor runs, so the
+    # produced record is bound to an identity the executor cannot choose.
+    observed_attempt_id = opaque_id("attempt", {"run_id": args.run_id, "stage": "repeat", "digest": digest})
+    try:
+        produced = repeat_executor(mode=args.mode, predecessor=manifest, run_dir=run,
+                                   config_path=config_path, input_root=input_root)
+    except Exception:  # executor failure is a named refusal, never a traceback
+        print(json.dumps(_refusal_payload(args.mode, args.run_id, "REPEAT_EXECUTOR_FAILED"),
+                         sort_keys=True))
+        return 20
+    if not isinstance(produced, Mapping):
+        print(json.dumps(_refusal_payload(args.mode, args.run_id, "REPEAT_EXECUTOR_OUTPUT_INVALID"),
+                         sort_keys=True))
+        return 20
+    try:
+        produced_digest = frozen_input_digest(args.mode, produced)
+        expected_observation = build_repeat_observation(
+            attempt_id=f"predecessor:{args.predecessor_run_id}",
+            predecessor_run_id=args.predecessor_run_id, mode=args.mode,
+            frozen_input_digest_value=predecessor_digest, produced_record=manifest)
+        observed_observation = build_repeat_observation(
+            attempt_id=observed_attempt_id, predecessor_run_id=args.predecessor_run_id,
+            mode=args.mode, frozen_input_digest_value=produced_digest,
+            produced_record=produced)
+    except (TypeError, ValueError):
+        print(json.dumps(_refusal_payload(args.mode, args.run_id, "REPEAT_OBSERVATION_INVALID"),
+                         sort_keys=True))
+        return 20
+    outcome = measure_repeat_comparison(mode=args.mode,
+                                        expected_observation=expected_observation,
+                                        observed_observation=observed_observation,
                                         claimed_input_digest=digest)
     payload = _outcome_payload(args.mode, args.run_id, outcome)
     if outcome.state != EQUAL:
@@ -289,7 +460,7 @@ def _repeat(argv: list[str]) -> int:
     evidence = outcome.evidence
     comparison = {
         "comparison_id": opaque_id("comparison", {"run_id": args.run_id, "mode": args.mode, "digest": digest}),
-        "attempt_id": opaque_id("attempt", {"run_id": args.run_id, "stage": "repeat", "digest": digest}),
+        "attempt_id": observed_attempt_id,
         "mode": args.mode,
         "expected_input_digest": evidence.expected_input_digest,
         "observed_input_digest": evidence.observed_input_digest,
@@ -297,13 +468,17 @@ def _repeat(argv: list[str]) -> int:
         "source_revision_ids": manifest.get("source_revision_ids", []),
         "metrics_digest": manifest.get("metrics_digest", "0" * 64),
         "created_at": "1970-01-01T00:00:00Z", "first_difference": outcome.first_difference,
+        "expected_observation_id": evidence.expected_attempt_id,
+        "observed_observation_id": evidence.observed_attempt_id,
+        "expected_projection_digest": evidence.expected_projection_digest,
+        "observed_projection_digest": evidence.observed_projection_digest,
     }
     if set(comparison) != COMPARISON_RECORD_FIELDS:
         return 20
     config_digest = manifest.get("config_digest")
     target_set_digest = manifest.get("sample_manifest_digest")
-    tool_environment_digest = manifest.get("runtime", {}).get("tool_environment_digest", "0" * 64)
-    if not all(isinstance(value, str) and len(value) == 64 for value in (config_digest, target_set_digest, tool_environment_digest)):
+    tool_environment_digest = _runtime_tool_environment_digest(manifest)
+    if not all(_is_sha256(value) for value in (config_digest, target_set_digest, tool_environment_digest)):
         return 20
     attempt = AttemptRecord.create(args.run_id, "repeat", digest, config_digest, tool_environment_digest,
                                    target_set_digest, attempt_id=comparison["attempt_id"], stage_status="SUCCEEDED", exit_code=0)

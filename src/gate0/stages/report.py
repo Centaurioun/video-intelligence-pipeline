@@ -8,6 +8,7 @@ from gate0.evaluation import EvaluationResult
 from gate0.repeat import (
     FROZEN_INPUT_IDENTITY_KEYS,
     REPEAT_IDENTITY_KEYS,
+    RepeatObservation,
     compare_replays,
     frozen_input_digest,
     repeat_identity_projection,
@@ -25,6 +26,12 @@ PINNED_DECIDED_AT = "1970-01-01T00:00:00Z"
 EQUAL = "EQUAL"
 DIFFERENT = "DIFFERENT"
 COMPARISON_NOT_PERFORMED = "COMPARISON_NOT_PERFORMED"
+
+# The named refusal for a comparison whose two sides are not independently
+# produced provenance: the same persisted object, or two observations that
+# carry the SAME repeat attempt identity. Copied bytes on another path are not
+# independent repeat provenance, so they never reach a measured outcome.
+REPEAT_OBSERVATIONS_NOT_INDEPENDENT = "REPEAT_OBSERVATIONS_NOT_INDEPENDENT"
 
 # The reducer's own "no verdict" status (pinned vocabulary of decide_gate).
 NOT_RUN = "NOT_RUN"
@@ -91,6 +98,13 @@ class MeasuredRepeatEvidence:
     difference_kind: str = ""
     first_difference: str | None = None
     refusal_reason: str = ""
+    # Provenance identities of the two independently identified sides. The
+    # predecessor baseline carries a reserved non-attempt identity
+    # (``predecessor:<run_id>``); the observed side is the real repeat attempt.
+    expected_attempt_id: str = ""
+    observed_attempt_id: str = ""
+    expected_predecessor_run_id: str = ""
+    observed_predecessor_run_id: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -106,6 +120,10 @@ class MeasuredRepeatEvidence:
             "difference_kind": self.difference_kind,
             "first_difference": self.first_difference,
             "refusal_reason": self.refusal_reason,
+            "expected_attempt_id": self.expected_attempt_id,
+            "observed_attempt_id": self.observed_attempt_id,
+            "expected_predecessor_run_id": self.expected_predecessor_run_id,
+            "observed_predecessor_run_id": self.observed_predecessor_run_id,
         }
 
 
@@ -201,11 +219,24 @@ def _outcome(*, state: str, equal: bool | None, first_difference: str | None, re
 
 
 def _refuse(*, mode: str, reason: str, expected_present: bool, observed_present: bool,
-            claimed_input_digest: str | None = None) -> ReplayComparisonOutcome:
+            claimed_input_digest: str | None = None,
+            expected_input_digest: str | None = None,
+            observed_input_digest: str | None = None,
+            expected_projection_digest: str | None = None,
+            observed_projection_digest: str | None = None,
+            expected_attempt_id: str = "", observed_attempt_id: str = "",
+            expected_predecessor_run_id: str = "",
+            observed_predecessor_run_id: str = "") -> ReplayComparisonOutcome:
     evidence = MeasuredRepeatEvidence(
         mode=mode, expected_present=expected_present, observed_present=observed_present,
         compared=False, claimed_input_digest=claimed_input_digest,
+        expected_input_digest=expected_input_digest, observed_input_digest=observed_input_digest,
+        expected_projection_digest=expected_projection_digest,
+        observed_projection_digest=observed_projection_digest,
         difference_kind="NOT_PERFORMED", refusal_reason=reason,
+        expected_attempt_id=expected_attempt_id, observed_attempt_id=observed_attempt_id,
+        expected_predecessor_run_id=expected_predecessor_run_id,
+        observed_predecessor_run_id=observed_predecessor_run_id,
     )
     return _outcome(state=COMPARISON_NOT_PERFORMED, equal=None, first_difference=None, reason=reason,
                     compared=False, evidence_state="NOT_OBSERVED", evidence=evidence)
@@ -258,27 +289,136 @@ def _stored_frozen_input_digest(record: Mapping[str, Any], mode: str) -> str | N
     return None
 
 
-def measure_repeat_comparison(*, mode: str, expected_record: Any, observed_record: Any,
+def _observation_evidence(*, mode: str, expected_observation: RepeatObservation,
+                          observed_observation: RepeatObservation,
+                          claimed_input_digest: str | None = None,
+                          difference_kind: str = "",
+                          first_difference: str | None = None) -> MeasuredRepeatEvidence:
+    """Evidence for a comparison of two PROVENANCE-BEARING observations.
+
+    The input identities are the observations' own re-derived frozen-input
+    digests and the projection digests are the ones ``RepeatObservation``
+    re-derived from the canonicalised projections -- never a caller literal.
+    """
+    return MeasuredRepeatEvidence(
+        mode=mode, expected_present=True, observed_present=True, compared=True,
+        expected_input_digest=expected_observation.frozen_input_digest,
+        observed_input_digest=observed_observation.frozen_input_digest,
+        claimed_input_digest=claimed_input_digest,
+        expected_projection_digest=expected_observation.projection_digest,
+        observed_projection_digest=observed_observation.projection_digest,
+        difference_kind=difference_kind, first_difference=first_difference,
+        expected_attempt_id=expected_observation.attempt_id,
+        observed_attempt_id=observed_observation.attempt_id,
+        expected_predecessor_run_id=expected_observation.predecessor_run_id,
+        observed_predecessor_run_id=observed_observation.predecessor_run_id,
+    )
+
+
+def _compare_repeat_observations(*, mode: str, expected_observation: RepeatObservation,
+                                 observed_observation: RepeatObservation,
+                                 claimed_input_digest: str | None) -> ReplayComparisonOutcome:
+    """The sealed two-sided measured boundary (production repeat route).
+
+    Semantics are ordered and exact:
+
+    1. the two observations must be distinct provenance identities; the same
+       ``attempt_id`` on both sides is the named refusal
+       ``REPEAT_OBSERVATIONS_NOT_INDEPENDENT`` (``equal`` is ``None``);
+    2. differing predecessor run ids are DIFFERENT at ``$.predecessor_run_id``;
+    3. differing mode-bound frozen-input digests are DIFFERENT at
+       ``$.frozen_input``;
+    4. a caller-supplied ``claimed_input_digest`` that disagrees with the
+       observed frozen-input digest is DIFFERENT at ``$.frozen_input_digest``;
+    5. only then are the two canonical projections compared, and EQUAL requires
+       that comparison to be equal.
+    """
+    def failed(difference_kind: str, first_difference: str) -> ReplayComparisonOutcome:
+        evidence = _observation_evidence(
+            mode=mode, expected_observation=expected_observation,
+            observed_observation=observed_observation,
+            claimed_input_digest=claimed_input_digest,
+            difference_kind=difference_kind, first_difference=first_difference)
+        return _outcome(state=DIFFERENT, equal=False, first_difference=first_difference,
+                        reason="", compared=True, evidence_state="MEASURED", evidence=evidence)
+
+    if expected_observation.attempt_id == observed_observation.attempt_id:
+        return _refuse(
+            mode=mode, reason=REPEAT_OBSERVATIONS_NOT_INDEPENDENT,
+            expected_present=True, observed_present=True,
+            claimed_input_digest=claimed_input_digest,
+            expected_input_digest=expected_observation.frozen_input_digest,
+            observed_input_digest=observed_observation.frozen_input_digest,
+            expected_projection_digest=expected_observation.projection_digest,
+            observed_projection_digest=observed_observation.projection_digest,
+            expected_attempt_id=expected_observation.attempt_id,
+            observed_attempt_id=observed_observation.attempt_id,
+            expected_predecessor_run_id=expected_observation.predecessor_run_id,
+            observed_predecessor_run_id=observed_observation.predecessor_run_id)
+    if expected_observation.predecessor_run_id != observed_observation.predecessor_run_id:
+        return failed("PREDECESSOR_RUN_ID", "$.predecessor_run_id")
+    if expected_observation.frozen_input_digest != observed_observation.frozen_input_digest:
+        return failed("INPUT_DIGEST", "$.frozen_input")
+    if claimed_input_digest is not None and claimed_input_digest != observed_observation.frozen_input_digest:
+        return failed("CLAIMED_DIGEST", "$.frozen_input_digest")
+
+    comparison = compare_replays(expected_observation.projection, observed_observation.projection)
+    evidence = _observation_evidence(
+        mode=mode, expected_observation=expected_observation,
+        observed_observation=observed_observation,
+        claimed_input_digest=claimed_input_digest,
+        difference_kind="" if comparison.equal else "PROJECTION",
+        first_difference=comparison.first_difference)
+    if comparison.equal:
+        return _outcome(state=EQUAL, equal=True, first_difference=None, reason="", compared=True,
+                        evidence_state="MEASURED", evidence=evidence)
+    return _outcome(state=DIFFERENT, equal=False, first_difference=comparison.first_difference or "$",
+                    reason="", compared=True, evidence_state="MEASURED", evidence=evidence)
+
+
+def measure_repeat_comparison(*, mode: str, expected_record: Any = None, observed_record: Any = None,
+                              expected_observation: RepeatObservation | None = None,
+                              observed_observation: RepeatObservation | None = None,
                               claimed_input_digest: str | None = None,
                               projection_keys: Sequence[str] = REPEAT_IDENTITY_KEYS) -> ReplayComparisonOutcome:
-    """CLOSURE API: measure the repeat comparison of two persisted run records.
+    """CLOSURE API: measure a repeat comparison from independent provenance.
 
-    This is the production entry point (the CLI ``repeat`` path is wired to it
-    by a later lane). It never trusts a caller-supplied digest or status:
+    Two routes exist and the OBSERVATION route is the production route:
 
-    * both input identities are RE-DERIVED from the persisted ``frozen_input``
-      bytes with ``gate0.repeat.frozen_input_digest`` -- the caller's
-      ``claimed_input_digest`` is only ever the *subject* of the measurement;
-    * each record's own persisted digest claim must agree with its re-derived
-      identity, and its declared top-level identity fields must agree with the
-      persisted ``frozen_input`` sub-record;
-    * the compared artifact identity is the spec section-6 identity projection
-      of each record (``REPEAT_IDENTITY_KEYS`` with host observations removed).
+    * ``expected_observation``/``observed_observation`` -- two independently
+      identified :class:`gate0.repeat.RepeatObservation` sides. They must be two
+      distinct provenance identities and are compared through
+      :func:`_compare_repeat_observations`. This is the only route that can
+      attest a production ``MEASURED EQUAL`` repeat.
+    * ``expected_record``/``observed_record`` -- the legacy persisted-record
+      route, kept for backward compatibility with the decision-boundary tests.
+      It still re-derives both input identities from the persisted
+      ``frozen_input`` bytes, still refuses a caller claim that disagrees with
+      the measured bytes, and now ALSO refuses a same-object self-comparison by
+      name (``REPEAT_OBSERVATIONS_NOT_INDEPENDENT``) instead of measuring EQUAL.
+      Two DISTINCT independently constructed records that genuinely agree still
+      measure EQUAL; only passing the same object as both sides is refused,
+      because a single object carries a single provenance identity.
 
     ``EQUAL`` is returned only when every one of those measurements agrees; a
-    malformed/absent record is the named refusal ``COMPARISON_NOT_PERFORMED``;
+    malformed/absent side is the named refusal ``COMPARISON_NOT_PERFORMED``;
     every other disagreement is ``DIFFERENT`` with a named first difference.
     """
+    if expected_observation is not None or observed_observation is not None:
+        expected_ok = isinstance(expected_observation, RepeatObservation)
+        observed_ok = isinstance(observed_observation, RepeatObservation)
+        if not (expected_ok and observed_ok):
+            side = "expected" if not expected_ok else "observed"
+            return _refuse(
+                mode=mode,
+                reason=f"{side} repeat observation is absent or not a RepeatObservation",
+                expected_present=expected_ok, observed_present=observed_ok,
+                claimed_input_digest=claimed_input_digest)
+        return _compare_repeat_observations(
+            mode=mode, expected_observation=expected_observation,
+            observed_observation=observed_observation,
+            claimed_input_digest=claimed_input_digest)
+
     expected_present = isinstance(expected_record, Mapping)
     observed_present = isinstance(observed_record, Mapping)
     if not (expected_present and observed_present):
@@ -348,6 +488,19 @@ def measure_repeat_comparison(*, mode: str, expected_record: Any, observed_recor
                       observed_input_digest=observed_input_digest,
                       expected_projection_digest=expected_projection_digest,
                       observed_projection_digest=observed_projection_digest)
+
+    # Independence: one object is one provenance identity, so it may not be
+    # both sides of a measured repeat. Two distinct, independently constructed
+    # records remain a valid comparison (their agreement is a real measurement
+    # of two identities that happen to agree).
+    if expected_record is observed_record:
+        return _refuse(mode=mode, reason=REPEAT_OBSERVATIONS_NOT_INDEPENDENT,
+                       expected_present=True, observed_present=True,
+                       claimed_input_digest=claimed_input_digest,
+                       expected_input_digest=expected_input_digest,
+                       observed_input_digest=observed_input_digest,
+                       expected_projection_digest=expected_projection_digest,
+                       observed_projection_digest=observed_projection_digest)
 
     comparison = compare_replays(expected_projection, observed_projection)
     evidence = MeasuredRepeatEvidence(

@@ -623,33 +623,52 @@ def _forged_equal(result: subprocess.CompletedProcess) -> bool:
 
 # --- C1: a genuinely identical measured replay -----------------------------
 
-def test_cli_equal_replay_emits_re_derived_identity_and_measured_evidence(tmp_path):
+def test_cli_equal_replay_cannot_measure_equal_from_one_persisted_record(tmp_path):
+    """SUPERSEDED (Root-I final closure, APPROACH_A).
+
+    This test previously pinned the V3-002 behaviour the owner-approved
+    architecture rejects: the production CLI read one persisted record twice and
+    emitted rc 0 / MEASURED EQUAL from it. Production has no authorized
+    executor, so even a clean, self-consistent record now fails closed by name
+    and appends nothing. The re-derived-identity and MEASURED-evidence claims
+    this test pinned are preserved below on the only route that can attest
+    them: two independently identified observations.
+    """
     manifest = _cli_manifest()
     run = _persist(tmp_path, manifest)
     rederived = frozen_input_digest("frozen-index", manifest)
 
     result = _repeat_cli(run, rederived)
 
-    assert result.returncode == 0, result.stderr
+    assert result.returncode == 20, result.stdout
     payload = _emit(result)
-    assert payload["status"] == EQUAL
-    assert payload["equal"] is True
-    assert payload["evidence_state"] == "MEASURED"
-    # Re-derived from the persisted frozen_input bytes, not the raw caller echo.
-    assert payload["expected_input_digest"] == rederived
-    assert payload["observed_input_digest"] == rederived
-    assert payload["first_difference"] is None
+    assert payload["status"] == COMPARISON_NOT_PERFORMED
+    assert payload["equal"] is None
+    assert payload["evidence_state"] == "NOT_OBSERVED"
+    assert payload["reason"] == "REPEAT_EXECUTOR_UNAVAILABLE"
+    assert "repeat_comparisons" not in _records(run)
 
-    record = _records(run)["repeat_comparisons"]
-    assert len(record) == 1
-    assert record[0]["equal"] is True
-    assert record[0]["evidence_state"] == "MEASURED"
-    assert record[0]["expected_input_digest"] == rederived
-    assert record[0]["observed_input_digest"] == rederived
-    assert set(record[0]) == {"comparison_id", "attempt_id", "mode", "expected_input_digest",
-                              "observed_input_digest", "equal", "evidence_state",
-                              "source_revision_ids", "metrics_digest", "created_at",
-                              "first_difference"}
+    from gate0.repeat import build_repeat_observation
+
+    produced = json.loads(json.dumps(manifest))
+    produced["runtime"] = {**produced["runtime"], "timing_ms": 999}
+    measured = measure_repeat_comparison(
+        mode="frozen-index",
+        expected_observation=build_repeat_observation(
+            attempt_id="predecessor:run-1", predecessor_run_id="run-1", mode="frozen-index",
+            frozen_input_digest_value=rederived, produced_record=manifest),
+        observed_observation=build_repeat_observation(
+            attempt_id="attempt-1", predecessor_run_id="run-1", mode="frozen-index",
+            frozen_input_digest_value=frozen_input_digest("frozen-index", produced),
+            produced_record=produced),
+        claimed_input_digest=rederived)
+    assert measured.state == EQUAL
+    assert measured.equal is True
+    assert measured.evidence.expected_input_digest == rederived
+    assert measured.evidence.observed_input_digest == rederived
+    assert measured.evidence.first_difference is None
+    assert measured.evidence.expected_attempt_id == "predecessor:run-1"
+    assert measured.evidence.observed_attempt_id == "attempt-1"
 
 
 # --- C2: a tampered persisted identity never yields EQUAL ------------------
@@ -756,6 +775,13 @@ def test_cli_unusable_comparison_record_is_not_run_never_equal(tmp_path):
 # --- C4: no caller assertion alone can manufacture EQUAL ------------------
 
 def test_cli_cannot_forge_equal_with_a_matching_digest_argument_alone(tmp_path):
+    """A bare digest argument cannot measure EQUAL (superseded CLI expectation).
+
+    The production CLI no longer echoes a caller digest at all: without an
+    executor it refuses by name with `equal: null`, which can never be a forged
+    EQUAL. The measured refusal of a forged claim is pinned on the observation
+    route below.
+    """
     manifest = _cli_manifest()
     run = _persist(tmp_path, manifest)
     rederived = frozen_input_digest("frozen-index", manifest)
@@ -768,19 +794,40 @@ def test_cli_cannot_forge_equal_with_a_matching_digest_argument_alone(tmp_path):
     assert not _forged_equal(result), f"a bare digest argument forged EQUAL: {result.stdout}"
     assert result.returncode != 0
     payload = _emit(result)
-    assert payload["equal"] is False
-    assert payload["observed_input_digest"] == rederived
-    assert payload["observed_input_digest"] != forged
+    assert payload["equal"] is None
+    assert payload["equal"] is not True
+    assert payload["reason"] == "REPEAT_EXECUTOR_UNAVAILABLE"
     assert not _appended(run)
 
+    from gate0.repeat import build_repeat_observation
 
-def test_cli_persisted_equal_true_record_is_re_measured_not_trusted(tmp_path):
-    """A persisted `equal: true` record is an assertion, not a measurement."""
+    measured = measure_repeat_comparison(
+        mode="frozen-index",
+        expected_observation=build_repeat_observation(
+            attempt_id="predecessor:run-1", predecessor_run_id="run-1", mode="frozen-index",
+            frozen_input_digest_value=rederived, produced_record=manifest),
+        observed_observation=build_repeat_observation(
+            attempt_id="attempt-1", predecessor_run_id="run-1", mode="frozen-index",
+            frozen_input_digest_value=rederived, produced_record=manifest),
+        claimed_input_digest=forged)
+    assert measured.state == DIFFERENT
+    assert measured.equal is False
+    assert measured.first_difference == "$.frozen_input_digest"
+    assert measured.evidence.observed_input_digest == rederived
+    assert measured.evidence.observed_input_digest != forged
+
+
+def test_cli_persisted_equal_true_record_is_never_trusted_without_an_executor(tmp_path):
+    """SUPERSEDED (Root-I final closure, APPROACH_A).
+
+    The stale record still asserts equality over the OLD bytes, but the
+    production path no longer re-measures a single persisted record at all: it
+    refuses by name (`equal: null`) and leaves the stored assertion untouched.
+    A persisted `equal: true` is an assertion, never a measurement, and here is
+    never authority either.
+    """
     clean = _cli_manifest()
     clean_digest = clean["frozen_input_digest"]
-    # The stale record asserts equality over the OLD bytes; the persisted bytes
-    # have since changed to another self-consistent identity, so the fresh
-    # measurement must not agree with the stored assertion.
     manifest = _cli_manifest(revision_ids=["TAMPERED-after-the-record"])
     manifest["repeat_comparisons"] = [{
         "comparison_id": "comparison-stale", "attempt_id": "attempt-stale",
@@ -788,15 +835,19 @@ def test_cli_persisted_equal_true_record_is_re_measured_not_trusted(tmp_path):
         "observed_input_digest": clean_digest, "equal": True, "evidence_state": "MEASURED",
         "source_revision_ids": ["rev-1"], "metrics_digest": "e" * 64,
         "created_at": "1970-01-01T00:00:00Z", "first_difference": None,
+        "expected_observation_id": "predecessor:run-1",
+        "observed_observation_id": "attempt-stale",
+        "expected_projection_digest": "0" * 64, "observed_projection_digest": "0" * 64,
     }]
     run = _persist(tmp_path, manifest)
 
     result = _repeat_cli(run, clean_digest)
 
-    assert not _forged_equal(result), f"the return-0 short-circuit trusted the record: {result.stdout}"
+    assert not _forged_equal(result), f"the stored record was trusted: {result.stdout}"
     assert result.returncode != 0
     payload = _emit(result)
-    assert payload["equal"] is False
+    assert payload["equal"] is None
+    assert payload["reason"] == "REPEAT_EXECUTOR_UNAVAILABLE"
     # The stored record was not rewritten or duplicated by a refused comparison.
     records = _records(run)["repeat_comparisons"]
     assert len(records) == 1 and records[0]["comparison_id"] == "comparison-stale"
@@ -806,8 +857,14 @@ def test_cli_persisted_equal_true_record_is_re_measured_not_trusted(tmp_path):
 
 # --- C5: the measurement cannot be bypassed by a stored-record shortcut ----
 
-def test_cli_measures_the_outcome_instead_of_a_stored_record_shortcut(tmp_path, monkeypatch):
-    """Even a record that looks stored-and-matching must go through measurement."""
+def test_cli_stored_record_shortcut_cannot_reach_a_measured_success(tmp_path, monkeypatch):
+    """SUPERSEDED (Root-I final closure, APPROACH_A).
+
+    The old test drove the single-record production route and asserted it
+    re-measured. In the approved architecture that route does not exist: a
+    stored `equal: true` row grants nothing, the production path performs no
+    measurement at all, and it cannot return success.
+    """
     import gate0.cli as cli
 
     calls = []
@@ -828,6 +885,9 @@ def test_cli_measures_the_outcome_instead_of_a_stored_record_shortcut(tmp_path, 
         "observed_input_digest": digest, "equal": True, "evidence_state": "MEASURED",
         "source_revision_ids": ["rev-1"], "metrics_digest": "e" * 64,
         "created_at": "1970-01-01T00:00:00Z", "first_difference": None,
+        "expected_observation_id": "predecessor:run-1",
+        "observed_observation_id": "attempt-stale",
+        "expected_projection_digest": "0" * 64, "observed_projection_digest": "0" * 64,
     }]
     run = _persist(tmp_path, manifest)
 
@@ -836,17 +896,22 @@ def test_cli_measures_the_outcome_instead_of_a_stored_record_shortcut(tmp_path, 
                       "--run-id", "run-1", "--mode", "frozen-index",
                       "--predecessor-run-id", "run-1", "--frozen-input-digest", digest])
 
-    assert rc == 0
-    assert calls, "the stored-record short-circuit bypassed measure_repeat_comparison"
-    assert calls[0]["mode"] == "frozen-index"
-    assert calls[0]["claimed_input_digest"] == digest
-    assert isinstance(calls[0]["observed_record"], dict)
-    # A stored record is replaced, never duplicated: still exactly one record.
+    assert rc == 20
+    assert calls == [], "the production path measured instead of refusing"
+    # The stored record is neither replaced nor duplicated by a refusal.
     assert len(_records(run)["repeat_comparisons"]) == 1
+    assert not _records(run).get("attempts")
+    assert not _records(run).get("stage_transitions")
 
 
 def test_cli_measured_outcome_is_not_a_literal_assignment(tmp_path, monkeypatch):
-    """The emitted equality follows the MEASURED outcome, not a literal."""
+    """SUPERSEDED (Root-I final closure, APPROACH_A): re-driven through the seam.
+
+    The old test asserted rc 0 on the single-record production route. The
+    property it pinned -- the emitted equality follows the SEALED measured
+    outcome of two independent observations, not a literal -- is preserved by
+    driving the same in-process boundary with an injected honest executor.
+    """
     import gate0.cli as cli
 
     seen = {}
@@ -856,21 +921,33 @@ def test_cli_measured_outcome_is_not_a_literal_assignment(tmp_path, monkeypatch)
     def observe_measure(**kwargs):
         outcome = real(**kwargs)
         seen["state"] = outcome.state
+        seen["evidence"] = outcome.evidence
         return outcome
 
     monkeypatch.setattr(cli, "measure_repeat_comparison", observe_measure, raising=False)
     manifest = _cli_manifest()
     run = _persist(tmp_path, manifest)
 
+    def honest_executor(*, mode, predecessor, run_dir, config_path, input_root):
+        produced = json.loads(json.dumps(predecessor))
+        produced["runtime"] = {**produced.get("runtime", {}), "timing_ms": 999}
+        return produced
+
     rc = cli._repeat(["--run", str(run), "--config", "config/gate0/default.json",
                       "--input-root", str(tmp_path), "--output-root", str(tmp_path / "out"),
                       "--run-id", "run-1", "--mode", "frozen-index",
                       "--predecessor-run-id", "run-1",
-                      "--frozen-input-digest", manifest["frozen_input_digest"]])
+                      "--frozen-input-digest", manifest["frozen_input_digest"]],
+                     repeat_executor=honest_executor)
 
     assert rc == 0
     assert seen["state"] == EQUAL
+    assert seen["evidence"].expected_attempt_id == "predecessor:run-1"
+    assert seen["evidence"].observed_attempt_id != seen["evidence"].expected_attempt_id
     assert "ranked_candidates" in REPEAT_IDENTITY_KEYS
+    record = _records(run)["repeat_comparisons"][0]
+    assert record["expected_observation_id"] == "predecessor:run-1"
+    assert record["observed_observation_id"] != record["expected_observation_id"]
 
 
 # --- C6: the decision cannot reach PASS from an unmeasured status ----------
@@ -1099,3 +1176,204 @@ def test_repeat_observation_re_derives_its_own_projection_identity():
                   projection_digest="0" * 64)
     with pytest.raises(ValueError):
         RepeatObservation(**forged)
+
+
+# ======================================================================
+# FINAL CLOSURE — Task 2 Step 6: review-focus falsification of the
+# provenance-bearing comparison (distinct predecessor, same attempt,
+# frozen-input/claim paths, observation-only exclusions).
+# ======================================================================
+
+
+def _observation(record, *, attempt_id, predecessor_run_id="run-1", mode="frozen-index",
+                 digest=None):
+    from gate0.repeat import build_repeat_observation
+
+    return build_repeat_observation(
+        attempt_id=attempt_id, predecessor_run_id=predecessor_run_id, mode=mode,
+        frozen_input_digest_value=digest or frozen_input_digest(mode, record),
+        produced_record=record)
+
+
+def test_distinct_predecessor_run_ids_are_a_measured_difference():
+    """A repeat attempt bound to another predecessor is not the same replay."""
+    predecessor = _record()
+    produced = _record()
+
+    outcome = measure_repeat_comparison(
+        mode="frozen-index",
+        expected_observation=_observation(predecessor, attempt_id="predecessor:run-1"),
+        observed_observation=_observation(produced, attempt_id="attempt-1",
+                                          predecessor_run_id="run-2"),
+    )
+
+    assert outcome.state == DIFFERENT
+    assert outcome.equal is False
+    assert outcome.first_difference == "$.predecessor_run_id"
+    assert outcome.evidence.expected_predecessor_run_id == "run-1"
+    assert outcome.evidence.observed_predecessor_run_id == "run-2"
+
+
+def test_two_distinct_observation_objects_with_the_same_attempt_are_refused():
+    """Two paths/objects with one attempt identity are still one provenance.
+
+    This is the 'same bytes copied to another path' attack: the two observation
+    objects are genuinely distinct Python objects, but they carry the same
+    repeat attempt identity, so no measured outcome may be minted.
+    """
+    record = _record()
+    digest = frozen_input_digest("frozen-index", record)
+    left = _observation(record, attempt_id="attempt-1", digest=digest)
+    right = _observation(record, attempt_id="attempt-1", digest=digest)
+    assert left is not right
+    assert left.projection == right.projection
+
+    outcome = measure_repeat_comparison(
+        mode="frozen-index", expected_observation=left, observed_observation=right)
+
+    assert outcome.state == COMPARISON_NOT_PERFORMED
+    assert outcome.equal is None
+    assert outcome.reason == "REPEAT_OBSERVATIONS_NOT_INDEPENDENT"
+    assert outcome.evidence.expected_attempt_id == "attempt-1"
+    assert outcome.evidence.observed_attempt_id == "attempt-1"
+
+
+def test_differing_frozen_input_digests_are_different_at_the_frozen_input_path():
+    """The pinned first-difference path for a mode-bound frozen-input change."""
+    record = _record()
+    assert frozen_input_digest("frozen-index", record) != "2" * 64
+
+    outcome = measure_repeat_comparison(
+        mode="frozen-index",
+        expected_observation=_observation(record, attempt_id="predecessor:run-1"),
+        observed_observation=_observation(record, attempt_id="attempt-1", digest="2" * 64),
+    )
+
+    assert outcome.state == DIFFERENT
+    assert outcome.equal is False
+    assert outcome.first_difference == "$.frozen_input"
+
+
+def test_claimed_input_digest_mismatch_is_different_at_the_frozen_input_digest_path():
+    """The caller's claim is measured, never trusted; the path is pinned."""
+    record = _record()
+    digest = frozen_input_digest("frozen-index", record)
+
+    outcome = measure_repeat_comparison(
+        mode="frozen-index",
+        expected_observation=_observation(record, attempt_id="predecessor:run-1", digest=digest),
+        observed_observation=_observation(record, attempt_id="attempt-1", digest=digest),
+        claimed_input_digest="0" * 64,
+    )
+
+    assert outcome.state == DIFFERENT
+    assert outcome.equal is False
+    assert outcome.first_difference == "$.frozen_input_digest"
+    assert outcome.evidence.claimed_input_digest == "0" * 64
+    assert outcome.evidence.observed_input_digest == digest
+
+
+def test_changed_host_observations_only_remain_measured_equal():
+    """timing/rss/host/thermal/temperature are observations, never identity."""
+    predecessor = _record()
+    produced = _record()
+    produced["runtime"] = {**produced["runtime"], "timing_ms": 999, "rss": 4096,
+                           "host": "other-host", "thermal": "cool", "temperature": 22}
+
+    outcome = measure_repeat_comparison(
+        mode="frozen-index",
+        expected_observation=_observation(predecessor, attempt_id="predecessor:run-1"),
+        observed_observation=_observation(produced, attempt_id="attempt-1"),
+    )
+
+    assert outcome.state == EQUAL
+    assert outcome.equal is True
+    assert outcome.evidence.expected_projection_digest == outcome.evidence.observed_projection_digest
+
+
+def test_one_sided_observation_is_a_named_refusal():
+    """Both sides must be provenance-bearing observations, never one side."""
+    record = _record()
+    observation = _observation(record, attempt_id="attempt-1")
+
+    for expected, observed in ((observation, None), (None, observation),
+                               (observation, {"attempt_id": "attempt-2"}), (record, observation)):
+        outcome = measure_repeat_comparison(
+            mode="frozen-index", expected_observation=expected, observed_observation=observed)
+        assert outcome.state == COMPARISON_NOT_PERFORMED
+        assert outcome.equal is None
+        assert outcome.reason
+        assert outcome.reason != "REPEAT_OBSERVATIONS_NOT_INDEPENDENT"
+
+
+def test_repeat_observation_requires_identity_and_a_known_mode():
+    from gate0.repeat import RepeatObservation
+
+    record = _record()
+    digest = frozen_input_digest("frozen-index", record)
+    projection = _observation(record, attempt_id="attempt-1").projection
+    projection_digest = _observation(record, attempt_id="attempt-1").projection_digest
+
+    def forged(**changes):
+        fields = dict(attempt_id="attempt-1", predecessor_run_id="run-1", mode="frozen-index",
+                      frozen_input_digest=digest, projection=projection,
+                      projection_digest=projection_digest)
+        fields.update(changes)
+        return RepeatObservation(**fields)
+
+    with pytest.raises(ValueError, match="repeat observation identity is required"):
+        forged(attempt_id="")
+    with pytest.raises(ValueError, match="repeat observation identity is required"):
+        forged(predecessor_run_id="")
+    with pytest.raises(ValueError, match="unknown repeat mode"):
+        forged(mode="approx-replay")
+    with pytest.raises(ValueError):
+        forged(frozen_input_digest="a" * 63)
+    with pytest.raises(ValueError):
+        forged(frozen_input_digest="A" * 64)
+
+
+def test_repeat_executor_protocol_cannot_return_comparison_state():
+    """The executor boundary returns a RECORD, never a verdict."""
+    import inspect
+
+    from gate0.repeat import RepeatExecutor
+
+    signature = inspect.signature(RepeatExecutor.__call__)
+    assert set(signature.parameters) == {"self", "mode", "predecessor", "run_dir",
+                                         "config_path", "input_root"}
+    for parameter in signature.parameters.values():
+        if parameter.name in {"self", "mode"}:
+            continue
+        assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+    annotations = {name: parameter.annotation for name, parameter in signature.parameters.items()}
+    assert "equal" not in annotations
+    assert "projection_digest" not in annotations
+
+
+def test_candidate_score_and_order_mutations_are_independently_detected():
+    """Score and candidate ORDER are repeat identity, not frozen input."""
+    predecessor = _record()
+    base_digest = frozen_input_digest("frozen-index", predecessor)
+
+    scored = _record()
+    scored["ranked_candidates"] = [{"candidate_id": "cand-1", "score": 0.5, "rank": 1}]
+    assert frozen_input_digest("frozen-index", scored) == base_digest
+    score_outcome = measure_repeat_comparison(
+        mode="frozen-index",
+        expected_observation=_observation(predecessor, attempt_id="predecessor:run-1"),
+        observed_observation=_observation(scored, attempt_id="attempt-1"))
+    assert score_outcome.state == DIFFERENT
+    assert score_outcome.first_difference == "$.ranked_candidates[0].score"
+
+    reordered = _record()
+    reordered["ranked_candidates"] = [{"candidate_id": "cand-1", "score": 1.0, "rank": 2},
+                                      {"candidate_id": "cand-2", "score": 0.5, "rank": 1}]
+    assert frozen_input_digest("frozen-index", reordered) == base_digest
+    order_outcome = measure_repeat_comparison(
+        mode="frozen-index",
+        expected_observation=_observation(predecessor, attempt_id="predecessor:run-1"),
+        observed_observation=_observation(reordered, attempt_id="attempt-1"))
+    assert order_outcome.state == DIFFERENT
+    assert order_outcome.equal is False
+    assert order_outcome.first_difference is not None
