@@ -66,6 +66,7 @@ class SampleMeta:
     thumbnail_path: str | None
     active: bool
     thumbnail_status: str = THUMBNAIL_PRESENT
+    source_revision_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -82,6 +83,7 @@ class SearchHit:
     timestamp_human: str
     thumbnail_path: str | None
     thumbnail_status: str
+    source_revision_id: str | None = None
 
 
 def pts_instant(pts: int, timebase_num: int, timebase_den: int) -> Fraction:
@@ -153,6 +155,7 @@ def exact_top_k(
                 timestamp_human=meta.timestamp_human,
                 thumbnail_path=meta.thumbnail_path,
                 thumbnail_status=meta.thumbnail_status,
+                source_revision_id=meta.source_revision_id,
             )
         )
 
@@ -172,6 +175,7 @@ def exact_top_k(
             timestamp_human=hit.timestamp_human,
             thumbnail_path=hit.thumbnail_path,
             thumbnail_status=hit.thumbnail_status,
+            source_revision_id=hit.source_revision_id,
         )
         for index, hit in enumerate(ordered, start=1)
     )
@@ -267,6 +271,7 @@ def exact_top_k_indexed(
                 timestamp_human=meta.timestamp_human,
                 thumbnail_path=meta.thumbnail_path,
                 thumbnail_status=meta.thumbnail_status,
+                source_revision_id=meta.source_revision_id,
             )
         )
 
@@ -286,6 +291,7 @@ def exact_top_k_indexed(
             timestamp_human=hit.timestamp_human,
             thumbnail_path=hit.thumbnail_path,
             thumbnail_status=hit.thumbnail_status,
+            source_revision_id=hit.source_revision_id,
         )
         for index, hit in enumerate(ordered, start=1)
     )
@@ -330,10 +336,71 @@ def _select_candidate_rows(
 _ROW_METADATA_SQL = (
     "SELECT s.row_id, s.source_sha256, s.pts, s.timebase_num, s.timebase_den,"
     " s.timestamp_human, s.thumbnail_relpath, s.active,"
-    " (SELECT path FROM source_locations WHERE source_sha256=s.source_sha256"
-    "  ORDER BY path LIMIT 1) AS source_path"
+    "{source_path_projection},"
+    "{revision_projection}"
     " FROM samples s WHERE s.row_id < ? AND s.row_id IN ({placeholders})"
 )
+
+
+def _source_path_projection(conn) -> str:
+    """Project the location that produced the row, when it was recorded.
+
+    ``source_path`` and ``source_revision_id`` must describe the SAME location.
+    Reporting a path from one location and a revision from another would publish
+    an internally inconsistent provenance pair, and downstream consumers key on
+    the pair.  Rows written before ``samples.source_location_path`` existed fall
+    back to the stable ordered winner, which is the best available answer.
+    """
+    sample_columns = {row["name"] for row in conn.execute("PRAGMA table_info(samples)")}
+    ordered_winner = (
+        " (SELECT path FROM source_locations WHERE source_sha256=s.source_sha256"
+        "  ORDER BY path LIMIT 1)"
+    )
+    if "source_location_path" not in sample_columns:
+        return ordered_winner + " AS source_path"
+    return f" COALESCE(s.source_location_path,{ordered_winner}) AS source_path"
+
+
+def _revision_projection(conn) -> str:
+    """Project the persisted source revision for the location that produced a row.
+
+    A row written by the indexer records its producing location in
+    ``samples.source_location_path``, so its logical revision is exact even when
+    a byte-identical alias is later registered under the same content digest.
+
+    Rows written before that column existed have no recorded location.  For those
+    the revision is reported only when every ``source_locations`` row for the
+    digest agrees on exactly one non-null logical revision; with several distinct
+    revisions -- or none recorded at all -- the honest answer is NULL.  An
+    arbitrary lexicographic winner would let an alias that was never decoded
+    silently rewrite, or erase, the revision reported for rows another source
+    produced.
+
+    A generation created before either column existed is still readable: the
+    columns are simply absent, and the query layer must tolerate the older schema
+    because a read-only open never migrates.
+    """
+    location_columns = {
+        row["name"] for row in conn.execute("PRAGMA table_info(source_locations)")
+    }
+    if "source_revision_id" not in location_columns:
+        return " NULL AS source_revision_id"
+    sample_columns = {row["name"] for row in conn.execute("PRAGMA table_info(samples)")}
+    if "source_location_path" not in sample_columns:
+        return (
+            " (SELECT CASE WHEN COUNT(DISTINCT sl.source_revision_id) = 1"
+            "  THEN MIN(sl.source_revision_id) ELSE NULL END"
+            "  FROM source_locations sl WHERE sl.source_sha256=s.source_sha256)"
+            " AS source_revision_id"
+        )
+    return (
+        " (SELECT CASE WHEN COUNT(DISTINCT sl.source_revision_id) = 1"
+        "  THEN MIN(sl.source_revision_id) ELSE NULL END"
+        "  FROM source_locations sl WHERE sl.source_sha256=s.source_sha256"
+        "   AND (s.source_location_path IS NULL"
+        "        OR sl.path = s.source_location_path))"
+        " AS source_revision_id"
+    )
 
 
 def _sample_meta_from_row(generation: GenerationPaths, row) -> SampleMeta:
@@ -356,6 +423,7 @@ def _sample_meta_from_row(generation: GenerationPaths, row) -> SampleMeta:
         thumbnail_path=relpath if status == THUMBNAIL_PRESENT else None,
         active=bool(row["active"]),
         thumbnail_status=status,
+        source_revision_id=row["source_revision_id"],
     )
 
 
@@ -378,7 +446,11 @@ def fetch_sample_metadata(
     conn = connect_db(generation, readonly=True)
     try:
         rows = conn.execute(
-            _ROW_METADATA_SQL.format(placeholders=placeholders),
+            _ROW_METADATA_SQL.format(
+                source_path_projection=_source_path_projection(conn),
+                revision_projection=_revision_projection(conn),
+                placeholders=placeholders,
+            ),
             (committed_rows, *wanted),
         ).fetchall()
     finally:
@@ -447,6 +519,24 @@ def open_generation_for_query(
     conn = connect_db(generation, readonly=True)
     try:
         committed_rows, committed_bytes = read_committed_counts(conn)
+        # Writer/reader symmetry: indexing refuses a generation whose persisted
+        # state pins another generation or semantic space.  Retrieval must apply
+        # the same test, otherwise the identical tampered state is refused for
+        # writing and silently trusted for reading.
+        state = conn.execute(
+            "SELECT generation_id, space_id FROM generation_state WHERE singleton=1"
+        ).fetchone()
+        if state is not None:
+            if state[0] != live_spec.generation_id:
+                raise ValueError(
+                    "GENERATION_MISMATCH:generation_id:"
+                    f"expected={live_spec.generation_id!r}:found={state[0]!r}"
+                )
+            if state[1] != live_spec.space_id:
+                raise ValueError(
+                    "GENERATION_MISMATCH:space_id:"
+                    f"expected={live_spec.space_id!r}:found={state[1]!r}"
+                )
         if committed_bytes % (live_spec.space.embedding_dim * 4) != 0:
             raise ValueError(
                 f"COMMITTED_BYTES_NOT_ROW_ALIGNED:{committed_bytes}"
@@ -561,6 +651,13 @@ def query_generation(
     queries = [str(text) for text in texts]
     if not queries:
         raise ValueError("NO_QUERIES")
+    # Validate before any side effect.  This path embeds and scores before it
+    # selects candidate rows, so without an up-front check an out-of-range
+    # top_k would surface as a bare numpy "kth out of bounds" only after the
+    # text embedder had already run, and the error identity would depend on
+    # whether the generation happened to hold any active rows.
+    if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
+        raise ValueError(f"INVALID_TOP_K:{top_k}")
 
     generation, matrix, active_mask, close = open_generation_for_query(index_root, live_spec)
     try:
@@ -615,6 +712,7 @@ def query_generation(
                     timestamp_human=hit.timestamp_human,
                     thumbnail_path=hit.thumbnail_path,
                     thumbnail_status=hit.thumbnail_status,
+                    source_revision_id=hit.source_revision_id,
                 )
                 for hit in hits
             )

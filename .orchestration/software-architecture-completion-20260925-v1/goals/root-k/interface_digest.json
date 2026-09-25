@@ -1,0 +1,415 @@
+{
+  "K_PUBLIC_INTERFACE_DIGEST": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+  "digest_algorithm": "sha256(canonical-json of everything except this field)",
+  "modules": {
+    "persistent_local_index.indexer": {
+      "GenerationSpec": {
+        "dataclass_fields": [
+          "schema_version:int",
+          "generation_id:str",
+          "space:SemanticSpace",
+          "space_id:str",
+          "sampling_policy_id:str",
+          "sampling_policy_version:int",
+          "sampling_interval_seconds:float",
+          "selected_stream_policy:str"
+        ],
+        "kind": "class",
+        "public_methods": []
+      },
+      "IndexSummary": {
+        "dataclass_fields": [
+          "generation_id:str",
+          "indexed:int",
+          "skipped:int",
+          "reused:int",
+          "failed:int",
+          "results:tuple[SourceIndexResult, ...]"
+        ],
+        "kind": "class",
+        "public_methods": []
+      },
+      "SourceIndexResult": {
+        "dataclass_fields": [
+          "path:str",
+          "source_sha256:str",
+          "disposition:str",
+          "row_start:int | None",
+          "row_end:int | None",
+          "error:str | None"
+        ],
+        "kind": "class",
+        "public_methods": []
+      },
+      "index_inputs": {
+        "kind": "callable",
+        "signature": "(input_path:POSITIONAL_OR_KEYWORD:Path,index_root:POSITIONAL_OR_KEYWORD:Path,spec:POSITIONAL_OR_KEYWORD:GenerationSpec,image_embedder:POSITIONAL_OR_KEYWORD:Callable[[Sequence[Path]], np.ndarray],source_revision_id:KEYWORD_ONLY:str | None=None)->IndexSummary"
+      },
+      "index_one_source": {
+        "kind": "callable",
+        "signature": "(video:POSITIONAL_OR_KEYWORD:Path,generation:POSITIONAL_OR_KEYWORD:GenerationPaths,spec:POSITIONAL_OR_KEYWORD:GenerationSpec,image_embedder:POSITIONAL_OR_KEYWORD:Callable[[Sequence[Path]], np.ndarray],source_revision_id:KEYWORD_ONLY:str | None=None)->SourceIndexResult"
+      }
+    },
+    "persistent_local_index.search": {
+      "SampleMeta": {
+        "dataclass_fields": [
+          "row_id:int",
+          "source_sha256:str",
+          "source_path:str | None",
+          "pts:int",
+          "timebase_num:int",
+          "timebase_den:int",
+          "timestamp_human:str",
+          "thumbnail_path:str | None",
+          "active:bool",
+          "thumbnail_status:str='PRESENT'",
+          "source_revision_id:str | None=None"
+        ],
+        "kind": "class",
+        "public_methods": []
+      },
+      "SearchHit": {
+        "dataclass_fields": [
+          "query:str",
+          "rank:int",
+          "score:float",
+          "row_id:int",
+          "source_path:str | None",
+          "source_sha256:str",
+          "pts:int",
+          "timebase_num:int",
+          "timebase_den:int",
+          "timestamp_human:str",
+          "thumbnail_path:str | None",
+          "thumbnail_status:str",
+          "source_revision_id:str | None=None"
+        ],
+        "kind": "class",
+        "public_methods": []
+      },
+      "exact_top_k": {
+        "kind": "callable",
+        "signature": "(vectors:POSITIONAL_OR_KEYWORD:np.ndarray,query:POSITIONAL_OR_KEYWORD:np.ndarray,metadata:POSITIONAL_OR_KEYWORD:Mapping[int, SampleMeta],top_k:POSITIONAL_OR_KEYWORD:int)->tuple[SearchHit, ...]"
+      },
+      "exact_top_k_indexed": {
+        "kind": "callable",
+        "signature": "(vectors:POSITIONAL_OR_KEYWORD:np.ndarray,query:POSITIONAL_OR_KEYWORD:np.ndarray,active_mask:POSITIONAL_OR_KEYWORD:np.ndarray,fetch_metadata:POSITIONAL_OR_KEYWORD:Callable[[Sequence[int]], Mapping[int, SampleMeta]],top_k:POSITIONAL_OR_KEYWORD:int,scores:KEYWORD_ONLY:np.ndarray | None=None)->tuple[SearchHit, ...]"
+      },
+      "pts_instant": {
+        "kind": "callable",
+        "signature": "(pts:POSITIONAL_OR_KEYWORD:int,timebase_num:POSITIONAL_OR_KEYWORD:int,timebase_den:POSITIONAL_OR_KEYWORD:int)->Fraction"
+      },
+      "query_generation": {
+        "kind": "callable",
+        "signature": "(index_root:POSITIONAL_OR_KEYWORD:Path,live_spec:POSITIONAL_OR_KEYWORD:GenerationSpec,texts:POSITIONAL_OR_KEYWORD:Sequence[str],text_embedder:POSITIONAL_OR_KEYWORD:Callable[[Sequence[str]], np.ndarray],top_k:KEYWORD_ONLY:int)->dict[str, tuple[SearchHit, ...]]"
+      }
+    },
+    "persistent_local_index.storage": {
+      "GenerationPaths": {
+        "dataclass_fields": [
+          "root:Path",
+          "manifest:Path",
+          "database:Path",
+          "vectors:Path",
+          "thumbs:Path",
+          "staging:Path",
+          "lock:Path"
+        ],
+        "kind": "class",
+        "public_methods": []
+      },
+      "SCHEMA_SQL": {
+        "digest": "833a6680f7e26956c88ac2502e8f2692b81a4042044e51889c5d3e9c42e98650",
+        "kind": "str",
+        "length": 1983
+      },
+      "WriterLock": {
+        "kind": "class",
+        "public_methods": []
+      },
+      "append_source_segment": {
+        "kind": "callable",
+        "signature": "(paths:POSITIONAL_OR_KEYWORD:GenerationPaths,conn:POSITIONAL_OR_KEYWORD:sqlite3.Connection,source_sha256:KEYWORD_ONLY:str,source_metadata:KEYWORD_ONLY:Mapping[str, object],samples:KEYWORD_ONLY:Sequence[PersistedSample],normalized_vectors:KEYWORD_ONLY:np.ndarray,stream_index:KEYWORD_ONLY:int | None=None,source_location_path:KEYWORD_ONLY:str | None=None)->tuple[int, int]"
+      },
+      "connect_db": {
+        "kind": "callable",
+        "signature": "(paths:POSITIONAL_OR_KEYWORD:GenerationPaths,readonly:KEYWORD_ONLY:bool=False)->sqlite3.Connection"
+      },
+      "generation_paths": {
+        "kind": "callable",
+        "signature": "(generation_root:POSITIONAL_OR_KEYWORD:Path)->GenerationPaths"
+      }
+    },
+    "vip_fvs.coordinator": {
+      "MultiSourceHit": {
+        "dataclass_fields": [
+          "query:str",
+          "rank:int",
+          "score:float",
+          "row_id:int",
+          "source_revision_id:str",
+          "content_id:str",
+          "source_path:str",
+          "source_sha256:str",
+          "inventory_digest:str",
+          "policy_decision_ref:str",
+          "selected_stream_index:int",
+          "selection_source:str",
+          "invocation_ref:str",
+          "generation_id:str",
+          "space_id:str",
+          "pts:int",
+          "timebase_num:int",
+          "timebase_den:int",
+          "semantic_timestamp_status:str",
+          "thumbnail_path:str | None",
+          "thumbnail_status:str"
+        ],
+        "kind": "class",
+        "public_methods": [
+          "to_dict"
+        ]
+      },
+      "MultiSourceRequest": {
+        "dataclass_fields": [
+          "sources:tuple[SourceBinding, ...]",
+          "query:str",
+          "index_root:Path",
+          "invocation_ref:str",
+          "runtime:local_semantic.CheckedLocalSemanticRuntime",
+          "top_k:int=5",
+          "run_dir:Path | None=None"
+        ],
+        "kind": "class",
+        "public_methods": []
+      },
+      "MultiSourceResult": {
+        "dataclass_fields": [
+          "generation_id:str",
+          "space_id:str",
+          "invocation_ref:str",
+          "complete:bool",
+          "sources:tuple[MultiSourceSourceResult, ...]",
+          "hits:tuple[MultiSourceHit, ...]",
+          "manifest_path:str | None=None",
+          "excluded_unattributed_hits:int=0"
+        ],
+        "kind": "class",
+        "public_methods": [
+          "to_dict"
+        ]
+      },
+      "MultiSourceSourceResult": {
+        "dataclass_fields": [
+          "revision_id:str",
+          "content_id:str",
+          "source_path:str",
+          "source_sha256:str",
+          "inventory_digest:str",
+          "policy_decision_ref:str",
+          "custody_state:str",
+          "selected_stream_index:int",
+          "selection_source:str",
+          "invocation_ref:str",
+          "generation_id:str",
+          "space_id:str",
+          "disposition:str",
+          "error:str | None=None"
+        ],
+        "kind": "class",
+        "public_methods": [
+          "to_dict"
+        ]
+      },
+      "run_multi_source": {
+        "kind": "callable",
+        "signature": "(request:POSITIONAL_OR_KEYWORD:MultiSourceRequest)->MultiSourceResult"
+      }
+    },
+    "vip_fvs.local_semantic": {
+      "CheckedLocalSemanticRuntime": {
+        "dataclass_fields": [
+          "image_embedder:EmbedImages",
+          "text_embedder:EmbedTexts",
+          "semantic_space:SemanticSpace",
+          "fake:bool=False",
+          "runtime_identity:str | None=None"
+        ],
+        "kind": "class",
+        "public_methods": []
+      },
+      "LocalSemanticIndexResult": {
+        "dataclass_fields": [
+          "generation_id:str",
+          "space_id:str",
+          "invocation_ref:str",
+          "runtime_identity:str | None",
+          "fake:bool",
+          "source_revision_id:str | None",
+          "summary:Any"
+        ],
+        "kind": "class",
+        "public_methods": []
+      },
+      "LocalSemanticResult": {
+        "dataclass_fields": [
+          "retrieval:RetrievalResult",
+          "runtime_identity:str | None",
+          "fake:bool"
+        ],
+        "kind": "class",
+        "public_methods": []
+      },
+      "LocalSemanticRuntimeError": {
+        "kind": "class",
+        "public_methods": []
+      },
+      "LocalSemanticSearchResult": {
+        "dataclass_fields": [
+          "generation_id:str",
+          "space_id:str",
+          "hits:tuple[Any, ...]",
+          "invocation_ref:str",
+          "runtime_identity:str | None",
+          "fake:bool",
+          "source_revision_ids:tuple[str, ...]"
+        ],
+        "kind": "class",
+        "public_methods": []
+      },
+      "build_local_semantic_runtime": {
+        "kind": "callable",
+        "signature": "(config:POSITIONAL_OR_KEYWORD:Any)->CheckedLocalSemanticRuntime"
+      },
+      "checked_runtime": {
+        "kind": "callable",
+        "signature": "(image_embedder:KEYWORD_ONLY:EmbedImages | None,text_embedder:KEYWORD_ONLY:EmbedTexts | None,semantic_space:KEYWORD_ONLY:SemanticSpace | None,fake:KEYWORD_ONLY:bool=False,runtime_identity:KEYWORD_ONLY:str | None=None)->CheckedLocalSemanticRuntime"
+      },
+      "fake_runtime": {
+        "kind": "callable",
+        "signature": "()->CheckedLocalSemanticRuntime"
+      },
+      "index_local_semantic": {
+        "kind": "callable",
+        "signature": "(source_binding:POSITIONAL_OR_KEYWORD:Any,index_root:POSITIONAL_OR_KEYWORD:Path,runtime:KEYWORD_ONLY:CheckedLocalSemanticRuntime,invocation_ref:KEYWORD_ONLY:str='fvs:local-semantic-index')->LocalSemanticIndexResult"
+      },
+      "retrieve_local_semantic": {
+        "kind": "callable",
+        "signature": "(source_binding:POSITIONAL_OR_KEYWORD:Any,query:POSITIONAL_OR_KEYWORD:str | Sequence[str],index_root:POSITIONAL_OR_KEYWORD:Path,runtime:KEYWORD_ONLY:CheckedLocalSemanticRuntime,top_k:KEYWORD_ONLY:int=5,invocation_ref:KEYWORD_ONLY:str='fvs:local-semantic')->LocalSemanticResult"
+      },
+      "run_local_semantic": {
+        "kind": "callable",
+        "signature": "(source_binding:POSITIONAL_OR_KEYWORD:Any,query:POSITIONAL_OR_KEYWORD:str | Sequence[str],index_root:POSITIONAL_OR_KEYWORD:Path,runtime:KEYWORD_ONLY:CheckedLocalSemanticRuntime,top_k:KEYWORD_ONLY:int=5,invocation_ref:KEYWORD_ONLY:str='fvs:local-semantic')->LocalSemanticResult"
+      },
+      "search_local_semantic": {
+        "kind": "callable",
+        "signature": "(index_root:POSITIONAL_OR_KEYWORD:Path,query:POSITIONAL_OR_KEYWORD:str | Sequence[str],runtime:KEYWORD_ONLY:CheckedLocalSemanticRuntime,top_k:KEYWORD_ONLY:int=5,invocation_ref:KEYWORD_ONLY:str='fvs:local-semantic-search')->LocalSemanticSearchResult"
+      }
+    },
+    "vip_fvs.retrieval_adapter": {
+      "IndexResult": {
+        "dataclass_fields": [
+          "generation_id:str",
+          "space_id:str",
+          "invocation_ref:str",
+          "fake_embedder_used:bool",
+          "source_revision_id:str | None",
+          "summary:Any"
+        ],
+        "kind": "class",
+        "public_methods": []
+      },
+      "RetrievalResult": {
+        "dataclass_fields": [
+          "generation_id:str",
+          "space_id:str",
+          "hits:tuple[SearchHit, ...]",
+          "invocation_ref:str",
+          "fake_embedder_used:bool",
+          "source_revision_ids:tuple[str, ...]=()"
+        ],
+        "kind": "class",
+        "public_methods": []
+      },
+      "SearchResult": {
+        "dataclass_fields": [
+          "generation_id:str",
+          "space_id:str",
+          "hits:tuple[SearchHit, ...]",
+          "invocation_ref:str",
+          "fake_embedder_used:bool",
+          "source_revision_ids:tuple[str, ...]"
+        ],
+        "kind": "class",
+        "public_methods": []
+      },
+      "fake_image_embedder": {
+        "kind": "callable",
+        "signature": "(paths:POSITIONAL_OR_KEYWORD:Sequence[Path])->np.ndarray"
+      },
+      "fake_semantic_space": {
+        "kind": "callable",
+        "signature": "()->SemanticSpace"
+      },
+      "fake_text_embedder": {
+        "kind": "callable",
+        "signature": "(texts:POSITIONAL_OR_KEYWORD:Sequence[str])->np.ndarray"
+      },
+      "index_source": {
+        "kind": "callable",
+        "signature": "(source_binding:POSITIONAL_OR_KEYWORD:Any,index_root:POSITIONAL_OR_KEYWORD:Path,image_embedder:KEYWORD_ONLY:Callable[[Sequence[Path]], np.ndarray] | None=None,text_embedder:KEYWORD_ONLY:Callable[[Sequence[str]], np.ndarray] | None=None,semantic_space:KEYWORD_ONLY:SemanticSpace | None=None,fake_embedder:KEYWORD_ONLY:bool=False,invocation_ref:KEYWORD_ONLY:str='retrieval-invocation')->IndexResult"
+      },
+      "retrieve": {
+        "kind": "callable",
+        "signature": "(source_binding:POSITIONAL_OR_KEYWORD:Any,query:POSITIONAL_OR_KEYWORD:str | Sequence[str],index_root:POSITIONAL_OR_KEYWORD:Path,top_k:KEYWORD_ONLY:int=5,fake_embedder:KEYWORD_ONLY:bool=False,image_embedder:KEYWORD_ONLY:Callable[[Sequence[Path]], np.ndarray] | None=None,text_embedder:KEYWORD_ONLY:Callable[[Sequence[str]], np.ndarray] | None=None,semantic_space:KEYWORD_ONLY:SemanticSpace | None=None,invocation_ref:KEYWORD_ONLY:str='retrieval-invocation')->RetrievalResult"
+      },
+      "search_index": {
+        "kind": "callable",
+        "signature": "(index_root:POSITIONAL_OR_KEYWORD:Path,query:POSITIONAL_OR_KEYWORD:str | Sequence[str],top_k:KEYWORD_ONLY:int=5,image_embedder:KEYWORD_ONLY:Callable[[Sequence[Path]], np.ndarray] | None=None,text_embedder:KEYWORD_ONLY:Callable[[Sequence[str]], np.ndarray] | None=None,semantic_space:KEYWORD_ONLY:SemanticSpace | None=None,fake_embedder:KEYWORD_ONLY:bool=False,invocation_ref:KEYWORD_ONLY:str='retrieval-invocation')->SearchResult"
+      }
+    },
+    "vip_fvs.source_adapter": {
+      "SourceBinding": {
+        "dataclass_fields": [
+          "revision_ref:RevisionRef",
+          "source_path:Path",
+          "source_sha256:str",
+          "inventory:InventoryPayload",
+          "policy_decision_ref:str",
+          "custody_state:str",
+          "inventory_envelope:ArtifactEnvelope | None=None"
+        ],
+        "kind": "class",
+        "public_methods": [
+          "to_dict"
+        ]
+      },
+      "inventory_source": {
+        "kind": "callable",
+        "signature": "(source_path:POSITIONAL_OR_KEYWORD:str | Path,run_dir:POSITIONAL_OR_KEYWORD:str | Path,policy:POSITIONAL_OR_KEYWORD:PolicyDecision,occurrence_id:KEYWORD_ONLY:str | None=None,revision_id:KEYWORD_ONLY:str | None=None,content_id:KEYWORD_ONLY:str | None=None,selected_stream_index:KEYWORD_ONLY:int=0,now:KEYWORD_ONLY:str='1970-01-01T00:00:00Z')->SourceBinding"
+      },
+      "order_source_bindings": {
+        "kind": "callable",
+        "signature": "(bindings:POSITIONAL_OR_KEYWORD:tuple[SourceBinding, ...] | list[SourceBinding])->tuple[SourceBinding, ...]"
+      },
+      "recheck_source_policy": {
+        "kind": "callable",
+        "signature": "(binding:POSITIONAL_OR_KEYWORD:SourceBinding)->None"
+      },
+      "source_binding_order_key": {
+        "kind": "callable",
+        "signature": "(binding:POSITIONAL_OR_KEYWORD:SourceBinding)->tuple[bytes, bytes]"
+      }
+    }
+  },
+  "program_id": "software-architecture-completion-20260925-v1",
+  "python": "3.14",
+  "root_id": "root-k-semantic-multisource-operational-closure",
+  "schema": "root-k.public-interface-digest.v1",
+  "wire_schemas": {
+    "hit.semantic_timestamp_status": "CANDIDATE_ONLY",
+    "multisource_result.schema": "vip_fvs.multisource_result.v1",
+    "multisource_result.semantic_timestamps": "CANDIDATE_ONLY",
+    "source_locations.revision_column": "source_revision_id"
+  }
+}

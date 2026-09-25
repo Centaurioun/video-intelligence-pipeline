@@ -194,6 +194,35 @@ def test_generation_is_stable_across_invocations(index_root: Path, tmp_path: Pat
     assert load_manifest(generation.manifest)["generation_id"] == spec.generation_id
 
 
+def test_source_revision_is_recorded_per_location_for_duplicate_content(
+    index_root: Path, tmp_path: Path
+):
+    media = tmp_path / "media"
+    a = synth_video(media / "a.mp4", seconds=10.0)
+    b = media / "b.mp4"
+    shutil.copy2(a, b)
+    spec = make_spec()
+    index_inputs(a, index_root, spec, make_image_embedder(), source_revision_id="rev-a")
+    index_inputs(b, index_root, spec, make_image_embedder(), source_revision_id="rev-b")
+
+    generation = open_or_create_generation(index_root, spec)
+    conn = connect_db(generation)
+    rows = conn.execute(
+        "SELECT path, source_revision_id FROM source_locations ORDER BY path"
+    ).fetchall()
+    conn.close()
+    assert [(row["path"], row["source_revision_id"]) for row in rows] == [
+        (str(a), "rev-a"), (str(b), "rev-b")
+    ]
+
+
+def test_source_revision_is_rejected_for_directory_input(index_root: Path, tmp_path: Path):
+    media = tmp_path / "media"
+    synth_video(media / "a.mp4", seconds=10.0)
+    with pytest.raises(ValueError, match="SOURCE_REVISION_REQUIRES_FILE_INPUT"):
+        index_inputs(media, index_root, make_spec(), make_image_embedder(), source_revision_id="rev")
+
+
 def test_two_specs_create_two_isolated_generations(tmp_path: Path):
     media = tmp_path / "media"
     synth_video(media / "a.mp4", seconds=10.0)

@@ -26,6 +26,38 @@ from persistent_local_index.search import SearchHit, query_generation
 
 
 @dataclass(frozen=True)
+class IndexResult:
+    """One-source indexing outcome with generation and invocation identity."""
+
+    generation_id: str
+    space_id: str
+    invocation_ref: str
+    fake_embedder_used: bool
+    source_revision_id: str | None
+    summary: Any
+
+    @property
+    def fake(self) -> bool:
+        return self.fake_embedder_used
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    """Persisted-index query output with generation and invocation identity."""
+
+    generation_id: str
+    space_id: str
+    hits: tuple[SearchHit, ...]
+    invocation_ref: str
+    fake_embedder_used: bool
+    source_revision_ids: tuple[str, ...]
+
+    @property
+    def fake(self) -> bool:
+        return self.fake_embedder_used
+
+
+@dataclass(frozen=True)
 class RetrievalResult:
     """Query output plus immutable generation and invocation provenance."""
 
@@ -34,6 +66,11 @@ class RetrievalResult:
     hits: tuple[SearchHit, ...]
     invocation_ref: str
     fake_embedder_used: bool
+    source_revision_ids: tuple[str, ...] = ()
+
+    @property
+    def fake(self) -> bool:
+        return self.fake_embedder_used
 
 
 def _binding_value(binding: Any, name: str) -> Any:
@@ -59,10 +96,28 @@ def _fake_vector(value: str, *, salt: str) -> np.ndarray:
 
 
 def fake_image_embedder(paths: Sequence[Path]) -> np.ndarray:
-    """Deterministic image seam keyed by path text, not image/model contents."""
-    values = [_fake_vector(str(Path(path)), salt="image") for path in paths]
-    if not values:
+    """Deterministic image seam keyed by the image bytes it is handed.
+
+    Keying on content rather than on path text is what makes the synthetic
+    operational path reproducible.  The indexer stages frames under a
+    per-source unique directory, so a path-keyed seam returns different vectors
+    for byte-identical frames on every fresh index root and silently flips
+    retrieval rank order for the same command and the same inputs.
+
+    An unreadable path falls back to keying on the path text so the seam stays
+    total and deterministic rather than raising from inside an embedder.
+    """
+    if not paths:
         raise ValueError("NO_IMAGES")
+    values = []
+    for path in paths:
+        try:
+            payload = Path(path).read_bytes()
+        except OSError:
+            key = str(Path(path))
+        else:
+            key = hashlib.sha256(payload).hexdigest()
+        values.append(_fake_vector(key, salt="image"))
     return np.stack(values).astype(np.float32)
 
 
@@ -89,6 +144,123 @@ def fake_semantic_space() -> SemanticSpace:
     )
 
 
+def _runtime_components(*, fake_embedder, image_embedder, text_embedder, semantic_space):
+    explicit = any(value is not None for value in (image_embedder, text_embedder, semantic_space))
+    if explicit:
+        if image_embedder is None or text_embedder is None:
+            raise ValueError("EMBEDDERS_REQUIRED")
+        if semantic_space is None:
+            raise ValueError("SEMANTIC_SPACE_REQUIRED")
+        explicit_fake = (
+            bool(fake_embedder)
+            and image_embedder is fake_image_embedder
+            and text_embedder is fake_text_embedder
+        )
+        return image_embedder, text_embedder, semantic_space, explicit_fake
+    if not fake_embedder:
+        raise ValueError("EMBEDDERS_REQUIRED")
+    return fake_image_embedder, fake_text_embedder, fake_semantic_space(), True
+
+
+def _source_revision_id(binding: Any) -> str | None:
+    """Read a revision identifier from any supported source-binding shape.
+
+    Three shapes reach this adapter:
+
+    * the Gate-0 ``SourceBinding``, which carries ``revision_id`` (or a
+      ``revision_ref.revision_id``);
+    * a plain mapping with the same two keys;
+    * the Root-G real-source binding ``RealSourceProbeBinding``, which carries
+      the logical revision as ``source_revision_id`` and has neither
+      ``revision_id`` nor ``revision_ref``.
+
+    All three must yield the logical revision.  Ignoring the Root-G shape would
+    silently persist a NULL revision for every real source, so the identity of
+    the source that produced a persisted row could no longer be recovered.
+    """
+    if isinstance(binding, dict):
+        direct = binding.get("revision_id")
+        revision_ref = binding.get("revision_ref")
+        probe_revision = binding.get("source_revision_id")
+    else:
+        direct = getattr(binding, "revision_id", None)
+        revision_ref = getattr(binding, "revision_ref", None)
+        probe_revision = getattr(binding, "source_revision_id", None)
+    if direct is not None:
+        return str(direct)
+    if isinstance(revision_ref, dict):
+        value = revision_ref.get("revision_id")
+    else:
+        value = getattr(revision_ref, "revision_id", None)
+    if value is not None:
+        return str(value)
+    return None if probe_revision is None else str(probe_revision)
+
+
+def index_source(
+    source_binding: Any,
+    index_root: Path,
+    *,
+    image_embedder: Callable[[Sequence[Path]], np.ndarray] | None = None,
+    text_embedder: Callable[[Sequence[str]], np.ndarray] | None = None,
+    semantic_space: SemanticSpace | None = None,
+    fake_embedder: bool = False,
+    invocation_ref: str = "retrieval-invocation",
+) -> IndexResult:
+    """Index one bound source using the caller's checked local runtime."""
+    image_embedder, _, space, fake = _runtime_components(
+        fake_embedder=fake_embedder, image_embedder=image_embedder,
+        text_embedder=text_embedder, semantic_space=semantic_space,
+    )
+    spec = build_generation_spec(space)
+    source_revision_id = _source_revision_id(source_binding)
+    source_path = Path(_binding_value(source_binding, "source_path"))
+    if source_path.is_dir():
+        raise ValueError("SOURCE_BINDING_MUST_BE_FILE")
+    summary = index_inputs(
+        source_path, Path(index_root), spec, image_embedder,
+        source_revision_id=source_revision_id,
+    )
+    return IndexResult(
+        generation_id=spec.generation_id, space_id=spec.space_id,
+        invocation_ref=str(invocation_ref), fake_embedder_used=fake,
+        source_revision_id=source_revision_id, summary=summary,
+    )
+
+
+def search_index(
+    index_root: Path,
+    query: str | Sequence[str],
+    *,
+    top_k: int = 5,
+    image_embedder: Callable[[Sequence[Path]], np.ndarray] | None = None,
+    text_embedder: Callable[[Sequence[str]], np.ndarray] | None = None,
+    semantic_space: SemanticSpace | None = None,
+    fake_embedder: bool = False,
+    invocation_ref: str = "retrieval-invocation",
+) -> SearchResult:
+    """Search an existing persisted generation without source-media access."""
+    if top_k < 1:
+        raise ValueError("INVALID_TOP_K")
+    _, text_embedder, space, fake = _runtime_components(
+        fake_embedder=fake_embedder, image_embedder=image_embedder,
+        text_embedder=text_embedder, semantic_space=semantic_space,
+    )
+    spec = build_generation_spec(space)
+    texts = [str(query)] if isinstance(query, str) else [str(item) for item in query]
+    raw = query_generation(Path(index_root), spec, texts, text_embedder, top_k=top_k)
+    hits = tuple(hit for text in texts for hit in raw[text])
+    revisions = tuple(sorted({
+        str(value) for hit in hits
+        if (value := getattr(hit, "source_revision_id", None)) is not None
+    }))
+    return SearchResult(
+        generation_id=spec.generation_id, space_id=spec.space_id, hits=hits,
+        invocation_ref=str(invocation_ref), fake_embedder_used=fake,
+        source_revision_ids=revisions,
+    )
+
+
 def retrieve(
     source_binding: Any,
     query: str | Sequence[str],
@@ -101,52 +273,33 @@ def retrieve(
     semantic_space: SemanticSpace | None = None,
     invocation_ref: str = "retrieval-invocation",
 ) -> RetrievalResult:
-    """Index the bound local source and execute a read-only semantic query.
-
-    ``source_binding`` is intentionally duck-typed to avoid coupling this lane
-    to Task 1's final dataclass.  Its ``source_path`` is the authorized input;
-    its digest is provenance owned by the binding and is not recomputed here.
-    """
-    if top_k < 1:
-        raise ValueError("INVALID_TOP_K")
-    # An explicit semantic runtime is authoritative even if a compatibility
-    # caller leaves the historical ``fake_embedder`` flag enabled.  Never
-    # replace supplied real callables/space with the synthetic seam: doing so
-    # would make the result provenance claim fake execution incorrectly.
-    explicit_real = any(value is not None for value in (image_embedder, text_embedder, semantic_space))
-    if explicit_real:
-        if image_embedder is None or text_embedder is None:
-            raise ValueError("EMBEDDERS_REQUIRED")
-        if semantic_space is None:
-            raise ValueError("SEMANTIC_SPACE_REQUIRED")
-        fake_embedder = False
-    elif not fake_embedder:
-        raise ValueError("EMBEDDERS_REQUIRED")
-    else:
-        image_embedder = fake_image_embedder
-        text_embedder = fake_text_embedder
-        semantic_space = fake_semantic_space()
-    assert image_embedder is not None and text_embedder is not None
-    assert semantic_space is not None
-    spec = build_generation_spec(semantic_space)
-    source_path = Path(_binding_value(source_binding, "source_path"))
-    index_inputs(source_path, Path(index_root), spec, image_embedder)
-    texts = [str(query)] if isinstance(query, str) else [str(item) for item in query]
-    raw = query_generation(Path(index_root), spec, texts, text_embedder, top_k=top_k)
-    hits = tuple(hit for text in texts for hit in raw[text])
-    # SearchHit is copied only to attach the actual query key; all raw ranking,
-    # score, temporal, and provenance fields remain untouched.
+    """Index the bound source, then query the persisted generation."""
+    indexed = index_source(
+        source_binding, index_root, image_embedder=image_embedder,
+        text_embedder=text_embedder, semantic_space=semantic_space,
+        fake_embedder=fake_embedder, invocation_ref=invocation_ref,
+    )
+    searched = search_index(
+        index_root, query, top_k=top_k, image_embedder=image_embedder,
+        text_embedder=text_embedder, semantic_space=semantic_space,
+        fake_embedder=fake_embedder, invocation_ref=invocation_ref,
+    )
     return RetrievalResult(
-        generation_id=spec.generation_id,
-        space_id=spec.space_id,
-        hits=hits,
-        invocation_ref=str(invocation_ref),
-        fake_embedder_used=bool(fake_embedder),
+        generation_id=searched.generation_id, space_id=searched.space_id,
+        hits=searched.hits, invocation_ref=searched.invocation_ref,
+        fake_embedder_used=searched.fake_embedder_used,
+        source_revision_ids=searched.source_revision_ids or (
+            (indexed.source_revision_id,) if indexed.source_revision_id else ()
+        ),
     )
 
 
 __all__ = [
+    "IndexResult",
+    "SearchResult",
     "RetrievalResult",
+    "index_source",
+    "search_index",
     "fake_image_embedder",
     "fake_text_embedder",
     "fake_semantic_space",

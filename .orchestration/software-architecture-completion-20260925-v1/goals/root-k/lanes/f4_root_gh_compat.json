@@ -1,0 +1,290 @@
+{
+  "lane_id": "F4",
+  "lane_kind": "compatibility_analysis",
+  "base_sha": "8ca80b9609463eaaceacb84075b4e0abcc005c5d",
+  "diff_base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "diff_base_subject": "Merge Root G + Root H milestones",
+  "head_sha": "8ca80b9609463eaaceacb84075b4e0abcc005c5d",
+  "head_subject": "feat(root-k): port semantic + multi-source operational surfaces from historical C",
+  "branch": "execution/software-architecture-completion-20260925-v1/root-k-semantic-multisource-closure",
+  "base_is_ancestor_of_head": true,
+  "written_paths": [
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/lanes/f4_root_gh_compat.json"
+  ],
+  "root_g_compatibility": {
+    "verdict": "PARTIAL",
+    "non_interference": "COMPATIBLE",
+    "composability": "INCOMPATIBLE",
+    "summary": "K does not touch, duplicate-with-authority, or contradict Root-G's source_revision_id contract; Root-G surfaces are byte-identical to base and every Root-G/H-era test suite passes. However there is NO bridge: a Root-G-prepared source cannot be consumed by K's coordinator, and the shared persisted index silently stores a NULL revision for Root-G-path sources, which K's coordinator then refuses.",
+    "root_g_contract_facts": [
+      "src/vip_fvs/real_source_service.py:39 RealSourceRequest.source_revision_id is an opaque caller-supplied str; rejection is only 'not a set-up str' via real_source_probe.py:147 SOURCE_REVISION_REQUIRED.",
+      "Root-G binds that string to measured evidence: probe.source_revision_id (real_source_probe.py:210), authoritative refinement source_revision_id (real_source_service.py:425-429 AUTHORITATIVE_REFINEMENT_SOURCE_SCOPE_MISMATCH), ReviewBundle payload source.source_revision_id (real_source_service.py:510), and real_plan._validate_pins bundle/decisision source_revision_id pin (real_plan.py:130).",
+      "Root-G never derives source_revision_id from Gate-0 RevisionRef; the binding attribute is RealSourceProbeBinding.source_revision_id (real_source_probe.py:30).",
+      "Root-G's real-source authority envelope is pilot_authorization-shaped (PilotAuthorization: source_path/source_sha256/model_root/model_revision/weights_sha256/index_root/output_root/allowed_stages + _PREPARE_FIELDS authorization_id/source_revision_id/query_digest/semantic_space_id/index_digest/local_only/...), NOT a Gate-0 PolicyDecision.",
+      "Root-G hands off at the editorial boundary (RealSourcePreparationResult = bundle + bundle_path + probe); it publishes no InventoryPayload, RevisionRef, custody_state or policy_decision_ref."
+    ],
+    "k_identity_facts": [
+      "K's source identity is Gate-0 derived: source_adapter.SourceBinding, whose revision_id property returns revision_ref.revision_id (source_adapter.py:37-39).",
+      "coordinator.MultiSourceRequest.sources is typed tuple[SourceBinding, ...] (coordinator.py:38) and order_source_bindings enforces isinstance(binding, SourceBinding) (source_adapter.py:75-76).",
+      "retrieval_adapter._source_revision_id (retrieval_adapter.py:147-161) reads ONLY 'revision_id' or 'revision_ref.revision_id' from a duck-typed binding; it never reads 'source_revision_id'.",
+      "order_source_bindings rejects a revision id matching [0-9a-fA-F]{64} as INVALID_LOGICAL_SOURCE_REVISION (source_adapter.py:85) and requires revision in policy.revision_scope with purpose DISCOVER, decision ALLOW, effective_at_use, and binding.policy_decision_ref == policy.policy_decision_id (source_adapter.py:104-113)."
+    ],
+    "consume_duplicate_shadow_or_contradict": "K DUPLICATES the notion of a source revision identity as a second, parallel, non-interoperable type. Because _source_revision_id never reads Root-G's field, K cannot mis-derive or shadow Root-G's identity (no contradiction in Root-G's semantics). Because it also never reads it, K SILENTLY DISCARDS Root-G's identity on the shared index surface.",
+    "re_derivation_disagreement_risk": "MEASURED: _source_revision_id(Root-G RealSourceProbeBinding-shaped object) -> None; _source_revision_id(Root-G ReviewBundle payload dict {'source': {'source_revision_id': ...}}) -> None; _source_revision_id(K SourceBinding object) -> 'rev-k-logical'; _source_revision_id(K SourceBinding.to_dict()) -> 'rev-k-logical'. So the duck-typed derivation cannot disagree with Root-G; it degrades to None and the identity is lost.",
+    "root_g_prepared_source_usable_by_k_without_delta": false,
+    "seam_evidence_end_to_end": {
+      "method": "Inline local script, no repo writes, no network, no model: monkeypatched persistent_local_index.indexer probe_stream/sample_one_pass/make_thumbnail (same seam as tests/vip_fvs/integration/test_multisource_operational_path.py), then (1) ran the Root-G read/write path local_semantic.retrieve_local_semantic(probe_like, ...) with a checked runtime (fake=False) whose embedders are the deterministic fakes, and (2) ran K's coordinator.run_multi_source over the SAME source path and the SAME index generation.",
+      "step1": "Root-G path retrieval ok; hits=1; RetrievalResult.source_revision_ids=() (empty).",
+      "step2": "persisted source_locations row -> path='g.mp4' source_revision_id=NULL.",
+      "step3": "run_multi_source -> ValueError: AMBIGUOUS_PERSISTED_SOURCE_BINDING (raised at coordinator.py:159 by the readonly pre-check coordinator.py:146-161).",
+      "conclusion": "The G->K seam is unbridged and is fail-closed (visible refusal, not silent mis-attribution) - which is the correct failure mode, but it means K is not composable with Root-G output."
+    },
+    "required_bridge_deltas": [
+      "DELTA-1 (Root-G-owned or PRODUCED_CONTRACT_DELTA): Root-G publishes no Gate-0 identity artifact for its source. Feeding K's coordinator requires a Gate-0 PolicyDecision (purpose DISCOVER, decision ALLOW, effective_at_use, revision_scope containing the revision) plus a Gate-0 InventoryPayload with a RevisionRef, InventoryPayload.inventory_digest and SourceOccurrence record. Producing that for real media means running Gate-0 inventory over real media, which src/vip_fvs/source_adapter.py:162-168 explicitly declares out of scope ('Real media probing remains outside Gate-0/FVS scope'). Synthesizing a PolicyDecision to satisfy order_source_bindings would be fabricating policy authority. => NOT K-owned; requires a PRODUCED_CONTRACT_DELTA.",
+      "DELTA-2 (K-owned, small): teach retrieval_adapter._source_revision_id to also accept 'source_revision_id' (or accept a Root-G probe directly) so Root-G-path index rows carry the declared revision instead of NULL. K-owned, does not modify Root-G/Root-H surfaces, and would remove the AMBIGUOUS_PERSISTED_SOURCE_BINDING refusal for freshly indexed real sources.",
+      "DELTA-3 (K-owned, small): the K revision-id domain constraint (reject 64-hex, require non-empty logical id) must be reconciled with Root-G, which accepts ANY non-empty str. Either Root-G must document that source_revision_id is always a logical (non-digest) identifier, or K must accept a digest-shaped revision id. This is a genuine vocabulary delta, currently latent because no in-repo Root-G caller passes a hex revision id (all in-repo call sites use 'rev-*' / 'revision-*' / 'generated-*' literals)."
+    ]
+  },
+  "root_h_compatibility": {
+    "verdict": "COMPATIBLE",
+    "verifier_location": "The Root-H workspace authority verifier is embedded in scripts/verify-workspace.sh as the stdlib-only Python block between the '>>> SOURCE-AUTH-PYTHON BEGIN' (line 247) and '<<< SOURCE-AUTH-PYTHON END' (line 773) markers; its test harness is tests/scripts/test_verify_workspace_source_authorization.py (67 tests). There is no separate Root-H verifier module.",
+    "authority_model": [
+      "Trust root is the fixed canonical admin ref execution/execution-portfolio-20260924-v1/bootstrap (resolves locally to 41b5db6e677787ec88e0355dd70ea8fff10177db). No caller-selectable authority input exists.",
+      "Base record .orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json (blob 166667bb224b46a7f97c51304bb1723424b896dd) plus two digest-pinned amendments (6e214c304d68eb1a6ce22a0907a3bfa62efbaee3, 2359336adb2e4b0f434a206edc16bcfd1897595f).",
+      "Frozen historical baseline = subtree 581fea73d4fc772e2f3a11d5e450951cbe2793ed ('subtree of src/'), 88 paths, membership semantics EXACT_PATH_MEMBERSHIP_IN_FROZEN_GIT_TREE, wildcard_future_grant=false.",
+      "Classification per path: untracked => UNAUTHORIZED; in frozen baseline or post-baseline citation => AUTHORIZED_HISTORICAL; else positive current witness (validated same-root/same-branch task packet with non-empty exclusive_write_paths_or_domains PLUS a real owner implementation-authorization witness) => AUTHORIZED_CURRENT; else UNAUTHORIZED. Fail-closed on any authority-shape problem."
+    ],
+    "observed_run": {
+      "admin-commit": "41b5db6e677787ec88e0355dd70ea8fff10177db",
+      "base-record": "166667bb224b46a7f97c51304bb1723424b896dd",
+      "amendment1": "6e214c304d68eb1a6ce22a0907a3bfa62efbaee3",
+      "amendment2": "2359336adb2e4b0f434a206edc16bcfd1897595f",
+      "frozen-tree": "581fea73d4fc772e2f3a11d5e450951cbe2793ed",
+      "baseline-paths": 88,
+      "post-baseline-paths": 39,
+      "current-root-identity": "NOT_OBSERVED",
+      "current-write-root": "NONE",
+      "unauthorized-count": 0,
+      "class-histogram": {"AUTHORIZED_HISTORICAL": 88}
+    },
+    "k_path_classification": {
+      "src/vip_fvs/cli.py": "AUTHORIZED_HISTORICAL",
+      "src/vip_fvs/coordinator.py": "AUTHORIZED_HISTORICAL",
+      "src/vip_fvs/local_semantic.py": "AUTHORIZED_HISTORICAL",
+      "src/vip_fvs/retrieval_adapter.py": "AUTHORIZED_HISTORICAL",
+      "src/vip_fvs/source_adapter.py": "AUTHORIZED_HISTORICAL"
+    },
+    "frozen_baseline_membership_verified": "All five K-modified src paths AND src/vip_fvs/real_source_service.py AND src/vip_fvs/real_plan.py are present in frozen tree 581fea73 (verified by `git ls-tree -r --name-only 581fea73 | sed 's|^|src/|'` membership test). Root-H therefore admits the modifications as AUTHORIZED_HISTORICAL.",
+    "analysis": [
+      "No K-writable path or K-produced artifact is classified protected/frozen in the sense of write-denial: every one of K's 5 modified src paths is inside the Root-H frozen historical baseline tree and is reported AUTHORIZED_HISTORICAL, so K's write chain does not trip the source-authorization boundary (unauthorized-count=0).",
+      "K has NO Root-H current write authority: the K execution branch is not any root_slots[].root_branch of the canonical authority manifest, so current-root-identity=NOT_OBSERVED and current-write-root=NONE. Furthermore both Root-G's and Root-H's own task packets declare exclusive_write_paths_or_domains = [] (empty), so _hard_denied/load_validated_packet(require_domains=True) would deny them current authority as well. K's legitimacy rests entirely on historical frozen-baseline presence, not on current authorization.",
+      "Structural consequence (risk, not violation): Root-H's resolver enumerates only `src` (enumerate_sources -> `git ls-files -z --cached --others --exclude-standard -- src`). Any NEW file K adds under src/ would not be in the frozen baseline and, with current-write-root=NONE, would be classified UNAUTHORIZED, making the source-authorization resolver return 1 and fail the workspace verifier. K added no new src file (all 5 paths are pre-existing), so this is currently satisfied - but K cannot add a new src/ bridge module (e.g. the DELTA-1/DELTA-2 seam adapters) without a Root-H authority delta (a manifest root_slot + task packet whose exclusive_write_paths_or_domains covers the path + a positive owner witness).",
+      "Scope gap (Root-H scoping observation, not a K violation): the Root-H authority boundary covers src/** only. All of K's experiments/persistent_local_index/** and tests/** changes are outside the enumerated boundary and are therefore neither authorized nor denied by Root-H. The authority record's own amendment name (root-g-test-path-scope-amendment-20260925-v1) implies test-path scope matters to Root-H's design, but the resolver does not enumerate it.",
+      "Digest/administrative rules: K changes no authority artifact, no manifest, no task packet, no amendment, and no canonical admin ref content; the verifier re-resolved all digests successfully (no 'digest mismatch'/'authority artifact unresolvable' denials)."
+    ]
+  },
+  "workspace_verifier": {
+    "script_read_first": true,
+    "script_path": "scripts/verify-workspace.sh",
+    "pre_read_notes": [
+      "Line 37 fails unless the current branch is literally `main`.",
+      "Lines 778-795 call `gh repo view Centaurioun/video-intelligence-pipeline --json ...`, which is a live network call.",
+      "Line 147 runs scripts/bootstrap-references.py --dry-run, which was inspected and confirmed to use only local git commands in the dry-run path (no fetch/clone/network) because every external/ checkout already exists.",
+      "Lines 247-773 are the embedded Root-H source-authorization resolver (no network)."
+    ],
+    "exact_command_run": "cd /Users/yusuf/Repos/video-intelligence-pipeline && PATH=\"/tmp/f4-nonet:$PATH\" bash scripts/verify-workspace.sh",
+    "gh_shim_disclosure": "/tmp/f4-nonet/gh is a 2-line shim ('#!/bin/sh' + 'exit 1'). It was prepended ONLY to neutralize the script's live `gh repo view` network probe, which this lane is prohibited from performing. This mirrors the deterministic `gh` shim technique the Root-H test harness itself uses (tests/scripts/test_verify_workspace_source_authorization.py docstring: 'No test may invoke a real gh. Every temp-repo script execution prepends the deterministic gh shim to PATH.').",
+    "exact_result": "exit code 1; last line 'Verification failed with 2 failure(s).'; 53 PASS lines; FAIL local branch is not main; FAIL GitHub repository privacy could not be verified.",
+    "failure_attribution": [
+      "'FAIL local branch is not main' is expected and mandated by this lane's instructions (do not switch branches); the lane is on the Root-K execution branch.",
+      "'FAIL GitHub repository privacy could not be verified' is the neutralized network probe, not a K-caused condition."
+    ],
+    "k_relevant_verdict": "The Root-H source-authorization block itself PASSED: SOURCE-AUTH unauthorized-count=0 with current-write-root=NONE.",
+    "not_run": "The unshimmed command `bash scripts/verify-workspace.sh` was deliberately NOT executed because its `gh repo view` probe performs a network request, which this lane is prohibited from making.",
+    "supporting_test": "cd /Users/yusuf/Repos/video-intelligence-pipeline && PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/scripts/test_verify_workspace_source_authorization.py -q -p no:cacheprovider -> 67 passed."
+  },
+  "protected_path_mutations": "none",
+  "protected_surface_proof": {
+    "command": "git diff --name-only 72c71b7474968fa2dc88ecf9145489226a4cc986 HEAD",
+    "changed_path_count": 24,
+    "protected_hits": [],
+    "protected_patterns_checked": [
+      "src/vip_fvs/real_source_service.py",
+      "src/vip_fvs/real_plan.py",
+      "src/gate0/**",
+      "src/gate1/**",
+      "tests/gate0/**",
+      "tests/gate1/**",
+      "tests/scripts/test_verify_workspace_source_authorization.py",
+      "scripts/verify-workspace.sh"
+    ],
+    "note_gate1_absent": "src/gate1/** does not exist at this base: `git ls-files src/gate1` is empty and `ls src/` shows only README.md, gate0, gate3, vip_fvs. The Root-H resolver enumerates 88 src paths, none under gate1. So the task's 'src/gate1/**' protected surface is NOT_OBSERVED at this base rather than unmodified.",
+    "note_gate3": "The task did not list gate3 as protected, and K did not change src/gate3/**. K's coordinator only imports gate3; the pre-existing synthetic refinement block (including the pre-existing literal 'binding_eligible': True / 'evidence_class': 'MEASURED' at coordinator.py:363-366) is present verbatim in the base revision."
+  },
+  "changed_path_classification": [
+    {"path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/survey/C_diff_cli.patch", "class": "K_OWNED_ORCHESTRATION"},
+    {"path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/survey/C_diff_coordinator.patch", "class": "K_OWNED_ORCHESTRATION"},
+    {"path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/survey/C_diff_local_semantic.patch", "class": "K_OWNED_ORCHESTRATION"},
+    {"path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/survey/C_diff_persistent_index.patch", "class": "K_OWNED_ORCHESTRATION"},
+    {"path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/survey/C_diff_persistent_tests.patch", "class": "K_OWNED_ORCHESTRATION"},
+    {"path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/survey/C_diff_retrieval_adapter.patch", "class": "K_OWNED_ORCHESTRATION"},
+    {"path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/survey/C_diff_source_adapter.patch", "class": "K_OWNED_ORCHESTRATION"},
+    {"path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/survey/C_diff_vip_tests.patch", "class": "K_OWNED_ORCHESTRATION"},
+    {"path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/survey/survey.json", "class": "K_OWNED_ORCHESTRATION"},
+    {"path": "experiments/persistent_local_index/indexer.py", "class": "K_WRITABLE_ENUMERATED"},
+    {"path": "experiments/persistent_local_index/search.py", "class": "K_WRITABLE_ENUMERATED"},
+    {"path": "experiments/persistent_local_index/storage.py", "class": "K_WRITABLE_ENUMERATED"},
+    {"path": "experiments/persistent_local_index/tests/test_indexer.py", "class": "K_OWNED_TEST_ADDITIVE"},
+    {"path": "experiments/persistent_local_index/tests/test_search.py", "class": "K_OWNED_TEST_ADDITIVE"},
+    {"path": "experiments/persistent_local_index/tests/test_storage.py", "class": "K_OWNED_TEST_ADDITIVE"},
+    {"path": "src/vip_fvs/cli.py", "class": "K_WRITABLE_ENUMERATED"},
+    {"path": "src/vip_fvs/coordinator.py", "class": "K_WRITABLE_ENUMERATED"},
+    {"path": "src/vip_fvs/local_semantic.py", "class": "K_WRITABLE_ENUMERATED"},
+    {"path": "src/vip_fvs/retrieval_adapter.py", "class": "K_WRITABLE_ENUMERATED"},
+    {"path": "src/vip_fvs/source_adapter.py", "class": "K_WRITABLE_ENUMERATED"},
+    {"path": "tests/vip_fvs/integration/test_local_semantic_synthetic.py", "class": "K_OWNED_TEST_ADDITIVE"},
+    {"path": "tests/vip_fvs/integration/test_multisource_operational_path.py", "class": "K_OWNED_TEST_ADDITIVE"},
+    {"path": "tests/vip_fvs/unit/test_local_semantic.py", "class": "K_OWNED_TEST_ADDITIVE"},
+    {"path": "tests/vip_fvs/unit/test_retrieval_adapter.py", "class": "K_OWNED_TEST_MODIFIED_EXISTING"}
+  ],
+  "seam_gaps": [
+    {
+      "id": "SEAM-GK-1",
+      "description": "Root-G produces RealSourcePreparationResult (ReviewBundle + bundle_path + RealSourceProbeBinding); K's coordinator.run_multi_source accepts only source_adapter.SourceBinding (strict isinstance + order_source_bindings) and requires a Gate-0 InventoryPayload/PolicyDecision/RevisionRef. No conversion exists.",
+      "k_owned_or_needs_contract_delta": "NEEDS_CONTRACT_DELTA (the Gate-0 inventory + PolicyDecision artifact for a real source is not producible under the current declaration that real-media Gate-0 inventory is out of scope; synthesizing policy authority is prohibited)",
+      "risk": "HIGH - Root-K's stated mission (a) 'compatibility with Root-G real-source preparation contracts' is not satisfied in the composable sense."
+    },
+    {
+      "id": "SEAM-GK-2",
+      "description": "retrieval_adapter._source_revision_id reads only 'revision_id'/'revision_ref.revision_id'; Root-G's binding attribute is 'source_revision_id'. Root-G-path index rows are written with source_revision_id=NULL (measured), and K's coordinator then refuses the shared generation with AMBIGUOUS_PERSISTED_SOURCE_BINDING (measured).",
+      "k_owned_or_needs_contract_delta": "K_OWNED (a small additive read of 'source_revision_id' in retrieval_adapter._source_revision_id; no Root-G/Root-H surface changes)",
+      "risk": "HIGH - silent identity loss on the shared persisted index surface; currently fail-closed so no mis-attribution, but no interop."
+    },
+    {
+      "id": "SEAM-GK-3",
+      "description": "Revision-id vocabulary mismatch: K rejects a 64-hex revision id (INVALID_LOGICAL_SOURCE_REVISION) and requires membership in PolicyDecision.revision_scope; Root-G accepts any non-empty string as source_revision_id and imposes no case/digest constraint.",
+      "k_owned_or_needs_contract_delta": "NEEDS_CONTRACT_DELTA (one side must document/constrain the identifier domain; latent because no in-repo Root-G caller passes a digest-shaped revision id)",
+      "risk": "MEDIUM - a Root-G caller that reuses the source sha256 as its revision id is refused by K with a vocabulary error."
+    },
+    {
+      "id": "SEAM-KH-1",
+      "description": "K's execution branch is not a declared root_slot in the Root-H canonical authority manifest, so K has no AUTHORIZED_CURRENT authority; all K src legitimacy is AUTHORIZED_HISTORICAL only. With current-write-root=NONE, any NEW src path K adds becomes UNAUTHORIZED and fails the workspace verifier.",
+      "k_owned_or_needs_contract_delta": "NEEDS_CONTRACT_DELTA (Root-H authority extension: manifest root_slot + task packet with non-empty exclusive_write_paths_or_domains + positive owner witness)",
+      "risk": "MEDIUM - blocks any K follow-up that needs a new src module (e.g. the SEAM-GK-1/GK-2 bridge adapters) if placed under src/."
+    },
+    {
+      "id": "SEAM-PRIOR-1",
+      "description": "storage.connect_db's read-only branch ('A read-only open never mutates schema', storage.py:262-268) does not run the new ALTER TABLE ... ADD COLUMN source_revision_id migration, while search.py's _ROW_METADATA_SQL and coordinator's pre-check both SELECT source_revision_id. A generation created before this K change therefore fails on any read-only path with a raw sqlite3.OperationalError.",
+      "k_owned_or_needs_contract_delta": "K_OWNED (K introduced the column and the read, so K owns backward compatibility; a named refusal or a tolerated missing-column read is required)",
+      "risk": "MEDIUM - contingent: no pre-K persisted generation artifact exists anywhere in the workspace (searched); impact only materializes when an older generation DB is resumed read-only. Root-G's own index-then-search flow is unaffected because its write open migrates the schema first."
+    }
+  ],
+  "evidence_taxonomy_and_temporal": {
+    "verdict": "holds",
+    "evidence": [
+      "coordinator.MultiSourceResult.to_dict() emits top-level \"semantic_timestamps\": \"CANDIDATE_ONLY\" (coordinator.py:113).",
+      "Every coordinator.MultiSourceHit carries semantic_timestamp_status=\"CANDIDATE_ONLY\" (coordinator.py:255) together with raw integers pts, timebase_num, timebase_den (coordinator.py:86-87, 254).",
+      "MultiSourceHit has NO binding_eligible, NO evidence_class, NO source_pts_interval, NO endpoint_semantics and NO timeline/edit-plan field (coordinator.py:68-93): a semantic hit cannot be promoted to an edit boundary by this surface.",
+      "retrieval_adapter.SearchResult/RetrievalResult propagate the raw SearchHit unchanged plus a source_revision_ids tuple (retrieval_adapter.py:44-73, 195-258); they add no timing reinterpretation.",
+      "The single literal evidence-class promotion in coordinator.py (candidate 'MATCHED' at :361 and refinement 'MEASURED'/binding_eligible True at :363-366) is PRE-EXISTING: `git cat-file blob <base>:src/vip_fvs/coordinator.py` contains the identical lines, and coordinator.py's K delta is purely additive (numstat 241 added / 0 removed). It lives in SyntheticVerticalSliceServices, is labelled SYNTETIC/LOCAL_SYNTHETIC_ONLY, and its MEASURED claim is issued by Gate-3's refine_retrieval_candidate + assert_evidence_digest, not manufactured by K.",
+      "K's multisource CLI subcommand 'index-sources' hard-requires --fake-embedder and _run_multisource raises MULTISOURCE_SYNTHETIC_MODE_REQUIRES_FAKE_EMBEDDER otherwise (cli.py diff), so K's operational multi-source path is explicitly synthetic-only and cannot mint real-source evidence.",
+      "Grep of all K-writable surfaces for MEASURED/MATCHED/VISUALLY_OBSERVED/AUDIO_OBSERVED/EDITORIAL_INFERENCE shows no new promotion, no frame-accurate or exact-boundary vocabulary, and no seconds-from-PTS conversion; sample timing stays exact-rational via search.pts_instant (Fraction) and is never divided by a nominal FPS.",
+      "search.SampleMeta/SearchHit only gained an optional source_revision_id: str | None (search.py:69, 86) - a provenance field, not a timing or evidence-class field."
+    ]
+  },
+  "regression_evidence": [
+    {"command": "cd /Users/yusuf/Repos/video-intelligence-pipeline && PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/vip_fvs/unit tests/vip_fvs/integration -q -p no:cacheprovider", "result": "270 passed"},
+    {"command": "cd /Users/yusuf/Repos/video-intelligence-pipeline && PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/vip_fvs/adversarial tests/gate0 tests/gate3 -q -p no:cacheprovider", "result": "287 passed"},
+    {"command": "cd /Users/yusuf/Repos/video-intelligence-pipeline && PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/scripts/test_verify_workspace_source_authorization.py -q -p no:cacheprovider", "result": "67 passed"},
+    {"command": "cd /Users/yusuf/Repos/video-intelligence-pipeline && PYTHONPATH=src:experiments .venv/bin/python -m pytest experiments/persistent_local_index/tests -q -p no:cacheprovider", "result": "5 failed, 178 passed, 10 skipped"},
+    {"command": "cd /Users/yusuf/Repos/video-intelligence-pipeline && PYTHONPATH=src:experiments .venv/bin/python -m pytest experiments/persistent_local_index/tests/test_indexer.py experiments/persistent_local_index/tests/test_search.py experiments/persistent_local_index/tests/test_storage.py -q -p no:cacheprovider", "result": "60 passed"}
+  ],
+  "findings": [
+    {
+      "id": "F4-1",
+      "claim_attacked": "A Root-G-prepared real source is usable by K's coordinator without a contract delta.",
+      "verdict": "REFUTED",
+      "evidence": "Measured end-to-end (see root_g_compatibility.seam_evidence_end_to_end): Root-G read/write path leaves source_locations.source_revision_id=NULL and RetrievalResult.source_revision_ids=(); K's run_multi_source over the same path+generation raises ValueError AMBIGUOUS_PERSISTED_SOURCE_BINDING (coordinator.py:146-161). Type-level: MultiSourceRequest.sources is tuple[SourceBinding,...] (coordinator.py:38) and order_source_bindings enforces isinstance SourceBinding (source_adapter.py:75-76); Root-G publishes no SourceBinding/Gate-0 inventory.",
+      "severity": "HIGH"
+    },
+    {
+      "id": "F4-2",
+      "claim_attacked": "K re-derives source revision identity in a way that could DISAGREE with Root-G.",
+      "verdict": "NOT_CONFIRMED (no disagreement; identity loss instead)",
+      "evidence": "retrieval_adapter.py:147-161 reads only 'revision_id'/'revision_ref.revision_id'. Direct call results: Root-G RealSourceProbeBinding-shaped object -> None; Root-G ReviewBundle payload dict -> None; K SourceBinding object -> 'rev-k-logical'; K SourceBinding.to_dict() -> 'rev-k-logical'. Because Root-G's field name (source_revision_id) is never consulted, K cannot mis-derive it; it silently degrades to None (see F4-1).",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "F4-3",
+      "claim_attacked": "K's and Root-G's source_revision_id vocabularies are interchangeable.",
+      "verdict": "REFUTED (latent)",
+      "evidence": "K: order_source_bindings rejects re.fullmatch(r'[0-9a-fA-F]{64}', revision) as INVALID_LOGICAL_SOURCE_REVISION (source_adapter.py:85) and inventory_source raises 'revision identifier must remain a logical revision, not a content digest' (source_adapter.py:196-197). Root-G: real_source_probe.py:147 rejects only a non-set-up str. Additionally K is internally inconsistent - retrieval_adapter.index_source accepts a 64-hex revision id while coordinator.order_source_bindings refuses the same binding. No in-repo Root-G caller passes a hex revision id (all call sites use rev-*/revision-*/generated-* literals), so the contradiction is latent.",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "F4-4",
+      "claim_attacked": "K's changes violate Root-H's current-write chain, digest, or administrative-authority rules.",
+      "verdict": "REFUTED",
+      "evidence": "Root-H resolver run: unauthorized-count=0; all 5 K-modified src paths (and real_source_service.py and real_plan.py) are members of frozen tree 581fea73 and were classified AUTHORIZED_HISTORICAL; all authority digests re-verified (no digest-mismatch denial); K touches no authority artifact, manifest, task packet, amendment, or canonical admin ref. tests/scripts/test_verify_workspace_source_authorization.py: 67 passed.",
+      "severity": "INFO"
+    },
+    {
+      "id": "F4-5",
+      "claim_attacked": "K has current write authority under Root-H for its work.",
+      "verdict": "REFUTED",
+      "evidence": "current-root-identity=NOT_OBSERVED and current-write-root=NONE because the K branch execution/software-architecture-completion-20260925-v1/root-k-semantic-multisource-closure is not any root_slots[].root_branch of the canonical manifest; moreover the Root-G and Root-H task packets both declare exclusive_write_paths_or_domains: [] (empty), so load_validated_packet(require_domains=True) would Deny them too. K's src writes are admitted solely as AUTHORIZED_HISTORICAL.",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "F4-6",
+      "claim_attacked": "K modified a Root-G/Root-H protected surface.",
+      "verdict": "REFUTED",
+      "evidence": "git diff --name-only 72c71b7..HEAD lists 24 paths; none matches src/vip_fvs/real_source_service.py, src/vip_fvs/real_plan.py, src/gate0/**, src/gate1/**, tests/gate0/**, tests/gate1/**, tests/scripts/test_verify_workspace_source_authorization.py, or scripts/verify-workspace.sh. src/gate1/** does not exist at this base (git ls-files src/gate1 is empty; ls src/ shows README.md, gate0, gate3, vip_fvs) -> NOT_OBSERVED. src/vip_fvs/coordinator.py's delta is purely additive (241 added / 0 removed), so the pre-existing synthetic 'MEASURED'/binding_eligible literals are unchanged from base.",
+      "severity": "INFO"
+    },
+    {
+      "id": "F4-7",
+      "claim_attacked": "A pre-K persisted index generation remains readable by K's (and Root-G's) read-only search path.",
+      "verdict": "CONFIRMED (defect)",
+      "evidence": "storage.connect_db's readonly branch returns before executescript/ALTER ('A read-only open never mutates schema', storage.py:261-268) whereas every search path opens readonly (search.py:387, 410, 456) and _ROW_METADATA_SQL selects the new column (search.py:337-341). Emulated a pre-K generation by building a generation with K and then dropping the column; search_index then raised raw sqlite3.OperationalError 'no such column: source_revision_id' instead of a named refusal. No pre-K generation artifact exists in the workspace (searched), and Root-G's index-then-search flow migrates on its write open first, so current impact is contingent.",
+      "severity": "MEDIUM"
+    },
+    {
+      "id": "F4-8",
+      "claim_attacked": "Root-H's authority boundary adjudicates all of K's changed paths.",
+      "verdict": "REFUTED (scoping gap)",
+      "evidence": "The resolver's enumerate_sources() runs `git ls-files -z --cached --others --exclude-standard -- src` (scripts/verify-workspace.sh:523-527), so only 88 src paths are classified. All 9 experiments/persistent_local_index/** and 4 tests/vip_fvs/** K changes are outside the enumerated boundary and are neither authorized nor denied.",
+      "severity": "LOW"
+    },
+    {
+      "id": "F4-9",
+      "claim_attacked": "K's multi-source output promotes a semantic timestamp to an exact edit boundary or a stronger evidence class.",
+      "verdict": "REFUTED",
+      "evidence": "See evidence_taxonomy_and_temporal: semantic_timestamps/semantic_timestamp_status are literally CANDIDATE_ONLY (coordinator.py:113, 255); hits carry only raw pts/timebase_num/timebase_den with no interval, no binding_eligible, no evidence_class and no timeline field; the multisource CLI is synthetic-mode-only; the single MEASURED/MATCHED promotion present in coordinator.py is verbatim pre-existing base content inside SyntheticVerticalSliceServices.",
+      "severity": "INFO"
+    }
+  ],
+  "open_problems": [
+    {
+      "id": "OP-F4-A",
+      "problem": "Root-K lane test-file ownership is not on the enumerated K-writable surface list: K changed 7 test files (experiments/persistent_local_index/tests/test_{indexer,search,storage}.py, tests/vip_fvs/integration/test_{local_semantic_synthetic,multisource_operational_path}.py, tests/vip_fvs/unit/test_{local_semantic,retrieval_adapter}.py) and 9 Root-K survey artifacts under .orchestration/.../root-k/survey/. Six are additive; tests/vip_fvs/unit/test_retrieval_adapter.py is an existing-file modification (the fake_index stub gained the new keyword-only source_revision_id parameter).",
+      "disposition_needed": "Root-K should confirm these paths are inside its assigned write domain, or record them as an in-spirit extension of the enumerated set."
+    },
+    {
+      "id": "OP-F4-B",
+      "problem": "The task brief named src/gate1/** as a Root-G/Root-H protected surface, but no src/gate1 exists at this base and no gate1 path is tracked. The protected-surface claim for gate1 is NOT_OBSERVED rather than verified-unmodified.",
+      "disposition_needed": "Confirm the intended gate1 location (possibly a different milestone branch or not yet created)."
+    },
+    {
+      "id": "OP-F4-C",
+      "problem": "No Root-G<->K bridge artifact, test, or documented contract exists in the tree for either direction. The G->K gap is only discoverable by reading code and running an ad-hoc probe; nothing in tests/ covers it.",
+      "disposition_needed": "If mission (a) requires composability (not merely non-interference), open a bounded contract-delta task; if it requires only non-interference, record that reading explicitly so the determination is not re-litigated."
+    }
+  ],
+  "blocker": "none",
+  "notes": [
+    "No git write command was run. No network, model/provider call, download, torch install, protected media access, or production render occurred.",
+    "The 5 failures in experiments/persistent_local_index/tests are all in test_embedding.py and are ModuleNotFoundError: No module named 'torch'. test_embedding.py and embedding.py are untouched by K (git diff --name-only for both is empty) and .venv/bin/python -c 'import torch' fails, so the failures are pre-existing environmental, not K-caused.",
+    "Only the exclusive lane path was created; the containing directory .orchestration/software-architecture-completion-20260925-v1/goals/root-k/lanes/ was created because it did not exist."
+  ]
+}

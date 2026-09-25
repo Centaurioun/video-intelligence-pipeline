@@ -24,7 +24,7 @@ def test_retrieve_preserves_raw_hit_fields_and_provenance(monkeypatch, tmp_path)
     )
     calls = {}
 
-    def fake_index(path, root, spec, image_embedder):
+    def fake_index(path, root, spec, image_embedder, *, source_revision_id=None):
         calls["index"] = (Path(path), Path(root), spec, image_embedder)
         assert image_embedder([Path("frame.jpg")]).shape == (1, 768)
 

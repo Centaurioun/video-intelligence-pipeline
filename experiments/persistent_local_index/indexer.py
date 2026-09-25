@@ -141,6 +141,8 @@ def index_one_source(
     generation: GenerationPaths,
     spec: GenerationSpec,
     image_embedder: Callable[[Sequence[Path]], np.ndarray],
+    *,
+    source_revision_id: str | None = None,
 ) -> SourceIndexResult:
     """Index one source, or explain why it was skipped/reused/failed."""
     video = Path(video)
@@ -160,7 +162,7 @@ def index_one_source(
         if existing is not None and existing["state"] == "COMPLETE":
             disposition = "REUSED_DUPLICATE" if _is_new_location(conn, video, source_sha256) else "SKIPPED_UNCHANGED"
             with conn:
-                _upsert_location(conn, video, source_sha256)
+                _upsert_location(conn, video, source_sha256, source_revision_id)
             return SourceIndexResult(
                 display_path, source_sha256, disposition,
                 int(existing["row_start"]), int(existing["row_end"]), None,
@@ -207,14 +209,27 @@ def index_one_source(
                 samples=samples,
                 normalized_vectors=vectors,
                 stream_index=stream.stream_index,
+                source_location_path=str(video),
             )
             with conn:
-                _upsert_location(conn, video, source_sha256)
+                _upsert_location(conn, video, source_sha256, source_revision_id)
                 _supersede_unreferenced_objects(conn, source_sha256)
         finally:
             conn.close()
 
-        _publish_thumbnails(generation, row_start, thumbnail_paths)
+        # Rows and vectors are already committed at this point, so the source's
+        # true disposition is INDEXED.  Thumbnails are a regenerable cache: a
+        # publication failure must be reported as a defect on an INDEXED source,
+        # never as FAILED, because a FAILED entry whose evidence is live and
+        # searchable drives wrong retry/cleanup decisions and makes the durable
+        # receipt lie about commit state.
+        try:
+            _publish_thumbnails(generation, row_start, thumbnail_paths)
+        except Exception as exc:  # noqa: BLE001 - cache defect, rows are durable
+            return SourceIndexResult(
+                display_path, source_sha256, "INDEXED", row_start, row_end,
+                f"THUMBNAIL_PUBLICATION_FAILED:{type(exc).__name__}:{exc}",
+            )
         return SourceIndexResult(display_path, source_sha256, "INDEXED", row_start, row_end, None)
     except Exception as exc:  # noqa: BLE001 - a per-source failure must not abort the run
         _record_failure(generation, video, source_sha256, exc)
@@ -232,16 +247,19 @@ def _is_new_location(conn, video: Path, source_sha256: str) -> bool:
     return row is None or row[0] != source_sha256
 
 
-def _upsert_location(conn, video: Path, source_sha256: str) -> None:
+def _upsert_location(
+    conn, video: Path, source_sha256: str, source_revision_id: str | None = None
+) -> None:
     stat = video.stat()
     conn.execute(
-        "INSERT INTO source_locations (path, source_sha256, last_observed_size,"
-        " last_observed_mtime_ns, last_observed_at) VALUES (?,?,?,?,?)"
+        "INSERT INTO source_locations (path, source_sha256, source_revision_id, last_observed_size,"
+        " last_observed_mtime_ns, last_observed_at) VALUES (?,?,?,?,?,?)"
         " ON CONFLICT(path) DO UPDATE SET source_sha256=excluded.source_sha256,"
+        " source_revision_id=excluded.source_revision_id,"
         " last_observed_size=excluded.last_observed_size,"
         " last_observed_mtime_ns=excluded.last_observed_mtime_ns,"
         " last_observed_at=excluded.last_observed_at",
-        (str(video), source_sha256, stat.st_size, stat.st_mtime_ns, _utc_now()),
+        (str(video), source_sha256, source_revision_id, stat.st_size, stat.st_mtime_ns, _utc_now()),
     )
 
 
@@ -340,8 +358,13 @@ def index_inputs(
     index_root: Path,
     spec: GenerationSpec,
     image_embedder: Callable[[Sequence[Path]], np.ndarray],
+    *,
+    source_revision_id: str | None = None,
 ) -> IndexSummary:
     """Index every authorized input under ONE writer lock for the invocation."""
+    input_path = Path(input_path)
+    if source_revision_id is not None and input_path.is_dir():
+        raise ValueError("SOURCE_REVISION_REQUIRES_FILE_INPUT")
     generation = open_or_create_generation(index_root, spec)
     with WriterLock(generation.lock):
         conn = connect_db(generation)
@@ -351,7 +374,10 @@ def index_inputs(
             conn.close()
 
         results = tuple(
-            index_one_source(video, generation, spec, image_embedder)
+            index_one_source(
+                video, generation, spec, image_embedder,
+                source_revision_id=source_revision_id,
+            )
             for video in discover_inputs(input_path)
         )
 

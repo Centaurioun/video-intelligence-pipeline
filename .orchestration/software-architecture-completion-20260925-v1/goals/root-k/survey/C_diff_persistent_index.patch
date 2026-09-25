@@ -1,0 +1,184 @@
+diff --git a/experiments/persistent_local_index/indexer.py b/experiments/persistent_local_index/indexer.py
+index b61db242..d65907fb 100644
+--- a/experiments/persistent_local_index/indexer.py
++++ b/experiments/persistent_local_index/indexer.py
+@@ -141,6 +141,8 @@ def index_one_source(
+     generation: GenerationPaths,
+     spec: GenerationSpec,
+     image_embedder: Callable[[Sequence[Path]], np.ndarray],
++    *,
++    source_revision_id: str | None = None,
+ ) -> SourceIndexResult:
+     """Index one source, or explain why it was skipped/reused/failed."""
+     video = Path(video)
+@@ -160,7 +162,7 @@ def index_one_source(
+         if existing is not None and existing["state"] == "COMPLETE":
+             disposition = "REUSED_DUPLICATE" if _is_new_location(conn, video, source_sha256) else "SKIPPED_UNCHANGED"
+             with conn:
+-                _upsert_location(conn, video, source_sha256)
++                _upsert_location(conn, video, source_sha256, source_revision_id)
+             return SourceIndexResult(
+                 display_path, source_sha256, disposition,
+                 int(existing["row_start"]), int(existing["row_end"]), None,
+@@ -209,7 +211,7 @@ def index_one_source(
+                 stream_index=stream.stream_index,
+             )
+             with conn:
+-                _upsert_location(conn, video, source_sha256)
++                _upsert_location(conn, video, source_sha256, source_revision_id)
+                 _supersede_unreferenced_objects(conn, source_sha256)
+         finally:
+             conn.close()
+@@ -232,16 +234,19 @@ def _is_new_location(conn, video: Path, source_sha256: str) -> bool:
+     return row is None or row[0] != source_sha256
+ 
+ 
+-def _upsert_location(conn, video: Path, source_sha256: str) -> None:
++def _upsert_location(
++    conn, video: Path, source_sha256: str, source_revision_id: str | None = None
++) -> None:
+     stat = video.stat()
+     conn.execute(
+-        "INSERT INTO source_locations (path, source_sha256, last_observed_size,"
+-        " last_observed_mtime_ns, last_observed_at) VALUES (?,?,?,?,?)"
++        "INSERT INTO source_locations (path, source_sha256, source_revision_id, last_observed_size,"
++        " last_observed_mtime_ns, last_observed_at) VALUES (?,?,?,?,?,?)"
+         " ON CONFLICT(path) DO UPDATE SET source_sha256=excluded.source_sha256,"
++        " source_revision_id=excluded.source_revision_id,"
+         " last_observed_size=excluded.last_observed_size,"
+         " last_observed_mtime_ns=excluded.last_observed_mtime_ns,"
+         " last_observed_at=excluded.last_observed_at",
+-        (str(video), source_sha256, stat.st_size, stat.st_mtime_ns, _utc_now()),
++        (str(video), source_sha256, source_revision_id, stat.st_size, stat.st_mtime_ns, _utc_now()),
+     )
+ 
+ 
+@@ -340,8 +345,13 @@ def index_inputs(
+     index_root: Path,
+     spec: GenerationSpec,
+     image_embedder: Callable[[Sequence[Path]], np.ndarray],
++    *,
++    source_revision_id: str | None = None,
+ ) -> IndexSummary:
+     """Index every authorized input under ONE writer lock for the invocation."""
++    input_path = Path(input_path)
++    if source_revision_id is not None and input_path.is_dir():
++        raise ValueError("SOURCE_REVISION_REQUIRES_FILE_INPUT")
+     generation = open_or_create_generation(index_root, spec)
+     with WriterLock(generation.lock):
+         conn = connect_db(generation)
+@@ -351,7 +361,10 @@ def index_inputs(
+             conn.close()
+ 
+         results = tuple(
+-            index_one_source(video, generation, spec, image_embedder)
++            index_one_source(
++                video, generation, spec, image_embedder,
++                source_revision_id=source_revision_id,
++            )
+             for video in discover_inputs(input_path)
+         )
+ 
+diff --git a/experiments/persistent_local_index/search.py b/experiments/persistent_local_index/search.py
+index f4444370..29ad7ef1 100644
+--- a/experiments/persistent_local_index/search.py
++++ b/experiments/persistent_local_index/search.py
+@@ -66,6 +66,7 @@ class SampleMeta:
+     thumbnail_path: str | None
+     active: bool
+     thumbnail_status: str = THUMBNAIL_PRESENT
++    source_revision_id: str | None = None
+ 
+ 
+ @dataclass(frozen=True)
+@@ -82,6 +83,7 @@ class SearchHit:
+     timestamp_human: str
+     thumbnail_path: str | None
+     thumbnail_status: str
++    source_revision_id: str | None = None
+ 
+ 
+ def pts_instant(pts: int, timebase_num: int, timebase_den: int) -> Fraction:
+@@ -153,6 +155,7 @@ def exact_top_k(
+                 timestamp_human=meta.timestamp_human,
+                 thumbnail_path=meta.thumbnail_path,
+                 thumbnail_status=meta.thumbnail_status,
++                source_revision_id=meta.source_revision_id,
+             )
+         )
+ 
+@@ -172,6 +175,7 @@ def exact_top_k(
+             timestamp_human=hit.timestamp_human,
+             thumbnail_path=hit.thumbnail_path,
+             thumbnail_status=hit.thumbnail_status,
++            source_revision_id=hit.source_revision_id,
+         )
+         for index, hit in enumerate(ordered, start=1)
+     )
+@@ -267,6 +271,7 @@ def exact_top_k_indexed(
+                 timestamp_human=meta.timestamp_human,
+                 thumbnail_path=meta.thumbnail_path,
+                 thumbnail_status=meta.thumbnail_status,
++                source_revision_id=meta.source_revision_id,
+             )
+         )
+ 
+@@ -286,6 +291,7 @@ def exact_top_k_indexed(
+             timestamp_human=hit.timestamp_human,
+             thumbnail_path=hit.thumbnail_path,
+             thumbnail_status=hit.thumbnail_status,
++            source_revision_id=hit.source_revision_id,
+         )
+         for index, hit in enumerate(ordered, start=1)
+     )
+@@ -331,7 +337,9 @@ _ROW_METADATA_SQL = (
+     "SELECT s.row_id, s.source_sha256, s.pts, s.timebase_num, s.timebase_den,"
+     " s.timestamp_human, s.thumbnail_relpath, s.active,"
+     " (SELECT path FROM source_locations WHERE source_sha256=s.source_sha256"
+-    "  ORDER BY path LIMIT 1) AS source_path"
++    "  ORDER BY path LIMIT 1) AS source_path,"
++    " (SELECT source_revision_id FROM source_locations WHERE source_sha256=s.source_sha256"
++    "  ORDER BY path LIMIT 1) AS source_revision_id"
+     " FROM samples s WHERE s.row_id < ? AND s.row_id IN ({placeholders})"
+ )
+ 
+@@ -356,6 +364,7 @@ def _sample_meta_from_row(generation: GenerationPaths, row) -> SampleMeta:
+         thumbnail_path=relpath if status == THUMBNAIL_PRESENT else None,
+         active=bool(row["active"]),
+         thumbnail_status=status,
++        source_revision_id=row["source_revision_id"],
+     )
+ 
+ 
+@@ -615,6 +624,7 @@ def query_generation(
+                     timestamp_human=hit.timestamp_human,
+                     thumbnail_path=hit.thumbnail_path,
+                     thumbnail_status=hit.thumbnail_status,
++                    source_revision_id=hit.source_revision_id,
+                 )
+                 for hit in hits
+             )
+diff --git a/experiments/persistent_local_index/storage.py b/experiments/persistent_local_index/storage.py
+index c95c180d..7a02f602 100644
+--- a/experiments/persistent_local_index/storage.py
++++ b/experiments/persistent_local_index/storage.py
+@@ -71,6 +71,7 @@ CREATE TABLE IF NOT EXISTS source_objects (
+ CREATE TABLE IF NOT EXISTS source_locations (
+     path TEXT PRIMARY KEY,
+     source_sha256 TEXT NOT NULL REFERENCES source_objects(source_sha256),
++    source_revision_id TEXT,
+     last_observed_size INTEGER NOT NULL,
+     last_observed_mtime_ns INTEGER NOT NULL,
+     last_observed_at TEXT NOT NULL
+@@ -270,6 +271,11 @@ def connect_db(paths: GenerationPaths, *, readonly: bool = False) -> sqlite3.Con
+     conn.execute("PRAGMA foreign_keys=ON")
+     conn.execute("PRAGMA journal_mode=WAL")
+     conn.executescript(SCHEMA_SQL)
++    location_columns = {
++        row["name"] for row in conn.execute("PRAGMA table_info(source_locations)")
++    }
++    if "source_revision_id" not in location_columns:
++        conn.execute("ALTER TABLE source_locations ADD COLUMN source_revision_id TEXT")
+     conn.commit()
+     return conn
+ 

@@ -1,0 +1,39 @@
+{
+  "schema": "root-k.workspace-verifier-result.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-k-semantic-multisource-operational-closure",
+  "branch": "execution/software-architecture-completion-20260925-v1/root-k-semantic-multisource-closure",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "command": "bash scripts/verify-workspace.sh",
+  "exit_code": 1,
+  "total_failures": 1,
+  "failures": [
+    {
+      "check": "local branch is main",
+      "expected_by": "scripts/verify-workspace.sh line: [[ \"$(git branch --show-current)\" == \"main\" ]]",
+      "classification": "EXPECTED_BY_DESIGN_ON_EXECUTION_BRANCH",
+      "reason": "The workspace verifier is written for the canonical main worktree. AGENTS.md rules 34/35 require execution-branch work to report execution-branch synchronization separately from canonical-main observation. This single failure is an artifact of deliberately working on the authorized Root-K execution branch and does not indicate a K defect.",
+      "k_action": "none; canonical-main integration is explicitly not authorized for K"
+    }
+  ],
+  "root_h_source_authorization_boundary": {
+    "embedded_in": "scripts/verify-workspace.sh (SOURCE-AUTH-PYTHON block)",
+    "canonical_admin_ref": "execution/execution-portfolio-20260924-v1/bootstrap",
+    "admin_commit": "41b5db6e677787ec88e0355dd70ea8fff10177db",
+    "baseline_paths": 88,
+    "post_baseline_paths": 39,
+    "unauthorized_count": 0,
+    "unauthorized_paths": [],
+    "result": "PASS",
+    "interpretation": "Every K-modified src/ path classifies as AUTHORIZED_HISTORICAL. K introduced ZERO new src/ paths, so the Root-H source-authorization boundary admits the full K change set.",
+    "important_observation": {
+      "id": "O-K-4",
+      "severity": "INFO",
+      "title": "Root-H cannot resolve the current root for this program's execution branches",
+      "detail": "SOURCE-AUTH current-root-identity=NOT_OBSERVED and current-write-root=NONE. The Root-H authority manifest (execution-portfolio-20260924-v1) root_slots do not register execution/software-architecture-completion-20260925-v1/root-* branches. Under the resolver, an unregistered branch yields root_id=None, so current_authorized() is False for every path and any NEW src/ path would be classified UNAUTHORIZED.",
+      "consequence_for_k": "K is compliant only because it added no new src/ path and modified only frozen-baseline paths. K did not and must not add a new src/ file.",
+      "owner_of_reconciliation": "NOT K. The portfolio manifest and the Root-H verifier are read-only for K.",
+      "recorded_as": "CONSUMED_CONTRACT_REF observation for Root N/O reconciliation"
+    }
+  }
+}

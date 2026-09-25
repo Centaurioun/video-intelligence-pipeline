@@ -125,6 +125,20 @@ def test_schema_has_required_tables(paths: GenerationPaths):
     assert {"generation_state", "source_objects", "source_locations", "samples"} <= names
 
 
+def test_open_additively_migrates_location_revision_column(paths: GenerationPaths):
+    conn = connect_db(paths)
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(source_locations)")}
+    if "source_revision_id" in columns:
+        conn.execute("ALTER TABLE source_locations DROP COLUMN source_revision_id")
+    conn.commit()
+    conn.close()
+
+    conn = connect_db(paths)
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(source_locations)")}
+    conn.close()
+    assert "source_revision_id" in columns
+
+
 def test_foreign_keys_enabled(paths: GenerationPaths):
     conn = connect_db(paths)
     assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1

@@ -1,0 +1,175 @@
+{
+  "STATUS": "TERMINAL_COMPLETE",
+  "PROGRAM_ID": "software-architecture-completion-20260925-v1",
+  "ROOT_ID": "root-k-semantic-multisource-operational-closure",
+  "BASE_SHA": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "TERMINAL_SHA": "ba4e0f84d957c048fd77f6b48e32506fd5975b73",
+  "TERMINAL_SHA_SEMANTICS": "TERMINAL_SHA is the CODE TERMINAL: the last commit that changed any product or test file, and therefore the substrate Root L must bind. The commit that carries THIS handoff file is a durable-state-only successor that touches no product file; its SHA is the branch head reported in the terminal response. L should record both, and bind the code terminal for substrate identity.",
+  "REMOTE_BRANCH": "execution/software-architecture-completion-20260925-v1/root-k-semantic-multisource-closure",
+  "REMOTE_DURABILITY": "CONFIRMED: local Root-K HEAD == remote Root-K HEAD == ba4e0f84d957c048fd77f6b48e32506fd5975b73; pushed non-force as a fast-forward 72c71b74..ba4e0f84",
+  "HISTORICAL_B_SHA": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+  "HISTORICAL_C_SHA": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+  "DIVERGENCE_BASE_SHA": "b54f6e2d19cb8b080477669705c115865553034c",
+
+  "COMMIT_SEQUENCE": [
+    {"sha": "8ca80b9609463eaaceacb84075b4e0abcc005c5d", "subject": "port semantic + multi-source operational surfaces from historical C"},
+    {"sha": "cafb54b7fcfb9b3f27214b40d9fc9c2592f1611a", "subject": "record cycle-1 survey, cycle-2 partition, and L interface digest"},
+    {"sha": "38f2c75be47631dbd7740cb55f27226eead65cc9", "subject": "close 13 confirmed operational defects from independent falsification"},
+    {"sha": "ba4e0f84d957c048fd77f6b48e32506fd5975b73", "subject": "convert fixed-defect pins to mandatory assertions"}
+  ],
+
+  "CHANGED_PATHS": [
+    "experiments/persistent_local_index/indexer.py",
+    "experiments/persistent_local_index/search.py",
+    "experiments/persistent_local_index/storage.py",
+    "experiments/persistent_local_index/tests/test_indexer.py",
+    "experiments/persistent_local_index/tests/test_search.py",
+    "experiments/persistent_local_index/tests/test_storage.py",
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/coordinator.py",
+    "src/vip_fvs/local_semantic.py",
+    "src/vip_fvs/retrieval_adapter.py",
+    "src/vip_fvs/source_adapter.py",
+    "tests/vip_fvs/adversarial/test_k_cli_falsify.py",
+    "tests/vip_fvs/adversarial/test_k_multisource_falsify.py",
+    "tests/vip_fvs/adversarial/test_k_resume_determinism.py",
+    "tests/vip_fvs/adversarial/test_k_semantic_lifecycle_falsify.py",
+    "tests/vip_fvs/adversarial/test_k_semantic_source_revision_identity.py",
+    "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+    "tests/vip_fvs/integration/test_multisource_operational_path.py",
+    "tests/vip_fvs/unit/test_coordinator.py",
+    "tests/vip_fvs/unit/test_local_semantic.py",
+    "tests/vip_fvs/unit/test_retrieval_adapter.py",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/**"
+  ],
+
+  "PUBLIC_INTERFACES_CHANGED": [
+    {"surface": "src/vip_fvs/source_adapter.py", "change": "NEW public function recheck_source_policy(binding: SourceBinding) -> None; order_source_bindings now delegates to it (DRY, no behaviour change to order_source_bindings)."},
+    {"surface": "src/vip_fvs/coordinator.py", "change": "MultiSourceResult gained `excluded_unattributed_hits: int = 0` and to_dict() emits that key. New refusal code SOURCE_REVISION_ALREADY_BOUND_TO_OTHER_CONTENT. run_multi_source no longer aborts the whole invocation for a retained previous digest at a bound path or for an orphaned digest with no location."},
+    {"surface": "experiments/persistent_local_index/storage.py", "change": "SCHEMA_SQL samples table gained nullable `source_location_path TEXT`; connect_db gained a guarded ALTER TABLE migration for it; append_source_segment gained the keyword-only `source_location_path: str | None = None`."},
+    {"surface": "experiments/persistent_local_index/search.py", "change": "SearchHit.source_revision_id / SampleMeta.source_revision_id are now resolved from the row's recorded producing location (exact) instead of an arbitrary lexicographic winner; source_path is resolved from the SAME location so the pair is internally consistent. query_generation validates top_k (including bool) before any embedding or scoring. open_generation_for_query now re-validates generation_state.generation_id/space_id."},
+    {"surface": "experiments/persistent_local_index/indexer.py", "change": "A post-commit thumbnail publication failure now returns disposition INDEXED with error THUMBNAIL_PUBLICATION_FAILED:<Type>:<msg> instead of FAILED. index_inputs/index_one_source signatures unchanged."},
+    {"surface": "src/vip_fvs/retrieval_adapter.py", "change": "fake_image_embedder is now keyed on the image BYTES (sha256) rather than on the staged path text; an unreadable path falls back to path text. _source_revision_id (private) accepts the Root-G `source_revision_id` shape as a third form."},
+    {"surface": "src/vip_fvs/cli.py", "change": "main()'s except tuple now includes sqlite3.Error so a damaged store still emits exactly one JSON summary. _multisource_policy requires revision_scope/allowed_artifact_types to be genuine sequences, refusing a bare string with SOURCE_POLICY_FIELD_NOT_A_SEQUENCE."},
+    {"surface": "src/vip_fvs/local_semantic.py", "change": "No signature change; behaviour of retrieve_local_semantic is now index-then-search composition (already true on the port) with the repaired adapter beneath it."}
+  ],
+
+  "CONSUMED_CONTRACT_REFS": [
+    "src/vip_fvs/real_source_probe.py::RealSourceProbeBinding (source_path, source_revision_id, source_sha256, selected_stream_index, timebase_num/den, probe_artifact_ref)",
+    "src/vip_fvs/real_source_service.py::prepare_real_source -> vip_fvs.local_semantic.retrieve_local_semantic(runtime=CheckedLocalSemanticRuntime)",
+    "src/gate0/policy.py::{PolicyDecision, PolicyUseContext, PolicyDenied, require_allow}",
+    "src/gate0/inventory.py::{InventoryPayload, RevisionRef}",
+    "src/gate0/contracts/types.py::ArtifactEnvelope; src/gate0/identity.py; src/gate0/stages/inventory.py::inventory",
+    "src/vip_fvs/refinement_adapter.py::refine_retrieval_candidate (READ-ONLY; requires source_revision_id as an explicit keyword and never reads hit.source_revision_id)",
+    "scripts/verify-workspace.sh embedded Root-H SOURCE-AUTH boundary; canonical admin ref execution/execution-portfolio-20260924-v1/bootstrap @ 41b5db6e677787ec88e0355dd70ea8fff10177db"
+  ],
+
+  "PRODUCED_CONTRACT_DELTAS": [
+    {"id": "DELTA-K-1", "kind": "ADDITIVE_WIRE", "surface": "vip_fvs.multisource_result.v1", "detail": "New top-level key `excluded_unattributed_hits` (int). Additive; consumers reading known keys are unaffected."},
+    {"id": "DELTA-K-2", "kind": "ADDITIVE_SCHEMA", "surface": "persistent_local_index SQLite samples table", "detail": "Nullable column `source_location_path TEXT` plus a guarded write-path ALTER TABLE migration. A read-only open still never migrates, and the query layer tolerates the column's absence, so pre-existing generations remain readable and resumable."},
+    {"id": "DELTA-K-3", "kind": "ADDITIVE_API", "surface": "src/vip_fvs/source_adapter.py", "detail": "New public recheck_source_policy(binding)."},
+    {"id": "DELTA-K-4", "kind": "BEHAVIOURAL_FAIL_CLOSED_NARROWING", "surface": "src/vip_fvs/coordinator.py", "detail": "New refusal code SOURCE_REVISION_ALREADY_BOUND_TO_OTHER_CONTENT, raised before any write when a requested revision_id already describes different content at a different location. A content change at the SAME path remains allowed."},
+    {"id": "DELTA-K-5", "kind": "BEHAVIOURAL", "surface": "src/vip_fvs/coordinator.py + indexer.py", "detail": "A source whose rows are durably committed is never reported FAILED: a post-commit thumbnail defect is reported as INDEXED with THUMBNAIL_PUBLICATION_FAILED detail, and that non-fatal detail is surfaced through MultiSourceSourceResult.error."},
+    {"id": "DELTA-K-6", "kind": "BEHAVIOURAL", "surface": "src/vip_fvs/retrieval_adapter.py", "detail": "fake_image_embedder is content-keyed, making the synthetic CLI path reproducible across a fresh index root."},
+    {"id": "DELTA-K-7", "kind": "BEHAVIOURAL", "surface": "src/vip_fvs/coordinator.py", "detail": "Per-source discovery authorization is re-evaluated immediately before EACH source is consumed, not once per invocation."}
+  ],
+
+  "UNPLANNED_SHARED_SURFACES": "NONE. Every written path is inside the Root-K authorized set. No read-only surface was modified: src/vip_fvs/{editorial_plan,human_decision,refinement_adapter,real_source_service,real_plan}.py, src/gate3/**, src/gate0/**, src/gate1/** and the Root-H verifier are all byte-identical to the base anchor.",
+
+  "TEST_ENTRYPOINTS": [
+    {"command": "PYTHONPATH=src:experiments .venv/bin/python -m pytest experiments/persistent_local_index/tests tests/vip_fvs -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py", "scope": "K-owned persistent index + VIP-FVS suites"},
+    {"command": "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/ experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py", "scope": "whole repository test tree"},
+    {"command": "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/vip_fvs/adversarial/test_k_semantic_source_revision_identity.py -q -p no:cacheprovider", "scope": "root repair regressions (D-K-1/D-K-2/D-K-3)"},
+    {"command": "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/vip_fvs/adversarial/test_k_semantic_lifecycle_falsify.py tests/vip_fvs/adversarial/test_k_multisource_falsify.py tests/vip_fvs/adversarial/test_k_cli_falsify.py tests/vip_fvs/adversarial/test_k_resume_determinism.py -q -p no:cacheprovider", "scope": "independent falsification lanes (defect pins)"},
+    {"command": "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/vip_fvs/unit/test_coordinator.py -q -p no:cacheprovider", "scope": "run_multi_source unit coverage + state-leak guard"},
+    {"command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-k/interface_digest.py", "scope": "deterministic K public-interface digest"}
+  ],
+
+  "VERIFICATION_RESULTS": {
+    "whole_tree": "912 passed, 10 skipped, 12 xfailed, 0 failed (54.45s)",
+    "k_owned_suites": "212 passed, 10 skipped, 0 failed",
+    "falsification_lane_suite": "103 passed, 12 xfailed, 0 failed",
+    "baseline_attribution": "Pre-port real-repo baseline 772 passed; post-port 788 passed = exactly +16 new tests, 0 regressions. Post-repair 912 passed.",
+    "root_g_seam": "125 passed (test_real_source_service, test_real_plan, test_real_plan_revision_binding, test_real_source_temporal_authority, test_real_prepare_plan_authority_v3, test_real_source_prepare, test_real_preview_cli, test_refinement_adapter)",
+    "red_green": "CHRONOLOGICAL_RED_OBSERVED: tests/vip_fvs/adversarial/test_k_semantic_source_revision_identity.py was 5 failed / 3 passed before repair and 9 passed after, same command.",
+    "workspace_verifier": "bash scripts/verify-workspace.sh -> exit 1 with exactly one failure, `local branch is not main`, which is expected by design on an authorized execution branch; SOURCE-AUTH unauthorized-count=0 with all 88 baseline paths and 39 post-baseline paths admitted.",
+    "root_h_source_authorization": "PASS, unauthorized-count=0. K introduced ZERO new src/ paths, which is required because this program's execution branches are not registered root_slots in the Root-H portfolio manifest (current-root-identity=NOT_OBSERVED, current-write-root=NONE).",
+    "secret_audit": "PASS (no high-confidence secret matches in tracked files; no tracked .env beyond .env.example)",
+    "artifact_audit": "PASS (no media, model weights, vector stores or sqlite files tracked)",
+    "changed_path_audit": "PASS (every changed path inside the authorized Root-K set; no read-only surface touched)",
+    "operational_cli_e2e": "index-sources over two real ffmpeg-generated sources: run1 complete=True both INDEXED with hits carrying rev-alpha/rev-beta; run2 complete=True both SKIPPED_UNCHANGED (resume, no duplicate rows: samples=2, source_objects=2); identical argv into a FRESH index root produced byte-identical hits and scores.",
+    "interface_digest": "DETERMINISTIC across runs and SENSITIVE to callable-signature, dataclass-field, persisted-schema and missing-symbol drift (four mutation probes each changed the digest; restore returned it exactly)."
+  },
+
+  "K_PUBLIC_INTERFACE_DIGEST_OR_EQUIVALENT": {
+    "algorithm": "sha256 over the canonical JSON (sorted keys, compact separators) of every K public symbol's kind/signature/dataclass-fields plus the persisted SCHEMA_SQL digest and the emitted wire-schema constants; the digest field itself is excluded from the preimage",
+    "K_PUBLIC_INTERFACE_DIGEST": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+    "tool": ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/interface_digest.py",
+    "artifact": ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/interface_digest.json",
+    "usage_for_L": "Exact substrate identity is K_TERMINAL_SHA; interface compatibility is this digest. L must bind BOTH. A digest mismatch means K's operational interface changed and L's assumptions must be re-derived before any behavior-changing write."
+  },
+
+  "K_RELIABILITY_RELEVANT_ENTRYPOINTS": [
+    {"entrypoint": "vip_fvs.coordinator.run_multi_source(request: MultiSourceRequest) -> MultiSourceResult", "role": "the resumable multi-source operational entrypoint L should extend"},
+    {"entrypoint": "vip_fvs.coordinator.MultiSourceResult.{complete, sources, hits, excluded_unattributed_hits, manifest_path}", "role": "honest accounting surface; `complete` is True only when every source is INDEXED/SKIPPED_UNCHANGED/REUSED_DUPLICATE"},
+    {"entrypoint": "vip_fvs.coordinator.MultiSourceSourceResult.{disposition, error}", "role": "per-source disposition vocabulary L must preserve: INDEXED | SKIPPED_UNCHANGED | REUSED_DUPLICATE | FAILED"},
+    {"entrypoint": "vip_fvs.source_adapter.recheck_source_policy(binding)", "role": "use-time authorization gate; L's retry/recovery must re-run it before consuming a source"},
+    {"entrypoint": "experiments/persistent_local_index/indexer.index_inputs / index_one_source", "role": "per-source resume and digest reuse/change lifecycle; returns IndexSummary{indexed, skipped, reused, failed, results}"},
+    {"entrypoint": "experiments/persistent_local_index/storage.{connect_db, WriterLock, append_source_segment, generation_paths, reconcile_vector_tail}", "role": "durability primitives: single-writer lock, append+commit, schema migration, vector-tail reconciliation"},
+    {"entrypoint": "experiments/persistent_local_index/search.query_generation / open_generation_for_query", "role": "read-only query and generation validation"},
+    {"entrypoint": "STABLE_ERROR_CODES_FOR_L", "codes": ["CONCURRENT_WRITER", "SOURCE_UNREADABLE_AFTER_INDEX", "SOURCE_MUTATED_DURING_MULTISOURCE_RUN", "AMBIGUOUS_PERSISTED_SOURCE_BINDING", "SOURCE_REVISION_ALREADY_BOUND_TO_OTHER_CONTENT", "UNKNOWN_PERSISTED_SOURCE_PROVENANCE", "SOURCE_NOT_ACCOUNTED_FOR", "INVALID_TOP_K", "GENERATION_MISMATCH", "MANIFEST_MISMATCH", "VECTOR_FILE_SHORTER_THAN_COMMITTED", "THUMBNAIL_PUBLICATION_FAILED"]}
+  ],
+
+  "SURVEY_RESULT": {
+    "classification": {
+      "ALREADY_MAINLINE": "Root-G/H contracts K consumes (RealSourceProbeBinding, real_source_service, gate0.policy/inventory) and the pre-existing search/indexer shapes (SearchHit.source_path, IndexSummary).",
+      "REUSABLE_WITH_ADAPTATION": "All 15 C K-owned product/test files. Adaptation proved unnecessary for interface compatibility: base 72c71b74 is 39 commits ahead of the b54f6e2d divergence point and main never touched a K-writable surface in that range, so a file-level checkout of C's version is byte-equivalent to a clean three-way merge result. Adaptation was instead real defect repair (see defect register).",
+      "OBSOLETE": "Historical B as a salvage source (C is a strict descendant of B and contains it entirely); C's versions of real_plan.py and real_source_service.py (superseded by Root-G on main); C's apparent deletions of test_real_plan_revision_binding.py and test_real_source_temporal_authority.py (artifacts of C's older base, not C work).",
+      "CONFLICTS_WITH_CURRENT_AUTHORITY": "NONE discovered.",
+      "NEWLY_REQUIRED": "source_revision_id persistence, checked-runtime index/search split, use-time policy recheck, resumable multi-source coordinator with per-source isolation and honest accounting, index-sources CLI."
+    }
+  },
+  "REUSED_FROM_B": "NOTHING directly. Verified C is a strict descendant of B (merge-base of B and C is B's own head), so every B asset K uses arrives via C. B remains read-only evidence for the original semantic-core scope.",
+  "REUSED_FROM_C": "15 K-owned product/test files, ported at 8ca80b96 and then repaired: experiments/persistent_local_index/{storage,indexer,search}.py + tests/test_{storage,indexer,search}.py; src/vip_fvs/{retrieval_adapter,local_semantic,source_adapter,coordinator,cli}.py; tests/vip_fvs/{unit/test_local_semantic.py,unit/test_retrieval_adapter.py,integration/test_local_semantic_synthetic.py,integration/test_multisource_operational_path.py}.",
+  "OBSOLETE_HISTORICAL_ASSETS": ["historical B branch as a salvage source", "C's real_plan.py and real_source_service.py", "C's copies of the Root-G test files (superseded on main)"],
+
+  "DEFECTS_FOUND_AND_REPAIRED": 15,
+  "DEFECT_REGISTER": ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/defect_register.json",
+  "REPAIR_RECORD": ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/repair_record.json",
+
+  "OPEN_PROBLEM_IDS": [
+    "PROB-SEMCORE-PYTORCH-TEST-RUNTIME (INHERITED, DEFERRED, LOW): 5 tests in experiments/persistent_local_index/tests/test_embedding.py fail with ModuleNotFoundError: torch. Non-K-owned surface (embedding.py/local_model.py are not K-writable). torch deliberately not installed.",
+    "DEF-1 (INFO): bool top_k accepted as int below the coordinator boundary and empty-string query text accepted by the lowest search layer. Unreachable through the K-owned CLI (argparse type=int; coordinator requires a non-blank query); my query_generation repair DOES now reject bool top_k.",
+    "DEF-2 (INFO): argparse-level argument errors exit 2 with zero JSON. Conventional CLI behaviour; the refusal is safe and non-zero.",
+    "DEF-3 (MINOR): a relative source_path in the manifest resolves against the process CWD, not the manifest directory.",
+    "DEF-4 (MAJOR, highest-priority residual for Root L): generation open (manifest write, index.sqlite creation, schema DDL, generation_state commit) happens OUTSIDE WriterLock, so a lock-refused writer has already created/mutated generation state. No corruption demonstrated; the reorder touches the load-bearing writer-init path and belongs with L's single-writer reliability charter.",
+    "DEF-5 (MINOR): the generation directory tree is created before the sibling-space conflict is validated, leaving an orphan generations/<other_id>/ tree.",
+    "DEF-6 (MINOR): a post-commit thumbnail loss is never regenerated on resume; queries honestly report thumbnail_status=MISSING.",
+    "DEF-7 (MINOR): the CLI error summary uses a different JSON shape from the success summary (shared with the pre-existing `run` subcommand).",
+    "DEF-8 (HIGH, cross-root, needs a PRODUCED_CONTRACT_DELTA): there is no conversion path from a Root-G prepared real source to a K coordinator binding. K requires a strict Gate-0 SourceBinding plus Gate-0 policy/inventory; synthesizing that authority for a real source would be fabrication. K's mission (a) is satisfied in the WEAK 'must not break Root-G' reading, not in the composability reading.",
+    "DEF-9 (MEDIUM): revision-id domain mismatch. K rejects 64-hex revision ids and requires membership in policy.revision_scope; Root-G accepts any non-empty string.",
+    "DEF-10 (MEDIUM, not K-owned): Root-H cannot resolve the current root for this program's execution branches (current-write-root=NONE), so any NEW src/ path would classify UNAUTHORIZED. K complied by adding none. Recorded for Root N/O reconciliation.",
+    "DEF-11 (MAJOR, provenance): on SKIPPED_UNCHANGED resume, MultiSourceHit.policy_decision_ref and inventory_digest are copied from the CURRENT request binding, so persisted rows embedded under decision P1 are re-stamped with a re-issued P2. Needs a persisted producing-policy identity, which is a schema/contract decision.",
+    "DEF-12 (MINOR, design question): a retained previous digest at a bound location is WITHHELD from results and counted in excluded_unattributed_hits. Whether it should instead be attributed to the same logical source is an open design question; withholding is the conservative choice because the request binding names the new digest.",
+    "V2-EFFICACY-GAPS (pre-repair measurements, partially superseded): CheckedLocalSemanticRuntime fail-closed constructors had zero coverage (now partially closed by a new three-entrypoint test); ~12 order_source_bindings rejection codes were unpinned (largely closed by the F2 lane's rejection matrix); run_multi_source's per-source exception isolation, honest error text, SOURCE_NOT_ACCOUNTED_FOR and REUSED_DUPLICATE branches remain weakly pinned; the CLI non-complete exit code is unpinned; in-scope query tests never entered the production argpartition branch."
+  ],
+
+  "DEFERRED_EMPIRICAL_WORK": [
+    "Archive-scale indexing and streaming/chunked source digesting (K currently hashes whole source files in memory on the multi-source path; explicitly forbidden for K to exercise at archive scale).",
+    "Real local model runtime: the 5 torch-dependent embedding tests.",
+    "Any retrieval-superiority or scale-readiness measurement: NOT_OBSERVED and out of K's scope.",
+    "Multi-process (not just same-process flock) writer-contention and recovery probing.",
+    "Thumbnail regeneration and post-crash orphan-digest repair at scale (Root L).",
+    "Reconciliation of DEF-8 (Root-G -> K composability) and DEF-9 (revision-id domain) via an owner-visible contract delta.",
+    "Root-H registration of this program's execution branches as manifest root_slots (DEF-10; not K-owned)."
+  ],
+
+  "PROVIDER_ACTIVITY": "NONE",
+  "MODEL_DOWNLOAD": "NONE",
+  "PROTECTED_MEDIA_ACTIVITY": "NONE",
+  "GATE_PROMOTION": "NONE",
+  "MAIN_MUTATED": "NO",
+  "FORCE_PUSH_USED": "NO",
+  "HANDOFF_PATH": ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/handoff.json",
+  "NEXT_SAFE_ACTION": "ROOT_L_MAY_NOW_BE_PREPARED_FROM_THIS_IMMUTABLE_K_TERMINAL_SHA; DO_NOT_MERGE_MAIN"
+}

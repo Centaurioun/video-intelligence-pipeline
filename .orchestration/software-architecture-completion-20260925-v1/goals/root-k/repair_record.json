@@ -1,0 +1,35 @@
+{
+  "schema": "root-k.repair-generation.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-k-semantic-multisource-operational-closure",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "port_commit": "8ca80b9609463eaaceacb84075b4e0abcc005c5d",
+  "falsification_base_commit": "8ca80b9609463eaaceacb84075b4e0abcc005c5d",
+  "repair_generation": 1,
+  "max_default_generations": 3,
+  "architecture_reconsideration_triggered": false,
+  "repairs": [
+    {"id": "R1", "defect": "D-K-1", "file": "src/vip_fvs/retrieval_adapter.py", "change": "_source_revision_id now accepts the Root-G `source_revision_id` attribute/key in addition to revision_id and revision_ref.revision_id; precedence is revision_id > revision_ref.revision_id > source_revision_id."},
+    {"id": "R2", "defect": "D-K-2", "files": ["experiments/persistent_local_index/search.py", "src/vip_fvs/coordinator.py"], "change": "The query projection and the coordinator pre-flight are schema-adaptive: a generation without source_locations.source_revision_id is read with an honest NULL instead of raising sqlite3.OperationalError. The read-only open still never migrates, preserving the stated storage contract."},
+    {"id": "R3", "defect": "D-K-3", "files": ["experiments/persistent_local_index/storage.py", "experiments/persistent_local_index/indexer.py", "experiments/persistent_local_index/search.py"], "change": "Row-level provenance. `samples.source_location_path` now records the location that produced each committed row (new column + guarded ALTER TABLE migration + append_source_segment(source_location_path=...) + indexer passes str(video)). The query projects source_path and source_revision_id from THAT location, so the pair is internally consistent and exact. Rows without a recorded location fall back to the previous digest-scoped behaviour, upgraded to report a revision only when every location for the digest agrees on exactly one non-null revision (else NULL) instead of an arbitrary lexicographic winner."},
+    {"id": "R4", "defect": "D-K-4", "file": "src/vip_fvs/coordinator.py", "change": "Revision-keyed pre-flight guard added: the requested logical revision must not already describe different content at a different location (SOURCE_REVISION_ALREADY_BOUND_TO_OTHER_CONTENT). A content change at the SAME path remains allowed, because the storage lifecycle supersedes the previous digest. This closes the partial-write-and-permanent-poisoning path."},
+    {"id": "R5", "defect": "D-K-5", "file": "src/vip_fvs/coordinator.py", "change": "Hit-to-binding mapping no longer aborts the whole invocation for the two EXPECTED persisted states (a retained previous digest at a bound path; an orphaned digest with no location). Those rows are withheld and counted in the new MultiSourceResult.excluded_unattributed_hits. A row naming a location that was never requested still fails closed with UNKNOWN_PERSISTED_SOURCE_PROVENANCE. Per-source failure isolation and honest accounting are restored."},
+    {"id": "R6", "defect": "D-K-6", "file": "src/vip_fvs/cli.py", "change": "sqlite3.Error added to main()'s except tuple (and sqlite3 imported), so a damaged index store still emits exactly one JSON summary instead of zero JSON plus a traceback."},
+    {"id": "R7", "defect": "D-K-7", "file": "experiments/persistent_local_index/search.py", "change": "query_generation validates top_k (including bool rejection) before any embedding or scoring, so INVALID_TOP_K is raised up front instead of a bare numpy 'kth out of bounds' after side effects."},
+    {"id": "R8", "defect": "D-K-8", "file": "experiments/persistent_local_index/search.py", "change": "open_generation_for_query re-validates generation_state.generation_id and space_id, restoring writer/reader symmetry so a tampered persisted state is refused on the read path exactly as on the write path."},
+    {"id": "R9", "defect": "D-K-9", "file": "src/vip_fvs/retrieval_adapter.py", "change": "fake_image_embedder keys on the image BYTES (sha256) with a path-text fallback only for unreadable paths, so a fresh index root is reproducible and retrieval rank order no longer flips for identical argv and inputs."},
+    {"id": "R10", "defect": "D-K-10", "file": "src/vip_fvs/cli.py", "change": "_multisource_policy requires revision_scope and allowed_artifact_types to be genuine sequences and refuses a bare string with SOURCE_POLICY_FIELD_NOT_A_SEQUENCE, removing the length-dependent fail-open coercion tuple('a') == ('a',)."},
+    {"id": "R11", "defect": "D-K-11", "files": ["experiments/persistent_local_index/tests/test_search.py", "tests/vip_fvs/unit/test_coordinator.py"], "change": "Test efficacy: replaced a tautological assertion (hit.query != '' or hit.query == '') and a source-substring 'Fraction' check with real behavioural assertions (full provenance fields; exact rational ordering across two adjacent ticks beyond float64's exact integer range). Added 10 run_multi_source unit tests covering request validation, top_k rejection (including bool), and the empty-binding-set refusal, plus an autouse fixture that restores the coordinator._services global so unit tests can no longer leak state into one another."},
+    {"id": "R12", "defect": "F2-D5", "files": ["experiments/persistent_local_index/indexer.py", "src/vip_fvs/coordinator.py"], "change": "A post-commit thumbnail publication failure no longer reports FAILED for a source whose rows are durably committed: it reports INDEXED with an explicit THUMBNAIL_PUBLICATION_FAILED detail. The coordinator now also surfaces a non-fatal per-source detail for INDEXED/SKIPPED_UNCHANGED/REUSED_DUPLICATE dispositions instead of dropping it, so a FAILED entry can no longer carry live, searchable, hit-returned evidence."},
+    {"id": "R13", "defect": "F2-D1", "files": ["src/vip_fvs/source_adapter.py", "src/vip_fvs/coordinator.py"], "change": "Use-time policy recheck extracted as the public source_adapter.recheck_source_policy (DRY: order_source_bindings now calls it) and invoked immediately before EACH source is consumed, so an authorization that expires or is revoked mid-invocation refuses the remaining sources instead of covering them with a single up-front check."}
+  ],
+  "red_green": {
+    "chronological_red_observed": true,
+    "red_commit": "8ca80b9609463eaaceacb84075b4e0abcc005c5d",
+    "red_command": "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/vip_fvs/adversarial/test_k_semantic_source_revision_identity.py -q -p no:cacheprovider",
+    "red_result": "5 failed, 3 passed",
+    "green_result": "9 passed",
+    "red_then_green_same_command": true
+  },
+  "repair_scope_note": "Repairs were executed by the single root writer, serialized, to avoid concurrent writers on the tightly coupled storage/indexer/search/coordinator seam. All 13 repairs are inside the K-writable surface. No product-code writer other than the root existed at any point; the falsification lanes were read-only with respect to product code."
+}

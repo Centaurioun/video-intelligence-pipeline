@@ -1,0 +1,106 @@
+{
+  "schema": "root-k.cycle1-survey.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-k-semantic-multisource-operational-closure",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "historical_b_sha": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+  "historical_c_sha": "6ce41c7a9204eadace99b552af2b384a78a2cafb",
+  "divergence_base_sha": "b54f6e2d19cb8b080477669705c115865553034c",
+  "key_finding_divergence": {
+    "b_and_c_merge_base": "b54f6e2d19cb8b080477669705c115865553034c",
+    "base_is_descendant_of_divergence_base": true,
+    "base_commits_since_divergence_base": 39,
+    "base_descends_from_b_head": false,
+    "base_descends_from_c_head": false,
+    "c_merge_base_with_b": "c308fe2b8e2a942bbe995e454c044c284de1b1f4",
+    "c_is_strict_descendant_of_b": true,
+    "consequence": "C supersedes B in content; B is fully contained in C and is salvage-redundant.",
+    "main_touched_any_k_writable_product_surface_since_divergence_base": false,
+    "main_touched_paths_since_divergence_base": [
+      "src/vip_fvs/real_plan.py",
+      "src/vip_fvs/real_source_service.py",
+      "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+      "tests/vip_fvs/integration/test_real_preview_cli.py",
+      "tests/vip_fvs/integration/test_real_source_prepare.py",
+      "tests/vip_fvs/unit/test_real_plan_revision_binding.py",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py"
+    ],
+    "consequence_2": "Every C delta on a K-writable surface is genuinely NEW relative to current main; no reverse-diff noise. A file-level checkout of C's version of an untouched K surface is byte-equivalent to a clean three-way merge result."
+  },
+  "classification": {
+    "REUSABLE_WITH_ADAPTATION": [
+      "experiments/persistent_local_index/storage.py",
+      "experiments/persistent_local_index/indexer.py",
+      "experiments/persistent_local_index/search.py",
+      "experiments/persistent_local_index/tests/test_storage.py",
+      "experiments/persistent_local_index/tests/test_indexer.py",
+      "experiments/persistent_local_index/tests/test_search.py",
+      "src/vip_fvs/retrieval_adapter.py",
+      "src/vip_fvs/local_semantic.py",
+      "src/vip_fvs/source_adapter.py",
+      "src/vip_fvs/coordinator.py",
+      "src/vip_fvs/cli.py",
+      "tests/vip_fvs/unit/test_local_semantic.py",
+      "tests/vip_fvs/unit/test_retrieval_adapter.py",
+      "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "tests/vip_fvs/integration/test_multisource_operational_path.py"
+    ],
+    "ALREADY_MAINLINE": [
+      "src/vip_fvs/source_adapter.py::SourceBinding (revision_ref/source_path/source_sha256/inventory/policy_decision_ref/custody_state)",
+      "src/gate0/policy.py::{PolicyDecision,PolicyUseContext,PolicyDenied,require_allow}",
+      "src/gate0/inventory.py::{InventoryPayload,RevisionRef}",
+      "experiments/persistent_local_index/search.py::{SampleMeta,SearchHit}.source_path",
+      "experiments/persistent_local_index/indexer.py::IndexSummary{indexed,skipped,reused,failed,results}"
+    ],
+    "OBSOLETE": [
+      "historical B branch as a salvage source (content-identical subset of C)",
+      "C's versions of src/vip_fvs/real_plan.py and src/vip_fvs/real_source_service.py (superseded by Root G on main)",
+      "C's versions of tests/vip_fvs/unit/test_real_plan_revision_binding.py and test_real_source_temporal_authority.py -- absent on C only because C's base predates them; C's diff shows them as deletions, which are NOT C work"
+    ],
+    "CONFLICTS_WITH_CURRENT_AUTHORITY": [],
+    "NEWLY_REQUIRED": [
+      "source_revision_id persistence through storage->indexer->search->adapter (schema migration + upsert + query projection)",
+      "checked-runtime index/search split at the local-semantic boundary",
+      "policy recheck at use time via order_source_bindings/require_allow",
+      "resumable multi-source coordinator with per-source failure isolation and honest accounting",
+      "index-sources operational CLI entrypoint"
+    ]
+  },
+  "read_only_respected": [
+    "src/vip_fvs/editorial_plan.py",
+    "src/vip_fvs/human_decision.py",
+    "src/vip_fvs/refinement_adapter.py",
+    "src/gate3/**",
+    "src/vip_fvs/real_source_service.py",
+    "src/vip_fvs/real_plan.py",
+    "src/gate0/**",
+    "src/gate1/**"
+  ],
+  "baseline_tests": {
+    "command": "PYTHONPATH=src:experiments .venv/bin/python -m pytest experiments/persistent_local_index/tests tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_source_adapter.py tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_local_semantic_synthetic.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/adversarial/test_local_semantic_identity.py tests/vip_fvs/adversarial/test_v5_semantic_identity.py -q",
+    "excluding_test_embedding": "190 passed, 10 skipped, 0 failed",
+    "including_test_embedding": "204 passed, 10 skipped, 5 failed",
+    "failures": "all 5 in experiments/persistent_local_index/tests/test_embedding.py, ModuleNotFoundError: torch, from unchanged non-K-writable embedding.py"
+  },
+  "environment_recovery": {
+    "policy": "resource-policy-v4 routine development prerequisite recovery",
+    "environment": ".venv (Goal-local project environment)",
+    "installed": [
+      {"package": "pytest", "version": "8.3.3", "source": "public PyPI, requirements/gate0.lock pin"},
+      {"package": "numpy", "version": "2.5.3", "source": "public PyPI"},
+      {"package": "Pillow", "version": "12.3.0", "source": "public PyPI"}
+    ],
+    "not_installed_and_why": "torch not installed: heavy model-runtime dependency, outside K writable ownership (embedding.py/local_model.py not K-owned), historical disposition DEFERRED (PROB-SEMCORE-PYTORCH-TEST-RUNTIME)",
+    "model_download": "NONE"
+  },
+  "inherited_problems": [
+    {
+      "problem_id": "PROB-SEMCORE-PYTORCH-TEST-RUNTIME",
+      "status": "DEFERRED",
+      "severity": "LOW",
+      "inherited_from": "goal-20260924-semantic-core",
+      "symptom": "5 test_embedding.py failures, ModuleNotFoundError: torch",
+      "k_disposition": "INHERITED_DEFERRED; not a K writable surface; does not block K-owned lifecycle/API verification"
+    }
+  ]
+}

@@ -145,9 +145,49 @@ def test_tie_order_uses_normalized_rational_pts_not_float_seconds():
 
 
 def test_pts_time_is_not_compared_as_float():
-    """Guard against reintroducing float timestamp comparison for ordering."""
-    source = inspect.getsource(search)
-    assert "Fraction" in source, "rational PTS comparison must use exact arithmetic"
+    """Ordering must use exact rational arithmetic, not float64.
+
+    Asserting that the source merely contains the word ``Fraction`` passes on the
+    import statement alone and tests no behaviour.  This exercises the property
+    directly: two adjacent integer ticks beyond float64's exact integer range are
+    indistinguishable as floats, yet exact rational comparison must order them.
+    """
+    from fractions import Fraction
+
+    beyond_float_exact = 2**53
+    lower = search.pts_instant(beyond_float_exact, 1, 1)
+    upper = search.pts_instant(beyond_float_exact + 1, 1, 1)
+
+    assert isinstance(upper, Fraction)
+    assert float(beyond_float_exact + 1) == float(beyond_float_exact), (
+        "the fixture must actually exceed float64 exact integer range"
+    )
+    assert upper > lower, "exact rational ordering must distinguish adjacent ticks"
+    # Distinct rational presentations of the same instant stay exactly equal.
+    assert search.pts_instant(2, 1, 3) == search.pts_instant(4, 1, 6)
+
+
+def test_equal_score_tie_orders_by_exact_rational_instant_not_float():
+    """A tie must be broken by exact rational time, never by lossy float.
+
+    These two instants are indistinguishable as float64 (both round to
+    0.3333333333333333) but differ exactly, so a float sort key would fall
+    through to ``row_id`` and silently reverse the documented order.
+    """
+    sha = "a" * 64
+    metadata = {
+        0: _meta(0, sha=sha, pts=1, num=1, den=3),
+        1: _meta(1, sha=sha, pts=3333333333333333, num=1, den=10**16),
+    }
+    vectors = _matrix(_axis(0), _axis(0))
+
+    hits = exact_top_k(vectors, _axis(0), metadata, 2)
+
+    assert float(1 / 3) == float(3333333333333333 / 10**16), "fixture must be float-equal"
+    assert search.pts_instant(1, 1, 3) > search.pts_instant(3333333333333333, 1, 10**16)
+    assert [hit.row_id for hit in hits] == [1, 0], (
+        "the exact rational instant, not float seconds or row_id, must break the tie"
+    )
 
 
 def test_exact_top_k_rejects_empty_matrix_and_bad_top_k():
@@ -172,7 +212,31 @@ def test_hit_carries_full_provenance():
     assert hit.timebase_den == 1000
     assert hit.thumbnail_path == "thumbs/0.jpg"
     assert hit.thumbnail_status == "PRESENT"
-    assert hit.query != "" or hit.query == ""
+    # Pin the remaining provenance fields explicitly.  A tautology here
+    # (e.g. ``hit.query != "" or hit.query == ""``) proves nothing and cannot
+    # fail under any implementation.
+    assert hit.rank == 1
+    assert hit.row_id == 0
+    assert hit.source_path == "/media/cccc.mp4"
+    assert hit.timebase_num == 1
+    assert hit.timestamp_human == "00:00:01.234"
+
+
+@requires_ffmpeg
+def test_query_returns_revision_from_ranked_source_location(tmp_path: Path):
+    media = tmp_path / "media"
+    source = synth_video(media / "a.mp4", colour="red", seconds=10.0)
+    index_root = tmp_path / "idx"
+    spec = make_spec()
+    index_inputs(
+        source, index_root, spec, make_image_embedder(), source_revision_id="revision-17"
+    )
+    hit = query_generation(
+        index_root, spec, ["red"], make_text_embedder(), top_k=1
+    )["red"][0]
+    assert hit.source_revision_id == "revision-17"
+    assert hit.source_path == str(source)
+    assert hit.source_sha256 == sha256_file(source)
 
 
 # --- query surface non-actions --------------------------------------------
