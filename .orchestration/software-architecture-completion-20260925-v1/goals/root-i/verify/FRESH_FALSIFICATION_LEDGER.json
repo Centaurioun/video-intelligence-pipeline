@@ -1,0 +1,63 @@
+{
+  "record_id": "ROOT_I_FRESH_FALSIFICATION_RESULT_20260925",
+  "continuation_start_sha": "acd875a1b3a945885034d212fc88ff31fdd0332a",
+  "remediated_base_under_attack": "629ca882ee61686d5738d59d5ab7373f4412d8b3",
+  "lanes": [
+    {"lane": "V2", "scope": "sandbox architecture ruling, evidence-class discipline, temporal frozen contract, downstream consumers", "report": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/verify/V2.json", "verdicts": {"SANDBOX": "HELD", "EVIDENCE": "HELD", "TEMPORAL": "BROKEN_ONLY_AT_SEQUENCE_SCOPE"}},
+    {"lane": "V3", "scope": "producer/schema coherence, measured repeatability, exit matrix, scope audit", "report": ".orchestration/software-architecture-completion-20260925-v1/goals/root-i/verify/V3.json", "verdicts": {"SCHEMA": "BROKEN_ONE_LOAD_BEARING", "REPEATABILITY": "NO_FALSE_EQUAL_BUT_ONE_DESIGN_LIMITATION_PLUS_ONE_CRASH"}}
+  ],
+  "families_that_HELD": [
+    "SANDBOX HELD across 35 CLI-level attacks: absent configured binary + /usr/bin/git substitute -> SANDBOX_CONFIGURED_BINARY_UNAVAILABLE with no sandbox key and zero ledger events; attacker executables inside the writable output root -> refused; present configured path + different existing binary -> SANDBOX_BINARY_PATH, nothing persisted; present configured path + exact identity -> accepted with exactly 4 sentinel events. All 20 path-spelling attacks (homoglyph, trailing slash, trailing /., .., //, relative, symlink) refused. Omitting/adding fields, JSON list/string, partial mapping and non-hex digests all refused with SANDBOX_ATTESTATION.",
+    "HERMETIC SEAM ISOLATED (SEAM_LEAK=NO): hermetic_binary_probe is keyword-only, defaults None, appears nowhere in cli.py, and is not activatable from a JSON config key or any environment variable tried.",
+    "EVIDENCE-CLASS DISCIPLINE HELD across 29 cases: missing / NOT_OBSERVED / unknown / empty / whitespace / case variants / homoglyphs / a lying str subclass / all non-str values are refused with EvidenceClassError naming field and value; the five canonical classes are emitted unchanged as exact str; deterministic. The only src/ writer of evidence_class is labels.py; no unguarded emitter exists.",
+    "TEMPORAL VOCABULARY AND PAIR SET HELD: removed names are gone from src/gate0/** and schemas/gate0/**; a 4017-case sweep produced exactly the five intended pairs VALID/SELECTED, MISSING/FAILED, NON_MONOTONE/FAILED, OUT_OF_RANGE/FAILED, AMBIGUOUS/FAILED. Real sample_targets -> embed_windows reaches representation_status SUCCEEDED, and partial coverage correctly yields FAILED/SAMPLE_FAILED.",
+    "SCHEMA: accumulation_order matrix HELD (missing/wrong/wrong-case/null/empty/bool/int/nested all rejected; real producer SUCCEEDED accepted and FAILED accepted without it). dimension matrix HELD (SUCCEEDED requires >0, FAILED allows >=0, and the producer cannot emit SUCCEEDED<=0). Ledger dotted ArtifactRef HELD (all 13 registered names accepted; dotless, unregistered, trailing-dot and empty rejected; $defs.id still rejects dots). golden temporal.json vocabulary clean and --sampling PROVEN NON-VACUOUS by four independent mutations in a /tmp copy.",
+    "REPEATABILITY: no false-EQUAL escape. Emitted expected/observed digests are genuinely re-derived and track bytes; a tampered input returns 20 and appends nothing; a persisted equal:true record is not trusted; COMPARISON_NOT_PERFORMED is reachable; no `equal` literal assignment exists anywhere in cli.py."
+  ],
+  "real_defects_found_and_disposition": [
+    {"id": "V3-001", "severity": "LOAD_BEARING", "title": "sample_targets emitted a VALID/SELECTED row declaring source_frame_identity but omitting mapping_ref, because _mapping_ref keyed only on selected_frame_id while the amended schema keys on either identity; --schemas rejected the row (exit 30) while validate_artifact_set accepted it", "independently_reproduced_by_root": true, "disposition": "REPAIRED_BY_R6"},
+    {"id": "V2-001", "severity": "MATERIAL", "title": "a non-mapping `sandbox` config crashed the preflight boundary with an uncaught AttributeError (exit 1 + traceback) instead of a named refusal", "disposition": "REPAIRED_BY_R6"},
+    {"id": "V3-003", "severity": "MATERIAL", "title": "`repeat` crashed with AttributeError on a valid-JSON non-object run_manifest.json (exit 1 + traceback) while invalid JSON correctly returned 20", "disposition": "REPAIRED_BY_R6"},
+    {"id": "V2-005", "severity": "COSMETIC", "title": "the removed name NO_COVERAGE survived as a pts_status value in an in-memory verifier fixture", "disposition": "REPAIRED_BY_R6"},
+    {"id": "V3-005", "severity": "COSMETIC", "title": "the repeat pre-measurement refusal returned rc=20 with empty stdout, discarding its own measured refusal payload", "disposition": "REPAIRED_BY_R6"},
+    {"id": "V3-004", "severity": "COSMETIC", "title": "dead frozen_input_digest import in cli.py", "disposition": "ALREADY_REPAIRED_BEFORE_THE_LANE_AND_CONFIRMED_INDEPENDENTLY"}
+  ],
+  "design_limitations_carried_to_owner": [
+    {
+      "id": "V3-002",
+      "severity": "MATERIAL_DESIGN_LIMITATION",
+      "title": "single-record repeat: expected and observed both read the SAME manifest file, so an identity field that is in REPEAT_IDENTITY_KEYS but NOT in frozen_input_digest (e.g. ranked_candidates) can be rewritten and the CLI still returns EQUAL/MEASURED and appends a comparison record",
+      "owner_rule_status": "NOT a violation of the owner's narrower rule ('no public production path may manufacture EQUAL by literal assignment') because the equality is genuinely computed by the sealed closure — but the persisted record OVERSTATES the comparison as MEASURED evidence, since the undigested field was never actually compared across two independent replays.",
+      "required_to_close": "an independent baseline: a separately persisted predecessor record, or re-derivation from --input-root/--config. This is a repeat-INTERFACE change and was deliberately NOT redesigned inside a repair lane.",
+      "root_recommendation": "Owner/Root N should decide whether REPEAT_IDENTITY_KEYS must be a subset of the fields covered by frozen_input_digest, or whether the repeat interface must accept two independent records."
+    },
+    {
+      "id": "V2-004",
+      "severity": "MATERIAL_DESIGN_LIMITATION",
+      "title": "sequence-level non-monotone detection across windows: a fully covering sequence whose declared presentation order backs up across a window boundary (e.g. ...6.5, 7.0, 7.5 then a LATER 3.5s frame) yields all VALID/SELECTED with zero NON_MONOTONE rows",
+      "owner_clause": "the owner required detecting non-monotone presentation timing 'when observable'. Detection is per-(window,target) as the I-R4 lane defined and tested; an inverted pair that spans two different windows is outside that scope, and even a window-scoped check would miss it.",
+      "root_decision": "NOT expanded. Changing the scope to sequence-global would be a temporal-SEMANTICS change beyond the frozen 9.2 contract and was explicitly out of the approved remediation set. Recorded honestly as a limitation rather than silently claimed closed. The original F2 reproduction (frames 0, 3, 1 in one window) IS now correctly caught."
+    },
+    {
+      "id": "V2-002",
+      "severity": "DESIGN_LIMITATION",
+      "title": "the caller-supplied --config is used as the sandbox identity anchor without load_config/schema validation or config pinning, so a caller-supplied config can anchor a sandbox record naming its own or nonexistent binaries",
+      "bounding_factor": "bounded because ARGV_TEMPLATE argv[0] is the literal /usr/bin/bwrap and cannot be redirected, so no substitute binary can actually run",
+      "disposition": "OWNER_ADJUDICATION_ITEM (config authority is a shared contract surface)"
+    },
+    {
+      "id": "V2-003",
+      "severity": "DESIGN_LIMITATION",
+      "title": "the synthetic transport marker persists a run_manifest.sandbox block even though both configured binaries are absent on this host",
+      "independent_verdict": "Reachable but NOT a false claim of measured provenance: the attestation claims only the configured paths, synthetic/config-declared version markers and zero placeholder digests — no host-observed version or digest — and path equality still holds, so no substitute is admitted. Caveat recorded: sandbox-block presence alone is not evidence that bwrap actually ran, and the shape-bound variant persists interpreter_version '3.11.9' for a nonexistent /usr/bin/python3.11, with only the zero digest marking it a placeholder.",
+      "disposition": "OWNER_ADJUDICATION_ITEM (the owner explicitly raised this as a decision: whether an unresolvable configured binary may ever yield a persisted sandbox block)"
+    }
+  ],
+  "suite_and_scope": {
+    "suite_at_629ca882": "607 passed, 0 failed, 0 skipped, 0 errors (independently re-run by both lanes in /tmp copies)",
+    "verify_gate0_battery_at_629ca882": "all PASS; --schemas 0; --schemas --candidate-root semantic-closure 30; --foreign-keys 0; --manifest-closure 0",
+    "changed_paths": "32 paths acd875a1..629ca882, all inside Root I write authority; the verify-gate0.py and 7 test-file edits are a purely mechanical cascade from the frozen-vocabulary correction, not scope creep",
+    "provider_network_surface": "NONE (only the sentinel literal https://provider.invalid)",
+    "media_writes": "NONE (cli.py writes only run_manifest.json and runtime_and_failure_ledger.json under the run root)"
+  }
+}

@@ -830,7 +830,7 @@ def check_representations(fixtures_root: Path) -> list[str]:
         )
     if abs(math.sqrt(sum(value * value for value in pooled)) - 1.0) > 1e-12:
         failures.append("the pooled representation vector is not L2 normalized")
-    failed_rows = [SampleTarget("target_0", "window_0", "interval_0", 0, Rational(0, 1), None, None, "NO_COVERAGE", "FAILED")]
+    failed_rows = [SampleTarget("target_0", "window_0", "interval_0", 0, Rational(0, 1), None, None, "OUT_OF_RANGE", "FAILED")]
     failed = embed_windows(failed_rows, adapter, pixels_by_frame={}, revision_id="rev_fixture",
                            sampling_manifest_digest="0" * 64, generation_attempt_id="attempt_fixture")
     if len(failed) != 1 or failed[0].representation_status != "FAILED" or failed[0].failure_reason != "SAMPLE_FAILED":

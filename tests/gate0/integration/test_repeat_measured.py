@@ -901,3 +901,53 @@ def test_gate_decision_cannot_reach_pass_from_an_unmeasured_repeat_status():
                              repeat_comparison="EQUAL")
     assert decide_gate(result, validity="VALID", policy_status="ALLOW",
                        repeat_status="EQUAL") == "PASS"
+
+
+# =========================================================================
+# V3-003 / V3-005 (lane R6): the repeat boundary refuses by name and emits its
+# measured refusal projection instead of a traceback or a silent exit.
+# =========================================================================
+
+@pytest.mark.parametrize("value", [[], "text", 5], ids=["list", "string", "integer"])
+def test_cli_non_object_manifest_is_refused_without_a_traceback(tmp_path, value):
+    """Valid JSON that is not an object must be the normal rc-20 refusal."""
+    run = tmp_path / "out" / "run-1"
+    run.mkdir(parents=True, exist_ok=True)
+    (run / "run_manifest.json").write_text(json.dumps(value), encoding="utf-8")
+
+    result = _repeat_cli(run, "a" * 64)
+
+    assert result.returncode == 20, (result.returncode, result.stdout, result.stderr)
+    assert "Traceback" not in result.stderr, result.stderr
+    assert "AttributeError" not in result.stderr, result.stderr
+
+
+def test_cli_invalid_json_manifest_keeps_the_normal_rc_20_refusal(tmp_path):
+    """Control: the pre-existing malformed-JSON behaviour is unchanged."""
+    run = tmp_path / "out" / "run-1"
+    run.mkdir(parents=True, exist_ok=True)
+    (run / "run_manifest.json").write_text("{not json", encoding="utf-8")
+
+    result = _repeat_cli(run, "a" * 64)
+
+    assert result.returncode == 20, (result.returncode, result.stdout, result.stderr)
+    assert "Traceback" not in result.stderr, result.stderr
+
+
+def test_cli_self_inconsistent_record_emits_a_machine_readable_refusal(tmp_path):
+    """The pre-measurement consistency refusal must not discard its measured payload."""
+    manifest = _cli_manifest()
+    persisted_digest = frozen_input_digest("frozen-index", manifest)
+    manifest["source_revision_ids"] = ["declared-but-not-persisted"]
+    run = _persist(tmp_path, manifest)
+
+    result = _repeat_cli(run, persisted_digest)
+
+    assert result.returncode == 20, (result.returncode, result.stdout, result.stderr)
+    assert result.stdout.strip(), "the measured refusal projection was discarded"
+    payload = _emit(result)
+    assert payload["status"] == DIFFERENT
+    assert payload["equal"] is False
+    assert payload["evidence_state"] == "MEASURED"
+    assert payload["first_difference"] == "$.source_revision_ids"
+    assert not _appended(run)

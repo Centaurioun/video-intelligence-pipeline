@@ -35,6 +35,8 @@ from pathlib import Path
 
 import pytest
 
+from gate0.contracts.validator import validate_artifact_set
+
 ROOT = Path(__file__).resolve().parents[3]
 VERIFIER_PATH = ROOT / "scripts" / "verify-gate0.py"
 UNIT_ROOT = Path(__file__).resolve().parent
@@ -322,3 +324,65 @@ def test_mutated_candidate_root_is_refused_end_to_end(tmp_path, fidelity, mutate
     result = _run("--schemas", "--candidate-root", root)
     assert result.returncode == 30, result.stdout + result.stderr
     assert "SCHEMA_INVALID" in result.stderr, result.stderr
+
+
+# ---------------------------------------------------------------------------
+# V3-001 - the sampler's source-identity-only row must satisfy BOTH halves of
+# the verifier: the schema mode and `validate_artifact_set`.
+# ---------------------------------------------------------------------------
+
+CLOSURE_FIXTURE = ROOT / "tests" / "gate0" / "fixtures" / "semantic-closure"
+
+
+def _produced_source_identity_row() -> dict:
+    """One real `gate0.temporal.sample_targets` row whose only identity is `source_frame_identity`."""
+    from gate0.adapters.decoder import DecodedFrame
+    from gate0.inventory import RevisionRef
+    from gate0.temporal import sample_targets
+
+    revision = RevisionRef("rev_1", "content_1", "synthetic://archive/one", 0, "config")
+    frame = DecodedFrame(0, 1, 25, 7, 3, None, None, source_frame_identity="frame_alpha")
+    selected = [row for row in sample_targets(revision, (frame,), window_count=1)
+                if row.coverage_status == "SELECTED"]
+    assert len(selected) == 1
+    return selected[0].to_dict()
+
+
+def _source_identity_documents(fidelity) -> dict:
+    documents = _coherent_documents(fidelity)
+    documents["window_sample_manifest.jsonl"] = fidelity._envelope(
+        "sample_target_1", "sample_target", _produced_source_identity_row())
+    return documents
+
+
+def test_produced_source_identity_row_declares_the_required_mapping_ref():
+    """Guard: this is the real producer output, not an invented shape."""
+    row = _produced_source_identity_row()
+    assert (row["pts_status"], row["coverage_status"]) == ("VALID", "SELECTED")
+    assert "selected_frame_id" not in row
+    assert row["source_frame_identity"] == "frame_alpha"
+    assert row.get("mapping_ref"), row
+
+
+def test_produced_source_identity_row_passes_both_verifier_halves(tmp_path, fidelity, verifier):
+    """`--schemas` and `validate_artifact_set` must agree on the same produced record."""
+    root = fidelity._write_valid_candidate_root(tmp_path, _source_identity_documents(fidelity))
+    result = _run("--schemas", "--candidate-root", root)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "schemas=PASS" in result.stdout
+
+    candidate = verifier.load_candidate_root(CLOSURE_FIXTURE)
+    candidate["window_sample_manifest.jsonl"] = [_produced_source_identity_row()]
+    assert validate_artifact_set(candidate) is True
+
+
+def test_produced_source_identity_row_without_mapping_ref_is_refused_after_repair_of_the_row(tmp_path, fidelity):
+    """The schema half still refuses the pre-repair row shape."""
+    documents = _source_identity_documents(fidelity)
+    row = documents["window_sample_manifest.jsonl"]["payload"]
+    row.pop("mapping_ref")
+    root = fidelity._write_valid_candidate_root(tmp_path, documents)
+    result = _run("--schemas", "--candidate-root", root)
+    assert result.returncode == 30, result.stdout + result.stderr
+    assert "SCHEMA_INVALID" in result.stderr, result.stderr
+    assert "mapping_ref" in result.stderr, result.stderr

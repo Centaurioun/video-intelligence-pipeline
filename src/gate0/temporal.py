@@ -42,8 +42,11 @@ def _mapping_ref(revision_id: str, frame_identity: str | None) -> str | None:
     A missing identity must never be encoded as if it were real: stringifying
     `None` used to produce the conformant-but-false reference
     `...-_x00004eone`.  The frozen schema pairs `mapping_ref` with
-    `normalized_pts`, so an identity-less frame gets an absent reference rather
-    than a fabricated one; a present identity is still uniquely referenced.
+    `normalized_pts` and requires it whenever EITHER `selected_frame_id` OR
+    `source_frame_identity` is present, so the caller passes whichever identity
+    the frame actually carries; an identity-less frame gets an absent reference
+    rather than a fabricated one, while a present identity is still uniquely
+    referenced.
     """
     if frame_identity is None:
         return None
@@ -274,7 +277,15 @@ def sample_targets(revision: RevisionRef, frames: Iterable[DecodedFrame], *, win
                 continue
             duplicate = "REPEATED_SOURCE_FRAME" if sum(1 for x in sequence if x.source_frame_identity == frame.source_frame_identity) > 1 else None
             raw = {"ticks": frame.raw_pts_ticks, "time_base_num": frame.time_base_num, "time_base_den": frame.time_base_den}
-            rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, raw, pts, "VALID", "SELECTED", frame.selected_frame_id, frame.decoder_ordinal, frame.presentation_order, duplicate, _mapping_ref(revision.revision_id, frame.selected_frame_id), revision.selected_stream_index, frame.dts_ticks, frame.frame_index, frame.source_frame_identity))
+            # The frame reference is derived from the identity the frame actually
+            # carries.  `DecodedFrame` copies `selected_frame_id` into
+            # `source_frame_identity` but never the reverse, so a caller that
+            # supplies only `source_frame_identity` still has an identity to
+            # reference -- and the amended schema requires `mapping_ref` for that
+            # row.  Only a genuinely identity-less frame yields `None`.
+            mapping_ref = _mapping_ref(revision.revision_id,
+                                       frame.selected_frame_id or frame.source_frame_identity)
+            rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, raw, pts, "VALID", "SELECTED", frame.selected_frame_id, frame.decoder_ordinal, frame.presentation_order, duplicate, mapping_ref, revision.selected_stream_index, frame.dts_ticks, frame.frame_index, frame.source_frame_identity))
     return tuple(rows)
 
 

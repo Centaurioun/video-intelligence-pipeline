@@ -1,0 +1,125 @@
+{
+  "lane": "R6",
+  "head": "afdd3c998e610c2d9fe3c83a37b7099ce9fee24b",
+  "status": "COMPLETE",
+  "files_modified": [
+    "src/gate0/temporal.py",
+    "src/gate0/cli.py",
+    "scripts/verify-gate0.py",
+    "tests/gate0/unit/test_temporal_status_contract.py",
+    "tests/gate0/integration/test_repeat_measured.py",
+    "tests/gate0/unit/test_sandbox_path_binding.py",
+    "tests/gate0/unit/test_producer_schema_coherence.py"
+  ],
+  "v3_001": {
+    "repro_before": "DecodedFrame(0,1,25,7,3,None,None,source_frame_identity='frame_alpha') -> sample_targets: pts_status=VALID coverage_status=SELECTED selected_frame_id=None source_frame_identity=frame_alpha mapping_ref=None. Candidate root built from that row: `python scripts/verify-gate0.py --schemas --candidate-root <root>` -> rc=30, stderr `SCHEMA_INVALID: window_sample_manifest.jsonl[0] $.payload.allOf[1].then: missing required property 'mapping_ref'`; `gate0.contracts.validator.validate_artifact_set(<semantic-closure candidate with that row>)` -> True. The verifier's two halves disagreed on the same produced record.",
+    "repair": "temporal.py: `mapping_ref` is now derived from the identity the frame actually carries -- `_mapping_ref(revision.revision_id, frame.selected_frame_id or frame.source_frame_identity)` -- so a source_frame_identity-only row references `rev__1-frame__alpha` while a genuinely identity-less frame (both None) still yields `mapping_ref=None` and omits the key.",
+    "verifier_and_validator_agree": true,
+    "test": "tests/gate0/unit/test_producer_schema_coherence.py::test_produced_source_identity_row_declares_the_required_mapping_ref, ::test_produced_source_identity_row_passes_both_verifier_halves, ::test_produced_source_identity_row_without_mapping_ref_is_refused_after_repair_of_the_row; tests/gate0/unit/test_temporal_status_contract.py::test_source_identity_only_selected_row_carries_a_mapping_ref, ::test_source_identity_only_selected_row_validates_against_the_schema, ::test_identityless_selected_row_keeps_an_absent_mapping_ref"
+  },
+  "v2_001": {
+    "repro_before": "`python -m gate0.cli preflight --run <run> --config <temp config with sandbox='not-a-mapping'> ...` (GATE0_SANDBOX_ATTESTATION_JSON + GATE0_CHILD_NETWORK_SENTINEL=1 set) -> rc=1, empty stdout, traceback ending `AttributeError: 'str' object has no attribute 'get'` (list variant: `'list' object has no attribute 'get'`).",
+    "repair": "cli.py `_preflight_binding`: after `sandbox_config = config['sandbox']` the boundary asserts the block is a mapping and raises the module's named `ValueError('SANDBOX_ATTESTATION')`, which the surrounding handler maps to exit 20 / `{'command':'preflight','status':'BLOCKED_PREREQUISITE','reason':'SANDBOX_ATTESTATION'}`. Nothing is persisted.",
+    "test": "tests/gate0/unit/test_sandbox_path_binding.py::test_preflight_non_mapping_sandbox_is_a_named_refusal[string|list] and ::test_preflight_cli_non_mapping_sandbox_exits_20_with_named_refusal[string|list]"
+  },
+  "v3_003": {
+    "repro_before": "`python -m gate0.cli repeat ...` with run_manifest.json containing valid non-object JSON: `[]` -> rc=1 `AttributeError: 'list' object has no attribute 'get'`; `\"text\"` -> rc=1 `'str' object has no attribute 'get'`; `5` -> rc=1 `'int' object has no attribute 'get'`. Invalid JSON already returned 20.",
+    "repair": "cli.py `_repeat`: the manifest is read through the module's own `_load_json`, which verifies the parsed value is a JSON object and raises the named `MALFORMED_MANIFEST`; a non-object now takes exactly the same rc=20 refusal path as invalid JSON, never a traceback.",
+    "test": "tests/gate0/integration/test_repeat_measured.py::test_cli_non_object_manifest_is_refused_without_a_traceback[list|string|integer], plus control ::test_cli_invalid_json_manifest_keeps_the_normal_rc_20_refusal"
+  },
+  "v2_005": {
+    "removed_vocabulary_counts": {
+      "src_gate0": 0,
+      "schemas_gate0": 0,
+      "scripts_verify_gate0": 0
+    },
+    "test": "tests/gate0/unit/test_temporal_status_contract.py::test_verifier_source_uses_no_removed_producer_vocabulary (scans scripts/verify-gate0.py for MIXED_TIME_BASE, MISSING_TIE_EVIDENCE, MISSING_PTS, NO_COVERAGE; SUCCEEDED excluded as legitimate)"
+  },
+  "v3_005": {
+    "repair": "cli.py `_repeat`: the pre-measurement consistency check no longer discards its evidence. On a self-inconsistent record it now routes the record through the sealed `measure_repeat_comparison` closure and prints `_outcome_payload` before returning 20: a mapping whose declared identity disagrees with the persisted `frozen_input` is MEASURED DIFFERENT with `first_difference='$.<key>'`, and absent/null provenance (handed to the closure as an absent record so it can never re-derive an EQUAL) is the named COMPARISON_NOT_PERFORMED. Nothing is appended and the exit code matches every other non-EQUAL path.",
+    "stdout_non_empty_on_refusal": true,
+    "test": "tests/gate0/integration/test_repeat_measured.py::test_cli_self_inconsistent_record_emits_a_machine_readable_refusal"
+  },
+  "not_attempted": {
+    "v3_002": "Single-record repeat limitation: both sides still read the same file, so a rewritten ranked_candidates (in REPEAT_IDENTITY_KEYS but not in frozen_input_digest) can still measure EQUAL. An independent baseline is a repeat-INTERFACE change; left recorded, not redesigned.",
+    "v2_004": "Sequence-level non-monotone detection across windows is out of scope by owner specification (detection is per-(window,target)); detection scope unchanged.",
+    "v2_002_v2_003": "Caller --config as sandbox anchor and the synthetic transport persisting a sandbox block with absent configured binaries are owner-adjudication items; untouched."
+  },
+  "red_evidence": {
+    "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_temporal_status_contract.py tests/gate0/unit/test_producer_schema_coherence.py tests/gate0/unit/test_sandbox_path_binding.py tests/gate0/integration/test_repeat_measured.py -q -p no:cacheprovider",
+    "output": "14 failed, 109 passed in 1.35s",
+    "failed_tests": [
+      "test_temporal_status_contract.py::test_source_identity_only_selected_row_carries_a_mapping_ref",
+      "test_temporal_status_contract.py::test_source_identity_only_selected_row_validates_against_the_schema",
+      "test_temporal_status_contract.py::test_verifier_source_uses_no_removed_producer_vocabulary",
+      "test_producer_schema_coherence.py::test_produced_source_identity_row_declares_the_required_mapping_ref",
+      "test_producer_schema_coherence.py::test_produced_source_identity_row_passes_both_verifier_halves",
+      "test_producer_schema_coherence.py::test_produced_source_identity_row_without_mapping_ref_is_refused_after_repair_of_the_row",
+      "test_sandbox_path_binding.py::test_preflight_non_mapping_sandbox_is_a_named_refusal[string]",
+      "test_sandbox_path_binding.py::test_preflight_non_mapping_sandbox_is_a_named_refusal[list]",
+      "test_sandbox_path_binding.py::test_preflight_cli_non_mapping_sandbox_exits_20_with_named_refusal[string]",
+      "test_sandbox_path_binding.py::test_preflight_cli_non_mapping_sandbox_exits_20_with_named_refusal[list]",
+      "test_repeat_measured.py::test_cli_non_object_manifest_is_refused_without_a_traceback[list]",
+      "test_repeat_measured.py::test_cli_non_object_manifest_is_refused_without_a_traceback[string]",
+      "test_repeat_measured.py::test_cli_non_object_manifest_is_refused_without_a_traceback[integer]",
+      "test_repeat_measured.py::test_cli_self_inconsistent_record_emits_a_machine_readable_refusal"
+    ]
+  },
+  "green_evidence": {
+    "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_temporal_status_contract.py tests/gate0/unit/test_producer_schema_coherence.py tests/gate0/unit/test_sandbox_path_binding.py tests/gate0/integration/test_repeat_measured.py -q -p no:cacheprovider",
+    "result": "123 passed in 1.32s"
+  },
+  "e2e_defect1": {
+    "success_exit": 0,
+    "mutated_exit": 30,
+    "success_detail": "candidate root carrying the source_frame_identity-only row (mapping_ref='rev__1-frame__alpha'): `--schemas --candidate-root <root>` -> rc=0, stdout `schema_instances_validated=12` / `schemas=PASS`; `validate_artifact_set` on the same row -> True.",
+    "mutated_detail": "the same row with mapping_ref removed: `--schemas --candidate-root <root>` -> rc=30, stderr `SCHEMA_INVALID: window_sample_manifest.jsonl[0] $.payload.allOf[1].then: missing required property 'mapping_ref'`."
+  },
+  "exit_matrix": {
+    "--schemas": 0,
+    "--schemas --candidate-root tests/gate0/fixtures/semantic-closure": 30,
+    "--foreign-keys --candidate-root tests/gate0/fixtures/semantic-closure": 0,
+    "--manifest-closure --candidate-root tests/gate0/fixtures/semantic-closure": 0,
+    "--sampling": 0,
+    "--target-conservation": 0,
+    "--selected-stream": 0,
+    "--representations": 0,
+    "--ranking": 0,
+    "--decision-precedence": 0,
+    "--repeatability": 0,
+    "--secrets": 0,
+    "--deny-network": 0,
+    "--no-provider": 0
+  },
+  "full_suite": {
+    "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+    "passed": 623,
+    "failed": 0,
+    "skipped": 0,
+    "errors": 0,
+    "baseline": 607,
+    "added": 16,
+    "failures_outside_my_lease": []
+  },
+  "network_provider_activity": "NONE",
+  "new_src_files_created": false,
+  "git_status_porcelain": [
+    " M scripts/verify-gate0.py",
+    " M src/gate0/cli.py",
+    " M src/gate0/temporal.py",
+    " M tests/gate0/integration/test_repeat_measured.py",
+    " M tests/gate0/unit/test_producer_schema_coherence.py",
+    " M tests/gate0/unit/test_sandbox_path_binding.py",
+    " M tests/gate0/unit/test_temporal_status_contract.py",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/remediation/R6-fresh-falsification-repairs.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/verify/FRESH_FALSIFICATION_LEDGER.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/verify/V2.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/verify/V3.json"
+  ],
+  "notes": "TDD: all 16 new tests were written first and observed RED (14 failed, 109 passed) against the unrepaired tree before any source edit; after minimal repairs the same four files are 123 passed and the whole suite is 623 passed (= 607 baseline + 16 added). Removed-vocabulary recount over tracked sources: src/gate0/*.py = 0, schemas/gate0/* = 0, scripts/verify-gate0.py = 0. One untracked, gitignored build artifact (src/gate0/__pycache__/temporal.cpython-314.pyc, a cpython-314 compile from an earlier revision) still contains the removed names as compiled constants; it is not source, is not tracked, and is outside this lane's lease. No new file was created under src/. No state-mutating git command was run. Untracked .orchestration/.../verify/*.json are not this lane's artifacts.",
+  "open_problems": [
+    "V3-002 (single-record repeat) remains recorded, not redesigned.",
+    "V2-004 (sequence-level non-monotone detection) remains owner-scoped.",
+    "V2-002 / V2-003 remain owner-adjudication items."
+  ]
+}

@@ -88,6 +88,12 @@ def _preflight_binding(run: Path, config_path: Path, run_id: str) -> tuple[int, 
         ledger = _load_json(ledger_path)
         config = _load_json(config_path)
         sandbox_config = config["sandbox"]
+        # The sandbox block is consumed as a mapping; a config whose `sandbox` is
+        # a string/list is refused by name at the boundary instead of raising an
+        # uncaught `AttributeError` out of the `.get` calls below.  This is a
+        # shape refusal: nothing is persisted and no attestation is accepted.
+        if not isinstance(sandbox_config, dict):
+            raise ValueError("SANDBOX_ATTESTATION")
         attestation_json = os.environ.get("GATE0_SANDBOX_ATTESTATION_JSON")
         if not attestation_json or os.environ.get("GATE0_CHILD_NETWORK_SENTINEL") != "1":
             raise ValueError("SANDBOX_ATTESTATION")
@@ -202,9 +208,12 @@ def _repeat(argv: list[str]) -> int:
     if args.predecessor_run_id != args.run_id or run != output_root / args.run_id:
         return 20
     manifest_path = run / "run_manifest.json"
+    # `_load_json` enforces a JSON *object*: valid JSON that is not an object
+    # (`[]`, `"text"`, `5`) is the same named MALFORMED_MANIFEST refusal as
+    # invalid JSON, never an uncaught `AttributeError` from `.get` below.
     try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        manifest = _load_json(manifest_path)
+    except ValueError:
         return 20
     if manifest.get("run_id") != args.predecessor_run_id or manifest.get("status") != "REPORTED":
         return 20
@@ -216,11 +225,34 @@ def _repeat(argv: list[str]) -> int:
     # self-inconsistent record and is refused here. Consistency is still
     # MEASURED below: this check establishes that the record is well-formed, not
     # that it is repeatable.
+    #
+    # The refusal is EMITTED, not silent.  The sealed closure decides the
+    # projection -- a mapping whose declared identity disagrees with the
+    # persisted `frozen_input` measures DIFFERENT with the differing key, and
+    # provenance that is absent or not a mapping is the named
+    # COMPARISON_NOT_PERFORMED -- so the machine-readable evidence is not
+    # discarded and the exit code stays the non-EQUAL 20 of every other refusal.
     frozen = manifest.get("frozen_input")
-    if not isinstance(frozen, dict) or any(manifest.get(key) != frozen.get(key) for key in
-                                           ("source_revision_ids", "sample_manifest_digest",
-                                            "representation_digests", "ranking_digest",
-                                            "metrics_digest", "config_digest")):
+    consistent = isinstance(frozen, dict) and all(
+        manifest.get(key) == frozen.get(key) for key in
+        ("source_revision_ids", "sample_manifest_digest", "representation_digests",
+         "ranking_digest", "metrics_digest", "config_digest")
+    )
+    if not consistent:
+        expected_record = dict(manifest)
+        expected_record["frozen_input_digest"] = digest
+        if frozen is None:
+            # No persisted provenance at all (absent or null): hand the closure an
+            # absent record so it refuses by name instead of re-deriving a
+            # top-level-only identity that could measure EQUAL.
+            expected_record = None
+        refusal = measure_repeat_comparison(mode=args.mode, expected_record=expected_record,
+                                            observed_record=_persisted_replay_record(manifest_path),
+                                            claimed_input_digest=digest)
+        if refusal.state == EQUAL:  # unreachable: the guard above refuses every EQUAL shape
+            refusal = measure_repeat_comparison(mode=args.mode, expected_record=None,
+                                                observed_record=None, claimed_input_digest=digest)
+        print(json.dumps(_outcome_payload(args.mode, args.run_id, refusal), sort_keys=True))
         return 20
     comparisons = manifest.get("repeat_comparisons", [])
     if not isinstance(comparisons, list):

@@ -332,6 +332,65 @@ def test_frame_identity_still_requires_mapping_ref(verifier, schema):
     assert any("mapping_ref" in error and "required" in error for error in errors), errors
 
 
+# ---------------------------------------------------------------------------
+# V3-001 - the row the producer emits must carry the reference its own schema
+# requires whenever EITHER frame identity is present.
+# ---------------------------------------------------------------------------
+
+
+def source_identity_only_selected_row():
+    """A selected frame whose identity is observable only as `source_frame_identity`.
+
+    `DecodedFrame.__post_init__` copies `selected_frame_id` into
+    `source_frame_identity`, but never the reverse: a caller that supplies only
+    `source_frame_identity` leaves `selected_frame_id` as ``None``.  The amended
+    schema's `allOf[1]` still demands `mapping_ref` for that row, so deriving the
+    reference from `selected_frame_id` alone produced a row the producer's own
+    verifier necessarily refused.
+    """
+    decoded = DecodedFrame(0, 1, 25, 7, 3, None, None, source_frame_identity="frame_alpha")
+    return sample_targets(REV, (decoded,), window_count=1)[0]
+
+
+def test_source_identity_only_selected_row_carries_a_mapping_ref():
+    row = source_identity_only_selected_row()
+    assert (row.pts_status, row.coverage_status) == ("VALID", "SELECTED")
+    assert row.selected_frame_id is None
+    assert row.source_frame_identity == "frame_alpha"
+    assert row.mapping_ref is not None
+    assert row.to_dict()["mapping_ref"] == row.mapping_ref
+
+
+def test_source_identity_only_selected_row_validates_against_the_schema(verifier, schema):
+    errors = verifier.validate_instance(
+        envelope(source_identity_only_selected_row()), schema, schema_name="window_sample_manifest.jsonl"
+    )
+    assert errors == [], errors
+
+
+def test_identityless_selected_row_keeps_an_absent_mapping_ref():
+    """The genuinely identity-less case must not gain a fabricated reference."""
+    row = identityless_selected_row()
+    assert row.selected_frame_id is None and row.source_frame_identity is None
+    assert row.mapping_ref is None
+    assert "mapping_ref" not in row.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# V2-005 - the removed producer vocabulary may not survive in the verifier.
+# ---------------------------------------------------------------------------
+
+# `SUCCEEDED` is deliberately excluded: it legitimately remains in the distinct
+# stage/run/representation status namespaces.
+REMOVED_PRODUCER_VOCABULARY = ("MIXED_TIME_BASE", "MISSING_TIE_EVIDENCE", "MISSING_PTS", "NO_COVERAGE")
+
+
+def test_verifier_source_uses_no_removed_producer_vocabulary():
+    source = VERIFIER_PATH.read_text(encoding="utf-8")
+    survivors = [name for name in REMOVED_PRODUCER_VOCABULARY if name in source]
+    assert survivors == [], survivors
+
+
 def test_normalized_selected_row_with_identity_validates(verifier, schema):
     row = sample_targets(REV, (frame(0, 0, "f0"),), window_count=1)[0]
     errors = verifier.validate_instance(envelope(row), schema, schema_name="window_sample_manifest.jsonl")

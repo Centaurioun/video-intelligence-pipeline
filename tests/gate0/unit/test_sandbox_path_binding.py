@@ -27,6 +27,7 @@ import hashlib
 import importlib.util
 import inspect
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -385,3 +386,73 @@ def test_validate_artifact_set_still_requires_accumulation_order_for_succeeded_r
                 validate_artifact_set(candidate)
         else:
             assert validate_artifact_set(candidate) is True
+
+
+# ---------------------------------------------------------------------------
+# V2-001 - a non-mapping `sandbox` config is a named fail-closed refusal.
+# ---------------------------------------------------------------------------
+
+def _preflight_run_dir(tmp_path: Path) -> Path:
+    run = tmp_path / "run-1"
+    run.mkdir(exist_ok=True)
+    transition = {"transition_id": "transition-label", "run_id": "run-1",
+                  "attempt_id": "attempt-label", "stage": "label",
+                  "from_status": "RUNNING", "to_status": "SUCCEEDED"}
+    (run / "run_manifest.json").write_text(json.dumps(
+        {"run_id": "run-1", "stage_transitions": [transition],
+         "policy_decision_ids": ["policy_process"]}), encoding="utf-8")
+    (run / "runtime_and_failure_ledger.json").write_text(json.dumps(
+        {"schema_version": "gate0.runtime_and_failure_ledger.v1", "events": []}), encoding="utf-8")
+    return run
+
+
+def _non_mapping_sandbox_config(tmp_path: Path, sandbox_value: object) -> Path:
+    config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    config["sandbox"] = sandbox_value
+    config_path = tmp_path / "config.json"
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    return config_path
+
+
+@pytest.mark.parametrize("sandbox_value", ["not-a-mapping", ["not", "a", "mapping"]],
+                         ids=["string", "list"])
+def test_preflight_non_mapping_sandbox_is_a_named_refusal(tmp_path: Path, monkeypatch, sandbox_value):
+    """The boundary must refuse by name instead of raising an uncaught AttributeError."""
+    import gate0.cli as cli
+
+    config_path = _non_mapping_sandbox_config(tmp_path, sandbox_value)
+    run = _preflight_run_dir(tmp_path)
+    monkeypatch.setenv("GATE0_SANDBOX_ATTESTATION_JSON",
+                       launcher.encode_attestation(SandboxAttestation.synthetic(DIGEST)))
+    monkeypatch.setenv("GATE0_CHILD_NETWORK_SENTINEL", "1")
+
+    code, projection = cli._preflight_binding(run, config_path, "run-1")
+
+    assert code == 20
+    assert projection == {"command": "preflight", "status": "BLOCKED_PREREQUISITE",
+                          "reason": "SANDBOX_ATTESTATION"}
+
+
+@pytest.mark.parametrize("sandbox_value", ["not-a-mapping", ["not", "a", "mapping"]],
+                         ids=["string", "list"])
+def test_preflight_cli_non_mapping_sandbox_exits_20_with_named_refusal(tmp_path: Path, sandbox_value):
+    config_path = _non_mapping_sandbox_config(tmp_path, sandbox_value)
+    run = _preflight_run_dir(tmp_path)
+    env = {**os.environ,
+           "PYTHONPATH": os.pathsep.join(
+               [str(ROOT / "src"), *[p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]]),
+           "GATE0_SANDBOX_ATTESTATION_JSON":
+               launcher.encode_attestation(SandboxAttestation.synthetic(DIGEST)),
+           "GATE0_CHILD_NETWORK_SENTINEL": "1"}
+    result = subprocess.run(
+        [sys.executable, "-m", "gate0.cli", "preflight", "--run", str(run),
+         "--config", str(config_path), "--input-root", str(tmp_path),
+         "--output-root", str(tmp_path), "--run-id", "run-1"],
+        cwd=ROOT, text=True, capture_output=True, env=env)
+
+    assert result.returncode == 20, (result.returncode, result.stdout, result.stderr)
+    assert "Traceback" not in result.stderr, result.stderr
+    assert "AttributeError" not in result.stderr, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["status"] == "BLOCKED_PREREQUISITE"
+    assert payload["reason"] == "SANDBOX_ATTESTATION"
