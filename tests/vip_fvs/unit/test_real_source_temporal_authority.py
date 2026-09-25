@@ -1,0 +1,355 @@
+"""D-PROV-1 temporal-authority closure tests for the REAL preparation boundary."""
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from vip_fvs.real_source_probe import RealSourceProbeBinding
+from vip_fvs.real_source_service import RealSourcePreparationRefusal, _source_pts_interval
+
+PROBE_TB = (1, 1000)
+
+# Sentinel: distinguishes "field omitted entirely" from "field present but None".
+_MISSING = object()
+
+
+def _source(tmp_path: Path) -> Path:
+    path = tmp_path / "generated-source.mp4"
+    path.write_bytes(b"generated fixture bytes")
+    return path
+
+
+def _probe(source: Path, run_dir: Path, *, frames=(), packets=(), pts_ticks=None) -> RealSourceProbeBinding:
+    payload: dict = {
+        "streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}],
+        "stream_index": 0,
+        "frames": [
+            {"stream_index": 0, "best_effort_timestamp": str(t)} for t in frames
+        ],
+        "packets": [
+            {"stream_index": 0, "pts": str(t)} for t in packets
+        ],
+    }
+    if pts_ticks is not None:
+        payload["pts_ticks"] = list(pts_ticks)
+    return RealSourceProbeBinding(
+        source_path=source,
+        source_revision_id="rev-tb-1",
+        source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+        source_byte_count=source.stat().st_size,
+        selected_stream_index=0,
+        timebase_num=PROBE_TB[0],
+        timebase_den=PROBE_TB[1],
+        ffprobe_json=payload,
+        probe_digest="c" * 64,
+        probe_artifact_ref=str(run_dir / "probe-canonical.json"),
+        raw_probe_artifact_ref=str(run_dir / "probe-raw.json"),
+        canonical_probe_artifact_ref=str(run_dir / "probe-canonical.json"),
+        policy_identity="policy-real-source-test",
+    )
+
+
+def _hit(*, pts: int, tb_num=_MISSING, tb_den=_MISSING) -> SimpleNamespace:
+    fields = {
+        "source_sha256": None, "source_path": None, "rank": 1, "score": 0.9,
+        "pts": pts, "timestamp_human": "00:00:00.040",
+    }
+    if tb_num is not _MISSING:
+        fields["timebase_num"] = tb_num
+    if tb_den is not _MISSING:
+        fields["timebase_den"] = tb_den
+    return SimpleNamespace(**fields)
+
+
+def test_locator_timebase_equal_to_probe_is_admissible(tmp_path: Path) -> None:
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    interval = _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
+    assert interval["start"] == 40 and interval["end"] == 80
+    assert interval["time_domain"] == "source_pts"
+    assert interval["endpoint_semantics"] == "half_open"
+
+
+def test_locator_timebase_rationally_equivalent_but_unreduced_is_admissible(tmp_path: Path) -> None:
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    interval = _source_pts_interval(_hit(pts=40, tb_num=2, tb_den=2000), probe)
+    assert (interval["start"], interval["end"]) == (40, 80)
+
+
+def test_locator_timebase_mismatch_refuses_before_reinterpretation(tmp_path: Path) -> None:
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    with pytest.raises(RealSourcePreparationRefusal, match="SOURCE_LOCATOR_TIMEBASE_MISMATCH"):
+        _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=2000), probe)
+
+
+@pytest.mark.parametrize("tb_num,tb_den,expected", [
+    (_MISSING, 1000, "SOURCE_LOCATOR_TIMEBASE_INVALID"),
+    (1, _MISSING, "SOURCE_LOCATOR_TIMEBASE_INVALID"),
+    (None, 1000, "SOURCE_LOCATOR_TIMEBASE_INVALID"),
+    (True, 1000, "SOURCE_LOCATOR_TIMEBASE_INVALID"),
+    (0, 1000, "SOURCE_LOCATOR_TIMEBASE_INVALID"),
+    (1, -1000, "SOURCE_LOCATOR_TIMEBASE_INVALID"),
+])
+def test_locator_timebase_invalid_refuses(tmp_path: Path, tb_num, tb_den, expected: str) -> None:
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    with pytest.raises(RealSourcePreparationRefusal, match=expected):
+        _source_pts_interval(_hit(pts=40, tb_num=tb_num, tb_den=tb_den), probe)
+
+
+def test_packet_only_tick_cannot_be_an_endpoint(tmp_path: Path) -> None:
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80), packets=(120,))
+    interval = _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
+    assert interval["end"] == 80
+
+
+def test_packet_only_hit_tick_is_not_admissible(tmp_path: Path) -> None:
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80), packets=(120,))
+    with pytest.raises(RealSourcePreparationRefusal, match="SOURCE_PTS_NOT_OBSERVED"):
+        _source_pts_interval(_hit(pts=120, tb_num=1, tb_den=1000), probe)
+
+
+def test_same_tick_in_frame_and_packet_is_eligible_via_frame(tmp_path: Path) -> None:
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80), packets=(80,))
+    interval = _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
+    assert interval["end"] == 80
+
+
+def test_top_level_pts_ticks_never_confers_endpoint_authority(tmp_path: Path) -> None:
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", pts_ticks=(40, 80))
+    with pytest.raises(RealSourcePreparationRefusal, match="SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED"):
+        _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
+
+
+def test_alias_fallback_skips_malformed_earlier_alias(tmp_path: Path) -> None:
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run")
+    probe = RealSourceProbeBinding(**{
+        **probe.__dict__,
+        "ffprobe_json": {
+            "streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}],
+            "stream_index": 0,
+            "frames": [
+                {"stream_index": 0, "best_effort_timestamp": "40.5", "pts": "40"},
+                {"stream_index": 0, "best_effort_timestamp": None, "pts": "80"},
+            ],
+            "packets": [],
+        },
+    })
+    interval = _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
+    assert (interval["start"], interval["end"]) == (40, 80)
+
+
+def test_no_authoritative_frame_evidence_refuses_distinctly(tmp_path: Path) -> None:
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", packets=(40, 80))
+    with pytest.raises(RealSourcePreparationRefusal, match="SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED"):
+        _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
+
+
+def test_duplicate_presentation_ticks_are_preserved_in_the_authoritative_projection(tmp_path: Path) -> None:
+    """§3.2(7): duplicates are evidence and must survive the projection itself.
+
+    An interval-only assertion cannot discharge this: a set-collapsing
+    implementation would still yield start=40, end=80.
+    """
+    from vip_fvs.real_source_service import _frame_presentation_pts
+
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 40, 80))
+    assert _frame_presentation_pts(probe) == (40, 40, 80)
+    interval = _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
+    assert (interval["start"], interval["end"]) == (40, 80)
+
+
+def test_endpoint_selection_consumes_the_multiplicity_preserving_projection() -> None:
+    """Guard: interval coordinates must be derived from the projection helper.
+
+    If interval selection kept its own set-collapsing path, duplicate evidence
+    would be dropped even though the projection preserved it.
+    """
+    import inspect
+    import vip_fvs.real_source_service as service
+
+    assert "_frame_presentation_pts" in inspect.getsource(service._source_pts_interval)
+
+
+def test_non_selected_stream_frames_are_ignored(tmp_path: Path) -> None:
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    probe = RealSourceProbeBinding(**{
+        **probe.__dict__,
+        "ffprobe_json": {
+            **probe.ffprobe_json,
+            "frames": list(probe.ffprobe_json["frames"]) + [
+                {"stream_index": 1, "best_effort_timestamp": "999"}
+            ],
+        },
+    })
+    interval = _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
+    assert interval["end"] == 80
+
+
+def test_no_rate_field_is_consulted_for_endpoint_selection() -> None:
+    import inspect
+    import vip_fvs.real_source_service as service
+    source_text = inspect.getsource(service)
+    for forbidden in ("r_frame_rate", "avg_frame_rate", "nb_frames", "duration_ts"):
+        assert forbidden not in source_text, f"nominal-rate field consulted: {forbidden}"
+
+
+# --------------------------------------------------------------------------
+# D-PROV-1.C — pre-publication authoritative-refinement / probe timebase gate
+# These exercise the full preparation path with deterministic synthetic bytes
+# and a fake refinement adapter. No container parser is duplicated and no real
+# media is touched: the adapter is injected, so the source is never parsed.
+# --------------------------------------------------------------------------
+
+def _runtime():
+    import numpy as np
+    from vip_fvs.local_semantic import checked_runtime
+    from vip_fvs.retrieval_adapter import fake_semantic_space
+
+    return checked_runtime(
+        image_embedder=lambda paths: np.ones((len(paths), 768), dtype=np.float32),
+        text_embedder=lambda texts: np.ones((len(texts), 768), dtype=np.float32),
+        semantic_space=fake_semantic_space(), fake=False, runtime_identity="tb-gate-runtime",
+    )
+
+
+def _authorization(source: Path, index: Path, output: Path, runtime, query: str = "target") -> dict:
+    import json as _json
+    from persistent_local_index.model_space import semantic_space_id
+
+    space = runtime.semantic_space
+    return {
+        "authorization_id": "auth-tb", "source_path": str(source.resolve()),
+        "source_revision_id": "rev-tb-1",
+        "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+        "query_digest": hashlib.sha256(_json.dumps(query).encode()).hexdigest(),
+        "model_identity": space.model_identity, "model_revision": space.frozen_revision,
+        "weights_sha256": space.weights_sha256, "semantic_space_id": semantic_space_id(space),
+        "index_root": str(index.resolve()),
+        "index_digest": hashlib.sha256(_json.dumps(str(index)).encode()).hexdigest(),
+        "output_root": str(output.resolve()),
+        "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
+        "local_only": True, "discovery_policy_ref": "discover-tb", "refinement_policy_ref": "refine-tb",
+        "policy_digest": "1" * 64, "scope_digest": "2" * 64,
+    }
+
+
+def _prepare(monkeypatch, tmp_path: Path, *, probe, measured: dict):
+    """Run one full preparation with an injected measured refinement.
+
+    ``measured`` must already carry the keys the service cross-checks
+    (``source_revision_id``, ``stream_index``, ``source_content_digest``,
+    ``start_ticks``, ``end_ticks``) and may or may not carry ``time_base``.
+    """
+    from persistent_local_index.model_space import semantic_space_id as _space_id
+
+    from vip_fvs.real_source_service import RealSourceRequest, prepare_real_source
+
+    runtime = _runtime()
+    index, output = tmp_path / "index", tmp_path / "out"
+    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: probe)
+    monkeypatch.setattr(
+        "vip_fvs.real_source_service.retrieve_local_semantic",
+        lambda *a, **k: SimpleNamespace(
+            space_id=_space_id(runtime.semantic_space),
+            generation_id="tb-generation",
+            hits=(SimpleNamespace(
+                source_sha256=probe.source_sha256, source_path=str(probe.source_path),
+                rank=1, score=0.9, pts=40, timebase_num=1, timebase_den=1000,
+                timestamp_human="00:00:00.040",
+            ),),
+        ),
+    )
+    monkeypatch.setattr(
+        "vip_fvs.real_source_service.refine_retrieval_candidate",
+        lambda *a, **k: SimpleNamespace(measured_refinement=dict(measured), binding_eligible=True),
+    )
+    request = RealSourceRequest(
+        source_path=probe.source_path, query="target",
+        authorization=_authorization(probe.source_path, index, output, runtime),
+        runtime=runtime, index_root=index, output_root=output, run_dir=tmp_path / "run",
+        source_revision_id=probe.source_revision_id, attempt_id="attempt-tb-1",
+        selected_stream_index=0,
+    )
+    return prepare_real_source(request)
+
+
+def _measured_base(source: Path, *, time_base) -> dict:
+    record = {
+        "refinement_id": "ref-tb-1", "evidence_digest": "d" * 64,
+        "source_revision_id": "rev-tb-1", "stream_index": 0,
+        "source_content_digest": hashlib.sha256(source.read_bytes()).hexdigest(),
+        "start_ticks": 40, "end_ticks": 80,
+        "produced_by_gate3_refinement_attempt": True,
+        "evidence_class": "MEASURED", "time_domain": "source_pts", "precision": "source-pts",
+    }
+    if time_base is not _MISSING:
+        record["time_base"] = time_base
+    return record
+
+
+def test_missing_measured_timebase_refuses_and_publishes_nothing(tmp_path: Path, monkeypatch) -> None:
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base=_MISSING)
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    assert not (tmp_path / "out" / "review-bundle.json").exists()
+
+
+@pytest.mark.parametrize("bad", [True, 1.5, "1/1000", None, {"num": 1, "den": 0}, {"num": 1}, {"num": 0, "den": 1000}])
+def test_invalid_measured_timebase_refuses_and_publishes_nothing(tmp_path: Path, monkeypatch, bad) -> None:
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base=bad)
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    assert not (tmp_path / "out" / "review-bundle.json").exists()
+
+
+def test_measured_timebase_mismatch_refuses_and_publishes_nothing(tmp_path: Path, monkeypatch) -> None:
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 2000})
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_TIMEBASE_MISMATCH"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    assert not (tmp_path / "out" / "review-bundle.json").exists()
+
+
+def test_matching_measured_timebase_is_published_as_authority(tmp_path: Path, monkeypatch) -> None:
+    """POSITIVE_GUARD, not a RED case.
+
+    Against pre-change code this passes vacuously: with measured and probe both
+    ``1/1000``, the current implementation publishes the *probe* tuple and the
+    values happen to match. Its role is to ensure the GREEN implementation still
+    publishes successfully and that both published tuples equal the authoritative
+    measured tuple. It is not evidence that the measured-timebase gate exists.
+
+    The genuine D-PROV-1.C RED evidence is the missing / invalid / mismatch cases
+    plus their no-publication assertions. Because a value-equality assertion
+    cannot distinguish "published from the measured record" from "published from
+    the probe", Task 7 carries an explicit code-review item for that distinction;
+    no brittle source-string test is invented to manufacture RED here.
+    """
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    payload = result.bundle.payload
+    assert payload["source"]["timebase"] == {"num": 1, "den": 1000}
+    assert payload["refinement"]["timebase"] == {"num": 1, "den": 1000}
+    assert (tmp_path / "out" / "review-bundle.json").exists()
+    assert result.bundle.payload["refinement"]["status"] == "MEASURED"

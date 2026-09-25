@@ -137,7 +137,15 @@ def _candidate_from_hit(hit: Any, probe: RealSourceProbeBinding, attempt_id: str
 
 
 def _observed_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
-    """Return only source PTS ticks explicitly present in measured probe data."""
+    """Return a broad observed-timestamp inventory for diagnostics only.
+
+    This helper deliberately unions every explicit presentation alias with packet
+    ``pts`` so callers can report what the probe saw.  It is **not** endpoint
+    authority: exact source-PTS endpoints come only from
+    :func:`_frame_presentation_pts`, which reads measured frame presentation
+    evidence of the selected stream.  A tick that appears here only because a
+    packet carried it must never become an exact edit boundary.
+    """
     payload = probe.ffprobe_json
     values: list[Any] = []
 
@@ -177,8 +185,74 @@ def _observed_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
     return tuple(ticks)
 
 
+def _frame_presentation_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
+    """Return the authoritative frame-presentation ticks for the selected stream.
+
+    Exact source-PTS endpoint authority comes only from measured frame records
+    of the selected stream.  Per frame the presentation aliases are inspected in
+    this order: ``best_effort_timestamp`` -> ``pts`` -> ``pkt_pts``; the first
+    alias holding a valid lossless presentation tick is used and exactly one tick
+    is contributed per qualifying frame.  A malformed earlier alias is skipped
+    rather than masking a later valid one, and no float/DTS value is ever coerced.
+
+    Order and duplicate multiplicity are preserved deliberately: repeated
+    presentation observations are evidence and must survive the projection.
+    Packets and a top-level ``pts_ticks`` key are never consulted here.
+    """
+    payload = probe.ffprobe_json
+    frames = payload.get("frames") if isinstance(payload, Mapping) else None
+    if not isinstance(frames, list):
+        return ()
+
+    def as_tick(value: Any) -> int | None:
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+        if isinstance(value, str) and value.strip().lstrip("-").isdigit():
+            return int(value.strip())
+        return None
+
+    ticks: list[int] = []
+    for item in frames:
+        if not isinstance(item, Mapping):
+            continue
+        stream_index = item.get("stream_index")
+        if stream_index is None:
+            continue
+        try:
+            if int(stream_index) != probe.selected_stream_index:
+                continue
+        except (TypeError, ValueError):
+            continue
+        for field in ("best_effort_timestamp", "pts", "pkt_pts"):
+            tick = as_tick(item.get(field))
+            if tick is not None:
+                ticks.append(tick)
+                break
+    return tuple(ticks)
+
+
+def _locator_timebase(hit: Any, probe: RealSourceProbeBinding) -> None:
+    """Refuse unless the locator timebase is exact-rationally equivalent to the probe.
+
+    A locator ``pts`` may only be interpreted as a source tick when the locator
+    declares the same tick unit as the measured probe.  Comparison is exact
+    integer cross-multiplication; no float, nominal FPS, or seconds conversion is
+    used, and no rescaling of the locator tick is performed.
+    """
+    locator_num = _value(hit, "timebase_num", None)
+    locator_den = _value(hit, "timebase_den", None)
+    for value in (locator_num, locator_den):
+        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+            raise _refuse("SOURCE_LOCATOR_TIMEBASE_INVALID")
+    if locator_num * probe.timebase_den != probe.timebase_num * locator_den:
+        raise _refuse("SOURCE_LOCATOR_TIMEBASE_MISMATCH")
+
+
 def _source_pts_interval(hit: Any, probe: RealSourceProbeBinding) -> dict[str, Any]:
-    observed = _observed_pts(probe)
+    _locator_timebase(hit, probe)
+    observed = _frame_presentation_pts(probe)
+    if not observed:
+        raise _refuse("SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED")
     pts = _value(hit, "pts", None)
     if not isinstance(pts, int) or isinstance(pts, bool) or pts not in observed:
         raise _refuse("SOURCE_PTS_NOT_OBSERVED")
@@ -186,6 +260,22 @@ def _source_pts_interval(hit: Any, probe: RealSourceProbeBinding) -> dict[str, A
     if not following:
         raise _refuse("SOURCE_PTS_INTERVAL_NOT_OBSERVED")
     return {"start": pts, "end": following[0], "time_domain": "source_pts", "endpoint_semantics": "half_open"}
+
+
+def _measured_timebase(authoritative: Mapping[str, Any]) -> dict[str, int]:
+    """Return the validated measured timebase from the authoritative refinement.
+
+    A missing or structurally invalid measured timebase refuses rather than
+    degrading silently to the probe's declaration.
+    """
+    measured = authoritative.get("time_base")
+    if not isinstance(measured, Mapping):
+        raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED")
+    num, den = measured.get("num"), measured.get("den")
+    for value in (num, den):
+        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+            raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED")
+    return {"num": num, "den": den}
 
 
 def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResult:
@@ -239,9 +329,8 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     if not hits:
         raise _refuse("NO_SEMANTIC_MATCH")
     candidate = _candidate_from_hit(hits[0], probe, request.attempt_id)
-    tb = {"num": probe.timebase_num, "den": probe.timebase_den}
-    # Publish only endpoints observed in the measured source-PTS table, then
-    # cross the approved Gate-3 refinement adapter.  The compact ReviewBundle
+    # Publish only endpoints observed in the measured frame-presentation table,
+    # then cross the approved Gate-3 refinement adapter.  The compact ReviewBundle
     # summary below is never itself the binding authority.
     source_pts = _source_pts_interval(hits[0], probe)
     adapter = request.refinement_adapter or refine_retrieval_candidate
@@ -267,6 +356,15 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
         raise _refuse("AUTHORITATIVE_REFINEMENT_SOURCE_DIGEST_MISMATCH")
     if (authoritative.get("start_ticks"), authoritative.get("end_ticks")) != (source_pts["start"], source_pts["end"]):
         raise _refuse("AUTHORITATIVE_REFINEMENT_INTERVAL_MISMATCH")
+    # D-PROV-1.C: the authoritative measured timebase must be present, valid and
+    # exactly equal to the probe timebase before anything is published.  A
+    # mismatch means two measurements of the same bytes disagree about the tick
+    # unit, so publishing either one would be a silent equivalence.  The measured
+    # value is the published authority; the probe declaration is not re-asserted.
+    measured_tb = _measured_timebase(authoritative)
+    if (measured_tb["num"], measured_tb["den"]) != (probe.timebase_num, probe.timebase_den):
+        raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_MISMATCH")
+    tb = {"num": measured_tb["num"], "den": measured_tb["den"]}
     # Re-check the owner-scoped authorization immediately before publication;
     # source/query/runtime/index scope must still be current after retrieval and
     # refinement work has completed.
