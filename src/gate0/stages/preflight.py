@@ -184,6 +184,12 @@ def preflight(*, revision_id: str, discovery_decision: PolicyDecision | None,
             return _result("BLOCKED_PREREQUISITE", 20, ("SANDBOX_ATTESTATION",), discovery_decision, processing_decision, None, attempt_id)
     if sandbox is None or not (sandbox.clearenv and sandbox.net_unshared and sandbox.child_network_sentinel):
         return _result("BLOCKED_PREREQUISITE", 20, ("SANDBOX_ATTESTATION",), discovery_decision, processing_decision, sandbox, attempt_id)
+    # A declaration that a binary was never observed, carrying a placeholder
+    # all-zero digest, is not an observation and must fail closed even when it
+    # matches the expected shape exactly (DEFECT 3 fail-open).
+    from gate0.launcher_attestation import unobserved_identity_claim
+    if unobserved_identity_claim(sandbox):
+        return _result("BLOCKED_PREREQUISITE", 20, ("SANDBOX_ATTESTATION",), discovery_decision, processing_decision, sandbox, attempt_id)
     if sandbox_expected is not None:
         try:
             expected_matches = sandbox.matches(sandbox_expected)

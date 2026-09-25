@@ -1,0 +1,119 @@
+{
+  "lane": "R2",
+  "base_sha": "19dfe49f63e880575e08265f25807018a777e4f5",
+  "status": "COMPLETE",
+  "files_modified": [
+    "src/gate0/adapters/decoder.py",
+    "tests/gate0/unit/test_tool_identity.py"
+  ],
+  "defect_1": {
+    "repro_before": "env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/r2_repro_defect1.py -> observe_tool_identity refused TOOL_ARCHITECTURE_UNOBSERVED for a measured shell-script wrapper (/usr/bin/file: 'POSIX shell script text executable, ASCII text'); tool_environment_records emitted the FULL-absence record (resolved_path=null, version_line=null, content_digest=null, architecture=NOT_OBSERVED, absence.code=TOOL_ARCHITECTURE_UNOBSERVED). After rewriting the wrapper with a new version AND new content the canonical digest was byte-identical: 'digest A: b8b1e2887a1a30c35711efe35cdf4578c55862a0d4a8b80463f44e24a9bef44a / digest B: b8b1e2887a1a30c35711efe35cdf4578c55862a0d4a8b80463f44e24a9bef44a / CONTENT+VERSION CHANGED BUT DIGEST IDENTICAL: True'. (F1 reproduced the same class at fb054afa...; this is a fresh independent repro.)",
+    "repair": "observe_tool_identity now catches its own TOOL_ARCHITECTURE_UNOBSERVED refusal and re-raises it carrying the facts already measured (requested_path, resolved_path, version_line, content_digest) plus the named reason. tool_environment_records routes that case through a new _architecture_unobserved_tool_record, which keeps resolved_path/version_line/content_digest and marks ONLY architecture as NOT_OBSERVED with architecture_absence={code,reason,detail}; the full-absence encoding (version_line=null/content_digest=null + absence block) is now reserved for TOOL_PATH_MISSING / TOOL_NOT_EXECUTABLE / TOOL_VERSION_PROBE_FAILED / TOOL_UNREADABLE. Post-fix repro: digest A=46d60aa8c888... vs digest B=66f4186f0a0a... -> 'CONTENT+VERSION CHANGED BUT DIGEST IDENTICAL: False'.",
+    "digest_now_changes_on_measured_fact": true,
+    "test": "tests/gate0/unit/test_tool_identity.py::test_architecture_unmeasurable_tool_digest_changes_when_measured_facts_change (RED: AssertionError: assert '58c01ed785e4...' != '58c01ed785e4...'; GREEN); ::test_architecture_unmeasurable_tool_keeps_its_measured_facts_in_the_record (RED: AssertionError: assert None == 'wrapper version 1'; GREEN); ::test_full_absence_encoding_is_reserved_for_a_tool_that_cannot_be_measured_at_all (boundary: TOOL_VERSION_PROBE_FAILED still full-absence)"
+  },
+  "defect_2": {
+    "repro_before": "env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/r2_repro_defect2.py -> x86_64 ELF 'x86-64'; i386 ELF 'Intel'; aarch64 ELF 'ARM'; armhf ELF 'ARM'; ppc64le ELF None; ppc64 ELF None; riscv64 ELF 'UCB'; fat Mach-O '[x86_64: Mach-O 64-bit executable x86_64] [arm64: Mach-O 64-bit executable arm64]'; arm64 Mach-O 'arm64'. Two different architectures (aarch64 and armhf) collapsed to 'ARM'; i386/riscv64 were the first token ('Intel'/'UCB'); ppc64 was refused. The parser consumed only the first token after the file-type word instead of the whole machine phrase.",
+    "architecture_mapping": {
+      "x86_64": "x86_64 -- ELF 'x86-64'/'AMD x86-64' and Mach-O 'x86_64' alias to one value (exact phrase match, no first-token truncation)",
+      "i386": "i386 -- 'Intel 80386'/'i386'/'x86'; i486/i586/i686 stay distinct values, and 32-bit IA-32 never collapses into x86_64",
+      "aarch64": "aarch64 -- ELF 'ARM aarch64' and Mach-O 'arm64' alias; 64-bit 'ARM' with a measured 64-bit width also resolves to aarch64; 'arm64e' is NOT collapsed",
+      "armhf": "armv7 -- 32-bit ARM EABI ('ARM, EABI5', ld-linux-armhf.so.3). armhf is the hard-float ABI of the same 32-bit ARMv7 machine architecture, so it canonicalizes with armv7/armel and stays distinct from aarch64",
+      "ppc64": "ppc64 for MSB ('64-bit PowerPC or cisco 7500') and ppc64le for LSB; 32-bit PowerPC -> ppc; endianness is taken from the measured header, never assumed",
+      "riscv64": "riscv64 for the 64-bit 'UCB RISC-V' phrase and riscv32 for the 32-bit one; the vendor prefix 'UCB' is never returned as an architecture",
+      "fat_macho": "universal[<sorted canonical slice set>] e.g. universal[aarch64,x86_64]; slice order is irrelevant, so the same fat binary always digests identically while remaining distinct from every single-slice value"
+    },
+    "distinct_architectures_stay_distinct": true,
+    "never_host_inferred": true,
+    "test": "tests/gate0/unit/test_tool_identity.py::test_architecture_parser_maps_controlled_file_output_to_its_measured_machine[<case>] (10 controlled file(1) descriptions); ::test_architecture_parser_distinguishes_i386_from_x86_64; ::test_architecture_parser_distinguishes_aarch64_from_armhf; ::test_architecture_parser_recognises_riscv64_and_never_reports_ucb; ::test_architecture_parser_does_not_refuse_ppc64; ::test_architecture_parser_reports_a_universal_macho_architecture_set_stably; ::test_architecture_parser_agrees_across_file_formats_for_one_machine; ::test_distinct_machine_architectures_never_collapse_to_one_value; ::test_unrecognised_file_description_yields_the_absence_marker_with_its_named_reason; ::test_measured_architecture_is_never_the_host_architecture (monkeypatched platform.machine is ignored -- no host fallback exists on this path)"
+  },
+  "defect_3": {
+    "repro_before": "env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/r2_repro_defect3.py -> with OPENBLAS_NUM_THREADS=OMP_NUM_THREADS=MKL_NUM_THREADS set to 1, 17 and 64 in child interpreters, blas_thread_control_digest was byte-identical every time: 'a26ed316026b2f297fff45c1497d236978b863d797bdc005cd1de326e22f2c32'. The digest was a pure function of the declared integer (control={'thread_count':1,'variables':{'OPENBLAS_NUM_THREADS':'1','OMP_NUM_THREADS':'1'}}) and an undeclared blas_backend silently became 'openblas' (RED run: _blas_thread_control_digest({},4) == _blas_thread_control_digest({'blas_backend':'openblas'},4) == d761bed3084a7421...).",
+    "repair": "_blas_thread_control_digest now reads the process environment directly (no new dependency, no config change): it digests declared_thread_count plus a fixed closed mapping of the measured BLAS thread-control variables (OPENBLAS_/OMP_/MKL_/VECLIB_MAXIMUM_/BLIS_/GOTO_/NUMEXPR_NUM_THREADS), each value taken live or recorded as the explicit NOT_OBSERVED absence marker when unset/empty (never a silent default), plus declared_backend which is now also NOT_OBSERVED when undeclared instead of defaulting to 'openblas'. Post-fix repro: 1 -> 611f1a566b27..., 17 -> 7d4200508eb5..., 64 -> cfc5302e13bc... (three distinct digests); identical host state still yields an identical digest.",
+    "digest_reflects_measured_env": true,
+    "test": "tests/gate0/unit/test_tool_identity.py::test_blas_thread_control_digest_differs_for_different_measured_thread_environments (RED: all three digests a26ed316...; GREEN: 3 distinct); ::test_blas_thread_control_digest_encodes_unobserved_thread_variables_as_absence (RED: identical digests; GREEN); ::test_blas_thread_control_digest_does_not_silently_default_an_undeclared_backend (RED: d761bed3... == d761bed3...; GREEN); ::test_blas_thread_control_digest_is_deterministic_for_identical_host_state"
+  },
+  "red_evidence": {
+    "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_tool_identity.py -q -p no:cacheprovider",
+    "output": "23 failed, 39 passed in 1.62s. Representative failures: DEFECT 1 -> 'test_architecture_unmeasurable_tool_keeps_its_measured_facts_in_the_record': AssertionError: assert None == 'wrapper version 1' (the record held the full absence: version_line/content_digest/resolved_path all null); 'test_architecture_unmeasurable_tool_digest_changes_when_measured_facts_change': AssertionError: assert '58c01ed785e482623d0cec89f846e2a4a551347978b88ebd53a1b9162e15f9dc' != '58c01ed78...'; DEFECT 2 -> assert 'ARM' == 'aarch64'; assert 'arm64' == 'aarch64'; assert 'ARM' == 'armv7'; assert 'Intel' == 'i386'; assert 'UCB' == 'riscv64'; assert 'x86-64' == 'x86_64'; assert '[x86_64: Mac...utable arm64]' == 'universal[aarch64,x86_64]'; ppc64/ppc64le -> gate0.adapters.decoder.ToolIdentityError: TOOL_ARCHITECTURE_UNOBSERVED for 'ELF 64-bit MSB executable, 64-bit PowerPC or cisco 7500, version 1 (SYSV)...' and for '...LSB...OpenPOWER ELF V2 ABI...'; also 'test_unrecognised_file_description_yields_the_absence_marker_with_its_named_reason' KeyError 'reason'; DEFECT 3 -> 'test_blas_thread_control_digest_differs_for_different_measured_thread_environments' and '::..._encodes_unobserved_thread_variables_as_absence' both AssertionError: assert 'a26ed316...' != 'a26ed316...'; '::..._does_not_silently_default_an_undeclared_backend' AssertionError: assert 'd761bed3084a...' != 'd761bed3084a...'.",
+    "failed_tests": [
+      "tests/gate0/unit/test_tool_identity.py::test_architecture_unmeasurable_tool_keeps_its_measured_facts_in_the_record",
+      "tests/gate0/unit/test_tool_identity.py::test_architecture_unmeasurable_tool_digest_changes_when_measured_facts_change",
+      "tests/gate0/unit/test_tool_identity.py::test_architecture_parser_maps_controlled_file_output_to_its_measured_machine[aarch64_elf]",
+      "tests/gate0/unit/test_tool_identity.py::test_architecture_parser_maps_controlled_file_output_to_its_measured_machine[aarch64_macho]",
+      "tests/gate0/unit/test_tool_identity.py::test_architecture_parser_maps_controlled_file_output_to_its_measured_machine[armhf_elf]",
+      "tests/gate0/unit/test_tool_identity.py::test_architecture_parser_maps_controlled_file_output_to_its_measured_machine[i386_elf]",
+      "tests/gate0/unit/test_tool_identity.py::test_architecture_parser_maps_controlled_file_output_to_its_measured_machine[ppc64_elf]",
+      "tests/gate0/unit/test_tool_identity.py::test_architecture_parser_maps_controlled_file_output_to_its_measured_machine[ppc64le_elf]",
+      "tests/gate0/unit/test_tool_identity.py::test_architecture_parser_maps_controlled_file_output_to_its_measured_machine[riscv64_elf]",
+      "tests/gate0/unit/test_tool_identity.py::test_architecture_parser_maps_controlled_file_output_to_its_measured_machine[universal_macho]",
+      "tests/gate0/unit/test_tool_identity.py::test_architecture_parser_maps_controlled_file_output_to_its_measured_machine[x86_64_elf]",
+      "tests/gate0/unit/test_tool_identity.py::test_architecture_parser_distinguishes_i386_from_x86_64",
+      "tests/gate0/unit/test_tool_identity.py::test_architecture_parser_distinguishes_aarch64_from_armhf",
+      "tests/gate0/unit/test_tool_identity.py::test_architecture_parser_recognises_riscv64_and_never_reports_ucb",
+      "tests/gate0/unit/test_tool_identity.py::test_architecture_parser_does_not_refuse_ppc64",
+      "tests/gate0/unit/test_tool_identity.py::test_architecture_parser_reports_a_universal_macho_architecture_set_stably",
+      "tests/gate0/unit/test_tool_identity.py::test_architecture_parser_agrees_across_file_formats_for_one_machine",
+      "tests/gate0/unit/test_tool_identity.py::test_distinct_machine_architectures_never_collapse_to_one_value",
+      "tests/gate0/unit/test_tool_identity.py::test_unrecognised_file_description_yields_the_absence_marker_with_its_named_reason",
+      "tests/gate0/unit/test_tool_identity.py::test_measured_architecture_is_never_the_host_architecture",
+      "tests/gate0/unit/test_tool_identity.py::test_blas_thread_control_digest_differs_for_different_measured_thread_environments",
+      "tests/gate0/unit/test_tool_identity.py::test_blas_thread_control_digest_encodes_unobserved_thread_variables_as_absence",
+      "tests/gate0/unit/test_tool_identity.py::test_blas_thread_control_digest_does_not_silently_default_an_undeclared_backend"
+    ]
+  },
+  "green_evidence": {
+    "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_tool_identity.py -q -p no:cacheprovider",
+    "result": "62 passed in 1.70s (36 pre-existing tests + 26 new; the 36 originals unchanged and green)."
+  },
+  "full_suite": {
+    "command": "cd /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-i && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+    "baseline_before_my_edits": "327 passed in 4.63s (observed at BASE_SHA before any change)",
+    "passed": 462,
+    "failed": 8,
+    "skipped": 0,
+    "errors": 0,
+    "note": "The suite is no longer 327 tests: concurrent sibling lanes added tests continuously while I worked (462 passed at the final measurement) and their in-flight work is red. Zero failures are in my files. Attribution was proven by a controlled A/B twice: with MY decoder.py the currently failing files give '8 failed, 18 passed'; after swapping in the pristine BASE decoder.py (git show 19dfe49f:src/gate0/adapters/decoder.py) the SAME files give '8 failed, 18 passed' -- byte-identical outcome, so none of them is caused by this repair. (An earlier A/B on the then-failing 31-test set also matched exactly: 31 failed / 42 passed both ways.) My decoder.py was restored after each A/B and its sha256 re-verified.",
+    "failures_outside_my_lease": [
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_real_observed_attestation_with_mismatched_binary_digest",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_real_observed_attestation_with_mismatched_binary_version",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_real_observed_attestation_when_declared_binary_is_absent",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_never_observed_binary_identity_marker",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_accepts_real_observed_attestation_matching_on_disk_binary",
+      "tests/gate0/integration/test_sandbox_identity_binding.py::test_mixed_synthetic_and_not_observed_zero_digest_is_refused_and_persists_nothing",
+      "tests/gate0/integration/test_sandbox_identity_binding.py::test_both_declared_not_observed_is_refused_as_never_observed",
+      "tests/gate0/integration/test_sandbox_identity_binding.py::test_declared_real_binary_is_re_observed_and_matching_identity_is_accepted"
+    ],
+    "final_measurement": "8 failed, 462 passed in 7.51s (measured after the sibling lanes' latest edits)"
+  },
+  "runtime_keys_still_exact": true,
+  "network_provider_activity": "NONE",
+  "new_src_files_created": false,
+  "git_status_porcelain": [
+    " M schemas/gate0/run_manifest.json",
+    " M schemas/gate0/runtime_and_failure_ledger.json",
+    " M scripts/verify-gate0.py",
+    " M src/gate0/adapters/decoder.py",
+    " M src/gate0/cli.py",
+    " M src/gate0/launcher_attestation.py",
+    " M src/gate0/stages/preflight.py",
+    " M src/gate0/temporal.py",
+    " M tests/gate0/unit/test_temporal_identifier_conformance.py",
+    " M tests/gate0/unit/test_tool_identity.py",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/falsify/",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/lanes/G2.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/problems/repair-R2.json",
+    "?? tests/gate0/integration/test_sandbox_identity_binding.py",
+    "?? tests/gate0/integration/test_verifier_flags.py",
+    "?? tests/gate0/unit/test_launcher_command_safety.py",
+    "?? tests/gate0/unit/test_schema_validator_fidelity.py"
+  ],
+  "notes": "build_runtime_identity still emits EXACTLY the 7 schemas/gate0/run_manifest.json $defs.runtime keys in order (verified: keys == schema required, additionalProperties=false honoured, six digests 64 lowercase hex, python_version a string). No new source file, no dependency, no install, no network, no state-mutating git. Only my two leased files were edited: src/gate0/adapters/decoder.py and tests/gate0/unit/test_tool_identity.py; the other dirty paths in git status belong to concurrent sibling lanes (verify-gate0.py, cli.py, launcher_attestation.py, stages/preflight.py, temporal.py and their tests) and were never touched by me. Two dead internal names were removed with the repair: _ARCHITECTURE_SET and _BLAS_VARIABLE_BY_BACKEND (both were module-private and referenced nowhere else in the repo). Raw repro scripts live in /tmp/r2_repro_defect{1,2,3}.py (outside the repo, nothing new under src/). FINAL: full suite 8 failed / 462 passed; failing files tests/gate0/integration/test_preflight_attestation_equality.py (6) and tests/gate0/integration/test_sandbox_identity_binding.py (2), both inside sibling-lane launcher-attestation/preflight territory and both reproducing identically against the pristine BASE decoder.py. git-status churn is concurrent sibling editing (schemas/**, scripts/verify-gate0.py, src/gate0/{cli,launcher_attestation,temporal}.py, src/gate0/stages/preflight.py), never touched by this lane.",
+  "open_problems": [
+    {
+      "id": "R2-OPEN-1",
+      "summary": "31 out-of-lease failures block a fully green shared suite but are not caused by this lane: 19 tests/gate0/unit/test_schema_validator_fidelity.py, 6 tests/gate0/integration/test_preflight_attestation_equality.py, 5 tests/gate0/integration/test_sandbox_identity_binding.py, 1 tests/gate0/integration/test_cli_repeatability.py -- all in the launcher-attestation / schema-validator / verifier-flag territory owned by sibling lanes and all reproducing identically with the pristine BASE decoder.py.",
+      "owner_hint": "sibling lanes editing scripts/verify-gate0.py, src/gate0/cli.py, src/gate0/launcher_attestation.py, src/gate0/stages/preflight.py, schemas/**"
+    }
+  ]
+}

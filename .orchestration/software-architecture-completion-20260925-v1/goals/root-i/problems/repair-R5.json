@@ -1,0 +1,80 @@
+{
+  "lane": "R5",
+  "base_sha": "19dfe49f63e880575e08265f25807018a777e4f5",
+  "status": "COMPLETE",
+  "files_modified": [
+    "src/gate0/launcher_attestation.py",
+    "tests/gate0/integration/test_preflight_attestation_equality.py"
+  ],
+  "conflict": "Lane R1's config path-binding compared attestation bwrap_path/interpreter_path unconditionally against config.sandbox. The equality suite builds hermetic attestations (a temp python script as the bwrap) while invoking the real config/gate0/default.json, whose sandbox.bwrap_path=/usr/bin/bwrap does not exist on this macOS host, so SANDBOX_BINARY_PATH fired before the intended digest/version/absence mismatch could be exercised. Removing path binding would reopen the reproduced load-bearing defect (a different binary accepted as the bwrap while config declared another path).",
+  "approved_design_implemented": true,
+  "conditional_path_binding": {
+    "config_path_exists_binds": true,
+    "config_path_absent_skips_path_binding": true,
+    "never_observed_still_refused": true,
+    "real_observation_still_reprobed": true,
+    "per_binary_synthetic_scope": true
+  },
+  "security_property_reproved": {
+    "different_existing_binary_refused": true,
+    "refusal_code": "SANDBOX_BINARY_PATH",
+    "test": "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_a_different_existing_binary_when_the_config_path_is_checkable"
+  },
+  "test_expectations_changed": [],
+  "red_evidence": {
+    "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/integration/test_preflight_attestation_equality.py -q -p no:cacheprovider",
+    "output": "Pre-fix (R1 applied, before the R5 change): '6 failed, 7 passed in 0.61s'. Task-stated baseline before the new tests existed: '5 failed, 6 passed in 0.39s'. Binding-outcome probe against the reconstructed pre-R5 module vs the current module: [SECURITY substitute vs checkable temp config] pre-R5=SANDBOX_BINARY_PATH current=SANDBOX_BINARY_PATH; [CONDITIONALITY self-evidencing substitute vs absent config path] pre-R5=SANDBOX_BINARY_PATH current=None; [REQ4 NOT_OBSERVED + empty digest] pre-R5=SANDBOX_BINARY_PATH current=SANDBOX_BINARY_IDENTITY_NOT_OBSERVED; [REQ4 NOT_OBSERVED + all-zero digest] pre-R5=SANDBOX_BINARY_PATH current=SANDBOX_BINARY_IDENTITY_NOT_OBSERVED.",
+    "failed_tests": [
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_real_observed_attestation_with_mismatched_binary_digest",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_real_observed_attestation_with_mismatched_binary_version",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_real_observed_attestation_when_declared_binary_is_absent",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_never_observed_binary_identity_marker",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_accepts_real_observed_attestation_matching_on_disk_binary",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_skips_path_binding_only_when_the_config_path_is_absent"
+    ]
+  },
+  "green_evidence": {
+    "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+    "result": "478 passed in 9.70s; 0 failed, 0 skipped, 0 errors"
+  },
+  "frozen_group": {
+    "test_cli_repeatability": "12 passed",
+    "test_preflight_egress": "12 passed",
+    "test_launcher_attestation": "11 passed",
+    "test_schemas": "20 passed"
+  },
+  "full_suite": {
+    "passed": 478,
+    "failed": 0,
+    "skipped": 0,
+    "errors": 0,
+    "failures_outside_my_lease": []
+  },
+  "network_provider_activity": "NONE",
+  "new_src_files_created": false,
+  "git_status_porcelain": [
+    " M schemas/gate0/run_manifest.json",
+    " M schemas/gate0/runtime_and_failure_ledger.json",
+    " M scripts/verify-gate0.py",
+    " M src/gate0/adapters/decoder.py",
+    " M src/gate0/cli.py",
+    " M src/gate0/launcher_attestation.py",
+    " M src/gate0/stages/preflight.py",
+    " M src/gate0/temporal.py",
+    " M tests/gate0/integration/test_preflight_attestation_equality.py",
+    " M tests/gate0/unit/test_temporal_identifier_conformance.py",
+    " M tests/gate0/unit/test_tool_identity.py",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/falsify/",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/lanes/G2.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/problems/repair-R1.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/problems/repair-R2.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/problems/repair-R3.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/problems/repair-R4.json",
+    "?? tests/gate0/integration/test_sandbox_identity_binding.py",
+    "?? tests/gate0/integration/test_verifier_flags.py",
+    "?? tests/gate0/unit/test_launcher_command_safety.py",
+    "?? tests/gate0/unit/test_schema_validator_fidelity.py"
+  ],
+  "notes": "Frozen contract re-verified explicitly: test_cli_repeatability.py::test_cli_preflight_binds_attestation_and_four_child_sentinels passes with exit 20, stdout status NOT_OBSERVED, sandbox.argv_digest=5034e67ec47676b9dcb85dfa9595cc91a2687a1bdea0f8a4d776f77a80e0fa8e and exactly 4 ledger events. src/gate0/cli.py is in the lease but was NOT modified by R5 (it already carries R1's accepted dirty state; its mtime predates this lane's edits) because the CLI delegates entirely to launcher_attestation.attestation_identity_refusal; no new src/ file was created. Conditional binding is implemented in _bind_declared_binary: (a) the config path binds whenever config.sandbox.<role>_path is a checkable file on this host, so in production no substitute binary can stand in; (b) when that path is absent a path mismatch is not by itself a refusal and the declaration is held to its own re-observed version+digest; (c) a declaration that borrows a still-declared config version/digest without reproducing that identity on this host is still a named SANDBOX_BINARY_PATH refusal, which is what keeps the pre-existing test_sandbox_identity_binding.py::test_declared_interpreter_path_must_equal_the_config_value green (config interpreter_version=3.11.9 is real even though its path is absent); (d) NOT_OBSERVED with an empty or all-zero digest still yields SANDBOX_BINARY_IDENTITY_NOT_OBSERVED in every case and unobserved_identity_claim still fires; (e) the synthetic marker remains scoped per binary; (f) every refusal returns before any manifest/ledger mutation (asserted by 'sandbox' not in manifest and events == []). The frozen shape-bound acceptance is preserved only for a declaration that exactly reproduces a config-carried placeholder digest (SandboxAttestation.synthetic), which the repeatability contract requires because /usr/bin/python3.11 is absent here. The R1 regression file tests/gate0/integration/test_sandbox_identity_binding.py (16 tests) still passes unchanged and was not modified.",
+  "open_problems": []
+}

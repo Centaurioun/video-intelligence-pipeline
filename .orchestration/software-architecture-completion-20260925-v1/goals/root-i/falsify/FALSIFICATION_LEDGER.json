@@ -1,0 +1,75 @@
+{
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-i-gate0-runtime-software-closure",
+  "cycle": "4_FALSIFY",
+  "status": "COMPLETE",
+  "base_sha_under_test": "19dfe49f63e880575e08265f25807018a777e4f5",
+  "lanes": [
+    {"lane": "F1", "scope": "tool identity, sandbox attestation vs cli/preflight, temporal encoder, policy, test efficacy", "report": "falsify/F1.json", "surfaces_attacked": 10, "real_defects": 5, "weak_tests": 4},
+    {"lane": "F2", "scope": "authority/evidence/temporal invariants + whole-suite test efficacy", "report": "falsify/F2.json", "surfaces_attacked": 10, "real_defects": 7, "weak_tests": 6},
+    {"lane": "F3", "scope": "verifier-as-oracle: false PASS, false FAIL, keyword fidelity, exit contract", "report": "falsify/F3.json", "surfaces_attacked": 8, "real_defects": 11, "weak_tests": 0},
+    {"lane": "F4", "scope": "cross-root boundary, dead/divergent paths, terminal-claim honesty", "report": "falsify/F4.json", "surfaces_attacked": 11, "real_defects": 12, "weak_tests": 0}
+  ],
+  "aggregate": {"real_defects": 24, "load_bearing": 4, "material": 13, "cosmetic": 5, "design_limitations": 3, "weak_tests": 10},
+  "surfaces_that_HELD": [
+    "No round()/fps-derived source-frame inference anywhere in src/gate0; the only fps references are the frozen 2/1 TARGET sampling schedule (F2 HELD).",
+    "The G3 temporal identifier change is numerically identical to base 72c71b74 across 14 cases and 8 frame sets with 0 payload mismatches; only identifier strings changed (F1, F2 both HELD).",
+    "No host-architecture leak in tool identity; a mutation killing the measurement path was caught (F1 HELD).",
+    "SandboxAttestation.matches rejects superset, partial and non-mapping expectations with a named SANDBOX_ATTESTATION refusal and persists nothing (F1 HELD).",
+    "Temporal identifier injection: 0 collisions and 0 pattern violations over 60,288 tuples probed (F1 HELD).",
+    "Unsupported JSON-Schema keywords are NAMED refusals with exit 30; 0 of 21 tested keywords silently passed (F3 HELD).",
+    "additionalProperties:false cannot be bypassed via nesting, allOf or $ref indirection; 7 smuggling attempts all rejected (F3 HELD).",
+    "The if/then implementation itself is correct: a control schema's then genuinely fires and fails (F3 HELD).",
+    "CROSS-ROOT BOUNDARY HELD: 10 external consumers checked, 0 broken; PolicyDecision field set/order/names/defaults unchanged and the 12-argument positional construction at src/vip_fvs/coordinator.py:93 still succeeds across 13 revision-id shapes (F4 HELD)."
+  ],
+  "load_bearing_defects_and_repair_lanes": [
+    {"id": "SHELL_INJECTION", "found_by": "F2 (F2-001)", "path": "src/gate0/launcher_attestation.py:198", "issue": "os.popen(f\"{path} --version 2>/dev/null\") is arbitrary shell execution from a config-declared path; reproduced live by creating a marker file via shell metacharacters in bwrap_path.", "repair_lane": "R1"},
+    {"id": "REGEX_FALSE_PASS", "found_by": "F3 (F3-001)", "path": "scripts/verify-gate0.py pattern implementation", "issue": "Python re instead of ECMA-262: a trailing newline satisfies an anchored pattern, and Unicode digits satisfy \\d. Both reproduced end-to-end as exit 0 schemas=PASS.", "repair_lane": "R3"},
+    {"id": "VERIFIER_REJECTS_FROZEN_PRODUCER", "found_by": "F3 (F3-002/003), F4 (F4-006)", "path": "schemas/gate0/run_manifest.json $defs.id and representations enums", "issue": "All 13 frozen ArtifactEnvelope artifact_type filenames fail the $defs.id pattern, and contracts/validator.py:293 REQUIRES pooling=='MEAN_TARGET_SLOTS' while the schema forbids it, making the verifier's two halves mutually unsatisfiable.", "repair_lane": "R3"},
+    {"id": "TOOL_IDENTITY_DIGEST_CONTRACT", "found_by": "F1 (F1-003)", "path": "src/gate0/adapters/decoder.py", "issue": "An unmeasurable architecture converts a measured tool into a full absence record, so a tool whose content AND version changed yields an IDENTICAL tool_environment_digest, falsifying the digest contract.", "repair_lane": "R2"}
+  ],
+  "material_defects_and_repair_lanes": [
+    {"id": "SYNTHETIC_MARKER_DISARMS_BOTH_BINARIES", "found_by": "F1-001", "repair_lane": "R1"},
+    {"id": "PATHS_NOT_BOUND_TO_CONFIG", "found_by": "F1-002", "repair_lane": "R1"},
+    {"id": "ZERO_DIGEST_FAIL_OPEN_STILL_REACHABLE", "found_by": "F4-001", "repair_lane": "R1"},
+    {"id": "ARCHITECTURE_PARSING_COLLAPSE", "found_by": "F1-004", "repair_lane": "R2"},
+    {"id": "BLAS_THREAD_DIGEST_SYNTHETIC", "found_by": "F2-006", "repair_lane": "R2"},
+    {"id": "LEDGER_EVENT_SCHEMA_CONTRADICTS_VALIDATOR_AND_EMITTERS", "found_by": "F3-004/005, F4-011", "repair_lane": "R3"},
+    {"id": "DEAD_EGRESS_BLOCKED_CONDITIONAL", "found_by": "F3-006", "repair_lane": "R3"},
+    {"id": "STUB_SAFETY_FLAGS", "found_by": "F2-002", "repair_lane": "R3"},
+    {"id": "MAPPING_REF_ENCODES_NONE", "found_by": "F4-009", "repair_lane": "R4"},
+    {"id": "INTERVAL_ID_UNVALIDATED", "found_by": "F4-010", "repair_lane": "R4"},
+    {"id": "EVIDENCE_CLASS_DEFAULTED_IN_LABELS", "found_by": "F2-003", "path": "src/gate0/labels.py:65", "issue": "labels.py synthesizes evidence_class=VISUALLY_OBSERVED when a reviewer omits it and copies a supplied NOT_OBSERVED into the evidence_class slot.", "repair_lane": "DEFERRED_BOUNDED", "rationale": "Real and material, but labels.py is not in any active repair lease and the four load-bearing repairs plus their material siblings take precedence. Recorded as an explicit open problem, NOT silently dropped."},
+    {"id": "PTS_STATUS_ENUM_WIDENED_PAST_SPEC", "found_by": "F2-005", "issue": "coverage_status/pts_status enums were widened during GAP-I-001 reconciliation beyond what spec section 9.2 permits, and NON_MONOTONE / DISCONTINUOUS / OUT_OF_RANGE are never emitted, so a non-monotone-but-covering sequence is silently VALID/SUCCEEDED.", "repair_lane": "DEFERRED_BOUNDED", "rationale": "Requires a spec-vs-code adjudication about whether the code must DETECT non-monotonic PTS (a temporal-semantics change) or the enum must be narrowed. Not a silent widening; explicitly carried as an open problem for the owner or Root N."}
+  ],
+  "weak_tests_confirmed_by_executed_mutation": [
+    {"test": "tests/gate0/unit/test_policy_fields.py bare-str guard test", "mutation": "remove the str guard", "survives": true, "repair_lane": "DEFERRED_BOUNDED"},
+    {"test": "tests/gate0/unit/test_temporal_identifier_conformance.py injectivity", "mutation": "_encode_component -> identity", "survives": true, "real_collision": "('a-b','c') and ('a','b-c') both encode to 'a-b-c'", "repair_lane": "R4"},
+    {"test": "tests/gate0/integration/test_preflight_attestation_equality.py", "mutation": "branch-order swap (the F1-001 fix)", "survives": true, "repair_lane": "R1"},
+    {"test": "tests/gate0/unit/test_report_determinism.py runtime-only equality", "mutation": "drop repeat_projection in report.py", "survives": true, "repair_lane": "DEFERRED_BOUNDED"},
+    {"test": "test_repeat_comparison_record_matches_cli_contract", "mutation": "rename the emitted first_difference key", "survives": true, "defect": "asserts only test-local data", "repair_lane": "DEFERRED_BOUNDED"},
+    {"test": "cli repeat: frozen_input_digest recomputation removal", "mutation": "delete the recomputation", "survives": true, "impact": "a consistently tampered frozen input is accepted as EQUAL (rc 20 -> 0)", "repair_lane": "DEFERRED_BOUNDED"},
+    {"test": "cli repeat: 'equal': True -> False", "mutation": "flip the literal", "survives": true, "repair_lane": "DEFERRED_BOUNDED"},
+    {"test": "decoder blas digest test", "mutation": "drop variables from the digest", "survives": true, "repair_lane": "R2"}
+  ],
+  "gap_status_after_falsification": {
+    "GAP-I-001": "MECHANISM CLOSED (validator enforces), but its acceptance surface had a false FAIL against the frozen producer -> R3",
+    "GAP-I-002": "CLOSED AT THE TIME OF THE FALSIFICATION BASE by the then-uncommitted lane G2 work; must be re-verified at the new base SHA",
+    "GAP-I-003": "CLOSED for the colon form, with two residuals (mapping_ref None, interval_id) -> R4",
+    "GAP-I-004": "PARTIALLY CLOSED: the observer and materializer exist and are tested, but nothing writes manifest['runtime'] because no run_manifest producer exists anywhere in the repository -> recorded as a bounded deferral",
+    "GAP-I-005": "PARTIALLY CLOSED: CLI path hardened, but the stages/preflight.py acceptance path was still fail-open -> R1",
+    "GAP-I-006": "CLOSED (field hardening); the revalidation-coverage shortfall is honestly deferred as GAP-I-011",
+    "GAP-I-007": "PARTIALLY CLOSED: the pinned clock and the honest tri-state primitive landed, but cli._repeat still asserts equal:True and the CLI wiring was deliberately left to a later lane -> recorded as a bounded deferral"
+  },
+  "terminal_claim_disposition": {
+    "F4_verdict": "OVERSTATED at base 19dfe49f",
+    "root_response": "ACCEPTED. Root I does NOT claim software closure on the falsified base. Cycle 5 repairs the load-bearing and material defects, then the terminal claim is re-derived at the new base SHA with the remaining items explicitly dispositioned as bounded deferrals or open problems."
+  },
+  "invariants_confirmed_across_falsification": {
+    "provider_activity": "NONE",
+    "model_download": "NONE",
+    "protected_media_activity": "NONE",
+    "network_during_falsification": "NONE (all injections were performed on /tmp copies or inside the module with local stubs)",
+    "real_tree_mutated_by_falsification_lanes": false
+  }
+}

@@ -1,0 +1,261 @@
+{
+ "lane": "F2",
+ "base_sha": "19dfe49f63e880575e08265f25807018a777e4f5",
+ "status": "COMPLETE",
+ "attempts": [
+  {
+   "surface": "1",
+   "what_i_tried": "Static + dynamic attack on src/gate0/** for any network/provider/exec surface. Read all 23 gate0 modules; attempted argument injection through decoder.observe_tool_identity version_args, via the tool path, and via a shell-string file_command using a stub tool that records its exact argv; listed every subprocess/os.popen in src/gate0; then audited the one shell path found (launcher_attestation.main probe) by running the real module against a /tmp fake repo.",
+   "command": "env -u PYTHONPATH .venv-gate0/bin/python /tmp/f2/inject.py ; env -u PYTHONPATH .venv-gate0/bin/python /tmp/f2/pwn_setup.py ; grep -rn 'subprocess\\|os.popen\\|urllib\\|requests\\|from_pretrained' src/gate0 --include=*.py",
+   "observed": "decoder.py: version_args payloads ('; touch ...', '$(touch ...)', '`touch ...`', '| touch ...') were each delivered as ONE argv element (stub argv.txt shows '-version', '| touch /tmp/f2/INJ_PIPE'); zero injection markers created; file_command='/bin/sh -c ...' -> TOOL_ARCHITECTURE_UNOBSERVED (single argv element, no shell); paths containing ';' -> TOOL_PATH_MISSING. So decoder.py executes only local binaries with no shell. However launcher_attestation.py:198 uses os.popen(f\"{path} --version 2>/dev/null\") and the real module's probe executed an injected command: bwrap_path='/tmp/f2/pwn/x;touch F2_LAUNCHER_INJECTION_EXECUTED;echo' created the marker file (returncode 20 afterwards). siglip_local.py is offline-guarded (HF_HUB_OFFLINE=1, TRANSFORMERS_OFFLINE=1, local_files_only=True).",
+   "verdict": "BROKEN"
+  },
+  {
+   "surface": "2",
+   "what_i_tried": "Ran scripts/verify-gate0.py --no-provider and --deny-network on the committed base, then introduced violations ONLY in a byte-identical /tmp copy (/tmp/f2/tree, cmp-verified equal to git show 19dfe49f:scripts/verify-gate0.py) and re-ran: (V1) a socket.create_connection provider call, (V2) a requests.get call, (V3) removal of --unshare-net from the authoritative ARGV_TEMPLATE in src/gate0/launcher_attestation.py, (V4) removal of the comment carrying both flags from scripts/gate0-run.sh. Also grepped tests/gate0 for either flag.",
+   "command": "cd /tmp/f2/tree && env -u PYTHONPATH .venv-gate0/bin/python scripts/verify-gate0.py --no-provider / --deny-network  (+ injected variants in /tmp/f2/verify_probe.py)",
+   "observed": "baseline --no-provider=PASS, --deny-network=PASS. V1 socket network call -> (0,'no_provider=PASS') i.e. UNDETECTED. V2 requests call -> (30,'VERIFY_INVALID: provider/network call surface found') DETECTED. V3 ARGV_TEMPLATE loses --unshare-net -> (0,'deny_network=PASS') UNDETECTED. V4 launcher comment loses both flags -> (30,'VERIFY_INVALID: launcher lacks bwrap no-network boundary') so the check's only evidence is a comment string in gate0-run.sh. No test file in tests/gate0 references --no-provider or --deny-network (grep: []). Real tree verified unmodified by me.",
+   "verdict": "BROKEN"
+  },
+  {
+   "surface": "3",
+   "what_i_tried": "Hunted every path where a version string, digest, architecture or other runtime identity could be defaulted/synthesized. Exercised decoder.observe_tool_identity architecture extraction against 5 synthetic file(1) outputs (foreign ELF x86-64, arm64, fat Mach-O, shell script, plain text); exercised build_runtime_identity with the real process environment varying OPENBLAS/OMP/MKL_NUM_THREADS 1/17/64 in child interpreters; tried to declare os_release_digest and runtime.blas_backend through load_config; checked every caller of build_runtime_identity.",
+   "command": "env -u PYTHONPATH .venv-gate0/bin/python /tmp/f2/fab.py ; grep -rn 'build_runtime_identity|tool_environment_records|observe_tool_identity' .",
+   "observed": "Architecture is genuinely measured: a foreign ELF x86-64 string yields 'x86-64' on this arm64 host; a universal binary yields its measured bracket set; shell-script/plain-text descriptions REFUSE with TOOL_ARCHITECTURE_UNOBSERVED. Tool version/digest are measured or absence-encoded (version_line/content_digest null + absence.code) - no fabrication. BUT blas_thread_control_digest is byte-identical (8e92bcba...) for real env OPENBLAS/OMP/MKL_NUM_THREADS=1,17,64: it is a pure function of the DECLARED thread count, never an observation; and its 'variables' member always resolves to openblas because load_config rejects runtime.blas_backend ('unknown field: $.runtime.blas_backend'). Declared top-level os_release_digest is rejected too ('unknown field: $.os_release_digest'), so that override is not production-reachable. build_runtime_identity has NO production caller (only tests + the lane memo), so the seven $defs.runtime keys are still never written into a run_manifest.",
+   "verdict": "BROKEN"
+  },
+  {
+   "surface": "4",
+   "what_i_tried": "Enumerated every NOT_OBSERVED occurrence in src/gate0 and classified it as availability/status marker vs evidence class; inspected evidence_class flow through gate0.labels.build_gold_events, schemas/gate0/gold_events.json, contracts/validator.py, scripts/verify-gate0.py and tests/gate0; inspected evidence_state in stages/report.py, repeat.py, cli.py and the run_manifest schema.",
+   "command": "grep -rn 'NOT_OBSERVED|evidence_class|evidence_state' src/gate0 schemas scripts tests ; env -u PYTHONPATH .venv-gate0/bin/python /tmp/f2/evidence_probe.py",
+   "observed": "schemas/gate0/gold_events.json evidence_class enum is exactly the five canonical classes (NOT_OBSERVED correctly excluded). policy.py:38 NOT_OBSERVED is a schema-sanctioned sensitivity_consent member; preflight.py:91-101, decoder.py:33, arms/semantic.py:86, siglip_local.py:73 all use NOT_OBSERVED as availability - correct. BROKEN at labels.py:65: event.get('evidence_class','VISUALLY_OBSERVED') SYNTHESIZES a visual evidence class when the reviewer omitted it (verified: produced payload = VISUALLY_OBSERVED, plus synthesized time_domain SOURCE_PTS and precision semantic-interval), and passes a supplied 'NOT_OBSERVED' straight into the evidence_class slot (verified) - i.e. gate0 code materializes NOT_OBSERVED as an evidence class. contracts/validator.py contains zero occurrences of evidence_class and verify-gate0.py zero, so only the opt-in --schemas --candidate-root instance validator rejects it, and only 1 of 297 tests even mentions evidence_class. run_manifest.json:34 types evidence_state as a bare string.",
+   "verdict": "BROKEN"
+  },
+  {
+   "surface": "5",
+   "what_i_tried": "Searched for produced artifacts whose evidence claim can exceed what was measured. Exercised the repeat CLI end to end in /tmp against a synthetic REPORTED manifest (control, then a consistently tampered frozen_input, then the same tamper against a mutated CLI with the frozen_input_digest recomputation removed).",
+   "command": "env -u PYTHONPATH .venv-gate0/bin/python /tmp/f2/repeat_probe.py",
+   "observed": "Control: cli.py _repeat writes repeat_comparisons[-1] = {equal: true, evidence_state: 'MEASURED', expected_input_digest == observed_input_digest == the caller's --frozen-input-digest argument, first_difference: null} - both 'sides' of the comparison are literally the same string, no second replay is read, and no compare_replays/compare_replay_projections call exists anywhere on the CLI path (only report.py + 2 test files reference it). Unmutated tampering is correctly refused (rc=20); with the (untested) recomputation removed the same tampered manifest is ACCEPTED as EQUAL/MEASURED (rc=0). Also labels.py:65 (surface 4) and report.py:39/58 default evidence_state to MEASURED/NOT_OBSERVED inside a field the schema does not constrain.",
+   "verdict": "BROKEN"
+  },
+  {
+   "surface": "6",
+   "what_i_tried": "Grepped fps/round(//fps and int( across src/gate0 and classified every hit as frozen 2/1 target sampling vs source-frame derivation.",
+   "command": "grep -rn -i 'fps|round\\(' src/gate0 --include=*.py ; grep -rn 'int\\(' src/gate0 --include=*.py",
+   "observed": "round( : ZERO hits anywhere in src/gate0. fps: only config.py:43 (the sampling field-name tuple), config.py:127-128 ('target FPS invariant failed', hard-pinning target_fps_num/den target_fps_den==2/1) - the frozen 2/1 TARGET SAMPLING schedule, legitimate. int( hits: temporal.py:85 int(duration // window_seconds) = window COUNT from duration (not frames); labels.py:34/35/65, evaluation.py:131/194/196/202/207, inventory.py:61/65, config.py:56 are index/grade/rank/count coercions; cli.py hits are the substring 'print('. No seconds x nominal FPS source-frame derivation exists.",
+   "verdict": "HELD"
+  },
+  {
+   "surface": "7",
+   "what_i_tried": "Extracted the pre-change module (git show 72c71b7...:src/gate0/temporal.py) to /tmp and diffed numeric behaviour against HEAD on a fixed frame set: all 7 catalog fixtures plus crafted decreasing-PTS, 1e12-tick, two-window, empty, missing-tie-ordinal, mixed-timebase and duplicate-identity sequences; compared every SampleTarget field except the three identifier strings.",
+   "command": "git show 72c71b7474968fa2dc88ecf9145489226a4cc986:src/gate0/temporal.py > /tmp/f2/old/gate0_old_temporal.py && env -u PYTHONPATH .venv-gate0/bin/python /tmp/f2/parity.py ; /tmp/f2/parity2.py",
+   "observed": "14 cases, 0 payload mismatches; 9 cases had identifier strings changed (e.g. target_id 'r__dup-0-0' vs 'r_dup:0:0', mapping_ref 'r__dup-same' vs 'r_dup:same'). Selected frames, normalized PTS rationals, pts_status, coverage_status, duplicate_reason, stream_index, dts/frame_index and source_frame_identity are byte-identical. Half-open rational selection (target_in_window, 1e-9 free) unchanged.",
+   "verdict": "HELD"
+  },
+  {
+   "surface": "8",
+   "what_i_tried": "Probed VFR / non-monotone / out-of-range / missing-PTS / wrong-stream handling directly against sample_targets and SyntheticDecoder, and compared against the spec's declared status vocabulary.",
+   "command": "env -u PYTHONPATH .venv-gate0/bin/python /tmp/f2/parity2.py",
+   "observed": "Mixed time base: all 8 slots MIXED_TIME_BASE/FAILED (fail-closed). Wrong stream: SyntheticDecoder raises SELECTED_STREAM_MISMATCH (fail-closed). Missing-PTS frame that is not needed for coverage is silently absorbed (statuses [(0..2 VALID/SUCCEEDED),(3..7 MISSING_PTS/FAILED)] with no row for the dropped frame). A non-monotone-but-covering presentation sequence is accepted with VALID/SUCCEEDED and no ordering diagnostic. Spec 9.2 requires pts_status VALID/MISSING/NON_MONOTONE/DISCONTINUOUS/OUT_OF_RANGE/WRONG_STREAM/AMBIGUOUS and says validators must encode it 'without widening it'; code emits NONE of those six names and instead emits MIXED_TIME_BASE/MISSING_TIE_EVIDENCE/MISSING_PTS/NO_COVERAGE, and commit 19dfe49f widened the schema enum to admit them.",
+   "verdict": "BROKEN"
+  },
+  {
+   "surface": "9",
+   "what_i_tried": "Mutation-tested the whole suite in the /tmp copy: 9 targeted mutations, each run against the specific named test file first and then the whole tests/gate0 tree; every mutation restored and the copy re-verified (297 passed).",
+   "command": "env -u PYTHONPATH .venv-gate0/bin/python /tmp/f2/mutate.py ; /tmp/f2/escape_mut.py ; /tmp/f2/w6.py",
+   "observed": "CAUGHT: report.py decided_at->wall clock (1 failed), preflight.matches partial-expected revert (1 failed), verify-gate0 candidate-instance validation disabled (1 failed), target_in_window upper bound made inclusive (1 failed), NO_COVERAGE->SUCCEEDED (1 failed). MISSED (297 passed each): removal of policy._validate_allowed_artifact_types' bare-str guard; decoder._blas_thread_control_digest dropping its backend/variables members; cli._repeat's frozen_input_digest recomputation replaced by 'expected = digest'; cli._repeat's 'equal': True flipped to False; temporal._encode_component replaced by the identity function; the emitted repeat_comparisons 'first_difference' key renamed.",
+   "verdict": "BROKEN"
+  },
+  {
+   "surface": "10",
+   "what_i_tried": "Read all 8 named new/edited test files plus the frozen sibling tests and audited each assertion against production behaviour; verified the suite baseline and the conftest bootstrap claim with env -u PYTHONPATH.",
+   "command": "env -u PYTHONPATH .venv-gate0/bin/python -m pytest tests/gate0 -q (real tree and /tmp copy) ; per-file reads and mutations",
+   "observed": "Real assertions confirmed (all caught by mutation): test_report_determinism (all 4), test_preflight_attestation_equality (partial-expected named refusal), test_temporal_identifier_conformance (identifier conformance + half-open bounds), test_schema_validation (subset semantics + candidate-root wiring), conftest.py (env -u PYTHONPATH: 297 passed, 0 errors, 0 skipped, ffmpeg/ffprobe present so the real-binary tool-identity tests really ran). Defects encoded or unverified: test_policy_fields.py::test_bare_string_allowed_artifact_types_is_rejected does NOT fail when the bare-str guard is removed (a member-level message happens to contain 'allowed_artifact_types'); test_temporal_identifier_conformance.py::test_mapping_refs_are_unique_across_revision_and_frame_pairs uses only underscore pairs and passes with the whole escaping removed (the hyphen collision it exists to prevent then reproduces); test_repeat_measured.py scopes cli.py out and its 'matches_cli_contract' test builds and asserts on test-local data only; test_tool_identity.py's blas test only distinguishes 1 vs 2.",
+   "verdict": "BROKEN"
+  }
+ ],
+ "findings": [
+  {
+   "id": "F2-001",
+   "severity": "LOAD_BEARING",
+   "title": "src/gate0/launcher_attestation.py:198 executes a config-declared path through /bin/sh (os.popen f-string), giving arbitrary command execution from within src/gate0",
+   "reproduction": "payload='/tmp/f2/pwn/\"x;touch F2_LAUNCHER_INJECTION_EXECUTED;echo\"' (a real, executable file whose NAME contains ';' and spaces); write {\"sandbox\":{...default.json sandbox with bwrap_path=payload, interpreter_path=sys.executable}} to <repo>/config/gate0/default.json; then `PYTHONPATH=<repo>/src python -m gate0.launcher_attestation <repo> <in> <out> run-1 preflight <rundir>` from /tmp/f2/pwn. Observed: /bin/sh reports '/tmp/f2/pwn/x: No such file or directory', the marker /tmp/f2/pwn/F2_LAUNCHER_INJECTION_EXECUTED IS created, and the process then exits 20 SANDBOX_ATTESTATION.",
+   "expected": "A tool identity probe must execute the declared binary with an argv vector (no shell), as decoder.observe_tool_identity and stages/preflight.probe_binary_identity already do; a path containing shell metacharacters must never be parsed by a shell.",
+   "observed": "launcher_attestation.main's probe closure does `version = os.popen(f\"{path} --version 2>/dev/null\").read()...`; `path` comes from sandbox_config['bwrap_path'] of <repo>/config/gate0/default.json and the repo root comes from argv[1] via scripts/gate0-run.sh, so a repo/config the launcher trusts can inject an arbitrary shell command (the only guard, path.is_file() and os.access(X_OK), is satisfied by a filename that itself contains the payload). This is the only shell invocation in src/gate0 and it defeats the Part-1 no-network/no-provider invariant in principle (an injected command can curl).",
+   "affected_paths": [
+    "src/gate0/launcher_attestation.py:198"
+   ],
+   "classification": "REAL_DEFECT",
+   "proposed_bounded_repair": "Replace os.popen with subprocess.run([str(path), '--version'], capture_output=True, timeout=..., check=False), reuse stages/preflight.probe_binary_identity (or decoder.observe_tool_identity) instead of a second local probe, and emit the existing NOT_OBSERVED marker on failure; add a test that a bwrap_path containing '; $( ) ` |' is never interpreted by a shell."
+  },
+  {
+   "id": "F2-002",
+   "severity": "MATERIAL",
+   "title": "scripts/verify-gate0.py --no-provider and --deny-network are pattern stubs that pass on real network surfaces and on a removed sandbox boundary",
+   "reproduction": "In a byte-identical /tmp copy of the committed base: (a) prepend `import socket` + `socket.create_connection(('provider.invalid',443))` to src/gate0/stages/report.py -> `--no-provider` still prints no_provider=PASS and exits 0; (b) remove '--unshare-net' from ARGV_TEMPLATE in src/gate0/launcher_attestation.py -> `--deny-network` still prints deny_network=PASS and exits 0; (c) delete the comment '# The helper owns the validated argv contract: --die-with-parent --unshare-net' from scripts/gate0-run.sh -> `--deny-network` exits 30 'launcher lacks bwrap no-network boundary', proving the check only ever read that comment.",
+   "expected": "A declared deny-network/no-provider check must fail when a network surface exists in src/gate0 or when the authoritative launcher argv loses its network isolation, and must be exercised by at least one test.",
+   "observed": "--no-provider greps only `requests\\.|urllib\\.request|boto3|google\\.generativeai` over src/gate0/*.py (excluding egress.py), missing socket/http.client/httpx/'from urllib import request'/subprocess curl. --deny-network only asserts two substrings exist in scripts/gate0-run.sh, a file that contains them solely inside a comment (the real argv contract lives in src/gate0/launcher_attestation.ARGV_TEMPLATE and is never inspected). No test in tests/gate0 references either flag, so both regressions are invisible to the suite; the canonical acceptance command (docs/plans/2026-09-12-gate0-implementation.md T11 row) relies on these flags.",
+   "affected_paths": [
+    "scripts/verify-gate0.py:501-508",
+    "scripts/gate0-run.sh:11-13",
+    "src/gate0/launcher_attestation.py:12-25"
+   ],
+   "classification": "REAL_DEFECT",
+   "proposed_bounded_repair": "Make --deny-network validate the authoritative ARGV_TEMPLATE/MOUNT_POLICY (import gate0.launcher_attestation and assert bwrap/--unshare-net/--clearenv/--die-with-parent and the ro/rw mount digest), and make --no-provider an allow-list check over imported top-level modules plus a deny-list extended to socket/http.client/httpx/urllib/urllib3 and subprocess-of-network-tools; add tests/gate0 tests that fail on each injected violation."
+  },
+  {
+   "id": "F2-003",
+   "severity": "MATERIAL",
+   "title": "gate0.labels.build_gold_events synthesizes evidence_class=VISUALLY_OBSERVED (and typed time_domain/precision) when the reviewer omitted it, and passes a supplied NOT_OBSERVED into the evidence_class slot",
+   "reproduction": "build_gold_events([{query_id:'query_1',revision_id:'rev_1',reviewer_id:'reviewer-1',grade:2,rationale:'r',stream_index:0,start:[0,1],end:[1,1]}, {...reviewer-2...}], [{'payload':{'query_id':'query_1','split':'EVALUATION'}}], 'lv1') -> payload['evidence_class'] == 'VISUALLY_OBSERVED', payload['time_domain'] == 'SOURCE_PTS', payload['precision'] == 'semantic-interval'. With evidence_class='NOT_OBSERVED' supplied it is copied verbatim; with 'TOTALLY_MADE_UP' it is copied verbatim.",
+   "expected": "Per the spec ('NOT_OBSERVED is a status/availability value, never an evidence class' and 'Required fields are non-null unless explicitly NOT_OBSERVED'), a reviewer record with no evidence_class must fail closed (like the other required reviewer fields) or carry the NOT_OBSERVED availability marker - never a visual evidence class that was not observed.",
+   "observed": "labels.py:65 uses event.get(field, <strongest-default>) for evidence_class/time_domain/precision while lines 59-60 fail closed on the other required reviewer fields; the synthesized VISUALLY_OBSERVED is inside the artifact schema's enum so it is schema-valid, and no producer-side validation rejects junk. The semantic validator never inspects the field (0 occurrences of evidence_class in src/gate0/contracts/validator.py); only --schemas --candidate-root rejects the enum, and that path is opt-in and absent from the canonical acceptance command. Exactly one of 297 tests mentions evidence_class.",
+   "affected_paths": [
+    "src/gate0/labels.py:65",
+    "src/gate0/labels.py:59-60",
+    "schemas/gate0/gold_events.json",
+    "src/gate0/contracts/validator.py"
+   ],
+   "classification": "REAL_DEFECT",
+   "proposed_bounded_repair": "Add evidence_class (and time_domain/precision) to the required reviewer fields checked at labels.py:59-60 and refuse by name when absent; validate the value against the five canonical classes at the producer; only then allow the schema-valid enum through. Add a labels test that asserts a missing evidence_class is a named refusal rather than VISUALLY_OBSERVED."
+  },
+  {
+   "id": "F2-004",
+   "severity": "MATERIAL",
+   "title": "cli.py repeat persists equal=true / evidence_state=MEASURED for a comparison that was never performed; the new honest tri-state primitive is unreachable dead code",
+   "reproduction": "Build a REPORTED manifest with frozen_input/frozen_input_digests, run `python -m gate0.cli repeat --run <run-1> --mode frozen-index --predecessor-run-id run-1 --frozen-input-digest <recomputed>`; read repeat_comparisons[-1]: expected_input_digest == observed_input_digest == the argv digest (byte-equal), equal=true, evidence_state='MEASURED', first_difference=null. Also mutate cli.py's `expected = frozen_input_digest(args.mode, manifest)` to `expected = digest`, tamper source_revision_ids in BOTH the top level and frozen_input while leaving the stale digests: unmutated rc=20, mutated rc=0 with an EQUAL/MEASURED record written for tampered input, and 297 tests still pass.",
+   "expected": "A repeat comparison record must represent a measured second replay: observed_input_digest must come from an actual observation, equal must be computed (never a literal), and evidence_state must be NOT_OBSERVED/COMPARISON_NOT_PERFORMED when no comparison happened.",
+   "observed": "cli.py:203-211 sets both digests to the caller-supplied `digest` and hard-codes equal=True, evidence_state='MEASURED'; nothing on the repeat path calls compare_replays/compare_replay_projections (they are referenced only by report.py and two test files), and the run_manifest schema types evidence_state as an unconstrained string. GAP-I-007 FIX B added the honest primitive but, as its own commit note says, left cli.py wiring out; test_repeat_measured.py explicitly scopes cli.py out, so the live defect is untested while 6 mutations of this path survive 297 tests.",
+   "affected_paths": [
+    "src/gate0/cli.py:188-238",
+    "src/gate0/stages/report.py:42-68",
+    "schemas/gate0/run_manifest.json:34",
+    "tests/gate0/integration/test_repeat_measured.py:12-16"
+   ],
+   "classification": "REAL_DEFECT",
+   "proposed_bounded_repair": "Wire compare_replay_projections into _repeat: derive observed_input_digest from the actual second pinned replay's frozen-input object, store equal/first_difference/evidence_state from the returned outcome, and write COMPARISON_NOT_PERFORMED rather than MEASURED when either side is absent; add an enum for evidence_state in run_manifest.json and a CLI test that a tampered frozen input with stale digests is refused."
+  },
+  {
+   "id": "F2-005",
+   "severity": "MATERIAL",
+   "title": "pts_status/coverage_status were widened beyond the frozen spec matrix instead of the code emitting the contract names; the required NON_MONOTONE/DISCONTINUOUS/OUT_OF_RANGE/MISSING/WRONG_STREAM/AMBIGUOUS statuses are never produced",
+   "reproduction": "`git show 19dfe49f^:schemas/gate0/window_sample_manifest.json` vs HEAD: pts_status went from ['VALID','MISSING','NON_MONOTONE','DISCONTINUOUS','OUT_OF_RANGE','WRONG_STREAM','AMBIGUOUS'] to that list PLUS ['MIXED_TIME_BASE','MISSING_TIE_EVIDENCE','MISSING_PTS','NO_COVERAGE'], and coverage_status gained 'SUCCEEDED'. `grep -rn 'NON_MONOTONE' src/gate0` -> 0 hits. A presentation sequence with non-monotone but covering PTS (frames at 0, 3, 1 half-ticks) yields every covered slot VALID/SUCCEEDED with no ordering diagnostic.",
+   "expected": "docs/implementation-spec-v1.1.md 9.2 and 5: 'pts_status VALID/MISSING/NON_MONOTONE/DISCONTINUOUS/OUT_OF_RANGE/WRONG_STREAM/AMBIGUOUS', 'Negative/non-monotone/discontinuous/missing/out-of-range PTS ... produce named target/window coverage failures; they are never silently repaired', and 'future machine-readable validators must encode it without widening it'.",
+   "observed": "temporal.py emits only VALID / MIXED_TIME_BASE / MISSING_TIE_EVIDENCE / MISSING_PTS / NO_COVERAGE; the commit widened the schema enum to admit the four substitute names and added coverage_status SUCCEEDED (which is not in the spec's coverage namespace), so the machine-readable validator now admits a vocabulary the contract forbids widening. Mixed time base and wrong-stream DO fail closed (so VFR is not silently accepted), but non-monotone/discontinuous/out-of-range PTS have no named failure and can be silently accepted when coverage still succeeds. The checked-in media test encodes the silent-acceptance behaviour (test_presentation_order_selects_first_satisfying_frame_for_vfr_and_b_frames).",
+   "affected_paths": [
+    "src/gate0/temporal.py:143-184",
+    "schemas/gate0/window_sample_manifest.json",
+    "tests/gate0/media/test_sampler.py",
+    "docs/implementation-spec-v1.1.md"
+   ],
+   "classification": "REAL_DEFECT",
+   "proposed_bounded_repair": "Map the emitted conditions onto the frozen names (MIXED_TIME_BASE -> AMBIGUOUS, MISSING_PTS -> MISSING, NO_COVERAGE -> coverage-side OMITTED/FAILED rather than a pts_status, MISSING_TIE_EVIDENCE -> AMBIGUOUS) and add explicit NON_MONOTONE/DISCONTINUOUS/OUT_OF_RANGE detection in sample_targets; only then keep the schema enum as the contract matrix (plus a recorded delta for any genuinely new member)."
+  },
+  {
+   "id": "F2-006",
+   "severity": "MATERIAL",
+   "title": "blas_thread_control_digest is synthesized from a declared integer, never observed, and its backend member is unreachable-by-construction",
+   "reproduction": "Run build_runtime_identity(load_config(config/gate0/default.json), ffmpeg_path='ffmpeg', ffprobe_path='ffprobe', blas_thread_count=2) in three child interpreters with OPENBLAS_NUM_THREADS/OMP_NUM_THREADS/MKL_NUM_THREADS = 1, 17 and 64: all three print blas_thread_control_digest = 8e92bcba91aa90900c1f4c37fd037018ac811cb404ca5eefa3da2f50048c3613. Attempting to declare the backend is rejected: load_config(config + runtime.blas_backend='mkl') -> ConfigError 'unknown field: $.runtime.blas_backend'.",
+   "expected": "A $defs.runtime identity digest must be measured (or carry an explicit absence encoding); if the effective thread environment cannot be observed, the field must refuse by name rather than encode a declaration as an observation.",
+   "observed": "decoder.py:439-449 hashes {'thread_count': <declared int>, 'variables': {name: str(thread_count)}} with backend = config.get('blas_backend') or runtime.blas_backend or 'openblas'; because load_config closes both the top level and the runtime section, 'blas_backend' can never appear in a validated config, so the backend always silently defaults to openblas and _BLAS_VARIABLE_BY_BACKEND's other entries are dead for production input. The digest therefore states an unobserved fact and cannot detect a runtime that ignored the declared thread control.",
+   "affected_paths": [
+    "src/gate0/adapters/decoder.py:439-449",
+    "src/gate0/adapters/decoder.py:97-102",
+    "src/gate0/config.py:46",
+    "src/gate0/config.py:102"
+   ],
+   "classification": "REAL_DEFECT",
+   "proposed_bounded_repair": "Read the effective environment (OPENBLAS_NUM_THREADS / OMP_NUM_THREADS / MKL_NUM_THREADS / VECLIB_MAXIMUM_THREADS) and digest the observed values, emitting an explicit NOT_OBSERVED absence record for variables that are unset; if a declared-backend knob is intended, add it to the config schema and _REQUIRED['runtime'] so it is reachable and validated."
+  },
+  {
+   "id": "F2-007",
+   "severity": "MATERIAL",
+   "title": "build_runtime_identity/tool_environment_records have no production caller, so the seven $defs.runtime keys are still never produced (GAP-I-004 is only half closed)",
+   "reproduction": "`grep -rn 'build_runtime_identity|tool_environment_records|observe_tool_identity' .` outside the module returns only tests/gate0/unit/test_tool_identity.py and the lane memo .orchestration/.../lanes/G4.json; `grep -rn 'build_runtime_identity' src/gate0/cli.py src/gate0/stages` -> no hits.",
+   "expected": "A closed GAP whose statement is 'runtime/tool identity ... was NEVER produced by anything' should have a producer on the manifest path.",
+   "observed": "The materializer exists and is well tested in isolation, but no CLI/stage writes run_manifest.runtime from it; the lane memo itself records 'wiring that producer is outside this lease (src/gate0/cli.py is not mine)'. The commit message ('Added ... a runtime-identity materializer emitting exactly the 7 declared keys') is true but does not mean the manifest is populated.",
+   "affected_paths": [
+    "src/gate0/adapters/decoder.py:499-556",
+    "src/gate0/cli.py",
+    "tests/gate0/unit/test_tool_identity.py"
+   ],
+   "classification": "DESIGN_LIMITATION",
+   "proposed_bounded_repair": "Add the bounded cli.py wiring item as an explicit open Problem, then have the run-manifest writer call build_runtime_identity and persist both the seven keys and tool_environment_records() alongside the digest (the memo already proposes this) before claiming GAP-I-004 closed."
+  },
+  {
+   "id": "F2-008",
+   "severity": "COSMETIC",
+   "title": "run_manifest.json evidence_state is an unconstrained string, so any evidence-state claim validates",
+   "reproduction": "python -c \"import json;s=json.load(open('schemas/gate0/run_manifest.json'));print(s['properties']['repeat']['properties']['evidence_state'])\" -> {'type': 'string'}; and in the /tmp copy, replacing the emitted repeat record's 'equal': True with False (or evidence_state with arbitrary text) leaves 297 tests passing.",
+   "expected": "If evidence_state is meant to distinguish a measured comparison from a refusal, the schema should enumerate the permitted values (and keep evidence-class names and availability names in separate namespaces).",
+   "observed": "evidence_state accepts 'MEASURED', 'NOT_OBSERVED' and any other string, while the same field name is populated from both the evidence-class vocabulary (MEASURED) and the availability vocabulary (NOT_OBSERVED) - the conflation the taxonomy rule forbids is baked into the field's type.",
+   "affected_paths": [
+    "schemas/gate0/run_manifest.json:34",
+    "src/gate0/cli.py:191-207",
+    "src/gate0/stages/report.py:39-58"
+   ],
+   "classification": "REAL_DEFECT",
+   "proposed_bounded_repair": "Give evidence_state an explicit enum (e.g. MEASURED/DIFFERENT/COMPARISON_NOT_PERFORMED) and rename any availability use to a status field, keeping the five evidence classes out of the status namespace."
+  },
+  {
+   "id": "F2-009",
+   "severity": "MATERIAL",
+   "title": "repeat_projection deletes the whole 'runtime' subtree at any depth, so two replays with different tool_environment_digest compare EQUAL",
+   "reproduction": "compare_replay_projections({'runtime':{'tool_environment_digest':'a'*64}}, {'runtime':{'tool_environment_digest':'b'*64}}) -> ReplayComparisonOutcome(state='EQUAL', equal=True, compared=True, first_difference=None); repeat_projection strips keys named runtime/host/rss/timing/thermal at every level.",
+   "expected": "Identity-bearing tool/environment identity must participate in the repeat comparison (spec 9.3: identity mismatch blocks PASS; AGENTS.md item 10 records tool identity as provenance).",
+   "observed": "The spec does sanction excluding runtime/host/RSS/thermal/timing observations, and the same paragraph requires 'same input/config/tool/environment digests' for an unchanged retry - the implementation resolves that tension by dropping the entire runtime subtree, which is where tool_environment_digest, config_digest and the interpreter digest actually live in a run manifest. No evidence in the tree shows this exclusion was reasoned about for tool identity.",
+   "affected_paths": [
+    "src/gate0/repeat.py:25-34",
+    "tests/gate0/integration/test_repeat_measured.py:55-63"
+   ],
+   "classification": "DESIGN_LIMITATION",
+   "proposed_bounded_repair": "Replace the name-based subtree pruning with an explicit allow-list of observed-host fields to exclude (timing_ms/rss/thermal/host), comparing runtime identity digests as identity-bearing; keep the existing test's intent by excluding only the timing/host leaves."
+  }
+ ],
+ "weak_tests": [
+  {
+   "test": "test_bare_string_allowed_artifact_types_is_rejected",
+   "file": "tests/gate0/unit/test_policy_fields.py",
+   "mutation_that_fails_to_break_it": "Delete the GAP-I-006 guard line `if isinstance(value, (str, bytes)) or not isinstance(value, Sequence):` in src/gate0/policy.py::_validate_allowed_artifact_types (the exact line the test exists to protect). The test still passes because the residual per-member check raises ValueError('allowed_artifact_types contains an unknown artifact type: ...'), which matches the test's `match=\"allowed_artifact_types\"`.",
+   "mutation_executed": true
+  },
+  {
+   "test": "test_runtime_identity_tool_digest_changes_when_blas_thread_control_changes",
+   "file": "tests/gate0/unit/test_tool_identity.py",
+   "mutation_that_fails_to_break_it": "Remove `\"variables\": {name: str(thread_count) for name in variables}` from decoder._blas_thread_control_digest so the backend/variable identity vanishes from the digest; the test only distinguishes thread_count 1 vs 2 and 36 tests in the file still pass.",
+   "mutation_executed": true
+  },
+  {
+   "test": "test_repeat_cli_accepts_fresh_process_replay / test_repeat_cli_rejects_digest_binding_and_wrong_reported_run",
+   "file": "tests/gate0/integration/test_cli_repeatability.py",
+   "mutation_that_fails_to_break_it": "Replace `expected = frozen_input_digest(args.mode, manifest)` with `expected = digest` in cli._repeat, disabling the frozen-input recomputation entirely; 297 tests pass, and a consistently tampered frozen_input is then accepted as EQUAL (demonstrated rc=0 vs the unmutated rc=20).",
+   "mutation_executed": true
+  },
+  {
+   "test": "test_repeat_measured.py (whole file) / test_repeat_cli_accepts_fresh_process_replay",
+   "file": "tests/gate0/integration/test_repeat_measured.py",
+   "mutation_that_fails_to_break_it": "Flip the emitted literal `\"equal\": True` to False in cli._repeat; 297 tests pass, so nothing verifies the repeat record's equal/evidence_state semantics even though GAP-I-007 FIX B was written for exactly that.",
+   "mutation_executed": true
+  },
+  {
+   "test": "test_mapping_refs_are_unique_across_revision_and_frame_pairs",
+   "file": "tests/gate0/unit/test_temporal_identifier_conformance.py",
+   "mutation_that_fails_to_break_it": "Replace the whole body of temporal._encode_component with `return value` (removing the escaping that guarantees injectivity); 297 tests pass. The property really is load-bearing: with the mutation mapping_ref('a-b','c') == mapping_ref('a','b-c') == 'a-b-c' (collision), while the real code yields 'a_db-c' / 'a-b_dc'. The test's chosen pairs use underscores only, so it never probes the '-' ambiguity the escape exists for.",
+   "mutation_executed": true
+  },
+  {
+   "test": "test_repeat_comparison_record_matches_cli_contract",
+   "file": "tests/gate0/integration/test_repeat_measured.py",
+   "mutation_that_fails_to_break_it": "Rename the emitted key in cli._repeat from `\"first_difference\"` to `\"first_difference_RENAMED\"`; 297 tests pass. The test builds its own `record` dict and its own `required` set and compares them to each other, so it asserts nothing about production output; no test round-trips the persisted repeat_comparisons record through cli._repeat's reader or the run_manifest schema.",
+   "mutation_executed": true
+  }
+ ],
+ "not_observed": [
+  "Real-archive/real-media execution (not authorized): all temporal/VFR findings are from synthetic DecodedFrame sequences and the checked-in fixture catalog, not from an actual VFR file.",
+  "ffmpeg/ffprobe were present on this host (/opt/homebrew/bin), so no tool-identity test skipped; real-archive decoder behaviour beyond the synthetic seam is NOT_OBSERVED.",
+  "The concurrent, uncommitted working-tree state observed at the end of the session (M scripts/verify-gate0.py +1523-line GAP-I-002 rewrite, ?? tests/gate0/integration/test_verifier_flags.py) was written by another lane at 18:35-18:37 local while I worked; I verified my /tmp copy is byte-identical to the committed base (cmp vs git show 19dfe49f) and that the new code leaves the F2-002 deny_network/no_provider stubs unchanged, but I did not audit the rest of that uncommitted rewrite.",
+  "Whether the parent/orchestrator considers the pts_status vocabulary widening an accepted DELTA-ROOT-I-001-style recorded delta; the tree records DELTA-ROOT-I-001 for sensitivity_consent only.",
+  "End-to-end behaviour of --schemas --candidate-root against a fully conformant real run (only the synthetic candidate root in tests and the checked-in semantic-closure fixture, which fails, were exercised)."
+ ],
+ "confidence": "HIGH"
+}

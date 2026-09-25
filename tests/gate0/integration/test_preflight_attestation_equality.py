@@ -93,7 +93,47 @@ def _fake_binary(tmp_path: Path, version_line: str) -> Path:
     return path
 
 
-def _preflight_run(tmp_path: Path, attestation: SandboxAttestation) -> tuple[subprocess.CompletedProcess, Path]:
+def _named_binary(tmp_path: Path, name: str, version_line: str) -> Path:
+    """A distinct real executable whose ``--version`` output this test controls."""
+    path = tmp_path / name
+    path.write_text(f'#!/bin/sh\necho "{version_line}"\n', encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
+def _temp_config(tmp_path: Path, overrides: dict) -> Path:
+    """A config derived from the real one, as the CLI's ``--config`` accepts.
+
+    Only ``sandbox`` is overridden, so policy/mount/argv contracts stay those of
+    the shipped config and only the declared binary paths change.
+    """
+    config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    config["sandbox"] = {**config["sandbox"], **overrides}
+    target = tmp_path / "config-checkable-binaries.json"
+    target.write_text(json.dumps(config), encoding="utf-8")
+    return target
+
+
+def _attestation_from_sandbox(sandbox: dict, **overrides) -> SandboxAttestation:
+    fields = {
+        "bwrap_path": sandbox["bwrap_path"], "bwrap_version": sandbox["bwrap_version"],
+        "bwrap_digest": sandbox["bwrap_digest"],
+        "interpreter_path": sandbox["interpreter_path"],
+        "interpreter_version": sandbox["interpreter_version"],
+        "interpreter_digest": sandbox["interpreter_digest"],
+        "read_only_mounts": tuple(sandbox["read_only_mounts"]),
+        "writable_mounts": tuple(sandbox["writable_mounts"]),
+        "clearenv": bool(sandbox["clearenv"]), "net_unshared": bool(sandbox["net_unshared"]),
+        "child_network_sentinel": bool(sandbox["child_network_sentinel"]),
+        "argv_digest": sandbox["argv_digest"],
+        "mount_policy_digest": sandbox["mount_policy_digest"],
+    }
+    fields.update(overrides)
+    return SandboxAttestation(**fields)
+
+
+def _preflight_run(tmp_path: Path, attestation: SandboxAttestation,
+                   config_path: Path | str = "config/gate0/default.json") -> tuple[subprocess.CompletedProcess, Path]:
     run = tmp_path / "run-1"
     run.mkdir()
     transition = {"transition_id": "transition-label", "run_id": "run-1",
@@ -109,7 +149,7 @@ def _preflight_run(tmp_path: Path, attestation: SandboxAttestation) -> tuple[sub
            "GATE0_CHILD_NETWORK_SENTINEL": "1"}
     result = subprocess.run(
         [sys.executable, "-m", "gate0.cli", "preflight", "--run", str(run),
-         "--config", "config/gate0/default.json", "--input-root", str(tmp_path),
+         "--config", str(config_path), "--input-root", str(tmp_path),
          "--output-root", str(tmp_path), "--run-id", "run-1"],
         cwd=ROOT, text=True, capture_output=True, env=env)
     return result, run
@@ -264,3 +304,100 @@ def test_cli_synthetic_attestation_keeps_frozen_exit_code_and_status(tmp_path):
     ledger = _ledger(run)
     assert len(ledger["events"]) == 4
     assert {event["protocol"] for event in ledger["events"]} == {"DNS", "HTTP_PROXY", "PROVIDER", "LOOPBACK"}
+
+
+# --------------------------------------------------------------------------
+# SECURITY PROPERTY - the config path binds whenever it is checkable
+# --------------------------------------------------------------------------
+
+def test_cli_refuses_a_different_existing_binary_when_the_config_path_is_checkable(tmp_path):
+    """A different, EXISTING binary may never stand in for a checkable config path.
+
+    The shipped config declares ``/usr/bin/bwrap`` / ``/usr/bin/python3.11``,
+    neither of which exists on this host, so the substituted-binary case is
+    reconstructed against a temp config derived from the real one whose declared
+    paths DO exist. The substitute is a real, executable, self-consistent binary
+    (so nothing but the config path binding can refuse it), which is exactly the
+    load-bearing defect that must stay closed.
+    """
+    configured_bwrap = _named_binary(tmp_path, "configured-bwrap", "configured 1.1.1")
+    configured_interpreter = _named_binary(tmp_path, "configured-interpreter", "configured 2.2.2")
+    config_path = _temp_config(tmp_path, {
+        "bwrap_path": str(configured_bwrap), "bwrap_version": "configured 1.1.1",
+        "bwrap_digest": _sha256(configured_bwrap),
+        "interpreter_path": str(configured_interpreter),
+        "interpreter_version": "configured 2.2.2",
+        "interpreter_digest": _sha256(configured_interpreter)})
+    sandbox = json.loads(config_path.read_text(encoding="utf-8"))["sandbox"]
+    substitute = _named_binary(tmp_path, "substituted-bwrap", "substituted 9.9.9")
+    attestation = _attestation_from_sandbox(
+        sandbox, bwrap_path=str(substitute), bwrap_version="substituted 9.9.9",
+        bwrap_digest=_sha256(substitute))
+    result, run = _preflight_run(tmp_path, attestation, config_path)
+    assert result.returncode == 20, result.stderr
+    projection = json.loads(result.stdout)
+    assert projection["status"] == "BLOCKED_PREREQUISITE"
+    assert projection["reason"] == "SANDBOX_BINARY_PATH"
+    assert "sandbox" not in _manifest(run)
+    assert _ledger(run)["events"] == []
+
+
+def test_cli_skips_path_binding_only_when_the_config_path_is_absent(tmp_path):
+    """The conditionality that lets a hermetic binary stand in for an absent one.
+
+    When the config's own declared path does not exist on this host the path
+    cannot bind, so a genuinely re-observed substitute is accepted; the same
+    substitute is refused by the test above as soon as the config path is
+    checkable. Path binding is therefore skipped, never weakened.
+    """
+    absent = tmp_path / "configured-but-absent-bwrap"
+    configured_interpreter = _named_binary(tmp_path, "configured-interpreter", "configured 2.2.2")
+    config_path = _temp_config(tmp_path, {
+        "bwrap_path": str(absent), "bwrap_version": "NOT_OBSERVED", "bwrap_digest": "0" * 64,
+        "interpreter_path": str(configured_interpreter),
+        "interpreter_version": "configured 2.2.2",
+        "interpreter_digest": _sha256(configured_interpreter)})
+    sandbox = json.loads(config_path.read_text(encoding="utf-8"))["sandbox"]
+    observed = _named_binary(tmp_path, "observed-bwrap", "observed 3.3.3")
+    attestation = _attestation_from_sandbox(
+        sandbox, bwrap_path=str(observed), bwrap_version="observed 3.3.3",
+        bwrap_digest=_sha256(observed))
+    result, run = _preflight_run(tmp_path, attestation, config_path)
+    assert result.returncode == 20, result.stderr
+    assert json.loads(result.stdout)["status"] == "NOT_OBSERVED"
+    manifest = _manifest(run)
+    assert manifest["sandbox"]["bwrap_path"] == str(observed)
+    assert manifest["sandbox"]["bwrap_digest"] == _sha256(observed)
+    assert manifest["sandbox"]["bwrap_version"] == "observed 3.3.3"
+    assert len(_ledger(run)["events"]) == 4
+
+
+# --------------------------------------------------------------------------
+# NEVER-OBSERVED IDENTITY - must keep firing, whatever the config path is
+# --------------------------------------------------------------------------
+
+def test_unobserved_identity_claim_fires_for_empty_and_all_zero_digests():
+    """The never-observed guard must cover BOTH placeholder digest spellings."""
+    from gate0.launcher_attestation import unobserved_identity_claim
+    interpreter = Path(sys.executable)
+    for digest in ("", "0" * 64):
+        attestation = _real_attestation(
+            bwrap_path=interpreter, bwrap_version="NOT_OBSERVED", bwrap_digest=digest,
+            interpreter_path=interpreter, interpreter_version=_python_version_marker(),
+            interpreter_digest=_sha256(interpreter))
+        assert unobserved_identity_claim(attestation) is True
+
+
+def test_cli_refuses_never_observed_marker_with_an_empty_digest(tmp_path):
+    interpreter = Path(sys.executable)
+    attestation = _real_attestation(
+        bwrap_path=interpreter, bwrap_version="NOT_OBSERVED", bwrap_digest="",
+        interpreter_path=interpreter, interpreter_version=_python_version_marker(),
+        interpreter_digest=_sha256(interpreter))
+    result, run = _preflight_run(tmp_path, attestation)
+    assert result.returncode == 20, result.stderr
+    projection = json.loads(result.stdout)
+    assert projection["status"] == "BLOCKED_PREREQUISITE"
+    assert projection["reason"] == BINARY_IDENTITY_NOT_OBSERVED_REASON
+    assert "sandbox" not in _manifest(run)
+    assert _ledger(run)["events"] == []

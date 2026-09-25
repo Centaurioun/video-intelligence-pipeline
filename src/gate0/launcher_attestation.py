@@ -1,13 +1,19 @@
 """Single-source launcher policy materialisation and sandbox attestation transport."""
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from gate0.canonical_json import canonical_text
 from gate0.identity import digest_json, opaque_id, validate_digest
+
+NOT_OBSERVED_VERSION = "NOT_OBSERVED"
+SYNTHETIC_VERSION = "synthetic"
 
 ARGV_TEMPLATE = (
     "/usr/bin/bwrap", "--die-with-parent", "--unshare-net", "--clearenv",
@@ -99,6 +105,201 @@ def derive_normalized_mount_policy(actual_argv: tuple[str, ...] | list[str], con
         else: i += 1
     return tuple(mounts)
 
+BINARY_PATH_REFUSAL = "SANDBOX_BINARY_PATH"
+BINARY_IDENTITY_REFUSAL = "SANDBOX_BINARY_IDENTITY"
+BINARY_IDENTITY_NOT_OBSERVED_REFUSAL = "SANDBOX_BINARY_IDENTITY_NOT_OBSERVED"
+BINARY_IDENTITY_MIXED_REFUSAL = "SANDBOX_BINARY_IDENTITY_MIXED"
+ZERO_DIGEST = "0" * 64
+
+#: Per-binary binding outcomes.
+BIND_BOUND = "bound"
+BIND_SYNTHETIC = "synthetic"
+BIND_SHAPE_BOUND = "shape_bound"
+BIND_NOT_OBSERVED = "not_observed"
+BIND_OBSERVED = "observed"
+
+#: Each declared binary is (role, config path key, config version key, config digest key).
+DECLARED_BINARIES = (
+    ("bwrap", "bwrap_path", "bwrap_version", "bwrap_digest"),
+    ("interpreter", "interpreter_path", "interpreter_version", "interpreter_digest"),
+)
+
+
+def probe_binary_command_identity(path: Path) -> tuple[str, str]:
+    """Observe one declared binary without ever building a shell command.
+
+    ``path`` is config-declared and attestation-transported data, so it reaches
+    the OS as exactly one argv element with ``shell=False``: no shell exists to
+    split on ``;``, ``&&``, ``$()``, backticks, quotes or newlines. A missing
+    file raises ``OSError``; a present but non-executable file, an empty first
+    stdout line, or a failed/non-zero probe is deterministically ``NOT_OBSERVED``.
+    """
+    if not path.is_file():
+        raise OSError(str(path))
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    if not os.access(path, os.X_OK):
+        return NOT_OBSERVED_VERSION, digest
+    try:
+        completed = subprocess.run([str(path), "--version"], shell=False,
+                                   capture_output=True, text=False)
+    except (OSError, subprocess.SubprocessError):
+        return NOT_OBSERVED_VERSION, digest
+    if completed.returncode != 0:
+        return NOT_OBSERVED_VERSION, digest
+    try:
+        text = completed.stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        return NOT_OBSERVED_VERSION, digest
+    lines = text.splitlines()
+    if not lines:
+        return NOT_OBSERVED_VERSION, digest
+    return lines[0].strip().removeprefix("Python "), digest
+
+
+def _observe_declared_binary(path: str) -> tuple[str, str]:
+    """Re-observe one declared binary; an absent path is ``NOT_OBSERVED``.
+
+    ``probe_binary_command_identity`` refuses an absent file with ``OSError``;
+    the binding contract reports that as a never-observed identity so callers
+    can fail closed with a named refusal instead of propagating an error.
+    """
+    try:
+        return probe_binary_command_identity(Path(path))
+    except (OSError, ValueError):
+        return NOT_OBSERVED_VERSION, ""
+
+
+def _bind_declared_binary(attestation: Any, config: Mapping[str, object],
+                          spec: tuple[str, str, str, str]) -> tuple[str | None, str]:
+    """Bind ONE declared binary to config, then re-observe it when it is real.
+
+    Returns ``(refusal_or_None, mode)`` where mode is one of ``bound`` (the
+    declaration disagrees with config), ``synthetic`` (the local/synthetic
+    transport marker for THIS binary), ``shape_bound`` (a real marker whose
+    config-declared identity is still a placeholder digest), ``not_observed``
+    (never observed by declaration) or ``observed`` (re-observed here and
+    matching).
+
+    Path, version and digest are compared against the config *before* any host
+    probe, because a self-declared identity is not evidence.
+
+    The config path binding is CONDITIONAL on what the config can witness:
+
+    * When ``config.sandbox.<role>_path`` is checkable on this host, the
+      declaration MUST name that exact path. In production, where the
+      configured launcher exists, no other binary can ever stand in for it.
+    * When it is NOT checkable here, the path cannot witness anything, so a path
+      mismatch is not by itself a refusal; the declaration is instead held to
+      the config identity it borrows and to its own re-observed identity below.
+      A declaration that borrows a config-declared version/digest without also
+      reproducing that identity here is still a named path refusal.
+    * A declaration that this host reproduces exactly (its own version AND
+      digest) is independently evidenced, which is what lets a hermetic test
+      binary stand in while the real configured binary is absent.
+    """
+    role, path_key, version_key, digest_key = spec
+    declared_path = str(getattr(attestation, f"{role}_path"))
+    declared_version = str(getattr(attestation, f"{role}_version"))
+    declared_digest = str(getattr(attestation, f"{role}_digest"))
+    configured_path = str(config[path_key])
+    configured_version = str(config[version_key])
+    configured_digest = str(config[digest_key])
+    if declared_version == SYNTHETIC_VERSION or configured_version == SYNTHETIC_VERSION:
+        # The local/synthetic transport marker is scoped to THIS binary only: it
+        # carries no host identity, so the config path is its only binding. It
+        # keeps the pre-existing shape-and-path-only binding and never excuses
+        # the other binary's real identity.
+        if declared_path != configured_path:
+            return BINARY_PATH_REFUSAL, BIND_BOUND
+        return None, BIND_SYNTHETIC
+    path_binds = Path(configured_path).is_file()
+    version_declared = configured_version not in (SYNTHETIC_VERSION, NOT_OBSERVED_VERSION)
+    digest_declared = configured_digest not in ("", ZERO_DIGEST)
+    observed: tuple[str, str] | None = None
+
+    def observation() -> tuple[str, str]:
+        nonlocal observed
+        if observed is None:
+            observed = _observe_declared_binary(declared_path)
+        return observed
+
+    self_evidenced = False
+    if declared_version not in (SYNTHETIC_VERSION, NOT_OBSERVED_VERSION):
+        observed_version, observed_digest = observation()
+        self_evidenced = (observed_version == declared_version
+                          and observed_digest == declared_digest)
+    if declared_path != configured_path:
+        if path_binds or (not self_evidenced and (version_declared or digest_declared)):
+            return BINARY_PATH_REFUSAL, BIND_BOUND
+    if version_declared and declared_version != configured_version:
+        return BINARY_PATH_REFUSAL, BIND_BOUND
+    if digest_declared and declared_digest != configured_digest:
+        return BINARY_PATH_REFUSAL, BIND_BOUND
+    if declared_version == NOT_OBSERVED_VERSION:
+        return BINARY_IDENTITY_NOT_OBSERVED_REFUSAL, BIND_NOT_OBSERVED
+    if (declared_digest in ("", ZERO_DIGEST) and configured_digest in ("", ZERO_DIGEST)
+            and declared_version == configured_version):
+        # The config itself still declares a placeholder digest for this role, so
+        # the declaration is only the frozen shape-bound transport (the
+        # local/synthetic interpreter): bind its shape and claim nothing beyond
+        # it. Any other real version is treated as a real observation and
+        # re-observed below.
+        return None, BIND_SHAPE_BOUND
+    observed_version, observed_digest = observation()
+    if observed_version != declared_version or observed_digest != declared_digest:
+        return BINARY_IDENTITY_REFUSAL, BIND_OBSERVED
+    return None, BIND_OBSERVED
+
+
+def combine_binding_outcomes(outcomes: list[tuple[str | None, str]]) -> str | None:
+    """Reduce the per-binary binding outcomes to a single named refusal or None.
+
+    Refusals keep their own specific name and are ordered by specificity: a
+    config-binding mismatch outranks a host re-observation mismatch, which
+    outranks an unobservable declaration. Otherwise a mix of a synthetic side
+    and a fully re-observed side is the mixed-claim refusal; two synthetic sides
+    and two observed sides are accepted.
+    """
+    priority = (BIND_BOUND, BIND_OBSERVED, BIND_NOT_OBSERVED)
+    for mode in priority:
+        for refusal, observed_mode in outcomes:
+            if refusal is not None and observed_mode == mode:
+                return refusal
+    modes = {mode for _refusal, mode in outcomes}
+    if BIND_SYNTHETIC in modes and BIND_OBSERVED in modes:
+        return BINARY_IDENTITY_MIXED_REFUSAL
+    return None
+
+
+def attestation_identity_refusal(attestation: Any, config: Mapping[str, object]) -> str | None:
+    """Fail closed unless each declared binary binds to config, per binary.
+
+    The local/synthetic marker is scoped to the ONE binary that carries it; the
+    other binary must still bind path/version/digest to ``config.sandbox`` and,
+    when it declares a real observation, be re-observed on this host. A mixed
+    claim (one side synthetic, the other real-observed) is a named refusal.
+    """
+    try:
+        outcomes = [_bind_declared_binary(attestation, config, spec) for spec in DECLARED_BINARIES]
+    except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):
+        return BINARY_IDENTITY_REFUSAL
+    return combine_binding_outcomes(outcomes)
+
+
+def unobserved_identity_claim(attestation: Any) -> bool:
+    """True when a binary is declared never observed with a placeholder digest.
+
+    A never-observed declaration carrying an all-zero digest is a placeholder,
+    not an observation, so it must fail closed instead of succeeding by shape.
+    """
+    for role, _path_key, _version_key, _digest_key in DECLARED_BINARIES:
+        version = str(getattr(attestation, f"{role}_version", ""))
+        digest = str(getattr(attestation, f"{role}_digest", ""))
+        if version == NOT_OBSERVED_VERSION and digest in ("", ZERO_DIGEST):
+            return True
+    return False
+
+
 def validate_launch_policy(actual_argv: tuple[str, ...] | list[str], context: Mapping[str, object], sandbox_config: Mapping[str, object]) -> tuple[str, str]:
     normalized = normalize_actual_argv(tuple(actual_argv), context)
     if normalized != ARGV_TEMPLATE: raise ValueError("SANDBOX_ATTESTATION")
@@ -184,20 +385,15 @@ def sentinel_ledger_events(*, run_id: str, attempt_id: str, policy_decision_id: 
 
 def main() -> None:
     """Materialise and immediately execute the validated final launcher."""
-    import os
-    import sys
     if len(sys.argv) != 7:
         raise SystemExit(20)
     repo, inp, out, run_id, stage, run_dir = sys.argv[1:]
     config_path = Path(repo) / "config/gate0/default.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))["sandbox"]
     context = {"repo_root": repo, "input_root": inp, "output_root": out, "run_id": run_id, "stage": stage, "run_dir": run_dir}
-    def probe(path: Path) -> tuple[str, str]:
-        import hashlib
-        if not path.is_file(): raise OSError(str(path))
-        version = os.popen(f"{path} --version 2>/dev/null").read().splitlines()[0] if os.access(path, os.X_OK) else "NOT_OBSERVED"
-        return version.removeprefix("Python "), hashlib.sha256(path.read_bytes()).hexdigest()
-    launch(context, config, binary_probe=probe, execv=os.execv)
+    # The declared path is exec'd directly as one argv element; no shell exists
+    # to interpret metacharacters inside a config or transport supplied path.
+    launch(context, config, binary_probe=probe_binary_command_identity, execv=os.execv)
 
 if __name__ == "__main__":
     try: main()

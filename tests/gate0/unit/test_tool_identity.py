@@ -369,3 +369,235 @@ def test_real_tool_environment_digest_is_deterministic():
     first = _runtime(ffmpeg_path=shutil.which("ffmpeg"), ffprobe_path=shutil.which("ffprobe"))
     second = _runtime(ffmpeg_path=shutil.which("ffmpeg"), ffprobe_path=shutil.which("ffprobe"))
     assert first == second
+
+
+# ---------------------------------------------------------------------------
+# R2 regression coverage.
+#
+# DEFECT 1: a tool that WAS measured (path, version line, content digest) but
+# whose architecture cannot be measured must keep those measured facts in the
+# digest input; only the architecture field becomes ``NOT_OBSERVED``.  The
+# full-absence encoding is reserved for a tool nothing could be measured from.
+#
+# DEFECT 2: architecture comes from the measured ``file(1)`` description of the
+# artifact, parsed against the whole machine phrase so that distinct machine
+# architectures stay distinct and an unrecognised description yields the
+# explicit absence marker instead of a guessed or collapse-prone value.
+#
+# DEFECT 3: the BLAS thread-control digest must reflect the measured
+# thread-control environment actually in effect, not a single declared integer.
+# ---------------------------------------------------------------------------
+
+_UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS = {
+    "x86_64_elf": "ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=deadbeef, for GNU/Linux 3.2.0, stripped",
+    "x86_64_macho": "Mach-O 64-bit executable x86_64",
+    "i386_elf": "ELF 32-bit LSB pie executable, Intel 80386, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux.so.2, for GNU/Linux 3.2.0, stripped",
+    "aarch64_elf": "ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux-aarch64.so.1, for GNU/Linux 3.7.0, stripped",
+    "aarch64_macho": "Mach-O 64-bit executable arm64",
+    "armhf_elf": "ELF 32-bit LSB executable, ARM, EABI5 version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux-armhf.so.3, for GNU/Linux 3.2.0, stripped",
+    "ppc64_elf": "ELF 64-bit MSB executable, 64-bit PowerPC or cisco 7500, version 1 (SYSV), dynamically linked, interpreter /lib64/ld64.so.1, stripped",
+    "ppc64le_elf": "ELF 64-bit LSB executable, 64-bit PowerPC or cisco 7500, OpenPOWER ELF V2 ABI, version 1 (SYSV), dynamically linked, interpreter /lib64/ld64.so.2, stripped",
+    "riscv64_elf": "ELF 64-bit LSB pie executable, UCB RISC-V, RVC, double-float ABI, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux-riscv64-lp64d.so.1, stripped",
+    "universal_macho": "Mach-O universal binary with 2 architectures: [x86_64: Mach-O 64-bit executable x86_64] [arm64: Mach-O 64-bit executable arm64]",
+    "plain_text": "POSIX shell script text executable, ASCII text",
+}
+_CANONICAL_ARCHITECTURES = {
+    "x86_64_elf": "x86_64",
+    "x86_64_macho": "x86_64",
+    "i386_elf": "i386",
+    "aarch64_elf": "aarch64",
+    "aarch64_macho": "aarch64",
+    "armhf_elf": "armv7",
+    "ppc64_elf": "ppc64",
+    "ppc64le_elf": "ppc64le",
+    "riscv64_elf": "riscv64",
+    "universal_macho": "universal[aarch64,x86_64]",
+}
+_THREAD_CONTROL_VARIABLES = (
+    "OPENBLAS_NUM_THREADS",
+    "OMP_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "VECLIB_MAXIMUM_THREADS",
+    "BLIS_NUM_THREADS",
+    "GOTO_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS",
+)
+
+
+def _observe_controlled_file_output(tmp_path: Path, description: str):
+    """Observe a hermetic stub tool whose ``file --brief`` output is controlled."""
+    tool = _version_stub(tmp_path, "arch-probe-tool", "arch-probe version 1")
+    observer = _file_stub(tmp_path, description)
+    return observe_tool_identity(tool, file_command=observer)
+
+
+def test_architecture_unmeasurable_tool_keeps_its_measured_facts_in_the_record(tmp_path: Path):
+    observer = _file_stub(tmp_path, _UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS["plain_text"])
+    tool = _version_stub(tmp_path, "wrapper-tool", "wrapper version 1")
+    digest, records = tool_environment_records({"ffmpeg": str(tool)}, file_command=observer)
+    record = records[0]
+    assert HEX64.match(digest)
+    assert record["architecture"] == ABSENCE_MARKER
+    assert record["version_line"] == "wrapper version 1"
+    assert record["content_digest"] == hashlib.sha256(tool.read_bytes()).hexdigest()
+    assert Path(record["resolved_path"]).is_absolute()
+    assert record["architecture_absence"]["code"] == "TOOL_ARCHITECTURE_UNOBSERVED"
+    assert record["architecture_absence"]["detail"]["architecture"] == ABSENCE_MARKER
+    assert "absence" not in record
+
+
+def test_architecture_unmeasurable_tool_digest_changes_when_measured_facts_change(tmp_path: Path):
+    observer = _file_stub(tmp_path, _UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS["plain_text"])
+    tool = _version_stub(tmp_path, "wrapper-tool", "wrapper version 1")
+    before, _ = tool_environment_records({"ffmpeg": str(tool)}, file_command=observer)
+    changed = _version_stub(tmp_path, "wrapper-tool", "wrapper version 2 with different content")
+    after, _ = tool_environment_records({"ffmpeg": str(changed)}, file_command=observer)
+    assert after != before
+
+
+def test_full_absence_encoding_is_reserved_for_a_tool_that_cannot_be_measured_at_all(tmp_path: Path):
+    failing = _write_executable(
+        tmp_path / "failing-probe-tool",
+        "if [ \"$1\" = \"-version\" ]; then\n  exit 4\nfi\n",
+    )
+    observer = _file_stub(tmp_path, _UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS["x86_64_elf"])
+    _, records = tool_environment_records({"ffmpeg": str(failing)}, file_command=observer)
+    record = records[0]
+    assert record["absence"]["code"] == "TOOL_VERSION_PROBE_FAILED"
+    assert record["version_line"] is None
+    assert record["content_digest"] is None
+    assert "architecture_absence" not in record
+
+
+@pytest.mark.parametrize("case", sorted(_CANONICAL_ARCHITECTURES))
+def test_architecture_parser_maps_controlled_file_output_to_its_measured_machine(tmp_path: Path, case: str):
+    observed = _observe_controlled_file_output(tmp_path, _UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS[case])
+    assert observed.architecture == _CANONICAL_ARCHITECTURES[case]
+
+
+def test_architecture_parser_distinguishes_i386_from_x86_64(tmp_path: Path):
+    i386 = _observe_controlled_file_output(tmp_path, _UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS["i386_elf"])
+    x86_64 = _observe_controlled_file_output(tmp_path, _UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS["x86_64_elf"])
+    assert i386.architecture == "i386"
+    assert x86_64.architecture == "x86_64"
+    assert i386.architecture != x86_64.architecture
+
+
+def test_architecture_parser_distinguishes_aarch64_from_armhf(tmp_path: Path):
+    aarch64 = _observe_controlled_file_output(tmp_path, _UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS["aarch64_elf"])
+    armhf = _observe_controlled_file_output(tmp_path, _UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS["armhf_elf"])
+    assert aarch64.architecture == "aarch64"
+    assert armhf.architecture == "armv7"
+    assert aarch64.architecture != armhf.architecture
+
+
+def test_architecture_parser_recognises_riscv64_and_never_reports_ucb(tmp_path: Path):
+    observed = _observe_controlled_file_output(tmp_path, _UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS["riscv64_elf"])
+    assert observed.architecture == "riscv64"
+    assert "ucb" not in observed.architecture.lower()
+
+
+def test_architecture_parser_does_not_refuse_ppc64(tmp_path: Path):
+    big_endian = _observe_controlled_file_output(tmp_path, _UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS["ppc64_elf"])
+    little_endian = _observe_controlled_file_output(tmp_path, _UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS["ppc64le_elf"])
+    assert big_endian.architecture == "ppc64"
+    assert little_endian.architecture == "ppc64le"
+    assert big_endian.architecture != little_endian.architecture
+
+
+def test_architecture_parser_reports_a_universal_macho_architecture_set_stably(tmp_path: Path):
+    forward = _observe_controlled_file_output(tmp_path, _UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS["universal_macho"])
+    reversed_description = (
+        "Mach-O universal binary with 2 architectures: "
+        "[arm64: Mach-O 64-bit executable arm64] [x86_64: Mach-O 64-bit executable x86_64]"
+    )
+    reversed_value = _observe_controlled_file_output(tmp_path, reversed_description)
+    assert forward.architecture == reversed_value.architecture == "universal[aarch64,x86_64]"
+    assert forward.architecture not in ("aarch64", "x86_64", ABSENCE_MARKER)
+
+
+def test_architecture_parser_agrees_across_file_formats_for_one_machine(tmp_path: Path):
+    elf_aarch64 = _observe_controlled_file_output(tmp_path, _UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS["aarch64_elf"])
+    macho_aarch64 = _observe_controlled_file_output(tmp_path, _UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS["aarch64_macho"])
+    elf_x86_64 = _observe_controlled_file_output(tmp_path, _UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS["x86_64_elf"])
+    macho_x86_64 = _observe_controlled_file_output(tmp_path, _UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS["x86_64_macho"])
+    assert elf_aarch64.architecture == macho_aarch64.architecture
+    assert elf_x86_64.architecture == macho_x86_64.architecture
+
+
+def test_distinct_machine_architectures_never_collapse_to_one_value(tmp_path: Path):
+    observed: dict[str, str] = {}
+    for case, description in _UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS.items():
+        if case == "plain_text":
+            continue
+        observed[case] = _observe_controlled_file_output(tmp_path, description).architecture
+    for left, right in (
+        ("x86_64_elf", "i386_elf"),
+        ("x86_64_elf", "aarch64_elf"),
+        ("i386_elf", "aarch64_elf"),
+        ("aarch64_elf", "armhf_elf"),
+        ("ppc64_elf", "ppc64le_elf"),
+        ("riscv64_elf", "i386_elf"),
+        ("universal_macho", "x86_64_elf"),
+        ("universal_macho", "aarch64_elf"),
+    ):
+        assert observed[left] != observed[right], (left, right)
+
+
+def test_unrecognised_file_description_yields_the_absence_marker_with_its_named_reason(tmp_path: Path):
+    with pytest.raises(ToolIdentityError) as excinfo:
+        _observe_controlled_file_output(tmp_path, _UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS["plain_text"])
+    assert excinfo.value.code == "TOOL_ARCHITECTURE_UNOBSERVED"
+    assert excinfo.value.detail["architecture"] == ABSENCE_MARKER
+    assert excinfo.value.detail["reason"] == "TOOL_ARCHITECTURE_UNOBSERVED"
+
+
+def test_measured_architecture_is_never_the_host_architecture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(platform, "machine", lambda: "host-invented-architecture")
+    observed = _observe_controlled_file_output(tmp_path, _UNAMBIGUOUS_ARCHITECTURE_DESCRIPTIONS["ppc64le_elf"])
+    assert observed.architecture == "ppc64le"
+    assert observed.architecture != platform.machine()
+
+
+def test_blas_thread_control_digest_differs_for_different_measured_thread_environments(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    for name in _THREAD_CONTROL_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    digests = []
+    for value in ("1", "17", "64"):
+        for name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+            monkeypatch.setenv(name, value)
+        digests.append(_runtime(blas_thread_count=1)["blas_thread_control_digest"])
+    assert len(set(digests)) == 3
+    for digest in digests:
+        assert HEX64.match(digest)
+
+
+def test_blas_thread_control_digest_encodes_unobserved_thread_variables_as_absence(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    for name in _THREAD_CONTROL_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    unobserved = _runtime(blas_thread_count=1)["blas_thread_control_digest"]
+    monkeypatch.setenv("OMP_NUM_THREADS", "1")
+    observed = _runtime(blas_thread_count=1)["blas_thread_control_digest"]
+    assert unobserved != observed
+
+
+def test_blas_thread_control_digest_does_not_silently_default_an_undeclared_backend(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    from gate0.adapters.decoder import _blas_thread_control_digest
+
+    for name in _THREAD_CONTROL_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    assert _blas_thread_control_digest({}, 4) != _blas_thread_control_digest({"blas_backend": "openblas"}, 4)
+
+
+def test_blas_thread_control_digest_is_deterministic_for_identical_host_state(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("OPENBLAS_NUM_THREADS", "17")
+    monkeypatch.setenv("OMP_NUM_THREADS", "17")
+    assert _runtime(blas_thread_count=1)["blas_thread_control_digest"] == _runtime(blas_thread_count=1)[
+        "blas_thread_control_digest"
+    ]

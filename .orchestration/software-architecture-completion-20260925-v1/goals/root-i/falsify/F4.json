@@ -1,0 +1,250 @@
+{
+  "lane": "F4",
+  "base_sha": "19dfe49f63e880575e08265f25807018a777e4f5",
+  "status": "COMPLETE",
+  "attempts": [
+    {
+      "surface": "1",
+      "what_i_tried": "Enumerated every consumer of the six changed Gate-0 modules outside src/gate0/** (src/vip_fvs, src/gate3, experiments, tests/vip_fvs, tests/gate3, tests/scripts) and read each call site.",
+      "command": "grep -rn 'gate0.policy|gate0.temporal|gate0.adapters.decoder|gate0.stages.report|gate0.stages.preflight|gate0.cli' --include=*.py src/ tests/ experiments/ scripts/",
+      "observed": "Outside src/gate0/**: src/vip_fvs/coordinator.py:90,93 (PolicyDecision, POSITIONAL); src/vip_fvs/source_adapter.py:18,74 (PolicyDecision type + .revision_scope/.policy_decision_id reads); tests/vip_fvs/unit/test_source_adapter.py:5,10; tests/vip_fvs/adversarial/test_provenance_authority.py:16,22; tests/vip_fvs/integration/test_local_semantic_synthetic.py:15,21,102; tests/vip_fvs/adversarial/test_local_semantic_identity.py:15 (gate0.temporal Rational/SampleTarget only); scripts/verify-gate0.py:15 (gate0.repeat.frozen_input_digest); experiments/persistent_local_index/embedding.py:75 (gate0.adapters.siglip_local, unmodified). src/gate3/** has ZERO gate0 imports.",
+      "verdict": "HELD"
+    },
+    {
+      "surface": "2",
+      "what_i_tried": "Replayed the exact 12-argument positional construction from src/vip_fvs/coordinator.py:93-95 against gate0.policy.PolicyDecision in /tmp (numpy is absent, so src/vip_fvs cannot be imported).",
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python /tmp/f4_replay_policy.py",
+      "observed": "ACCEPTED for all 13 revision_id shapes tried, including 'fixture_1', 'synthetic-1', 'fixture:1', 'Fixture_1', 'fixture.v1': policy_decision_id=policy_<sha>, sensitivity_consent='SYNTHETIC' (in SENSITIVITY_CONSENT_CLASSES), allowed_artifact_types tuple (both members in ALLOWED_ARTIFACT_TYPES), provider_model_boundary='LOCAL_ONLY' (in PROVIDER_MODEL_BOUNDARIES), retention_class='SOURCE_REFERENCE' (in RETENTION_CLASSES), egress digest '0'*64 valid.",
+      "verdict": "HELD"
+    },
+    {
+      "surface": "3",
+      "what_i_tried": "Diffed each changed module for signature/field-order/field-name/default changes and checked each against its external call sites.",
+      "command": "git diff HEAD~2 HEAD -- src/gate0/policy.py src/gate0/temporal.py src/gate0/adapters/decoder.py src/gate0/stages/report.py src/gate0/stages/preflight.py src/gate0/cli.py",
+      "observed": "PolicyDecision: 12 fields unchanged, order/names/defaults unchanged, validation added only inside __post_init__. SandboxAttestation.matches: signature unchanged, semantics tightened (raises ValueError instead of returning False for a key-set mismatch). render_gate_decision: default changed from datetime.now(timezone.utc) to PINNED_DECIDED_AT='1970-01-01T00:00:00Z' (no external consumer; zero production callers). sample_targets: signature and SampleTarget field order unchanged; produced target_id/mapping_ref VALUES changed. DecodedFrame/DecoderAdapter/SyntheticDecoder unchanged. cli.main signature unchanged. No external consumer depends on any altered name/order/default.",
+      "verdict": "HELD"
+    },
+    {
+      "surface": "4",
+      "what_i_tried": "Checked whether any external consumer can now receive a NEW exception type (PolicyDecision ValueError, SandboxAttestation.matches ValueError).",
+      "command": "sed -n '60,140p' src/gate0/policy.py; sed -n '45,120p' src/gate0/stages/preflight.py; sed -n '420,432p' src/vip_fvs/coordinator.py; sed -n '300,312p' src/vip_fvs/cli.py",
+      "observed": "The only positional external construction (coordinator.py:93) uses values proven accepted, so it never raises. coordinator.run_vertical_slice wraps only TypeError (coordinator.py:428-432), but the vip_fvs CLI boundary catches ValueError at src/vip_fvs/cli.py:310 -> exit 1 with an error JSON. stages/preflight._coerce_decision catches Exception -> PolicyDenied, and preflight() catches PolicyDenied. SandboxAttestation.matches has no production external caller; the internal caller (preflight.py:181) sits inside try/except Exception and the new caller (preflight.py:187-192) explicitly catches ValueError. No uncaught new exception class exists.",
+      "verdict": "HELD"
+    },
+    {
+      "surface": "5",
+      "what_i_tried": "Determined reachability of the two preflight implementations from the CLI and from any consumer.",
+      "command": "grep -rn 'stages.preflight import|_preflight_binding|def preflight' --include=*.py src/ tests/; sed -n '265,282p' src/gate0/cli.py",
+      "observed": "src/gate0/cli.py:273 calls _preflight_binding for argv[0]=='preflight'. gate0.stages.preflight.preflight (line 155) has ZERO production callers (only tests/gate0/integration/test_preflight_attestation_equality.py and test_preflight_egress.py import it). src/gate0/cli.py:66 and src/gate0/launcher_attestation.py:116,169 import only probe_binary_identity/SandboxAttestation from that module. CONFIRMED: stages/preflight.py::preflight is dead production code.",
+      "verdict": "BROKEN"
+    },
+    {
+      "surface": "6",
+      "what_i_tried": "Checked production callers of repeat.compare_replays, repeat.can_retry, and failure.py rollback/invalidation/tombstone constructors after the recent changes.",
+      "command": "grep -rn 'compare_replays|can_retry|rollback_status|rollback_event|invalidation_event|Tombstone|conserve_targets|preserve_source|sanitize_provenance' --include=*.py src/ scripts/",
+      "observed": "compare_replays now has exactly one caller: src/gate0/stages/report.py:60, inside compare_replay_projections, which itself has zero production callers. can_retry: zero production callers. rollback_status (failure.py:27), invalidation_event (:97), rollback_event (:103), Tombstone.create (:165), conserve_targets, preserve_source, sanitize_provenance, retention_transition: all zero production callers. Only membership_digest (used at contracts/validator.py:264) and AttemptRecord are wired. CONFIRMED still unwired.",
+      "verdict": "BROKEN"
+    },
+    {
+      "surface": "7",
+      "what_i_tried": "Judged the new tri-state comparison primitive in stages/report.py (dead code vs justified primitive).",
+      "command": "grep -rn 'compare_replay_projections|ReplayComparisonOutcome|PINNED_DECIDED_AT|render_gate_decision' --include=*.py src/ tests/",
+      "observed": "compare_replay_projections (report.py:42) and render_gate_decision (report.py:111) have no production callers; all references are tests. It is a tested, deliberately-designed primitive whose wiring lane G7 recorded as deliberately left to a follow-up ('CLI wiring is deliberately left to a later lane').",
+      "verdict": "BROKEN"
+    },
+    {
+      "surface": "8",
+      "what_i_tried": "Searched the recent changes for new dead code, unreachable branches and no-ops.",
+      "command": "grep -n 'must emit exactly the seven|_ARCHITECTURE_QUALIFIERS|if not (args.schemas or args.foreign_keys|if args.manifest_closure:' src/gate0/adapters/decoder.py scripts/verify-gate0.py; git show HEAD:scripts/verify-gate0.py | grep -n 'if not (args.schemas'",
+      "observed": "New dead code: decoder.py build_runtime_identity/observe_tool_identity/tool_environment_records (zero callers); report.py compare_replay_projections/ReplayComparisonOutcome/PINNED_DECIDED_AT default (zero callers); cli.py _binary_identity_refusal (wired but behind an effectively unreachable CLI stage). No-op check: decoder.py:555 'if tuple(mapping) != RUNTIME_KEYS or len(mapping) != len(RUNTIME_KEYS): raise RuntimeError' can never fire (literal dict). Dead set member: decoder.py:92 _ARCHITECTURE_QUALIFIERS contains 'l sb', which can never match the single-token architecture capture. Pre-existing (not new) unreachable branch: scripts/verify-gate0.py:586 manifest_closure block is guarded by the early 'return 0' at :531.",
+      "verdict": "BROKEN"
+    },
+    {
+      "surface": "9",
+      "what_i_tried": "Verified the current state of the 8 declared gaps by running the relevant commands/tests.",
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider; /tmp/f4_flags.py; scripts/verify-gate0.py --schemas --candidate-root tests/gate0/fixtures/semantic-closure; /tmp/f4_preflight_and_ids.py; /tmp/f4_cli_preflight.py",
+      "observed": "GAP-I-001 CLOSED as a mechanism (validator present, enforces, rc 30 on real fixtures) but leaves a producer/schema contradiction and 169 SCHEMA_INVALID in-tree. GAP-I-002 NOT_CLOSED at base (12/12 silent no-ops reproduced). GAP-I-003 CLOSED for the named colon-form defect, two residuals. GAP-I-004 NOT_CLOSED (no runtime producer). GAP-I-005 PARTIALLY_CLOSED (exact zero-digest fail-open still reproduces in the unretired duplicate). GAP-I-006 CLOSED (field hardening; revalidation shortfall explicitly deferred as GAP-I-011). GAP-I-007 PARTIALLY_CLOSED (measured comparison unwired; repeat poisons run_state). GAP-I-008 CLOSED for self-containment (cwd-dependence recorded as GAP-I-012 deferred; ffprobe test-name item unmet).",
+      "verdict": "BROKEN"
+    },
+    {
+      "surface": "10",
+      "what_i_tried": "Searched for any remaining path by which Gate-0 software could bypass current authority (evidence-class upgrade, temporal weakening, egress, source mutation, provider call, nominal-FPS inference).",
+      "command": "grep -rn 'evidence_class|require_allow|EgressGuard|fps|nominal' --include=*.py src/gate0/; sed -n '83,95p' src/gate0/stages/report.py",
+      "observed": "No evidence-class write and no nominal-FPS inference exists in any changed module (decoder.py:4 states frames are never inferred from a nominal frame rate). src/gate0/config.py rejects any sampling target_fps_num/den other than 2/1. Egress is enforced by the launcher (bwrap --unshare-net) while ledger denial rows are synthesized constants. Source mutation is checked in the inventory path, not weakened. Provider/network: no new call surface; the new subprocess execution is local-only (file(1), <tool> -version, sw_vers/uname). Remainder: decide_gate (report.py:83-88) grants PASS on a caller-supplied repeat_status string ('EQUAL' or 'VALID') with no linkage to a measured comparison, and cli._repeat writes equal:True as a literal.",
+      "verdict": "BROKEN"
+    },
+    {
+      "surface": "11",
+      "what_i_tried": "Independently reproduced the suite totals from the worktree root and from a different cwd.",
+      "command": "cd <worktree> && python -m pytest tests/gate0 -q -p no:cacheprovider ; cd /tmp && python -m pytest <worktree>/tests/gate0 -q -p no:cacheprovider",
+      "observed": "From the worktree root on the clean base tree: 297 passed, 0 failed, 0 skipped, 0 errors, exit 0. From /tmp: 2 failed, 295 passed, exit 1 (tests/gate0/integration/test_verifier.py::test_verifier_repeatability_flags_are_supported and ::test_verifier_rejects_nonclosed_artifact_count, because they spawn the CWD-relative 'scripts/verify-gate0.py' with no cwd=).",
+      "verdict": "BROKEN"
+    }
+  ],
+  "external_consumers_checked": [
+    {"path": "src/vip_fvs/coordinator.py", "line": 93, "symbol": "gate0.policy.PolicyDecision (POSITIONAL, 12 args, 'SYNTHETIC'/'LOCAL_ONLY')", "backward_compatible": true, "proof": "Exact 12-argument positional replay in /tmp/f4_replay_policy.py constructs successfully for 13 revision-id shapes; 'SYNTHETIC' is in SENSITIVITY_CONSENT_CLASSES and 'LOCAL_ONLY' is in PROVIDER_MODEL_BOUNDARIES (both added by GAP-I-006 precisely to keep this call alive)."}, {"path": "src/vip_fvs/source_adapter.py", "line": 18, "symbol": "gate0.policy.PolicyDecision (import + type annotation)", "backward_compatible": true, "proof": "Reads only policy.revision_scope (line 92-95) and policy.policy_decision_id (line 116); neither field was added, removed, renamed, reordered or re-defaulted. Constructs no PolicyDecision."}, {"path": "src/vip_fvs/source_adapter.py", "line": 74, "symbol": "inventory_source(policy: PolicyDecision)", "backward_compatible": true, "proof": "Signature unchanged; body uses only unchanged PolicyDecision fields plus gate0.inventory (unmodified)."}, {"path": "tests/vip_fvs/unit/test_source_adapter.py", "line": 10, "symbol": "PolicyDecision(**kwargs) keyword construction", "backward_compatible": true, "proof": "policy_decision_id='policy_fvs_source' matches ^[a-z0-9][a-z0-9_-]{0,127}$; sensitivity_consent='SYNTHETIC' accepted; allowed_artifact_types tuple members both in the closed set; provider_model_boundary='local_only' accepted; retention_class='SOURCE_REFERENCE' accepted."}, {"path": "tests/vip_fvs/adversarial/test_provenance_authority.py", "line": 22, "symbol": "PolicyDecision(**kwargs)", "backward_compatible": true, "proof": "policy_decision_id='policy-fvs-adversarial' matches the opaque-id pattern; revision_scope=('rev-synthetic',); all other members are in the closed vocabularies."}, {"path": "tests/vip_fvs/integration/test_local_semantic_synthetic.py", "line": 21, "symbol": "PolicyDecision(**kwargs) x2 (lines 21, 102)", "backward_compatible": true, "proof": "policy_decision_id='policy_synthetic_local_semantic' matches; the line-102 PROCESS decision uses allowed_artifact_types=('window_sample_manifest',) and retention_class='DERIVED_REPLAYABLE'; both are in the closed sets. (This module also needs numpy, which is absent, so it was verified by reading, not by collection.)"}, {"path": "tests/vip_fvs/adversarial/test_local_semantic_identity.py", "line": 15, "symbol": "gate0.temporal.Rational, gate0.temporal.SampleTarget", "backward_compatible": true, "proof": "Uses SampleTarget('target_0','window_0','interval_0',0,Rational(0,1),...) positionally; SampleTarget's field set and order are unchanged by the GAP-I-003 edit (only the value of target_id/mapping_ref produced by sample_targets changed, and this test builds rows by hand)."}, {"path": "scripts/verify-gate0.py", "line": 15, "symbol": "gate0.repeat.frozen_input_digest", "backward_compatible": true, "proof": "frozen_input_digest (repeat.py:70) was not modified by HEAD~2..HEAD; only render_gate_decision/compare_replay_projections changed in report.py."}, {"path": "experiments/persistent_local_index/embedding.py", "line": 75, "symbol": "gate0.adapters.siglip_local.LocalSiglipEmbeddingAdapter", "backward_compatible": true, "proof": "Different module; gate0/adapters/siglip_local.py is untouched by HEAD~2..HEAD (diff touches only adapters/decoder.py under adapters/)."}, {"path": "src/gate3/**", "line": 0, "symbol": "(no gate0 imports)", "backward_compatible": true, "proof": "grep -rn 'from gate0|import gate0' src/gate3/ returns nothing; src/gate3 only mentions gate0 as a string in gate_guard.FORBIDDEN_GATES and as a receipt parameter name."}
+  ],
+  "gap_status": [
+    {"gap_id": "GAP-I-001", "claimed": "Executable artifact schema validation + reconcile 4 verified schema/code mismatches", "actual": "CLOSED", "evidence": "stdlib-only subset validator present in scripts/verify-gate0.py (validate_instance/check_schema/SchemaError) and wired: '--schemas' => rc 0 'schemas=PASS'; '--schemas --candidate-root tests/gate0/fixtures/semantic-closure' => rc 30 with 169 SCHEMA_INVALID lines; a conforming 13-file root => rc 0 'schema_instances_validated=12'. The 4 declared mismatches are reconciled in schemas/gate0/{window_sample_manifest,ranked_candidates,policy_decisions}.json (SUCCEEDED added to coverage_status; 4 pts_status members added; 4 optional payload properties declared with additionalProperties still false; record_schema_version const corrected to gate0.v1). RESIDUALS: (a) the reconciliation is incomplete across the boundary - see F4-006; (b) the only checked-in candidate root is RED (169 violations) and is recorded by G1 as an open problem."},
+    {"gap_id": "GAP-I-002", "claimed": "Twelve declared Gate-0 verifier flags are silent no-ops that exit 0", "actual": "NOT_CLOSED", "evidence": "At base_sha 19dfe49: all 12 named flags exit 0 with empty stdout/stderr (reproduced: /tmp/f4_flags.py prints SILENT_NO_OP_EXIT0 = [sampling, target-conservation, selected-stream, representations, ranking, determinism, metrics, decision-precedence, retention, rollback, invalidation, manifest-closure], count = 12). --manifest-closure has an implementation at scripts/verify-gate0.py:586 but it is unreachable when the flag is the only one requested (early 'return 0' at :531); proven with a conforming candidate root: '--manifest-closure --candidate-root X' => rc 0, no output, whereas '--manifest-closure --schemas --candidate-root X' reaches the block. Additionally --synthetic-only (NOT one of the 12) printed 'synthetic_only=PASS' with no check at all. NOT deferred anywhere in the orchestration record. CONCURRENT NOTE: an untracked in-flight lane-G2 change (+916 lines to scripts/verify-gate0.py, new tests/gate0/integration/test_verifier_flags.py) appeared in this worktree during my run and closes all 12 (re-probe: SILENT_NO_OP_EXIT0 count = 0, manifest-closure now rc 30 'T01_INVALID: --candidate-root is required for manifest closure validation'); it is UNCOMMITTED and not part of base_sha 19dfe49."},
+    {"gap_id": "GAP-I-003", "claimed": "sample_targets identity is rejected by the artifact validator (colon-bearing ids)", "actual": "CLOSED", "evidence": "src/gate0/temporal.py now emits target_id/mapping_ref through _opaque_id/_encode_component. Reproduced independently: sample_targets rows ('rev_1', ...) produce target_id='rev__1-0-0' and mapping_ref='rev__1-f0'; wrapped in the 5-field record envelope they validate clean against schemas/gate0/window_sample_manifest.json via the verifier's validate_instance (8/8 rows VALID). RESIDUALS: mapping_ref can encode str(None) (see F4-009) and a caller-supplied interval_id is never validated (F4-010)."},
+    {"gap_id": "GAP-I-004", "claimed": "run_manifest runtime/tool identity is declared and read but never produced", "actual": "NOT_CLOSED", "evidence": "The observer/materializer landed in src/gate0/adapters/decoder.py (observe_tool_identity:257, tool_environment_records:316, build_runtime_identity:499) and is well tested (tests/gate0/unit/test_tool_identity.py), but it has ZERO production callers: grep across src/ and scripts/ shows build_runtime_identity/observe_tool_identity/tool_environment_records referenced only from tests. Nothing anywhere writes manifest['runtime']; the only reader remains src/gate0/cli.py:217 ('manifest.get(\"runtime\", {}).get(\"tool_environment_digest\", ...)'). The gap's central defect ('never produced') is therefore unfixed, and the DAG lease for G4 explicitly included the producer surfaces (src/gate0/config.py, schemas/gate0/config.json, config/gate0/default.json, requirements/gate0.lock). No deferral record exists for GAP-I-004."},
+    {"gap_id": "GAP-I-005", "claimed": "Sandbox attestation fail-closed (exact equality, zero-digest fail-open removed)", "actual": "PARTIALLY_CLOSED", "evidence": "The partial/absent-mapping crash is fixed: SandboxAttestation.matches (preflight.py:55-64) now raises a named ValueError on a key-set mismatch and both call sites are fail-closed. The reachable CLI path additionally re-observes a real declared binary identity (cli.py:58-78, 104-106) and refuses by name (SANDBOX_BINARY_IDENTITY / SANDBOX_BINARY_IDENTITY_NOT_OBSERVED) before any manifest/ledger mutation. BUT the gap's own quoted repro still fires: with sandbox_expected = config/gate0/default.json 'sandbox' (bwrap_version='NOT_OBSERVED', both digests 64 zeros) gate0.stages.preflight.preflight returns exit_code=0, status=SUCCEEDED (reproduced in /tmp/f4_preflight_and_ids.py section A and with the literal config in a second scratch run). So 'remove the zero-digest acceptance path' is NOT satisfied in src/gate0/stages/preflight.py; the CLI path still persists a zero-digest attestation into manifest['sandbox'] (proven) but can no longer report success (always exit 20/NOT_OBSERVED)."},
+    {"gap_id": "GAP-I-006", "claimed": "Policy field validation hardening (exact typed equality, no substring pass)", "actual": "CLOSED", "evidence": "policy.py:86-89 adds exact closed-vocabulary checks before the existing digest/decision/expiry checks; a bare str allowed_artifact_types is now rejected by type (no substring accident), and provider_model_boundary/retention_class/sensitivity_consent must be exact members. The 12 PolicyDecision fields, order, names and defaults are unchanged. External interface safety is proven (see external_consumers_checked). The revalidation-coverage shortfall named in the same gap is explicitly recorded as the deferred node GAP-I-011 (DEFERRED_WITH_RATIONALE) - honest. Residual: the code accepts two spellings of the provider boundary ('local_only' and 'LOCAL_ONLY') while schemas/gate0/config.json declares only 'local_only' - recorded by G6 as Root-K normalization debt, not fixed."},
+    {"gap_id": "GAP-I-007", "claimed": "Measured repeat comparison + pinned report clock + repeat stage-transition reconciliation", "actual": "PARTIALLY_CLOSED", "evidence": "Pinned clock: DONE (stages/report.py:14 PINNED_DECIDED_AT, used at :120). Measured comparison: NOT DONE - cli._repeat (src/gate0/cli.py:203-208) still writes 'observed_input_digest': args.frozen_input_digest and 'equal': True as literals and never calls compare_replays/compare_replay_projections; the new primitive at report.py:42 has zero production callers. Repeat stage-transition reconciliation: NOT DONE and still reproduces a live defect - a successful repeat appends stage_transitions rows with stage='repeat' (cli.py:227-230) while run_state.STAGE_ORDER/lifecycle.py deliberately excludes 'repeat', so run_state.stage_order_decision returns MALFORMED_TRANSITION for every later CLI stage command (reproduced in /tmp/f4_cli_preflight.py section 4: {'command':'preflight','predecessor':'label','reason':'MALFORMED_TRANSITION','status':'BLOCKED_PREREQUISITE'}, exit 20)."},
+    {"gap_id": "GAP-I-008", "claimed": "Self-contained Gate-0 test suite (no ambient PYTHONPATH)", "actual": "CLOSED", "evidence": "tests/gate0/conftest.py derives src/ from Path(__file__).resolve().parents[2] and also exports PYTHONPATH. Reproduced: from the worktree root, 'pytest tests/gate0 -q -p no:cacheprovider' => 297 passed / 0 failed / 0 errors with no ambient PYTHONPATH (the earlier 20-collection-error state is gone). RESIDUALS (both recorded or minor): (a) the conftest docstring's stronger claim that the suite 'behaves identically whether pytest is invoked from the repository root or from any other directory' is falsified - from /tmp 2 tests fail (see F4-007); the root has already recorded this as GAP-I-012 DEFERRED_NON_BLOCKING; (b) the gap's second remediation item ('make the ffprobe-adapter test name honest by covering the real adapter after GAP-I-004') is unmet - tests/gate0/media/test_ffprobe_adapter.py still exercises only SyntheticDecoder and no ffprobe adapter exists."}
+  ],
+  "dead_or_divergent_paths": [
+    {"path": "src/gate0/stages/preflight.py", "line": 155, "issue": "Divergent second preflight implementation with ZERO production callers (only tests import it). It is the only place with the full require_allow(PROCESS, window_sample_manifest) + EgressGuard enforcement, while the reachable CLI path (src/gate0/cli.py:81-121) performs no policy authorization at all.", "consequence": "The stale alternate authority path is not retired. If re-wired it re-opens the zero-digest fail-open (F4-001); today the reachable preflight persists sandbox attestation and synthesized EGRESS_BLOCKED ledger rows with no policy check, though it never reports success."},
+    {"path": "src/gate0/adapters/decoder.py", "line": 499, "issue": "build_runtime_identity (:499), tool_environment_records (:316) and observe_tool_identity (:257) have zero production callers; no code writes manifest['runtime'].", "consequence": "GAP-I-004's producer is absent; run_manifest runtime identity remains declared-and-read-but-never-produced. New public API that is only reachable from tests."},
+    {"path": "src/gate0/stages/report.py", "line": 42, "issue": "compare_replay_projections (:42) and render_gate_decision (:111) have zero production callers; the whole 'sole Gate-0 gate-decision publisher' module is unwired.", "consequence": "GAP-I-007's pinned clock and tri-state measured comparison are inert; the reachable repeat path still asserts equality."},
+    {"path": "src/gate0/repeat.py", "line": 21, "issue": "can_retry (retry-identity gate) has zero production callers; compare_replays is called only from the dead report.compare_replay_projections.", "consequence": "Retry identity is never consulted by any executable path; the repeatability contract is structural only."},
+    {"path": "src/gate0/failure.py", "line": 27, "issue": "rollback_status (:27), invalidation_event (:97), rollback_event (:103), Tombstone.create (:165), conserve_targets, preserve_source, sanitize_provenance and retention_transition have zero production callers (only membership_digest is wired, at contracts/validator.py:264).", "consequence": "Retention/rollback/tombstone and target-conservation contracts are unimplemented in any executable path; the '--target-conservation' and '--retention/--rollback/--invalidation' verifier flags had nothing real to check at base."},
+    {"path": "scripts/verify-gate0.py", "line": 586, "issue": "The 'if args.manifest_closure:' block is unreachable when --manifest-closure is the only requested flag, because of the early 'return 0' at :531 ('if not (args.schemas or args.foreign_keys or args.artifact_count is not None)').", "consequence": "--manifest-closure exited 0 with no output and never executed its own check; proven with a conforming candidate root. (Pre-existing, still present at base_sha 19dfe49; a concurrent uncommitted lane-G2 change moves the guard at :1433 to include manifest_closure.)"},
+    {"path": "schemas/gate0/runtime_and_failure_ledger.json", "line": 33, "issue": "$defs.event.allOf[0].if declares additionalProperties:false with only 'event_type' in properties, while the enclosing event object declares 19 properties; the 'then' clause (EGRESS_BLOCKED: policy_decision_id/tool_identity/destination/protocol/attempted_bytes/transmitted_bytes/payload, transmitted_bytes const 0) can therefore never match.", "consequence": "Unreachable schema branch = a false-green surface for egress-ledger rows. Newly surfaced as SCHEMA_WARN by the GAP-I-001 validator; recorded by G1 as an open problem; not fixed."},
+    {"path": "src/gate0/adapters/decoder.py", "line": 555, "issue": "No-op check: 'if tuple(mapping) != RUNTIME_KEYS or len(mapping) != len(RUNTIME_KEYS): raise RuntimeError(...)' can never fire because mapping is a literal dict built with exactly those seven keys.", "consequence": "Cosmetic; the intended contract assertion provides no actual guard."},
+    {"path": "src/gate0/adapters/decoder.py", "line": 92, "issue": "_ARCHITECTURE_QUALIFIERS contains the multi-word member 'l sb', which can never equal the single-token architecture capture of _ARCHITECTURE_PATTERN.", "consequence": "Dead set member; no behavioural effect."},
+    {"path": "tests/gate0/media/test_ffprobe_adapter.py", "line": 1, "issue": "The file is named for the ffprobe adapter but exercises only SyntheticDecoder, and no ffprobe adapter exists anywhere in src/gate0.", "consequence": "GAP-I-008's secondary remediation item ('make the ffprobe-adapter test name honest by covering the real adapter') is unmet; file-level naming still overstates coverage."}
+  ],
+  "findings": [
+    {
+      "id": "F4-001",
+      "severity": "MATERIAL",
+      "title": "GAP-I-005's exact zero-digest sandbox fail-open still reproduces in the unretired duplicate preflight",
+      "reproduction": "cd /tmp && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -c \"import sys;sys.path.insert(0,'<worktree>/src');from gate0.stages.preflight import preflight,SandboxAttestation;...\"  (full script: /tmp/f4_preflight_and_ids.py section A; and the config-literal variant). Construct SandboxAttestation.from_mapping(config/gate0/default.json['sandbox']) (bwrap_version='NOT_OBSERVED', bwrap_digest=interpreter_digest='0'*64) and call preflight(revision_id='rev_1', discovery/processing decisions with provider_model_boundary='local_only', retention_class='DERIVED_REPLAYABLE', expected_egress_manifest_digest='a'*64, sandbox=att, sandbox_expected=config['sandbox']).",
+      "expected": "GAP-I-005 remediation: 'remove the zero-digest acceptance path' - i.e. an attestation carrying NOT_OBSERVED/digest-zero binary identity must not be accepted as SUCCEEDED.",
+      "observed": "exit_code = 0, preflight_status = 'SUCCEEDED', failure_refs = (). The attestation carries bwrap_version='NOT_OBSERVED' and 64-zero digests for both binaries.",
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Either delete src/gate0/stages/preflight.py:155 preflight() (and its two test files) as explicitly retired, or make it delegate to the single CLI-authoritative binding so a zero-digest/NOT_OBSERVED binary identity cannot yield SUCCEEDED. Do not fix by weakening the existing fail-closed paths."
+    },
+    {
+      "id": "F4-002",
+      "severity": "MATERIAL",
+      "title": "Two divergent preflight implementations remain; the reachable CLI one performs no policy authorization",
+      "reproduction": "grep -rn 'stages.preflight import|_preflight_binding|def preflight' --include=*.py src/ tests/ ; sed -n '81,121p' src/gate0/cli.py ; sed -n '155,210p' src/gate0/stages/preflight.py",
+      "expected": "One authoritative preflight; the charter calls for 'removal or explicit retirement of stale alternate code paths that would let software bypass current authority'.",
+      "observed": "src/gate0/cli.py:273 -> _preflight_binding is reachable; gate0.stages.preflight.preflight (line 155) has no production caller. _preflight_binding never calls require_allow and never consults PolicyDecision at all - it validates an environment-supplied attestation, compares 7 config-shape fields, re-observes 6 binary fields, then persists manifest['sandbox'] and appends 4 synthesized EGRESS_BLOCKED rows. The only production require_allow call site in the whole tree is src/gate0/inventory.py:84 (DISCOVER).",
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Pick one preflight authority (the CLI binding is the reachable one), retire the other with an explicit record, and state honestly that CLI preflight is policy-unbound because it can never report success. Do not add policy calls into NOT_OBSERVED stubs."
+    },
+    {
+      "id": "F4-003",
+      "severity": "MATERIAL",
+      "title": "GAP-I-004 is not closed: the tool/runtime identity observer exists but no runtime identity is ever produced",
+      "reproduction": "grep -rn 'build_runtime_identity|observe_tool_identity|tool_environment_records' --include=*.py src/ scripts/ ; grep -rn '\\[\"runtime\"\\]' --include=*.py src/ scripts/",
+      "expected": "GAP-I-004 remediation: 'a manifest runtime-identity producer that satisfies the declared $defs.runtime shape'.",
+      "observed": "All three new functions are referenced only from tests/gate0/unit/test_tool_identity.py. No statement anywhere assigns manifest['runtime']; the only occurrence is a read at src/gate0/cli.py:217.",
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Wire build_runtime_identity into the manifest writer (a bounded, already-leased surface) or record GAP-I-004 as an explicit deferral instead of a closure. The 7-key $defs.runtime shape is already fixed by RUNTIME_KEYS."
+    },
+    {
+      "id": "F4-004",
+      "severity": "MATERIAL",
+      "title": "GAP-I-007 is not closed: the repeat comparison is still asserted, not measured",
+      "reproduction": "sed -n '200,212p' src/gate0/cli.py ; grep -rn 'compare_replays|compare_replay_projections' --include=*.py src/",
+      "expected": "GAP-I-007 remediation: 'Derive the observed digest from actual compared artifacts instead of asserting it.'",
+      "observed": "src/gate0/cli.py:203-208 still writes \"observed_input_digest\": args.frozen_input_digest and \"equal\": True, plus \"evidence_state\": \"MEASURED\". compare_replay_projections (report.py:42) and compare_replays (repeat.py:64) have no reachable production caller. lane G7 itself records: 'src/gate0/cli.py::_repeat still records equal: True ... and never calls compare_replay_projections'.",
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Replace the two literals in _repeat with a compare_replay_projections call over the two replay projections (the primitive already exists and is tested), or relabel the emitted evidence_state away from MEASURED."
+    },
+    {
+      "id": "F4-005",
+      "severity": "MATERIAL",
+      "title": "A successful repeat permanently poisons run_state for every later CLI stage command",
+      "reproduction": "/tmp/f4_cli_preflight.py section 4: write a run_manifest.json whose stage_transitions contain the two rows _repeat writes (stage='repeat', PLANNED->RUNNING, RUNNING->SUCCEEDED), then run: python -m gate0.cli preflight --run <run> --config config/gate0/default.json --input-root <out> --output-root <out> --run-id run-1",
+      "expected": "GAP-I-007 remediation: 'reconcile the repeat stage-transition row with the run_state stage vocabulary'.",
+      "observed": "exit 20, {\"command\": \"preflight\", \"predecessor\": \"label\", \"reason\": \"MALFORMED_TRANSITION\", \"status\": \"BLOCKED_PREREQUISITE\"}. run_state.stage_order_decision rejects any transition row whose stage is not in lifecycle.STAGE_ORDER, and 'repeat' is deliberately absent from that tuple, while cli._repeat keeps writing it via advance_stage.",
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Stop writing 'repeat' through advance_stage/stage_transitions (it is a read-only operation, as lifecycle.py's own comment states), or record the repeat attempt in a separate ledger key that the stage-order validator ignores."
+    },
+    {
+      "id": "F4-006",
+      "severity": "MATERIAL",
+      "title": "New schema enforcement rejects the frozen producer's own artifact envelope (all 13 registered artifact types fail the run_manifest id pattern)",
+      "reproduction": "/tmp/f4_envelope_contradiction.py: ArtifactEnvelope.create('source_manifest.json', {...}) then validate its to_dict() inside a run_manifest-shaped instance against schemas/gate0/run_manifest.json.",
+      "expected": "An artifact envelope produced by the frozen Gate-0 factory should satisfy the registered run_manifest schema envelope definition.",
+      "observed": "run_manifest.json $defs.envelope.properties.artifact_type = {'$ref': '#/$defs/id'} with pattern ^[a-z0-9][a-z0-9_-]{0,127}$; the produced artifact_type is 'source_manifest.json' (contains '.'); '$.artifact_envelopes[0].artifact_type: ... does not match pattern'. All 13 members of gate0.contracts.types.ARTIFACT_TYPES fail the pattern. The same contradiction appears as 169 SCHEMA_INVALID lines on the only checked-in candidate root (tests/gate0/fixtures/semantic-closure), which also carries runtime:{} that GAP-I-004 was meant to fill. The live producer of these envelopes is src/vip_fvs/source_adapter.py:113 (Root K, read-only to Root I).",
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Adjudicate the artifact_type vocabulary in one place: either register opaque artifact-type ids alongside the filenames in gate0.contracts.types, or relax run_manifest $defs.id for artifact_type with a recorded PRODUCED_CONTRACT_DELTA naming src/vip_fvs/source_adapter.py as the consumer. Until then '--schemas --candidate-root' is unconditionally RED for real candidate artifacts."
+    },
+    {
+      "id": "F4-007",
+      "severity": "MATERIAL",
+      "title": "GAP-I-002 is not closed at base_sha 19dfe49 and the enumeration undercounts by one",
+      "reproduction": "/tmp/f4_flags.py (runs scripts/verify-gate0.py with each of the 20 declared flags from the worktree root and records rc/stdout/stderr).",
+      "expected": "GAP-I-002 remediation: 'No flag may exit 0 without performing its named check.'",
+      "observed": "At base_sha 19dfe49: exactly 12 flags exit 0 with empty stdout AND empty stderr (sampling, target-conservation, selected-stream, representations, ranking, determinism, metrics, decision-precedence, retention, rollback, invalidation, manifest-closure). --manifest-closure's implementation (line 586) is unreachable alone because of the early 'return 0' at line 531; proven with a fully conforming 13-file candidate root ('--manifest-closure --candidate-root X' -> rc 0, no output). A 13th flag, --synthetic-only, prints 'synthetic_only=PASS' while performing no check at all. CONCURRENT: an uncommitted in-flight lane-G2 edit (+916 lines, new tests/gate0/integration/test_verifier_flags.py) now present in this worktree closes all 12 (re-probe count = 0; manifest-closure alone now rc 30 with a named refusal). That work is not committed at base_sha 19dfe49.",
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Commit and re-verify the G2 verifier work against a new exact base SHA before any closure claim, and include --synthetic-only (and re-examine --repeat-comparison-closure, which is currently an alias of the --repeatability fixture check) in the audited flag set."
+    },
+    {
+      "id": "F4-008",
+      "severity": "MATERIAL",
+      "title": "The Gate-0 suite result is CWD-dependent, contradicting tests/gate0/conftest.py's own cwd-independence claim",
+      "reproduction": "cd /tmp && <venv>/bin/python -m pytest <worktree>/tests/gate0 -q -p no:cacheprovider",
+      "expected": "tests/gate0/conftest.py docstring: 'the suite behaves identically whether pytest is invoked from the repository root or from any other directory.'",
+      "observed": "2 failed, 295 passed, exit 1 (with the concurrent G2 work present: 2 failed, 324 passed). Both failures are tests/gate0/integration/test_verifier.py, which calls subprocess.run([sys.executable, 'scripts/verify-gate0.py', ...]) with a CWD-relative path and no cwd= -> \"can't open file '/private/tmp/scripts/verify-gate0.py'\".",
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Pass cwd=ROOT (or an absolute script path) in tests/gate0/integration/test_verifier.py. NOTE: the root has already recorded this as GAP-I-012 DEFERRED_NON_BLOCKING with the rationale that the declared acceptance command runs from the worktree root, where the suite is green; this finding does NOT falsify the declared entrypoint, only the conftest's stronger docstring claim."
+    },
+    {
+      "id": "F4-009",
+      "severity": "MATERIAL",
+      "title": "mapping_ref encodes the literal string 'None' as a frame reference for SUCCEEDED rows",
+      "reproduction": "/tmp/f4_preflight_and_ids.py section B: sample_targets(RevisionRef('rev_1',...), [DecodedFrame(0, 1, 25, 7, 3, None, b'', dts_ticks=0, frame_index=0)], window_count=1).",
+      "expected": "A row with coverage_status='SUCCEEDED' and normalized_pts present must carry a mapping_ref that references a real frame (or omit the row / refuse).",
+      "observed": "target_id='rev__1-0-0', mapping_ref='rev__1-_x00004eone' (i.e. _opaque_id(revision_id, None), where str(None)='None' is hex-escaped as '_x00004eone'), selected_frame_id=None. validate_instance against schemas/gate0/window_sample_manifest.json reports VALID. The pre-change code emitted 'rev_1:None', which the schema pattern REJECTS - so the GAP-I-003 edit converted a fail-closed identifier into a conformant-but-false one.",
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "In sample_targets, refuse or downgrade a SUCCEEDED row whose selected_frame_id is None (or omit mapping_ref), instead of encoding str(None). lane G3 recorded this as a pre-existing consumer-join hazard but did not fix it in the same edit that made it schema-valid."
+    },
+    {
+      "id": "F4-010",
+      "severity": "MATERIAL",
+      "title": "sample_targets still emits a caller-supplied interval_id without opaque-id validation",
+      "reproduction": "/tmp/f4_preflight_and_ids.py section C/D: sample_targets(rev, frames, window_count=1, interval_id='interval:0') then validate the row's record envelope against schemas/gate0/window_sample_manifest.json.",
+      "expected": "GAP-I-003 remediation: 'Make Gate-0-produced identifiers conform to the validator's opaque-id contract.'",
+      "observed": "interval_id is written straight into the payload as 'interval:0' and validate_instance reports \"$.payload.interval_id: 'interval:0' does not match pattern '^[a-z0-9][a-z0-9_-]{0,127}$'\" for every row. target_id/mapping_ref are now encoded; interval_id and (theoretically) any future caller-controlled id are not. src/gate0/stages/extract.py:11 passes interval_id through unchanged and has no production caller.",
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Validate/encode interval_id inside sample_targets (fail closed with a named error) so the producer can never emit a schema-invalid artifact, matching the treatment already applied to target_id and mapping_ref."
+    },
+    {
+      "id": "F4-011",
+      "severity": "MATERIAL",
+      "title": "runtime_and_failure_ledger.json has an unreachable EGRESS_BLOCKED 'then' clause (false-green schema surface)",
+      "reproduction": "cd <worktree> && <venv>/bin/python scripts/verify-gate0.py --schemas",
+      "expected": "The ledger schema should assert the EGRESS_BLOCKED row shape it declares.",
+      "observed": "SCHEMA_WARN: runtime_and_failure_ledger.json: $.$defs.event.allOf[0].if: additionalProperties=false admits only ['event_type'] while the enclosing object declares 19 properties; the 'then' clause is unreachable. Schemas/gate0/runtime_and_failure_ledger.json:33. No ledger row can ever match the 'if', so policy_decision_id/tool_identity/destination/protocol/attempted_bytes/transmitted_bytes/payload and the transmitted_bytes-const-0 assertion are never enforced.",
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Drop additionalProperties:false (or add the full property set) from that 'if' subschema. G1 recorded this as an open problem because the file was outside its lease; it remains unfixed and is now visible as a warning only."
+    },
+    {
+      "id": "F4-012",
+      "severity": "MATERIAL",
+      "title": "Remaining bypass-by-assertion surface: a PASS gate decision can rest on an unmeasured repeat_status string",
+      "reproduction": "sed -n '83,90p' src/gate0/stages/report.py ; sed -n '200,212p' src/gate0/cli.py",
+      "expected": "A PASS gate decision should be supported by a measured repeat comparison (the GAP-I-007 remediation and the new tri-state primitive's stated purpose).",
+      "observed": "decide_gate (report.py:83-88) accepts any caller-supplied repeat_status in {'EQUAL','VALID'} and returns PASS purely on metric thresholds; nothing verifies that a comparison was performed. The only producer of repeat evidence, cli._repeat, writes equal:True and evidence_state:'MEASURED' as literals. So a caller can assert equality and obtain a PASS gate decision without any measured replay comparison. (report/render_gate_decision are currently unwired, so the live impact is latent rather than exploitable.)",
+      "classification": "REAL_DEFECT",
+      "proposed_bounded_repair": "Make decide_gate require evidence produced by compare_replay_projections (e.g. accept a ReplayComparisonOutcome and refuse when compared is False), or record 'repeat_status must be EQUAL' as an explicit deferral with the unwired report stage named as the reason."
+    }
+  ],
+  "suite": {
+    "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+    "passed": 297,
+    "failed": 0,
+    "skipped": 0,
+    "errors": 0,
+    "from_other_cwd": "cd /tmp && <same venv>/bin/python -m pytest <worktree>/tests/gate0 -q -p no:cacheprovider -> 2 failed, 295 passed, exit 1. Both failures are tests/gate0/integration/test_verifier.py::{test_verifier_repeatability_flags_are_supported,test_verifier_rejects_nonclosed_artifact_count}: they spawn the CWD-relative 'scripts/verify-gate0.py' with no cwd= (can't open file '/private/tmp/scripts/verify-gate0.py'). Already recorded by the root as GAP-I-012 DEFERRED_NON_BLOCKING; the declared entrypoint (worktree root) is green, so this does not falsify the declared command.",
+    "concurrent_writer_observation": "The tree was clean (git status empty) and the suite was 297 passed at my first measurement on base_sha 19dfe49. During this run an uncommitted lane-G2 edit appeared: 'M scripts/verify-gate0.py' (+916 lines) and untracked 'tests/gate0/integration/test_verifier_flags.py'. Re-measured with that work co-resident: worktree-root suite 326 passed / 0 failed, /tmp suite 2 failed / 324 passed, and the 12 no-op flags are closed (silent-no-op count 0). Those numbers are NOT attributable to base_sha 19dfe49 and I did not touch, stage or revert any of it."
+  },
+  "terminal_claim_verdict": "OVERSTATED",
+  "not_observed": [
+    "src/vip_fvs/** could not be imported (numpy is not installed in .venv-gate0); PolicyDecision positional compatibility was proven by replaying the exact 12-argument construction against gate0.policy in /tmp, not by executing coordinator.py.",
+    "tests/vip_fvs/integration/test_local_semantic_synthetic.py (numpy-dependent) was verified by reading its construction sites, not by collection or execution.",
+    "The 169 SCHEMA_INVALID fixture violations were reproduced as counts and samples; I did not adjudicate every individual line (G1 published the full set).",
+    "lane G2's in-flight verifier work is uncommitted and was not reviewed in full; only its externally visible flag behaviour and the suite totals were re-measured.",
+    "No real-media, model, provider, network, download or installed-package activity was performed; no state-mutating git command was run.",
+    "The root's actual terminal handoff document does not exist yet (.orchestration/.../root-i/handoff/ is empty), so the claim under attack was the paraphrase supplied in this task."
+  ],
+  "confidence": "HIGH"
+}

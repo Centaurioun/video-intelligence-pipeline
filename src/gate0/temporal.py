@@ -8,10 +8,46 @@ import re
 from typing import Iterable, Sequence
 
 from gate0.adapters.decoder import DecodedFrame
+from gate0.identity import OPAQUE_ID_PATTERN, validate_opaque_id
 from gate0.inventory import RevisionRef
 
 # Frozen opaque-id contract shared by the validator and the artifact schema.
-_OPAQUE_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,127}$")
+# The pattern is owned by `gate0.identity`; this module only compiles it.
+_OPAQUE_ID = re.compile(OPAQUE_ID_PATTERN)
+
+
+class IdentifierContractError(ValueError):
+    """Raised when an identifier violates the frozen opaque-id contract.
+
+    Identifier formation fails closed: a value that cannot truthfully satisfy
+    `^[a-z0-9][a-z0-9_-]{0,127}$` is rejected by name instead of being encoded,
+    or silently copied, into a schema-validated artifact.
+    """
+
+
+def _require_opaque_id(value: object, label: str) -> str:
+    """Return `value` unchanged, or fail closed with the named contract error."""
+    if not isinstance(value, str):
+        raise IdentifierContractError(f"{label} violates the frozen opaque-id contract: {value!r}")
+    try:
+        validate_opaque_id(value)
+    except ValueError as error:
+        raise IdentifierContractError(f"{label} violates the frozen opaque-id contract: {value!r}") from error
+    return value
+
+
+def _mapping_ref(revision_id: str, frame_identity: str | None) -> str | None:
+    """Reference the selected frame identity, or `None` when it has none.
+
+    A missing identity must never be encoded as if it were real: stringifying
+    `None` used to produce the conformant-but-false reference
+    `...-_x00004eone`.  The frozen schema pairs `mapping_ref` with
+    `normalized_pts`, so an identity-less frame gets an absent reference rather
+    than a fabricated one; a present identity is still uniquely referenced.
+    """
+    if frame_identity is None:
+        return None
+    return _opaque_id(revision_id, frame_identity)
 
 
 def _encode_component(value: str) -> str:
@@ -139,6 +175,9 @@ class SampleTarget:
 
 
 def sample_targets(revision: RevisionRef, frames: Iterable[DecodedFrame], *, window_count: int = 1, duration: int | float | None = None, origin_pts_ticks: int | None = None, interval_id: str = "interval_0") -> tuple[SampleTarget, ...]:
+    # Caller-supplied identifiers are validated at the boundary, before any row
+    # is formed, so an invalid id can never reach the manifest artifact.
+    interval_id = _require_opaque_id(interval_id, "interval_id")
     sequence = tuple(frames)
     valid = [f for f in sequence if f.raw_pts_ticks is not None and f.time_base_num > 0 and f.time_base_den > 0]
     time_bases = {(f.time_base_num, f.time_base_den) for f in sequence if f.raw_pts_ticks is not None and f.time_base_num > 0 and f.time_base_den > 0}
@@ -180,7 +219,7 @@ def sample_targets(revision: RevisionRef, frames: Iterable[DecodedFrame], *, win
             frame, pts = selected
             duplicate = "REPEATED_SOURCE_FRAME" if sum(1 for x in sequence if x.source_frame_identity == frame.source_frame_identity) > 1 else None
             raw = {"ticks": frame.raw_pts_ticks, "time_base_num": frame.time_base_num, "time_base_den": frame.time_base_den}
-            rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, raw, pts, "VALID", "SUCCEEDED", frame.selected_frame_id, frame.decoder_ordinal, frame.presentation_order, duplicate, _opaque_id(revision.revision_id, frame.selected_frame_id), revision.selected_stream_index, frame.dts_ticks, frame.frame_index, frame.source_frame_identity))
+            rows.append(SampleTarget(target_id, f"window_{window.index}", interval_id, tick, target, raw, pts, "VALID", "SUCCEEDED", frame.selected_frame_id, frame.decoder_ordinal, frame.presentation_order, duplicate, _mapping_ref(revision.revision_id, frame.selected_frame_id), revision.selected_stream_index, frame.dts_ticks, frame.frame_index, frame.source_frame_identity))
     return tuple(rows)
 
 

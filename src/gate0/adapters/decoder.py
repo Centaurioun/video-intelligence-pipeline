@@ -11,9 +11,12 @@ disk and :func:`build_runtime_identity` materializes the seven-key
 Nothing here guesses.  Architecture is always measured from the artifact bytes
 with an external local ``file(1)`` probe, never derived from the host platform;
 when it cannot be measured the observation refuses with an explicit
-``NOT_OBSERVED`` absence marker.  No network, provider, or download activity is
-possible on these paths: execution is limited to an already-present local
-binary plus local file hashing.
+``NOT_OBSERVED`` absence marker.  A tool that was otherwise measured (resolved
+path, version line, content digest) keeps every one of those measured facts in
+the digest input -- only its architecture field becomes ``NOT_OBSERVED`` -- and
+the full-absence encoding is reserved for a tool nothing could be measured from.
+No network, provider, or download activity is possible on these paths: execution
+is limited to an already-present local binary plus local file hashing.
 """
 from __future__ import annotations
 
@@ -77,29 +80,85 @@ _RUNTIME_ALLOWED_KEYS = frozenset(
 _RUNTIME_REQUIRED_KEYS = ("python_version", "blas_thread_count")
 
 # ``file --brief`` describes an artifact as a container keyword plus a bit-width
-# and file-type phrase plus the architecture token.  The architecture is read
-# out of that measured description and is never taken from the host platform.
-# A universal (fat) Mach-O binary reports its architecture set instead of a
-# single slice, and a description without architecture evidence yields the
-# explicit ABSENCE_MARKER refusal.
+# and file-type phrase plus the machine phrase.  The architecture is read out of
+# that measured description and is never taken from the host platform.
+#
+# The machine phrase is parsed as a WHOLE (never just its first token) and
+# canonicalized onto a machine-architecture name, so that:
+#   * distinct machine architectures keep distinct values: i386 != x86_64,
+#     aarch64 != armv7, ppc64 != ppc64le, riscv64 != i386;
+#   * one machine described by different ``file(1)`` spellings agrees:
+#     ELF ``x86-64`` == Mach-O ``x86_64``; ELF ``ARM aarch64`` == Mach-O
+#     ``arm64``;
+#   * a universal (fat) Mach-O binary reports its measured architecture set in a
+#     canonical order-independent form: ``universal[aarch64,x86_64]``;
+#   * an unrecognised description yields ``None``, which the caller turns into
+#     the explicit ``NOT_OBSERVED`` refusal -- never a guessed or merely
+#     first-token value, and never the host platform's architecture.
+#
+# ``armhf`` (hard-float ABI) and ``armv7``/``armel`` (soft-float ABI) are the
+# same 32-bit ARM machine architecture, so both canonicalize to ``armv7``; the
+# ABI is not a machine-architecture distinction.
 _ARCHITECTURE_PATTERN = re.compile(
-    r"^(?P<container>Mach-O|ELF|PE32\+|PE32|MS-DOS)\b"
-    r"(?:(?!\b(?:executable|object|library|dylib|bundle)\b).)*?"
-    r"(?:\b(?:executable|object|library|dylib|bundle)\b\s+|,\s*)"
-    r"(?P<architecture>[A-Za-z][A-Za-z0-9_.+-]*)(?![A-Za-z0-9_.+-])"
+    r"^(?P<container>Mach-O|ELF|PE32\+|PE32|MS-DOS)"
+    r"(?P<header>[^,]*?)"
+    r"\b(?P<kind>executable|object|library|dylib|bundle|relocatable)\b"
+    r"(?:\s*,\s*|\s+)"
+    r"(?P<machine>[^,(]*)",
+    re.IGNORECASE,
 )
-_ARCHITECTURE_SET = re.compile(r"\[[^\]]+\](\s+\[[^\]]+\])*")
+_FAT_SLICE = re.compile(r"\[([^\[\]:]+):[^\[\]]*\]")
+_BIT_WIDTH = re.compile(r"\b(32|64)[- ]bit\b")
+_X86_64_PHRASE = re.compile(r"^(?:amd64|x64|x86[-_]64|amd x86[-_]64|intel x86[-_]64)$", re.IGNORECASE)
+_IA32_PHRASES = (
+    (re.compile(r"^(?:i386|intel 80386|x86)$", re.IGNORECASE), "i386"),
+    (re.compile(r"^(?:i486|intel 80486)$", re.IGNORECASE), "i486"),
+    (re.compile(r"^(?:i586|intel pentium.*|pentium.*)$", re.IGNORECASE), "i586"),
+    (re.compile(r"^(?:i686|intel 686|intel core.*)$", re.IGNORECASE), "i686"),
+)
+_RISCV_PHRASE = re.compile(r"risc[- ]?v", re.IGNORECASE)
+_PPC_PHRASE = re.compile(r"powerpc|ppc", re.IGNORECASE)
+_ARM_PHRASE = re.compile(r"\barm\b|aarch64|arm64|armv[5-9]", re.IGNORECASE)
 _ARCHITECTURE_QUALIFIERS = frozenset(
-    {"lsb", "msb", "l sb", "pie", "not", "stripped", "version", "sysv", "gnu", "freebsd", "little-endian", "big-endian"}
+    {
+        "lsb",
+        "msb",
+        "pie",
+        "not",
+        "stripped",
+        "version",
+        "sysv",
+        "gnu",
+        "freebsd",
+        "little-endian",
+        "big-endian",
+        # Vendor prefixes that are not by themselves an architecture answer.
+        "intel",
+        "amd",
+        "ucb",
+        "arm",
+        "powerpc",
+        "ppc",
+        "x86",
+        "risc-v",
+        "riscv",
+    }
 )
 _TOOL_NAME = re.compile(r"^[a-z][a-z0-9_]{0,63}$", re.ASCII)
 _HEX64 = re.compile(r"^[0-9a-f]{64}$", re.ASCII)
-_BLAS_VARIABLE_BY_BACKEND = {
-    "openblas": ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"),
-    "blas": ("OMP_NUM_THREADS",),
-    "mkl": ("MKL_NUM_THREADS",),
-    "accelerate": ("VECLIB_MAXIMUM_THREADS",),
-}
+
+# The closed set of process-environment variables that carry BLAS thread
+# control.  They are read from the live environment; an unset variable is
+# recorded with the explicit ABSENCE_MARKER instead of a silent default.
+BLAS_THREAD_ENVIRONMENT_VARIABLES = (
+    "OPENBLAS_NUM_THREADS",
+    "OMP_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "VECLIB_MAXIMUM_THREADS",
+    "BLIS_NUM_THREADS",
+    "GOTO_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS",
+)
 
 
 class ToolIdentityError(RuntimeError):
@@ -194,30 +253,90 @@ def _probe_version(resolved: Path, version_args: Sequence[str], timeout: float) 
     return version_line
 
 
+def _canonical_architecture(phrase: str, *, bit_width: int | None, endianness: str | None) -> str | None:
+    """Canonicalize one measured machine phrase, or ``None`` when it is no answer.
+
+    ``bit_width`` is the bit width already measured in the same ``file(1)``
+    description (or ``None`` when the description does not report one), and
+    ``endianness`` is ``"lsb"``/``"msb"`` when the description reports it.  A
+    phrase that carries no architecture of its own (a bare qualifier or vendor
+    prefix) returns ``None`` so the caller can refuse by name rather than guess.
+    An unrecognised but substantive phrase is returned verbatim: that is the
+    measurement, and it stays distinct from every other phrase.
+    """
+    candidate = re.sub(r"\s+", " ", phrase).strip()
+    if not candidate:
+        return None
+    if _X86_64_PHRASE.match(candidate):
+        return "x86_64"
+    for pattern, canonical in _IA32_PHRASES:
+        if pattern.match(candidate):
+            return canonical
+    if _RISCV_PHRASE.search(candidate):
+        if bit_width == 32:
+            return "riscv32"
+        if bit_width == 64 or "64" in candidate:
+            return "riscv64"
+        if "32" in candidate:
+            return "riscv32"
+        return None
+    if _PPC_PHRASE.search(candidate):
+        is_64_bit = bit_width == 64 or bool(re.search(r"powerpc64|ppc64|\b64\b", candidate, re.IGNORECASE))
+        if not is_64_bit:
+            return "ppc"
+        return "ppc64le" if endianness == "lsb" else "ppc64"
+    if _ARM_PHRASE.search(candidate):
+        if re.search(r"aarch64|arm64(?!e)", candidate, re.IGNORECASE):
+            return "aarch64"
+        if bit_width == 64:
+            return "aarch64"
+        if bit_width == 32:
+            return "armv7"
+        if re.search(r"armv7|armhf|armel", candidate, re.IGNORECASE):
+            return "armv7"
+        return None
+    if candidate.lower() in _ARCHITECTURE_QUALIFIERS:
+        return None
+    return candidate
+
+
 def _extract_architecture(description: str) -> str | None:
-    """Return the measured architecture token, or ``None`` when unmeasurable.
+    """Return the measured architecture, or ``None`` when unmeasurable.
 
     Evidence comes only from the ``file(1)`` description of the artifact bytes:
     the architecture set for a universal (fat) Mach-O binary, otherwise the
-    architecture token that follows the container and file-type phrase.  A
-    description with no architecture evidence yields ``None``, which the caller
-    turns into the explicit ``NOT_OBSERVED`` refusal instead of substituting the
-    host platform's architecture.
+    machine phrase that follows the container and file-type phrase.  A
+    description with no machine-architecture evidence yields ``None``, which the
+    caller turns into the explicit ``NOT_OBSERVED`` refusal instead of
+    substituting the host platform's architecture.
     """
     line = _first_nonempty_line(description)
     if line is None:
         return None
-    architecture_set = _ARCHITECTURE_SET.search(line)
-    if architecture_set is not None and ":" in architecture_set.group(0):
-        return architecture_set.group(0)
-    head = line.split("(", 1)[0].replace(",", " ").strip()
-    matched = _ARCHITECTURE_PATTERN.match(head)
+    # Parenthesised groups are qualifiers ("(SYSV)", "(console)") that sit
+    # around the machine phrase, never inside it.
+    normalized = re.sub(r"\([^)]*\)", " ", line)
+    fat_slices = _FAT_SLICE.findall(normalized)
+    if fat_slices and "universal" in normalized.lower():
+        slices = sorted(
+            {
+                _canonical_architecture(slice_name, bit_width=None, endianness=None) or slice_name.strip()
+                for slice_name in fat_slices
+            }
+        )
+        return f"universal[{','.join(slices)}]"
+    matched = _ARCHITECTURE_PATTERN.match(normalized.strip())
     if matched is None:
         return None
-    architecture = matched.group("architecture")
-    if architecture.lower() in _ARCHITECTURE_QUALIFIERS:
-        return None
-    return architecture
+    header = matched.group("header")
+    width_match = _BIT_WIDTH.search(header)
+    bit_width = int(width_match.group(1)) if width_match else None
+    endianness = None
+    if re.search(r"\bLSB\b", header):
+        endianness = "lsb"
+    elif re.search(r"\bMSB\b", header):
+        endianness = "msb"
+    return _canonical_architecture(matched.group("machine"), bit_width=bit_width, endianness=endianness)
 
 
 def _measure_architecture(resolved: Path, file_command: Path, timeout: float) -> tuple[str, str]:
@@ -233,6 +352,7 @@ def _measure_architecture(resolved: Path, file_command: Path, timeout: float) ->
             TOOL_ARCHITECTURE_UNOBSERVED,
             {
                 "architecture": ABSENCE_MARKER,
+                "reason": TOOL_ARCHITECTURE_UNOBSERVED,
                 "path": str(resolved),
                 "mechanism": str(file_command),
                 "detail": f"{type(exc).__name__}: {exc}",
@@ -245,6 +365,7 @@ def _measure_architecture(resolved: Path, file_command: Path, timeout: float) ->
             TOOL_ARCHITECTURE_UNOBSERVED,
             {
                 "architecture": ABSENCE_MARKER,
+                "reason": TOOL_ARCHITECTURE_UNOBSERVED,
                 "path": str(resolved),
                 "mechanism": str(file_command),
                 "returncode": probe.returncode,
@@ -270,7 +391,9 @@ def observe_tool_identity(
     path, a failed version probe, and an unmeasurable architecture each raise a
     distinct :class:`ToolIdentityError` code, and an unmeasurable architecture
     records the explicit ``NOT_OBSERVED`` absence marker instead of substituting
-    the host's architecture.
+    the host's architecture.  An architecture refusal still carries the facts
+    that WERE measured (resolved path, version line, content digest) so a caller
+    that canonicalizes the refusal keeps them in the digest input.
     """
     target = _validate_target(path)
     raw = str(target)
@@ -288,7 +411,27 @@ def observe_tool_identity(
         ) from exc
     version_line = _probe_version(resolved, tuple(version_args), timeout)
     mechanism = str(file_command)
-    architecture, architecture_output = _measure_architecture(resolved, Path(file_command), timeout)
+    try:
+        architecture, architecture_output = _measure_architecture(resolved, Path(file_command), timeout)
+    except ToolIdentityError as exc:
+        if exc.code != TOOL_ARCHITECTURE_UNOBSERVED:
+            raise
+        # The tool itself WAS measured (resolved path, version line, content
+        # digest); only the architecture field is unobserved.  Carry the
+        # measured facts on the refusal so the canonical record -- and therefore
+        # the digest -- keeps every fact that was actually obtained.
+        raise ToolIdentityError(
+            TOOL_ARCHITECTURE_UNOBSERVED,
+            {
+                **exc.detail,
+                "architecture": ABSENCE_MARKER,
+                "reason": TOOL_ARCHITECTURE_UNOBSERVED,
+                "requested_path": raw,
+                "resolved_path": str(resolved),
+                "version_line": version_line,
+                "content_digest": content_digest,
+            },
+        ) from exc
     return ToolIdentity(
         tool_name=resolved.name,
         requested_path=raw,
@@ -313,6 +456,44 @@ def _absent_tool_record(tool_name: str, requested_path: str, code: str, detail: 
     }
 
 
+def _architecture_unobserved_tool_record(
+    tool_name: str, requested_path: str, detail: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Record a tool that WAS measured except for its architecture.
+
+    Only the architecture field is ``NOT_OBSERVED`` (with its named reason); the
+    resolved path, version line and content digest measured from the artifact
+    stay in the record and therefore in the digest input.
+    """
+    architecture_detail = {
+        key: value
+        for key, value in detail.items()
+        if key not in ("version_line", "content_digest", "resolved_path", "requested_path")
+    }
+    return {
+        "tool_name": tool_name,
+        "requested_path": requested_path,
+        "resolved_path": detail["resolved_path"],
+        "version_line": detail["version_line"],
+        "content_digest": detail["content_digest"],
+        "architecture": ABSENCE_MARKER,
+        "architecture_absence": {
+            "code": TOOL_ARCHITECTURE_UNOBSERVED,
+            "reason": detail.get("reason", TOOL_ARCHITECTURE_UNOBSERVED),
+            "detail": architecture_detail,
+        },
+    }
+
+
+def _was_measured_except_architecture(code: str, detail: Mapping[str, Any]) -> bool:
+    return (
+        code == TOOL_ARCHITECTURE_UNOBSERVED
+        and isinstance(detail.get("resolved_path"), str)
+        and isinstance(detail.get("version_line"), str)
+        and isinstance(detail.get("content_digest"), str)
+    )
+
+
 def tool_environment_records(
     tools: Mapping[str, str],
     *,
@@ -325,8 +506,11 @@ def tool_environment_records(
     Returns ``(sha256, records)`` where records are ordered by tool name and a
     tool that cannot be observed is recorded with the explicit ``NOT_OBSERVED``
     absence marker plus its named refusal code -- never a fabricated version or
-    digest.  Identical host state yields identical records and digest; any
-    measured tool fact that changes changes the digest.
+    digest.  A tool whose architecture alone is unmeasurable keeps its measured
+    resolved path, version line and content digest and marks only the
+    architecture field as ``NOT_OBSERVED``, so any measured tool fact that
+    changes changes the digest.  Identical host state yields identical records
+    and digest.
     """
     validated = _validate_tools(tools)
     records: list[dict[str, Any]] = []
@@ -340,7 +524,10 @@ def tool_environment_records(
                 timeout=timeout,
             )
         except ToolIdentityError as exc:
-            records.append(_absent_tool_record(tool_name, path, exc.code, exc.detail))
+            if _was_measured_except_architecture(exc.code, exc.detail):
+                records.append(_architecture_unobserved_tool_record(tool_name, path, exc.detail))
+            else:
+                records.append(_absent_tool_record(tool_name, path, exc.code, exc.detail))
         else:
             records.append({"tool_name": tool_name, **observation.to_dict()})
     canonical = json.dumps(records, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -436,14 +623,43 @@ def _runtime_executable_digest(
     return hashlib.sha256(f"runtime_executable=NOT_OBSERVED|path={candidate}".encode("utf-8")).hexdigest()
 
 
+def _observed_thread_control_value(name: str) -> str:
+    """Return a measured thread-control value, or the explicit absence marker."""
+    value = os.environ.get(name)
+    if value is None:
+        return ABSENCE_MARKER
+    return value.strip() or ABSENCE_MARKER
+
+
 def _blas_thread_control_digest(config: Mapping[str, Any], thread_count: int) -> str:
+    """Digest the measured BLAS thread-control environment actually in effect.
+
+    The declared integer alone is not an observation: hosts whose
+    ``OPENBLAS_NUM_THREADS`` / ``OMP_NUM_THREADS`` / ``MKL_NUM_THREADS`` are set
+    to 1, 17 or 64 are materially different BLAS environments.  Every
+    thread-control variable in effect is therefore read from the process
+    environment (no dependency, no configuration change) and folded into the
+    digest.  A variable that is not set, and a backend that was never declared,
+    are recorded with the explicit ``NOT_OBSERVED`` absence marker rather than a
+    silent default.  Identical host state yields an identical digest.
+    """
     if isinstance(thread_count, bool) or not isinstance(thread_count, int):
         raise ValueError("runtime.blas_thread_count must be an integer")
-    backend = str(config.get("blas_backend") or (config.get("runtime") or {}).get("blas_backend", "openblas")).lower()
-    variables = tuple(_BLAS_VARIABLE_BY_BACKEND.get(backend, ("OMP_NUM_THREADS",)))
+    declared_backend = config.get("blas_backend")
+    if not isinstance(declared_backend, str) or not declared_backend.strip():
+        runtime = config.get("runtime")
+        candidate = runtime.get("blas_backend") if isinstance(runtime, Mapping) else None
+        declared_backend = candidate if isinstance(candidate, str) and candidate.strip() else None
     control = {
-        "thread_count": thread_count,
-        "variables": {name: str(thread_count) for name in variables},
+        "declared_backend": (
+            declared_backend.strip().lower()
+            if isinstance(declared_backend, str) and declared_backend.strip()
+            else ABSENCE_MARKER
+        ),
+        "declared_thread_count": thread_count,
+        "thread_environment": {
+            name: _observed_thread_control_value(name) for name in BLAS_THREAD_ENVIRONMENT_VARIABLES
+        },
     }
     canonical = json.dumps(control, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(canonical).hexdigest()

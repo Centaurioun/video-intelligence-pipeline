@@ -1,0 +1,153 @@
+{
+  "lane": "R3",
+  "base_sha": "19dfe49f63e880575e08265f25807018a777e4f5",
+  "status": "COMPLETE",
+  "files_created": [
+    "tests/gate0/unit/test_schema_validator_fidelity.py"
+  ],
+  "files_modified": [
+    "scripts/verify-gate0.py",
+    "schemas/gate0/run_manifest.json",
+    "schemas/gate0/runtime_and_failure_ledger.json"
+  ],
+  "defect_1": {
+    "false_pass_newline": "FIXED",
+    "false_pass_unicode_digit": "FIXED",
+    "integer_1_0": "FIXED: type:integer now accepts an integral float (1.0, 2.0) and still rejects 1.5 and booleans. Justification: JSON has a single number type and the JSON Schema specification defines a number with a zero fractional part as an integer, so rejecting the literal JSON number 1.0 was a fidelity error that would reject a valid producer payload; 1.5 remains rejected and booleans never coerce.",
+    "leap_second": "FIXED: format:date-time now accepts the RFC3339 leap-second form (:60) when the minute is 59, validating the remainder of the instant with the second clamped to 59 (datetime cannot parse second 60). A non-leap :60 (minute != 59) and second 61 are still rejected. Pattern-based date-times gained the same (:60) second form via the shared _TIMESTAMP regex.",
+    "test": "tests/gate0/unit/test_schema_validator_fidelity.py::test_anchored_pattern_rejects_a_trailing_newline, ::test_anchored_pattern_rejects_unicode_digits, ::test_unescaped_dollar_and_literal_dollar_are_handled, ::test_trailing_newline_digest_is_rejected_end_to_end, ::test_unicode_digit_timestamp_is_rejected_end_to_end, ::test_integer_accepts_an_integral_json_number_and_rejects_a_fraction, ::test_date_time_format_accepts_an_rfc3339_leap_second, ::test_pattern_still_accepts_well_formed_values"
+  },
+  "defect_2": {
+    "artifact_type_enum": "FIXED: added $defs.artifact_type as a precise 13-member enum equal to schemas/gate0/registry.json artifacts (the frozen ARTIFACT_TYPES filenames, dots included), and pointed $defs.envelope.properties.artifact_type and $defs.ref.properties.artifact_type at it. $defs.id was left untouched (still ^[a-z0-9][a-z0-9_-]{0,127}$) so genuine opaque ids keep rejecting dots.",
+    "representations_reconciled": [
+      "pooling: [mean,max,none] -> [MEAN_TARGET_SLOTS] (src/gate0/arms/semantic.py:127 emits MEAN_TARGET_SLOTS; src/gate0/contracts/validator.py:293 requires pooling == MEAN_TARGET_SLOTS)",
+      "normalization: [none,l2] -> [L2] (semantic.py:129 emits L2)",
+      "metric: [cosine,euclidean] -> [COSINE] (semantic.py:129 emits COSINE)",
+      "dtype: [float32,float64] -> [float64] (semantic.py:128 emits float64)",
+      "representation_status: [VALID,FAILED,ZERO_VECTOR,NON_FINITE] -> [SUCCEEDED,FAILED] (semantic.py:131/143 emit FAILED/SUCCEEDED; ZERO_VECTOR/NON_FINITE are carried in failure_reason instead)"
+    ],
+    "other_fields": [
+      "Verified, no change needed: sandbox (13 fields), runtime (7 keys), attempt, transition, invocation, blinding, thresholds, repeat and ref/envelope field names all match the frozen producers (SandboxAttestation.to_dict, decoder.RUNTIME_KEYS, AttemptRecord.to_dict, StageTransitionRecord.to_dict, the cli repeat comparison row).",
+      "Found but NOT added (no frozen producer emits them): frozen_input, frozen_input_digest, frozen_input_digests, sample_manifest_digest, representation_digests, ranking_digest, metrics_digest are read by src/gate0/cli.py/_repeat_parser path and src/gate0/repeat.py with defaults, but no src/gate0 producer writes them, so adding them to a closed schema would declare a shape nothing produces. Reported as a residual contract gap for the owning lane, not silently added.",
+      "Found but NOT changed: AttemptRecord.output_artifact_refs is typed tuple[Any, ...] and would serialize ArtifactRef objects rather than dicts if ever populated; the cli repeat path currently never populates it, so the closed envelope/ref array shape is not contradicted by any reproduced producer output."
+    ],
+    "test": "tests/gate0/unit/test_schema_validator_fidelity.py::test_run_manifest_artifact_type_enum_is_the_frozen_registry_vocabulary, ::test_opaque_id_still_rejects_a_dotted_artifact_type, ::test_frozen_artifact_envelope_and_ref_conform_to_the_schema, ::test_representations_schema_matches_the_frozen_producer_and_validator, ::test_frozen_representation_record_conforms_to_the_schema, ::test_valid_candidate_root_with_producer_envelopes_is_accepted_end_to_end"
+  },
+  "defect_3": {
+    "properties_added": [
+      "decision: enum [DENY,ALLOW,BLOCKED] (src/gate0/launcher_attestation.py:182 emits DENY; src/gate0/contracts/validator.py:329 requires DENY or BLOCKED; src/gate0/egress.py EgressDecision permits DENY/ALLOW)",
+      "outcome: enum [BLOCKED,TRANSMITTED,DENY] (launcher_attestation.py:182 emits BLOCKED; validator.py:329 requires DENY or BLOCKED; EgressDecision permits BLOCKED/TRANSMITTED)",
+      "timestamp: $ref #/$defs/at (launcher_attestation.py:181 and egress.EgressDecision.to_dict emit it; the real cli sentinel row carries both timestamp and occurred_at)",
+      "artifact_id: $ref #/$defs/id (contracts/validator.py:268 reads event['artifact_id'] for TOMBSTONE rows and the checked-in semantic-closure ledger emits it)",
+      "trigger: type [string,null] (src/gate0/failure.py:94 emits it; invalidation_event default 'invalidation', rollback_event requires it)",
+      "quarantine_destination: type [string,null] (failure.py:94 emits it)",
+      "actor: type [string,null] (failure.py:94 emits it)",
+      "errors: array of string (failure.py:94 emits tuple -> list)",
+      "payload_ref widened from anyOf[ref,null] to anyOf[ref,string,null] to match the frozen FailureEvent field typed str | None (failure.py:87); real emitters currently pass None"
+    ],
+    "test": "tests/gate0/unit/test_schema_validator_fidelity.py::test_real_preflight_sentinel_rows_conform, ::test_real_invalidation_and_rollback_rows_conform, ::test_checked_in_ledger_events_conform"
+  },
+  "defect_4": {
+    "conditional_now_reachable": true,
+    "egress_blocked_violation_exit": 30,
+    "test": "tests/gate0/unit/test_schema_validator_fidelity.py::test_egress_blocked_conforming_row_is_accepted, ::test_egress_blocked_violating_row_is_rejected_by_the_conditional, ::test_egress_blocked_row_without_a_decision_is_rejected, ::test_egress_blocked_violation_exits_30_end_to_end, ::test_dead_conditional_warning_is_gone",
+    "notes": "The if-clause kept additionalProperties:false (required by tests/gate0/unit/test_schemas.py::test_every_artifact_schema_is_closed_and_has_required_fields) but now mirrors every declared event property alongside event_type:const. That makes the if satisfiable for any real event while remaining closed, so the then clause is reachable. The then clause now additionally requires decision/outcome and constrains decision=DENY, outcome=BLOCKED, transmitted_bytes=0, payload=null. The obsolete SCHEMA_WARN no longer fires (0 occurrences) because the if no longer admits a strict subset; the general warning detector was left in place."
+  },
+  "defect_5": {
+    "deny_network_now_checks": "Parses the frozen src/gate0/launcher_attestation.py with ast (no import, no side effects) and requires the literal ARGV_TEMPLATE to start with /usr/bin/bwrap and to carry --unshare-net, --die-with-parent, --clearenv and GATE0_CHILD_NETWORK_SENTINEL, forbids --share-net, requires a literal non-empty MOUNT_POLICY whose entries declare mode ro/rw/dev/proc, and requires scripts/gate0-run.sh to invoke gate0.launcher_attestation. A comment can no longer satisfy it.",
+    "no_provider_now_checks": "AST-parses every src/gate0/**/*.py and fails closed on network/provider import, from-import, attribute or dynamic-import surfaces for socket, ssl, http.client, http.server, urllib.request, requests, aiohttp, httpx, boto3, botocore, smtplib, ftplib, telnetlib, openai, anthropic, google.generativeai, google.genai, googleapiclient, vertexai, twelvelabs, cohere, mistralai, litellm, replicate. urllib.parse is allowlisted (pure string parsing) and string literals/comments are ignored, so the required deny-by-default sentinel vocabulary in src/gate0/egress.py is never reported. An unparsable module or a missing src/gate0 is a violation.",
+    "false_positive_on_real_tree": false,
+    "test": "tests/gate0/unit/test_schema_validator_fidelity.py::test_deny_network_passes_on_the_real_launcher_tree, ::test_deny_network_fails_when_the_real_argv_template_loses_network_isolation, ::test_deny_network_fails_when_die_with_parent_is_removed, ::test_no_provider_passes_on_the_real_tree_including_the_egress_sentinel, ::test_no_provider_detects_a_socket_call_surface, ::test_no_provider_detects_provider_sdk_imports[requests|httpx|aiohttp|boto3|openai|google.generativeai], ::test_no_provider_does_not_flag_urllib_parse"
+  },
+  "red_evidence": {
+    "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_schema_validator_fidelity.py -q -p no:cacheprovider",
+    "output": "RED reproduced twice: (a) in the live worktree before any repair (26 failed, 8 passed in 1.01s); (b) reproducibly on an untouched BASE_SHA archive with ONLY the new test file overlaid (git archive HEAD | tar -x into a temp tree, cp tests/gate0/unit/test_schema_validator_fidelity.py, run), which gave 26 failed, 8 passed in 1.23s. Representative pre-repair false PASSes: validate_instance({'record_digest':'a'*64+'\\n'}) == [] and validate_instance({'frozen_at':Arabic-Indic digits}) == []; validate_instance({'n':1.0}, integer) == ['expected type integer, got number']; '--deny-network' and '--no-provider' both exited 0 (no_provider=PASS) on injected violations.",
+    "failed_tests": [
+      "test_anchored_pattern_rejects_a_trailing_newline",
+      "test_anchored_pattern_rejects_unicode_digits",
+      "test_unescaped_dollar_and_literal_dollar_are_handled",
+      "test_trailing_newline_digest_is_rejected_end_to_end",
+      "test_unicode_digit_timestamp_is_rejected_end_to_end",
+      "test_integer_accepts_an_integral_json_number_and_rejects_a_fraction",
+      "test_date_time_format_accepts_an_rfc3339_leap_second",
+      "test_run_manifest_artifact_type_enum_is_the_frozen_registry_vocabulary",
+      "test_frozen_artifact_envelope_and_ref_conform_to_the_schema",
+      "test_representations_schema_matches_the_frozen_producer_and_validator",
+      "test_frozen_representation_record_conforms_to_the_schema",
+      "test_valid_candidate_root_with_producer_envelopes_is_accepted_end_to_end",
+      "test_real_preflight_sentinel_rows_conform",
+      "test_real_invalidation_and_rollback_rows_conform",
+      "test_checked_in_ledger_events_conform",
+      "test_egress_blocked_conforming_row_is_accepted",
+      "test_egress_blocked_violating_row_is_rejected_by_the_conditional",
+      "test_egress_blocked_row_without_a_decision_is_rejected",
+      "test_dead_conditional_warning_is_gone",
+      "test_deny_network_fails_when_the_real_argv_template_loses_network_isolation",
+      "test_deny_network_fails_when_die_with_parent_is_removed",
+      "test_no_provider_detects_a_socket_call_surface",
+      "test_no_provider_detects_provider_sdk_imports[requests]",
+      "test_no_provider_detects_provider_sdk_imports[httpx]",
+      "test_no_provider_detects_provider_sdk_imports[aiohttp]",
+      "test_no_provider_detects_provider_sdk_imports[openai]"
+    ]
+  },
+  "green_evidence": {
+    "command": "cd <worktree> && /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_schema_validator_fidelity.py -q -p no:cacheprovider",
+    "result": "34 passed in 1.37s. End-to-end confirmations after repair: source_manifest.record_digest 'a'*64+'\\n' -> exit 30 SCHEMA_INVALID; split_manifest.payload.frozen_at Arabic-Indic digits -> exit 30 SCHEMA_INVALID; a real gate0.contracts.types.ArtifactEnvelope.create() envelope added to a valid candidate root -> exit 0 schemas=PASS and schema_instances_validated=12 (was exit 30); real launcher_attestation.sentinel_ledger_events rows and real failure.invalidation_event/rollback_event rows -> 0 schema violations; an EGRESS_BLOCKED row with transmitted_bytes=999 and a non-null payload -> exit 30 with $.events[0].allOf[0].then.transmitted_bytes: expected const 0 and $.events[0].allOf[0].then.payload: expected type null; --schemas emits 0 SCHEMA_WARN lines."
+  },
+  "exit_contract_matrix": {
+    "--schemas": "exit 0, stdout schemas=PASS",
+    "--schemas --candidate-root tests/gate0/fixtures/semantic-closure": "exit 30, stderr SCHEMA_INVALID: source_manifest.json ...",
+    "--foreign-keys --candidate-root tests/gate0/fixtures/semantic-closure": "exit 0, stdout foreign_keys=PASS",
+    "--manifest-closure --candidate-root tests/gate0/fixtures/semantic-closure": "exit 0, stdout manifest_closure=PASS",
+    "--deny-network": "exit 0, stdout deny_network=PASS (real tree)",
+    "--no-provider": "exit 0, stdout no_provider=PASS (real tree)",
+    "--config": "exit 0, stdout config_digest=... dependency_lock_digest=... python_version=3.11.9 runtime_feasibility=NOT_OBSERVED",
+    "--artifact-count=13": "exit 0, stdout artifact_count=13",
+    "<no arguments>": "exit 2, argparse usage on stderr",
+    "--bogus-flag": "exit 2, argparse usage on stderr",
+    "--sampling --fixtures-root <malformed>": "exit 31, stderr VERIFY_UNIMPLEMENTED: --sampling check could not be performed: AttributeError ...",
+    "unsupported keyword (in-process check_schema)": "named refusal 'unsupported keyword ... (refused, never silently skipped)'; validate_instance raises SchemaError with the same named message (no silent skip)"
+  },
+  "full_suite": {
+    "passed": 467,
+    "failed": 5,
+    "skipped": 0,
+    "errors": 0,
+    "failures_outside_my_lease": [
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_real_observed_attestation_with_mismatched_binary_digest",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_real_observed_attestation_with_mismatched_binary_version",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_real_observed_attestation_when_declared_binary_is_absent",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_refuses_never_observed_binary_identity_marker",
+      "tests/gate0/integration/test_preflight_attestation_equality.py::test_cli_accepts_real_observed_attestation_matching_on_disk_binary"
+    ]
+  },
+  "network_provider_activity": "NONE",
+  "new_src_files_created": false,
+  "git_status_porcelain": [
+    " M schemas/gate0/run_manifest.json",
+    " M schemas/gate0/runtime_and_failure_ledger.json",
+    " M scripts/verify-gate0.py",
+    " M src/gate0/adapters/decoder.py",
+    " M src/gate0/cli.py",
+    " M src/gate0/launcher_attestation.py",
+    " M src/gate0/stages/preflight.py",
+    " M src/gate0/temporal.py",
+    " M tests/gate0/unit/test_temporal_identifier_conformance.py",
+    " M tests/gate0/unit/test_tool_identity.py",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/falsify/",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/lanes/G2.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/problems/repair-R2.json",
+    "?? .orchestration/software-architecture-completion-20260925-v1/goals/root-i/problems/repair-R4.json",
+    "?? tests/gate0/integration/test_sandbox_identity_binding.py",
+    "?? tests/gate0/integration/test_verifier_flags.py",
+    "?? tests/gate0/unit/test_launcher_command_safety.py",
+    "?? tests/gate0/unit/test_schema_validator_fidelity.py"
+  ],
+  "notes": "Only the four leased paths were written. Causation proof that the five remaining full-suite failures are not mine: an untouched BASE_SHA archive (git archive HEAD | tar -x into a temp dir) overlaid with ONLY my four files ran 331 passed / 0 failed, and the same archive plus my files ran tests/gate0/integration/test_preflight_attestation_equality.py and test_cli_repeatability.py green (57 passed). The failing tests exercise gate0.cli preflight / gate0.stages.preflight / gate0.launcher_attestation binary-identity binding, all of which sibling lanes have modified in the shared worktree (M src/gate0/cli.py, M src/gate0/stages/preflight.py, M src/gate0/launcher_attestation.py). The worktree baseline of 327 passed itself included lane G2's untracked tests/gate0/integration/test_verifier_flags.py; the same suite now collects ~470 tests because sibling lanes have added more untracked test files concurrently. The four mandated test files (test_verifier.py, test_verifier_semantic_closure.py, test_verifier_flags.py, unit/test_schema_validation.py) plus the new fidelity file ran 96 passed / 0 failed.",
+  "open_problems": [
+    "DEFECT 2 residual (reported, not silently added): src/gate0/cli.py and src/gate0/repeat.py read top-level run_manifest fields frozen_input, frozen_input_digest, frozen_input_digests, sample_manifest_digest, representation_digests, ranking_digest and metrics_digest, but no src/gate0 producer writes them; run_manifest.json is additionalProperties:false, so a manifest carrying them after the repeat stage would be rejected. The owning lane must either add the emitting producer or declare the keys.",
+    "DEFECT 3 residual (reported): the pre-cli egress row shape from gate0.egress.EgressDecision.to_dict() (no event_type/affected_refs/reason/occurred_at) is not a complete ledger event; only the cli._preflight_binding row that wraps it is. The schema describes the persisted ledger event, which is correct, but a caller persisting the raw EgressDecision would be rejected.",
+    "--no-provider now treats any socket/ssl/http.client import under src/gate0 as a violation. If a sibling lane legitimately needs a local loopback probe via the socket module in preflight, that check will fail closed and the sentinel probe must go through gate0.egress.EgressGuard instead (as the frozen design already requires)."
+  ]
+}
