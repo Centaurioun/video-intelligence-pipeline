@@ -959,7 +959,11 @@ def test_envelope_query_refs_must_match_the_preregistered_universe(tmp_path):
     rewrite(root, "evaluation_envelope.json", envelope)
     with pytest.raises(Gate1Error) as caught:
         verify_run(root)
-    assert caught.value.code is ErrorCode.RECOMPUTATION_MISMATCH
+    # A foreign query resolves to neither the closed run nor the preregistered universe;
+    # either typed refusal closes it.
+    assert caught.value.code in {
+        ErrorCode.RECOMPUTATION_MISMATCH, ErrorCode.INVALID_TYPED_REFERENCE,
+    }
 
     # A matching declaration is legitimate and must still verify.
     root = build(tmp_path / "envq-ok")
@@ -967,3 +971,89 @@ def test_envelope_query_refs_must_match_the_preregistered_universe(tmp_path):
     envelope["query_refs"] = [{"query_id": "q1"}, {"query_id": "q2"}]
     rewrite(root, "evaluation_envelope.json", envelope)
     assert verify_run(root).report["outcome"] in {"PASS", "FAIL", "NO_CONCLUSION"}
+
+
+# --- Root-J second continuation: evaluation-envelope claim class + reference closure ---
+
+def _rewrite_envelope(root, **fields):
+    document = json.loads((root / "evaluation_envelope.json").read_text())
+    document.update(fields)
+    rewrite(root, "evaluation_envelope.json", document)
+
+
+@pytest.mark.parametrize("status", ["SUCCESS", "PARTIAL", "FAILED", "ESCALATED"])
+def test_synthetic_envelope_cannot_assert_a_real_provider_invocation(tmp_path, status):
+    """J2-R1: those four statuses all describe an actual provider invocation.
+
+    Under a synthetic claim class they are fabricated observations, not statuses, so they
+    must fail closed rather than let a synthetic run structurally assert real execution.
+    """
+    root = build(tmp_path / f"prov-{status}")
+    _rewrite_envelope(root, provider_status=status)
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code is ErrorCode.SYNTHETIC_RESOLUTION_FORBIDDEN
+
+
+def test_synthetic_envelope_allows_the_fail_closed_provider_status(tmp_path):
+    """UNSUPPORTED asserts no invocation, so it stays legal and is not faked."""
+    root = build(tmp_path / "prov-unsupported")
+    _rewrite_envelope(root, provider_status="UNSUPPORTED")
+    assert verify_run(root).report["outcome"] in {"PASS", "FAIL", "NO_CONCLUSION"}
+
+
+@pytest.mark.parametrize("field,tag,value", [
+    ("gold_label_refs", "artifact_id", "ghost"),
+    ("judgment_refs", "artifact_id", "ghost"),
+    ("reviewer_refs", "artifact_id", "ghost"),
+    ("adjudication_refs", "artifact_id", "ghost"),
+    ("capability_ref", "capability_id", "ghost"),
+    ("coverage_refs", "unit_id", "ghost"),
+    ("failure_refs", "unit_id", "ghost"),
+    ("source_refs", "source_occurrence_id", "ghost"),
+    ("revision_refs", "source_revision_id", "ghost"),
+])
+def test_foreign_or_dangling_envelope_reference_is_refused(tmp_path, field, tag, value):
+    """J2-R1: a typed ref may exist only if this closed run declares the identity."""
+    root = build(tmp_path / f"ref-{field}")
+    ref = {tag: value}
+    _rewrite_envelope(root, **{field: [ref] if field not in {"capability_ref"} else ref})
+    with pytest.raises(Gate1Error) as caught:
+        verify_run(root)
+    assert caught.value.code in {
+        ErrorCode.INVALID_TYPED_REFERENCE, ErrorCode.INVALID_ARTIFACT_PAYLOAD,
+    }
+
+
+@pytest.mark.parametrize("field,tag,value", [
+    ("gold_label_refs", "artifact_id", "frozen_evaluation_inputs"),
+    ("judgment_refs", "artifact_id", "frozen_evaluation_inputs"),
+    ("reviewer_refs", "artifact_id", "evaluation_report"),
+    ("adjudication_refs", "artifact_id", "evaluation_report"),
+    ("capability_ref", "capability_id", "cap-arm-a"),
+    ("report_artifact_ref", "report_artifact_id", "evaluation_report"),
+    ("evaluation_input_refs", "artifact_id", "frozen_evaluation_inputs"),
+    ("coverage_refs", "unit_id", "u1"),
+    ("failure_refs", "unit_id", "u1"),
+])
+def test_legitimate_synthetic_evaluation_reference_still_verifies(tmp_path, field, tag, value):
+    """The closure must not remove valid downstream synthetic evaluation."""
+    root = build(tmp_path / f"ok-{field}")
+    ref = {tag: value}
+    scalar = field in {"capability_ref", "report_artifact_ref"}
+    _rewrite_envelope(root, **{field: ref if scalar else [ref]})
+    assert verify_run(root).report["outcome"] in {"PASS", "FAIL", "NO_CONCLUSION"}
+
+
+def test_legitimate_full_envelope_query_refs_still_verify(tmp_path):
+    """query_refs declares the whole query universe, so a complete declaration is legal."""
+    root = build(tmp_path / "ok-query-refs")
+    _rewrite_envelope(root, query_refs=[{"query_id": "q1"}, {"query_id": "q2"}])
+    assert verify_run(root).report["outcome"] in {"PASS", "FAIL", "NO_CONCLUSION"}
+
+
+def test_envelope_reference_with_the_wrong_tag_is_refused(tmp_path):
+    root = build(tmp_path / "wrongtag")
+    _rewrite_envelope(root, capability_ref={"artifact_id": "ranked_outputs"})
+    with pytest.raises(Gate1Error):
+        verify_run(root)

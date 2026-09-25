@@ -33,6 +33,9 @@ from .types import (
 
 _SYNTHETIC_MODE = "SYNTHETIC"
 _SYNTHETIC_FIXTURE_KIND = "SYNTHETIC"
+# Provider statuses that assert an actual provider invocation. Under a synthetic claim
+# class they are fabricated observations; UNSUPPORTED asserts no invocation and stays legal.
+_SYNTHETIC_FORBIDDEN_PROVIDER_STATUS = frozenset({"SUCCESS", "PARTIAL", "FAILED", "ESCALATED"})
 _SYNTHETIC_NONCLAIM = (
     "synthetic fixture only; no real capability, provider, runtime, corpus, or benchmark claim"
 )
@@ -269,7 +272,7 @@ def _verify_comparison(projection: Mapping[str, Any], descriptors: object) -> No
     validate_comparison(spec, [validate_descriptor(dict(row)) for row in descriptors])
 
 
-def _verify_split(projection: Mapping[str, Any]) -> None:
+def _verify_split(projection: Mapping[str, Any]) -> tuple[frozenset[str], frozenset[str], frozenset[str]]:
     if set(projection) != _SOURCE_SPLIT_KEYS:
         _fail("INVALID_ARTIFACT_PAYLOAD",
               "source_split.json keys must be exactly " + repr(sorted(_SOURCE_SPLIT_KEYS)))
@@ -341,6 +344,11 @@ def _verify_split(projection: Mapping[str, Any]) -> None:
     if projection.get("relations_digest") != expected_digest:
         _fail("FROZEN_SPLIT_CHANGED", "source_split.json relations_digest does not match its relations")
     validate_split(FrozenSplit(tuple(records)), relations)
+    return (
+        frozenset(str(record.occurrence_id) for record in records),
+        frozenset(str(record.revision_id) for record in records),
+        frozenset(record.split for record in records),
+    )
 
 
 def _frozen_population(projection: Mapping[str, Any]) -> FrozenPopulation:
@@ -610,17 +618,26 @@ def _declared_universe(payloads: Mapping[str, Any]) -> dict[str, frozenset[str]]
               "comparison.json must declare a non-empty frozen query universe")
     if len(set(declared_queries)) != len(declared_queries):
         _fail("INVALID_COMPARISON_QUERIES", "comparison.json declares a duplicate query")
+    artifact_ids = frozenset(spec.artifact_id for spec in synthetic_v1_registry().specs)
+    split_projection = _mapping(payloads["source_split.json"], "source_split.json")
+    occurrences = frozenset(str(member["occurrence_id"]) for member in split_projection["members"])
+    revisions = frozenset(str(member["revision_id"]) for member in split_projection["members"])
+    splits = frozenset(str(member["split"]) for member in split_projection["members"])
     return {
         "candidates": candidate_ids,
         "descriptors": descriptor_ids,
         "arms": arm_ids,
         "queries": frozenset(declared_queries),
         "query_order": tuple(declared_queries),
+        "artifacts": artifact_ids,
+        "source_occurrences": occurrences,
+        "source_revisions": revisions,
+        "splits": splits,
     }
 
 
 def _require_binding_to_declared_universe(payloads: Mapping[str, Any], envelope: Mapping[str, Any],
-                                          result: Mapping[str, Any]) -> None:
+                                          result: Mapping[str, Any], unit_ids: frozenset[str] = frozenset()) -> None:
     """Every ranked candidate/arm and every comparison identity must be declared.
 
     Ranking inputs, candidate production, and arm outputs are derived only from the
@@ -691,6 +708,9 @@ def _require_binding_to_declared_universe(payloads: Mapping[str, Any], envelope:
         _fail("RECOMPUTATION_MISMATCH", "evaluation_envelope.json comparison_id does not match comparison.json")
     if str(envelope.get("arm_id", "")) not in universe["arms"]:
         _fail("RECOMPUTATION_MISMATCH", "evaluation_envelope.json arm_id is not a declared arm")
+    _verify_envelope_references(
+        envelope, universe, artifact_ids=universe["artifacts"],
+        unit_ids=unit_ids, split_ids=universe["splits"])
     # A declared envelope query surface must agree with the preregistered universe; it may
     # not introduce or omit a query relative to the frozen comparison contract.
     envelope_queries = envelope.get("query_refs")
@@ -705,6 +725,69 @@ def _require_binding_to_declared_universe(payloads: Mapping[str, Any], envelope:
         if named != set(universe["queries"]):
             _fail("RECOMPUTATION_MISMATCH",
                   "evaluation_envelope.json query_refs do not match the preregistered query universe")
+
+
+def _verify_envelope_claim_class(envelope: Mapping[str, Any]) -> None:
+    """Bind the evaluation envelope to the synthetic run's claim class.
+
+    The run shape is synthetic, so no envelope field may structurally assert a real
+    provider/model invocation. SUCCESS, PARTIAL, FAILED and ESCALATED all describe the
+    outcome of an actual provider invocation, so under a synthetic claim class they are
+    fabricated observations rather than statuses. UNSUPPORTED remains permitted because
+    it asserts no invocation (the capability was unsupported), which is the fail-closed
+    representation the contract already has; nothing is faked as NOT_OBSERVED.
+    """
+    provider_status = envelope.get("provider_status")
+    if provider_status is not None and provider_status in _SYNTHETIC_FORBIDDEN_PROVIDER_STATUS:
+        _fail("SYNTHETIC_RESOLUTION_FORBIDDEN",
+              f"evaluation_envelope.json provider_status {provider_status!r} asserts a real "
+              f"provider invocation under a synthetic run")
+
+
+def _verify_envelope_references(envelope: Mapping[str, Any], universe: Mapping[str, Any],
+                                artifact_ids: frozenset[str], unit_ids: frozenset[str],
+                                split_ids: frozenset[str]) -> None:
+    """Every typed reference in the evaluation envelope must resolve inside this run.
+
+    The historical Task-2 contract requires typed, resolvable references: an
+    evaluation-only ref may exist only when the closed synthetic run actually declares
+    the identity it names. A foreign or dangling ref would otherwise let a synthetic run
+    borrow real provenance it never had.
+    """
+    expected_tags = {
+        "capability_ref": ("capability_id", universe["descriptors"]),
+        "split_ref": ("split_id", split_ids),
+        "ranking_artifact_ref": ("artifact_id", artifact_ids),
+        "report_artifact_ref": ("report_artifact_id", artifact_ids),
+        "evaluation_input_refs": ("artifact_id", artifact_ids),
+        "query_refs": ("query_id", universe["queries"]),
+        "gold_label_refs": ("artifact_id", artifact_ids),
+        "judgment_refs": ("artifact_id", artifact_ids),
+        "reviewer_refs": ("artifact_id", artifact_ids),
+        "adjudication_refs": ("artifact_id", artifact_ids),
+        "label_version_ref": ("artifact_id", artifact_ids),
+        "source_refs": ("source_occurrence_id", universe["source_occurrences"]),
+        "revision_refs": ("source_revision_id", universe["source_revisions"]),
+        "execution_input_refs": ("artifact_id", artifact_ids),
+        "output_artifact_refs": ("artifact_id", artifact_ids),
+        "coverage_refs": ("unit_id", unit_ids),
+        "failure_refs": ("unit_id", unit_ids),
+    }
+    for field, (tag, allowed) in expected_tags.items():
+        if field not in envelope:
+            continue
+        value = envelope[field]
+        refs = value if isinstance(value, list) else [value]
+        for ref in refs:
+            if not isinstance(ref, Mapping):
+                _fail("INVALID_TYPED_REFERENCE", f"{field}: every reference must be an object")
+            if set(ref) != {tag}:
+                _fail("INVALID_TYPED_REFERENCE",
+                      f"{field}: expected exactly the {tag!r} tag, found {sorted(ref)}")
+            target = str(ref[tag])
+            if target not in allowed:
+                _fail("INVALID_TYPED_REFERENCE",
+                      f"{field}: {target!r} does not resolve inside this closed run")
 
 
 def verify_run(root: Path) -> VerifiedRun:
@@ -726,11 +809,13 @@ def verify_run(root: Path) -> VerifiedRun:
                        payloads["capability_descriptors.jsonl"])
     envelope = _mapping(payloads["evaluation_envelope.json"], "evaluation_envelope.json")
     validate_envelope(dict(envelope), "evaluation")
-    _require_binding_to_declared_universe(payloads, envelope, result)
+    _verify_envelope_claim_class(envelope)
     _verify_split(_mapping(payloads["source_split.json"], "source_split.json"))
 
     population = _frozen_population(_mapping(payloads["frozen_population.json"], "frozen_population.json"))
     planned_ids = frozenset(str(unit) for unit in population.ids)
+    # Reference closure needs the frozen unit population, so it runs once that is known.
+    _require_binding_to_declared_universe(payloads, envelope, result, planned_ids)
     for path in _PRE_EVALUATION_ARTIFACTS:
         _reject_label_material(path, payloads[path], planned_ids)
     disposition_rows = _disposition_rows(payloads["unit_dispositions.jsonl"], "unit_dispositions.jsonl")
