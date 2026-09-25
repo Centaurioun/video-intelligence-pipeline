@@ -760,23 +760,6 @@ def test_unsupported_base_record_type_denies():
     assert rc != 0
     assert "record type" in (out + err).lower()
 
-
-if __name__ == "__main__":
-    fns = [v for k, v in sorted(globals().items())
-           if k.startswith("test_") and callable(v)]
-    failed = 0
-    for fn in fns:
-        try:
-            fn()
-            print(f"PASS {fn.__name__}")
-        except Exception as exc:  # noqa: BLE001
-            failed += 1
-            print(f"FAIL {fn.__name__}: {exc}")
-    cleanup()
-    print(f"{len(fns) - failed}/{len(fns)} passed")
-    sys.exit(1 if failed else 0)
-
-
 def test_exact_frozen_baseline_path_is_historical():
     repo = make_repo()
     build_authority(repo, baseline_files={"README.md": "r\n", "gate0/a.py": "a\n"})
@@ -1525,3 +1508,19 @@ def test_guard_resolver_uses_no_network_and_fake_gh_is_used():
     for forbidden in ("ls-remote", "fetch", "gh repo"):
         assert forbidden not in embedded.split("SOURCE-AUTH-PYTHON BEGIN")[1].split(
             "SOURCE-AUTH-PYTHON END")[0], forbidden
+
+
+if __name__ == "__main__":
+    fns = [v for k, v in sorted(globals().items())
+           if k.startswith("test_") and callable(v)]
+    failed = 0
+    for fn in fns:
+        try:
+            fn()
+            print(f"PASS {fn.__name__}")
+        except Exception as exc:  # noqa: BLE001
+            failed += 1
+            print(f"FAIL {fn.__name__}: {exc}")
+    cleanup()
+    print(f"{len(fns) - failed}/{len(fns)} passed")
+    sys.exit(1 if failed else 0)
