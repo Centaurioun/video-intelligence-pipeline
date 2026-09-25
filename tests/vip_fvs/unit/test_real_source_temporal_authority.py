@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import hashlib
+import json
+import pathlib
+from collections.abc import Mapping
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -247,19 +250,21 @@ def _authorization(source: Path, index: Path, output: Path, runtime, query: str 
     }
 
 
-def _prepare(monkeypatch, tmp_path: Path, *, probe, measured: dict):
+def _prepare(monkeypatch, tmp_path: Path, *, probe, measured: dict, output_root: Path | None = None):
     """Run one full preparation with an injected measured refinement.
 
     ``measured`` must already carry the keys the service cross-checks
     (``source_revision_id``, ``stream_index``, ``source_content_digest``,
     ``start_ticks``, ``end_ticks``) and may or may not carry ``time_base``.
+    ``output_root`` lets a caller exercise path-length boundaries.
     """
     from persistent_local_index.model_space import semantic_space_id as _space_id
 
     from vip_fvs.real_source_service import RealSourceRequest, prepare_real_source
 
     runtime = _runtime()
-    index, output = tmp_path / "index", tmp_path / "out"
+    index = tmp_path / "index"
+    output = output_root if output_root is not None else tmp_path / "out"
     monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: probe)
     monkeypatch.setattr(
         "vip_fvs.real_source_service.retrieve_local_semantic",
@@ -528,3 +533,145 @@ def test_unsafe_refinement_id_refuses_without_publishing(tmp_path: Path, monkeyp
     # nothing may escape output_root
     assert not (tmp_path / "escaped.json").exists()
     assert not (tmp_path / "pwned.json").exists()
+
+
+# --------------------------------------------------------------------------
+# Second independent review: hostile Mapping variants and a post-write bound.
+# The durable rule is that the authoritative time_base is normalized to a plain
+# dict and the artifact bytes are serialized BEFORE any write.
+# --------------------------------------------------------------------------
+
+class _IterLiarMapping(dict):
+    """Claims to contain only num/den while actually storing an extra key.
+
+    NOTE: ``dict(measured)`` legitimately sees the real stored entries, so this
+    variant is caught by the exact-key-set check on the *normalized* dict.
+    """
+
+    def __iter__(self):
+        return iter(("num", "den"))
+
+    def keys(self):
+        return ["num", "den"]
+
+    def items(self):
+        return [(k, self[k]) for k in ("num", "den")]
+
+
+class _GetLiarMapping(dict):
+    """Stores one timebase but answers .get() with a different, projectable one.
+
+    NOTE: normalization reads the real stored ``num``/``den``, so the lie cannot
+    reach the bundle; the honest values then fail the probe-tuple comparison.
+    """
+
+    def get(self, key, default=None):
+        if key in ("num", "den"):
+            return 1 if key == "num" else 1000
+        return default
+
+
+class _NonSerializableMapping(Mapping):
+    """A Mapping whose values cannot be serialized to JSON."""
+
+    def __init__(self, store):
+        self._store = store
+
+    def __getitem__(self, key):
+        return self._store[key]
+
+    def __iter__(self):
+        return iter(("num", "den"))
+
+    def __len__(self):
+        return 2
+
+
+def test_iter_lying_timebase_mapping_cannot_persist_a_divergent_timebase(tmp_path: Path, monkeypatch) -> None:
+    """D5: a Mapping may hide entries behind __iter__/keys/items.
+
+    Normalization alone cannot enumerate a deliberately hidden key, so the
+    durable invariant is that the PERSISTED record carries the validated plain
+    timebase: the artifact and the bundle can never disagree, and no extension
+    can survive into the sealed artifact.
+    """
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base=_IterLiarMapping({"num": 1, "den": 1000, "display_rate": "25"}))
+    result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    artifact = json.loads(pathlib.Path(result.bundle.payload["refinement"]["evidence_artifact_ref"]).read_bytes())
+    assert artifact["time_base"] == {"num": 1, "den": 1000}
+    assert "display_rate" not in artifact["time_base"]
+    assert artifact["time_base"] == result.bundle.payload["refinement"]["timebase"]
+
+
+def test_get_lying_timebase_mapping_refuses_instead_of_contradicting_the_artifact(tmp_path: Path, monkeypatch) -> None:
+    """D5: validation must read the same normalized values that get serialized.
+
+    Otherwise the bundle could carry one timebase while the persisted artifact
+    carries another.
+    """
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base=_GetLiarMapping({"num": 5, "den": 7}))
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_TIMEBASE_MISMATCH"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    assert not (tmp_path / "out" / "review-bundle.json").exists()
+    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+
+
+def test_unserializable_authoritative_mapping_refuses_before_any_write(tmp_path: Path, monkeypatch) -> None:
+    """B: a hostile Mapping must refuse, not escape as a raw serialization error."""
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    measured["method"] = _NonSerializableMapping({"num": 1, "den": 2})
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_NOT_SERIALIZABLE"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    assert not (tmp_path / "out" / "review-bundle.json").exists()
+    assert not list((tmp_path / "out" / "refinement").glob("*.json"))
+
+
+def test_timebase_values_are_persisted_exactly_as_validated(tmp_path: Path, monkeypatch) -> None:
+    """D5 positive guard: the artifact and bundle must agree on the timebase."""
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    result = _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    artifact = json.loads(pathlib.Path(result.bundle.payload["refinement"]["evidence_artifact_ref"]).read_bytes())
+    assert artifact["time_base"] == {"num": 1, "den": 1000}
+    assert result.bundle.payload["refinement"]["timebase"] == {"num": 1, "den": 1000}
+    assert artifact["time_base"] == result.bundle.payload["refinement"]["timebase"]
+
+
+def test_artifact_reference_length_refuses_before_the_write(tmp_path: Path, monkeypatch) -> None:
+    """A: the evidence_artifact_ref bound must be checked before writing.
+
+    A deep output_root plus a gate-accepted id can exceed ReviewBundle's 256-char
+    bound, which would otherwise leave an artifact on disk and escape as a raw
+    ValueError after the write.
+    """
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    deep = tmp_path / ("d" * 120) / ("e" * 120)
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT_ARTIFACT_REF_TOO_LONG"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured, output_root=deep)
+    assert not (deep / "review-bundle.json").exists()
+    assert not list((deep / "refinement").glob("*.json"))
+
+
+@pytest.mark.parametrize("field,liar", [
+    ("source_revision_id", "WRONG-REV"),
+    ("source_content_digest", "0" * 64),
+])
+def test_scope_and_digest_fields_cannot_be_forged_by_equality_liars(tmp_path: Path, monkeypatch, field, liar) -> None:
+    """D: the scope/digest predicates must not be defeatable by __eq__ liars."""
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run", frames=(40, 80))
+    measured = _measured_base(source, time_base={"num": 1, "den": 1000})
+    measured[field] = _EqualLiar(liar) if field == "source_revision_id" else _EqualLiar(liar)
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORITATIVE_REFINEMENT"):
+        _prepare(monkeypatch, tmp_path, probe=probe, measured=measured)
+    assert not (tmp_path / "out" / "review-bundle.json").exists()
+    assert not list((tmp_path / "out" / "refinement").glob("*.json"))

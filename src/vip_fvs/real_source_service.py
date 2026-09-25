@@ -14,6 +14,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
+import gate3.authority as _gate3_authority
+
 from .local_semantic import CheckedLocalSemanticRuntime, retrieve_local_semantic
 from persistent_local_index.model_space import semantic_space_id
 from .real_source_probe import RealSourceProbeBinding, assert_source_unchanged, probe_real_source
@@ -278,11 +280,19 @@ def _measured_timebase(authoritative: Mapping[str, Any]) -> dict[str, int]:
     measured = authoritative.get("time_base")
     if not isinstance(measured, Mapping):
         raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED")
-    # Iterate the mapping itself rather than trusting a caller-supplied keys()
-    # view: a Mapping may report only num/den while carrying extra entries.
-    if set(measured) != {"num", "den"}:
+    # Normalize the declaration into a plain dict FIRST and validate that copy.
+    # A Mapping may lie through keys(), __iter__, items() or get(); validating one
+    # view while later serializing another could publish a bundle whose timebase
+    # disagrees with the persisted artifact.  The validated plain dict is what the
+    # caller persists, so the two can never diverge.  A declaration that cannot be
+    # normalized is refused rather than propagated as a raw exception.
+    try:
+        normalized = dict(measured)
+    except Exception as exc:
+        raise _refuse(f"AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED:{type(exc).__name__}") from exc
+    if set(normalized) != {"num", "den"}:
         raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED")
-    num, den = measured.get("num"), measured.get("den")
+    num, den = normalized["num"], normalized["den"]
     for value in (num, den):
         if type(value) is not int or value <= 0:
             raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_NOT_MEASURED")
@@ -306,6 +316,20 @@ def _refinement_id_filename(value: Any) -> str:
     if re.fullmatch(r"[A-Za-z0-9._-]+", value) is None:
         raise _refuse("AUTHORITATIVE_REFINEMENT_ID_UNSAFE")
     return value
+
+
+def _canonical_refinement_bytes(record: Mapping[str, Any]) -> bytes:
+    """Serialize the authoritative record before anything is written.
+
+    Uses Gate-3's canonical JSON so the persisted bytes keep exactly the
+    serialization the evidence digest is computed over.  A record carrying a
+    value that cannot be serialized refuses with a named Root G code instead of
+    escaping as a raw ``TypeError``/``ValueError`` from the JSON encoder.
+    """
+    try:
+        return (_gate3_authority.canonical_json(record) + "\n").encode("utf-8")
+    except Exception as exc:
+        raise _refuse(f"AUTHORITATIVE_REFINEMENT_NOT_SERIALIZABLE:{type(exc).__name__}") from exc
 
 
 def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResult:
@@ -390,11 +414,24 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     authoritative_evidence_class = authoritative.get("evidence_class")
     if type(authoritative_evidence_class) is not str or authoritative_evidence_class != "MEASURED":
         raise _refuse("AUTHORITATIVE_REFINEMENT_EVIDENCE_CLASS_MISMATCH")
-    if authoritative.get("source_revision_id") != probe.source_revision_id or authoritative.get("stream_index") != probe.selected_stream_index:
+    # Scope/digest/interval predicates are exact-typed for the same reason: a
+    # subclass overriding __eq__ would otherwise satisfy a `!=` comparison while
+    # carrying a foreign value that gets persisted into the evidence artifact.
+    authoritative_source_revision_id = authoritative.get("source_revision_id")
+    authoritative_stream_index = authoritative.get("stream_index")
+    authoritative_source_content_digest = authoritative.get("source_content_digest")
+    authoritative_start_ticks = authoritative.get("start_ticks")
+    authoritative_end_ticks = authoritative.get("end_ticks")
+    if (type(authoritative_source_revision_id) is not str
+            or authoritative_source_revision_id != probe.source_revision_id
+            or type(authoritative_stream_index) is not int
+            or authoritative_stream_index != probe.selected_stream_index):
         raise _refuse("AUTHORITATIVE_REFINEMENT_SOURCE_SCOPE_MISMATCH")
-    if authoritative.get("source_content_digest") != probe.source_sha256:
+    if (type(authoritative_source_content_digest) is not str
+            or authoritative_source_content_digest != probe.source_sha256):
         raise _refuse("AUTHORITATIVE_REFINEMENT_SOURCE_DIGEST_MISMATCH")
-    if (authoritative.get("start_ticks"), authoritative.get("end_ticks")) != (source_pts["start"], source_pts["end"]):
+    if (type(authoritative_start_ticks) is not int or type(authoritative_end_ticks) is not int
+            or (authoritative_start_ticks, authoritative_end_ticks) != (source_pts["start"], source_pts["end"])):
         raise _refuse("AUTHORITATIVE_REFINEMENT_INTERVAL_MISMATCH")
     # D-PROV-1.C: the authoritative measured timebase must be present, valid and
     # exactly equal to the probe timebase before anything is published.  A
@@ -405,18 +442,22 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     if (measured_tb["num"], measured_tb["den"]) != (probe.timebase_num, probe.timebase_den):
         raise _refuse("AUTHORITATIVE_REFINEMENT_TIMEBASE_MISMATCH")
     tb = {"num": measured_tb["num"], "den": measured_tb["den"]}
-    # Complete every read and validation this publication needs BEFORE the first
-    # byte is written.  A required field that is only dereferenced after the
-    # write would leave a partial artifact on disk and escape as a raw KeyError
-    # rather than a fail-closed refusal.
+    # Complete every read, normalization and serialization this publication needs
+    # BEFORE the first byte is written.  A field only dereferenced after the write
+    # would leave a partial artifact on disk and escape as a raw KeyError, and a
+    # value only rejected by ReviewBundle would leave a partial artifact and
+    # escape as a raw ValueError.
     refinement_id = _refinement_id_filename(authoritative.get("refinement_id"))
     evidence_digest = authoritative.get("evidence_digest")
-    if not isinstance(evidence_digest, str) or not evidence_digest:
+    if type(evidence_digest) is not str or not evidence_digest:
         raise _refuse("AUTHORITATIVE_REFINEMENT_EVIDENCE_DIGEST_MISSING")
     refinement_record = dict(authoritative)
+    # Persist the validated plain timebase so the artifact can never carry a
+    # declaration that differs from the validated/bundled one.
+    refinement_record["time_base"] = dict(tb)
     refinement_record["source_probe_artifact_ref"] = probe.canonical_probe_artifact_ref
     refinement_record["source_probe_digest"] = probe.probe_digest
-    refinement_bytes = (json.dumps(refinement_record, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+    refinement_bytes = _canonical_refinement_bytes(refinement_record)
     compact_refinement = {
         "refinement_id": refinement_id, "status": "MEASURED",
         "source_revision_id": probe.source_revision_id, "selected_stream_index": probe.selected_stream_index,
@@ -428,6 +469,9 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     # refinement work has completed.
     _validate_prepare_authorization(request, source)
     refinement_path = request.output_root / "refinement" / f"{refinement_id}.json"
+    artifact_ref_length = len(str(refinement_path))
+    if artifact_ref_length == 0 or artifact_ref_length > 256:
+        raise _refuse("AUTHORITATIVE_REFINEMENT_ARTIFACT_REF_TOO_LONG")
     refinement_path.parent.mkdir(parents=True, exist_ok=True)
     if refinement_path.exists() and refinement_path.read_bytes() != refinement_bytes:
         raise _refuse("AUTHORITATIVE_REFINEMENT_ARTIFACT_CONFLICT")
