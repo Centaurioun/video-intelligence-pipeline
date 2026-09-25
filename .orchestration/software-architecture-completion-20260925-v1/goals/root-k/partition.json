@@ -1,0 +1,54 @@
+{
+  "schema": "root-k.cycle2-partition.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-k-semantic-multisource-operational-closure",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "port_commit_sha": "8ca80b9609463eaaceacb84075b4e0abcc005c5d",
+  "scheduling_model": "serialized critical-path port, then fan-out of independent read-mostly falsification lanes with disjoint write paths",
+  "why_serialized_port": "storage/indexer/search/retrieval_adapter/local_semantic/source_adapter/coordinator/cli form one tightly coupled interface change (source_revision_id threading and the index/search split). Splitting it across concurrent writers would create overlapping ownership on interdependent signatures. The port was therefore executed once, atomically, by the root and committed before any child was dispatched. It is mechanical rather than authorship: proven above that every C delta on a K-writable surface is genuinely new versus current main.",
+  "dependency_dag": {
+    "P0_port": {"status": "DONE", "sha": "8ca80b9609463eaaceacb84075b4e0abcc005c5d", "unlocks": ["F1", "F2", "F3", "F4", "F5", "V1", "V2"]},
+    "R0_broad_regression": {"depends_on": ["P0_port"], "status": "DONE", "result": "788 passed, 10 skipped, 0 failed"},
+    "F1_semantic_lifecycle": {"depends_on": ["P0_port"], "write": ["tests/vip_fvs/adversarial/test_k_semantic_lifecycle_falsify.py"]},
+    "F2_multisource_coordinator": {"depends_on": ["P0_port"], "write": ["tests/vip_fvs/adversarial/test_k_multisource_falsify.py"]},
+    "F3_cli_contract": {"depends_on": ["P0_port"], "write": ["tests/vip_fvs/adversarial/test_k_cli_falsify.py"]},
+    "F4_root_gh_compat": {"depends_on": ["P0_port"], "write": [".orchestration/.../goals/root-k/lanes/f4_root_gh_compat.json"], "mode": "read-only-analysis"},
+    "F5_resume_determinism": {"depends_on": ["P0_port"], "write": ["tests/vip_fvs/adversarial/test_k_resume_determinism.py"]},
+    "V2_test_efficacy": {"depends_on": ["P0_port"], "write": [".orchestration/.../goals/root-k/lanes/v2_test_efficacy.json"], "mode": "mutation-based read-only"},
+    "REPAIR": {"depends_on": ["F1", "F2", "F3", "F4", "F5", "V2"], "owner": "root, serialized single writer"},
+    "PROVE": {"depends_on": ["REPAIR"], "owner": "root"}
+  },
+  "writer_collision_resolution": {
+    "rule": "each lane owns exactly one new file path; no two lanes share a path",
+    "product_code_writers_during_falsification": "none - all falsification lanes are forbidden from editing product code",
+    "shared_worktree_risk_mitigated_by": "lanes forbidden from running any git write command; root is the sole committer",
+    "product_code_repair_writer": "root only, serialized after all lanes terminate"
+  },
+  "interface_contracts_under_audit": {
+    "storage_to_indexer_to_search": "source_revision_id column + ALTER TABLE migration guard + upsert threading + _ROW_METADATA_SQL projection",
+    "local_semantic_to_retrieval_adapter": "CheckedLocalSemanticRuntime enforcement; index_source/search_index split; retrieve composed from both",
+    "source_adapter_to_coordinator": "order_source_bindings validation + use-time require_allow policy recheck -> MultiSourceRequest",
+    "coordinator_to_cli": "MultiSourceResult.to_dict() schema vip_fvs.multisource_result.v1; complete -> exit code",
+    "k_to_future_l": "K_TERMINAL_SHA + interface digest + reliability-relevant entrypoints; K must not be a moving substrate for L"
+  },
+  "falsification_attack_families": {
+    "F1": ["source revision identity persistence", "stale generation handling", "deterministic retrieval", "invalid top-k/input", "pre-migration DB upgrade"],
+    "F2": ["resume/retry", "partial per-source failures", "one failed source hiding later accounting", "policy recheck timing", "duplicate/restart behavior", "hit-to-binding provenance mapping"],
+    "F3": ["CLI idempotency", "contract stability", "exactly-one-JSON invariant", "exit-code correctness", "fail-closed input validation"],
+    "F4": ["Root-G real-source preparation compatibility", "Root-H workspace authority compatibility", "protected-path non-mutation", "evidence taxonomy / temporal authority"],
+    "F5": ["interrupted-run resume", "writer-lock serialization", "cross-restart accounting", "ordering determinism", "generation identity", "receipt singularity"],
+    "V2": ["mutation-based test efficacy", "vacuity audit", "unpinned claim discovery"]
+  },
+  "owned_paths_final": [
+    "experiments/persistent_local_index/indexer.py",
+    "experiments/persistent_local_index/search.py",
+    "experiments/persistent_local_index/storage.py",
+    "experiments/persistent_local_index/tests/**",
+    "src/vip_fvs/local_semantic.py",
+    "src/vip_fvs/retrieval_adapter.py",
+    "src/vip_fvs/source_adapter.py",
+    "src/vip_fvs/coordinator.py",
+    "src/vip_fvs/cli.py",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-k/**"
+  ]
+}
