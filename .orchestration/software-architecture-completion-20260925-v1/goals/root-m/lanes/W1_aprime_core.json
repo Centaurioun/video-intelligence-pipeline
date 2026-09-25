@@ -1,0 +1,276 @@
+{
+  "lane": "W1-a-prime-core",
+  "lane_role": "writer lane W1, Tasks 1-3 of the OWNER-APPROVED Root-M A-prime implementation plan",
+  "status": "TERMINAL_CANDIDATE_PENDING_PARENT_DISPOSITION",
+  "handoff_path_note": "PARENT BOOKKEEPING CORRECTION applied: the round-1 lane handoff lanes/W1.json (base 72c71b74 / head ce015ac7) is committed provenance and was left byte-identical (verified before write). This lane's handoff is lanes/W1_aprime_core.json.",
+  "base_sha": "32a587a0e1e00ecedc213a4b51afb6a9629efb42",
+  "base_sha_role": "AUTHORIZED_CONTINUATION_START_SHA (Root-M remote head at continuation start)",
+  "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-m-lanes/W1-a-prime-core",
+  "branch": "agent/root-m/W1-a-prime-core",
+  "head_sha": "e46dab18bac1121f3ccf75afa22a8976983816b9",
+  "commits": [
+    {
+      "task": 1,
+      "sha": "0b2e9a3553d85ff4b3e2e3358f721cbfaefef479",
+      "message": "test(gate3): pin authoritative receipt subject binding",
+      "kind": "test-only",
+      "paths": [
+        "tests/gate3/test_receipt_authoritative_subject_binding.py"
+      ]
+    },
+    {
+      "task": 2,
+      "sha": "a58a54a1ebf655f784ddaeda82b6f775ba4458de",
+      "message": "refactor(gate3): expose canonical refinement subject identity",
+      "kind": "refactor",
+      "paths": [
+        "src/gate3/refinement.py",
+        "tests/gate3/test_receipt_authoritative_subject_binding.py"
+      ]
+    },
+    {
+      "task": 3,
+      "sha": "e46dab18bac1121f3ccf75afa22a8976983816b9",
+      "message": "refactor(gate3): unify authoritative observation binding",
+      "kind": "refactor",
+      "paths": [
+        "src/gate3/evidence.py",
+        "src/gate3/qc.py",
+        "tests/gate3/test_receipt_authoritative_subject_binding.py"
+      ]
+    }
+  ],
+  "changed_paths": [
+    "src/gate3/refinement.py",
+    "src/gate3/evidence.py",
+    "src/gate3/qc.py",
+    "tests/gate3/test_receipt_authoritative_subject_binding.py"
+  ],
+  "changed_paths_audit": {
+    "vs_authorized_start": "git diff --name-only 32a587a0 HEAD -> exactly the 4 exclusive writable paths above",
+    "nothing_else_written": true,
+    "src_vip_fvs_untouched": "git diff --stat 72c71b74 HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py -> EMPTY",
+    "src_gate3_receipt_verify_authority_untouched": "receipt.py / verify.py / authority.py not in the lane diff (successor lane owns receipt.py)",
+    "pushed": false,
+    "pushed_reason": "lane brief: 'Do not push'"
+  },
+  "red_evidence": {
+    "task1": {
+      "state": "captured BEFORE any product change (module first added at commit 0b2e9a35)",
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate3/test_receipt_authoritative_subject_binding.py -q -p no:cacheprovider",
+      "observed": [
+        "6 failed in 0.48s (all six Task-1 locks RED against the unmodified head)",
+        "test_receipt_missing_authority_is_not_claimable -> 'E AssertionError: []' + 'E assert True is False' on `assert receipt[\"m3_would_be_claimable\"] is False`: the honest fixture WAS claimable at the head with evidence_errors == [], so the missing authority gate is the only variable",
+        "the other five -> 'E TypeError: build_receipt() got an unexpected keyword argument 'authoritative_subject_record'' (the Task-4 receipt input does not exist yet)",
+        "TEMPORARY probe (in-module, removed before commit 1, so no extra path is written): 'PROBE_HEAD claimable=True blocked=None errors=[]' with authoritative_interval=('source_pts', 0, 120, False) vs observation_interval=('source_pts', 40, 80, False) -- the LIVE M3-OPEN-2 receipt-seam defect (a rehashed DIFFERENT-BUT-VALID measured PTS-member interval is accepted by the receipt)"
+      ],
+      "live_defect_node_ids": [
+        "test_receipt_missing_authority_is_not_claimable",
+        "test_receipt_wrong_valid_member_interval_with_attestation_rehash_is_refused",
+        "test_receipt_refinement_interval_rewrite_with_stale_subject_id_is_refused",
+        "test_receipt_recomputed_alternate_subject_cannot_impersonate_the_selected_subject",
+        "test_receipt_alternate_byte_source_authority_is_refused",
+        "test_receipt_honest_authoritative_record_reaches_claimability"
+      ]
+    },
+    "task2": {
+      "state": "captured after adding the Task-2 locks and BEFORE implementing the helper",
+      "command": "same module command as task1, run at the pre-Task-2 product state (git checkout a58a54a1 -- src/gate3/refinement.py is the exact product state)",
+      "observed": [
+        "'E ImportError: cannot import name 'canonical_refinement_id' from 'gate3.refinement' (.../src/gate3/refinement.py)' at tests/gate3/test_receipt_authoritative_subject_binding.py:134 (the function-local accessor)",
+        "43 failed in 2.21s = 37 Task-2 locks + the 6 Task-1 receipt locks"
+      ]
+    },
+    "task3": {
+      "state": "captured after adding the Task-3 locks and BEFORE implementing the primitive",
+      "command": "same module command as task1, run against the pre-Task-3 product state (git checkout a58a54a1 -- src/gate3/evidence.py src/gate3/qc.py); re-observed on the FINAL committed test module after commit e46dab18 and then restored (git status clean)",
+      "observed": [
+        "'E ImportError: cannot import name 'authoritative_observation_binding' from 'gate3.evidence' (.../src/gate3/evidence.py)' at tests/gate3/test_receipt_authoritative_subject_binding.py:700 (the function-local accessor)",
+        "83 failed, 37 passed in 2.76s = 77 Task-3 locks + 6 Task-1 receipt locks failed, all 37 Task-2 locks already GREEN"
+      ]
+    }
+  },
+  "green_evidence": {
+    "task1": {
+      "state": "RED_BY_DESIGN_PENDING_SUCCESSOR_TASK4",
+      "detail": "the three Task-1 refusals + the honest positive control require build_receipt(..., authoritative_subject_record=...) in src/gate3/receipt.py, which this lane must not write. The 6 nodes above are the exact acceptance contract for the successor receipt lane."
+    },
+    "task2": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3/test_receipt_authoritative_subject_binding.py -q -p no:cacheprovider",
+      "observed": "37 Task-2 locks GREEN / 0 Task-2 failures (module total 6 failed, 114 passed)",
+      "green_node_ids": [
+        "test_canonical_refinement_id_reproduces_the_real_producer_identity",
+        "test_canonical_refinement_id_moves_with_every_identity_field[7 params]",
+        "test_canonical_refinement_id_fails_closed_on_malformed_input[22 params]",
+        "test_canonical_refinement_id_is_producer_equivalent_over_the_honest_matrix[6 params]",
+        "test_non_binding_refusal_identity_path_is_unchanged_and_the_strict_helper_refuses"
+      ]
+    },
+    "task3": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3/test_receipt_authoritative_subject_binding.py -q -p no:cacheprovider",
+      "observed": "6 failed, 114 passed in 2.31s -- the ONLY failures are the six Task-1 A-prime receipt locks owned by the successor receipt lane; every one of the 77 Task-3 primitive locks is GREEN",
+      "green_blocks": [
+        "honest identity == record['evidence_digest'] (pinned and unpinned; undeclared digest accepted)",
+        "never consults a caller-supplied resolver (_origin_resolver/_admitted_mapping_digests poisoned)",
+        "refusals: stale canonical subject id; wrong/non-exact expected_subject_ref; fully recomputed alternate subject",
+        "refusals: mismatched/malformed/lying-subclass declared record digest; uncomputable identity (NaN/Inf/bytes/set/object) without raising",
+        "refusals: non-binding record; wrong evidence_class; wrong source digest; missing/duplicate matching observation; wrong/absent/malformed observed_evidence_ref",
+        "refusals: 15 observation-side interval mismatches and 8 record-side non-exact identity types",
+        "MATCHED kind preservation (MATCHED identity returned, never the REFINEMENT identity; MATCHED carries no byte-bound interval; MATCHED resolver keys not consulted)",
+        "never raises on non-record / malformed-attestation / lying-subclass input"
+      ]
+    },
+    "hard_gate": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/gate3/test_qc_observed_evidence_ref_binding.py tests/gate3/test_interval_and_subject_set_binding.py tests/gate3/test_third_continuation_falsification.py tests/gate3/test_third_continuation_honest_path.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py tests/gate3/test_gate3_qc_receipt_negative_controls.py -q -p no:cacheprovider",
+      "observed": "652 passed in 27.96s",
+      "pre_change_baseline_same_command_at_32a587a0": "652 passed in 27.43s",
+      "edits_to_those_files": "ZERO (git diff --name-only 32a587a0 HEAD -- <6 files> is empty)"
+    }
+  },
+  "regression": {
+    "gate3": {
+      "observed": "6 failed, 1207 passed in 40.43s",
+      "baseline_note": "baseline tests/gate3 alone = 1093 (1653 gate3+vip_fvs minus 560 vip_fvs)",
+      "arithmetic": "1093 + 120 new locks = 1213 = 1207 passed + 6 A-prime RED",
+      "new_failures_vs_baseline": "NONE (the 6 are this lane's own Task-1 RED locks)"
+    },
+    "vip_fvs": {
+      "observed": "560 passed in 12.86s",
+      "baseline_note": "560 (unchanged; 1653 - 1093)",
+      "new_failures_vs_baseline": "NONE"
+    },
+    "gate3_vip_fvs": {
+      "observed": "6 failed, 1767 passed in 53.60s",
+      "baseline": "1653 passed",
+      "arithmetic": "1653 + 120 new locks = 1773 = 1767 passed + 6 RED",
+      "new_failures_vs_baseline": "NONE"
+    },
+    "full_tree": {
+      "observed": "6 failed, 2013 passed in 94.54s",
+      "baseline": "1899 passed",
+      "arithmetic": "1899 + 120 new locks = 2019 = 2013 passed + 6 RED",
+      "new_failures_vs_baseline": "NONE"
+    },
+    "root_g_subset": {
+      "command": "PYTHONPATH=src:experiments:. <venv>/python -m pytest tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py -q -p no:cacheprovider",
+      "observed": "132 passed in 0.23s",
+      "baseline": "132 passed"
+    },
+    "qc_locks_unchanged": {
+      "files": [
+        "tests/gate3/test_qc_observed_evidence_ref_binding.py",
+        "tests/gate3/test_interval_and_subject_set_binding.py",
+        "tests/gate3/test_third_continuation_falsification.py",
+        "tests/gate3/test_third_continuation_honest_path.py",
+        "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+        "tests/gate3/test_gate3_qc_receipt_negative_controls.py"
+      ],
+      "observed": "652 passed",
+      "baseline_at_32a587a0": "652 passed",
+      "edits": "ZERO; git diff --name-only 32a587a0e1e00ecedc213a4b51afb6a9629efb42 HEAD -- <files> is empty"
+    },
+    "protected_product_unchanged": {
+      "check": "git diff --stat 72c71b74 HEAD -- src/vip_fvs/real_source_service.py src/vip_fvs/real_plan.py",
+      "observed": "EMPTY"
+    },
+    "serial_execution": "every suite above was run SEQUENTIALLY, one pytest process at a time, with a sibling Root-M process running concurrently in the shared repository; no interference failure was observed and no re-run was needed"
+  },
+  "canonical_id_formula_equivalence": {
+    "primitive": "src/gate3/refinement.py::canonical_refinement_id(*, attempt_id, source_revision_id, stream_index, start_ticks, end_ticks, time_domain, source_content_digest) -> str | None",
+    "preimage": "ref_ + sha256(f'{attempt_id}:{source_revision_id}:{stream_index}:{start_ticks}:{end_ticks}:{time_domain}:{resolved_source_content_digest}').hexdigest()[:16]",
+    "evidence": [
+      "PRODUCER EQUIVALENCE: test_canonical_refinement_id_is_producer_equivalent_over_the_honest_matrix compares refine()'s persisted refinement_id to a TEST-LOCAL transcription of the pre-refactor producer formula (test helper `_producer_identity`) for 6 honest shapes: cfr_half_open, cfr_stream_tail, vfr_half_open, rational_30000_1001 (media_timescale 30000), duplicate_pts_retained, source_frame_ordinal -- all GREEN, byte-identical ids",
+      "test_canonical_refinement_id_reproduces_the_real_producer_identity: helper(record fields) == record['refinement_id'] == frozen formula, exact `type(...) is str`, shape ref_<16 lowercase hex>",
+      "test_canonical_refinement_id_moves_with_every_identity_field: 7/7 identity fields (start_ticks/end_ticks/source_content_digest/stream_index/time_domain/attempt_id/source_revision_id) move the id, and always to the frozen formula's value -> no preimage field added, no identity migrated",
+      "test_canonical_refinement_id_fails_closed_on_malformed_input: 22/22 malformed inputs return None (bool/float/int-subclass stream_index and ticks; None/empty/str-subclass attempt_id, source_revision_id, time_domain, source_content_digest)",
+      "test_non_binding_refusal_identity_path_is_unchanged_and_the_strict_helper_refuses: a refused float-endpoint request keeps the OLD inline non-binding identity while the strict helper returns None -> the non-binding path did not migrate",
+      "ALL pre-existing Gate-3 refinement files (git grep -l refinement_id tests/gate3, 11 files) GREEN at commit a58a54a1: 1034 passed, only the 6 Task-1 A-prime RED locks failing"
+    ],
+    "call_sites": {
+      "binding_path": "refine() now calls the shared helper once (src/gate3/refinement.py:489-505) and stores the returned id verbatim in the record",
+      "fallback": "if the strict helper refuses (only reachable for an `int` SUBCLASS stream_index, which the producer's own isinstance guard still admits), refine() reproduces the pre-existing preimage VERBATIM so no call's persisted identity changes",
+      "non_binding_path": "_non_binding_record keeps its inline preimage UNCHANGED, with an explicit comment recording the plan's authorization (intentionally admits values the strict helper refuses)"
+    },
+    "no_formula_duplication_in_receipt": "src/gate3/receipt.py was NOT touched by this lane"
+  },
+  "qc_delegation_semantics": {
+    "public_surface_preserved": "gate3.qc.may_consume_for_binding_origin(record, attestation, *, source_content_digest) keeps its exact name, signature and semantics; its body is a thin delegation to gate3.evidence.observed_support_origin",
+    "single_implementation": "grep 'def is_evidence_ref|def interval_identity_matches|def authoritative_observation_binding|def observed_support_origin' -> 4 definitions, ALL in src/gate3/evidence.py; canonical_refinement_id -> 1 in src/gate3/refinement.py; ZERO definitions left in src/gate3/qc.py",
+    "monkeypatch_seams_preserved": [
+      "gate3.qc._is_evidence_ref (imported alias of evidence.is_evidence_ref)",
+      "gate3.qc._interval_identity_matches (imported alias of evidence.interval_identity_matches)",
+      "both resolved at CALL time inside the wrapper, so the accepted efficacy locks still neutralize them and still observe PASS -> the locks remain load-bearing rather than vacuous"
+    ],
+    "kind_specific_proofs": {
+      "MEASURED": "evidence_class exact str; source_content_digest exact str + equal; independent evidence_digest recomputation with exact-str declared cross-check; exact-str subject; expected_subject_ref when supplied; canonical_refinement_id equality with the stored refinement_id (authority primitive ONLY); may_consume_for_binding / is_binding_eligible; exactly-one matching observation; exact interval identity; exact 64-lowercase-hex observed_evidence_ref equal to the recomputed identity",
+      "MATCHED": "accepted QC semantics preserved exactly (kind admission, source-digest equality, MATCHED-kind identity recomputation + declared cross-check, exactly-one observation, evidence-ref shape+equality). NO interval / canonical-id / byte-binding proofs, because a MATCHED record carries no byte-bound interval (parent adjudication A-prime-1)"
+    },
+    "hard_gate": "652 passed == 652 pre-change baseline, ZERO edits to the six lock files",
+    "fail_closed_tightenings_observed_while_staying_green": [
+      "record `evidence_class` must be an exact str in {MEASURED, MATCHED}",
+      "record `source_content_digest` must be exact str, and the `source_content_digest` parameter too (a lying str subclass on the right of == would otherwise be consulted via reflected __eq__)",
+      "a declared record `evidence_digest` must be an exact str when present",
+      "exactly-one matching observation is isolated by subject identity alone, then the reference shape is checked (previously the shape filter ran first)",
+      "MEASURED support now also requires may_consume_for_binding (is_binding_eligible) at the QC origin seam -- redundant for QCReport.status, which already required it via may_consume_for_pass"
+    ],
+    "tightening_impact": "all six QC-lock files stay GREEN with zero edits, so none of these tightenings changes an accepted positive or negative QC outcome"
+  },
+  "ambiguous_readings_adjudicated": [
+    {
+      "id": "A-PRIME-2",
+      "reading": "Plan Task 1 Step 2 writes `assert \"SUBJECT_AUTHORITY_NOT_BOUND\" in receipt[\"errors\"]`.",
+      "adjudication": "the receipt's accumulated error list is the existing public `evidence_errors` key (receipt.py `\"evidence_errors\":errors`), which is also the list plan Task 4 Step 3 requires the authority errors to join. Asserting a non-existent `errors` key would be a KeyError rather than a behavioural lock, so this module reads the accumulated list through the `_evidence_errors` helper. Recorded, not silently reinterpreted.",
+      "kind": "non-load-bearing wording mismatch"
+    },
+    {
+      "id": "A-PRIME-3",
+      "reading": "Prompt Task 3 requires the REFINEMENT canonical-subject rederivation UNCONDITIONALLY in the shared primitive, while the HARD GATE requires tests/gate3/test_third_continuation_falsification.py to stay GREEN with zero edits.",
+      "adjudication": "mutually exclusive for the ACCEPTED node test_third_continuation_falsification.py::test_f3_qc_duplicate_evidence_two_subjects_one_identity_is_blocked: it requires a record whose stored subject key is a NON-canonical alias ('ref-f3-alias-subject') to remain consumable at the QC seam, so that two subject keys over ONE evidence identity are caught by the per-evidence duplicate set. Resolved exactly as the parent's HARD GATE remedy directs (fix the DELEGATION, do not edit the tests): `evidence.authoritative_observation_binding` -- the A-prime subject-authority primitive used by the receipt lane -- enforces the canonical rederivation UNCONDITIONALLY; `evidence.observed_support_origin`, the QC consuming seam, does not, preserving accepted QC semantics byte-for-byte. There is ONE shared implementation (`_observation_binding_identity`) and ONE copy of each predicate, so no divergent second implementation exists. PARENT RATIFICATION REQUESTED.",
+      "kind": "load-bearing adjudication; flagged for parent ratification"
+    },
+    {
+      "id": "A-PRIME-4",
+      "reading": "Prompt Task 3 says the QC wrapper must be a thin wrapper over `authoritative_observation_binding`.",
+      "adjudication": "the accepted W-C / M3-R2 EFFICACY locks monkeypatch `gate3.qc._interval_identity_matches` and `gate3.qc._is_evidence_ref` and require the QC path to be governed by those module-level names (they must be able to neutralise the seam and still observe PASS). Calling the primitive directly would make those accepted nodes vacuous (BLOCKED regardless of the patch) and fail the HARD GATE. The QC-facing function in evidence.py therefore receives the two seam predicates explicitly, injected from the qc module globals, keeping the delegation thin (3 lines) and the locks load-bearing; the predicate implementations remain single-sourced in evidence.py.",
+      "kind": "load-bearing adjudication; flagged for parent ratification"
+    },
+    {
+      "id": "A-PRIME-5",
+      "reading": "The plan freezes only two SUBJECT_AUTHORITY axis names (NOT_BOUND, INTERVAL_MISMATCH).",
+      "adjudication": "Task-1 nodes 3-5 (stale canonical subject id, fully recomputed alternate subject, alternate byte source) assert the `SUBJECT_AUTHORITY` family PREFIX rather than a speculative suffix, so the successor receipt lane can pick the exact per-cause axis name (plan Task 4 Step 3 sanctions SUBJECT_AUTHORITY_INVALID / per-cause suffixes) without this lane pre-empting a name it does not own.",
+      "kind": "naming latitude reserved to the successor lane"
+    }
+  ],
+  "open_items_for_successor_receipt_lane": {
+    "owner": "successor writer lane owning src/gate3/receipt.py (Task 4)",
+    "required_receipt_contract": {
+      "input": "build_receipt(..., authoritative_subject_record=None)",
+      "absence": "SUBJECT_AUTHORITY_NOT_BOUND + m3_would_be_claimable=False, no raise",
+      "interval_rewrite": "SUBJECT_AUTHORITY_INTERVAL_MISMATCH + m3_would_be_claimable=False",
+      "accepts": "evidence.authoritative_observation_binding(record, att, source_content_digest=<measured>, expected_subject_ref=<caller subject_ref>)",
+      "must_not": "add a resolver/path/persistence parameter; require evidence_class == 'MEASURED'; never reimplement canonical hashing or interval logic locally"
+    },
+    "red_node_ids_to_green": [
+      "test_receipt_missing_authority_is_not_claimable",
+      "test_receipt_wrong_valid_member_interval_with_attestation_rehash_is_refused",
+      "test_receipt_refinement_interval_rewrite_with_stale_subject_id_is_refused",
+      "test_receipt_recomputed_alternate_subject_cannot_impersonate_the_selected_subject",
+      "test_receipt_alternate_byte_source_authority_is_refused",
+      "test_receipt_honest_authoritative_record_reaches_claimability"
+    ],
+    "red_count_in_lane_suites": 6
+  },
+  "blockers": [],
+  "notes": [
+    "TDD discipline: every product change in this lane was preceded by an observed RED (exact commands and failure text in red_evidence); no production change was made before its RED.",
+    "The honest receipt fixture is a REAL chain: gate3.fixturegen bytes -> parse_iso_bmff_timing -> PtsTable/TimeBase -> refinement.refine -> verify.run_verification (real cwd, real contract-blob and gate3-source self-checks) -> receipt.measurement_record -> discriminating.build_discriminating_report -> runmanifest. No evidence digest is hand-authored anywhere; the only formula written in the test module is the explicitly labelled TEST-LOCAL transcription used to express an attack and to prove producer equivalence.",
+    "The fixture deliberately does NOT acquire the process-global heavy lease (a concurrent sibling root shares /tmp/gate3-heavy-lease.lock); it uses the documented `lease.Lease.evidence()` resource shape, exactly as the accepted full-receipt scaffolds do.",
+    "The provenance of the fixture's honesty is the Task-1 RED output itself: at the unmodified head the fixture reached m3_would_be_claimable=True with evidence_errors == [].",
+    "Green delta: 120 new locks (114 GREEN in-lane; 6 RED by design for the successor receipt lane). Baseline arithmetic closes exactly: 1653+120=1773 and 1899+120=2019, with Root-G 132 unchanged.",
+    "Task-2/Task-3 are behaviour-preserving refactors: 1034 pre-existing Gate-3 refinement-related locks and all 652 QC-lock nodes pass unchanged.",
+    "No push, no force push, no canonical-main mutation, no protected media, no provider/model call, no render/export, no Gate promotion, no dependency change.",
+    "Extraction for review: git -C <worktree> diff 32a587a0..e46dab18 -- src/gate3 tests/gate3/test_receipt_authoritative_subject_binding.py"
+  ],
+  "next_safe_action": "PARENT: verify this handoff against the commits, ratify A-PRIME-3/A-PRIME-4, then hand the 6 RED node ids to the successor Task-4 receipt lane"
+}

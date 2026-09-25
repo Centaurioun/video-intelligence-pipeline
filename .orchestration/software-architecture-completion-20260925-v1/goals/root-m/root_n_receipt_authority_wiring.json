@@ -1,0 +1,59 @@
+{
+  "record": "ROOT_N_RECEIPT_AUTHORITY_WIRING",
+  "status": "FROZEN_PENDING_ROOT_N",
+  "authority": {
+    "continuation_prompt_blob": "00d3de2c3233f76d2271dab84ae990fef70ff7fb",
+    "approved_design_blob": "1b09a5361ca4efc18654d4a22e3045d64a01177c",
+    "approved_plan_blob": "829dce4682efb4abf92ae96057f1556a305068",
+    "plan_task": "Task 5 — freeze the exact Root-N caller delta"
+  },
+  "delta": {
+    "root": "root-n",
+    "file": "src/vip_fvs/coordinator.py",
+    "symbol": "gate3_receipt = build_receipt(...)",
+    "call_site_lines": "coordinator.py:300-308",
+    "observed_keyword_count": 14,
+    "observed_keywords": [
+      "candidate_sha", "suite_command", "passed", "verifier_report_path",
+      "container_measurement_path", "resource_evidence_path", "subject_ref",
+      "discriminating_report_path", "expected_verifier_attempt_id", "control_container_path",
+      "fixture_container_path", "run_manifest_path", "module_execution_path", "out_dir"
+    ],
+    "add": "authoritative_subject_record=authoritative",
+    "no_new_resolver": true,
+    "authoritative_local_available": true,
+    "authoritative_local_evidence": "coordinator.py:304 already passes subject_ref=authoritative[\"refinement_id\"], and coordinator.py:207 already supplies the same record to QCReport.support_records",
+    "reason": "M3-OPEN-2 A-prime receipt claimability requires an explicit, canonically revalidated, byte-bound authoritative refinement record; the coordinator holds it but does not yet pass it",
+    "expected_effect": "the CFR local slice becomes claimable again WITH correct authority current (m3_would_be_claimable=True / m3_blocked_by=None on a truthful chain)",
+    "safety": "read-only ownership of the record; no write to the authoritative source; no promotion; no export_eligible change (remains False); no new resolver, persistence layer or readback contract"
+  },
+  "second_unwired_caller": {
+    "file": "src/gate3/functional_prototype.py",
+    "call_site_lines": "functional_prototype.py:867-878",
+    "note": "M-owned harness caller outside the approved plan's file list. It also omits authoritative_subject_record and already holds the record as the local `rec`. Its receipt is blocked FIRST by the pre-existing SUITE_COMPLETENESS_NOT_DERIVED axis, so the omission is fail-closed and only adds the SUBJECT_AUTHORITY_NOT_BOUND diagnostic; no test asserts its claimability. Reported by the Task-4 lane, deliberately NOT edited (outside the approved plan and outside the frozen coordinator-only Root-N delta). If the owner wants the harness to remain a claimability-capable path, the same one-keyword wiring applies here as a separate authorized item."
+  },
+  "fail_closed_evidence": {
+    "probe": "tests.vip_fvs.fixtures.materialize.materialize_fixture('cfr_4s_shape') + vip_fvs.run_vertical_slice (the K-owned coordinator path, UNMODIFIED)",
+    "observed": {
+      "all_checks_passed": false,
+      "export_eligible": false,
+      "receipt_produced": true,
+      "raised": false,
+      "m3_would_be_claimable": false,
+      "m3_blocked_by": "SUBJECT_AUTHORITY_NOT_BOUND",
+      "evidence_errors": ["SUBJECT_AUTHORITY_NOT_BOUND"],
+      "subject_authority_errors": ["SUBJECT_AUTHORITY_NOT_BOUND"],
+      "subject_authority_advisory_errors": [],
+      "maturity_claimed": "M1_CONTRACTED"
+    }
+  },
+  "authorized_cross_root_failures": [
+    "tests/vip_fvs/integration/test_cli_acceptance.py::test_cli_run_emits_success_summary_and_artifacts[cfr_4s_shape]",
+    "tests/vip_fvs/integration/test_vertical_slice.py::test_cfr_vertical_slice_preserves_provenance_and_digest_stability",
+    "tests/vip_fvs/integration/test_vertical_slice.py::test_receipt_readback_is_independent_of_in_process_coordinator"
+  ],
+  "causal_path": "coordinator.py:330 local_slice_passed = bool(gate3_receipt['m3_would_be_claimable'] or local_temporal_pass); local_temporal_pass is False for cfr_4s_shape, and the receipt is now diagnostic-nonclaimable because the new input is omitted. The three nodes assert the OLD contract (all_checks_passed True / receipt_status PASS) for that read-only caller.",
+  "verification": "src/vip_fvs/coordinator.py is byte-identical to base 72c71b74 (git diff --stat EMPTY); the parent independently reproduced the diagnostic receipt and the AST keyword set",
+  "classification": "INTENTIONAL_CROSS_ROOT_CONVERGENCE_DELTA — not a Root-M defect, not a weakening, and not to be 'fixed' by editing the K-owned caller or the K-owned tests",
+  "owner_disposition_required": "Root N (or a separately authorized M item) applies the one-keyword wiring; Root M leaves the caller untouched per prompt §17 / plan Task 7 Step 2"
+}

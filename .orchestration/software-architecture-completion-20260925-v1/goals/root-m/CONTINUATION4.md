@@ -98,3 +98,48 @@ construction. Prompt §17 and plan Task-7 Step 2 require exactly that outcome to
 fail-closed, and recorded by exact test name — together with the frozen patch
 (`add: authoritative_subject_record=authoritative`, `no_new_resolver: true`) — rather than weakening A-prime
 or editing the K-owned caller.
+
+## Ratified implementation adjudications (Tasks 1–4)
+
+The Tasks 1–3 lane surfaced five implementation adjudications; the parent RATIFIED all five after
+independent verification:
+
+- **A-PRIME-2 (wording)** — the receipt record's accumulated list key is `evidence_errors`, not the
+  plan's shorthand `errors`. The authority errors append to the existing key; no new key was invented.
+- **A-PRIME-3 (LOAD-BEARING, ratified)** — an unconditional canonical-subject rederivation inside the
+  shared binding implementation is mutually exclusive with the ACCEPTED lock
+  `test_third_continuation_falsification.py::test_f3_qc_duplicate_evidence_two_subjects_one_identity_is_blocked`,
+  which asserts `QCReport.status == "PASS"` for a NON-canonical alias subject key and must stay green
+  with zero edits (prompt §9). Therefore the canonical-subject proof belongs to A-prime SUBJECT
+  AUTHORITY, not to the QC consuming seam: `evidence.authoritative_observation_binding` enforces the
+  full refinement-authority proof set, while `evidence.observed_support_origin` (the QC seam) preserves
+  the accepted semantics. Both are thin entry points over ONE shared implementation
+  (`evidence._observation_binding_identity`), so there is exactly one copy of each predicate and no
+  divergent second implementation. MATCHED can never become receipt subject authority, because the
+  receipt additionally requires `evidence_class == "MEASURED"`.
+- **A-PRIME-4 (LOAD-BEARING, ratified)** — the accepted QC efficacy locks neutralize
+  `gate3.qc._interval_identity_matches` / `gate3.qc._is_evidence_ref` to prove the consuming seam is
+  load-bearing. Those module-level names are retained in `qc.py` as bindings imported from their single
+  owner (`gate3.evidence`) and are injected into the shared implementation at call time, so the locks
+  stay meaningful. The RECEIPT path uses the evidence-native defaults, so a QC monkeypatch cannot
+  influence A-prime authority.
+- **A-PRIME-5 (naming, ratified)** — the RED nodes assert the `SUBJECT_AUTHORITY` family prefix, with
+  `SUBJECT_AUTHORITY_NOT_BOUND` and `SUBJECT_AUTHORITY_INTERVAL_MISMATCH` frozen verbatim; the Task-4
+  lane installed the 12-axis admitted per-cause set.
+
+Verified post-integration state (parent-run): `tests/gate3` 1214 passed / 0 failed; `tests/vip_fvs`
+3 failed / 557 passed; `tests/gate3 tests/vip_fvs` 3 failed / 1771 passed; Root-G 8-file subset 132
+passed; `src/vip_fvs/coordinator.py` byte-identical to base. The three `tests/vip_fvs` failures are the
+frozen cross-root Root-N delta recorded in `root_n_receipt_authority_wiring.json`.
+
+## Task 5 — frozen Root-N wiring (parent-executed)
+
+Steps 1–3 are recorded in `root_n_receipt_authority_wiring.json`: the unmodified coordinator path was
+probed and produced a VALID diagnostic receipt (`m3_would_be_claimable=False`,
+`m3_blocked_by="SUBJECT_AUTHORITY_NOT_BOUND"`, `evidence_errors==["SUBJECT_AUTHORITY_NOT_BOUND"]`,
+`advisory_errors==[]`, `maturity_claimed="M1_CONTRACTED"`, no exception); the AST keyword set of the
+coordinator's `build_receipt` call was extracted (14 keywords, none of them the new one, with
+`authoritative` already a local); and the exact patch was frozen as
+`add: authoritative_subject_record=authoritative` with `no_new_resolver: true`. A SECOND unwired
+read-only caller was found (`src/gate3/functional_prototype.py:867`, M-owned but outside the approved
+plan's file list) and is recorded alongside, unedited.
