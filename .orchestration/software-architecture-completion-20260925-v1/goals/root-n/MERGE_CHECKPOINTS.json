@@ -6,7 +6,7 @@
   "execution_branch": "execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
   "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-n",
   "frozen_canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
-  "root_n_admin_authority_sha": "da477b047d6e3904437479ba4772fbff6581c54d",
+  "root_n_admin_authority_sha": "97621d933920345a4ad0dbae6103dbcafc912314",
   "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
   "admin_base_inspected_sha": "41b5db6e677787ec88e0355dd70ea8fff10177db",
   "logical_checkpoint_semantics": "Logical checkpoint names are metadata only, never Git tags or refs. Shell commands must resolve the recorded SHA from this file.",
@@ -381,6 +381,28 @@
         "owner_attention_required": true,
         "note": "Recorded explicitly rather than treated as silent scope expansion. If the owner rules these two files out of Root-N authority, the coordinator repair must be reverted together with them because they cannot be separated."
       }
+    },
+    {
+      "name": "SOFTWARE_INTEGRATION_CANDIDATE",
+      "sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "kind": "environment_partitioned_certified_candidate",
+      "product_change_in_this_continuation": "NONE",
+      "test_change_in_this_continuation": "tests/vip_fvs/adversarial/test_local_semantic_identity.py (one-token SampleTarget coverage_status literal)",
+      "evidence": {
+        "partition_A_gate0": "721 passed; verifier exit 0 with 20/20 PASS axes",
+        "partition_B_whole_tree": "3538 passed, 10 skipped, 11 xfailed, exit 0",
+        "gate1": "556 passed",
+        "gate2": "231 passed",
+        "gate3": "1629 passed",
+        "vip_fvs": "726 passed, 11 xfailed",
+        "persistent_local_index": "329 passed, 10 skipped",
+        "root_g_132": "132 passed",
+        "three_cfr_nodes": "3 passed",
+        "def8_bridge": "30 passed",
+        "aprime_controls": "535 passed",
+        "k_digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+        "source_auth": "unauthorized-count=0, no DENY"
+      }
     }
   ],
   "pre_merge_evidence": {
@@ -421,5 +443,5 @@
     }
   },
   "checkpoint_evidence": {},
-  "status": "IN_PROGRESS"
+  "status": "CERTIFIED_READY_FOR_ROOT_O"
 }

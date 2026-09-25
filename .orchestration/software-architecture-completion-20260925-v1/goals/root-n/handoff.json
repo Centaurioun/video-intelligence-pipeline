@@ -3,23 +3,28 @@
   "program_id": "software-architecture-completion-20260925-v1",
   "root_id": "root-n-software-torrent-integrator",
   "goal_id": "goal-20260925-root-n-software-torrent-integrator",
-  "terminal_state": "BLOCKED_VERIFICATION",
-  "terminal_state_reason": "The owner-amended whole-tree command resolves both historical collection failure classes with zero file edits (import file mismatch = 0, bare-conftest import failure = 0, collection errors = 0), but cannot satisfy its own required RESULT: it reports 11 failures, not the mandated four PROB-ROOT-N-001 nodes. The extra seven are environment-conditional tests/gate0 runtime-identity nodes that fail under the amended command's Python 3.14 + PYTHONPATH environment and pass under Gate-0's sanctioned Python 3.11 gate0 environment.",
+  "terminal_state": "ROOT_N_COMPLETE_CANDIDATE_READY_FOR_ROOT_O",
+  "terminal_state_reason": "Every mandatory Root-N proof is present, on one exact tree, under the owner-approved environment-partitioned certification amendment: Gate-0 certified under its sanctioned Python 3.11 runtime, and the non-Gate-0 whole-tree certified under Python 3.14. The seven wrong-environment Gate-0 failures were excluded by environment selection, never waived.",
   "root_o_performed": false,
   "root_o_statement": "Root O cold review has NOT been performed and NOT been consumed, in either the original Root-N run or this bounded certification continuation.",
   "identity": {
     "remote_branch": "execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
     "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-n",
-    "software_integration_candidate_sha": "d0548b6a39c37e62e692394c3b6ec07bc4df449e",
+    "software_integration_candidate_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
     "closeout_head_sha": "81e886494d3e7b5e128a8934a72c7eb84b217e16",
-    "root_n_admin_authority_sha": "da477b047d6e3904437479ba4772fbff6581c54d",
+    "root_n_admin_authority_sha": "97621d933920345a4ad0dbae6103dbcafc912314",
     "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
     "admin_base_inspected_sha": "41b5db6e677787ec88e0355dd70ea8fff10177db",
     "frozen_canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
     "canonical_main_final_observation": "72c71b7474968fa2dc88ecf9145489226a4cc986",
     "canonical_main_frozen": true,
     "local_remote_equal": true,
-    "closeout_head_sha_note": "CLOSEOUT_HEAD is this metadata commit's immediate predecessor; the Root-N head advances to the next docs-only commit that carries this note and is self-referentially resumable. Resolve the current final head with: git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator"
+    "closeout_head_sha_note": "CLOSEOUT_HEAD is this metadata commit's immediate predecessor; the Root-N head advances to the next docs-only commit that carries this note and is self-referentially resumable. Resolve the current final head with: git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
+    "admin_amendment_history": {
+      "v0_initial_root_n_projection": "da477b047d6e3904437479ba4772fbff6581c54d",
+      "v1_bounded_certification": "b8f869f1c740983a976bd59ae1ad9ca4427b9eed",
+      "v2_environment_partitioned_certification": "97621d933920345a4ad0dbae6103dbcafc912314"
+    }
   },
   "immutable_inputs": {
     "manifest_path": "docs/handoffs/software-architecture-completion-20260925-v1/root-n/IMMUTABLE_INPUTS.json",
@@ -78,9 +83,10 @@
       "AFTER_M_PRE_REPAIR_UNION": "e346ebce66a7dc1655b9a1c5d4a447b66174e028",
       "AFTER_DEF8_REPAIR": "fb50323a4414823ca99621ce1c12ef248fcc22ce",
       "AFTER_APRIME_COORDINATOR_REPAIR": "a2f7e5813c1a2fa2e7e17aa5cca0b8761174eaef",
-      "SOFTWARE_INTEGRATION_CANDIDATE": "d0548b6a39c37e62e692394c3b6ec07bc4df449e",
+      "SOFTWARE_INTEGRATION_CANDIDATE": "458960a855800ff915a7ab26f7f511f6dcfbf557",
       "CLOSEOUT_HEAD": "81e886494d3e7b5e128a8934a72c7eb84b217e16",
-      "CLOSEOUT_HEAD_note": "CLOSEOUT_HEAD is this metadata commit's immediate predecessor; the Root-N head advances to the next docs-only commit that carries this note and is self-referentially resumable. Resolve the current final head with: git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator"
+      "CLOSEOUT_HEAD_note": "CLOSEOUT_HEAD is this metadata commit's immediate predecessor; the Root-N head advances to the next docs-only commit that carries this note and is self-referentially resumable. Resolve the current final head with: git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
+      "FIXTURE_FIX_COMMIT": "458960a855800ff915a7ab26f7f511f6dcfbf557"
     },
     "checkpoint_resolution_rule": "Logical checkpoint names are metadata only, never Git tags or refs. Resolve SHAs from MERGE_CHECKPOINTS.json."
   },
@@ -420,5 +426,95 @@
     "historical_blocked_closeout_retained": "c14e17c5a55095f7106512f9e182c10a87692b38",
     "continuation_evidence_commit": "7634f872a68be3c1d2ded525d133835e84224d7f",
     "continuation_closeout_head_resolution_note": "The Root-N head advances to the docs-only commit that carries this note. Resolve the current final head with: git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator ; the historical blocked closeout c14e17c5 is retained unchanged and no new tested product candidate exists."
+  },
+  "environment_partitioned_certification": {
+    "epoch": "ROOT_N_ENVIRONMENT_PARTITIONED_CERTIFICATION_CONTINUATION_20260926",
+    "is_new_root": false,
+    "is_root_o": false,
+    "terminal_state": "ROOT_N_COMPLETE_CANDIDATE_READY_FOR_ROOT_O",
+    "launcher_commit": "c39dbd5e1baf1e2688ce2bc83b26bdda5426da22",
+    "launcher_blob": "d05165286eca10889a20b3665928b2a4b18f6b4b",
+    "admin_amendment_commit": "97621d933920345a4ad0dbae6103dbcafc912314",
+    "admin_amendment_record_blob": "3cbafa8cb461dfa6ca8e77a48c6b660298bacdf1",
+    "admin_amendment_record_blob_verified": true,
+    "amended_task_packet_blob": "c4aafff0d0d51bab72056a4c1d2fc1efd141f260",
+    "amended_task_packet_blob_verified": true,
+    "prior_bounded_amendment_blob": "2921f1be7a667121c04903d9f4bc34f9c80223da",
+    "prior_bounded_amendment_blob_verified": true,
+    "write_scope_change": "NONE beyond the prior bounded amendment",
+    "no_waiver_statement": "The seven wrong-environment Gate-0 failures were NOT waived and NOT accepted as passing; they are excluded by selecting Gate-0's own sanctioned proof environment.",
+    "partition_A": {
+      "interpreter": "Python 3.11.9 .venv-gate0",
+      "pythonpath": "UNSET",
+      "gate0_suite": "721 passed, 0 failed, 0 errors",
+      "gate0_verifier": "exit 0, 20/20 axes PASS, 0 FAIL"
+    },
+    "partition_B": {
+      "interpreter": "Python 3.14.7 .venv",
+      "import_mode": "importlib",
+      "gate0_excluded": true,
+      "pre_edit": "4 failed, 3534 passed, 10 skipped, 11 xfailed; collection clean; exactly the four PROB-ROOT-N-001 nodes",
+      "final": "3538 passed, 10 skipped, 11 xfailed; exit 0; 0 failed; 0 errors; collection clean"
+    },
+    "ratification_integrity": {
+      "classification": "RATIFIED_EXISTING_DIFF_ONLY",
+      "tests/gate3/test_aprime_honest_path.py": {
+        "blob": "49f1c70b69e9b3df89e92cfd89d23f155dcc29cd",
+        "byte_identical_to_d0548b6a": true,
+        "further_edit_made": false
+      },
+      "tests/gate3/test_third_continuation_honest_path.py": {
+        "blob": "53a3eb0ef9a5abbddcdd3648b32035b4dfc5fb75",
+        "byte_identical_to_d0548b6a": true,
+        "further_edit_made": false
+      }
+    },
+    "fixture_fix": {
+      "file": "tests/vip_fvs/adversarial/test_local_semantic_identity.py",
+      "blob_before": "fecd31a71cd73292a48af151904441f0f6cef364",
+      "exact_change": "SampleTarget coverage_status positional literal \"SUCCEEDED\" -> \"SELECTED\"; 1 insertion / 1 deletion",
+      "later_representation_status_assertion_unchanged": true,
+      "commit": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "pre_fix_red": "4 failed, 4 passed",
+      "post_fix_module": "8 passed",
+      "post_fix_vip_fvs": "726 passed, 11 xfailed, 0 failed"
+    },
+    "certification_battery": {
+      "gate0": "721 passed",
+      "gate0_verifier": "exit 0, 20/20 PASS",
+      "non_gate0_whole_tree": "3538 passed, 10 skipped, 11 xfailed, exit 0",
+      "gate1": "556 passed",
+      "gate2": "231 passed",
+      "gate3": "1629 passed",
+      "vip_fvs": "726 passed, 11 xfailed",
+      "persistent_local_index": "329 passed, 10 skipped",
+      "root_g_132": "132 passed",
+      "three_cfr_nodes": "3 passed",
+      "def8_bridge": "30 passed",
+      "aprime_controls": "535 passed",
+      "compile_import_sanity": "exit 0",
+      "k_digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+      "k_digest_missing_symbols": "none",
+      "python": "3.14.7",
+      "source_auth_contract_test": "67/67 passed",
+      "source_auth_runtime": "RESOLVED:root-n-software-torrent-integrator, unauthorized-count=0, no DENY, complete output",
+      "changed_path_audit": "no unclassified Root-N-authored path",
+      "protected_read_only_proof": "empty diff",
+      "no_conftest_or_package_init_or_gate0_test_change": true,
+      "secret_prohibited_checks": "PASS; no Root-N-authored secret or prohibited artifact",
+      "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986 (still frozen)",
+      "local_remote_equality": true
+    },
+    "problem_dispositions": {
+      "PROB-ROOT-N-001": "CLOSED_BY_OWNER_AUTHORIZED_FIXTURE_ALIGNMENT",
+      "PROB-ROOT-N-002": "CLOSED_BY_COMMAND_ONLY_COLLECTION_REPAIR_AND_ENVIRONMENT_PARTITIONED_CERTIFICATION",
+      "PROB-ROOT-N-003": "CLOSED_BY_ENVIRONMENT_PARTITIONED_CERTIFICATION"
+    },
+    "historical_evidence_preserved": {
+      "historical_blocked_candidate": "d0548b6a39c37e62e692394c3b6ec07bc4df449e",
+      "historical_blocked_closeout": "c14e17c5a55095f7106512f9e182c10a87692b38",
+      "prior_continuation_evidence_head": "7049270315261630f86545c93c53e21a56dbb0e3",
+      "prior_problem_evidence_rewritten": false
+    }
   }
 }
