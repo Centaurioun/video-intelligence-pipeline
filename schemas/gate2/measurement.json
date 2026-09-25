@@ -32,8 +32,9 @@
     "runSentinel": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["record_kind", "run_id", "status", "attempt_id", "reason"],
+      "required": ["record_id", "record_kind", "run_id", "status", "attempt_id", "reason"],
       "properties": {
+        "record_id": {"const": "run_sentinel"},
         "record_kind": {"const": "RUN"},
         "run_id": {"$ref": "#/$defs/id"},
         "status": {"const": "NOT_STARTED"},
@@ -45,10 +46,11 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "record_kind", "run_id", "attempt_id", "process_id", "terminal_state", "validity",
-        "preregistration_id", "exclusion_reason"
+        "record_id", "record_kind", "run_id", "attempt_id", "process_id", "terminal_state",
+        "validity", "preregistration_id", "exclusion_reason"
       ],
       "properties": {
+        "record_id": {"$ref": "#/$defs/id"},
         "record_kind": {"const": "ATTEMPT"},
         "run_id": {"$ref": "#/$defs/id"},
         "attempt_id": {"$ref": "#/$defs/id"},
@@ -77,12 +79,13 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "record_kind", "metric_id", "unit", "value", "derivation", "source_digest", "run_id",
+        "record_id", "record_kind", "metric_id", "unit", "value", "derivation", "source_digest", "run_id",
         "attempt_id", "evidence_class", "availability", "reason", "is_assertion", "subject_id",
         "predicate", "value_type", "producer", "producer_ref", "input_refs", "input_coverage",
         "uncertainty", "assertion_status", "review_refs", "retention_refs"
       ],
       "properties": {
+        "record_id": {"$ref": "#/$defs/id"},
         "record_kind": {"const": "OBSERVATION"},
         "metric_id": {"$ref": "#/$defs/id"},
         "unit": {"type": "string", "minLength": 1},

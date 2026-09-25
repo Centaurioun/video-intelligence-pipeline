@@ -21,6 +21,8 @@ import pytest
 from gate0.canonical_json import canonical_bytes, canonical_jsonl_bytes
 from gate0.identity import digest_bytes
 from gate2 import artifacts as artifacts_module
+from gate2 import faults as faults_module
+from gate2 import measurement as measurement_module
 from gate2.artifacts import (
     ARTIFACT_ENTRY_FIELDS,
     CLOSED_OBJECT_FIELDS,
@@ -62,6 +64,7 @@ from gate2.contracts import (
     AttemptTerminalState,
     DecisionResult,
     Disposition,
+    FaultEvent,
     MetricObservation,
     ProtocolValidity,
     RecoveryAssessment,
@@ -946,3 +949,89 @@ def test_evidence_bundle_schema_and_validator_structures_agree(tmp_path):
     unknown["bundle_digest"] = "0" * 64
     refusal(lambda: validate_manifest_record(unknown), "MANIFEST_FIELD_MISMATCH")
     assert "bundle_digest" in MANIFEST_FORBIDDEN_KEYS
+
+
+# --------------------------------------------------------------------------- #
+# GAP 2 - the produced JSONL rows must dispatch to the bound row schemas
+# --------------------------------------------------------------------------- #
+
+def jsonl_rows(root: Path, name: str) -> list:
+    return [json.loads(line) for line in raw(root, name).decode("utf-8").splitlines()]
+
+
+def faulted_bundle_source():
+    """One valid producer source that also carries fault/recovery rows.
+
+    ``observed_fault_point`` is a declared :data:`faults.INJECTION_POINTS` value:
+    the committed schema closes that slot to the declared point vocabulary, and
+    the shared ``recovery_row`` fixture's ``"none"`` placeholder is outside it.
+    """
+    source = valid_bundle_source()
+    event = FaultEvent("event-1", "fault-1", "run-1", "attempt-1",
+                       "indexer.sample_one_pass", True)
+    assessed = replace(recovery_row("attempt-1"),
+                       observed_fault_point="indexer.sample_one_pass")
+    return replace(source, faults=(event,), recovery=(assessed,))
+
+
+def test_produced_bundle_rows_validate_against_the_bound_row_schemas(tmp_path):
+    """A real serialized bundle's rows pass the hand-written row validators.
+
+    ``jsonschema`` is not installed and must not be added, so the row schemas are
+    enforced by ``gate2.measurement`` (attempt/observation) and ``gate2.faults``
+    (fault/recovery) exactly as the committed documents declare them.
+    """
+    root = tmp_path / "rows"
+    write_bundle(faulted_bundle_source(), root)
+
+    for name in ("attempts.jsonl", "observations.jsonl"):
+        rows = jsonl_rows(root, name)
+        assert rows, name
+        parsed = measurement_module.validate_measurement_rows(rows)
+        assert len(parsed) == len(rows)
+        for row, record in zip(rows, parsed):
+            assert measurement_module.measurement_record_id(record) == row["record_id"]
+            assert measurement_module.measurement_record_id(row) == row["record_id"]
+
+    fault_rows = jsonl_rows(root, "fault_recovery.jsonl")
+    assert [row["record_kind"] for row in fault_rows] == ["FAULT_EVENT", "RECOVERY_ASSESSMENT"]
+    assert faults_module.validate_fault_rows(fault_rows) == tuple(fault_rows)
+    for row in fault_rows:
+        assert faults_module.fault_record_id(row) == row["record_id"]
+
+    # the produced rows are exactly the canonical_jsonl contract's rows
+    for name in ("attempts.jsonl", "observations.jsonl", "fault_recovery.jsonl"):
+        rows = jsonl_rows(root, name)
+        ids = [row["record_id"] for row in rows]
+        assert ids == sorted(ids) and len(set(ids)) == len(ids)
+        assert raw(root, name) == canonical_jsonl_bytes(rows)
+
+
+def test_blocked_sentinel_row_producer_gap_against_the_measurement_schema(tmp_path):
+    """Pinned frozen-producer gap: the RUN sentinel row omits ``run_id``.
+
+    ``schemas/gate2/measurement.json`` requires the ``RUN`` variant to carry both
+    the pinned ``record_id`` literal ``"run_sentinel"`` AND a non-null
+    ``run_id``.  ``gate2.artifacts.run_sentinel_document`` (outside this lane's
+    write authority) emits only the ``record_id`` side, so a blocked pre-attempt
+    ``attempts.jsonl`` cannot yet be dispatched to the committed document.  This
+    test records the exact divergence instead of hiding it.
+    """
+    root, source, _ = publish(tmp_path, name="blocked", started=False, permitted=True)
+    rows = jsonl_rows(root, "attempts.jsonl")
+    assert len(rows) == 1
+    sentinel = rows[0]
+    assert sentinel["record_kind"] == "RUN"
+    assert sentinel["record_id"] == RUN_SENTINEL_RECORD_ID
+    assert sentinel["status"] == RUN_SENTINEL_STATUS
+    assert sentinel["attempt_id"] is None
+    assert set(sentinel) == {"record_id", "record_kind", "status", "attempt_id", "reason"}
+
+    # the produced row lacks the schema-required run_id property...
+    assert "run_id" not in sentinel
+    with pytest.raises(measurement_module.MeasurementError, match=r"missing=\['run_id'\]"):
+        measurement_module.parse_measurement_record(sentinel)
+    # ...whereas the single required addition makes the same row validate.
+    completed = {**sentinel, "run_id": source.run_id}
+    assert measurement_module.parse_measurement_record(completed) is not None
+    assert measurement_module.measurement_record_id(completed) == RUN_SENTINEL_RECORD_ID

@@ -49,8 +49,10 @@ from dataclasses import dataclass, fields
 from enum import Enum
 import json
 from pathlib import Path
-from typing import Any, Mapping, Optional
+import re
+from typing import Any, Mapping, Optional, Sequence, Tuple
 
+from gate0.identity import opaque_id
 from gate2.contracts import FaultEvent, FaultSpec, RecoveryAssessment
 
 __all__ = (
@@ -83,12 +85,15 @@ __all__ = (
     "InjectionRecord",
     "NOT_OBSERVED",
     "NOT_YET_HARNESSED",
+    "RECORD_ID_KINDS",
+    "RECORD_ID_SEED_KEYS",
     "RECORD_KINDS",
     "RECOVERY_ASSESSMENT_FIELDS",
     "UNREACHABLE_TODAY",
     "declare_fault",
     "fault_coverage_register",
     "fault_event_document",
+    "fault_record_id",
     "fault_schema",
     "fault_spec_document",
     "inject_declared_fault",
@@ -98,6 +103,7 @@ __all__ = (
     "record_unobserved",
     "require_valid_fault_document",
     "validate_fault_document",
+    "validate_fault_rows",
 )
 
 # --------------------------------------------------------------------------
@@ -133,22 +139,45 @@ RECORD_KINDS: tuple[str, ...] = (
     "FAULT_COVERAGE_REGISTER",
 )
 
-#: Exact wire/field names of the frozen ``contracts`` records.
+#: Opaque-identifier kind of each derivable ``record_id``.
+#:
+#: ``FAULT_EVENT`` and ``RECOVERY_ASSESSMENT`` are pinned by the Task-8 bundle
+#: serializer (``gate2.artifacts.fault_event_document`` /
+#: ``recovery_document``) and must stay byte-identical to it.
+RECORD_ID_KINDS: Mapping[str, str] = {
+    "FAULT_SPEC": "faultspec",
+    "FAULT_EVENT": "fault",
+    "RECOVERY_ASSESSMENT": "recovery",
+    "FAULT_COVERAGE_REGISTER": "register",
+}
+
+#: The identity keys each derivable ``record_id`` is seeded from.  Deriving from
+#: identity the row already carries is deliberate: a row that already carries an
+#: equivalent identity is never duplicated into a second state slot.
+RECORD_ID_SEED_KEYS: Mapping[str, tuple[str, ...]] = {
+    "FAULT_SPEC": ("fault_id",),
+    "FAULT_EVENT": ("run_id", "attempt_id", "event_id"),
+    "RECOVERY_ASSESSMENT": ("run_id", "attempt_id", "assessment_id"),
+    "FAULT_COVERAGE_REGISTER": ("schema_version", "scope"),
+}
+
+#: Exact wire/field names of the frozen fault/recovery documents, including the
+#: canonical ``record_id`` row identity every JSONL row must carry.
 FAULT_SPEC_FIELDS: tuple[str, ...] = (
-    "fault_id", "fault_class", "injection_point", "schedule", "restart_boundary", "repetitions",
+    "record_id", "fault_id", "fault_class", "injection_point", "schedule", "restart_boundary", "repetitions",
 )
 FAULT_EVENT_FIELDS: tuple[str, ...] = (
-    "event_id", "fault_id", "run_id", "attempt_id", "injection_point", "confirmed",
+    "record_id", "event_id", "fault_id", "run_id", "attempt_id", "injection_point", "confirmed",
 )
 INJECTION_RECORD_FIELDS: tuple[str, ...] = (
     "record_id", "event_id", "fault_id", "fault_class", "injection_point", "kind",
     "confirmed", "evidence", "reason",
 )
-RECOVERY_ASSESSMENT_FIELDS: tuple[str, ...] = tuple(
-    field.name for field in fields(RecoveryAssessment)
-)
+RECOVERY_ASSESSMENT_FIELDS: tuple[str, ...] = (
+    "record_id",
+) + tuple(field.name for field in fields(RecoveryAssessment))
 COVERAGE_REGISTER_FIELDS: tuple[str, ...] = (
-    "schema_version", "scope", "harnessed", "not_yet_harnessed", "unreachable_today",
+    "record_id", "schema_version", "scope", "harnessed", "not_yet_harnessed", "unreachable_today",
 )
 
 
@@ -476,7 +505,7 @@ class FaultCoverageRegister:
             document[key] = [
                 _register_entry_document(entry) for entry in self.entries_for(register)
             ]
-        return document
+        return _with_record_id(document)
 
 
 def _register_entry_document(entry: FaultClassRegisterEntry) -> dict:
@@ -803,10 +832,50 @@ def record_unobserved(
 # --------------------------------------------------------------------------
 
 
+def fault_record_id(document: Mapping[str, Any]) -> str:
+    """The pinned canonical ``record_id`` of one closed fault/recovery wire document.
+
+    ``gate0.canonical_json.canonical_jsonl`` requires every JSONL row to be a
+    Mapping with a unique ascending string ``record_id``; this is the single
+    derivation authority for the fault/recovery variants:
+
+    * ``INJECTION_RECORD`` -- the typed record already carries ``record_id``
+      (``faults._outcome`` pins ``injection-<event_id>``), so it is read back
+      rather than duplicated;
+    * every other variant -- ``opaque_id(kind, seed)`` over identity keys the
+      document already carries (:data:`RECORD_ID_KINDS` /
+      :data:`RECORD_ID_SEED_KEYS`), byte-identical to the Task-8 serializer for
+      ``FAULT_EVENT`` and ``RECOVERY_ASSESSMENT``.
+    """
+    if not isinstance(document, Mapping):
+        raise FaultModelError("FAULT_RECORD_ID_REQUIRES_A_MAPPING")
+    kind = document.get("record_kind")
+    if kind == "INJECTION_RECORD":
+        carried = document.get("record_id")
+        if not isinstance(carried, str) or not carried.strip():
+            raise FaultModelError("FAULT_RECORD_ID_REQUIRED:an injection record must carry its record_id")
+        return carried
+    seed_keys = RECORD_ID_SEED_KEYS.get(kind)
+    if seed_keys is None:
+        raise FaultModelError(f"FAULT_RECORD_ID_UNKNOWN_RECORD_KIND:{kind!r}")
+    seed = []
+    for key in seed_keys:
+        value = document.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise FaultModelError(f"FAULT_RECORD_ID_REQUIRES_{key.upper()}")
+        seed.append(value)
+    return opaque_id(RECORD_ID_KINDS[kind], seed)
+
+
+def _with_record_id(document: dict[str, Any]) -> dict[str, Any]:
+    """Attach the pinned ``record_id`` as the first key of one wire document."""
+    return {"record_id": fault_record_id(document), **document}
+
+
 def fault_spec_document(spec: FaultSpec) -> dict:
     if not isinstance(spec, FaultSpec):
         raise TypeError("spec must be FaultSpec")
-    return {
+    return _with_record_id({
         "record_kind": "FAULT_SPEC",
         "fault_id": spec.fault_id,
         "fault_class": spec.fault_class,
@@ -814,13 +883,13 @@ def fault_spec_document(spec: FaultSpec) -> dict:
         "schedule": spec.schedule,
         "restart_boundary": spec.restart_boundary,
         "repetitions": spec.repetitions,
-    }
+    })
 
 
 def fault_event_document(event: FaultEvent) -> dict:
     if not isinstance(event, FaultEvent):
         raise TypeError("event must be FaultEvent")
-    return {
+    return _with_record_id({
         "record_kind": "FAULT_EVENT",
         "event_id": event.event_id,
         "fault_id": event.fault_id,
@@ -828,7 +897,7 @@ def fault_event_document(event: FaultEvent) -> dict:
         "attempt_id": event.attempt_id,
         "injection_point": event.injection_point,
         "confirmed": event.confirmed,
-    }
+    })
 
 
 def injection_record_document(record: InjectionRecord) -> dict:
@@ -941,6 +1010,10 @@ def _validate(instance: Any, node: Mapping[str, Any], root: Mapping[str, Any], p
     minimum_length = node.get("minLength")
     if minimum_length is not None and isinstance(instance, str) and len(instance) < minimum_length:
         failures.append(f"{path}: shorter than minLength {minimum_length}")
+    pattern = node.get("pattern")
+    if pattern is not None and isinstance(instance, str):
+        if re.fullmatch(pattern, instance, re.ASCII) is None:
+            failures.append(f"{path}: {instance!r} does not match {pattern!r}")
     minimum = node.get("minimum")
     if (
         minimum is not None
@@ -970,3 +1043,44 @@ def require_valid_fault_document(
             "FAULT_DOCUMENT_INVALID:" + "; ".join(failures)
         )
     return None
+
+
+def validate_fault_rows(
+    rows: Any, schema: Optional[Mapping[str, Any]] = None
+) -> Tuple[Mapping[str, Any], ...]:
+    """Validate one whole ``fault_recovery.jsonl`` population, fail-closed.
+
+    Every row must be schema-valid AND carry the pinned canonical ``record_id``
+    derived by :func:`fault_record_id`: a row without one is refused, a row whose
+    ``record_id`` is not its derived identity is refused, a duplicate
+    ``record_id`` is refused, and the sequence must be strictly ascending --
+    exactly the row contract ``gate0.canonical_json.canonical_jsonl`` enforces at
+    serialization time.
+    """
+    if isinstance(rows, (str, bytes)) or not isinstance(rows, (list, tuple, Sequence)):
+        raise FaultDocumentError("FAULT_ROWS_MUST_BE_A_SEQUENCE_OF_MAPPINGS")
+    validated = []
+    seen: set = set()
+    previous: Optional[str] = None
+    for row in rows:
+        if not isinstance(row, Mapping):
+            raise FaultDocumentError("FAULT_ROWS_MUST_BE_A_SEQUENCE_OF_MAPPINGS")
+        require_valid_fault_document(row, schema)
+        expected = fault_record_id(row)
+        carried = row.get("record_id")
+        if carried != expected:
+            raise FaultDocumentError(
+                f"FAULT_RECORD_ID_MISMATCH:{carried!r} is not the pinned identity {expected!r}"
+            )
+        if expected in seen:
+            raise FaultDocumentError(
+                f"DUPLICATE_RECORD_ID:fault rows must be unique in record_id, saw {expected!r} twice"
+            )
+        if previous is not None and expected <= previous:
+            raise FaultDocumentError(
+                "FAULT_ROWS_NOT_ASCENDING:fault rows must be ordered by record_id"
+            )
+        seen.add(expected)
+        previous = expected
+        validated.append(row)
+    return tuple(validated)

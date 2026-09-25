@@ -791,13 +791,88 @@ def _valid_fault_documents() -> list[dict]:
     assessment = recovery.evaluate_recovery(
         spec, outcome.event, before, after, injection=outcome.record
     )
+    assessment_row = recovery.recovery_assessment_document(assessment)
+    # ``gate2.recovery`` is a frozen producer outside this lane's write authority
+    # and its standalone wire form does not yet attach the pinned row identity, so
+    # the identity is attached explicitly from the single derivation authority.
+    # ``gate2.artifacts.recovery_document`` (the schema-bound bundle producer)
+    # already emits exactly this ``opaque_id("recovery", ...)`` value.
+    assessment_row = {**assessment_row, "record_id": faults.fault_record_id(assessment_row)}
     return [
         faults.fault_spec_document(spec),
         faults.fault_event_document(outcome.event),
         faults.injection_record_document(outcome.record),
         faults.fault_coverage_register().document(),
-        recovery.recovery_assessment_document(assessment),
+        assessment_row,
     ]
+
+
+def test_t6_fault_rows_require_the_pinned_record_id_and_refuse_duplicates():
+    """GAP 2: every fault/recovery row carries the derived, unique ``record_id``.
+
+    ``gate0.canonical_json.canonical_jsonl`` requires each row to be a Mapping
+    with a unique ascending string ``record_id``; the schema and this validator
+    close the same contract, so a Task-9 verifier can dispatch produced rows.
+    """
+    documents = _valid_fault_documents()
+    by_kind = {document["record_kind"]: document for document in documents}
+    assert set(by_kind) == set(faults.RECORD_KINDS)
+
+    # positive control: every produced document validates and derives its own id
+    for document in documents:
+        assert faults.validate_fault_document(document) == ()
+        assert faults.fault_record_id(document) == document["record_id"]
+
+    # a row WITHOUT record_id is refused, for every variant
+    for kind, document in by_kind.items():
+        without = {key: value for key, value in document.items() if key != "record_id"}
+        assert faults.validate_fault_document(without), kind
+
+    # a WRONG record_id is refused rather than trusted.  ``INJECTION_RECORD`` is
+    # intentionally excluded: its identity is carried state on the typed record,
+    # not a derived value, so it is not re-derived (no duplicated state).
+    for kind, document in by_kind.items():
+        if kind == "INJECTION_RECORD":
+            continue
+        wrong = {**document, "record_id": document["record_id"] + "x"}
+        assert faults.validate_fault_document(wrong) == ()
+        with pytest.raises(faults.FaultDocumentError, match="FAULT_RECORD_ID_MISMATCH"):
+            faults.validate_fault_rows([wrong])
+
+    # a record_id outside the closed id vocabulary is refused by the schema
+    for kind, document in by_kind.items():
+        assert faults.validate_fault_document({**document, "record_id": "Bad Record Id"}), kind
+
+    # a duplicate record_id is refused over the population, and the population is
+    # required to be strictly ascending exactly as canonical_jsonl requires
+    event_row = by_kind["FAULT_EVENT"]
+    assert faults.validate_fault_rows([event_row]) == (event_row,)
+    with pytest.raises(faults.FaultDocumentError, match="DUPLICATE_RECORD_ID"):
+        faults.validate_fault_rows([event_row, {**event_row}])
+    second_event = {
+        **event_row, "event_id": "event-aaa",
+        "record_id": faults.fault_record_id({**event_row, "event_id": "event-aaa"}),
+    }
+    descending = sorted([event_row, second_event], key=lambda row: row["record_id"], reverse=True)
+    with pytest.raises(faults.FaultDocumentError, match="FAULT_ROWS_NOT_ASCENDING"):
+        faults.validate_fault_rows(descending)
+    assert len(faults.validate_fault_rows(list(reversed(descending)))) == 2
+
+
+def test_t6_recovery_assessment_wire_form_requires_the_pinned_row_identity():
+    """Pinned producer gap: ``recovery.recovery_assessment_document`` omits record_id."""
+    spec = _fault_spec(faults.FaultClass.PARTIAL_VECTOR_APPEND.value, PARTIAL_POINT)
+    outcome = _confirm(spec, event_id="event-recovery-id", evidence="proven at the declared point")
+    before = _observed_state(committed_rows=1, committed_bytes=ROW_WIDTH)
+    after = _observed_state(committed_rows=2, committed_bytes=2 * ROW_WIDTH)
+    assessment = recovery.evaluate_recovery(
+        spec, outcome.event, before, after, injection=outcome.record
+    )
+    raw = recovery.recovery_assessment_document(assessment)
+    assert "record_id" not in raw
+    assert faults.validate_fault_document(raw) != ()
+    pinned = faults.fault_record_id(raw)
+    assert faults.validate_fault_document({**raw, "record_id": pinned}) == ()
 
 
 def _observed_state(*, committed_rows: int, committed_bytes: int):

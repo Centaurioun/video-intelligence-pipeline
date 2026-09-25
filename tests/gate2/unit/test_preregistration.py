@@ -115,6 +115,42 @@ def test_valid_preregistration_seals_and_round_trips():
     assert sealed.digest == digest_bytes(canonical_bytes(sealed.payload))
 
 
+def test_unknown_protocol_schema_version_fails_closed():
+    """Falsifier finding XX-01: ``schema_version`` is a pinned const, not free text.
+
+    ``schemas/gate2/preregistration.json`` declares ``{"const": "1.0"}``.  Any
+    other value is an unknown protocol schema version and must be refused by the
+    sealing path instead of sealing and verifying as VALID.
+    """
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    assert schema["properties"]["schema_version"]["const"] == "1.0"
+
+    # positive control: the declared const seals, round-trips and verifies VALID.
+    sealed = seal_valid()
+    assert sealed.payload["schema_version"] == "1.0"
+    assert verify_preregistration(sealed).validity is ProtocolValidity.VALID
+
+    for unknown in ("9.9", "2.0", "1", "1.0 "):
+        with pytest.raises(ValueError, match="UNKNOWN_PROTOCOL_SCHEMA_VERSION"):
+            seal_preregistration({**valid_payload(), "schema_version": unknown})
+
+    # an already-sealed record re-declaring an unknown version verifies INVALID
+    # rather than VALID, whether it is reached through the constructor or through
+    # the documented unvalidated bypass.
+    tampered_payload = json.loads(
+        canonical_bytes({**dict(sealed.payload), "schema_version": "9.9"}).decode("utf-8")
+    )
+    tampered_digest = digest_bytes(canonical_bytes(tampered_payload))
+    with pytest.raises(ValueError, match="UNKNOWN_PROTOCOL_SCHEMA_VERSION"):
+        SealedPreregistration(tampered_payload, tampered_digest)
+    bypassed = object.__new__(SealedPreregistration)
+    object.__setattr__(bypassed, "payload", tampered_payload)
+    object.__setattr__(bypassed, "digest", tampered_digest)
+    check = verify_preregistration(bypassed)
+    assert check.validity is ProtocolValidity.INVALID
+    assert any("UNKNOWN_PROTOCOL_SCHEMA_VERSION" in reason for reason in check.reasons)
+
+
 def test_each_required_identity_workload_fault_metric_runtime_policy_field_group_is_required():
     payload = valid_payload()
     for field in tuple(payload):

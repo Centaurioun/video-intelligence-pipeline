@@ -1,10 +1,13 @@
 from collections.abc import Mapping as MappingABC
 from dataclasses import FrozenInstanceError
 from dataclasses import fields
+import json
+from pathlib import Path
 
 import pytest
 
 from gate2.contracts import (
+    PREREGISTRATION_SCHEMA_VERSION,
     AttemptRecord,
     AttemptTerminalState,
     AccountingSummary,
@@ -18,6 +21,7 @@ from gate2.contracts import (
     RecoveryAssessment,
     RootCObservation,
     Scope,
+    UnsupportedSchemaVersionError,
 )
 
 
@@ -129,7 +133,7 @@ def test_strict_accounting_fault_and_recovery_record_invariants():
 
 def _valid_preregistration_payload():
     return {
-        "schema_version": "1", "protocol_version": "1", "preregistration_id": "pre-1", "generation_id": "gen-1",
+        "schema_version": PREREGISTRATION_SCHEMA_VERSION, "protocol_version": "1", "preregistration_id": "pre-1", "generation_id": "gen-1",
         "parent_generation_id": None, "execution_commit": "abc123", "execution_digest": "a" * 64,
         "root_c_commit": "def456", "workload_generator": "generator", "workload_version": "1", "seed": 7,
         "scenario": "baseline", "fixture_digests": {"fixture-1": "b" * 64}, "dimension_bounds": {"rows": [1, 10]},
@@ -396,10 +400,13 @@ def test_metric_summary_cross_checks_statistics_against_the_observed_subset_only
 def test_preregistration_validator_matches_the_closed_schema_vocabulary():
     """FIX 6: the pinned schema shapes the hand-written validator must also refuse.
 
-    Five of the six falsify-wave1 under-validation shapes are closed here.
-    ``schema_version`` is deliberately NOT enforced by this layer; see the
-    repair report's ``divergences_left_open`` (enforcing it breaks the K-owned
-    reducer rule-version probe in ``tests/gate2/unit/test_decision.py``).
+    The six falsify-wave1 under-validation shapes are closed here, plus the
+    ``schema_version`` const closure (falsifier finding XX-01): the document
+    declares ``{"const": "1.0"}`` and the validator now enforces exactly that
+    const rather than accepting any non-empty string.  ``protocol_version`` is
+    deliberately NOT pinned, because the document declares only
+    ``type: string`` with ``minLength: 1``; inventing a const for it would make
+    the validator stricter than the published contract.
     """
     from gate2.contracts import seal_preregistration
 
@@ -434,3 +441,20 @@ def test_preregistration_validator_matches_the_closed_schema_vocabulary():
         with pytest.raises((TypeError, ValueError)):
             seal_preregistration(payload)
         assert name  # keeps the loop self-documenting on failure
+
+    # the schema_version const is closed with its own named fail-closed error
+    assert PREREGISTRATION_SCHEMA_VERSION == "1.0"
+    assert UnsupportedSchemaVersionError.code == "UNKNOWN_PROTOCOL_SCHEMA_VERSION"
+    with pytest.raises(UnsupportedSchemaVersionError) as excinfo:
+        seal_preregistration(mutated(schema_version="9.9"))
+    assert excinfo.value.code == "UNKNOWN_PROTOCOL_SCHEMA_VERSION"
+
+    # protocol_version stays free text: the document declares no const for it
+    assert seal_preregistration(mutated(protocol_version="2.0")) is not None
+    schema_path = (
+        Path(__file__).resolve().parents[3] / "schemas" / "gate2" / "preregistration.json"
+    )
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    assert schema["properties"]["schema_version"] == {"const": PREREGISTRATION_SCHEMA_VERSION}
+    assert "const" not in schema["properties"]["protocol_version"]
+    assert schema["properties"]["protocol_version"] == {"type": "string", "minLength": 1}

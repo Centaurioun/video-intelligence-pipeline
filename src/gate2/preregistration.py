@@ -11,11 +11,13 @@ from typing import Mapping
 from gate0.canonical_json import canonical_bytes
 from gate0.identity import digest_bytes
 from gate2.contracts import (
+    PREREGISTRATION_SCHEMA_VERSION,
     DecisionResult,
     Disposition,
     ProtocolCheck,
     ProtocolValidity,
     SealedPreregistration,
+    UnsupportedSchemaVersionError,
     _validate_preregistration_payload,
     seal_preregistration as _seal,
     validate_blocked_pre_attempt_state,
@@ -275,7 +277,8 @@ def validate_candidate_pair(
 
 
 __all__ = [
-    "CONSUMED_SUBSTRATE_BASELINE_SHA", "GOVERNED_ARTIFACT_TYPES", "PreconditionUnmetError", "ROOT_C_BASELINE_SHA",
+    "CONSUMED_SUBSTRATE_BASELINE_SHA", "GOVERNED_ARTIFACT_TYPES", "PREREGISTRATION_SCHEMA_VERSION",
+    "PreconditionUnmetError", "ROOT_C_BASELINE_SHA", "UnsupportedSchemaVersionError",
     "amend_preregistration", "artifact_policy_allowed", "resolve_execution_identity",
     "seal_preregistration", "validate_candidate_pair", "verify_preregistration",
 ]

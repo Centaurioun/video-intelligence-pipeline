@@ -52,6 +52,23 @@ class Scope(str, Enum):
     SYNTHETIC_LOCAL = "synthetic_local"
 
 
+PREREGISTRATION_SCHEMA_VERSION = "1.0"
+"""The published ``schemas/gate2/preregistration.json`` ``schema_version`` const.
+
+Mirrored here as the same closed constant the hand-written validator enforces,
+so an unknown protocol schema version fails closed at every sealing entry point
+instead of sealing (and verifying VALID) as free text.  ``protocol_version`` is
+deliberately NOT pinned: the document declares it as ``type: string`` with
+``minLength: 1`` only, so no const may be invented for it.
+"""
+
+
+class UnsupportedSchemaVersionError(ValueError):
+    """Fail-closed refusal of a preregistration claiming an unknown schema version."""
+
+    code = "UNKNOWN_PROTOCOL_SCHEMA_VERSION"
+
+
 PREREGISTRATION_REQUIRED_FIELDS = (
     "schema_version", "protocol_version", "preregistration_id", "generation_id",
     "parent_generation_id", "execution_commit", "execution_digest", "root_c_commit",
@@ -76,12 +93,12 @@ BLOCKED_PRE_ATTEMPT_STATE_FIELDS = ("permitted", "reason")
 #: ``dimension_bounds`` / ``resource_bounds`` bound their keys with patterns.
 #: Digest values additionally go through ``validate_digest``.
 #:
-#: The schema's ``schema_version`` const ``"1.0"`` is deliberately NOT mirrored
-#: here: the reducer's rule-version probe seals a payload with
-#: ``schema_version="9.9"`` to prove ``rule_version`` invariance
-#: (``tests/gate2/unit/test_decision.py``), and that K-owned test surface is
-#: outside this lane's write authority.  See the repair report's
-#: ``divergences_left_open`` for the recorded divergence.
+#: ``schema_version`` IS mirrored: the document declares ``{"const": "1.0"}`` and
+#: :data:`PREREGISTRATION_SCHEMA_VERSION` enforces exactly that const, so an
+#: unknown protocol schema version fails closed (falsifier finding XX-01).
+#: ``protocol_version`` is NOT pinned, because the document declares only
+#: ``type: string`` with ``minLength: 1``; inventing a const for it would make the
+#: validator STRICTER than the published contract.
 _ID_PATTERN_TEXT = r"^[a-z0-9][a-z0-9_-]{0,127}$"
 _ID_PATTERN = re.compile(_ID_PATTERN_TEXT, re.ASCII)
 _FIXTURE_KEY_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$", re.ASCII)
@@ -636,6 +653,11 @@ def _validate_preregistration_payload(payload: Mapping[str, Any]) -> dict[str, A
         value = result[name]
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{name} must be a nonempty string")
+    if result["schema_version"] != PREREGISTRATION_SCHEMA_VERSION:
+        raise UnsupportedSchemaVersionError(
+            "UNKNOWN_PROTOCOL_SCHEMA_VERSION: schema_version must be the frozen const "
+            f"{PREREGISTRATION_SCHEMA_VERSION!r}, found {result['schema_version']!r}"
+        )
     for name in ("preregistration_id", "generation_id"):
         _require_payload_id(result[name], name)
     if result["parent_generation_id"] is not None and (not isinstance(result["parent_generation_id"], str) or not result["parent_generation_id"].strip()):

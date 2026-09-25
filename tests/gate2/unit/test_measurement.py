@@ -14,6 +14,7 @@ from types import MappingProxyType
 
 import pytest
 
+from gate0.identity import opaque_id
 from gate2 import measurement
 from gate2.contracts import (
     AccountingSummary,
@@ -32,10 +33,13 @@ from gate2.measurement import (
     AttemptMeasurementRecord,
     MeasurementError,
     MeasurementRecordKind,
+    RUN_SENTINEL_RECORD_ID,
     RunSentinelRecord,
+    measurement_record_id,
     parse_measurement_record,
     reconcile_attempts,
     validate_measurement_row,
+    validate_measurement_rows,
 )
 from gate2.preregistration import CONSUMED_SUBSTRATE_BASELINE_SHA
 
@@ -129,6 +133,7 @@ def _unavailable(attempt_id, reason="probe did not return", metric_id="latency",
 
 def _assertion_row(attempt_id, value=1, **overrides):
     payload = {
+        "record_id": opaque_id("observation", ["run-1", attempt_id, "usable"]),
         "record_kind": "OBSERVATION",
         "metric_id": "usable",
         "unit": "boolean",
@@ -515,12 +520,14 @@ def test_run_sentinel_and_attempt_record_are_closed_disjoint_variants():
     assert not isinstance(sentinel, AttemptRecord)
     assert {field.name for field in fields(RunSentinelRecord)} == {
         "record_kind", "run_id", "status", "attempt_id", "reason"}
+    assert measurement_record_id(sentinel) == RUN_SENTINEL_RECORD_ID == "run_sentinel"
 
     serialized_sentinel = {
+        "record_id": RUN_SENTINEL_RECORD_ID,
         "record_kind": "RUN", "run_id": "run-1", "status": "NOT_STARTED",
         "attempt_id": None, "reason": "index build did not start",
     }
-    for prescribed in ("record_kind", "status", "attempt_id", "reason"):
+    for prescribed in ("record_id", "record_kind", "status", "attempt_id", "reason"):
         assert prescribed in serialized_sentinel
 
     with pytest.raises((TypeError, ValueError)):
@@ -557,13 +564,25 @@ def test_run_sentinel_and_attempt_record_are_closed_disjoint_variants():
         parse_measurement_record({**serialized_sentinel, "status": "COMPLETED"})
     with pytest.raises(MeasurementError):
         parse_measurement_record({**serialized_sentinel, "attempt_id": "attempt-1"})
+    # GAP 2: the canonical JSONL row identity is a required, pinned slot
+    with pytest.raises(MeasurementError, match="record_id"):
+        parse_measurement_record(
+            {key: value for key, value in serialized_sentinel.items() if key != "record_id"})
+    with pytest.raises(MeasurementError, match="MEASUREMENT_RECORD_ID_MISMATCH"):
+        parse_measurement_record({**serialized_sentinel, "record_id": "run_sentinel-2"})
+    with pytest.raises(MeasurementError, match="MEASUREMENT_RECORD_ID_REQUIRED"):
+        parse_measurement_record({**serialized_sentinel, "record_id": "  "})
+    with pytest.raises(MeasurementError, match="MEASUREMENT_RECORD_ID_REQUIRED"):
+        parse_measurement_record({**serialized_sentinel, "record_id": 1})
 
     parsed_attempt = parse_measurement_record({
+        "record_id": "attempt-1",
         "record_kind": "ATTEMPT", "run_id": "run-1", "attempt_id": "attempt-1",
         "process_id": "process-1", "terminal_state": "COMPLETED", "validity": "VALID",
         "preregistration_id": "prereg-1", "exclusion_reason": None})
     assert isinstance(parsed_attempt, AttemptMeasurementRecord)
     assert isinstance(parsed_attempt.attempt, AttemptRecord)
+    assert measurement_record_id(parsed_attempt) == "attempt-1"
     assert parsed_attempt.attempt == AttemptRecord(
         "run-1", "attempt-1", "process-1", AttemptTerminalState.COMPLETED,
         ProtocolValidity.VALID, "prereg-1", None)
@@ -613,12 +632,21 @@ def test_run_sentinel_and_attempt_record_are_closed_disjoint_variants():
     assert seen == {"RUN", "ATTEMPT", "OBSERVATION"}
 
     run_sentinel = definitions["runSentinel"]
-    assert {"record_kind", "status", "attempt_id", "reason"} <= set(run_sentinel["required"])
+    assert {"record_id", "record_kind", "status", "attempt_id", "reason"} <= set(run_sentinel["required"])
+    assert run_sentinel["properties"]["record_id"] == {"const": RUN_SENTINEL_RECORD_ID}
     assert run_sentinel["properties"]["record_kind"] == {"const": "RUN"}
     assert run_sentinel["properties"]["status"] == {"const": "NOT_STARTED"}
     assert run_sentinel["properties"]["attempt_id"] == {"type": "null"}
     assert run_sentinel["properties"]["reason"] == {"type": "string", "minLength": 1}
     assert "terminal_state" not in run_sentinel["properties"]
+
+    # GAP 2: every variant declares record_id, and every non-literal variant uses
+    # the canonical closed id pattern -- matching the runtime derivation exactly.
+    id_pattern = definitions["id"]
+    assert id_pattern == {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,127}$"}
+    for name in ("attemptRecord", "observation"):
+        assert definitions[name]["properties"]["record_id"] == {"$ref": "#/$defs/id"}
+        assert "record_id" in definitions[name]["required"]
 
     attempt_record = definitions["attemptRecord"]
     assert "status" not in attempt_record["properties"]
@@ -626,10 +654,82 @@ def test_run_sentinel_and_attempt_record_are_closed_disjoint_variants():
         "COMPLETED", "FAILED", "OMITTED", "EXCLUDED"}
     assert "NOT_STARTED" not in resolve(attempt_record["properties"]["terminal_state"])["enum"]
 
-    observation_fields = {"record_kind"} | {field.name for field in fields(MetricObservation)}
+    observation_fields = {"record_id", "record_kind"} | {field.name for field in fields(MetricObservation)}
     assert set(definitions["observation"]["required"]) == observation_fields
     assert "allOf" in definitions["observation"]
     assert "allOf" in attempt_record
+
+
+def test_record_ids_are_pinned_deterministic_and_unique_per_row_population():
+    """GAP 2: the canonical JSONL row identity is required, pinned, and unique.
+
+    ``gate0.canonical_json.canonical_jsonl`` refuses a row population that lacks
+    a string ``record_id``, that is not ascending, or that repeats an identity.
+    The measurement surface derives the same identity deterministically and
+    fails closed on it before any serializer is reached.
+    """
+    sentinel = {
+        "record_id": "run_sentinel", "record_kind": "RUN", "run_id": "run-1",
+        "status": "NOT_STARTED", "attempt_id": None, "reason": "the run never started",
+    }
+    attempt_row = {
+        "record_id": "attempt-1", "record_kind": "ATTEMPT", "run_id": "run-1",
+        "attempt_id": "attempt-1", "process_id": "process-1", "terminal_state": "COMPLETED",
+        "validity": "VALID", "preregistration_id": "prereg-1", "exclusion_reason": None,
+    }
+    observation = _row("attempt-1", 4.0)
+    observation_row = {
+        "record_id": opaque_id("observation", ["run-1", "attempt-1", "latency"]),
+        "record_kind": "OBSERVATION", "metric_id": observation.metric_id, "unit": observation.unit,
+        "value": observation.value, "derivation": observation.derivation,
+        "source_digest": observation.source_digest, "run_id": observation.run_id,
+        "attempt_id": observation.attempt_id, "evidence_class": None, "availability": "OBSERVED",
+        "reason": None, "is_assertion": False, "subject_id": None, "predicate": None,
+        "value_type": None, "producer": None, "producer_ref": None, "input_refs": [],
+        "input_coverage": None, "uncertainty": None, "assertion_status": None,
+        "review_refs": [], "retention_refs": [],
+    }
+
+    # derivation is deterministic and matches the pinned literal / id pattern / cell identity
+    assert measurement_record_id(sentinel) == RUN_SENTINEL_RECORD_ID == "run_sentinel"
+    assert measurement_record_id(attempt_row) == "attempt-1"
+    assert measurement_record_id(observation_row) == observation_row["record_id"]
+    assert measurement_record_id(observation) == observation_row["record_id"]
+    assert measurement_record_id(parse_measurement_record(observation_row)) == observation_row["record_id"]
+    assert measurement_record_id(parse_measurement_record(attempt_row)) == "attempt-1"
+    assert measurement_record_id(parse_measurement_record(sentinel)) == RUN_SENTINEL_RECORD_ID
+    for row in (sentinel, attempt_row, observation_row):
+        assert measurement_record_id(row) == measurement_record_id(dict(row))
+        assert parse_measurement_record(row) is not None
+
+    # a row WITHOUT record_id is refused
+    for row in (sentinel, attempt_row, observation_row):
+        without = {key: value for key, value in row.items() if key != "record_id"}
+        with pytest.raises(MeasurementError, match="record_id"):
+            parse_measurement_record(without)
+
+    # a WRONG record_id is refused rather than trusted
+    with pytest.raises(MeasurementError, match="MEASUREMENT_RECORD_ID_MISMATCH"):
+        parse_measurement_record({**attempt_row, "record_id": "attempt-2"})
+    with pytest.raises(MeasurementError, match="MEASUREMENT_RECORD_ID_MISMATCH"):
+        parse_measurement_record({**observation_row,
+                                  "record_id": opaque_id("observation", ["run-1", "attempt-1", "other"])})
+
+    # a duplicate record_id is refused over the population, and the population is
+    # required to be strictly ascending exactly as canonical_jsonl requires
+    ascending = sorted((sentinel, attempt_row, observation_row), key=lambda row: row["record_id"])
+    assert [row["record_id"] for row in ascending] == [
+        "attempt-1", observation_row["record_id"], "run_sentinel"]
+    assert len(validate_measurement_rows(ascending)) == 3
+    with pytest.raises(MeasurementError, match="DUPLICATE_RECORD_ID"):
+        validate_measurement_rows([attempt_row, {**attempt_row}])
+    with pytest.raises(MeasurementError, match="MEASUREMENT_ROWS_NOT_ASCENDING"):
+        validate_measurement_rows([observation_row, attempt_row])
+    # a valid different legal variation keeps the positive control alive
+    second = {**attempt_row, "record_id": "attempt-10", "attempt_id": "attempt-10"}
+    assert len(validate_measurement_rows([attempt_row, second])) == 2
+    with pytest.raises(MeasurementError, match="sequence of rows"):
+        validate_measurement_rows("attempt-1")
 
 
 def test_accounting_projection_derives_every_widened_field_truthfully():

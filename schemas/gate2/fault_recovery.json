@@ -15,6 +15,11 @@
       "type": "string",
       "minLength": 1
     },
+    "recordId": {
+      "$comment": "Canonical JSONL row identity. Every fault/recovery row is a Mapping carrying a unique, ascending string record_id (gate0.canonical_json.canonical_jsonl); this pattern is the same closed id vocabulary the measurement/identity contracts use. The exact per-variant derivation is validator-enforced.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,127}$"
+    },
     "reason": {
       "anyOf": [
         {"type": "string", "minLength": 1},
@@ -74,8 +79,9 @@
     "faultSpec": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["record_kind", "fault_id", "fault_class", "injection_point", "schedule", "restart_boundary", "repetitions"],
+      "required": ["record_id", "record_kind", "fault_id", "fault_class", "injection_point", "schedule", "restart_boundary", "repetitions"],
       "properties": {
+        "record_id": {"$ref": "#/$defs/recordId"},
         "record_kind": {"const": "FAULT_SPEC"},
         "fault_id": {"$ref": "#/$defs/identifier"},
         "fault_class": {"$ref": "#/$defs/faultClass"},
@@ -93,8 +99,9 @@
     "faultEvent": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["record_kind", "event_id", "fault_id", "run_id", "attempt_id", "injection_point", "confirmed"],
+      "required": ["record_id", "record_kind", "event_id", "fault_id", "run_id", "attempt_id", "injection_point", "confirmed"],
       "properties": {
+        "record_id": {"$ref": "#/$defs/recordId"},
         "record_kind": {"const": "FAULT_EVENT"},
         "event_id": {"$ref": "#/$defs/identifier"},
         "fault_id": {"$ref": "#/$defs/identifier"},
@@ -110,7 +117,7 @@
       "required": ["record_kind", "record_id", "event_id", "fault_id", "fault_class", "injection_point", "kind", "confirmed", "evidence", "reason"],
       "properties": {
         "record_kind": {"const": "INJECTION_RECORD"},
-        "record_id": {"$ref": "#/$defs/identifier"},
+        "record_id": {"$ref": "#/$defs/recordId"},
         "event_id": {"$ref": "#/$defs/identifier"},
         "fault_id": {"$ref": "#/$defs/identifier"},
         "fault_class": {"$ref": "#/$defs/faultClass"},
@@ -124,8 +131,9 @@
     "recoveryAssessment": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["record_kind", "assessment_id", "run_id", "attempt_id", "predicate_results", "invariant_preserved", "availability", "observed_fault_point", "injection_confirmed", "harness_failed", "reason"],
+      "required": ["record_id", "record_kind", "assessment_id", "run_id", "attempt_id", "predicate_results", "invariant_preserved", "availability", "observed_fault_point", "injection_confirmed", "harness_failed", "reason"],
       "properties": {
+        "record_id": {"$ref": "#/$defs/recordId"},
         "record_kind": {"const": "RECOVERY_ASSESSMENT"},
         "assessment_id": {"$ref": "#/$defs/identifier"},
         "run_id": {"$ref": "#/$defs/identifier"},
@@ -194,8 +202,9 @@
     "faultCoverageRegister": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["record_kind", "schema_version", "scope", "harnessed", "not_yet_harnessed", "unreachable_today"],
+      "required": ["record_id", "record_kind", "schema_version", "scope", "harnessed", "not_yet_harnessed", "unreachable_today"],
       "properties": {
+        "record_id": {"$ref": "#/$defs/recordId"},
         "record_kind": {"const": "FAULT_COVERAGE_REGISTER"},
         "schema_version": {"$ref": "#/$defs/identifier"},
         "scope": {"const": "synthetic_local"},

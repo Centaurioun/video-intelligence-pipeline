@@ -1101,11 +1101,11 @@ def test_rule_version_is_frozen_and_reasons_are_structured_codes():
         document = decision_document(result)
         assert validate_decision_document(document) == result
 
-    # rule_version is invariant under every input identity change.
+    # rule_version is invariant under every legal input identity change.
     baseline = run(UNCROSSED)
     assert baseline.rule_version == RULE_VERSION
     probes = (
-        {"schema_version": "9.9"},
+        {"scenario": "bounded-search-probe-2"},
         {"protocol_version": "2.0"},
         {"preregistration_id": "prereg-probe-2"},
         {"generation_id": "generation-probe-2"},
@@ -1115,6 +1115,15 @@ def test_rule_version_is_frozen_and_reasons_are_structured_codes():
         probed = run(UNCROSSED, overrides=override)
         assert probed.rule_version == RULE_VERSION
         assert probed.disposition is Disposition.NO_DEFICIT_OBSERVED
+
+    # ``schema_version`` is NOT a legal identity probe: the schema const is
+    # ``"1.0"`` and an unknown protocol schema version must fail closed at the
+    # sealing path (falsifier finding XX-01) rather than reach the reducer.
+    with pytest.raises(preregistration_module.UnsupportedSchemaVersionError) as excinfo:
+        run(UNCROSSED, overrides={"schema_version": "9.9"})
+    assert excinfo.value.code == "UNKNOWN_PROTOCOL_SCHEMA_VERSION"
+    # positive control: the frozen const still reduces to the same rule_version.
+    assert run(UNCROSSED, overrides={"schema_version": "1.0"}).rule_version == RULE_VERSION
 
     eligible = _one_per_disposition()[Disposition.ELIGIBLE_FOR_LATER_EVALUATION]
     assert "DETAIL_MECHANISM:mechanism-a" in eligible.reasons

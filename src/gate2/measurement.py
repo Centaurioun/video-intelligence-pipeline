@@ -52,6 +52,7 @@ from enum import Enum
 from types import MappingProxyType
 from typing import Any, Callable, Dict, FrozenSet, Optional, Tuple, Union
 
+from gate0.identity import opaque_id
 from gate2.contracts import (
     AccountingSummary,
     AttemptRecord,
@@ -66,6 +67,18 @@ from gate2.contracts import (
 
 RUN_TERMINAL_STATE = "NOT_STARTED"
 """Run-level sentinel terminal marker.  A run sentinel is not an attempt."""
+
+RUN_SENTINEL_RECORD_ID = "run_sentinel"
+"""The pinned literal ``record_id`` of the run-level ``RUN`` sentinel row.
+
+``gate0.canonical_json.canonical_jsonl`` requires every JSONL row to be a Mapping
+with a unique ascending string ``record_id``.  The blueprint pins the run-level
+sentinel's identity to this literal; it is not derived from any run/attempt
+identity because the sentinel names a run that never started an attempt.
+"""
+
+OBSERVATION_RECORD_ID_KIND = "observation"
+"""Opaque-identifier kind of a measurement observation row's canonical ``record_id``."""
 
 ASSERTION_REQUIRED_ENVELOPE_FIELDS = (
     "subject_id", "predicate", "value_type", "producer", "producer_ref",
@@ -170,12 +183,59 @@ class AttemptMeasurementRecord:
 MeasurementRecord = Union[RunSentinelRecord, AttemptMeasurementRecord, MetricObservation]
 
 _OBSERVATION_FIELD_NAMES = tuple(field.name for field in fields(MetricObservation))
-_OBSERVATION_RECORD_FIELDS = frozenset({"record_kind", *_OBSERVATION_FIELD_NAMES})
-_RUN_SENTINEL_FIELDS = frozenset({"record_kind", "run_id", "status", "attempt_id", "reason"})
+_OBSERVATION_RECORD_FIELDS = frozenset({"record_id", "record_kind", *_OBSERVATION_FIELD_NAMES})
+_RUN_SENTINEL_FIELDS = frozenset({"record_id", "record_kind", "run_id", "status", "attempt_id", "reason"})
 _ATTEMPT_RECORD_FIELDS = frozenset({
-    "record_kind", "run_id", "attempt_id", "process_id", "terminal_state", "validity",
+    "record_id", "record_kind", "run_id", "attempt_id", "process_id", "terminal_state", "validity",
     "preregistration_id", "exclusion_reason",
 })
+
+
+def measurement_record_id(row: Any) -> str:
+    """The pinned canonical ``record_id`` of one measurement record or JSONL row.
+
+    Derivation is deterministic and derives from identity already carried by the
+    row rather than duplicating state:
+
+    * ``RUN`` -- the pinned literal :data:`RUN_SENTINEL_RECORD_ID`;
+    * ``ATTEMPT`` -- exactly the attempt's ``attempt_id``;
+    * ``OBSERVATION`` -- ``opaque_id("observation", [run_id, attempt_id, metric_id])``,
+      i.e. the row's canonical cell identity.
+
+    A typed record (:class:`RunSentinelRecord`,
+    :class:`AttemptMeasurementRecord`, :class:`AttemptRecord`,
+    :class:`MetricObservation`) and its serialized Mapping yield the same value.
+    """
+    if isinstance(row, RunSentinelRecord):
+        return RUN_SENTINEL_RECORD_ID
+    if isinstance(row, AttemptMeasurementRecord):
+        return row.attempt.attempt_id
+    if isinstance(row, AttemptRecord):
+        return row.attempt_id
+    if isinstance(row, MetricObservation):
+        return opaque_id(OBSERVATION_RECORD_ID_KIND, list(row.identity))
+    if isinstance(row, Mapping):
+        kind = _coerce_kind(row.get("record_kind"))
+        if kind is MeasurementRecordKind.RUN:
+            return RUN_SENTINEL_RECORD_ID
+        if kind is MeasurementRecordKind.ATTEMPT:
+            return _require_text(row.get("attempt_id"), "preregistered attempt ID")
+        return opaque_id(OBSERVATION_RECORD_ID_KIND, [
+            _require_text(row.get("run_id"), "run ID"),
+            _require_text(row.get("attempt_id"), "attempt ID"),
+            _require_text(row.get("metric_id"), "metric ID"),
+        ])
+    raise MeasurementError("cannot derive a record_id from this measurement record")
+
+
+def _require_pinned_record_id(row: Mapping[str, Any], expected: str) -> None:
+    carried = row.get("record_id")
+    if not isinstance(carried, str) or not carried.strip():
+        raise MeasurementError("MEASUREMENT_RECORD_ID_REQUIRED: every measurement row carries a nonempty record_id")
+    if carried != expected:
+        raise MeasurementError(
+            f"MEASUREMENT_RECORD_ID_MISMATCH: record_id {carried!r} is not the pinned identity {expected!r}"
+        )
 
 
 def _require_exact_fields(keys: set, expected: frozenset, kind: MeasurementRecordKind) -> None:
@@ -200,9 +260,13 @@ def parse_measurement_record(payload: Mapping[str, Any]) -> MeasurementRecord:
     """Parse one strict-closed measurement record into its closed union variant.
 
     The ``record_kind`` discriminator selects exactly one variant; every variant
-    rejects unknown fields, missing fields, and an unknown discriminator.  A
-    ``RUN`` payload with a non-null ``attempt_id``, a missing/nonempty ``reason``,
-    or a ``status`` other than ``NOT_STARTED`` is rejected rather than coerced.
+    rejects unknown fields, missing fields, and an unknown discriminator.  Every
+    variant additionally carries the pinned canonical ``record_id`` -- the
+    ``"run_sentinel"`` literal for ``RUN``, exactly the ``attempt_id`` for
+    ``ATTEMPT``, and the opaque cell identity for ``OBSERVATION`` -- which is
+    required and re-derived rather than trusted.  A ``RUN`` payload with a
+    non-null ``attempt_id``, a missing/nonempty ``reason``, or a ``status`` other
+    than ``NOT_STARTED`` is rejected rather than coerced.
     """
     if not isinstance(payload, Mapping):
         raise TypeError("measurement record payload must be a mapping")
@@ -213,6 +277,7 @@ def parse_measurement_record(payload: Mapping[str, Any]) -> MeasurementRecord:
 
     if kind is MeasurementRecordKind.RUN:
         _require_exact_fields(keys, _RUN_SENTINEL_FIELDS, kind)
+        _require_pinned_record_id(payload, RUN_SENTINEL_RECORD_ID)
         return RunSentinelRecord(
             run_id=payload["run_id"],
             reason=payload["reason"],
@@ -232,6 +297,7 @@ def parse_measurement_record(payload: Mapping[str, Any]) -> MeasurementRecord:
             )
         except (TypeError, ValueError) as error:
             raise MeasurementError(str(error)) from error
+        _require_pinned_record_id(payload, measurement_record_id(attempt))
         return AttemptMeasurementRecord(attempt=attempt, record_kind=kind)
 
     _require_exact_fields(keys, _OBSERVATION_RECORD_FIELDS, kind)
@@ -243,9 +309,42 @@ def parse_measurement_record(payload: Mapping[str, Any]) -> MeasurementRecord:
         )
         for name in ("input_refs", "review_refs", "retention_refs"):
             values[name] = _as_tuple(values[name], name)
-        return MetricObservation(**values)
+        observation = MetricObservation(**values)
     except (TypeError, ValueError) as error:
         raise MeasurementError(str(error)) from error
+    _require_pinned_record_id(payload, measurement_record_id(observation))
+    return observation
+
+
+def validate_measurement_rows(rows: Any) -> Tuple[MeasurementRecord, ...]:
+    """Parse and validate one whole JSONL measurement population, fail-closed.
+
+    Every row must be a Mapping carrying a canonical ``record_id``: a row without
+    one is refused, a row whose ``record_id`` is not its pinned derived identity
+    is refused, a duplicate ``record_id`` is refused, and the ``record_id``
+    sequence must be strictly ascending -- exactly the row contract
+    ``gate0.canonical_json.canonical_jsonl`` enforces at serialization time.
+    """
+    if isinstance(rows, (str, bytes)) or not isinstance(rows, (tuple, list)):
+        raise MeasurementError("a measurement row population must be a sequence of rows")
+    parsed = []
+    seen: set = set()
+    previous: Optional[str] = None
+    for row in rows:
+        record = parse_measurement_record(row)
+        record_id = measurement_record_id(record)
+        if record_id in seen:
+            raise MeasurementError(
+                f"DUPLICATE_RECORD_ID: measurement rows must be unique in record_id, saw {record_id!r} twice"
+            )
+        if previous is not None and record_id <= previous:
+            raise MeasurementError(
+                "MEASUREMENT_ROWS_NOT_ASCENDING: measurement rows must be ordered by record_id"
+            )
+        seen.add(record_id)
+        previous = record_id
+        parsed.append(record)
+    return tuple(parsed)
 
 
 def validate_measurement_row(
@@ -745,9 +844,13 @@ __all__ = [
     "MeasurementRecord",
     "MeasurementRecordKind",
     "MetricAccounting",
+    "OBSERVATION_RECORD_ID_KIND",
+    "RUN_SENTINEL_RECORD_ID",
     "RUN_TERMINAL_STATE",
     "RunSentinelRecord",
+    "measurement_record_id",
     "parse_measurement_record",
     "reconcile_attempts",
     "validate_measurement_row",
+    "validate_measurement_rows",
 ]
