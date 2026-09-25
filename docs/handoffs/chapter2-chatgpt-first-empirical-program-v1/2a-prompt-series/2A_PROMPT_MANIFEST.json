@@ -1,0 +1,252 @@
+{
+  "program_id": "chapter2-empirical-program-20260925-v1",
+  "phase": "2A",
+  "prompt_set_sha": "7ccc696daeee0b4bab31da3246b147b6f0fea593",
+  "frozen_2a_anchor_sha": "e292e4ea966526a2ceec974454e26c40435f6f1f",
+  "approved_design_blob": "bf6f1aa3d1a90c2470d896877d02dcedc4399ff1",
+  "approved_plan_blob": "50fda6c9870591238fd9131deb7bef1f8e3753fa",
+  "decomposition_blob": "5a4f6a0e664d50c7d5808c5f33654fd026f10e73",
+  "prompt_count": 30,
+  "prompts": [
+    {
+      "root": "P",
+      "stage": "01",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-p/01_BOOTSTRAP_SCOPE_AND_DIAGNOSTIC_QUESTION.md",
+      "blob": "41adf59748a6b9d65f30b0bafc29d2663fec1a41",
+      "bytes": 8342,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-p/01_BOOTSTRAP_SCOPE_AND_DIAGNOSTIC_QUESTION.md"
+    },
+    {
+      "root": "P",
+      "stage": "02",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-p/02_POPULATION_BASELINE_QUERIES_AND_LABELS.md",
+      "blob": "8c0a7485331abefea7871fbc1d92b96e9907fb22",
+      "bytes": 8444,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-p/02_POPULATION_BASELINE_QUERIES_AND_LABELS.md"
+    },
+    {
+      "root": "P",
+      "stage": "03",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-p/03_ESTIMANDS_DENOMINATORS_MISSINGNESS_AND_UNCERTAINTY.md",
+      "blob": "d6af3bd2c61fa91f11049f95c67ef7ed26968fe7",
+      "bytes": 8338,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-p/03_ESTIMANDS_DENOMINATORS_MISSINGNESS_AND_UNCERTAINTY.md"
+    },
+    {
+      "root": "P",
+      "stage": "04",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-p/04_PREREGISTRATION_CONTRACT_AND_DECISION_STATES.md",
+      "blob": "470f0f0ec46d7c1e7adba60ccff3eb19147211a9",
+      "bytes": 8242,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-p/04_PREREGISTRATION_CONTRACT_AND_DECISION_STATES.md"
+    },
+    {
+      "root": "P",
+      "stage": "05",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-p/05_FALSIFICATION_AND_INTERFACE_INDEPENDENCE.md",
+      "blob": "f44a0fce909f0649da3c21734872f32f8836665e",
+      "bytes": 8419,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-p/05_FALSIFICATION_AND_INTERFACE_INDEPENDENCE.md"
+    },
+    {
+      "root": "P",
+      "stage": "06",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-p/06_FINAL_RECONCILIATION_AND_HANDOFF.md",
+      "blob": "2dbb7a43a370c2053beabc1a9daaa40153b5f279",
+      "bytes": 8443,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-p/06_FINAL_RECONCILIATION_AND_HANDOFF.md"
+    },
+    {
+      "root": "Q",
+      "stage": "01",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-q/01_BOOTSTRAP_SCOPE_AND_BENCHMARK_QUESTION.md",
+      "blob": "c0b316ecac42af3ebe08f8eceb759c77b0e19e8a",
+      "bytes": 5776,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-q/01_BOOTSTRAP_SCOPE_AND_BENCHMARK_QUESTION.md"
+    },
+    {
+      "root": "Q",
+      "stage": "02",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-q/02_TREATMENT_CAPABILITY_AND_POPULATION_MODEL.md",
+      "blob": "e8577809fbabadcb2cd81fc351e386a95ce6109c",
+      "bytes": 5875,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-q/02_TREATMENT_CAPABILITY_AND_POPULATION_MODEL.md"
+    },
+    {
+      "root": "Q",
+      "stage": "03",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-q/03_ESTIMANDS_FAILURE_ACCOUNTING_COST_AND_LATENCY.md",
+      "blob": "3656e1c25e54272ea0e30cbb0176d89559af7ad0",
+      "bytes": 5882,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-q/03_ESTIMANDS_FAILURE_ACCOUNTING_COST_AND_LATENCY.md"
+    },
+    {
+      "root": "Q",
+      "stage": "04",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-q/04_TREATMENT_MATRIX_AVAILABILITY_AND_NONCLAIMS.md",
+      "blob": "0c4376de83969806735a80f8567daca0140d89f4",
+      "bytes": 5777,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-q/04_TREATMENT_MATRIX_AVAILABILITY_AND_NONCLAIMS.md"
+    },
+    {
+      "root": "Q",
+      "stage": "05",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-q/05_FALSIFICATION_LEAKAGE_AND_PROVIDER_NEUTRALITY.md",
+      "blob": "06edd52f0ef3e9b790abd8a8241550cf26461491",
+      "bytes": 5932,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-q/05_FALSIFICATION_LEAKAGE_AND_PROVIDER_NEUTRALITY.md"
+    },
+    {
+      "root": "Q",
+      "stage": "06",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-q/06_FINAL_RECONCILIATION_AND_HANDOFF.md",
+      "blob": "3b677aaf60fcdc724595fa57cf23c97d1a9909a5",
+      "bytes": 5994,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-q/06_FINAL_RECONCILIATION_AND_HANDOFF.md"
+    },
+    {
+      "root": "R",
+      "stage": "01",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-r/01_BOOTSTRAP_SCOPE_AND_SCALE_QUESTION.md",
+      "blob": "8275ce796596fc964e270d07693291f44aa86db8",
+      "bytes": 5083,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-r/01_BOOTSTRAP_SCOPE_AND_SCALE_QUESTION.md"
+    },
+    {
+      "root": "R",
+      "stage": "02",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-r/02_WORKLOAD_TIERS_AND_RESOURCE_METRICS.md",
+      "blob": "ed1431eb5d8e580a70b5f294df75ed30bbcd8e6a",
+      "bytes": 5248,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-r/02_WORKLOAD_TIERS_AND_RESOURCE_METRICS.md"
+    },
+    {
+      "root": "R",
+      "stage": "03",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-r/03_RESTART_RECOVERY_CONTENTION_AND_IDEMPOTENCY.md",
+      "blob": "9d5478f5e530a467b88846072aba23b9ddfd00ba",
+      "bytes": 5156,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-r/03_RESTART_RECOVERY_CONTENTION_AND_IDEMPOTENCY.md"
+    },
+    {
+      "root": "R",
+      "stage": "04",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-r/04_MECHANISM_ELIGIBILITY_AND_DECISION_RULES.md",
+      "blob": "21b4543b31ea4d502f0b47e963e31290cfef2d19",
+      "bytes": 5260,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-r/04_MECHANISM_ELIGIBILITY_AND_DECISION_RULES.md"
+    },
+    {
+      "root": "R",
+      "stage": "05",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-r/05_FALSIFICATION_AND_NO_PREMATURE_INFRASTRUCTURE.md",
+      "blob": "605d24ed57241381451e32d4b5cb612ef2b1774c",
+      "bytes": 5299,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-r/05_FALSIFICATION_AND_NO_PREMATURE_INFRASTRUCTURE.md"
+    },
+    {
+      "root": "R",
+      "stage": "06",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-r/06_FINAL_RECONCILIATION_AND_HANDOFF.md",
+      "blob": "d08c560e6f19ef3814b77bdc8a3fe4fe3c85f61f",
+      "bytes": 5312,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-r/06_FINAL_RECONCILIATION_AND_HANDOFF.md"
+    },
+    {
+      "root": "S",
+      "stage": "01",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-s/01_BOOTSTRAP_SCOPE_AND_VALIDATION_QUESTION.md",
+      "blob": "8b891a094a33a65e768ba5883339767a4f808c95",
+      "bytes": 5275,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-s/01_BOOTSTRAP_SCOPE_AND_VALIDATION_QUESTION.md"
+    },
+    {
+      "root": "S",
+      "stage": "02",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-s/02_EDITORIAL_USEFULNESS_ATTRIBUTION_AND_REVIEWER_PROTOCOL.md",
+      "blob": "815ac094bcbc3439a21026d39aacc4b46902dbb4",
+      "bytes": 5390,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-s/02_EDITORIAL_USEFULNESS_ATTRIBUTION_AND_REVIEWER_PROTOCOL.md"
+    },
+    {
+      "root": "S",
+      "stage": "03",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-s/03_TEMPORAL_TECHNICAL_QC_AND_PTS_RULES.md",
+      "blob": "40f87c55870398b12a0851ff24d5aa7a503849f1",
+      "bytes": 5342,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-s/03_TEMPORAL_TECHNICAL_QC_AND_PTS_RULES.md"
+    },
+    {
+      "root": "S",
+      "stage": "04",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-s/04_VISUAL_AUDIO_INTER_RATER_AND_BLINDING.md",
+      "blob": "e1be61e473eb8e23552e8e7d0c47af03b529ac05",
+      "bytes": 5337,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-s/04_VISUAL_AUDIO_INTER_RATER_AND_BLINDING.md"
+    },
+    {
+      "root": "S",
+      "stage": "05",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-s/05_FALSIFICATION_RUBRIC_AND_EVIDENCE_DISCIPLINE.md",
+      "blob": "077ce34119438137baaa80d24daeda3c7d5524e9",
+      "bytes": 5358,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-s/05_FALSIFICATION_RUBRIC_AND_EVIDENCE_DISCIPLINE.md"
+    },
+    {
+      "root": "S",
+      "stage": "06",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-s/06_FINAL_RECONCILIATION_AND_HANDOFF.md",
+      "blob": "04c6792f0278a0bfb0cc2b14a6a75b557f0855bb",
+      "bytes": 5381,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-s/06_FINAL_RECONCILIATION_AND_HANDOFF.md"
+    },
+    {
+      "root": "T",
+      "stage": "01",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-t/01_BOOTSTRAP_SCOPE_AND_CROSS_GATE_QUESTION.md",
+      "blob": "3d6acdabe76a81991f3feb1a09cfee7902cabc89",
+      "bytes": 5296,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-t/01_BOOTSTRAP_SCOPE_AND_CROSS_GATE_QUESTION.md"
+    },
+    {
+      "root": "T",
+      "stage": "02",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-t/02_EXPERIMENT_RUN_ATTEMPT_IDENTITY_AND_LINEAGE.md",
+      "blob": "ea2c80ca9eaa50f5543d864895be9ad8c676839f",
+      "bytes": 5332,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-t/02_EXPERIMENT_RUN_ATTEMPT_IDENTITY_AND_LINEAGE.md"
+    },
+    {
+      "root": "T",
+      "stage": "03",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-t/03_PREREGISTRATION_FREEZE_MISSINGNESS_AND_EXCLUSIONS.md",
+      "blob": "c6a2b4b0a44cc70850c3034a93103a158278047a",
+      "bytes": 5577,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-t/03_PREREGISTRATION_FREEZE_MISSINGNESS_AND_EXCLUSIONS.md"
+    },
+    {
+      "root": "T",
+      "stage": "04",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-t/04_STATISTICS_UNCERTAINTY_MULTIPLICITY_AND_DEFAULTS.md",
+      "blob": "497f4c7dd7d7b4fa2250320c0217a051f0ed136d",
+      "bytes": 5535,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-t/04_STATISTICS_UNCERTAINTY_MULTIPLICITY_AND_DEFAULTS.md"
+    },
+    {
+      "root": "T",
+      "stage": "05",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-t/05_EVIDENCE_CLASSES_ANALYSIS_VERSIONING_AND_FALSIFICATION.md",
+      "blob": "e44a9714aed01a7209251d9c62478a48ae8c97a9",
+      "bytes": 5719,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-t/05_EVIDENCE_CLASSES_ANALYSIS_VERSIONING_AND_FALSIFICATION.md"
+    },
+    {
+      "root": "T",
+      "stage": "06",
+      "path": "docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-t/06_FINAL_RECONCILIATION_AND_HANDOFF.md",
+      "blob": "9d3550c273fab3e25c5f4aed7cad1204ac7b1fa8",
+      "bytes": 5646,
+      "immutable_url": "https://github.com/Centaurioun/video-intelligence-pipeline/blob/7ccc696daeee0b4bab31da3246b147b6f0fea593/docs/handoffs/chapter2-chatgpt-first-empirical-program-v1/prompts/2a/root-t/06_FINAL_RECONCILIATION_AND_HANDOFF.md"
+    }
+  ]
+}
