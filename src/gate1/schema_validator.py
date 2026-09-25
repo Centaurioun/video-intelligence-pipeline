@@ -188,13 +188,36 @@ def _validate_object(schema, value, document, path, errors) -> None:
             _validate(schema["propertyNames"], name, document, f"{path}.<key>", errors)
 
 
+def _canonical_item(value: Any) -> str:
+    """A type-aware canonical key for JSON equality, used by ``uniqueItems``."""
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return f"bool:{value}"
+    if isinstance(value, int):
+        return f"int:{value}"
+    if isinstance(value, float):
+        return f"float:{value!r}"
+    if isinstance(value, str):
+        return f"str:{value}"
+    if isinstance(value, list):
+        return "list:[" + ",".join(_canonical_item(item) for item in value) + "]"
+    if isinstance(value, Mapping):
+        return "obj:{" + ",".join(
+            f"{key}:{_canonical_item(child)}" for key, child in sorted(value.items())
+        ) + "}"
+    return f"{type(value).__name__}:{value!r}"
+
+
 def _validate_array(schema, value, document, path, errors) -> None:
     if "minItems" in schema and len(value) < schema["minItems"]:
         errors.append(f"{path}: needs at least {schema['minItems']} items")
     if "maxItems" in schema and len(value) > schema["maxItems"]:
         errors.append(f"{path}: allows at most {schema['maxItems']} items")
     if schema.get("uniqueItems") is True:
-        seen = [json.dumps(item, sort_keys=True, default=repr) for item in value]
+        # JSON equality is type-aware: 1 and 1.0 are different values, and a boolean is
+        # not the number 1. Serializing with json.dumps alone conflates all three.
+        seen = [_canonical_item(item) for item in value]
         if len(set(seen)) != len(seen):
             errors.append(f"{path}: items must be unique")
     prefix = schema.get("prefixItems")
