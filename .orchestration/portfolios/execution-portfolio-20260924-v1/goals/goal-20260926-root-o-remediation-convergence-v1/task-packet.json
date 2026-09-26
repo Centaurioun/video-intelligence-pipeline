@@ -1,0 +1,112 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-o-remediation-convergence-v1",
+  "goal_id": "goal-20260926-root-o-remediation-convergence-v1",
+  "root_base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "root_initial_head_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "root_branch": "execution/software-architecture-completion-20260925-v1/root-o-remediation-convergence-v1",
+  "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-o-remediation-convergence-v1",
+  "launch_state": "READY_FOR_CONVERGENCE",
+  "current_phase": "MERGE_AND_CERTIFICATION_AUTHORIZED",
+  "implementation_authorized": false,
+  "review_authorized": true,
+  "history_preserving_merge_authorized": true,
+  "direct_product_mutation_authorized": false,
+  "authorized_by_owner_on": "2026-09-26",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-remediation-convergence-v1-authorization-20260926-v1.json",
+  "authorization_scope_statement": "Merge-only convergence of exact accepted R1, R2, and SOURCE-AUTH contract-test terminals. No direct product/test edits and no conflict resolution by mutation. Certify the exact merged candidate for fresh Root-O recertification.",
+  "merge_inputs": [
+    {
+      "label": "R1_VIPFVS_012",
+      "sha": "a091e2997b70a23e04bde3b460b08e9f0c43c922",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-o-remediation-vipfvs-012"
+    },
+    {
+      "label": "R2_GATE2_001",
+      "sha": "4cc4f376736609e3df090953a58decf185194bc6",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-o-remediation-gate2-001"
+    },
+    {
+      "label": "SOURCE_AUTH_CONTRACT_ORDINAL",
+      "sha": "1fd7d53c3e9c2d75019c1e3a6d13a9d23746365d",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-o-source-auth-contract-ordinal-remediation"
+    }
+  ],
+  "merge_order": [
+    "a091e2997b70a23e04bde3b460b08e9f0c43c922",
+    "4cc4f376736609e3df090953a58decf185194bc6",
+    "1fd7d53c3e9c2d75019c1e3a6d13a9d23746365d"
+  ],
+  "conflict_rule": "Any merge conflict is a STOP. No product/test conflict resolution is authorized in this root.",
+  "exclusive_write_paths_or_domains": [
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-convergence-v1/CONTEXT.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-convergence-v1/MERGE_LEDGER.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-convergence-v1/VERIFICATION_LEDGER.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-convergence-v1/REVIEW.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-convergence-v1/handoff.json"
+  ],
+  "direct_diff_allowlist": [
+    "src/vip_fvs/real_source_service.py",
+    "tests/vip_fvs/unit/test_real_source_service.py",
+    "src/gate2/artifacts.py",
+    "src/gate2/verify.py",
+    "tests/gate2/unit/test_artifacts.py",
+    "tests/gate2/integration/test_bundle_verifier.py",
+    "tests/scripts/test_verify_workspace_source_authorization.py"
+  ],
+  "expected_read_paths": [
+    "R1/R2/contract adjudication records on planning branch",
+    "Root-O cold evidence at df100616ed292c4e0b546bbbb080ea26913749be",
+    "docs/superpowers/plans/2026-09-26-root-o-remediation-convergence-and-recert-plan.md",
+    "docs/handoffs/software-architecture-completion-20260925-v1/prompts/CODEX_PARALLEL_SUBAGENT_EXECUTION_PROFILE.md"
+  ],
+  "required_method": [
+    "using-git-worktrees",
+    "dispatching-parallel-agents",
+    "receiving-code-review",
+    "verification-before-completion"
+  ],
+  "required_verification": [
+    "PROB-ROOT-O-012 generated-media exact ffprobe/product-path closure",
+    "PROB-ROOT-O-001 producer refusal and independent verifier refusal",
+    "SOURCE-AUTH contract suite 67/67",
+    "SOURCE-AUTH runtime unauthorized-count=0/no DENY",
+    "Gate-0 sanctioned Python 3.11 partition and correctly composed verifier axes",
+    "non-Gate-0 Python 3.14/importlib whole-tree partition",
+    "Gate-1, Gate-2, Gate-3, VIP-FVS, persistent-local-index",
+    "Root-G exact 132, CFR exact 3, DEF-8, A-prime, compile/import, K digest",
+    "secret/prohibited scans",
+    "diff union proof",
+    "canonical main unchanged",
+    "non-force remote durability"
+  ],
+  "codex_parallel_profile": {
+    "path": "docs/handoffs/software-architecture-completion-20260925-v1/prompts/CODEX_PARALLEL_SUBAGENT_EXECUTION_PROFILE.md",
+    "blob": "95c697ac345fe581b932c66106f2548ae8853c27"
+  },
+  "prohibited_scope": [
+    "direct product/test/script/schema/config edits",
+    "merge conflict resolution",
+    "canonical-main mutation/merge",
+    "Gate promotion",
+    "provider/cloud/model activity",
+    "downloads/install",
+    "protected/archive media",
+    "production export",
+    "Chapter-2 execution",
+    "destructive Git",
+    "force push"
+  ],
+  "terminal_success_state": "ROOT_O_REMEDIATION_CONVERGENCE_CANDIDATE_READY_FOR_RECERT",
+  "allowed_terminal_states": [
+    "ROOT_O_REMEDIATION_CONVERGENCE_CANDIDATE_READY_FOR_RECERT",
+    "ROOT_O_REMEDIATION_CONVERGENCE_BLOCKED_CONFLICT_R1",
+    "ROOT_O_REMEDIATION_CONVERGENCE_BLOCKED_CONFLICT_R2",
+    "ROOT_O_REMEDIATION_CONVERGENCE_BLOCKED_CONFLICT_SOURCE_AUTH_CONTRACT",
+    "BLOCKED_STALE_INPUT",
+    "BLOCKED_VERIFICATION",
+    "BLOCKED_REMOTE_DIVERGENCE"
+  ]
+}

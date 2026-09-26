@@ -1,0 +1,64 @@
+{
+  "schema_version": "portfolio-root-expansion-authorization.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
+  "record_id": "root-o-remediation-convergence-v1-authorization-20260926-v1",
+  "status": "OWNER_AUTHORIZED",
+  "recorded_on": "2026-09-26",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_base_sha": "61acbe895adb4fed58e3883f34ca683f090823d3",
+  "authorization_source": "Standing owner authorization for bounded/reversible continuation. R1, R2, and shared SOURCE-AUTH contract-test remediation have been independently adjudicated as convergence-eligible; canonical-main and other hard boundaries remain separately unauthorized.",
+  "root_id": "root-o-remediation-convergence-v1",
+  "goal_id": "goal-20260926-root-o-remediation-convergence-v1",
+  "root_branch": "execution/software-architecture-completion-20260925-v1/root-o-remediation-convergence-v1",
+  "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-o-remediation-convergence-v1",
+  "base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "merge_authority": {
+    "history_preserving_merge_authorized": true,
+    "merge_order": [
+      "a091e2997b70a23e04bde3b460b08e9f0c43c922",
+      "4cc4f376736609e3df090953a58decf185194bc6",
+      "1fd7d53c3e9c2d75019c1e3a6d13a9d23746365d"
+    ],
+    "conflict_resolution_authorized": false,
+    "direct_product_or_test_edit_authorized": false
+  },
+  "evidence_write_paths": [
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-convergence-v1/CONTEXT.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-convergence-v1/MERGE_LEDGER.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-convergence-v1/VERIFICATION_LEDGER.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-convergence-v1/REVIEW.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-convergence-v1/handoff.json"
+  ],
+  "planning_authority": {
+    "ref": "planning/software-architecture-torrent-completion-v1@fb912a8756c8daf0037a75712a8e7ca53b5e3e46",
+    "plan_path": "docs/superpowers/plans/2026-09-26-root-o-remediation-convergence-and-recert-plan.md",
+    "plan_blob": "06de7ee0ac8debda6bbe8a167580d95a611b7c84",
+    "codex_profile_path": "docs/handoffs/software-architecture-completion-20260925-v1/prompts/CODEX_PARALLEL_SUBAGENT_EXECUTION_PROFILE.md",
+    "codex_profile_blob": "95c697ac345fe581b932c66106f2548ae8853c27"
+  },
+  "subject_evidence": {
+    "original_root_o_subject_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+    "root_o_cold_evidence_head": "df100616ed292c4e0b546bbbb080ea26913749be",
+    "r1_product_terminal_sha": "a091e2997b70a23e04bde3b460b08e9f0c43c922",
+    "r2_product_terminal_sha": "4cc4f376736609e3df090953a58decf185194bc6",
+    "source_auth_contract_terminal_sha": "1fd7d53c3e9c2d75019c1e3a6d13a9d23746365d",
+    "r3_current_admin_sha": "61acbe895adb4fed58e3883f34ca683f090823d3"
+  },
+  "authorization_flags": {
+    "CODEX_EXECUTOR_AUTHORIZED": true,
+    "PARALLEL_SUBAGENT_ORCHESTRATION_AUTHORIZED": true,
+    "HISTORY_PRESERVING_MERGE_AUTHORIZED": true,
+    "DIRECT_PRODUCT_MUTATION_AUTHORIZED": false,
+    "MERGE_CONFLICT_RESOLUTION_AUTHORIZED": false,
+    "CANONICAL_MAIN_INTEGRATION_AUTHORIZED": false,
+    "GATE_PROMOTION_AUTHORIZED": false,
+    "PROVIDER_MODEL_ACTIVITY_AUTHORIZED": false,
+    "DOWNLOAD_INSTALL_AUTHORIZED": false,
+    "PROTECTED_MEDIA_AUTHORIZED": false,
+    "PRODUCTION_EXPORT_AUTHORIZED": false,
+    "DESTRUCTIVE_GIT_AUTHORIZED": false,
+    "FORCE_PUSH_AUTHORIZED": false
+  },
+  "terminal_success_state": "ROOT_O_REMEDIATION_CONVERGENCE_CANDIDATE_READY_FOR_RECERT"
+}
