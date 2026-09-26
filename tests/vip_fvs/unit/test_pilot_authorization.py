@@ -392,3 +392,122 @@ def test_directory_source_artifact_is_rejected_at_load_before_processing(
         pilot_authorization.load_pilot_authorization(authorization_path)
 
     assert calls == []
+
+
+def _prepare_context(payload: dict[str, object], source: Path, *, stream: object = 0):
+    return pilot_authorization.PrepareAuthorizationContext(
+        source_path=Path(str(payload["source_path"])), source_revision_id=str(payload["source_revision_id"]),
+        query="synthetic query", model_root=Path(str(payload["model_root"])),
+        model_identity=str(payload["model_identity"]), model_revision=str(payload["model_revision"]),
+        weights_sha256=str(payload["weights_sha256"]), semantic_space_id=str(payload["semantic_space_id"]),
+        index_root=Path(str(payload["index_root"])), index_digest=str(payload["index_digest"]),
+        output_root=Path(str(payload["output_root"])), run_dir=source.parent / "run", device="cpu",
+        selected_stream_index=stream,
+    )
+
+
+def _seal_prepare_payload(payload: dict[str, object], context: object) -> dict[str, object]:
+    from dataclasses import replace
+    policy = {
+        "allowed_stages": payload["allowed_stages"], "authorization_id": payload["authorization_id"],
+        "excluded_operations": ["human_decision", "real_plan", "preview", "render", "export", "production", "gate_promotion", "sibling_directory_traversal"],
+        "local_only": payload["local_only"], "model_download_allowed": False,
+        "provider_network_allowed": False, "purpose": payload["purpose"], "revoked": payload["revoked"],
+        "terminal_state": "AWAITING_EDITORIAL_DECISION",
+    }
+    scope = {name: value for name, value in {
+        "device": context.device, "index_root": str(context.index_root), "model_identity": payload["model_identity"],
+        "model_revision": payload["model_revision"], "output_root": str(context.output_root),
+        "query_digest": payload["query_digest"], "run_dir": str(context.run_dir),
+        "selected_stream_index": payload["selected_stream_index"], "semantic_space_id": payload["semantic_space_id"],
+        "source_revision_id": payload["source_revision_id"], "source_sha256": payload["source_sha256"],
+        "weights_sha256": payload["weights_sha256"],
+    }.items()}
+    payload["policy_digest"] = hashlib.sha256(canonical_bytes(policy)).hexdigest()
+    payload["scope_digest"] = hashlib.sha256(canonical_bytes(scope)).hexdigest()
+    payload["record_digest"] = hashlib.sha256(canonical_bytes({k:v for k,v in payload.items() if k != "record_digest"})).hexdigest()
+    return payload
+
+
+@pytest.mark.parametrize(("change", "reason"), [
+    ({"purpose": "alternate"}, "PREPARE_AUTHORIZATION_PURPOSE_MISMATCH"),
+    ({"allowed_stages": ["decode", "embed", "index", "probe", "refine", "retrieve"]}, "PREPARE_AUTHORIZATION_STAGE_MISMATCH"),
+    ({"selected_stream_index": True}, "PREPARE_AUTHORIZATION_STREAM_INVALID"),
+    ({"revoked": True}, "PREPARE_AUTHORIZATION_REVOKED"),
+    ({"local_only": False}, "PREPARE_AUTHORIZATION_LOCAL_ONLY_REQUIRED"),
+])
+def test_canonical_prepare_validator_refuses_invalid_semantics(tmp_path: Path, change: dict[str, object], reason: str) -> None:
+    source = tmp_path / "synthetic.bin"
+    source.write_bytes(b"synthetic")
+    payload = _extended_authorization_payload(tmp_path, source=source)
+    context = _prepare_context(payload, source)
+    payload.update(change)
+    _seal_prepare_payload(payload, context)
+    artifact = pilot_authorization.PrepareAuthorizationArtifact(payload, str(payload["record_digest"]))
+    with pytest.raises(ValueError, match=reason):
+        pilot_authorization.validate_prepare_authorization(artifact, context, phase="artifact", now=datetime.now(timezone.utc))
+
+
+def test_canonical_prepare_validator_accepts_exact_scope_and_pins_policy_refs(tmp_path: Path) -> None:
+    source = tmp_path / "synthetic.bin"
+    source.write_bytes(b"synthetic")
+    payload = _extended_authorization_payload(tmp_path, source=source)
+    context = _prepare_context(payload, source)
+    _seal_prepare_payload(payload, context)
+    artifact = pilot_authorization.PrepareAuthorizationArtifact(payload, str(payload["record_digest"]))
+    accepted = pilot_authorization.validate_prepare_authorization(artifact, context, phase="artifact", now=datetime.now(timezone.utc))
+    assert accepted.discovery_policy_ref == accepted.refinement_policy_ref == payload["authorization_id"]
+    assert accepted.selected_stream_index == 0
+
+
+@pytest.mark.parametrize(("field", "reason"), [
+    ("policy_digest", "PREPARE_AUTHORIZATION_POLICY_DIGEST_MISMATCH"),
+    ("scope_digest", "PREPARE_AUTHORIZATION_SCOPE_DIGEST_MISMATCH"),
+])
+def test_format_valid_but_wrong_prepare_preimage_digest_is_refused(
+    tmp_path: Path, field: str, reason: str
+) -> None:
+    source = tmp_path / "synthetic.bin"
+    source.write_bytes(b"synthetic")
+    payload = _extended_authorization_payload(tmp_path, source=source)
+    context = _prepare_context(payload, source)
+    _seal_prepare_payload(payload, context)
+    payload[field] = "f" * 64
+    payload["record_digest"] = hashlib.sha256(
+        canonical_bytes({k: v for k, v in payload.items() if k != "record_digest"})
+    ).hexdigest()
+    artifact = pilot_authorization.PrepareAuthorizationArtifact(payload, str(payload["record_digest"]))
+    with pytest.raises(ValueError, match=reason):
+        pilot_authorization.validate_prepare_authorization(artifact, context, phase="artifact")
+
+
+def test_prepare_stream_must_match_exact_request_but_nonzero_is_allowed(tmp_path: Path) -> None:
+    source = tmp_path / "synthetic.bin"
+    source.write_bytes(b"synthetic")
+    payload = _extended_authorization_payload(tmp_path, source=source)
+    context = _prepare_context(payload, source, stream=1)
+    payload["selected_stream_index"] = 1
+    _seal_prepare_payload(payload, context)
+    artifact = pilot_authorization.PrepareAuthorizationArtifact(payload, str(payload["record_digest"]))
+    assert pilot_authorization.validate_prepare_authorization(
+        artifact, context, phase="artifact"
+    ).selected_stream_index == 1
+    mismatched = _prepare_context(payload, source, stream=2)
+    with pytest.raises(ValueError, match="PREPARE_AUTHORIZATION_STREAM_SCOPE_MISMATCH"):
+        pilot_authorization.validate_prepare_authorization(artifact, mismatched, phase="artifact")
+
+
+def test_prepare_source_identity_is_checked_only_by_separate_stage(tmp_path: Path) -> None:
+    source = tmp_path / "synthetic.bin"
+    source.write_bytes(b"synthetic")
+    payload = _extended_authorization_payload(tmp_path, source=source)
+    context = _prepare_context(payload, source)
+    _seal_prepare_payload(payload, context)
+    accepted = pilot_authorization.validate_prepare_authorization(
+        pilot_authorization.PrepareAuthorizationArtifact(payload, str(payload["record_digest"])),
+        context, phase="artifact",
+    )
+    pilot_authorization.validate_prepare_source_identity(accepted, context)
+    source.write_bytes(b"changed synthetic")
+    with pytest.raises(ValueError, match="PREPARE_AUTHORIZATION_SOURCE_DIGEST_MISMATCH"):
+        pilot_authorization.validate_prepare_source_identity(accepted, context)

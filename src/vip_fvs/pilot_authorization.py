@@ -78,6 +78,143 @@ class PrepareAuthorizationArtifact:
     record_digest: str
 
 
+@dataclass(frozen=True)
+class PrepareAuthorizationContext:
+    source_path: Path
+    source_revision_id: str
+    query: str
+    model_root: Path
+    model_identity: str
+    model_revision: str
+    weights_sha256: str
+    semantic_space_id: str
+    index_root: Path
+    index_digest: str
+    output_root: Path
+    run_dir: Path
+    device: str
+    selected_stream_index: object
+
+
+@dataclass(frozen=True)
+class AcceptedPrepareAuthorization:
+    values: Mapping[str, object]
+    record_digest: str
+    discovery_policy_ref: str
+    refinement_policy_ref: str
+    selected_stream_index: int
+
+
+def _artifact_values(artifact: PrepareAuthorizationArtifact | Mapping[str, object]) -> tuple[Mapping[str, object], str]:
+    values = artifact.values if isinstance(artifact, PrepareAuthorizationArtifact) else artifact
+    digest = artifact.record_digest if isinstance(artifact, PrepareAuthorizationArtifact) else values.get("record_digest")
+    if not isinstance(values, Mapping):
+        raise _fail("PREPARE_AUTHORIZATION_SCHEMA_INVALID")
+    return values, digest if isinstance(digest, str) else ""
+
+
+def _prepare_policy_projection(v: Mapping[str, object]) -> dict[str, object]:
+    return {
+        "allowed_stages": list(v["allowed_stages"]), "authorization_id": v["authorization_id"],
+        "excluded_operations": ["human_decision", "real_plan", "preview", "render", "export", "production", "gate_promotion", "sibling_directory_traversal"],
+        "local_only": v["local_only"], "model_download_allowed": False,
+        "provider_network_allowed": False, "purpose": v["purpose"], "revoked": v["revoked"],
+        "terminal_state": "AWAITING_EDITORIAL_DECISION",
+    }
+
+
+def validate_prepare_authorization(
+    artifact: PrepareAuthorizationArtifact | Mapping[str, object], context: PrepareAuthorizationContext,
+    *, phase: str, now: datetime | None = None,
+) -> AcceptedPrepareAuthorization:
+    """Apply the one canonical prepare semantic policy without accessing source media."""
+    v, record_digest = _artifact_values(artifact)
+    if phase not in {"artifact", "source_identity", "runtime", "publication"}:
+        raise _fail("PREPARE_AUTHORIZATION_PHASE_INVALID")
+    required = _FIELDS | _PREPARE_FIELDS
+    if set(v) != required:
+        raise _fail("PREPARE_AUTHORIZATION_SCHEMA_INVALID")
+    try:
+        record_body = {k: (str(x) if isinstance(x, Path) else list(x) if isinstance(x, tuple) else x)
+                       for k, x in v.items() if k != "record_digest"}
+        expected_record = hashlib.sha256(canonical_bytes(record_body)).hexdigest()
+    except (TypeError, ValueError) as exc:
+        raise _fail("PREPARE_AUTHORIZATION_SCHEMA_INVALID") from exc
+    if not record_digest or record_digest != v.get("record_digest") or record_digest != expected_record:
+        raise _fail("PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
+    if v["purpose"] != "REAL_SOURCE_FVS_PREPARE_ACCEPTANCE":
+        raise _fail("PREPARE_AUTHORIZATION_PURPOSE_MISMATCH")
+    if type(v["allowed_stages"]) not in (tuple, list) or tuple(v["allowed_stages"]) != _PREPARE_STAGE_ORDER:
+        raise _fail("PREPARE_AUTHORIZATION_STAGE_MISMATCH")
+    stream = v["selected_stream_index"]
+    if type(stream) is not int or stream < 0 or type(context.selected_stream_index) is not int or context.selected_stream_index < 0:
+        raise _fail("PREPARE_AUTHORIZATION_STREAM_INVALID")
+    if stream != context.selected_stream_index:
+        raise _fail("PREPARE_AUTHORIZATION_STREAM_SCOPE_MISMATCH")
+    if type(v["revoked"]) is not bool or v["revoked"]:
+        raise _fail("PREPARE_AUTHORIZATION_REVOKED")
+    if type(v["local_only"]) is not bool or not v["local_only"]:
+        raise _fail("PREPARE_AUTHORIZATION_LOCAL_ONLY_REQUIRED")
+    try:
+        expiry = datetime.fromisoformat(str(v["expires_at"]).replace("Z", "+00:00"))
+    except (TypeError, ValueError) as exc:
+        raise _fail("PREPARE_AUTHORIZATION_EXPIRY_INVALID") from exc
+    if expiry.tzinfo is None or expiry.utcoffset() is None:
+        raise _fail("PREPARE_AUTHORIZATION_EXPIRY_INVALID")
+    if expiry <= (now or datetime.now(timezone.utc)):
+        raise _fail("PREPARE_AUTHORIZATION_EXPIRED")
+    if Path(v["source_path"]) != context.source_path:
+        raise _fail("PREPARE_AUTHORIZATION_SOURCE_PATH_MISMATCH")
+    if v["source_revision_id"] != context.source_revision_id:
+        raise _fail("PREPARE_AUTHORIZATION_SOURCE_REVISION_ID_MISMATCH")
+    query_digest = hashlib.sha256(json.dumps(context.query, separators=(",", ":")).encode()).hexdigest()
+    if v["query_digest"] != query_digest:
+        raise _fail("PREPARE_AUTHORIZATION_QUERY_DIGEST_MISMATCH")
+    if Path(v["model_root"]) != context.model_root:
+        raise _fail("PREPARE_AUTHORIZATION_MODEL_ROOT_MISMATCH")
+    for field, actual, code in (("model_identity", context.model_identity, "MODEL_IDENTITY"),
+                                ("model_revision", context.model_revision, "MODEL_REVISION"),
+                                ("weights_sha256", context.weights_sha256, "WEIGHTS_DIGEST"),
+                                ("semantic_space_id", context.semantic_space_id, "SEMANTIC_SPACE_ID"),
+                                ("index_digest", context.index_digest, "INDEX_DIGEST")):
+        if v[field] != actual:
+            raise _fail(f"PREPARE_AUTHORIZATION_{code}_MISMATCH")
+    if Path(v["index_root"]) != context.index_root:
+        raise _fail("PREPARE_AUTHORIZATION_INDEX_ROOT_MISMATCH")
+    if Path(v["output_root"]) != context.output_root:
+        raise _fail("PREPARE_AUTHORIZATION_OUTPUT_ROOT_MISMATCH")
+    if type(context.device) is not str or not context.device:
+        raise _fail("PREPARE_AUTHORIZATION_DEVICE_INVALID")
+    policy = _prepare_policy_projection(v)
+    scope = {"device": context.device, "index_root": str(context.index_root),
+             "model_identity": v["model_identity"], "model_revision": v["model_revision"],
+             "output_root": str(context.output_root), "query_digest": v["query_digest"],
+             "run_dir": str(context.run_dir), "selected_stream_index": stream,
+             "semantic_space_id": v["semantic_space_id"], "source_revision_id": v["source_revision_id"],
+             "source_sha256": v["source_sha256"], "weights_sha256": v["weights_sha256"]}
+    try:
+        policy_digest = hashlib.sha256(canonical_bytes(policy)).hexdigest()
+        scope_digest = hashlib.sha256(canonical_bytes(scope)).hexdigest()
+    except (TypeError, ValueError) as exc:
+        raise _fail("PREPARE_AUTHORIZATION_POLICY_SCOPE_DIGEST_INVALID") from exc
+    if v["policy_digest"] != policy_digest:
+        raise _fail("PREPARE_AUTHORIZATION_POLICY_DIGEST_MISMATCH")
+    if v["scope_digest"] != scope_digest:
+        raise _fail("PREPARE_AUTHORIZATION_SCOPE_DIGEST_MISMATCH")
+    frozen = MappingProxyType(dict(v))
+    return AcceptedPrepareAuthorization(frozen, record_digest, str(v["authorization_id"]),
+                                        str(v["authorization_id"]), stream)
+
+
+def validate_prepare_source_identity(accepted: AcceptedPrepareAuthorization, context: PrepareAuthorizationContext) -> None:
+    """Verify source regular-file identity only after artifact authorization succeeds."""
+    source = Path(context.source_path)
+    if not source.is_file():
+        raise _fail("PREPARE_AUTHORIZATION_SOURCE_NOT_REGULAR_FILE")
+    if _sha256(source) != accepted.values["source_sha256"]:
+        raise _fail("PREPARE_AUTHORIZATION_SOURCE_DIGEST_MISMATCH")
+
+
 def _prepare_path(value: Any, field: str) -> Path:
     if type(value) is not str or not value:
         raise _fail(f"PREPARE_AUTHORIZATION_{field.upper()}_INVALID")
@@ -366,6 +503,8 @@ def require_prepare_authorization(
         raise _fail("PREPARE_AUTHORIZATION_OPERATION_SCOPE_MISMATCH")
 
 
-__all__ = ["PilotAuthorization", "PilotAuthorizationError", "PrepareAuthorizationArtifact",
+__all__ = ["AcceptedPrepareAuthorization", "PilotAuthorization", "PilotAuthorizationError",
+           "PrepareAuthorizationArtifact", "PrepareAuthorizationContext",
            "load_pilot_authorization", "load_prepare_authorization_artifact",
-           "require_pilot_authorization", "require_prepare_authorization"]
+           "require_pilot_authorization", "require_prepare_authorization",
+           "validate_prepare_authorization", "validate_prepare_source_identity"]
