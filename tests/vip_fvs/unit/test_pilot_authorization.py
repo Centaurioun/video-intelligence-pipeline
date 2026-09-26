@@ -202,6 +202,19 @@ def test_prepare_parser_rejects_closed_schema_and_invalid_values(
         pilot_authorization.load_prepare_authorization_artifact(path)
 
 
+@pytest.mark.parametrize("lexical_path", [
+    "/var//media/clip.mp4",
+    "/var/media/clip.mp4/",
+    "/var/./media/clip.mp4",
+])
+def test_prepare_parser_rejects_path_spellings_normalized_by_path(
+    tmp_path: Path, lexical_path: str
+) -> None:
+    path, _ = _write_prepare_artifact(tmp_path, source_path=lexical_path)
+    with pytest.raises(ValueError, match="PREPARE_AUTHORIZATION_SOURCE_PATH_MUST_BE_ABSOLUTE_LEXICAL"):
+        pilot_authorization.load_prepare_authorization_artifact(path)
+
+
 def test_valid_prepare_artifact_is_immutable_and_uses_lexical_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path, payload = _write_prepare_artifact(tmp_path)
     source_path = str(payload["source_path"])

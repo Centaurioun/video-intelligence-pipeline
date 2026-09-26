@@ -83,7 +83,8 @@ def _prepare_path(value: Any, field: str) -> Path:
         raise _fail(f"PREPARE_AUTHORIZATION_{field.upper()}_INVALID")
     path = Path(value)
     # Path construction is lexical.  Do not resolve or inspect these paths here.
-    if not path.is_absolute() or any(part in (".", "..") for part in value.split("/")):
+    if (not path.is_absolute() or str(path) != value
+            or any(part in (".", "..") for part in value.split("/"))):
         raise _fail(f"PREPARE_AUTHORIZATION_{field.upper()}_MUST_BE_ABSOLUTE_LEXICAL")
     return path
 
