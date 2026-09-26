@@ -1,0 +1,65 @@
+{
+  "schema_version": "execution-scope-ratification.v1",
+  "record_type": "OWNER_PREAUTHORIZED_CONSEQUENTIAL_SCOPE_RATIFICATION",
+  "record_id": "root-o-authority-002-consequential-link-reconciliation-20260926-v1",
+  "status": "OWNER_AUTHORIZED",
+  "recorded_on": "2026-09-26",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "subject_problem_id": "PROB-ROOT-O-002",
+  "original_task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-remediation-authority-002/task-packet.json",
+  "original_task_packet_blob": "52b779bba781677921b46add1f91378ff2983d75",
+  "original_exact_write_paths": [
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-post-baseline-source-presence-amendment-20260926-v1.json"
+  ],
+  "executed_admin_commit": "bfe40543ba1025cb88a6fdcd040b46f89d835a23",
+  "standing_owner_authorization": {
+    "scope": "bounded/reversible continuation steps are pre-approved without repeated routine approval prompts",
+    "preserved_separate_authorization_boundaries": [
+      "canonical-main merge/mutation",
+      "Gate promotion",
+      "provider/cloud/model activity",
+      "model/dependency download or installation",
+      "protected/archive media",
+      "production render/export",
+      "destructive Git"
+    ],
+    "applicability": "The two consequential edits are reversible admin/governance link reconciliation only and do not enter any separately protected class."
+  },
+  "adjudication": {
+    "disposition": "RATIFY_EXACT_EXISTING_DIFFS_ONLY",
+    "reason": "The unmodified SOURCE-AUTH resolver supports one current base-record blob per manifest state and requires every amendment declaration and amendment record to point to that current base blob. Advancing the base record while leaving ordinal-1/2 links at the previous blob deterministically denies authority with 'amendment base link mismatch'.",
+    "verifier_evidence": {
+      "path": "scripts/verify-workspace.sh",
+      "frozen_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "logic": "manifest amendment amends_record_blob_sha and loaded amendment amends.amended_record_blob_sha must each equal the manifest current base blob"
+    },
+    "ratified_existing_diff_paths": [
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g-test-path-scope-amendment-20260925-v1.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-test-path-allocation-20260925-v1.json"
+    ],
+    "exact_existing_diff_semantics": [
+      "repoint amends.amended_record_blob_sha from 166667bb224b46a7f97c51304bb1723424b896dd to c9bae9bbae98f7df35cf9c34eb59af0044243ab1",
+      "append provenance metadata describing that base-blob advance",
+      "no scope/allocation/path-list/preserve/prohibition semantic change"
+    ],
+    "no_future_write_grant": true,
+    "historical_scope_deviation_erased": false
+  },
+  "verified_preservation": {
+    "ordinal_1_record_id_unchanged": true,
+    "ordinal_2_record_id_unchanged": true,
+    "allocation_semantics_unchanged": true,
+    "path_lists_unchanged": true,
+    "prohibitions_unchanged": true,
+    "scripts_verify_workspace_unchanged": true,
+    "src_tree_unchanged": true,
+    "tests_tree_unchanged": true,
+    "canonical_main_unchanged": true,
+    "root_o_current_product_write_authority_unchanged": true
+  },
+  "terminal_disposition": "ROOT_O_AUTHORITY_002_REMEDIATION_ACCEPTED_WITH_CONSEQUENTIAL_LINK_RATIFICATION",
+  "next_safe_action": "Launch R1 VIP-FVS/012 and R2 Gate-2/001 independently from exact software candidate after binding this ratification in current admin metadata."
+}
