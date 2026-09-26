@@ -6,6 +6,7 @@ from dataclasses import replace
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 import pytest
 
@@ -134,20 +135,42 @@ def test_s7_exact_set_parent_and_reread(evidence_dag_tmp_git_repo, evidence_dag_
     assert anchor.parent_commit_sha == evidence_dag_tmp_git_repo.base
     assert {x.repository_path for x in anchor.anchored} == {"S1.json", "S2.plist", "S3.json", "S4.json"}
     assert anchormod.verify_s7_anchor(anchor, evidence_dag_frozen_artifacts).passed
-    real_run = subprocess.run
+    real_popen = subprocess.Popen
 
     def fail_hash_object(args, *positional, **kwargs):
         if tuple(args)[:2] == ("git", "hash-object"):
             raise OSError("injected hash-object launch failure")
-        return real_run(args, *positional, **kwargs)
+        return real_popen(args, *positional, **kwargs)
 
-    monkeypatch.setattr(anchormod.subprocess, "run", fail_hash_object)
+    monkeypatch.setattr(anchormod.subprocess, "Popen", fail_hash_object)
     try:
         anchormod.create_s7_anchor(evidence_dag_tmp_git_repo.base, evidence_dag_frozen_artifacts)
     except EvidenceDagError:
         pass
     else:
         raise AssertionError("hash-object launch failure escaped EvidenceDagError")
+
+    monkeypatch.setattr(anchormod.subprocess, "Popen", real_popen)
+    children = []
+
+    def oversized_hash_object(args, *positional, **kwargs):
+        if tuple(args)[:2] == ("git", "hash-object"):
+            child = real_popen((sys.executable, "-c",
+                                "import sys,time; sys.stdout.buffer.write(b'x'*1000001); sys.stdout.flush(); time.sleep(5)"),
+                               *positional, **kwargs)
+            children.append(child)
+            return child
+        return real_popen(args, *positional, **kwargs)
+
+    monkeypatch.setattr(anchormod.subprocess, "Popen", oversized_hash_object)
+    try:
+        anchormod.create_s7_anchor(evidence_dag_tmp_git_repo.base, evidence_dag_frozen_artifacts)
+    except EvidenceDagError:
+        pass
+    else:
+        raise AssertionError("oversized Git output escaped EvidenceDagError")
+    assert children and children[0].returncode is not None and children[0].returncode < 0
+
 
 
 def test_anchored_s1_is_constructed_from_exact_s7_blob(evidence_dag_tmp_git_repo, evidence_dag_s7_anchor,

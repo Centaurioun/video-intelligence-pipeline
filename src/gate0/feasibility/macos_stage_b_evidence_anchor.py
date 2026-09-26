@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
+import selectors
 import subprocess
+import time
 
 from gate0.feasibility.macos_stage_b_evidence_constants import (
     AnchoredBlob, AnchoredS1Handle, EvidenceDagError, EvidenceFailureCode,
@@ -38,10 +41,9 @@ def _git_input(argv: tuple[str, ...], cwd, input_bytes: bytes | None = None) -> 
         raise _fail("invalid Git anchor argument vector")
     if input_bytes is not None and type(input_bytes) is not bytes:
         raise _fail("Git anchor input must be immutable bytes")
-    import os
     from pathlib import Path
 
-    options = {
+    command_options = {
         "cwd": cwd,
         "env": {
             "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
@@ -51,24 +53,89 @@ def _git_input(argv: tuple[str, ...], cwd, input_bytes: bytes | None = None) -> 
             "GIT_TERMINAL_PROMPT": "0",
             "LC_ALL": "C",
         },
+        "stdin": subprocess.PIPE if input_bytes is not None else subprocess.DEVNULL,
         "stdout": subprocess.PIPE,
         "stderr": subprocess.PIPE,
-        "timeout": 10,
-        "check": False,
         "shell": False,
+        "close_fds": True,
     }
-    if input_bytes is None:
-        options["stdin"] = subprocess.DEVNULL
-    else:
-        options["input"] = input_bytes
+    process = None
+    selector = selectors.DefaultSelector()
+    stdout = bytearray()
+    stderr = bytearray()
+    input_offset = 0
+    deadline = time.monotonic() + 10
     try:
-        result = subprocess.run(("git", *argv), **options)
+        process = subprocess.Popen(("git", *argv), **command_options)
+        if process.stdout is None or process.stderr is None:
+            raise _fail("Git anchor output pipes unavailable")
+        for pipe, bucket in ((process.stdout, stdout), (process.stderr, stderr)):
+            os.set_blocking(pipe.fileno(), False)
+            selector.register(pipe, selectors.EVENT_READ, bucket)
+        if input_bytes is not None:
+            if process.stdin is None:
+                raise _fail("Git anchor input pipe unavailable")
+            os.set_blocking(process.stdin.fileno(), False)
+            if input_bytes:
+                selector.register(process.stdin, selectors.EVENT_WRITE, "stdin")
+            else:
+                process.stdin.close()
+        while selector.get_map():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise _fail("Git anchor operation timed out")
+            events = selector.select(remaining)
+            if not events:
+                raise _fail("Git anchor operation timed out")
+            for key, _ in events:
+                if key.data == "stdin":
+                    try:
+                        input_offset += os.write(key.fileobj.fileno(), input_bytes[input_offset:input_offset + 65536])
+                    except BrokenPipeError as exc:
+                        raise _fail("Git anchor closed its input pipe") from exc
+                    if input_offset >= len(input_bytes):
+                        selector.unregister(key.fileobj)
+                        key.fileobj.close()
+                    continue
+                bucket = key.data
+                chunk = os.read(key.fileobj.fileno(), min(65536, 1_000_001 - len(bucket)))
+                if not chunk:
+                    selector.unregister(key.fileobj)
+                    key.fileobj.close()
+                    continue
+                if len(bucket) + len(chunk) > 1_000_000:
+                    raise _fail("Git anchor output exceeded bound")
+                bucket.extend(chunk)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise _fail("Git anchor operation timed out")
+        try:
+            return_code = process.wait(timeout=remaining)
+        except subprocess.TimeoutExpired as exc:
+            raise _fail("Git anchor operation timed out") from exc
+        if return_code != 0:
+            raise _fail("Git anchor operation failed")
+        return bytes(stdout)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise _fail(f"Git anchor operation failed: {type(exc).__name__}") from exc
-    if (result.returncode != 0 or type(result.stdout) is not bytes or type(result.stderr) is not bytes
-            or len(result.stdout) > 1_000_000 or len(result.stderr) > 1_000_000):
-        raise _fail("Git anchor operation failed or exceeded output bound")
-    return result.stdout
+    finally:
+        selector.close()
+        if process is not None:
+            for pipe in (process.stdin, process.stdout, process.stderr):
+                if pipe is not None and not pipe.closed:
+                    pipe.close()
+            if process.poll() is None:
+                try:
+                    process.terminate()
+                    process.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    try:
+                        process.kill()
+                        process.wait(timeout=1)
+                    except OSError as exc:
+                        raise _fail(f"Git anchor child cleanup failed: {type(exc).__name__}") from exc
+                except OSError as exc:
+                    raise _fail(f"Git anchor child cleanup failed: {type(exc).__name__}") from exc
 
 
 def _git(argv: tuple[str, ...], cwd) -> bytes:
