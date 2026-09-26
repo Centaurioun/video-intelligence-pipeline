@@ -117,3 +117,28 @@ The purpose is handoff disambiguation: the owner must be able to paste a Codex r
 
 Do not omit this block because the surrounding conversation appears obvious.
 
+## Codex-managed worktree paths
+
+When Codex native worktree tooling chooses a managed filesystem location different from the preferred task-packet `worktree_path`, that path difference alone is not a software or authority failure if all of the following hold:
+
+- the exact authorized branch is used;
+- the exact authorized base SHA is used;
+- the managed worktree is isolated and not an unrelated occupied checkout;
+- all writes remain inside the exact authorized repository paths;
+- commands that require repository-relative paths still resolve correctly;
+- the actual managed path is recorded in durable evidence.
+
+Do not silently substitute branch/base identity. Filesystem-location flexibility does not widen write authority.
+
+## SOURCE-AUTH classification interpretation
+
+The workspace resolver classifies tracked paths by provenance precedence: frozen/post-baseline historical membership is checked before current-root write authority.
+
+Therefore a path may legitimately print `AUTHORIZED_HISTORICAL` even when the current root also has exact positive write authority for that path.
+
+For execution verification:
+- `unauthorized-count=0` and no SOURCE-AUTH DENY are the aggregate boundary requirements;
+- current write authority for newly modified paths must also be independently proven from the current root/task packet;
+- do not require the printed class to be `AUTHORIZED_CURRENT` when the path is already historical;
+- never weaken or remove historical presence merely to force a CURRENT label.
+
