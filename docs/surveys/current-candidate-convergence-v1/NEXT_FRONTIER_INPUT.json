@@ -7,9 +7,9 @@
     {
       "id": "G0 recovery V7",
       "ref": "origin/execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
-      "head": "e0695542febb49230fe721c0fad3d704fa0eed19",
-      "task_state": "Task 3 accepted at e1470b9b6a6b521ca1341373d533c929eb47f7a8; Task 4 active",
-      "evidence_seam": "handoff aliases substantive_code_head/checkpoint_commit/final_remote_head do not agree with accepted checkpoint and current ref"
+      "head": "f017c7ad95ab00a0c088a60b9f8bc5e44250bb75",
+      "task_state": "Task 4 accepted at 4e0594eecdd43b1b8e343908a07d253e35232ecc; Task 5 active",
+      "evidence_seam": "handoff latest_substantive_checkpoint_commit still identifies 2aade5f5 and state final_remote_head remains e4ba2d39 while accepted checkpoint is 4e0594ee and fetched ref is f017c7ad"
     },
     {
       "id": "Root-O RECERT-001 V4 remediation",
@@ -63,7 +63,7 @@
     "Preserve distinct workstream and exact candidate subjects"
   ],
   "next_owner_actions_for_epoch2_review": [
-    "Reconcile the G0 Task-4 handoff aliases against exact accepted checkpoint and remote tip in the owning Goal",
+    "Reconcile the G0 Task-5 handoff aliases against exact accepted checkpoint 4e0594ee and remote tip f017c7ad in the owning Goal",
     "Require Root-O V4 exact-scope terminal handoff and verification, followed by separately authorized fresh recertification",
     "Request exact-subject dispositions for historical Root-O 001/002/012 and deferred 003\u2013011/013",
     "Keep Chapter-2A at owner/coordinator review until its frozen handoff prerequisites are explicitly resolved",

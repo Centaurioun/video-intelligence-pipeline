@@ -127,10 +127,10 @@
     {
       "id": "g0-recovery-v2",
       "ref": "origin/execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
-      "sha": "e0695542febb49230fe721c0fad3d704fa0eed19",
+      "sha": "f017c7ad95ab00a0c088a60b9f8bc5e44250bb75",
       "classification": "LIVE_EXECUTION_INPUT",
-      "role": "V7 bounded local/synthetic continuation; Task 4 active",
-      "evidence": "Task 3 accepted at e1470b9b6a6b521ca1341373d533c929eb47f7a8; handoff alias fields inconsistent"
+      "role": "V7 bounded local/synthetic continuation; Task 5 active",
+      "evidence": "Task 4 accepted at 4e0594eecdd43b1b8e343908a07d253e35232ecc; handoff checkpoint commit/final-head aliases remain inconsistent with accepted task state and fetched ref"
     },
     {
       "id": "g0-original-rev18",
