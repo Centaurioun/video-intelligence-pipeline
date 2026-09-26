@@ -1,18 +1,102 @@
 {
-  "schema_version": "root-o-verification-ledger.v1",
-  "root_id": "root-o-remediation-gate2-001",
   "base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "candidate_head_sha": "4cc4f376736609e3df090953a58decf185194bc6",
   "checks": [
-    {"id": "TDD-RED", "status": "PASS", "evidence": "REPAIR_EVIDENCE.json"},
-    {"id": "FOCUSED-GATE2", "status": "PASS", "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate2/unit/test_artifacts.py tests/gate2/unit/test_workload.py tests/gate2/integration/test_bundle_verifier.py -q -p no:cacheprovider", "result": "58 passed"},
-    {"id": "GATE2-FULL", "status": "PENDING", "result": "Initial run: 237 passed, 6 failed; failures were preregistration clean-identity checks while product paths were uncommitted."},
-    {"id": "ADJACENT-PERSISTENT-INDEX", "status": "PENDING"},
-    {"id": "ADJACENT-VIP-FVS", "status": "PENDING"},
-    {"id": "K-DIGEST", "status": "PENDING", "required": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18"},
-    {"id": "SOURCE-AUTH", "status": "PENDING", "required_admin_sha": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6"},
-    {"id": "FRESH-REVIEW", "status": "PENDING"},
-    {"id": "SCHEMA-BYTE-IDENTITY", "status": "PASS", "result": "git diff showed no schema changes"},
-    {"id": "MAIN-UNCHANGED", "status": "PENDING", "required": "72c71b7474968fa2dc88ecf9145489226a4cc986"},
-    {"id": "REMOTE-FAST-FORWARD", "status": "PENDING"}
-  ]
+    {
+      "evidence": "REPAIR_EVIDENCE.json",
+      "id": "TDD-RED",
+      "status": "PASS"
+    },
+    {
+      "id": "FOCUSED-GATE2-AFTER-REVIEW",
+      "result": "59 passed",
+      "status": "PASS"
+    },
+    {
+      "id": "GATE2-FULL-AFTER-REVIEW",
+      "result": "256 passed, 0 failed, 0 errors",
+      "status": "PASS"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py",
+      "id": "ADJACENT-PERSISTENT-INDEX",
+      "result": "329 passed, 10 skipped",
+      "status": "PASS"
+    },
+    {
+      "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs -q -p no:cacheprovider",
+      "id": "ADJACENT-VIP-FVS",
+      "result": "726 passed, 11 xfailed",
+      "status": "PASS"
+    },
+    {
+      "id": "K-DIGEST",
+      "result": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18; MISSING_SYMBOLS=none",
+      "status": "PASS"
+    },
+    {
+      "id": "SOURCE-AUTH-CONTRACT",
+      "result": "66/67 passed; real_amendment_records_match_manifest_identity expects amendment ordinals [1,2] while current authorized admin 6f954a59584ae994b33d60cb20c3c7ce5ddd10f6 has amendments [1,2,3]. Test path is read-only.",
+      "status": "FAIL"
+    },
+    {
+      "admin_sha": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6",
+      "current_root_identity": "RESOLVED:root-o-remediation-gate2-001",
+      "deny_count": 0,
+      "historical_paths": [
+        "src/gate1/schema_validator.py",
+        "src/gate2/artifacts.py",
+        "src/gate2/decision.py",
+        "src/gate2/faults.py",
+        "src/gate2/recovery.py",
+        "src/gate2/verify.py"
+      ],
+      "id": "SOURCE-AUTH-RUNTIME",
+      "modified_r2_paths_class": {
+        "src/gate2/artifacts.py": "AUTHORIZED_HISTORICAL",
+        "src/gate2/verify.py": "AUTHORIZED_HISTORICAL",
+        "src/gate2/workload.py": "AUTHORIZED_HISTORICAL"
+      },
+      "reason": "The read-only verifier checks durable historical membership before current-root authority, so the R2 files overlapping accepted L historical paths are classified historical.",
+      "required_modified_path_class": "AUTHORIZED_CURRENT",
+      "status": "BLOCKED_EXPECTED_CLASSIFICATION",
+      "unauthorized_count": 0
+    },
+    {
+      "evidence": "REVIEW.md",
+      "id": "FRESH-REVIEW",
+      "status": "PASS",
+      "verdict": "APPROVE_WITHIN_AVAILABLE_SCOPE"
+    },
+    {
+      "id": "SCHEMA-BYTE-IDENTITY",
+      "result": "No schema diff.",
+      "status": "PASS"
+    },
+    {
+      "id": "MAIN-UNCHANGED",
+      "required": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "status": "PASS"
+    },
+    {
+      "id": "WORKSPACE-VERIFIER-SECRET-AUDIT",
+      "result": "Secret scan passed. Workspace verifier exit 1 on pre-existing non-branch checks: non-main branch, reference-pack source/map integrity, and absent ignored prototype .env.local.",
+      "status": "PARTIAL"
+    },
+    {
+      "id": "REMOTE-FAST-FORWARD",
+      "status": "PENDING"
+    }
+  ],
+  "original_exploit_after_review": {
+    "result": "25 passed; producer refusals, re-digested verifier refusals, schema invalid cases, preregistration binding, and verifier independence oracle.",
+    "status": "PASS"
+  },
+  "root_id": "root-o-remediation-gate2-001",
+  "schema_version": "root-o-verification-ledger.v1",
+  "terminal_blockers": [
+    "SOURCE-AUTH classifies src/gate2/artifacts.py, src/gate2/verify.py, and src/gate2/workload.py as AUTHORIZED_HISTORICAL; required class is AUTHORIZED_CURRENT.",
+    "SOURCE-AUTH contract test is 66/67 because checked-in expectation permits only amendments [1,2] while authorized admin 6f954a... contains [1,2,3]. Read-only verification files are outside this Goal write scope."
+  ],
+  "terminal_state": "BLOCKED_VERIFICATION"
 }
