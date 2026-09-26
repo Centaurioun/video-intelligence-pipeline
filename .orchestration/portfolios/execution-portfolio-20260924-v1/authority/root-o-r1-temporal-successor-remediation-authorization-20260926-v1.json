@@ -1,0 +1,50 @@
+{
+  "schema_version": "portfolio-root-expansion-authorization.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
+  "record_id": "root-o-r1-temporal-successor-remediation-authorization-20260926-v1",
+  "status": "OWNER_AUTHORIZED",
+  "recorded_on": "2026-09-26",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_base_sha": "0e5c33ebd39d4f24c5aa1238b8d875358e510d59",
+  "authorization_source": "Standing owner authorization for bounded/reversible continuation. Independent adjudication confirmed two Root-G temporal defects on blocked convergence candidate d9cd3b5275715821e39465d1ec5bc7d1dd84723b. Hard separate-authorization categories remain excluded.",
+  "root_id": "root-o-r1-temporal-successor-remediation",
+  "goal_id": "goal-20260926-root-o-r1-temporal-successor-remediation",
+  "root_branch": "execution/software-architecture-completion-20260925-v1/root-o-r1-temporal-successor-remediation",
+  "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-o-r1-temporal-successor-remediation",
+  "base_sha": "d9cd3b5275715821e39465d1ec5bc7d1dd84723b",
+  "exact_write_paths": [
+    "src/vip_fvs/real_source_service.py",
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-r1-temporal-successor-remediation/CONTEXT.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-r1-temporal-successor-remediation/REPAIR_EVIDENCE.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-r1-temporal-successor-remediation/VERIFICATION_LEDGER.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-r1-temporal-successor-remediation/REVIEW.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-r1-temporal-successor-remediation/handoff.json"
+  ],
+  "planning_authority": {
+    "ref": "planning/software-architecture-torrent-completion-v1@205aa82e4609f2053843b75133e580f66628483f",
+    "plan_path": "docs/superpowers/plans/2026-09-26-root-o-r1-temporal-successor-remediation-plan.md",
+    "plan_blob": "d38aa62b2262bdd31009d9f2790cb62bfddc96f1",
+    "adjudication_path": "docs/handoffs/software-architecture-completion-20260925-v1/ROOT_O_CONVERGENCE_R1_TEMPORAL_REVIEW_ADJUDICATION.md",
+    "adjudication_blob": "fa95ca7c5248a1c20d086306b555977c4a7f8cf3",
+    "codex_profile_path": "docs/handoffs/software-architecture-completion-20260925-v1/prompts/CODEX_PARALLEL_SUBAGENT_EXECUTION_PROFILE.md",
+    "codex_profile_blob": "95c697ac345fe581b932c66106f2548ae8853c27"
+  },
+  "authorization_flags": {
+    "CODEX_EXECUTOR_AUTHORIZED": true,
+    "PARALLEL_SUBAGENT_ORCHESTRATION_AUTHORIZED": true,
+    "PRODUCT_REMEDIATION_AUTHORIZED": true,
+    "TEST_REMEDIATION_AUTHORIZED": true,
+    "FULL_CERTIFICATION_AUTHORIZED": true,
+    "CANONICAL_MAIN_INTEGRATION_AUTHORIZED": false,
+    "GATE_PROMOTION_AUTHORIZED": false,
+    "PROVIDER_MODEL_ACTIVITY_AUTHORIZED": false,
+    "DOWNLOAD_INSTALL_AUTHORIZED": false,
+    "PROTECTED_MEDIA_AUTHORIZED": false,
+    "PRODUCTION_EXPORT_AUTHORIZED": false,
+    "DESTRUCTIVE_GIT_AUTHORIZED": false,
+    "FORCE_PUSH_AUTHORIZED": false
+  },
+  "terminal_success_state": "ROOT_O_R1_TEMPORAL_SUCCESSOR_CANDIDATE_READY_FOR_RECERT"
+}

@@ -1,0 +1,109 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-o-r1-temporal-successor-remediation",
+  "goal_id": "goal-20260926-root-o-r1-temporal-successor-remediation",
+  "root_base_sha": "d9cd3b5275715821e39465d1ec5bc7d1dd84723b",
+  "base_sha": "d9cd3b5275715821e39465d1ec5bc7d1dd84723b",
+  "root_initial_head_sha": "d9cd3b5275715821e39465d1ec5bc7d1dd84723b",
+  "root_branch": "execution/software-architecture-completion-20260925-v1/root-o-r1-temporal-successor-remediation",
+  "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-o-r1-temporal-successor-remediation",
+  "launch_state": "READY_FOR_IMPLEMENTATION",
+  "current_phase": "IMPLEMENTATION_AND_CERTIFICATION_AUTHORIZED",
+  "implementation_authorized": true,
+  "review_authorized": true,
+  "authorized_by_owner_on": "2026-09-26",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-r1-temporal-successor-remediation-authorization-20260926-v1.json",
+  "authorization_scope_statement": "Bounded TDD successor repair of confirmed Root-G strict presentation-tick parsing/fallback and least-greater interval endpoint defects on exact blocked convergence candidate. Then rerun convergence certification and freeze exact successor candidate for fresh Root-O recertification.",
+  "exclusive_write_paths_or_domains": [
+    "src/vip_fvs/real_source_service.py",
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-r1-temporal-successor-remediation/CONTEXT.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-r1-temporal-successor-remediation/REPAIR_EVIDENCE.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-r1-temporal-successor-remediation/VERIFICATION_LEDGER.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-r1-temporal-successor-remediation/REVIEW.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-r1-temporal-successor-remediation/handoff.json"
+  ],
+  "product_paths": [
+    "src/vip_fvs/real_source_service.py"
+  ],
+  "test_paths": [
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py"
+  ],
+  "read_only_paths": [
+    "src/vip_fvs/real_source_probe.py",
+    "src/vip_fvs/source_adapter.py",
+    "src/vip_fvs/real_preview_verifier.py",
+    "src/gate2/**",
+    "tests/gate2/**",
+    "tests/scripts/test_verify_workspace_source_authorization.py",
+    "scripts/verify-workspace.sh",
+    "schemas/**",
+    "config/**"
+  ],
+  "current_admin_sha": "0e5c33ebd39d4f24c5aa1238b8d875358e510d59",
+  "required_method": [
+    "using-git-worktrees",
+    "test-driven-development",
+    "systematic-debugging",
+    "dispatching-parallel-agents",
+    "requesting-code-review",
+    "receiving-code-review",
+    "verification-before-completion"
+  ],
+  "codex_parallel_profile": {
+    "path": "docs/handoffs/software-architecture-completion-20260925-v1/prompts/CODEX_PARALLEL_SUBAGENT_EXECUTION_PROFILE.md",
+    "profile_blob": "95c697ac345fe581b932c66106f2548ae8853c27"
+  },
+  "required_red": [
+    "whitespace-padded presentation string rejected/falls through",
+    "multi-minus malformed alias falls through without raw exception",
+    "plus-signed malformed alias falls through",
+    "int subclass not accepted as exact int",
+    "valid single-minus decimal remains accepted",
+    "out-of-order projection preserves encounter order while interval end is numeric least-greater"
+  ],
+  "required_green": [
+    "focused temporal tests",
+    "complete Root-G temporal authority file",
+    "VIP-FVS",
+    "old exact Root-G 132-node surface plus successor-specific new nodes",
+    "generated-media combined ffprobe path",
+    "Gate-2",
+    "SOURCE-AUTH contract 67/67",
+    "SOURCE-AUTH runtime unauthorized-count=0/no DENY",
+    "Gate-0 sanctioned partition",
+    "non-Gate-0 whole-tree partition",
+    "Gate-1/Gate-2/Gate-3/persistent index/CFR/DEF8/A-prime",
+    "compile/import",
+    "K digest exact",
+    "secret/prohibited scans",
+    "fresh multi-lane code review"
+  ],
+  "prohibited_scope": [
+    "writes outside exact product/test/evidence paths",
+    "real_source_probe.py edit",
+    "source_adapter.py edit",
+    "real_preview_verifier.py edit",
+    "Gate-2 or SOURCE-AUTH mutation",
+    "schema/config mutation",
+    "canonical-main mutation/merge",
+    "Gate promotion",
+    "provider/cloud/model activity",
+    "downloads/install",
+    "protected/archive media",
+    "production export",
+    "Chapter-2 execution",
+    "destructive Git",
+    "force push"
+  ],
+  "terminal_success_state": "ROOT_O_R1_TEMPORAL_SUCCESSOR_CANDIDATE_READY_FOR_RECERT",
+  "allowed_terminal_states": [
+    "ROOT_O_R1_TEMPORAL_SUCCESSOR_CANDIDATE_READY_FOR_RECERT",
+    "BLOCKED_STALE_INPUT",
+    "BLOCKED_EXPECTED_RED_MISMATCH",
+    "BLOCKED_AUTHORITY_SCOPE",
+    "BLOCKED_VERIFICATION",
+    "BLOCKED_REMOTE_DIVERGENCE"
+  ]
+}
