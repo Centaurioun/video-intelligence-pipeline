@@ -243,6 +243,30 @@ def test_source_mutation_between_measured_probe_and_refinement_is_quarantined(tm
         prepare_real_source(request)
 
 
+def test_probe_digest_must_match_stage_b_authorized_source(tmp_path, monkeypatch):
+    source = _source(tmp_path)
+    request = _typed_request(source, tmp_path)
+    retrieval_called = False
+
+    def probe_after_authorization(*args, **kwargs):
+        source.write_bytes(b"different bytes after Stage B")
+        return _probe(source, tmp_path / "run")
+
+    def retrieval(*args, **kwargs):
+        nonlocal retrieval_called
+        retrieval_called = True
+        raise AssertionError("retrieval must not start for an unauthorized probe digest")
+
+    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", probe_after_authorization)
+    monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", retrieval)
+
+    with pytest.raises(RealSourcePreparationRefusal, match="PREPARE_AUTHORIZATION_SOURCE_DIGEST_MISMATCH"):
+        prepare_real_source(request)
+    assert retrieval_called is False
+    assert not request.index_root.exists()
+    assert not request.output_root.exists()
+
+
 def test_service_passes_explicit_probe_executable(tmp_path, monkeypatch):
     source = _source(tmp_path)
     runtime = _runtime()

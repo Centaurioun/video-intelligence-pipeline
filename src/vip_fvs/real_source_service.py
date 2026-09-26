@@ -370,6 +370,8 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
             executable=request.probe_executable, runner=request.probe_runner,
         )
         assert_source_unchanged(probe)
+        if probe.source_sha256 != accepted.values["source_sha256"]:
+            raise _refuse("PREPARE_AUTHORIZATION_SOURCE_DIGEST_MISMATCH")
         request.index_root.mkdir(parents=True, exist_ok=True)
         request.output_root.mkdir(parents=True, exist_ok=True)
         try:
