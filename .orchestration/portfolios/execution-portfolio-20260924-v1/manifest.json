@@ -4504,7 +4504,7 @@
   "owner_authorization_ref_normalization_20260925": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
   "authority_normalization_20260925": {
     "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-    "record_blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
+    "record_blob_sha": "c9bae9bbae98f7df35cf9c34eb59af0044243ab1",
     "record_schema_version": "portfolio-authority-normalization.v1",
     "record_type": "OWNER_AUTHORIZED_PORTFOLIO_AUTHORITY_NORMALIZATION",
     "status": "OWNER_AUTHORIZED",
@@ -4577,7 +4577,26 @@
       "consumption_authorizes_implementation": false,
       "second_governance_manifest_created": false,
       "fail_closed_required_on_missing_or_malformed_record": true
-    }
+    },
+    "advance_history_20260926": [
+      {
+        "advanced_on": "2026-09-26",
+        "problem_id": "PROB-ROOT-O-002",
+        "advanced_by_amendment_ordinal": 3,
+        "advanced_by_amendment_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-post-baseline-source-presence-amendment-20260926-v1.json",
+        "advanced_by_amendment_blob_sha": "b02cac9b194b8df0981a56d96a01153f4bfa75d5",
+        "previous_record_blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
+        "new_record_blob_sha": "c9bae9bbae98f7df35cf9c34eb59af0044243ab1",
+        "record_path_unchanged": true,
+        "previous_record_blob_remains_resolvable": true,
+        "history_rewritten": false,
+        "grants_current_implementation_write_authority": false,
+        "adds_root_slot": false,
+        "changes_root_slot_authority": false,
+        "changes_canonical_main": false,
+        "changes_verifier": false
+      }
+    ]
   },
   "owner_authorization_ref_normalization_amendments_20260925": [
     ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g-test-path-scope-amendment-20260925-v1.json",
@@ -4586,7 +4605,7 @@
   "authority_normalization_amendments_20260925": [
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g-test-path-scope-amendment-20260925-v1.json",
-      "record_blob_sha": "6e214c304d68eb1a6ce22a0907a3bfa62efbaee3",
+      "record_blob_sha": "7664a31a36a813af490e26123739c6b4534ac59c",
       "record_schema_version": "portfolio-authority-normalization-amendment.v1",
       "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
       "record_id": "root-g-test-path-scope-amendment-20260925-v1",
@@ -4595,7 +4614,7 @@
       "amendment_ordinal": 1,
       "relationship": "ADDITIVE_EXACT_PATH_SCOPE_EXTENSION",
       "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-      "amends_record_blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
+      "amends_record_blob_sha": "c9bae9bbae98f7df35cf9c34eb59af0044243ab1",
       "amended_record_rewritten": false,
       "amended_record_deleted": false,
       "amended_record_preserved": true,
@@ -4666,11 +4685,16 @@
         "edit Root-G source",
         "broaden to tests/vip_fvs/**",
         "rewrite history"
-      ]
+      ],
+      "previous_amends_record_blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
+      "amends_record_blob_sha_repointed_on": "2026-09-26",
+      "amends_record_blob_sha_repointed_by_amendment_ordinal": 3,
+      "amends_record_blob_sha_repoint_reason": "link-only reconciliation required by the base-record advance; authoritative content, scope, allocations and prohibitions are unchanged",
+      "amends_record_blob_sha_repoint_authoritative_content_changed": false
     },
     {
       "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-test-path-allocation-20260925-v1.json",
-      "record_blob_sha": "2359336adb2e4b0f434a206edc16bcfd1897595f",
+      "record_blob_sha": "057776c6c1a2ece3e835da6ac1eef25bde538414",
       "record_schema_version": "portfolio-authority-normalization-amendment.v1",
       "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
       "record_id": "root-h-test-path-allocation-20260925-v1",
@@ -4680,7 +4704,7 @@
       "amendment_kind": "EXACT_PATH_FUTURE_TEST_ALLOCATION",
       "relationship": "ADDITIVE_EXACT_PATH_ALLOCATION",
       "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-      "amends_record_blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
+      "amends_record_blob_sha": "c9bae9bbae98f7df35cf9c34eb59af0044243ab1",
       "prior_records_rewritten": false,
       "history_rewritten": false,
       "authorization_source": "Explicit owner-supplied 'Admin Allocation for Root-H Exact Test Path' prompt delivered to the existing portfolio/bootstrap-admin authority-normalization session, 2026-09-25: additive exact-path allocation for that one future test file only.",
@@ -4746,6 +4770,111 @@
         "mutate canonical main",
         "mutate a sibling root",
         "rewrite history"
+      ],
+      "previous_amends_record_blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
+      "amends_record_blob_sha_repointed_on": "2026-09-26",
+      "amends_record_blob_sha_repointed_by_amendment_ordinal": 3,
+      "amends_record_blob_sha_repoint_reason": "link-only reconciliation required by the base-record advance; authoritative content, scope, allocations and prohibitions are unchanged",
+      "amends_record_blob_sha_repoint_authoritative_content_changed": false
+    },
+    {
+      "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-post-baseline-source-presence-amendment-20260926-v1.json",
+      "record_blob_sha": "b02cac9b194b8df0981a56d96a01153f4bfa75d5",
+      "record_schema_version": "portfolio-authority-normalization-amendment.v1",
+      "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+      "record_id": "root-o-post-baseline-source-presence-amendment-20260926-v1",
+      "status": "OWNER_AUTHORIZED",
+      "applied_on": "2026-09-26",
+      "amendment_ordinal": 3,
+      "amendment_kind": "ADDITIVE_POST_BASELINE_SOURCE_PRESENCE_EXTENSION",
+      "relationship": "ADDITIVE_HISTORICAL_SOURCE_PRESENCE_ONLY",
+      "problem_id": "PROB-ROOT-O-002",
+      "amends_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+      "amends_record_blob_sha": "c9bae9bbae98f7df35cf9c34eb59af0044243ab1",
+      "previous_amends_record_blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
+      "amends_record_blob_sha_repointed_on": "2026-09-26",
+      "amends_record_blob_sha_repoint_reason": "this amendment's amended-record link names the ADVANCED base record; the previous blob is preserved separately in previous_amends_record_blob_sha",
+      "amended_record_path_unchanged": true,
+      "amended_record_advanced_at_same_path": true,
+      "amended_record_rewritten": false,
+      "amended_record_deleted": false,
+      "amended_record_preserved": true,
+      "prior_records_rewritten": false,
+      "history_rewritten": false,
+      "authorization_source": "Owner-supplied immutable launcher 'ROOT_O_AUTHORITY_002_REMEDIATION_LAUNCHER.md' delivered directly to a fresh DeepSeek Harness admin/governance session dedicated to PROB-ROOT-O-002, 2026-09-26; bounded to the Root-O remediation package v1 authority-002 task packet.",
+      "exact_historical_presence_added": {
+        "extent": "EXACTLY_SIX_PATHS_IN_TWO_GROUPS_ONE_ROOT_J_PLUS_FIVE_ROOT_L",
+        "list_is_closed": true,
+        "glob_created": false,
+        "glob_widened": false,
+        "root_j": {
+          "root_id": "root-j-gate1-framework-mainline-closure",
+          "exact_paths": [
+            "src/gate1/schema_validator.py"
+          ],
+          "path_count": 1,
+          "matching_historical_domain": "src/gate1/**",
+          "domain_preimage_blob_sha": "dcff7bc5fa64e184149f7b7d909a6dc02ba8b648",
+          "durable_head_sha": "5cc12163cb251b3fc0b48d5785f5690a1701342e",
+          "accepted_product_terminal_sha": "bf861a9de7925f91aecdb9c88ffda026864f0c55"
+        },
+        "root_l": {
+          "root_id": "root-l-gate2-reliability-software-completion",
+          "exact_paths": [
+            "src/gate2/artifacts.py",
+            "src/gate2/decision.py",
+            "src/gate2/faults.py",
+            "src/gate2/recovery.py",
+            "src/gate2/verify.py"
+          ],
+          "path_count": 5,
+          "matching_historical_domain": "src/gate2/**",
+          "domain_preimage_blob_sha": "6551eda56b66e90b845933ba6fcee95dd165468a",
+          "durable_head_sha": "10d496d723fcee601fe6e274e5325a3591fb74a9",
+          "accepted_product_terminal_sha": "a04daad5a6494328d06561c8984fcb28a841d220"
+        }
+      },
+      "grants_current_implementation_write_authority": false,
+      "grants_root_o_product_write_authority": false,
+      "changes_root_slots": false,
+      "changes_hard_denials": false,
+      "changes_reservation_semantics": false,
+      "edits_scripts_verify_workspace_sh": false,
+      "preserves": {
+        "frozen_baseline_rewritten": false,
+        "prior_post_baseline_sources_modified": false,
+        "current_implementation_write_authority_modified": false,
+        "canonical_main_mutated": false,
+        "root_o_evidence_branch_mutated": false,
+        "src_tree_mutated": false,
+        "tests_tree_mutated": false,
+        "amendment_ordinal_1_authoritative_content_modified": false,
+        "amendment_ordinal_2_authoritative_content_modified": false,
+        "amendment_ordinal_1_base_link_repointed": true,
+        "amendment_ordinal_2_base_link_repointed": true
+      },
+      "prior_record_link_reconciliation": {
+        "required": true,
+        "required_by": "the existing, unmodified embedded SOURCE-AUTH resolver",
+        "change_made": "amends_record_blob_sha re-pointed from the previous base-record blob to the advanced base-record blob in the ordinal-1 and ordinal-2 declarations",
+        "authoritative_content_changed": false,
+        "reason": "load_authority() requires every amendment declaration's amends_record_blob_sha to equal the manifest's current base record_blob_sha. Advancing the base record is mandated; without this link-only re-point the resolver denies the whole boundary with 'amendment base link mismatch'."
+      },
+      "does_not": [
+        "authorize product code",
+        "authorize test code",
+        "authorize a verifier edit",
+        "grant Root-O current product write authority",
+        "grant current implementation write authority",
+        "create or widen a glob",
+        "alter the frozen baseline",
+        "alter prior amendment authoritative content",
+        "alter prior amendment scope, allocations or prohibitions",
+        "promote any Gate",
+        "mutate canonical main",
+        "merge to canonical main",
+        "rewrite history",
+        "force push"
       ]
     }
   ],

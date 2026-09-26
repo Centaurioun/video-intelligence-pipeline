@@ -32,7 +32,7 @@
   },
   "amends": {
     "amended_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-    "amended_record_blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
+    "amended_record_blob_sha": "c9bae9bbae98f7df35cf9c34eb59af0044243ab1",
     "amended_record_introduced_at_commit": "5e638ae816293a49891810af8d49246c92a95545",
     "amendment_type": "ADDITIVE_EXACT_PATH_SCOPE_EXTENSION",
     "amended_record_rewritten": false,
@@ -41,7 +41,21 @@
     "amended_record_remains_valid": true,
     "supersedes_amended_record": false,
     "history_rewritten": false,
-    "why_amendment_instead_of_rewrite": "The v1 normalization was already remotely durable at commit 5e638ae816293a49891810af8d49246c92a95545 when the revised scope arrived. The original prompt's own rule forbids rewriting a committed normalization and requires one additive owner/admin amendment instead."
+    "why_amendment_instead_of_rewrite": "The v1 normalization was already remotely durable at commit 5e638ae816293a49891810af8d49246c92a95545 when the revised scope arrived. The original prompt's own rule forbids rewriting a committed normalization and requires one additive owner/admin amendment instead.",
+    "amended_record_blob_advance_history": [
+      {
+        "advanced_on": "2026-09-26",
+        "problem_id": "PROB-ROOT-O-002",
+        "advanced_by_amendment_ordinal": 3,
+        "advanced_by_amendment_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-post-baseline-source-presence-amendment-20260926-v1.json",
+        "previous_amended_record_blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
+        "new_amended_record_blob_sha": "c9bae9bbae98f7df35cf9c34eb59af0044243ab1",
+        "reason": "The manifest base declaration now names the advanced base record at the same path; the embedded SOURCE-AUTH resolver requires every amendment declaration and amendment record to carry the currently declared base blob as its amended-record link. Only this link is re-pointed; no authority statement, scope, allocation, path list, preserve flag or prohibition in this amendment is altered.",
+        "authority_content_changed": false,
+        "scope_changed": false,
+        "allocations_changed": false
+      }
+    ]
   },
   "authorization_trigger_evidence": {
     "trigger_finding_ids": [

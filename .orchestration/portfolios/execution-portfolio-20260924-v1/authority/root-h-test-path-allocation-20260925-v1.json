@@ -55,7 +55,7 @@
   },
   "amends": {
     "amended_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-    "amended_record_blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
+    "amended_record_blob_sha": "c9bae9bbae98f7df35cf9c34eb59af0044243ab1",
     "amendment_type": "ADDITIVE_EXACT_PATH_ALLOCATION",
     "amendment_series": [
       {
@@ -79,7 +79,21 @@
     "supersedes_prior_records": false,
     "history_rewritten": false,
     "root_g_allocations_altered_by_this_record": false,
-    "why_amendment_instead_of_rewrite": "Both prior records were already remotely durable at fc21dc587321ba73b82b3cfe3644ce4fcc7c68fe when this allocation arrived; the standing admin rule forbids rewriting a committed normalization and requires one additive amendment."
+    "why_amendment_instead_of_rewrite": "Both prior records were already remotely durable at fc21dc587321ba73b82b3cfe3644ce4fcc7c68fe when this allocation arrived; the standing admin rule forbids rewriting a committed normalization and requires one additive amendment.",
+    "amended_record_blob_advance_history": [
+      {
+        "advanced_on": "2026-09-26",
+        "problem_id": "PROB-ROOT-O-002",
+        "advanced_by_amendment_ordinal": 3,
+        "advanced_by_amendment_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-post-baseline-source-presence-amendment-20260926-v1.json",
+        "previous_amended_record_blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
+        "new_amended_record_blob_sha": "c9bae9bbae98f7df35cf9c34eb59af0044243ab1",
+        "reason": "The manifest base declaration now names the advanced base record at the same path; the embedded SOURCE-AUTH resolver requires every amendment declaration and amendment record to carry the currently declared base blob as its amended-record link. Only this link is re-pointed; no authority statement, scope, allocation, path list, preserve flag or prohibition in this amendment is altered.",
+        "authority_content_changed": false,
+        "scope_changed": false,
+        "allocations_changed": false
+      }
+    ]
   },
   "authorization_trigger_evidence": {
     "trigger_finding": "H-R2-5 / adjudication section 10: the proposed Root-H test path is not allocated",

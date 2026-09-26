@@ -404,6 +404,188 @@
         },
         "acceptance_disposition": "NOT_RECORDED_IN_PORTFOLIO_ADMIN_METADATA",
         "historical_presence_does_not_grant_current_write_authority": true
+      },
+      {
+        "source_id": "ROOT_J_GATE1_SCHEMA_VALIDATOR_SRC_PRESENCE",
+        "root_id": "root-j-gate1-framework-mainline-closure",
+        "goal_id": "goal-20260924-gate1-framework",
+        "activity_status_at_observation": "SOFTWARE_COMPLETION_CLOSED_ACCEPTED_DURABLE",
+        "historical_accepted_output_provenance_kept_separate_from_current_write_authority": true,
+        "observed_branches": [
+          {
+            "branch": "execution/software-architecture-completion-20260925-v1/root-j-gate1-framework-closure",
+            "observed_head_sha": "5cc12163cb251b3fc0b48d5785f5690a1701342e"
+          }
+        ],
+        "accepted_closure_evidence": {
+          "role": "ACCEPTED_SOFTWARE_COMPLETION_CLOSURE",
+          "root_id": "root-j-gate1-framework-mainline-closure",
+          "goal_id": "goal-20260924-gate1-framework",
+          "durable_head_sha": "5cc12163cb251b3fc0b48d5785f5690a1701342e",
+          "accepted_product_terminal_sha": "bf861a9de7925f91aecdb9c88ffda026864f0c55",
+          "accepted_product_terminal_subject": "docs(root-j): second-continuation terminal handoff",
+          "sha_semantics_note": "accepted_product_terminal_sha is the last commit that changed any Root-J product or test file (the handoff commit). durable_head_sha is the Root-J branch head at observation. Both resolve locally.",
+          "handoff": {
+            "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-j/handoff.json",
+            "blob_sha_at_durable_head": "edb90864e2bbe95481a1c5679fe1ced6d7373da5",
+            "blob_sha_at_accepted_product_terminal": "79affac46708fc7c767352ee1ea8dbbd29024044",
+            "carries_source_path_evidence": false,
+            "note": "The Root-J handoff records this event as J-DELTA-2, citing the exact new path src/gate1/schema_validator.py, the already-declared positive write domain 'src/gate1/**', and SOURCE-AUTH unauthorized-count=1 caused by the observed-paths-only resolver arm. The handoff's machine-readable path field is the J-DELTA-2 path_interface/reason prose, not an observed_src_paths array, so this entry cites the handoff as the accepted-closure record and the concrete path membership from the observed durable tree."
+          },
+          "recorded_note": "src/gate1/schema_validator.py is recorded by the accepted Root-J closure as J-DELTA-2 and is a verifier dependency pinned by tests/gate1/unit/test_verifier_independence.py."
+        },
+        "recorded_write_domain_citation": {
+          "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/task-packet.json",
+          "blob_sha": "dcff7bc5fa64e184149f7b7d909a6dc02ba8b648",
+          "json_pointer": "/exclusive_write_paths_or_domains",
+          "values_verbatim": [
+            "src/gate1/**",
+            "schemas/gate1/**",
+            "tests/gate1/**",
+            "config/gate1/** if justified"
+          ],
+          "role": "POSITIVE_RECORDED_WRITE_DOMAIN",
+          "reused_from_prior_source_id": "ROOT_E_GATE1_SRC_PRESENCE",
+          "domain_created_by_this_entry": false,
+          "domain_widened_by_this_entry": false
+        },
+        "positive_authority_preimages": [
+          {
+            "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+            "blob_sha": "fa8ce1aa74f86c379aaa23e47b8f62166c50c035",
+            "json_pointer": "/roots/1",
+            "role": "OWNER_AUTHORIZED_ROOT_EXPANSION_ENTRY",
+            "root_id": "root-gate1-framework"
+          },
+          {
+            "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-remediation-package-v1-authorization-20260926-v1.json",
+            "blob_sha": "7622c7ea9a62b53df6c60287ccc4c18d1e7f9be6",
+            "role": "OWNER_AUTHORIZED_REMEDIATION_PACKAGE",
+            "package_id": "root-o-remediation-package-v1"
+          },
+          {
+            "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-remediation-authority-002/task-packet.json",
+            "blob_sha": "52b779bba781677921b46add1f91378ff2983d75",
+            "role": "OWNER_AUTHORIZED_REMEDIATION_TASK_PACKET",
+            "task_id": "root-o-remediation-authority-002"
+          },
+          {
+            "path": "docs/superpowers/plans/2026-09-26-root-o-remediation-authority-002-plan.md",
+            "blob_sha": "b0b1ad3228e1f124a1b45e1aabbb79ab27c257f7",
+            "role": "OWNER_AUTHORIZED_REMEDIATION_IMPLEMENTATION_PLAN"
+          },
+          {
+            "path": "docs/superpowers/specs/2026-09-26-root-o-remediation-package-v1-design.md",
+            "blob_sha": "d237ac84079a1c38915a5fe977c3fb3d40c0c6fb",
+            "role": "OWNER_AUTHORIZED_REMEDIATION_DESIGN"
+          }
+        ],
+        "observed_src_paths_beyond_baseline": [
+          "src/gate1/schema_validator.py"
+        ],
+        "path_enumeration_status": {
+          "status": "DOMAIN_MEMBERSHIP_VERIFIED",
+          "basis": "The single observed path is inside the recorded domain 'src/gate1/**' cited verbatim from the existing Gate-1 task packet blob. This entry reuses an already-declared domain and creates or widens no glob, directory allocation or wildcard future grant.",
+          "outside_frozen_baseline": true,
+          "frozen_baseline_membership": "ABSENT",
+          "frozen_baseline_check": "The frozen baseline subtree 581fea73d4fc772e2f3a11d5e450951cbe2793ed does not contain this path; canonical main 72c71b7474968fa2dc88ecf9145489226a4cc986 does not contain it either.",
+          "prior_source_overlap": "NOT_LISTED_IN_ROOT_A_GATE0_OR_ROOT_E_GATE1_OR_ROOT_F_GATE2"
+        },
+        "acceptance_disposition": "ACCEPTED_ROOT_J_SOFTWARE_COMPLETION_CLOSURE_HISTORICAL_PRESENCE_ONLY",
+        "historical_presence_does_not_grant_current_write_authority": true
+      },
+      {
+        "source_id": "ROOT_L_GATE2_NEW_MODULE_SRC_PRESENCE",
+        "root_id": "root-l-gate2-reliability-software-completion",
+        "goal_id": "goal-20260924-gate2-reliability",
+        "activity_status_at_observation": "SOFTWARE_COMPLETION_CLOSED_ACCEPTED_DURABLE",
+        "historical_accepted_output_provenance_kept_separate_from_current_write_authority": true,
+        "observed_branches": [
+          {
+            "branch": "execution/software-architecture-completion-20260925-v1/root-l-gate2-reliability-completion",
+            "observed_head_sha": "10d496d723fcee601fe6e274e5325a3591fb74a9"
+          }
+        ],
+        "accepted_closure_evidence": {
+          "role": "ACCEPTED_SOFTWARE_COMPLETION_CLOSURE",
+          "root_id": "root-l-gate2-reliability-software-completion",
+          "goal_id": "goal-20260924-gate2-reliability",
+          "durable_head_sha": "10d496d723fcee601fe6e274e5325a3591fb74a9",
+          "accepted_product_terminal_sha": "a04daad5a6494328d06561c8984fcb28a841d220",
+          "accepted_product_terminal_subject": "fix(k-substrate): L2-R6b rule 3 must also guard SQLite's generation-database sidecars",
+          "sha_semantics_note": "accepted_product_terminal_sha is the last commit that changed any Root-L product or test file. durable_head_sha is the Root-L branch head at observation and carries the terminal handoff. Both resolve locally.",
+          "handoff": {
+            "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/handoff.json",
+            "blob_sha_at_durable_head": "cba7c73fc7548e6f2e7a8c09b5011f3656ad9447",
+            "blob_sha_at_accepted_product_terminal": "951f6961b590f38e31be56800aa3c3fc823ff4a9",
+            "carries_source_path_evidence": false,
+            "note": "The Root-L handoff records this event as DELTA-L-3 (workspace verifier subtree grant, routed to Root-N/O): the five new src/gate2 modules are inside explicit owner authority 'src/gate2/**' even though the historical observed-path resolver does not admit them, with workspace verifier unauthorized-count = 5 reported as applicability evidence only. The handoff's machine-readable path fields enumerate the salvaged/adapted Root-F subsets, not these five new modules, so this entry cites the handoff as the accepted-closure record and the concrete path membership from the observed durable tree."
+          },
+          "recorded_note": "The five recorded src/gate2 modules were introduced on the Root-L lineage at c1779376 (decision, faults, recovery), 690cddab (verify) and c83baa2a (artifacts)."
+        },
+        "recorded_write_domain_citation": {
+          "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/task-packet.json",
+          "blob_sha": "6551eda56b66e90b845933ba6fcee95dd165468a",
+          "json_pointer": "/exclusive_write_paths_or_domains",
+          "values_verbatim": [
+            "src/gate2/**",
+            "schemas/gate2/**",
+            "tests/gate2/**",
+            "config/gate2/** if justified"
+          ],
+          "role": "POSITIVE_RECORDED_WRITE_DOMAIN",
+          "reused_from_prior_source_id": "ROOT_F_GATE2_SRC_PRESENCE",
+          "domain_created_by_this_entry": false,
+          "domain_widened_by_this_entry": false
+        },
+        "positive_authority_preimages": [
+          {
+            "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-expansion-authorization-20260924-v1.json",
+            "blob_sha": "fa8ce1aa74f86c379aaa23e47b8f62166c50c035",
+            "json_pointer": "/roots/2",
+            "role": "OWNER_AUTHORIZED_ROOT_EXPANSION_ENTRY",
+            "root_id": "root-gate2-reliability"
+          },
+          {
+            "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-remediation-package-v1-authorization-20260926-v1.json",
+            "blob_sha": "7622c7ea9a62b53df6c60287ccc4c18d1e7f9be6",
+            "role": "OWNER_AUTHORIZED_REMEDIATION_PACKAGE",
+            "package_id": "root-o-remediation-package-v1"
+          },
+          {
+            "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-remediation-authority-002/task-packet.json",
+            "blob_sha": "52b779bba781677921b46add1f91378ff2983d75",
+            "role": "OWNER_AUTHORIZED_REMEDIATION_TASK_PACKET",
+            "task_id": "root-o-remediation-authority-002"
+          },
+          {
+            "path": "docs/superpowers/plans/2026-09-26-root-o-remediation-authority-002-plan.md",
+            "blob_sha": "b0b1ad3228e1f124a1b45e1aabbb79ab27c257f7",
+            "role": "OWNER_AUTHORIZED_REMEDIATION_IMPLEMENTATION_PLAN"
+          },
+          {
+            "path": "docs/superpowers/specs/2026-09-26-root-o-remediation-package-v1-design.md",
+            "blob_sha": "d237ac84079a1c38915a5fe977c3fb3d40c0c6fb",
+            "role": "OWNER_AUTHORIZED_REMEDIATION_DESIGN"
+          }
+        ],
+        "observed_src_paths_beyond_baseline": [
+          "src/gate2/artifacts.py",
+          "src/gate2/decision.py",
+          "src/gate2/faults.py",
+          "src/gate2/recovery.py",
+          "src/gate2/verify.py"
+        ],
+        "path_enumeration_status": {
+          "status": "DOMAIN_MEMBERSHIP_VERIFIED",
+          "basis": "All five observed paths are inside the recorded domain 'src/gate2/**' cited verbatim from the existing Gate-2 task packet blob. This entry reuses an already-declared domain and creates or widens no glob, directory allocation or wildcard future grant. The list is closed at exactly five paths and excludes the six pre-admitted src/gate2 modules already present in the Root-F historical source.",
+          "outside_frozen_baseline": true,
+          "frozen_baseline_membership": "ABSENT",
+          "frozen_baseline_check": "The frozen baseline subtree 581fea73d4fc772e2f3a11d5e450951cbe2793ed does not contain any of these paths; canonical main 72c71b7474968fa2dc88ecf9145489226a4cc986 does not contain them either.",
+          "prior_source_overlap": "NONE_OF_THESE_FIVE_PATHS_ARE_LISTED_IN_PRIOR_SOURCES"
+        },
+        "acceptance_disposition": "ACCEPTED_ROOT_L_SOFTWARE_COMPLETION_CLOSURE_HISTORICAL_PRESENCE_ONLY",
+        "historical_presence_does_not_grant_current_write_authority": true
       }
     ],
     "roots_with_src_outputs_wholly_within_baseline": [
