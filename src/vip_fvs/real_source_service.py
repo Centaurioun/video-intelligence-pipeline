@@ -73,6 +73,20 @@ def _refuse(reason: str) -> RealSourcePreparationRefusal:
     return RealSourcePreparationRefusal(reason)
 
 
+def _frame_records(payload: Mapping[str, Any]) -> list[Any] | tuple[()]:
+    """Project frame records from either accepted ffprobe output shape."""
+    frames = payload.get("frames")
+    if isinstance(frames, list):
+        return frames
+    packets_and_frames = payload.get("packets_and_frames")
+    if isinstance(packets_and_frames, list):
+        return [
+            item for item in packets_and_frames
+            if isinstance(item, Mapping) and item.get("type") == "frame"
+        ]
+    return ()
+
+
 def _validate_prepare_authorization(request: RealSourceRequest, source: Path) -> None:
     auth = request.authorization
     expected = {
@@ -162,7 +176,11 @@ def _observed_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
         return None
 
     for key in ("pts_ticks", "frames", "packets"):
-        candidate = payload.get(key) if isinstance(payload, Mapping) else None
+        candidate = (
+            _frame_records(payload) if key == "frames" and isinstance(payload, Mapping)
+            else payload.get(key) if isinstance(payload, Mapping)
+            else None
+        )
         if key == "pts_ticks" and isinstance(candidate, (list, tuple)):
             if payload.get("stream_index") == probe.selected_stream_index:
                 values.extend(candidate)
@@ -203,9 +221,9 @@ def _frame_presentation_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
     Packets and a top-level ``pts_ticks`` key are never consulted here.
     """
     payload = probe.ffprobe_json
-    frames = payload.get("frames") if isinstance(payload, Mapping) else None
-    if not isinstance(frames, list):
+    if not isinstance(payload, Mapping):
         return ()
+    frames = _frame_records(payload)
 
     def as_tick(value: Any) -> int | None:
         if isinstance(value, int) and not isinstance(value, bool):
