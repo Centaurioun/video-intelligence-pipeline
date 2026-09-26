@@ -35,8 +35,15 @@ class TmpGitRepo:
         return subprocess.run(("git", *args), cwd=self.root, env=self.env, check=True,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout
 
-    def commit_support_anchor(self, artifacts):
+    def commit_intermediate(self):
+        (self.root / "intermediate.txt").write_bytes(b"between S0 and S7")
+        self._git("add", "intermediate.txt")
+        self._git("commit", "-q", "-m", "intermediate")
+        return self._git("rev-parse", "HEAD").decode().strip()
+
+    def commit_support_anchor(self, artifacts, parent_commit=None):
         """Create the plan's test-support S7 with Git plumbing, independent of production code."""
+        parent_commit = parent_commit or self.base
         rows = []
         anchored = []
         for item in artifacts:
@@ -48,10 +55,10 @@ class TmpGitRepo:
             anchored.append(AnchoredBlob(item.repository_path, blob, item.sha256, item.octets))
         tree = subprocess.run(("git", "mktree"), cwd=self.root, env=self.env, input=b"".join(sorted(rows, key=lambda row: row.split(b"\t", 1)[1])),
                               check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout.decode("ascii").strip()
-        commit = subprocess.run(("git", "commit-tree", tree, "-p", self.base, "-m", "test-support S7"),
+        commit = subprocess.run(("git", "commit-tree", tree, "-p", parent_commit, "-m", "test-support S7"),
                                 cwd=self.root, env=self.env, check=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE).stdout.decode("ascii").strip()
-        return S7AnchorCreateResult(commit, tree, self.base, tuple(anchored))
+        return S7AnchorCreateResult(commit, tree, parent_commit, tuple(anchored))
 
     def commit_artifacts(self, artifacts):
         for item in artifacts:
@@ -99,7 +106,7 @@ def evidence_dag_anchored_s1(evidence_dag_verified_repository_context, evidence_
 
 
 def anchor_mutation_fixture(mutation, repo, artifacts):
-    anchor = anchormod.create_s7_anchor(repo.base, artifacts)
+    anchor = repo.commit_support_anchor(artifacts)
     if mutation == "wrong_parent":
         return anchormod.verify_s7_anchor(S7AnchorCreateResult(anchor.commit_sha, anchor.tree_sha, "0" * 40, anchor.anchored), artifacts)
     # Build a separately committed falsifier with one controlled tree mutation.
@@ -157,20 +164,26 @@ def test_equal_value_caller_s1_cannot_substitute_for_registered_anchor(evidence_
 
 def test_verified_context_and_s7_share_exact_tmp_repo_lineage(evidence_dag_tmp_git_repo, evidence_dag_s7_anchor,
                                                                evidence_dag_verified_repository_context,
-                                                               evidence_dag_anchored_s1):
+                                                               evidence_dag_anchored_s1,
+                                                               evidence_dag_frozen_artifacts):
     assert evidence_dag_verified_repository_context.canonical_root == evidence_dag_tmp_git_repo.root
     assert evidence_dag_verified_repository_context.evaluation_commit == evidence_dag_s7_anchor.commit_sha
     assert anchormod._extract_registered_anchored_s1(evidence_dag_anchored_s1, evidence_dag_verified_repository_context) is evidence_dag_anchored_s1.frozen_s1
-    wrong_parent = S7AnchorCreateResult(evidence_dag_s7_anchor.commit_sha,
-                                        evidence_dag_s7_anchor.tree_sha,
-                                        "0" * 40,
-                                        evidence_dag_s7_anchor.anchored)
+    intermediate = evidence_dag_tmp_git_repo.commit_intermediate()
+    non_s0_anchor = evidence_dag_tmp_git_repo.commit_support_anchor(
+        evidence_dag_frozen_artifacts, parent_commit=intermediate)
+    assert anchormod.verify_s7_anchor(non_s0_anchor, evidence_dag_frozen_artifacts).passed
+    non_s0_context = gitmod.verify_repository_context(
+        _authority(evidence_dag_tmp_git_repo), non_s0_anchor.commit_sha)
+    assert non_s0_context.evaluation_commit == non_s0_anchor.commit_sha
+    assert non_s0_anchor.parent_commit_sha == intermediate
+    assert non_s0_anchor.parent_commit_sha != non_s0_context.base_controller_commit
     try:
-        anchormod.resolve_anchored_s1(evidence_dag_verified_repository_context, wrong_parent)
+        anchormod.resolve_anchored_s1(non_s0_context, non_s0_anchor)
     except EvidenceDagError:
         pass
     else:
-        raise AssertionError("S7 parent differing from S0 was accepted")
+        raise AssertionError("valid S7 with an intermediate parent differing from S0 was accepted")
 
 
 @pytest.mark.parametrize("mutation", ["missing", "extra", "changed", "wrong_parent"])
