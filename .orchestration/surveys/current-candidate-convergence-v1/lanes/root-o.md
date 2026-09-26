@@ -1,0 +1,21 @@
+# Root-O candidate convergence survey
+
+**Lane:** ROOT-O  
+**Frozen survey base:** `72c71b7474968fa2dc88ecf9145489226a4cc986`  
+**Ref refresh:** `git fetch --prune origin` completed; examined immutable remote refs.  
+**Disposition:** current best candidate is `origin/execution/software-architecture-completion-20260925-v1/root-o-recert-001-authority-boundary-remediation-v1` at `13e42a16aaae9ee117abd30059bf56079617695d`. It is a repair candidate, not an accepted/recertified head. Do not infer closure from its branch name or product commits.
+
+## Lineage and durable evidence
+
+- **Cold review** — `root-o-cold-software-closer`, tip `df100616ed292c4e0b546bbbb080ea26913749be`. Durable files under `.orchestration/software-architecture-completion-20260925-v1/goals/root-o/` include `FINDINGS.json`, `PROBLEMS.json`, `VERIFICATION_LEDGER.json`, and `handoff.json`. Handoff explicitly says `ROOT_O_BLOCKED_LOAD_BEARING_SOFTWARE_DEFECT`, primary `PROB-ROOT-O-012`, co-blockers `PROB-ROOT-O-001` and `PROB-ROOT-O-002`, and success expression not emitted. Findings are a real-source ffprobe 9.0.1 `packets_and_frames` parsing defect, Gate-2 workload semantic validation gap, and source-authorization identity mismatch.
+- **Remediation convergence** — `root-o-remediation-convergence-v1`, tip `b0f8fdcb`. Its handoff records candidate `d9cd3b5275715821e39465d1ec5bc7d1dd84723b`, exact merged/tested union, and open `PROB-ROOT-O-012`; terminal state `BLOCKED_VERIFICATION`. `REVIEW.md` says the timestamp parser violates the frozen fallback/exact-format contract (`best_effort_timestamp="--40"` prevents later `pts="40"`; whitespace-padded timestamps accepted). R2 and source-auth checks were cleared for that candidate, but recertification had not started.
+- **Final recertification v1** — `root-o-final-recertification-v1`, tip `19f96fe4`. Its durable `handoff.json`, `PROBLEMS.json`, `REVIEW.md`, and `VERIFICATION_LEDGER.json` identify exact subject `79770e70472b261b94dd53acaf0b13a4ba720a57` and terminal `ROOT_O_RECERT_BLOCKED_LOAD_BEARING_SOFTWARE_DEFECT`, primary `PROB-ROOT-O-RECERT-001`. Confirmed direct calls to exported `prepare_real_source` accepted a caller-constructed mapping omitting `record_digest` and expiry; the owner-envelope validator was only enforced by CLI. Repair was explicitly not authorized in that recert Goal. The ledger reports Gate-2 256 passed, Gate-3 1629 passed, VIP-FVS 734 passed/11 xfailed, SOURCE-AUTH 67/67 and exact-admin runtime pass; these results apply to its exact subject, not later commits.
+- **Authority-boundary remediation candidate** — `root-o-recert-001-authority-boundary-remediation-v1`, tip `13e42a16`. First-parent history after the recert subject includes `26421c1c` semantic prepare authorization validation, `e933d54c` service-entry enforcement, `844aed43` CLI artifact validation, `4531372f` pre-publication revalidation, `d8216e6f` caller migration, `809d92a7` scope matrix tests, and `13e42a16` false-green reload guard tests. Tip diff is limited to three tests (`tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py`, `tests/vip_fvs/integration/test_real_source_prepare.py`, `tests/vip_fvs/unit/test_real_source_service.py`). No Root-O-specific `handoff.json`, `PROBLEMS.json`, verification ledger, or implementation receipt exists at this tip; no durable evidence in this branch establishes test results or closure.
+
+## Candidate disposition
+
+Select `13e42a16aaae9ee117abd30059bf56079617695d` as the most recent meaningful Root-O candidate because it descends from the prior exact recert subject and adds authority-boundary repair/test commits. Mark it **pending exact-head verification and fresh independent recertification**. Keep the durable historical blockers attached to their respective subjects: cold review blockers (012/001/002), convergence R1 timestamp blocker, then `PROB-ROOT-O-RECERT-001` on `79770e70`. The commits on the remediation ref are evidence of edits, not proof that these Problems are resolved. No later Root-O recert result was found among the inspected refs.
+
+## Scope and access notes
+
+This survey read refs and blobs only; it did not inspect any active writer worktree or run tests. No product source was changed. Evidence paths above are within `.orchestration/software-architecture-completion-20260925-v1/goals/` on the cited refs.
