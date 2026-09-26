@@ -499,12 +499,13 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
         "source_pts_interval": source_pts, "timebase": tb, "attempt_id": request.attempt_id,
         "evidence_class": authoritative_evidence_class,
     }
-    # Re-check the owner-scoped authorization immediately before publication;
-    # source/query/runtime/index scope must still be current after retrieval and
-    # refinement work has completed.
+    # Reload the pinned artifact immediately before publication.  Reusing the
+    # object loaded before probe/retrieval would allow a replaced authorization
+    # file to bypass the publication boundary.  The helper rebuilds context from
+    # the invocation and checked runtime, then runs the canonical validator and
+    # source identity check against the bytes currently on disk.
     try:
-        validate_prepare_authorization(artifact, auth_context, phase="publication")
-        validate_prepare_source_identity(accepted, auth_context)
+        artifact, accepted, auth_context = _authorize_prepare(request)
     except (PilotAuthorizationError, OSError, TypeError, ValueError) as exc:
         raise _refuse(str(exc)) from exc
     refinement_path = request.output_root / "refinement" / f"{refinement_id}.json"
@@ -545,6 +546,19 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
         "candidate": candidate, "refinement": refinement,
         "presentation": {"display_only": True, "start_seconds": 0.0, "end_seconds": 1.0},
         "dependency_digest": "0" * 64, "decision": None,
+    }
+    # ReviewBundle construction is pure, but the authorization must still be
+    # current at its publication boundary.  Use the fresh accepted projection
+    # for every authorization field and refuse before the save side effect.
+    try:
+        artifact, accepted, auth_context = _authorize_prepare(request)
+    except (PilotAuthorizationError, OSError, TypeError, ValueError) as exc:
+        raise _refuse(str(exc)) from exc
+    payload["authorization"] = {
+        "discovery_policy_ref": accepted.discovery_policy_ref,
+        "refinement_policy_ref": accepted.refinement_policy_ref,
+        "policy_digest": str(accepted.values["policy_digest"]),
+        "scope_digest": str(accepted.values["scope_digest"]),
     }
     bundle = ReviewBundle.create(payload, run_id=request.attempt_id, bundle_id=payload["bundle_id"], created_at=payload["created_at"])
     path = save_review_bundle(bundle, request.output_root / "review-bundle.json")
