@@ -1,0 +1,220 @@
+{
+  "schema": "software-architecture-completion.root-o-findings.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-o-cold-software-closer",
+  "goal_id": "goal-20260926-root-o-cold-software-closer",
+  "subject_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "review_mode": "COLD_REVIEW_ONLY_NO_REPAIR_AUTHORITY",
+  "terminal_state": "ROOT_O_BLOCKED_LOAD_BEARING_SOFTWARE_DEFECT",
+  "terminal_state_primary_blocker": "PROB-ROOT-O-012",
+  "success_expression_NOT_emitted": "SOFTWARE_ARCHITECTURE_COMPLETE_FOR_CURRENT_CHARTER is NOT emitted and is not supportable for this candidate.",
+  "adjudication_rule_applied": "No child finding was accepted on the child's authority alone. Every CRITICAL/GOAL_BLOCKING item was independently re-derived or independently reproduced against repository evidence by Root O (see PROBLEMS.json and VERIFICATION_LEDGER.json).",
+
+  "blocking_findings_confirmed_by_root_o": [
+    {
+      "id": "PROB-ROOT-O-012",
+      "short": "L-1 real-source path non-functional on ffprobe 9.0.1",
+      "severity": "GOAL_BLOCKING",
+      "load_bearing": true,
+      "root_o_reproduction": "yes — product argv key-shape experiment plus direct _frame_presentation_pts() call plus discriminating key re-projection control",
+      "reported_by": "LANE_L (L-1)"
+    },
+    {
+      "id": "PROB-ROOT-O-001",
+      "short": "G-1 Gate-2 workload.json schema unenforced; verifier certifies a schema-violating workload",
+      "severity": "GOAL_BLOCKING",
+      "load_bearing": true,
+      "root_o_reproduction": "yes — product-API probe (write_bundle + verify_bundle) returning valid=True/failures=()/ProtocolValidity.VALID for a semantically destroyed but key-complete workload",
+      "reported_by": "LANE_G (G-1)",
+      "independently_confirmed_by": ["LANE_L (L-2 reproduced the behaviour)", "Root O"],
+      "dissent_recorded": "LANE_L disputes load-bearing because verify_bundle has zero non-test callers; Root O upholds GOAL_BLOCKING with reasoning recorded in PROBLEMS.json and notes it is at minimum MATERIAL_NONBLOCKING under the dissenting reading and must be closed in the same Gate-2 remediation."
+    },
+    {
+      "id": "PROB-ROOT-O-002",
+      "short": "A-1 SOURCE-AUTH unsatisfiable under the Root-O identity (unauthorized-count=6)",
+      "severity": "GOAL_BLOCKING",
+      "load_bearing": true,
+      "defect_kind": "AUTHORITY (not a product software defect)",
+      "root_o_reproduction": "yes — differential control (same tree, same admin commit bff7ed2a, root-n identity -> 0; root-o identity -> 6) plus canonical-main baseline control",
+      "reported_by": "Root O preflight section 8; independently reproduced by LANE_A (A-1)"
+    }
+  ],
+
+  "lane_results": {
+    "A": {
+      "memo": "LANE_A_AUTHORITY_SECURITY.md",
+      "disposition": "LANE_A_BLOCKED_AUTHORITY",
+      "findings": [
+        {"id": "A-1", "severity": "GOAL_BLOCKING", "load_bearing": true, "summary": "SOURCE-AUTH unsatisfiable on the Root-O branch; 6 accepted Root-L src paths classify UNAUTHORIZED. Also showed the verifier can never be green on an integrated main because on main the identity resolves NOT_OBSERVED and current_authorized is then always False.", "root_o_disposition": "UPHELD as PROB-ROOT-O-002 (authority defect)."},
+        {"id": "A-2", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "The 'no wildcard src/**' manifest prohibition is unenforced: on branch g0-rev18 current_authorized('src/gate0/EVIL_NEW_FILE.py') is True and _domain_matches admits 'src/**' with no breadth guard. Root-E/Root-F wildcard domains are unreachable (no positive current witness), so no live whole-tree leak.", "root_o_disposition": "UPHELD as material debt; the prohibition is declarative only. Owner adjudication recommended."},
+        {"id": "A-3", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "SOURCE-AUTH coverage is src-only and never self-declared at runtime; 116 untracked non-src paths exist with zero verifier output; content is never checked (path existence only). Scope limit IS documented in the base record.", "root_o_disposition": "UPHELD as material debt; documented scope limitation."},
+        {"id": "A-4", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "The Root-O manifest slot is the only one of 10 with no task_packet key, so current_authorized is permanently False for Root-O (fails CLOSED); wiring it would NOT fix A-1 because Root-O domains are evidence-only.", "root_o_disposition": "UPHELD; fails closed, so it is not itself a bypass."},
+        {"id": "A-5", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "Authority is resolved from the LOCAL mutable admin ref and remote-freshness is hard-coded NOT_OBSERVED; blob_exists accepts any local-odb blob with no reachability requirement.", "root_o_disposition": "UPHELD as material debt; local and origin admin refs verified equal at review time."}
+      ],
+      "verified_negatives": "No git-write path reachable from src; branch-is-main check intact; siglip_local.load_cpu digest-pins with local_files_only=True so model download is closed; gate promotion has no executor; egress.py is deny-by-default. Contract tests 67/67 in both interpreters."
+    },
+    "B": {
+      "memo": "LANE_B_EVIDENCE_PROVENANCE.md",
+      "disposition": "LANE_B_COMPLETE_NO_LOAD_BEARING_DEFECT_FOUND",
+      "headline": "The taxonomy falsification FAILED to break the invariant: the five approved evidence classes remain distinct and identically enumerated across gate0/gate1/gate2/gate3/vip_fvs and schemas; NOT_OBSERVED is refused as an evidence class at 6 seams and in every schema evidence_class constraint; NOT_OBSERVED->MEASURED and MATCHED->MEASURED upgrades are refused; attestation replay for a different interval/subject/revision/bytes is refused with named axes. 659 targeted gate3 evidence tests passed.",
+      "findings": [
+        {"id": "B-1", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "MATCHED support provenance is record-self-declared; a fabricated MATCHED record naming a nonexistent mapping_artifact_ref is admitted and reaches technical QC PASS. No product producer emits those keys, so latent."},
+        {"id": "B-2", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "Gate-0 'identifiers are not content digests' is unenforced: validate_opaque_id('a'*64) is True and the source_manifest $defs/id admits sha256 shape for revision_id/content_id. No current producer."},
+        {"id": "B-3", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "Run-manifest policy provenance unvalidated, and the product producer fills policy_decision_refs with a refinement id; no receipt axis reads it."},
+        {"id": "B-4", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "Refusal records are labelled evidence_class=MEASURED; all current predicates still refuse them, so no unsound claim."},
+        {"id": "B-5", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "Declared-origin resolve_origin/traverse_origins has no caller anywhere (dead protocol); resolve_origin also calls a caller-supplied method against the module's own invariant."},
+        {"id": "B-6", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "build_receipt has no self-digest and no in-tree re-verifier; the receipt itself disclaims non-forgeability (provenance_scope='structural-content-addressed (NOT cryptographic non-forgeability)')."},
+        {"id": "B-7", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "vip_fvs.pilot_report.observation defaults an unobserved row to evidence_class=MEASURED; the module has no product caller."}
+      ]
+    },
+    "C": {
+      "memo": "LANE_C_TEMPORAL_AUTHORITY.md",
+      "disposition": "NO_TEMPORAL_AUTHORITY_FALSIFICATION",
+      "headline": "Source-native PTS/timebase IS the enforced authority; there is NO seconds-nominal-FPS production path (the only literal is an explicitly labelled adversarial comparator whose discrimination was verified); semantic timestamps cannot reach a frame-accurate cut; the Root-G 132-node surface was located (it exists only as the 8-file pytest argv in the Root-N ledger, T-ROOTG132) and independently re-run at exactly 132 passed, mapping 1:1 onto design section 9.4's four protections and reachable through integrated consumers (40 + 788 + 55 nodes green).",
+      "findings": [
+        {"id": "C-1", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "Confirms the A-prime advisory bypass AND corrects its rationale: the in-code comment's claim that the two FROZEN axes are ALWAYS claimability-gating is FALSE for a non-MEASURED record, because kind admission early-returns at receipt.py:660-662 so INTERVAL_MISMATCH is never derived - a MATCHED record with a deliberately wrong interval yields gating=[] and present_invalid=False. Not new (Root-M OBS-TF3-01) and not reachable (no production caller sets the flag)."},
+        {"id": "C-2", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "experiments/persistent_local_index/media.py:159 recovers PTS as int(round(pts_time*timebase_den)) omitting /timebase_num; masked by its own round-trip guard, so it fails CLOSED with SAMPLE_PTS_ROUNDTRIP_FAILED for num!=1. Latent; pts_time is never SELECTed back."},
+        {"id": "C-3", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "src/gate3/temporal.py:24 _within_one_tick gives classify_vfr a +/-1-tick tolerance, so a 2x frame drop on a 1/25 base classifies as CFR 'false'. Fail-closed consequence only (misclassified VFR BLOCKS the receipt via discriminating.py:41-42); uses measured PTS deltas only, so not a rule-7 violation."}
+      ],
+      "deferred": ["F-TEMPORAL-002 unbounded monotonicity scan (design-authorized over-refusal, still present)", "F-TEMPORAL-003 presentation_order ignored (only SyntheticDecoder exists)", "F-TEMPORAL-004 1/2 vs 2/4 refused AMBIGUOUS (fail-safe, reproduced)"],
+      "repaired_confirmed": "F-TEMPORAL-001 CONFIRMED REPAIRED (num=0/den=0/num=-1/den=-2 and valid+invalid siblings all now yield [('AMBIGUOUS','FAILED')] only)."
+    },
+    "D": {
+      "memo": "LANE_D_GATE0_RUNTIME.md",
+      "disposition": "LANE_D_PASS — no load-bearing Gate-0 runtime defect",
+      "headline": "tests/gate0 = 721 passed, 0 failed, 0 errors, 0 skipped, 0 xfail, 0 xpass under the sanctioned 3.11.9 interpreter with PYTHONPATH unset (reproduced twice, exactly matching Root-N). Wrong interpreter (3.14.7) yields 7 failed / 714 passed, so the 3.11 requirement is genuinely enforced. 16/16 malformed/absent/duplicate inventory+policy attacks REFUSED. gate0-run.sh returns SANDBOX_ATTESTATION exit 20 because /usr/bin/bwrap and /usr/bin/python3.11 are both absent on this host (DEFERRED_EMPIRICAL).",
+      "findings": [
+        {"id": "F-LD-01", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "--config/--digests silently skipped when combined with --schemas/--foreign-keys/--artifact-count/--manifest-closure (verify-gate0.py:1854 returns before 1858-1867).", "root_o_disposition": "UPHELD -> PROB-ROOT-O-003; independently reproduced by Root O and extended by Lane J (args.digests is never read anywhere: a phantom flag)."},
+        {"id": "F-LD-02", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "--invalidation without --candidate-root reports invalidation=PASS exit 0 after only in-process self-tests, unlike --foreign-keys/--manifest-closure which refuse.", "root_o_disposition": "UPHELD -> PROB-ROOT-O-003."},
+        {"id": "F-LD-03", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "src/gate0/__init__.py is absent (gate1/2/3 have it), so gate0 is a PEP 420 namespace package and the src-first sys.path insert does not bind it; a later PYTHONPATH dir with gate0/__init__.py WINS (substituted package reproduced executing). Not load-bearing because sanctioned runs use env -u PYTHONPATH and the launcher path uses bwrap --clearenv.", "root_o_disposition": "UPHELD as material debt; narrowest fix is the one-file marker."},
+        {"id": "F-LD-04", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "The 'Complete battery' label overstates coverage; the only complete 13-file root fails --schemas instance validation; 20 '=PASS' lines vs recorded pass_axes=17.", "root_o_disposition": "UPHELD -> PROB-ROOT-O-003 (evidence caveat); the axis count inconsistency was independently confirmed by Lane J (J-5)."},
+        {"id": "F-LD-05", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "decoder.py:537-541 reads top-level config['python_version'] instead of runtime.python_version, making the declared-value branch unreachable and the value always the live sys.version. Inert under the schema enum pin.", "root_o_disposition": "UPHELD as material debt."}
+      ],
+      "rejected_false_positives": ["fabricated runtime/tool identity (it is live-measured: 3.14 flips python_version to 3.14.7)", "3.11 not genuinely enforced (schemas/gate0/config.json pins the enum; 3.14 preflight refuses SANDBOX_CONFIG exit 20)", "malformed/duplicate inventory+policy accepted (refused, including duplicate envelope ids)", "_envelopes() dedup hole (caught by check_manifest_closure)"]
+    },
+    "E": {
+      "memo": "LANE_E_GATE1_FRAMEWORK.md",
+      "disposition": "LANE_E_COMPLETE_WITH_MATERIAL_NONBLOCKING_FINDINGS — no CRITICAL, no GOAL_BLOCKING",
+      "headline": "Gate-1 additions are 50/50 ADDITIONS absent from canonical main and authorized by master-plan Task 3; Root-N modified ZERO Gate-1 paths. The boundary is genuinely fail-closed: 12 digest-consistent extra/missing/malformed mutations were all refused with typed codes. The preregistration/winner deferral is honoured (winner/superiority terms exist only as denylists and their negative tests).",
+      "findings": [
+        {"id": "F1", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "stage_status is unverified producer attestation: src/gate1/control.py:222 hardcodes 'SUCCEEDED', descriptors.py:177 only checks enum membership, verify.py never reads the field. A BLOCKED run ships stage_status=SUCCEEDED and tampered PLANNED/CANCELLED/FAILED over an executed PASS run all verify PASS. Not blocking because VerifiedRun.report is recomputed and does not carry stage_status."},
+        {"id": "F2", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "One shipped gate1 test FAILS on the Gate-0 sanctioned 3.11 interpreter (1 failed / 555 passed) but passes 556/556 on the non-Gate-0 3.14.7 interpreter in which gate1 is certified. Root cause measured: json.loads of a deeply nested array raises RecursionError on 3.11 (swallowed at lineage.py:264-271 so the depth guard is never reached) but parses on 3.14. No raw RecursionError escapes; structural over-depth still fails closed on both."},
+        {"id": "F3", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "capability_descriptor carries two incompatible closed status vocabularies: the schema admits OBSERVED while descriptors.py:26 enforces SUCCESS/PARTIAL/FAILED/UNSUPPORTED/ESCALATED, so OBSERVED passes the schema and is rejected at runtime while SUCCESS is rejected by the schema."},
+        {"id": "F4", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "metric_name producer/schema divergence: evaluation_inputs.v1.json:25 pins ['mean_label'] while control.py:43-47 and evaluation.py:34-41 accept any name (ndcg_at_10 refused late as INVALID_ARTIFACT_PAYLOAD). Fail-closed direction."},
+        {"id": "F5", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "3 of 4 envelope schemas are unwired: only evaluation_envelope.json is produced at runtime; the registry declares 14 of 18 shipped schemas, leaving arm_output_envelope.v1, candidate_envelope.v1 and ranking_envelope.v1 unwired. This is why F1 survived all 556 tests."}
+      ],
+      "cross_ref": "F5/F3/F4 generalize into PROB-ROOT-O-005 and are corroborated by Lane I's I-002 (six schemas/gate2 documents plus schemas/vip_fvs/review_bundle.json are published but read by no consumer)."
+    },
+    "F": {
+      "memo": "LANE_F_SEMANTIC_MULTISOURCE.md",
+      "disposition": "no CRITICAL / no GOAL_BLOCKING",
+      "headline": "K public-interface digest independently recomputed under Python 3.14.7 as ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18 with MISSING_SYMBOLS=none, stable over 3 runs. DEF-8 fabricates nothing: 12/12 independent attacks refused, including a canonically re-sealed forged bundle. Gate-0 use-time policy recheck is retained AND live (the cached flag stays True while the post-expiry verdict flips to deny, so it is not a tautology). Multi-source ordering is deterministic, total and injective over 200 shuffles. Semantic non-authority is enforced structurally. Root-N's 726 passed / 11 xfailed reproduced exactly.",
+      "findings": [
+        {"id": "F-001", "severity": "MATERIAL_NONBLOCKING", "load_bearing": "Lane F recorded YES; Root O adjudicates NO under the current charter", "summary": "CWD-dependent source identity: src/vip_fvs/cli.py:311 resolves a manifest-relative source_path against the process CWD, so the same manifest and revision_id 'rev-rel' bound to two different byte streams both exit 0 and both persist source_revision_id='rev-rel'. Bounded: within ONE index root the second digest is refused with SOURCE_REVISION_ALREADY_BOUND_TO_OTHER_CONTENT; exposure needs distinct index roots.", "root_o_disposition": "PROB-ROOT-O-008; escalation condition recorded (becomes GOAL_BLOCKING only if CWD-independent source-identity pinning is made an explicit completion criterion, which the governing design and task packet do not state). Lane J independently confirmed the same node is a live strict-xfail."},
+        {"id": "F-002", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "Legacy-schema resume is misclassified (coordinator.py:156-160 says the absent column means 'no revision recorded' but the guard at :177-182 raises AMBIGUOUS_PERSISTED_SOURCE_BINDING) and the storage migration at storage.py:478-479 is unreachable via run_multi_source. The pinned xfail reason text is STALE."},
+        {"id": "F-003", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "Persisted hit provenance is restamped from the CURRENT binding on SKIPPED_UNCHANGED resume (coordinator.py:321-322), an AGENTS.md rule-10 provenance defect. No privilege escalation because the resuming policy must still pass the live recheck."},
+        {"id": "F-004", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "One source disappearing mid-run discards sibling accounting (coordinator.py:265-271 raises SOURCE_UNREADABLE_AFTER_INDEX instead of returning partial results with complete=False)."},
+        {"id": "F-005", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "K-digest coverage gap: interface_digest.py:56-59 omits bind_prepared_real_source from the digested surface and K_WIRE_SCHEMAS is a hard-coded literal, so the digest is not by itself evidence the DEF-8 seam signature is unchanged. Also payload['python']='3.14' is inside the canonical bytes, making the digest Python-minor-version-sensitive. Lane F verified the signature separately by inspect.signature."}
+      ],
+      "recorded_disclosure_gap": "PROBLEMS.json and handoff.json contain zero occurrences of F2-D / AMBIGUOUS_PERSISTED / SOURCE_UNREADABLE_AFTER_INDEX; the 11 xfails are absorbed into '11 xfailed (pre-existing accepted set)' without identities. The counts are honest; the enumeration is not."
+    },
+    "G": {
+      "memo": "LANE_G_GATE2_RELIABILITY.md",
+      "disposition": "LANE_G_FALSIFICATION_COMPLETE_WITH_ONE_LOAD_BEARING_FINDING",
+      "findings": [
+        {"id": "G-1", "severity": "GOAL_BLOCKING", "load_bearing": true, "summary": "workload.json semantics enforced nowhere; the verifier certifies a schema-violating workload as valid and eligible.", "root_o_disposition": "UPHELD after independent product-API reproduction -> PROB-ROOT-O-001. Lane L reproduced the behaviour but disputed load-bearing; dissent recorded in PROBLEMS.json."},
+        {"id": "G-2", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "Recovery decisions bound only to (run_id, attempt_id) with no artifact digest and InjectionRecord.evidence never persisted; two bundles over different measured artifacts produce byte-identical fault_recovery.jsonl and transplanting rows still verifies valid=True / NO_DEFICIT_OBSERVED."},
+        {"id": "G-3", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "invariant_preserved is never reconciled with predicate_results (type-checked then dropped)."},
+        {"id": "G-4", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "The declared closed RECOVERY_PREDICATES vocabulary is unenforced by contract or verifier, and two test modules encode contradictory expectations."},
+        {"id": "G-5", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "FaultSpec.restart_boundary is unvalidated, has no reader, and is never persisted."}
+      ],
+      "held_under_attack": "Byte corruption/truncation/absence/FIFO/symlink/CRLF/duplicate-record-id all refused fail-closed with stable codes and no raise (11 mutations); re-publication refused BUNDLE_ROOT_NOT_EMPTY with first-bundle bytes unchanged; partial-publication residue refused and diagnosed; cross-process and PYTHONHASHSEED{0,1} byte-identical trees; first-writer lock exclusion; constructed fault tails labelled NOT_OBSERVED. tests/gate2 231 passed; targeted recovery/verifier/protocol nodes 35 passed; determinism node 1 passed.",
+      "per_id_adjudication": {"U1/U3": "MATERIAL_NONBLOCKING, not load-bearing (hostile hard link; attacker write access inside the managed generation tree required; closure needs an owner hard-link policy decision)", "U5": "MATERIAL_NONBLOCKING, not load-bearing (static prepopulation escape gated by 32-bit suffix prediction plus generation-dir write access)", "FL2R6B-S1": "NOT_A_FINDING — explicit owner scope limitation (check-then-use race / dirfd-openat redesign ruled out of scope)", "FL2R6B-R3-D1": "CLOSED and independently re-verified at the subject SHA (the three SQLite sidecar names ARE in GENERATION_DESCENDANT_ENTRY_NAMES at model_space.py:210-212)", "M3-OPEN-3": "MATERIAL_NONBLOCKING, not load-bearing — confirmed still open at src/gate3/authority.py:182-185 but the load-bearing disjointness direction IS refused"}
+    },
+    "H": {
+      "memo": "LANE_H_GATE3_EDITORIAL_QC.md",
+      "disposition": "NO_GOAL_BLOCKING_DEFECT_FOUND",
+      "headline": "Protections hold under attack: the explicit human editorial boundary refuses model/tool principals and silent DOWNGRADE never promotes; export fail-closed (export_eligible requires a capability the source declares unreachable, and every consumer treats a truthy value as INVALID_SCOPE, not a grant); synthetic render refuses REAL/missing scope and stamps production_eligible=False; functional_prototype.py holds a binding-eligible refinement and deliberately does not pass the authority keyword, locked by a static AST test and by 6 passing run_chain nodes; no nominal-FPS equivalence path; no production/export CLI command. 269 + 124 + 6 targeted tests passed.",
+      "findings": [
+        {"id": "F1", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "subject_authority_advisory=True demotes every non-frozen A-prime axis (a MATCHED record becomes non-gating), a residual against the owner-accepted ADVISORY_BYPASS=PROHIBITED ruling. Enforced by caller convention only: default False, no src/ caller, no CLI flag.", "root_o_disposition": "PROB-ROOT-O-004; corroborated and refined by Lane C (C-1) and Lane K target (a); adjudicated not load-bearing because dead-but-publicly-selectable."},
+        {"id": "F2", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "EditPlanRevision.digest preimage projects decisions to decision_id only, so ACCEPT vs MODIFY (and different principal/rationale) share digest 695bd970...40c7. Mitigated by the real_preview_receipt human_decision_digest pin."},
+        {"id": "F3", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "source_revision_ids are opaque labels with no digest binding; byte identity travels only via pinned refinement evidence_digest and is_binding_eligible re-measurement."},
+        {"id": "F4", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "QCReport._consumed_digest falls back to the consumed attestation's own named_input_digest, so QC can pass while verify_verifier_report refuses the same attestation with NAMED_INPUT_DIGEST_MISMATCH. No QC-only consumer exists."},
+        {"id": "F5", "severity": "DEFERRED_EMPIRICAL", "load_bearing": false, "summary": "receipt_status/local_slice_status PASS can coexist with gate3_claimability_status NOT_CLAIMABLE (vfr_nonuniform); deferred to the E2E lane.", "root_o_disposition": "Adjudicated by Lane L (L-4): both surfaces reproduced at API and CLI, but no in-repo consumer treats the shorter field as claimable. Recorded as a residual hazard in PROB-ROOT-O-008."}
+      ]
+    },
+    "I": {
+      "memo": "LANE_I_CLI_SCHEMA_API.md",
+      "disposition": "NO CRITICAL / NO GOAL_BLOCKING; 2 MATERIAL_NONBLOCKING, both LOAD_BEARING=NO",
+      "headline": "The mission's hypothesized breakage did not exist: the I-J-K-L-M convergence plus Root-N's two source edits are compatible on every surface tested. K digest reproduced exactly with an independent SCHEMA_SQL byte-identity check; the new seam signature matches the approved form with a total refusal map (24 keys / 44 call sites / 0 missing / 0 unused); no CLI argument or subcommand removed; no public symbol removed or renamed across 86 shared modules; no runtime import cycle; config fail-closed 15/15 with schema/code agreement; CLI malformed input refused with exactly one JSON; 128/128 modules import; targeted suites 97+85+122 passed.",
+      "findings": [
+        {"id": "I-001", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "gate3 declares schemas/gate3 a load-bearing inventory surface that does not exist, and a missing surface is silently skipped (runmanifest.py:16, :34-37). Also a dangling normative citation at ingress.py:123. Pre-existing in canonical main; nothing loads it at runtime.", "root_o_disposition": "UPHELD -> PROB-ROOT-O-011."},
+        {"id": "I-002", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "Six schemas/gate2/*.json plus schemas/vip_fvs/review_bundle.json are published but read by no consumer; producers hand-mirror them. Lane I confirmed 7/7 gate2 field-set comparisons EXACT and a 25-case ReviewBundle mutation sweep produced 0 code-accepted-but-schema-violating records, so no divergence was substantiated - the residual is enforcement coverage only.", "root_o_disposition": "Folded into PROB-ROOT-O-001 as corroborating generalization: it shows G-1 is the workload.json instance of a systemic published-but-unenforced schema condition."}
+      ],
+      "rejected_false_positives": ["vip_fvs receipt _FIELDS(16) 'missing record_digest' (producer emits 17 keys = schema required 17)", "real_receipt artifacts code 13 vs schema required 5 (schema declares 13 properties, 5 required)", "56 'violations' in tests/gate0/fixtures/semantic-closure (documented deliberately incomplete; positive control runtime_and_failure_ledger.json CONFORMS)", "historical claim that ReviewBundle accepts schema-invalid payloads (REPAIRED - 25 mutations all refused)", "4 name-keyed enum mismatches (cross-gate homonyms)"]
+    },
+    "J": {
+      "memo": "LANE_J_TEST_EFFICACY.md",
+      "disposition": "LANE_J_COMPLETE — no CRITICAL/GOAL_BLOCKING test-efficacy defect; does NOT recommend ROOT_O_BLOCKED_LOAD_BEARING_SOFTWARE_DEFECT on test-efficacy grounds",
+      "headline": "Every load-bearing claim named in the lane mission has at least one negative control that empirically fails when the protection is removed: fail-closed inventory (4 failures), temporal PTS/VFR authority (fails at test_temporal_authority.py:101 when a nominal-FPS conversion is introduced), evidence taxonomy/semantic non-binding (12 failures), A-prime (36 failures). Recovery idempotency is the inverse case: its controls exist and are currently and correctly RED (strict xfail), i.e. the defect is live and declared, not hidden. Mutation experiments were confined to /tmp/lanej/mutant; no test was edited in the worktree.",
+      "findings": [
+        {"id": "J-1", "severity": "MATERIAL_NONBLOCKING", "load_bearing": "yes (verification instrument)", "summary": "Gate-0 verifier false-green: --config/--digests are silently skipped whenever --schemas/--foreign-keys/--artifact-count/--manifest-closure is present, and args.digests is never read anywhere (grep exit 1) - a phantom flag. The repository's own GAP-I-002 lock misses it because it runs flags one at a time and omits config/digests from ALL_FLAGS. No test anywhere asserts the verifier prints config_digest=.", "root_o_disposition": "UPHELD and reproduced by Root O -> PROB-ROOT-O-003. Root O does NOT treat the Root-N T-GATE0-VERIFIER record as evidence that the config/lock-digest and python-identity axes ran, and re-ran those axes correctly and in isolation (green)."},
+        {"id": "J-2", "severity": "NOT_A_FINDING", "load_bearing": "yes (the protection is covered)", "summary": "A-prime FAIL-CLOSED remains covered by an independent negative control Root-N did not edit: tests/gate3/test_aprime_subject_identity_falsification.py::test_l7_absent_authority_is_not_bound_and_not_invalid is collectible, not skipped (1 passed), genuinely fails on gate removal (mutant -> assert True is False at :1050), and its blob is byte-identical at Root-N base e346ebce and candidate. Not a lone sentinel: the mutant produces 36 failures across 6 gate3 files including 3 modules Root-N never edited.", "root_o_disposition": "UPHELD; CORROBORATES Root O's own preliminary check (248 passed in the three aprime_*falsification* modules)."},
+        {"id": "J-3", "severity": "MATERIAL_NONBLOCKING", "load_bearing": "Lane J YES (weakened oracle on a load-bearing surface); Root O records load_bearing=false for a live defect", "summary": "DEF-8 cross-binding is self-certified: the seam is referenced by exactly one test file authored in the same commit as the implementation; 27 of 38 refusal guards are individually removable with 0 test failures; the suite asserts only pytest.raises(ValueError) and is reason-blind. No silently ACCEPTED bad binding was demonstrated (surviving guards are redundant).", "root_o_disposition": "UPHELD as PROB-ROOT-O-009 with the unresolved question recorded (whether COMPOSING the 26 undetected guard removals yields an accepted bad binding requires a differential-oracle harness; deferred). Root O notes this is compounded by PROB-ROOT-O-012: DEF-8 was never validated against a real measurement at all."},
+        {"id": "J-4", "severity": "MATERIAL_NONBLOCKING", "load_bearing": "yes for the 11 xfails", "summary": "Independent re-derivation confirms 11 xfailed / 10 skipped / 0 xpassed. All 11 xfails are strict=True with 0 xpassed, so every pinned defect is still live. The 10 skips are all a missing inherited synthetic fixture /tmp/opt_media/{cfr,vfr}.mp4, and ffmpeg/ffprobe ARE present, so Root-N's recorded 'ffmpeg/model-absent guards' description of the skip mechanism is factually wrong even though the counts are right.", "root_o_disposition": "UPHELD as PROB-ROOT-O-010; the CWD source-identity item is recorded separately as PROB-ROOT-O-008."},
+        {"id": "J-5", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "Recorded verifier axis count is internally inconsistent (17 vs 20) for one identical command; actual observed 20.", "root_o_disposition": "UPHELD -> folded into PROB-ROOT-O-003."}
+      ],
+      "rejected_false_positives": ["A-prime now uncovered (REFUTED)", "PLI skips hide the temporal control (refuted - equivalent green oracles exist in vip_fvs and gate0)", "--foreign-keys/--manifest-closure/--artifact-count vacuous (refuted - they refuse by name and are covered)", "tests/gate0 721 overstated (refuted - independently reproduced 721 passed)", "DEF-8 tests vacuous (refuted as stated)", "'weak assertions dominate' (not substantiated: 44 bare truthiness of 7463 assert lines)"]
+    },
+    "K": {
+      "memo": "LANE_K_DEAD_DUPLICATE_PATHS.md",
+      "disposition": "LANE_K_COMPLETE — NO LOAD_BEARING DEAD/DUPLICATE/OBSOLETE DEFECT",
+      "headline": "Target (a) subject_authority_advisory is a REAL bypass but NOT REACHABLE: an AST census over 292 Python files found exactly two product build_receipt call sites (functional_prototype.py:867, coordinator.py:614), neither passing the flag; no CLI flag; no environment/config route; no **-unpacking; zero scripts/ call sites. Target (b) functional_prototype.py is NOT_A_FINDING: it is genuinely DIAGNOSTIC_ONLY_NONCLAIMABLE, reimplements nothing, and no competing claimability producer exists (the real_*_receipt modules use separate schemas that actively refuse Gate-3/M3 vocabulary).",
+      "findings": [
+        {"id": "K-2", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "One schema identity (vip_fvs.receipt.v1) is claimed by two divergent receipt shapes (coordinator.py:381-385 lacks gate3_claimability_status/gate3_non_claimability_reason; :646-659 has them); no schema file and no validator exist; a .get()-style consumer would read shape A as claimable. Reachable alternate only via the exported configure_services (tests only)."},
+        {"id": "K-3", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "src/gate3/relations.py (FR-12) is fully orphaned; its silent 'legacy' comparability default is unselectable, while coordinate_space_key is declared-only in the live path."},
+        {"id": "K-4", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "Live frozen modules cite three scripts/*gate3* files as 'authoritative' that exist in no ref reachable from main. Byte-identical on main, so inherited, not a Root I-N regression."},
+        {"id": "K-5", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "Five zero-importer gate3 modules, all byte-identical to main (inherited)."}
+      ],
+      "lane_limitation_recorded": "Lane K's preamble states 'canonical main here = 10d496d7, not 72c71b74'. That is INCORRECT: 10d496d7 is the Root-L branch head. Root O re-verified canonical main = 72c71b7474968fa2dc88ecf9145489226a4cc986 repeatedly, locally, on origin/main and via ls-remote, and it is unchanged at final observation. Lane K's findings are unaffected (it used 72c71b74 as the stricter regression baseline), but its baseline statement is rejected.",
+      "rejected_false_positives": ["repeat.py:254 legacy digest (equality-checked and class rederives)", "contracts/validator.py:349 legacy (explicitly fails)", "real_preview_verifier.py:215 dead strict_artifact_digests (inert, fails SAFE, test-locked)", "real_receipt/real_preview_receipt as duplicate authority", "pilot_report.py:36 legacy Observation (test-only module)", "prototypes/google-video-analyzer/ (AGENTS.md rule 16, NOT_A_FINDING)", "'second build_receipt' (only one definition exists)"]
+    },
+    "L": {
+      "memo": "LANE_L_E2E.md",
+      "disposition": "LANE_L_COMPLETE_WITH_GOAL_BLOCKING_FINDING",
+      "headline": "The synthetic/generated-media coordinator pipeline IS genuinely end-to-end green (7/7 stages, CFR and VFR), Gate-0 source identity/custody/digest are preserved, semantic candidate and measured refinement are OBSERVED with binding_eligible semantics correct, the editorial boundary is explicit and synthetic-scoped, the non-production render/QC/receipt chain is OBSERVED with export_eligible False everywhere, and the final verification composition run TWICE produced BYTE-IDENTICAL reports (sha256 d72f7d12...3e95 with the same attestation_id and evidence_digest). The REAL-SOURCE pipeline is NOT executable end to end on the recorded toolchain.",
+      "findings": [
+        {"id": "L-1", "severity": "GOAL_BLOCKING", "load_bearing": true, "summary": "ffprobe 9.0.1 merges -show_frames -show_packets into top-level packets_and_frames; real_source_probe.py:161 requests both together while real_source_service.py:206 reads only payload['frames'], so _frame_presentation_pts() is empty and _source_pts_interval raises SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED at :258. prepare_real_source can never return a RealSourcePreparationResult, so the DEF-8 seam has no real input. No test catches it because every probe test injects a runner with hand-shaped {'frames': [...]}.", "root_o_disposition": "UPHELD after full independent reproduction including the discriminating key re-projection control -> PROB-ROOT-O-012, the PRIMARY blocker."},
+        {"id": "L-2", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "Independently reproduced the G-1 behaviour (a real Gate-2 bundle with workload.json sources=[]/queries=[]/dimension_bounds={} still verifies valid=True / protocol_validity=VALID / NO_DEFICIT_OBSERVED) but disputed its load-bearing status because verify_bundle has zero non-test callers and no workload branch in _recompute_disposition. Also noted the structural guard at tests/gate2/integration/test_bundle_verifier.py:1471-1527 omits workload.json (a false-green guard).", "root_o_disposition": "Behaviour CONFIRMED a third time; severity dissent recorded in PROB-ROOT-O-001; Root O upholds GOAL_BLOCKING with explicit reasoning."},
+        {"id": "L-3", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py:65 is non-hermetic: it reads tempfile.gettempdir()/vip-fvs-v3-plan-refinement.json written by an unrelated unit test; it fails standalone with FileNotFoundError and is green only in-tree.", "root_o_disposition": "UPHELD -> PROB-ROOT-O-013."},
+        {"id": "L-4", "severity": "MATERIAL_NONBLOCKING", "load_bearing": false, "summary": "receipt_status/local_slice_status PASS coexisting with gate3_claimability_status NOT_CLAIMABLE reproduced at API and CLI (exit 0); the only consumers keying on the shorter fields alone are cli.py:417 and coordinator.py:663, and no in-repo consumer treats it as claimable.", "root_o_disposition": "UPHELD as a residual hazard recorded in PROB-ROOT-O-008."},
+        {"id": "L-5", "severity": "NOT_A_FINDING", "load_bearing": false, "summary": "Determinism holds where claimed; only resource wall-clock/peak-disk bytes (and the digest that transitively embeds them) are inherently non-reproducible, and no artifact claims otherwise."}
+      ],
+      "suites_run": "tests/gate0 721 passed (sanctioned 3.11, PYTHONPATH unset); tests/gate2 231; tests/gate3 1629; tests/vip_fvs 726 passed / 11 xfailed; K digest ddcf7ce4...4e18 with MISSING_SYMBOLS=none"
+    }
+  },
+
+  "root_o_independent_adjudications": [
+    "A-prime fail-closed coverage: CONFIRMED still covered by an unedited independent negative control (Root O preliminary 248 passed; Lane J mutation-confirmed at test_aprime_subject_identity_falsification.py:1050). Root-N's five assertion flips in tests/gate3/test_aprime_honest_path.py and tests/gate3/test_third_continuation_honest_path.py did NOT remove the load-bearing fail-closed coverage.",
+    "Root-N's two 'out-of-surface' test edits (test_aprime_honest_path.py, test_third_continuation_honest_path.py): authorization RESOLVED. Both paths were later explicitly added to the Root-N authorized write surface by admin amendments b8f869f1 and 97621d93 and the diffs were ratified byte-identical (RATIFIED_EXISTING_DIFF_ONLY, further_edit_made=false). Root-N disclosed the chronology and the owner_attention_required flag honestly. NOT an authority violation on the final candidate.",
+    "Root-N's recorded verification counts: EVERY count Root O could independently execute was reproduced EXACTLY (721 / 3538+10+11 / 556 / 231 / 1629 / 726+11 / 329+10 / 132 / 3 / 30 / 535 / K digest). No count was inflated by omission except the Gate-0 'complete battery' config/digest axis (PROB-ROOT-O-003), which Root O re-ran correctly.",
+    "Root-N's recorded skip mechanism: REJECTED as stated. The 10 skips are a missing inherited synthetic fixture, not ffmpeg/model absence (ffmpeg and ffprobe are present). Counts right, mechanism wrong (PROB-ROOT-O-010).",
+    "Lane K's 'canonical main = 10d496d7' baseline statement: REJECTED. Canonical main is 72c71b74 and is unchanged at final observation.",
+    "Lane L's severity dissent on PROB-ROOT-O-001: RECORDED, not overridden silently. Root O upholds GOAL_BLOCKING with reasoning; under the dissenting reading it is at minimum MATERIAL_NONBLOCKING requiring the same Gate-2 remediation.",
+    "Lane F's LOAD_BEARING=YES on F-001: ADJUSTED to NO under the current charter, with the exact escalation condition recorded (PROB-ROOT-O-008).",
+    "Lane J's LOAD_BEARING=YES on J-3 (DEF-8 oracle weakness): RECORDED as an oracle weakness rather than a live acceptance defect, since no silently accepted bad binding was demonstrated; the unresolved composition question is recorded as deferred (PROB-ROOT-O-009)."
+  ],
+
+  "open_problem_re_adjudication_ref": "PROBLEMS.json > open_problem_re_adjudication (V-REPEAT-001, F-SANDBOX-001, E2-3, U1, U3, U5, FL2R6B-S1, M3-OPEN-3). None was inherited unexamined; U1/U3/U5/FL2R6B-S1/M3-OPEN-3 were adjudicated against primary Root-L/Root-M records by Lane G and re-verified at the subject SHA. FL2R6B-S1 is an explicit owner scope limitation and is CLOSED/NOT_APPLICABLE. The remaining seven are classified as deferred security architecture, deferred empirical Chapter-2 work, or non-blocking declared debt.",
+
+  "deferred_items_classification": {
+    "separate_runtime_security_architecture": ["V-REPEAT-001 (external cryptographic trust anchor; provenance_scope declares structural, not cryptographic, non-forgeability)", "F-SANDBOX-001 (executable allow-list / signed-config runtime policy; prohibited scope)", "U1/U3 (hostile hard-link write-through inside the managed generation tree)", "U5 (hostile prepopulated staging symlink, gated by 32-bit suffix prediction)"],
+    "empirical_benchmark_scale_production_outside_current_charter": ["E2-3 (requires an external preregistration commitment to the Gate-1 query universe; Gate-1 preregistration is deliberately deferred)", "real bwrap sandboxed launch/attestation (binaries absent on this host)", "any real-media/protected-media/archive-scale/production-render validation", "provider/model runtime execution"],
+    "non_blocking_software_debt": ["PROB-ROOT-O-003..011 and PROB-ROOT-O-013 as itemised in PROBLEMS.json"],
+    "closed_not_applicable": ["FL2R6B-S1 (owner scope limitation)", "FL2R6B-R3-D1 (independently re-verified closed at the subject SHA)"]
+  },
+
+  "no_repair_statement": "Root O modified no src/**, tests/**, scripts/**, schemas/**, config/** or docs/** path, no admin authority, no Root-N evidence, and no canonical main. git diff over src tests scripts schemas config against the subject SHA is EMPTY. Canonical main remains 72c71b7474968fa2dc88ecf9145489226a4cc986.",
+  "success_expression_authorization": "Root O is NOT authorized to emit SOFTWARE_ARCHITECTURE_COMPLETE_FOR_CURRENT_CHARTER for this candidate and does not emit it."
+}

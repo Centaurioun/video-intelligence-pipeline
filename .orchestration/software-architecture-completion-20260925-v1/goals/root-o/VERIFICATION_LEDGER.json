@@ -1,0 +1,258 @@
+{
+  "schema": "software-architecture-completion.root-o-verification-ledger.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-o-cold-software-closer",
+  "goal_id": "goal-20260926-root-o-cold-software-closer",
+  "execution_branch": "execution/software-architecture-completion-20260925-v1/root-o-cold-software-closer",
+  "review_mode": "COLD_REVIEW_ONLY_NO_REPAIR_AUTHORITY",
+  "terminal_state": "ROOT_O_BLOCKED_LOAD_BEARING_SOFTWARE_DEFECT",
+  "verification_is_not_certification": true,
+
+  "subject_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "subject_sha_note": "Root-O software base = the exact Root-N certified software candidate. Root O's branch was materialized from this SHA, NOT from the docs-only Root-N evidence head.",
+  "root_n_normalized_evidence_head": "d9533a4f1998717984f5cb1e46e6259da54ec2ef",
+  "root_n_certified_closeout_evidence_sha": "4227eb0434f022040b68f2dbb1b3a7bc145c5a58",
+  "root_o_admin_authority_sha": "bff7ed2a5b9b70bb6ed7d4469c06ea4ae54acc75",
+  "frozen_canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "canonical_main_at_final_observation": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "canonical_main_frozen": true,
+  "canonical_main_not_merged": true,
+  "planning_ref_consumed": "2527dfb91b80ddd3138ecff14f3bf375c84380b8",
+  "launcher_commit": "ceae63b3d14ff8b0e6204aa8ee1d8e228293b6b9",
+
+  "preflight_section_6": {
+    "result": "21 PASS / 0 FAIL",
+    "stale_input_terminal_not_triggered": true,
+    "main_local_equals_origin_main_equals_ls_remote": true,
+    "admin_local_branch_was_stale_then_cas_fast_forwarded": {
+      "from": "97621d933920345a4ad0dbae6103dbcafc912314",
+      "to": "bff7ed2a5b9b70bb6ed7d4469c06ea4ae54acc75",
+      "method": "git update-ref refs/heads/execution/execution-portfolio-20260924-v1/bootstrap <new> <old> (compare-and-swap, non-destructive)",
+      "note": "the admin authority object was absent locally and absent from anonymous HTTPS because the GitHub repository is private; it was obtained by authenticated git fetch and verified against ls-remote"
+    },
+    "ancestry_chain": {
+      "458960a8_is_ancestor_of_4227eb04": true,
+      "4227eb04_is_ancestor_of_d9533a4f": true,
+      "tree_invariance_candidate_to_evidence_head": "git diff --name-only 458960a8 d9533a4f touches only three .orchestration/.../root-n/ evidence JSON files; the src/tests/scripts/schemas/config diff is EMPTY"
+    },
+    "authority_and_governing_blobs_verified": {
+      "root_o_authority_record": "e89efd80fb189702c6a8c6d4aa0d78238f630e3b",
+      "root_o_task_packet": "c6c4b6258a8c85ba2b7796dd37a3b43d5de6a018",
+      "portfolio_manifest": "461e9407b5522db437a7ee1357678c738470b879",
+      "master_design": "bd82a8a878ff28771ff57f98ad617655869c1df7",
+      "master_plan": "54a882314f2abcb3e9dacb18c0fd478837591373",
+      "root_n_design": "004bbc7e37a9ff0edfb9dc1269283e171552bee5",
+      "root_n_implementation_plan": "57721d79ea9bf9ad787bb3a8f56c027eb1fca510",
+      "root_n_handoff_json": "e10effb716adb5b461cfccb492460fb7cc9ecdae",
+      "root_n_verification_ledger_json": "9523a8c18c0230072f032b951d0f4da01c2bc9fe",
+      "root_n_problems_json": "65c70ff2f0442359561d2eb38002b0fc56450739",
+      "root_n_merge_checkpoints_json": "d7e6cd0af98a456aa2867f07cb8107549e420fd7",
+      "root_n_repair_evidence_json": "ec2e1b4d194654b7b06342a4b68c115f056cdc39",
+      "root_n_context_md": "c7010b6c53ede953eae027625d89319e908bbb84"
+    }
+  },
+
+  "environment_partition": {
+    "partition_A_gate0_sanctioned": {
+      "interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+      "version": "3.11.9",
+      "pytest": "8.3.3",
+      "pythonpath": "UNSET (env -u PYTHONPATH)"
+    },
+    "partition_B_non_gate0": {
+      "interpreter": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python",
+      "version": "3.14.7",
+      "pytest": "8.3.3",
+      "pythonpath": "src:experiments:experiments/persistent_local_index/tests:.",
+      "import_mode": "importlib"
+    },
+    "all_pytest_runs_used": "-p no:cacheprovider"
+  },
+
+  "fresh_verification_battery_root_o_section_12": {
+    "note": "Independently executed by Root O on the Root-O candidate tree. Every command is recorded with its exact observed result. The prior Root-N counts were compared against, never substituted for, these fresh runs.",
+    "A_gate0_suite": {
+      "command": "env -u PYTHONPATH .venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+      "exit_code": 0,
+      "observed": "721 passed",
+      "matches_root_n_recorded": true
+    },
+    "B_gate0_verifier_battery": {
+      "command": "env -u PYTHONPATH .venv-gate0/bin/python scripts/verify-gate0.py --config --digests --schemas --repeatability --repeat-comparison-closure --synthetic-only --deny-network --secrets --redaction --prohibited-artifacts --no-provider --sampling --target-conservation --selected-stream --representations --ranking --determinism --metrics --decision-precedence --retention --rollback --invalidation",
+      "exit_code": 0,
+      "observed_axes": "repeatability=PASS, repeat_comparison_closure=PASS, synthetic_only=PASS, deny_network=PASS, secrets=PASS, redaction=PASS, prohibited_artifacts=PASS, no_provider=PASS, sampling=PASS, target-conservation=PASS, selected-stream=PASS, representations=PASS, ranking=PASS, determinism=PASS, metrics=PASS (12 METRICS_WARN placeholder notices, metrics=PASS), decision-precedence=PASS, retention=PASS, rollback=PASS, invalidation=PASS, schemas=PASS",
+      "evidence_caveat": "This flag combination SILENTLY SKIPS the --config/--digests axes (see B_compensation below); the recorded battery contains no config_digest= line. Root-N's 'Complete Gate-0 verifier battery' label used the same combination and therefore overstates coverage of the config and dependency-lock digest axes."
+    },
+    "B_compensation_config_digest_run_alone": {
+      "command": "env -u PYTHONPATH .venv-gate0/bin/python scripts/verify-gate0.py --config --digests",
+      "exit_code": 0,
+      "observed": "config_digest=fbab74c76529a7950c15afdd814226ae8ad65a93c7cfc78aa2a6371e03ceca87, dependency_lock_digest=bfe36fb15e17f245e9cd8f133e25d6939546c63d0ded7d11868b26bbd3c2e9ec, python_version=3.11.9, runtime_feasibility=NOT_OBSERVED",
+      "purpose": "Closes the axis the combined battery skipped, so Root O's configuration/digest verification is sound and independent."
+    },
+    "B_fail_open_demonstration": {
+      "command_1": "env -u PYTHONPATH .venv-gate0/bin/python scripts/verify-gate0.py --config --digests --config-path /tmp/roo-inv/bad.json",
+      "result_1": "exit 30, stderr 'CONFIG_INVALID: unknown field: $.python_version'",
+      "command_2": "env -u PYTHONPATH .venv-gate0/bin/python scripts/verify-gate0.py --config --digests --schemas --config-path /tmp/roo-inv/bad.json",
+      "result_2": "stdout 'schemas=PASS', exit 0",
+      "conclusion": "Same invalid config, opposite verdicts -> a requested verification axis is silently skipped when flags are combined (scripts/verify-gate0.py:1854 short-circuits before the config block at 1858-1867). Recorded as PROB-ROOT-O-003, MATERIAL_NONBLOCKING, compensated and independently re-verified green."
+    },
+    "C_partition_B_whole_tree": {
+      "command": "PYTHONPATH=src:experiments:experiments/persistent_local_index/tests:. .venv/bin/python -m pytest --import-mode=importlib tests/ experiments/persistent_local_index/tests --ignore=tests/gate0 --ignore=experiments/persistent_local_index/tests/test_embedding.py -q -p no:cacheprovider",
+      "exit_code": 0,
+      "observed": "3538 passed, 10 skipped, 11 xfailed in 165.63s",
+      "required": "exit 0, 0 failed/errors, skips/xfails reconciled",
+      "matches_root_n_recorded": true
+    },
+    "D_gate1": {"command": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/gate1 -q -p no:cacheprovider", "exit_code": 0, "observed": "556 passed", "matches_root_n_recorded": true},
+    "E_gate2": {"command": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/gate2 -q -p no:cacheprovider", "exit_code": 0, "observed": "231 passed", "matches_root_n_recorded": true},
+    "F_gate3": {"command": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/gate3 -q -p no:cacheprovider", "exit_code": 0, "observed": "1629 passed", "matches_root_n_recorded": true},
+    "G_vip_fvs": {"command": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/vip_fvs -q -p no:cacheprovider", "exit_code": 0, "observed": "726 passed, 11 xfailed", "matches_root_n_recorded": true},
+    "H_persistent_local_index": {"command": "PYTHONPATH=src:experiments .venv/bin/python -m pytest experiments/persistent_local_index/tests -q -p no:cacheprovider --ignore=experiments/persistent_local_index/tests/test_embedding.py", "exit_code": 0, "observed": "329 passed, 10 skipped", "sanctioned_embedding_exclusion_only": true, "matches_root_n_recorded": true},
+    "I_root_g_exact_132_node_protected_surface": {
+      "command": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py -q -p no:cacheprovider",
+      "exit_code": 0,
+      "observed": "132 passed",
+      "exact_expected_count_reproduced": true,
+      "surface_definition_note": "No standalone registry symbol exists for this surface; it is defined only as this 8-file pytest argv (Root-N VERIFICATION_LEDGER T-ROOTG132) and maps 1:1 onto governing design section 9.4's four Root-G protections. Independently re-derived by Lane C and re-run by Root O."
+    },
+    "J_three_CFR_claimability_nodes": {
+      "command": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest -q -p no:cacheprovider 'tests/vip_fvs/integration/test_cli_acceptance.py::test_cli_run_emits_success_summary_and_artifacts[cfr_4s_shape]' tests/vip_fvs/integration/test_vertical_slice.py::test_cfr_vertical_slice_preserves_provenance_and_digest_stability tests/vip_fvs/integration/test_vertical_slice.py::test_receipt_readback_is_independent_of_in_process_coordinator",
+      "exit_code": 0,
+      "observed": "3 passed",
+      "exact_expected_count_reproduced": true
+    },
+    "K_def8_bridge": {"command": "PYTHONPATH=src:experiments .venv/bin/python -m pytest tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py -q -p no:cacheprovider", "exit_code": 0, "observed": "30 passed", "exact_expected_count_reproduced": true},
+    "L_aprime_controls": {
+      "command": "PYTHONPATH=src:experiments:. .venv/bin/python -m pytest -q -p no:cacheprovider tests/gate3/test_aprime_subject_identity_falsification.py tests/gate3/test_aprime_byte_authority_falsification.py tests/gate3/test_aprime_composition_falsification.py tests/gate3/test_aprime_honest_path.py tests/gate3/test_aprime_totality_and_evidence_identity.py tests/gate3/test_receipt_authoritative_subject_binding.py",
+      "exit_code": 0,
+      "observed": "535 passed",
+      "exact_expected_count_reproduced": true
+    },
+    "M_compile_import_sanity": {"command": "PYTHONPATH=src:experiments:. .venv/bin/python -m compileall -q src/gate0 src/gate1 src/gate2 src/gate3 src/vip_fvs experiments/persistent_local_index tests/gate0 tests/gate1 tests/gate2 tests/gate3 tests/vip_fvs", "exit_code": 0, "observed": "no output (clean)"},
+    "N_k_public_interface_digest_python_3_14": {
+      "command": "PYTHONPATH=src:experiments .venv/bin/python .orchestration/software-architecture-completion-20260925-v1/goals/root-k/interface_digest.py",
+      "exit_code": 0,
+      "observed": "K_PUBLIC_INTERFACE_DIGEST=ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18, MISSING_SYMBOLS=none",
+      "expected_exact": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+      "matches_exactly": true,
+      "coverage_caveat": "Lane F independently established that this digest does NOT cover the Root-N DEF-8 seam bind_prepared_real_source (interface_digest.py:56-59 omits it from the digested source_adapter surface) and that K_WIRE_SCHEMAS is a hard-coded literal. Lane F verified the seam signature separately by inspect.signature and confirmed it matches the approved signature with SourceBinding fields unchanged. The digest preserving its exact value is therefore necessary but not sufficient evidence that the seam signature is unchanged."
+    }
+  },
+
+  "workspace_source_auth_proof_section_8": {
+    "contract_test": {
+      "command": "env -u PYTHONPATH PYTHONPATH=src:experiments:. .venv/bin/python -m pytest tests/scripts/test_verify_workspace_source_authorization.py -q -p no:cacheprovider",
+      "exit_code": 0,
+      "observed": "67 passed",
+      "note": "Lane A additionally reproduced 67/67 under both the 3.14 .venv and the 3.11 .venv-gate0 interpreters."
+    },
+    "runtime": {
+      "command": "bash scripts/verify-workspace.sh (in the Root-O worktree on branch execution/software-architecture-completion-20260925-v1/root-o-cold-software-closer)",
+      "exit_code": 1,
+      "admin_commit": "bff7ed2a5b9b70bb6ed7d4469c06ea4ae54acc75",
+      "current_root_identity": "RESOLVED:root-o-cold-software-closer",
+      "current_write_root": "root-o-cold-software-closer",
+      "required_identity_satisfied": true,
+      "unauthorized_count": 6,
+      "deny_count": 0,
+      "output_complete": true,
+      "base_record": "166667bb224b46a7f97c51304bb1723424b896dd",
+      "amendment1": "6e214c304d68eb1a6ce22a0907a3bfa62efbaee3",
+      "amendment2": "2359336adb2e4b0f434a206edc16bcfd1897595f",
+      "frozen_tree": "581fea73d4fc772e2f3a11d5e450951cbe2793ed",
+      "baseline_paths": 88,
+      "post_baseline_paths": 39,
+      "remote_freshness": "NOT_OBSERVED",
+      "required_unauthorized_count_zero": false,
+      "unauthorized_paths": [
+        "src/gate1/schema_validator.py",
+        "src/gate2/artifacts.py",
+        "src/gate2/decision.py",
+        "src/gate2/faults.py",
+        "src/gate2/recovery.py",
+        "src/gate2/verify.py"
+      ],
+      "conclusion": "Launcher section 8's mandated source-auth proof is UNSATISFIABLE under the Root-O identity, and source-auth failures are never waivable. Recorded as PROB-ROOT-O-002."
+    },
+    "differential_control_same_tree_same_admin": {
+      "command": "bash scripts/verify-workspace.sh in the Root-N worktree at d9533a4f (src byte-identical) with the same admin commit bff7ed2a",
+      "observed": "SOURCE-AUTH current-root-identity=RESOLVED:root-n-software-torrent-integrator, unauthorized-count=0, and the same 3 pre-existing failures",
+      "conclusion": "The 6 failures are caused solely by which root the verifier resolves as current; they are not self-inflicted and not a tree defect."
+    },
+    "canonical_main_baseline_control": {
+      "command": "git worktree add --detach /tmp/roo-baseline 72c71b74... && bash scripts/verify-workspace.sh (temporary worktree, removed afterwards; 0 leftovers)",
+      "observed": "current-root-identity=NOT_OBSERVED, unauthorized-count=0, exactly 3 failures: 'local branch is not main', 'reference-pack source/map integrity check failed', 'prototype .env.local is absent or not ignored'",
+      "conclusion": "Those 3 failures are pre-existing and independent of Root O/Root N, satisfying launcher section 8's classification allowance for unrelated generic verifier failures. They were also independently recorded by Root-M as reproduced in a pristine detached worktree at the previous product state."
+    },
+    "failure_set_delta_root_o_minus_root_n": {
+      "only_in_root_o": "the 6 'unexpected source file exists outside authorized paths' source-auth failures",
+      "only_in_root_n": "none",
+      "common": ["local branch is not main", "prototype .env.local is absent or not ignored", "reference-pack source/map integrity check failed"]
+    }
+  },
+
+  "independent_load_bearing_finding_reproduction": {
+    "finding": "PROB-ROOT-O-001 (LANE_G G-1): Gate-2 workload.json semantics unenforced",
+    "reproduced_by_root_o": true,
+    "probe": "/tmp/roo_g1_probe.py (root-O authored, /tmp only, no repository write)",
+    "seam_used": "gate2.preregistration.resolve_execution_identity = lambda: ('a'*40, '1'*64) — the same documented seam that the 231 passing tests/gate2 nodes use (tests/gate2/integration/test_bundle_verifier.py:72-77)",
+    "control": {"workload": "unmutated", "producer": "ACCEPTED", "verifier_valid": true, "failures": [], "protocol_validity": "VALID", "recomputed_disposition": "NO_DEFICIT_OBSERVED"},
+    "mutated": {
+      "sources": [],
+      "parameters": {},
+      "dimension_bounds": {},
+      "scenario": "INVENTED_SCENARIO",
+      "generator": "",
+      "identity_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+      "workload_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+      "producer": "ACCEPTED",
+      "verifier_valid": true,
+      "failures": [],
+      "protocol_validity": "VALID",
+      "recomputed_disposition": "NO_DEFICIT_OBSERVED"
+    },
+    "declared_schema_violations": "schemas/gate2/workload.json requires sources.minItems=1 (violated by []), generator.minLength=1 (violated by \"\"), plus constrained dimension_bounds/parameters/scenario objects and digest patterns",
+    "producer_only_case": {"workload": {}, "producer": "ACCEPTED and wrote b'{}' to disk", "verifier": "REFUSED with ADDITIONAL_PROPERTY_FORBIDDEN + SCHEMA_VERSION_UNTRUSTED", "note": "the trivial empty shape is caught downstream; the load-bearing escape is the key-set-complete semantic mutation"},
+    "test_coverage_gap_proven": "_validate_workload has exactly one call site (src/gate2/verify.py:1552) and zero tests reference it; the only workload assertion in tests/gate2 is a producer-side check (tests/gate2/integration/test_protocol_end_to_end.py:879); a repository-wide search finds NO runtime consumer of schemas/gate2/workload.json"
+  },
+
+  "open_problem_re_adjudication_ref": "See PROBLEMS.json > open_problem_re_adjudication for the independent classification of V-REPEAT-001, F-SANDBOX-001, E2-3, U1, U3, U5, FL2R6B-S1 and M3-OPEN-3. None was inherited from Root-N without re-derivation; U1/U3/U5/FL2R6B-S1/M3-OPEN-3 were additionally adjudicated by Lane G against primary Root-L/Root-M records and re-verified at the subject SHA.",
+
+  "changed_path_audit": {
+    "root_o_product_and_test_surface": "git diff over src tests scripts schemas config against the subject SHA is EMPTY",
+    "root_o_writes": "only the exact Root-O evidence paths authorized by the task packet",
+    "lane_scratch_reconciliation": "Lane E created an out-of-surface directory .orchestration/.../goals/root-o/LANE_E_EVIDENCE/ containing 15 scratch probe files. Root O recorded their SHA-256 digests and removed the directory so that only the exact authorized evidence paths differ from the candidate. Digests: probe_1.py=9488ed1a633b27856c9772c4e7b6a8fd8c5bdf898f791e4b0f471a8f077e4eff, probe_2.py=7194d6d0083349997f10c0d5abef6090a9850a57671e7888d65b0d4e10f46464, probe_3.py=63e858a3b4f0ae634839ada81a96cebcd039d693429cbd8f3c4d31e29ea38ef5, probe_4.py=a960d85782233e7fdf28cc78dfd0656ff2d043efca4ef199364b99f14638fa19, probe_5.py=afd2d771293e8e7d72e388ef50b800d9ce28a9845d53cd7b4cd30b5091c3a656, probe_6.py=75d0a7940e112532b99ab12ed69de5aab8601486f864843c81fc3230a925dcd1, probe_7.py=ef59c073dde03fb0b111d2e281e96141e3ccb301f338ea283568c7cdf8ed38f0, probe_8.py=1a7950800775b5937cd59f8f49b2101a89ce39be26c4ab7ec0acd6a97aef20b4, probe_9.py=222e966329f6188ee7002c9b32765b5e29c3b28971fe287e293d739344b2afe0, probe_envelopes.py=74e9cc567f3c7346fd893dbf1c397c96d68be362f9f37625a58b928af4cd1330, probe_keywords.py=116ea412f21eba89882ad9559d752c09907fd761de8ff31e25a6576f9fff9c7f, probe_registry.py=4aa1ee0578c06da951f7ae098082fd57c67632273218bca737a511ac90ad6935, verify_findings.gate0.py311.out=e99380f0f36b9ca2829ac83cfc6ebd31b9ffe534469f8d95563247782f175838, verify_findings.py=843fc788dda5e3d10e79b1d5ed6e357dbaa07f447437577cb8be228123943eae, verify_findings.venv.py314.out=8c40b64c993f4add76a93bbed4dbfbfbf371dbcc6de7407e69b086c09ccca0c2",
+    "secret_and_prohibited_artifact_scan": "no Root-O-authored secret, credential, model weight, large media, cache or vector store; /tmp only for all scratch probes",
+    "no_provider_or_model_activity": true,
+    "no_protected_or_archive_media": true,
+    "no_production_render_or_export": true,
+    "no_dependency_installation": true,
+    "no_destructive_git": true
+  },
+
+  "lane_inventory": {
+    "A": "LANE_A_AUTHORITY_SECURITY.md — LANE_A_BLOCKED_AUTHORITY; A-1 GOAL_BLOCKING load-bearing authority defect (matches PROB-ROOT-O-002), A-2..A-5 MATERIAL_NONBLOCKING",
+    "B": "LANE_B_EVIDENCE_PROVENANCE.md — no load-bearing defect; taxonomy falsification failed (invariant holds); 7 MATERIAL_NONBLOCKING findings",
+    "C": "LANE_C_TEMPORAL_AUTHORITY.md — no temporal authority falsification; 3 MATERIAL_NONBLOCKING findings; independently re-ran the Root-G 132-node surface",
+    "D": "LANE_D_GATE0_RUNTIME.md — LANE_D_PASS; 5 MATERIAL_NONBLOCKING findings incl. the verifier fail-open",
+    "E": "LANE_E_GATE1_FRAMEWORK.md — no CRITICAL/GOAL_BLOCKING; 5 MATERIAL_NONBLOCKING findings",
+    "F": "LANE_F_SEMANTIC_MULTISOURCE.md — no CRITICAL/GOAL_BLOCKING; 5 MATERIAL_NONBLOCKING findings; K digest exactly reproduced",
+    "G": "LANE_G_GATE2_RELIABILITY.md — one GOAL_BLOCKING load-bearing finding (G-1) independently reproduced by Root O; 4 MATERIAL_NONBLOCKING findings",
+    "H": "LANE_H_GATE3_EDITORIAL_QC.md — no GOAL_BLOCKING; 5 findings (4 MATERIAL_NONBLOCKING + 1 DEFERRED_EMPIRICAL)",
+    "I": "LANE_I_CLI_SCHEMA_API.md — dispatched; result recorded in handoff.json lane_results",
+    "J": "LANE_J_TEST_EFFICACY.md — dispatched; result recorded in handoff.json lane_results",
+    "K": "LANE_K_DEAD_DUPLICATE_PATHS.md — no load-bearing dead/duplicate/obsolete defect; 4 MATERIAL_NONBLOCKING findings",
+    "L": "LANE_L_E2E.md — dispatched; result recorded in handoff.json lane_results"
+  },
+
+  "verification_summary_verdict": {
+    "deterministic_software_verification": "GREEN on every axis Root O could independently execute, with every Root-N recorded count exactly reproduced",
+    "source_auth_proof": "FAILED under the mandated Root-O identity (unauthorized-count=6) — never waivable",
+    "load_bearing_software_defect_found": true,
+    "load_bearing_software_defect_id": "PROB-ROOT-O-001",
+    "terminal_state": "ROOT_O_BLOCKED_LOAD_BEARING_SOFTWARE_DEFECT",
+    "software_architecture_complete_for_current_charter_may_NOT_be_emitted": true,
+    "no_gate_promotion_implied": true,
+    "canonical_main_not_merged": true
+  }
+}

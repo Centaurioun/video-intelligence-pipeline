@@ -1,0 +1,325 @@
+{
+  "schema": "software-architecture-completion.root-o-problems.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-o-cold-software-closer",
+  "goal_id": "goal-20260926-root-o-cold-software-closer",
+  "review_mode": "COLD_REVIEW_ONLY_NO_REPAIR_AUTHORITY",
+  "subject_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "root_o_admin_authority_sha": "bff7ed2a5b9b70bb6ed7d4469c06ea4ae54acc75",
+  "canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "problems": [
+    {
+      "id": "PROB-ROOT-O-001",
+      "title": "Gate-2 evidence-bundle workload.json is semantically unenforced: the verifier certifies a schema-violating workload as valid and eligible",
+      "severity": "GOAL_BLOCKING",
+      "load_bearing": true,
+      "classification": "CONFIRMED_LOAD_BEARING_SOFTWARE_DEFECT",
+      "defect_class": "EVIDENCE_BOUNDARY_FAIL_OPEN / DECLARED_SCHEMA_NOT_ENFORCED",
+      "discovered_at_checkpoint": "ROOT_O_COLD_REVIEW",
+      "discovered_at_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "discovered_by_command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python /tmp/roo_g1_probe.py   (Root-O independent reproduction, reusing ONLY the documented test seam gate2.preregistration.resolve_execution_identity = lambda: ('a'*40, '1'*64), which the 231 passing tests/gate2 nodes themselves use)",
+      "observed": "Producer `gate2.artifacts.write_bundle` ACCEPTED a workload whose entire semantics were destroyed while its key set was preserved, wrote it to disk, and the verifier then certified the bundle: `gate2.verify.verify_bundle` returned valid=True, failures=(), protocol_validity=ProtocolValidity.VALID, recomputed_disposition=NO_DEFICIT_OBSERVED.",
+      "mutated_fields": {
+        "sources": "[]  (shipped schema: type array, minItems 1 -> VIOLATION)",
+        "generator": "\"\"  (shipped schema: minLength 1 -> VIOLATION)",
+        "dimension_bounds": "{}  (shipped required constrained object -> VIOLATION)",
+        "parameters": "{}",
+        "scenario": "\"INVENTED_SCENARIO\"",
+        "identity_digest": "\"0000...0000\" (64 zero chars; forged)",
+        "workload_digest": "\"0000...0000\" (64 zero chars; forged)"
+      },
+      "control": "The unmutated workload produced by the same helper also returns valid=True / failures=() / NO_DEFICIT_OBSERVED, so the mutation is the only difference.",
+      "root_cause": "src/gate2/verify.py::_validate_workload (lines 732-741) enforces ONLY (a) isinstance Mapping, (b) exact key-set equality against _WORKLOAD_REQUIRED_FIELDS, and (c) schema_version == '1.0'. It never validates values, types, cardinality, enumerations, cross-field consistency, or digest recomputation. `jsonschema` is deliberately not a dependency (Gate-2 decision D-L-9, src/gate2/artifacts.py:76), so the hand-written validator IS the enforcement mechanism, and for workload.json it is incomplete. Sibling member decision.json HAS a strict-closed hand-written validator (_validate_decision_document), so workload.json is an incomplete implementation, not a deliberate deferral.",
+      "declared_schema_unenforced": "schemas/gate2/workload.json is a 629-line draft-2020-12 schema with additionalProperties:false, 17 required fields, minLength:1 on generator, minItems:1 on sources, enum/const constraints and digest patterns. A repository-wide search finds NO runtime consumer: its only references are historical Root-L/root-m orchestration records listing it as a written path. src/gate2/artifacts.py:178-179 declares a SchemaBinding for workload.json, but SECURITY_DISPATCH/SCHEMA_DISPATCH is metadata only; nothing loads or applies the schema document.",
+      "test_coverage_gap": "No test asserts semantic refusal of a workload. `_validate_workload` has exactly one call site (src/gate2/verify.py:1552) and zero tests referencing it. The only workload assertion in tests/gate2 is tests/gate2/integration/test_protocol_end_to_end.py:879, which asserts the PRODUCER's builder emits 2 sources; no node drives a semantically-invalid-but-key-complete workload through the verifier. This is why 231 passing tests/gate2 nodes never surfaced the defect.",
+      "secondary_producer_gap": "`workload={}` is accepted by write_bundle and written to disk as b'{}' (src/gate2/artifacts.py build_payloads only requires isinstance Mapping). The verifier DOES refuse that trivial shape on key-set/schema_version, so the producer-side gap is caught downstream; the load-bearing escape is the key-set-complete semantic mutation above.",
+      "product_impact": "Gate-2 reliability evidence exists to record WHICH workload was measured. workload_id/generator/generator_version/seed/scenario/scope/dimension_bounds/parameters/sampling/generation/sources/vectors/queries/observations/identity_digest/workload_digest are exactly the fields that declare what was executed. With them unenforced, a bundle can declare an invented scenario, zero sources and forged identity/workload digests and still be certified valid and NO_DEFICIT_OBSERVED by the current architecture. The current-charter architecture is required to be 'fail-closed at its authority/evidence boundaries' (governing design section 0) and to have 'no known load-bearing software gap that must be closed before the project moves into empirical benchmark/scale/refinement work'. This gap is exactly at that boundary and would be consumed by that work.",
+      "why_load_bearing": "Unlike the deferred hostile-filesystem residuals (U1/U3/U5, FL2R6B-S1), this defect needs NO adversarial precondition: it is reachable on the ordinary honest producer/verifier contract path with no attacker and no special environment. It is a declared-contract-versus-implemented-contract inconsistency inside the verification authority on one of the six canonical Gate-2 bundle members. Any future empirical Gate-2 reliability run inherits a verifier that cannot distinguish a real workload descriptor from a forged one.",
+      "bounded_mitigations_observed": "The preregistration member IS strictly validated (including pinned fixture_digests via seal_preregistration), so the fixture identity is still anchored and no disposition forgery was demonstrated. The consequence is bounded to the workload descriptor's own authority, not to a fabricated overall verdict.",
+      "minimum_affected_paths": [
+        "src/gate2/verify.py",
+        "src/gate2/artifacts.py",
+        "src/gate2/workload.py",
+        "schemas/gate2/workload.json",
+        "tests/gate2/"
+      ],
+      "narrowest_remediation_authority_proposed": "A single owner-approved bounded Gate-2 remediation amendment authorizing exactly: (1) a strict-closed semantic re-derivation of workload.json inside src/gate2/verify.py (value/type/cardinality/enum/digest-recomputation and cross-field consistency with the sealed preregistration), (2) the same closed check at the producer boundary in src/gate2/artifacts.py so an invalid descriptor cannot be published, (3) adversarial negative-control tests in tests/gate2/ proving each mutated semantic field is refused, and (4) no other product surface. Root O holds NO repair authority and performed NO repair.",
+      "root_o_action_taken": "NONE. Recorded, preserved exact evidence, proposed the narrowest remediation authority only.",
+      "independent_reproduction_by_root_o": true,
+      "reported_by_lane": "LANE_G_GATE2_RELIABILITY.md (G-1); independently re-derived by Root O against repository evidence per launcher section 10.",
+      "corroborating_generalization_lane_i": "Lane I independently found (I-002) that six schemas/gate2/*.json documents plus schemas/vip_fvs/review_bundle.json are published but read by NO consumer anywhere in src|tests|scripts|experiments; only SCHEMA_DISPATCH name strings, classify_write_path strings and comments reference them, and producers hand-mirror the constraints instead. Lane I also confirmed 7/7 gate2 field-set comparisons are EXACT, which shows the schemas AGREE WITH THEIR PRODUCERS but leaves 'enforcement coverage only' as the residual risk. PROB-ROOT-O-001 is therefore not a one-off slip: it is the workload.json instance of a systemic published-but-unenforced schema condition, and for workload.json the producer hand-mirror is itself incomplete (key set and schema_version only).",
+      "lane_l_dissent_and_root_o_adjudication": "Lane L independently REPRODUCED the behaviour (a real Gate-2 bundle with workload.json sources=[]/queries=[]/dimension_bounds={} still verifies valid=True / protocol_validity=VALID / NO_DEFICIT_OBSERVED) but DISPUTES the load-bearing claim, on the grounds that gate2.verify.verify_bundle has ZERO non-test callers, there is no workload branch in _recompute_disposition, and no runtime consumer of schemas/gate2/workload.json exists, so nothing downstream consumes the forgery. ROOT O ADJUDICATION: the behaviour is now confirmed by three independent reproductions (Lane G, Lane L, and Root O's own product-API probe), so the defect is CERTAIN; the load-bearing question turns on whether a current-charter deliverable (the Gate-2 evidence verifier, whose correctness IS the Root-L software outcome) is incomplete when the strict-closed schema it ships has no enforcement anywhere. Root O holds GOAL_BLOCKING because the governing design requires schemas and verifiers to be 'implemented and integrated coherently' and to be 'fail-closed at its authority/evidence boundaries', and because a 629-line declared contract with zero enforcement is an objective declared-versus-implemented inconsistency, not a stylistic gap. Root O records Lane L's dissent explicitly and notes that even under Lane L's reading this is at minimum MATERIAL_NONBLOCKING and must be closed in the SAME Gate-2 remediation amendment. Independent of this dispute, PROB-ROOT-O-012 is an unambiguous load-bearing blocker."
+    },
+    {
+      "id": "PROB-ROOT-O-002",
+      "title": "Workspace SOURCE-AUTH is unsatisfiable under the Root-O current-root identity: six accepted Root-L src paths classify UNAUTHORIZED",
+      "severity": "GOAL_BLOCKING",
+      "load_bearing": true,
+      "classification": "CONFIRMED_GOAL_BLOCKING_AUTHORITY_DEFECT",
+      "defect_class": "CURRENT_ROOT_AUTHORITY_PROJECTION_GAP / NON_DURABLE_PATH_AUTHORIZATION",
+      "discovered_at_checkpoint": "ROOT_O_COLD_REVIEW_PREFLIGHT_SECTION_8",
+      "discovered_at_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "discovered_by_command": "bash scripts/verify-workspace.sh   (run in the Root-O worktree on branch execution/software-architecture-completion-20260925-v1/root-o-cold-software-closer, after the launcher-mandated non-destructive CAS fast-forward of the local admin ref 97621d93 -> bff7ed2a)",
+      "observed": "exit 1; SOURCE-AUTH admin-commit=bff7ed2a5b9b70bb6ed7d4469c06ea4ae54acc75; SOURCE-AUTH current-root-identity=RESOLVED:root-o-cold-software-closer (the identity the launcher requires); SOURCE-AUTH unauthorized-count=6; no SOURCE-AUTH DENY; 'Verification failed with 4 failure(s)'.",
+      "unauthorized_paths": [
+        "src/gate1/schema_validator.py",
+        "src/gate2/artifacts.py",
+        "src/gate2/decision.py",
+        "src/gate2/faults.py",
+        "src/gate2/recovery.py",
+        "src/gate2/verify.py"
+      ],
+      "differential_proof_same_tree_same_admin_commit": "Running the SAME verifier on the SAME tree (src byte-identical) at the SAME admin commit bff7ed2a in the Root-N worktree on branch execution/.../root-n-software-torrent-integrator yields SOURCE-AUTH current-root-identity=RESOLVED:root-n-software-torrent-integrator, unauthorized-count=0, and the same 3 pre-existing failures. The only variable is the checked-out branch, i.e. which root the verifier resolves as current. Therefore the 6 failures are attributable solely to the Root-O current-root projection and are not self-inflicted by Root O.",
+      "root_cause": "scripts/verify-workspace.sh classifies each tracked src path as AUTHORIZED_HISTORICAL only if it is in the frozen baseline (88 paths) or in post_baseline_authorized_paths (39 paths derived from the authority record's historical_source_presence.post_baseline_authority_sources, which names only ROOT_A_GATE0_LINEAGE_SRC_PRESENCE, ROOT_E_GATE1_SRC_PRESENCE and ROOT_F_GATE2_SRC_PRESENCE). These 6 Root-L-authored paths are in neither set. They were authorized previously ONLY through the then-current root's task-packet write domains (Root-N's packet listed all six; the Root-O packet contains no product path). Because current_authorized() grants AUTHORIZED_CURRENT only for the single root whose root_branch equals the checked-out branch, authorization for these paths lapsed the moment the current root changed to the review-only Root-O. The verifier deliberately refuses to treat mere presence as authority (historical_presence_confers_write_authority must be False), so this is a durable-authority data gap, not a permissive verifier.",
+      "canonical_main_baseline_control": "Running the same verifier on a pristine detached worktree at canonical main 72c71b74 reproduces exactly the same 3 pre-existing failures ('local branch is not main', 'reference-pack source/map integrity check failed', 'prototype .env.local is absent or not ignored') with unauthorized-count=0. The 3 failures are therefore pre-existing and unrelated, satisfying launcher section 8's classification allowance; the 6 source-auth failures are the only Root-O-attributable delta and are not waivable.",
+      "why_load_bearing": "Launcher section 8 mandates, for the Root-O identity, unauthorized-count=0 with no SOURCE-AUTH DENY, and states that source/integrity/secret failures are never waivable. The current-state owner admin projection (bff7ed2a, which amended only the portfolio manifest, the Root-O authority record and the Root-O task packet) does not durably authorize six accepted src paths. Root O cannot satisfy the mandated proof and holds no authority to amend admin or the verifier.",
+      "minimum_affected_paths": [
+        ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+        ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json",
+        ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-cold-software-closer/task-packet.json",
+        "scripts/verify-workspace.sh"
+      ],
+      "narrowest_remediation_authority_proposed": "A single owner-approved admin authority amendment that durably registers the six accepted Root-L src paths as post-baseline authorized source presence for the accepted product surface (for example by adding a Root-L src-presence authority source with its exact observed path list and a valid recorded write-domain citation to historical_source_presence.post_baseline_authority_sources in blob 166667bb...), plus a re-run of scripts/verify-workspace.sh proving unauthorized-count=0 under the Root-O identity. Adding the paths to the review-only Root-O task packet is NOT a sound fix because it would grant a review-only root product write authority, and editing scripts/verify-workspace.sh would weaken the SOURCE-AUTH boundary. Root O holds no authority for any of these actions.",
+      "root_n_relationship": "NOT_A_FINDING against Root-N. Root-N's recorded unauthorized-count=0 is true but branch-scoped: it was measured while Root-N was the current root, whose task packet enumerated the six paths. Root-N itself recorded this as a 'shared Root-H workspace-verifier current-root grant mismatch' and resolved it by admin projection; that resolution is not durable across a current-root change.",
+      "root_o_action_taken": "NONE. Recorded and preserved exact evidence only.",
+      "independent_reproduction_by_root_o": true,
+      "reported_by_lane": "LANE_A_AUTHORITY_SECURITY.md (A-1); independently derived by Root O at launcher section 8 before lane dispatch and independently reproduced by Lane A."
+    },
+    {
+      "id": "PROB-ROOT-O-003",
+      "title": "Gate-0 verifier CLI fails open: --config/--digests are silently skipped when combined with --schemas, and --invalidation passes without --candidate-root",
+      "severity": "MATERIAL_NONBLOCKING",
+      "load_bearing": false,
+      "classification": "CONFIRMED_NON_BLOCKING_VERIFIER_DEFECT_WITH_COMPENSATION",
+      "discovered_at_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "discovered_by_command": "env -u PYTHONPATH .venv-gate0/bin/python scripts/verify-gate0.py --config --digests --schemas --config-path /tmp/roo-inv/bad.json",
+      "observed": "On the SAME deliberately schema-invalid config, `--config --digests` alone exits 30 with stderr 'CONFIG_INVALID: unknown field: $.python_version', whereas `--config --digests --schemas` prints 'schemas=PASS' and exits 0. Independently, the recorded 'complete Gate-0 verifier battery' (Root-N's ledger command, re-run by Root O as section 12 partition B) contains ZERO 'config_digest=' lines, proving the config/digest axis never ran in that combination; verify-gate0.py:1854 returns before the config block at 1858-1867. `--invalidation` without --candidate-root likewise reports 'invalidation=PASS' exit 0 after only in-process self-tests (verify-gate0.py:1275-1276).",
+      "compensation": "Root O re-ran the skipped axis correctly and ALONE: `scripts/verify-gate0.py --config --digests` exits 0 with config_digest=fbab74c76529a7950c15afdd814226ae8ad65a93c7cfc78aa2a6371e03ceca87, dependency_lock_digest=bfe36fb15e17f245e9cd8f133e25d6939546c63d0ded7d11868b26bbd3c2e9ec, python_version=3.11.9. The same battery also carries --determinism, which loads the config and returns exit 31 on a config error, so a broken config would still have been caught. 721 Gate-0 tests and the workspace verifier are independent green surfaces.",
+      "consequence_recorded": "EVIDENCE CAVEAT: Root-N's label 'Complete Gate-0 verifier battery' / '20/20 axes PASS' overstates coverage of the configuration and dependency-lock digest axes. The referenced log contains no config_digest= line. The underlying integrity is nevertheless independently green because Root O re-ran the axis in isolation. No incorrect product conclusion resulted.",
+      "minimum_affected_paths": [
+        "scripts/verify-gate0.py"
+      ],
+      "narrowest_remediation_authority_proposed": "A future bounded verifier-hardening amendment making mutually-exclusive flag combinations explicit (or refusing to short-circuit a requested axis). Root O performed no repair.",
+      "reported_by_lane": "LANE_D_GATE0_RUNTIME.md (F-LD-01, F-LD-02); independently reproduced by Root O.",
+      "lane_j_extension": "Lane J (J-1) independently extended this: `args.digests` is never read anywhere in scripts/verify-gate0.py (grep exit 1) - --digests is a PHANTOM FLAG - and the repository's own GAP-I-002 lock (tests/gate0/integration/test_verifier_flags.py:147-161) misses the defect because it runs each flag ONE AT A TIME and omits config/digests from ALL_FLAGS. No test anywhere asserts the verifier prints config_digest=. Lane J also recorded an internal axis-count inconsistency: VERIFICATION_LEDGER test_commands records pass_axes:17 while the continuation records 20 for the IDENTICAL command (actual observed: 20)."
+    },
+    {
+      "id": "PROB-ROOT-O-004",
+      "title": "A-prime subject-authority advisory mode contradicts the owner-accepted ADVISORY_BYPASS=PROHIBITED ruling and its own frozen-axis comment",
+      "severity": "MATERIAL_NONBLOCKING",
+      "load_bearing": false,
+      "classification": "CONFIRMED_NON_BLOCKING_LATENT_AUTHORITY_BYPASS_NOT_REACHABLE",
+      "discovered_at_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "observed": "src/gate3/receipt.py:849 exposes public kwarg subject_authority_advisory; when True it demotes every non-frozen subject-authority axis, so build_receipt(authoritative_subject_record={'evidence_class':'MATCHED'}, subject_authority_advisory=True) yields subject_authority_errors==[] and both A-prime gates pass (default False yields ['SUBJECT_AUTHORITY_INVALID','SUBJECT_AUTHORITY_KIND_NOT_ADMITTED']). Lane C additionally proved the in-code comment's guarantee that the two FROZEN axes are ALWAYS claimability-gating is FALSE for a non-MEASURED record: kind admission early-returns at receipt.py:660-662, so a MATCHED record with a deliberately wrong interval yields gating=[] and present_invalid=False, while the same wrong interval on a MEASURED record does gate.",
+      "not_load_bearing_reason": "Not reachable from any product entrypoint: an AST census over 292 Python files found exactly two product build_receipt call sites (src/gate3/functional_prototype.py:867 and src/vip_fvs/coordinator.py:614), neither of which passes the flag; there is no CLI flag, no environment/config route, no **-unpacking, and zero scripts/ call sites. The default is False. This is a dead-but-publicly-selectable mode flag on the single authority, not a duplicate authority. It remains a latent bypass and a contradiction of the owner-accepted Root-N Lane-D ruling (ROOT_N_LANE_D_ADJUDICATION.md ADVISORY_BYPASS = PROHIBITED), and the suite currently CERTIFIES the demotion via 7 passing advisory nodes and pins the signature to include the kwarg.",
+      "minimum_affected_paths": [
+        "src/gate3/receipt.py",
+        "tests/gate3/test_third_continuation_honest_path.py"
+      ],
+      "narrowest_remediation_authority_proposed": "A future bounded Gate-3 amendment removing or hard-failing the advisory path (and updating the one signature-pinning test). Root O performed no repair.",
+      "reported_by_lane": "LANE_H_GATE3_EDITORIAL_QC.md (F1) and LANE_C_TEMPORAL_AUTHORITY.md (C-1) and LANE_K_DEAD_DUPLICATE_PATHS.md target (a); independently reviewed by Root O."
+    },
+    {
+      "id": "PROB-ROOT-O-005",
+      "title": "Gate-1 framework contract drift: producer-attested stage_status is never verified, capability status vocabularies disagree, and 3 of 4 envelope schemas are unwired",
+      "severity": "MATERIAL_NONBLOCKING",
+      "load_bearing": false,
+      "classification": "CONFIRMED_NON_BLOCKING_CONTRACT_DRIFT",
+      "discovered_at_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "observed": "src/gate1/control.py:222 hardcodes stage_status='SUCCEEDED' and src/gate1/descriptors.py:177 only checks enum membership; verify.py never reads the field, so a BLOCKED run ships stage_status=SUCCEEDED and tampered PLANNED/CANCELLED/FAILED over an executed PASS run all verify PASS. schemas/gate1/capability_descriptor.v1.json:129-131 publishes provider_status enum [NOT_OBSERVED,REQUESTED,OBSERVED] while src/gate1/descriptors.py:26 enforces [SUCCESS,PARTIAL,FAILED,UNSUPPORTED,ESCALATED]; provider_status=OBSERVED passes the schema and is rejected at runtime, SUCCESS is rejected by the schema. schemas/gate1/evaluation_inputs.v1.json:25 pins metric_name enum ['mean_label'] while control.py:43-47 accepts any name (metric_name='ndcg_at_10' is refused late as INVALID_ARTIFACT_PAYLOAD). Only evaluation_envelope.json is produced at runtime; registry declares 14 of 18 shipped schemas, leaving arm_output_envelope.v1, candidate_envelope.v1 and ranking_envelope.v1 unwired.",
+      "not_load_bearing_reason": "All divergences refuse in the fail-closed direction and VerifiedRun.report recomputes independently without carrying stage_status; no real benchmark consumer of envelope.stage_status exists yet under the current charter. The one shipped gate1 test that FAILS on the Gate-0-sanctioned 3.11 interpreter (tests/gate1/unit/test_lineage.py::test_deeply_nested_json_text_fails_closed_with_a_typed_error) passes 556/556 under the non-Gate-0 3.14.7 partition that gate1 is actually certified in, and the divergence is a json recursion-limit difference in the D4 fail-closed depth control, not a product regression. Root-N modified ZERO Gate-1 paths.",
+      "minimum_affected_paths": [
+        "src/gate1/verify.py",
+        "src/gate1/descriptors.py",
+        "src/gate1/control.py",
+        "schemas/gate1/capability_descriptor.v1.json",
+        "schemas/gate1/evaluation_inputs.v1.json",
+        "schemas/gate1/"
+      ],
+      "narrowest_remediation_authority_proposed": "A future bounded Gate-1 schema/verifier reconciliation amendment. Root O performed no repair.",
+      "reported_by_lane": "LANE_E_GATE1_FRAMEWORK.md (F1-F5)."
+    },
+    {
+      "id": "PROB-ROOT-O-006",
+      "title": "Gate-3 evidence-shape debts: plan digest preimage omits decision content, source_revision_ids are unbound labels, and QC consumed-digest is self-referential",
+      "severity": "MATERIAL_NONBLOCKING",
+      "load_bearing": false,
+      "classification": "CONFIRMED_NON_BLOCKING_EVIDENCE_DEBT",
+      "discovered_at_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "observed": "EditPlanRevision.digest preimage (src/gate3/plan.py:163) projects each pinned decision to decision_id only, so ACCEPT vs MODIFY at the same decision_id (and different principal/rationale) share digest 695bd970...40c7 and supersedes accepts the pair; mitigated because src/vip_fvs/real_preview_receipt.py:314-317 pins authorization.human_decision_digest and human_decision.py:43-45 covers the full payload. EditPlanRevision.source_revision_ids (plan.py:53,85-90) are opaque labels with no digest binding (bytes-A and bytes-B refinements both labelled rev-A construct), with byte identity travelling only through pinned refinement evidence_digest and is_binding_eligible re-measurement. QCReport._consumed_digest (src/gate3/qc.py:92-103) falls back to the consumed attestation's OWN named_input_digest when source_content_digest is omitted, so QC can pass while verify_verifier_report refuses the same attestation with NAMED_INPUT_DIGEST_MISMATCH; no QC-only consumer exists.",
+      "not_load_bearing_reason": "Each is compensated by a downstream external anchor (receipt-side human_decision_digest pin; refinement evidence_digest binding; receipt as the external digest anchor) and none was shown to produce an unsound claim on the honest path.",
+      "minimum_affected_paths": [
+        "src/gate3/plan.py",
+        "src/gate3/qc.py",
+        "src/vip_fvs/real_plan.py",
+        "src/vip_fvs/real_preview_receipt.py"
+      ],
+      "narrowest_remediation_authority_proposed": "A future bounded Gate-3 evidence-binding amendment. Root O performed no repair.",
+      "reported_by_lane": "LANE_H_GATE3_EDITORIAL_QC.md (F2,F3,F4)."
+    },
+    {
+      "id": "PROB-ROOT-O-007",
+      "title": "Gate-2 evidence-binding debts: recovery rows unbound to artifact digests, invariant_preserved unreconciled, recovery predicates unenforced",
+      "severity": "MATERIAL_NONBLOCKING",
+      "load_bearing": false,
+      "classification": "CONFIRMED_NON_BLOCKING_EVIDENCE_DEBT",
+      "discovered_at_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "observed": "Recovery decisions are bound only to (run_id, attempt_id): _RECOVERY_ROW_FIELDS/_FAULT_EVENT_ROW_FIELDS (src/gate2/verify.py:283-291) carry no digest/artifact field and InjectionRecord.evidence is never persisted, so two bundles over different measured artifacts produce byte-identical fault_recovery.jsonl and transplanting rows across them still verifies valid=True / NO_DEFICIT_OBSERVED. invariant_preserved is never reconciled with predicate_results (verify.py:1038 type-check only, then dropped). The declared closed RECOVERY_PREDICATES vocabulary (src/gate2/recovery.py:58) is enforced nowhere, and two test modules encode contradictory expectations.",
+      "not_load_bearing_reason": "No disposition forgery was demonstrated (fixture identity remains pinned by the strictly validated preregistration) and these members do not carry the workload descriptor that PROB-ROOT-O-001 concerns. They are real evidence-binding debts to be closed with PROB-ROOT-O-001.",
+      "minimum_affected_paths": [
+        "src/gate2/verify.py",
+        "src/gate2/recovery.py",
+        "src/gate2/contracts.py"
+      ],
+      "narrowest_remediation_authority_proposed": "Include in the same bounded Gate-2 remediation amendment as PROB-ROOT-O-001. Root O performed no repair.",
+      "reported_by_lane": "LANE_G_GATE2_RELIABILITY.md (G-2..G-5)."
+    },
+    {
+      "id": "PROB-ROOT-O-008",
+      "title": "CWD-dependent manifest-relative source resolution can bind one revision_id to two different byte streams across index roots",
+      "severity": "MATERIAL_NONBLOCKING",
+      "load_bearing": false,
+      "classification": "CONFIRMED_NON_BLOCKING_SOURCE_IDENTITY_DEBT",
+      "discovered_at_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "observed": "src/vip_fvs/cli.py:311 resolves a manifest-relative source_path against the process CWD, so the same manifest and the same revision_id 'rev-rel' bound to two different byte streams (sha c76054d5... vs b6e153f2...) both exit 0, complete:true, and both persist source_revision_id='rev-rel'. Bounded: within ONE index root the second digest is refused with SOURCE_REVISION_ALREADY_BOUND_TO_OTHER_CONTENT (src/vip_fvs/coordinator.py:202); exposure requires distinct index roots.",
+      "not_load_bearing_reason": "Content binding holds within an index root, which is the unit of the current charter's operational path. Lane F itself recorded that this becomes GOAL_BLOCKING only if CWD-independent source-identity pinning is made an explicit completion criterion, which the governing design and task packet do not state.",
+      "minimum_affected_paths": [
+        "src/vip_fvs/cli.py",
+        "src/vip_fvs/coordinator.py"
+      ],
+      "narrowest_remediation_authority_proposed": "A future bounded vip_fvs amendment resolving manifest-relative paths against the manifest's own directory. Root O performed no repair.",
+      "reported_by_lane": "LANE_F_SEMANTIC_MULTISOURCE.md (F-001), which flagged LOAD_BEARING=YES at MATERIAL_NONBLOCKING severity; Root O adjudicates LOAD_BEARING=NO under the current charter for the reason above and records the escalation condition.",
+      "lane_l_corroboration": "Lane L (L-4) independently reproduced receipt_status/local_slice_status == PASS coexisting with gate3_claimability_status == NOT_CLAIMABLE at both the API and the CLI (exit code 0), and identified the only consumers that key on the shorter fields alone: src/vip_fvs/cli.py:417 (process exit derives from all_checks_passed) and src/vip_fvs/coordinator.py:663 (fresh_process_readback_ok derives from receipt_status). No in-repo consumer treats the shorter field as claimable; claimability, its reason and NOT_OBSERVED ride in the same receipt and promotion is declarative only. Recorded as a residual hazard, not a live defect."
+    },
+    {
+      "id": "PROB-ROOT-O-009",
+      "title": "DEF-8 cross-binding is self-certified: 27 of 38 refusal guards are individually removable with zero test failures",
+      "severity": "MATERIAL_NONBLOCKING",
+      "load_bearing": false,
+      "classification": "CONFIRMED_NON_BLOCKING_ORACLE_WEAKNESS_NO_LIVE_ACCEPTANCE_DEFECT_DEMONSTRATED",
+      "discovered_at_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "observed": "src/vip_fvs/source_adapter.py::bind_prepared_real_source is referenced by exactly ONE test file, tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py, authored by Root N in the same commit as the implementation (fb50323a). A guard sweep over 38 _refuse_binding sites (source_adapter.py:376-532) found 27 of 38 individually removable with 0 test failures; disabling source_adapter.py:419-420 (REVISION_MISMATCH) still yields 30 passed because the node named for that contract is actually refused by the earlier :393-395 REVISION_INVALID. The whole file asserts only pytest.raises(ValueError) with no reason matching (grep for 'reason' = NO MATCH), so it is reason-blind and cannot distinguish a refusal for the right cause from a refusal by an unrelated guard.",
+      "bounded": "11 of 38 guards ARE detected, the primary refusal contract holds, and no silently ACCEPTED bad binding was demonstrated (the surviving guards are redundant). Lane J therefore classifies this as a masked-defect/oracle weakness, not a live acceptance defect.",
+      "lane_j_load_bearing_opinion": "Lane J marked this load_bearing=YES in the sense that the weakened oracle sits on a load-bearing surface. Root O records load_bearing=false for a live product defect because no acceptance defect was demonstrated, and records the unresolved question explicitly below.",
+      "unresolved_deferred": "Whether COMPOSING the 26 undetected guard removals yields a silently accepted bad binding requires a differential-oracle harness; deferred as bounded empirical follow-up, not a current-charter blocker.",
+      "minimum_affected_paths": [
+        "src/vip_fvs/source_adapter.py",
+        "tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py"
+      ],
+      "narrowest_remediation_authority_proposed": "A future bounded vip_fvs test-hardening amendment adding reason-asserting negative controls per refusal guard. Root O performed no repair.",
+      "reported_by_lane": "LANE_J_TEST_EFFICACY.md (J-3)."
+    },
+    {
+      "id": "PROB-ROOT-O-010",
+      "title": "Eleven strict-xfail-pinned defects remain live, and the recorded skip mechanism is factually mischaracterized",
+      "severity": "MATERIAL_NONBLOCKING",
+      "load_bearing": false,
+      "classification": "CONFIRMED_NON_BLOCKING_DECLARED_TRACKED_DEBT_PLUS_EVIDENCE_ACCURACY_DEFECT",
+      "discovered_at_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "observed": "Independent re-derivation confirms 11 xfailed / 10 skipped / 0 xpassed. All 11 xfails are strict=True with 0 xpassed, so every pinned defect is still LIVE and cannot silently become green: recovery idempotency (tests/vip_fvs/integration/test_k_resume_determinism.py:360 orphaned COMPLETE digest, :416 thumbnail never repaired, :828 orphan generation dir; tests/vip_fvs/adversarial/test_k_multisource_falsify.py:466 legacy pre-migration crash), provenance re-binding (test_k_multisource_falsify.py:648, :812), and source identity (test_k_cli_falsify.py:750). The 10 skips are all tests/persistent_local_index test_media_pts.py:36 'missing inherited synthetic fixture /tmp/opt_media/{cfr,vfr}.mp4'; ffmpeg and ffprobe ARE present on PATH, so Root-N's recorded 'ffmpeg/model-absent guards' description of the skip mechanism is FACTUALLY WRONG even though the counts are right. The 11 counts in Root-N's record are honest; the ENUMERATION of what they pin is not (the record absorbs them into '11 xfailed (pre-existing accepted set)' without identities).",
+      "not_load_bearing_reason": "Every pinned defect is explicitly declared with strict=True xfail in the frozen candidate, so the current architecture declares rather than hides them; Lane F adjudicated the CWD source-identity item as bounded (content binding holds within one index root) and recorded it separately as PROB-ROOT-O-008, and Lane G independently confirmed Gate-2 recovery/idempotency behaviour as fail-closed under attack. None was shown to produce an unsound claim on an honest current-charter path.",
+      "minimum_affected_paths": [
+        "tests/vip_fvs/integration/test_k_resume_determinism.py",
+        "tests/vip_fvs/adversarial/test_k_multisource_falsify.py",
+        "tests/vip_fvs/adversarial/test_k_cli_falsify.py",
+        "experiments/persistent_local_index/tests/test_media_pts.py"
+      ],
+      "narrowest_remediation_authority_proposed": "A future bounded K-surface remediation amendment, and correction of the Root-N skip-mechanism wording. Root O performed no repair.",
+      "reported_by_lane": "LANE_J_TEST_EFFICACY.md (J-4), corroborated by LANE_F_SEMANTIC_MULTISOURCE.md (F-002)."
+    },
+    {
+      "id": "PROB-ROOT-O-011",
+      "title": "Gate-3 declares schemas/gate3 a load-bearing inventory surface that does not exist, and a missing surface is silently skipped",
+      "severity": "MATERIAL_NONBLOCKING",
+      "load_bearing": false,
+      "classification": "CONFIRMED_NON_BLOCKING_FAIL_OPEN_IN_EVIDENCE_COMPLETENESS_PRE_EXISTING",
+      "discovered_at_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "observed": "src/gate3/runmanifest.py:16 declares LOAD_BEARING_SURFACES=('src/gate3','tests/gate3','schemas/gate3','scripts') but :34-37 does `if not base.is_dir(): continue`, so the absent schemas/gate3 surface is silently skipped instead of refused (observed: surface 'schemas/gate3' exists=False files_in_inventory=0, while the other surfaces contribute 32/23/6 of 61 inventory files). git ls-tree -r of both the candidate and canonical main shows schemas/ contains gate0, gate1, gate2 and vip_fvs only. src/gate3/ingress.py:123 also carries a dangling normative citation to schemas/gate3/ingress_candidate.json:42.",
+      "not_load_bearing_reason": "Pre-existing in canonical main (not an I-N regression), nothing opens schemas/gate3 at runtime, and the gate3 suite passes; the defect is fail-open evidence-completeness reporting rather than a runtime break.",
+      "minimum_affected_paths": [
+        "src/gate3/runmanifest.py",
+        "src/gate3/ingress.py"
+      ],
+      "narrowest_remediation_authority_proposed": "Either materialize schemas/gate3/** or record an explicit owner decision removing it from LOAD_BEARING_SURFACES; a future bounded Gate-3 amendment. Root O performed no repair.",
+      "reported_by_lane": "LANE_I_CLI_SCHEMA_API.md (I-001)."
+    },
+    {
+      "id": "PROB-ROOT-O-012",
+      "title": "REAL-SOURCE path cannot complete end to end: ffprobe 9.0.1 merges -show_frames -show_packets into packets_and_frames and the reader only looks for 'frames'",
+      "severity": "GOAL_BLOCKING",
+      "load_bearing": true,
+      "classification": "CONFIRMED_LOAD_BEARING_SOFTWARE_DEFECT_FRAGILE_EXTERNAL_TOOL_CONTRACT",
+      "defect_class": "UNVALIDATED_EXTERNAL_TOOL_OUTPUT_SHAPE_ASSUMPTION / REAL_SOURCE_PATH_NON_FUNCTIONAL",
+      "discovered_at_checkpoint": "ROOT_O_COLD_REVIEW_LANE_L_E2E",
+      "discovered_at_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "discovered_by_command": "/opt/homebrew/bin/ffprobe -v error -of json -show_streams -show_format -show_frames -show_packets /tmp/roo-l1/gen.mp4  ; then vip_fvs.real_source_service._frame_presentation_pts(<that payload>)",
+      "observed": "ffprobe 9.0.1 (built with Apple clang 21.0.0) emits top-level keys ['format','packets_and_frames','streams'] for the COMBINED invocation -- there is NO top-level 'frames' key. The same ffprobe emits ['format','frames','streams'] for -show_frames alone and ['format','packets','streams'] for -show_packets alone. Consequently _frame_presentation_pts() returns () (empty tuple), and _source_pts_interval raises RealSourcePreparationRefusal: SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED. Since prepare_real_source calls _source_pts_interval unconditionally whenever retrieval produced hits, prepare_real_source can NEVER return a RealSourcePreparationResult from a real measured probe on this toolchain, so the Root-N DEF-8 seam bind_prepared_real_source has no real input and vip-fvs prepare-real is dead.",
+      "exact_code_sites": {
+        "requests_both_flags_together": "src/vip_fvs/real_source_probe.py:161 (\"-show_streams\",\"-show_format\",\"-show_frames\",\"-show_packets\")",
+        "reads_only_frames": "src/vip_fvs/real_source_service.py:206 (frames = payload.get(\"frames\"))",
+        "refusal": "src/vip_fvs/real_source_service.py:258 (raise _refuse(\"SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED\"))"
+      },
+      "discriminating_control_by_root_o": "Re-projecting the SAME measured packets_and_frames entries by their own type field (type=='frame') into a 'frames' key -- a pure key re-projection that fabricates nothing -- yields 25 frames and drives _frame_presentation_pts() past the emptiness check. The defect is therefore the top-level key read, not the media, not the measurement, and not the media generator.",
+      "why_load_bearing": "This is reachable on the ORDINARY HONEST PATH with no attacker, no hostile precondition, and no special authority: generated media inside the authorized local/synthetic envelope, using the installed ffprobe, through the product's own argv. It breaks the real-source operational path that Root K/Root N own and that Root-N's DEF-8 cross-binding seam depends on. It is not an environment prerequisite gap (ffprobe IS installed and DOES measure the media correctly) -- it is a code-level assumption about an external tool's output shape that ffprobe 9.0.1 does not satisfy.",
+      "test_coverage_gap": "No test catches this. Every probe test injects a fake runner with hand-shaped {'frames': [...]} JSON (tests/vip_fvs/adversarial/test_real_source_probe_boundaries.py explicitly documents that it 'must never invoke ffprobe, touch real media'), and the DEF-8 bridge tests use synthetic preparation results. Root-N's recorded 30-passed DEF-8 bridge is therefore green without ever exercising a real measurement, which also explains why Lane J found 27 of 38 DEF-8 guards individually removable.",
+      "minimum_affected_paths": [
+        "src/vip_fvs/real_source_probe.py",
+        "src/vip_fvs/real_source_service.py",
+        "src/vip_fvs/source_adapter.py",
+        "tests/vip_fvs/"
+      ],
+      "narrowest_remediation_authority_proposed": "A single owner-approved bounded vip_fvs remediation amendment authorizing exactly: (1) accept the merged packets_and_frames shape by filtering on type=='frame' (or issue the frames/packets requests as separate invocations), (2) a hermetic regression test that pins the accepted ffprobe output shapes, (3) no other product surface. Root O holds NO repair authority and performed NO repair.",
+      "cross_reference": "Lane J J-3 (DEF-8 self-certified, 27/38 guards removable with 0 failures) is explained by and compounds this: the DEF-8 deliverable was never validated against a real measurement.",
+      "root_o_action_taken": "NONE. Recorded and preserved exact evidence only.",
+      "independent_reproduction_by_root_o": true,
+      "reported_by_lane": "LANE_L_E2E.md (L-1); independently reproduced end-to-end by Root O including the discriminating key re-projection control."
+    },
+    {
+      "id": "PROB-ROOT-O-013",
+      "title": "Non-hermetic integration test depends on an OS-temp file written by an unrelated unit test",
+      "severity": "MATERIAL_NONBLOCKING",
+      "load_bearing": false,
+      "classification": "CONFIRMED_NON_BLOCKING_TEST_HERMETICITY_DEBT",
+      "discovered_at_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "observed": "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py:65 reads tempfile.gettempdir()/vip-fvs-v3-plan-refinement.json, a file written by tests/vip_fvs/unit/test_real_plan.py:45 and triggered in-suite by tests/vip_fvs/adversarial/test_real_plan_authority.py:6. After clearing OS scratch the node FAILS standalone with FileNotFoundError; it is green in-tree as part of the 726-passed/11-xfailed tests/vip_fvs run.",
+      "not_load_bearing_reason": "It affects test hermeticity and evidence reproducibility, not product behaviour; the suite is green in its sanctioned in-tree invocation.",
+      "minimum_affected_paths": [
+        "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py"
+      ],
+      "narrowest_remediation_authority_proposed": "A future bounded test-hardening amendment using tmp_path instead of the OS temp directory. Root O performed no repair.",
+      "reported_by_lane": "LANE_L_E2E.md (L-3)."
+    }
+  ],
+  "problem_disposition_summary": {
+    "PROB-ROOT-O-001": "OPEN_GOAL_BLOCKING_LOAD_BEARING_SOFTWARE_DEFECT_NO_REPAIR_AUTHORITY",
+    "PROB-ROOT-O-002": "OPEN_GOAL_BLOCKING_AUTHORITY_DEFECT_NO_REPAIR_AUTHORITY",
+    "PROB-ROOT-O-003": "OPEN_MATERIAL_NONBLOCKING_VERIFIER_DEFECT_COMPENSATED_AND_INDEPENDENTLY_REVERIFIED",
+    "PROB-ROOT-O-004": "OPEN_MATERIAL_NONBLOCKING_LATENT_BYPASS_NOT_REACHABLE",
+    "PROB-ROOT-O-005": "OPEN_MATERIAL_NONBLOCKING_CONTRACT_DRIFT_FAIL_CLOSED",
+    "PROB-ROOT-O-006": "OPEN_MATERIAL_NONBLOCKING_EVIDENCE_DEBT_COMPENSATED",
+    "PROB-ROOT-O-007": "OPEN_MATERIAL_NONBLOCKING_EVIDENCE_DEBT_FOLD_INTO_001",
+    "PROB-ROOT-O-008": "OPEN_MATERIAL_NONBLOCKING_SOURCE_IDENTITY_DEBT_BOUNDED",
+    "PROB-ROOT-O-009": "OPEN_MATERIAL_NONBLOCKING_ORACLE_WEAKNESS_DEFERRED_DIFFERENTIAL_HARNESS",
+    "PROB-ROOT-O-010": "OPEN_MATERIAL_NONBLOCKING_DECLARED_STRICT_XFAIL_DEBT_PLUS_EVIDENCE_WORDING_DEFECT",
+    "PROB-ROOT-O-011": "OPEN_MATERIAL_NONBLOCKING_FAIL_OPEN_EVIDENCE_COMPLETENESS_PRE_EXISTING",
+    "PROB-ROOT-O-012": "OPEN_GOAL_BLOCKING_LOAD_BEARING_SOFTWARE_DEFECT_NO_REPAIR_AUTHORITY",
+    "PROB-ROOT-O-013": "OPEN_MATERIAL_NONBLOCKING_TEST_HERMETICITY_DEBT"
+  },
+  "open_problem_re_adjudication": {
+    "V-REPEAT-001": "DEFERRED_SEPARATE_RUNTIME_SECURITY_ARCHITECTURE_NOT_LOAD_BEARING \u2014 the residue is hostile whole-manifest rewrite requiring an external cryptographic trust anchor; the receipt itself declares provenance_scope='structural-content-addressed (NOT cryptographic non-forgeability)'. Root-I's own repeat-provenance defect D1 (colon-bearing expected_observation_id) was repaired and independently re-verified.",
+    "F-SANDBOX-001": "DEFERRED_SEPARATE_RUNTIME_SECURITY_ARCHITECTURE_NOT_LOAD_BEARING \u2014 the residue is executable-path allow-list / signed-config runtime policy; Root-I's F-SANDBOX lane showed every malformed-config attack already HELD (exit 20, BLOCKED_PREREQUISITE, SANDBOX_CONFIG). Governing Root-N prohibited scope explicitly excludes executable allow-list and hostile whole-manifest trust-anchor architecture.",
+    "E2-3": "DEFERRED_EMPIRICAL_CHAPTER_2_NOT_LOAD_BEARING \u2014 the residue is consistent relabelling of the Gate-1 query universe across comparison and ranking artifacts, which cannot be detected without an EXTERNAL preregistration commitment to the universe. Gate-1 deliberately defers preregistration, and Lane E independently confirmed the deferral is honoured (winner/superiority vocabulary exists only as denylists and their negative tests).",
+    "U1/U3": "DEFERRED_SEPARATE_RUNTIME_SECURITY_ARCHITECTURE_NOT_LOAD_BEARING \u2014 hostile hard link planted inside a managed generation directory is written through because rule 3 is lexists+islink and structurally blind to hard links. Independently confirmed by Lane G and Root L. Precondition is attacker write access inside index_root/generations/<id>; it is not a check-then-use race, and closing it needs an owner hard-link policy decision (st_nlink>1 has false-positive risk). No honest-path corruption.",
+    "U5": "DEFERRED_SEPARATE_RUNTIME_SECURITY_ARCHITECTURE_NOT_LOAD_BEARING \u2014 a dynamic random staging-child symlink escape, reachability gated by predicting a 32-bit uuid4 suffix AND generation-directory write access. Confirmed real but adversarial-precondition-only; not covered by the owner's race exclusion, yet unreachable honestly.",
+    "FL2R6B-S1": "CLOSED_NOT_APPLICABLE_OWNER_SCOPE_LIMITATION_NOT_A_FINDING \u2014 check-then-use race between rule-3 validation and first managed write; the owner has explicitly ruled check-then-use races and any dirfd/openat redesign OUT OF SCOPE. The related FL2R6B-R3-D1 (SQLite sidecar names) is independently re-verified as CLOSED at the subject SHA.",
+    "M3-OPEN-3": "MATERIAL_NON_BLOCKING_SHARED_IDENTITY_CONTRACT_DEBT_NOT_LOAD_BEARING \u2014 src/gate3/authority.py:182-185 omits attestation_id, expected_total_tests and the content of producing_entry_point_ids from the attestation evidence projection, so those fields can be rewritten without rehashing and attestation_id is then persisted as the receipt's verifier_attestation_id and the QC record's verifier_attestation_ref. The load-bearing DISJOINTNESS direction IS refused, suite authority is the derived per-module records, and Root M had already classified this NON_LOAD_BEARING_SHARED_IDENTITY_CONTRACT_DEBT. It remains open and is confirmed still present at the subject SHA."
+  },
+  "root_o_no_repair_statement": "No src/**, tests/**, scripts/**, schemas/**, config/**, docs/**, admin-authority, Root-N-evidence or canonical-main path was modified by Root O. git diff over src tests scripts schemas config against the subject SHA is empty; canonical main remains 72c71b7474968fa2dc88ecf9145489226a4cc986.",
+  "terminal_state_triggered_by": [
+    "PROB-ROOT-O-012",
+    "PROB-ROOT-O-001",
+    "PROB-ROOT-O-002"
+  ],
+  "terminal_state": "ROOT_O_BLOCKED_LOAD_BEARING_SOFTWARE_DEFECT",
+  "terminal_state_primary_blocker": "PROB-ROOT-O-012"
+}

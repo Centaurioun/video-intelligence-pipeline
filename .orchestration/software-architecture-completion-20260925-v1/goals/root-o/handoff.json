@@ -1,0 +1,183 @@
+{
+  "schema": "software-architecture-completion.root-o-handoff.v1",
+  "program_id": "software-architecture-completion-20260925-v1",
+  "root_id": "root-o-cold-software-closer",
+  "goal_id": "goal-20260926-root-o-cold-software-closer",
+  "execution_branch": "execution/software-architecture-completion-20260925-v1/root-o-cold-software-closer",
+  "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-o",
+  "review_mode": "COLD_REVIEW_ONLY_NO_REPAIR_AUTHORITY",
+  "terminal_state": "ROOT_O_BLOCKED_LOAD_BEARING_SOFTWARE_DEFECT",
+  "terminal_state_primary_blocker": "PROB-ROOT-O-012",
+  "terminal_state_co_blockers": [
+    "PROB-ROOT-O-001",
+    "PROB-ROOT-O-002"
+  ],
+  "success_expression_emitted": false,
+  "success_expression": "SOFTWARE_ARCHITECTURE_COMPLETE_FOR_CURRENT_CHARTER",
+  "success_expression_note": "NOT emitted and NOT supportable for this candidate. Root O found confirmed load-bearing software defects and an unsatisfiable mandated source-auth proof.",
+  "frozen_identity": {
+    "software_base_subject_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+    "root_n_normalized_evidence_head": "d9533a4f1998717984f5cb1e46e6259da54ec2ef",
+    "root_n_certified_closeout_evidence_sha": "4227eb0434f022040b68f2dbb1b3a7bc145c5a58",
+    "root_o_admin_authority_sha": "bff7ed2a5b9b70bb6ed7d4469c06ea4ae54acc75",
+    "frozen_canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "canonical_main_at_final_observation": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "canonical_main_frozen": true,
+    "canonical_main_merged_by_root_o": false,
+    "planning_ref_consumed": "2527dfb91b80ddd3138ecff14f3bf375c84380b8",
+    "launcher_commit": "ceae63b3d14ff8b0e6204aa8ee1d8e228293b6b9",
+    "root_o_branch_materialized_from": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+    "root_o_branch_materialized_from_docs_only_evidence_head": false
+  },
+  "preflight": {
+    "result": "21 PASS / 0 FAIL",
+    "stale_input_terminal_triggered": false,
+    "note": "The repository is private, so anonymous raw.githubusercontent.com and the GitHub API return 404. The launcher and every governing artifact were consumed through authenticated git object reads with blob verification."
+  },
+  "blocking_problems": [
+    {
+      "id": "PROB-ROOT-O-012",
+      "severity": "GOAL_BLOCKING",
+      "load_bearing": true,
+      "kind": "PRODUCT SOFTWARE DEFECT",
+      "title": "REAL-SOURCE path cannot complete end to end: ffprobe 9.0.1 merges -show_frames -show_packets into packets_and_frames and the reader only looks for 'frames'",
+      "minimum_affected_paths": [
+        "src/vip_fvs/real_source_probe.py",
+        "src/vip_fvs/real_source_service.py",
+        "src/vip_fvs/source_adapter.py",
+        "tests/vip_fvs/"
+      ],
+      "exact_evidence": "/opt/homebrew/bin/ffprobe 9.0.1 on generated media with the product argv yields top-level keys ['format','packets_and_frames','streams'] (no 'frames'); vip_fvs.real_source_service._frame_presentation_pts returns (); _source_pts_interval raises SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED. Re-projecting the SAME measured entries by type=='frame' exposes 25 frames and drives the reader past the emptiness check.",
+      "why_load_bearing": "Ordinary honest local/synthetic path, no attacker and no special authority; it breaks the real-source operational path and leaves Root-N's DEF-8 seam with no real input.",
+      "narrowest_remediation_authority_proposed": "One owner-approved bounded vip_fvs remediation amendment: accept the merged packets_and_frames shape by filtering on type=='frame' (or issue frames/packets as separate invocations), plus a hermetic regression test pinning the accepted ffprobe output shapes. No other product surface."
+    },
+    {
+      "id": "PROB-ROOT-O-001",
+      "severity": "GOAL_BLOCKING",
+      "load_bearing": true,
+      "kind": "PRODUCT SOFTWARE DEFECT",
+      "title": "Gate-2 workload.json is semantically unenforced: the verifier certifies a schema-violating workload as valid and eligible",
+      "minimum_affected_paths": [
+        "src/gate2/verify.py",
+        "src/gate2/artifacts.py",
+        "src/gate2/workload.py",
+        "schemas/gate2/workload.json",
+        "tests/gate2/"
+      ],
+      "exact_evidence": "Independent product-API reproduction: write_bundle ACCEPTED and verify_bundle returned valid=True, failures=(), protocol_validity=ProtocolValidity.VALID, recomputed_disposition=NO_DEFICIT_OBSERVED for workload.json with sources=[], dimension_bounds={}, parameters={}, scenario='INVENTED_SCENARIO', generator='' and both digests all-zero, while the shipped schemas/gate2/workload.json requires sources.minItems=1 and generator.minLength=1. _validate_workload (verify.py:732-741) checks only key set and schema_version; no test references it; the 629-line schema has no runtime consumer.",
+      "dissent": "Lane L reproduced the behaviour but disputes load-bearing because verify_bundle has zero non-test callers. Root O upholds GOAL_BLOCKING; under the dissenting reading it is at minimum MATERIAL_NONBLOCKING and must be closed in the SAME Gate-2 remediation.",
+      "narrowest_remediation_authority_proposed": "One owner-approved bounded Gate-2 remediation amendment: strict-closed semantic re-derivation of workload.json in src/gate2/verify.py (values, types, cardinality, enums, digest recomputation, cross-field consistency with the sealed preregistration), the same closed check at the producer boundary in src/gate2/artifacts.py, and adversarial negative-control tests. Fold in PROB-ROOT-O-007."
+    },
+    {
+      "id": "PROB-ROOT-O-002",
+      "severity": "GOAL_BLOCKING",
+      "load_bearing": true,
+      "kind": "AUTHORITY DEFECT (not a product software defect)",
+      "title": "Workspace SOURCE-AUTH is unsatisfiable under the Root-O identity: six accepted Root-L src paths classify UNAUTHORIZED",
+      "minimum_affected_paths": [
+        ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+        ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json",
+        ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-cold-software-closer/task-packet.json",
+        "scripts/verify-workspace.sh"
+      ],
+      "exact_evidence": "Root-O identity -> unauthorized-count=6 (src/gate1/schema_validator.py, src/gate2/{artifacts,decision,faults,recovery,verify}.py), no DENY. Differential control on the SAME tree at the SAME admin commit bff7ed2a with the root-n identity -> unauthorized-count=0. Canonical-main baseline control reproduces only the 3 unrelated pre-existing failures.",
+      "why_load_bearing": "Launcher section 8 mandates unauthorized-count=0 for the Root-O identity and states source-auth failures are never waivable. The six paths were authorized only through a then-current root's task packet, so the authorization lapsed when the current root became a review-only root.",
+      "narrowest_remediation_authority_proposed": "One owner-approved admin authority amendment that durably registers the six accepted Root-L src paths as post-baseline authorized source presence (for example a Root-L src-presence authority source with its exact observed path list and a valid recorded write-domain citation added to historical_source_presence.post_baseline_authority_sources of blob 166667bb...), then re-run scripts/verify-workspace.sh to prove unauthorized-count=0 under the Root-O identity. Do NOT fix this by granting product write authority to a review-only root or by weakening the SOURCE-AUTH boundary."
+    }
+  ],
+  "root_o_independent_verification": {
+    "every_root_n_recorded_count_reproduced_exactly": true,
+    "gate0_suite": "721 passed (sanctioned 3.11.9, PYTHONPATH unset)",
+    "gate0_verifier_battery": "exit 0; all reported axes PASS; config/digest axes were silently skipped by the recorded flag combination and were re-run CORRECTLY and ALONE by Root O: config_digest=fbab74c76529a7950c15afdd814226ae8ad65a93c7cfc78aa2b6371e03ceca87, dependency_lock_digest=bfe36fb15e17f245e9cd8f133e25d6939546c63d0ded7d11868b26bbd3c2e9ec, python_version=3.11.9",
+    "non_gate0_whole_tree_partition_B": "3538 passed, 10 skipped, 11 xfailed, exit 0",
+    "gate1": "556 passed",
+    "gate2": "231 passed",
+    "gate3": "1629 passed",
+    "vip_fvs": "726 passed, 11 xfailed",
+    "persistent_local_index": "329 passed, 10 skipped (sanctioned embedding exclusion only)",
+    "root_g_exact_132_node_protected_surface": "132 passed (exact expected count)",
+    "three_CFR_claimability_nodes": "3 passed (exact)",
+    "DEF8_bridge": "30 passed (exact)",
+    "aprime_controls": "535 passed (exact)",
+    "compile_import_sanity": "exit 0",
+    "k_public_interface_digest_python_3_14": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18, MISSING_SYMBOLS=none (exact)",
+    "source_auth_contract_test": "67 passed",
+    "source_auth_runtime": "RESOLVED:root-o-cold-software-closer, unauthorized-count=6, no DENY, complete output",
+    "e2e_synthetic_envelope": "end-to-end OBSERVED with a byte-identical repeat of the final verification composition (sha256 d72f7d12...3e95); the real-source chain is NOT_OBSERVED because of PROB-ROOT-O-012",
+    "verification_is_not_certification": true
+  },
+  "lane_summary": {
+    "A": "LANE_A_BLOCKED_AUTHORITY \u2014 A-1 GOAL_BLOCKING (-> PROB-ROOT-O-002) plus A-2..A-5 material",
+    "B": "no load-bearing defect; evidence taxonomy invariant survived falsification; 7 material",
+    "C": "no temporal authority falsification; 3 material; Root-G 132-node surface independently re-run",
+    "D": "LANE_D_PASS; 5 material incl. the verifier fail-open",
+    "E": "no CRITICAL/GOAL_BLOCKING; 5 material",
+    "F": "no CRITICAL/GOAL_BLOCKING; 5 material; K digest exactly reproduced",
+    "G": "ONE GOAL_BLOCKING load-bearing (-> PROB-ROOT-O-001); 4 material",
+    "H": "no GOAL_BLOCKING; 4 material + 1 deferred",
+    "I": "no CRITICAL/GOAL_BLOCKING; 2 material; I-002 corroborates the unenforced-schema class",
+    "J": "no CRITICAL/GOAL_BLOCKING on test-efficacy grounds; A-prime fail-closed coverage CONFIRMED intact; 5 findings incl. the phantom --digests flag and DEF-8 self-certification",
+    "K": "no load-bearing dead/duplicate defect; 4 material",
+    "L": "ONE GOAL_BLOCKING load-bearing (-> PROB-ROOT-O-012, the primary blocker); 4 material"
+  },
+  "memos": [
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o/CONTEXT.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o/LANE_A_AUTHORITY_SECURITY.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o/LANE_B_EVIDENCE_PROVENANCE.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o/LANE_C_TEMPORAL_AUTHORITY.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o/LANE_D_GATE0_RUNTIME.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o/LANE_E_GATE1_FRAMEWORK.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o/LANE_F_SEMANTIC_MULTISOURCE.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o/LANE_G_GATE2_RELIABILITY.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o/LANE_H_GATE3_EDITORIAL_QC.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o/LANE_I_CLI_SCHEMA_API.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o/LANE_J_TEST_EFFICACY.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o/LANE_K_DEAD_DUPLICATE_PATHS.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o/LANE_L_E2E.md"
+  ],
+  "evidence_state_files": {
+    "context": ".orchestration/software-architecture-completion-20260925-v1/goals/root-o/CONTEXT.md",
+    "findings": ".orchestration/software-architecture-completion-20260925-v1/goals/root-o/FINDINGS.json",
+    "verification_ledger": ".orchestration/software-architecture-completion-20260925-v1/goals/root-o/VERIFICATION_LEDGER.json",
+    "problems": ".orchestration/software-architecture-completion-20260925-v1/goals/root-o/PROBLEMS.json",
+    "handoff": ".orchestration/software-architecture-completion-20260925-v1/goals/root-o/handoff.json"
+  },
+  "changed_path_audit": {
+    "product_test_script_schema_config_diff_vs_subject": "EMPTY",
+    "root_n_evidence_modified": false,
+    "admin_authority_modified_by_root_o": false,
+    "canonical_main_modified": false,
+    "out_of_surface_scratch_reconciled": "Lane E created .orchestration/.../goals/root-o/LANE_E_EVIDENCE/ (15 scratch probe files). Root O recorded their SHA-256 digests in VERIFICATION_LEDGER.json and removed the directory so only the exact authorized evidence paths differ from the candidate."
+  },
+  "non_claims": {
+    "canonical_main_integration": "NOT_PERFORMED",
+    "gate_promotion": "NOT_CLAIMED",
+    "production_readiness": "NOT_CLAIMED",
+    "archive_scale_reliability": "NOT_CLAIMED",
+    "benchmark_winner": "NOT_CLAIMED",
+    "provider_or_model_execution": "NONE",
+    "protected_media_validation": "NONE",
+    "real_archive_execution": "NONE",
+    "source_media": "immutable; no rewrite, canonicalization, demotion, exclusion or scheduler-skip",
+    "evidence_classes": "MEASURED, MATCHED, VISUALLY_OBSERVED, AUDIO_OBSERVED, EDITORIAL_INFERENCE preserved; NOT_OBSERVED remains an availability/status condition, not an evidence class",
+    "temporal_authority": "source-native PTS/timebase only; no seconds x nominal-FPS inference of VFR frames",
+    "verification_is_not_certification": true,
+    "success_expression": "SOFTWARE_ARCHITECTURE_COMPLETE_FOR_CURRENT_CHARTER is NOT emitted; it does not mean project completion, Gate promotion, benchmark winner, archive-scale validation, protected-media validation, production readiness, or production export authority"
+  },
+  "next_owner_decision_required": [
+    "Authorize (or decline) one bounded Gate-2 remediation amendment covering PROB-ROOT-O-001 and PROB-ROOT-O-007.",
+    "Authorize (or decline) one bounded vip_fvs remediation amendment covering PROB-ROOT-O-012 (the primary blocker).",
+    "Authorize (or decline) one admin authority amendment durably registering the six accepted Root-L src paths so the mandated source-auth proof can reach unauthorized-count=0 (PROB-ROOT-O-002).",
+    "Adjudicate the recorded severity dissent on PROB-ROOT-O-001 (Lane L: zero non-test consumers) if the owner wishes to treat the Gate-2 verifier's schema enforcement as non-blocking debt.",
+    "Optionally authorize the deferred bounded follow-ups: a differential-oracle harness for the DEF-8 guard-removal question (PROB-ROOT-O-009), a hermeticity fix (PROB-ROOT-O-013), and a Gate-3 decision on schemas/gate3 (PROB-ROOT-O-011).",
+    "Canonical-main integration remains a separate explicit owner decision and was NOT performed."
+  ],
+  "remote_durability": {
+    "root_o_branch": "execution/software-architecture-completion-20260925-v1/root-o-cold-software-closer",
+    "local_head_sha": "PENDING_FINAL_COMMIT",
+    "remote_head_sha": "PENDING_PUSH",
+    "local_remote_equal": "PENDING",
+    "push_method": "non-force fast-forward push only",
+    "note": "Filled in after the final non-force push and fetch-back."
+  }
+}
