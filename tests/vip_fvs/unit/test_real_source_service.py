@@ -20,6 +20,7 @@ from vip_fvs.real_source_probe import RealSourceProbeBinding
 from vip_fvs.real_source_service import (
     RealSourcePreparationRefusal,
     RealSourceRequest,
+    _frame_presentation_pts,
     _observed_pts,
     prepare_real_source,
 )
@@ -100,6 +101,65 @@ def test_observed_pts_accepts_ffprobe_frame_and_packet_presentation_fields(tmp_p
         }
     )
     assert _observed_pts(probe) == (40, 80, 120)
+
+
+def test_frame_presentation_pts_projects_only_selected_frames_from_combined_probe_rows(tmp_path):
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run")
+    probe = RealSourceProbeBinding(
+        **{
+            **probe.__dict__,
+            "ffprobe_json": {
+                "streams": [{"index": 0, "codec_type": "video", "time_base": "1/1000"}],
+                "packets_and_frames": [
+                    {"type": "packet", "stream_index": 0, "pts": "10"},
+                    {"type": "frame", "stream_index": 0, "best_effort_timestamp": "40"},
+                    {"type": "packet", "stream_index": 0, "pts": "60"},
+                    {"type": "frame", "stream_index": 1, "best_effort_timestamp": "999"},
+                    {"type": "frame", "stream_index": 0, "best_effort_timestamp": "80"},
+                ],
+            },
+        }
+    )
+
+    assert _frame_presentation_pts(probe) == (40, 80)
+    assert _observed_pts(probe) == (40, 80)
+
+
+def test_frame_presentation_pts_keeps_direct_frames_and_rejects_malformed_combined_rows(tmp_path):
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run")
+    direct = RealSourceProbeBinding(
+        **{
+            **probe.__dict__,
+            "ffprobe_json": {
+                "frames": [
+                    {"stream_index": 0, "best_effort_timestamp": "7"},
+                    {"stream_index": 0, "best_effort_timestamp": 2.5, "pts": 8},
+                    {"stream_index": 0, "best_effort_timestamp": "bad", "pts": "9"},
+                    {"stream_index": 0, "best_effort_timestamp": "10", "pkt_pts": 11},
+                ],
+                "packets_and_frames": [
+                    {"type": "frame", "stream_index": 0, "pts": "100"},
+                ],
+            },
+        }
+    )
+    malformed_combined = RealSourceProbeBinding(
+        **{
+            **probe.__dict__,
+            "ffprobe_json": {
+                "packets_and_frames": [
+                    {"stream_index": 0, "pts": "10"},
+                    {"type": "packet", "stream_index": 0, "pts": "20"},
+                    {"type": "other", "stream_index": 0, "pts": "30"},
+                ],
+            },
+        }
+    )
+
+    assert _frame_presentation_pts(direct) == (7, 8, 9, 10)
+    assert _frame_presentation_pts(malformed_combined) == ()
 
 
 def test_real_service_refuses_missing_or_fake_authorization_before_runtime(tmp_path, monkeypatch):
