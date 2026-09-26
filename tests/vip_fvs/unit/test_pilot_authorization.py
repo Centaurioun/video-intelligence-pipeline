@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import datetime, timedelta, timezone
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -435,6 +436,7 @@ def _seal_prepare_payload(payload: dict[str, object], context: object) -> dict[s
     ({"selected_stream_index": True}, "PREPARE_AUTHORIZATION_STREAM_INVALID"),
     ({"revoked": True}, "PREPARE_AUTHORIZATION_REVOKED"),
     ({"local_only": False}, "PREPARE_AUTHORIZATION_LOCAL_ONLY_REQUIRED"),
+    ({"expires_at": "2000-01-01T00:00:00+00:00"}, "PREPARE_AUTHORIZATION_EXPIRED"),
 ])
 def test_canonical_prepare_validator_refuses_invalid_semantics(tmp_path: Path, change: dict[str, object], reason: str) -> None:
     source = tmp_path / "synthetic.bin"
@@ -511,3 +513,121 @@ def test_prepare_source_identity_is_checked_only_by_separate_stage(tmp_path: Pat
     source.write_bytes(b"changed synthetic")
     with pytest.raises(ValueError, match="PREPARE_AUTHORIZATION_SOURCE_DIGEST_MISMATCH"):
         pilot_authorization.validate_prepare_source_identity(accepted, context)
+
+
+@pytest.mark.parametrize("field", [
+    "source_path", "source_sha256", "purpose", "model_root", "model_revision",
+    "weights_sha256", "runtime_root", "index_root", "output_root", "allowed_stages",
+    "authorization_id", "source_revision_id", "query_digest", "semantic_space_id",
+    "model_identity", "index_digest", "local_only", "expires_at", "revoked",
+    "selected_stream_index", "policy_digest", "scope_digest",
+])
+def test_any_stale_record_digest_field_mutation_is_rejected_before_semantics(
+    tmp_path: Path, field: str,
+) -> None:
+    source = tmp_path / "synthetic.bin"
+    source.write_bytes(b"synthetic")
+    payload = _extended_authorization_payload(tmp_path, source=source)
+    original_record_digest = str(payload["record_digest"])
+    replacements: dict[str, object] = {
+        "source_path": str(tmp_path / "other.bin"), "source_sha256": "a" * 64,
+        "purpose": "tampered", "model_root": str(tmp_path / "other-model"),
+        "model_revision": "other-revision", "weights_sha256": "b" * 64,
+        "runtime_root": str(tmp_path / "other-runtime"), "index_root": str(tmp_path / "other-index"),
+        "output_root": str(tmp_path / "other-output"), "allowed_stages": ["decode"],
+        "authorization_id": "other-auth", "source_revision_id": "other-source",
+        "query_digest": "c" * 64, "semantic_space_id": "other-space",
+        "model_identity": "other-model", "index_digest": "d" * 64,
+        "local_only": False, "expires_at": "2099-01-01T00:00:00+00:00",
+        "revoked": True, "selected_stream_index": 1, "policy_digest": "e" * 64,
+        "scope_digest": "f" * 64,
+    }
+    payload[field] = replacements[field]
+    # Leave the original record_digest in the mutated content and invocation
+    # pin. Canonical recomputation must catch the stale content before any
+    # semantic validation can accept it.
+    artifact = pilot_authorization.PrepareAuthorizationArtifact(payload, original_record_digest)
+    context = _prepare_context(payload, source)
+    with pytest.raises(ValueError, match="PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH"):
+        pilot_authorization.validate_prepare_authorization(artifact, context, phase="artifact")
+
+
+@pytest.mark.parametrize(("stages", "reason"), [
+    ([], "PREPARE_AUTHORIZATION_STAGE_MISMATCH"),
+    (["decode", "embed", "index", "probe", "retrieve", "refine", "refine"], "PREPARE_AUTHORIZATION_STAGE_MISMATCH"),
+    (["decode", "embed", "index", "probe", "retrieve", "refine", "extra"], "PREPARE_AUTHORIZATION_STAGE_MISMATCH"),
+    (["decode", "embed", "probe", "index", "retrieve", "refine"], "PREPARE_AUTHORIZATION_STAGE_MISMATCH"),
+    ("decode,embed,index,probe,retrieve,refine", "PREPARE_AUTHORIZATION_STAGE_MISMATCH"),
+    (["decode", 1, "index", "probe", "retrieve", "refine"], "PREPARE_AUTHORIZATION_STAGE_MISMATCH"),
+])
+def test_stage_contract_rejects_missing_duplicate_extra_reordered_and_wrong_types(
+    tmp_path: Path, stages: object, reason: str,
+) -> None:
+    source = tmp_path / "synthetic.bin"
+    source.write_bytes(b"synthetic")
+    payload = _extended_authorization_payload(tmp_path, source=source)
+    payload["allowed_stages"] = stages
+    payload["record_digest"] = hashlib.sha256(canonical_bytes(
+        {k: v for k, v in payload.items() if k != "record_digest"}
+    )).hexdigest()
+    artifact = pilot_authorization.PrepareAuthorizationArtifact(payload, str(payload["record_digest"]))
+    context = _prepare_context(payload, source)
+    with pytest.raises(ValueError, match=reason):
+        pilot_authorization.validate_prepare_authorization(artifact, context, phase="artifact")
+
+
+@pytest.mark.parametrize("stream", [None, True, "1", "01", -1])
+def test_stream_contract_rejects_missing_bool_string_and_negative_values(
+    tmp_path: Path, stream: object,
+) -> None:
+    source = tmp_path / "synthetic.bin"
+    source.write_bytes(b"synthetic")
+    payload = _extended_authorization_payload(tmp_path, source=source)
+    payload["selected_stream_index"] = stream
+    payload["record_digest"] = hashlib.sha256(canonical_bytes(
+        {k: v for k, v in payload.items() if k != "record_digest"}
+    )).hexdigest()
+    artifact = pilot_authorization.PrepareAuthorizationArtifact(payload, str(payload["record_digest"]))
+    context = _prepare_context(payload, source, stream=stream)
+    with pytest.raises(ValueError, match="PREPARE_AUTHORIZATION_STREAM_INVALID"):
+        pilot_authorization.validate_prepare_authorization(artifact, context, phase="artifact")
+
+
+@pytest.mark.parametrize(("field", "replacement", "reason"), [
+    ("source_path", Path("/other/source.bin"), "SOURCE_PATH_MISMATCH"),
+    ("source_revision_id", "other-revision", "SOURCE_REVISION_ID_MISMATCH"),
+    ("query", "other query", "QUERY_DIGEST_MISMATCH"),
+    ("model_root", Path("/other/model"), "MODEL_ROOT_MISMATCH"),
+    ("model_identity", "other-model", "MODEL_IDENTITY_MISMATCH"),
+    ("model_revision", "other-revision", "MODEL_REVISION_MISMATCH"),
+    ("index_root", Path("/other/index"), "INDEX_ROOT_MISMATCH"),
+    ("output_root", Path("/other/output"), "OUTPUT_ROOT_MISMATCH"),
+])
+def test_context_scope_mismatches_are_rejected_after_record_reseal(
+    tmp_path: Path, field: str, replacement: object, reason: str,
+) -> None:
+    source = tmp_path / "synthetic.bin"
+    source.write_bytes(b"synthetic")
+    payload = _extended_authorization_payload(tmp_path, source=source)
+    context = _prepare_context(payload, source)
+    _seal_prepare_payload(payload, context)
+    artifact = pilot_authorization.PrepareAuthorizationArtifact(payload, str(payload["record_digest"]))
+    altered = replace(context, **{field: replacement})
+    with pytest.raises(ValueError, match=f"PREPARE_AUTHORIZATION_{reason}"):
+        pilot_authorization.validate_prepare_authorization(artifact, altered, phase="runtime")
+
+
+def test_run_and_device_are_owner_bound_scope_only_and_wrong_preimages_have_no_fallback(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "synthetic.bin"
+    source.write_bytes(b"synthetic")
+    payload = _extended_authorization_payload(tmp_path, source=source)
+    context = _prepare_context(payload, source)
+    _seal_prepare_payload(payload, context)
+    artifact = pilot_authorization.PrepareAuthorizationArtifact(payload, str(payload["record_digest"]))
+    for altered in (replace(context, run_dir=tmp_path / "other-run"), replace(context, device="cuda")):
+        with pytest.raises(ValueError, match="PREPARE_AUTHORIZATION_(SCOPE_DIGEST_MISMATCH|DEVICE)"):
+            pilot_authorization.validate_prepare_authorization(artifact, altered, phase="runtime")
+    assert not hasattr(artifact, "policy_identity")
+    assert not hasattr(artifact, "generated_policy_digest")
