@@ -16,7 +16,7 @@
   "implementation_authorized": true,
   "review_authorized": true,
   "authorized_by_owner_on": "2026-09-26",
-  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-recert-001-authority-boundary-remediation-v1-authorization-20260926-v2.json",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-recert-001-authority-boundary-remediation-v1-authorization-20260926-v3.json",
   "authorization_scope_statement": "Explicit owner authorization in prompt ROOT_O_RECERT_001_FOCUSED_NON_GATE_COMMAND_AUTHORITY_CORRECTION_V1 for bounded plan/authority/launcher command correction; implementation scope and write sets remain unchanged.",
   "exclusive_write_paths_or_domains": [
     "src/vip_fvs/pilot_authorization.py",
