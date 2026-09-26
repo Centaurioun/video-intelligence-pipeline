@@ -25,6 +25,11 @@
     "state": "BLOCKED_VERIFICATION",
     "detail": "SOURCE-AUTH contract test test_real_amendment_records_match_manifest_identity expects [1, 2], but current admin manifest has [1, 2, 3]. Repair requires changing a test outside the authorized R1 write surface."
   },
-  "execution_branch_remote_sync": "PENDING_FINAL_PUSH_FETCH",
+  "execution_branch_remote_sync": {
+    "prior_checkpoint_sha": "1e3a601bdcc14f25686925378ab4d1d137b32e9f",
+    "prior_checkpoint_pushed_non_force_and_fetched": true,
+    "prior_checkpoint_local_equals_remote": true,
+    "final_handoff_update": "evidence-only update; push and fetch verification required after this commit"
+  },
   "canonical_main_observation": "UNCHANGED_AT_REQUIRED_SHA"
 }

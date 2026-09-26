@@ -16,5 +16,6 @@
   ],
   "review": {"status": "PASS_NO_FINDINGS", "head_sha": "a091e2997b70a23e04bde3b460b08e9f0c43c922"},
   "main": {"required_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986", "observed_unchanged": true},
+  "execution_branch_checkpoint": {"sha": "1e3a601bdcc14f25686925378ab4d1d137b32e9f", "pushed_non_force": true, "fetched_back": true, "local_equals_remote": true},
   "terminal_state": "BLOCKED_VERIFICATION"
 }
