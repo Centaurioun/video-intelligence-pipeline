@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "goal_terminal": "CURRENT_CANDIDATE_CONVERGENCE_ANALYSIS_COMPLETE",
+  "goal_prompt_ref": "01b5d31584143eaefbc2fc9fec7e36ebce8d7b53:docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch1/GOAL_C_CURRENT_CANDIDATE_CONVERGENCE_ANALYSIS_V1.md",
+  "branch": "planning/current-candidate-convergence-analysis-v1",
+  "head": "PENDING_FINAL_COMMIT_AND_PUSH",
+  "canonical_main_observation": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "first_wave_lanes": 18,
+  "challenge_lanes": 9,
+  "final_artifacts": [
+    "docs/surveys/current-candidate-convergence-v1/CONVERGENCE_ANALYSIS.md",
+    "docs/surveys/current-candidate-convergence-v1/CANDIDATE_MATRIX.json",
+    "docs/surveys/current-candidate-convergence-v1/PROBLEM_DISPOSITION_MATRIX.json",
+    "docs/surveys/current-candidate-convergence-v1/NEXT_FRONTIER_INPUT.json",
+    "docs/surveys/current-candidate-convergence-v1/HANDOFF.json"
+  ],
+  "product_changes": 0,
+  "tests_run": 0,
+  "active_writer_branches_mutated": false,
+  "provider_model_or_protected_media_activity": false,
+  "remote_durability": "PENDING",
+  "changed_paths_scope": "five final planning/survey artifacts only"
+}

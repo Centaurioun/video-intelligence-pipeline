@@ -1,0 +1,289 @@
+{
+  "schema_version": 1,
+  "goal": "Goal C current candidate convergence v1",
+  "canonical_base": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "allowed_classifications": [
+    "LIVE_EXECUTION_INPUT",
+    "TERMINAL_CANDIDATE",
+    "HISTORICAL_EVIDENCE",
+    "PRESERVATION_ONLY",
+    "SUPERSEDED",
+    "STALE_UNADJUDICATED",
+    "NOT_OBSERVED"
+  ],
+  "candidates": [
+    {
+      "id": "canonical-main",
+      "ref": "origin/main",
+      "sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "classification": "HISTORICAL_EVIDENCE",
+      "role": "fresh canonical base/current integrated baseline",
+      "evidence": "fresh fetch and Root-G/H tree identity; not an adopted production baseline"
+    },
+    {
+      "id": "root-i",
+      "ref": "origin/execution/software-architecture-completion-20260925-v1/root-i-gate0-runtime-closure",
+      "sha": "9a71350365d94e296255991d9628aeaf213bf459",
+      "classification": "TERMINAL_CANDIDATE",
+      "role": "scope-local Gate-0 closure record",
+      "evidence": "handoff and final closure state; owner residuals remain"
+    },
+    {
+      "id": "root-j-gate1",
+      "ref": "origin/execution/software-architecture-completion-20260925-v1/root-j-gate1-framework",
+      "sha": "5cc12163cb251b3fc0b48d5785f5690a1701342e",
+      "classification": "TERMINAL_CANDIDATE",
+      "role": "synthetic framework candidate",
+      "evidence": "distinct from readiness receipt 2db80cdc; real result NOT_OBSERVED"
+    },
+    {
+      "id": "gate1-synthetic-receipt",
+      "ref": "receipt lineage",
+      "sha": "2db80cdc666ef28e00e078db53d107b00a2bd41c",
+      "classification": "HISTORICAL_EVIDENCE",
+      "role": "synthetic readiness subject",
+      "evidence": "does not establish real Gate-1 winner"
+    },
+    {
+      "id": "root-k",
+      "ref": "origin/execution/software-architecture-completion-20260925-v1/root-k-semantic-multisource",
+      "sha": "0c76c8fc7bc59985da4ab732fd64b9b3305cec9f",
+      "classification": "TERMINAL_CANDIDATE",
+      "role": "semantic/multisource/persistent-index software candidate",
+      "evidence": "scope-specific; DEF-9/11 and other residuals remain"
+    },
+    {
+      "id": "root-l",
+      "ref": "origin/execution/software-architecture-completion-20260925-v1/root-l-gate2-reliability",
+      "sha": "10d496d723fcee601fe6e274e5325a3591fb74a9",
+      "classification": "TERMINAL_CANDIDATE",
+      "role": "Gate-2 reliability candidate; terminal product subject a04daad5a6494328d06561c8984fcb28a841d220",
+      "evidence": "K ancestor; routed deltas remain"
+    },
+    {
+      "id": "gate2-controller",
+      "ref": "historical synthetic controller",
+      "sha": "2ff37268",
+      "classification": "HISTORICAL_EVIDENCE",
+      "role": "synthetic controller closeout",
+      "evidence": "separate from Root-L software; exact full sha retained in source handoff"
+    },
+    {
+      "id": "root-m",
+      "ref": "origin/execution/software-architecture-completion-20260925-v1/root-m-editorial",
+      "sha": "b6265e3d758b7d66937852165f7432f78b22a170",
+      "classification": "TERMINAL_CANDIDATE",
+      "role": "editorial/render/QC software candidate",
+      "evidence": "schema subset and absent consumer surfaces remain"
+    },
+    {
+      "id": "root-n",
+      "ref": "origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
+      "sha": "d9533a4f1998717984f5cb1e46e6259da54ec2ef",
+      "classification": "TERMINAL_CANDIDATE",
+      "role": "exact software integration candidate 458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "evidence": "later evidence tip does not relabel tested subject; Root O not performed in that run"
+    },
+    {
+      "id": "root-o-recert-remediation",
+      "ref": "origin/execution/software-architecture-completion-20260925-v1/root-o-recert-001-authority-boundary-remediation-v1",
+      "sha": "13e42a16aaae9ee117abd30059bf56079617695d",
+      "classification": "LIVE_EXECUTION_INPUT",
+      "role": "package-designated active remediation candidate",
+      "evidence": "V4 authority; terminal handoff/verification and fresh separate recertification NOT_OBSERVED"
+    },
+    {
+      "id": "root-o-recert-subject",
+      "ref": "origin/execution/software-architecture-completion-20260925-v1/root-o-r1-temporal-successor-remediation",
+      "sha": "79770e70472b261b94dd53acaf0b13a4ba720a57",
+      "classification": "HISTORICAL_EVIDENCE",
+      "role": "exact subject of RECERT-001 blocker",
+      "evidence": "not current remediation completion"
+    },
+    {
+      "id": "root-o-blocked-recert",
+      "ref": "origin/execution/software-architecture-completion-20260925-v1/root-o-final-recertification-v1",
+      "sha": "19f96fe41852ef1856e608c86107992ae54111e1",
+      "classification": "HISTORICAL_EVIDENCE",
+      "role": "blocked finding evidence",
+      "evidence": "establishes blocker only"
+    },
+    {
+      "id": "root-o-convergence",
+      "ref": "origin/execution/software-architecture-completion-20260925-v1/root-o-remediation-convergence-v1",
+      "sha": "b0f8fdcbad486a39278a91c13f39c01d8f9f7d65",
+      "classification": "HISTORICAL_EVIDENCE",
+      "role": "prior remediation candidate",
+      "evidence": "PROB-ROOT-O-012 reported; distinct from RECERT-001 V4"
+    },
+    {
+      "id": "root-o-local-divergent",
+      "ref": "local divergent ref (not remote)",
+      "sha": "30ba5837a20885f262aff49338789b4b61a0be64",
+      "classification": "STALE_UNADJUDICATED",
+      "role": "local evidence-only divergent branch",
+      "evidence": "not a current remote tip or remediation candidate"
+    },
+    {
+      "id": "g0-recovery-v2",
+      "ref": "origin/execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
+      "sha": "e0695542febb49230fe721c0fad3d704fa0eed19",
+      "classification": "LIVE_EXECUTION_INPUT",
+      "role": "V7 bounded local/synthetic continuation; Task 4 active",
+      "evidence": "Task 3 accepted at e1470b9b6a6b521ca1341373d533c929eb47f7a8; handoff alias fields inconsistent"
+    },
+    {
+      "id": "g0-original-rev18",
+      "ref": "origin/execution/execution-portfolio-20260924-v1/g0-rev18",
+      "sha": "fbe5b0ca6670aae527ec2fa120eee929ca17ef4d",
+      "classification": "SUPERSEDED",
+      "role": "older handoff/normalization line",
+      "evidence": "recovery-v2 is separate successor"
+    },
+    {
+      "id": "g0-root-i-closure",
+      "ref": "Root-I exact software candidate",
+      "sha": "9470af5447eb84e20d325ee2f6dba2f19164609d",
+      "classification": "TERMINAL_CANDIDATE",
+      "role": "Root-I scope-local closure subject",
+      "evidence": "not G0 V7 and does not promote Gate 0"
+    },
+    {
+      "id": "gate2-historical-candidate",
+      "ref": "historical synthetic Gate-2 candidate",
+      "sha": "88bff2e1",
+      "classification": "HISTORICAL_EVIDENCE",
+      "role": "synthetic controller candidate",
+      "evidence": "distinct from Root-L; real scale NOT_OBSERVED"
+    },
+    {
+      "id": "gate3-prototype",
+      "ref": "preserved prototype and historical synthetic work",
+      "sha": "NOT_OBSERVED",
+      "classification": "PRESERVATION_ONLY",
+      "role": "prototype snapshot",
+      "evidence": "no separate current Gate-3 execution candidate established"
+    },
+    {
+      "id": "persistent-index-experiment",
+      "ref": "persistent index experiment",
+      "sha": "93f5d362",
+      "classification": "HISTORICAL_EVIDENCE",
+      "role": "experiment evidence ancestor",
+      "evidence": "dedicated current remote branch NOT_OBSERVED; Root-K includes related work"
+    },
+    {
+      "id": "root-g-h-integration",
+      "ref": "origin/integration/root-g-h-20260925-v1",
+      "sha": "2a0b8782e08d895e0d0d3dc8f7c766df0f29ca83",
+      "classification": "HISTORICAL_EVIDENCE",
+      "role": "integrated current-main tree evidence",
+      "evidence": "ancestor of main; tree identical to origin/main"
+    },
+    {
+      "id": "chapter2a-roots",
+      "ref": "planning/chapter2-empirical-program-20260925-v1/{root-p,root-q,root-r,root-s,root-t}",
+      "sha": "d8e189314736b282e2bcdb840273d1f7ad87989e; 67f16630a750193949f74cb64033cf810fb628f6; 8adf04772d40d6dd1087deb442b7cb5a2ff82f16; 90a624ffb43b596a71c5dfdd60deb8838f384c69; a7bcb67b37e238d5c1b2d21d9004074da13d65d5",
+      "classification": "TERMINAL_CANDIDATE",
+      "role": "planning-only protocol roots",
+      "evidence": "no product implementation or empirical result"
+    },
+    {
+      "id": "chapter2a-convergence",
+      "ref": "origin/planning/chapter2-empirical-program-20260925-v1/2a-convergence",
+      "sha": "c97e172f342a341f3ceeec2cba37db022a00f52b",
+      "classification": "TERMINAL_CANDIDATE",
+      "role": "frozen planning convergence package",
+      "evidence": "2A_FROZEN; owner review next; 2B not started"
+    },
+    {
+      "id": "root-d",
+      "ref": "NOT_OBSERVED",
+      "sha": "NOT_OBSERVED",
+      "classification": "NOT_OBSERVED",
+      "role": "unidentified",
+      "evidence": "no exact ref/handoff located"
+    },
+    {
+      "id": "persistent-index-dedicated-ref",
+      "ref": "NOT_OBSERVED",
+      "sha": "NOT_OBSERVED",
+      "classification": "NOT_OBSERVED",
+      "role": "unidentified dedicated remote candidate",
+      "evidence": "do not infer from experiment/root-K"
+    },
+    {
+      "id": "root-o-admin-grant",
+      "ref": "origin/execution/execution-portfolio-20260924-v1/bootstrap",
+      "sha": "ec77cdc033b0917e9a214bb6cbb989f82868d592",
+      "classification": "LIVE_EXECUTION_INPUT",
+      "role": "authority evidence for O V4",
+      "evidence": "not product candidate or completion evidence"
+    }
+  ],
+  "convergence_edges": [
+    {
+      "from": "Root-K",
+      "to": "Root-L",
+      "git": "K ancestor of L",
+      "semantic": "lifecycle lock/refusal and resume reliability",
+      "hard_dependency": true,
+      "cost": "MEDIUM",
+      "order": "verified continuation; exact residuals remain"
+    },
+    {
+      "from": "Root-M",
+      "to": "Root-N",
+      "git": "M ancestor of N",
+      "semantic": "receipt subject, source authority, plan call sites",
+      "hard_dependency": true,
+      "cost": "MEDIUM",
+      "order": "consume only explicitly wired contracts"
+    },
+    {
+      "from": "Gate-0 validity-bearing receipt",
+      "to": "real Gate-1 outcome",
+      "git": "not a branch ancestry claim",
+      "semantic": "exact candidate-bound validity evidence",
+      "hard_dependency": true,
+      "cost": "HIGH",
+      "order": "receipt required for real outcome; synthetic framework independent"
+    },
+    {
+      "from": "Root-O remediation",
+      "to": "Root-O fresh recertification",
+      "git": "current remediation at 13e42",
+      "semantic": "independent exact-subject verification",
+      "hard_dependency": true,
+      "cost": "HIGH",
+      "order": "required separate recertification; not observed"
+    },
+    {
+      "from": "semantic-core",
+      "to": "multi-source/persistent-index",
+      "git": "shared ancestry/related candidate",
+      "semantic": "ordered revisions, SQLite migration, CWD/manifest resolution, resume provenance",
+      "hard_dependency": true,
+      "cost": "HIGH",
+      "order": "contract-edge reconciliation before execution claims"
+    },
+    {
+      "from": "Root-N",
+      "to": "Root-O",
+      "git": "no total order proven",
+      "semantic": "shared source identity/authority/receipts",
+      "hard_dependency": false,
+      "cost": "HIGH",
+      "order": "independent evidence review; do not presume merge order"
+    },
+    {
+      "from": "Root-G/H integration",
+      "to": "canonical main",
+      "git": "integration ref ancestor; identical tree",
+      "semantic": "already integrated evidence",
+      "hard_dependency": false,
+      "cost": "LOW",
+      "order": "historical/current baseline evidence"
+    }
+  ]
+}

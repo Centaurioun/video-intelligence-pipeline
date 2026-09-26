@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "purpose": "Evidence input for Epoch-2 frontier recomputation; not an activation or authorization document",
+  "source_goal": "Goal C at immutable package 01b5d31584143eaefbc2fc9fec7e36ebce8d7b53",
+  "canonical_base": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "observed_live_execution_inputs": [
+    {
+      "id": "G0 recovery V7",
+      "ref": "origin/execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
+      "head": "e0695542febb49230fe721c0fad3d704fa0eed19",
+      "task_state": "Task 3 accepted at e1470b9b6a6b521ca1341373d533c929eb47f7a8; Task 4 active",
+      "evidence_seam": "handoff aliases substantive_code_head/checkpoint_commit/final_remote_head do not agree with accepted checkpoint and current ref"
+    },
+    {
+      "id": "Root-O RECERT-001 V4 remediation",
+      "ref": "origin/execution/software-architecture-completion-20260925-v1/root-o-recert-001-authority-boundary-remediation-v1",
+      "head": "13e42a16aaae9ee117abd30059bf56079617695d",
+      "authority_ref": "origin/execution/execution-portfolio-20260924-v1/bootstrap@ec77cdc033b0917e9a214bb6cbb989f82868d592",
+      "task_state": "terminal handoff/verification not observed; separate fresh recertification not observed"
+    }
+  ],
+  "gates_and_planning_state": {
+    "chapter2a_ref": "origin/planning/chapter2-empirical-program-20260925-v1/2a-convergence",
+    "head": "c97e172f342a341f3ceeec2cba37db022a00f52b",
+    "state": "2A_FROZEN; owner/coordinator review next; chapter2b_started=false; conditional prior-evidence satisfaction UNSATISFIED",
+    "authorization": "does not authorize 2B or empirical execution"
+  },
+  "blocking_or_material_problems": [
+    "PROB-ROOT-O-RECERT-001",
+    "ROOT-K-DEF-9",
+    "ROOT-K-DEF-11",
+    "PROB-L-K-SHORT-VECTOR-APPEND",
+    "PROB-L-K-MIRROR-FAILURE-ASYMMETRY",
+    "PROB-L-DEF10-VERIFIER-SUBTREE-GRANT",
+    "DELTA-L-1",
+    "DELTA-L-3",
+    "DELTA-L-4",
+    "PROB-L-G-REVIEWBUNDLE-RESIDUAL"
+  ],
+  "high_risk_surfaces": [
+    "exact source identity and ordered policy/revision authorization through receipt",
+    "persistent SQLite source-location migration and resume provenance restamping",
+    "temporal-domain mappings and precision across producers/consumers",
+    "Gate-3 subset schema gaps and absent referenced consumers/call sites",
+    "candidate/test/receipt exact-subject binding",
+    "G0 handoff projection consistency and Root-O missing terminal evidence"
+  ],
+  "known_not_observed": [
+    "Root-D exact identity",
+    "dedicated persistent-index remote branch",
+    "Root-O current terminal acceptance and independent recertification",
+    "active process/worktree liveness for O/G0",
+    "real Gate-1 outcome/winner",
+    "Gate-2 real representative scale/M4",
+    "provider/model/media runtime evidence",
+    "2A owner acceptance of Root-O candidate"
+  ],
+  "non_activation_constraints": [
+    "Do not activate Goals from this file",
+    "Do not promote Gates, pick production baseline, or treat synthetic evidence as real",
+    "Do not mutate active O/G0 branches",
+    "Do not use provider/model/cloud activity or protected/archive media without separately granted authority",
+    "Preserve distinct workstream and exact candidate subjects"
+  ],
+  "next_owner_actions_for_epoch2_review": [
+    "Reconcile the G0 Task-4 handoff aliases against exact accepted checkpoint and remote tip in the owning Goal",
+    "Require Root-O V4 exact-scope terminal handoff and verification, followed by separately authorized fresh recertification",
+    "Request exact-subject dispositions for historical Root-O 001/002/012 and deferred 003\u2013011/013",
+    "Keep Chapter-2A at owner/coordinator review until its frozen handoff prerequisites are explicitly resolved",
+    "Build contract-edge inventory for source identity, persistence provenance, temporal domains, Gate-3 schemas and receipt callers before proposing integration order"
+  ]
+}

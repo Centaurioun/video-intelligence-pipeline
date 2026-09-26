@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "allowed_classifications": [
+    "RESOLVED_BY_LATER_LINEAGE",
+    "STILL_OPEN",
+    "DEFERRED",
+    "SUPERSEDED",
+    "STATUS_NOT_OBSERVED"
+  ],
+  "problems": [
+    {
+      "id": "PROB-ROOT-O-RECERT-001",
+      "classification": "STILL_OPEN",
+      "subject": "79770e70472b261b94dd53acaf0b13a4ba720a57",
+      "evidence": "Root-O blocked recertification record; current remediation ref 13e42a16\u2026 lacks located terminal handoff/verification",
+      "scope_note": "Separate fresh recertification remains NOT_OBSERVED; current confirmed blocker"
+    },
+    {
+      "id": "PROB-ROOT-O-001",
+      "classification": "STATUS_NOT_OBSERVED",
+      "subject": "historical Root-O cold/convergence subjects",
+      "evidence": "later bounded repair lineage, no explicit global disposition",
+      "scope_note": "Do not carry as current blocker solely from historical report; exact global disposition is not observed"
+    },
+    {
+      "id": "PROB-ROOT-O-002",
+      "classification": "STATUS_NOT_OBSERVED",
+      "subject": "historical Root-O cold/convergence subjects",
+      "evidence": "later bounded repair lineage, no explicit global disposition",
+      "scope_note": "Do not carry as current blocker solely from historical report; exact global disposition is not observed"
+    },
+    {
+      "id": "PROB-ROOT-O-012",
+      "classification": "STATUS_NOT_OBSERVED",
+      "subject": "historical Root-O cold/convergence subjects",
+      "evidence": "later R1 temporal repair lineage, no explicit global disposition",
+      "scope_note": "Do not carry as current blocker solely from historical report; exact global disposition is not observed"
+    },
+    {
+      "id": "PROB-ROOT-O-003",
+      "classification": "DEFERRED",
+      "subject": "Root-O historical residual/problem list",
+      "evidence": "Independent first-wave survey identifies non-blocking residual candidate; no exact current disposition found",
+      "scope_note": "Deferred/residual; applicability and closure must be adjudicated on exact subject"
+    },
+    {
+      "id": "PROB-ROOT-O-004",
+      "classification": "DEFERRED",
+      "subject": "Root-O historical residual/problem list",
+      "evidence": "Independent first-wave survey identifies non-blocking residual candidate; no exact current disposition found",
+      "scope_note": "Deferred/residual; applicability and closure must be adjudicated on exact subject"
+    },
+    {
+      "id": "PROB-ROOT-O-005",
+      "classification": "DEFERRED",
+      "subject": "Root-O historical residual/problem list",
+      "evidence": "Independent first-wave survey identifies non-blocking residual candidate; no exact current disposition found",
+      "scope_note": "Deferred/residual; applicability and closure must be adjudicated on exact subject"
+    },
+    {
+      "id": "PROB-ROOT-O-006",
+      "classification": "DEFERRED",
+      "subject": "Root-O historical residual/problem list",
+      "evidence": "Independent first-wave survey identifies non-blocking residual candidate; no exact current disposition found",
+      "scope_note": "Deferred/residual; applicability and closure must be adjudicated on exact subject"
+    },
+    {
+      "id": "PROB-ROOT-O-007",
+      "classification": "DEFERRED",
+      "subject": "Root-O historical residual/problem list",
+      "evidence": "Independent first-wave survey identifies non-blocking residual candidate; no exact current disposition found",
+      "scope_note": "Deferred/residual; applicability and closure must be adjudicated on exact subject"
+    },
+    {
+      "id": "PROB-ROOT-O-008",
+      "classification": "DEFERRED",
+      "subject": "Root-O historical residual/problem list",
+      "evidence": "Independent first-wave survey identifies non-blocking residual candidate; no exact current disposition found",
+      "scope_note": "Deferred/residual; applicability and closure must be adjudicated on exact subject"
+    },
+    {
+      "id": "PROB-ROOT-O-009",
+      "classification": "DEFERRED",
+      "subject": "Root-O historical residual/problem list",
+      "evidence": "Independent first-wave survey identifies non-blocking residual candidate; no exact current disposition found",
+      "scope_note": "Deferred/residual; applicability and closure must be adjudicated on exact subject"
+    },
+    {
+      "id": "PROB-ROOT-O-010",
+      "classification": "DEFERRED",
+      "subject": "Root-O historical residual/problem list",
+      "evidence": "Independent first-wave survey identifies non-blocking residual candidate; no exact current disposition found",
+      "scope_note": "Deferred/residual; applicability and closure must be adjudicated on exact subject"
+    },
+    {
+      "id": "PROB-ROOT-O-011",
+      "classification": "DEFERRED",
+      "subject": "Root-O historical residual/problem list",
+      "evidence": "Independent first-wave survey identifies non-blocking residual candidate; no exact current disposition found",
+      "scope_note": "Deferred/residual; applicability and closure must be adjudicated on exact subject"
+    },
+    {
+      "id": "PROB-ROOT-O-013",
+      "classification": "DEFERRED",
+      "subject": "Root-O historical residual/problem list",
+      "evidence": "Independent first-wave survey identifies non-blocking residual candidate; no exact current disposition found",
+      "scope_note": "Deferred/residual; applicability and closure must be adjudicated on exact subject"
+    },
+    {
+      "id": "D-PROV-1",
+      "classification": "RESOLVED_BY_LATER_LINEAGE",
+      "subject": "later Root-G temporal/revision implementation lineage",
+      "evidence": "788e6342\u2026 and later descendants; focused test evidence recorded",
+      "scope_note": "Implementation closure only; no fresh whole-milestone certification"
+    },
+    {
+      "id": "D-REALPLAN-1",
+      "classification": "RESOLVED_BY_LATER_LINEAGE",
+      "subject": "later Root-G real-plan revision lineage",
+      "evidence": "427dd1db\u2026 and later descendants; focused test evidence recorded",
+      "scope_note": "Implementation closure only; not global acceptance"
+    },
+    {
+      "id": "D-ENV-1",
+      "classification": "STATUS_NOT_OBSERVED",
+      "subject": "identifier searched in durable local records",
+      "evidence": "No exact identifier record or reliable description located",
+      "scope_note": "Do not infer from unrelated environment history"
+    },
+    {
+      "id": "ROOT-K-DEF-4",
+      "classification": "RESOLVED_BY_LATER_LINEAGE",
+      "subject": "Root-K candidate 0c76c8fc\u2026",
+      "evidence": "Root-L candidate a04daad5\u2026 bounded lifecycle repair",
+      "scope_note": "Closure scoped to Root-L candidate"
+    },
+    {
+      "id": "ROOT-K-DEF-5",
+      "classification": "RESOLVED_BY_LATER_LINEAGE",
+      "subject": "Root-K candidate 0c76c8fc\u2026",
+      "evidence": "Root-L candidate a04daad5\u2026 sibling refusal before creation",
+      "scope_note": "Closure scoped to Root-L candidate"
+    },
+    {
+      "id": "ROOT-K-DEF-8",
+      "classification": "RESOLVED_BY_LATER_LINEAGE",
+      "subject": "Root-K candidate 0c76c8fc\u2026",
+      "evidence": "Root-N exact certified software subject 458960a855800ff915a7ab26f7f511f6dcfbf557; 30 RED/30 GREEN recorded",
+      "scope_note": "Bounded bridge closure; no real media authority"
+    },
+    {
+      "id": "ROOT-K-DEF-9",
+      "classification": "STILL_OPEN",
+      "subject": "Root-K candidate 0c76c8fc\u2026",
+      "evidence": "Root-K accepted revision-ID domains differ; no compatibility contract found",
+      "scope_note": "Contract mismatch remains open"
+    },
+    {
+      "id": "ROOT-K-DEF-10",
+      "classification": "STILL_OPEN",
+      "subject": "Root-K candidate 0c76c8fc\u2026",
+      "evidence": "Root-K registration/current-write-root resolution; Root-L verifier subtree grant is separately routed",
+      "scope_note": "Keep similarly numbered findings distinct"
+    },
+    {
+      "id": "ROOT-K-DEF-11",
+      "classification": "STILL_OPEN",
+      "subject": "Root-K candidate 0c76c8fc\u2026",
+      "evidence": "Root-K SKIPPED_UNCHANGED can restamp producing provenance",
+      "scope_note": "Load-bearing persisted provenance issue"
+    },
+    {
+      "id": "ROOT-K-DEF-1..3,6,7,12",
+      "classification": "DEFERRED",
+      "subject": "Root-K candidate 0c76c8fc\u2026",
+      "evidence": "Root-K handoff residuals; exact IDs described in semantic-core/problem lanes",
+      "scope_note": "No blanket closure from K\u2192L/N"
+    },
+    {
+      "id": "PROB-L-K-SHORT-VECTOR-APPEND",
+      "classification": "STILL_OPEN",
+      "subject": "Root-L handoff 10d496d7\u2026 routed residual",
+      "evidence": "Root-L/Root-N handoff references; no exact later closure located",
+      "scope_note": "Retain as individually routed; no cross-root closure inferred"
+    },
+    {
+      "id": "PROB-L-K-MIRROR-FAILURE-ASYMMETRY",
+      "classification": "STILL_OPEN",
+      "subject": "Root-L handoff 10d496d7\u2026 routed residual",
+      "evidence": "Root-L/Root-N handoff references; no exact later closure located",
+      "scope_note": "Retain as individually routed; no cross-root closure inferred"
+    },
+    {
+      "id": "PROB-L-DEF10-VERIFIER-SUBTREE-GRANT",
+      "classification": "STILL_OPEN",
+      "subject": "Root-L handoff 10d496d7\u2026 routed residual",
+      "evidence": "Root-L/Root-N handoff references; no exact later closure located",
+      "scope_note": "Retain as individually routed; no cross-root closure inferred"
+    },
+    {
+      "id": "DELTA-L-1",
+      "classification": "STILL_OPEN",
+      "subject": "Root-L handoff 10d496d7\u2026 routed residual",
+      "evidence": "Root-L/Root-N handoff references; no exact later closure located",
+      "scope_note": "Retain as individually routed; no cross-root closure inferred"
+    },
+    {
+      "id": "DELTA-L-3",
+      "classification": "STILL_OPEN",
+      "subject": "Root-L handoff 10d496d7\u2026 routed residual",
+      "evidence": "Root-L/Root-N handoff references; no exact later closure located",
+      "scope_note": "Retain as individually routed; no cross-root closure inferred"
+    },
+    {
+      "id": "DELTA-L-4",
+      "classification": "STILL_OPEN",
+      "subject": "Root-L handoff 10d496d7\u2026 routed residual",
+      "evidence": "Root-L/Root-N handoff references; no exact later closure located",
+      "scope_note": "Retain as individually routed; no cross-root closure inferred"
+    },
+    {
+      "id": "PROB-L-G-REVIEWBUNDLE-RESIDUAL",
+      "classification": "STILL_OPEN",
+      "subject": "Root-L handoff 10d496d7\u2026 routed residual",
+      "evidence": "Root-L/Root-N handoff references; no exact later closure located",
+      "scope_note": "Retain as individually routed; no cross-root closure inferred"
+    }
+  ],
+  "caveat": "Status is subject-bound. Historical evidence and implementation closure do not equal owner closure, fresh verification, or Gate acceptance."
+}
