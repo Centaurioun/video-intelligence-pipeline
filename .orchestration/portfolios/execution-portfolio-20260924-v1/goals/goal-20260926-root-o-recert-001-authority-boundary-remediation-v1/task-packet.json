@@ -16,8 +16,8 @@
   "implementation_authorized": true,
   "review_authorized": true,
   "authorized_by_owner_on": "2026-09-26",
-  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-recert-001-authority-boundary-remediation-v1-authorization-20260926-v1.json",
-  "authorization_scope_statement": "Explicit owner authorization in prompt ROOT_O_RECERT_001_AUTHORITY_BOUNDARY_AUTHORIZATION_MATERIALIZATION_RECOVERY_V2 for bounded authority and immutable launcher materialization. Remediation execution is separately authorized only by this record/task packet after launch.",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-recert-001-authority-boundary-remediation-v1-authorization-20260926-v2.json",
+  "authorization_scope_statement": "Explicit owner authorization in prompt ROOT_O_RECERT_001_FOCUSED_NON_GATE_COMMAND_AUTHORITY_CORRECTION_V1 for bounded plan/authority/launcher command correction; implementation scope and write sets remain unchanged.",
   "exclusive_write_paths_or_domains": [
     "src/vip_fvs/pilot_authorization.py",
     "src/vip_fvs/cli.py",
@@ -77,8 +77,8 @@
   "planning_authority": {
     "design_ref": "d3e908c4379a806bc4d40dd4d6747bd7a6e9cbce",
     "design_blob": "6ef7854df6f232c5eae04ab8e120b393d6894cb8",
-    "plan_ref": "fa201f70673bd6c07f40c66c7cf8da8b69f30d4b",
-    "plan_blob": "a35468f3dca5fa73a5fa56d0190ffae2abb47176",
+    "plan_ref": "703b3aec110724872606958798f4320e5081079f",
+    "plan_blob": "2d389b4b2a106fd280cf29d07dd07ef0720b4199",
     "codex_profile_blob": "95c697ac345fe581b932c66106f2548ae8853c27",
     "recert_evidence": "19f96fe41852ef1856e608c86107992ae54111e1",
     "finding": "PROB-ROOT-O-RECERT-001"
@@ -100,7 +100,8 @@
     "Use fresh implementation and fresh review contexts; main Codex coordinates, adjudicates, integrates and verifies.",
     "Freeze candidate SHA before evidence-only commits.",
     "Do not re-certify in the same executor; separate Root-O recertification is a later fresh session.",
-    "No execution branch creation during authority/launcher materialization."
+    "No execution branch creation during authority/launcher materialization.",
+    "Focused VIP-FVS/Root-G/Root-N TDD and regression commands use PYTHONPATH=src:experiments."
   ],
   "prohibited_scope": [
     "canonical main integration or merge",

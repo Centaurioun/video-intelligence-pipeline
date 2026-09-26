@@ -5294,12 +5294,12 @@
     "branch": "execution/software-architecture-completion-20260925-v1/root-o-recert-001-authority-boundary-remediation-v1",
     "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-o-recert-001-authority-boundary-remediation-v1",
     "base_sha": "79770e70472b261b94dd53acaf0b13a4ba720a57",
-    "authorization_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-recert-001-authority-boundary-remediation-v1-authorization-20260926-v1.json",
+    "authorization_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-recert-001-authority-boundary-remediation-v1-authorization-20260926-v2.json",
     "planning_authority": {
       "design_ref": "d3e908c4379a806bc4d40dd4d6747bd7a6e9cbce",
       "design_blob": "6ef7854df6f232c5eae04ab8e120b393d6894cb8",
-      "plan_ref": "fa201f70673bd6c07f40c66c7cf8da8b69f30d4b",
-      "plan_blob": "a35468f3dca5fa73a5fa56d0190ffae2abb47176",
+      "plan_ref": "703b3aec110724872606958798f4320e5081079f",
+      "plan_blob": "2d389b4b2a106fd280cf29d07dd07ef0720b4199",
       "codex_profile_blob": "95c697ac345fe581b932c66106f2548ae8853c27",
       "recert_evidence": "19f96fe41852ef1856e608c86107992ae54111e1",
       "finding": "PROB-ROOT-O-RECERT-001"
