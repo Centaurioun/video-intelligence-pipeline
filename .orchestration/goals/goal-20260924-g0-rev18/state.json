@@ -77,7 +77,7 @@
   "python_native_closure_baseline": "NOT_OBSERVED",
   "generation_b_eligibility": "BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE",
   "transfer_target": "DEEPSEEK",
-  "next_action": "Task 7 is the next READY frozen V7 task; assign exclusive anchor module/test ownership, implement and verify with the frozen plan, then continue the READY frontier.",
+  "next_action": "Task 7 is active in an isolated candidate worktree from the exact accepted Task-6 checkpoint. Verify candidate commit, exact test inventory, review and ownership before integration.",
   "handoff_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-g0-rev18/handoff.json",
   "final_remote_head": "e4ba2d393c586237a7b798cf4642f9a91aefbcc8",
   "pre_push_checks": {
@@ -227,5 +227,14 @@
     "open_problem_ids": [],
     "produced_contract_deltas": [],
     "authority_boundary": "No live host scan, profile-freeze measurement, provider/model request, protected media, Gate promotion or canonical-main integration"
-  }
+  },
+  "task7_status": "ACTIVE",
+  "task7_lane_id": "BUILD-TASK7-ANCHOR",
+  "task7_lane_base_sha": "3a86eb3499689759a18904a528cfc2f3e060fbab",
+  "task7_lane_branch": "codex/g0r-task7-anchor",
+  "task7_lane_worktree": "/Users/yusuf/.codex/worktrees/g0r-task7-anchor/video-intelligence-pipeline",
+  "task7_write_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
+    "tests/gate0/unit/test_evidence_anchor.py"
+  ]
 }
