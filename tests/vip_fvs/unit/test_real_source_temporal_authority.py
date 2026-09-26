@@ -154,6 +154,101 @@ def test_alias_fallback_skips_malformed_earlier_alias(tmp_path: Path) -> None:
     assert (interval["start"], interval["end"]) == (40, 80)
 
 
+@pytest.mark.parametrize("bad_alias", [" 40 ", "+40"])
+def test_exact_timestamp_strings_fall_through_to_later_alias(
+    tmp_path: Path, bad_alias: str,
+) -> None:
+    from vip_fvs.real_source_service import _frame_presentation_pts
+
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run")
+    probe = RealSourceProbeBinding(**{
+        **probe.__dict__,
+        "ffprobe_json": {
+            **probe.ffprobe_json,
+            "frames": [{
+                "stream_index": 0,
+                "best_effort_timestamp": bad_alias,
+                "pts": "80",
+            }],
+        },
+    })
+    assert _frame_presentation_pts(probe) == (80,)
+
+
+def test_double_minus_alias_falls_through_without_conversion_error(tmp_path: Path) -> None:
+    from vip_fvs.real_source_service import _frame_presentation_pts
+
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run")
+    probe = RealSourceProbeBinding(**{
+        **probe.__dict__,
+        "ffprobe_json": {
+            **probe.ffprobe_json,
+            "frames": [{
+                "stream_index": 0, "best_effort_timestamp": "--40", "pts": "40",
+            }],
+        },
+    })
+    assert _frame_presentation_pts(probe) == (40,)
+
+
+def test_int_subclass_is_not_an_exact_presentation_tick(tmp_path: Path) -> None:
+    from vip_fvs.real_source_service import _frame_presentation_pts
+
+    class IntSubclass(int):
+        pass
+
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run")
+    probe = RealSourceProbeBinding(**{
+        **probe.__dict__,
+        "ffprobe_json": {
+            **probe.ffprobe_json,
+            "frames": [{
+                "stream_index": 0, "best_effort_timestamp": IntSubclass(40), "pts": "80",
+            }],
+        },
+    })
+    assert _frame_presentation_pts(probe) == (80,)
+
+
+def test_single_minus_decimal_timestamp_remains_valid(tmp_path: Path) -> None:
+    from vip_fvs.real_source_service import _frame_presentation_pts
+
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run")
+    probe = RealSourceProbeBinding(**{
+        **probe.__dict__,
+        "ffprobe_json": {
+            **probe.ffprobe_json,
+            "frames": [{"stream_index": 0, "best_effort_timestamp": "-40"}],
+        },
+    })
+    assert _frame_presentation_pts(probe) == (-40,)
+
+
+def test_interval_uses_least_greater_tick_without_reordering_projection(tmp_path: Path) -> None:
+    from vip_fvs.real_source_service import _frame_presentation_pts
+
+    source = _source(tmp_path)
+    probe = _probe(source, tmp_path / "run")
+    probe = RealSourceProbeBinding(**{
+        **probe.__dict__,
+        "ffprobe_json": {
+            **probe.ffprobe_json,
+            "frames": [
+                {"stream_index": 0, "best_effort_timestamp": "40"},
+                {"stream_index": 0, "best_effort_timestamp": "120"},
+                {"stream_index": 0, "best_effort_timestamp": "80"},
+            ],
+        },
+    })
+    assert _frame_presentation_pts(probe) == (40, 120, 80)
+    interval = _source_pts_interval(_hit(pts=40, tb_num=1, tb_den=1000), probe)
+    assert interval["end"] == 80
+
+
 def test_no_authoritative_frame_evidence_refuses_distinctly(tmp_path: Path) -> None:
     source = _source(tmp_path)
     probe = _probe(source, tmp_path / "run", packets=(40, 80))

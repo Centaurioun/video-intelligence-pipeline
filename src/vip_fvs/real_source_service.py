@@ -226,10 +226,10 @@ def _frame_presentation_pts(probe: RealSourceProbeBinding) -> tuple[int, ...]:
     frames = _frame_records(payload)
 
     def as_tick(value: Any) -> int | None:
-        if isinstance(value, int) and not isinstance(value, bool):
+        if type(value) is int:
             return value
-        if isinstance(value, str) and value.strip().lstrip("-").isdigit():
-            return int(value.strip())
+        if isinstance(value, str) and re.fullmatch(r"-?[0-9]+", value):
+            return int(value)
         return None
 
     ticks: list[int] = []
@@ -280,7 +280,7 @@ def _source_pts_interval(hit: Any, probe: RealSourceProbeBinding) -> dict[str, A
     following = tuple(tick for tick in observed if tick > pts)
     if not following:
         raise _refuse("SOURCE_PTS_INTERVAL_NOT_OBSERVED")
-    return {"start": pts, "end": following[0], "time_domain": "source_pts", "endpoint_semantics": "half_open"}
+    return {"start": pts, "end": min(following), "time_domain": "source_pts", "endpoint_semantics": "half_open"}
 
 
 def _measured_timebase(authoritative: Mapping[str, Any]) -> dict[str, int]:
