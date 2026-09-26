@@ -58,5 +58,20 @@
     "BLOCKED_AUTHORITY_SCOPE",
     "BLOCKED_VERIFICATION",
     "BLOCKED_REMOTE_DIVERGENCE"
-  ]
+  ],
+  "post_execution_ratification": {
+    "status": "OWNER_AUTHORIZED",
+    "ratification_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-authority-002-consequential-link-reconciliation-20260926-v1.json",
+    "ratification_record_blob": "4496480479fe8f46f1664c55fa1f4598539736b2",
+    "executed_admin_commit": "bfe40543ba1025cb88a6fdcd040b46f89d835a23",
+    "original_exact_write_paths_preserved": true,
+    "consequential_existing_diff_paths": [
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g-test-path-scope-amendment-20260925-v1.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-test-path-allocation-20260925-v1.json"
+    ],
+    "semantics": "RATIFY_EXACT_EXISTING_DIFFS_ONLY; link/provenance reconciliation required by the single-current-base-blob resolver; no future write grant",
+    "terminal_disposition": "ROOT_O_AUTHORITY_002_REMEDIATION_ACCEPTED_WITH_CONSEQUENTIAL_LINK_RATIFICATION"
+  },
+  "completed_admin_sha": "bfe40543ba1025cb88a6fdcd040b46f89d835a23",
+  "next_safe_action": "R1 and R2 independent product remediation may launch from 458960a855800ff915a7ab26f7f511f6dcfbf557 using current admin authority."
 }
