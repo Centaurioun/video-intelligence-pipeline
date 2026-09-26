@@ -4235,7 +4235,7 @@
       "launch_state": "READY_FOR_IMPLEMENTATION",
       "current_phase": "BOUNDED_REMEDIATION_AUTHORIZED",
       "dependency_sha": "79770e70472b261b94dd53acaf0b13a4ba720a57",
-      "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-recert-001-authority-boundary-remediation-v1-authorization-20260926-v3.json",
+      "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-recert-001-authority-boundary-remediation-v1-authorization-20260926-v4.json",
       "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-recert-001-authority-boundary-remediation-v1/task-packet.json",
       "schema_version": "execution-root-task-packet.v1",
       "portfolio_id": "execution-portfolio-20260924-v1",
@@ -4257,6 +4257,7 @@
         "tests/vip_fvs/unit/test_real_source_service.py",
         "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
         "tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py",
+        "tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py",
         ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-recert-001-authority-boundary-remediation-v1/CONTEXT.md",
         ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-recert-001-authority-boundary-remediation-v1/REPAIR_EVIDENCE.json",
         ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-recert-001-authority-boundary-remediation-v1/VERIFICATION_LEDGER.json",
@@ -4278,7 +4279,32 @@
         "destructive Git",
         "force push",
         "branch or worktree deletion"
-      ]
+      ],
+      "product_paths": [
+        "src/vip_fvs/pilot_authorization.py",
+        "src/vip_fvs/cli.py",
+        "src/vip_fvs/real_source_service.py"
+      ],
+      "test_paths": [
+        "tests/vip_fvs/unit/test_pilot_authorization.py",
+        "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py",
+        "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+        "tests/vip_fvs/integration/test_real_preview_cli.py",
+        "tests/vip_fvs/integration/test_real_source_prepare.py",
+        "tests/vip_fvs/unit/test_real_source_service.py",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+        "tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py",
+        "tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py"
+      ],
+      "evidence_paths": [
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-recert-001-authority-boundary-remediation-v1/CONTEXT.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-recert-001-authority-boundary-remediation-v1/REPAIR_EVIDENCE.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-recert-001-authority-boundary-remediation-v1/VERIFICATION_LEDGER.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-recert-001-authority-boundary-remediation-v1/PROBLEMS.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-recert-001-authority-boundary-remediation-v1/REVIEW.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-recert-001-authority-boundary-remediation-v1/handoff.json"
+      ],
+      "write_globs": []
     }
   ],
   "root_topology": [
@@ -5359,7 +5385,8 @@
       "tests/vip_fvs/integration/test_real_source_prepare.py",
       "tests/vip_fvs/unit/test_real_source_service.py",
       "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
-      "tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py"
+      "tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py",
+      "tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py"
     ],
     "evidence_paths": [
       ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-recert-001-authority-boundary-remediation-v1/CONTEXT.md",
@@ -5370,6 +5397,7 @@
       ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-recert-001-authority-boundary-remediation-v1/handoff.json"
     ],
     "write_globs": [],
-    "terminal_success_state": "REMEDIATION_CANDIDATE_READY_FOR_SEPARATE_RECERTIFICATION"
+    "terminal_success_state": "REMEDIATION_CANDIDATE_READY_FOR_SEPARATE_RECERTIFICATION",
+    "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-recert-001-authority-boundary-remediation-v1-authorization-20260926-v4.json"
   }
 }
