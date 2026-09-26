@@ -205,6 +205,14 @@ def test_invalid_artifact_or_request_stream_index_is_rejected_before_real_runtim
         cli._prepare_real(args)
 
 
+def test_missing_request_stream_index_is_rejected_before_real_runtime(auth_boundary, monkeypatch):
+    args, _tmp_path, _source = auth_boundary
+    args.selected_stream_index = None
+    monkeypatch.setattr(cli, "_real_runtime", lambda _args: pytest.fail("_real_runtime reached"))
+    with pytest.raises(SystemExit, match="PREPARE_AUTHORIZATION_INVALID:PREPARE_AUTHORIZATION_STREAM_INVALID"):
+        cli._prepare_real(args)
+
+
 def test_valid_artifact_reaches_real_runtime(auth_boundary, monkeypatch):
     args, _tmp_path, _source = auth_boundary
     monkeypatch.setattr(cli, "_real_runtime", lambda _args: (_ for _ in ()).throw(RuntimeReached()))

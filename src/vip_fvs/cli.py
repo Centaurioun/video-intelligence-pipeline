@@ -189,8 +189,6 @@ def _prepare_real(args: Any) -> dict[str, Any]:
         model_root = Path(args.model_root)
         run_dir = Path(args.run_dir)
         selected_stream_index = getattr(args, "selected_stream_index", None)
-        if selected_stream_index is None:
-            selected_stream_index = artifact.values["selected_stream_index"]
 
         def context(*, model_identity: str, model_revision: str, weights_sha256: str,
                     semantic_space_id: str) -> PrepareAuthorizationContext:
