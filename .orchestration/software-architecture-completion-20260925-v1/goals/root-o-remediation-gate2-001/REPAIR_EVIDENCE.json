@@ -1,0 +1,24 @@
+{
+  "schema_version": "root-o-repair-evidence.v1",
+  "root_id": "root-o-remediation-gate2-001",
+  "goal_id": "goal-20260926-root-o-remediation-gate2-001",
+  "problem_id": "PROB-ROOT-O-001",
+  "base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "main_sha_observed": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "admin_sha_observed": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6",
+  "red": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate2/unit/test_artifacts.py::test_write_bundle_rejects_semantically_invalid_workload tests/gate2/integration/test_bundle_verifier.py::test_verifier_rejects_redigested_semantically_invalid_workload -q -p no:cacheprovider",
+    "observed": "7 failed as expected before product edits: six producer mutations were accepted; verifier returned valid=True, failures=(), protocol_validity=VALID, recomputed_disposition=NO_DEFICIT_OBSERVED for a manifest/member-resealed workload with sources=[].",
+    "test_efficacy": "VERIFIED"
+  },
+  "implementation": {
+    "producer": "Rebuild canonical workload with existing gate2.workload derivation before bundle publication; bind generator/version/seed/scenario to sealed preregistration.",
+    "verifier": "Independent verifier-owned deterministic semantic and digest re-derivation; no producer validator import/call; bind duplicated generator/version/seed/scenario facts.",
+    "schema_changed": false,
+    "dependencies_added": false
+  },
+  "scope_status": {
+    "PROB-ROOT-O-007": "OUT_OF_SCOPE_UNCHANGED",
+    "worktree_path_deviation": "OPEN_OBSERVATION_NATIVE_TOOL_RETURNED_MANAGED_PATH"
+  }
+}
