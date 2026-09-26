@@ -12,7 +12,10 @@ import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, Mapping
+
+from gate0.canonical_json import canonical_bytes
 
 
 class PilotAuthorizationError(ValueError):
@@ -38,6 +41,12 @@ _PREPARE_FIELDS = frozenset({"authorization_id", "source_revision_id", "query_di
                              "record_digest", "policy_digest", "scope_digest"})
 _SHA256 = 64
 _REQUIRED_STAGES = frozenset({"decode", "embed", "index"})
+_PREPARE_STAGE_ORDER = ("decode", "embed", "index", "probe", "retrieve", "refine")
+_PREPARE_DIGEST_FIELDS = frozenset({"source_sha256", "weights_sha256", "query_digest", "index_digest",
+                                    "record_digest", "policy_digest", "scope_digest"})
+_PREPARE_PATH_FIELDS = frozenset({"source_path", "model_root", "runtime_root", "index_root", "output_root"})
+_PREPARE_TEXT_FIELDS = frozenset({"purpose", "model_revision", "authorization_id", "source_revision_id",
+                                  "semantic_space_id", "model_identity", "expires_at"})
 
 
 def _fail(reason: str) -> PilotAuthorizationError:
@@ -59,6 +68,77 @@ def _digest(value: Any, field: str) -> str:
     if any(char not in "0123456789abcdef" for char in value):
         raise _fail(f"PILOT_AUTHORIZATION_{field.upper()}_INVALID")
     return value
+
+
+@dataclass(frozen=True)
+class PrepareAuthorizationArtifact:
+    """Immutable, side-effect-free snapshot of an owner prepare artifact."""
+
+    values: Mapping[str, object]
+    record_digest: str
+
+
+def _prepare_path(value: Any, field: str) -> Path:
+    if type(value) is not str or not value:
+        raise _fail(f"PREPARE_AUTHORIZATION_{field.upper()}_INVALID")
+    path = Path(value)
+    # Path construction is lexical.  Do not resolve or inspect these paths here.
+    if not path.is_absolute() or any(part in (".", "..") for part in value.split("/")):
+        raise _fail(f"PREPARE_AUTHORIZATION_{field.upper()}_MUST_BE_ABSOLUTE_LEXICAL")
+    return path
+
+
+def load_prepare_authorization_artifact(path: Path) -> PrepareAuthorizationArtifact:
+    """Read and validate only the authorization file; never touch declared media paths."""
+
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError) as exc:
+        raise _fail("PREPARE_AUTHORIZATION_UNREADABLE") from exc
+    if type(raw) is not dict or set(raw) != (_FIELDS | _PREPARE_FIELDS):
+        raise _fail("PREPARE_AUTHORIZATION_SCHEMA_INVALID")
+
+    supplied_digest = raw.get("record_digest")
+    try:
+        _digest(supplied_digest, "record_digest")
+    except PilotAuthorizationError as exc:
+        raise _fail("PREPARE_AUTHORIZATION_RECORD_DIGEST_INVALID") from exc
+    preimage = dict(raw)
+    del preimage["record_digest"]
+    try:
+        expected_digest = hashlib.sha256(canonical_bytes(preimage)).hexdigest()
+    except (TypeError, ValueError) as exc:
+        raise _fail("PREPARE_AUTHORIZATION_SCHEMA_INVALID") from exc
+    if supplied_digest != expected_digest:
+        raise _fail("PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
+
+    values: dict[str, object] = {}
+    for field in _PREPARE_PATH_FIELDS:
+        values[field] = _prepare_path(raw[field], field)
+    for field in _PREPARE_DIGEST_FIELDS - {"record_digest"}:
+        try:
+            values[field] = _digest(raw[field], field)
+        except PilotAuthorizationError as exc:
+            raise _fail(f"PREPARE_AUTHORIZATION_{field.upper()}_INVALID") from exc
+    for field in _PREPARE_TEXT_FIELDS:
+        value = raw[field]
+        if type(value) is not str or not value:
+            raise _fail(f"PREPARE_AUTHORIZATION_{field.upper()}_INVALID")
+        values[field] = value
+    stages = raw["allowed_stages"]
+    if type(stages) is not list or any(type(stage) is not str for stage in stages):
+        raise _fail("PREPARE_AUTHORIZATION_ALLOWED_STAGES_INVALID")
+    values["allowed_stages"] = tuple(stages)
+    for field in ("local_only", "revoked"):
+        if type(raw[field]) is not bool:
+            raise _fail(f"PREPARE_AUTHORIZATION_{field.upper()}_INVALID")
+        values[field] = raw[field]
+    stream_index = raw["selected_stream_index"]
+    if type(stream_index) is not int or stream_index < 0:
+        raise _fail("PREPARE_AUTHORIZATION_STREAM_INVALID")
+    values["selected_stream_index"] = stream_index
+    values["record_digest"] = supplied_digest
+    return PrepareAuthorizationArtifact(MappingProxyType(values), supplied_digest)
 
 
 @dataclass(frozen=True)
@@ -285,4 +365,6 @@ def require_prepare_authorization(
         raise _fail("PREPARE_AUTHORIZATION_OPERATION_SCOPE_MISMATCH")
 
 
-__all__ = ["PilotAuthorization", "PilotAuthorizationError", "load_pilot_authorization", "require_pilot_authorization", "require_prepare_authorization"]
+__all__ = ["PilotAuthorization", "PilotAuthorizationError", "PrepareAuthorizationArtifact",
+           "load_pilot_authorization", "load_prepare_authorization_artifact",
+           "require_pilot_authorization", "require_prepare_authorization"]

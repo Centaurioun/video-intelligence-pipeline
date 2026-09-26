@@ -16,6 +16,7 @@ from types import SimpleNamespace
 import pytest
 
 from vip_fvs import coordinator, local_semantic, pilot_authorization
+from gate0.canonical_json import canonical_bytes
 
 
 def _authorization_payload(tmp_path: Path, *, source: Path | None = None) -> dict[str, object]:
@@ -73,9 +74,7 @@ def _extended_authorization_payload(tmp_path: Path, *, source: Path | None = Non
     })
     payload["allowed_stages"] = ["decode", "embed", "index", "probe", "retrieve", "refine"]
     payload["purpose"] = "REAL_SOURCE_FVS_PREPARE_ACCEPTANCE"
-    payload["record_digest"] = hashlib.sha256(
-        json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
-    ).hexdigest()
+    payload["record_digest"] = hashlib.sha256(canonical_bytes(payload)).hexdigest()
     return payload
 
 
@@ -132,6 +131,95 @@ def test_legacy_artifact_is_rejected_by_prepare_only_parser(tmp_path: Path) -> N
     path, _ = _write_authorization(tmp_path)
     with pytest.raises(ValueError, match="PREPARE_AUTHORIZATION"):
         pilot_authorization.load_prepare_authorization_artifact(path)
+
+
+def _write_prepare_artifact(tmp_path: Path, **changes: object) -> tuple[Path, dict[str, object]]:
+    payload = _extended_authorization_payload(tmp_path)
+    payload.update(changes)
+    payload["record_digest"] = hashlib.sha256(
+        canonical_bytes({key: value for key, value in payload.items() if key != "record_digest"})
+    ).hexdigest()
+    path = tmp_path / "prepare-artifact.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return path, payload
+
+
+@pytest.mark.parametrize(("contents", "reason"), [
+    (None, "PREPARE_AUTHORIZATION_UNREADABLE"),
+    ("{bad", "PREPARE_AUTHORIZATION_UNREADABLE"),
+    ("[]", "PREPARE_AUTHORIZATION_SCHEMA_INVALID"),
+])
+def test_prepare_parser_rejects_missing_unreadable_or_malformed_artifact(
+    tmp_path: Path, contents: str | None, reason: str
+) -> None:
+    path = tmp_path / "absent.json"
+    if contents is not None:
+        path.write_text(contents, encoding="utf-8")
+    with pytest.raises(ValueError, match=reason):
+        pilot_authorization.load_prepare_authorization_artifact(path)
+
+
+@pytest.mark.parametrize("mutation", ["extra", "missing", "bad_record_digest", "stale_digest", "relative_path", "bad_stages"])
+def test_prepare_parser_rejects_closed_schema_and_invalid_values(
+    tmp_path: Path, mutation: str
+) -> None:
+    changes: dict[str, object] = {}
+    if mutation == "extra":
+        changes["unexpected"] = "value"
+    elif mutation == "missing":
+        path, payload = _write_prepare_artifact(tmp_path)
+        payload.pop("source_revision_id")
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        with pytest.raises(ValueError, match="PREPARE_AUTHORIZATION_SCHEMA_INVALID"):
+            pilot_authorization.load_prepare_authorization_artifact(path)
+        return
+    elif mutation == "bad_record_digest":
+        path, payload = _write_prepare_artifact(tmp_path)
+        payload["record_digest"] = "not-a-digest"
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        with pytest.raises(ValueError, match="PREPARE_AUTHORIZATION_RECORD_DIGEST_INVALID"):
+            pilot_authorization.load_prepare_authorization_artifact(path)
+        return
+    elif mutation == "stale_digest":
+        path, payload = _write_prepare_artifact(tmp_path)
+        payload["purpose"] = "tampered"
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        with pytest.raises(ValueError, match="PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH"):
+            pilot_authorization.load_prepare_authorization_artifact(path)
+        return
+    elif mutation == "relative_path":
+        changes["source_path"] = "relative/video.mp4"
+    else:
+        changes["allowed_stages"] = "decode,embed,index,probe,retrieve,refine"
+    path, _ = _write_prepare_artifact(tmp_path, **changes)
+    reason = {
+        "extra": "PREPARE_AUTHORIZATION_SCHEMA_INVALID",
+        "bad_record_digest": "PREPARE_AUTHORIZATION_RECORD_DIGEST_INVALID",
+        "relative_path": "PREPARE_AUTHORIZATION_SOURCE_PATH_MUST_BE_ABSOLUTE_LEXICAL",
+        "bad_stages": "PREPARE_AUTHORIZATION_ALLOWED_STAGES_INVALID",
+    }[mutation]
+    with pytest.raises(ValueError, match=reason):
+        pilot_authorization.load_prepare_authorization_artifact(path)
+
+
+def test_valid_prepare_artifact_is_immutable_and_uses_lexical_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path, payload = _write_prepare_artifact(tmp_path)
+    source_path = str(payload["source_path"])
+    original_resolve = Path.resolve
+    def reject_source_resolve(candidate: Path, *args: object, **kwargs: object) -> Path:
+        if str(candidate) == source_path:
+            raise AssertionError("Stage A attempted source Path.resolve")
+        return original_resolve(candidate, *args, **kwargs)
+    monkeypatch.setattr(Path, "resolve", reject_source_resolve)
+
+    artifact = pilot_authorization.load_prepare_authorization_artifact(path)
+    assert artifact.record_digest == payload["record_digest"]
+    assert artifact.values["source_path"] == Path(source_path)
+    assert artifact.values["allowed_stages"] == tuple(payload["allowed_stages"])
+    with pytest.raises(TypeError):
+        artifact.values["purpose"] = "mutated"  # type: ignore[index]
+    payload["purpose"] = "caller mutation"
+    assert artifact.values["purpose"] == "REAL_SOURCE_FVS_PREPARE_ACCEPTANCE"
 
 
 def _processing_spies(monkeypatch: pytest.MonkeyPatch) -> list[str]:
