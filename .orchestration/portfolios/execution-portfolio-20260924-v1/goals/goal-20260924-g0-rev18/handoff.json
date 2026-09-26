@@ -74,7 +74,7 @@
   "produced_contract_deltas": [],
   "python_native_closure_baseline": "NOT_OBSERVED",
   "generation_b_eligibility": "BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE",
-  "next_action": "Task 5 accepted after exact inventory, focused/full unit regression, TDD S4 root-conflict fix, and independent review. Task 6 is next; continue only within V7 authorization and stop boundaries.",
+  "next_action": "Task 6 dispatched on base ebb1ecae265edde559537edaccc468165ebb60bb with exclusive source/test ownership; reconcile candidate against current branch, validate exact inventory and tests, then roll frontier.",
   "pre_push_checks": {
     "git_diff_cached_check": "PASS",
     "high_confidence_secret_scan": "PASS (no tracked-file matches; no secret-like patterns in diff)",
@@ -202,5 +202,12 @@
     "open_problem_ids": [],
     "produced_contract_deltas": [],
     "authority_boundary": "No live host scan/profile freeze, provider/model request, protected media, or Gate promotion performed"
-  }
+  },
+  "task6_status": "ACTIVE",
+  "task6_lane_id": "BUILD-TASK6-SNAPSHOT",
+  "task6_lane_base_sha": "ebb1ecae265edde559537edaccc468165ebb60bb",
+  "task6_write_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_snapshot.py",
+    "tests/gate0/unit/test_evidence_snapshot.py"
+  ]
 }
