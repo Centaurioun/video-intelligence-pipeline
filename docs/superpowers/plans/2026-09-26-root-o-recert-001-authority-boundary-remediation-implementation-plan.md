@@ -141,7 +141,7 @@ Order is strict: **1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 
 - [ ] Add generated extended-artifact fixtures with canonical record digest. Add an invalid-artifact test that monkeypatches every source access operation (`Path.is_file`, `exists`, `stat`, `resolve`, `open`) for the source sentinel to fail if invoked; call Stage-A API and assert named artifact refusal with zero sentinel hits.
 - [ ] Add a legacy regression using the existing legacy purpose `bounded developer-local semantic retrieval pilot` and stages `decode, thumbnail, embed, index, query`; assert load + `require_pilot_authorization()` retain their existing legacy/base meaning and do not require `REAL_SOURCE_FVS_PREPARE_ACCEPTANCE`, six prepare stages, prepare expiry, or prepare digests.
 - [ ] Add controls proving a prepare-shaped record passed to legacy API is not silently reinterpreted as prepare authority, and a legacy-shaped record is rejected by the prepare-only parser.
-- [ ] Run `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/unit/test_pilot_authorization.py tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py -q -p no:cacheprovider`; on exact unmodified candidate the prepare API absence/assertions must produce behavioral RED (not collection/import failure). Record exact failing assertion and prove legacy tests still pass.
+- [ ] Run `PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/unit/test_pilot_authorization.py tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py -q -p no:cacheprovider`; on exact unmodified candidate the prepare API absence/assertions must produce behavioral RED (not collection/import failure). Record exact failing assertion and prove legacy tests still pass.
 - [ ] Commit tests only: `git add tests/vip_fvs/unit/test_pilot_authorization.py tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py && git commit -m "test: pin prepare stage-a isolation and legacy authorization"`.
 
 ### Task 2: Add isolated prepare artifact parser and immutable record
@@ -153,7 +153,7 @@ Order is strict: **1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 
 - [ ] Implement closed extended schema parsing, exact flat field set, canonical `record_digest`, lexical absolute-path parsing, exact primitive/container types, and immutable copied values. Stage A must not call source path filesystem APIs, including indirect `Path.resolve()`.
 - [ ] Run Task 1 command; expected RED narrows to semantic validation not yet implemented while stage-A isolation/legacy behavior tests pass.
 - [ ] Add parser tests for missing/unreadable/malformed JSON, extra/missing keys, malformed record digest, stale/tampered digest, invalid absolute lexical path, invalid allowed-stage container, and valid artifact. Assert stable refusal reason and no source access.
-- [ ] Run `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/unit/test_pilot_authorization.py -q -p no:cacheprovider`; expected PASS for parser and legacy assertions.
+- [ ] Run `PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/unit/test_pilot_authorization.py -q -p no:cacheprovider`; expected PASS for parser and legacy assertions.
 - [ ] Commit only `src/vip_fvs/pilot_authorization.py` and `tests/vip_fvs/unit/test_pilot_authorization.py` with `git commit -m "feat: parse prepare authorization without media access"`.
 
 ### Task 3: Implement one canonical prepare validator and policy/scope digest recomputation
@@ -190,7 +190,7 @@ Order is strict: **1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 
 - [ ] Write/run RED sentinels for missing/unreadable/legacy artifact, raw mapping/object legacy callers, pin mismatch, expired/revoked/non-local, alternate purpose, stage mismatch, invalid stream, source/query/model/index/output/run mismatch, invalid policy/scope preimage, and invocation-device mismatch. Assert no probe, mkdir, retrieve/index, refinement, or output write occurs.
 - [ ] Migrate this task's tests to synthetic extended artifacts and exact pins; prove source path/hash/revision checks occur only after A succeeds.
 - [ ] Implement minimal service entry reload + pin + canonical A/B/C validation. Delete the service's weaker `_validate_prepare_authorization()` acceptance logic; retain only error translation to `RealSourcePreparationRefusal`.
-- [ ] Run `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/unit/test_real_source_service.py tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py -q -p no:cacheprovider`; expected GREEN all entry-boundary sentinels, with operation positive control reaching existing deterministic seams.
+- [ ] Run `PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/unit/test_real_source_service.py tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py -q -p no:cacheprovider`; expected GREEN all entry-boundary sentinels, with operation positive control reaching existing deterministic seams.
 - [ ] Commit with `git commit -m "fix: enforce prepare artifact authority at service entry"`.
 
 ### Task 6: Migrate CLI while preserving pre-runtime order
@@ -201,7 +201,7 @@ Order is strict: **1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 
 
 - [ ] Add CLI RED ordering test with runtime constructor sentinel: malformed/tampered/expired/revoked/non-local/alternate-purpose artifact and Stage-A-invalid policy/scope must reject before `_real_runtime`, source filesystem access, model construction, probe, index/output creation.
 - [ ] Add success handoff assertion that request contains path + digest pin + invocation device and has no authorization mapping/object.
-- [ ] Run `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/integration/test_real_preview_cli.py -q -p no:cacheprovider`; verify current CLI's extended `load_pilot_authorization()` source `is_file()` makes the source-isolation RED observable before change.
+- [ ] Run `PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/integration/test_real_preview_cli.py -q -p no:cacheprovider`; verify current CLI's extended `load_pilot_authorization()` source `is_file()` makes the source-isolation RED observable before change.
 - [ ] Implement CLI artifact-only Stage A before `_real_runtime`; after runtime, execute Stage B and Stage C, then create the request. Keep `_real_runtime` ordering and existing actionable `SystemExit` translation.
 - [ ] Re-run the exact command; expected GREEN includes CLI early rejection and successful synthetic service handoff.
 - [ ] Commit with `git commit -m "fix: validate prepare artifact before cli runtime"`.
@@ -230,13 +230,13 @@ Order is strict: **1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 
 - [ ] First run each affected file separately with the pinned non-Gate Python 3.14/importlib environment and record whether failures are the intentional request-contract RED or unrelated fixture issues. Run exactly these commands in order:
 
 ```bash
-PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py -q -p no:cacheprovider
-PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/adversarial/test_v5_semantic_identity.py -q -p no:cacheprovider
-PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/integration/test_real_preview_cli.py -q -p no:cacheprovider
-PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/integration/test_real_source_prepare.py -q -p no:cacheprovider
-PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/unit/test_real_source_service.py -q -p no:cacheprovider
-PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/unit/test_real_source_temporal_authority.py -q -p no:cacheprovider
-PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py -q -p no:cacheprovider
+PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py -q -p no:cacheprovider
+PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/adversarial/test_v5_semantic_identity.py -q -p no:cacheprovider
+PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/integration/test_real_preview_cli.py -q -p no:cacheprovider
+PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/integration/test_real_source_prepare.py -q -p no:cacheprovider
+PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/unit/test_real_source_service.py -q -p no:cacheprovider
+PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/unit/test_real_source_temporal_authority.py -q -p no:cacheprovider
+PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py -q -p no:cacheprovider
 ```
 
 Do not count collection/environment failures as behavioral RED.
@@ -252,7 +252,7 @@ Do not count collection/environment failures as behavioral RED.
 - [ ] Cover artifact/request stream `None`, bool, string, coercible string, negative, mismatch, and exact authorized nonzero pass.
 - [ ] Cover source/query/model/index/output/run mismatch at appropriate phase and prove run mismatch rejects before probe/write. Device mismatch tests name it only as owner-bound invocation scope, not runtime-device attestation.
 - [ ] Add wrong-preimage tests where policy/scope are syntactically valid 64-hex SHA-256 strings; recomputation must fail. Assert no fallback fields are generated.
-- [ ] Run four exact test files with `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py tests/vip_fvs/adversarial/test_v5_semantic_identity.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_pilot_authorization.py -q -p no:cacheprovider`; behavioral RED is established per new case before corresponding behavior is implemented, then all GREEN.
+- [ ] Run four exact test files with `PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py tests/vip_fvs/adversarial/test_v5_semantic_identity.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_pilot_authorization.py -q -p no:cacheprovider`; behavioral RED is established per new case before corresponding behavior is implemented, then all GREEN.
 - [ ] Commit adversarial matrix with `git commit -m "test: cover prepare authorization scope matrix"`.
 
 ### Task 10: Add false-green mutation and output-compatibility controls
@@ -270,9 +270,9 @@ Do not count collection/environment failures as behavioral RED.
 
 **Files:** No source/test edits unless a failing verification exposes a separately authorized plan-scoped defect; then return to the owning task's RED/GREEN cycle. Preserve verification output in the later implementation run's authorized durable state, not by modifying this plan ad hoc.
 
-- [ ] Run focused prepare matrix: `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py tests/vip_fvs/adversarial/test_v5_semantic_identity.py tests/vip_fvs/integration/test_real_preview_cli.py tests/vip_fvs/integration/test_real_source_prepare.py tests/vip_fvs/unit/test_real_source_service.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py tests/vip_fvs/unit/test_pilot_authorization.py -q -p no:cacheprovider`.
-- [ ] Run all relevant VIP-FVS tests: `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs -q -p no:cacheprovider`.
-- [ ] Run Root-G/Root-N regression targets identified at execution from exact imports/call graph and existing suites: `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/gate3 tests/vip_fvs -q -p no:cacheprovider` (if a named directory does not exist on the authorized base, list actual existing Root-G/Root-N tests with `rg --files tests | rg 'gate3|root_[gn]|real_source'` and run those exact paths; do not silently omit them).
+- [ ] Run focused prepare matrix: `PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py tests/vip_fvs/adversarial/test_v5_semantic_identity.py tests/vip_fvs/integration/test_real_preview_cli.py tests/vip_fvs/integration/test_real_source_prepare.py tests/vip_fvs/unit/test_real_source_service.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py tests/vip_fvs/unit/test_pilot_authorization.py -q -p no:cacheprovider`.
+- [ ] Run all relevant VIP-FVS tests: `PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs -q -p no:cacheprovider`.
+- [ ] Run Root-G/Root-N regression targets identified at execution from exact imports/call graph and existing suites: `PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/gate3 tests/vip_fvs -q -p no:cacheprovider` (if a named directory does not exist on the authorized base, list actual existing Root-G/Root-N tests with `rg --files tests | rg 'gate3|root_[gn]|real_source'` and run those exact paths; do not silently omit them).
 - [ ] Before any Partition A verification, perform a sanctioned Gate-0 environment preflight using only an existing environment; do not install or download anything. Resolve and record the actual interpreter path, verify it reports exactly Python `3.11.9`, verify the applicable `requirements/gate0.lock` pytest/dependency conformance already required by repository authority, and verify `PYTHONPATH` is unset for every Gate-0 command. If the sanctioned existing environment cannot be located or fails any part of this contract, stop with an explicit environment blocker. Do not substitute Python 3.14 or another Python 3.11 version; do not install Python or packages, use Homebrew, pip, or network; and do not infer that a runtime/launcher host literal is the required local test interpreter.
 
   After successful preflight, set `GATE0_PYTHON` to the concrete verified interpreter path recorded in the later execution evidence, then run the complete suite and verifier axes below. The placeholder is resolved only during that future authorized execution; this plan does not prescribe or infer its filesystem path:
@@ -328,7 +328,7 @@ Read-only compatibility targets stay read-only unless exact candidate re-invento
 
 ### Verification partitions
 
-Focused VIP-FVS TDD/regression commands use the exact sanctioned non-Gate Python 3.14 environment and import mode. Every focused task command below names its concrete paths and appends `--import-mode=importlib -p no:cacheprovider`; set `PYTHONPATH=src` for those focused commands. This focused loop is separate from Partition A and Partition B below. Static/diff/SOURCE-AUTH checks belong to later separately authorized execution verification, not this plan-correction turn.
+Focused VIP-FVS TDD/regression commands use the exact sanctioned non-Gate Python 3.14 environment and import mode. Every focused task command below names its concrete paths and appends `--import-mode=importlib -p no:cacheprovider`; set `PYTHONPATH=src:experiments` for those focused commands. This focused loop is separate from Partition A and Partition B below. Static/diff/SOURCE-AUTH checks belong to later separately authorized execution verification, not this plan-correction turn.
 
 Future execution terminates only at `REMEDIATION_CANDIDATE_READY_FOR_SEPARATE_RECERTIFICATION`, never architecture completion or Gate promotion.
 
