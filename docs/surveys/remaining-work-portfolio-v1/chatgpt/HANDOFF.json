@@ -1,0 +1,64 @@
+{
+  "schema_version": "chatgpt.remaining-work-survey.handoff.v1",
+  "survey_id": "chatgpt-remaining-work-portfolio-survey-v1",
+  "branch": "planning/remaining-work-survey-chatgpt-v1",
+  "head_sha": "2a03f2a5571bbd1cee14edfea60edd385cc8c2e4",
+  "head_sha_semantics": "SURVEY_CONTENT_HEAD_BEFORE_THIS_HANDOFF_COMMIT; because a commit cannot contain its own SHA, resolve the branch ref for the final exact evidence head.",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "changed_paths": [
+    "docs/surveys/remaining-work-portfolio-v1/chatgpt/REMAINING_WORK_SURVEY.md",
+    "docs/surveys/remaining-work-portfolio-v1/chatgpt/PORTFOLIO_CANDIDATES.json",
+    "docs/surveys/remaining-work-portfolio-v1/chatgpt/HANDOFF.json"
+  ],
+  "survey_status": "CHATGPT_REMAINING_WORK_SURVEY_COMPLETE",
+  "recommended_initial_root_count": 4,
+  "recommended_initial_roots": [
+    "R1 Gate-0 Evidence / Verifier Readiness Hardening",
+    "R2 Gate-1 Contract and Benchmark-Readiness Hardening",
+    "R3 Gate-2 Evidence-Binding / Reliability Readiness Hardening",
+    "R4 Gate-3 Receipt / Evidence / Schema Hardening"
+  ],
+  "active_root_o": {
+    "remediation_ref": "execution/software-architecture-completion-20260925-v1/root-o-recert-001-authority-boundary-remediation-v1",
+    "observed_sha": "13e42a16aaae9ee117abd30059bf56079617695d",
+    "status": "PENDING_NO_TERMINAL_HANDOFF_OBSERVED",
+    "instruction": "Do not duplicate or merge sibling work into this lineage."
+  },
+  "hard_dependencies": [
+    "active RECERT-001 remediation -> separate fresh Root-O recertification",
+    "future Root-O terminal candidate -> R5 VIP-FVS / persistent-index operational integrity",
+    "future Root-O terminal + R4 -> R6 generated real-source editorial/QC E2E validation",
+    "future Root-O terminal + R1 + explicit scored-media/model authority -> R7 Gate-0 diagnostic outcome",
+    "R2 + Gate-0 validity-bearing outcome + model authority -> R8 Gate-1 outcome",
+    "R3 + R5 -> R9 Gate-2 representative reliability/scale outcome"
+  ],
+  "soft_dependencies": [
+    "read-only empirical protocol preparation may proceed while Root-O is active",
+    "R1-R4 may consume immutable candidate 79770e... but must re-check stale-base at convergence"
+  ],
+  "high_risk_shared_surfaces": [
+    "canonical evidence taxonomy",
+    "source-native PTS/timebase authority",
+    "prepare/source authorization artifact and service boundary",
+    "src/vip_fvs/cli.py",
+    "persistent-index source/generation identity",
+    "Gate-2 bundle/workload/recovery verification",
+    "Gate-3 receipt/plan/QC/schema inventory",
+    "workspace SOURCE-AUTH",
+    "canonical main integration boundary"
+  ],
+  "unresolved_questions": [
+    "What immutable SHA terminalizes RECERT-001 and does fresh recertification pass?",
+    "Will the owner authorize post-Root-O convergence and canonical-main integration?",
+    "Which scored/held-out media and local-model executions are authorized for Gate-0?",
+    "Which model/download/provider activity is authorized for Gate-1?",
+    "Which high-risk nonblocking persistence/Gate-3 debts must close before empirical work?",
+    "Will protected/archive-media Gate-3 validation or production export be authorized?"
+  ],
+  "report_paths": {
+    "report": "docs/surveys/remaining-work-portfolio-v1/chatgpt/REMAINING_WORK_SURVEY.md",
+    "portfolio_json": "docs/surveys/remaining-work-portfolio-v1/chatgpt/PORTFOLIO_CANDIDATES.json",
+    "handoff": "docs/surveys/remaining-work-portfolio-v1/chatgpt/HANDOFF.json"
+  },
+  "independent_codex_survey": "NOT_USED_NOT_INSPECTED"
+}
