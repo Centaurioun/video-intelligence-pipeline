@@ -4914,5 +4914,23 @@
     "r1_task_packet_blob": "1f634ba210f2f915a077477c05c549432132cbf4",
     "r2_task_packet_blob": "a6d165d7352ff6f30bf9611161f09cfbbe0b0eb0",
     "r3_task_packet_blob": "52b779bba781677921b46add1f91378ff2983d75"
+  },
+  "root_o_authority_002_adjudication": {
+    "status": "ACCEPTED_WITH_CONSEQUENTIAL_LINK_RATIFICATION",
+    "remediation_admin_sha": "bfe40543ba1025cb88a6fdcd040b46f89d835a23",
+    "ratification_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-authority-002-consequential-link-reconciliation-20260926-v1.json",
+    "ratification_record_blob": "4496480479fe8f46f1664c55fa1f4598539736b2",
+    "original_task_packet_blob": "52b779bba781677921b46add1f91378ff2983d75",
+    "new_base_record_blob": "c9bae9bbae98f7df35cf9c34eb59af0044243ab1",
+    "ordinal_3_amendment_blob": "b02cac9b194b8df0981a56d96a01153f4bfa75d5",
+    "consequential_paths": [
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-g-test-path-scope-amendment-20260925-v1.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-h-test-path-allocation-20260925-v1.json"
+    ],
+    "history_rewritten": false,
+    "current_write_authority_widened": false,
+    "scripts_verify_workspace_edited": false,
+    "product_or_test_scope_changed": false,
+    "r1_r2_launch_eligible": true
   }
 }
