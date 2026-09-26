@@ -568,4 +568,7 @@ def test_rr18_2_n01_short_bytes_never_enter_parser(monkeypatch, length):
     short = b"\xcf\xfa\xed\xfe"[:length]
     assert rt.M1R_NATIVE_CANDIDATE_CLASSIFIER_V1(short) is c.NativeCandidateClassification.NON_NATIVE
     assert rt.M1R_NATIVE_CANDIDATE_CLASSIFIER_V1(b"PYTH") is c.NativeCandidateClassification.NON_NATIVE
+    for mutable in (bytearray(b"PYTH"), memoryview(b"PYTH")):
+        with pytest.raises(c.EvidenceDagError):
+            rt.M1R_NATIVE_CANDIDATE_CLASSIFIER_V1(mutable)
     assert calls == []
