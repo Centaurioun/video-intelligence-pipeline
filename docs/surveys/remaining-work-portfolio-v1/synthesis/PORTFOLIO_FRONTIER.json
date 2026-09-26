@@ -1,0 +1,102 @@
+{
+  "schema_version": "1.0",
+  "design_id": "remaining-work-rolling-frontier-v1",
+  "status": "PROPOSED_OWNER_REVIEW_REQUIRED",
+  "observed_refs": {
+    "main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "admin": "ec77cdc033b0917e9a214bb6cbb989f82868d592",
+    "root_o_planning": "9458721452ad525d56626da69420e9ecfdf525a8",
+    "root_o_execution": "13e42a16aaae9ee117abd30059bf56079617695d",
+    "gate0_recovery": "84117b6892f9dfa8ec22cd16538c5cdb2f2971ca",
+    "chatgpt_survey": "441b2ca726bdc71b0493a806d8bb1c3655cebeba",
+    "codex_survey": "25f8bc59d49ce9c793cdbfbb6fb837e8ddf1e945"
+  },
+  "current_frontier": [
+    {
+      "id": "O",
+      "name": "Root-O RECERT-001 Completion",
+      "class": "WRITER",
+      "state": "ACTIVE_PENDING",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-o-recert-001-authority-boundary-remediation-v1",
+      "head": "13e42a16aaae9ee117abd30059bf56079617695d",
+      "parallel_group": "epoch1",
+      "heavy_resource": "conditional_serialized"
+    },
+    {
+      "id": "G0-R",
+      "name": "Gate-0 V7 Recovery Continuation",
+      "class": "WRITER",
+      "state": "READY_FOR_STATE_RECONCILIATION",
+      "branch": "execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
+      "head": "84117b6892f9dfa8ec22cd16538c5cdb2f2971ca",
+      "parallel_group": "epoch1",
+      "heavy_resource": "conditional_serialized"
+    },
+    {
+      "id": "C",
+      "name": "Current Candidate Convergence Analysis",
+      "class": "READ_ONLY",
+      "state": "READY",
+      "branch": null,
+      "head": null,
+      "parallel_group": "epoch1",
+      "heavy_resource": "none"
+    }
+  ],
+  "successor_catalog": [
+    {
+      "id": "S1",
+      "name": "VIP-FVS / Persistent-Index Operational Integrity",
+      "entry": "future Root-O terminal candidate + exact packet"
+    },
+    {
+      "id": "S2",
+      "name": "Generated Real-Source Editorial/QC E2E",
+      "entry": "Root-O terminal + bounded editorial/QC authority"
+    },
+    {
+      "id": "S3",
+      "name": "Gate-0 Diagnostic Outcome",
+      "entry": "frozen software + corpus/model/protocol authority"
+    },
+    {
+      "id": "S4",
+      "name": "Gate-1 Representation / Capability Outcome",
+      "entry": "validity-bearing Gate-0 evidence + frozen comparison authority"
+    },
+    {
+      "id": "S5",
+      "name": "Gate-2 Representative Reliability / Scale Outcome",
+      "entry": "accepted workflow + frozen workload/targets + execution authority"
+    },
+    {
+      "id": "S6",
+      "name": "Gate-3 Protected/Production Work",
+      "entry": "separate explicit owner authorization only"
+    }
+  ],
+  "scheduling": {
+    "policy": "rolling_frontier",
+    "fixed_root_count": false,
+    "overlap_across_isolated_worktrees": true,
+    "automatic_merge": false,
+    "flat_subagents": true,
+    "nested_delegation_required": false,
+    "heavy_execution_max": 1,
+    "recompute_on": [
+      "goal_terminal",
+      "milestone_sha",
+      "authority_change",
+      "contract_delta",
+      "new_load_bearing_problem"
+    ]
+  },
+  "convergence_sequence": [
+    "E_CONVERGENCE_ANALYSIS",
+    "F_RESOLUTION_DESIGN",
+    "G_OPTIONAL_CHALLENGE_ADJUDICATION",
+    "H_REMEDIATION_EXECUTION",
+    "I_INTEGRATION"
+  ],
+  "owner_gate": "Formal execution plan and Goal launchers require approval of the written design."
+}
