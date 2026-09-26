@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development for the two independent remediation roots and fresh review; use superpowers:using-git-worktrees for every execution branch. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Converge independently reviewed fixes for PROB-ROOT-O-012 and PROB-ROOT-O-001 into one immutable software candidate, consume the durable PROB-ROOT-O-002 admin fix, and run a fresh Root-O cold re-certification.
+**Goal:** Converge independently reviewed fixes for PROB-ROOT-O-012 and PROB-ROOT-O-001 plus the accepted SOURCE-AUTH contract-ordinal test remediation into one immutable software candidate, consume the durable PROB-ROOT-O-002 admin fix, and run a fresh Root-O cold re-certification.
 
-**Architecture:** R1 and R2 remain independent product histories rooted at the original certified candidate. A separate convergence root history-preservingly merges the two accepted product heads and makes no new product edits. Admin authority remains external metadata. A new fresh Root-O re-certification root then reviews the converged candidate from zero assumptions.
+**Architecture:** R1 and R2 remain independent product histories rooted at the original certified candidate. The SOURCE-AUTH contract-ordinal remediation is a third accepted test-only history rooted at the same subject. A separate convergence root history-preservingly merges R1, then R2, then the test-only contract remediation and makes no new product/test edits. Admin authority remains external metadata. A new fresh Root-O re-certification root then reviews the converged candidate from zero assumptions.
 
 **Tech Stack:** Git worktrees, Python 3.11 Gate-0 environment, Python 3.14 project environment, pytest, existing verification scripts, installed local ffmpeg/ffprobe only for generated-media checks.
 
@@ -15,7 +15,8 @@
 - Original Root-O subject: `458960a855800ff915a7ab26f7f511f6dcfbf557`.
 - R1 and R2 must each start from that exact subject.
 - R3 is admin-only and must never be merged into a product branch.
-- Convergence merge order: VIP-FVS 012 remediation -> Gate-2 001 remediation.
+- The accepted SOURCE-AUTH contract-ordinal remediation is test-only and MUST be merged into convergence.
+- Convergence merge order: VIP-FVS 012 remediation -> Gate-2 001 remediation -> SOURCE-AUTH contract-ordinal remediation.
 - No conflict resolution is authorized in convergence. Any product merge conflict is a STOP.
 - No canonical-main merge/mutation.
 - No Gate promotion.
@@ -24,7 +25,7 @@
 
 ## Review Focus
 
-- Convergence tree must be exactly the union of two accepted remediation product/test diffs.
+- Convergence tree must be exactly the union of the accepted R1 product/test diff, accepted R2 product/test diff, and accepted SOURCE-AUTH contract-test diff.
 - PROB-ROOT-O-012 must be reproduced RED on the old subject and green on the converged candidate using the real installed ffprobe/generated-media path.
 - PROB-ROOT-O-001 must be reproduced RED on the old subject and refused on the converged candidate with producer and verifier independent.
 - SOURCE-AUTH must be 0 unauthorized under the fresh re-certification identity due to historical presence, not current product-write authority.
@@ -77,6 +78,20 @@ Require:
 Freeze:
 `R3_ADMIN_SHA`.
 
+- [ ] **Step 4: Verify SOURCE-AUTH contract ordinal remediation terminal**
+
+Require:
+- exact base subject;
+- exactly one changed repository path:
+  `tests/scripts/test_verify_workspace_source_authorization.py`;
+- exact stale fixed-cardinality assertion removed, not replaced with another fixed count;
+- generic identity/order/base-link checks preserved;
+- complete SOURCE-AUTH contract suite recorded 67/67;
+- local == remote.
+
+Freeze:
+`SOURCE_AUTH_CONTRACT_TEST_TERMINAL_SHA`.
+
 ### Task 2: Materialize remediation convergence
 
 **Root id:** `root-o-remediation-convergence-v1`
@@ -97,11 +112,17 @@ If conflict: `ROOT_O_REMEDIATION_CONVERGENCE_BLOCKED_CONFLICT_R1`.
 
 If conflict: `ROOT_O_REMEDIATION_CONVERGENCE_BLOCKED_CONFLICT_R2`.
 
-- [ ] **Step 4: Audit union**
+- [ ] **Step 4: Merge SOURCE-AUTH contract-test terminal history-preservingly**
+
+If conflict:
+`ROOT_O_REMEDIATION_CONVERGENCE_BLOCKED_CONFLICT_SOURCE_AUTH_CONTRACT`.
+
+- [ ] **Step 5: Audit union**
 
 Diff from original subject must consist only of:
 - R1 authorized source/test paths;
 - R2 authorized source/test paths;
+- `tests/scripts/test_verify_workspace_source_authorization.py`;
 - convergence evidence paths.
 
 No extra product/test/script/schema/config path.
@@ -122,9 +143,9 @@ Require producer refusal; also construct/re-digest a bundle bypassing producer a
 
 - [ ] **Step 3: SOURCE-AUTH proof**
 
-With admin fixed to `R3_ADMIN_SHA`, run contract tests and workspace verifier.
+With admin fixed to `R3_ADMIN_SHA`, run the complete SOURCE-AUTH contract suite and workspace verifier.
 
-Require `unauthorized-count=0`, no DENY.
+Require 67/67 contract tests, `unauthorized-count=0`, and no DENY. Treat historical-vs-current printed class according to resolver precedence: an already historical path may remain `AUTHORIZED_HISTORICAL` even when the current root also has positive write authority.
 
 - [ ] **Step 4: Gate-0 partition**
 
@@ -166,9 +187,9 @@ Any later evidence-only commits must not relabel candidate.
 
 **Root id:** `root-o-recertification-v1`
 
-- [ ] **Step 1: Start a new/fresh DeepSeek context**
+- [ ] **Step 1: Start a new/fresh Codex context**
 
-Do not reuse R1/R2/convergence execution context.
+Do not reuse R1/R2/contract-remediation/convergence execution context. Read and follow the Codex parallel sub-agent execution profile. Use fresh dependency-safe parallel review/falsification lanes with the main Codex acting as coordinator/integrator.
 
 - [ ] **Step 2: Materialize review root from exact remediation candidate**
 
