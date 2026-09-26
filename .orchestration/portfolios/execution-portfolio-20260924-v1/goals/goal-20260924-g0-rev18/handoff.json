@@ -13,14 +13,14 @@
   "approved_spec_blob": "21e651503bff6dc2b369ad45923d16a3af8adf1c",
   "frozen_authority_reverified_by_deepseek": true,
   "substantive_code_head": "2aade5f5de490a126264cdf593d594e301140f9d",
-  "latest_substantive_checkpoint_sha": "e1470b9b6a6b521ca1341373d533c929eb47f7a8",
+  "latest_substantive_checkpoint_sha": "4e0594eecdd43b1b8e343908a07d253e35232ecc",
   "latest_substantive_checkpoint_commit": {
     "sha": "2aade5f5de490a126264cdf593d594e301140f9d",
     "subject": "feat(gate0): add closed Mach-O parser"
   },
   "previous_wip_checkpoint_sha": "02dfb7aaba1588b33e33b644b61b2400f4e59aef",
   "transfer_checkpoint_classification": "superseded; the 02dfb7aa WIP frontier was unreproducible and is no longer the active frontier",
-  "current_task": "Task 4",
+  "current_task": "Task 5",
   "task1_status": "ACCEPTED",
   "task1_accepted_by": "DEEPSEEK_CONTROLLER",
   "task1_accepted_at_head": "e4ba2d393c586237a7b798cf4642f9a91aefbcc8",
@@ -74,7 +74,7 @@
   "produced_contract_deltas": [],
   "python_native_closure_baseline": "NOT_OBSERVED",
   "generation_b_eligibility": "BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE",
-  "next_action": "Task 3 accepted at e1470b9b after exact inventory, focused/full regression, optimized-Python check, and independent review. Task 4 is active on its frozen READY frontier (Tasks 1 and 4 dependency satisfied); continue remaining authorized READY V7 tasks after Task 4 handoff.",
+  "next_action": "Task 4 accepted at 4e0594ee after exact inventory, focused/full regression, TDD merge-history remediation, and fresh review. Task 5 is active; continue the remaining authorized V7 frontier after its verified handoff.",
   "pre_push_checks": {
     "git_diff_cached_check": "PASS",
     "high_confidence_secret_scan": "PASS (no tracked-file matches; no secret-like patterns in diff)",
@@ -156,6 +156,33 @@
     "open_problem_ids": [],
     "produced_contract_deltas": []
   },
-  "task4_status": "ACTIVE",
-  "task4_lane_id": "BUILD-TASK4-GIT"
+  "task4_status": "ACCEPTED",
+  "task4_lane_id": "BUILD-TASK4-GIT",
+  "task4_accepted_at_head": "4e0594eecdd43b1b8e343908a07d253e35232ecc",
+  "task4_evidence": {
+    "status": "ACCEPTED",
+    "accepted_at_head": "4e0594eecdd43b1b8e343908a07d253e35232ecc",
+    "changed_paths": [
+      "src/gate0/feasibility/macos_stage_b_evidence_git.py",
+      "tests/gate0/unit/test_evidence_git.py"
+    ],
+    "test_inventory": "10/10 exact frozen plan-owned Task-4 node IDs",
+    "focused_test": "PYTHONPATH=src \"$GATE0_PY\" -m pytest tests/gate0/unit/test_evidence_git.py -q -> 10 passed",
+    "full_unit_regression": "PYTHONPATH=src \"$GATE0_PY\" -m pytest tests/gate0/unit -q -> 1201 passed",
+    "diff_check": "PASS",
+    "review": "PASS after two TDD corrections to generation identity enumeration; full V7 path-history ancestry and merge side-parent identity covered",
+    "red_green": [
+      "ref-unreachable evaluation regression: RED with git log --all, GREEN after evaluation-commit traversal",
+      "merge side-parent manifest regression: RED under default path-history simplification, GREEN with --full-history"
+    ],
+    "lane_base_reconciliation": {
+      "spawn_packet_base_sha": "84117b6892f9dfa8ec22cd16538c5cdb2f2971ca",
+      "actual_worktree_head_at_dispatch": "e0695542febb49230fe721c0fad3d704fa0eed19",
+      "disposition": "STALE_DISJOINT; child wrote only exclusive Task-4 source/test paths in the shared root-owned execution worktree and did not commit; parent verified exact candidate on current branch before integration"
+    },
+    "open_problem_ids": [],
+    "produced_contract_deltas": []
+  },
+  "task5_status": "ACTIVE",
+  "task5_lane_id": "BUILD-TASK5-AUTHORITY"
 }
