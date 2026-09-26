@@ -1,0 +1,75 @@
+{
+  "schema_version": "root-o-recert-001-repair-evidence.v1",
+  "root_id": "root-o-recert-001-authority-boundary-remediation-v1",
+  "goal_id": "goal-20260926-root-o-recert-001-authority-boundary-remediation-v1",
+  "finding": "PROB-ROOT-O-RECERT-001",
+  "status": "REMEDIATION_CANDIDATE_READY_FOR_SEPARATE_RECERTIFICATION",
+  "base_sha": "79770e70472b261b94dd53acaf0b13a4ba720a57",
+  "checkpoint_sha": "13e42a16aaae9ee117abd30059bf56079617695d",
+  "candidate_sha": "018e00ed291282928d204a202bd87c6e30f03904",
+  "execution_branch": "execution/software-architecture-completion-20260925-v1/root-o-recert-001-authority-boundary-remediation-v1",
+  "authority": {
+    "ref": "ec77cdc033b0917e9a214bb6cbb989f82868d592",
+    "product_paths": 3,
+    "test_paths": 9,
+    "evidence_paths": 6,
+    "write_globs": 0,
+    "new_test_path": "tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py"
+  },
+  "stale_input_correction": {
+    "expected_git_blob_at_base_and_checkpoint": "0d7a5432a35d6dacdcf25aecb9d604d49c094f72",
+    "raw_file_sha1": "4b990535e98403a6e17c38502cdfc9579d266723",
+    "disposition": "The test was stale by contract after implementation changes, not by blob identity; the raw SHA-1 is not a Git blob ID."
+  },
+  "migration": {
+    "test_path": "tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py",
+    "fixture": "Generated closed-schema temporary JSON with synthetic source bytes, exact REAL_SOURCE_FVS_PREPARE_ACCEPTANCE purpose, ordered stages, future expiry, and canonical record/policy/scope digests.",
+    "coverage": [
+      "Stage-A rejection before runtime sentinel",
+      "valid artifact reaches runtime sentinel",
+      "semantic tampering with dependent digests resealed",
+      "stale record digest separately rejected",
+      "policy and scope digest mismatch separately rejected",
+      "artifact and request stream bool/negative inputs rejected",
+      "missing request stream rejected before runtime",
+      "current loader and Stage-A validator exercised"
+    ],
+    "latest_focused_result": "25 passed"
+  },
+  "in_scope_repairs": [
+    {
+      "path": "src/vip_fvs/cli.py",
+      "behavior": "Missing request selected_stream_index is no longer defaulted from the artifact; canonical validation rejects it before runtime construction.",
+      "red_green": "The pre-fix sentinel was reached; after the fix the V4 matrix passed."
+    },
+    {
+      "path": "src/vip_fvs/real_source_service.py",
+      "behavior": "After probing and probe-stability validation, measured probe.source_sha256 must equal the accepted Stage-B source_sha256 before index/output directory creation or retrieval.",
+      "red_green": "Before the comparison, a stable probe over changed synthetic bytes reached retrieval; after the comparison the service refused."
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_real_source_service.py",
+      "behavior": "Removed a false-green assertion that accepted the test's own AssertionError. The regression now requires source-digest refusal and verifies probe/retrieval order and no refinement/bundle publication.",
+      "red_green": "Neutralizing the service source recheck caused the revised test to fail; the candidate test passes on the rechecking implementation."
+    }
+  ],
+  "candidate_lineage": [
+    "fc5c2ef07131207e705514274a66c9553de136a4",
+    "b3d015d64a19331aa7a9313a20205d79675dbae7",
+    "9e90aa8a1eef883200aa2eb975d2c7e3b5b54c4f",
+    "d06f0ae20395c21bc25db4ecbbdc2a39e84a211c",
+    "2a8404e116b2143a68b29fbff388b159a7fc8f7b",
+    "517c8432d92bd3b202237d830dc9042925a44c40",
+    "018e00ed291282928d204a202bd87c6e30f03904"
+  ],
+  "review": "Fresh whole-candidate review of 018e00ed291282928d204a202bd87c6e30f03904 found no load-bearing blocker. One false-green test finding was repaired before freeze and the exact final candidate was re-reviewed.",
+  "candidate_frozen_before_evidence": true,
+  "evidence_commit": "THIS_HANDOFF_COMMIT",
+  "independent_root_o_recertification": "NOT_PERFORMED",
+  "contract_delta": "No architecture/schema/purpose contract changed. Implementation now enforces explicit request-stream binding and binds the measured probe digest to the owner-authorized source digest. The documented filesystem race limits remain; this does not claim race-free filesystem transactions.",
+  "prohibited_actions_performed": [],
+  "nonblocking_advisories": [
+    "The canonical validator retains a raw Mapping overload, but reviewed CLI and service authorization call paths use the closed-schema loaded artifact; no service bypass was demonstrated.",
+    "Repository workspace verifier reports unrelated checkout baselines recorded in VERIFICATION_LEDGER.json."
+  ]
+}

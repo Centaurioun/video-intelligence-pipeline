@@ -1,0 +1,144 @@
+{
+  "schema_version": "root-o-recert-001-verification-ledger.v1",
+  "status": "PASS_WITH_CLASSIFIED_WORKSPACE_BASELINES",
+  "gate0_environment": {
+    "python": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+    "version": "3.11.9",
+    "pip_check": "No broken requirements found.",
+    "config_and_digest_check": "PASS; config_digest=fbab74c76529a7950c15afdd814226ae8ad65a93c7cfc78aa2b6371e03ceca87; dependency_lock_digest=bfe36fb15e17f245e9cd8f133e25d6939546c63d0ded7d11868b26bbd3c2e9ec",
+    "runtime_feasibility": "NOT_OBSERVED"
+  },
+  "candidate": {
+    "sha": "018e00ed291282928d204a202bd87c6e30f03904",
+    "base": "79770e70472b261b94dd53acaf0b13a4ba720a57",
+    "checkpoint": "13e42a16aaae9ee117abd30059bf56079617695d",
+    "scope": "exactly 3 product paths and 9 test paths; no evidence/admin/planning paths",
+    "checkpoint_and_base_ancestor_checks": "PASS",
+    "historical_evidence_branch_30ba_ancestor_check": "NOT_ANCESTOR",
+    "diff_check": "PASS",
+    "compileall": "PASS"
+  },
+  "verification": [
+    {
+      "name": "Gate-0 suite",
+      "command": "env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q",
+      "result": "721 passed"
+    },
+    {
+      "name": "Gate-0 config/digests",
+      "command": "env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --config --digests",
+      "result": "PASS"
+    },
+    {
+      "name": "Gate-0 schemas and artifact count",
+      "command": "env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --schemas --artifact-count=13",
+      "result": "PASS; artifact_count=13"
+    },
+    {
+      "name": "Gate-0 semantic structural closure",
+      "command": "env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --foreign-keys --manifest-closure --synthetic-only --candidate-root tests/gate0/fixtures/semantic-closure",
+      "result": "PASS; synthetic_only, foreign_keys, manifest_closure"
+    },
+    {
+      "name": "Focused prepare matrix",
+      "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py tests/vip_fvs/adversarial/test_v5_semantic_identity.py tests/vip_fvs/integration/test_real_preview_cli.py tests/vip_fvs/integration/test_real_source_prepare.py tests/vip_fvs/unit/test_real_source_service.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py tests/vip_fvs/unit/test_pilot_authorization.py -q -p no:cacheprovider",
+      "result": "243 passed"
+    },
+    {
+      "name": "V4 pre-runtime authorization matrix",
+      "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py -q -p no:cacheprovider",
+      "result": "25 passed"
+    },
+    {
+      "name": "Real-source service boundary unit tests",
+      "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs/unit/test_real_source_service.py -q -p no:cacheprovider",
+      "result": "19 passed"
+    },
+    {
+      "name": "VIP-FVS suite",
+      "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/vip_fvs -q -p no:cacheprovider",
+      "result": "836 passed, 11 xfailed"
+    },
+    {
+      "name": "Root-G / Root-N regression",
+      "command": "PYTHONPATH=src:experiments /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/gate3 tests/vip_fvs -q -p no:cacheprovider",
+      "result": "2465 passed, 11 xfailed"
+    },
+    {
+      "name": "Persistent local index suite",
+      "command": "PYTHONPATH=src:experiments:experiments/persistent_local_index/tests:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib experiments/persistent_local_index/tests --ignore=experiments/persistent_local_index/tests/test_embedding.py -q -rsx -p no:cacheprovider",
+      "result": "329 passed, 10 skipped. Nine optional synthetic CFR cases lack inherited /tmp/opt_media/cfr.mp4; one optional synthetic VFR case lacks inherited /tmp/opt_media/vfr.mp4."
+    },
+    {
+      "name": "Full non-Gate partition",
+      "command": "PYTHONPATH=src:experiments:experiments/persistent_local_index/tests:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest --import-mode=importlib tests/ experiments/persistent_local_index/tests --ignore=tests/gate0 --ignore=experiments/persistent_local_index/tests/test_embedding.py -q -p no:cacheprovider",
+      "result": "3673 passed, 10 skipped, 11 xfailed"
+    }
+  ],
+  "xfail_reconciliation": {
+    "count": 11,
+    "disposition": "All 11 are pre-existing strict xfail pins with documented reasons; no XPASS or newly added skip/xfail markers.",
+    "tests": [
+      "test_crash_after_commit_does_not_orphan_the_previous_digest",
+      "test_post_commit_thumbnail_interruption_is_repaired_on_resume",
+      "test_changed_source_that_fails_on_run_two_is_reported_not_aborted",
+      "test_refused_different_space_run_leaves_no_generation_directory",
+      "test_claim3_argv_level_malformed_input_also_emits_exactly_one_json",
+      "test_claim7_relative_source_path_resolves_against_the_manifest_directory",
+      "test_legacy_location_row_without_revision_column_raises_stable_code",
+      "test_resume_does_not_restamp_persisted_hit_provenance_with_a_reissued_policy",
+      "test_source_disappearing_mid_run_does_not_discard_sibling_accounting",
+      "test_unmigrated_legacy_query_fails_with_a_named_module_error",
+      "test_empty_string_query_text_is_refused"
+    ]
+  },
+  "workspace_verifier": {
+    "command": "bash scripts/verify-workspace.sh",
+    "exit": 1,
+    "secret_scan": "PASS; high-confidence secret scan had no tracked-file matches",
+    "source_authorization": "PASS; unauthorized-count=0",
+    "classified_baselines": [
+      "local branch is not main (intentional detached assigned execution worktree)",
+      "reference-pack check needs ignored external source checkouts; observed 132 mapped files missing in absent external checkouts",
+      "prototypes/google-video-analyzer/.env.local absent (intentionally not created; file is local and ignored)"
+    ]
+  },
+  "remote": {
+    "pre_candidate_push_execution_ref": "13e42a16aaae9ee117abd30059bf56079617695d",
+    "candidate_sha_pushed_non_force": "018e00ed291282928d204a202bd87c6e30f03904",
+    "post_push_execution_ref": "018e00ed291282928d204a202bd87c6e30f03904",
+    "canonical_main_local_and_origin": "72c71b7474968fa2dc88ecf9145489226a4cc986"
+  },
+  "six_cycle_execution": [
+    {
+      "cycle": "authority",
+      "status": "PASS",
+      "evidence": "V4 authority mechanically verified at 3 product, 9 test, 6 evidence paths, 0 globs; no authority mutation."
+    },
+    {
+      "cycle": "lineage",
+      "status": "PASS",
+      "evidence": "Exact base and checkpoint are ancestors of candidate; base-to-candidate paths are exactly authorized 3+9; historical evidence-only lineage is not an ancestor."
+    },
+    {
+      "cycle": "behavior",
+      "status": "PASS",
+      "evidence": "V4 migration, explicit request stream, authorized-probe digest binding, and test false-green each have focused RED/GREEN evidence."
+    },
+    {
+      "cycle": "verification",
+      "status": "PASS_WITH_CLASSIFIED_SKIPS_XFAILS",
+      "evidence": "Separated Gate-0 axes and full non-Gate partition passed; skips and strict xfails are reconciled below."
+    },
+    {
+      "cycle": "review",
+      "status": "PASS",
+      "evidence": "Fresh whole-candidate reviews on exact final candidate found no load-bearing blockers; false-green review finding fixed before final review."
+    },
+    {
+      "cycle": "durability",
+      "status": "CANDIDATE_PUSH_VERIFIED_EVIDENCE_PUSH_PENDING",
+      "evidence": "Candidate SHA was frozen, pushed non-force to the assigned execution branch, and matched after fetch; evidence-only commit is the next durability action."
+    }
+  ]
+}

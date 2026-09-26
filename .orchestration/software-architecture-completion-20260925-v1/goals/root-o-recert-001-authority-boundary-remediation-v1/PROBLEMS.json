@@ -1,0 +1,17 @@
+{
+  "schema_version": "root-o-recert-001-problems.v1",
+  "problems": [
+    {
+      "problem_id": "PROB-ROOT-O-RECERT-001",
+      "status": "CANDIDATE_READY_PENDING_SEPARATE_RECERTIFICATION",
+      "severity": "LOAD_BEARING",
+      "summary": "Authority-boundary remediation candidate is implemented and frozen; independent Root-O recertification remains outstanding by Goal design.",
+      "verified_blockers": [],
+      "deferred_nonblocking": [
+        "Raw Mapping overload remains on the canonical validator API; current CLI/service authorization paths use the loaded closed-schema artifact and no service bypass was demonstrated.",
+        "Filesystem locking, race-free filesystem transactions, and protection against a fully privileged local attacker remain excluded design residuals."
+      ],
+      "next_action": "A different fresh executor performs the separately authorized Root-O recertification against the frozen candidate and evidence head."
+    }
+  ]
+}
