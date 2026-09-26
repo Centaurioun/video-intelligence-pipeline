@@ -11,7 +11,7 @@
   "checkpoint_sha": "13e42a16aaae9ee117abd30059bf56079617695d",
   "implementation_candidate_sha": "018e00ed291282928d204a202bd87c6e30f03904",
   "evidence_commit_sha": "THIS_HANDOFF_COMMIT",
-  "execution_branch_remote_sync": "Candidate 018e00ed291282928d204a202bd87c6e30f03904 was pushed non-force and verified by fetch. The terminal evidence push is performed after this commit; final local/remote equality is checked before Goal completion.",
+  "execution_branch_remote_sync": "Candidate and first evidence commit were pushed non-force and fetch-verified. This final handoff evidence commit is the remaining push; terminal equality with the fetched execution ref is checked before completion.",
   "canonical_main_observation": "local main and origin/main both 72c71b7474968fa2dc88ecf9145489226a4cc986",
   "changed_paths": [
     ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-recert-001-authority-boundary-remediation-v1/CONTEXT.md",
@@ -25,5 +25,6 @@
     "PROB-ROOT-O-RECERT-001 (pending the required separate independent recertification)"
   ],
   "contract_delta": "No architecture or schema change; explicit request stream and measured probe source digest are now bound to owner authorization.",
-  "next_dependency": "A different fresh executor performs independent Root-O recertification against the frozen candidate and this evidence commit. This Goal did not perform that recertification."
+  "next_dependency": "A different fresh executor performs independent Root-O recertification against the frozen candidate and this evidence commit. This Goal did not perform that recertification.",
+  "evidence_checkpoint_sha": "24ad140ed0e3bdc843dfc91eed73869375fbd070"
 }

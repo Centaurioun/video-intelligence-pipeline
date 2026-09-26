@@ -107,7 +107,10 @@
     "pre_candidate_push_execution_ref": "13e42a16aaae9ee117abd30059bf56079617695d",
     "candidate_sha_pushed_non_force": "018e00ed291282928d204a202bd87c6e30f03904",
     "post_push_execution_ref": "018e00ed291282928d204a202bd87c6e30f03904",
-    "canonical_main_local_and_origin": "72c71b7474968fa2dc88ecf9145489226a4cc986"
+    "canonical_main_local_and_origin": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "evidence_checkpoint_sha": "24ad140ed0e3bdc843dfc91eed73869375fbd070",
+    "evidence_head": "THIS_HANDOFF_COMMIT",
+    "terminal_sync_rule": "Final fetch must show local evidence HEAD equals assigned origin execution branch; exact observed equality is included in the Goal response."
   },
   "six_cycle_execution": [
     {
@@ -137,8 +140,8 @@
     },
     {
       "cycle": "durability",
-      "status": "CANDIDATE_PUSH_VERIFIED_EVIDENCE_PUSH_PENDING",
-      "evidence": "Candidate SHA was frozen, pushed non-force to the assigned execution branch, and matched after fetch; evidence-only commit is the next durability action."
+      "status": "CANDIDATE_AND_INITIAL_EVIDENCE_PUSH_VERIFIED_FINAL_HANDOFF_PUSH_PENDING",
+      "evidence": "Candidate 018e00ed291282928d204a202bd87c6e30f03904 and evidence checkpoint 24ad140ed0e3bdc843dfc91eed73869375fbd070 are pushed and match after fetch; this final evidence sync record is pushed and fetched before Goal completion."
     }
   ]
 }
