@@ -85,13 +85,16 @@
     },
     {
       "id": "REMOTE-FAST-FORWARD",
-      "status": "PENDING"
+      "result": "Non-force push/fetch-back succeeded for checkpoint 87e60a2a7ea0623a714d3e008561b555d649ffa9; local and origin execution branch matched. A final evidence-only checkpoint follows this ledger update.",
+      "status": "CHECKPOINT_VERIFIED"
     }
   ],
+  "first_remote_checkpoint": "87e60a2a7ea0623a714d3e008561b555d649ffa9",
   "original_exploit_after_review": {
     "result": "25 passed; producer refusals, re-digested verifier refusals, schema invalid cases, preregistration binding, and verifier independence oracle.",
     "status": "PASS"
   },
+  "product_terminal_sha": "4cc4f376736609e3df090953a58decf185194bc6",
   "root_id": "root-o-remediation-gate2-001",
   "schema_version": "root-o-verification-ledger.v1",
   "terminal_blockers": [
