@@ -1,5 +1,6 @@
 {
   "admin_sha_observed": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6",
+  "authorized_but_unused_product_path": "src/gate2/workload.py",
   "base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
   "candidate_head_sha": "4cc4f376736609e3df090953a58decf185194bc6",
   "goal_id": "goal-20260926-root-o-remediation-gate2-001",
@@ -16,6 +17,10 @@
     "verification": "Full Gate-2 suite passes at the product terminal."
   },
   "problem_id": "PROB-ROOT-O-001",
+  "product_paths_changed": [
+    "src/gate2/artifacts.py",
+    "src/gate2/verify.py"
+  ],
   "product_terminal_sha": "4cc4f376736609e3df090953a58decf185194bc6",
   "red": {
     "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/gate2/unit/test_artifacts.py::test_write_bundle_rejects_semantically_invalid_workload tests/gate2/integration/test_bundle_verifier.py::test_verifier_rejects_redigested_semantically_invalid_workload -q -p no:cacheprovider",
@@ -30,11 +35,13 @@
   },
   "source_auth_blocker": {
     "admin_sha": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6",
+    "authorized_but_unused_path_class": {
+      "src/gate2/workload.py": "AUTHORIZED_HISTORICAL; not modified"
+    },
     "deny_count": 0,
     "r2_modified_paths": {
       "src/gate2/artifacts.py": "AUTHORIZED_HISTORICAL",
-      "src/gate2/verify.py": "AUTHORIZED_HISTORICAL",
-      "src/gate2/workload.py": "AUTHORIZED_HISTORICAL"
+      "src/gate2/verify.py": "AUTHORIZED_HISTORICAL"
     },
     "reason": "Read-only SOURCE-AUTH checks historical membership before current-root write authority; R2 product paths overlap durable historical entries.",
     "required_class": "AUTHORIZED_CURRENT",
