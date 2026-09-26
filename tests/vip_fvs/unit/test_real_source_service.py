@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -24,6 +25,7 @@ from vip_fvs.real_source_service import (
     _observed_pts,
     prepare_real_source,
 )
+from vip_fvs.pilot_authorization import PilotAuthorization
 
 
 def _source(tmp_path: Path) -> Path:
@@ -295,3 +297,75 @@ def test_service_rejects_retrieval_space_mismatch(tmp_path, monkeypatch):
     )
     with pytest.raises(RealSourcePreparationRefusal, match="RETRIEVAL_SEMANTIC_SPACE_ID_MISMATCH"):
         prepare_real_source(request)
+
+
+def _typed_request(source: Path, tmp_path: Path) -> RealSourceRequest:
+    runtime = _runtime()
+    return RealSourceRequest(
+        source_path=source,
+        query="target phrase",
+        authorization_path=tmp_path / "authorization.json",
+        authorization_record_digest="d" * 64,
+        device="cpu",
+        runtime=runtime,
+        index_root=tmp_path / "index",
+        output_root=tmp_path / "out",
+        run_dir=tmp_path / "run",
+        source_revision_id="rev-generated-1",
+        attempt_id="attempt-1",
+        selected_stream_index=0,
+    )
+
+
+@pytest.mark.parametrize("legacy_authority", ["mapping", "pilot", "attribute"])
+def test_legacy_authority_forms_cannot_cross_typed_request_boundary(tmp_path, monkeypatch, legacy_authority):
+    source = _source(tmp_path)
+    request = _typed_request(source, tmp_path)
+    calls: list[str] = []
+    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: calls.append("probe"))
+    monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", lambda *a, **k: calls.append("retrieve"))
+
+    if legacy_authority == "mapping":
+        authority = _auth(source, request.index_root, request.output_root, request.runtime)
+    elif legacy_authority == "pilot":
+        authority = PilotAuthorization(
+            source_path=source.resolve(), source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+            purpose="prepare", model_root=tmp_path.resolve(), model_revision="rev",
+            weights_sha256="a" * 64, runtime_root=tmp_path.resolve(), index_root=request.index_root.resolve(),
+            output_root=request.output_root.resolve(), allowed_stages=("decode", "embed", "index"),
+        )
+    else:
+        authority = type("LegacyAuthority", (), {
+            "source_path": source.resolve(), "index_root": request.index_root.resolve(),
+            "output_root": request.output_root.resolve(),
+        })()
+
+    # Legacy callers cannot construct the typed request with an in-memory
+    # authority, so they cannot enter the service boundary. Task 5 owns the
+    # file-load and pin checks after construction.
+    with pytest.raises(TypeError, match="unexpected keyword argument 'authorization'"):
+        RealSourceRequest(
+            source_path=request.source_path, query=request.query, authorization=authority,
+            runtime=request.runtime, index_root=request.index_root, output_root=request.output_root,
+            run_dir=request.run_dir, source_revision_id=request.source_revision_id,
+            attempt_id=request.attempt_id, selected_stream_index=request.selected_stream_index,
+        )
+    assert calls == []
+
+
+@pytest.mark.parametrize("pin", ["missing", "malformed", "stale"])
+def test_missing_or_malformed_authorization_pin_refuses_before_effects(tmp_path, monkeypatch, pin):
+    source = _source(tmp_path)
+    request = _typed_request(source, tmp_path)
+    if pin == "malformed":
+        request = replace(request, authorization_path=tmp_path / "malformed.json", authorization_record_digest="not-a-digest")
+        request.authorization_path.write_text("{not-json", encoding="utf-8")
+    elif pin == "stale":
+        request = replace(request, authorization_path=tmp_path / "stale.json", authorization_record_digest="a" * 64)
+        request.authorization_path.write_text(json.dumps({"record_digest": "b" * 64}), encoding="utf-8")
+    calls: list[str] = []
+    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: calls.append("probe"))
+    monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", lambda *a, **k: calls.append("retrieve"))
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORIZATION"):
+        prepare_real_source(request)
+    assert calls == []
