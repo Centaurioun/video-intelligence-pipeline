@@ -1,0 +1,92 @@
+{
+  "schema_version": "1.0",
+  "package_id": "remaining-work-rolling-frontier-execution-package-v1",
+  "status": "PREPARED_OWNER_APPROVED_DESIGN",
+  "current_snapshot": {
+    "main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "admin": "ec77cdc033b0917e9a214bb6cbb989f82868d592",
+    "root_o_planning": "9458721452ad525d56626da69420e9ecfdf525a8",
+    "root_o_execution": "13e42a16aaae9ee117abd30059bf56079617695d",
+    "gate0_recovery": "84117b6892f9dfa8ec22cd16538c5cdb2f2971ca",
+    "chatgpt_survey": "441b2ca726bdc71b0493a806d8bb1c3655cebeba",
+    "codex_survey": "25f8bc59d49ce9c793cdbfbb6fb837e8ddf1e945",
+    "synthesis": "5cd6ca60718f6ed97900c4c5930e80e226a60c7a"
+  },
+  "epoch1": {
+    "activation": "RUNNABLE_AFTER_FRESH_PREFLIGHT",
+    "parallel": true,
+    "goals": [
+      "O",
+      "G0-R",
+      "C"
+    ]
+  },
+  "epoch2": {
+    "activation": "DORMANT_CONDITIONAL",
+    "goals": [
+      "frontier_recompute",
+      "root_o_fresh_recertification"
+    ]
+  },
+  "epoch3": {
+    "activation": "DORMANT_CONDITIONAL",
+    "goals": [
+      "wave_activator",
+      "S1_template",
+      "S2_template",
+      "generic_ready_root_template"
+    ]
+  },
+  "epoch4": {
+    "activation": "DORMANT_CONDITIONAL",
+    "goals": [
+      "E",
+      "F",
+      "G_optional",
+      "H",
+      "I"
+    ]
+  },
+  "epoch5": {
+    "activation": "DORMANT_CONDITIONAL_AUTHORIZATION_GATED",
+    "goals": [
+      "Gate0_outcome",
+      "Gate1_outcome",
+      "Gate2_outcome",
+      "Gate3_protected_production"
+    ]
+  },
+  "paths": [
+    "docs/superpowers/plans/2026-09-27-remaining-work-rolling-frontier-execution-plan.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/COMMON_GOAL_RUNTIME_CONTRACT_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/EPOCH_REFINEMENT_MATRIX_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/PACKAGE_INDEX.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch1/GOAL_O_ROOT_O_RECERT001_COMPLETION_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch1/GOAL_G0R_GATE0_V7_RECOVERY_CONTINUATION_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch1/GOAL_C_CURRENT_CANDIDATE_CONVERGENCE_ANALYSIS_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch2/GOAL_E2_FRONTIER_RECOMPUTE_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch2/GOAL_E2_ROOT_O_FRESH_RECERTIFICATION_TEMPLATE_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch3/GOAL_E3_PARALLEL_CAPABILITY_WAVE_ACTIVATOR_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch3/GOAL_S1_VIPFVS_PERSISTENT_INDEX_OPERATIONAL_INTEGRITY_TEMPLATE_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch3/GOAL_S2_GENERATED_REAL_SOURCE_EDITORIAL_QC_E2E_TEMPLATE_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch3/GOAL_GENERIC_READY_CAPABILITY_ROOT_TEMPLATE_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch4/GOAL_E_CONVERGENCE_ANALYSIS_TEMPLATE_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch4/GOAL_F_RESOLUTION_DESIGN_TEMPLATE_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch4/GOAL_G_CHALLENGE_ADJUDICATION_TEMPLATE_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch4/GOAL_H_REMEDIATION_EXECUTION_TEMPLATE_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch4/GOAL_I_INTEGRATION_TEMPLATE_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch5/GOAL_GATE0_DIAGNOSTIC_OUTCOME_TEMPLATE_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch5/GOAL_GATE1_CAPABILITY_OUTCOME_TEMPLATE_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch5/GOAL_GATE2_RELIABILITY_SCALE_OUTCOME_TEMPLATE_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch5/GOAL_GATE3_PROTECTED_PRODUCTION_TEMPLATE_V1.md",
+    "docs/handoffs/remaining-work-portfolio-v1/CHATGPT_SUCCESSOR_HANDOFF_V1.md"
+  ],
+  "rules": {
+    "flat_subagents": true,
+    "nested_required": false,
+    "heavy_execution_max": 1,
+    "automatic_merge": false,
+    "canonical_main_mutation": false,
+    "future_templates_may_be_revised_after_epoch1": true
+  }
+}
