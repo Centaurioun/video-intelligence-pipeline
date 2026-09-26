@@ -4153,6 +4153,77 @@
         "force push"
       ],
       "terminal_success_state": "ROOT_O_R1_TEMPORAL_SUCCESSOR_CANDIDATE_READY_FOR_RECERT"
+    },
+    {
+      "schema_version": "execution-root-task-packet.v1",
+      "portfolio_id": "execution-portfolio-20260924-v1",
+      "root_id": "root-o-final-recertification-v1",
+      "goal_id": "goal-20260926-root-o-final-recertification-v1",
+      "root_branch": "execution/software-architecture-completion-20260925-v1/root-o-final-recertification-v1",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-o-final-recertification-v1",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-o-final-recertification-v1",
+      "root_base_sha": "79770e70472b261b94dd53acaf0b13a4ba720a57",
+      "base_sha": "79770e70472b261b94dd53acaf0b13a4ba720a57",
+      "substantive_base_sha": "79770e70472b261b94dd53acaf0b13a4ba720a57",
+      "root_initial_head_sha": "79770e70472b261b94dd53acaf0b13a4ba720a57",
+      "initial_head_sha": "79770e70472b261b94dd53acaf0b13a4ba720a57",
+      "current_phase": "FINAL_COLD_RECERTIFICATION_AUTHORIZED",
+      "launch_state": "READY_FOR_COLD_RECERTIFICATION",
+      "implementation_authorized": false,
+      "review_authorized": true,
+      "design_approval_required": false,
+      "parallel_class": "FINAL_DEPENDENT_COLD_RECERTIFICATION",
+      "dependency_class": "DEPENDS_ON_ROOT_O_REMEDIATED_SUCCESSOR_CANDIDATE",
+      "dependencies": [
+        "79770e70472b261b94dd53acaf0b13a4ba720a57",
+        "df100616ed292c4e0b546bbbb080ea26913749be",
+        "d9cd3b5275715821e39465d1ec5bc7d1dd84723b",
+        "809c2efe794d5a5cd7ecccd0e0098dcaa61c7dea"
+      ],
+      "exclusive_write_paths_or_domains": [
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-final-recertification-v1/CONTEXT.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-final-recertification-v1/LANE_A_AUTHORITY_SOURCE_AUTH.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-final-recertification-v1/LANE_B_TEMPORAL_REAL_SOURCE.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-final-recertification-v1/LANE_C_GATE2_WORKLOAD.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-final-recertification-v1/LANE_D_SOURCE_PRESENCE.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-final-recertification-v1/LANE_E_EVIDENCE_PROVENANCE.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-final-recertification-v1/LANE_F_GATE0_RUNTIME.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-final-recertification-v1/LANE_G_GATE1_SEMANTIC_K.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-final-recertification-v1/LANE_H_GATE2_RELIABILITY.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-final-recertification-v1/LANE_I_GATE3_EDITORIAL_QC.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-final-recertification-v1/LANE_J_CLI_SCHEMA_API.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-final-recertification-v1/LANE_K_TEST_EFFICACY.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-final-recertification-v1/LANE_L_DEAD_DUPLICATE_PATHS.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-final-recertification-v1/LANE_M_E2E_FINAL.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-final-recertification-v1/FINDINGS.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-final-recertification-v1/VERIFICATION_LEDGER.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-final-recertification-v1/PROBLEMS.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-final-recertification-v1/REVIEW.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-final-recertification-v1/handoff.json"
+      ],
+      "exclusive_write_paths_or_domains_state": "EXACT_EVIDENCE_PATHS_ONLY; REVIEW_AND_CERTIFICATION_ONLY",
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-final-recertification-v1/task-packet.json",
+      "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-final-recertification-v1-authorization-20260926-v1.json",
+      "prohibited_scope": [
+        "any src/** mutation",
+        "any tests/** mutation",
+        "any scripts/** mutation",
+        "any schemas/** mutation",
+        "any config/** mutation",
+        "admin/portfolio mutation from recert branch",
+        "repair of any discovered defect",
+        "canonical-main mutation/merge",
+        "Gate promotion",
+        "provider/cloud/model activity",
+        "model/dependency downloads/installations",
+        "protected/archive media",
+        "real archive execution",
+        "production render/export",
+        "Chapter-2 empirical execution",
+        "destructive Git",
+        "force push"
+      ],
+      "terminal_success_state": "SOFTWARE_ARCHITECTURE_COMPLETE_FOR_CURRENT_CHARTER"
     }
   ],
   "root_topology": [
@@ -4327,6 +4398,17 @@
       "launch_state": "READY_FOR_IMPLEMENTATION",
       "current_phase": "IMPLEMENTATION_AND_CERTIFICATION_AUTHORIZED",
       "dependency_sha": "d9cd3b5275715821e39465d1ec5bc7d1dd84723b"
+    },
+    {
+      "root_id": "root-o-final-recertification-v1",
+      "goal_id": "goal-20260926-root-o-final-recertification-v1",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-o-final-recertification-v1",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-o-final-recertification-v1",
+      "substantive_base_sha": "79770e70472b261b94dd53acaf0b13a4ba720a57",
+      "initial_head_sha": "79770e70472b261b94dd53acaf0b13a4ba720a57",
+      "launch_state": "READY_FOR_COLD_RECERTIFICATION",
+      "current_phase": "FINAL_COLD_RECERTIFICATION_AUTHORIZED",
+      "dependency_sha": "79770e70472b261b94dd53acaf0b13a4ba720a57"
     }
   ],
   "s0_inventory_path": "/Users/yusuf/.codex/visualizations/2026/09/24/01a0d1fb-7dc8-7600-8180-0549050eed45/s0-local-inventory.txt",
@@ -5176,5 +5258,20 @@
     "adjudication_blob": "fa95ca7c5248a1c20d086306b555977c4a7f8cf3",
     "codex_parallel_profile_blob": "95c697ac345fe581b932c66106f2548ae8853c27",
     "next_stage": "fresh Codex Root-O re-certification after exact successor candidate is frozen"
+  },
+  "root_o_final_recertification_v1": {
+    "status": "OWNER_AUTHORIZED",
+    "root_id": "root-o-final-recertification-v1",
+    "goal_id": "goal-20260926-root-o-final-recertification-v1",
+    "branch": "execution/software-architecture-completion-20260925-v1/root-o-final-recertification-v1",
+    "base_sha": "79770e70472b261b94dd53acaf0b13a4ba720a57",
+    "current_admin_sha": "809c2efe794d5a5cd7ecccd0e0098dcaa61c7dea",
+    "original_root_o_cold_evidence_head": "df100616ed292c4e0b546bbbb080ea26913749be",
+    "blocked_convergence_candidate_sha": "d9cd3b5275715821e39465d1ec5bc7d1dd84723b",
+    "successor_candidate_sha": "79770e70472b261b94dd53acaf0b13a4ba720a57",
+    "planning_ref": "planning/software-architecture-torrent-completion-v1@7b1fb67ab1e9fb40f56e699f900d90336a9f3432",
+    "plan_blob": "fbb284da2c13e07b24050177e494ff88d8f2e6df",
+    "codex_parallel_profile_blob": "95c697ac345fe581b932c66106f2548ae8853c27",
+    "completion_semantics": "Current-charter software architecture only; no Gate promotion, production authority, protected-media validation, benchmark winner, or main integration."
   }
 }
