@@ -18,6 +18,16 @@
   "tests_run": 0,
   "active_writer_branches_mutated": false,
   "provider_model_or_protected_media_activity": false,
-  "remote_durability": "PENDING",
-  "changed_paths_scope": "five final planning/survey artifacts only"
+  "remote_durability": "PUSHED; final handoff update will be pushed in this commit",
+  "changed_paths_scope": "five final planning/survey artifacts only",
+  "analysis_artifact_commit": "367d2276db4aac51fbce6ef2509ca656d457b472",
+  "verification": {
+    "json_parse": "PASS for all four JSON deliverables",
+    "git_diff_check": "PASS",
+    "changed_paths": "five authorized docs/surveys artifacts only",
+    "secret_scan": "PASS; staged diff high-confidence patterns no matches; workspace verifier tracked-file scan no matches",
+    "workspace_verifier": "Ran; 3 failures unrelated to this Goal: branch not main, reference-pack source/map integrity check, prototype .env.local absent/ignored check. Remaining checks passed.",
+    "active_writer_mutation": "none by this Goal; remote refs refreshed and observed O=13e42a16, G0=e0695542",
+    "product_tests": "not run; product read-only Goal"
+  }
 }
