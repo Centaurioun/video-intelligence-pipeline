@@ -851,11 +851,12 @@
     }
   },
   "normalization_base_evidence_head": "6b60f8016768b60b3f26e609d6356598bd2b1820",
-  "current_remote_head_resolution": "resolve execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator at review time: git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
+  "current_remote_head_resolution": "CURRENT EVIDENCE HEAD (branch-resolved at review time): run git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator . No fixed self-referential final-head field is stored. The certified software candidate 458960a855800ff915a7ab26f7f511f6dcfbf557 and the certified closeout-evidence commit 4227eb0434f022040b68f2dbb1b3a7bc145c5a58 never move.",
   "closed_problems_current": {
     "PROB-ROOT-N-001": "CLOSED_BY_OWNER_AUTHORIZED_FIXTURE_ALIGNMENT",
     "PROB-ROOT-N-002": "CLOSED_BY_COMMAND_ONLY_COLLECTION_REPAIR_AND_ENVIRONMENT_PARTITIONED_CERTIFICATION",
     "PROB-ROOT-N-003": "CLOSED_BY_ENVIRONMENT_PARTITIONED_CERTIFICATION"
   },
-  "closed_problems_current_note": "Current-state closed-problem summary. Full chronology, including the original blocked reproductions, is preserved in bounded_certification_continuation, environment_partitioned_certification_continuation, pre_existing_baseline_only_failures and test_commands."
+  "closed_problems_current_note": "Current-state closed-problem summary. Full chronology, including the original blocked reproductions, is preserved in bounded_certification_continuation, environment_partitioned_certification_continuation, pre_existing_baseline_only_failures and test_commands.",
+  "current_evidence_head_resolution": "CURRENT EVIDENCE HEAD (branch-resolved at review time): run git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator . No fixed self-referential final-head field is stored. The certified software candidate 458960a855800ff915a7ab26f7f511f6dcfbf557 and the certified closeout-evidence commit 4227eb0434f022040b68f2dbb1b3a7bc145c5a58 never move."
 }

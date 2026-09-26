@@ -24,7 +24,9 @@
       "v0_initial_root_n_projection": "da477b047d6e3904437479ba4772fbff6581c54d",
       "v1_bounded_certification": "b8f869f1c740983a976bd59ae1ad9ca4427b9eed",
       "v2_environment_partitioned_certification": "97621d933920345a4ad0dbae6103dbcafc912314"
-    }
+    },
+    "current_evidence_head_resolution": "CURRENT EVIDENCE HEAD (branch-resolved at review time): run git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator . No fixed self-referential final-head field is stored. The certified software candidate 458960a855800ff915a7ab26f7f511f6dcfbf557 and the certified closeout-evidence commit 4227eb0434f022040b68f2dbb1b3a7bc145c5a58 never move.",
+    "current_evidence_head_is_not_the_candidate": true
   },
   "immutable_inputs": {
     "manifest_path": "docs/handoffs/software-architecture-completion-20260925-v1/root-n/IMMUTABLE_INPUTS.json",
@@ -582,11 +584,12 @@
     }
   },
   "normalization_base_evidence_head": "6b60f8016768b60b3f26e609d6356598bd2b1820",
-  "current_remote_head_resolution": "resolve execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator at review time: git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
+  "current_remote_head_resolution": "CURRENT EVIDENCE HEAD (branch-resolved at review time): run git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator . No fixed self-referential final-head field is stored. The certified software candidate 458960a855800ff915a7ab26f7f511f6dcfbf557 and the certified closeout-evidence commit 4227eb0434f022040b68f2dbb1b3a7bc145c5a58 never move.",
   "closed_problems_current": {
     "PROB-ROOT-N-001": "CLOSED_BY_OWNER_AUTHORIZED_FIXTURE_ALIGNMENT",
     "PROB-ROOT-N-002": "CLOSED_BY_COMMAND_ONLY_COLLECTION_REPAIR_AND_ENVIRONMENT_PARTITIONED_CERTIFICATION",
     "PROB-ROOT-N-003": "CLOSED_BY_ENVIRONMENT_PARTITIONED_CERTIFICATION"
   },
-  "closed_problems_current_note": "Current-state closed-problem summary. Historical chronology for each is preserved in PROBLEMS.json, bounded_certification_continuation, environment_partitioned_certification and historical_blockers."
+  "closed_problems_current_note": "Current-state closed-problem summary. Historical chronology for each is preserved in PROBLEMS.json, bounded_certification_continuation, environment_partitioned_certification and historical_blockers.",
+  "current_evidence_head_resolution": "CURRENT EVIDENCE HEAD (branch-resolved at review time): run git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator . No fixed self-referential final-head field is stored. The certified software candidate 458960a855800ff915a7ab26f7f511f6dcfbf557 and the certified closeout-evidence commit 4227eb0434f022040b68f2dbb1b3a7bc145c5a58 never move."
 }
