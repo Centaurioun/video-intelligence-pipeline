@@ -4,7 +4,6 @@ from __future__ import annotations
 import hashlib
 import re
 import subprocess
-from dataclasses import replace
 
 from gate0.feasibility.macos_stage_b_evidence_constants import (
     AnchoredBlob, AnchoredS1Handle, EvidenceDagError, EvidenceFailureCode,
@@ -34,20 +33,56 @@ def _validate_artifacts(artifacts: tuple[FrozenArtifact, ...]) -> None:
             raise _fail("S7 artifact is malformed or out of canonical order")
 
 
-def _git(argv: tuple[str, ...], cwd) -> bytes:
+def _git_input(argv: tuple[str, ...], cwd, input_bytes: bytes | None = None) -> bytes:
+    if type(argv) is not tuple or not argv or any(type(x) is not str or not x or "\x00" in x for x in argv):
+        raise _fail("invalid Git anchor argument vector")
+    if input_bytes is not None and type(input_bytes) is not bytes:
+        raise _fail("Git anchor input must be immutable bytes")
+    import os
+    from pathlib import Path
+
+    options = {
+        "cwd": cwd,
+        "env": {
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+            "HOME": str(Path.home()),
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_TERMINAL_PROMPT": "0",
+            "LC_ALL": "C",
+        },
+        "stdout": subprocess.PIPE,
+        "stderr": subprocess.PIPE,
+        "timeout": 10,
+        "check": False,
+        "shell": False,
+    }
+    if input_bytes is None:
+        options["stdin"] = subprocess.DEVNULL
+    else:
+        options["input"] = input_bytes
     try:
-        result = subprocess.run(("git", *argv), cwd=cwd, env={
-            "PATH": __import__("os").environ.get("PATH", "/usr/bin:/bin"),
-            "HOME": str(__import__("pathlib").Path.home()),
-            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": __import__("os").devnull,
-            "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C",
-        }, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            timeout=10, check=False, shell=False)
+        result = subprocess.run(("git", *argv), **options)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise _fail(f"Git anchor operation failed: {type(exc).__name__}") from exc
-    if result.returncode or len(result.stdout) > 1_000_000:
+    if (result.returncode != 0 or type(result.stdout) is not bytes or type(result.stderr) is not bytes
+            or len(result.stdout) > 1_000_000 or len(result.stderr) > 1_000_000):
         raise _fail("Git anchor operation failed or exceeded output bound")
     return result.stdout
+
+
+def _git(argv: tuple[str, ...], cwd) -> bytes:
+    return _git_input(argv, cwd)
+
+
+def _decode_oid(value: bytes, label: str) -> str:
+    try:
+        result = value.decode("ascii", "strict").strip()
+    except UnicodeError as exc:
+        raise _fail(f"invalid {label} output encoding") from exc
+    if not _HEX40.fullmatch(result):
+        raise _fail(f"malformed {label} object id")
+    return result
 
 
 def create_s7_anchor(parent_commit_sha: str, artifacts: tuple[FrozenArtifact, FrozenArtifact, FrozenArtifact, FrozenArtifact]) -> S7AnchorCreateResult:
@@ -60,29 +95,14 @@ def create_s7_anchor(parent_commit_sha: str, artifacts: tuple[FrozenArtifact, Fr
     rows = []
     anchored = []
     for artifact in artifacts:
-        # Pass bytes through stdin so artifact paths never name worktree files.
-        proc = subprocess.run(("git", "hash-object", "-w", "--stdin"), cwd=root,
-                              env={"PATH": __import__("os").environ.get("PATH", "/usr/bin:/bin"),
-                                   "HOME": str(__import__("pathlib").Path.home()),
-                                   "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": __import__("os").devnull,
-                                   "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"},
-                              input=artifact.data, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                              timeout=10, check=False, shell=False)
-        if proc.returncode or not _HEX40.fullmatch(proc.stdout.decode("ascii", "strict").strip()):
-            raise _fail("could not materialize S7 blob")
-        oid = proc.stdout.decode("ascii").strip()
+        oid = _decode_oid(_git_input(("hash-object", "-w", "--stdin"), root, artifact.data), "blob")
         rows.append(f"100644 blob {oid}\t{artifact.repository_path}\n".encode("ascii"))
         anchored.append(AnchoredBlob(artifact.repository_path, oid, artifact.sha256, artifact.octets))
-    proc = subprocess.run(("git", "mktree"), cwd=root,
-                          env={"PATH": __import__("os").environ.get("PATH", "/usr/bin:/bin"),
-                               "HOME": str(__import__("pathlib").Path.home()), "GIT_CONFIG_NOSYSTEM": "1",
-                               "GIT_CONFIG_GLOBAL": __import__("os").devnull, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"},
-                          input=b"".join(sorted(rows)), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                          timeout=10, check=False, shell=False)
-    if proc.returncode:
-        raise _fail("could not construct S7 tree")
-    tree_sha = proc.stdout.decode("ascii").strip()
-    commit = _git(("commit-tree", tree_sha, "-p", parent_commit_sha, "-m", "Gate-0 S7 evidence anchor"), root).decode("ascii").strip()
+    tree_sha = _decode_oid(_git_input(("mktree",), root, b"".join(sorted(rows))), "tree")
+    commit = _decode_oid(
+        _git_input(("commit-tree", tree_sha, "-p", parent_commit_sha, "-m", "Gate-0 S7 evidence anchor"), root),
+        "commit",
+    )
     anchor = S7AnchorCreateResult(commit, tree_sha, parent_commit_sha, tuple(anchored))
     if not verify_s7_anchor(anchor, artifacts).passed:
         raise _fail("new S7 anchor failed reread verification")

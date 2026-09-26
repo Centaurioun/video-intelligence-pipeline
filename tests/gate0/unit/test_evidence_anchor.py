@@ -128,12 +128,26 @@ def anchor_mutation_fixture(mutation, repo, artifacts):
     return anchormod.verify_s7_anchor(anchor, artifacts)
 
 
-def test_s7_exact_set_parent_and_reread(evidence_dag_tmp_git_repo, evidence_dag_frozen_artifacts):
+def test_s7_exact_set_parent_and_reread(evidence_dag_tmp_git_repo, evidence_dag_frozen_artifacts, monkeypatch):
     anchor = evidence_dag_tmp_git_repo.commit_support_anchor(evidence_dag_frozen_artifacts)
     assert len(anchor.anchored) == 4
     assert anchor.parent_commit_sha == evidence_dag_tmp_git_repo.base
     assert {x.repository_path for x in anchor.anchored} == {"S1.json", "S2.plist", "S3.json", "S4.json"}
     assert anchormod.verify_s7_anchor(anchor, evidence_dag_frozen_artifacts).passed
+    real_run = subprocess.run
+
+    def fail_hash_object(args, *positional, **kwargs):
+        if tuple(args)[:2] == ("git", "hash-object"):
+            raise OSError("injected hash-object launch failure")
+        return real_run(args, *positional, **kwargs)
+
+    monkeypatch.setattr(anchormod.subprocess, "run", fail_hash_object)
+    try:
+        anchormod.create_s7_anchor(evidence_dag_tmp_git_repo.base, evidence_dag_frozen_artifacts)
+    except EvidenceDagError:
+        pass
+    else:
+        raise AssertionError("hash-object launch failure escaped EvidenceDagError")
 
 
 def test_anchored_s1_is_constructed_from_exact_s7_blob(evidence_dag_tmp_git_repo, evidence_dag_s7_anchor,
