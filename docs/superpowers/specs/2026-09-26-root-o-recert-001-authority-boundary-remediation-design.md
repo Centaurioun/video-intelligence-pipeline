@@ -1,11 +1,14 @@
 # Root-O RECERT-001 authority-boundary remediation design
 
-**Prompt:** `ROOT_O_RECERT_001_AUTHORITY_BOUNDARY_DESIGN_SPEC_V1`
-**Status:** Design approved for owner review; no implementation authority
+**Prompt:** `ROOT_O_RECERT_001_AUTHORITY_BOUNDARY_DESIGN_SPEC_CORRECTION_V2`
+**Status:** Corrected design ready for owner review; no implementation authority
 **Design base:** canonical `main` at `72c71b7474968fa2dc88ecf9145489226a4cc986`
 **Affected candidate:** `79770e70472b261b94dd53acaf0b13a4ba720a57`
 **Finding evidence:** `19f96fe41852ef1856e608c86107992ae54111e1`
-**Historical owner artifact:** `7099f3a4689c7c6e56ac4dd85cf78b5d76184003`
+**Admin/bootstrap evidence commit:** `7099f3a4689c7c6e56ac4dd85cf78b5d76184003`
+**Historical owner-envelope source commit:** canonical `main` at `72c71b7474968fa2dc88ecf9145489226a4cc986`
+**Historical owner-envelope blob:** `6ebcf8109199db5e03f5d805fbc2441cd2d5d1dc`
+**Digest-preimage blob:** `89a295cedc8d5bdb6aebc95662f7456d9395ce7e`
 
 ## 1. Problem and evidence anchors
 
@@ -42,9 +45,15 @@ The artifact loader remains responsible for closed JSON shape and record-digest 
 
 ## 4. Authorization lifecycle and ordering
 
-The required lifecycle is:
+The lifecycle is explicitly staged so artifact authorization cannot touch source media before approval:
 
-`CLI artifact load → canonical preflight validation → record_digest pin → runtime construction → service artifact reload → pinned-digest equality → canonical validation against actual request/runtime → operation → publication-time artifact reload → pinned-digest equality → canonical revalidation → output publication`
+**A. Artifact-only validation.** Read only the selected authorization artifact. Validate closed JSON/schema shape, canonical `record_digest`, required field types, expiry/revocation/local-only state, operation purpose/stage semantics, and policy/scope digest preimages insofar as inputs exist in the artifact and invocation facts. Treat declared source/model/index/output/run roots and source path only as lexical/path values; do not call source-path `is_file()`, `exists()`, `stat()`, or `resolve()` in A. No source-media `open`, read, hash, probe, or decode occurs in A.
+
+**B. Source-identity validation.** Only after A succeeds, verify the source is the authorized regular file, access/hash its bytes, and compare exact authorized source path, digest, and revision.
+
+**C. Runtime/operation validation.** After A and B, compare actual semantic-space/runtime facts where observable. Only after C succeeds may probe/index/retrieve/refine proceed.
+
+The CLI performs A before runtime construction; after runtime construction it performs B and C before service handoff. The service reloads the artifact and independently repeats A, then B and C before its own operation. It pins the same `record_digest` across phases. Publication reload/revalidation repeats the applicable stages and compares the exact pin before the first publication write. The existing `PilotAuthorization.__post_init__()` calls `source_path.is_file()`, so artifact representation/construction must be refactored to keep parsing and stage A media-side-effect-free. This is a design requirement only.
 
 CLI validation must happen before runtime construction, decoder/model work, index creation/mutation, probe/output writes, or other operational effects initiated by the CLI. The service independently repeats validation before its own operational effects because it is an exported direct-call boundary. Runtime construction is already done by the caller for direct service use; the service must refuse before its own probe, directory creation, retrieval/index operation, or publication if authorization validation fails.
 
@@ -57,7 +66,7 @@ The future `RealSourceRequest` contract must make authority explicit without tre
 - `authorization_path`: path to the one local owner artifact to reload;
 - `authorization_record_digest`: exact digest pinned by CLI preflight; direct service clients must obtain this through the canonical artifact load/validation flow, not invent an object;
 - operation inputs already required by the service: source path/revision, query, checked runtime, index/output/run roots, attempt ID, requested stream, and probe/refinement seams;
-- `device`: the exact device value used by the accepted scope digest preimage, passed from CLI invocation and checked against the opened runtime where the runtime contract exposes it;
+- `device`: the exact owner-bound invocation value used in scope-digest recomputation. This is not actual runtime-device attestation. The current `CheckedLocalSemanticRuntime` in `local_semantic.py` has no independently observable device field; unless governing authority requires widening that runtime contract, do not claim or imply runtime-device verification;
 - enough immutable/current context for the canonical validator to compare the loaded record with source bytes and revision, query digest, actual model/runtime identity, index and output roots/digests, run scope, device, local-only/revocation/expiry state, purpose, stages, and stream.
 
 The accepted validation result is an immutable internal projection of the loaded artifact plus the `record_digest`. It is created only by successful canonical validation and is passed internally to bundle construction. Callers cannot pass it in place of the artifact reload. Do not expose a new public capability-token abstraction.
@@ -66,9 +75,9 @@ The exact service function remains `prepare_real_source(request)`. Its contract 
 
 ## 6. Exact owner scope semantics
 
-The remediation is bounded to the accepted purpose `REAL_SOURCE_FVS_PREPARE_ACCEPTANCE`. Purpose must match exactly; no generic purpose matching, prefix matching, or caller-selectable broader purpose is introduced.
+For this Root-O current-charter remediation, purpose must match the historical accepted value `REAL_SOURCE_FVS_PREPARE_ACCEPTANCE` exactly. This is a narrow current-charter closure condition, not a universal product purpose for every future real-source prepare operation. No generic purpose matching, prefix matching, or caller-selectable broader purpose is introduced. Any future purpose change requires explicit owner/governing authority and is outside this remediation; no broader purpose literal is invented.
 
-The accepted artifact binds `selected_stream_index = 0`. For this remediation, stream semantics are exact fixed-stream binding: the requested stream must be integer zero (boolean is not integer authority), and the artifact's stream must be integer zero. `None`, a different stream, a boolean, or a coerced value refuses. Do not introduce measured-stream selection or infer the first video stream as part of this repair.
+The owner artifact must contain one explicit exact non-negative integer `selected_stream_index`; booleans, `None`, strings, and coerced values are invalid. The request stream must also be an exact non-negative integer and exactly equal the artifact value. The historical accepted fixture value is `0`; product validation does not hard-code stream zero, and an explicitly authorized nonzero index remains valid. Do not introduce measured-first-video-stream selection as part of this repair.
 
 The exact required stage set is `{decode, embed, index, probe, retrieve, refine}`. Validation uses exact-set semantics: duplicates, missing stages, unknown extra stages, wrong container/value types, or reordered representations where ordering is part of the artifact's canonical list contract are rejected. The JSON artifact stores a list; its list must equal the canonical ordered list shown above. A set/superset check is insufficient.
 
@@ -84,7 +93,9 @@ The validator must fail closed for absent, invalid, malformed, expired, or revok
 - exact purpose and stream index;
 - exact stage list.
 
-The existing owner artifact is flat and closed. Do not add fields to it just to carry current request values unless authoritative evidence proves existing digest preimages cannot be validated otherwise. Derive/check the existing policy and scope digests from the canonical accepted projection and the already-established digest-preimage rules. Do not silently reinterpret those rules or synthesize replacement digests. The documented policy preimage has exact values: the artifact's `allowed_stages`, `authorization_id`, `local_only`, `purpose`, and `revoked`; `excluded_operations` exactly `human_decision`, `real_plan`, `preview`, `render`, `export`, `production`, `gate_promotion`, and `sibling_directory_traversal`; `model_download_allowed=false`; `provider_network_allowed=false`; and `terminal_state=AWAITING_EDITORIAL_DECISION`. The documented scope preimage has exact values: `device`, `index_root`, `model_identity`, `model_revision`, `output_root`, `query_digest`, `run_dir`, `selected_stream_index`, `semantic_space_id`, `source_revision_id`, `source_sha256`, and `weights_sha256`. `device` and `run_dir` therefore belong in the service request/context for canonical revalidation; `run_dir` must be the same path covered by the CLI preflight digest. Hash each exact preimage with the established canonical JSON rule in `authorization-digest-preimages.md` (sorted keys, compact separators, UTF-8, non-ASCII preserved, finite values only, no trailing LF). If the runtime cannot expose a device identity for comparison, the implementation may still compare the current invocation value to the owner-bound digest, but must report that limited claim accurately. It must not claim the digest has been verified by checking only its 64-character syntax.
+The existing owner artifact is flat and closed. Do not add fields to it just to carry current request values unless authoritative evidence proves existing digest preimages cannot be validated otherwise. Derive/check the existing policy and scope digests from the canonical accepted projection and established digest-preimage rules. The documented policy preimage uses the artifact's `allowed_stages`, `authorization_id`, `local_only`, `purpose`, and `revoked`; `excluded_operations` exactly `human_decision`, `real_plan`, `preview`, `render`, `export`, `production`, `gate_promotion`, and `sibling_directory_traversal`; `model_download_allowed=false`; `provider_network_allowed=false`; and `terminal_state=AWAITING_EDITORIAL_DECISION`. The documented scope preimage uses `device`, `index_root`, `model_identity`, `model_revision`, `output_root`, `query_digest`, `run_dir`, `selected_stream_index`, `semantic_space_id`, `source_revision_id`, `source_sha256`, and `weights_sha256`. Recompute the exact scope preimage using the actual request `run_dir` plus the owner-bound invocation `device`; a run-dir mismatch refuses before probe/write effects. Device in that preimage is not actual runtime-device attestation: current `local_semantic.py` exposes no independent device identity, and must not be widened solely to manufacture such a claim absent governing authority. Hash each exact preimage with the established canonical JSON rule in `authorization-digest-preimages.md` (sorted keys, compact separators, UTF-8, non-ASCII preserved, finite values only, no trailing LF). Digest-format validation alone cannot establish preimage agreement.
+
+The historical owner artifact contains no independent `discovery_policy_ref` or `refinement_policy_ref`. Freeze the projection as `discovery_policy_ref = validated authorization_id` and `refinement_policy_ref = validated authorization_id`. Do not fall back to `policy_identity` or locally manufactured strings. Preserve existing ReviewBundle and receipt schemas.
 
 ## 8. Digest semantics and limits
 
@@ -121,13 +132,17 @@ The historical artifact expired on 2026-09-21. It is evidence of the accepted co
 
 The later implementation task, if separately authorized, is limited to:
 
-- `src/vip_fvs/pilot_authorization.py`: canonical prepare validator and accepted projection, with exact artifact/digest/scope semantics;
+- `src/vip_fvs/pilot_authorization.py`: media-side-effect-free artifact representation/loader stage A, post-A source identity stage B, canonical prepare validator and accepted projection, with exact artifact/digest/scope semantics;
 - `src/vip_fvs/cli.py`: pre-runtime validation retained; carry authorization artifact path and record-digest pin instead of constructing service authority mapping;
 - `src/vip_fvs/real_source_service.py`: artifact reload, pin check, canonical validation before service effects and immediately before publication; remove independent weaker validator and fallback digest generation;
-- focused authorization/adversarial/integration tests under `tests/vip_fvs/`, especially `test_real_prepare_plan_authority_v3.py` and `test_pilot_authorization.py`;
+- exact candidate test migration surfaces: `tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py`, `tests/vip_fvs/adversarial/test_v5_semantic_identity.py`, `tests/vip_fvs/integration/test_real_preview_cli.py`, `tests/vip_fvs/integration/test_real_source_prepare.py`, `tests/vip_fvs/unit/test_real_source_service.py`, `tests/vip_fvs/unit/test_real_source_temporal_authority.py`, and `tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py`; loader-specific tests belong in the exact existing `tests/vip_fvs/unit/test_pilot_authorization.py`;
 - schemas/fixtures only if focused evidence proves an existing contract cannot express the required behavior. No output-schema expansion is presumed.
 
 No unrelated refactor or third-party source edit is included.
+
+This proposed compatibility surface is based on the exact-name inventory at candidate `79770e70472b261b94dd53acaf0b13a4ba720a57`: the production request construction and service call are in `src/vip_fvs/cli.py`; the exported function definition is in `src/vip_fvs/real_source_service.py`; direct test construction/calls occur in the seven test files listed above. `src/vip_fvs/pilot_authorization.py` constructs `PilotAuthorization` inside its loader, and the CLI supplies the service a caller-created authorization dictionary. The service helper accepts mapping/object-shaped authorization data. `test_pilot_authorization.py` is a loader migration/coverage surface, not a direct request-construction caller. Future implementation planning must verify these paths against its pinned base before editing. There is no broad `tests/vip_fvs/**` wildcard.
+
+This specification creates no current implementation authority. A future implementation plan also creates no execution authority. Actual remediation execution requires separate current owner/admin authorization naming the exact base SHA and exact writable paths.
 
 ## 14. Proposed RED test matrix
 
@@ -144,11 +159,15 @@ Each row is a future behavior test that must be observed failing against the unm
 | Expiry/revocation/locality | Missing/naive/past expiry, revoked true, or local_only false | Refuse on preflight and service validation |
 | Purpose | Any purpose other than exact accepted purpose | Refuse |
 | Stages | Each missing stage, duplicate, unknown extra, wrong order/type | Refuse exact-set/list mismatch |
-| Stream | Missing/`None`, bool, negative, or nonzero request/artifact stream | Refuse; only exact integer zero accepted |
+| Stream | Missing/`None`, bool, string/coercible, negative, or request/artifact mismatch | Refuse; exact equal non-negative integers accepted, including explicitly authorized nonzero values |
 | Source/query | Source path/hash/revision or query differs from artifact | Refuse before operation |
 | Model | Model root/identity/revision, weights, or semantic-space ID differs | Refuse before operation |
-| Index/output/run | Any bound index/output/run scope differs or cannot be checked | Refuse; no derived replacement scope digest |
-| Policy/scope digests | Missing, malformed, or fails canonical preimage recomputation | Refuse; no local fallback |
+| Index/output/run | Any bound index/output/run scope differs; especially request `run_dir` differs from scope preimage | Refuse before probe/write; no derived replacement scope digest |
+| Device scope | Invocation device differs from owner-bound scope preimage | Refuse; describe as invocation binding, not runtime attestation |
+| Policy/scope digests | Missing, malformed, or fails canonical preimage recomputation using artifact plus exact invocation `run_dir` and owner-bound invocation `device` | Refuse; no local fallback |
+| Policy-reference projection | Validated artifact has `authorization_id` and no policy-ref fields | Both ReviewBundle refs equal the validated `authorization_id`; no `policy_identity` or generated-string fallback |
+| Stage-A source isolation | Source media path sentinel forbids `stat`/`open`/read/hash while artifact-only validation runs | Stage A performs no media access; invalid artifact refuses before any source access |
+| Stage-B authorization gate | Valid authority artifact followed by invalid, non-regular, or mismatched source | Source stat/read/hash occurs only after A; refusal precedes probe/index/output effects |
 | Positive control | Unmodified valid synthetic artifact, exact pin, exact scope | Operation reaches the existing deterministic seam and output digests equal validated artifact values |
 
 ## 15. False-green and mutation tests
@@ -161,6 +180,9 @@ Future verification must include:
 - a test that makes the old `_validate_prepare_authorization` path or a weak substitute accept while asserting production call paths use only canonical semantics;
 - monkeypatched probe/retrieval/write sentinels to prove refusal precedes each relevant side effect;
 - a positive control asserting ReviewBundle and receipt schemas remain unchanged and output authorization digests exactly equal owner-artifact values;
+- a positive/negative projection pair proving both policy references equal the validated `authorization_id` and no caller/local fallback is used;
+- stream coverage proving an exact explicit nonzero artifact/request index can pass while missing, boolean, string, negative, or mismatched values refuse;
+- a current-charter purpose acceptance case and alternate-purpose refusal case, with an explicit test/documentation assertion that no universal future product purpose is declared;
 - tests proving digest-format checks alone cannot pass when canonical preimage comparison should fail.
 
 ## 16. Deferred hardening, exclusions, and non-claims
