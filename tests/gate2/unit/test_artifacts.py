@@ -344,6 +344,48 @@ def refusal(callable_, code):
     return excinfo.value
 
 
+@pytest.mark.parametrize("mutation", [
+    lambda workload: workload.update(sources=[]),
+    lambda workload: workload.update(generator=""),
+    lambda workload: workload.update(dimension_bounds={}),
+    lambda workload: workload.update(scenario="INVENTED_SCENARIO"),
+    lambda workload: workload.update(identity_digest="0" * 64),
+    lambda workload: workload.update(workload_digest="0" * 64),
+    lambda workload: workload.update(vectors=[]),
+    lambda workload: workload.update(queries=[]),
+    lambda workload: workload["sources"][0].update(scope="archive"),
+    lambda workload: workload["observations"].update(method="invented"),
+    lambda workload: workload.update(seed=True),
+    lambda workload: workload.update(seed=-1),
+], ids=("empty-sources", "empty-generator", "empty-dimensions", "unknown-scenario",
+       "forged-identity-digest", "forged-workload-digest", "empty-vectors", "empty-queries",
+       "source-enum", "observation-enum", "boolean-seed", "negative-seed"))
+def test_write_bundle_rejects_semantically_invalid_workload(tmp_path, mutation):
+    """Key-complete canonical workloads must be checked before publication."""
+    source = valid_bundle_source()
+    forged = dict(source.workload)
+    mutation(forged)
+    destination = tmp_path / "invalid-workload"
+
+    with pytest.raises(ArtifactError):
+        write_bundle(replace(source, workload=forged), destination)
+
+    assert not destination.exists()
+
+
+def test_write_bundle_binds_workload_to_sealed_preregistration(tmp_path):
+    source = valid_bundle_source()
+    changed_workload = workload_document(build_workload(WorkloadSpec(
+        workload_id="wl-bundle-1", generator="gate2.synthetic.rootc", generator_version="1.0",
+        seed=7, scenario="failed_write", dimension_bounds=BASE_BOUNDS,
+    )))
+
+    with pytest.raises(ArtifactError) as excinfo:
+        write_bundle(replace(source, workload=changed_workload), tmp_path / "identity-drift")
+
+    assert excinfo.value.code == "IDENTITY_DRIFT"
+
+
 def typed_refusal(callable_, codes):
     with pytest.raises(ArtifactError) as excinfo:
         callable_()

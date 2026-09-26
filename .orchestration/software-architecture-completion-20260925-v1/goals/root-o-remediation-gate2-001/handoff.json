@@ -1,0 +1,18 @@
+{
+  "schema_version": "root-o-remediation-handoff.v1",
+  "root_id": "root-o-remediation-gate2-001",
+  "goal_id": "goal-20260926-root-o-remediation-gate2-001",
+  "base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "head_sha": "NOT_FROZEN",
+  "product_terminal_sha": "NOT_FROZEN",
+  "changed_paths": [
+    "src/gate2/artifacts.py",
+    "src/gate2/verify.py",
+    "tests/gate2/unit/test_artifacts.py",
+    "tests/gate2/integration/test_bundle_verifier.py"
+  ],
+  "problem_ids": ["PROB-ROOT-O-001"],
+  "out_of_scope_problem_ids": ["PROB-ROOT-O-007"],
+  "blocker_state": "IN_PROGRESS",
+  "durable_state_path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/"
+}

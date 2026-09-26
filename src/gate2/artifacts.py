@@ -111,6 +111,7 @@ from gate2.contracts import (
 )
 from gate2.decision import decision_document, validate_decision_document
 from gate2.preregistration import PreconditionUnmetError
+from gate2.workload import ROOT_C_DIMENSIONS, ROOT_C_DOCUMENT_FIELDS, WorkloadSpec, build_workload, workload_document
 
 # --------------------------------------------------------------------------- #
 # Canonical path contract (PRODUCER constants; not to be imported elsewhere)
@@ -276,6 +277,7 @@ FAILURE_CODES: FrozenSet[str] = frozenset({
     "MEDIA_TYPE_MISMATCH", "POLICY_REF_MISSING", "POLICY_DECISION_NOT_ALLOW",
     "PREREGISTRATION_REF_MISSING", "IDENTITY_DRIFT", "EXCLUSION_NOT_PREREGISTERED",
     "PREREGISTRATION_NOT_SEALED", "BLOCKED_STATE_NOT_PERMITTED", "WIRE_TYPE_MISMATCH",
+    "WORKLOAD_INVALID",
 })
 """Every typed refusal code this module can raise (closed set)."""
 
@@ -1008,6 +1010,52 @@ def _declared_by_path(manifest: BundleManifest) -> Mapping[str, ManifestArtifact
     return {entry.path: entry for entry in manifest.artifacts}
 
 
+def _validate_workload_document(value: Any, preregistration: Mapping[str, Any]) -> None:
+    """Rebuild and compare the canonical workload before any bundle is published."""
+    try:
+        if not isinstance(value, Mapping) or set(value) != set(ROOT_C_DOCUMENT_FIELDS):
+            raise ValueError("workload keys are not the closed document contract")
+        bounds = value["dimension_bounds"]
+        if not isinstance(bounds, Mapping) or not bounds:
+            raise ValueError("dimension_bounds must be a nonempty object")
+        triples = []
+        for name in ROOT_C_DIMENSIONS:
+            if name not in bounds:
+                continue
+            entry = bounds[name]
+            if not isinstance(entry, Mapping) or set(entry) != {"minimum", "maximum"}:
+                raise ValueError(f"invalid dimension bound: {name}")
+            minimum, maximum = entry["minimum"], entry["maximum"]
+            if any(not isinstance(item, int) or isinstance(item, bool) for item in (minimum, maximum)):
+                raise ValueError(f"dimension bounds must be integers: {name}")
+            triples.append((name, minimum, maximum))
+        if set(bounds) != {name for name, _, _ in triples}:
+            raise ValueError("workload has an undeclared dimension")
+        seed = value["seed"]
+        if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0:
+            raise ValueError("seed must be a nonnegative integer")
+        spec = WorkloadSpec(
+            workload_id=value["workload_id"], generator=value["generator"],
+            generator_version=value["generator_version"], seed=seed,
+            scenario=value["scenario"], dimension_bounds=tuple(triples),
+        )
+        parameters = value["parameters"]
+        if not isinstance(parameters, Mapping):
+            raise ValueError("parameters must be an object")
+        requests = {name: parameters[name] for name, _, _ in triples if name in parameters}
+        rebuilt = workload_document(build_workload(spec, requests=requests))
+        if canonical_bytes(rebuilt) != canonical_bytes(dict(value)):
+            raise ValueError("workload differs from its deterministic canonical derivation")
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        raise ArtifactError("WORKLOAD_INVALID", str(exc)) from exc
+    for workload_field, prereg_field in (("generator", "workload_generator"),
+                                          ("generator_version", "workload_version"),
+                                          ("seed", "seed"), ("scenario", "scenario")):
+        if value.get(workload_field) != preregistration.get(prereg_field):
+            raise ArtifactError("IDENTITY_DRIFT",
+                                f"workload.{workload_field} disagrees with sealed preregistration")
+
+
 def _validate_bundle_members(raw_by_path: Mapping[str, bytes], manifest: BundleManifest) -> None:
     """Validate the six payload byte strings against the manifest and the frozen rules."""
     missing = [path for path in PAYLOAD_PATHS if path not in raw_by_path]
@@ -1040,6 +1088,8 @@ def _validate_bundle_members(raw_by_path: Mapping[str, bytes], manifest: BundleM
         if record_count != entry.record_count:
             raise ArtifactError("RECORD_COUNT_MISMATCH", f"{path} record_count")
     parsed["preregistration.json"] = preregistration
+    _assert_scope_closed(parsed["workload.json"], "workload.json")
+    _validate_workload_document(parsed["workload.json"], preregistration)
     _validate_semantics(parsed, manifest, digest_bytes(preregistration_raw))
 
 

@@ -327,6 +327,58 @@ def _write_raw(root, name, raw, record_count):
     _write_manifest(root, record)
 
 
+@pytest.mark.parametrize("field,value", [
+    ("sources", []), ("generator", ""), ("dimension_bounds", {}),
+    ("scenario", "INVENTED_SCENARIO"), ("identity_digest", "0" * 64),
+    ("workload_digest", "0" * 64),
+], ids=("empty-sources", "empty-generator", "empty-dimensions", "unknown-scenario",
+       "forged-identity-digest", "forged-workload-digest"))
+def test_verifier_rejects_redigested_semantically_invalid_workload(tmp_path, field, value):
+    """The original Root-O bypass: coherent bytes and manifest, invalid workload."""
+    root = _publish(tmp_path, "root-o-workload-bypass")
+    workload = _payload(root, "workload.json")
+    # The sources case retains valid workload digests because sources are outside
+    # the legacy digest recipe. Every case reseals the member and manifest digests.
+    workload[field] = value
+    _write_payload(root, "workload.json", workload)
+
+    report = verify_module.verify_bundle(root)
+
+    assert report.valid is False, (report.valid, report.failures)
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda workload: workload.update(vectors=[]),
+    lambda workload: workload.update(queries=[]),
+    lambda workload: workload["sources"][0].update(scope="archive"),
+    lambda workload: workload["observations"].update(method="invented"),
+    lambda workload: workload.update(seed=True),
+], ids=("empty-vectors", "empty-queries", "source-enum", "observation-enum", "boolean-seed"))
+def test_verifier_rejects_schema_invalid_redigested_workload(tmp_path, mutate):
+    root = _publish(tmp_path, "schema-invalid-workload")
+    workload = _payload(root, "workload.json")
+    mutate(workload)
+    _write_payload(root, "workload.json", workload)
+
+    report = verify_module.verify_bundle(root)
+
+    assert report.valid is False, (report.valid, report.failures)
+
+
+def test_verifier_binds_workload_to_sealed_preregistration(tmp_path):
+    root = _publish(tmp_path, "workload-preregistration-drift")
+    workload = workload_document(build_workload(WorkloadSpec(
+        workload_id="wl-bundle-1", generator="gate2.synthetic.rootc", generator_version="1.0",
+        seed=7, scenario="failed_write", dimension_bounds=BASE_BOUNDS,
+    )))
+    _write_payload(root, "workload.json", workload)
+
+    report = verify_module.verify_bundle(root)
+
+    assert report.valid is False
+    assert any("IDENTITY_DRIFT" in failure for failure in report.failures)
+
+
 def _reseal_all(root):
     """Recompute EVERY manifest digest/size/count from disk (removes the digest shortcut)."""
     record = _manifest(root)
@@ -1345,6 +1397,7 @@ def test_verifier_does_not_call_producer_reducer_or_bundle_builder(tmp_path):
     forbidden = {
         "derive_disposition", "reconcile_attempts", "summarize", "write_bundle", "build_bundle",
         "validate_artifact_set", "evaluate_recovery", "verify_preregistration", "build_workload",
+        "_validate_workload_document", "validate_workload_document",
         "EXPECTED_BUNDLE_PATHS", "EXPECTED_BUNDLE_FILES",
     }
     assert not (identifiers & forbidden), sorted(identifiers & forbidden)

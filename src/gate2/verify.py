@@ -312,6 +312,33 @@ _WORKLOAD_REQUIRED_FIELDS: Tuple[str, ...] = (
     "scope", "dimension_bounds", "parameters", "sampling", "generation", "sources", "vectors",
     "queries", "observations", "identity_digest", "workload_digest",
 )
+_WORKLOAD_DIMENSION_ORDER: Tuple[str, ...] = (
+    "source_count", "fixture_bytes", "source_revision", "source_order",
+    "sampling_interval_ms", "sample_count", "vector_dimension", "committed_rows",
+    "committed_bytes", "active_proportion_pct", "query_count", "top_k", "tie_count",
+    "fault_repetitions", "observation_repetitions", "cache_warm_state",
+)
+_WORKLOAD_DIMENSION_LIMITS: Mapping[str, Tuple[int, int]] = {
+    "source_count": (1, 8), "fixture_bytes": (0, 4096), "source_revision": (0, 16),
+    "source_order": (0, 64), "sampling_interval_ms": (1, 1000), "sample_count": (0, 64),
+    "vector_dimension": (1, 32), "committed_rows": (0, 64), "committed_bytes": (0, 65536),
+    "active_proportion_pct": (0, 100), "query_count": (1, 16), "top_k": (1, 8),
+    "tie_count": (0, 8), "fault_repetitions": (1, 3), "observation_repetitions": (1, 3),
+    "cache_warm_state": (0, 1),
+}
+_WORKLOAD_SCENARIOS: Mapping[str, Tuple[str, str]] = {
+    "unchanged_reindex": ("unchanged", "none"),
+    "changed_source_reindex": ("changed_source", "none"),
+    "failed_write": ("failed", "commit_boundary"),
+    "partial_write": ("partial", "vector_append_boundary"),
+    "retry_after_failure": ("retry", "post_commit_resume"),
+}
+_WORKLOAD_DERIVED_FIELDS: Tuple[str, ...] = (
+    "active_rows", "cache_state", "fault_point", "fixture_digest_algorithm", "generation_id",
+    "generator", "generator_version", "inactive_proportion_pct", "inactive_rows",
+    "observation_environment", "observation_method", "process_state", "reindex_mode",
+    "result_provenance", "sampling_span_ms", "scenario", "vector_dtype", "warm_state_boundary",
+)
 _PAYLOAD_SCHEMA_VERSIONS: Mapping[str, str] = {
     "preregistration.json": "1.0", "workload.json": "1.0", "decision.json": "1.0",
 }
@@ -729,7 +756,186 @@ def _validate_preregistration(payload: Any, failures: List[str]) -> None:
                 "allowed_exclusions must be a unique subset of the expected attempts")
 
 
-def _validate_workload(value: Any, failures: List[str]) -> None:
+def _workload_bytes(label: bytes, length: int) -> bytes:
+    result = bytearray()
+    counter = 0
+    while len(result) < length:
+        result.extend(bytes.fromhex(digest_bytes(label + counter.to_bytes(8, "big"))))
+        counter += 1
+    return bytes(result[:length])
+
+
+def _workload_int(label: bytes, minimum: int, maximum: int) -> int:
+    if minimum == maximum:
+        return minimum
+    return minimum + int.from_bytes(_workload_bytes(label, 8), "big") % (maximum - minimum + 1)
+
+
+def _workload_dimension_label(spec: Mapping[str, Any], name: str, minimum: int, maximum: int) -> bytes:
+    return canonical_bytes({
+        "kind": "dimension", "workload_id": spec["workload_id"], "generator": spec["generator"],
+        "generator_version": spec["generator_version"], "seed": spec["seed"],
+        "dimension": name, "minimum": minimum, "maximum": maximum,
+    })
+
+
+def _derive_workload_document(value: Mapping[str, Any]) -> Mapping[str, Any]:
+    """Verifier-owned re-derivation of Gate-2 workload semantics and both digests."""
+    bounds_doc = value["dimension_bounds"]
+    if not isinstance(bounds_doc, Mapping) or not bounds_doc:
+        raise ValueError("dimension_bounds must be a nonempty object")
+    if set(bounds_doc) - set(_WORKLOAD_DIMENSION_ORDER):
+        raise ValueError("undeclared workload dimension")
+    triples = []
+    for name in _WORKLOAD_DIMENSION_ORDER:
+        if name not in bounds_doc:
+            continue
+        bound = bounds_doc[name]
+        if not isinstance(bound, Mapping) or set(bound) != {"minimum", "maximum"}:
+            raise ValueError(f"invalid dimension bound {name}")
+        lower, upper = bound["minimum"], bound["maximum"]
+        if any(not isinstance(item, int) or isinstance(item, bool) for item in (lower, upper)):
+            raise ValueError(f"dimension bounds must be integers: {name}")
+        hard_lower, hard_upper = _WORKLOAD_DIMENSION_LIMITS[name]
+        if lower < hard_lower or upper > hard_upper or lower > upper:
+            raise ValueError(f"dimension bounds exceed the declared bounded scale: {name}")
+        triples.append((name, lower, upper))
+    required_dimensions = set(_WORKLOAD_DIMENSION_ORDER[:-1])
+    if not required_dimensions <= set(bounds_doc):
+        raise ValueError("required dimension bounds are missing")
+
+    for field in ("workload_id", "generator", "generator_version", "scenario"):
+        if not isinstance(value.get(field), str) or not value[field].strip():
+            raise ValueError(f"{field} must be a nonempty string")
+    seed = value.get("seed")
+    if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0:
+        raise ValueError("seed must be a nonnegative integer")
+    if value.get("scope") != "synthetic_local":
+        raise ValueError("scope must be synthetic_local")
+    if value["scenario"] not in _WORKLOAD_SCENARIOS:
+        raise ValueError("scenario is not in the frozen scenario vocabulary")
+
+    spec = {
+        "workload_id": value["workload_id"], "generator": value["generator"],
+        "generator_version": value["generator_version"], "seed": seed,
+        "scenario": value["scenario"], "dimension_bounds": tuple(triples),
+    }
+    identity = digest_bytes(canonical_bytes(spec))
+    declared = {name: (lower, upper) for name, lower, upper in triples}
+    supplied_parameters = value.get("parameters")
+    if not isinstance(supplied_parameters, Mapping):
+        raise ValueError("parameters must be an object")
+    values: Dict[str, int] = {}
+    for name in _WORKLOAD_DIMENSION_ORDER:
+        if name not in declared:
+            continue
+        lower, upper = declared[name]
+        selected = supplied_parameters.get(name)
+        if not isinstance(selected, int) or isinstance(selected, bool) or not lower <= selected <= upper:
+            raise ValueError(f"parameter {name} is missing or outside its declared bounds")
+        values[name] = selected
+    if set(supplied_parameters) - set(_WORKLOAD_DIMENSION_ORDER) - set(_WORKLOAD_DERIVED_FIELDS):
+        raise ValueError("parameters contains undeclared properties")
+    if values["source_count"] * values["fixture_bytes"] > 16384:
+        raise ValueError("total fixture bytes exceed the bounded workload budget")
+
+    mode, fault_point = _WORKLOAD_SCENARIOS[value["scenario"]]
+    warm = values.get("cache_warm_state", 0) == 1
+    active = values["committed_rows"] * values["active_proportion_pct"] // 100
+    derived = {
+        "generator": value["generator"], "generator_version": value["generator_version"],
+        "scenario": value["scenario"], "reindex_mode": mode, "fault_point": fault_point,
+        "vector_dtype": ("float32", "float16")[_workload_int(
+            canonical_bytes({"kind": "vector_dtype", "seed": seed}), 0, 1)],
+        "generation_id": f"gen-{identity[:16]}", "fixture_digest_algorithm": "sha256",
+        "inactive_proportion_pct": 100 - values["active_proportion_pct"],
+        "active_rows": active, "inactive_rows": values["committed_rows"] - active,
+        "sampling_span_ms": values["sampling_interval_ms"] * values["sample_count"],
+        "process_state": ("fresh_process", "reopened_process")[_workload_int(
+            canonical_bytes({"kind": "process_state", "seed": seed}), 0, 1)],
+        "cache_state": "controlled_warm" if warm else "cold",
+        "warm_state_boundary": "preregistration_seal" if warm else None,
+        "observation_method": ("monotonic_clock_ns", "process_resource_counters")[_workload_int(
+            canonical_bytes({"kind": "observation_method", "seed": seed}), 0, 1)],
+        "observation_environment": "local_synthetic_single_process",
+        "result_provenance": f"rootc.persistent_index.gen-{identity[:16]}",
+    }
+    parameters = dict(values)
+    parameters.update(derived)
+    parameter_doc = {name: parameters[name] for name in sorted(set(_WORKLOAD_DIMENSION_ORDER + _WORKLOAD_DERIVED_FIELDS))
+                      if name in parameters}
+
+    sources = []
+    source_count = values["source_count"]
+    for index in range(source_count):
+        order = (index + values["source_order"]) % source_count
+        label = canonical_bytes({"kind": "fixture", "identity_digest": identity, "seed": seed,
+                                 "index": index, "revision": values["source_revision"],
+                                 "order": order, "byte_size": values["fixture_bytes"]})
+        source_digest = digest_bytes(label + _workload_bytes(label, values["fixture_bytes"]))
+        sources.append({"artifact_id": f"fixture-{index}-{source_digest[:16]}",
+                        "path": f"synthetic/{identity[:16]}/fixture-{index}.bin", "sha256": source_digest,
+                        "artifact_type": "synthetic_media_fixture", "producer_attempt_id": f"attempt-{identity[:16]}",
+                        "revision": values["source_revision"], "order": order,
+                        "byte_size": values["fixture_bytes"], "scope": "synthetic_local"})
+
+    dimension = values["vector_dimension"]
+    vectors = []
+    for row in range(values["committed_rows"]):
+        label = canonical_bytes({"kind": "vector", "identity_digest": identity, "seed": seed,
+                                 "row": row, "dimension": dimension})
+        vectors.append(tuple((byte % 17 - 8) / 8.0 for byte in _workload_bytes(label, dimension)))
+
+    queries = []
+    for index in range(values["query_count"]):
+        provenance = derived["result_provenance"]
+        label = canonical_bytes({"kind": "query", "provenance": provenance, "seed": seed,
+                                 "index": index, "dimension": dimension})
+        result_count = min(values["top_k"], values["committed_rows"])
+        result_ids = tuple(f"row-{(row + index) % values['committed_rows']}-"
+                           f"{digest_bytes(label + row.to_bytes(4, 'big'))[:8]}"
+                           for row in range(result_count)) if result_count else ()
+        queries.append({"query_id": f"query-{index}-{digest_bytes(label)[:8]}",
+                        "vector": tuple((byte % 17 - 8) / 8.0 for byte in _workload_bytes(label, dimension)),
+                        "top_k": values["top_k"], "ties": min(values["tie_count"], result_count),
+                        "result_provenance": provenance, "expected_result_ids": result_ids,
+                        "scope": "synthetic_local"})
+
+    observations = {
+        "method": derived["observation_method"], "environment": derived["observation_environment"],
+        "raw_repetitions": values["observation_repetitions"],
+        "observed_resources": ["wall_clock_ns", "peak_rss_bytes"],
+        "process_state": derived["process_state"], "cache_state": derived["cache_state"],
+        "warm_state_boundary": derived["warm_state_boundary"], "reindex_mode": mode,
+        "fault_point": fault_point, "fault_repetitions": values["fault_repetitions"],
+    }
+    digest_queries = tuple({"query_id": query["query_id"], "vector": query["vector"],
+                           "top_k": query["top_k"], "ties": query["ties"],
+                           "provenance": query["result_provenance"],
+                           "expected_result_ids": query["expected_result_ids"], "scope": "synthetic_local"}
+                          for query in queries)
+    workload_digest = digest_bytes(canonical_bytes({"spec": spec, "vectors": tuple(vectors),
+                                                     "queries": digest_queries}))
+    return {
+        "schema_version": "1.0", "workload_id": value["workload_id"], "generator": value["generator"],
+        "generator_version": value["generator_version"], "seed": seed, "scenario": value["scenario"],
+        "scope": "synthetic_local",
+        "dimension_bounds": {name: {"minimum": lower, "maximum": upper} for name, lower, upper in triples},
+        "parameters": parameter_doc,
+        "sampling": {"interval_ms": values["sampling_interval_ms"], "sample_count": values["sample_count"],
+                     "span_ms": derived["sampling_span_ms"]},
+        "generation": {"generation_id": derived["generation_id"], "vector_dimension": dimension,
+                       "vector_dtype": derived["vector_dtype"], "committed_rows": values["committed_rows"],
+                       "committed_bytes": values["committed_bytes"],
+                       "active_proportion_pct": values["active_proportion_pct"],
+                       "inactive_proportion_pct": derived["inactive_proportion_pct"],
+                       "active_rows": derived["active_rows"], "inactive_rows": derived["inactive_rows"]},
+        "sources": sources, "vectors": vectors, "queries": queries, "observations": observations,
+        "identity_digest": identity, "workload_digest": workload_digest,
+    }
+
+
+def _validate_workload(value: Any, preregistration: Any, failures: List[str]) -> None:
     if not isinstance(value, Mapping):
         _refuse(failures, "WORKLOAD_FIELD_INVALID", "not a JSON object")
         return
@@ -739,6 +945,20 @@ def _validate_workload(value: Any, failures: List[str]) -> None:
     if value.get("schema_version") != _PAYLOAD_SCHEMA_VERSIONS["workload.json"]:
         _refuse(failures, "SCHEMA_VERSION_UNTRUSTED",
                 f"workload.json schema_version={value.get('schema_version')!r}")
+    if isinstance(preregistration, Mapping):
+        for workload_field, prereg_field in (("generator", "workload_generator"),
+                                              ("generator_version", "workload_version"),
+                                              ("seed", "seed"), ("scenario", "scenario")):
+            if value.get(workload_field) != preregistration.get(prereg_field):
+                _refuse(failures, "IDENTITY_DRIFT",
+                        f"workload.{workload_field} disagrees with sealed preregistration")
+    try:
+        expected = _derive_workload_document(value)
+        if canonical_bytes(expected) != canonical_bytes(dict(value)):
+            _refuse(failures, "WORKLOAD_FIELD_INVALID",
+                    "workload semantics or digests differ from independent deterministic derivation")
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        _refuse(failures, "WORKLOAD_FIELD_INVALID", str(exc))
 
 
 def _validate_decision_document(value: Any, failures: List[str]) -> Optional[Dict[str, Any]]:
@@ -1549,7 +1769,7 @@ def verify_bundle(bundle_root: Path) -> VerificationReport:
                     f"{name} may be empty only when the frozen protocol permits that state")
 
     _validate_preregistration(preregistration, failures)
-    _validate_workload(parsed.get("workload.json"), failures)
+    _validate_workload(parsed.get("workload.json"), preregistration, failures)
     for name in _PAYLOAD_MEMBERS:
         _scan_scope_closed(parsed[name], name, failures)
         _refuse_artifact_supplied_schemas(parsed[name], name, failures)
