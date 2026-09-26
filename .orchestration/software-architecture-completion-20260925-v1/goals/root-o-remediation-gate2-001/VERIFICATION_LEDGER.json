@@ -41,6 +41,9 @@
     },
     {
       "admin_sha": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6",
+      "authorized_but_unused_path_class": {
+        "src/gate2/workload.py": "AUTHORIZED_HISTORICAL; not modified"
+      },
       "current_root_identity": "RESOLVED:root-o-remediation-gate2-001",
       "deny_count": 0,
       "historical_paths": [
@@ -54,8 +57,7 @@
       "id": "SOURCE-AUTH-RUNTIME",
       "modified_r2_paths_class": {
         "src/gate2/artifacts.py": "AUTHORIZED_HISTORICAL",
-        "src/gate2/verify.py": "AUTHORIZED_HISTORICAL",
-        "src/gate2/workload.py": "AUTHORIZED_HISTORICAL"
+        "src/gate2/verify.py": "AUTHORIZED_HISTORICAL"
       },
       "reason": "The read-only verifier checks durable historical membership before current-root authority, so the R2 files overlapping accepted L historical paths are classified historical.",
       "required_modified_path_class": "AUTHORIZED_CURRENT",
@@ -98,7 +100,7 @@
   "root_id": "root-o-remediation-gate2-001",
   "schema_version": "root-o-verification-ledger.v1",
   "terminal_blockers": [
-    "SOURCE-AUTH classifies src/gate2/artifacts.py, src/gate2/verify.py, and src/gate2/workload.py as AUTHORIZED_HISTORICAL; required class is AUTHORIZED_CURRENT.",
+    "SOURCE-AUTH classifies the two modified product files src/gate2/artifacts.py and src/gate2/verify.py as AUTHORIZED_HISTORICAL; required class is AUTHORIZED_CURRENT. The additionally authorized src/gate2/workload.py was not modified.",
     "SOURCE-AUTH contract test is 66/67 because checked-in expectation permits only amendments [1,2] while authorized admin 6f954a... contains [1,2,3]. Read-only verification files are outside this Goal write scope."
   ],
   "terminal_state": "BLOCKED_VERIFICATION"
