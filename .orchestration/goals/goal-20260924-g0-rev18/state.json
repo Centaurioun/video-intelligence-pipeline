@@ -12,11 +12,11 @@
   "approved_plan_blob": "aad90adfedd616eee25b8302ce4f937130462bd6",
   "approved_spec_blob": "21e651503bff6dc2b369ad45923d16a3af8adf1c",
   "frozen_authority_reverified": true,
-  "current_task": "Task 2",
+  "current_task": "Task 4",
   "task1_status": "ACCEPTED",
   "task1_accepted_at_head": "e4ba2d393c586237a7b798cf4642f9a91aefbcc8",
   "substantive_checkpoint_sha": "2aade5f5de490a126264cdf593d594e301140f9d",
-  "latest_substantive_checkpoint_sha": "2aade5f5de490a126264cdf593d594e301140f9d",
+  "latest_substantive_checkpoint_sha": "e1470b9b6a6b521ca1341373d533c929eb47f7a8",
   "previous_wip_checkpoint_sha": "02dfb7aaba1588b33e33b644b61b2400f4e59aef",
   "task1_changed_product_test_paths": [
     "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
@@ -77,7 +77,7 @@
   "python_native_closure_baseline": "NOT_OBSERVED",
   "generation_b_eligibility": "BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE",
   "transfer_target": "DEEPSEEK",
-  "next_action": "Task 2 accepted and remotely durable at 2aade5f5. Task 3 (M1R wrapper, path resolver, expectation-free stable census and native manifest; dependency Tasks 1-2 accepted) is READY and NOT started: execution was halted by controller context budget, not by any technical, authority or architecture blocker. Resume by creating src/gate0/feasibility/macos_stage_b_evidence_runtime.py and tests/gate0/unit/test_evidence_runtime.py, establishing RED against the plan-owned 36 singletons + 3 parameter families, then the standard cycle.",
+  "next_action": "Task 3 accepted at e1470b9b after exact inventory, focused/full regression, optimized-Python check, and independent review. Task 4 is active on its frozen READY frontier (Tasks 1 and 4 dependency satisfied); continue remaining authorized READY V7 tasks after Task 4 handoff.",
   "handoff_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-g0-rev18/handoff.json",
   "final_remote_head": "e4ba2d393c586237a7b798cf4642f9a91aefbcc8",
   "pre_push_checks": {
@@ -124,5 +124,36 @@
     "review_2": "SPEC_COMPLIANCE=PASS, CODE_QUALITY=PASS; all 8 findings RESOLVED; NEW_DEFECTS none affecting compliance",
     "escalation_required": false,
     "model_verification_limitation": "the DSH subagent interface exposes no model/reasoning metadata, so child-lane effective model/reasoning could not be positively verified; the second lane self-reported working at the requested depth"
-  }
+  },
+  "task3_status": "ACCEPTED",
+  "task3_accepted_at_head": "e1470b9b6a6b521ca1341373d533c929eb47f7a8",
+  "task3_evidence": {
+    "implementation_checkpoint_sha": "84117b6892f9dfa8ec22cd16538c5cdb2f2971ca",
+    "accepted_at_head": "e1470b9b6a6b521ca1341373d533c929eb47f7a8",
+    "status": "ACCEPTED",
+    "changed_paths": [
+      "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_runtime.py",
+      "tests/gate0/unit/evidence_dag_fixtures.py",
+      "tests/gate0/unit/evidence_dag_interface_manifest.py",
+      "tests/gate0/unit/test_evidence_runtime.py"
+    ],
+    "test_inventory": "48/48 exact plan-owned collected node IDs (36 singletons + 3 parameter families)",
+    "focused_test": "PYTHONPATH=src \"$GATE0_PY\" -m pytest tests/gate0/unit/test_evidence_runtime.py -q -> 48 passed",
+    "full_unit_regression": "PYTHONPATH=src \"$GATE0_PY\" -m pytest tests/gate0/unit -q -> 1191 passed",
+    "optimized_python": "PYTHONPATH=src \"$GATE0_PY\" -O -m pytest tests/gate0/unit/test_evidence_runtime.py -q -> 48 passed; pytest warning confirms test assertions are rewritten; production runtime contains no assert statements",
+    "diff_check": "PASS",
+    "review": {
+      "status": "PASS after one verified bytes-only classifier correction",
+      "path_resolution": "PASS",
+      "stable_census": "PASS",
+      "native_manifest": "PASS",
+      "expectation_free_falsifiers": "PASS with a documented shared-plan-source limitation",
+      "finding_resolved": "classifier rejected mutable bytearray/memoryview inputs; regression test observed RED before fix and GREEN after fix"
+    },
+    "open_problem_ids": [],
+    "produced_contract_deltas": []
+  },
+  "task4_status": "ACTIVE",
+  "task4_lane_id": "BUILD-TASK4-GIT"
 }
