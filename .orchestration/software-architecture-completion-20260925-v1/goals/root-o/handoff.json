@@ -174,10 +174,13 @@
   ],
   "remote_durability": {
     "root_o_branch": "execution/software-architecture-completion-20260925-v1/root-o-cold-software-closer",
-    "local_head_sha": "PENDING_FINAL_COMMIT",
-    "remote_head_sha": "PENDING_PUSH",
-    "local_remote_equal": "PENDING",
-    "push_method": "non-force fast-forward push only",
-    "note": "Filled in after the final non-force push and fetch-back."
+    "evidence_commit_sha": "34ca06fcbdd0768eb8fa236087859f92b30987f2",
+    "evidence_commit_note": "The single commit carrying the exact 17 authorized Root-O evidence paths. Created the remote branch; push was a non-force create (no forced update, no history rewrite).",
+    "durability_verification_commit": "this commit (the handoff revision carrying this note)",
+    "push_method": "non-force fast-forward push: git push --no-force origin HEAD:refs/heads/<branch>",
+    "remote_head_at_evidence_commit": "34ca06fcbdd0768eb8fa236087859f92b30987f2",
+    "local_remote_equal_verified": "yes - verified after push by fetching the branch back and comparing git rev-parse HEAD with git rev-parse origin/<branch>; see VERIFICATION_LEDGER.json changed_path_audit and the Root-O final report",
+    "force_push_used": false,
+    "canonical_main_pushed_or_merged": false
   }
 }
