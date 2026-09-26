@@ -1,0 +1,5 @@
+# Root-O Final Re-certification v1
+
+Root: `root-o-final-recertification-v1`; Goal: `goal-20260926-root-o-final-recertification-v1`. Exact subject: `79770e70472b261b94dd53acaf0b13a4ba720a57`; launcher: `9852a87bac86b520cd576893f617a72d86dd88de`; pinned canonical main: `72c71b7474968fa2dc88ecf9145489226a4cc986`. Review-only authority was resolved from admin `7099f3a4689c7c6e56ac4dd85cf78b5d76184003`; exact task packet grants only the 19 evidence paths in this directory. No product, tests, scripts, schemas, config, admin, or canonical-main files were modified.
+
+Terminal disposition: `ROOT_O_RECERT_BLOCKED_LOAD_BEARING_SOFTWARE_DEFECT`. Direct callers of exported `vip_fvs.real_source_service.prepare_real_source()` can provide caller-constructed mapping authorization that omits owner-envelope digests and exact expiry checks. The CLI validates an owner authorization first, but the service API itself does not. See FINDINGS.json and PROBLEMS.json. Certification stopped at this blocker; deterministic verification already completed before final adjudication is logged in VERIFICATION_LEDGER.json.

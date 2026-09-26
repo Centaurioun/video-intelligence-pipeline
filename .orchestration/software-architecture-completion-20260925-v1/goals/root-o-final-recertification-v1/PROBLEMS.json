@@ -1,0 +1,31 @@
+{
+  "schema_version": "root-o-recert-problems.v1",
+  "problems": [
+    {
+      "finding_id": "PROB-ROOT-O-RECERT-001",
+      "severity": "GOAL_BLOCKING",
+      "class": "authority_bypass",
+      "status": "CONFIRMED",
+      "subject_sha": "79770e70472b261b94dd53acaf0b13a4ba720a57",
+      "affected_paths": [
+        "src/vip_fvs/real_source_service.py",
+        "src/vip_fvs/pilot_authorization.py",
+        "src/vip_fvs/cli.py",
+        "tests/vip_fvs/adversarial/test_real_prepare_plan_authority_v3.py"
+      ],
+      "evidence": {
+        "service_export": "real_source_service.py __all__ exports prepare_real_source",
+        "service_guard": "rejects only None/str/bytes/Path then compares selected mapping fields; does not enforce PilotAuthorization type, record_digest, policy_digest, scope_digest, or mandatory expiry",
+        "owner_guard": "require_prepare_authorization requires record_digest and exact scope digests/expiry; CLI invokes it before and after runtime setup",
+        "reproduction": "test_prepare_calls_refinement_adapter_and_persists_full_record builds a mapping without record_digest or expires_at and directly calls prepare_real_source; exact-candidate run passed, demonstrating acceptance",
+        "targeted_run": "2 passed in test_real_prepare_plan_authority_v3.py"
+      },
+      "impact": "Direct callers can reach real-source preparation with self-asserted authorization and omit owner-envelope validation; selected_stream_index=None also avoids stream binding comparison.",
+      "causal_analysis": "The exported service validates selected values but never calls the authoritative owner-envelope validator. CLI-only validation does not protect direct service callers.",
+      "proposed_remediation_scope": "Separate owner-authorized repair should bind service API to validated PilotAuthorization/envelope, enforce record/policy/scope/expiry and selected-stream scope, and add direct API bypass regressions.",
+      "repair_authorized": false,
+      "repair_attempted": false
+    }
+  ],
+  "terminal": "ROOT_O_RECERT_BLOCKED_LOAD_BEARING_SOFTWARE_DEFECT"
+}

@@ -1,0 +1,33 @@
+{
+  "schema_version": "root-o-recert-handoff.v1",
+  "root_id": "root-o-final-recertification-v1",
+  "goal_id": "goal-20260926-root-o-final-recertification-v1",
+  "base_sha": "79770e70472b261b94dd53acaf0b13a4ba720a57",
+  "terminal": "ROOT_O_RECERT_BLOCKED_LOAD_BEARING_SOFTWARE_DEFECT",
+  "review_only": true,
+  "candidate_mutated": false,
+  "canonical_main_mutated": false,
+  "promotion": false,
+  "primary_problem": "PROB-ROOT-O-RECERT-001",
+  "evidence_files": [
+    "CONTEXT.md",
+    "FINDINGS.json",
+    "LANE_A_AUTHORITY_SOURCE_AUTH.md",
+    "LANE_B_TEMPORAL_REAL_SOURCE.md",
+    "LANE_C_GATE2_WORKLOAD.md",
+    "LANE_D_SOURCE_PRESENCE.md",
+    "LANE_E_EVIDENCE_PROVENANCE.md",
+    "LANE_F_GATE0_RUNTIME.md",
+    "LANE_G_GATE1_SEMANTIC_K.md",
+    "LANE_H_GATE2_RELIABILITY.md",
+    "LANE_I_GATE3_EDITORIAL_QC.md",
+    "LANE_J_CLI_SCHEMA_API.md",
+    "LANE_K_TEST_EFFICACY.md",
+    "LANE_L_DEAD_DUPLICATE_PATHS.md",
+    "LANE_M_E2E_FINAL.md",
+    "PROBLEMS.json",
+    "REVIEW.md",
+    "VERIFICATION_LEDGER.json"
+  ],
+  "next_action": "Separate owner-authorized bounded remediation, then fresh recertification; this root performed no repair."
+}

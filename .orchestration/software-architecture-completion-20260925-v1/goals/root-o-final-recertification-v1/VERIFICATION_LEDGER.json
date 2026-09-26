@@ -1,0 +1,117 @@
+{
+  "schema_version": "root-o-recert-verification-ledger.v1",
+  "subject_sha": "79770e70472b261b94dd53acaf0b13a4ba720a57",
+  "launcher_sha": "9852a87bac86b520cd576893f617a72d86dd88de",
+  "admin_sha": "7099f3a4689c7c6e56ac4dd85cf78b5d76184003",
+  "results": [
+    {
+      "check": "Gate-0 Python 3.11.9",
+      "result": "PASS",
+      "count": "721 passed"
+    },
+    {
+      "check": "Gate-0 config and digest axes",
+      "result": "PASS",
+      "detail": "separate invocations"
+    },
+    {
+      "check": "Gate-0 schemas",
+      "result": "PASS",
+      "detail": "13 artifacts; 12 instances validated using generated valid temporary candidate"
+    },
+    {
+      "check": "Gate-0 structural axes",
+      "result": "PASS",
+      "detail": "foreign keys, manifest closure, synthetic-only, deny-network, no-provider"
+    },
+    {
+      "check": "whole non-Gate0 Python 3.14 importlib suite",
+      "result": "PASS_WITH_DECLARED_XFAILS_AND_SKIPS",
+      "count": "3571 passed, 10 skipped, 11 xfailed"
+    },
+    {
+      "check": "Gate-1",
+      "result": "PASS",
+      "count": "556 passed"
+    },
+    {
+      "check": "Gate-2",
+      "result": "PASS",
+      "count": "256 passed"
+    },
+    {
+      "check": "Gate-3",
+      "result": "PASS",
+      "count": "1629 passed"
+    },
+    {
+      "check": "VIP-FVS",
+      "result": "PASS_WITH_STRICT_XFAILS",
+      "count": "734 passed, 11 xfailed"
+    },
+    {
+      "check": "persistent local index",
+      "result": "PASS_WITH_FIXTURE_SKIPS",
+      "count": "329 passed, 10 skipped; embedding module excluded per launcher"
+    },
+    {
+      "check": "Root-G original protected surface",
+      "result": "PASS",
+      "count": "132 passed"
+    },
+    {
+      "check": "successor temporal+service",
+      "result": "PASS",
+      "count": "85 passed"
+    },
+    {
+      "check": "generated-media real-source E2E",
+      "result": "PASS",
+      "count": "2 passed"
+    },
+    {
+      "check": "SOURCE-AUTH contract",
+      "result": "PASS",
+      "count": "67/67"
+    },
+    {
+      "check": "SOURCE-AUTH exact-admin runtime",
+      "result": "PASS",
+      "detail": "unauthorized-count=0; no DENY; current root resolved"
+    },
+    {
+      "check": "CFR",
+      "result": "PASS",
+      "count": "3 passed"
+    },
+    {
+      "check": "DEF-8 bridge",
+      "result": "PASS",
+      "count": "30 passed; integration remains open/deferred"
+    },
+    {
+      "check": "A-prime",
+      "result": "PASS",
+      "count": "535 passed"
+    },
+    {
+      "check": "K interface digest",
+      "result": "PASS",
+      "digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+      "missing_symbols": []
+    },
+    {
+      "check": "secret/prohibited scans",
+      "result": "PASS"
+    }
+  ],
+  "limitations": [
+    "runtime feasibility NOT_OBSERVED",
+    "protected/archive behavior and archive-scale reliability NOT_OBSERVED",
+    "10 persistent-index fixture skips",
+    "11 strict xfails remain known defects",
+    "embedding module excluded per launcher",
+    "no provider/model/cloud/archive/production export"
+  ],
+  "terminal": "ROOT_O_RECERT_BLOCKED_LOAD_BEARING_SOFTWARE_DEFECT"
+}
