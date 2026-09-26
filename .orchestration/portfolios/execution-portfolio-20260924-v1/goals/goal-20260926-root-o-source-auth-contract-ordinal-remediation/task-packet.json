@@ -1,0 +1,73 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_id": "root-o-source-auth-contract-ordinal-remediation",
+  "goal_id": "goal-20260926-root-o-source-auth-contract-ordinal-remediation",
+  "root_base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "root_initial_head_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "root_branch": "execution/software-architecture-completion-20260925-v1/root-o-source-auth-contract-ordinal-remediation",
+  "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-o-source-auth-contract-ordinal-remediation",
+  "launch_state": "READY_FOR_IMPLEMENTATION",
+  "current_phase": "IMPLEMENTATION_AUTHORIZED",
+  "implementation_authorized": true,
+  "review_authorized": true,
+  "authorized_by_owner_on": "2026-09-26",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-source-auth-contract-ordinal-remediation-authorization-20260926-v1.json",
+  "authorization_scope_statement": "Test-only remediation of stale fixed amendment-cardinality assertion. Preserve all SOURCE-AUTH verifier/runtime semantics and all negative tests.",
+  "exclusive_write_paths_or_domains": [
+    "tests/scripts/test_verify_workspace_source_authorization.py",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-source-auth-contract-ordinal-remediation/CONTEXT.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-source-auth-contract-ordinal-remediation/REPAIR_EVIDENCE.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-source-auth-contract-ordinal-remediation/VERIFICATION_LEDGER.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-source-auth-contract-ordinal-remediation/REVIEW.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-source-auth-contract-ordinal-remediation/handoff.json"
+  ],
+  "product_paths": [],
+  "test_paths": [
+    "tests/scripts/test_verify_workspace_source_authorization.py"
+  ],
+  "read_only_paths": [
+    "src/**",
+    "scripts/verify-workspace.sh",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/**"
+  ],
+  "current_admin_sha": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6",
+  "required_method": [
+    "using-git-worktrees",
+    "systematic-debugging",
+    "subagent-driven-development",
+    "requesting-code-review",
+    "receiving-code-review",
+    "verification-before-completion"
+  ],
+  "codex_parallel_profile": {
+    "path": "docs/handoffs/software-architecture-completion-20260925-v1/prompts/CODEX_PARALLEL_SUBAGENT_EXECUTION_PROFILE.md",
+    "profile_blob": "f3434bd9ccadf499f5169cfe11b826c21d5714ab",
+    "instruction": "Use fresh sub-agents aggressively for genuinely independent lanes; preserve exclusive writer ownership; main agent integrates/adjudicates."
+  },
+  "required_red": "Current admin ordinal 3 causes exactly the stale real-manifest assertion to fail; reproduce 66 passed/1 failed before edit.",
+  "required_green": "Complete SOURCE-AUTH contract suite 67 passed/0 failed, negative ordinal controls preserved, runtime SOURCE-AUTH unauthorized-count=0/no DENY.",
+  "prohibited_scope": [
+    "src/** mutation",
+    "scripts/verify-workspace.sh mutation",
+    "admin mutation from this root",
+    "canonical-main mutation/merge",
+    "Gate promotion",
+    "provider/cloud/model activity",
+    "downloads/install",
+    "protected/archive media",
+    "production export",
+    "destructive Git",
+    "force push"
+  ],
+  "terminal_success_state": "ROOT_O_SOURCE_AUTH_CONTRACT_ORDINAL_REMEDIATION_COMPLETE",
+  "allowed_terminal_states": [
+    "ROOT_O_SOURCE_AUTH_CONTRACT_ORDINAL_REMEDIATION_COMPLETE",
+    "BLOCKED_STALE_INPUT",
+    "BLOCKED_EXPECTED_RED_MISMATCH",
+    "BLOCKED_AUTHORITY_SCOPE",
+    "BLOCKED_VERIFICATION",
+    "BLOCKED_REMOTE_DIVERGENCE"
+  ]
+}

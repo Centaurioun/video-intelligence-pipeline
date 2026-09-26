@@ -3975,6 +3975,67 @@
         "editing Root-O cold-review evidence/history"
       ],
       "terminal_success_state": "ROOT_O_REMEDIATION_GATE2_001_COMPLETE"
+    },
+    {
+      "schema_version": "execution-root-task-packet.v1",
+      "portfolio_id": "execution-portfolio-20260924-v1",
+      "root_id": "root-o-source-auth-contract-ordinal-remediation",
+      "goal_id": "goal-20260926-root-o-source-auth-contract-ordinal-remediation",
+      "root_branch": "execution/software-architecture-completion-20260925-v1/root-o-source-auth-contract-ordinal-remediation",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-o-source-auth-contract-ordinal-remediation",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-o-source-auth-contract-ordinal-remediation",
+      "root_base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "substantive_base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "root_initial_head_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "initial_head_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "current_phase": "IMPLEMENTATION_AUTHORIZED",
+      "launch_state": "READY_FOR_IMPLEMENTATION",
+      "implementation_authorized": true,
+      "review_authorized": true,
+      "design_approval_required": false,
+      "parallel_class": "INDEPENDENT_OF_R2_PRODUCT_REMEDIATION",
+      "dependency_class": "DEPENDS_ON_ADMIN_AUTHORITY_ORDINAL_3",
+      "dependencies": [
+        "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6"
+      ],
+      "capability_outcome": "Repair only the stale real-manifest SOURCE-AUTH contract-test cardinality assumption so current admin amendments [1,2,3] validate generically without weakening identity/order checks.",
+      "exclusive_write_paths_or_domains": [
+        "tests/scripts/test_verify_workspace_source_authorization.py",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-source-auth-contract-ordinal-remediation/CONTEXT.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-source-auth-contract-ordinal-remediation/REPAIR_EVIDENCE.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-source-auth-contract-ordinal-remediation/VERIFICATION_LEDGER.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-source-auth-contract-ordinal-remediation/REVIEW.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-source-auth-contract-ordinal-remediation/handoff.json"
+      ],
+      "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY; TEST_ONLY_REMEDIATION",
+      "expected_read_paths": [
+        "tests/scripts/test_verify_workspace_source_authorization.py",
+        ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json",
+        "scripts/verify-workspace.sh",
+        "docs/superpowers/plans/2026-09-26-root-o-source-auth-contract-ordinal-remediation-plan.md",
+        "docs/handoffs/software-architecture-completion-20260925-v1/prompts/CODEX_PARALLEL_SUBAGENT_EXECUTION_PROFILE.md"
+      ],
+      "expected_test_entrypoints": [
+        "tests/scripts/test_verify_workspace_source_authorization.py",
+        "workspace SOURCE-AUTH runtime proof"
+      ],
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-source-auth-contract-ordinal-remediation/task-packet.json",
+      "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-source-auth-contract-ordinal-remediation-authorization-20260926-v1.json",
+      "prohibited_scope": [
+        "src/** mutation",
+        "scripts/verify-workspace.sh mutation",
+        "admin authority mutation from this root",
+        "canonical-main mutation/merge",
+        "Gate promotion",
+        "provider/cloud/model activity",
+        "downloads/install",
+        "protected/archive media",
+        "production export",
+        "destructive Git",
+        "force push"
+      ],
+      "terminal_success_state": "ROOT_O_SOURCE_AUTH_CONTRACT_ORDINAL_REMEDIATION_COMPLETE"
     }
   ],
   "root_topology": [
@@ -4111,6 +4172,17 @@
       "current_phase": "IMPLEMENTATION_AUTHORIZED",
       "dependency_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
       "sequencing_note": "Do not begin final SOURCE-AUTH/certification until ROOT_O_AUTHORITY_002_REMEDIATION_COMPLETE is verified."
+    },
+    {
+      "root_id": "root-o-source-auth-contract-ordinal-remediation",
+      "goal_id": "goal-20260926-root-o-source-auth-contract-ordinal-remediation",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-o-source-auth-contract-ordinal-remediation",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-o-source-auth-contract-ordinal-remediation",
+      "substantive_base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "initial_head_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "launch_state": "READY_FOR_IMPLEMENTATION",
+      "current_phase": "IMPLEMENTATION_AUTHORIZED",
+      "dependency_sha": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6"
     }
   ],
   "s0_inventory_path": "/Users/yusuf/.codex/visualizations/2026/09/24/01a0d1fb-7dc8-7600-8180-0549050eed45/s0-local-inventory.txt",

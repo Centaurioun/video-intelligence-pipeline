@@ -1,0 +1,45 @@
+{
+  "schema_version": "portfolio-root-expansion-authorization.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
+  "record_id": "root-o-source-auth-contract-ordinal-remediation-authorization-20260926-v1",
+  "status": "OWNER_AUTHORIZED",
+  "recorded_on": "2026-09-26",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_base_sha": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6",
+  "authorization_source": "Standing owner authorization for bounded/reversible continuation plus explicit request to continue in Codex-first mode with fresh instances and useful parallel sub-agents.",
+  "root_id": "root-o-source-auth-contract-ordinal-remediation",
+  "goal_id": "goal-20260926-root-o-source-auth-contract-ordinal-remediation",
+  "root_branch": "execution/software-architecture-completion-20260925-v1/root-o-source-auth-contract-ordinal-remediation",
+  "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-o-source-auth-contract-ordinal-remediation",
+  "base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "exact_write_paths": [
+    "tests/scripts/test_verify_workspace_source_authorization.py",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-source-auth-contract-ordinal-remediation/CONTEXT.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-source-auth-contract-ordinal-remediation/REPAIR_EVIDENCE.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-source-auth-contract-ordinal-remediation/VERIFICATION_LEDGER.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-source-auth-contract-ordinal-remediation/REVIEW.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-source-auth-contract-ordinal-remediation/handoff.json"
+  ],
+  "planning_authority": {
+    "plan_ref": "planning/software-architecture-torrent-completion-v1@f1da4fad5feb3bca35f1ebb03b2cbabf63130458",
+    "plan_path": "docs/superpowers/plans/2026-09-26-root-o-source-auth-contract-ordinal-remediation-plan.md",
+    "codex_parallel_profile_path": "docs/handoffs/software-architecture-completion-20260925-v1/prompts/CODEX_PARALLEL_SUBAGENT_EXECUTION_PROFILE.md"
+  },
+  "authorization_flags": {
+    "TEST_ONLY_REMEDIATION_AUTHORIZED": true,
+    "CODEX_EXECUTOR_AUTHORIZED": true,
+    "PARALLEL_SUBAGENT_ORCHESTRATION_AUTHORIZED": true,
+    "PRODUCT_IMPLEMENTATION_AUTHORIZED": false,
+    "VERIFIER_SCRIPT_MUTATION_AUTHORIZED": false,
+    "CANONICAL_MAIN_INTEGRATION_AUTHORIZED": false,
+    "GATE_PROMOTION_AUTHORIZED": false,
+    "PROVIDER_MODEL_ACTIVITY_AUTHORIZED": false,
+    "DOWNLOAD_INSTALL_AUTHORIZED": false,
+    "PROTECTED_MEDIA_AUTHORIZED": false,
+    "PRODUCTION_EXPORT_AUTHORIZED": false,
+    "DESTRUCTIVE_GIT_AUTHORIZED": false,
+    "FORCE_PUSH_AUTHORIZED": false
+  },
+  "terminal_success_state": "ROOT_O_SOURCE_AUTH_CONTRACT_ORDINAL_REMEDIATION_COMPLETE"
+}
