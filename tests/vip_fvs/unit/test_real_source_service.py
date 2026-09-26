@@ -26,6 +26,7 @@ from vip_fvs.real_source_service import (
     prepare_real_source,
 )
 from vip_fvs.pilot_authorization import PilotAuthorization
+from gate0.canonical_json import canonical_bytes
 
 
 def _source(tmp_path: Path) -> Path:
@@ -182,6 +183,7 @@ def test_real_service_refuses_missing_or_fake_authorization_before_runtime(tmp_p
         authorization_path=tmp_path / "missing-authorization.json",
         authorization_record_digest="d" * 64,
         device="cpu",
+        model_root=tmp_path / "model",
         selected_stream_index=0,
         runtime=_runtime(),
         index_root=tmp_path / "index",
@@ -207,6 +209,7 @@ def test_real_service_never_routes_through_synthetic_probe(tmp_path, monkeypatch
         authorization_path=tmp_path / "authorization.json",
         authorization_record_digest="d" * 64,
         device="cpu",
+        model_root=tmp_path / "model",
         selected_stream_index=0,
         runtime=_runtime(),
         index_root=tmp_path / "index",
@@ -235,20 +238,7 @@ def test_source_mutation_between_measured_probe_and_refinement_is_quarantined(tm
         raise AssertionError("service must recheck source identity before retrieval")
 
     monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", mutate_before_retrieval)
-    request = RealSourceRequest(
-        source_path=source,
-        query="target phrase",
-        authorization_path=tmp_path / "authorization.json",
-        authorization_record_digest="d" * 64,
-        device="cpu",
-        selected_stream_index=0,
-        runtime=_runtime(),
-        index_root=Authorized.index_root,
-        output_root=Authorized.output_root,
-        run_dir=run_dir,
-        source_revision_id="rev-generated-1",
-        attempt_id="attempt-1",
-    )
+    request = _typed_request(source, tmp_path)
     with pytest.raises((RealSourcePreparationRefusal, AssertionError), match="mutation|digest|identity|recheck"):
         prepare_real_source(request)
 
@@ -268,12 +258,7 @@ def test_service_passes_explicit_probe_executable(tmp_path, monkeypatch):
         "vip_fvs.real_source_service.retrieve_local_semantic",
         lambda *args, **kwargs: type("Retrieved", (), {"space_id": semantic_space_id(runtime.semantic_space), "generation_id": "generation-test", "hits": ()})(),
     )
-    request = RealSourceRequest(
-        source_path=source, query="target phrase", authorization_path=tmp_path / "authorization.json",
-        authorization_record_digest="d" * 64, device="cpu", selected_stream_index=0, runtime=runtime,
-        index_root=tmp_path / "index", output_root=tmp_path / "out", run_dir=tmp_path / "run",
-        source_revision_id="rev-generated-1", attempt_id="attempt-1", probe_executable=Path("/opt/tools/ffprobe"),
-    )
+    request = replace(_typed_request(source, tmp_path), probe_executable=Path("/opt/tools/ffprobe"))
     with pytest.raises(RealSourcePreparationRefusal, match="NO_SEMANTIC_MATCH"):
         prepare_real_source(request)
     assert observed["executable"] == Path("/opt/tools/ffprobe")
@@ -288,25 +273,20 @@ def test_service_rejects_retrieval_space_mismatch(tmp_path, monkeypatch):
         "vip_fvs.real_source_service.retrieve_local_semantic",
         lambda *args, **kwargs: type("Retrieved", (), {"space_id": "f" * 64, "generation_id": "generation-test", "hits": ()})(),
     )
-    request = RealSourceRequest(
-        source_path=source, query="target phrase",
-        authorization_path=tmp_path / "authorization.json", authorization_record_digest="d" * 64,
-        device="cpu", selected_stream_index=0, runtime=runtime,
-        index_root=tmp_path / "index", output_root=tmp_path / "out", run_dir=tmp_path / "run",
-        source_revision_id="rev-generated-1", attempt_id="attempt-1",
-    )
+    request = _typed_request(source, tmp_path)
     with pytest.raises(RealSourcePreparationRefusal, match="RETRIEVAL_SEMANTIC_SPACE_ID_MISMATCH"):
         prepare_real_source(request)
 
 
 def _typed_request(source: Path, tmp_path: Path) -> RealSourceRequest:
     runtime = _runtime()
-    return RealSourceRequest(
+    request = RealSourceRequest(
         source_path=source,
         query="target phrase",
         authorization_path=tmp_path / "authorization.json",
         authorization_record_digest="d" * 64,
         device="cpu",
+        model_root=tmp_path / "model",
         runtime=runtime,
         index_root=tmp_path / "index",
         output_root=tmp_path / "out",
@@ -315,6 +295,34 @@ def _typed_request(source: Path, tmp_path: Path) -> RealSourceRequest:
         attempt_id="attempt-1",
         selected_stream_index=0,
     )
+    space = runtime.semantic_space
+    payload = {
+        "source_path": str(source), "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+        "purpose": "REAL_SOURCE_FVS_PREPARE_ACCEPTANCE", "model_root": str(tmp_path / "model"),
+        "model_revision": space.frozen_revision, "weights_sha256": space.weights_sha256,
+        "runtime_root": str(tmp_path / "runtime"), "index_root": str(request.index_root),
+        "output_root": str(request.output_root), "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
+        "authorization_id": "auth-test", "source_revision_id": request.source_revision_id,
+        "query_digest": hashlib.sha256(json.dumps(request.query, separators=(",", ":")).encode()).hexdigest(),
+        "semantic_space_id": semantic_space_id(space), "model_identity": space.model_identity,
+        "index_digest": hashlib.sha256(json.dumps(str(request.index_root), separators=(",", ":")).encode()).hexdigest(),
+        "local_only": True, "expires_at": "2099-01-01T00:00:00+00:00", "revoked": False,
+        "selected_stream_index": 0, "policy_digest": "", "scope_digest": "", "record_digest": "",
+    }
+    policy = {"allowed_stages": payload["allowed_stages"], "authorization_id": payload["authorization_id"],
+        "excluded_operations": ["human_decision", "real_plan", "preview", "render", "export", "production", "gate_promotion", "sibling_directory_traversal"],
+        "local_only": True, "model_download_allowed": False, "provider_network_allowed": False,
+        "purpose": payload["purpose"], "revoked": False, "terminal_state": "AWAITING_EDITORIAL_DECISION"}
+    scope = {"device": request.device, "index_root": str(request.index_root), "model_identity": space.model_identity,
+        "model_revision": space.frozen_revision, "output_root": str(request.output_root), "query_digest": payload["query_digest"],
+        "run_dir": str(request.run_dir), "selected_stream_index": 0, "semantic_space_id": semantic_space_id(space),
+        "source_revision_id": request.source_revision_id, "source_sha256": payload["source_sha256"], "weights_sha256": space.weights_sha256}
+    payload["policy_digest"] = hashlib.sha256(canonical_bytes(policy)).hexdigest()
+    payload["scope_digest"] = hashlib.sha256(canonical_bytes(scope)).hexdigest()
+    unsigned = {k: v for k, v in payload.items() if k != "record_digest"}
+    payload["record_digest"] = hashlib.sha256(canonical_bytes(unsigned)).hexdigest()
+    request.authorization_path.write_text(json.dumps(payload), encoding="utf-8")
+    return replace(request, authorization_record_digest=payload["record_digest"])
 
 
 @pytest.mark.parametrize("legacy_authority", ["mapping", "pilot", "attribute"])
@@ -363,9 +371,28 @@ def test_missing_or_malformed_authorization_pin_refuses_before_effects(tmp_path,
     elif pin == "stale":
         request = replace(request, authorization_path=tmp_path / "stale.json", authorization_record_digest="a" * 64)
         request.authorization_path.write_text(json.dumps({"record_digest": "b" * 64}), encoding="utf-8")
+    else:
+        request.authorization_path.unlink()
     calls: list[str] = []
     monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: calls.append("probe"))
     monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", lambda *a, **k: calls.append("retrieve"))
     with pytest.raises(RealSourcePreparationRefusal, match="AUTHORIZATION"):
+        prepare_real_source(request)
+    assert calls == []
+
+
+def test_artifact_model_root_cannot_replace_invocation_model_root(tmp_path, monkeypatch):
+    source = _source(tmp_path)
+    request = _typed_request(source, tmp_path)
+    payload = json.loads(request.authorization_path.read_text(encoding="utf-8"))
+    payload["model_root"] = str((tmp_path / "forged-model").resolve())
+    payload["record_digest"] = hashlib.sha256(
+        canonical_bytes({key: value for key, value in payload.items() if key != "record_digest"})
+    ).hexdigest()
+    request.authorization_path.write_text(json.dumps(payload), encoding="utf-8")
+    request = replace(request, authorization_record_digest=payload["record_digest"])
+    calls: list[str] = []
+    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: calls.append("probe"))
+    with pytest.raises(RealSourcePreparationRefusal, match="MODEL_ROOT_MISMATCH"):
         prepare_real_source(request)
     assert calls == []

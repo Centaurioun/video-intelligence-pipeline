@@ -21,6 +21,13 @@ from persistent_local_index.model_space import semantic_space_id
 from .real_source_probe import RealSourceProbeBinding, assert_source_unchanged, probe_real_source
 from .refinement_adapter import refine_retrieval_candidate
 from .review_bundle import ReviewBundle, save_review_bundle
+from .pilot_authorization import (
+    PilotAuthorizationError,
+    PrepareAuthorizationContext,
+    load_prepare_authorization_artifact,
+    validate_prepare_authorization,
+    validate_prepare_source_identity,
+)
 
 
 class RealSourcePreparationRefusal(RuntimeError):
@@ -34,6 +41,7 @@ class RealSourceRequest:
     authorization_path: Path
     authorization_record_digest: str
     device: str
+    model_root: Path
     runtime: CheckedLocalSemanticRuntime
     index_root: Path
     output_root: Path
@@ -89,51 +97,43 @@ def _frame_records(payload: Mapping[str, Any]) -> list[Any] | tuple[()]:
     return ()
 
 
-def _validate_prepare_authorization(request: RealSourceRequest, source: Path) -> None:
-    auth = request.authorization
-    expected = {
-        "source_path": str(source.resolve()),
-        "source_revision_id": request.source_revision_id,
-        "source_sha256": _source_sha(source),
-        "query_digest": _sha(request.query),
-        "index_root": str(request.index_root.resolve()),
-        "index_digest": _sha(str(request.index_root)),
-        "output_root": str(request.output_root.resolve()),
-        "local_only": True,
-    }
-    for key, value in expected.items():
-        actual = _value(auth, key, None)
-        if key in {"index_root", "source_path", "output_root"}:
-            actual = str(Path(str(actual)).resolve()) if actual is not None else None
-        if actual != value:
-            raise _refuse(f"PREPARE_AUTHORIZATION_{key.upper()}_MISMATCH")
-    authorized_stream = _value(auth, "selected_stream_index", None)
-    if authorized_stream is not None and request.selected_stream_index is not None and authorized_stream != request.selected_stream_index:
-        raise _refuse("PREPARE_AUTHORIZATION_STREAM_SCOPE_MISMATCH")
-    semantic_space = request.runtime.semantic_space
-    canonical_space_id = semantic_space_id(semantic_space)
-    runtime_values = {
-        "model_identity": str(getattr(semantic_space, "model_identity", "unknown")),
-        "model_revision": str(getattr(semantic_space, "frozen_revision", "")),
-        "weights_sha256": str(getattr(semantic_space, "weights_sha256", "")),
-        "semantic_space_id": canonical_space_id,
-    }
-    for key, value in runtime_values.items():
-        if _value(auth, key, None) != value:
-            raise _refuse(f"PREPARE_AUTHORIZATION_{key.upper()}_MISMATCH")
-    stages = _value(auth, "allowed_stages", ())
-    if not isinstance(stages, (tuple, list, set)) or not {"decode", "embed", "index", "probe", "retrieve", "refine"}.issubset(stages):
-        raise _refuse("PREPARE_AUTHORIZATION_OPERATION_SCOPE_MISMATCH")
-    expiry = _value(auth, "expires_at", None)
-    if expiry is not None:
-        try:
-            expires = datetime.fromisoformat(str(expiry).replace("Z", "+00:00"))
-            if expires.tzinfo is None or expires <= datetime.now(timezone.utc):
-                raise _refuse("PREPARE_AUTHORIZATION_EXPIRED")
-        except ValueError as exc:
-            raise _refuse("PREPARE_AUTHORIZATION_EXPIRY_INVALID") from exc
-    if _value(auth, "revoked", False) is True:
-        raise _refuse("PREPARE_AUTHORIZATION_REVOKED")
+def _prepare_context(request: RealSourceRequest, artifact: Any) -> PrepareAuthorizationContext:
+    """Build the validator context from the invocation and checked runtime."""
+    space = request.runtime.semantic_space
+    values = artifact.values
+    return PrepareAuthorizationContext(
+        source_path=Path(request.source_path),
+        source_revision_id=request.source_revision_id,
+        query=request.query,
+        model_root=Path(request.model_root),
+        model_identity=str(getattr(space, "model_identity", "")),
+        model_revision=str(getattr(space, "frozen_revision", "")),
+        weights_sha256=str(getattr(space, "weights_sha256", "")),
+        semantic_space_id=semantic_space_id(space),
+        index_root=Path(request.index_root),
+        index_digest=_sha(str(request.index_root)),
+        output_root=Path(request.output_root),
+        run_dir=Path(request.run_dir),
+        device=request.device,
+        selected_stream_index=request.selected_stream_index,
+    )
+
+
+def _authorize_prepare(request: RealSourceRequest) -> tuple[Any, Any, PrepareAuthorizationContext]:
+    """Run Stage A, B, and C in order before service-owned effects."""
+    try:
+        artifact = load_prepare_authorization_artifact(Path(request.authorization_path))
+        if artifact.record_digest != request.authorization_record_digest:
+            raise PilotAuthorizationError("PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
+        context = _prepare_context(request, artifact)
+        accepted = validate_prepare_authorization(artifact, context, phase="artifact")
+        validate_prepare_source_identity(accepted, context)
+        # Re-run the same canonical policy after source identity is proven so
+        # runtime/context mismatches cannot reach probe or index ownership.
+        validate_prepare_authorization(artifact, context, phase="runtime")
+        return artifact, accepted, context
+    except (PilotAuthorizationError, OSError, TypeError, ValueError) as exc:
+        raise _refuse(str(exc)) from exc
 
 
 def _candidate_from_hit(hit: Any, probe: RealSourceProbeBinding, attempt_id: str) -> dict[str, Any]:
@@ -354,16 +354,12 @@ def _canonical_refinement_bytes(record: Mapping[str, Any]) -> bytes:
 
 def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResult:
     """Probe, retrieve, and prepare one sealed editorial-review bundle."""
-    if request.authorization is None or isinstance(request.authorization, (str, bytes, Path)):
-        raise _refuse("AUTHORIZATION_REQUIRED")
     if not isinstance(request.query, str) or not request.query.strip():
         raise _refuse("QUERY_REQUIRED")
     if not isinstance(request.runtime, CheckedLocalSemanticRuntime) or request.runtime.fake:
         raise _refuse("REAL_CHECKED_RUNTIME_REQUIRED")
-    source = Path(request.source_path)
-    if not source.is_file():
-        raise _refuse("LOCAL_SOURCE_REQUIRED")
-    _validate_prepare_authorization(request, source)
+    artifact, accepted, auth_context = _authorize_prepare(request)
+    source = auth_context.source_path
     if request.top_k < 1:
         raise _refuse("INVALID_TOP_K")
     try:
@@ -506,7 +502,11 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
     # Re-check the owner-scoped authorization immediately before publication;
     # source/query/runtime/index scope must still be current after retrieval and
     # refinement work has completed.
-    _validate_prepare_authorization(request, source)
+    try:
+        validate_prepare_authorization(artifact, auth_context, phase="publication")
+        validate_prepare_source_identity(accepted, auth_context)
+    except (PilotAuthorizationError, OSError, TypeError, ValueError) as exc:
+        raise _refuse(str(exc)) from exc
     refinement_path = request.output_root / "refinement" / f"{refinement_id}.json"
     artifact_ref_length = len(str(refinement_path))
     if artifact_ref_length == 0 or artifact_ref_length > 256:
@@ -530,10 +530,10 @@ def prepare_real_source(request: RealSourceRequest) -> RealSourcePreparationResu
         "source": {"source_revision_id": probe.source_revision_id, "source_sha256": probe.source_sha256,
                    "source_byte_count": probe.source_byte_count, "selected_stream_index": probe.selected_stream_index,
                    "timebase": tb, "probe_artifact_ref": probe.probe_artifact_ref, "probe_digest": probe.probe_digest},
-        "authorization": {"discovery_policy_ref": str(_value(request.authorization, "discovery_policy_ref", request.policy_identity)),
-                           "refinement_policy_ref": str(_value(request.authorization, "refinement_policy_ref", request.policy_identity)),
-                           "policy_digest": str(_value(request.authorization, "policy_digest", _sha({"policy": request.policy_identity}))),
-                           "scope_digest": str(_value(request.authorization, "scope_digest", _sha({"source": probe.source_sha256})))},
+        "authorization": {"discovery_policy_ref": accepted.discovery_policy_ref,
+                           "refinement_policy_ref": accepted.refinement_policy_ref,
+                           "policy_digest": str(accepted.values["policy_digest"]),
+                           "scope_digest": str(accepted.values["scope_digest"])},
         "query": {"query_id": f"query:{request.attempt_id}", "text": request.query, "digest": _sha(request.query)},
         "generation": {"attempt_id": request.attempt_id, "generation_id": retrieved_generation_id,
                         "semantic_space_id": retrieved_space_id,

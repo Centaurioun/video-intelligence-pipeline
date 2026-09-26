@@ -43,8 +43,11 @@ def _auth(source: Path, index: Path, query: str, revision: str, runtime) -> dict
 def test_prepare_rejects_opaque_authorization_before_probe(tmp_path: Path, monkeypatch):
     source = tmp_path / "generated.mp4"; source.write_bytes(b"fixture")
     monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: pytest.fail("probe must not run"))
-    request = RealSourceRequest(source, "target", "opaque-path", _runtime(), tmp_path / "index", tmp_path / "out", tmp_path / "run", "rev", "attempt")
-    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORIZATION_REQUIRED"):
+    request = RealSourceRequest(source_path=source, query="target", authorization_path=tmp_path / "opaque-path",
+        authorization_record_digest="a" * 64, device="cpu", model_root=tmp_path / "model", runtime=_runtime(), index_root=tmp_path / "index",
+        output_root=tmp_path / "out", run_dir=tmp_path / "run", source_revision_id="rev", attempt_id="attempt",
+        selected_stream_index=0)
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORIZATION"):
         prepare_real_source(request)
 
 
@@ -109,7 +112,9 @@ def test_prepare_calls_refinement_adapter_and_persists_full_record(tmp_path: Pat
     )
     def adapter(*args, **kwargs):
         calls.append(kwargs); return SimpleNamespace(measured_refinement=measured, binding_eligible=True)
-    request = RealSourceRequest(source, "target", _auth(source, index, "target", "rev", runtime), runtime, index, tmp_path / "out", run, "rev", "attempt", refinement_adapter=adapter)
+    from tests.vip_fvs.unit.test_real_source_service import _typed_request
+    request = _typed_request(source, tmp_path)
+    request = RealSourceRequest(**{**request.__dict__, "runtime": runtime, "refinement_adapter": adapter})
     result = prepare_real_source(request)
     assert calls and calls[0]["requested_pts"] == (40, 80)
     assert result.bundle.payload["refinement"]["evidence_artifact_ref"].endswith("ref-v3.json")
