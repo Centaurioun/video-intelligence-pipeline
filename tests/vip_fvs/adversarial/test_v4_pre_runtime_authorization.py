@@ -164,6 +164,27 @@ def test_stale_record_digest_is_rejected_before_real_runtime(auth_boundary, monk
 
 
 @pytest.mark.parametrize(
+    ("field", "reason"),
+    [
+        ("policy_digest", "PREPARE_AUTHORIZATION_POLICY_DIGEST_MISMATCH"),
+        ("scope_digest", "PREPARE_AUTHORIZATION_SCOPE_DIGEST_MISMATCH"),
+    ],
+)
+def test_policy_or_scope_digest_mismatch_is_rejected_before_real_runtime(
+    auth_boundary, monkeypatch, field, reason
+):
+    args, _tmp_path, _source = auth_boundary
+    values = json.loads(Path(args.pilot_authorization).read_text(encoding="utf-8"))
+    values[field] = "0" * 64
+    record_preimage = {key: value for key, value in values.items() if key != "record_digest"}
+    values["record_digest"] = hashlib.sha256(canonical_bytes(record_preimage)).hexdigest()
+    _write_authorization(Path(args.pilot_authorization), values)
+    monkeypatch.setattr(cli, "_real_runtime", lambda _args: pytest.fail("_real_runtime reached"))
+    with pytest.raises(SystemExit, match=reason):
+        cli._prepare_real(args)
+
+
+@pytest.mark.parametrize(
     ("location", "value"),
     [("artifact", True), ("artifact", -1), ("request", True), ("request", -1)],
 )
