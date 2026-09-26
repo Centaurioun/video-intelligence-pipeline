@@ -1,0 +1,922 @@
+{
+  "survey_id": "chatgpt-remaining-work-portfolio-survey-v1",
+  "survey_status": "COMPLETE_PLANNING_SURVEY",
+  "observed_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "survey_branch_base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "observed_active_refs": {
+    "execution_portfolio_admin": {
+      "ref": "execution/execution-portfolio-20260924-v1/bootstrap",
+      "sha": "ec77cdc033b0917e9a214bb6cbb989f82868d592",
+      "verification": "VERIFIED_DIRECT_GIT_REF"
+    },
+    "root_o_recert_001_launcher_v3": {
+      "ref": "planning/root-o-recert-001-authority-boundary-plan-v1",
+      "sha": "9458721452ad525d56626da69420e9ecfdf525a8",
+      "verification": "VERIFIED_DIRECT_GIT_REF"
+    },
+    "root_o_active_remediation": {
+      "ref": "execution/software-architecture-completion-20260925-v1/root-o-recert-001-authority-boundary-remediation-v1",
+      "sha": "13e42a16aaae9ee117abd30059bf56079617695d",
+      "status": "PENDING_NO_TERMINAL_HANDOFF_OBSERVED",
+      "base_sha": "79770e70472b261b94dd53acaf0b13a4ba720a57",
+      "verification": "VERIFIED_DIRECT_GIT_REF_AND_ANCESTRY"
+    },
+    "root_o_final_recertification": {
+      "ref": "execution/software-architecture-completion-20260925-v1/root-o-final-recertification-v1",
+      "sha": "19f96fe41852ef1856e608c86107992ae54111e1",
+      "terminal": "ROOT_O_RECERT_BLOCKED_LOAD_BEARING_SOFTWARE_DEFECT",
+      "problem": "PROB-ROOT-O-RECERT-001"
+    },
+    "root_n_candidate": {
+      "candidate_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "terminal": "ROOT_N_COMPLETE_CANDIDATE_READY_FOR_ROOT_O"
+    },
+    "pre_recert_001_candidate": {
+      "sha": "79770e70472b261b94dd53acaf0b13a4ba720a57",
+      "note": "Root-O remediation-convergence plus temporal-successor candidate consumed by final recertification"
+    }
+  },
+  "recommended_initial_root_count": 4,
+  "recommended_initial_root_ids": [
+    "R1",
+    "R2",
+    "R3",
+    "R4"
+  ],
+  "root_o_boundary": {
+    "class_1_independent": [
+      "R1",
+      "R2",
+      "R3",
+      "R4"
+    ],
+    "class_2_soft_dependency": [
+      "read-only empirical protocol preparation only"
+    ],
+    "class_3_hard_dependency": [
+      "R5",
+      "R6",
+      "R7",
+      "R8",
+      "R9"
+    ],
+    "class_4_finishing_root_o": [
+      "active RECERT-001 remediation",
+      "separate fresh Root-O recertification"
+    ],
+    "rule": "No sibling root may merge into or mutate the active Root-O remediation lineage."
+  },
+  "proposed_roots": [
+    {
+      "id": "R1",
+      "name": "Gate-0 Evidence / Verifier Readiness Hardening",
+      "status": "PROPOSED_NOT_AUTHORIZED",
+      "capability_outcome": "Fail-closed Gate-0 verifier/evidence/temporal readiness without live Stage-B or diagnostic outcome execution.",
+      "exact_base_semantics": "Branch from immutable candidate 79770e70472b261b94dd53acaf0b13a4ba720a57; record stale-base explicitly; never merge into active Root-O.",
+      "PARALLEL_CLASS": "INDEPENDENT",
+      "relationship_to_root_o": "CLASS_1_INDEPENDENT",
+      "prerequisites": [
+        "fresh ref verification",
+        "exact task packet with disjoint write surface"
+      ],
+      "expected_write_domains": [
+        "src/gate0/**",
+        "tests/gate0/**",
+        "scripts/verify-gate0.py",
+        "schemas/gate0/** only if a proven contract defect requires it"
+      ],
+      "shared_contract_surfaces": [
+        "canonical evidence taxonomy",
+        "source-native temporal authority",
+        "Gate-0 schemas",
+        "workspace SOURCE-AUTH read-only"
+      ],
+      "produced_contract_deltas": [
+        "Any schema/evidence vocabulary change must be recorded for convergence; no silent taxonomy widening."
+      ],
+      "overlap_risk": {
+        "textual": "LOW",
+        "semantic": "MEDIUM",
+        "note": "Consumes global evidence/temporal invariants but avoids Root-O VIP-FVS paths."
+      },
+      "resource_constraints": [
+        "lightweight by default",
+        "no live model/provider/profile-freeze work"
+      ],
+      "prohibited_scope": [
+        "live/signed Stage-B",
+        "provider/model activity",
+        "real held-out diagnostic scoring",
+        "Gate promotion",
+        "protected media"
+      ],
+      "subagent_structure": [
+        "verifier-flag matrix lane",
+        "evidence/label lane",
+        "temporal-status lane",
+        "adversarial test-efficacy lane"
+      ],
+      "known_problems": [
+        "PROB-ROOT-O-003",
+        "Root-I evidence-class synthesis residual",
+        "Root-I temporal-status/spec residuals"
+      ],
+      "acceptance_outcomes": [
+        "requested verifier axes execute or name a refusal",
+        "no silent evidence-class upgrade",
+        "temporal/status contract mechanically coherent",
+        "sanctioned Gate-0 verification green"
+      ],
+      "defer_items": [
+        "profile-freeze measurement",
+        "signed/live Stage-B",
+        "Gate-0 outcome experiment"
+      ],
+      "blockers": [],
+      "convergence_notes": "Converge after Root-O terminal; treat any evidence/temporal contract delta as shared-contract work."
+    },
+    {
+      "id": "R2",
+      "name": "Gate-1 Contract and Benchmark-Readiness Hardening",
+      "status": "PROPOSED_NOT_AUTHORIZED",
+      "capability_outcome": "Make the synthetic Gate-1 benchmark framework internally load-bearing before real representation comparison.",
+      "exact_base_semantics": "Branch from 79770e70472b261b94dd53acaf0b13a4ba720a57.",
+      "PARALLEL_CLASS": "INDEPENDENT",
+      "relationship_to_root_o": "CLASS_1_INDEPENDENT",
+      "prerequisites": [
+        "fresh ref verification",
+        "exact Gate-1-only write packet"
+      ],
+      "expected_write_domains": [
+        "src/gate1/**",
+        "schemas/gate1/**",
+        "tests/gate1/**"
+      ],
+      "shared_contract_surfaces": [
+        "candidate/evidence envelope identity",
+        "stage/status vocabulary",
+        "frozen population/splits",
+        "artifact registry"
+      ],
+      "produced_contract_deltas": [
+        "Any status/envelope schema correction must list affected producers/verifiers/consumers."
+      ],
+      "overlap_risk": {
+        "textual": "LOW",
+        "semantic": "LOW_TO_MEDIUM"
+      },
+      "resource_constraints": [
+        "lightweight",
+        "no model downloads/calls"
+      ],
+      "prohibited_scope": [
+        "real benchmark execution",
+        "winner declaration",
+        "model/provider acquisition",
+        "Gate promotion"
+      ],
+      "subagent_structure": [
+        "status/schema wiring lane",
+        "query-universe/preregistration lane",
+        "verifier-independence lane",
+        "negative-control lane"
+      ],
+      "known_problems": [
+        "PROB-ROOT-O-005",
+        "OPEN-STAGE-STATUS-SEMANTICS-1",
+        "OPEN-SCHEMA-AUTH-1",
+        "OPEN-QUERY-UNIVERSE-1",
+        "OPEN-PREREGISTRATION-EXTERNALITY-1"
+      ],
+      "acceptance_outcomes": [
+        "stage/status independently verified",
+        "vocabulary coherent",
+        "every declared envelope schema wired or explicitly retired",
+        "synthetic round-trip deterministic"
+      ],
+      "defer_items": [
+        "real treatment execution",
+        "winner/scientific-validity claim"
+      ],
+      "blockers": [],
+      "convergence_notes": "May complete while Root-O is active; real Gate-1 outcome remains downstream of Gate-0 validity evidence and separate model authority."
+    },
+    {
+      "id": "R3",
+      "name": "Gate-2 Evidence-Binding / Reliability Readiness Hardening",
+      "status": "PROPOSED_NOT_AUTHORIZED",
+      "capability_outcome": "Close Gate-2-local recovery/evidence binding debt without preselecting infrastructure or editing shared persistence/VIP-FVS paths.",
+      "exact_base_semantics": "Branch from 79770e70472b261b94dd53acaf0b13a4ba720a57, which already includes bounded Gate-2 workload remediation.",
+      "PARALLEL_CLASS": "INDEPENDENT",
+      "relationship_to_root_o": "CLASS_1_INDEPENDENT",
+      "prerequisites": [
+        "fresh ref verification",
+        "Gate-2-only exact write packet"
+      ],
+      "expected_write_domains": [
+        "src/gate2/**",
+        "schemas/gate2/**",
+        "tests/gate2/**"
+      ],
+      "shared_contract_surfaces": [
+        "workload/preregistration schema",
+        "recovery rows",
+        "bundle verifier",
+        "mechanism eligibility semantics"
+      ],
+      "produced_contract_deltas": [
+        "Persistent-index/VIP-FVS changes are forbidden here; route them to R5."
+      ],
+      "overlap_risk": {
+        "textual": "LOW",
+        "semantic": "MEDIUM",
+        "note": "Later empirical workload consumes R5 operational substrate."
+      },
+      "resource_constraints": [
+        "lightweight software verification",
+        "no heavy archive workload"
+      ],
+      "prohibited_scope": [
+        "persistent-index writer changes",
+        "ANN/vector DB adoption",
+        "queue/cache/persistence mechanism adoption without measured deficit",
+        "protected archive scale run"
+      ],
+      "subagent_structure": [
+        "recovery-digest lane",
+        "predicate/reducer lane",
+        "producer-verifier negative-control lane"
+      ],
+      "known_problems": [
+        "PROB-ROOT-O-007",
+        "Root-L persistent-index residuals routed to R5"
+      ],
+      "acceptance_outcomes": [
+        "recovery evidence bound to artifact identities/digests",
+        "invariants and recovery predicates recomputed",
+        "invalid descriptors refused at producer and verifier",
+        "no infrastructure preselection"
+      ],
+      "defer_items": [
+        "representative workload/scale measurement",
+        "persistent-index transaction repair"
+      ],
+      "blockers": [],
+      "convergence_notes": "Converge before R9; do not merge into active Root-O."
+    },
+    {
+      "id": "R4",
+      "name": "Gate-3 Receipt / Evidence / Schema Hardening",
+      "status": "PROPOSED_NOT_AUTHORIZED",
+      "capability_outcome": "Close Gate-3-local authority/evidence/schema weaknesses while Root-O VIP-FVS prepare surfaces remain read-only.",
+      "exact_base_semantics": "Branch from 79770e70472b261b94dd53acaf0b13a4ba720a57.",
+      "PARALLEL_CLASS": "INDEPENDENT",
+      "relationship_to_root_o": "CLASS_1_INDEPENDENT",
+      "prerequisites": [
+        "fresh ref verification",
+        "strict exclusion of src/vip_fvs/**"
+      ],
+      "expected_write_domains": [
+        "src/gate3/**",
+        "schemas/gate3/**",
+        "tests/gate3/**"
+      ],
+      "shared_contract_surfaces": [
+        "receipt subject authority",
+        "plan/QC evidence bindings",
+        "load-bearing schema inventory",
+        "source-native temporal evidence"
+      ],
+      "produced_contract_deltas": [
+        "Any VIP-FVS-facing need becomes a convergence delta, not a concurrent edit."
+      ],
+      "overlap_risk": {
+        "textual": "LOW",
+        "semantic": "MEDIUM"
+      },
+      "resource_constraints": [
+        "FFmpeg/generated-media verification must acquire global heavy lease max 1"
+      ],
+      "prohibited_scope": [
+        "src/vip_fvs/** writes",
+        "protected media",
+        "production render/export",
+        "Gate promotion"
+      ],
+      "subagent_structure": [
+        "receipt/attestation lane",
+        "schema inventory/subset lane",
+        "plan/QC evidence lane",
+        "generated-media negative-control lane"
+      ],
+      "known_problems": [
+        "PROB-ROOT-O-004",
+        "PROB-ROOT-O-006 gate3-local subset",
+        "PROB-ROOT-O-011",
+        "Root-M M-DELTA-04",
+        "Root-M M-DELTA-05"
+      ],
+      "acceptance_outcomes": [
+        "no advisory bypass",
+        "missing load-bearing schema cannot silently skip",
+        "stream identity contradiction fails closed",
+        "all relied-upon schema keywords load-bearing",
+        "generated-media tests non-production"
+      ],
+      "defer_items": [
+        "VIP-FVS receipt changes",
+        "protected-media validation"
+      ],
+      "blockers": [],
+      "convergence_notes": "R6 must consume converged R4 + Root-O output."
+    },
+    {
+      "id": "R5",
+      "name": "VIP-FVS / Persistent-Index Operational Integrity",
+      "status": "PROPOSED_HARD_BLOCKED_ON_ROOT_O",
+      "capability_outcome": "Close operational/persistence residuals on the final Root-O authority contract.",
+      "exact_base_semantics": "Must branch from future immutable Root-O terminal candidate or a converged descendant explicitly frozen by the coordinator.",
+      "PARALLEL_CLASS": "HARD_DEPENDENCY",
+      "relationship_to_root_o": "CLASS_3_HARD_DEPENDENCY",
+      "prerequisites": [
+        "future Root-O terminal candidate SHA",
+        "fresh stale-base comparison",
+        "exact path packet"
+      ],
+      "expected_write_domains": [
+        "experiments/persistent_local_index/**",
+        "exact VIP-FVS operational paths such as cli/coordinator/source_adapter/retrieval_adapter/local_semantic only if frozen in task packet"
+      ],
+      "shared_contract_surfaces": [
+        "Root-O prepare authorization",
+        "source/revision identity",
+        "persistent-index generation schema",
+        "multi-source resume/accounting"
+      ],
+      "produced_contract_deltas": [
+        "Any need to edit Root-O-owned pilot_authorization/real_source_service requires separate authority; not implicit."
+      ],
+      "overlap_risk": {
+        "textual": "HIGH_WITH_ROOT_O_IF_STARTED_EARLY",
+        "semantic": "HIGH"
+      },
+      "resource_constraints": [
+        "local persistence tests",
+        "heavy/model work excluded unless separately authorized"
+      ],
+      "prohibited_scope": [
+        "editing active Root-O branch",
+        "provider/model downloads/calls",
+        "protected archive indexing"
+      ],
+      "subagent_structure": [
+        "path binding lane",
+        "transaction/recovery lane",
+        "DEF-8 negative-control lane",
+        "xfail/hermeticity lane"
+      ],
+      "known_problems": [
+        "PROB-ROOT-O-008",
+        "PROB-ROOT-O-009",
+        "PROB-ROOT-O-010",
+        "PROB-ROOT-O-013",
+        "short-vector append",
+        "mirror-failure asymmetry",
+        "sibling-guard TOCTOU",
+        "late-refusal generation recovery"
+      ],
+      "acceptance_outcomes": [
+        "deterministic manifest-relative identity",
+        "truthful durable disposition",
+        "no load-bearing strict-xfail",
+        "resume/reopen cannot brick generation",
+        "Root-O authority semantics preserved"
+      ],
+      "defer_items": [
+        "representative archive workload",
+        "new retrieval backend/mechanism"
+      ],
+      "blockers": [
+        "future Root-O terminal candidate not yet observed"
+      ],
+      "convergence_notes": "Must occur after Root-O; this is the primary shared operational writer root."
+    },
+    {
+      "id": "R6",
+      "name": "Generated Real-Source Editorial/QC E2E Validation",
+      "status": "PROPOSED_HARD_BLOCKED_ON_ROOT_O_AND_R4",
+      "capability_outcome": "Validate source-native prepare→refine→human decision→edit plan→bounded render/QC using generated media only.",
+      "exact_base_semantics": "Future converged Root-O + R4 (+ R5 if operational fixes affect path) candidate.",
+      "PARALLEL_CLASS": "HARD_DEPENDENCY",
+      "relationship_to_root_o": "CLASS_3_HARD_DEPENDENCY",
+      "prerequisites": [
+        "Root-O terminal",
+        "R4 terminal",
+        "convergence decision"
+      ],
+      "expected_write_domains": [
+        "integration tests/evidence first; product edits only if a newly reproduced defect receives bounded authority"
+      ],
+      "shared_contract_surfaces": [
+        "prepare authorization",
+        "PTS/timebase",
+        "human decision",
+        "edit plan",
+        "render receipt/QC"
+      ],
+      "produced_contract_deltas": [],
+      "overlap_risk": {
+        "textual": "MEDIUM",
+        "semantic": "HIGH"
+      },
+      "resource_constraints": [
+        "FFmpeg-heavy max 1",
+        "generated media only"
+      ],
+      "prohibited_scope": [
+        "protected/archive media",
+        "production export",
+        "Gate promotion"
+      ],
+      "subagent_structure": [
+        "E2E harness lane",
+        "temporal attribution lane",
+        "render/QC receipt lane"
+      ],
+      "known_problems": [
+        "cross-component defects may be discovered; none may be pre-waived"
+      ],
+      "acceptance_outcomes": [
+        "end-to-end attributable PTS/timebase",
+        "source immutable",
+        "measured render/QC receipt binding",
+        "non-production claim only"
+      ],
+      "defer_items": [
+        "protected-media Gate-3 validation",
+        "production export"
+      ],
+      "blockers": [
+        "future Root-O terminal candidate not yet observed"
+      ],
+      "convergence_notes": "Validation root, not an excuse to absorb unrelated implementation."
+    },
+    {
+      "id": "R7",
+      "name": "Gate-0 Diagnostic Outcome",
+      "status": "PROPOSED_AUTHORIZATION_GATED",
+      "capability_outcome": "Answer the Gate-0 diagnostic retrieval question against a transparent metadata baseline.",
+      "exact_base_semantics": "Converged post-Root-O software candidate with R1 readiness closure.",
+      "PARALLEL_CLASS": "HARD_DEPENDENCY",
+      "relationship_to_root_o": "CLASS_3_HARD_DEPENDENCY",
+      "prerequisites": [
+        "Root-O terminal",
+        "R1 terminal",
+        "authorized scored/held-out corpus",
+        "authorized required local-model execution"
+      ],
+      "expected_write_domains": [
+        "experiment configs/results/ledgers; product writes only via separate defect remediation"
+      ],
+      "shared_contract_surfaces": [
+        "Gate-0 splits/labels/ranking/metrics",
+        "source identity",
+        "evidence taxonomy"
+      ],
+      "produced_contract_deltas": [],
+      "overlap_risk": {
+        "textual": "LOW",
+        "semantic": "HIGH_WITH_GATE1"
+      },
+      "resource_constraints": [
+        "model/FFmpeg heavy max 1",
+        "no download unless explicitly authorized"
+      ],
+      "prohibited_scope": [
+        "semantic timestamps as edit boundaries",
+        "provider calls unless separately authorized",
+        "Gate promotion by inference"
+      ],
+      "subagent_structure": [
+        "baseline lane",
+        "semantic-arm lane",
+        "label/metric audit lane",
+        "independent recomputation lane"
+      ],
+      "known_problems": [],
+      "acceptance_outcomes": [
+        "preregistered population",
+        "baseline/semantic comparison",
+        "uncertainty and omissions",
+        "truthful outcome disposition"
+      ],
+      "defer_items": [
+        "Gate-1 winner until validity-bearing outcome exists"
+      ],
+      "blockers": [
+        "real/scored media and model authority not provided by this survey"
+      ],
+      "convergence_notes": "Outcome evidence is not software completion."
+    },
+    {
+      "id": "R8",
+      "name": "Gate-1 Representation / Capability Outcome",
+      "status": "PROPOSED_AUTHORIZATION_GATED",
+      "capability_outcome": "Compare frozen representation/capability treatments without preselecting a winner.",
+      "exact_base_semantics": "Converged post-Root-O candidate plus R2; bind exact Gate-0 validity-bearing result if governing prerequisites require it.",
+      "PARALLEL_CLASS": "HARD_DEPENDENCY",
+      "relationship_to_root_o": "CLASS_3_HARD_DEPENDENCY",
+      "prerequisites": [
+        "R2 terminal",
+        "Gate-0 validity-bearing evidence",
+        "explicit model/download/provider authority as needed"
+      ],
+      "expected_write_domains": [
+        "Gate-1 experiment artifacts and treatment adapters inside exact packet"
+      ],
+      "shared_contract_surfaces": [
+        "capability descriptors",
+        "frozen splits/population",
+        "ranking/evaluation accounting"
+      ],
+      "produced_contract_deltas": [],
+      "overlap_risk": {
+        "textual": "LOW",
+        "semantic": "MEDIUM"
+      },
+      "resource_constraints": [
+        "heavy model execution max 1"
+      ],
+      "prohibited_scope": [
+        "winner before evidence",
+        "silent treatment-axis changes",
+        "unapproved model/provider acquisition"
+      ],
+      "subagent_structure": [
+        "treatment execution lanes serialized by heavy lease",
+        "independent evaluator",
+        "accounting verifier"
+      ],
+      "known_problems": [],
+      "acceptance_outcomes": [
+        "frozen treatment identities",
+        "controlled-axis comparison",
+        "recomputed metrics",
+        "evidence-supported disposition"
+      ],
+      "defer_items": [
+        "production adoption of any winner"
+      ],
+      "blockers": [
+        "Gate-0 outcome and model authority not yet observed"
+      ],
+      "convergence_notes": "Real Gate-1 result is downstream evidence, not a software root."
+    },
+    {
+      "id": "R9",
+      "name": "Gate-2 Representative Reliability / Scale Outcome",
+      "status": "PROPOSED_HARD_BLOCKED_ON_R3_R5",
+      "capability_outcome": "Measure representative reliability/scale deficits and mechanism eligibility.",
+      "exact_base_semantics": "Converged post-Root-O candidate after R3 and R5, with frozen workload/representation identity.",
+      "PARALLEL_CLASS": "HARD_DEPENDENCY",
+      "relationship_to_root_o": "CLASS_3_HARD_DEPENDENCY",
+      "prerequisites": [
+        "R3 terminal",
+        "R5 terminal",
+        "representative workload authorization and frozen substrate"
+      ],
+      "expected_write_domains": [
+        "experiment evidence/ledgers; no architecture adoption without a later decision"
+      ],
+      "shared_contract_surfaces": [
+        "Gate-2 preregistration/workload/recovery bundle",
+        "persistent-index behavior",
+        "resource leases"
+      ],
+      "produced_contract_deltas": [],
+      "overlap_risk": {
+        "textual": "LOW",
+        "semantic": "HIGH_WITH_OPERATIONAL_SUBSTRATE"
+      },
+      "resource_constraints": [
+        "representative heavy workload serialized under global lease"
+      ],
+      "prohibited_scope": [
+        "mechanism preselection",
+        "distributed/vector service adoption without measured deficit",
+        "protected archive run absent authorization"
+      ],
+      "subagent_structure": [
+        "workload execution lane",
+        "fault/recovery lane",
+        "resource measurement lane",
+        "independent bundle verifier"
+      ],
+      "known_problems": [],
+      "acceptance_outcomes": [
+        "measured workload/failure evidence",
+        "recomputed disposition",
+        "mechanism eligibility only when justified"
+      ],
+      "defer_items": [
+        "Qdrant/Lance/queue/cache/ANN/etc. until a measured deficit actually calls for comparison"
+      ],
+      "blockers": [
+        "representative post-R5 substrate not yet available"
+      ],
+      "convergence_notes": "Gate-2 promotion remains a separate evidence decision."
+    }
+  ],
+  "dependencies": [
+    {
+      "from": "active_root_o_recert_001_remediation",
+      "to": "fresh_root_o_recertification",
+      "type": "HARD"
+    },
+    {
+      "from": "future_root_o_terminal_candidate",
+      "to": "R5",
+      "type": "HARD"
+    },
+    {
+      "from": "future_root_o_terminal_candidate",
+      "to": "R6",
+      "type": "HARD"
+    },
+    {
+      "from": "R4",
+      "to": "R6",
+      "type": "HARD"
+    },
+    {
+      "from": "R1",
+      "to": "R7",
+      "type": "HARD"
+    },
+    {
+      "from": "future_root_o_terminal_candidate",
+      "to": "R7",
+      "type": "HARD"
+    },
+    {
+      "from": "R2",
+      "to": "R8",
+      "type": "HARD"
+    },
+    {
+      "from": "R7_gate0_validity_bearing_outcome",
+      "to": "R8",
+      "type": "HARD_UNDER_CURRENT_GATE_SEMANTICS"
+    },
+    {
+      "from": "R3",
+      "to": "R9",
+      "type": "HARD"
+    },
+    {
+      "from": "R5",
+      "to": "R9",
+      "type": "HARD"
+    },
+    {
+      "from": "R1",
+      "to": "R2",
+      "type": "NONE_FOR_SOFTWARE_HARDENING"
+    },
+    {
+      "from": "R1_R2_R3_R4",
+      "to": "post_root_o_convergence",
+      "type": "SOFT_UNTIL_TERMINAL_THEN_REQUIRED_FOR_SINGLE_BASELINE"
+    }
+  ],
+  "shared_contracts": [
+    {
+      "surface": "canonical evidence taxonomy",
+      "owner_rule": "no silent edit; exact five classes",
+      "risk": "CRITICAL"
+    },
+    {
+      "surface": "source-native temporal authority",
+      "owner_rule": "PTS/timebase only for exact work; never seconds×nominal-FPS for VFR",
+      "risk": "CRITICAL"
+    },
+    {
+      "surface": "prepare/source authorization",
+      "owner_rule": "active Root-O exclusive writer until terminal",
+      "risk": "CRITICAL"
+    },
+    {
+      "surface": "src/vip_fvs/cli.py",
+      "owner_rule": "active Root-O exclusive until terminal; R5 later",
+      "risk": "HIGH"
+    },
+    {
+      "surface": "persistent-index generation/source identity",
+      "owner_rule": "R5 after Root-O",
+      "risk": "HIGH"
+    },
+    {
+      "surface": "Gate-1 envelopes/status schemas",
+      "owner_rule": "R2",
+      "risk": "MEDIUM"
+    },
+    {
+      "surface": "Gate-2 bundle/workload/recovery",
+      "owner_rule": "R3",
+      "risk": "HIGH"
+    },
+    {
+      "surface": "Gate-3 receipt/plan/QC/schema inventory",
+      "owner_rule": "R4 gate3-local; VIP-FVS deltas deferred",
+      "risk": "HIGH"
+    },
+    {
+      "surface": "workspace SOURCE-AUTH",
+      "owner_rule": "admin-owned, execution roots read-only unless separate admin amendment",
+      "risk": "CRITICAL"
+    },
+    {
+      "surface": "canonical main",
+      "owner_rule": "owner-controlled integration only",
+      "risk": "CRITICAL"
+    }
+  ],
+  "overlaps": [
+    {
+      "a": "R1",
+      "b": "active Root-O",
+      "textual": "LOW/NONE",
+      "semantic": "MEDIUM",
+      "convergence_cost": "LOW"
+    },
+    {
+      "a": "R2",
+      "b": "active Root-O",
+      "textual": "NONE",
+      "semantic": "LOW",
+      "convergence_cost": "LOW"
+    },
+    {
+      "a": "R3",
+      "b": "active Root-O",
+      "textual": "NONE",
+      "semantic": "LOW",
+      "convergence_cost": "LOW"
+    },
+    {
+      "a": "R4",
+      "b": "active Root-O",
+      "textual": "NONE_IF_VIPFVS_EXCLUDED",
+      "semantic": "MEDIUM",
+      "convergence_cost": "LOW_TO_MEDIUM"
+    },
+    {
+      "a": "R3",
+      "b": "R5",
+      "textual": "LOW",
+      "semantic": "MEDIUM_HIGH",
+      "convergence_cost": "MEDIUM"
+    },
+    {
+      "a": "R4",
+      "b": "R6",
+      "textual": "MEDIUM",
+      "semantic": "HIGH",
+      "convergence_cost": "HIGH_ORDERED"
+    },
+    {
+      "a": "R5",
+      "b": "active Root-O",
+      "textual": "HIGH",
+      "semantic": "HIGH",
+      "convergence_cost": "PROHIBITIVE_BEFORE_ROOT_O_TERMINAL"
+    }
+  ],
+  "resource_constraints": [
+    "global heavy-local concurrency max 1 unless separately authorized",
+    "model-heavy and FFmpeg-heavy work serialized",
+    "shared worktree/ref administration serialized",
+    "one writer per branch/path ownership domain",
+    "no provider/model/cloud/protected-media activity from this survey authority",
+    "no force push or destructive Git"
+  ],
+  "convergence_strategy": {
+    "sequence": [
+      "fresh convergence analysis",
+      "shared-contract resolution design",
+      "optional challenge/adjudication only for material semantic disagreements",
+      "bounded TDD remediation",
+      "isolated integration candidate",
+      "environment-partitioned verification",
+      "explicit owner-controlled canonical-main integration"
+    ],
+    "rule": "Never auto-merge green roots; never merge sibling hardening work into active Root-O."
+  },
+  "problem_strategy": {
+    "default_remediation_generations": 3,
+    "count_only": "evidence-supported failed remediation attempts in the same load-bearing root-cause family",
+    "do_not_count": [
+      "environment failures",
+      "harness failures before intended code path",
+      "stale-input refusal"
+    ],
+    "deferred_completion_rule": "GOAL_COMPLETE_WITH_DEFERRED_PROBLEMS only for non-load-bearing issues with preserved evidence and reconsideration trigger."
+  },
+  "open_questions": [
+    "What immutable SHA terminalizes RECERT-001 remediation after 13e42a... and what does separate fresh recertification conclude?",
+    "Will the owner authorize post-Root-O convergence and canonical-main integration?",
+    "Which scored/held-out media subset is authorized for Gate-0 outcome work?",
+    "Which local model executions/downloads/provider calls, if any, are authorized for Gate-0/Gate-1?",
+    "Which high-risk nonblocking Gate-3/persistence residuals must close before empirical work?",
+    "Will protected/archive-media Gate-3 validation or production export ever be authorized?"
+  ],
+  "stale_or_superseded_inputs": [
+    {
+      "input": "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md Sept-24 initial frontier",
+      "disposition": "ORIENTATION_ONLY_SUPERSEDED_BY_VERIFIED_I_TO_O_LINEAGE"
+    },
+    {
+      "input": "docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md old bootstrap frontier",
+      "disposition": "HISTORICAL_ORIENTATION"
+    },
+    {
+      "input": "software-completion design/plan I-M/N chapter",
+      "disposition": "LARGELY_EXECUTED; ROOT_O_TERMINAL_SUCCESS_PORTION_STILL_LIVE"
+    },
+    {
+      "input": "Root-O cold-review blockers 001/002/012",
+      "disposition": "HISTORICAL_BLOCKERS_WITH_LATER_REMEDIATION_EVIDENCE; DO_NOT REOPEN AUTOMATICALLY"
+    },
+    {
+      "input": "Root-O final recertification 19f96fe...",
+      "disposition": "NEWER_THAN_COLD_REVIEW_AND CURRENTLY AUTHORITATIVE FOR RECERT-001 BLOCKER"
+    }
+  ],
+  "six_refinement_cycles": [
+    {
+      "cycle": 1,
+      "name": "Freshness / Authority",
+      "result": "current refs re-fetched; active Root-O remains 13e42a; no success inference"
+    },
+    {
+      "cycle": 2,
+      "name": "Coverage",
+      "result": "Gate0-3, VIP-FVS, persistence, real-source, editorial/QC, plans, tests, Problems and Root I-N/O lineage covered"
+    },
+    {
+      "cycle": 3,
+      "name": "Dependencies / Parallelism",
+      "result": "four disjoint initial hardening roots can progress without Root-O output; shared operational roots cannot"
+    },
+    {
+      "cycle": 4,
+      "name": "Shared Contracts / Safety",
+      "result": "critical evidence/temporal/source-auth/admin/main surfaces assigned fail-closed ownership"
+    },
+    {
+      "cycle": 5,
+      "name": "Convergence / Throughput",
+      "result": "four-root shape beats wait-all, giant-root and problem-per-root alternatives"
+    },
+    {
+      "cycle": 6,
+      "name": "Adversarial Planning Review",
+      "result": "R1-R4 can reach truthful local milestones without unseen Root-O values; R5-R9 carry explicit hard blockers/authorizations"
+    }
+  ],
+  "claim_verification": {
+    "important_claims": [
+      {
+        "claim": "canonical main unchanged at survey freeze",
+        "confidence": "HIGH",
+        "verification": "direct git ref read"
+      },
+      {
+        "claim": "active RECERT-001 branch is 13e42a and descendant of 79770e",
+        "confidence": "HIGH",
+        "verification": "direct ref + compare/parent walk"
+      },
+      {
+        "claim": "RECERT-001 is still pending at observed checkpoint",
+        "confidence": "HIGH",
+        "verification": "no authorized handoff directory present at 13e42a; commit chain ends at test hardening rather than terminal evidence"
+      },
+      {
+        "claim": "I-M capabilities exist off-main and N integrated them",
+        "confidence": "HIGH",
+        "verification": "root handoffs + N integration handoff"
+      },
+      {
+        "claim": "R1-R4 planned write surfaces do not overlap active RECERT-001 product/test paths",
+        "confidence": "HIGH",
+        "verification": "launcher V3 exact 3 product + 8 test path list compared against proposed domains"
+      },
+      {
+        "claim": "real Gate outcomes are not observed",
+        "confidence": "HIGH",
+        "verification": "Root-N/O non-claims and software-completion design scope"
+      }
+    ]
+  },
+  "independent_codex_survey": "NOT_USED_NOT_INSPECTED"
+}
