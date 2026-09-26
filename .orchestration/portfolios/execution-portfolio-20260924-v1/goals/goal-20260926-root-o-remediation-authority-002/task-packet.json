@@ -1,0 +1,62 @@
+{
+  "schema_version": "execution-admin-task-packet.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "task_id": "root-o-remediation-authority-002",
+  "goal_id": "goal-20260926-root-o-remediation-authority-002",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_base_sha": "bff7ed2a5b9b70bb6ed7d4469c06ea4ae54acc75",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-remediation-package-v1-authorization-20260926-v1.json",
+  "implementation_authorized": true,
+  "scope": "ADMIN_GOVERNANCE_ONLY",
+  "problem_id": "PROB-ROOT-O-002",
+  "planning_ref": "2c4bd72609a9947967604e55cd313dca9107e0a2",
+  "remediation_design_blob": "d237ac84079a1c38915a5fe977c3fb3d40c0c6fb",
+  "implementation_plan_blob": "b0b1ad3228e1f124a1b45e1aabbb79ab27c257f7",
+  "exact_write_paths": [
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json",
+    ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-post-baseline-source-presence-amendment-20260926-v1.json"
+  ],
+  "exact_historical_presence_to_add": {
+    "root_j": [
+      "src/gate1/schema_validator.py"
+    ],
+    "root_l": [
+      "src/gate2/artifacts.py",
+      "src/gate2/decision.py",
+      "src/gate2/faults.py",
+      "src/gate2/recovery.py",
+      "src/gate2/verify.py"
+    ]
+  },
+  "required_outcomes": [
+    "base source-presence record advanced at same path; old blob preserved by Git history",
+    "manifest base-record blob projection updated to exact new blob",
+    "additive amendment records old->new transition and exact provenance",
+    "scripts/verify-workspace.sh unchanged",
+    "all six paths classify AUTHORIZED_HISTORICAL under Root-O identity",
+    "SOURCE-AUTH unauthorized-count=0 and no DENY",
+    "no Root-O current product-write grant"
+  ],
+  "prohibited_scope": [
+    "scripts/verify-workspace.sh edit",
+    "src/** mutation",
+    "tests/** mutation",
+    "canonical-main mutation/merge",
+    "Gate promotion",
+    "provider/cloud/model activity",
+    "downloads/install",
+    "protected/archive media",
+    "production export",
+    "destructive Git",
+    "force push"
+  ],
+  "terminal_success_state": "ROOT_O_AUTHORITY_002_REMEDIATION_COMPLETE",
+  "allowed_terminal_states": [
+    "ROOT_O_AUTHORITY_002_REMEDIATION_COMPLETE",
+    "BLOCKED_STALE_INPUT",
+    "BLOCKED_AUTHORITY_SCOPE",
+    "BLOCKED_VERIFICATION",
+    "BLOCKED_REMOTE_DIVERGENCE"
+  ]
+}

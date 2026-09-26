@@ -1,0 +1,103 @@
+{
+  "schema_version": "portfolio-root-expansion-authorization.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "record_type": "OWNER_AUTHORIZED_ROOT_EXPANSION",
+  "record_id": "root-o-remediation-package-v1-authorization-20260926-v1",
+  "status": "OWNER_AUTHORIZED",
+  "recorded_on": "2026-09-26",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_base_sha": "bff7ed2a5b9b70bb6ed7d4469c06ea4ae54acc75",
+  "authorization_source": "Explicit owner authorization: all bounded/reversible continuation steps are pre-approved; Root-O remediation package v1 specifically accepted after independent adjudication. Hard separate-authorization categories remain excluded.",
+  "planning_authority": {
+    "ref": "planning/software-architecture-torrent-completion-v1@2c4bd72609a9947967604e55cd313dca9107e0a2",
+    "design_blob": "d237ac84079a1c38915a5fe977c3fb3d40c0c6fb",
+    "r1_plan_blob": "5f9653a453caba63db7ac40bf9cc2e8c714db205",
+    "r2_plan_blob": "b717d75173dd8943797ee95e4f3a10cd81ea19c0",
+    "r3_plan_blob": "b0b1ad3228e1f124a1b45e1aabbb79ab27c257f7",
+    "convergence_recert_plan_blob": "39c946a9185aa91ea500239ed54a65de37894430"
+  },
+  "subject": {
+    "software_candidate_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+    "root_o_evidence_head": "df100616ed292c4e0b546bbbb080ea26913749be"
+  },
+  "roots": [
+    {
+      "root_id": "root-o-remediation-vipfvs-012",
+      "goal_id": "goal-20260926-root-o-remediation-vipfvs-012",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-o-remediation-vipfvs-012",
+      "root_branch": "execution/software-architecture-completion-20260925-v1/root-o-remediation-vipfvs-012",
+      "base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "root_base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-o-remediation-vipfvs-012",
+      "implementation_authorized": true,
+      "exclusive_write_paths_or_domains": [
+        "src/vip_fvs/real_source_service.py",
+        "tests/vip_fvs/unit/test_real_source_service.py",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/CONTEXT.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/REPAIR_EVIDENCE.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/VERIFICATION_LEDGER.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/REVIEW.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/handoff.json"
+      ],
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-remediation-vipfvs-012/task-packet.json"
+    },
+    {
+      "root_id": "root-o-remediation-gate2-001",
+      "goal_id": "goal-20260926-root-o-remediation-gate2-001",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-o-remediation-gate2-001",
+      "root_branch": "execution/software-architecture-completion-20260925-v1/root-o-remediation-gate2-001",
+      "base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "root_base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-o-remediation-gate2-001",
+      "implementation_authorized": true,
+      "exclusive_write_paths_or_domains": [
+        "src/gate2/artifacts.py",
+        "src/gate2/verify.py",
+        "src/gate2/workload.py",
+        "tests/gate2/unit/test_artifacts.py",
+        "tests/gate2/unit/test_workload.py",
+        "tests/gate2/integration/test_bundle_verifier.py",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/CONTEXT.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/REPAIR_EVIDENCE.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/VERIFICATION_LEDGER.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/REVIEW.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/handoff.json"
+      ],
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-remediation-gate2-001/task-packet.json"
+    }
+  ],
+  "admin_remediation": {
+    "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-remediation-authority-002/task-packet.json",
+    "implementation_authorized": true,
+    "problem_id": "PROB-ROOT-O-002",
+    "exact_write_paths": [
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/manifest.json",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-post-baseline-source-presence-amendment-20260926-v1.json"
+    ]
+  },
+  "sequencing": "R3 first to establish durable historical SOURCE-AUTH; R1/R2 then independently executable and may run in parallel. Convergence/re-certification authority will be materialized later using exact accepted R1/R2/R3 terminals without asking for routine re-approval.",
+  "authorization_flags": {
+    "PRODUCT_REMEDIATION_R1_AUTHORIZED": true,
+    "PRODUCT_REMEDIATION_R2_AUTHORIZED": true,
+    "ADMIN_REMEDIATION_R3_AUTHORIZED": true,
+    "CONVERGENCE_DESIGN_PREAUTHORIZED": true,
+    "FRESH_RECERT_DESIGN_PREAUTHORIZED": true,
+    "CANONICAL_MAIN_INTEGRATION_AUTHORIZED": false,
+    "GATE_PROMOTION_AUTHORIZED": false,
+    "PROVIDER_MODEL_ACTIVITY_AUTHORIZED": false,
+    "DOWNLOAD_INSTALL_AUTHORIZED": false,
+    "PROTECTED_MEDIA_AUTHORIZED": false,
+    "PRODUCTION_EXPORT_AUTHORIZED": false,
+    "DESTRUCTIVE_GIT_AUTHORIZED": false,
+    "FORCE_PUSH_AUTHORIZED": false
+  },
+  "non_effects": [
+    "no canonical-main mutation",
+    "no Gate promotion",
+    "no Root-O cold evidence rewrite",
+    "no production/protected/provider activity",
+    "no PROB-ROOT-O-007 remediation authorization",
+    "no scripts/verify-workspace.sh mutation"
+  ]
+}

@@ -3869,6 +3869,112 @@
         "M3-OPEN-3"
       ],
       "deferred_scope_note": "Real benchmark/outcome/scale/protected-media/production/provider/model work remains outside this software-completion closure."
+    },
+    {
+      "schema_version": "execution-root-task-packet.v1",
+      "portfolio_id": "execution-portfolio-20260924-v1",
+      "root_id": "root-o-remediation-vipfvs-012",
+      "goal_id": "goal-20260926-root-o-remediation-vipfvs-012",
+      "root_branch": "execution/software-architecture-completion-20260925-v1/root-o-remediation-vipfvs-012",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-o-remediation-vipfvs-012",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-o-remediation-vipfvs-012",
+      "root_base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "substantive_base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "root_initial_head_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "initial_head_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "current_phase": "IMPLEMENTATION_AUTHORIZED",
+      "launch_state": "READY_FOR_IMPLEMENTATION",
+      "implementation_authorized": true,
+      "review_authorized": true,
+      "design_approval_required": false,
+      "parallel_class": "INDEPENDENT_AFTER_AUTHORITY_002",
+      "dependency_class": "REQUIRES_ROOT_O_AUTHORITY_002_CLEAN_SOURCE_AUTH",
+      "dependencies": [
+        "df100616ed292c4e0b546bbbb080ea26913749be"
+      ],
+      "exclusive_write_paths_or_domains": [
+        "src/vip_fvs/real_source_service.py",
+        "tests/vip_fvs/unit/test_real_source_service.py",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/CONTEXT.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/REPAIR_EVIDENCE.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/VERIFICATION_LEDGER.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/REVIEW.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/handoff.json"
+      ],
+      "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY; BOUNDED_REMEDIATION",
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-remediation-vipfvs-012/task-packet.json",
+      "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-remediation-package-v1-authorization-20260926-v1.json",
+      "prohibited_scope": [
+        "canonical-main mutation or merge",
+        "Gate promotion",
+        "provider/cloud/model calls",
+        "model or dependency downloads/installations",
+        "protected/archive media",
+        "real archive execution",
+        "production render/export",
+        "Chapter-2 empirical execution",
+        "destructive Git",
+        "force push",
+        "editing scripts/verify-workspace.sh",
+        "editing Root-O cold-review evidence/history"
+      ],
+      "terminal_success_state": "ROOT_O_REMEDIATION_VIPFVS_012_COMPLETE"
+    },
+    {
+      "schema_version": "execution-root-task-packet.v1",
+      "portfolio_id": "execution-portfolio-20260924-v1",
+      "root_id": "root-o-remediation-gate2-001",
+      "goal_id": "goal-20260926-root-o-remediation-gate2-001",
+      "root_branch": "execution/software-architecture-completion-20260925-v1/root-o-remediation-gate2-001",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-o-remediation-gate2-001",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-o-remediation-gate2-001",
+      "root_base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "substantive_base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "root_initial_head_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "initial_head_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "current_phase": "IMPLEMENTATION_AUTHORIZED",
+      "launch_state": "READY_FOR_IMPLEMENTATION",
+      "implementation_authorized": true,
+      "review_authorized": true,
+      "design_approval_required": false,
+      "parallel_class": "INDEPENDENT_AFTER_AUTHORITY_002",
+      "dependency_class": "REQUIRES_ROOT_O_AUTHORITY_002_CLEAN_SOURCE_AUTH",
+      "dependencies": [
+        "df100616ed292c4e0b546bbbb080ea26913749be"
+      ],
+      "exclusive_write_paths_or_domains": [
+        "src/gate2/artifacts.py",
+        "src/gate2/verify.py",
+        "src/gate2/workload.py",
+        "tests/gate2/unit/test_artifacts.py",
+        "tests/gate2/unit/test_workload.py",
+        "tests/gate2/integration/test_bundle_verifier.py",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/CONTEXT.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/REPAIR_EVIDENCE.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/VERIFICATION_LEDGER.json",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/REVIEW.md",
+        ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/handoff.json"
+      ],
+      "exclusive_write_paths_or_domains_state": "EXACT_PATHS_ONLY; BOUNDED_REMEDIATION",
+      "task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-remediation-gate2-001/task-packet.json",
+      "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-remediation-package-v1-authorization-20260926-v1.json",
+      "prohibited_scope": [
+        "canonical-main mutation or merge",
+        "Gate promotion",
+        "provider/cloud/model calls",
+        "model or dependency downloads/installations",
+        "protected/archive media",
+        "real archive execution",
+        "production render/export",
+        "Chapter-2 empirical execution",
+        "destructive Git",
+        "force push",
+        "editing scripts/verify-workspace.sh",
+        "editing Root-O cold-review evidence/history"
+      ],
+      "terminal_success_state": "ROOT_O_REMEDIATION_GATE2_001_COMPLETE"
     }
   ],
   "root_topology": [
@@ -3981,6 +4087,30 @@
       "current_phase": "COLD_REVIEW_AUTHORIZED",
       "dependency_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
       "root_n_evidence_head": "d9533a4f1998717984f5cb1e46e6259da54ec2ef"
+    },
+    {
+      "root_id": "root-o-remediation-vipfvs-012",
+      "goal_id": "goal-20260926-root-o-remediation-vipfvs-012",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-o-remediation-vipfvs-012",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-o-remediation-vipfvs-012",
+      "substantive_base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "initial_head_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "launch_state": "READY_FOR_IMPLEMENTATION",
+      "current_phase": "IMPLEMENTATION_AUTHORIZED",
+      "dependency_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "sequencing_note": "Do not begin final SOURCE-AUTH/certification until ROOT_O_AUTHORITY_002_REMEDIATION_COMPLETE is verified."
+    },
+    {
+      "root_id": "root-o-remediation-gate2-001",
+      "goal_id": "goal-20260926-root-o-remediation-gate2-001",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-o-remediation-gate2-001",
+      "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-o-remediation-gate2-001",
+      "substantive_base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "initial_head_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "launch_state": "READY_FOR_IMPLEMENTATION",
+      "current_phase": "IMPLEMENTATION_AUTHORIZED",
+      "dependency_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+      "sequencing_note": "Do not begin final SOURCE-AUTH/certification until ROOT_O_AUTHORITY_002_REMEDIATION_COMPLETE is verified."
     }
   ],
   "s0_inventory_path": "/Users/yusuf/.codex/visualizations/2026/09/24/01a0d1fb-7dc8-7600-8180-0549050eed45/s0-local-inventory.txt",
@@ -4634,5 +4764,23 @@
     "canonical_main_integration_authorized": false,
     "gate_promotion_authorized": false,
     "note": "Additive exact one-root projection for Root N. It adds one root slot, one task packet, and one owner expansion authority record, and leaves every historical authority record unchanged."
+  },
+  "owner_authorization_ref_root_o_remediation_v1": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-remediation-package-v1-authorization-20260926-v1.json",
+  "root_o_remediation_package_v1": {
+    "status": "OWNER_AUTHORIZED",
+    "record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-remediation-package-v1-authorization-20260926-v1.json",
+    "planning_ref": "2c4bd72609a9947967604e55cd313dca9107e0a2",
+    "design_blob": "d237ac84079a1c38915a5fe977c3fb3d40c0c6fb",
+    "r1_plan_blob": "5f9653a453caba63db7ac40bf9cc2e8c714db205",
+    "r2_plan_blob": "b717d75173dd8943797ee95e4f3a10cd81ea19c0",
+    "r3_plan_blob": "b0b1ad3228e1f124a1b45e1aabbb79ab27c257f7",
+    "convergence_recert_plan_blob": "39c946a9185aa91ea500239ed54a65de37894430",
+    "subject_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+    "root_o_evidence_head": "df100616ed292c4e0b546bbbb080ea26913749be",
+    "sequencing": "R3 authority first; then R1 and R2 may execute in parallel; convergence and fresh re-certification are separately materialized after exact remediation terminals are verified.",
+    "authorization_record_blob": "TO_BE_BOUND_BY_THIS_COMMIT",
+    "r1_task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-remediation-vipfvs-012/task-packet.json",
+    "r2_task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-remediation-gate2-001/task-packet.json",
+    "r3_task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-remediation-authority-002/task-packet.json"
   }
 }

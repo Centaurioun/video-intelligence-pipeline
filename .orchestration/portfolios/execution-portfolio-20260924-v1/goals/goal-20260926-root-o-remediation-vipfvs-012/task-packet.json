@@ -1,0 +1,93 @@
+{
+  "schema_version": "execution-root-task-packet.v1",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "root_base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "root_initial_head_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "launch_state": "READY_FOR_IMPLEMENTATION",
+  "current_phase": "IMPLEMENTATION_AUTHORIZED",
+  "implementation_authorized": true,
+  "review_authorized": true,
+  "design_approval_required": false,
+  "authorized_by_owner_on": "2026-09-26",
+  "authorization_ref": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-remediation-package-v1-authorization-20260926-v1.json",
+  "root_o_subject_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "root_o_evidence_head": "df100616ed292c4e0b546bbbb080ea26913749be",
+  "planning_ref": "2c4bd72609a9947967604e55cd313dca9107e0a2",
+  "remediation_design_blob": "d237ac84079a1c38915a5fe977c3fb3d40c0c6fb",
+  "stale_base_rule": "Preserve exact base 458960a855800ff915a7ab26f7f511f6dcfbf557; no rebase or silent substitution.",
+  "no_main_merge_rule": "No canonical-main mutation or merge.",
+  "prohibited_scope": [
+    "canonical-main mutation or merge",
+    "Gate promotion",
+    "provider/cloud/model calls",
+    "model/checkpoint downloads",
+    "dependency installation/system package mutation",
+    "protected/archive media",
+    "real archive execution",
+    "production render/export",
+    "Chapter-2 empirical benchmark/scale work",
+    "destructive Git",
+    "force push",
+    "rebase of accepted history",
+    "editing scripts/verify-workspace.sh",
+    "editing Root-O cold-review evidence/history"
+  ],
+  "root_id": "root-o-remediation-vipfvs-012",
+  "goal_id": "goal-20260926-root-o-remediation-vipfvs-012",
+  "root_branch": "execution/software-architecture-completion-20260925-v1/root-o-remediation-vipfvs-012",
+  "worktree_path": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-o-remediation-vipfvs-012",
+  "authorization_scope_statement": "Bounded TDD remediation of PROB-ROOT-O-012 only. Exact product/test paths only; evidence paths only under this root.",
+  "exclusive_write_paths_or_domains": [
+    "src/vip_fvs/real_source_service.py",
+    "tests/vip_fvs/unit/test_real_source_service.py",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/CONTEXT.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/REPAIR_EVIDENCE.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/VERIFICATION_LEDGER.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/REVIEW.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/handoff.json"
+  ],
+  "expected_read_paths": [
+    "src/vip_fvs/real_source_service.py",
+    "src/vip_fvs/real_source_probe.py",
+    "src/vip_fvs/source_adapter.py",
+    "tests/vip_fvs/unit/test_real_source_service.py",
+    "Root-O PROB-ROOT-O-012 evidence at df100616ed292c4e0b546bbbb080ea26913749be",
+    "docs/superpowers/specs/2026-09-26-root-o-remediation-package-v1-design.md",
+    "docs/superpowers/plans/2026-09-26-root-o-remediation-vipfvs-012-plan.md"
+  ],
+  "required_method": [
+    "test-driven-development",
+    "systematic-debugging",
+    "requesting-code-review",
+    "receiving-code-review",
+    "verification-before-completion",
+    "using-git-worktrees"
+  ],
+  "required_tests": [
+    "focused real_source_service tests",
+    "tests/vip_fvs",
+    "Root-G exact protected 132-node surface",
+    "generated-media exact ffprobe/product-path proof",
+    "SOURCE-AUTH after R3 admin remediation"
+  ],
+  "product_paths": [
+    "src/vip_fvs/real_source_service.py"
+  ],
+  "test_paths": [
+    "tests/vip_fvs/unit/test_real_source_service.py"
+  ],
+  "forbidden_product_paths": [
+    "src/vip_fvs/real_source_probe.py",
+    "src/vip_fvs/source_adapter.py"
+  ],
+  "terminal_success_state": "ROOT_O_REMEDIATION_VIPFVS_012_COMPLETE",
+  "allowed_terminal_states": [
+    "ROOT_O_REMEDIATION_VIPFVS_012_COMPLETE",
+    "BLOCKED_STALE_INPUT",
+    "BLOCKED_AUTHORITY_SCOPE",
+    "BLOCKED_EXPECTED_RED_MISMATCH",
+    "BLOCKED_VERIFICATION",
+    "BLOCKED_REMOTE_DIVERGENCE"
+  ]
+}
