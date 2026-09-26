@@ -20,7 +20,7 @@
   },
   "previous_wip_checkpoint_sha": "02dfb7aaba1588b33e33b644b61b2400f4e59aef",
   "transfer_checkpoint_classification": "superseded; the 02dfb7aa WIP frontier was unreproducible and is no longer the active frontier",
-  "current_task": "Task 5",
+  "current_task": "Task 6",
   "task1_status": "ACCEPTED",
   "task1_accepted_by": "DEEPSEEK_CONTROLLER",
   "task1_accepted_at_head": "e4ba2d393c586237a7b798cf4642f9a91aefbcc8",
@@ -74,7 +74,7 @@
   "produced_contract_deltas": [],
   "python_native_closure_baseline": "NOT_OBSERVED",
   "generation_b_eligibility": "BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE",
-  "next_action": "Task 4 accepted at 4e0594ee after exact inventory, focused/full regression, TDD merge-history remediation, and fresh review. Task 5 is active; continue the remaining authorized V7 frontier after its verified handoff.",
+  "next_action": "Task 5 accepted after exact inventory, focused/full unit regression, TDD S4 root-conflict fix, and independent review. Task 6 is next; continue only within V7 authorization and stop boundaries.",
   "pre_push_checks": {
     "git_diff_cached_check": "PASS",
     "high_confidence_secret_scan": "PASS (no tracked-file matches; no secret-like patterns in diff)",
@@ -183,6 +183,24 @@
     "open_problem_ids": [],
     "produced_contract_deltas": []
   },
-  "task5_status": "ACTIVE",
-  "task5_lane_id": "BUILD-TASK5-AUTHORITY"
+  "task5_status": "ACCEPTED",
+  "task5_lane_id": "BUILD-TASK5-AUTHORITY",
+  "task5_accepted_at_head": "1a513df764b1e6d15ee41e5c64c23a60d64e92c1",
+  "task5_evidence": {
+    "status": "ACCEPTED",
+    "accepted_at_head": "1a513df764b1e6d15ee41e5c64c23a60d64e92c1",
+    "changed_paths": [
+      "src/gate0/feasibility/macos_stage_b_evidence_authority.py",
+      "tests/gate0/unit/test_evidence_authority.py"
+    ],
+    "test_inventory": "20/20 exact frozen V7 plan-owned collected node IDs",
+    "focused_test": "PYTHONPATH=src \"$GATE0_PY\" -m pytest tests/gate0/unit/test_evidence_authority.py -q -> 20 passed",
+    "full_unit_regression": "PYTHONPATH=src \"$GATE0_PY\" -m pytest tests/gate0/unit -q -p no:randomly -> 1221 passed",
+    "red_green": "S4 root conflict tests observed RED before mandatory verifier-derived root inputs; focused suite GREEN after comparison enforcement",
+    "diff_check": "PASS",
+    "review": "PASS; S4 exact schemas and roots compare only with explicit verifier-derived inputs; no host probing or profile measurement",
+    "open_problem_ids": [],
+    "produced_contract_deltas": [],
+    "authority_boundary": "No live host scan/profile freeze, provider/model request, protected media, or Gate promotion performed"
+  }
 }
