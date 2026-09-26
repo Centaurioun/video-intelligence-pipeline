@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sqlite3
 import subprocess
@@ -173,63 +174,72 @@ def _real_runtime(args: Any) -> Any:
 
 
 def _prepare_real(args: Any) -> dict[str, Any]:
-    from .pilot_authorization import (PilotAuthorizationError, load_pilot_authorization,
-                                      require_prepare_authorization)
+    from .pilot_authorization import (
+        PilotAuthorizationError,
+        PrepareAuthorizationContext,
+        load_prepare_authorization_artifact,
+        validate_prepare_authorization,
+        validate_prepare_source_identity,
+    )
     authorization_path = Path(args.pilot_authorization)
     try:
-        owner_authorization = load_pilot_authorization(authorization_path)
+        artifact = load_prepare_authorization_artifact(authorization_path)
+        index_root = Path(args.index_root)
+        output_root = Path(args.output_root)
+        model_root = Path(args.model_root)
+        run_dir = Path(args.run_dir)
+        selected_stream_index = getattr(args, "selected_stream_index", None)
+        if selected_stream_index is None:
+            selected_stream_index = artifact.values["selected_stream_index"]
+
+        def context(*, model_identity: str, model_revision: str, weights_sha256: str,
+                    semantic_space_id: str) -> PrepareAuthorizationContext:
+            index_digest = hashlib.sha256(
+                json.dumps(str(index_root), sort_keys=True, separators=(",", ":")).encode()
+            ).hexdigest()
+            return PrepareAuthorizationContext(
+                source_path=Path(args.source), source_revision_id=args.source_revision_id,
+                query=args.query, model_root=model_root, model_identity=model_identity,
+                model_revision=model_revision, weights_sha256=weights_sha256,
+                semantic_space_id=semantic_space_id, index_root=index_root,
+                index_digest=index_digest, output_root=output_root, run_dir=run_dir,
+                device=args.device, selected_stream_index=selected_stream_index,
+            )
+
+        # Stage A is artifact-only: it validates the sealed envelope without
+        # opening the source, constructing a model, or creating output/index state.
+        artifact_context = context(
+            model_identity=args.model_identity, model_revision=args.model_revision,
+            weights_sha256=args.weights_sha256,
+            semantic_space_id=str(artifact.values["semantic_space_id"]),
+        )
+        accepted = validate_prepare_authorization(artifact, artifact_context, phase="artifact")
     except (OSError, ValueError, PilotAuthorizationError) as exc:
         raise SystemExit(f"PREPARE_AUTHORIZATION_INVALID:{exc}") from exc
-    try:
-        require_prepare_authorization(owner_authorization, source_path=Path(args.source),
-            source_revision_id=args.source_revision_id, query=args.query,
-            model_root=Path(args.model_root), model_identity=args.model_identity,
-            model_revision=args.model_revision, weights_sha256=args.weights_sha256,
-            index_root=Path(args.index_root), output_root=Path(args.output_root),
-            selected_stream_index=getattr(args, "selected_stream_index", None))
-    except PilotAuthorizationError as exc:
-        raise SystemExit(str(exc)) from exc
+
     runtime = _real_runtime(args)
     semantic_space = runtime.semantic_space
     from persistent_local_index.model_space import semantic_space_id
     try:
-        require_prepare_authorization(owner_authorization, source_path=Path(args.source),
-            source_revision_id=args.source_revision_id, query=args.query,
-            model_root=Path(args.model_root), model_identity=str(semantic_space.model_identity),
+        # Stage B reads source identity only after Stage A and runtime creation;
+        # Stage C then binds the actual checked runtime and invocation context.
+        validate_prepare_source_identity(accepted, artifact_context)
+        runtime_context = context(
+            model_identity=str(semantic_space.model_identity),
             model_revision=str(semantic_space.frozen_revision),
-            weights_sha256=str(semantic_space.weights_sha256), index_root=Path(args.index_root),
-            output_root=Path(args.output_root), selected_stream_index=getattr(args, "selected_stream_index", None),
-            semantic_space_id=semantic_space_id(semantic_space))
-    except PilotAuthorizationError as exc:
+            weights_sha256=str(semantic_space.weights_sha256),
+            semantic_space_id=semantic_space_id(semantic_space),
+        )
+        validate_prepare_authorization(artifact, runtime_context, phase="runtime")
+    except (PilotAuthorizationError, OSError, TypeError, ValueError) as exc:
         raise SystemExit(f"PREPARE_RUNTIME_SEMANTIC_SPACE_INVALID:{exc}") from exc
-    authorization = {
-        "authorization_id": owner_authorization.authorization_id,
-        "source_path": str(owner_authorization.source_path.resolve()),
-        "discovery_policy_ref": str(owner_authorization.authorization_id),
-        "refinement_policy_ref": str(owner_authorization.authorization_id),
-        "policy_digest": owner_authorization.policy_digest,
-        "scope_digest": owner_authorization.scope_digest,
-        "source_revision_id": owner_authorization.source_revision_id,
-        "source_sha256": owner_authorization.source_sha256,
-        "query_digest": owner_authorization.query_digest,
-        "model_identity": owner_authorization.model_identity,
-        "model_revision": owner_authorization.model_revision,
-        "weights_sha256": owner_authorization.weights_sha256,
-        "semantic_space_id": owner_authorization.semantic_space_id,
-        "index_root": str(owner_authorization.index_root.resolve()),
-        "output_root": str(owner_authorization.output_root.resolve()),
-        "index_digest": owner_authorization.index_digest,
-        "allowed_stages": list(owner_authorization.allowed_stages),
-        "local_only": owner_authorization.local_only,
-        "expires_at": owner_authorization.expires_at,
-        "revoked": owner_authorization.revoked,
-        "selected_stream_index": owner_authorization.selected_stream_index,
-    }
     request = RealSourceRequest(source_path=Path(args.source), query=args.query,
-        authorization=authorization,
-        runtime=runtime, index_root=Path(args.index_root), output_root=Path(args.output_root),
-        run_dir=Path(args.run_dir), source_revision_id=owner_authorization.source_revision_id,
-        selected_stream_index=getattr(args, "selected_stream_index", None) if getattr(args, "selected_stream_index", None) is not None else owner_authorization.selected_stream_index,
+        authorization_path=authorization_path,
+        authorization_record_digest=accepted.record_digest,
+        device=args.device, model_root=model_root,
+        runtime=runtime, index_root=index_root, output_root=output_root,
+        run_dir=run_dir, source_revision_id=args.source_revision_id,
+        selected_stream_index=selected_stream_index,
         attempt_id=args.attempt_id, probe_executable=Path(args.probe_executable))
     result = prepare_real_source(request)
     receipt = build_preparation_receipt(result, run_id=args.attempt_id, attempt_id=args.attempt_id)

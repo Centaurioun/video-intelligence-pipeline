@@ -7,9 +7,180 @@ from pathlib import Path
 import hashlib
 import os
 import stat
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from gate0.canonical_json import canonical_bytes
+import pytest
 
 from vip_fvs import cli
 from persistent_local_index.model_space import semantic_space_id
+
+
+def _write_prepare_artifact(tmp_path: Path, *, source: Path, runtime, query: str = "target") -> tuple[Path, dict[str, object]]:
+    """Create one synthetic, fully digest-bound prepare artifact."""
+    model_root = tmp_path / "model"
+    index_root = tmp_path / "index"
+    output_root = tmp_path / "out"
+    space = runtime.semantic_space
+    source_sha = hashlib.sha256(source.read_bytes()).hexdigest()
+    query_digest = hashlib.sha256(json.dumps(query, separators=(",", ":")).encode()).hexdigest()
+    payload: dict[str, object] = {
+        "source_path": str(source), "source_sha256": source_sha,
+        "purpose": "REAL_SOURCE_FVS_PREPARE_ACCEPTANCE", "model_root": str(model_root),
+        "model_revision": space.frozen_revision, "weights_sha256": space.weights_sha256,
+        "runtime_root": str(tmp_path / "runtime"), "index_root": str(index_root),
+        "output_root": str(output_root),
+        "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
+        "authorization_id": "cli-prepare-auth", "source_revision_id": "rev-cli",
+        "query_digest": query_digest, "semantic_space_id": semantic_space_id(space),
+        "model_identity": space.model_identity,
+        "index_digest": hashlib.sha256(json.dumps(str(index_root), separators=(",", ":")).encode()).hexdigest(),
+        "local_only": True, "expires_at": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
+        "revoked": False, "selected_stream_index": 0,
+    }
+    policy = {"allowed_stages": payload["allowed_stages"], "authorization_id": payload["authorization_id"],
+              "excluded_operations": ["human_decision", "real_plan", "preview", "render", "export", "production", "gate_promotion", "sibling_directory_traversal"],
+              "local_only": True, "model_download_allowed": False, "provider_network_allowed": False,
+              "purpose": payload["purpose"], "revoked": False, "terminal_state": "AWAITING_EDITORIAL_DECISION"}
+    scope = {"device": "cpu", "index_root": str(index_root), "model_identity": space.model_identity,
+             "model_revision": space.frozen_revision, "output_root": str(output_root),
+             "query_digest": query_digest, "run_dir": str(tmp_path / "run"), "selected_stream_index": 0,
+             "semantic_space_id": semantic_space_id(space), "source_revision_id": "rev-cli",
+             "source_sha256": source_sha, "weights_sha256": space.weights_sha256}
+    payload["policy_digest"] = hashlib.sha256(canonical_bytes(policy)).hexdigest()
+    payload["scope_digest"] = hashlib.sha256(canonical_bytes(scope)).hexdigest()
+    payload["record_digest"] = hashlib.sha256(canonical_bytes(payload)).hexdigest()
+    path = tmp_path / "prepare-authorization.json"
+    path.write_text(json.dumps(payload, sort_keys=True), encoding="utf-8")
+    return path, payload
+
+
+def _cli_runtime():
+    import numpy as np
+    from vip_fvs.local_semantic import checked_runtime
+    from vip_fvs.retrieval_adapter import fake_semantic_space
+    return checked_runtime(image_embedder=lambda paths: np.ones((len(paths), 768), dtype=np.float32),
+                           text_embedder=lambda texts: np.ones((len(texts), 768), dtype=np.float32),
+                           semantic_space=fake_semantic_space(), fake=False,
+                           runtime_identity="cli-test-runtime")
+
+
+@pytest.mark.parametrize("payload", [{}, {"record_digest": "not-a-digest"}, {"purpose": "tampered"}])
+def test_prepare_real_rejects_invalid_artifact_before_runtime_or_source_access(monkeypatch, tmp_path: Path, payload):
+    auth_path = tmp_path / "authorization.json"
+    auth_path.write_text(json.dumps(payload), encoding="utf-8")
+    calls: list[str] = []
+    monkeypatch.setattr(cli, "_real_runtime", lambda args: calls.append("runtime"))
+    monkeypatch.setattr(cli, "prepare_real_source", lambda request: calls.append("prepare"))
+    with pytest.raises(SystemExit, match="PREPARE_AUTHORIZATION_INVALID"):
+        cli.main(["prepare-real", "--source", str(tmp_path / "missing.mp4"), "--query", "target",
+                  "--index-root", str(tmp_path / "index"), "--output-root", str(tmp_path / "out"),
+                  "--run-dir", str(tmp_path / "run"), "--source-revision-id", "rev-cli",
+                  "--attempt-id", "attempt-cli", "--pilot-authorization", str(auth_path),
+                  "--model-root", str(tmp_path / "model"), "--model-identity", "model",
+                  "--model-revision", "revision", "--weights-sha256", "a" * 64,
+                  "--selected-stream-index", "0", "--probe-executable", "ffprobe"])
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    ("mutation", "reason"),
+    [
+        ("expired", "PREPARE_AUTHORIZATION_EXPIRED"),
+        ("revoked", "PREPARE_AUTHORIZATION_REVOKED"),
+        ("non_local", "PREPARE_AUTHORIZATION_LOCAL_ONLY_REQUIRED"),
+        ("alternate_purpose", "PREPARE_AUTHORIZATION_PURPOSE_MISMATCH"),
+        ("policy_digest", "PREPARE_AUTHORIZATION_POLICY_DIGEST_MISMATCH"),
+        ("scope_digest", "PREPARE_AUTHORIZATION_SCOPE_DIGEST_MISMATCH"),
+    ],
+)
+def test_prepare_real_denial_matrix_stays_before_runtime_and_source_access(
+    monkeypatch, tmp_path: Path, mutation: str, reason: str
+):
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"synthetic source")
+    runtime = _cli_runtime()
+    auth_path, payload = _write_prepare_artifact(tmp_path, source=source, runtime=runtime)
+    if mutation == "expired":
+        payload["expires_at"] = "2000-01-01T00:00:00+00:00"
+    elif mutation == "revoked":
+        payload["revoked"] = True
+    elif mutation == "non_local":
+        payload["local_only"] = False
+    elif mutation == "alternate_purpose":
+        payload["purpose"] = "ALTERNATE_PURPOSE"
+    elif mutation == "policy_digest":
+        payload["policy_digest"] = "0" * 64
+    elif mutation == "scope_digest":
+        payload["scope_digest"] = "0" * 64
+    payload["record_digest"] = hashlib.sha256(canonical_bytes(
+        {key: value for key, value in payload.items() if key != "record_digest"}
+    )).hexdigest()
+    auth_path.write_text(json.dumps(payload, sort_keys=True), encoding="utf-8")
+
+    monkeypatch.setattr(cli, "_real_runtime", lambda args: pytest.fail("runtime opened before denial"))
+    original_is_file = Path.is_file
+    original_stat = Path.stat
+    original_resolve = Path.resolve
+    original_open = Path.open
+    original_read_bytes = Path.read_bytes
+    source_calls: list[str] = []
+
+    def guard(method, name):
+        def wrapped(path, *args, **kwargs):
+            if path == source:
+                source_calls.append(name)
+                raise AssertionError(f"source accessed during Stage A: {name}")
+            return method(path, *args, **kwargs)
+        return wrapped
+
+    monkeypatch.setattr(Path, "is_file", guard(original_is_file, "is_file"))
+    monkeypatch.setattr(Path, "stat", guard(original_stat, "stat"))
+    monkeypatch.setattr(Path, "resolve", guard(original_resolve, "resolve"))
+    monkeypatch.setattr(Path, "open", guard(original_open, "open"))
+    monkeypatch.setattr(Path, "read_bytes", guard(original_read_bytes, "read_bytes"))
+
+    with pytest.raises(SystemExit, match=f"PREPARE_AUTHORIZATION_INVALID:.*{reason}"):
+        cli.main([
+            "prepare-real", "--source", str(source), "--query", "target",
+            "--index-root", str(tmp_path / "index"), "--output-root", str(tmp_path / "out"),
+            "--run-dir", str(tmp_path / "run"), "--source-revision-id", "rev-cli",
+            "--attempt-id", "attempt-cli", "--pilot-authorization", str(auth_path),
+            "--model-root", str(tmp_path / "model"), "--model-identity", runtime.semantic_space.model_identity,
+            "--model-revision", runtime.semantic_space.frozen_revision,
+            "--weights-sha256", runtime.semantic_space.weights_sha256,
+            "--selected-stream-index", "0", "--probe-executable", "ffprobe",
+        ])
+    assert source_calls == []
+
+
+def test_prepare_real_passes_typed_authority_handoff_after_runtime_validation(monkeypatch, tmp_path: Path, capsys):
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"synthetic source")
+    runtime = _cli_runtime()
+    auth_path, payload = _write_prepare_artifact(tmp_path, source=source, runtime=runtime)
+    seen = {}
+    monkeypatch.setattr(cli, "_real_runtime", lambda args: runtime)
+    monkeypatch.setattr(cli, "prepare_real_source", lambda request: (
+        seen.__setitem__("request", request) or
+        SimpleNamespace(bundle_path=tmp_path / "bundle.json", record_digest="bundle-digest")
+    ))
+    monkeypatch.setattr(cli, "build_preparation_receipt", lambda result, **kwargs: SimpleNamespace(record={"status": "SUCCEEDED"}, record_digest="receipt"))
+    monkeypatch.setattr(cli, "save_real_receipt", lambda receipt, path: path)
+    assert cli.main(["prepare-real", "--source", str(source), "--query", "target",
+                     "--index-root", str(tmp_path / "index"), "--output-root", str(tmp_path / "out"),
+                     "--run-dir", str(tmp_path / "run"), "--source-revision-id", "rev-cli",
+                     "--attempt-id", "attempt-cli", "--pilot-authorization", str(auth_path),
+                     "--model-root", str(tmp_path / "model"), "--model-identity", runtime.semantic_space.model_identity,
+                     "--model-revision", runtime.semantic_space.frozen_revision,
+                     "--weights-sha256", runtime.semantic_space.weights_sha256,
+                     "--selected-stream-index", "0", "--probe-executable", "ffprobe"]) == 0
+    request = seen["request"]
+    assert request.authorization_path == auth_path
+    assert request.authorization_record_digest == payload["record_digest"]
+    assert request.model_root == Path(payload["model_root"])
+    assert request.device == "cpu" and request.selected_stream_index == 0
+    assert not hasattr(request, "authorization")
 
 
 def test_preview_real_dispatches_to_sealed_preview_chain(monkeypatch, tmp_path: Path, capsys):
@@ -87,19 +258,36 @@ def test_generated_prepare_to_preview_chain_has_no_authority_monkeypatch(monkeyp
     )
     auth = {
         "authorization_id": "prepare-auth-v3", "source_path": str(source.resolve()),
+        "purpose": "REAL_SOURCE_FVS_PREPARE_ACCEPTANCE",
         "source_revision_id": "generated-rev", "source_sha256": source_sha,
         "query_digest": hashlib.sha256(b'"target"').hexdigest(),
         "model_identity": runtime.semantic_space.model_identity,
         "model_revision": runtime.semantic_space.frozen_revision,
         "weights_sha256": runtime.semantic_space.weights_sha256,
         "semantic_space_id": semantic_space_id(runtime.semantic_space),
+        "model_root": str((tmp_path / "model").resolve()), "runtime_root": str((tmp_path / "runtime").resolve()),
         "index_root": str(index_root.resolve()), "index_digest": hashlib.sha256((f'"{index_root}"').encode()).hexdigest(),
         "output_root": str(output_root.resolve()), "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
-        "local_only": True, "discovery_policy_ref": "discover-v3", "refinement_policy_ref": "refine-v3",
-        "policy_digest": "1" * 64, "scope_digest": "2" * 64,
+        "local_only": True,
+        "expires_at": "2099-01-01T00:00:00+00:00", "revoked": False, "selected_stream_index": 0,
     }
+    policy = {"allowed_stages": auth["allowed_stages"], "authorization_id": auth["authorization_id"],
+                  "excluded_operations": ["human_decision", "real_plan", "preview", "render", "export", "production", "gate_promotion", "sibling_directory_traversal"],
+              "local_only": True, "model_download_allowed": False, "provider_network_allowed": False,
+              "purpose": "REAL_SOURCE_FVS_PREPARE_ACCEPTANCE", "revoked": False, "terminal_state": "AWAITING_EDITORIAL_DECISION"}
+    scope = {"device": "cpu", "index_root": str(index_root), "model_identity": runtime.semantic_space.model_identity,
+                 "model_revision": runtime.semantic_space.frozen_revision, "output_root": str(output_root),
+                 "query_digest": auth["query_digest"], "run_dir": str(run_dir), "selected_stream_index": 0,
+             "semantic_space_id": semantic_space_id(runtime.semantic_space), "source_revision_id": "generated-rev",
+             "source_sha256": source_sha, "weights_sha256": runtime.semantic_space.weights_sha256}
+    auth["policy_digest"] = hashlib.sha256(canonical_bytes(policy)).hexdigest()
+    auth["scope_digest"] = hashlib.sha256(canonical_bytes(scope)).hexdigest()
+    auth["record_digest"] = hashlib.sha256(canonical_bytes(auth)).hexdigest()
+    authorization_path = tmp_path / "prepare-authorization.json"
+    authorization_path.write_text(json.dumps(auth, sort_keys=True), encoding="utf-8")
     result = prepare_real_source(RealSourceRequest(
-        source_path=source, query="target", authorization=auth, runtime=runtime,
+        source_path=source, query="target", authorization_path=authorization_path,
+        authorization_record_digest=auth["record_digest"], device="cpu", model_root=tmp_path / "model", runtime=runtime,
         index_root=index_root, output_root=output_root, run_dir=run_dir,
         source_revision_id="generated-rev", attempt_id="generated-attempt",
         selected_stream_index=0, probe_runner=probe_runner,
