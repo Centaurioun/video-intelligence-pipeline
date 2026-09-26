@@ -59,5 +59,11 @@
   "union_audit": "PASS; exact equality of base-to-candidate changed paths and union of inputs; no overlaps; no schema/workload/config changes; git diff --check clean",
   "canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
   "pinned_admin_sha": "0e5c33ebd39d4f24c5aa1238b8d875358e510d59",
-  "candidate_remote_push": "PENDING"
+  "candidate_remote_push": {
+    "status": "NON_FORCE_PUSHED",
+    "candidate_and_checkpoint_sha": "42a5fe7af8dca6f38360d098b7c95fcb97797670",
+    "fetch_back_local_equals_remote": true,
+    "canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "pinned_admin_remote_sha": "0e5c33ebd39d4f24c5aa1238b8d875358e510d59"
+  }
 }

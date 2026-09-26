@@ -240,5 +240,13 @@
   ],
   "terminal_state": "BLOCKED_VERIFICATION",
   "candidate_ready_for_recert": false,
-  "recertification_started": false
+  "recertification_started": false,
+  "durability": {
+    "status": "BLOCKED_WORK_SAFE_INTEGRATION_PUSHED",
+    "checkpoint_sha": "42a5fe7af8dca6f38360d098b7c95fcb97797670",
+    "non_force": true,
+    "fetch_back_local_equals_remote": true,
+    "canonical_main_unchanged": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "admin_origin_unchanged": "0e5c33ebd39d4f24c5aa1238b8d875358e510d59"
+  }
 }

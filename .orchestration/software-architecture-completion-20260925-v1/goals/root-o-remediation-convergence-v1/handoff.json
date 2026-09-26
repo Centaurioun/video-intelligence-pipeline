@@ -35,5 +35,8 @@
   "recertification_started": false,
   "canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
   "pinned_admin_sha": "0e5c33ebd39d4f24c5aa1238b8d875358e510d59",
-  "execution_remote_sync": "PENDING_FETCH_PUSH_VERIFY"
+  "execution_remote_sync": "NON_FORCE_PUSHED_AND_FETCH_BACK_MATCHED",
+  "branch_checkpoint_sha": "42a5fe7af8dca6f38360d098b7c95fcb97797670",
+  "canonical_main_unchanged": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "admin_origin_sha": "0e5c33ebd39d4f24c5aa1238b8d875358e510d59"
 }
