@@ -131,6 +131,33 @@ def test_prepare_calls_refinement_adapter_and_persists_full_record(tmp_path: Pat
     }
 
 
+def test_prepare_never_calls_legacy_prepare_validator(tmp_path: Path, monkeypatch):
+    """A stale weak validator must not become a false-green compatibility path."""
+    calls: list[str] = []
+    canonical_calls: list[str] = []
+
+    def legacy(*args, **kwargs):
+        calls.append("legacy")
+        raise AssertionError("legacy _validate_prepare_authorization was called")
+
+    import vip_fvs.real_source_service as service
+    monkeypatch.setattr(service, "_validate_prepare_authorization", legacy, raising=False)
+    original_canonical = service.validate_prepare_authorization
+
+    def canonical(*args, **kwargs):
+        canonical_calls.append("canonical")
+        return original_canonical(*args, **kwargs)
+
+    monkeypatch.setattr(service, "validate_prepare_authorization", canonical)
+    source = tmp_path / "generated.mp4"
+    source.write_bytes(b"fixture")
+    from tests.vip_fvs.unit.test_real_source_service import _typed_request
+    request = _typed_request(source, tmp_path)
+    service._authorize_prepare(request)
+    assert calls == []
+    assert len(canonical_calls) == 2
+
+
 def test_prepare_reloads_authorization_after_refinement_before_first_publication_write(tmp_path: Path, monkeypatch):
     source = tmp_path / "generated.mp4"; source.write_bytes(b"fixture")
     runtime = _runtime(); index = tmp_path / "index"; run = tmp_path / "run"
@@ -155,6 +182,15 @@ def test_prepare_reloads_authorization_after_refinement_before_first_publication
     request = _typed_request(source, tmp_path)
     request = RealSourceRequest(**{**request.__dict__, "runtime": runtime})
     publication_effects: list[str] = []
+    reloads = 0
+    original_authorize = __import__("vip_fvs.real_source_service", fromlist=["_authorize_prepare"])._authorize_prepare
+
+    def counted_authorize(current_request):
+        nonlocal reloads
+        reloads += 1
+        return original_authorize(current_request)
+
+    monkeypatch.setattr("vip_fvs.real_source_service._authorize_prepare", counted_authorize)
 
     def adapter(*args, **kwargs):
         request.authorization_path.write_text("{}", encoding="utf-8")
@@ -182,3 +218,4 @@ def test_prepare_reloads_authorization_after_refinement_before_first_publication
     with pytest.raises(RealSourcePreparationRefusal, match="AUTHORIZATION"):
         prepare_real_source(request)
     assert publication_effects == []
+    assert reloads >= 2

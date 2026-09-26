@@ -17,6 +17,7 @@ from persistent_local_index.model_space import semantic_space_id
 from vip_fvs.real_source_probe import RealSourceProbeBinding
 from vip_fvs.real_source_service import RealSourcePreparationRefusal, RealSourceRequest, prepare_real_source
 from vip_fvs.review_bundle import ReviewBundle
+from vip_fvs.real_receipt import build_preparation_receipt
 
 
 def _runtime():
@@ -116,6 +117,23 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
     assert payload["presentation"]["display_only"] is True
     assert payload["generation"]["semantic_space_id"] == semantic_space_id(request_runtime.semantic_space)
     assert payload["generation"]["generation_id"] == "generated-generation-v5"
+    assert set(payload) == {
+        "bundle_id", "run_id", "created_at", "review_status", "source", "authorization",
+        "query", "generation", "candidate", "refinement", "presentation", "dependency_digest", "decision",
+    }
+    assert set(payload["authorization"]) == {
+        "discovery_policy_ref", "refinement_policy_ref", "policy_digest", "scope_digest",
+    }
+    receipt = build_preparation_receipt(result, run_id=request.attempt_id, attempt_id=request.attempt_id)
+    record = receipt.record
+    assert set(record) == {"schema", "receipt_id", "run_id", "attempt_id", "status", "scope", "source", "authorization", "artifacts", "decision", "plan", "export_eligible", "network_allowed", "model_download_allowed", "NOT_OBSERVED", "refusal"}
+    assert set(record["source"]) == {"source_revision_id", "source_sha256", "source_byte_count", "selected_stream_index", "timebase", "probe_artifact_ref", "probe_digest"}
+    assert set(record["authorization"]) == {"discovery_policy_ref", "refinement_policy_ref", "policy_digest", "scope_digest"}
+    assert set(record["artifacts"]) == {"review_bundle_ref", "review_bundle_digest", "review_bundle_dependency_digest", "probe_ref", "probe_digest"}
+    assert record["artifacts"]["review_bundle_digest"] == bundle.record_digest
+    assert record["artifacts"]["review_bundle_dependency_digest"] == bundle.dependency_digest
+    assert record["authorization"]["discovery_policy_ref"] == payload["authorization"]["discovery_policy_ref"]
+    assert record["authorization"]["refinement_policy_ref"] == payload["authorization"]["refinement_policy_ref"]
 
 
 def test_prepare_real_source_fails_closed_on_retrieval_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

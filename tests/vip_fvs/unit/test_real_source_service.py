@@ -401,3 +401,75 @@ def test_artifact_model_root_cannot_replace_invocation_model_root(tmp_path, monk
     with pytest.raises(RealSourcePreparationRefusal, match="MODEL_ROOT_MISMATCH"):
         prepare_real_source(request)
     assert calls == []
+
+
+@pytest.mark.parametrize("owner_id", ["", None])
+def test_missing_owner_authorization_id_cannot_fallback_to_policy_identity_or_digest(tmp_path, monkeypatch, owner_id):
+    source = _source(tmp_path)
+    request = _typed_request(source, tmp_path)
+    payload = json.loads(request.authorization_path.read_text(encoding="utf-8"))
+    payload["authorization_id"] = owner_id
+    unsigned = {key: value for key, value in payload.items() if key != "record_digest"}
+    payload["record_digest"] = hashlib.sha256(canonical_bytes(unsigned)).hexdigest()
+    request.authorization_path.write_text(json.dumps(payload), encoding="utf-8")
+    request = replace(request, authorization_record_digest=payload["record_digest"])
+    calls: list[str] = []
+    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: calls.append("probe"))
+    with pytest.raises(RealSourcePreparationRefusal, match="AUTHORIZATION"):
+        prepare_real_source(request)
+    assert calls == []
+
+
+def test_cli_preflight_pin_is_rechecked_by_service_after_runtime_mutation(tmp_path, monkeypatch):
+    """A changed authorization after CLI preflight cannot reach probe or effects."""
+    import vip_fvs.cli as cli
+    import vip_fvs.real_source_service as service
+    from types import SimpleNamespace
+
+    source = _source(tmp_path)
+    runtime = _runtime()
+    request = _typed_request(source, tmp_path, runtime=runtime)
+    original_record_digest = request.authorization_record_digest
+    cli_loads: list[str] = []
+    service_loads: list[str] = []
+    original_cli_loader = __import__("vip_fvs.pilot_authorization", fromlist=["load_prepare_authorization_artifact"]).load_prepare_authorization_artifact
+    original_service_loader = service.load_prepare_authorization_artifact
+
+    def counted_cli_loader(path):
+        cli_loads.append(str(path))
+        return original_cli_loader(path)
+
+    def counted_service_loader(path):
+        service_loads.append(str(path))
+        return original_service_loader(path)
+
+    monkeypatch.setattr("vip_fvs.pilot_authorization.load_prepare_authorization_artifact", counted_cli_loader)
+    monkeypatch.setattr(service, "load_prepare_authorization_artifact", counted_service_loader)
+
+    def mutate_then_return(args):
+        payload = json.loads(request.authorization_path.read_text(encoding="utf-8"))
+        payload["model_revision"] = "mutated-after-cli-preflight"
+        payload["record_digest"] = hashlib.sha256(
+            canonical_bytes({key: value for key, value in payload.items() if key != "record_digest"})
+        ).hexdigest()
+        request.authorization_path.write_text(json.dumps(payload), encoding="utf-8")
+        return runtime
+
+    monkeypatch.setattr(cli, "_real_runtime", mutate_then_return)
+    monkeypatch.setattr(service, "probe_real_source", lambda *a, **k: pytest.fail("probe must not run"))
+    args = SimpleNamespace(
+        source=str(source), query=request.query, index_root=str(request.index_root),
+        output_root=str(request.output_root), run_dir=str(request.run_dir),
+        source_revision_id=request.source_revision_id, attempt_id=request.attempt_id,
+        pilot_authorization=str(request.authorization_path), model_root=str(request.model_root),
+        model_identity=runtime.semantic_space.model_identity,
+        model_revision=runtime.semantic_space.frozen_revision,
+        weights_sha256=runtime.semantic_space.weights_sha256,
+        selected_stream_index=request.selected_stream_index, probe_executable=str(request.probe_executable),
+        device=request.device,
+    )
+    with pytest.raises(service.RealSourcePreparationRefusal, match="PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH"):
+        cli._prepare_real(args)
+    assert cli_loads == [str(request.authorization_path)]
+    assert service_loads == [str(request.authorization_path)]
+    assert request.authorization_record_digest == original_record_digest
