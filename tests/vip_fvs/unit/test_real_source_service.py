@@ -177,7 +177,10 @@ def test_real_service_refuses_missing_or_fake_authorization_before_runtime(tmp_p
     request = RealSourceRequest(
         source_path=source,
         query="target phrase",
-        authorization=None,
+        authorization_path=tmp_path / "missing-authorization.json",
+        authorization_record_digest="d" * 64,
+        device="cpu",
+        selected_stream_index=0,
         runtime=_runtime(),
         index_root=tmp_path / "index",
         output_root=tmp_path / "out",
@@ -199,7 +202,10 @@ def test_real_service_never_routes_through_synthetic_probe(tmp_path, monkeypatch
     request = RealSourceRequest(
         source_path=source,
         query="target phrase",
-        authorization=_auth(source, tmp_path / "index", tmp_path / "out", _runtime()),
+        authorization_path=tmp_path / "authorization.json",
+        authorization_record_digest="d" * 64,
+        device="cpu",
+        selected_stream_index=0,
         runtime=_runtime(),
         index_root=tmp_path / "index",
         output_root=tmp_path / "out",
@@ -230,7 +236,10 @@ def test_source_mutation_between_measured_probe_and_refinement_is_quarantined(tm
     request = RealSourceRequest(
         source_path=source,
         query="target phrase",
-        authorization=_auth(source, Authorized.index_root, Authorized.output_root, _runtime()),
+        authorization_path=tmp_path / "authorization.json",
+        authorization_record_digest="d" * 64,
+        device="cpu",
+        selected_stream_index=0,
         runtime=_runtime(),
         index_root=Authorized.index_root,
         output_root=Authorized.output_root,
@@ -258,7 +267,8 @@ def test_service_passes_explicit_probe_executable(tmp_path, monkeypatch):
         lambda *args, **kwargs: type("Retrieved", (), {"space_id": semantic_space_id(runtime.semantic_space), "generation_id": "generation-test", "hits": ()})(),
     )
     request = RealSourceRequest(
-        source_path=source, query="target phrase", authorization=_auth(source, tmp_path / "index", tmp_path / "out", runtime), runtime=runtime,
+        source_path=source, query="target phrase", authorization_path=tmp_path / "authorization.json",
+        authorization_record_digest="d" * 64, device="cpu", selected_stream_index=0, runtime=runtime,
         index_root=tmp_path / "index", output_root=tmp_path / "out", run_dir=tmp_path / "run",
         source_revision_id="rev-generated-1", attempt_id="attempt-1", probe_executable=Path("/opt/tools/ffprobe"),
     )
@@ -278,7 +288,8 @@ def test_service_rejects_retrieval_space_mismatch(tmp_path, monkeypatch):
     )
     request = RealSourceRequest(
         source_path=source, query="target phrase",
-        authorization=_auth(source, tmp_path / "index", tmp_path / "out", runtime), runtime=runtime,
+        authorization_path=tmp_path / "authorization.json", authorization_record_digest="d" * 64,
+        device="cpu", selected_stream_index=0, runtime=runtime,
         index_root=tmp_path / "index", output_root=tmp_path / "out", run_dir=tmp_path / "run",
         source_revision_id="rev-generated-1", attempt_id="attempt-1",
     )

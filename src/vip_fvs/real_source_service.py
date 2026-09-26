@@ -31,14 +31,16 @@ class RealSourcePreparationRefusal(RuntimeError):
 class RealSourceRequest:
     source_path: Path
     query: str
-    authorization: Any
+    authorization_path: Path
+    authorization_record_digest: str
+    device: str
     runtime: CheckedLocalSemanticRuntime
     index_root: Path
     output_root: Path
     run_dir: Path
     source_revision_id: str
     attempt_id: str
-    selected_stream_index: int | None = None
+    selected_stream_index: int
     top_k: int = 1
     policy_identity: str = "real-source-local-only"
     # The measured probe boundary deliberately does not resolve PATH.  Callers
