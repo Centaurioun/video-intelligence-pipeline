@@ -163,11 +163,22 @@ def test_stale_record_digest_is_rejected_before_real_runtime(auth_boundary, monk
         cli._prepare_real(args)
 
 
-def test_boolean_cli_stream_index_is_rejected_before_real_runtime(auth_boundary, monkeypatch):
-    args, _tmp_path, _source = auth_boundary
-    # The artifact remains correctly sealed for stream 0; JSON/CLI bool must
-    # not compare equal to integer 1 or pass as a stream index.
-    args.selected_stream_index = True
+@pytest.mark.parametrize(
+    ("location", "value"),
+    [("artifact", True), ("artifact", -1), ("request", True), ("request", -1)],
+)
+def test_invalid_artifact_or_request_stream_index_is_rejected_before_real_runtime(
+    auth_boundary, monkeypatch, location, value
+):
+    args, tmp_path, source = auth_boundary
+    if location == "artifact":
+        values = _authorization(tmp_path, args, source)
+        values["selected_stream_index"] = value
+        # Reseal all dependent digests so validation reaches the stream field.
+        _write_authorization(Path(args.pilot_authorization), _seal(values, args))
+    else:
+        # The artifact remains correctly sealed for stream 0.
+        args.selected_stream_index = value
     monkeypatch.setattr(cli, "_real_runtime", lambda _args: pytest.fail("_real_runtime reached"))
     with pytest.raises(SystemExit, match="PREPARE_AUTHORIZATION_INVALID:PREPARE_AUTHORIZATION_STREAM_INVALID"):
         cli._prepare_real(args)
