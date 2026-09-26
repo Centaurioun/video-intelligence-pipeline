@@ -226,21 +226,35 @@ def test_source_mutation_between_measured_probe_and_refinement_is_quarantined(tm
     source = _source(tmp_path)
     run_dir = tmp_path / "run"
     measured = _probe(source, run_dir)
-    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: measured)
+    calls: list[str] = []
 
-    class Authorized:
-        source_path = source
-        index_root = tmp_path / "index"
-        output_root = tmp_path / "out"
+    def measured_probe(*args, **kwargs):
+        calls.append("probe")
+        return measured
+
+    monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", measured_probe)
 
     def mutate_before_retrieval(*args, **kwargs):
+        calls.append("retrieve")
         source.write_bytes(b"mutated fixture bytes")
-        raise AssertionError("service must recheck source identity before retrieval")
+        runtime = _runtime()
+        return type(
+            "Retrieved",
+            (),
+            {
+                "space_id": semantic_space_id(runtime.semantic_space),
+                "generation_id": "generation-test",
+                "hits": (),
+            },
+        )()
 
     monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", mutate_before_retrieval)
     request = _typed_request(source, tmp_path)
-    with pytest.raises((RealSourcePreparationRefusal, AssertionError), match="mutation|digest|identity|recheck"):
+    with pytest.raises(RealSourcePreparationRefusal, match="SOURCE_DIGEST_MISMATCH"):
         prepare_real_source(request)
+    assert calls == ["probe", "retrieve"]
+    assert not (request.output_root / "review-bundle.json").exists()
+    assert not (request.output_root / "refinement").exists()
 
 
 def test_probe_digest_must_match_stage_b_authorized_source(tmp_path, monkeypatch):
