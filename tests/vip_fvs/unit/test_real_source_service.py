@@ -278,22 +278,27 @@ def test_service_rejects_retrieval_space_mismatch(tmp_path, monkeypatch):
         prepare_real_source(request)
 
 
-def _typed_request(source: Path, tmp_path: Path) -> RealSourceRequest:
-    runtime = _runtime()
+def _typed_request(source: Path, tmp_path: Path, *, runtime=None, query: str = "target phrase",
+                   output_root: Path | None = None, run_dir: Path | None = None,
+                   source_revision_id: str = "rev-generated-1",
+                   selected_stream_index: int = 0) -> RealSourceRequest:
+    runtime = runtime or _runtime()
+    output_root = output_root or (tmp_path / "out")
+    run_dir = run_dir or (tmp_path / "run")
     request = RealSourceRequest(
         source_path=source,
-        query="target phrase",
+        query=query,
         authorization_path=tmp_path / "authorization.json",
         authorization_record_digest="d" * 64,
         device="cpu",
         model_root=tmp_path / "model",
         runtime=runtime,
         index_root=tmp_path / "index",
-        output_root=tmp_path / "out",
-        run_dir=tmp_path / "run",
-        source_revision_id="rev-generated-1",
+        output_root=output_root,
+        run_dir=run_dir,
+        source_revision_id=source_revision_id,
         attempt_id="attempt-1",
-        selected_stream_index=0,
+        selected_stream_index=selected_stream_index,
     )
     space = runtime.semantic_space
     payload = {
@@ -307,7 +312,7 @@ def _typed_request(source: Path, tmp_path: Path) -> RealSourceRequest:
         "semantic_space_id": semantic_space_id(space), "model_identity": space.model_identity,
         "index_digest": hashlib.sha256(json.dumps(str(request.index_root), separators=(",", ":")).encode()).hexdigest(),
         "local_only": True, "expires_at": "2099-01-01T00:00:00+00:00", "revoked": False,
-        "selected_stream_index": 0, "policy_digest": "", "scope_digest": "", "record_digest": "",
+        "selected_stream_index": request.selected_stream_index, "policy_digest": "", "scope_digest": "", "record_digest": "",
     }
     policy = {"allowed_stages": payload["allowed_stages"], "authorization_id": payload["authorization_id"],
         "excluded_operations": ["human_decision", "real_plan", "preview", "render", "export", "production", "gate_promotion", "sibling_directory_traversal"],
@@ -315,7 +320,7 @@ def _typed_request(source: Path, tmp_path: Path) -> RealSourceRequest:
         "purpose": payload["purpose"], "revoked": False, "terminal_state": "AWAITING_EDITORIAL_DECISION"}
     scope = {"device": request.device, "index_root": str(request.index_root), "model_identity": space.model_identity,
         "model_revision": space.frozen_revision, "output_root": str(request.output_root), "query_digest": payload["query_digest"],
-        "run_dir": str(request.run_dir), "selected_stream_index": 0, "semantic_space_id": semantic_space_id(space),
+        "run_dir": str(request.run_dir), "selected_stream_index": request.selected_stream_index, "semantic_space_id": semantic_space_id(space),
         "source_revision_id": request.source_revision_id, "source_sha256": payload["source_sha256"], "weights_sha256": space.weights_sha256}
     payload["policy_digest"] = hashlib.sha256(canonical_bytes(policy)).hexdigest()
     payload["scope_digest"] = hashlib.sha256(canonical_bytes(scope)).hexdigest()

@@ -8,12 +8,13 @@ from pathlib import Path
 
 import pytest
 from types import SimpleNamespace
+from gate0.canonical_json import canonical_bytes
 
 from persistent_local_index.model_space import semantic_space_id
 from persistent_local_index.model_space import build_generation_spec
 from vip_fvs.pilot_authorization import PilotAuthorizationError, require_prepare_authorization
 from vip_fvs.review_bundle import ReviewBundle
-from vip_fvs.real_source_service import RealSourceRequest, _validate_prepare_authorization
+from vip_fvs.real_source_service import RealSourceRequest, _authorize_prepare
 
 
 def _source(tmp_path: Path) -> Path:
@@ -31,37 +32,18 @@ def _runtime_space():
 
 def _request(tmp_path: Path, space, *, semantic_id: str | None = None) -> RealSourceRequest:
     source = _source(tmp_path)
-    index_root = tmp_path / "index"
-    output_root = tmp_path / "out"
-    query = "target phrase"
-    auth = {
-        "source_path": str(source.resolve()),
-        "source_revision_id": "generated-v5-rev",
-        "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
-        "query_digest": hashlib.sha256(json.dumps(query, separators=(",", ":")).encode()).hexdigest(),
-        "index_root": str(index_root.resolve()),
-        "index_digest": hashlib.sha256(json.dumps(str(index_root), separators=(",", ":")).encode()).hexdigest(),
-        "output_root": str(output_root.resolve()),
-        "local_only": True,
-        "model_identity": space.model_identity,
-        "model_revision": space.frozen_revision,
-        "weights_sha256": space.weights_sha256,
-        "semantic_space_id": semantic_id if semantic_id is not None else semantic_space_id(space),
-        "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
-        "expires_at": "2099-01-01T00:00:00+00:00",
-        "revoked": False,
-    }
-    return RealSourceRequest(
-        source_path=source,
-        query=query,
-        authorization=auth,
-        runtime=type("Runtime", (), {"semantic_space": space})(),
-        index_root=index_root,
-        output_root=output_root,
-        run_dir=tmp_path / "run",
-        source_revision_id="generated-v5-rev",
-        attempt_id="attempt-v5",
-    )
+    from tests.vip_fvs.unit.test_real_source_service import _typed_request
+    request = _typed_request(source, tmp_path, query="target phrase", source_revision_id="generated-v5-rev")
+    request = replace(request, runtime=type("Runtime", (), {"semantic_space": space})())
+    if semantic_id is not None:
+        payload = json.loads(request.authorization_path.read_text(encoding="utf-8"))
+        payload["semantic_space_id"] = semantic_id
+        payload["record_digest"] = hashlib.sha256(
+            canonical_bytes({key: value for key, value in payload.items() if key != "record_digest"})
+        ).hexdigest()
+        request.authorization_path.write_text(json.dumps(payload, sort_keys=True), encoding="utf-8")
+        request = replace(request, authorization_record_digest=payload["record_digest"])
+    return request
 
 
 def test_semantic_space_id_changes_when_processor_identity_changes():
@@ -75,23 +57,23 @@ def test_service_rejects_same_model_with_different_semantic_space(tmp_path: Path
     space_b = replace(space_a, processor_digest="1" * 64)
     request = _request(tmp_path, space_b, semantic_id=semantic_space_id(space_a))
     with pytest.raises(Exception, match="SEMANTIC_SPACE_ID_MISMATCH"):
-        _validate_prepare_authorization(request, request.source_path)
+        _authorize_prepare(request)
 
 
 def test_service_rejects_revision_alias_and_accepts_canonical_id(tmp_path: Path):
     space = _runtime_space()
     revision_alias = _request(tmp_path / "alias", space, semantic_id=space.frozen_revision)
     with pytest.raises(Exception, match="SEMANTIC_SPACE_ID_MISMATCH"):
-        _validate_prepare_authorization(revision_alias, revision_alias.source_path)
+        _authorize_prepare(revision_alias)
 
     canonical = _request(tmp_path / "canonical", space, semantic_id=semantic_space_id(space))
-    _validate_prepare_authorization(canonical, canonical.source_path)
+    _authorize_prepare(canonical)
 
 
 def test_post_runtime_owner_check_requires_canonical_semantic_space_id(tmp_path: Path):
     space = _runtime_space()
     request = _request(tmp_path, space)
-    values = dict(request.authorization)
+    values = json.loads(request.authorization_path.read_text(encoding="utf-8"))
     values["source_path"] = request.source_path
     values["model_root"] = tmp_path / "model"
     values["runtime_root"] = tmp_path / "runtime"

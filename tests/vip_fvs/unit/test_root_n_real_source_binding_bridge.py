@@ -212,20 +212,14 @@ def _prepared(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, source: Path |
     # refinement id, so two distinct preparations must not share one output root.
     output_root = tmp_path / f"out-{source.stem}"
     monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", _retrieve(source))
-    request = RealSourceRequest(
-        source_path=source,
-        query=SOURCE_QUERY,
-        authorization=_prepare_authorization(source, index_root, output_root, runtime, revision_id=revision_id),
-        runtime=runtime,
-        index_root=index_root,
-        output_root=output_root,
-        run_dir=tmp_path / "run",
-        source_revision_id=revision_id,
-        attempt_id="attempt-root-n-bridge",
-        selected_stream_index=0,
-        probe_executable=Path("/opt/tools/ffprobe"),
-        probe_runner=_probe_runner(),
-        refinement_adapter=_refinement_adapter(source),
+    from tests.vip_fvs.unit.test_real_source_service import _typed_request
+    request = _typed_request(
+        source, tmp_path, runtime=runtime, query=SOURCE_QUERY, output_root=output_root,
+        run_dir=tmp_path / "run", source_revision_id=revision_id,
+    )
+    request = replace(
+        request, attempt_id="attempt-root-n-bridge", probe_executable=Path("/opt/tools/ffprobe"),
+        probe_runner=_probe_runner(), refinement_adapter=_refinement_adapter(source),
     )
     return prepare_real_source(request)
 

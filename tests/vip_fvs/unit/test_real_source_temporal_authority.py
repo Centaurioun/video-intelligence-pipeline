@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import pathlib
+from dataclasses import replace
 from collections.abc import Mapping
 from pathlib import Path
 from types import SimpleNamespace
@@ -379,13 +380,12 @@ def _prepare(monkeypatch, tmp_path: Path, *, probe, measured: dict, output_root:
         "vip_fvs.real_source_service.refine_retrieval_candidate",
         lambda *a, **k: SimpleNamespace(measured_refinement=dict(measured), binding_eligible=True),
     )
-    request = RealSourceRequest(
-        source_path=probe.source_path, query="target",
-        authorization=_authorization(probe.source_path, index, output, runtime),
-        runtime=runtime, index_root=index, output_root=output, run_dir=tmp_path / "run",
-        source_revision_id=probe.source_revision_id, attempt_id="attempt-tb-1",
-        selected_stream_index=0,
+    from tests.vip_fvs.unit.test_real_source_service import _typed_request
+    request = _typed_request(
+        probe.source_path, tmp_path, runtime=runtime, query="target", output_root=output,
+        run_dir=tmp_path / "run", source_revision_id=probe.source_revision_id,
     )
+    request = replace(request, attempt_id="attempt-tb-1")
     return prepare_real_source(request)
 
 

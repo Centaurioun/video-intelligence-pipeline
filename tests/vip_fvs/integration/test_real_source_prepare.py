@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -93,18 +94,9 @@ def test_prepare_real_source_seals_awaiting_editorial_bundle_without_synthetic_p
         ),)),
     )
 
-    request = RealSourceRequest(
-        source_path=source,
-        query="target phrase",
-        authorization=_auth(source, tmp_path / "index", tmp_path / "out", request_runtime),
-        runtime=request_runtime,
-        index_root=tmp_path / "index",
-        output_root=tmp_path / "out",
-        run_dir=run_dir,
-        source_revision_id="rev-generated-1",
-        attempt_id="attempt-generated-1",
-        selected_stream_index=0,
-    )
+    from tests.vip_fvs.unit.test_real_source_service import _typed_request
+    request = _typed_request(source, tmp_path, runtime=request_runtime, run_dir=run_dir)
+    request = replace(request, attempt_id="attempt-generated-1", refinement_adapter=None)
     result = prepare_real_source(request)
     bundle = result.bundle if hasattr(result, "bundle") else result
     assert isinstance(bundle, ReviewBundle)
@@ -141,10 +133,8 @@ def test_prepare_real_source_fails_closed_on_retrieval_error(tmp_path: Path, mon
     )
     monkeypatch.setattr("vip_fvs.real_source_service.probe_real_source", lambda *a, **k: probe)
     monkeypatch.setattr("vip_fvs.real_source_service.retrieve_local_semantic", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("index failed")))
-    request = RealSourceRequest(
-        source_path=source, query="target phrase", authorization=_auth(source, tmp_path / "index", tmp_path / "out", _runtime()), runtime=_runtime(),
-        index_root=tmp_path / "index", output_root=tmp_path / "out", run_dir=run_dir,
-        source_revision_id="rev-generated-1", attempt_id="attempt-generated-1", selected_stream_index=0,
-    )
+    from tests.vip_fvs.unit.test_real_source_service import _typed_request
+    request = _typed_request(source, tmp_path, runtime=_runtime(), run_dir=run_dir)
+    request = replace(request, attempt_id="attempt-generated-1")
     with pytest.raises(RealSourcePreparationRefusal, match="SEMANTIC_RETRIEVAL_FAILED"):
         prepare_real_source(request)
