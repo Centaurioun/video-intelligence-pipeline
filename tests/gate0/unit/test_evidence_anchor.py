@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+from dataclasses import replace
 import os
 from pathlib import Path
 import subprocess
@@ -13,6 +14,8 @@ from gate0.feasibility.macos_stage_b_evidence_constants import (
 )
 from gate0.feasibility import macos_stage_b_evidence_git as gitmod
 from gate0.feasibility import macos_stage_b_evidence_anchor as anchormod
+
+_ORIGINAL_ROOT_DISCOVERY = gitmod._discover_repository_root_from_module_location
 
 
 class TmpGitRepo:
@@ -31,6 +34,24 @@ class TmpGitRepo:
     def _git(self, *args):
         return subprocess.run(("git", *args), cwd=self.root, env=self.env, check=True,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout
+
+    def commit_support_anchor(self, artifacts):
+        """Create the plan's test-support S7 with Git plumbing, independent of production code."""
+        rows = []
+        anchored = []
+        for item in artifacts:
+            result = subprocess.run(("git", "hash-object", "-w", "--stdin"), cwd=self.root,
+                                   env=self.env, input=item.data, check=True,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            blob = result.stdout.decode("ascii").strip()
+            rows.append(f"100644 blob {blob}\t{item.repository_path}\n".encode("ascii"))
+            anchored.append(AnchoredBlob(item.repository_path, blob, item.sha256, item.octets))
+        tree = subprocess.run(("git", "mktree"), cwd=self.root, env=self.env, input=b"".join(sorted(rows, key=lambda row: row.split(b"\t", 1)[1])),
+                              check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout.decode("ascii").strip()
+        commit = subprocess.run(("git", "commit-tree", tree, "-p", self.base, "-m", "test-support S7"),
+                                cwd=self.root, env=self.env, check=True, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE).stdout.decode("ascii").strip()
+        return S7AnchorCreateResult(commit, tree, self.base, tuple(anchored))
 
     def commit_artifacts(self, artifacts):
         for item in artifacts:
@@ -59,7 +80,7 @@ def evidence_dag_frozen_artifacts():
 
 @pytest.fixture
 def evidence_dag_s7_anchor(evidence_dag_tmp_git_repo, evidence_dag_frozen_artifacts):
-    return anchormod.create_s7_anchor(evidence_dag_tmp_git_repo.base, evidence_dag_frozen_artifacts)
+    return evidence_dag_tmp_git_repo.commit_support_anchor(evidence_dag_frozen_artifacts)
 
 
 def _authority(repo):
@@ -101,10 +122,37 @@ def anchor_mutation_fixture(mutation, repo, artifacts):
 
 
 def test_s7_exact_set_parent_and_reread(evidence_dag_tmp_git_repo, evidence_dag_frozen_artifacts):
-    anchor = anchormod.create_s7_anchor(evidence_dag_tmp_git_repo.base, evidence_dag_frozen_artifacts)
+    anchor = evidence_dag_tmp_git_repo.commit_support_anchor(evidence_dag_frozen_artifacts)
     assert len(anchor.anchored) == 4
+    assert anchor.parent_commit_sha == evidence_dag_tmp_git_repo.base
     assert {x.repository_path for x in anchor.anchored} == {"S1.json", "S2.plist", "S3.json", "S4.json"}
     assert anchormod.verify_s7_anchor(anchor, evidence_dag_frozen_artifacts).passed
+
+
+def test_anchored_s1_is_constructed_from_exact_s7_blob(evidence_dag_tmp_git_repo, evidence_dag_s7_anchor,
+                                                           evidence_dag_verified_repository_context,
+                                                           evidence_dag_anchored_s1):
+    exact = gitmod.read_blob_at(evidence_dag_s7_anchor.commit_sha, "S1.json")
+    assert evidence_dag_anchored_s1.frozen_s1.data == exact
+    assert evidence_dag_anchored_s1.frozen_s1.sha256 == hashlib.sha256(exact).hexdigest()
+    assert evidence_dag_anchored_s1.s1_blob_id == gitmod.blob_id_at(evidence_dag_s7_anchor.commit_sha, "S1.json")
+    assert anchormod._extract_registered_anchored_s1(evidence_dag_anchored_s1, evidence_dag_verified_repository_context) is evidence_dag_anchored_s1.frozen_s1
+
+
+def test_equal_value_caller_s1_cannot_substitute_for_registered_anchor(evidence_dag_verified_repository_context,
+                                                                        evidence_dag_anchored_s1):
+    caller_copy = replace(evidence_dag_anchored_s1)
+    assert caller_copy == evidence_dag_anchored_s1
+    assert caller_copy is not evidence_dag_anchored_s1
+    reconstructed = type(evidence_dag_anchored_s1)(*(getattr(evidence_dag_anchored_s1, f)
+                                                    for f in evidence_dag_anchored_s1.__dataclass_fields__))
+    for candidate in (caller_copy, reconstructed):
+        try:
+            anchormod._extract_registered_anchored_s1(candidate, evidence_dag_verified_repository_context)
+        except EvidenceDagError:
+            pass
+        else:
+            raise AssertionError("equal-value or reconstructed S1 handle substituted for registered anchor")
 
 
 def test_verified_context_and_s7_share_exact_tmp_repo_lineage(evidence_dag_tmp_git_repo, evidence_dag_s7_anchor,
@@ -113,9 +161,25 @@ def test_verified_context_and_s7_share_exact_tmp_repo_lineage(evidence_dag_tmp_g
     assert evidence_dag_verified_repository_context.canonical_root == evidence_dag_tmp_git_repo.root
     assert evidence_dag_verified_repository_context.evaluation_commit == evidence_dag_s7_anchor.commit_sha
     assert anchormod._extract_registered_anchored_s1(evidence_dag_anchored_s1, evidence_dag_verified_repository_context) is evidence_dag_anchored_s1.frozen_s1
+    wrong_parent = S7AnchorCreateResult(evidence_dag_s7_anchor.commit_sha,
+                                        evidence_dag_s7_anchor.tree_sha,
+                                        "0" * 40,
+                                        evidence_dag_s7_anchor.anchored)
+    try:
+        anchormod.resolve_anchored_s1(evidence_dag_verified_repository_context, wrong_parent)
+    except EvidenceDagError:
+        pass
+    else:
+        raise AssertionError("S7 parent differing from S0 was accepted")
 
 
 @pytest.mark.parametrize("mutation", ["missing", "extra", "changed", "wrong_parent"])
 def test_anchor_mutations_fail(mutation, evidence_dag_tmp_git_repo, evidence_dag_frozen_artifacts):
     result = anchor_mutation_fixture(mutation, evidence_dag_tmp_git_repo, evidence_dag_frozen_artifacts)
     assert result.passed is False
+
+
+def test_tmp_repo_monkeypatch_is_test_only_nonretained(evidence_dag_tmp_git_repo, monkeypatch):
+    assert gitmod._discover_repository_root_from_module_location is not _ORIGINAL_ROOT_DISCOVERY
+    monkeypatch.undo()
+    assert gitmod._discover_repository_root_from_module_location is _ORIGINAL_ROOT_DISCOVERY

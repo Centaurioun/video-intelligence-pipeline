@@ -147,6 +147,8 @@ def resolve_anchored_s1(repository_context: VerifiedRepositoryContext, anchor: S
         raise _fail("S7 anchor verification failed")
     if anchor.commit_sha != repository_context.evaluation_commit:
         raise _fail("S7 anchor and verified repository context differ")
+    if anchor.parent_commit_sha != repository_context.base_controller_commit:
+        raise _fail("S7 parent differs from verified controller base")
     s1 = artifacts[0]
     handle = AnchoredS1Handle(anchor.commit_sha, "S1.json", anchor.anchored[0].blob_id, s1,
                               repository_context.generation_identity, repository_context._registration_token, object())
