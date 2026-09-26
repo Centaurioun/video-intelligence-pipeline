@@ -1,0 +1,20 @@
+{
+  "schema_version": "root-o-remediation-verification-ledger.v1",
+  "root_id": "root-o-remediation-vipfvs-012",
+  "goal_id": "goal-20260926-root-o-remediation-vipfvs-012",
+  "base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "product_terminal_sha": "a091e2997b70a23e04bde3b460b08e9f0c43c922",
+  "checks": [
+    {"name": "mandatory-red", "status": "PASS", "observed": "1 intended combined-shape regression failed with empty frame tuple; 7 controls passed"},
+    {"name": "focused-service-after-review", "status": "PASS", "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/unit/test_real_source_service.py -q -p no:cacheprovider", "observed": "8 passed"},
+    {"name": "vip-fvs-after-review", "status": "PASS", "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs -q -p no:cacheprovider", "observed": "728 passed, 11 xfailed"},
+    {"name": "root-g-protected-132-after-review", "status": "PASS", "observed": "132 passed"},
+    {"name": "generated-media-product-probe", "status": "PASS", "observed": "5 combined frame rows yielded PTS 0,200,400,600,800; packet-only payload refused as SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED"},
+    {"name": "source-auth-runtime-current-admin", "status": "PASS", "admin_sha": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6", "identity": "RESOLVED:root-o-remediation-vipfvs-012", "unauthorized_count": 0, "deny_count": 0},
+    {"name": "source-auth-contract-suite", "status": "BLOCKED", "observed": "66 passed, 1 failed: stale assertion expected [1, 2], current admin amendment ordinals are [1, 2, 3]"},
+    {"name": "whole-workspace-verifier", "status": "BLOCKED_UNRELATED", "observed": "SOURCE-AUTH has unauthorized-count=0 and no DENY; overall verifier exits 1 on local-branch, reference-pack integrity, and ignored prototype .env.local checks"}
+  ],
+  "review": {"status": "PASS_NO_FINDINGS", "head_sha": "a091e2997b70a23e04bde3b460b08e9f0c43c922"},
+  "main": {"required_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986", "observed_unchanged": true},
+  "terminal_state": "BLOCKED_VERIFICATION"
+}

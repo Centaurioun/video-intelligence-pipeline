@@ -1,0 +1,30 @@
+{
+  "schema_version": "execution-root-handoff.v1",
+  "status": "BLOCKED_VERIFICATION",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "goal_id": "goal-20260926-root-o-remediation-vipfvs-012",
+  "root_id": "root-o-remediation-vipfvs-012",
+  "branch": "execution/software-architecture-completion-20260925-v1/root-o-remediation-vipfvs-012",
+  "base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "product_terminal_sha": "a091e2997b70a23e04bde3b460b08e9f0c43c922",
+  "changed_product_test_paths": [
+    "src/vip_fvs/real_source_service.py",
+    "tests/vip_fvs/unit/test_real_source_service.py"
+  ],
+  "evidence_paths": [
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/CONTEXT.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/REPAIR_EVIDENCE.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/VERIFICATION_LEDGER.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/REVIEW.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-vipfvs-012/handoff.json"
+  ],
+  "required_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "source_auth_admin_sha": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6",
+  "blocker": {
+    "problem_id": "PROB-ROOT-O-012",
+    "state": "BLOCKED_VERIFICATION",
+    "detail": "SOURCE-AUTH contract test test_real_amendment_records_match_manifest_identity expects [1, 2], but current admin manifest has [1, 2, 3]. Repair requires changing a test outside the authorized R1 write surface."
+  },
+  "execution_branch_remote_sync": "PENDING_FINAL_PUSH_FETCH",
+  "canonical_main_observation": "UNCHANGED_AT_REQUIRED_SHA"
+}

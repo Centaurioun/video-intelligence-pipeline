@@ -1,0 +1,75 @@
+{
+  "schema_version": "root-o-remediation-repair-evidence.v1",
+  "root_id": "root-o-remediation-vipfvs-012",
+  "goal_id": "goal-20260926-root-o-remediation-vipfvs-012",
+  "problem_id": "PROB-ROOT-O-012",
+  "base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "product_terminal_sha": "a091e2997b70a23e04bde3b460b08e9f0c43c922",
+  "red": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest tests/vip_fvs/unit/test_real_source_service.py -q -p no:cacheprovider",
+    "result": "1 failed, 7 passed",
+    "failure": "test_frame_presentation_pts_projects_only_selected_frames_from_combined_probe_rows expected (40, 80), observed ()",
+    "cause": "No top-level frames list; current service did not read selected-stream frames from packets_and_frames."
+  },
+  "green_after_review": {
+    "focused": "8 passed",
+    "vip_fvs": "728 passed, 11 xfailed",
+    "root_g_exact_132": "132 passed",
+    "fresh_after_review": true
+  },
+  "generated_media_ffprobe": {
+    "media": "/tmp/vipfvs-r1-012.dGXScH/generated.mkv",
+    "generated_only": true,
+    "ffmpeg": "/opt/homebrew/bin/ffmpeg",
+    "ffprobe": "/opt/homebrew/bin/ffprobe",
+    "exact_argv": [
+      "/opt/homebrew/bin/ffprobe", "-v", "error", "-of", "json",
+      "-show_streams", "-show_format", "-show_frames", "-show_packets",
+      "/tmp/vipfvs-r1-012.dGXScH/generated.mkv"
+    ],
+    "top_level_keys": ["format", "packets_and_frames", "streams"],
+    "combined_rows": 10,
+    "frame_rows": 5,
+    "packet_rows": 5,
+    "selected_frame_pts": [0, 200, 400, 600, 800],
+    "measured_frame_interval": {
+      "start": 0,
+      "end": 200,
+      "time_domain": "source_pts",
+      "endpoint_semantics": "half_open"
+    },
+    "packet_only_refusal": "SOURCE_FRAME_PRESENTATION_PTS_NOT_OBSERVED",
+    "semantic_provider_timestamps_used": false
+  },
+  "review": {
+    "review_head": "a091e2997b70a23e04bde3b460b08e9f0c43c922",
+    "review_worktree": "/Users/yusuf/.codex/worktrees/root-o-012-review/video-intelligence-pipeline",
+    "findings": [],
+    "assessment": "No findings in the targeted diff.",
+    "plan_note": "The immutable plan was absent from the candidate worktree; the main executor separately checked the candidate against the pinned plan blob 5f9653a453caba63db7ac40bf9cc2e8c714db205 at planning commit 2c4bd72609a9947967604e55cd313dca9107e0a2."
+  },
+  "source_auth": {
+    "current_admin_sha": "6f954a59584ae994b33d60cb20c3c7ce5ddd10f6",
+    "runtime_proof": {
+      "current_root_identity": "RESOLVED:root-o-remediation-vipfvs-012",
+      "unauthorized_count": 0,
+      "deny_count": 0,
+      "proof_method": "Unmodified verifier body streamed with only workspace-root binding and CANONICAL_REF pinned to the required admin commit SHA. The ordinary invocation reads stale local bootstrap ref bfe40543 because its separate worktree is dirty; that worktree was left untouched."
+    },
+    "contract_test": {
+      "command": "python3 tests/scripts/test_verify_workspace_source_authorization.py",
+      "result": "66 passed, 1 failed",
+      "failure": "test_real_amendment_records_match_manifest_identity asserts seen == [1, 2]; current authorized admin manifest has amendment ordinals [1, 2, 3].",
+      "out_of_scope": true
+    },
+    "ordinary_verifier_exit": 1,
+    "ordinary_verifier_source_auth_admin_sha": "bfe40543ba1025cb88a6fdcd040b46f89d835a23",
+    "ordinary_verifier_unrelated_failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored"
+    ]
+  },
+  "terminal_state": "BLOCKED_VERIFICATION",
+  "blocker": "SOURCE-AUTH contract suite is not fully green because a test hard-codes two amendment ordinals while current authorized admin records three. This test is outside the exact R1 write paths."
+}
