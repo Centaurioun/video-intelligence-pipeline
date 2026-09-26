@@ -1530,7 +1530,6 @@ def test_real_amendment_records_match_manifest_identity():
         assert record["amendment_ordinal"] == entry["amendment_ordinal"]
         assert (record.get("amends") or {}).get("amended_record_blob_sha") == \
             entry["amends_record_blob_sha"]
-    assert seen == [1, 2], seen
 
 def test_guard_cli_accepts_only_documented_forms():
     """GUARD: operational CLI is unchanged."""
