@@ -1,0 +1,247 @@
+{
+  "survey_id": "remaining-work-portfolio-v1-codex",
+  "goal_id": "codex-remaining-work-survey-v1",
+  "terminal_state": "CODEX_REMAINING_WORK_SURVEY_COMPLETE",
+  "branch": "planning/remaining-work-survey-codex-v1",
+  "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "lane_ids": [
+    {
+      "id": "alternative_designs",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/alternative_designs.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/alternative_designs.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "authority_handoff",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/authority_handoff.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/authority_handoff.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "editorial_pipeline",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/editorial_pipeline.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/editorial_pipeline.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "gate0",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/gate0.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/gate0.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "gate1",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/gate1.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/gate1.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "gate2",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/gate2.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/gate2.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "gate3",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/gate3.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/gate3.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "git_lineage",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/git_lineage.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/git_lineage.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "inventory_archive",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/inventory_archive.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/inventory_archive.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "overlap_cost",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/overlap_cost.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/overlap_cost.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "portfolio_dag",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/portfolio_dag.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/portfolio_dag.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "problems",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/problems.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/problems.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "resources_env",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/resources_env.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/resources_env.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "root_o_state",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/root_o_state.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/root_o_state.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "semantic_index",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/semantic_index.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/semantic_index.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "shared_contracts",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/shared_contracts.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/shared_contracts.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "temporal_provenance",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/temporal_provenance.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/temporal_provenance.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "test_matrix",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/test_matrix.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/test_matrix.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "vip_fvs",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/vip_fvs.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/lanes/vip_fvs.md",
+      "status": "COMPLETE_READ_ONLY"
+    }
+  ],
+  "challenge_ids": [
+    {
+      "id": "authority_safety",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/challenges/authority_safety.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/challenges/authority_safety.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "coverage_gap",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/challenges/coverage_gap.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/challenges/coverage_gap.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "dependency_falsification",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/challenges/dependency_falsification.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/challenges/dependency_falsification.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "freshness_authority",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/challenges/freshness_authority.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/challenges/freshness_authority.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "root_o_conditionality",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/challenges/root_o_conditionality.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/challenges/root_o_conditionality.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "serialization_bureaucracy",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/challenges/serialization_bureaucracy.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/challenges/serialization_bureaucracy.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "shared_surface_overlap",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/challenges/shared_surface_overlap.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/challenges/shared_surface_overlap.md",
+      "status": "COMPLETE_READ_ONLY"
+    },
+    {
+      "id": "throughput_convergence",
+      "report_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/challenges/throughput_convergence.md",
+      "base_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "head_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state_path": ".orchestration/surveys/remaining-work-portfolio-v1/codex/challenges/throughput_convergence.md",
+      "status": "COMPLETE_READ_ONLY"
+    }
+  ],
+  "final_artifacts": [
+    "docs/surveys/remaining-work-portfolio-v1/codex/REMAINING_WORK_SURVEY.md",
+    "docs/surveys/remaining-work-portfolio-v1/codex/DEPENDENCY_DAG.md",
+    "docs/surveys/remaining-work-portfolio-v1/codex/PORTFOLIO_CANDIDATES.json",
+    "docs/surveys/remaining-work-portfolio-v1/codex/HANDOFF.json"
+  ],
+  "verification": {
+    "project_tests": "NOT_RUN_SURVEY_ONLY",
+    "git_diff_check": "PASS",
+    "json_parse": "PASS",
+    "workspace_verifier": "FAIL_BASELINE_3_EXPECTED_CHECKS",
+    "workspace_verifier_failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored"
+    ],
+    "tracked_secret_audit": "PASS_NO_MATCHES",
+    "push": "PENDING"
+  },
+  "independent_chatgpt_survey": "NOT_INSPECTED"
+}

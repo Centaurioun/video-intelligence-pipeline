@@ -1,0 +1,68 @@
+{
+  "survey_id": "remaining-work-portfolio-v1-codex",
+  "base_ref": "3de24d08780b6a7c84b4ff1f4184ca6486be6765",
+  "canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "proposed_roots": [
+    {
+      "id": "C1-gate0-v7-continuation",
+      "kind": "continue_existing_goal",
+      "branch": "execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
+      "head": "84117b68",
+      "state": "TASK3_IMPLEMENTATION_PRESENT_ACCEPTANCE_NOT_OBSERVED",
+      "authority_base": "bd8ddce2eb024d927b2c8715d8545105479ae01c",
+      "next": "Reconcile current receipts/state at branch tip; resume first authorized READY task without repeating accepted Tasks 1-2."
+    },
+    {
+      "id": "C2-root-o-recert001-candidate-closure",
+      "kind": "continue_existing_authorized_candidate",
+      "branch": "execution/software-architecture-completion-20260925-v1/root-o-recert-001-authority-boundary-remediation-v1",
+      "head": "13e42a16aaae9ee117abd30059bf56079617695d",
+      "state": "OWNER_AUTHORIZED_CANDIDATE_UNADJUDICATED_CURRENT_HANDOFF_ABSENT",
+      "authority_base": "79770e70472b261b94dd53acaf0b13a4ba720a57",
+      "next": "Reconstruct current evidence within exact V4 path scope and deliver candidate for separate recertification."
+    },
+    {
+      "id": "C3-noncanonical-convergence-reconciliation",
+      "kind": "read_only",
+      "branch": null,
+      "head": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "state": "READY_READ_ONLY",
+      "next": "Compare current exact refs, handoffs, contract deltas, and Problem dispositions for existing candidate branches; request owner disposition before implementation or canonical integration."
+    }
+  ],
+  "dependencies": [
+    {"from": "refresh_exact_refs_and_authority", "to": "C1", "type": "hard"},
+    {"from": "refresh_exact_refs_and_authority", "to": "C2", "type": "hard"},
+    {"from": "C1-task2-accepted", "to": "C1-task3-reconciliation", "type": "hard_recorded_dependency"},
+    {"from": "C2-evidence-closure", "to": "separate_root_o_recertification", "type": "hard"},
+    {"from": "gate0-accepted-receipt-protocol-authority", "to": "gate1-real-benchmark", "type": "hard_for_real_benchmark"},
+    {"from": "selected-workload-authorized-study", "to": "gate2-reliability-evidence", "type": "conditional"},
+    {"from": "semantic-core", "to": "multisource-convergence", "type": "shared_api_lifecycle_convergence"}
+  ],
+  "shared_contracts": ["semantic API/lifecycle", "real-source authority and publication", "typed temporal coordinates", "assertion-level evidence class", "source immutability", "Gate-0 receipt/protocol"],
+  "overlaps": [
+    {"areas": ["semantic-core", "multisource"], "risk": "shared API/lifecycle; reconcile as one surface"},
+    {"areas": ["editorial-pipeline", "Root G/H", "Root-O"], "risk": "real_source_service.py and real_plan.py changed across candidate histories; check exact current deltas before assigning writers"}
+  ],
+  "active_problem_dependencies": [
+    {"id": "PROB-ROOT-O-RECERT-001", "status": "candidate remediation exists; recertification/current terminal evidence NOT_OBSERVED", "blocks": "real-source authority closure"},
+    {"id": "PROB-SEMCORE-PYTORCH-TEST-RUNTIME", "status": "deferred on completed semantic-core candidate", "blocks": "claim of fully closed semantic-core test runtime"},
+    {"id": "D-PROV-1", "status": "deferred editorial candidate; current resolution NOT_OBSERVED", "blocks": "editorial provenance closure"},
+    {"id": "D-REALPLAN-1", "status": "deferred editorial candidate; compare Root G/H and Root-O exact changes", "blocks": "real-plan convergence claim"},
+    {"id": "D-ENV-1", "status": "recorded install deviation; disposition NOT_OBSERVED", "blocks": "clean environment provenance claim"}
+  ],
+  "resource_constraints": ["No archive/protected media or provider/model/cloud access", "No model downloads or dependency installs under frozen Gate-0 authority", "Serialize heavy local test/runtime work", "No canonical-main integration or Gate promotion", "Survey executes no project tests"],
+  "stale_or_superseded_inputs": [
+    "Gate-0 recovery state/handoff at branch tip 84117b68 still says Task 2 current and Task 3 not started; superseded by branch contents, but no replacement acceptance record found.",
+    "Root-O older blocked/verification handoff is deleted at 13e42a16; do not infer current terminal status.",
+    "Earlier Gate-0 M3-complete summary predates V7 authority/recovery work.",
+    "Root N software-completion candidate predates Root-O RECERT-001 candidate and is not current closure proof."
+  ],
+  "open_questions": [
+    "What is the current Gate-0 Task 3 test/review result and next task, recorded at 84117b68 or a successor?",
+    "Can Root-O reconstruct a truthful evidence ledger from retained artifacts and reach separate recertification under V4?",
+    "Which exact D-PROV-1, D-REALPLAN-1, and D-ENV-1 dispositions were made after the editorial handoff?",
+    "What owner-authorized convergence path, if any, should integrate noncanonical candidate branches?"
+  ],
+  "confidence": "MEDIUM: exact refs, state/handoff contents, and authority records inspected; latest candidate acceptance and some deferred Problem dispositions are explicitly NOT_OBSERVED."
+}
