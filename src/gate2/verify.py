@@ -822,24 +822,20 @@ def _derive_workload_document(value: Mapping[str, Any]) -> Mapping[str, Any]:
     }
     identity = digest_bytes(canonical_bytes(spec))
     declared = {name: (lower, upper) for name, lower, upper in triples}
+    supplied_parameters = value.get("parameters")
+    if not isinstance(supplied_parameters, Mapping):
+        raise ValueError("parameters must be an object")
     values: Dict[str, int] = {}
     for name in _WORKLOAD_DIMENSION_ORDER:
         if name not in declared:
             continue
         lower, upper = declared[name]
-        if name == "fixture_bytes":
-            # The fixture dimension's upper draw is capped by the total fixture budget.
-            source_lower, source_upper = declared["source_count"]
-            source_count = values.get("source_count")
-            if source_count is None:
-                lower_s, upper_s = declared["source_count"]
-                source_count = _workload_int(_workload_dimension_label(spec, "source_count", lower_s, upper_s),
-                                             lower_s, upper_s)
-                values["source_count"] = source_count
-            upper = min(upper, 16384 // max(source_count, 1))
-            if upper < lower:
-                raise ValueError("fixture budget cannot satisfy the declared fixture_bytes lower bound")
-        values[name] = _workload_int(_workload_dimension_label(spec, name, lower, upper), lower, upper)
+        selected = supplied_parameters.get(name)
+        if not isinstance(selected, int) or isinstance(selected, bool) or not lower <= selected <= upper:
+            raise ValueError(f"parameter {name} is missing or outside its declared bounds")
+        values[name] = selected
+    if set(supplied_parameters) - set(_WORKLOAD_DIMENSION_ORDER) - set(_WORKLOAD_DERIVED_FIELDS):
+        raise ValueError("parameters contains undeclared properties")
     if values["source_count"] * values["fixture_bytes"] > 16384:
         raise ValueError("total fixture bytes exceed the bounded workload budget")
 

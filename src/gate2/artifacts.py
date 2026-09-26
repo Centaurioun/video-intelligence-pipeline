@@ -1039,7 +1039,11 @@ def _validate_workload_document(value: Any, preregistration: Mapping[str, Any]) 
             generator_version=value["generator_version"], seed=seed,
             scenario=value["scenario"], dimension_bounds=tuple(triples),
         )
-        rebuilt = workload_document(build_workload(spec))
+        parameters = value["parameters"]
+        if not isinstance(parameters, Mapping):
+            raise ValueError("parameters must be an object")
+        requests = {name: parameters[name] for name, _, _ in triples if name in parameters}
+        rebuilt = workload_document(build_workload(spec, requests=requests))
         if canonical_bytes(rebuilt) != canonical_bytes(dict(value)):
             raise ValueError("workload differs from its deterministic canonical derivation")
     except (KeyError, TypeError, ValueError, OverflowError) as exc:
