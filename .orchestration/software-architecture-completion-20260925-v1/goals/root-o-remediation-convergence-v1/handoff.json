@@ -1,0 +1,39 @@
+{
+  "schema_version": "root-o-remediation-handoff.v1",
+  "root_id": "root-o-remediation-convergence-v1",
+  "goal_id": "goal-20260926-root-o-remediation-convergence-v1",
+  "branch": "execution/software-architecture-completion-20260925-v1/root-o-remediation-convergence-v1",
+  "worktree": "/Users/yusuf/.codex/worktrees/root-o-remediation-convergence-v1/video-intelligence-pipeline",
+  "base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "candidate_sha": "d9cd3b5275715821e39465d1ec5bc7d1dd84723b",
+  "candidate_exact_merged_and_tested": true,
+  "merge_input_shas": [
+    "a091e2997b70a23e04bde3b460b08e9f0c43c922",
+    "4cc4f376736609e3df090953a58decf185194bc6",
+    "1fd7d53c3e9c2d75019c1e3a6d13a9d23746365d"
+  ],
+  "changed_paths": [
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/CONTEXT.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/REPAIR_EVIDENCE.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/REVIEW.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/VERIFICATION_LEDGER.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/handoff.json",
+    "src/gate2/artifacts.py",
+    "src/gate2/verify.py",
+    "src/vip_fvs/real_source_service.py",
+    "tests/gate2/integration/test_bundle_verifier.py",
+    "tests/gate2/unit/test_artifacts.py",
+    "tests/scripts/test_verify_workspace_source_authorization.py",
+    "tests/vip_fvs/unit/test_real_source_service.py"
+  ],
+  "open_problem_ids": [
+    "PROB-ROOT-O-012"
+  ],
+  "blocker_state": "BLOCKED_VERIFICATION",
+  "blocker": "R1 malformed timestamp alias does not fail over to later valid alias and accepts whitespace-padded timestamps, contrary to frozen Root-G plan; no repair authority in this root",
+  "durable_state_path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-convergence-v1/",
+  "recertification_started": false,
+  "canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "pinned_admin_sha": "0e5c33ebd39d4f24c5aa1238b8d875358e510d59",
+  "execution_remote_sync": "PENDING_FETCH_PUSH_VERIFY"
+}

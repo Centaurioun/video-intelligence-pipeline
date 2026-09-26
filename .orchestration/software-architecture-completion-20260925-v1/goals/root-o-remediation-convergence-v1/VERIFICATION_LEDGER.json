@@ -1,0 +1,244 @@
+{
+  "schema_version": "root-o-remediation-verification-ledger.v1",
+  "root_id": "root-o-remediation-convergence-v1",
+  "goal_id": "goal-20260926-root-o-remediation-convergence-v1",
+  "candidate_sha": "d9cd3b5275715821e39465d1ec5bc7d1dd84723b",
+  "environment_partitioned": true,
+  "results": [
+    {
+      "id": "gate0-suite",
+      "command": "env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0 -q -p no:cacheprovider",
+      "result": "PASS",
+      "passed": 721,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "xfail": 0,
+      "python": "3.11.9"
+    },
+    {
+      "id": "gate0-config-digests",
+      "command": "env -u PYTHONPATH /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python scripts/verify-gate0.py --config --digests",
+      "result": "PASS",
+      "config_digest": "fbab74c76529a7950c15afdd814226ae8ad65a93c7cfc78aa2b6371e03ceca87",
+      "dependency_lock_digest": "bfe36fb15e17f245e9cd8f133e25d6939546c63d0ded7d11868b26bbd3c2e9ec",
+      "python": "3.11.9",
+      "runtime_feasibility": "NOT_OBSERVED"
+    },
+    {
+      "id": "gate0-static-verifier",
+      "command": "env -u PYTHONPATH .venv-gate0/bin/python scripts/verify-gate0.py --schemas --artifact-count=13 --repeatability --repeat-comparison-closure --synthetic-only --deny-network --secrets --redaction --prohibited-artifacts --no-provider --sampling --target-conservation --selected-stream --representations --ranking --determinism --metrics --decision-precedence --retention --rollback",
+      "result": "PASS",
+      "pass_axes": [
+        "schemas",
+        "artifact_count=13",
+        "repeatability",
+        "repeat_comparison_closure",
+        "synthetic_only",
+        "deny_network",
+        "secrets",
+        "redaction",
+        "prohibited_artifacts",
+        "no_provider",
+        "sampling",
+        "target-conservation",
+        "selected-stream",
+        "representations",
+        "ranking",
+        "determinism",
+        "metrics",
+        "decision-precedence",
+        "retention",
+        "rollback"
+      ],
+      "warnings": "METRICS_WARN placeholder digest advisories; metrics=PASS"
+    },
+    {
+      "id": "gate0-structural-closure",
+      "command": "env -u PYTHONPATH .venv-gate0/bin/python scripts/verify-gate0.py --foreign-keys --manifest-closure --candidate-root tests/gate0/fixtures/semantic-closure --synthetic-only",
+      "result": "PASS",
+      "axes": [
+        "foreign_keys",
+        "manifest_closure",
+        "synthetic_only"
+      ]
+    },
+    {
+      "id": "gate0-invalid-candidate-attempt",
+      "command": "combined verifier used --candidate-root tests/gate0/fixtures/semantic-closure together with --schemas",
+      "result": "DISCARDED_INVOCATION_ERROR",
+      "cause": "semantic-closure fixture is an intentionally incomplete structural-closure fixture, not a schema-valid candidate root; corrected by running schemas without that candidate and structural closure separately on its intended fixture"
+    },
+    {
+      "id": "non-gate0-whole-tree",
+      "command": "PYTHONPATH=src:experiments:experiments/persistent_local_index/tests:. .venv/bin/python -m pytest --import-mode=importlib tests/ experiments/persistent_local_index/tests --ignore=tests/gate0 --ignore=experiments/persistent_local_index/tests/test_embedding.py -q -p no:cacheprovider",
+      "result": "PASS",
+      "passed": 3565,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 10,
+      "xfail": 11
+    },
+    {
+      "id": "gate1",
+      "command": "pytest tests/gate1 -q -p no:cacheprovider",
+      "result": "PASS",
+      "passed": 556
+    },
+    {
+      "id": "gate2",
+      "command": "pytest tests/gate2 -q -p no:cacheprovider",
+      "result": "PASS",
+      "passed": 256
+    },
+    {
+      "id": "gate3",
+      "command": "pytest tests/gate3 -q -p no:cacheprovider",
+      "result": "PASS",
+      "passed": 1629
+    },
+    {
+      "id": "vip-fvs",
+      "command": "pytest tests/vip_fvs -q -p no:cacheprovider",
+      "result": "PASS",
+      "passed": 728,
+      "failed": 0,
+      "xfail": 11
+    },
+    {
+      "id": "persistent-local-index",
+      "command": "pytest experiments/persistent_local_index/tests --ignore=experiments/persistent_local_index/tests/test_embedding.py -q -p no:cacheprovider",
+      "result": "PASS",
+      "passed": 329,
+      "skipped": 10
+    },
+    {
+      "id": "root-g-132",
+      "command": "pytest -q -p no:cacheprovider tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_real_plan.py tests/vip_fvs/unit/test_real_plan_revision_binding.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_real_plan_authority.py tests/vip_fvs/adversarial/test_provenance_authority.py",
+      "result": "PASS",
+      "passed": 132,
+      "expected_count_matched": true
+    },
+    {
+      "id": "cfr-exact-3",
+      "result": "PASS",
+      "passed": 3
+    },
+    {
+      "id": "def8",
+      "result": "PASS",
+      "passed": 30
+    },
+    {
+      "id": "aprime",
+      "result": "PASS",
+      "passed": 535
+    },
+    {
+      "id": "source-auth-contract",
+      "command": "pytest tests/scripts/test_verify_workspace_source_authorization.py -q -p no:cacheprovider",
+      "result": "PASS",
+      "passed": 67,
+      "failed": 0
+    },
+    {
+      "id": "source-auth-runtime",
+      "result": "PASS",
+      "admin_commit": "0e5c33ebd39d4f24c5aa1238b8d875358e510d59",
+      "root_identity": "RESOLVED:root-o-remediation-convergence-v1",
+      "current_write_root": "root-o-remediation-convergence-v1",
+      "unauthorized_count": 0,
+      "deny_count": 0,
+      "runtime_method": "isolated clone checked out at candidate d9cd3b5 with local canonical admin branch explicitly bound to origin/bootstrap 0e5c33e; pre-existing source-worktree local bootstrap branch 6f954a5 was preserved and not substituted"
+    },
+    {
+      "id": "workspace-verifier-global",
+      "command": "bash scripts/verify-workspace.sh",
+      "result": "EXIT_1_WITH_UNRELATED_WORKSPACE_CHECK_FAILURES",
+      "source_auth_subresult": "PASS",
+      "secret_subresult": "PASS",
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored"
+      ]
+    },
+    {
+      "id": "secret-prohibited-scan",
+      "result": "PASS",
+      "evidence": "workspace verifier high-confidence secret scan had no tracked-file matches; Gate-0 prohibited-artifact/no-provider/secrets checks passed"
+    },
+    {
+      "id": "compile-import",
+      "command": "python -m compileall -q src/gate0 src/gate1 src/gate2 src/gate3 src/vip_fvs experiments/persistent_local_index tests/gate0 tests/gate1 tests/gate2 tests/gate3 tests/vip_fvs",
+      "result": "PASS",
+      "exit_code": 0
+    },
+    {
+      "id": "k-interface-digest",
+      "result": "PASS",
+      "digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18",
+      "missing_symbols": "none"
+    },
+    {
+      "id": "r1-generated-ffprobe",
+      "result": "PASS",
+      "media": "generated temporary 64x64, 2 fps, 2 sec MPEG-4 testsrc; temporary directory removed after command",
+      "toolchain": [
+        "/opt/homebrew/bin/ffmpeg",
+        "/opt/homebrew/bin/ffprobe"
+      ],
+      "product_probe_shape": "packets_and_frames",
+      "rows": 8,
+      "frame_rows": 4,
+      "packet_rows": 4,
+      "selected_stream": 0,
+      "timebase": [
+        1,
+        16384
+      ],
+      "frame_ticks": [
+        0,
+        8192,
+        16384,
+        24576
+      ],
+      "interval": [
+        0,
+        8192
+      ],
+      "packet_type_sentinel_excluded_from_projection": true
+    },
+    {
+      "id": "r1-malformed-alias-review-reproduction",
+      "result": "BLOCKER",
+      "file": "src/vip_fvs/real_source_service.py",
+      "evidence": {
+        "best_effort_timestamp": "--40",
+        "pts": "40",
+        "observed": "ValueError from int(\"--40\") before valid alias fallback",
+        "whitespace_value": "\" 40 \" accepted as tick 40"
+      },
+      "frozen_contract": "docs/superpowers/plans/2026-09-25-root-g-real-source-temporal-revision-closure-implementation-plan.md:581",
+      "repair_authority": "none in convergence root"
+    },
+    {
+      "id": "r1-endpoint-order-review-claim",
+      "result": "REJECTED_FALSE_POSITIVE",
+      "basis": "frozen Root-G plan requires tuple encounter order and says select start/end from that sequence; it does not require numeric minimum of later ticks"
+    },
+    {
+      "id": "full-review-disposition",
+      "result": "BLOCKED_VERIFICATION",
+      "actionable": [
+        "R1 malformed alias parser violates frozen exact string contract"
+      ],
+      "reconciled_historical": [
+        "R2 focused 58-versus-59 count discrepancy superseded by fresh merged-candidate Gate-2 256 pass"
+      ]
+    }
+  ],
+  "terminal_state": "BLOCKED_VERIFICATION",
+  "candidate_ready_for_recert": false,
+  "recertification_started": false
+}

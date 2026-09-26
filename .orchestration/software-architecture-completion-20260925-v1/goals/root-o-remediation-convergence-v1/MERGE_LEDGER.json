@@ -1,0 +1,63 @@
+{
+  "schema_version": "root-o-remediation-merge-ledger.v1",
+  "root_id": "root-o-remediation-convergence-v1",
+  "goal_id": "goal-20260926-root-o-remediation-convergence-v1",
+  "branch": "execution/software-architecture-completion-20260925-v1/root-o-remediation-convergence-v1",
+  "base_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+  "candidate_sha": "d9cd3b5275715821e39465d1ec5bc7d1dd84723b",
+  "merge_method": "git merge --no-ff --no-edit; no squash/rebase/cherry-pick-by-tree/conflict edit",
+  "merge_inputs_in_order": [
+    {
+      "ordinal": 1,
+      "input_sha": "a091e2997b70a23e04bde3b460b08e9f0c43c922",
+      "merge_commit": "aea1579b5a8c3888de6ea1a58fe494565f8d4a2a",
+      "status": "MERGED_NO_CONFLICT"
+    },
+    {
+      "ordinal": 2,
+      "input_sha": "4cc4f376736609e3df090953a58decf185194bc6",
+      "merge_commit": "9b92281fd35a1ad1c737c5f6a34d9c71eb4fb93d",
+      "status": "MERGED_NO_CONFLICT"
+    },
+    {
+      "ordinal": 3,
+      "input_sha": "1fd7d53c3e9c2d75019c1e3a6d13a9d23746365d",
+      "merge_commit": "d9cd3b5275715821e39465d1ec5bc7d1dd84723b",
+      "status": "MERGED_NO_CONFLICT"
+    }
+  ],
+  "expected_union_12_paths": [
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/CONTEXT.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/REPAIR_EVIDENCE.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/REVIEW.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/VERIFICATION_LEDGER.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/handoff.json",
+    "src/gate2/artifacts.py",
+    "src/gate2/verify.py",
+    "src/vip_fvs/real_source_service.py",
+    "tests/gate2/integration/test_bundle_verifier.py",
+    "tests/gate2/unit/test_artifacts.py",
+    "tests/scripts/test_verify_workspace_source_authorization.py",
+    "tests/vip_fvs/unit/test_real_source_service.py"
+  ],
+  "direct_product_test_paths": [
+    "src/gate2/artifacts.py",
+    "src/gate2/verify.py",
+    "src/vip_fvs/real_source_service.py",
+    "tests/gate2/integration/test_bundle_verifier.py",
+    "tests/gate2/unit/test_artifacts.py",
+    "tests/scripts/test_verify_workspace_source_authorization.py",
+    "tests/vip_fvs/unit/test_real_source_service.py"
+  ],
+  "authorized_r2_evidence_paths": [
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/CONTEXT.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/REPAIR_EVIDENCE.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/REVIEW.md",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/VERIFICATION_LEDGER.json",
+    ".orchestration/software-architecture-completion-20260925-v1/goals/root-o-remediation-gate2-001/handoff.json"
+  ],
+  "union_audit": "PASS; exact equality of base-to-candidate changed paths and union of inputs; no overlaps; no schema/workload/config changes; git diff --check clean",
+  "canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "pinned_admin_sha": "0e5c33ebd39d4f24c5aa1238b8d875358e510d59",
+  "candidate_remote_push": "PENDING"
+}
