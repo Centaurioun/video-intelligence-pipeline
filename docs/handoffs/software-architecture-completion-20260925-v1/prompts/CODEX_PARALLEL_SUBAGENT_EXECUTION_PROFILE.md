@@ -90,3 +90,30 @@ Keep reports concise enough for the main agent to integrate without consuming un
 ## Executor labeling
 
 If an immutable launcher was originally packaged for another executor but the repository authority/task packet does not bind executor identity, a Codex wrapper may state that the old executor label is non-authoritative. All technical authority, refs, write surfaces, stop conditions, and verification requirements remain unchanged.
+
+## Terminal response identity
+
+Every user-facing terminal response from a Codex execution MUST begin with a compact identity block before any status prose.
+
+Required fields:
+
+```text
+RESPONSE_TO_PROMPT = <exact launcher filename or explicit prompt ID>
+LAUNCHER_REF = <immutable planning commit/SHA when a launcher exists>
+ROOT_ID = <root id>
+GOAL_ID = <goal id>
+EXECUTION_BRANCH = <exact branch>
+EXECUTOR = CODEX
+TERMINAL_STATE = <exact terminal state>
+```
+
+If a short wrapper prompt invoked an immutable launcher, `RESPONSE_TO_PROMPT` names the immutable launcher, not merely "the wrapper".
+
+If no repository launcher exists, use the explicit prompt title/ID supplied by the parent.
+
+This block is mandatory even for BLOCKED states, partial results, review-only runs, and verification-only continuations.
+
+The purpose is handoff disambiguation: the owner must be able to paste a Codex response into another coordination chat without adding explanatory text.
+
+Do not omit this block because the surrounding conversation appears obvious.
+
