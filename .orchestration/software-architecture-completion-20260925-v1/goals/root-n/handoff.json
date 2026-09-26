@@ -4,14 +4,14 @@
   "root_id": "root-n-software-torrent-integrator",
   "goal_id": "goal-20260925-root-n-software-torrent-integrator",
   "terminal_state": "ROOT_N_COMPLETE_CANDIDATE_READY_FOR_ROOT_O",
-  "terminal_state_reason": "Every mandatory Root-N proof is present, on one exact tree, under the owner-approved environment-partitioned certification amendment: Gate-0 certified under its sanctioned Python 3.11 runtime, and the non-Gate-0 whole-tree certified under Python 3.14. The seven wrong-environment Gate-0 failures were excluded by environment selection, never waived.",
+  "terminal_state_reason": "Every mandatory Root-N proof is present on one exact certified tree under the owner-approved environment-partitioned certification. No active blocker remains. Root O has not been performed.",
   "root_o_performed": false,
   "root_o_statement": "Root O cold review has NOT been performed and NOT been consumed, in either the original Root-N run or this bounded certification continuation.",
   "identity": {
     "remote_branch": "execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
     "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/software-architecture-completion-20260925-v1/root-n",
     "software_integration_candidate_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
-    "closeout_head_sha": "81e886494d3e7b5e128a8934a72c7eb84b217e16",
+    "closeout_head_sha": "4227eb0434f022040b68f2dbb1b3a7bc145c5a58",
     "root_n_admin_authority_sha": "97621d933920345a4ad0dbae6103dbcafc912314",
     "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
     "admin_base_inspected_sha": "41b5db6e677787ec88e0355dd70ea8fff10177db",
@@ -19,7 +19,7 @@
     "canonical_main_final_observation": "72c71b7474968fa2dc88ecf9145489226a4cc986",
     "canonical_main_frozen": true,
     "local_remote_equal": true,
-    "closeout_head_sha_note": "CLOSEOUT_HEAD is this metadata commit's immediate predecessor; the Root-N head advances to the next docs-only commit that carries this note and is self-referentially resumable. Resolve the current final head with: git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
+    "closeout_head_sha_note": "Certified closeout-evidence commit. Later evidence-only descendants (including this normalization) never relabel the tested software candidate.",
     "admin_amendment_history": {
       "v0_initial_root_n_projection": "da477b047d6e3904437479ba4772fbff6581c54d",
       "v1_bounded_certification": "b8f869f1c740983a976bd59ae1ad9ca4427b9eed",
@@ -84,8 +84,8 @@
       "AFTER_DEF8_REPAIR": "fb50323a4414823ca99621ce1c12ef248fcc22ce",
       "AFTER_APRIME_COORDINATOR_REPAIR": "a2f7e5813c1a2fa2e7e17aa5cca0b8761174eaef",
       "SOFTWARE_INTEGRATION_CANDIDATE": "458960a855800ff915a7ab26f7f511f6dcfbf557",
-      "CLOSEOUT_HEAD": "81e886494d3e7b5e128a8934a72c7eb84b217e16",
-      "CLOSEOUT_HEAD_note": "CLOSEOUT_HEAD is this metadata commit's immediate predecessor; the Root-N head advances to the next docs-only commit that carries this note and is self-referentially resumable. Resolve the current final head with: git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
+      "CLOSEOUT_HEAD": "4227eb0434f022040b68f2dbb1b3a7bc145c5a58",
+      "CLOSEOUT_HEAD_note": "Certified closeout-evidence commit. The current remote evidence head is branch-resolved at review time; the certified software candidate is never relabelled to an evidence-only descendant.",
       "FIXTURE_FIX_COMMIT": "458960a855800ff915a7ab26f7f511f6dcfbf557"
     },
     "checkpoint_resolution_rule": "Logical checkpoint names are metadata only, never Git tags or refs. Resolve SHAs from MERGE_CHECKPOINTS.json."
@@ -184,7 +184,7 @@
     },
     "runtime": {
       "command": "bash scripts/verify-workspace.sh",
-      "admin_commit": "da477b047d6e3904437479ba4772fbff6581c54d",
+      "admin_commit": "97621d933920345a4ad0dbae6103dbcafc912314",
       "current_root_identity": "RESOLVED:root-n-software-torrent-integrator",
       "current_write_root": "root-n-software-torrent-integrator",
       "unauthorized_count": 0,
@@ -195,6 +195,11 @@
         "local branch is not main",
         "reference-pack source/map integrity check failed",
         "prototype .env.local is absent or not ignored"
+      ],
+      "commissioned_after_admin_amendments": [
+        "da477b047d6e3904437479ba4772fbff6581c54d",
+        "b8f869f1c740983a976bd59ae1ad9ca4427b9eed",
+        "97621d933920345a4ad0dbae6103dbcafc912314"
       ]
     },
     "admin_projection": {
@@ -210,7 +215,8 @@
       "status": "RESOLVED_BY_ROOT_N_ADMIN_PROJECTION",
       "evidence": "the five L-added src/gate2/{artifacts,decision,faults,recovery,verify}.py paths classify AUTHORIZED_CURRENT with unauthorized-count=0 under current-root-identity=root-n-software-torrent-integrator",
       "prob_root_i_001_resolution": "RESOLVED by the same additive exact-path projection; no wildcard and no branch-is-main relaxation was used"
-    }
+    },
+    "admin_authority_history_note": "Historical admin commits inside chronological sections stay historical; the current SOURCE-AUTH projection resolves the final amended authority 97621d933920345a4ad0dbae6103dbcafc912314."
   },
   "changed_path_manifest": {
     "root_n_product": [
@@ -243,57 +249,48 @@
       "src/gate3/refinement.py",
       "src/gate3/qc.py"
     ],
-    "protected_read_only_proof": "git diff --stat e346ebce66a7dc1655b9a1c5d4a447b66174e028..d0548b6a39c37e62e692394c3b6ec07bc4df449e over those six paths is empty"
+    "protected_read_only_proof": "git diff --stat e346ebce66a7dc1655b9a1c5d4a447b66174e028..458960a855800ff915a7ab26f7f511f6dcfbf557 over those six paths is empty",
+    "root_n_tests_ratified_existing_diff": [
+      "tests/gate3/test_aprime_honest_path.py",
+      "tests/gate3/test_third_continuation_honest_path.py"
+    ],
+    "root_n_tests_authorized_fixture_fix": [
+      "tests/vip_fvs/adversarial/test_local_semantic_identity.py"
+    ],
+    "root_n_tests_consequential_owner_attention_historical_note": "tests/gate3/test_aprime_honest_path.py and tests/gate3/test_third_continuation_honest_path.py were initially OUTSIDE the exact Root-N write surface: they were corrected as a consequential requirement of the authorized coordinator repair and only later owner-ratified (RATIFIED_EXISTING_DIFF_ONLY) by admin amendment b8f869f1c740983a976bd59ae1ad9ca4427b9eed and preserved by 97621d933920345a4ad0dbae6103dbcafc912314. This history is not rewritten; the current authority projection lists them as ratified exact existing diffs.",
+    "root_n_tests_authorized_all_current": [
+      "tests/vip_fvs/unit/test_root_n_real_source_binding_bridge.py",
+      "tests/gate3/test_receipt_authoritative_subject_binding.py",
+      "tests/gate3/test_receipt_honest_path_preservation.py",
+      "tests/gate3/test_aprime_honest_path.py",
+      "tests/gate3/test_third_continuation_honest_path.py",
+      "tests/vip_fvs/adversarial/test_local_semantic_identity.py"
+    ]
   },
   "verification_summary": {
-    "gate0_suite": "721 passed, 0 failed",
-    "gate0_verifier_battery": "exit 0; 17 PASS axes; secrets=PASS redaction=PASS prohibited_artifacts=PASS no_provider=PASS",
+    "gate0_suite": "721 passed, 0 failed, 0 errors (Partition A: Python 3.11 .venv-gate0, PYTHONPATH unset)",
+    "gate0_verifier_battery": "exit 0; 20/20 axes PASS; 0 FAIL; secrets=PASS redaction=PASS prohibited_artifacts=PASS no_provider=PASS",
     "gate1_suite": "556 passed, 0 failed",
     "gate2_suite": "231 passed, 0 failed",
     "gate3_suite": "1629 passed, 0 failed",
-    "vip_fvs_suite": "722 passed, 4 failed (all PROB-ROOT-N-001, inherited from accepted Root-I, outside Root-N scope), 11 xfailed",
-    "persistent_local_index": "329 passed, 10 skipped (pre-existing ffmpeg/model guards)",
-    "whole_tree_combined": "BLOCKED (PROB-ROOT-N-002); see blockers",
+    "vip_fvs_suite": "726 passed, 11 xfailed, 0 failed, 0 errors",
+    "persistent_local_index": "329 passed, 10 skipped; sanctioned embedding exclusion only",
+    "whole_tree_combined": "ENVIRONMENT_PARTITIONED: Gate-0 721 passed under sanctioned Python 3.11/PYTHONPATH-unset + non-Gate-0 3538 passed, 10 skipped, 11 xfailed under Python 3.14/importlib; both mandatory partitions green",
     "root_g_132_regression": "132 passed, exact expected count",
-    "three_formerly_red_cfr_nodes": "3 failed -> 3 passed for the intended SUBJECT_AUTHORITY_NOT_BOUND cause",
-    "def8_bridge": "30 failed -> 30 passed",
+    "three_formerly_red_cfr_nodes": "3 passed after observed 3-failure SUBJECT_AUTHORITY_NOT_BOUND RED",
+    "def8_bridge": "30 passed after observed 30-failure missing-helper RED",
     "aprime_negative_controls": "535 passed, 0 failed",
     "compile_import_sanity": "exit 0",
-    "k_interface_digest": "exact frozen digest, MISSING_SYMBOLS=none",
+    "k_interface_digest": "ddcf7ce4e06bcb321d24c88de04c87fa1ea5bd01295c9bf9e576a6c3a6da4e18, MISSING_SYMBOLS=none, Python 3.14.7",
     "source_auth_test": "67/67 passed",
-    "source_auth_runtime": "RESOLVED:root-n-software-torrent-integrator, unauthorized-count=0, no DENY",
+    "source_auth_runtime": "RESOLVED:root-n-software-torrent-integrator, unauthorized-count=0, no DENY, complete output",
     "changed_path_audit": "no unclassified Root-N-authored path",
-    "protected_read_only_proof": "empty diff",
+    "protected_read_only_proof": "empty diff for e346ebce66a7dc1655b9a1c5d4a447b66174e028..458960a855800ff915a7ab26f7f511f6dcfbf557",
     "secret_prohibited_scan": "no Root-N-authored secret or prohibited artifact",
-    "local_remote_equality": "true at d0548b6a39c37e62e692394c3b6ec07bc4df449e",
+    "local_remote_equality": "certified candidate 458960a855800ff915a7ab26f7f511f6dcfbf557 and certified closeout 4227eb0434f022040b68f2dbb1b3a7bc145c5a58 were each proven local==remote; later evidence-only descendants do not relabel the candidate",
     "canonical_main": "still 72c71b7474968fa2dc88ecf9145489226a4cc986"
   },
-  "blockers": [
-    {
-      "id": "PROB-ROOT-N-002",
-      "state": "BLOCKED_AUTHORITY_SCOPE",
-      "blocks": "Task 9 Step 5 whole-tree combined invocation",
-      "summary": "Bare-`conftest` module-name collision between the accepted Root-J test root (tests/gate1/conftest.py) and the accepted Root-K test root (experiments/persistent_local_index/tests/conftest.py), plus a tests/gate1 vs tests/gate2 test_artifacts.py basename collision. No single pytest invocation over both roots can satisfy both the experiment suite's bare `from conftest import ...` and unique test-module basenames.",
-      "reproduction": {
-        "frozen_main_72c71b74": "PASSES 772 passed, 10 skipped (neither colliding conftest exists there)",
-        "root_j_head_5cc12163": "FAILS, 5 experiments modules ModuleNotFoundError",
-        "root_k_head_0c76c8fc": "FAILS, 5 experiments modules ModuleNotFoundError",
-        "root_n_candidate_default_import_mode": "ERROR tests/gate1/unit/test_artifacts.py + tests/gate2/unit/test_artifacts.py import file mismatch",
-        "root_n_candidate_importlib_mode": "ERROR 5 experiments modules ModuleNotFoundError"
-      },
-      "required_paths_outside_root_n_write_scope": [
-        "tests/gate1/conftest.py",
-        "experiments/persistent_local_index/tests/conftest.py",
-        "package __init__.py files under the test roots"
-      ],
-      "substitute_evidence": "every root passes its own suite with its own invocation (T-GATE0, T-GATE1, T-GATE2, T-GATE3, T-VIPFVS, T-PERSISTENT-INDEX)",
-      "owner_options": [
-        "widen the scope for those two files plus package __init__.py files, then re-run Task 9 Step 5",
-        "accept the per-root suite evidence as the substitute and carry the invocation-hygiene defect into Root O",
-        "record it as a new named cross-root convergence Problem for a separately authorized epoch"
-      ]
-    }
-  ],
+  "blockers": [],
   "remaining_deferred_residuals": {
     "from_root_i": [
       "F-TEMPORAL-002",
@@ -306,8 +303,7 @@
       "GAP-I-010",
       "GAP-I-011",
       "GAP-I-012",
-      "latent validator-hardening debt",
-      "PROB-ROOT-N-001 stale SampleTarget literal"
+      "latent validator-hardening debt"
     ],
     "from_root_j": [
       "E2-3 external preregistration commitment -> Chapter 2",
@@ -524,5 +520,73 @@
     }
   },
   "closeout_head_sha": "4227eb0434f022040b68f2dbb1b3a7bc145c5a58",
-  "closeout_head_sha_note": "Closeout head identity: this key records the docs-only commit that first carried the certified handoff. The Root-N head then advances to the next evidence-only commit containing this note. Resolve the current final head with: git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator . The certified software candidate remains 458960a855800ff915a7ab26f7f511f6dcfbf557 and is never relabelled to an evidence-only descendant."
+  "closeout_head_sha_note": "Closeout head identity: this key records the docs-only commit that first carried the certified handoff. The Root-N head then advances to the next evidence-only commit containing this note. Resolve the current final head with: git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator . The certified software candidate remains 458960a855800ff915a7ab26f7f511f6dcfbf557 and is never relabelled to an evidence-only descendant.",
+  "historical_blockers": {
+    "note": "Preserved historical blocker chronology. These records document earlier blocked Root-N states and are NOT current-state blockers. No prior evidence was rewritten or removed.",
+    "records": [
+      {
+        "id": "PROB-ROOT-N-002",
+        "state": "BLOCKED_AUTHORITY_SCOPE",
+        "blocks": "Task 9 Step 5 whole-tree combined invocation",
+        "summary": "Bare-`conftest` module-name collision between the accepted Root-J test root (tests/gate1/conftest.py) and the accepted Root-K test root (experiments/persistent_local_index/tests/conftest.py), plus a tests/gate1 vs tests/gate2 test_artifacts.py basename collision. No single pytest invocation over both roots can satisfy both the experiment suite's bare `from conftest import ...` and unique test-module basenames.",
+        "reproduction": {
+          "frozen_main_72c71b74": "PASSES 772 passed, 10 skipped (neither colliding conftest exists there)",
+          "root_j_head_5cc12163": "FAILS, 5 experiments modules ModuleNotFoundError",
+          "root_k_head_0c76c8fc": "FAILS, 5 experiments modules ModuleNotFoundError",
+          "root_n_candidate_default_import_mode": "ERROR tests/gate1/unit/test_artifacts.py + tests/gate2/unit/test_artifacts.py import file mismatch",
+          "root_n_candidate_importlib_mode": "ERROR 5 experiments modules ModuleNotFoundError"
+        },
+        "required_paths_outside_root_n_write_scope": [
+          "tests/gate1/conftest.py",
+          "experiments/persistent_local_index/tests/conftest.py",
+          "package __init__.py files under the test roots"
+        ],
+        "substitute_evidence": "every root passes its own suite with its own invocation (T-GATE0, T-GATE1, T-GATE2, T-GATE3, T-VIPFVS, T-PERSISTENT-INDEX)",
+        "owner_options": [
+          "widen the scope for those two files plus package __init__.py files, then re-run Task 9 Step 5",
+          "accept the per-root suite evidence as the substitute and carry the invocation-hygiene defect into Root O",
+          "record it as a new named cross-root convergence Problem for a separately authorized epoch"
+        ],
+        "final_resolution": "CLOSED_BY_COMMAND_ONLY_COLLECTION_REPAIR_AND_ENVIRONMENT_PARTITIONED_CERTIFICATION",
+        "historical_note": "Historical blocker chronology, preserved unchanged. Not an active blocker in the current certified state; see closed_problems_current and the environment_partitioned_certification section."
+      },
+      {
+        "id": "PROB-ROOT-N-003",
+        "state": "BLOCKED_VERIFICATION",
+        "discovered_at_checkpoint": "BOUNDED_CERTIFICATION_CONTINUATION_TASK_2",
+        "blocks": "the amended single mixed-interpreter whole-tree invocation, which could not satisfy its own required result",
+        "summary": "The owner-amended whole-tree command resolved both historical collection failure classes with zero file edits, but reported 11 failures instead of the mandated four PROB-ROOT-N-001 nodes. The seven extra failures were tests/gate0 runtime-identity nodes running under Python 3.14 + PYTHONPATH rather than Gate-0's sanctioned Python 3.11 environment; the failure set was byte-identical on the blocked head c14e17c5.",
+        "final_resolution": "CLOSED_BY_ENVIRONMENT_PARTITIONED_CERTIFICATION",
+        "resolution_detail": "Resolved by separating the proof environments: Gate-0 is certified under its sanctioned Python 3.11 runtime with PYTHONPATH unset (721 passed; verifier exit 0, 20/20 axes PASS), and the non-Gate-0 tree is certified under Python 3.14 with --import-mode=importlib and tests/gate0 excluded (3538 passed, 10 skipped, 11 xfailed, exit 0). The seven wrong-environment failures were excluded by environment selection, NEVER waived or accepted as passing, and no Gate-0 test, conftest, package __init__.py or product source was edited.",
+        "preserved_in": [
+          "VERIFICATION_LEDGER.json#environment_partitioned_certification_continuation",
+          "VERIFICATION_LEDGER.json#bounded_certification_continuation",
+          "PROBLEMS.json"
+        ],
+        "historical_note": "Historical blocker chronology, preserved unchanged. Not an active blocker in the current certified state."
+      }
+    ],
+    "related_historical_problem": {
+      "id": "PROB-ROOT-N-001",
+      "final_resolution": "CLOSED_BY_OWNER_AUTHORIZED_FIXTURE_ALIGNMENT",
+      "note": "Inherited-from-Root-I stale SampleTarget literal; reproduced on the pristine Root-I head before any Root-N merge. Full chronology is preserved in PROBLEMS.json and in bounded_certification_continuation."
+    },
+    "record_ids": [
+      "PROB-ROOT-N-002",
+      "PROB-ROOT-N-003"
+    ],
+    "final_resolutions": {
+      "PROB-ROOT-N-001": "CLOSED_BY_OWNER_AUTHORIZED_FIXTURE_ALIGNMENT",
+      "PROB-ROOT-N-002": "CLOSED_BY_COMMAND_ONLY_COLLECTION_REPAIR_AND_ENVIRONMENT_PARTITIONED_CERTIFICATION",
+      "PROB-ROOT-N-003": "CLOSED_BY_ENVIRONMENT_PARTITIONED_CERTIFICATION"
+    }
+  },
+  "normalization_base_evidence_head": "6b60f8016768b60b3f26e609d6356598bd2b1820",
+  "current_remote_head_resolution": "resolve execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator at review time: git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
+  "closed_problems_current": {
+    "PROB-ROOT-N-001": "CLOSED_BY_OWNER_AUTHORIZED_FIXTURE_ALIGNMENT",
+    "PROB-ROOT-N-002": "CLOSED_BY_COMMAND_ONLY_COLLECTION_REPAIR_AND_ENVIRONMENT_PARTITIONED_CERTIFICATION",
+    "PROB-ROOT-N-003": "CLOSED_BY_ENVIRONMENT_PARTITIONED_CERTIFICATION"
+  },
+  "closed_problems_current_note": "Current-state closed-problem summary. Historical chronology for each is preserved in PROBLEMS.json, bounded_certification_continuation, environment_partitioned_certification and historical_blockers."
 }

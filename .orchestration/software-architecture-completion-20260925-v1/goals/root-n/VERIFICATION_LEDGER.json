@@ -6,7 +6,7 @@
   "execution_branch": "execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
   "terminal_state": "ROOT_N_COMPLETE_CANDIDATE_READY_FOR_ROOT_O",
   "software_integration_candidate_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
-  "software_integration_candidate_sha_note": "Exact tree tested by every certification command in the environment-partitioned run. Later evidence-only commits in .orchestration/.../goals/root-n/ are closeout descendants and are NOT relabelled as the candidate.",
+  "software_integration_candidate_sha_note": "Exact tree tested by every certification command in the environment-partitioned run. Later evidence-only commits are closeout descendants and are never relabelled as the candidate.",
   "closeout_head_sha": "4227eb0434f022040b68f2dbb1b3a7bc145c5a58",
   "pre_repair_union_sha": "e346ebce66a7dc1655b9a1c5d4a447b66174e028",
   "frozen_canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
@@ -144,11 +144,15 @@
   "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
   "admin_base_inspected_sha": "41b5db6e677787ec88e0355dd70ea8fff10177db",
   "local_remote_equality": {
-    "checked_at_sha": "d0548b6a39c37e62e692394c3b6ec07bc4df449e",
-    "local_head": "d0548b6a39c37e62e692394c3b6ec07bc4df449e",
-    "remote_head": "d0548b6a39c37e62e692394c3b6ec07bc4df449e",
-    "equal": true,
-    "method": "git push origin HEAD:<branch> (non-force, fast-forward) then git fetch origin <branch>"
+    "tested_software_candidate": "458960a855800ff915a7ab26f7f511f6dcfbf557",
+    "certified_closeout_evidence": "4227eb0434f022040b68f2dbb1b3a7bc145c5a58",
+    "normalization_base_evidence_head": "6b60f8016768b60b3f26e609d6356598bd2b1820",
+    "current_remote_evidence_head_resolution": "resolve execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator at review time: git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
+    "candidate_local_equals_remote": true,
+    "closeout_evidence_local_equals_remote": true,
+    "candidate_relabelled_by_later_evidence_commits": false,
+    "method": "git push origin HEAD:<branch> (non-force, fast-forward) then git fetch origin <branch>",
+    "historical_note": "Earlier blocked-state transitions recorded the historical blocked candidate d0548b6a39c37e62e692394c3b6ec07bc4df449e; that is history, not current proof."
   },
   "root_n_product_blobs": {
     "src/vip_fvs/source_adapter.py": "b73a4aff9fcada818aed8bb1e6e5806f12943fcb",
@@ -596,7 +600,7 @@
     "inherited_whitespace_warnings_origin": "accepted I/J/K/L/M history only (patch/excerpt artifacts under .orchestration/.../goals/root-{j,k,l,m}/); no Root-N-authored path contributes a git diff --check warning"
   },
   "protected_read_only_proof": {
-    "compared": "e346ebce66a7dc1655b9a1c5d4a447b66174e028..d0548b6a39c37e62e692394c3b6ec07bc4df449e",
+    "compared": "e346ebce66a7dc1655b9a1c5d4a447b66174e028..458960a855800ff915a7ab26f7f511f6dcfbf557",
     "paths": [
       "scripts/verify-workspace.sh",
       "src/gate3/functional_prototype.py",
@@ -605,7 +609,8 @@
       "src/gate3/refinement.py",
       "src/gate3/qc.py"
     ],
-    "diff_empty": true
+    "diff_empty": true,
+    "current_comparison_note": "Current-state protected/read-only comparison against the certified software candidate. Earlier bounded-run comparisons remain in the historical continuation sections."
   },
   "secret_and_prohibited_checks": {
     "workspace_verifier_secret_check": "PASS  high-confidence secret scan has no tracked-file matches",
@@ -645,7 +650,7 @@
     }
   ],
   "skips_xfails_reconciliation": {
-    "tests/vip_fvs": "11 xfailed (pre-existing accepted set; count moved 12 -> 11 at AFTER_L because the L/DELTA-L-4 surface changed which node is xfailed) and 0 xpassed",
+    "tests/vip_fvs": "11 xfailed (pre-existing accepted set) and 0 xpassed; the four previously failing nodes are now GREEN after the authorized SampleTarget coverage_status fixture alignment",
     "experiments/persistent_local_index/tests": "10 skipped, all pre-existing ffmpeg/model-absent guards; the only sanctioned exclusion is experiments/persistent_local_index/tests/test_embedding.py",
     "tests/gate0": "0 skipped, 0 xfail, 0 xpass",
     "tests/gate1": "0 skipped, 0 xfail, 0 xpass",
@@ -672,9 +677,9 @@
     "gate1_tests": "PRESENT",
     "gate2_tests": "PRESENT",
     "gate3_tests": "PRESENT",
-    "vip_fvs_tests": "PRESENT_WITH_ONE_EXPLAINED_INHERITED_RESIDUAL",
+    "vip_fvs_tests": "PRESENT",
     "persistent_local_index_tests": "PRESENT",
-    "whole_tree_combined_invocation": "BLOCKED_PROB-ROOT-N-002_OUTSIDE_ROOT_N_WRITE_AUTHORITY",
+    "whole_tree_combined_invocation": "PRESENT_VIA_ENVIRONMENT_PARTITIONED_CERTIFICATION",
     "root_g_132_node_regression": "PRESENT",
     "three_formerly_red_cfr_nodes_green": "PRESENT",
     "def8_focused_bridge_tests": "PRESENT",
@@ -689,9 +694,9 @@
     "local_remote_sha_equality": "PRESENT",
     "canonical_main_still_frozen": "PRESENT"
   },
-  "candidate_completeness": "NOT_COMPLETE: one mandatory plan proof (Task 9 Step 5 whole-tree combined invocation) is blocked by a cross-root test-infrastructure defect outside Root-N write authority (PROB-ROOT-N-002). Terminal state is BLOCKED_AUTHORITY_SCOPE, not ROOT_N_COMPLETE_CANDIDATE_READY_FOR_ROOT_O.",
+  "candidate_completeness": "COMPLETE: every mandatory Root-N proof is present under the owner-approved environment-partitioned certification; SOFTWARE_INTEGRATION_CANDIDATE_SHA=458960a855800ff915a7ab26f7f511f6dcfbf557 is ready for independent Root-O cold review. Root O has not been performed.",
   "verification_is_not_certification": true,
-  "closeout_head_sha_note": "Closeout head identity: this key records the docs-only commit that first carried the certified handoff. The Root-N head then advances to the next evidence-only commit containing this note. Resolve the current final head with: git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator . The certified software candidate remains 458960a855800ff915a7ab26f7f511f6dcfbf557 and is never relabelled to an evidence-only descendant.",
+  "closeout_head_sha_note": "Certified closeout-evidence commit. The current remote evidence head is branch-resolved at review time; no self-referential fixed final-head field is stored.",
   "admin_amendment_history": {
     "v0_initial_root_n_projection": "da477b047d6e3904437479ba4772fbff6581c54d",
     "v1_bounded_certification": "b8f869f1c740983a976bd59ae1ad9ca4427b9eed",
@@ -844,5 +849,13 @@
       "candidate_relabelled_to_closeout": false,
       "local_remote_equal_at_closeout": true
     }
-  }
+  },
+  "normalization_base_evidence_head": "6b60f8016768b60b3f26e609d6356598bd2b1820",
+  "current_remote_head_resolution": "resolve execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator at review time: git rev-parse origin/execution/software-architecture-completion-20260925-v1/root-n-software-torrent-integrator",
+  "closed_problems_current": {
+    "PROB-ROOT-N-001": "CLOSED_BY_OWNER_AUTHORIZED_FIXTURE_ALIGNMENT",
+    "PROB-ROOT-N-002": "CLOSED_BY_COMMAND_ONLY_COLLECTION_REPAIR_AND_ENVIRONMENT_PARTITIONED_CERTIFICATION",
+    "PROB-ROOT-N-003": "CLOSED_BY_ENVIRONMENT_PARTITIONED_CERTIFICATION"
+  },
+  "closed_problems_current_note": "Current-state closed-problem summary. Full chronology, including the original blocked reproductions, is preserved in bounded_certification_continuation, environment_partitioned_certification_continuation, pre_existing_baseline_only_failures and test_commands."
 }
