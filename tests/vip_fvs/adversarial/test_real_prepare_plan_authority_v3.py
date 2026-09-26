@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -12,6 +13,7 @@ from persistent_local_index.model_space import semantic_space_id
 
 from vip_fvs.real_source_probe import RealSourceProbeBinding
 from vip_fvs.real_source_service import RealSourcePreparationRefusal, RealSourceRequest, prepare_real_source
+from vip_fvs import pilot_authorization
 
 
 def _runtime():
@@ -44,6 +46,45 @@ def test_prepare_rejects_opaque_authorization_before_probe(tmp_path: Path, monke
     request = RealSourceRequest(source, "target", "opaque-path", _runtime(), tmp_path / "index", tmp_path / "out", tmp_path / "run", "rev", "attempt")
     with pytest.raises(RealSourcePreparationRefusal, match="AUTHORIZATION_REQUIRED"):
         prepare_real_source(request)
+
+
+def test_stage_a_rejects_bad_artifact_without_touching_source(tmp_path: Path, monkeypatch):
+    """Artifact-only rejection must not inspect the declared source path."""
+    source = tmp_path / "source-sentinel.mp4"
+    artifact = tmp_path / "prepare-authorization.json"
+    payload = {
+        "source_path": str(source), "source_sha256": "a" * 64,
+        "purpose": "REAL_SOURCE_FVS_PREPARE_ACCEPTANCE", "model_root": str(tmp_path / "model"),
+        "model_revision": "synthetic-revision", "weights_sha256": "b" * 64,
+        "runtime_root": str(tmp_path / "runtime"), "index_root": str(tmp_path / "index"),
+        "output_root": str(tmp_path / "output"),
+        "allowed_stages": ["decode", "embed", "index", "probe", "retrieve", "refine"],
+        "authorization_id": "synthetic-auth", "source_revision_id": "synthetic-revision",
+        "query_digest": "c" * 64, "semantic_space_id": "synthetic-space",
+        "model_identity": "synthetic-model", "index_digest": "d" * 64,
+        "local_only": True, "expires_at": "2099-01-01T00:00:00+00:00", "revoked": False,
+        "selected_stream_index": 0, "policy_digest": "e" * 64, "scope_digest": "f" * 64,
+        "record_digest": "0" * 64,
+    }
+    artifact.write_text(json.dumps(payload), encoding="utf-8")
+    touches: list[str] = []
+    for operation in ("is_file", "exists", "stat", "resolve", "open"):
+        original = getattr(Path, operation)
+
+        def guarded(path, *args, _op=operation, _original=original, **kwargs):
+            if path == source:
+                touches.append(_op)
+                raise AssertionError(f"source sentinel {_op} accessed during Stage A")
+            return _original(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, operation, guarded)
+
+    assert hasattr(pilot_authorization, "load_prepare_authorization_artifact"), (
+        "Stage-A API load_prepare_authorization_artifact is not implemented"
+    )
+    with pytest.raises(ValueError, match="PREPARE_AUTHORIZATION_RECORD_DIGEST_MISMATCH"):
+        pilot_authorization.load_prepare_authorization_artifact(artifact)
+    assert touches == []
 
 
 def test_prepare_calls_refinement_adapter_and_persists_full_record(tmp_path: Path, monkeypatch):

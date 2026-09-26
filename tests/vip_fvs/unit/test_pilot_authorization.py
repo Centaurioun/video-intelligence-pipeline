@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -51,6 +52,86 @@ def _model_contract(payload: dict[str, object]) -> SimpleNamespace:
         model_revision=str(payload["model_revision"]),
         weights_sha256=str(payload["weights_sha256"]),
     )
+
+
+def _extended_authorization_payload(tmp_path: Path, *, source: Path | None = None) -> dict[str, object]:
+    """Build a synthetic prepare artifact with a canonical record digest."""
+    payload = _authorization_payload(tmp_path, source=source)
+    payload.update({
+        "authorization_id": "synthetic-prepare-auth",
+        "source_revision_id": "synthetic-revision",
+        "query_digest": hashlib.sha256(b'"synthetic query"').hexdigest(),
+        "semantic_space_id": "synthetic-space",
+        "model_identity": "synthetic-model",
+        "index_digest": "1" * 64,
+        "local_only": True,
+        "expires_at": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
+        "revoked": False,
+        "selected_stream_index": 0,
+        "policy_digest": "2" * 64,
+        "scope_digest": "3" * 64,
+    })
+    payload["allowed_stages"] = ["decode", "embed", "index", "probe", "retrieve", "refine"]
+    payload["purpose"] = "REAL_SOURCE_FVS_PREPARE_ACCEPTANCE"
+    payload["record_digest"] = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
+    return payload
+
+
+def test_legacy_authorization_retains_base_contract(tmp_path: Path) -> None:
+    path, payload = _write_authorization(tmp_path)
+    authorization = pilot_authorization.load_pilot_authorization(path)
+
+    assert authorization.purpose == "bounded developer-local semantic retrieval pilot"
+    assert authorization.allowed_stages == ("decode", "thumbnail", "embed", "index", "query")
+    pilot_authorization.require_pilot_authorization(
+        authorization,
+        source_path=Path(str(payload["source_path"])),
+        model_contract=_model_contract(payload),
+        index_root=Path(str(payload["index_root"])),
+        output_root=Path(str(payload["output_root"])),
+    )
+    assert authorization.expires_at is None
+    assert authorization.record_digest is None
+
+
+def test_legacy_parser_does_not_reinterpret_prepare_artifact(tmp_path: Path) -> None:
+    payload = _extended_authorization_payload(tmp_path)
+    path = tmp_path / "prepare-authorization.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    authorization = pilot_authorization.load_pilot_authorization(path)
+    assert authorization.purpose == "REAL_SOURCE_FVS_PREPARE_ACCEPTANCE"
+    assert authorization.allowed_stages == tuple(payload["allowed_stages"])
+    assert authorization.record_digest == payload["record_digest"]
+    pilot_authorization.require_pilot_authorization(
+        authorization,
+        source_path=Path(str(payload["source_path"])),
+        model_contract=_model_contract(payload),
+        index_root=Path(str(payload["index_root"])),
+        output_root=Path(str(payload["output_root"])),
+    )
+    with pytest.raises(ValueError, match="PREPARE_AUTHORIZATION"):
+        pilot_authorization.require_prepare_authorization(
+            authorization,
+            source_path=Path(str(payload["source_path"])),
+            source_revision_id=str(payload["source_revision_id"]),
+            query="synthetic query",
+            model_root=Path(str(payload["model_root"])),
+            model_identity=str(payload["model_identity"]),
+            model_revision=str(payload["model_revision"]),
+            weights_sha256=str(payload["weights_sha256"]),
+            index_root=Path(str(payload["index_root"])),
+            output_root=Path(str(payload["output_root"])),
+            now=datetime.now(timezone.utc),
+        )
+
+
+def test_legacy_artifact_is_rejected_by_prepare_only_parser(tmp_path: Path) -> None:
+    path, _ = _write_authorization(tmp_path)
+    with pytest.raises(ValueError, match="PREPARE_AUTHORIZATION"):
+        pilot_authorization.load_prepare_authorization_artifact(path)
 
 
 def _processing_spies(monkeypatch: pytest.MonkeyPatch) -> list[str]:
