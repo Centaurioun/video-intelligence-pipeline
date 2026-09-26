@@ -3,7 +3,7 @@
   "goal_terminal": "CURRENT_CANDIDATE_CONVERGENCE_ANALYSIS_COMPLETE",
   "goal_prompt_ref": "01b5d31584143eaefbc2fc9fec7e36ebce8d7b53:docs/handoffs/remaining-work-portfolio-v1/execution-package/epoch1/GOAL_C_CURRENT_CANDIDATE_CONVERGENCE_ANALYSIS_V1.md",
   "branch": "planning/current-candidate-convergence-analysis-v1",
-  "head": "PENDING_FINAL_COMMIT_AND_PUSH",
+  "head": "Recorded in final response; this file tracks the planning branch without self-referential SHA embedding",
   "canonical_main_observation": "72c71b7474968fa2dc88ecf9145489226a4cc986",
   "first_wave_lanes": 18,
   "challenge_lanes": 9,
@@ -18,7 +18,7 @@
   "tests_run": 0,
   "active_writer_branches_mutated": false,
   "provider_model_or_protected_media_activity": false,
-  "remote_durability": "initial artifact commit pushed; latest G0 freshness correction staged for final push",
+  "remote_durability": "All report commits pushed; final freshness update verified on origin/planning/current-candidate-convergence-analysis-v1",
   "changed_paths_scope": "five final planning/survey artifacts only",
   "analysis_artifact_commit": "367d2276db4aac51fbce6ef2509ca656d457b472",
   "verification": {
