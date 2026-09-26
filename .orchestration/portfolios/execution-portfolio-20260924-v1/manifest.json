@@ -4778,9 +4778,12 @@
     "subject_sha": "458960a855800ff915a7ab26f7f511f6dcfbf557",
     "root_o_evidence_head": "df100616ed292c4e0b546bbbb080ea26913749be",
     "sequencing": "R3 authority first; then R1 and R2 may execute in parallel; convergence and fresh re-certification are separately materialized after exact remediation terminals are verified.",
-    "authorization_record_blob": "TO_BE_BOUND_BY_THIS_COMMIT",
+    "authorization_record_blob": "7622c7ea9a62b53df6c60287ccc4c18d1e7f9be6",
     "r1_task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-remediation-vipfvs-012/task-packet.json",
     "r2_task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-remediation-gate2-001/task-packet.json",
-    "r3_task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-remediation-authority-002/task-packet.json"
+    "r3_task_packet": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-remediation-authority-002/task-packet.json",
+    "r1_task_packet_blob": "1f634ba210f2f915a077477c05c549432132cbf4",
+    "r2_task_packet_blob": "a6d165d7352ff6f30bf9611161f09cfbbe0b0eb0",
+    "r3_task_packet_blob": "52b779bba781677921b46add1f91378ff2983d75"
   }
 }
