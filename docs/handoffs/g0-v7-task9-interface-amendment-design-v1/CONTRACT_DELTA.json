@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.0",
+  "status": "PROPOSED_ONLY",
+  "recommended_approach": "B_EXPLICIT_IMMUTABLE_N4A_N4B_HANDOFF",
+  "frozen_objects_remain_immutable": true,
+  "proposed_contracts": [
+    {
+      "contract": "SignedImageProjection",
+      "delta": "Represent all seven retained byte-source members, both approved elided-member SHA-256 values, structural slot state, stable CodeDirectory identity, and canonical identity.json bytes. Preserve exact source bytes; unavailable members refuse rather than default."
+    },
+    {
+      "contract": "VerifiedSignedImageProjectionSource",
+      "delta": "Add one verifier-owned capture operation accepting only the exact registered N4ATransientApplication. It reads frozen member paths from that handle with no-follow regular-file checks, parses the superblob deterministically, and returns explicit immutable source bytes plus the exact transient handle. No path/list/provider/callback selector is accepted."
+    },
+    {
+      "contract": "N4ASealHandoff",
+      "delta": "Add frozen transport with explicit measured_primitive, capability, complete projection, and transient exact source_application link. This object is verifier-created within the same registered N4A generation/context."
+    },
+    {
+      "contract": "N4AProductionResult",
+      "delta": "Preserve primitive, seal_capability, transient_application, renderer_output_s2; add n4b_handoff. Enforce object identity/equality relations tying legacy fields to handoff fields."
+    },
+    {
+      "contract": "seal_n4b",
+      "delta": "Proposed signature: seal_n4b(s7: S7AnchorCreateResult, handoff: N4ASealHandoff) -> SealResult. No capability-private byte lookup and no caller projection argument."
+    },
+    {
+      "contract": "N4A measured primitive",
+      "delta": "No schema or producer change: retain the closed five fields and exact existing leaf-measurement provenance; forward the same measured object unchanged."
+    },
+    {
+      "contract": "Lifecycle registry",
+      "delta": "Retain only verifier ownership, generation/context, exact-instance registration, and one-shot consumption state. It is not a projection/primitive transport or storage surface."
+    },
+    {
+      "contract": "S9 tree and privacy",
+      "delta": "Commit exactly eight fixed flat projection paths under B with parent(B)=S7. Preserve P12/P13/P20, special-slot -4/-6 structural-only state, S10 forward identity, and no B self-reference."
+    }
+  ],
+  "expected_future_implementation_surfaces": [
+    "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_seal.py",
+    "docs/superpowers/specs/<owner-approved successor Gate-0 evidence-DAG spec>",
+    "docs/superpowers/plans/<owner-approved successor Revision-18/V7 implementation plan>",
+    "docs/gates/gate0/rulings/<successor owner-approval ruling binding exact spec and plan blobs>"
+  ],
+  "successor_document_changes": {
+    "spec": ["§8.1 N4A handoff boundary", "§8.2 N4B one-shot input", "§8.3 projection members and identity manifest", "§8.6-§8.7 identity/evidence homes", "type/API/interface manifest tables", "privacy and verification predicates only where directly dependent"],
+    "plan": ["FV8 shared type manifest", "Task 8 additive result/handoff output", "Task 9 write paths, input contract, acceptance nodes and tests", "Tasks 10-16 affected dependency/interface inventories only"],
+    "ruling": ["explicit supersession of relevant frozen spec/plan subjects", "owner-approved exact successor blob identities", "no implementation authority unless separately stated"]
+  },
+  "accepted_tasks_1_8": {
+    "tasks_1_7": "No proposed changes.",
+    "task_8": "Preserve behavior and four existing fields; additive n4b_handoff field and equality/identity checks are an unavoidable compatibility amendment."
+  },
+  "downstream_tasks": {
+    "task_10": "Retain exact transient-app N5 source; prohibit handoff or S9 as a subject selector.",
+    "task_11": "Consume existing elision/retention semantics and canonical identity manifest field set.",
+    "task_12": "Package S9 unchanged except revised approved manifest bytes/member inventory.",
+    "task_13": "Reverify retained bytes, parent/additivity, primitive commitments, and identity manifest under revised field map.",
+    "tasks_14_16": "Update only direct Task-9/Task-8 interface and inventory references."
+  },
+  "historical_artifacts_to_preserve": [
+    "docs/implementation-spec-v1.1.1-erratum.md",
+    "frozen spec blob 21e651503bff6dc2b369ad45923d16a3af8adf1c",
+    "frozen plan blob aad90adfedd616eee25b8302ce4f937130462bd6",
+    ".orchestration/goals/goal-20260924-g0-rev18/problems/P-G0R-T9-PROJECTION-DATAFLOW.json",
+    "rejected Task-9 candidate 5ac908cf46ce19076af66f2926fd32ceccc9d291",
+    "docs/agent-runs/run-20260927-g0r/"
+  ],
+  "implementation_authority_required": [
+    "owner approval of this written design",
+    "owner approval and freeze of successor spec and plan",
+    "separate implementation authorization binding exact base SHA and approved plan blob",
+    "exact exclusive path set and local/synthetic-only task scope",
+    "fresh verification of current G0 branch and all frozen input refs"
+  ],
+  "not_authorized": [
+    "product implementation or Task-9 implementation in this Goal",
+    "real archive or protected media",
+    "build/sign/codesign or profile measurement",
+    "provider/model/cloud activity or dependency download/install",
+    "pilot/live Stage-B execution or Gate promotion",
+    "canonical-main integration",
+    "unrelated architecture change"
+  ]
+}

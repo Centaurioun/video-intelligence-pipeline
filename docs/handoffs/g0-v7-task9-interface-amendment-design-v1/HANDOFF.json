@@ -1,0 +1,88 @@
+{
+  "schema_version": "1.0",
+  "terminal_state": "G0_T9_AMENDMENT_DESIGN_READY_FOR_OWNER_REVIEW",
+  "goal_mode": "DESIGN_PLANNING_ONLY",
+  "planning_branch": "planning/g0-v7-task9-interface-amendment-design-v1",
+  "planning_base_sha": "4c1e39b4c069bdfc7df96f613a1b77d6d3a77df2",
+  "g0_execution_branch": "execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
+  "g0_execution_head": "4c1e39b4c069bdfc7df96f613a1b77d6d3a77df2",
+  "canonical_main_observation": {
+    "local_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "origin_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "equal_at_start": true
+  },
+  "frontier_inputs": {
+    "frontier_branch": "planning/remaining-work-frontier-recompute-v1",
+    "frontier_head": "7c2adacd85e1b4f74361b6be608c425a1d1e498b",
+    "execution_package_head": "01b5d31584143eaefbc2fc9fec7e36ebce8d7b53"
+  },
+  "frozen_inputs_reviewed": {
+    "plan_blob": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "spec_blob": "21e651503bff6dc2b369ad45923d16a3af8adf1c",
+    "problem_id": "P-G0R-T9-PROJECTION-DATAFLOW",
+    "problem_family": "N4B_PROJECTION_INTERFACE_DATAFLOW",
+    "problem_severity": "LOAD_BEARING",
+    "problem_status": "OPEN",
+    "rejected_task9_candidate": "5ac908cf46ce19076af66f2926fd32ceccc9d291",
+    "focused_candidate_result": "6 failed, 1 passed"
+  },
+  "recommended_approach": "B_EXPLICIT_IMMUTABLE_N4A_N4B_HANDOFF",
+  "rejected_alternatives": [
+    "A_ENRICHED_PROJECTION_ONLY: representation without transport into N4B or primitive provenance.",
+    "C_SEPARATE_RESULT_AND_PROJECTION_ARGUMENTS: caller assembly leaves cross-pairing unless a second provenance envelope is added."
+  ],
+  "exact_contract_delta_summary": [
+    "Complete SignedImageProjection with all retained byte members and canonical identity.json representation.",
+    "Add immutable N4ASealHandoff carrying measured primitive, capability, projection, and transient exact source-application association.",
+    "Add n4b_handoff to N4AProductionResult without changing its four existing fields or the five-field primitive.",
+    "Change seal_n4b to consume S7 plus the handoff; registry remains lifecycle-only.",
+    "Freeze successor spec/plan/ruling that supersede only directly affected Task-8/Task-9/dependent clauses."
+  ],
+  "expected_future_implementation_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_seal.py"
+  ],
+  "acceptance_categories": [
+    "interface compatibility",
+    "byte-exact projection",
+    "primitive provenance",
+    "same-subject binding",
+    "single-use and replay refusal",
+    "fail-closed malformed/missing data",
+    "canonical identity JSON",
+    "additive tree/self-reference",
+    "privacy/lifetime/authority",
+    "Tasks 10-16 downstream coherence"
+  ],
+  "later_tasks_affected": {
+    "task8": "additive result/handoff shape only",
+    "task9": "directly amended and blocked frontier successor",
+    "tasks10_16": "transitive dependencies; update direct interface/inventory references only"
+  },
+  "successor_spec_freeze_gates": [
+    "Owner review must approve the additive Task-8 result field while preserving its four existing fields and behavior.",
+    "Successor spec must enumerate the closed identity.json key/type/path table and pin the specified canonical byte grammar with a literal fixture and SHA-256.",
+    "Successor spec must retain one exact-handle-only no-follow source-capture operation and test that no caller path/provider/callback selector or hidden byte store is introduced."
+  ],
+  "open_problem_ids": ["P-G0R-T9-PROJECTION-DATAFLOW"],
+  "next_phase_authority_required": [
+    "Owner approval of this design.",
+    "Separate owner approval/freezing of successor spec and implementation plan.",
+    "Separate implementation authorization with exact base SHA, approved plan blob, exclusive path set, and local/synthetic boundary."
+  ],
+  "verification": {
+    "tests_run": false,
+    "implementation_performed": false,
+    "canonical_main_integration": false,
+    "remote_push": false
+  },
+  "PRODUCT_IMPLEMENTATION_PERFORMED": "NO",
+  "NEXT_STEP_REQUIRES_OWNER_DESIGN_APPROVAL": "YES"
+}

@@ -1,0 +1,103 @@
+{
+  "schema_version": "1.0",
+  "status": "DESIGN_PROPOSAL",
+  "subject": "Gate-0 V7 Task-9 N4A-to-N4B projection dataflow",
+  "inputs": {
+    "g0_branch": "execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
+    "g0_head": "4c1e39b4c069bdfc7df96f613a1b77d6d3a77df2",
+    "frozen_plan_blob": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "frozen_spec_blob": "21e651503bff6dc2b369ad45923d16a3af8adf1c",
+    "problem_id": "P-G0R-T9-PROJECTION-DATAFLOW",
+    "rejected_task9_candidate": "5ac908cf46ce19076af66f2926fd32ceccc9d291"
+  },
+  "evaluation_axes": [
+    "ownership",
+    "byte_provenance",
+    "serialization",
+    "type_api_impact",
+    "accepted_tasks_1_8_compatibility",
+    "testability",
+    "stale_replay_behavior",
+    "capability_consumption_semantics",
+    "tasks_10_16_compatibility",
+    "migration_cost",
+    "attack_failure_surface",
+    "recomputation_or_fabricated_evidence_risk"
+  ],
+  "approaches": [
+    {
+      "id": "A_ENRICHED_PROJECTION_ONLY",
+      "summary": "Add all required byte and manifest representation to SignedImageProjection; leave N4A result and seal signature unchanged.",
+      "evaluation": {
+        "ownership": "Projection owns its bytes, but no producer-to-seal owner is defined.",
+        "byte_provenance": "Can represent bytes but cannot associate them with the exact N4A capability or measured primitive.",
+        "serialization": "Straightforward for member bytes; identity manifest still needs primitive input.",
+        "type_api_impact": "Changes SignedImageProjection and FV8 manifest; does not change seal_n4b.",
+        "accepted_tasks_1_8_compatibility": "No Task-8 API impact, but fails to resolve Task-8-to-Task-9 flow.",
+        "testability": "Projection bytes testable in isolation; end-to-end N4A-to-N4B origin is not.",
+        "stale_replay_behavior": "No explicit projection/capability pairing rule.",
+        "capability_consumption_semantics": "Existing capability lifecycle remains, but cannot govern which projection is sealed.",
+        "tasks_10_16_compatibility": "Does not provide Tasks 10-16 a lawful S9 result from Task 9.",
+        "migration_cost": "Low initially; hidden follow-on interface work is unavoidable.",
+        "attack_failure_surface": "Ambient state, last-projection lookup, or caller side-input becomes tempting.",
+        "recomputation_or_fabricated_evidence_risk": "High unless another dataflow contract is added."
+      },
+      "disposition": "REJECTED_INSUFFICIENT_ALONE"
+    },
+    {
+      "id": "B_EXPLICIT_IMMUTABLE_N4A_N4B_HANDOFF",
+      "summary": "Add a verifier-created immutable N4ASealHandoff containing the exact measured primitive, exact capability, complete SignedImageProjection including canonical identity.json, and transient source-application association. Add it as a field on N4AProductionResult and make N4B consume the handoff.",
+      "evaluation": {
+        "ownership": "One verifier-owned immutable handoff owns transport; projection owns bytes; registry owns lifecycle only.",
+        "byte_provenance": "Explicit fields carry every retained byte and the already measured primitive; source association binds them to the same N4A application/generation.",
+        "serialization": "Fixed path set and canonical manifest serializer are part of the successor contract; capability and app link are excluded from durable bytes.",
+        "type_api_impact": "Additive N4AProductionResult field; replace Task-9 seal parameter from capability to handoff; revise projection and FV8 manifests.",
+        "accepted_tasks_1_8_compatibility": "Tasks 1-7 unchanged; Task-8 four fields and behavior preserved with an additive field and assertions.",
+        "testability": "Supports byte-level and end-to-end synthetic tests over one object and exact source binding.",
+        "stale_replay_behavior": "Handoff is generation/context scoped; stale and mismatched objects refuse before B.",
+        "capability_consumption_semantics": "One-shot exact capability remains the only seal authorization; failed/successful consumption timing must be frozen.",
+        "tasks_10_16_compatibility": "Keeps transient app for Task 10; provides S9 bytes/manifest for Tasks 11-16.",
+        "migration_cost": "Moderate and explicit across constants, boundary, projection, seal, interface manifest, fixtures, and Task-9 tests.",
+        "attack_failure_surface": "Single typed handoff reduces pairing surface; registry cannot be used as a byte store.",
+        "recomputation_or_fabricated_evidence_risk": "Low if primitive instance is forwarded untouched and missing bytes fail closed."
+      },
+      "disposition": "RECOMMENDED"
+    },
+    {
+      "id": "C_SEPARATE_RESULT_AND_PROJECTION_ARGUMENTS",
+      "summary": "Change seal_n4b to accept the full N4AProductionResult and a separate projection argument.",
+      "evaluation": {
+        "ownership": "Caller assembles values from separate owners.",
+        "byte_provenance": "Projection can be cross-paired unless a further binding object or registry selector is introduced.",
+        "serialization": "Possible, but manifest/primitive association is distributed across arguments.",
+        "type_api_impact": "Changes public seal signature and tests; no additive N4A result carrier.",
+        "accepted_tasks_1_8_compatibility": "Task-8 remains unchanged, but every Task-9 caller must pair outputs correctly.",
+        "testability": "Simple positive tests; mismatch matrix grows and a binding proof is still needed.",
+        "stale_replay_behavior": "Requires additional explicit freshness/provenance mechanism.",
+        "capability_consumption_semantics": "Capability can still be consumed once, but consumption does not prove projection pairing.",
+        "tasks_10_16_compatibility": "Downstream S9 can be compatible after correct pairing; pairing is not guaranteed by type.",
+        "migration_cost": "Moderate; apparent type simplicity shifts cost to validation and call sites.",
+        "attack_failure_surface": "Caller substitution and cross-generation pairing remain primary risks.",
+        "recomputation_or_fabricated_evidence_risk": "Medium-high without recreating approach B's bound envelope."
+      },
+      "disposition": "REJECTED_WEAKER_OWNERSHIP"
+    }
+  ],
+  "reconsideration_triggers": [
+    {
+      "approach": "A_ENRICHED_PROJECTION_ONLY",
+      "trigger": "Reconsider only if an independently approved existing contract is found that already transports the exact projection and primitive together into N4B without ambient state, API widening, or caller selection."
+    },
+    {
+      "approach": "B_EXPLICIT_IMMUTABLE_N4A_N4B_HANDOFF",
+      "trigger": "Reopen if an owner-approved constraint forbids additive Task-8 result fields, or if the signed-image source cannot be tied to the exact transient application without forbidden process execution or a hidden byte store."
+    },
+    {
+      "approach": "C_SEPARATE_RESULT_AND_PROJECTION_ARGUMENTS",
+      "trigger": "Reconsider only if the interface gains a mechanically enforced unforgeable shared provenance envelope; if so, compare that envelope directly with B before adoption."
+    }
+  ],
+  "recommendation": "B_EXPLICIT_IMMUTABLE_N4A_N4B_HANDOFF",
+  "owner_approval_required": true,
+  "implementation_authorized": false
+}

@@ -1,0 +1,111 @@
+{
+  "schema_version": "1.0",
+  "status": "FUTURE_ACCEPTANCE_REQUIREMENTS_NOT_RUN",
+  "test_scope": "Future separately authorized local/synthetic Task-9 implementation only",
+  "categories": [
+    {
+      "id": "AT01_INTERFACE_COMPATIBILITY",
+      "subject": "Task-8 result and FV8 interface manifest",
+      "required_behaviors": [
+        "All four legacy N4AProductionResult fields retain exact names, types, and semantics.",
+        "The new n4b_handoff field is present, typed, and tied to the exact legacy primitive, capability, and transient_application.",
+        "Task-8 measured primitive schema remains exactly five fields and no new measurement leaf or selector exists."
+      ]
+    },
+    {
+      "id": "AT02_BYTE_EXACT_PROJECTION",
+      "subject": "SignedImageProjection and S9 paths",
+      "required_behaviors": [
+        "Each of the seven retained source-byte members survives input-to-projection-to-staged-tree-to-committed-blob byte-identically.",
+        "The exact eight-member fixed path set is committed; omitted, extra, renamed, duplicate, symlink, or non-regular members refuse.",
+        "Requirements/CMS source bytes are absent; only their exact authorized digests remain.",
+        "No empty executable region, all-zero superblob index, or other fabricated default can satisfy a missing member."
+      ]
+    },
+    {
+      "id": "AT03_PRIMITIVE_PROVENANCE",
+      "subject": "N4A measurement and handoff",
+      "required_behaviors": [
+        "Instrumented synthetic fixed measurement leaf is called exactly once and its returned five-field object is the object carried into N4AProductionResult and N4ASealHandoff.",
+        "Seal serializes the measured values without recomputing them from S1, S2, projection, or transient application.",
+        "Altered primitive values, primitive object substitution, or inconsistent legacy/result/handoff aliases refuse before B."
+      ]
+    },
+    {
+      "id": "AT04_SAME_SUBJECT_BINDING",
+      "subject": "N4A result, app, projection, handoff, generation, and repository context",
+      "required_behaviors": [
+        "Source capture accepts only the exact registered transient application handle, derives paths internally, and refuses symlinked, ambiguous, missing, or unreadable members.",
+        "Accepted synthetic flow uses exact source application and projection from the same N4A generation/context as the primitive and capability.",
+        "Cross-generation app/projection, different repository context, reconstructed handle, caller-selected projection, or forged source binding refuses before B.",
+        "The handoff fields explicitly carry primitive and projection bytes; registry lookup cannot return either as absent handoff data."
+      ]
+    },
+    {
+      "id": "AT05_CAPABILITY_SINGLE_USE_AND_REPLAY",
+      "subject": "N4ASealCapability lifecycle",
+      "required_behaviors": [
+        "One fresh exact handoff may create exactly one B.",
+        "Copied capability/handoff, stale capability, duplicate current handoff, second successful use, and stale duplicate after consumption refuse before any B object is written.",
+        "After exact fresh capability/handoff ownership is established, sealing atomically claims consumption before content validation; any later content refusal creates no B and cannot be retried with substituted data.",
+        "Forged, stale, copied, duplicate, or consumed capability/handoff pairs fail before consumption claim and before B."
+      ]
+    },
+    {
+      "id": "AT06_FAIL_CLOSED_MEMBERS_AND_STRUCTURE",
+      "subject": "Projection parser and validation",
+      "required_behaviors": [
+        "Each missing required byte member independently causes refusal before B.",
+        "Malformed/truncated superblob header/index, offset alias/overlap/out-of-range entry, invalid blob header, invalid CodeDirectory relationship, and malformed identity manifest refuse.",
+        "Invalid elision digest representation, non-zero forbidden special slots -4/-6, forbidden privacy class, and invalid retained/elided member overlap refuse.",
+        "No error path inserts b'' or zero-filled bytes as evidence."
+      ]
+    },
+    {
+      "id": "AT07_CANONICAL_IDENTITY_JSON",
+      "subject": "identity.json",
+      "required_behaviors": [
+        "Successor-spec literal canonical byte vector matches exactly, including UTF-8 encoding, key order, fixed field set, and newline rule.",
+        "Repeated serialization of the same handoff yields byte-identical identity.json and digest.",
+        "Primitive appears once with exact five fields; no capability/source path/B identity/tree identity/post-B blob identity/personal value appears.",
+        "Unknown, missing, wrong-type, or extra manifest key refuses."
+      ]
+    },
+    {
+      "id": "AT08_ADDITIVE_TREE_AND_SELF_REFERENCE",
+      "subject": "S9 commit B",
+      "required_behaviors": [
+        "parent(B) equals the exact S7 commit.",
+        "B tree equals S7 tree plus exactly the eight fixed projection paths; all inherited paths remain byte-identical.",
+        "Every committed member is reread from B and equals explicit handoff bytes.",
+        "No path in B contains B commit SHA, B tree SHA, or a post-B-only blob identity."
+      ]
+    },
+    {
+      "id": "AT09_PRIVACY_LIFETIME_AND_AUTHORITY",
+      "subject": "Transient/durable boundary",
+      "required_behaviors": [
+        "Complete app bytes and transient application handle are not written into B or S9 manifest.",
+        "Capability tokens and registry state are not serialized or offered through public selectors.",
+        "No provider/cloud/network/process/build/sign/codesign/profile/media operation is executed by synthetic Task-9 tests.",
+        "Unavailable source bytes remain NOT_OBSERVED/refused; they do not become fabricated evidence or an evidence-class upgrade."
+      ]
+    },
+    {
+      "id": "AT10_DOWNSTREAM_CONTRACT_COHERENCE",
+      "subject": "Tasks 10-16 dependent interfaces",
+      "required_behaviors": [
+        "Task 10 continues to use the exact transient app as the N5 subject and cannot retarget from handoff/S9.",
+        "Task 11 P19/P20 consumes only the successor-approved manifest and existing two-member measurement-only key set.",
+        "Task 12/13/14/16 references agree on revised S9 members, manifest fields, parent/additivity checks, and Task-9 interface.",
+        "Task 15 has no new dependency or authority change."
+      ]
+    }
+  ],
+  "future_commands": {
+    "red": "Owner-approved successor Task-9 focused test command, pinned in the successor plan; the current frozen API/type contract cannot carry required bytes and N4A primitive.",
+    "green": "Same exact focused command after implementation; all acceptance categories applicable to Task 9 pass on synthetic fixtures.",
+    "no_execution_in_design_goal": true
+  },
+  "implementation_authorized": false
+}
