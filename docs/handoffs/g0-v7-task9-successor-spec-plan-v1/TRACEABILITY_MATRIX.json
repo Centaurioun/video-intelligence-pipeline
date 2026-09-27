@@ -12,7 +12,7 @@
       "id": "AT01_INTERFACE_COMPATIBILITY",
       "spec": "§§4-5",
       "plan_task": 1,
-      "red_green": "test_successor_projection_and_handoff_dataclass_fields_are_exact; test_n4a_result_legacy_fields_and_additive_handoff_are_exact; test_successor_api_signatures_match_manifest",
+      "red_green": "test_successor_projection_and_handoff_dataclass_fields_are_exact; test_n4a_result_legacy_fields_and_additive_handoff_are_exact; test_successor_interface_manifest_matches_frozen_spec",
       "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py",
       "normative_type_closure": {
         "generation_identity": "str",
@@ -30,7 +30,7 @@
         7,
         9
       ],
-      "red_green": "test_legacy_primitive_claim_first_blocks_n4b; test_n4b_claim_first_blocks_legacy_primitive_consume; test_concurrent_legacy_and_n4b_claims_allow_at_most_one; test_invalid_handoff_does_not_consume_live_original; test_copied_live_handoff_refuses; test_reconstructed_value_equal_handoff_refuses; test_dead_registered_handoff_refuses; test_stale_prior_generation_refuses; test_unrelated_value_equal_handoff_refuses; test_handoff_acceptance_uses_registered_ref_is_handoff_not_id; test_registry_has_no_projection_or_primitive_byte_fallback",
+      "red_green": "test_legacy_primitive_claim_first_blocks_n4b; test_n4b_claim_first_blocks_legacy_primitive_consume; test_concurrent_legacy_and_n4b_claims_allow_at_most_one; test_invalid_handoff_does_not_consume_live_original; test_copied_handoff_does_not_consume_live_original; test_reconstructed_value_equal_handoff_refuses; test_dead_registered_handoff_refuses; test_stale_handoff_does_not_consume_new_generation; test_unrelated_value_equal_handoff_refuses; test_handoff_acceptance_uses_registered_ref_is_handoff_not_id; test_registry_has_no_projection_or_primitive_byte_fallback",
       "lock_contract": {
         "primitive": "threading.Lock",
         "owner": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py::_REGISTRY_LOCK",
@@ -59,7 +59,7 @@
         5,
         8
       ],
-      "red_green": "test_all_seven_retained_members_are_byte_exact; test_each_missing_projection_member_refuses_independently; test_committed_blobs_match_handoff_projection_bytes"
+      "red_green": "test_source_capture_missing_each_member_refuses; test_superblob_index_relationship_corruptions_refuse; test_code_directory_and_special_slot_relationships_refuse; test_projected_members_match_retained_source_bytes; test_projected_requirements_and_cms_preimages_are_elided; test_committed_blobs_match_handoff_projection_bytes"
     },
     {
       "id": "AT03_PRIMITIVE_PROVENANCE",
