@@ -1,89 +1,144 @@
 {
   "schema_version": "1.0",
-  "terminal_state": "G0_T9_SUCCESSOR_SPEC_PLAN_READY_FOR_OWNER_REVIEW",
-  "goal_mode": "SPECIFICATION_AND_IMPLEMENTATION_PLANNING_ONLY",
+  "terminal_state": "G0_T9_SUCCESSOR_SPEC_PLAN_V2_READY_FOR_OWNER_REVIEW",
+  "goal_mode": "PLANNING_ARTIFACT_REVISION_ONLY",
   "planning_branch": "planning/g0-v7-task9-successor-spec-plan-v1",
-  "planning_base_sha": "51a9c94fed7a440f03315ca398316fe20bcdf153",
-  "planning_final_head": "BIND_AFTER_FINAL_COMMIT_AND_FETCH",
-  "canonical_main": {
-    "local_at_start": "72c71b7474968fa2dc88ecf9145489226a4cc986",
-    "origin_at_start": "72c71b7474968fa2dc88ecf9145489226a4cc986",
-    "final_observation": "PENDING_FINAL_FETCH"
+  "starting_reviewed_head": "9b5591e608594d4be8c71f5068abdc5606835107",
+  "substantive_content_checkpoint": "bbc9e84344cb07d82f8ccd1f55f25babae5972dc",
+  "approval_packet_bookkeeping_checkpoint": "af8efbf82a60171865d9c9f1e2a24da4d1c90e1b",
+  "last_pre_handoff_remote_sync": {
+    "remote_ref": "refs/heads/planning/g0-v7-task9-successor-spec-plan-v1",
+    "local_head": "af8efbf82a60171865d9c9f1e2a24da4d1c90e1b",
+    "remote_head": "af8efbf82a60171865d9c9f1e2a24da4d1c90e1b",
+    "equal": true,
+    "observation": "fresh fetch after approval-packet blob-binding checkpoint push"
   },
-  "g0_execution_branch": "execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
-  "g0_execution_head": "4c1e39b4c069bdfc7df96f613a1b77d6d3a77df2",
-  "approved_design_head": "51a9c94fed7a440f03315ca398316fe20bcdf153",
-  "design_content_checkpoint": "a8a0b49369d9bfaac3b1a41ce87211c3206ad1ba",
-  "frozen_spec_blob": "21e651503bff6dc2b369ad45923d16a3af8adf1c",
-  "frozen_plan_blob": "aad90adfedd616eee25b8302ce4f937130462bd6",
-  "rejected_candidate_sha_excluded": "5ac908cf46ce19076af66f2926fd32ceccc9d291",
+  "canonical_main_last_pre_handoff_observation": {
+    "local_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "origin_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "equal": true
+  },
+  "approved_design": {
+    "branch": "planning/g0-v7-task9-interface-amendment-design-v1",
+    "head": "51a9c94fed7a440f03315ca398316fe20bcdf153",
+    "content_checkpoint": "a8a0b49369d9bfaac3b1a41ce87211c3206ad1ba"
+  },
+  "g0_execution_subject": {
+    "branch": "execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
+    "head": "4c1e39b4c069bdfc7df96f613a1b77d6d3a77df2"
+  },
+  "frozen_predecessor": {
+    "spec_blob": "21e651503bff6dc2b369ad45923d16a3af8adf1c",
+    "plan_blob": "aad90adfedd616eee25b8302ce4f937130462bd6"
+  },
+  "rejected_candidate_excluded": "5ac908cf46ce19076af66f2926fd32ceccc9d291",
   "successor_spec": {
     "path": "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md",
-    "git_blob": "e0d2115e6afeece5cd61a874e102c94758e41380"
+    "git_blob": "961d30b1be1d3ac8a60485b198bf2a949e91941a"
   },
   "implementation_plan": {
     "path": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md",
-    "git_blob": "55bdb3e214b97e12dc16a9e7158ee04aba76df96"
+    "git_blob": "c749eb30acd655f360b171e6eb95d5a6d66ea08a"
   },
   "traceability_matrix": {
     "path": "docs/handoffs/g0-v7-task9-successor-spec-plan-v1/TRACEABILITY_MATRIX.json",
-    "git_blob": "37765ace7eb84f4fff750ef358808bbe6337d70f"
+    "git_blob": "efb8a2e7418716e16814dc30a430cb9a0d285a00"
   },
   "freeze_packet": {
     "path": "docs/handoffs/g0-v7-task9-successor-spec-plan-v1/FREEZE_PACKET.json",
-    "git_blob": "BIND_AFTER_FINAL_BOOKKEEPING_COMMIT"
+    "git_blob": "890fc76c901e7fc3649bf73dfb5b4d386bf2aa5e"
   },
   "implementation_authority_proposal": {
     "path": "docs/handoffs/g0-v7-task9-successor-spec-plan-v1/IMPLEMENTATION_AUTHORITY_PROPOSAL.json",
-    "git_blob": "BIND_AFTER_FINAL_BOOKKEEPING_COMMIT"
+    "git_blob": "c7bffa2db61b705846bf996012e5b76a5ceb7d7e"
   },
   "implementation_authority_status": "PROPOSED_ONLY_OWNER_APPROVAL_REQUIRED",
+  "implementation_authorized": false,
   "proposed_implementation_base": "4c1e39b4c069bdfc7df96f613a1b77d6d3a77df2",
-  "task_count": 12,
-  "task_names": [
-    "Freeze successor shared types and interface manifest",
-    "Bind handoff at the existing N4A boundary",
-    "Replace split N4A lifecycle markers with one shared atomic claim",
-    "Capture verifier-owned signed-image source bytes",
-    "Validate complete byte-exact projection and CodeDirectory structure",
-    "Serialize closed canonical identity.json",
-    "Prove explicit handoff-only N4B dataflow",
-    "Create additive B with exact tree, bytes, and no self-reference",
-    "Falsify replay, copy, stale, and concurrency paths end to end",
-    "Verify direct downstream interface/inventory compatibility",
-    "Focused Gate-0 evidence acceptance and false-green challenges",
-    "Focused verification, candidate/evidence freeze, and handoff"
-  ],
-  "task_names_max_70_chars": true,
-  "verification_planned": [
-    "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
-    "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/evidence_dag_interface_manifest.py",
-    "git diff --check"
-  ],
-  "task8_compatibility_contract": "Keep _consume_n4a_primitive(capability, repository_context), exact-instance/context validation, first valid call returns result.primitive by identity, second refuses. Before either claim result.primitive is registry compatibility slot object is handoff.measured_primitive; result.seal_capability is handoff.capability; result.transient_application is handoff.source_application. The legacy consume and N4B sealing share one lock-protected claimed bit. First valid claimant clears the compatibility slot and invalidates the other. N4B reads primitive bytes exclusively from handoff.measured_primitive and never reads the slot.",
-  "shared_claim_lifecycle": {
-    "one_lock": true,
-    "one_claim_state_for_n4a_legacy_and_n4b": true,
-    "legacy_first_blocks_seal": true,
-    "n4b_first_blocks_legacy": true,
-    "race_at_most_one_success": true,
-    "valid_claim_then_malformed_content_stays_consumed_no_b": true,
-    "invalid_impostor_does_not_consume_live_original": true
+  "exact_type_correction": {
+    "generation_identity": "str",
+    "repository_context": "VerifiedRepositoryContext",
+    "legacy_consumer": "_consume_n4a_primitive(capability: N4ASealCapability, repository_context: VerifiedRepositoryContext) -> N4ABoundaryPrimitive",
+    "undefined_aliases_remaining": false
   },
-  "canonical_identity_fixture": {
-    "byte_length": 2110,
-    "sha256": "44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310",
-    "spec_section": "§8"
+  "atomic_claim": {
+    "lock_primitive": "threading.Lock()",
+    "owner": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py::_REGISTRY_LOCK",
+    "lifetime": "one module-level object for module/process lifetime; acquire/release around each registry access",
+    "reentrant": false,
+    "critical_section": "exact capability/context/generation/kind/lifecycle/handoff validation, sole used-bit claim and compatibility-slot clear",
+    "shared_helper": "_claim_n4a_lifecycle(capability, repository_context, *, claimant, handoff=None)",
+    "legacy_only_slot_reader": "_take_compatibility_primitive(record)",
+    "n4b_reads_compatibility_slot": false,
+    "other_handle_kind_semantics_changed": false,
+    "valid_race_successes": "exactly one of two valid claims"
   },
-  "scope_expansion": "NONE_PROPOSED",
+  "interface_test_commands": [
+    "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete tests/gate0/unit/test_evidence_boundary.py::test_successor_interface_manifest_matches_frozen_spec"
+  ],
+  "manifest_support_module_is_not_a_pytest_target": "tests/gate0/unit/evidence_dag_interface_manifest.py contains no test functions",
+  "broad_regression": {
+    "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q -ra tests/gate0/unit",
+    "historical_baseline": "1341 passed at G0 subject 4c1e39b4c069bdfc7df96f613a1b77d6d3a77df2",
+    "future_success": "all collected tests pass, zero failures/errors/unexpected xpasses; enumerate and reconcile all skips/xfails by node id",
+    "scope": "local/synthetic unit tests only"
+  },
+  "exact_write_paths": {
+    "product": [
+      "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_seal.py"
+    ],
+    "tests": [
+      "tests/gate0/unit/evidence_dag_fixtures.py",
+      "tests/gate0/unit/evidence_dag_interface_manifest.py",
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_projection.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "evidence": [
+      "docs/agent-runs/run-20260927-g0-t9-successor-implementation/ledger.json",
+      "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-01-interface-red-green.json",
+      "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-02-n4a-handoff-red-green.json",
+      "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-03-shared-claim-red-green.json",
+      "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-04-source-capture-red-green.json",
+      "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-05-projection-red-green.json",
+      "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-06-manifest-red-green.json",
+      "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-07-handoff-seal-red-green.json",
+      "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-08-additive-tree-red-green.json",
+      "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-09-adversarial-red-green.json",
+      "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-10-downstream-contract-red-green.json",
+      "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-11-acceptance-red-green.json",
+      "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-12-final-verification.json",
+      "docs/agent-runs/run-20260927-g0-t9-successor-implementation/acceptance/traceability-results.json"
+    ]
+  },
+  "allowed_globs": [],
+  "six_refinement_cycles": "All six fresh cycles are recorded in TRACEABILITY_MATRIX.json and successor spec \u00a712.",
+  "final_ref_resolution_policy": "The final branch tip is resolved from the remote ref after the terminal handoff commit is pushed and freshly fetched, then reported separately in the terminal response. The committed handoff contains the exact prior content checkpoint, approval-packet checkpoint, and canonical blobs; it does not contain its own commit SHA.",
   "open_problem": {
     "id": "P-G0R-T9-PROJECTION-DATAFLOW",
     "status": "OPEN",
-    "disposition": "Carry forward; no closure claimed by planning artifacts."
+    "disposition": "Carry forward; no implementation or acceptance performed."
   },
+  "task_count": 12,
   "product_implementation_performed": false,
   "test_implementation_performed": false,
   "tests_run": false,
-  "implementation_authority_active": false,
-  "successor_spec_plan_owner_approval_required": true
+  "canonical_main_integration_performed": false,
+  "successor_spec_plan_owner_approval_required": true,
+  "verification_planned": [
+    "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+    "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete tests/gate0/unit/test_evidence_boundary.py::test_successor_interface_manifest_matches_frozen_spec",
+    "PYTHONPATH=.:src .venv-gate0/bin/pytest -q -ra tests/gate0/unit",
+    "git diff --check"
+  ],
+  "verification_policy": "Planning-only turn: no tests were run. In separately authorized implementation, require zero failures/errors/unexpected xpasses and enumerate/reconcile every skip/xfail node id and reason; no new unexplained skip/xfail.",
+  "canonical_main_final_observation": {
+    "local_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "origin_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "equal": true,
+    "observation": "fresh fetch immediately before terminal handoff commit; final terminal response rechecks after push"
+  }
 }
