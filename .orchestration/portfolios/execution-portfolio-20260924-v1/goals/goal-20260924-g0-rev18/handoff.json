@@ -74,7 +74,7 @@
   "produced_contract_deltas": [],
   "python_native_closure_baseline": "NOT_OBSERVED",
   "generation_b_eligibility": "BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE",
-  "next_action": "Task 8 accepted and integrated. Task 9 is the next authorized READY dependency frontier. Execution branch checks: full Gate-0 unit 1341 passed; workspace verifier reports only the three recorded baseline failures and tracked secret/source-scope checks pass. Continue under the frozen V7 authority boundary.",
+  "next_action": "Task 9 is active in isolated BUILD-TASK9-SEAL at exact base a12ff89b4a42a003483b025dd95b43155729307e. Implement the frozen privacy projection and N4b single-use seal, verify exact Task-9 FV1 inventory, focused/full tests and independent review; no live signing/build/provider activity.",
   "pre_push_checks": {
     "git_diff_cached_check": "PASS",
     "high_confidence_secret_scan": "PASS (no tracked-file matches; no secret-like patterns in diff)",
@@ -299,5 +299,16 @@
     "workspace_verifier": "3 baseline failures only: branch not main; reference-pack source/map integrity; prototype .env.local absent or not ignored",
     "tracked_secret_scan": "PASS: no tracked-file matches",
     "authorized_source_scope": "PASS"
-  }
+  },
+  "task9_status": "ACTIVE",
+  "task9_lane_id": "BUILD-TASK9-SEAL",
+  "task9_lane_base_sha": "a12ff89b4a42a003483b025dd95b43155729307e",
+  "task9_lane_branch": "codex/g0r-task9-seal",
+  "task9_lane_worktree": "/Users/yusuf/.codex/worktrees/g0r-task9-seal/video-intelligence-pipeline",
+  "task9_write_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_seal.py"
+  ]
 }
