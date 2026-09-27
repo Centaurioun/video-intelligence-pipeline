@@ -9,13 +9,15 @@ import hashlib
 import os
 from pathlib import Path
 import subprocess
+import threading
+import weakref
 
 from gate0.feasibility import macos_stage_b_evidence_anchor as anchor_mod
 from gate0.feasibility import macos_stage_b_evidence_git as git_mod
 from gate0.feasibility import macos_stage_b_evidence_snapshot as snapshot_mod
 from gate0.feasibility.macos_stage_b_evidence_constants import (
     AnchoredS1Handle, EvidenceDagError, EvidenceFailureCode, FrozenArtifact,
-    N4ABoundaryPrimitive, N4AProductionResult, N4ASealCapability,
+    N4ABoundaryPrimitive, N4AProductionResult, N4ASealCapability, N4ASealHandoff,
     N4ATransientApplication, S7AnchorCreateResult, VerifierOwnedBuildContext,
     VerifierOwnedSealedDestination, VerifierOwnedSigningIdentity,
     VerifiedRepositoryContext,
@@ -28,8 +30,11 @@ BUILD_ENVIRONMENT_KEYS = frozenset({
 })
 _REGISTRY: dict[int, tuple[
     object, VerifiedRepositoryContext, str, str, bool,
-    N4ABoundaryPrimitive | None, bool, object | None,
+    N4ABoundaryPrimitive | None,
+    tuple[weakref.ReferenceType[N4ASealHandoff], object] | bool | None,
+    object | None,
 ]] = {}
+_REGISTRY_LOCK = threading.Lock()
 _TOKEN = object()
 
 
@@ -41,16 +46,19 @@ def _register(handle: object, context: VerifiedRepositoryContext, generation: st
               kind: str, used: bool = False,
               primitive: N4ABoundaryPrimitive | None = None,
               lifecycle_token: object | None = None) -> None:
-    _REGISTRY[id(handle)] = (
-        handle, context, generation, kind, used, primitive, False, lifecycle_token,
-    )
+    with _REGISTRY_LOCK:
+        _REGISTRY[id(handle)] = (
+            handle, context, generation, kind, used, primitive,
+            None if kind == "seal-capability" else False, lifecycle_token,
+        )
 
 
 def _validate_registered_handle(
     handle: VerifierOwnedSealedDestination | VerifierOwnedSigningIdentity | VerifierOwnedBuildContext | N4ASealCapability | N4ATransientApplication,
     repository_context: VerifiedRepositoryContext,
 ) -> None:
-    record = _REGISTRY.get(id(handle))
+    with _REGISTRY_LOCK:
+        record = _REGISTRY.get(id(handle))
     if (record is None or record[0] is not handle or record[1] is not repository_context
             or record[2] != repository_context.generation_identity or record[4]):
         raise _fail("handle is not the exact current registered instance")
@@ -83,24 +91,99 @@ def _validate_registered_handle(
         raise _fail("unsupported registered handle type")
 
 
+def _take_compatibility_primitive(record: tuple[object, ...]) -> N4ABoundaryPrimitive:
+    primitive = record[5]
+    if type(primitive) is not N4ABoundaryPrimitive:
+        raise _fail("registered measured primitive has invalid type")
+    return primitive
+
+
+def _bind_n4a_handoff(
+    capability: N4ASealCapability,
+    handoff: N4ASealHandoff,
+) -> None:
+    if type(capability) is not N4ASealCapability or type(handoff) is not N4ASealHandoff:
+        raise _fail("N4A handoff binding requires exact capability and handoff types")
+    with _REGISTRY_LOCK:
+        record = _REGISTRY.get(id(capability))
+        source_record = _REGISTRY.get(id(handoff.source_application))
+        if (record is None or len(record) != 8 or record[0] is not capability
+                or record[3] != "seal-capability" or record[4] is not False
+                or capability._generation_identity != record[2]
+                or capability._repository_context_token is not record[1]._registration_token
+                or capability._lifecycle_token is not record[7]
+                or record[7] is None or record[6] is not None
+                or handoff.capability is not capability
+                or handoff.measured_primitive is not record[5]
+                or source_record is None or source_record[0] is not handoff.source_application
+                or source_record[1] is not record[1] or source_record[2] != record[2]
+                or source_record[3] != "transient-app" or source_record[4] is not False
+                or handoff.source_application._generation_identity != record[2]
+                or handoff.source_application._repository_context_token
+                is not record[1]._registration_token):
+            raise _fail("handoff is not the exact live capability-bound value")
+        _REGISTRY[id(capability)] = (
+            *record[:6], (weakref.ref(handoff), record[7]), record[7],
+        )
+
+
+def _claim_n4a_lifecycle(
+    capability: N4ASealCapability,
+    repository_context: VerifiedRepositoryContext,
+    *,
+    claimant: str,
+    handoff: N4ASealHandoff | None = None,
+) -> N4ABoundaryPrimitive | None:
+    if type(capability) is not N4ASealCapability:
+        raise _fail("primitive capability must be the exact opaque instance")
+    if (claimant == "legacy_consume" and handoff is not None) or (
+        claimant == "n4b_seal" and type(handoff) is not N4ASealHandoff
+    ) or claimant not in {"legacy_consume", "n4b_seal"}:
+        raise _fail("N4A lifecycle claimant is invalid")
+    with _REGISTRY_LOCK:
+        record = _REGISTRY.get(id(capability))
+        if (record is None or len(record) != 8 or record[0] is not capability
+                or record[1] is not repository_context
+                or record[2] != repository_context.generation_identity
+                or record[3] != "seal-capability"
+                or capability._generation_identity != record[2]
+                or capability._repository_context_token
+                is not repository_context._registration_token
+                or capability._lifecycle_token is not record[7]
+                or record[7] is None):
+            raise _fail("N4A lifecycle capability is forged, stale, or cross-generation")
+        if record[4] is not False:
+            raise _fail("N4A lifecycle capability is already consumed")
+        if claimant == "legacy_consume":
+            primitive = _take_compatibility_primitive(record)
+            _REGISTRY[id(capability)] = (
+                *record[:4], True, None, record[6], record[7],
+            )
+            return primitive
+        registration = record[6]
+        if (type(registration) is not tuple or len(registration) != 2
+                or not isinstance(registration[0], weakref.ReferenceType)
+                or registration[1] is not record[7]):
+            raise _fail("N4A handoff is not registered for this capability")
+        registered_handoff = registration[0]()
+        if registered_handoff is not handoff:
+            raise _fail("N4A handoff is not the exact registered live instance")
+        _REGISTRY[id(capability)] = (
+            *record[:4], True, None, record[6], record[7],
+        )
+        return None
+
+
 def _consume_n4a_primitive(
     capability: N4ASealCapability,
     repository_context: VerifiedRepositoryContext,
 ) -> N4ABoundaryPrimitive:
     """Consume the contemporaneous measured primitive for this exact capability once."""
-    if type(capability) is not N4ASealCapability:
-        raise _fail("primitive capability must be the exact opaque instance")
-    _validate_registered_handle(capability, repository_context)
-    record = _REGISTRY.get(id(capability))
-    if (record is None or record[0] is not capability or record[1] is not repository_context
-            or record[2] != repository_context.generation_identity or record[3] != "seal-capability"
-            or record[5] is None or record[6]):
-        raise _fail("measured primitive is stale, cross-generation, or already consumed")
-    if type(record[5]) is not N4ABoundaryPrimitive:
+    primitive = _claim_n4a_lifecycle(
+        capability, repository_context, claimant="legacy_consume",
+    )
+    if type(primitive) is not N4ABoundaryPrimitive:
         raise _fail("registered measured primitive has invalid type")
-    primitive = record[5]
-    # Drop the retained measurements as soon as the single-use handoff succeeds.
-    _REGISTRY[id(capability)] = (*record[:5], None, True, record[7])
     return primitive
 
 
@@ -108,7 +191,8 @@ def _validate_destination_identity(
     destination: VerifierOwnedSealedDestination,
     repository_context: VerifiedRepositoryContext,
 ) -> None:
-    record = _REGISTRY.get(id(destination))
+    with _REGISTRY_LOCK:
+        record = _REGISTRY.get(id(destination))
     if (type(destination) is not VerifierOwnedSealedDestination or record is None
             or record[0] is not destination or record[1] is not repository_context
             or record[2] != repository_context.generation_identity
@@ -251,10 +335,11 @@ def invoke_stage_b_build_app(
             raise _fail("completed destination identity changed")
     except OSError as exc:
         raise _fail(f"completed destination could not be revalidated: {type(exc).__name__}") from exc
-    for consumed in (build_context, build_context.sealed_destination, build_context.signing_identity):
-        record = _REGISTRY.get(id(consumed))
-        if record is not None and record[0] is consumed:
-            _REGISTRY[id(consumed)] = (*record[:4], True)
+    with _REGISTRY_LOCK:
+        for consumed in (build_context, build_context.sealed_destination, build_context.signing_identity):
+            record = _REGISTRY.get(id(consumed))
+            if record is not None and record[0] is consumed:
+                _REGISTRY[id(consumed)] = (*record[:4], True)
     app = N4ATransientApplication(context.generation_identity, subject,
         context._registration_token, object(), object())
     _register(app, context, context.generation_identity, "transient-app")
@@ -265,12 +350,16 @@ def _validate_n4a_lineage(anchored_s1: AnchoredS1Handle, anchored_s2: FrozenArti
                           build_context: VerifierOwnedBuildContext) -> FrozenArtifact:
     context = build_context.repository_context
     for parent_handle, parent_kind in ((context, "repository-context"), (anchored_s1, "anchored-s1")):
-        record = _REGISTRY.get(id(parent_handle))
-        if record is None:
-            _register(parent_handle, context, context.generation_identity, parent_kind)
-        elif (record[0] is not parent_handle or record[1] is not context
-              or record[2] != context.generation_identity or record[4]):
-            raise _fail(f"{parent_kind} handle was forged, stale, or already consumed")
+        with _REGISTRY_LOCK:
+            record = _REGISTRY.get(id(parent_handle))
+            if record is None:
+                _REGISTRY[id(parent_handle)] = (
+                    parent_handle, context, context.generation_identity, parent_kind,
+                    False, None, False, None,
+                )
+            elif (record[0] is not parent_handle or record[1] is not context
+                  or record[2] != context.generation_identity or record[4]):
+                raise _fail(f"{parent_kind} handle was forged, stale, or already consumed")
     git_mod._validate_verified_repository_context(context)
     _validate_registered_handle(build_context, context)
     s1 = anchor_mod._extract_registered_anchored_s1(anchored_s1, context)
@@ -304,7 +393,8 @@ def measure_and_handoff_n4a(
         build_context.repository_context._registration_token, object(), object())
     _register(capability, build_context.repository_context, build_context.generation_identity,
               "seal-capability", primitive=primitive, lifecycle_token=capability._lifecycle_token)
-    for consumed in (build_context.repository_context, anchored_s1):
-        record = _REGISTRY[id(consumed)]
-        _REGISTRY[id(consumed)] = (*record[:4], True)
+    with _REGISTRY_LOCK:
+        for consumed in (build_context.repository_context, anchored_s1):
+            record = _REGISTRY[id(consumed)]
+            _REGISTRY[id(consumed)] = (*record[:4], True)
     return N4AProductionResult(primitive, capability, application, produced_s2)

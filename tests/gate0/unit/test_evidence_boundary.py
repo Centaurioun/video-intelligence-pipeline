@@ -2,23 +2,30 @@
 from __future__ import annotations
 
 from dataclasses import fields, replace
+import ast
 import copy
+import gc
 import hashlib
 import importlib
 import importlib.util
+import inspect
 import json
 from pathlib import Path
 import subprocess
 import sys
+import threading
 from types import ModuleType
 from typing import get_type_hints
+import weakref
 
 import pytest
 
 from gate0.feasibility.macos_stage_b_evidence_constants import (
-    AnchoredS1Handle, FrozenArtifact, N4ABoundaryPrimitive, N4ASealCapability,
-    N4ATransientApplication, OracleInspectionMechanism, VerifiedRepositoryContext,
-    VerifierOwnedBuildContext, VerifierOwnedSealedDestination, VerifierOwnedSigningIdentity,
+    AnchoredS1Handle, CodeDirectoryIdentity, FrozenArtifact, N4ABoundaryPrimitive,
+    N4ASealCapability, N4ASealHandoff, N4ATransientApplication,
+    OracleInspectionMechanism, SignedImageProjection, VerifiedRepositoryContext,
+    VerifierOwnedBuildContext, VerifierOwnedSealedDestination,
+    VerifierOwnedSigningIdentity,
 )
 from gate0.feasibility import macos_stage_b_evidence_anchor as anchor_mod
 from gate0.feasibility import macos_stage_b_evidence_constants as constants_mod
@@ -240,6 +247,288 @@ def test_successor_shared_type_manifest_matches_frozen_spec():
         if row["name"] in expected
     }
     assert rows == expected
+
+
+def _direct_n4a_handoff(boundary, *, generation="c" * 64):
+    context = VerifiedRepositoryContext(
+        Path("/synthetic/repo"), Path("/synthetic/repo/.git"), "a" * 40,
+        "b" * 40, generation, 1, 2, object(),
+    )
+    primitive = N4ABoundaryPrimitive(
+        "N4A_BOUNDARY_V1", "1" * 64, 1, "2" * 64, 2,
+    )
+    capability = N4ASealCapability(
+        generation, context._registration_token, object(), object(),
+    )
+    application = N4ATransientApplication(
+        generation, Path("/synthetic/repo/.stage-b-build") / generation
+        / "StageBSandboxRunner.app",
+        context._registration_token, object(), object(),
+    )
+    identity = CodeDirectoryIdentity(
+        "3" * 64, 0, 4096, (), tuple((slot, None) for slot in range(-1, -8, -1)),
+    )
+    projection = SignedImageProjection(
+        b"code", b"plist", b"resources", b"index", b"directory",
+        b"entitlements", b"der-entitlements", "4" * 64, "5" * 64,
+        tuple((slot, b"") for slot in range(-1, -8, -1)), identity, b"{}",
+    )
+    handoff = N4ASealHandoff(primitive, capability, projection, application)
+    boundary._register(
+        application, context, generation, "transient-app",
+        lifecycle_token=application._lifecycle_token,
+    )
+    boundary._register(
+        capability, context, generation, "seal-capability",
+        primitive=primitive, lifecycle_token=capability._lifecycle_token,
+    )
+    return context, primitive, capability, handoff
+
+
+def test_n4a_registry_lock_is_module_level_nonreentrant_thread_lock():
+    boundary = _boundary()
+    assert type(boundary._REGISTRY_LOCK) is type(threading.Lock())
+    assert boundary._REGISTRY_LOCK.acquire(blocking=False)
+    try:
+        assert not boundary._REGISTRY_LOCK.acquire(blocking=False)
+    finally:
+        boundary._REGISTRY_LOCK.release()
+    tree = ast.parse(inspect.getsource(boundary))
+    creations = [
+        node for node in ast.walk(tree)
+        if isinstance(node, (ast.Assign, ast.AnnAssign))
+        and any(
+            isinstance(target, ast.Name) and target.id == "_REGISTRY_LOCK"
+            for target in (
+                node.targets if isinstance(node, ast.Assign) else (node.target,)
+            )
+        )
+    ]
+    assert len(creations) == 1
+    value = creations[0].value
+    assert isinstance(value, ast.Call)
+    assert isinstance(value.func, ast.Attribute)
+    assert isinstance(value.func.value, ast.Name)
+    assert (value.func.value.id, value.func.attr) == ("threading", "Lock")
+
+
+def test_all_registry_access_sites_are_lock_guarded():
+    boundary = _boundary()
+    tree = ast.parse(inspect.getsource(boundary))
+    parents = {
+        child: parent
+        for parent in ast.walk(tree)
+        for child in ast.iter_child_nodes(parent)
+    }
+
+    def is_registry_access(node):
+        parent = parents.get(node)
+        return (
+            isinstance(node, ast.Name)
+            and node.id == "_REGISTRY"
+            and not (
+                isinstance(parent, ast.AnnAssign)
+                and parent.target is node
+            )
+        )
+
+    def is_guarded(node):
+        parent = parents.get(node)
+        while parent is not None:
+            if isinstance(parent, ast.With) and any(
+                isinstance(item.context_expr, ast.Name)
+                and item.context_expr.id == "_REGISTRY_LOCK"
+                for item in parent.items
+            ):
+                return True
+            parent = parents.get(parent)
+        return False
+
+    accesses = [node for node in ast.walk(tree) if is_registry_access(node)]
+    assert accesses
+    assert all(is_guarded(node) for node in accesses)
+
+
+def test_handoff_registration_uses_exact_weakref_and_lifecycle_token():
+    boundary = _boundary()
+    context, primitive, capability, handoff = _direct_n4a_handoff(boundary)
+    boundary._bind_n4a_handoff(capability, handoff)
+    with boundary._REGISTRY_LOCK:
+        record = boundary._REGISTRY[id(capability)]
+    registered_ref, registered_token = record[6]
+    assert isinstance(registered_ref, weakref.ReferenceType)
+    assert registered_ref() is handoff
+    assert registered_token is record[7] is capability._lifecycle_token
+    assert record[5] is primitive
+    assert record[1] is context
+
+
+def test_registered_handoff_copy_does_not_claim_capability():
+    boundary = _boundary()
+    context, _, capability, handoff = _direct_n4a_handoff(boundary)
+    boundary._bind_n4a_handoff(capability, handoff)
+    with pytest.raises(EvidenceDagError):
+        boundary._claim_n4a_lifecycle(
+            capability, context, claimant="n4b_seal", handoff=copy.copy(handoff),
+        )
+    assert boundary._claim_n4a_lifecycle(
+        capability, context, claimant="n4b_seal", handoff=handoff,
+    ) is None
+
+
+def test_registered_value_equal_handoff_refuses_without_consuming_original():
+    boundary = _boundary()
+    context, _, capability, handoff = _direct_n4a_handoff(boundary)
+    boundary._bind_n4a_handoff(capability, handoff)
+    equal_handoff = replace(handoff)
+    assert equal_handoff == handoff and equal_handoff is not handoff
+    with pytest.raises(EvidenceDagError):
+        boundary._claim_n4a_lifecycle(
+            capability, context, claimant="n4b_seal", handoff=equal_handoff,
+        )
+    assert boundary._claim_n4a_lifecycle(
+        capability, context, claimant="n4b_seal", handoff=handoff,
+    ) is None
+
+
+def test_dead_registered_handoff_refuses_without_consuming_capability():
+    boundary = _boundary()
+    context, primitive, capability, handoff = _direct_n4a_handoff(boundary)
+    boundary._bind_n4a_handoff(capability, handoff)
+    handoff_values = tuple(getattr(handoff, field.name) for field in fields(handoff))
+    registered_ref = weakref.ref(handoff)
+    del handoff
+    gc.collect()
+    assert registered_ref() is None
+    reconstructed = N4ASealHandoff(*handoff_values)
+    with pytest.raises(EvidenceDagError):
+        boundary._claim_n4a_lifecycle(
+            capability, context, claimant="n4b_seal", handoff=reconstructed,
+        )
+    assert boundary._claim_n4a_lifecycle(
+        capability, context, claimant="legacy_consume",
+    ) is primitive
+
+
+def test_stale_generation_handoff_refuses_without_consuming_new_capability():
+    boundary = _boundary()
+    old_context, _, old_capability, old_handoff = _direct_n4a_handoff(
+        boundary, generation="c" * 64,
+    )
+    new_context, _, new_capability, new_handoff = _direct_n4a_handoff(
+        boundary, generation="d" * 64,
+    )
+    boundary._bind_n4a_handoff(old_capability, old_handoff)
+    boundary._bind_n4a_handoff(new_capability, new_handoff)
+    with pytest.raises(EvidenceDagError):
+        boundary._claim_n4a_lifecycle(
+            new_capability, new_context, claimant="n4b_seal", handoff=old_handoff,
+        )
+    assert boundary._claim_n4a_lifecycle(
+        new_capability, new_context, claimant="n4b_seal", handoff=new_handoff,
+    ) is None
+    assert old_context.generation_identity != new_context.generation_identity
+
+
+def test_unrelated_value_equal_handoff_refuses_without_consuming_original():
+    boundary = _boundary()
+    context, _, capability, handoff = _direct_n4a_handoff(boundary)
+    boundary._bind_n4a_handoff(capability, handoff)
+    unrelated = N4ASealHandoff(
+        handoff.measured_primitive, handoff.capability,
+        handoff.projection, handoff.source_application,
+    )
+    assert unrelated == handoff and unrelated is not handoff
+    with pytest.raises(EvidenceDagError):
+        boundary._claim_n4a_lifecycle(
+            capability, context, claimant="n4b_seal", handoff=unrelated,
+        )
+    assert boundary._claim_n4a_lifecycle(
+        capability, context, claimant="n4b_seal", handoff=handoff,
+    ) is None
+
+
+def test_handoff_acceptance_is_registered_referent_identity():
+    boundary = _boundary()
+    context, _, capability, handoff = _direct_n4a_handoff(boundary)
+    boundary._bind_n4a_handoff(capability, handoff)
+    with boundary._REGISTRY_LOCK:
+        registered_ref = boundary._REGISTRY[id(capability)][6][0]
+    assert registered_ref() is handoff
+    assert boundary._claim_n4a_lifecycle(
+        capability, context, claimant="n4b_seal", handoff=handoff,
+    ) is None
+
+
+def test_shared_lifecycle_helper_allows_exactly_one_direct_claim(monkeypatch):
+    boundary = _boundary()
+    context, primitive, capability, handoff = _direct_n4a_handoff(boundary)
+    boundary._bind_n4a_handoff(capability, handoff)
+    assert boundary._claim_n4a_lifecycle(
+        capability, context, claimant="legacy_consume",
+    ) is primitive
+    with pytest.raises(EvidenceDagError):
+        boundary._claim_n4a_lifecycle(
+            capability, context, claimant="n4b_seal", handoff=handoff,
+        )
+
+    context, _, capability, handoff = _direct_n4a_handoff(
+        boundary, generation="e" * 64,
+    )
+    boundary._bind_n4a_handoff(capability, handoff)
+    monkeypatch.setattr(
+        boundary, "_take_compatibility_primitive",
+        lambda record: (_ for _ in ()).throw(AssertionError("N4B read slot 5")),
+    )
+    assert boundary._claim_n4a_lifecycle(
+        capability, context, claimant="n4b_seal", handoff=handoff,
+    ) is None
+    with boundary._REGISTRY_LOCK:
+        claimed_record = boundary._REGISTRY[id(capability)]
+    assert claimed_record[4] is True and claimed_record[5] is None
+    with pytest.raises(EvidenceDagError):
+        boundary._claim_n4a_lifecycle(
+            capability, context, claimant="legacy_consume",
+        )
+
+
+def test_concurrent_direct_lifecycle_claims_allow_at_most_one():
+    boundary = _boundary()
+    context, primitive, capability, handoff = _direct_n4a_handoff(boundary)
+    boundary._bind_n4a_handoff(capability, handoff)
+    barrier = threading.Barrier(3)
+    outcomes = []
+    outcomes_lock = threading.Lock()
+
+    def claim(claimant, candidate):
+        barrier.wait()
+        try:
+            result = boundary._claim_n4a_lifecycle(
+                capability, context, claimant=claimant, handoff=candidate,
+            )
+        except EvidenceDagError:
+            outcome = (claimant, False, None)
+        else:
+            outcome = (claimant, True, result)
+        with outcomes_lock:
+            outcomes.append(outcome)
+
+    threads = (
+        threading.Thread(target=claim, args=("legacy_consume", None)),
+        threading.Thread(target=claim, args=("n4b_seal", handoff)),
+    )
+    for thread in threads:
+        thread.start()
+    barrier.wait()
+    for thread in threads:
+        thread.join(timeout=5)
+        assert not thread.is_alive()
+    successful = [outcome for outcome in outcomes if outcome[1]]
+    assert len(successful) == 1
+    if successful[0][0] == "legacy_consume":
+        assert successful[0][2] is primitive
+    else:
+        assert successful[0][2] is None
 
 
 def test_same_s1_renderer_s2_signer_object_chain(n4a_lineage, monkeypatch):
