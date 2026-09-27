@@ -61,7 +61,7 @@ candidate cannot currently execute its own seal tests.
 Command:
 
 ```text
-PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/pytest -q tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_projection.py
+PYTHONPATH=.:src <repo-root>/.venv/bin/pytest -q tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_projection.py
 ```
 
 Result on `5ac908cf46ce19076af66f2926fd32ceccc9d291`: **6 failed, 1 passed**.

@@ -30,7 +30,7 @@ pytest 8.3.3
 ```
 
 ```text
-PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_runtime.py
+PYTHONPATH=.:src <repo-root>/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_runtime.py
 ................................................                         [100%]
 48 passed in 0.12s
 ```
@@ -39,7 +39,7 @@ The optimized form also reports 48 passes, but emits pytest's expected
 optimization warning:
 
 ```text
-PYTHONOPTIMIZE=1 PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate0/unit/test_evidence_runtime.py
+PYTHONOPTIMIZE=1 PYTHONPATH=.:src <repo-root>/.venv-gate0/bin/python -m pytest -q tests/gate0/unit/test_evidence_runtime.py
 48 passed, 1 warning in 0.11s
 PytestConfigWarning: assertions not in test modules or plugins will be ignored ... python -O?
 ```

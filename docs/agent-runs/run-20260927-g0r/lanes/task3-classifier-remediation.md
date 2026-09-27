@@ -32,9 +32,9 @@ schemas.
 
 ## Verification
 
-- `PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_runtime.py` -> `48 passed`
-- `PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest --collect-only -q tests/gate0/unit/test_evidence_runtime.py` -> `48 tests collected`
-- `PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit` -> `1341 passed`
+- `PYTHONPATH=.:src <repo-root>/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_runtime.py` -> `48 passed`
+- `PYTHONPATH=.:src <repo-root>/.venv-gate0/bin/pytest --collect-only -q tests/gate0/unit/test_evidence_runtime.py` -> `48 tests collected`
+- `PYTHONPATH=.:src <repo-root>/.venv-gate0/bin/pytest -q tests/gate0/unit` -> `1341 passed`
 - `git diff --check` -> pass
 
 ## Disposition

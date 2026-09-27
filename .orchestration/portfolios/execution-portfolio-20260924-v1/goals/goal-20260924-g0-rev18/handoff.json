@@ -13,14 +13,14 @@
   "approved_spec_blob": "21e651503bff6dc2b369ad45923d16a3af8adf1c",
   "frozen_authority_reverified_by_deepseek": true,
   "substantive_code_head": "a05b3a4a6eb657823c5051d7e292fbd7bb3a5588",
-  "latest_substantive_checkpoint_sha": "a05b3a4a6eb657823c5051d7e292fbd7bb3a5588",
+  "latest_substantive_checkpoint_sha": "69125e846dc91fa8e8edec14afd044bfa3be2a9a",
   "latest_substantive_checkpoint_commit": {
     "sha": "2aade5f5de490a126264cdf593d594e301140f9d",
     "subject": "feat(gate0): add closed Mach-O parser"
   },
   "previous_wip_checkpoint_sha": "02dfb7aaba1588b33e33b644b61b2400f4e59aef",
   "transfer_checkpoint_classification": "superseded; the 02dfb7aa WIP frontier was unreproducible and is no longer the active frontier",
-  "current_task": "Task 8 follow-up prerequisite to Task 9",
+  "current_task": "Task 9 blocked on frozen projection/dataflow interface; Task 3 follow-up accepted and verified.",
   "task1_status": "ACCEPTED",
   "task1_accepted_by": "DEEPSEEK_CONTROLLER",
   "task1_accepted_at_head": "e4ba2d393c586237a7b798cf4642f9a91aefbcc8",
@@ -71,26 +71,30 @@
   "green_status": "OBSERVED",
   "task_review_status": "COMPLETE_PASS",
   "open_problem_ids": [
-    "P-G0R-T9-PRIMITIVE-PROVENANCE"
+    "P-G0R-T9-PROJECTION-DATAFLOW"
   ],
   "produced_contract_deltas": [],
   "python_native_closure_baseline": "NOT_OBSERVED",
   "generation_b_eligibility": "BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE",
-  "next_action": "Resolve P-G0R-T9-PRIMITIVE-PROVENANCE with a narrow Task8 private-registry follow-up. In parallel preserve the Task9 candidate and correct its projection and additive-tree defects; rebase/reverify Task9 only after Task8 dependency acceptance.",
+  "next_action": "Await explicit owner authorization for a V7 plan/spec/interface amendment that provides lawful byte-exact N4b projection and measured N4a primitive dataflow. Until then keep Tasks 9\u201316 parked; no Pilot/live/model/protected-media/Gate-promotion authority is implied.",
   "pre_push_checks": {
     "git_diff_cached_check": "PASS",
-    "high_confidence_secret_scan": "PASS (no tracked-file matches; no secret-like patterns in diff)",
-    "changed_path_scope": "AUTHORIZED (only src/gate0 paths)",
+    "changed_path_scope": "PASS: authorized Gate-0 Task3/Task8 follow-up code/tests plus Goal state, Problem records, lane memos and ledger only",
+    "tracked_secret_scan": "PASS: workspace verifier reports no tracked-file matches",
+    "personal_path_scan": "PASS: modified/new Goal artifacts use <repo-root> and <user-home> placeholders",
+    "tests_after_followup_integration": "Task3 focused 48 passed; exact collection 48; full Gate-0 unit suite 1341 passed",
     "scripts_verify_workspace_sh": {
-      "result": "FAIL with 3 checks",
-      "unchanged_from_transfer": true,
+      "result": "FAIL with exactly 3 known baseline failures; no new failure",
       "failures": [
-        "local branch is not main (expected for isolated successor worktree)",
+        "local branch is not main (expected for isolated execution branch)",
         "reference-pack source/map integrity check failed",
         "prototype .env.local is absent or not ignored"
+      ],
+      "passes_relevant_to_transfer": [
+        "high-confidence secret scan has no tracked-file matches",
+        "source files limited to src/README.md and authorized src/gate0 paths"
       ]
-    },
-    "tests_after_acceptance": "PASS"
+    }
   },
   "push_state": {
     "remote_branch": "execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
@@ -223,8 +227,8 @@
       "tests/gate0/unit/test_evidence_snapshot.py"
     ],
     "test_inventory": "6/6 exact frozen Task-6 plan-owned node IDs; the disconnected Census-A membership falsifier is within the existing planned empty-optional-seed node",
-    "focused_test": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_snapshot.py -> 6 passed",
-    "full_unit_regression": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit -> 1227 passed",
+    "focused_test": "PYTHONPATH=.:src <repo-root>/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_snapshot.py -> 6 passed",
+    "full_unit_regression": "PYTHONPATH=.:src <repo-root>/.venv-gate0/bin/pytest -q tests/gate0/unit -> 1227 passed",
     "red_green": "Initial import failure RED; reviewer-discovered disconnected Census-A image reproduced as a failing assertion, then fixed by seeding closure only from governed executables; focused and full suite GREEN",
     "diff_check": "PASS",
     "review": "Independent read-only acceptance review PASS; verified malformed input guards, S4 profile fail-closed behavior, context closure and Census-A membership distinct from graph reachability",
@@ -236,7 +240,7 @@
   "task7_lane_id": "BUILD-TASK7-ANCHOR",
   "task7_lane_base_sha": "3a86eb3499689759a18904a528cfc2f3e060fbab",
   "task7_lane_branch": "codex/g0r-task7-anchor",
-  "task7_lane_worktree": "/Users/yusuf/.codex/worktrees/g0r-task7-anchor/video-intelligence-pipeline",
+  "task7_lane_worktree": "<user-home>/.codex/worktrees/g0r-task7-anchor/video-intelligence-pipeline",
   "task7_write_paths": [
     "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
     "tests/gate0/unit/test_evidence_anchor.py"
@@ -254,8 +258,8 @@
       "tests/gate0/unit/test_evidence_anchor.py"
     ],
     "test_inventory": "9/9 exact frozen Task-7 FV1 IDs: five singletons and four test_anchor_mutations_fail parameter cases",
-    "focused_test": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_anchor.py -> 9 passed",
-    "full_unit_regression": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit -> 1236 passed",
+    "focused_test": "PYTHONPATH=.:src <repo-root>/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_anchor.py -> 9 passed",
+    "full_unit_regression": "PYTHONPATH=.:src <repo-root>/.venv-gate0/bin/pytest -q tests/gate0/unit -> 1236 passed",
     "red_green": "Initial absent-module import RED observed; regressions reproduced missing tests, production-writer fixture coupling, S0 parent binding and ungoverned/oversized Git subprocess failures; corrected and verified GREEN",
     "diff_check": "PASS",
     "review": "Independent acceptance PASS after fixes; exact S7 tree/blob reread, registered S1 identity and parent-context lineage reviewed",
@@ -267,7 +271,7 @@
   "task8_lane_id": "BUILD-TASK8-BOUNDARY",
   "task8_lane_base_sha": "9997ab4caee9c1e91185e1bd0fe007c36c60caf5",
   "task8_lane_branch": "codex/g0r-task8-boundary",
-  "task8_lane_worktree": "/Users/yusuf/.codex/worktrees/g0r-task8-boundary/video-intelligence-pipeline",
+  "task8_lane_worktree": "<user-home>/.codex/worktrees/g0r-task8-boundary/video-intelligence-pipeline",
   "task8_write_paths": [
     "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
     "tests/gate0/unit/test_evidence_boundary.py",
@@ -287,8 +291,8 @@
       "tests/gate0/unit/evidence_dag_oracle_manifest.py"
     ],
     "test_inventory": "105/105 exact frozen Task-8 FV1 IDs; plan expansion equals pytest collect-only (7 singleton, 56 handle forgery/replay, 30 request observations, 12 mechanism falsifiers)",
-    "focused_test": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -> 105 passed",
-    "full_unit_regression": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit -> 1341 passed",
+    "focused_test": "PYTHONPATH=.:src <repo-root>/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -> 105 passed",
+    "full_unit_regression": "PYTHONPATH=.:src <repo-root>/.venv-gate0/bin/pytest -q tests/gate0/unit -> 1341 passed",
     "red_green": "Behavioral RED after successful collection: 72 failed/33 passed; GREEN focused and full after boundary/oracle implementation and scratch-ancestor/replay regressions.",
     "diff_check": "PASS",
     "review": "Independent security PASS and final contract/code review PASS. Initial descendant scratch path replacement concern addressed with full ancestor lstat/no-symlink validation and regression; successful N4A context/S1 replay rejected before another build.",
@@ -302,30 +306,128 @@
     "tracked_secret_scan": "PASS: no tracked-file matches",
     "authorized_source_scope": "PASS"
   },
-  "task9_status": "WAITING_ON_DEPENDENCY_FIX",
+  "task9_status": "BLOCKED_ON_FROZEN_PROJECTION_DATAFLOW",
   "task9_lane_id": "BUILD-TASK9-SEAL",
   "task9_lane_base_sha": "a12ff89b4a42a003483b025dd95b43155729307e",
   "task9_lane_branch": "codex/g0r-task9-seal",
-  "task9_lane_worktree": "/Users/yusuf/.codex/worktrees/g0r-task9-seal/video-intelligence-pipeline",
+  "task9_lane_worktree": "<user-home>/.codex/worktrees/g0r-task9-seal/video-intelligence-pipeline",
   "task9_write_paths": [
     "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
     "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
     "tests/gate0/unit/test_evidence_projection.py",
     "tests/gate0/unit/test_evidence_seal.py"
   ],
-  "task8_followup_status": "ACTIVE",
+  "task8_followup_status": "ACCEPTED",
   "task8_followup_lane_id": "FIX-TASK8-N4A-PRIMITIVE-LINK",
   "task8_followup_lane_base_sha": "96fab0aee0042e1238154a24dea75a22470e67a3",
   "task8_followup_lane_branch": "codex/g0r-task8-primitive-link",
-  "task8_followup_lane_worktree": "/Users/yusuf/.codex/worktrees/g0r-task8-primitive-link/video-intelligence-pipeline",
+  "task8_followup_lane_worktree": "<user-home>/.codex/worktrees/g0r-task8-primitive-link/video-intelligence-pipeline",
   "task8_followup_write_paths": [
     "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
     "tests/gate0/unit/test_evidence_boundary.py"
   ],
-  "task9_candidate_head": "884e9fc814135b5251fdc8f94e99197b2a96b77d",
+  "task9_candidate_head": "5ac908cf46ce19076af66f2926fd32ceccc9d291",
   "task9_remediation_handoff": {
     "base_sha": "a12ff89b4a42a003483b025dd95b43155729307e",
     "head_sha": "884e9fc814135b5251fdc8f94e99197b2a96b77d",
     "review": "NOT_ACCEPTED; provenance, projection completeness and additive tree defects remain"
+  },
+  "task8_followup_candidate_head": "21827d08142e97dbd6b4441d31435252b7d49eef",
+  "task8_followup_accepted_at_head": "1d6e4f0820dc6481338ab91afd745300e748d375",
+  "task8_followup_evidence": {
+    "lane_id": "FIX-TASK8-N4A-PRIMITIVE-LINK",
+    "lane_base_sha": "96fab0aee0042e1238154a24dea75a22470e67a3",
+    "lane_candidate_head": "21827d08142e97dbd6b4441d31435252b7d49eef",
+    "integrated_code_head": "1d6e4f0820dc6481338ab91afd745300e748d375",
+    "review": "Independent read-only PASS; memo commit 58c6c0ef0cb2f54a9ac7140e2e61d372c4167ceb. Review lane could not run pytest in its isolated environment; parent reran.",
+    "test_inventory": "105/105 exact frozen Task-8 FV1 IDs; primitive consume falsifiers folded into existing same-S1 renderer/S2 signer node.",
+    "focused_test": "PYTHONPATH=.:src <repo-root>/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -> 105 passed",
+    "full_unit_regression": "PYTHONPATH=.:src <repo-root>/.venv-gate0/bin/pytest -q tests/gate0/unit -> 1341 passed",
+    "diff_check": "PASS",
+    "authority_boundary": "No build/sign/codesign, model/provider, protected media, Gate promotion, or canonical-main integration."
+  },
+  "task9_problem_ids": [
+    "P-G0R-T9-PROJECTION-DATAFLOW"
+  ],
+  "task9_reviews": {
+    "projection_review": {
+      "status": "BLOCKED",
+      "memo_commit": "6e637e31edc4b5db11ce139a4af8dcd4409bfa9b"
+    },
+    "tree_review": {
+      "status": "BLOCKED",
+      "memo_commit": "ab714fba247c718b5e1208df19997bde356bc26a",
+      "focused_result": "6 failed, 1 passed"
+    },
+    "dataflow_feasibility": {
+      "status": "NO_COMPLIANT_PATH_WITHOUT_AUTHORIZED_SCHEMA_CHANGE",
+      "memo_commit": "65cb0b10c23a899cd9c4db02e439cb742c48a17a"
+    },
+    "authority_scope": {
+      "memo_commit": "41500eab92f846380c0a51aac01af42f654c1a46",
+      "status": "SCHEMA_CHANGES_OUTSIDE_CURRENT_AUTHORITY"
+    },
+    "lawful_dataflow_audit": {
+      "memo_commit": "3bd222dc03168b28e21646b43028e51624ab8445",
+      "status": "NO_COMPLIANT_PATH_UNDER_FROZEN_TYPES_AND_SIGNATURES"
+    }
+  },
+  "parked_task_ids": [
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+  ],
+  "task3_reconciliation": {
+    "status": "PASS",
+    "immutable_launcher_expected_head": "84117b6892f9dfa8ec22cd16538c5cdb2f2971ca",
+    "observed_pre_goal_execution_head": "bdb0d89c07d2e44059599eae0b3b7c164a12e182",
+    "task3_accepted_at_head": "e1470b9b6a6b521ca1341373d533c929eb47f7a8",
+    "ancestry": "Both launcher checkpoint 84117b6 and accepted Task3 disposition e1470b9 are ancestors of observed execution head bdb0d89; current state/handoff record Task3 ACCEPTED. The launcher checkpoint predates the later explicit acceptance, so this is a stale launcher snapshot rather than code/state loss.",
+    "focused_test": "48 passed",
+    "exact_frozen_inventory": "48 collected: 36 singleton nodes plus 3 parameter families",
+    "full_gate0_unit": "1341 passed",
+    "review_memo_commit": "007460c8a11497db3c763afa4d13493bd8005664a11497db3c763afa4d13493bd8005664"
+  },
+  "task3_followup_status": "ACCEPTED",
+  "task3_followup_evidence": {
+    "classifier": {
+      "integrated": "edcc2d3b226e093de89399966e287f8d1c8ea78e",
+      "review": "PASS",
+      "focused": "48 passed",
+      "inventory": "48 collected"
+    },
+    "census20": {
+      "integrated": "69125e846dc91fa8e8edec14afd044bfa3be2a9a",
+      "review": "PASS",
+      "focused": "48 passed",
+      "inventory": "48 collected",
+      "memo_format_correction_commit": "9d371338f5e511bd67cdcbae743aaa404e73c8ee"
+    },
+    "root_full_gate0_unit": "1341 passed",
+    "diff_check": "PASS",
+    "resolved_problem_ids": [
+      "P-G0R-T3-CLASSIFIER-IMMUTABILITY",
+      "P-G0R-T3-CENSUS20-GOVERNING-RETURN"
+    ]
+  },
+  "task3_efficacy_reproduction": {
+    "memo": "docs/agent-runs/run-20260927-g0r/lanes/task3-efficacy-reproduction.md",
+    "optimized_pytest_false_green": "NOT_REPRODUCED",
+    "census20_return_gap": "CONFIRMED_AND_RESOLVED"
+  },
+  "resolved_problem_ids": [
+    "P-G0R-T3-CLASSIFIER-IMMUTABILITY",
+    "P-G0R-T3-CENSUS20-GOVERNING-RETURN",
+    "P-G0R-T9-PRIMITIVE-PROVENANCE"
+  ],
+  "current_execution_head_before_state_checkpoint": "1d6eda3070571dc396a5b5d0070f339d8b17e7a2",
+  "execution_branch_sync_before_final_push": {
+    "last_fetch_remote_head": "bdb0d89c07d2e44059599eae0b3b7c164a12e182",
+    "local_head_before_checkpoint": "1d6eda3070571dc396a5b5d0070f339d8b17e7a2",
+    "push_pending": true
   }
 }

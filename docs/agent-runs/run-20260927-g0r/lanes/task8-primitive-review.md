@@ -36,7 +36,7 @@ The candidate satisfies the requested narrow follow-up:
   candidate head above.
 - Static inspection of the implementation and test diff: passed.
 - Intended focused command:
-  `PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py`
+  `PYTHONPATH=.:src <repo-root>/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py`
 - This lane environment has no `pytest` module and no `.venv-gate0` checkout,
   so focused execution and collect-only inventory could not be rerun here.
   The previously recorded Task 8 verification in the durable orchestration

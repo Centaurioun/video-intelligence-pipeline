@@ -18,7 +18,7 @@ the result object's internally populated `native_manifest_bytes` field.
 ## Evidence
 
 - Focused command:
-  `PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_runtime.py`
+  `PYTHONPATH=.:src <repo-root>/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_runtime.py`
   Result: `48 passed in 0.11s`.
 - Collection command reported `48 tests collected`, preserving the frozen
   36-singleton plus parameter-family census.

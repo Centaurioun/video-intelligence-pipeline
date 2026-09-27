@@ -13,9 +13,9 @@ Task8 previously returned the measured five-field `N4ABoundaryPrimitive` beside 
 ## Verification
 
 - Exact collected Task8 test inventory: `105` cases.
-- `PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest --collect-only -q tests/gate0/unit/test_evidence_boundary.py` — 105 collected.
-- `PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py` — 105 passed.
-- `PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit` — 1341 passed.
+- `PYTHONPATH=.:src <repo-root>/.venv-gate0/bin/pytest --collect-only -q tests/gate0/unit/test_evidence_boundary.py` — 105 collected.
+- `PYTHONPATH=.:src <repo-root>/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py` — 105 passed.
+- `PYTHONPATH=.:src <repo-root>/.venv-gate0/bin/pytest -q tests/gate0/unit` — 1341 passed.
 - `git diff --check` — passed.
 
 ## Candidate and disposition

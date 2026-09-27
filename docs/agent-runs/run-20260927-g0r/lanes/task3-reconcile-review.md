@@ -6,8 +6,8 @@
 - lane_id: `task3-reconcile-review`
 - task: reconcile the launcher-expected Task-3 implementation checkpoint with the accepted state and verify the Task-3 test closure
 - model/reasoning: `gpt-5.6-luna` / `medium` (dispatch envelope)
-- repository_root: `/Users/yusuf/Repos/video-intelligence-pipeline`
-- worktree_path: `/Users/yusuf/.codex/worktrees/review-task3-verify/video-intelligence-pipeline`
+- repository_root: `<repo-root>`
+- worktree_path: `<user-home>/.codex/worktrees/review-task3-verify/video-intelligence-pipeline`
 - branch: `codex/g0-task3-reconcile-review`
 - assigned_base_sha: `bdb0d89c07d2e44059599eae0b3b7c164a12e182`
 - preflight_head_sha: `bdb0d89c07d2e44059599eae0b3b7c164a12e182`
@@ -46,23 +46,23 @@ Evidence:
 
 ## Verification commands and results
 
-All commands used the existing environment `/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python`; no installation or network access was used.
+All commands used the existing environment `<repo-root>/.venv-gate0/bin/python`; no installation or network access was used.
 
 1. Focused Task-3 runtime suite:
 
-   `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_evidence_runtime.py -q`
+   `PYTHONPATH=src <repo-root>/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_evidence_runtime.py -q`
 
    Result: `48 passed in 0.10s`.
 
 2. Focused Task-3 collection:
 
-   `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_evidence_runtime.py --collect-only -q`
+   `PYTHONPATH=src <repo-root>/.venv-gate0/bin/python -m pytest tests/gate0/unit/test_evidence_runtime.py --collect-only -q`
 
    Result: `48 tests collected`; 36 singleton nodes plus the three expected parameter families (`4 + 4 + 4` ids). Collected names match the V7 Task-3 runtime inventory, including the four RR18-2-N01 ids and the four independent CENSUS-19 ids.
 
 3. Full Gate-0 unit regression:
 
-   `PYTHONPATH=src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest tests/gate0/unit -q`
+   `PYTHONPATH=src <repo-root>/.venv-gate0/bin/python -m pytest tests/gate0/unit -q`
 
    Result: `1341 passed in 13.33s`.
 
