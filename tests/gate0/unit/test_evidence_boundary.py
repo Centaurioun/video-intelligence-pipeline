@@ -1,0 +1,307 @@
+"""N4a exact-instance boundary and expectation-free oracle regressions."""
+from __future__ import annotations
+
+from dataclasses import fields, replace
+import copy
+import hashlib
+import importlib
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import sys
+from types import ModuleType
+
+import pytest
+
+from gate0.feasibility.macos_stage_b_evidence_constants import (
+    AnchoredS1Handle, FrozenArtifact, N4ABoundaryPrimitive, N4ASealCapability,
+    N4ATransientApplication, OracleInspectionMechanism, VerifiedRepositoryContext,
+    VerifierOwnedBuildContext, VerifierOwnedSealedDestination, VerifierOwnedSigningIdentity,
+)
+from gate0.feasibility import macos_stage_b_evidence_anchor as anchor_mod
+from gate0.feasibility import macos_stage_b_evidence_git as git_mod
+from gate0.feasibility import macos_stage_b_evidence_snapshot as snapshot_mod
+from gate0.feasibility.macos_stage_b_evidence_authority import derive_generation_identity
+from gate0.feasibility.macos_stage_b_evidence_constants import (
+    AuthorityTuple, EvidenceDagError, EvidenceFailureCode, S7AnchorCreateResult,
+)
+from tests.gate0.unit.evidence_dag_oracle_manifest import (
+    ORACLE_INSPECTION_REQUESTS, compare_oracle_observation,
+    inspect_oracle_request, oracle_expectation_for, oracle_echo_inspector_falsifier,
+    positive_falsifier_for, inspect_oracle_request_against_tree,
+    observation_has_forbidden_match,
+)
+
+
+def _boundary():
+    spec = importlib.util.find_spec("gate0.feasibility.macos_stage_b_evidence_boundary")
+    assert spec is not None, "N4a verifier boundary module is not implemented"
+    return importlib.import_module("gate0.feasibility.macos_stage_b_evidence_boundary")
+
+
+@pytest.fixture
+def n4a_lineage(tmp_path, monkeypatch):
+    """All Git and boundary material is confined to a fresh synthetic temp repo."""
+    boundary = _boundary()
+    root = tmp_path / "repo"
+    root.mkdir()
+    env = {**__import__("os").environ, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": __import__("os").devnull,
+           "GIT_AUTHOR_NAME": "test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
+           "GIT_COMMITTER_NAME": "test", "GIT_COMMITTER_EMAIL": "test@example.invalid"}
+    def git(*args, input=None):
+        return subprocess.run(("git", *args), cwd=root, env=env, input=input, check=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout.decode().strip()
+    git("init", "-q")
+    git("checkout", "-q", "-b", "main")
+    (root / "controller.json").write_bytes(b"{}")
+    git("add", "controller.json")
+    git("commit", "-q", "-m", "base")
+    base = git("rev-parse", "HEAD")
+    blob = git("hash-object", "controller.json")
+    authority = AuthorityTuple(base, blob, blob, blob, 1)
+    generation = derive_generation_identity(authority)
+    roots = {f"roots.{name}": f"/synthetic/{name}" for name in
+             ("worktree", "worktree_src", "python", "python_runtime", "model", "synthetic", "ffmpeg", "ffprobe", "output")}
+    s1data = json.dumps({"roots": roots, "tool_dependency_roots": [], "python_dependency_roots": []},
+                        sort_keys=True, separators=(",", ":")).encode()
+    s1 = FrozenArtifact("S1", "S1.json", s1data, hashlib.sha256(s1data).hexdigest(), len(s1data))
+    s2 = snapshot_mod.render_s2_from_s1(s1)
+    s3data = b"{}"
+    s3 = FrozenArtifact("S3", "S3.json", s3data, hashlib.sha256(s3data).hexdigest(), len(s3data))
+    s4data = b"{}"
+    s4 = FrozenArtifact("S4", "S4.json", s4data, hashlib.sha256(s4data).hexdigest(), len(s4data))
+    artifacts = (s1, s2, s3, s4)
+    monkeypatch.setattr(git_mod, "_discover_repository_root_from_module_location", lambda: root)
+    anchor = anchor_mod.create_s7_anchor(base, artifacts)
+    context = git_mod.verify_repository_context(authority, anchor.commit_sha)
+    anchored_s1 = anchor_mod.resolve_anchored_s1(context, anchor)
+    build_context = boundary._create_verifier_owned_build_context(context, anchor)
+    return {"root": root, "authority": authority, "generation": generation, "anchor": anchor,
+            "context": context, "s1": s1, "s2": s2, "anchored_s1": anchored_s1,
+            "build_context": build_context}
+
+
+def test_n4a_retained_primitive_exactly_five_fields():
+    assert tuple(f.name for f in fields(N4ABoundaryPrimitive)) == (
+        "format", "renderer_input_sha256", "renderer_input_octets",
+        "signer_entitlements_sha256", "signer_entitlements_octets",
+    )
+    assert N4ABoundaryPrimitive.__dataclass_params__.frozen
+
+
+def test_same_s1_renderer_s2_signer_object_chain(n4a_lineage, monkeypatch):
+    boundary = _boundary()
+    seen_s1, seen_s2 = [], []
+    real_render = snapshot_mod.render_s2_from_s1
+    def render(s1):
+        seen_s1.append(s1)
+        return real_render(s1)
+    def invoke(s2, build_context):
+        seen_s2.append(s2)
+        return N4ATransientApplication(build_context.generation_identity,
+            build_context.sealed_destination.application_path,
+            build_context.repository_context._registration_token, object(), object())
+    monkeypatch.setattr(snapshot_mod, "render_s2_from_s1", render)
+    monkeypatch.setattr(boundary, "invoke_stage_b_build_app", invoke)
+    s8 = ModuleType("gate0.feasibility.macos_stage_b_evidence_s8")
+    signed_bytes = b"synthetic codesign entitlement observation"
+    s8._run_codesign_entitlements = lambda application: subprocess.CompletedProcess(("synthetic-codesign",), 0, signed_bytes, b"")
+    monkeypatch.setitem(sys.modules, "gate0.feasibility.macos_stage_b_evidence_s8", s8)
+    result = boundary.measure_and_handoff_n4a(n4a_lineage["anchored_s1"], n4a_lineage["s2"],
+                                               n4a_lineage["build_context"])
+    assert len(seen_s1) == 1 and seen_s1[0] is n4a_lineage["anchored_s1"].frozen_s1
+    assert seen_s2[0] is result.renderer_output_s2
+    assert seen_s2[0] is not n4a_lineage["s2"]
+    assert tuple(f.name for f in fields(result.primitive)) == (
+        "format", "renderer_input_sha256", "renderer_input_octets",
+        "signer_entitlements_sha256", "signer_entitlements_octets")
+    assert result.primitive.signer_entitlements_sha256 == hashlib.sha256(signed_bytes).hexdigest()
+    assert result.primitive.signer_entitlements_octets == len(signed_bytes)
+
+
+def test_build_environment_starts_empty_and_has_exact_seven_values(n4a_lineage, monkeypatch):
+    boundary = _boundary()
+    expected = frozenset({
+        "GATE0_STAGE_B_FROZEN_S2", "GATE0_STAGE_B_SEALED_DESTINATION", "STAGE_B_SIGN_IDENTITY", "HOME",
+        "TMPDIR", "XDG_CACHE_HOME", "PATH",
+    })
+    assert boundary.BUILD_ENVIRONMENT_KEYS == expected
+    observed = {}
+    def fake_process(s2, build_context, private_s2_file, env):
+        observed.update(env)
+        build_context.sealed_destination.application_path.mkdir()
+        return subprocess.CompletedProcess(("synthetic",), 0, b"", b"")
+    monkeypatch.setattr(boundary, "_run_stage_b_build_process", fake_process)
+    app = boundary.invoke_stage_b_build_app(n4a_lineage["s2"], n4a_lineage["build_context"])
+    assert type(app) is N4ATransientApplication
+    assert frozenset(observed) == expected
+    assert "INJECTED_HOST_ENV" not in observed and "PYTHONPATH" not in observed
+    assert observed["GATE0_STAGE_B_SEALED_DESTINATION"] == str(n4a_lineage["build_context"].sealed_destination.application_path)
+
+
+def test_build_context_uses_verified_repository_context_only(n4a_lineage):
+    boundary = _boundary()
+    assert type(n4a_lineage["build_context"]) is VerifierOwnedBuildContext
+    assert n4a_lineage["build_context"].repository_context is n4a_lineage["context"]
+    assert tuple(__import__("inspect").signature(boundary._create_verifier_owned_build_context).parameters) == (
+        "repository_context", "anchor",
+    )
+
+
+def test_private_s2_is_exclusive_nofollow_and_reread_exact(n4a_lineage):
+    boundary = _boundary()
+    path = boundary._write_private_s2(n4a_lineage["s2"], n4a_lineage["build_context"])
+    assert path.read_bytes() == n4a_lineage["s2"].data
+    with pytest.raises(EvidenceDagError):
+        boundary._write_private_s2(n4a_lineage["s2"], n4a_lineage["build_context"])
+    path.unlink()
+    scratch = n4a_lineage["build_context"].sealed_destination.scratch_root
+    saved_scratch = scratch.with_name("saved-scratch")
+    outside = n4a_lineage["root"] / "outside"
+    outside.mkdir()
+    (outside / "private").mkdir()
+    scratch.rename(saved_scratch)
+    scratch.symlink_to(outside, target_is_directory=True)
+    with pytest.raises(EvidenceDagError):
+        boundary._write_private_s2(n4a_lineage["s2"], n4a_lineage["build_context"])
+    assert not (outside / "private" / "S2.plist").exists()
+    scratch.unlink()
+    saved_scratch.rename(scratch)
+    build_parent = scratch.parent
+    saved_parent = build_parent.with_name("saved-build")
+    build_parent.rename(saved_parent)
+    build_parent.symlink_to(outside, target_is_directory=True)
+    with pytest.raises(EvidenceDagError):
+        boundary._write_private_s2(n4a_lineage["s2"], n4a_lineage["build_context"])
+    assert not (outside / "private" / "S2.plist").exists()
+
+
+def test_destination_absent_before_build_and_same_after_checkpoint(n4a_lineage, monkeypatch):
+    boundary = _boundary()
+    build_context = n4a_lineage["build_context"]
+    destination = build_context.sealed_destination
+    boundary._validate_destination_identity(destination, build_context.repository_context)
+    calls = []
+    def fake_process(s2, context, private_s2_file, env):
+        calls.append((s2, context))
+        context.sealed_destination.application_path.mkdir()
+        return subprocess.CompletedProcess(("synthetic",), 0, b"", b"")
+    monkeypatch.setattr(boundary, "_run_stage_b_build_process", fake_process)
+    s8 = ModuleType("gate0.feasibility.macos_stage_b_evidence_s8")
+    s8._run_codesign_entitlements = lambda application: subprocess.CompletedProcess(
+        ("synthetic-codesign",), 0, b"synthetic entitlements", b"")
+    monkeypatch.setitem(sys.modules, "gate0.feasibility.macos_stage_b_evidence_s8", s8)
+    result = boundary.measure_and_handoff_n4a(n4a_lineage["anchored_s1"], n4a_lineage["s2"], build_context)
+    assert result.transient_application._subject_path == destination.application_path
+    assert result.transient_application._subject_path.is_dir()
+    assert not result.transient_application._subject_path.is_symlink()
+    assert build_context.repository_context.canonical_root == n4a_lineage["root"]
+    assert len(calls) == 1
+    # Successful N4A consumes its verified repository context and anchored S1;
+    # replay must fail before another renderer/build/sign observation.
+    with pytest.raises(EvidenceDagError, match="already consumed"):
+        boundary.measure_and_handoff_n4a(n4a_lineage["anchored_s1"], n4a_lineage["s2"], build_context)
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("case", [
+    "repository_context-shallow_copy", "repository_context-deep_copy",
+    "repository_context-manual_reconstruction", "repository_context-copied_guard",
+    "repository_context-changed_path", "repository_context-changed_generation",
+    "repository_context-stale_lifecycle", "repository_context-replay_after_consumption",
+    "anchored_s1-shallow_copy", "anchored_s1-deep_copy", "anchored_s1-manual_reconstruction",
+    "anchored_s1-copied_guard", "anchored_s1-changed_path", "anchored_s1-changed_generation",
+    "anchored_s1-stale_lifecycle", "anchored_s1-replay_after_consumption",
+    "sealed_destination-shallow_copy", "sealed_destination-deep_copy",
+    "sealed_destination-manual_reconstruction", "sealed_destination-copied_guard",
+    "sealed_destination-changed_path", "sealed_destination-changed_generation",
+    "sealed_destination-stale_lifecycle", "sealed_destination-replay_after_consumption",
+    "signing_identity-shallow_copy", "signing_identity-deep_copy",
+    "signing_identity-manual_reconstruction", "signing_identity-copied_guard",
+    "signing_identity-changed_path", "signing_identity-changed_generation",
+    "signing_identity-stale_lifecycle", "signing_identity-replay_after_consumption",
+    "build_context-shallow_copy", "build_context-deep_copy",
+    "build_context-manual_reconstruction", "build_context-copied_guard",
+    "build_context-changed_path", "build_context-changed_generation",
+    "build_context-stale_lifecycle", "build_context-replay_after_consumption",
+    "seal_capability-shallow_copy", "seal_capability-deep_copy",
+    "seal_capability-manual_reconstruction", "seal_capability-copied_guard",
+    "seal_capability-changed_path", "seal_capability-changed_generation",
+    "seal_capability-stale_lifecycle", "seal_capability-replay_after_consumption",
+    "transient_application-shallow_copy", "transient_application-deep_copy",
+    "transient_application-manual_reconstruction", "transient_application-copied_guard",
+    "transient_application-changed_path", "transient_application-changed_generation",
+    "transient_application-stale_lifecycle", "transient_application-replay_after_consumption",
+], ids=lambda case: case)
+def test_registered_handle_forgery_fails_before_leaf(case):
+    boundary = _boundary()
+    kind, mutation = case.split("-", 1)
+    ctx = VerifiedRepositoryContext(Path("/synthetic/repo"), Path("/synthetic/repo/.git"),
+        "a"*40, "b"*40, "c"*64, 1, 2, object())
+    s1 = FrozenArtifact("S1", "S1.json", b"{}", "0"*64, 2)
+    classes = {
+        "repository_context": lambda: ctx,
+        "anchored_s1": lambda: AnchoredS1Handle("a"*40, "S1.json", "d"*40, s1, "c"*64, ctx._registration_token, object()),
+        "sealed_destination": lambda: VerifierOwnedSealedDestination(Path("/synthetic/root"), Path("/synthetic/root/app"), "c"*64, ctx._registration_token, object()),
+        "signing_identity": lambda: VerifierOwnedSigningIdentity("opaque", "c"*64, ctx._registration_token, object()),
+        "build_context": lambda: VerifierOwnedBuildContext(ctx,
+            VerifierOwnedSealedDestination(Path("/synthetic/root"), Path("/synthetic/root/app"), "c"*64, ctx._registration_token, object()),
+            VerifierOwnedSigningIdentity("opaque", "c"*64, ctx._registration_token, object()), "c"*64, object()),
+        "seal_capability": lambda: N4ASealCapability("c"*64, ctx._registration_token, object(), object()),
+        "transient_application": lambda: N4ATransientApplication("c"*64, Path("/synthetic/root/app"), ctx._registration_token, object(), object()),
+    }
+    candidate = classes[kind]()
+    if mutation in {"shallow_copy", "copied_guard"}:
+        candidate = copy.copy(candidate)
+    elif mutation == "deep_copy":
+        candidate = copy.deepcopy(candidate)
+    elif mutation == "manual_reconstruction":
+        candidate = type(candidate)(*(getattr(candidate, f.name) for f in fields(candidate)))
+    elif mutation == "changed_generation" and hasattr(candidate, "generation_identity"):
+        candidate = replace(candidate, generation_identity="e"*64)
+    elif mutation == "changed_path":
+        if hasattr(candidate, "application_path"):
+            candidate = replace(candidate, application_path=Path("/attacker/app"))
+        elif hasattr(candidate, "_subject_path"):
+            candidate = replace(candidate, _subject_path=Path("/attacker/app"))
+        elif hasattr(candidate, "canonical_root"):
+            candidate = replace(candidate, canonical_root=Path("/attacker/repo"))
+        elif hasattr(candidate, "s1_repository_path"):
+            candidate = replace(candidate, s1_repository_path="attacker/S1.json")
+        else:
+            candidate = replace(candidate, _registration_token=object()) if hasattr(candidate, "_registration_token") else candidate
+    elif mutation == "stale_lifecycle" and hasattr(candidate, "_lifecycle_token"):
+        candidate = replace(candidate, _lifecycle_token=object())
+    try:
+        if kind == "repository_context":
+            git_mod._validate_verified_repository_context(candidate)
+        elif kind == "anchored_s1":
+            anchor_mod._extract_registered_anchored_s1(candidate, ctx)
+        else:
+            boundary._validate_registered_handle(candidate, ctx)
+    except Exception:
+        return
+    raise AssertionError(f"forged or replayed {case} was accepted")
+
+
+@pytest.mark.parametrize("oracle_request", ORACLE_INSPECTION_REQUESTS, ids=lambda x: x.surface_id)
+def test_oracle_request_is_observed_then_compared(oracle_request):
+    assert "expected" not in oracle_request.__dataclass_fields__
+    observation = inspect_oracle_request(oracle_request)
+    assert compare_oracle_observation(observation, oracle_expectation_for(oracle_request.surface_id))
+
+
+@pytest.mark.parametrize(
+    "mechanism",
+    sorted({x.mechanism for x in ORACLE_INSPECTION_REQUESTS}, key=lambda x: x.value),
+    ids=lambda x: x.value,
+)
+def test_oracle_mechanism_positive_falsifier(mechanism):
+    request, tree = positive_falsifier_for(mechanism)
+    observation = inspect_oracle_request_against_tree(request, tree)
+    assert observation_has_forbidden_match(observation)
+
+
+def test_oracle_inspector_cannot_echo_expectation():
+    assert oracle_echo_inspector_falsifier() is False

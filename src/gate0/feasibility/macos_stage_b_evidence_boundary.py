@@ -1,0 +1,280 @@
+"""Verifier-owned N4a build boundary for Gate-0 Revision-18.
+
+The public input surface accepts only S7-registered, exact-instance evidence and
+never accepts an expectation, destination selector, or signing seed.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+
+from gate0.feasibility import macos_stage_b_evidence_anchor as anchor_mod
+from gate0.feasibility import macos_stage_b_evidence_git as git_mod
+from gate0.feasibility import macos_stage_b_evidence_snapshot as snapshot_mod
+from gate0.feasibility.macos_stage_b_evidence_constants import (
+    AnchoredS1Handle, EvidenceDagError, EvidenceFailureCode, FrozenArtifact,
+    N4ABoundaryPrimitive, N4AProductionResult, N4ASealCapability,
+    N4ATransientApplication, S7AnchorCreateResult, VerifierOwnedBuildContext,
+    VerifierOwnedSealedDestination, VerifierOwnedSigningIdentity,
+    VerifiedRepositoryContext,
+)
+
+_FAILURE = EvidenceFailureCode.SIGNED_BYTES_NOT_VERIFIER_DERIVED
+BUILD_ENVIRONMENT_KEYS = frozenset({
+    "GATE0_STAGE_B_FROZEN_S2", "GATE0_STAGE_B_SEALED_DESTINATION", "STAGE_B_SIGN_IDENTITY", "HOME",
+    "TMPDIR", "XDG_CACHE_HOME", "PATH",
+})
+_REGISTRY: dict[int, tuple[object, VerifiedRepositoryContext, str, str, bool]] = {}
+_TOKEN = object()
+
+
+def _fail(reason: str) -> EvidenceDagError:
+    return EvidenceDagError(_FAILURE, reason)
+
+
+def _register(handle: object, context: VerifiedRepositoryContext, generation: str,
+              kind: str, used: bool = False) -> None:
+    _REGISTRY[id(handle)] = (handle, context, generation, kind, used)
+
+
+def _validate_registered_handle(
+    handle: VerifierOwnedSealedDestination | VerifierOwnedSigningIdentity | VerifierOwnedBuildContext | N4ASealCapability | N4ATransientApplication,
+    repository_context: VerifiedRepositoryContext,
+) -> None:
+    record = _REGISTRY.get(id(handle))
+    if (record is None or record[0] is not handle or record[1] is not repository_context
+            or record[2] != repository_context.generation_identity or record[4]):
+        raise _fail("handle is not the exact current registered instance")
+    if type(handle) is VerifierOwnedBuildContext:
+        if (handle.repository_context is not repository_context or handle.generation_identity != record[2]
+                or handle._registration_token is None):
+            raise _fail("build context lineage mismatch")
+        _validate_registered_handle(handle.sealed_destination, repository_context)
+        _validate_registered_handle(handle.signing_identity, repository_context)
+    elif type(handle) is VerifierOwnedSealedDestination:
+        _validate_destination_identity(handle, repository_context)
+    elif type(handle) is VerifierOwnedSigningIdentity:
+        if (handle.generation_identity != repository_context.generation_identity
+                or handle.repository_context_token is not repository_context._registration_token
+                or not isinstance(handle.value, str) or not handle.value.startswith("s4-sha256:")):
+            raise _fail("signing handle lineage mismatch")
+    elif type(handle) is N4ASealCapability:
+        if (handle._generation_identity != repository_context.generation_identity
+                or handle._repository_context_token is not repository_context._registration_token):
+            raise _fail("seal capability lineage mismatch")
+    elif type(handle) is N4ATransientApplication:
+        expected_subject = (Path(repository_context.canonical_root) / ".stage-b-build"
+                            / repository_context.generation_identity / "StageBSandboxRunner.app")
+        if (handle._generation_identity != repository_context.generation_identity
+                or handle._repository_context_token is not repository_context._registration_token
+                or handle._subject_path != expected_subject):
+            raise _fail("transient application lineage mismatch")
+    else:
+        raise _fail("unsupported registered handle type")
+
+
+def _validate_destination_identity(
+    destination: VerifierOwnedSealedDestination,
+    repository_context: VerifiedRepositoryContext,
+) -> None:
+    record = _REGISTRY.get(id(destination))
+    if (type(destination) is not VerifierOwnedSealedDestination or record is None
+            or record[0] is not destination or record[1] is not repository_context
+            or record[2] != repository_context.generation_identity
+            or destination.generation_identity != repository_context.generation_identity
+            or destination.repository_context_token is not repository_context._registration_token):
+        raise _fail("destination is not the exact context-bound handle")
+    root = Path(repository_context.canonical_root) / ".stage-b-build" / destination.generation_identity
+    if destination.scratch_root != root or destination.application_path != root / "StageBSandboxRunner.app":
+        raise _fail("destination path differs from verifier-derived path")
+    try:
+        for component in (Path(repository_context.canonical_root) / ".stage-b-build",
+                          destination.scratch_root, destination.scratch_root / "private"):
+            st_component = component.lstat()
+            if component.is_symlink() or not component.is_dir() or st_component.st_nlink < 1:
+                raise _fail("destination ancestor was replaced")
+        st = Path(repository_context.canonical_root).stat(follow_symlinks=False)
+        if st.st_dev != repository_context.root_device or st.st_ino != repository_context.root_inode:
+            raise _fail("repository root identity changed")
+        if destination.application_path.exists() or destination.application_path.is_symlink():
+            raise _fail("destination is not absent before build")
+    except OSError as exc:
+        raise _fail(f"destination identity check failed: {type(exc).__name__}") from exc
+
+
+def _create_verifier_owned_build_context(
+    repository_context: VerifiedRepositoryContext,
+    anchor: S7AnchorCreateResult,
+) -> VerifierOwnedBuildContext:
+    git_mod._validate_verified_repository_context(repository_context)
+    if type(anchor) is not S7AnchorCreateResult or anchor.commit_sha != repository_context.evaluation_commit:
+        raise _fail("S7 anchor is not the exact evaluation commit")
+    if not anchor_mod.verify_s7_anchor(anchor, tuple(
+        FrozenArtifact(role, path, raw, hashlib.sha256(raw).hexdigest(), len(raw))
+        for role, path in (("S1", "S1.json"), ("S2", "S2.plist"), ("S3", "S3.json"), ("S4", "S4.json"))
+        for raw in (git_mod.read_blob_at(anchor.commit_sha, path),)
+    )).passed:
+        raise _fail("S7 anchor did not verify")
+    s4 = git_mod.read_blob_at(anchor.commit_sha, "S4.json")
+    # The signing selector is derived only from anchored S4 bytes; no caller
+    # supplies or retains a raw certificate/private-key seed.
+    signing_value = "s4-sha256:" + hashlib.sha256(s4).hexdigest()
+    scratch = Path(repository_context.canonical_root) / ".stage-b-build" / repository_context.generation_identity
+    private = scratch / "private"
+    destination_path = scratch / "StageBSandboxRunner.app"
+    try:
+        build_parent = Path(repository_context.canonical_root) / ".stage-b-build"
+        if build_parent.exists() or build_parent.is_symlink():
+            raise _fail("build parent already exists or is a symlink")
+        build_parent.mkdir(mode=0o700)
+        scratch.mkdir(mode=0o700)
+        private.mkdir(mode=0o700)
+        for component in (build_parent, scratch, private):
+            st = component.lstat()
+            if component.is_symlink() or not component.is_dir() or st.st_nlink < 1:
+                raise _fail("build path component was replaced")
+    except OSError as exc:
+        raise _fail(f"cannot establish exclusive build root: {type(exc).__name__}") from exc
+    destination = VerifierOwnedSealedDestination(scratch, destination_path,
+        repository_context.generation_identity, repository_context._registration_token, object())
+    identity = VerifierOwnedSigningIdentity(signing_value, repository_context.generation_identity,
+        repository_context._registration_token, object())
+    _register(destination, repository_context, repository_context.generation_identity, "destination")
+    _register(identity, repository_context, repository_context.generation_identity, "identity")
+    context = VerifierOwnedBuildContext(repository_context, destination, identity,
+        repository_context.generation_identity, object())
+    _register(context, repository_context, repository_context.generation_identity, "build-context")
+    return context
+
+
+def _write_private_s2(s2: FrozenArtifact, build_context: VerifierOwnedBuildContext) -> Path:
+    ctx = build_context.repository_context
+    _validate_registered_handle(build_context, ctx)
+    if type(s2) is not FrozenArtifact or s2.role != "S2" or type(s2.data) is not bytes:
+        raise _fail("private S2 must be exact immutable S2 bytes")
+    if hashlib.sha256(s2.data).hexdigest() != s2.sha256 or len(s2.data) != s2.octets:
+        raise _fail("private S2 digest or length mismatch")
+    destination = build_context.sealed_destination
+    path = destination.scratch_root / "private" / "S2.plist"
+    try:
+        parent = path.parent
+        if parent.is_symlink() or not parent.is_dir():
+            raise _fail("private S2 directory is not verifier-owned")
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(s2.data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        st = path.lstat()
+        if not path.is_file() or path.is_symlink() or st.st_nlink != 1 or path.read_bytes() != s2.data:
+            raise _fail("private S2 readback differs")
+        return path
+    except EvidenceDagError:
+        raise
+    except OSError as exc:
+        raise _fail(f"private S2 creation/readback failed: {type(exc).__name__}") from exc
+
+
+def _run_stage_b_build_process(
+    s2: FrozenArtifact,
+    build_context: VerifierOwnedBuildContext,
+    private_s2_file: Path,
+    env: dict[str, str],
+) -> subprocess.CompletedProcess[bytes]:
+    raise _fail("build process execution is deferred to its separately authorized task")
+
+
+def invoke_stage_b_build_app(
+    s2: FrozenArtifact,
+    build_context: VerifierOwnedBuildContext,
+) -> N4ATransientApplication:
+    context = build_context.repository_context
+    _validate_registered_handle(build_context, context)
+    private_s2 = _write_private_s2(s2, build_context)
+    root = build_context.sealed_destination.scratch_root
+    env: dict[str, str] = {}
+    env.update({
+        "GATE0_STAGE_B_FROZEN_S2": str(private_s2),
+        "GATE0_STAGE_B_SEALED_DESTINATION": str(build_context.sealed_destination.application_path),
+        "STAGE_B_SIGN_IDENTITY": build_context.signing_identity.value,
+        "HOME": str(root / "home"), "TMPDIR": str(root / "tmp"),
+        "XDG_CACHE_HOME": str(root / "cache"), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+    })
+    if frozenset(env) != BUILD_ENVIRONMENT_KEYS:
+        raise _fail("controlled build environment has unexpected keys")
+    result = _run_stage_b_build_process(s2, build_context, private_s2, env)
+    if result.returncode != 0:
+        raise _fail("build process returned failure")
+    subject = build_context.sealed_destination.application_path
+    try:
+        for component in (Path(context.canonical_root) / ".stage-b-build",
+                          build_context.sealed_destination.scratch_root,
+                          build_context.sealed_destination.scratch_root / "private"):
+            component_stat = component.lstat()
+            if component.is_symlink() or not component.is_dir() or component_stat.st_nlink < 1:
+                raise _fail("completed destination ancestor was replaced")
+        root_stat = Path(context.canonical_root).stat(follow_symlinks=False)
+        app_stat = subject.lstat()
+        if (root_stat.st_dev != context.root_device or root_stat.st_ino != context.root_inode
+                or subject.is_symlink() or not subject.is_dir() or app_stat.st_nlink < 1):
+            raise _fail("completed destination identity changed")
+    except OSError as exc:
+        raise _fail(f"completed destination could not be revalidated: {type(exc).__name__}") from exc
+    for consumed in (build_context, build_context.sealed_destination, build_context.signing_identity):
+        record = _REGISTRY.get(id(consumed))
+        if record is not None and record[0] is consumed:
+            _REGISTRY[id(consumed)] = (*record[:4], True)
+    app = N4ATransientApplication(context.generation_identity, subject,
+        context._registration_token, object(), object())
+    _register(app, context, context.generation_identity, "transient-app")
+    return app
+
+
+def _validate_n4a_lineage(anchored_s1: AnchoredS1Handle, anchored_s2: FrozenArtifact,
+                          build_context: VerifierOwnedBuildContext) -> FrozenArtifact:
+    context = build_context.repository_context
+    for parent_handle, parent_kind in ((context, "repository-context"), (anchored_s1, "anchored-s1")):
+        record = _REGISTRY.get(id(parent_handle))
+        if record is None:
+            _register(parent_handle, context, context.generation_identity, parent_kind)
+        elif (record[0] is not parent_handle or record[1] is not context
+              or record[2] != context.generation_identity or record[4]):
+            raise _fail(f"{parent_kind} handle was forged, stale, or already consumed")
+    git_mod._validate_verified_repository_context(context)
+    _validate_registered_handle(build_context, context)
+    s1 = anchor_mod._extract_registered_anchored_s1(anchored_s1, context)
+    if type(anchored_s2) is not FrozenArtifact or anchored_s2.role != "S2":
+        raise _fail("S2 is not the exact anchored role")
+    produced = snapshot_mod.render_s2_from_s1(s1)
+    if produced.data != anchored_s2.data or produced.sha256 != anchored_s2.sha256 or produced.octets != anchored_s2.octets:
+        raise _fail("same renderer did not reproduce anchored S2")
+    return produced
+
+
+def measure_and_handoff_n4a(
+    anchored_s1: AnchoredS1Handle,
+    anchored_s2: FrozenArtifact,
+    build_context: VerifierOwnedBuildContext,
+) -> N4AProductionResult:
+    produced_s2 = _validate_n4a_lineage(anchored_s1, anchored_s2, build_context)
+    application = invoke_stage_b_build_app(produced_s2, build_context)
+    from gate0.feasibility.macos_stage_b_evidence_s8 import _run_codesign_entitlements
+    signed_observation = _run_codesign_entitlements(application)
+    if (type(signed_observation) is not subprocess.CompletedProcess
+            or signed_observation.returncode != 0 or type(signed_observation.stdout) is not bytes):
+        raise _fail("signer entitlements observation is not immutable bytes")
+    signer_entitlements = signed_observation.stdout
+    s1 = anchor_mod._extract_registered_anchored_s1(anchored_s1, build_context.repository_context)
+    primitive = N4ABoundaryPrimitive(
+        "N4A_BOUNDARY_V1", hashlib.sha256(s1.data).hexdigest(), len(s1.data),
+        hashlib.sha256(signer_entitlements).hexdigest(), len(signer_entitlements),
+    )
+    capability = N4ASealCapability(build_context.generation_identity,
+        build_context.repository_context._registration_token, object(), object())
+    _register(capability, build_context.repository_context, build_context.generation_identity, "seal-capability")
+    for consumed in (build_context.repository_context, anchored_s1):
+        record = _REGISTRY[id(consumed)]
+        _REGISTRY[id(consumed)] = (*record[:4], True)
+    return N4AProductionResult(primitive, capability, application, produced_s2)
