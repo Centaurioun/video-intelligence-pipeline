@@ -118,6 +118,33 @@ def test_same_s1_renderer_s2_signer_object_chain(n4a_lineage, monkeypatch):
         "signer_entitlements_sha256", "signer_entitlements_octets")
     assert result.primitive.signer_entitlements_sha256 == hashlib.sha256(signed_bytes).hexdigest()
     assert result.primitive.signer_entitlements_octets == len(signed_bytes)
+    measured = boundary._consume_n4a_primitive(result.seal_capability, n4a_lineage["context"])
+    assert measured is result.primitive
+    with pytest.raises(EvidenceDagError, match="already consumed"):
+        boundary._consume_n4a_primitive(result.seal_capability, n4a_lineage["context"])
+
+
+def test_n4a_primitive_consume_rejects_forged_stale_and_cross_generation(n4a_lineage, monkeypatch):
+    boundary = _boundary()
+    monkeypatch.setattr(boundary, "invoke_stage_b_build_app", lambda s2, ctx: N4ATransientApplication(
+        ctx.generation_identity, ctx.sealed_destination.application_path,
+        ctx.repository_context._registration_token, object(), object()))
+    s8 = ModuleType("gate0.feasibility.macos_stage_b_evidence_s8")
+    s8._run_codesign_entitlements = lambda app: subprocess.CompletedProcess(
+        ("synthetic-codesign",), 0, b"synthetic entitlements", b"")
+    monkeypatch.setitem(sys.modules, "gate0.feasibility.macos_stage_b_evidence_s8", s8)
+    result = boundary.measure_and_handoff_n4a(n4a_lineage["anchored_s1"], n4a_lineage["s2"],
+                                               n4a_lineage["build_context"])
+    capability = result.seal_capability
+    for forged in (copy.copy(capability), copy.deepcopy(capability),
+                   replace(capability, _lifecycle_token=object())):
+        with pytest.raises(EvidenceDagError):
+            boundary._consume_n4a_primitive(forged, n4a_lineage["context"])
+    other_context = replace(n4a_lineage["context"], generation_identity="e" * 64)
+    with pytest.raises(EvidenceDagError):
+        boundary._consume_n4a_primitive(capability, other_context)
+    # Failed validation does not consume or alter the legitimate per-capability value.
+    assert boundary._consume_n4a_primitive(capability, n4a_lineage["context"]) is result.primitive
 
 
 def test_build_environment_starts_empty_and_has_exact_seven_values(n4a_lineage, monkeypatch):
