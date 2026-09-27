@@ -1,17 +1,17 @@
 {
   "schema_version": "1.0",
-  "terminal_state": "G0_T9_SUCCESSOR_SPEC_PLAN_V3_READY_FOR_OWNER_REVIEW",
+  "terminal_state": "G0_T9_SUCCESSOR_SPEC_PLAN_V4_READY_FOR_OWNER_REVIEW",
   "goal_mode": "PLANNING_ARTIFACT_REVISION_ONLY",
   "planning_branch": "planning/g0-v7-task9-successor-spec-plan-v1",
-  "starting_reviewed_head": "53365b231051e8e23a913093d8adeeb6325f6bc6",
-  "substantive_content_checkpoint": "701b218b3d8032152f16973e25231b5d1f37454d",
-  "approval_packet_bookkeeping_checkpoint": "701b218b3d8032152f16973e25231b5d1f37454d",
+  "starting_reviewed_head": "fb37e1ed200bb6bc75be06c37267f64c904cb1a2",
+  "substantive_content_checkpoint": "e717030ad11c214dce6620938a3950ae9e12eef3",
+  "approval_packet_bookkeeping_checkpoint": "838224c11391e729d67917cb8442a3aadb474901",
   "last_pre_handoff_remote_sync": {
     "remote_ref": "refs/heads/planning/g0-v7-task9-successor-spec-plan-v1",
-    "local_head": "701b218b3d8032152f16973e25231b5d1f37454d",
-    "remote_head": "701b218b3d8032152f16973e25231b5d1f37454d",
+    "local_head": "838224c11391e729d67917cb8442a3aadb474901",
+    "remote_head": "838224c11391e729d67917cb8442a3aadb474901",
     "equal": true,
-    "observation": "fresh fetch after substantive V3 planning content checkpoint push"
+    "observation": "fresh fetch after v4 substantive and approval-packet checkpoints were non-force pushed"
   },
   "canonical_main_last_pre_handoff_observation": {
     "local_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
@@ -34,23 +34,23 @@
   "rejected_candidate_excluded": "5ac908cf46ce19076af66f2926fd32ceccc9d291",
   "successor_spec": {
     "path": "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md",
-    "git_blob": "9c676895428b2d75325bbe2848aa312599549e1e"
+    "git_blob": "d3d7a4611e375317e651049bceb345fe0d879744"
   },
   "implementation_plan": {
     "path": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md",
-    "git_blob": "5a979ab46715db931ae63949ecb536620dca79a4"
+    "git_blob": "5770a349b2b052e201d9c49b78092cb41bb38d39"
   },
   "traceability_matrix": {
     "path": "docs/handoffs/g0-v7-task9-successor-spec-plan-v1/TRACEABILITY_MATRIX.json",
-    "git_blob": "1c4277564fbfb457f6c6e7b8ccc38023425be524"
+    "git_blob": "1e9ff71fa2fb02af93deb6d511bcf29596fcc3e0"
   },
   "freeze_packet": {
     "path": "docs/handoffs/g0-v7-task9-successor-spec-plan-v1/FREEZE_PACKET.json",
-    "git_blob": "01317ad8a74dc1fc7f6e57fa88e287e38b708736"
+    "git_blob": "4a6eb1f28134e0136f6d8a7a0a8f75a58574d878"
   },
   "implementation_authority_proposal": {
     "path": "docs/handoffs/g0-v7-task9-successor-spec-plan-v1/IMPLEMENTATION_AUTHORITY_PROPOSAL.json",
-    "git_blob": "b759f1a4e2a193afa6d64d66719bbcae417b4cb2"
+    "git_blob": "35fd7fc09fc8bcf05897afc5b549689b1745bf33"
   },
   "implementation_authority_status": "PROPOSED_ONLY_OWNER_APPROVAL_REQUIRED",
   "implementation_authorized": false,
@@ -69,17 +69,20 @@
     "critical_section": "exact capability/context/generation/kind/lifecycle/handoff validation, sole used-bit claim and compatibility-slot clear",
     "shared_helper": "_claim_n4a_lifecycle(capability, repository_context, *, claimant, handoff=None)",
     "handoff_registration_helper": "_bind_n4a_handoff(capability, handoff)",
-    "registry_slot_6": "(weakref.ref[N4ASealHandoff], capability_lifecycle_token); slot 7 is the same token object",
+    "registry_slot_6": "(weakref.ref[N4ASealHandoff], capability_lifecycle_token)",
     "handoff_acceptance": "registered_handoff_ref() is handoff",
     "prohibited": "id(handoff), dataclass equality, weakref equality, numeric fallback, strong handoff/projection refs",
     "dead_referent": "refuses closed",
     "legacy_only_slot_reader": "_take_compatibility_primitive(record)",
     "n4b_reads_compatibility_slot": false,
     "other_handle_kind_semantics_changed": false,
-    "valid_race_successes": "exactly one of two valid claims"
+    "valid_race_successes": "exactly one of two valid claims",
+    "slot_7": "same capability_lifecycle_token object"
   },
   "interface_test_commands": [
-    "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete tests/gate0/unit/test_evidence_boundary.py::test_successor_interface_manifest_matches_frozen_spec"
+    "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -k 'successor_projection_and_handoff_dataclass_fields_are_exact or successor_shared_type_manifest_matches_frozen_spec'",
+    "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -k 'n4a_registry_lock or all_registry_access_sites or handoff_registration or registered_handoff_copy or registered_value_equal_handoff or dead_registered_handoff or stale_generation_handoff or unrelated_value_equal_handoff or registered_referent_identity or shared_lifecycle_helper or concurrent_direct_lifecycle_claims'",
+    "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -k 'n4a_result_legacy_fields_and_additive_handoff_are_exact or successor_interface_manifest_matches_frozen_spec or n4a_boundary_returns_exact_primitive_capability_application_aliases or n4a_measurement_leaf_runs_once_and_same_object_enters_handoff or n4a_boundary_has_no_second_primitive_constructor_or_measurement_path'"
   ],
   "manifest_support_module_is_not_a_pytest_target": "tests/gate0/unit/evidence_dag_interface_manifest.py contains no test functions",
   "broad_regression": {
@@ -120,7 +123,7 @@
     ]
   },
   "allowed_globs": [],
-  "six_refinement_cycles": "Six V3 cycles completed and enumerated in TRACEABILITY_MATRIX.json: exact-instance/lifetime falsification; dependency graph; TDD executability; path/commit ownership; candidate/evidence separation; authority/freeze durability.",
+  "six_refinement_cycles": "Six V3 cycles remain accepted; V4 repairs the Task 1/2/6 dependency/ownership defect and records predecessor-complete GREEN for every task.",
   "final_ref_resolution_policy": "The final branch tip is resolved from the remote ref after the terminal handoff commit is pushed and freshly fetched, then reported separately in the terminal response. The committed handoff contains the exact prior content checkpoint, approval-packet checkpoint, and canonical blobs; it does not contain its own commit SHA.",
   "open_problem": {
     "id": "P-G0R-T9-PROJECTION-DATAFLOW",
@@ -134,12 +137,16 @@
   "canonical_main_integration_performed": false,
   "successor_spec_plan_owner_approval_required": true,
   "verification_planned": [
+    "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -k 'successor_projection_and_handoff_dataclass_fields_are_exact or successor_shared_type_manifest_matches_frozen_spec'",
+    "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -k 'n4a_registry_lock or all_registry_access_sites or handoff_registration or registered_handoff_copy or registered_value_equal_handoff or dead_registered_handoff or stale_generation_handoff or unrelated_value_equal_handoff or registered_referent_identity or shared_lifecycle_helper or concurrent_direct_lifecycle_claims'",
+    "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -k 'n4a_result_legacy_fields_and_additive_handoff_are_exact or successor_interface_manifest_matches_frozen_spec or n4a_boundary_returns_exact_primitive_capability_application_aliases or n4a_measurement_leaf_runs_once_and_same_object_enters_handoff or n4a_boundary_has_no_second_primitive_constructor_or_measurement_path'",
+    "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py",
     "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
     "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete tests/gate0/unit/test_evidence_boundary.py::test_successor_interface_manifest_matches_frozen_spec",
     "PYTHONPATH=.:src .venv-gate0/bin/pytest -q -ra tests/gate0/unit",
     "git diff --check"
   ],
-  "verification_policy": "Planning-only turn: no tests were run. In separately authorized implementation, require zero failures/errors/unexpected xpasses and enumerate/reconcile every skip/xfail node id and reason; no new unexplained skip/xfail.",
+  "verification_policy": "Planning-only turn: no product tests were run. The listed task RED/GREEN and final regression commands are planned implementation verification for a separately owner-authorized implementation Goal.",
   "canonical_main_final_observation": {
     "local_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
     "origin_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
@@ -163,10 +170,48 @@
       11,
       12
     ],
-    "all_task_inputs": "Each task consumes only the frozen base interface or outputs from earlier tasks; Tasks 9 and 10 are independent after Task 8.",
+    "all_task_inputs": "V4 static DAG review: each GREEN consumes only base plus completed predecessors; Task 1 leaves the existing result constructor intact; Task 2 direct helper tests consume the Task-1 handoff type without Task 6; Task 6 atomically changes the required result field, boundary constructor, and result/interface manifest.",
     "task_1_file_count": 3,
     "candidate_evidence_sequence": "source/test changes and all required verification precede IMPLEMENTATION_CANDIDATE_SHA; then exact evidence paths only and separate FINAL_EVIDENCE_HEAD; post-freeze source/test byte change invalidates the candidate.",
     "tests_run": false,
-    "owner_review": "required"
+    "owner_review": "required",
+    "task_2_helper_tests": [
+      "test_n4a_registry_lock_is_module_level_nonreentrant_thread_lock",
+      "test_all_registry_access_sites_are_lock_guarded",
+      "test_handoff_registration_uses_exact_weakref_and_lifecycle_token",
+      "test_registered_handoff_copy_does_not_claim_capability",
+      "test_registered_value_equal_handoff_refuses_without_consuming_original",
+      "test_dead_registered_handoff_refuses_without_consuming_capability",
+      "test_stale_generation_handoff_refuses_without_consuming_new_capability",
+      "test_unrelated_value_equal_handoff_refuses_without_consuming_original",
+      "test_handoff_acceptance_is_registered_referent_identity",
+      "test_shared_lifecycle_helper_allows_exactly_one_direct_claim",
+      "test_concurrent_direct_lifecycle_claims_allow_at_most_one"
+    ],
+    "task_6_file_count": 4,
+    "green_predecessor_complete_all_tasks": true,
+    "files_edits_commits_aligned": true
+  },
+  "v4_dependency_repair": {
+    "defect": "Task 1 introduced mandatory N4AProductionResult.n4b_handoff and asserted boundary weakref registration before Tasks 2 and 6.",
+    "task_1": "Only CodeDirectoryIdentity, SignedImageProjection, VerifiedSignedImageProjectionSource, N4ASealHandoff, and data-only type declarations; existing four-field result construction remains valid.",
+    "task_2": "Boundary weakref import/registry/lock/bind/claim plus direct helper-level exact-instance, lifetime, shared-claim and race tests; no Task 6 constructor/result wiring.",
+    "task_6": "Atomically adds required n4b_handoff, updates existing N4A boundary constructor, updates corresponding result/interface-manifest assertions, and creates/registers the complete handoff from Tasks 2-5 outputs.",
+    "all_12_task_greens_predecessor_complete": true,
+    "exact_task_1_files": [
+      "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "tests/gate0/unit/evidence_dag_interface_manifest.py",
+      "tests/gate0/unit/test_evidence_boundary.py"
+    ],
+    "exact_task_2_files": [
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_boundary.py"
+    ],
+    "exact_task_6_files": [
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/evidence_dag_fixtures.py",
+      "tests/gate0/unit/evidence_dag_interface_manifest.py"
+    ]
   }
 }
