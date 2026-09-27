@@ -13,14 +13,14 @@
   "approved_spec_blob": "21e651503bff6dc2b369ad45923d16a3af8adf1c",
   "frozen_authority_reverified_by_deepseek": true,
   "substantive_code_head": "2aade5f5de490a126264cdf593d594e301140f9d",
-  "latest_substantive_checkpoint_sha": "a2053eb4eecb8c4336550ba021142010b7241a9b",
+  "latest_substantive_checkpoint_sha": "81089278d6caa2d7be05bb562f502d4f5a4fa72a",
   "latest_substantive_checkpoint_commit": {
     "sha": "2aade5f5de490a126264cdf593d594e301140f9d",
     "subject": "feat(gate0): add closed Mach-O parser"
   },
   "previous_wip_checkpoint_sha": "02dfb7aaba1588b33e33b644b61b2400f4e59aef",
   "transfer_checkpoint_classification": "superseded; the 02dfb7aa WIP frontier was unreproducible and is no longer the active frontier",
-  "current_task": "Task 7",
+  "current_task": "Task 8",
   "task1_status": "ACCEPTED",
   "task1_accepted_by": "DEEPSEEK_CONTROLLER",
   "task1_accepted_at_head": "e4ba2d393c586237a7b798cf4642f9a91aefbcc8",
@@ -74,7 +74,7 @@
   "produced_contract_deltas": [],
   "python_native_closure_baseline": "NOT_OBSERVED",
   "generation_b_eligibility": "BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE",
-  "next_action": "Task 7 is active in an isolated candidate worktree from the exact accepted Task-6 checkpoint. Verify candidate commit, exact test inventory, review and ownership before integration.",
+  "next_action": "Task 8 is the next READY frozen V7 task after Tasks 1,4,5,6,7. Assign its exact three-path ownership and continue the authorized local/synthetic frontier.",
   "pre_push_checks": {
     "git_diff_cached_check": "PASS",
     "high_confidence_secret_scan": "PASS (no tracked-file matches; no secret-like patterns in diff)",
@@ -92,7 +92,7 @@
   },
   "push_state": {
     "remote_branch": "execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
-    "substantive_remote_head": "a2053eb4eecb8c4336550ba021142010b7241a9b",
+    "substantive_remote_head": "81089278d6caa2d7be05bb562f502d4f5a4fa72a",
     "force_push_used": false
   },
   "task2_status": "ACCEPTED",
@@ -230,7 +230,7 @@
     "produced_contract_deltas": [],
     "authority_boundary": "No live host scan, profile-freeze measurement, provider/model request, protected media, Gate promotion or canonical-main integration"
   },
-  "task7_status": "ACTIVE",
+  "task7_status": "ACCEPTED",
   "task7_lane_id": "BUILD-TASK7-ANCHOR",
   "task7_lane_base_sha": "3a86eb3499689759a18904a528cfc2f3e060fbab",
   "task7_lane_branch": "codex/g0r-task7-anchor",
@@ -238,5 +238,27 @@
   "task7_write_paths": [
     "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
     "tests/gate0/unit/test_evidence_anchor.py"
-  ]
+  ],
+  "task7_accepted_at_head": "81089278d6caa2d7be05bb562f502d4f5a4fa72a",
+  "task7_candidate_head": "cc9becaf3abce8a973796ecb56e1426a338d9e2a",
+  "task7_evidence": {
+    "status": "ACCEPTED",
+    "lane_id": "BUILD-TASK7-ANCHOR",
+    "lane_base_sha": "3a86eb3499689759a18904a528cfc2f3e060fbab",
+    "lane_candidate_head": "cc9becaf3abce8a973796ecb56e1426a338d9e2a",
+    "integrated_code_head": "81089278d6caa2d7be05bb562f502d4f5a4fa72a",
+    "changed_paths": [
+      "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
+      "tests/gate0/unit/test_evidence_anchor.py"
+    ],
+    "test_inventory": "9/9 exact frozen Task-7 FV1 IDs: five singletons and four test_anchor_mutations_fail parameter cases",
+    "focused_test": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_anchor.py -> 9 passed",
+    "full_unit_regression": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit -> 1236 passed",
+    "red_green": "Initial absent-module import RED observed; regressions reproduced missing tests, production-writer fixture coupling, S0 parent binding and ungoverned/oversized Git subprocess failures; corrected and verified GREEN",
+    "diff_check": "PASS",
+    "review": "Independent acceptance PASS after fixes; exact S7 tree/blob reread, registered S1 identity and parent-context lineage reviewed",
+    "open_problem_ids": [],
+    "produced_contract_deltas": [],
+    "authority_boundary": "No live host scan, profile-freeze measurement, provider/model request, protected media, Gate promotion or canonical-main integration"
+  }
 }
