@@ -1,20 +1,20 @@
 {
   "schema_version": "1.0",
-  "status": "PROPOSED_OWNER_REVIEW_V3",
+  "status": "PROPOSED_OWNER_REVIEW_V4",
   "design_ref": "planning/g0-v7-task9-interface-amendment-design-v1",
   "design_head": "51a9c94fed7a440f03315ca398316fe20bcdf153",
   "design_content_checkpoint": "a8a0b49369d9bfaac3b1a41ce87211c3206ad1ba",
   "successor_spec": {
     "path": "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md",
-    "git_blob": "9c676895428b2d75325bbe2848aa312599549e1e"
+    "git_blob": "d3d7a4611e375317e651049bceb345fe0d879744"
   },
   "implementation_plan": {
     "path": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md",
-    "git_blob": "5a979ab46715db931ae63949ecb536620dca79a4"
+    "git_blob": "5770a349b2b052e201d9c49b78092cb41bb38d39"
   },
   "traceability": {
     "path": "docs/handoffs/g0-v7-task9-successor-spec-plan-v1/TRACEABILITY_MATRIX.json",
-    "git_blob": "1c4277564fbfb457f6c6e7b8ccc38023425be524"
+    "git_blob": "1e9ff71fa2fb02af93deb6d511bcf29596fcc3e0"
   },
   "frozen_predecessor": {
     "spec_blob": "21e651503bff6dc2b369ad45923d16a3af8adf1c",
@@ -119,6 +119,14 @@
   "write_domain_semantics": "Exact path membership only. Any additional path requires an owner-approved amendment before writing.",
   "traceability_matrix": {
     "path": "docs/handoffs/g0-v7-task9-successor-spec-plan-v1/TRACEABILITY_MATRIX.json",
-    "git_blob": "1c4277564fbfb457f6c6e7b8ccc38023425be524"
+    "git_blob": "1e9ff71fa2fb02af93deb6d511bcf29596fcc3e0"
+  },
+  "planning_review": {
+    "terminal_state": "G0_T9_SUCCESSOR_SPEC_PLAN_V4_READY_FOR_OWNER_REVIEW",
+    "defect": "Task 1 required N4AProductionResult.n4b_handoff and boundary weakref registration before their owning tasks.",
+    "repair": "Task 1 owns only the four shared types/data-only type declarations; Task 2 owns the boundary weakref registration and direct exact-lifetime/shared-claim tests; Task 6 atomically updates the required result field, existing boundary constructor, and result/interface manifest assertions.",
+    "all_12_task_greens_predecessor_complete": true,
+    "implementation_authority_active": false,
+    "owner_approval_required": true
   }
 }
