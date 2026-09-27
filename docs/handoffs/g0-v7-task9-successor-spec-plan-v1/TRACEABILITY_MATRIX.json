@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "status": "PROPOSED_OWNER_REVIEW",
+  "status": "PROPOSED_OWNER_REVIEW_V2",
   "design_ref": "planning/g0-v7-task9-interface-amendment-design-v1",
   "design_head": "51a9c94fed7a440f03315ca398316fe20bcdf153",
   "design_content_checkpoint": "a8a0b49369d9bfaac3b1a41ce87211c3206ad1ba",
@@ -13,7 +13,14 @@
       "spec": "§§4-5",
       "plan_task": 1,
       "red_green": "test_successor_projection_and_handoff_dataclass_fields_are_exact; test_n4a_result_legacy_fields_and_additive_handoff_are_exact; test_successor_api_signatures_match_manifest",
-      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py"
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py",
+      "normative_type_closure": {
+        "generation_identity": "str",
+        "repository_context": "VerifiedRepositoryContext",
+        "legacy_consumer": "_consume_n4a_primitive(capability: N4ASealCapability, repository_context: VerifiedRepositoryContext) -> N4ABoundaryPrimitive",
+        "successor_manifest_assertion": "tests/gate0/unit/test_evidence_boundary.py::test_successor_interface_manifest_matches_frozen_spec",
+        "current_manifest_assertion": "tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete"
+      }
     },
     {
       "id": "AT01A_SHARED_CLAIM_COMPATIBILITY",
@@ -24,7 +31,18 @@
         7,
         9
       ],
-      "red_green": "test_legacy_primitive_claim_first_blocks_n4b; test_n4b_claim_first_blocks_legacy_primitive_consume; test_concurrent_legacy_and_n4b_claims_allow_at_most_one; test_invalid_handoff_does_not_consume_live_original"
+      "red_green": "test_legacy_primitive_claim_first_blocks_n4b; test_n4b_claim_first_blocks_legacy_primitive_consume; test_concurrent_legacy_and_n4b_claims_allow_at_most_one; test_invalid_handoff_does_not_consume_live_original",
+      "lock_contract": {
+        "primitive": "threading.Lock",
+        "owner": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py::_REGISTRY_LOCK",
+        "lifetime": "module/process lifetime",
+        "scope": "all _REGISTRY reads/writes; no other handle lifecycle semantics changed",
+        "claim_bit": "N4A seal-capability registry tuple slot 4 used",
+        "claim_helper": "_claim_n4a_lifecycle(capability, repository_context, *, claimant, handoff=None)",
+        "other_slot_reader": "_take_compatibility_primitive(record), legacy claimant only",
+        "n4b_slot_behavior": "clear slot 5 without reading it",
+        "race_test": "threading.Barrier; exactly one of two valid legacy/N4B claim attempts succeeds"
+      }
     },
     {
       "id": "AT02_BYTE_EXACT_PROJECTION",
@@ -122,37 +140,64 @@
   "six_refinement_cycles": [
     {
       "cycle": 1,
-      "focus": "fresh refs, frozen blobs, open Problem and rejected-candidate exclusion",
-      "result": "all expected subjects observed at preflight"
+      "focus": "Exact types/current G0 subject",
+      "result": "generation_identity str; repository context VerifiedRepositoryContext; exact consume signature verified"
     },
     {
       "cycle": 2,
-      "focus": "types, signatures, complete member set, manifest bytes and shared claim",
-      "result": "spec §§3-8 close implementer choices"
+      "focus": "Atomic lock/claim closure",
+      "result": "module-level non-reentrant threading.Lock, boundary owner, full critical section, exact slot semantics, unaffected other handle kinds"
     },
     {
       "cycle": 3,
-      "focus": "named RED/GREEN/commit per independently reviewable implementation task",
-      "result": "12 task plan maps every design acceptance requirement"
+      "focus": "Pytest entrypoint validity",
+      "result": "data-only manifest module rejected as test target; concrete current and successor test nodes named"
     },
     {
       "cycle": 4,
-      "focus": "Task 8 to Task 9 to Tasks 10-16 dependencies and subject/inventory preservation",
-      "result": "direct deltas only; Task 15 unchanged"
+      "focus": "Broad regression/downstream coverage",
+      "result": "accepted full Gate-0 unit command and 1341-pass historical baseline bound; Task10-16 direct deltas retained"
     },
     {
       "cycle": 5,
-      "focus": "exact authority, write domains and prohibited operations",
-      "result": "authority remains proposal only; paths explicitly enumerated"
+      "focus": "Exact zero-widening authority",
+      "result": "exact write paths only; allowed_globs empty; additional paths require amendment"
     },
     {
       "cycle": 6,
-      "focus": "dual use, registry fallback, stale/copy objects, subject mismatch, missing bytes, malformed inputs, false greens, wrong base/path",
-      "result": "named falsifiers in plan Tasks 3-11; unauthorized path is stop condition"
+      "focus": "Durability/adversarial self-review",
+      "result": "fresh blob bindings and terminal checkpoints; no self SHA field; all six falsifiers attempted and resolved"
     }
   ],
   "scope_expansion": {
     "status": "NONE_PROPOSED",
     "required_process": "If repository inspection during authorized implementation proves an extra path necessary, stop before editing and request explicit owner review."
-  }
+  },
+  "verification_commands": {
+    "focused": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+    "interface": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete tests/gate0/unit/test_evidence_boundary.py::test_successor_interface_manifest_matches_frozen_spec",
+    "broad_local_synthetic": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q -ra tests/gate0/unit",
+    "broad_success": "all collected tests pass; 0 failures, errors, unexpected xpasses; every skip/xfail listed by node id and reconciled against accepted inventory/reason",
+    "historical_baseline": {
+      "subject": "4c1e39b4c069bdfc7df96f613a1b77d6d3a77df2",
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit",
+      "observed": "1341 passed"
+    },
+    "not_run_in_planning_goal": true,
+    "evidence_basis": [
+      "docs/agent-runs/run-20260927-g0r/ledger.md",
+      ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-g0-rev18/handoff.json",
+      ".orchestration/goals/goal-20260924-g0-rev18/state.json"
+    ]
+  },
+  "normative_type_scan": {
+    "result": "PASS_STATIC_CONTRACT_REVIEW",
+    "generation_identity": "str",
+    "repository_context": "VerifiedRepositoryContext",
+    "legacy_consume_signature": "_consume_n4a_primitive(capability: N4ASealCapability, repository_context: VerifiedRepositoryContext) -> N4ABoundaryPrimitive",
+    "no_undefined_generation_or_repository_aliases": true,
+    "scope": "successor specification, implementation plan, traceability/interface-manifest requirements"
+  },
+  "allowed_globs": [],
+  "broad_regression_policy": "Run exact broad_local_synthetic command; require zero failure/error/unexpected xpass; enumerate skips and xfails by node id and reconcile every item to existing accepted inventory/reason."
 }

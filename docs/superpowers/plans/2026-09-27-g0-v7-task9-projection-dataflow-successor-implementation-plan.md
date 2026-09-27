@@ -6,7 +6,7 @@
 
 **Architecture:** The N4A verifier boundary captures a complete immutable projection from the exact registered transient application, forwards the one measured primitive in an immutable handoff, and registers exact-instance metadata. N4B and the retained legacy consumer atomically compete for one capability claim; N4B reads all bytes only from the explicit handoff and creates an additive B only after validation.
 
-**Tech Stack:** Python, frozen dataclasses, pytest, Git object/tree operations already used by Gate-0; no new dependencies.
+**Tech Stack:** Python, `threading.Lock`, frozen dataclasses, pytest, Git object/tree operations already used by Gate-0; no new dependencies.
 
 **Spec:** `docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md`
 
@@ -40,7 +40,18 @@
 
 **Future implementation evidence (each path requires inclusion in a separately owner-approved authority packet):**
 - `docs/agent-runs/run-20260927-g0-t9-successor-implementation/ledger.json`
-- `docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-01-interface-red-green.json` through `step-12-final-verification.json` (one file per task, exact ordinal names)
+- `docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-01-interface-red-green.json`
+- `docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-02-n4a-handoff-red-green.json`
+- `docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-03-shared-claim-red-green.json`
+- `docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-04-source-capture-red-green.json`
+- `docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-05-projection-red-green.json`
+- `docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-06-manifest-red-green.json`
+- `docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-07-handoff-seal-red-green.json`
+- `docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-08-additive-tree-red-green.json`
+- `docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-09-adversarial-red-green.json`
+- `docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-10-downstream-contract-red-green.json`
+- `docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-11-acceptance-red-green.json`
+- `docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-12-final-verification.json`
 - `docs/agent-runs/run-20260927-g0-t9-successor-implementation/acceptance/traceability-results.json`
 
 No other product/test/evidence paths are authorized by this proposal. Updating the frozen Tasks 10–16 inventories would require a planning/spec document path in the later owner ruling; it is not permission to modify their product/test files.
@@ -49,15 +60,15 @@ No other product/test/evidence paths are authorized by this proposal. Updating t
 
 **Files:**
 - Modify: `src/gate0/feasibility/macos_stage_b_evidence_constants.py`
-- Test: `tests/gate0/unit/evidence_dag_interface_manifest.py`
+- Test support: `tests/gate0/unit/evidence_dag_interface_manifest.py`
 - Test: `tests/gate0/unit/test_evidence_boundary.py`
 
 **Interfaces:**
 - Consumes: exact schemas in successor spec §§4–6.
 - Produces: frozen `CodeDirectoryIdentity`, `SignedImageProjection`, `VerifiedSignedImageProjectionSource`, `N4ASealHandoff`, and additive `N4AProductionResult.n4b_handoff`; exact API signature manifest.
 
-- [ ] **Step 1: Write failing interface tests** `test_successor_projection_and_handoff_dataclass_fields_are_exact`, `test_n4a_result_legacy_fields_and_additive_handoff_are_exact`, and `test_successor_api_signatures_match_manifest`. Assert exact field names/order/types/frozen state and exact signature names/annotations from §§4–5.
-- [ ] **Step 2: Run RED** `PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -k 'successor_projection_and_handoff_dataclass_fields_are_exact or n4a_result_legacy_fields_and_additive_handoff_are_exact or successor_api_signatures_match_manifest'`. Expected: fail on missing successor symbols/field/signatures, not collection/import failure.
+- [ ] **Step 1: Write failing interface tests** `test_successor_projection_and_handoff_dataclass_fields_are_exact`, `test_n4a_result_legacy_fields_and_additive_handoff_are_exact`, and `test_successor_interface_manifest_matches_frozen_spec`. Assert exact `generation_identity: str`, `repository_context: VerifiedRepositoryContext`, `_consume_n4a_primitive(capability: N4ASealCapability, repository_context: VerifiedRepositoryContext) -> N4ABoundaryPrimitive`, all new exact signatures, field names/order/types and frozen state.
+- [ ] **Step 2: Run RED** `PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -k 'successor_projection_and_handoff_dataclass_fields_are_exact or n4a_result_legacy_fields_and_additive_handoff_are_exact or successor_interface_manifest_matches_frozen_spec'`. Expected: fail on missing successor symbols/field/signatures, not collection/import failure.
 - [ ] **Step 3: Implement only the frozen types and manifest inventory** in `macos_stage_b_evidence_constants.py`; do not add behavior or selectors.
 - [ ] **Step 4: Run GREEN** with the same command; expected: all three named tests pass.
 - [ ] **Step 5: Commit** only the two listed paths as `feat(gate0): define successor N4A handoff types`.
@@ -87,11 +98,11 @@ No other product/test/evidence paths are authorized by this proposal. Updating t
 
 **Interfaces:**
 - Consumes: Task 1 `N4ASealHandoff`; current exact-instance registry/context/generation validation.
-- Produces: shared lock-protected claim used by `_consume_n4a_primitive(capability, repository_context)` and private N4B claim path; no change to other handle kinds.
+- Produces: shared claim protected by boundary module `_REGISTRY_LOCK` and used by `_consume_n4a_primitive(capability, repository_context: VerifiedRepositoryContext)` plus the private N4B claim path; other handle-kind transitions stay unchanged.
 
-- [ ] **Step 1: Write failing tests** `test_legacy_primitive_claim_first_blocks_n4b`, `test_n4b_claim_first_blocks_legacy_primitive_consume`, `test_concurrent_legacy_and_n4b_claims_allow_at_most_one`, `test_invalid_handoff_does_not_consume_live_original`, and `test_valid_claim_clears_compatibility_slot_once`. Concurrency test uses a barrier and asserts sum(successes) ≤ 1, never requiring a predetermined winner.
-- [ ] **Step 2: Run RED** `PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -k 'legacy_primitive_claim_first_blocks_n4b or n4b_claim_first_blocks_legacy_primitive_consume or concurrent_legacy_and_n4b_claims_allow_at_most_one or invalid_handoff_does_not_consume_live_original or valid_claim_clears_compatibility_slot_once'`. Expected: old separate state permits incompatible outcomes or lacks N4B claim.
-- [ ] **Step 3: Implement a single `claimed` state guarded by the existing lifecycle lock** for N4A seal capabilities. Validate exact capability/context/generation/handoff before claim; atomically set claimed and clear the one compatibility slot.
+- [ ] **Step 1: Write failing tests** `test_n4a_registry_lock_is_module_level_nonreentrant_thread_lock`, `test_all_registry_access_sites_are_lock_guarded`, `test_legacy_primitive_claim_first_blocks_n4b`, `test_n4b_claim_first_blocks_legacy_primitive_consume`, `test_concurrent_legacy_and_n4b_claims_allow_at_most_one`, `test_invalid_handoff_does_not_consume_live_original`, `test_valid_claim_clears_compatibility_slot_once`, and `test_n4b_claim_never_calls_compatibility_primitive_reader`. Concurrency test starts both valid claimants behind a `threading.Barrier` and asserts exactly one succeeds (there are two valid claim attempts, with no other refusal condition); it does not require a predetermined winner.
+- [ ] **Step 2: Run RED** `PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py -k 'n4a_registry_lock or all_registry_access_sites or legacy_primitive_claim_first_blocks_n4b or n4b_claim_first_blocks_legacy_primitive_consume or concurrent_legacy_and_n4b_claims_allow_at_most_one or invalid_handoff_does_not_consume_live_original or valid_claim_clears_compatibility_slot_once or n4b_claim_never_calls_compatibility_primitive_reader'`. Expected: current subject has no module-level lock and legacy/N4B shared claim API is absent.
+- [ ] **Step 3: Implement exactly one `threading.Lock()` named `_REGISTRY_LOCK` in `macos_stage_b_evidence_boundary.py`, created at module import and used for every `_REGISTRY` read/write across all handle kinds. The lock is non-reentrant and each operation acquires it once; split nested helpers into already-locked private operations to avoid re-acquisition. For N4A seal-capability tuples, use existing slot 4 `used` as the sole claim bit, repurpose slot 6 from the N4A primitive-consumed boolean to `(id(handoff), capability_registration_token)`, retain slot 7 lifecycle token, and clear slot 5 on claim. Keep every other handle kind’s tuple layout and transitions unchanged. Add `_claim_n4a_lifecycle(capability, repository_context, *, claimant, handoff=None)` exactly as in spec §6. `_take_compatibility_primitive(record)` is called only by `claimant="legacy_consume"`; N4B claimant clears slot 5 by rebuilding from slots 0–4 and 6 without reading slot 5. Perform only validation + bit transition + slot clear under lock; projection parsing happens after release.
 - [ ] **Step 4: Run GREEN** with the same command, then the full `test_evidence_boundary.py`; expected: each valid identity can claim once and old accepted tests remain green.
 - [ ] **Step 5: Commit** the two listed paths as `fix(gate0): share N4A capability claim lifecycle`.
 
@@ -232,20 +243,21 @@ No other product/test/evidence paths are authorized by this proposal. Updating t
 - [ ] **Step 4: Run GREEN** with the same command and full focused suite. Expected: all four false-green challenges and all AT01–AT10 applicable cases pass.
 - [ ] **Step 5: Commit** only the four listed test/support paths as `test(gate0): harden successor acceptance against false greens`.
 
-### Task 12: Focused verification, candidate/evidence freeze, and handoff
+### Task 12: Focused and broad Gate-0 verification, candidate/evidence freeze, and handoff
 
 **Files:**
 - Existing allowed product/test paths only; evidence paths listed in this plan only after separate authorization.
 
 **Interfaces:**
-- Consumes: Tasks 1–11 commits on the authorized execution branch.
+- Consumes: Tasks 1–11 commits on the separately authorized execution branch.
 - Produces: verified local/synthetic implementation candidate, exact test evidence and explicit unresolved Problem disposition; no canonical integration or Gate promotion.
 
-- [ ] **Step 1: Run focused verification** `PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py`; expected: all focused tests pass.
-- [ ] **Step 2: Run interface and repository checks** `PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/evidence_dag_interface_manifest.py` and `git diff --check`; expected: exact interface checks pass and no whitespace errors.
-- [ ] **Step 3: Compare exact changed paths** against the authorized product/test/evidence list; refuse scope expansion, protected media, network/provider activity, or unrelated changes.
-- [ ] **Step 4: Record candidate head, test commands/results, changed paths, exact evidence identities, remaining Problem state, and no-promotion/no-main-integration disposition** in the separately authorized implementation evidence packet.
-- [ ] **Step 5: Commit** only authorized implementation evidence and source/test changes with step-specific messages; do not merge to main.
+- [ ] **Step 1: Run focused successor verification** `PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py`; expected: every collected focused Task-8/9 case passes. Report collected/pass/fail/error/skip/xfail counts; focused success is not broad regression.
+- [ ] **Step 2: Run actual interface-manifest tests** `PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete tests/gate0/unit/test_evidence_boundary.py::test_successor_interface_manifest_matches_frozen_spec`; expected: two named tests collected and passed. Do not pass `evidence_dag_interface_manifest.py` as a pytest target; it is data-only.
+- [ ] **Step 3: Run established broad local/synthetic Gate-0 unit regression** `PYTHONPATH=.:src .venv-gate0/bin/pytest -q -ra tests/gate0/unit`; this exact suite and 1,341-pass historical baseline are recorded in `docs/agent-runs/run-20260927-g0r/ledger.md`, `.orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-g0-rev18/handoff.json`, and `.orchestration/goals/goal-20260924-g0-rev18/state.json`; expected: all collected cases pass, zero failures/errors/unexpected xpasses. The current G0 history records 1,341 passed at base `4c1e39b…`; future count is the actual collected count after these new tests and is not hard-coded. Retain the `-ra` report and enumerate every skip/xfail by node id; reconcile each to the prior accepted inventory and its explicit reason. Any new or unexplained skip/xfail blocks completion. This suite is local/unit synthetic coverage only and does not run provider/model/cloud calls, protected/archive media, build/sign/codesign, profile measurement, live Stage-B, or install dependencies.
+- [ ] **Step 4: Run `git diff --check` and compare exact changed paths** against separately authorized product/test/evidence paths; expected: no whitespace errors and no out-of-domain path.
+- [ ] **Step 5: Record candidate head, focused and broad commands/results, skip/xfail reconciliation, changed paths, exact evidence identities, remaining Problem state, and no-promotion/no-main-integration disposition** in the separately authorized implementation evidence packet.
+- [ ] **Step 6: Commit** only authorized implementation evidence and source/test changes with step-specific messages; do not merge to main.
 
 ## Dependency order
 

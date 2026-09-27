@@ -70,8 +70,8 @@ class CodeDirectoryIdentity:
 @dataclass(frozen=True)
 class VerifiedSignedImageProjectionSource:
     source_application: N4ATransientApplication
-    generation_identity: GenerationIdentity
-    repository_context: RepositoryContext
+    generation_identity: str
+    repository_context: VerifiedRepositoryContext
     executable_code_region_bytes: bytes
     info_plist_bytes: bytes
     code_resources_bytes: bytes
@@ -92,6 +92,8 @@ class N4ASealHandoff:
     projection: SignedImageProjection
     source_application: N4ATransientApplication  # transient exact-instance link; never serialized
 ```
+
+The `generation_identity` field and parameters have exact existing runtime type `str`; `VerifiedRepositoryContext` is the exact existing registered context type. No generation/context alias is introduced.
 
 `CodeDirectoryIdentity.sha256` is SHA-256 of the exact CodeDirectory bytes. `code_limit`, `page_size`, ordered code-slot SHA-256 values, and ordered special-slot digest state are parsed from and validated against that same CodeDirectory. `special_slot_sha256` has exactly seven entries in order −1…−7; the −4 and −6 values are `None`, while their all-zero bytes are represented only in `SignedImageProjection.special_slot_state` as structural state. Requirements’ digest equals slot −2. No standalone team-identifier field is permitted. The team identifier remains structurally embedded in retained CodeDirectory bytes; do not claim it is absent. No declared/textual team identifier, certificate common name, email, personal name, designated-requirement expression, or CMS preimage is retained.
 
@@ -137,7 +139,7 @@ def seal_n4b(
 
 def _consume_n4a_primitive(
     capability: N4ASealCapability,
-    repository_context: RepositoryContext,
+    repository_context: VerifiedRepositoryContext,
 ) -> N4ABoundaryPrimitive: ...
 ```
 
@@ -145,9 +147,25 @@ The source-capture operation derives all paths, member names, parser choice, and
 
 ## 6. One shared atomic capability claim
 
-The registry owns one lock-protected record for each exact `N4ASealCapability`: exact handle, repository context, generation, handle kind, one boolean `claimed`, one compatibility primitive slot, and exact handoff identity/registration metadata. It stores neither a projection, handoff object, second primitive copy, application bytes, nor source path. For this capability kind, the successor replaces the separate generic-use and primitive-consumed markers with the one `claimed` state. Other handle kinds preserve their current lifecycle semantics.
+`src/gate0/feasibility/macos_stage_b_evidence_boundary.py` owns the registry and exactly one module-level `_REGISTRY_LOCK = threading.Lock()`. The lock is created once when that module is imported, is non-reentrant, and lives for the module/process lifetime. It protects every read and write of `_REGISTRY` for every registered handle kind; all such operations use short `with _REGISTRY_LOCK` sections. No file I/O, parser work, Git operation, callback, or other external/helper operation occurs while the lock is held. Helpers called inside a critical section are lock-free “already locked” operations; no code reacquires this non-reentrant lock.
 
-Both consumers validate exact instance, context, generation, handle kind, and (for N4B) exact registered handoff identity while holding the same lifecycle lock. A valid first claim atomically sets `claimed=True` and clears the compatibility primitive slot. `_consume_n4a_primitive()` returns the exact object it removed from the slot. N4B uses `handoff.measured_primitive` only and never reads the slot. Therefore legacy-first makes N4B refuse; N4B-first makes legacy consume refuse; simultaneous attempts permit at most one success. Reading `result.primitive` as ordinary result data is not a claim.
+An N4A seal-capability registry record is exactly the existing eight-tuple shape repurposed as `(handle, context, generation_identity: str, kind, used: bool, compatibility_primitive: N4ABoundaryPrimitive | None, handoff_identity: tuple[int, object] | None, lifecycle_token: object | None)`. Slot 6 changes from the N4A-only `primitive_consumed` boolean to handoff identity metadata `(id(handoff), capability_registration_token)`; slot 7 retains the capability lifecycle token. `used` at slot 4 is the sole N4A shared claim bit; there is no second consumed boolean or second claim map. No handoff/projection object, bytes, app path, or primitive copy is stored. Other handle kinds retain their exact current tuple layout and state transitions, including their unused/default slot behavior; this change does not impose the N4A tuple interpretation on them.
+
+Both consumers call this exact private helper, owned by the boundary module:
+
+```python
+def _claim_n4a_lifecycle(
+    capability: N4ASealCapability,
+    repository_context: VerifiedRepositoryContext,
+    *,
+    claimant: str,
+    handoff: N4ASealHandoff | None = None,
+) -> N4ABoundaryPrimitive | None: ...
+```
+
+Only `claimant == "legacy_consume"` with `handoff is None`, or `claimant == "n4b_seal"` with the exact registered handoff, is valid. Under one uninterrupted `_REGISTRY_LOCK` critical section the helper checks exact capability identity, exact context identity, generation string equality, kind, lifecycle registration, expected handoff identity where applicable, and `used is False`. Any forged/copied/stale/cross-context/cross-generation/mismatched input refuses without changing the live record or slot. For legacy consumption only, it validates and retrieves the compatibility primitive through `_take_compatibility_primitive(record)`, then sets `used=True` and clears slot 5 before releasing the lock; it returns that exact object. For N4B, the helper never reads slot 5: after all exact ownership checks it sets `used=True`, clears slot 5 by constructing the replacement record from slots 0–4 and 6 only, and returns `None`. `seal_n4b` serializes `handoff.measured_primitive` only. The legacy wrapper returns the helper’s exact primitive.
+
+The claim lock ends immediately after this state transition. N4B then validates primitive/projection content outside the lock. Thus valid ownership followed by malformed content remains consumed and creates no B; invalid impostors leave the original usable. Legacy-first blocks N4B, N4B-first blocks legacy consumption, and simultaneous valid claims permit at most one success. `_take_compatibility_primitive` is called only for the legacy claimant and is the instrumented no-registry-source proof seam; the N4B tests replace it with a function that raises and prove successful sealing never calls it. Reading `result.primitive` as ordinary result data is not a claim.
 
 Forged/copied/stale capabilities, reconstructed/copied/stale handoffs, and cross-context/generation combinations refuse before changing the live original. Once exact live ownership is established, N4B claims before validating content. Malformed content after that claim remains consumed and creates no B; retry with altered content refuses. There is no recovery lookup, fallback registry read, side map, or ambient state.
 
@@ -206,18 +224,24 @@ Proposed test write paths are exactly:
 
 No additional product or test paths are proposed. Planning artifacts in this proposal do not authorize implementation-time evidence writes beyond the exact evidence inventory to be named in the separate owner-approved authority packet. If execution proves another path unavoidable, stop and request scope expansion before editing it.
 
-## 12. Six refinement cycles and adversarial closure
+## 12. Six fresh refinement cycles
 
-1. **Freshness/subject:** re-fetch verified main `72c71b7…`, design `51a9c94…`, G0 `4c1e39b…`; frozen blobs and open Problem match expected. Rejected SHA remains excluded.
-2. **Mechanical spec:** exact type fields, API spelling, aliases, shared claim, eight members, privacy-elision and malformed parser refusal are fixed in §§3–8.
-3. **Plan/TDD:** each contract requirement is assigned one owning plan task and named failing test plus exact focused RED/GREEN commands; the old frozen interface’s inability to carry the data is an explicit RED proof.
-4. **Downstream:** Task 8→9→10–16 contracts preserve N5 subject, P19/P20, S13 packaging, Task 13 re-verification, no Task 15 change, and no unrelated redesign.
-5. **Authority/write-domain:** product/test paths are exact; evidence is separately listed; synthetic/local-only, no install/download, no build/sign/profile/live/media/provider/cloud, no main integration and no Gate promotion are explicit.
-6. **Adversarial challenge:** dual claims (both orders and race), registry fallback/poisoning, forged/stale/copy/cross-context objects, wrong subject, missing bytes, malformed manifest/superblob, false-green tests, wrong candidate/base, and unauthorized path demand each have a named test or stop condition. The plan forbids merging tests and implementation in one RED/GREEN step.
+1. **Exact types/current subject:** re-read the current G0 constants, boundary, and consume signature at `4c1e39b4c069bdfc7df96f613a1b77d6d3a77df2`. The concrete generation identity is `str`; the repository context is `VerifiedRepositoryContext`; no generation/context alias is introduced. All successor fields and signatures use defined predecessor types or types defined in §4.
+2. **Atomic lock/claim closure:** current boundary source has no lock. Freeze a single non-reentrant module-level `threading.Lock` owned by the boundary module, its lifetime, full registry-access coverage, exact one critical section, sole `used` claim bit, slot handling, and unchanged other-handle transitions. Reject forged/stale inputs pre-claim; retain consumption after a valid claim followed by malformed content.
+3. **Test-command validity:** inspect `evidence_dag_interface_manifest.py` and confirm it defines no pytest tests. Bind the existing `test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete` and a new exact successor-manifest assertion in already allowed `test_evidence_boundary.py`; verify commands name test modules/functions and not the data-only manifest module.
+4. **Broad regression/downstream coverage:** inspect the frozen V7 plan and accepted G0 execution handoff/state. Bind the established local/synthetic `tests/gate0/unit` run (historical baseline 1,341 passed) with `-ra` outcome reconciliation; preserve direct-only Task 10–16 changes and label the broad run distinct from focused tests.
+5. **Zero-widening authority:** retain exact product, test, and evidence paths; set `allowed_globs` to `[]`; require explicit owner amendment for any additional path. No execution boundary is relaxed.
+6. **Durable freeze and adversarial close:** remove self-referential and unresolved placeholders; use prior content/bookkeeping checkpoints and exact blobs, with terminal branch and main refs resolved after fetch in the final report. Attempt to falsify undefined names, missing lock assumptions, zero-collected-test commands, focused-only coverage, wildcard path admission, and stale/unresolved handoff state. Each has a correction or a terminal check below.
+
+**Challenge dispositions:** no undefined normative type remains; one exact lock primitive and helper are frozen; final pytest entrypoints collect real test functions; broad local/synthetic regression is required; no wildcard grants write authority; handoff artifacts contain exact immutable checkpoint/blob values and no unresolved markers. The final remote branch tip cannot be embedded in its own containing commit without a self-reference, so the final tip and final equality are recorded separately from the committed handoff in the terminal report after fetching the remote ref.
 
 ## 13. Acceptance and verification boundary
 
-Future separately authorized implementation must pass every category in `TRACEABILITY_MATRIX.json`, use test-driven-development RED evidence before each behavior change, use `systematic-debugging` after unexpected failures, and finish with `verification-before-completion`. Exact planned commands and expected signals are in the implementation plan. Those are future commands, not commands run now. No runtime, media, network, build, or test execution is asserted by this proposal.
+Future separately authorized implementation must pass every category in `TRACEABILITY_MATRIX.json`, use test-driven-development RED evidence before each behavior change, use `systematic-debugging` after unexpected failures, and finish with `verification-before-completion`. The existing manifest support module is data-only, not a pytest module. The existing interface-manifest test entrypoint is `tests/gate0/unit/test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete`; the successor exact-shape assertion is planned in the already authorized `tests/gate0/unit/test_evidence_boundary.py::test_successor_interface_manifest_matches_frozen_spec`.
+
+The established broad local/synthetic regression is `PYTHONPATH=.:src .venv-gate0/bin/pytest -q -ra tests/gate0/unit`. At the exact current G0 execution subject the accepted history records `1341 passed` for `PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit`; that is historical baseline evidence, not a predicted future count. Future success means all collected Gate-0 unit cases pass with zero failures/errors/unexpected xpasses. The `-ra` summary must be retained: every skip/xfail is enumerated by node id and reconciled to its existing reason/accepted inventory; no skip/xfail may be introduced to hide a regression. The unit suite is restricted to local/synthetic tests; no provider/model/cloud, protected/archive media, build/sign/codesign, profile measurement, live Stage-B, or dependency installation is authorized. Focused Task-8/9 tests alone do not satisfy broad regression.
+
+These are future commands, not commands run now. No runtime, media, network, build, or test execution is asserted by this proposal.
 
 
 ### Canonical fixture vector
