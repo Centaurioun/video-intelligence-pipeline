@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0",
+  "terminal_state": "EPOCH2_FRONTIER_RECOMPUTED",
+  "portfolio_id": "remaining-work-portfolio-v1",
+  "goal_id": "E2-FRONTIER-RECOMPUTE-V1",
+  "package_sha": "01b5d31584143eaefbc2fc9fec7e36ebce8d7b53",
+  "branch": "planning/remaining-work-frontier-recompute-v1",
+  "base_sha": "01b5d31584143eaefbc2fc9fec7e36ebce8d7b53",
+  "main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "changed_paths": [
+    "docs/surveys/remaining-work-portfolio-v1/recompute/FRONTIER_RECOMPUTE.md",
+    "docs/surveys/remaining-work-portfolio-v1/recompute/PORTFOLIO_FRONTIER_V2.json",
+    "docs/surveys/remaining-work-portfolio-v1/recompute/LAUNCH_RECOMMENDATIONS.json",
+    "docs/surveys/remaining-work-portfolio-v1/recompute/HANDOFF.json"
+  ],
+  "ready_count": 0,
+  "ready_goal_ids": [],
+  "wait_parked": {
+    "SOFT_WAIT": [
+      "E3-ACTIVATOR"
+    ],
+    "HARD_WAIT": [
+      "S3",
+      "S4",
+      "S5"
+    ],
+    "PARKED_OWNER_DIRECTION": [
+      "G0-R",
+      "S1",
+      "S2",
+      "S6",
+      "G0-T9-AMENDMENT"
+    ],
+    "SUPERSEDED": [
+      "O-RECERT-001",
+      "C",
+      "CHAPTER-2A"
+    ]
+  },
+  "problem_ids": [
+    "P-G0R-T9-PROJECTION-DATAFLOW",
+    "ROOT-K-DEF-9",
+    "ROOT-K-DEF-10",
+    "ROOT-K-DEF-11",
+    "PROB-L-K-SHORT-VECTOR-APPEND",
+    "PROB-L-K-MIRROR-FAILURE-ASYMMETRY",
+    "PROB-L-DEF10-VERIFIER-SUBTREE-GRANT",
+    "DELTA-L-1",
+    "DELTA-L-3",
+    "DELTA-L-4",
+    "PROB-L-G-REVIEWBUNDLE-RESIDUAL"
+  ],
+  "recert_problem": "PROB-ROOT-O-RECERT-001=CLOSED_BY_INDEPENDENT_RECERTIFICATION",
+  "contract_delta": "Planning artifacts only; no product/test/schema/config/authority/Gate contract changed.",
+  "verification": "JSON parsing and four-artifact scope checks passed; git diff --cached --check and targeted secret scan passed. scripts/verify-workspace.sh ran and reported three failures: local branch is not main, reference-pack source/map integrity, and prototype .env.local absent/not ignored; tracked credential scan passed. No tests run.",
+  "epoch3_template_revision_required": false,
+  "epoch3_note": "Bind V2 and owner-approved exact packet before activation.",
+  "execution_authority_claimed": false,
+  "canonical_main_integration": false
+}

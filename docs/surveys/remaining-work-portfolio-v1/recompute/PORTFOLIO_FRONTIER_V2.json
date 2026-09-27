@@ -1,0 +1,222 @@
+{
+  "schema_version": "2.0",
+  "status": "EPOCH2_FRONTIER_RECOMPUTED",
+  "portfolio_id": "remaining-work-portfolio-v1",
+  "goal_id": "E2-FRONTIER-RECOMPUTE-V1",
+  "package_sha": "01b5d31584143eaefbc2fc9fec7e36ebce8d7b53",
+  "planning_branch": "planning/remaining-work-frontier-recompute-v1",
+  "planning_base": "01b5d31584143eaefbc2fc9fec7e36ebce8d7b53",
+  "canonical_main": {
+    "local": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "remote": "72c71b7474968fa2dc88ecf9145489226a4cc986"
+  },
+  "fresh_refs": {
+    "root_o": "5eb56b2fd9373470dcabdf71b00b20db6fcb06ac",
+    "admin_v4": "ec77cdc033b0917e9a214bb6cbb989f82868d592",
+    "gate0": "4c1e39b4c069bdfc7df96f613a1b77d6d3a77df2",
+    "goal_c": "cd06555d4bab32bf2eea3202488418b79e7d65b3",
+    "package": "01b5d31584143eaefbc2fc9fec7e36ebce8d7b53",
+    "recompute_remote": "NOT_OBSERVED"
+  },
+  "recert": {
+    "task_id": "01a0e17b-a77c-7d63-af80-22f817b4d458",
+    "verdict": "ROOT_O_RECERT_001_PASS",
+    "candidate": "018e00ed291282928d204a202bd87c6e30f03904",
+    "evidence_head": "5eb56b2fd9373470dcabdf71b00b20db6fcb06ac",
+    "repo_write": "NONE",
+    "problem": "PROB-ROOT-O-RECERT-001=CLOSED_BY_INDEPENDENT_RECERTIFICATION",
+    "design_ref": "d3e908c4379a806bc4d40dd4d6747bd7a6e9cbce",
+    "design_blob": "6ef7854df6f232c5eae04ab8e120b393d6894cb8",
+    "plan_ref": "703b3aec110724872606958798f4320e5081079f",
+    "plan_blob": "2d389b4b2a106fd280cf29d07dd07ef0720b4199"
+  },
+  "ready_count": 0,
+  "ready_goal_names": [],
+  "candidates": [
+    {
+      "id": "O-RECERT-001",
+      "name": "Root-O fresh recertification",
+      "classification": "SUPERSEDED",
+      "reason": "PASS for exact candidate; Problem closed."
+    },
+    {
+      "id": "G0-R",
+      "name": "Gate-0 V7 recovery",
+      "classification": "PARKED_OWNER_DIRECTION",
+      "reason": "P-G0R-T9-PROJECTION-DATAFLOW blocks T9; T10-16 parked pending approved interface amendment."
+    },
+    {
+      "id": "C",
+      "name": "Goal C convergence analysis",
+      "classification": "SUPERSEDED",
+      "reason": "Complete; structural findings consumed and mutable refs quarantined."
+    },
+    {
+      "id": "S1",
+      "name": "VIP-FVS / Persistent-Index Operational Integrity",
+      "classification": "PARKED_OWNER_DIRECTION",
+      "capability_outcome": "Resolve only still-live persistence, provenance, negative-control, recovery and hermeticity residuals.",
+      "base_sha": "018e00ed291282928d204a202bd87c6e30f03904",
+      "base_semantics": "Candidate is product base; evidence head is not. Re-fetch and stale-check at activation.",
+      "authority": "Root-O V4 covers its own scope, not S1 writes.",
+      "write_paths": "NOT_FROZEN",
+      "shared_contracts": [
+        "identity/revision provenance",
+        "persistence/resume provenance",
+        "source authorization",
+        "evidence/temporal types"
+      ],
+      "overlap": "HIGH with S2 and semantic-core/multisource.",
+      "heavy_resources": "No model/provider/protected workload; heavy local operation serialized.",
+      "subagent_decomposition": [
+        "Problem revalidation",
+        "identity/path",
+        "persistence recovery",
+        "negative controls",
+        "hermeticity",
+        "challenge"
+      ],
+      "acceptance": "Exact subject candidate with deferred Problem accounting.",
+      "deferred_problem_policy": "Only evidence-backed non-blocking residuals with trigger; no blanket closure.",
+      "convergence": "Freeze exact paths before S2 overlap."
+    },
+    {
+      "id": "S2",
+      "name": "Generated Real-Source Editorial/QC E2E",
+      "classification": "PARKED_OWNER_DIRECTION",
+      "reason": "Editorial/Gate-3 contract disposition and generated-media-only authority missing."
+    },
+    {
+      "id": "S3",
+      "name": "Gate-0 Diagnostic Outcome",
+      "classification": "HARD_WAIT",
+      "reason": "Frozen baseline, exact corpus, protocol and model/runtime execution authority absent."
+    },
+    {
+      "id": "S4",
+      "name": "Gate-1 Representation/Capability Outcome",
+      "classification": "HARD_WAIT",
+      "reason": "Validity-bearing Gate-0 evidence, comparison protocol and treatment/execution authority absent."
+    },
+    {
+      "id": "S5",
+      "name": "Gate-2 Reliability/Scale Outcome",
+      "classification": "HARD_WAIT",
+      "reason": "Accepted workflow, workload/targets/fault matrix and execution authority absent."
+    },
+    {
+      "id": "S6",
+      "name": "Gate-3 Protected/Production Work",
+      "classification": "PARKED_OWNER_DIRECTION",
+      "reason": "Separate explicit protected/production/Gate-3 authority required."
+    },
+    {
+      "id": "G0-T9-AMENDMENT",
+      "name": "Task-9 plan/spec/interface amendment",
+      "classification": "PARKED_OWNER_DIRECTION",
+      "reason": "Owner-authorized V7 amendment required before implementation."
+    },
+    {
+      "id": "E3-ACTIVATOR",
+      "name": "Epoch-3 wave activator",
+      "classification": "SOFT_WAIT",
+      "reason": "Waits for owner-approved frontier and exact activation bindings."
+    },
+    {
+      "id": "CHAPTER-2A",
+      "name": "Chapter-2A P-T planning",
+      "classification": "SUPERSEDED",
+      "reason": "Planning-only and frozen for owner review."
+    }
+  ],
+  "problems": [
+    {
+      "id": "P-G0R-T9-PROJECTION-DATAFLOW",
+      "state": "OPEN_LOAD_BEARING",
+      "impact": "Blocks T9 and T10-16."
+    },
+    {
+      "id": "PROB-ROOT-O-RECERT-001",
+      "state": "CLOSED_BY_INDEPENDENT_RECERTIFICATION"
+    },
+    {
+      "id": "ROOT-K-DEF-9/10/11",
+      "state": "OPEN_IN_GOAL_C; exact subject recheck required"
+    },
+    {
+      "id": "PROB-L-K-SHORT-VECTOR-APPEND; PROB-L-K-MIRROR-FAILURE-ASYMMETRY; PROB-L-DEF10-VERIFIER-SUBTREE-GRANT; DELTA-L-1/3/4; PROB-L-G-REVIEWBUNDLE-RESIDUAL",
+      "state": "OPEN_IN_GOAL_C; exact subject recheck required"
+    },
+    {
+      "id": "Root-M M-R1/M-R2",
+      "state": "CLOSED"
+    },
+    {
+      "id": "Root-M M-OPEN/M-DELTA",
+      "state": "Recorded mostly nonblocking/owner-direction."
+    },
+    {
+      "id": "PROB-ROOT-N-001/002/003",
+      "state": "CLOSED"
+    }
+  ],
+  "new_candidates": [
+    {
+      "id": "G0-T9-AMENDMENT",
+      "classification": "PARKED_OWNER_DIRECTION",
+      "description": "Design/freeze revised projection and primitive-dataflow contract; no implementation authority."
+    },
+    {
+      "id": "Root-D / dedicated persistent-index ref",
+      "classification": "NOT_OBSERVED"
+    }
+  ],
+  "shared_surfaces": [
+    {
+      "surface": "VIP-FVS/Gate-3 identity, authority, temporal, plan, receipt, schema and fixtures",
+      "risk": "HIGH",
+      "goals": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "surface": "ordered revisions, SQLite source locations, resume provenance",
+      "risk": "HIGH",
+      "goals": [
+        "S1",
+        "semantic-core/multisource"
+      ]
+    },
+    {
+      "surface": "editorial, PTS/timebase, render/QC receipts",
+      "risk": "HIGH",
+      "goals": [
+        "S2",
+        "S6"
+      ],
+      "note": "S6 parked"
+    },
+    {
+      "surface": "valid Gate-0 receipt to real Gate-1 outcome",
+      "risk": "HARD_DEPENDENCY",
+      "goals": [
+        "S3",
+        "S4"
+      ]
+    },
+    {
+      "surface": "T9 N4B projection plus measured N4A primitive",
+      "risk": "LOAD_BEARING",
+      "goals": [
+        "G0-R",
+        "G0-T9-AMENDMENT"
+      ]
+    }
+  ],
+  "resources": {
+    "heavy_local_model_ffmpeg_max_concurrent": 1,
+    "lease_holder": "NOT_OBSERVED",
+    "queue_duration": "NOT_OBSERVED"
+  }
+}
