@@ -1,17 +1,17 @@
 {
   "schema_version": "1.0",
-  "terminal_state": "G0_T9_SUCCESSOR_SPEC_PLAN_V2_READY_FOR_OWNER_REVIEW",
+  "terminal_state": "G0_T9_SUCCESSOR_SPEC_PLAN_V3_READY_FOR_OWNER_REVIEW",
   "goal_mode": "PLANNING_ARTIFACT_REVISION_ONLY",
   "planning_branch": "planning/g0-v7-task9-successor-spec-plan-v1",
-  "starting_reviewed_head": "9b5591e608594d4be8c71f5068abdc5606835107",
-  "substantive_content_checkpoint": "bbc9e84344cb07d82f8ccd1f55f25babae5972dc",
-  "approval_packet_bookkeeping_checkpoint": "af8efbf82a60171865d9c9f1e2a24da4d1c90e1b",
+  "starting_reviewed_head": "53365b231051e8e23a913093d8adeeb6325f6bc6",
+  "substantive_content_checkpoint": "701b218b3d8032152f16973e25231b5d1f37454d",
+  "approval_packet_bookkeeping_checkpoint": "701b218b3d8032152f16973e25231b5d1f37454d",
   "last_pre_handoff_remote_sync": {
     "remote_ref": "refs/heads/planning/g0-v7-task9-successor-spec-plan-v1",
-    "local_head": "af8efbf82a60171865d9c9f1e2a24da4d1c90e1b",
-    "remote_head": "af8efbf82a60171865d9c9f1e2a24da4d1c90e1b",
+    "local_head": "701b218b3d8032152f16973e25231b5d1f37454d",
+    "remote_head": "701b218b3d8032152f16973e25231b5d1f37454d",
     "equal": true,
-    "observation": "fresh fetch after approval-packet blob-binding checkpoint push"
+    "observation": "fresh fetch after substantive V3 planning content checkpoint push"
   },
   "canonical_main_last_pre_handoff_observation": {
     "local_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
@@ -34,23 +34,23 @@
   "rejected_candidate_excluded": "5ac908cf46ce19076af66f2926fd32ceccc9d291",
   "successor_spec": {
     "path": "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md",
-    "git_blob": "961d30b1be1d3ac8a60485b198bf2a949e91941a"
+    "git_blob": "9c676895428b2d75325bbe2848aa312599549e1e"
   },
   "implementation_plan": {
     "path": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md",
-    "git_blob": "c749eb30acd655f360b171e6eb95d5a6d66ea08a"
+    "git_blob": "5a979ab46715db931ae63949ecb536620dca79a4"
   },
   "traceability_matrix": {
     "path": "docs/handoffs/g0-v7-task9-successor-spec-plan-v1/TRACEABILITY_MATRIX.json",
-    "git_blob": "efb8a2e7418716e16814dc30a430cb9a0d285a00"
+    "git_blob": "1c4277564fbfb457f6c6e7b8ccc38023425be524"
   },
   "freeze_packet": {
     "path": "docs/handoffs/g0-v7-task9-successor-spec-plan-v1/FREEZE_PACKET.json",
-    "git_blob": "890fc76c901e7fc3649bf73dfb5b4d386bf2aa5e"
+    "git_blob": "01317ad8a74dc1fc7f6e57fa88e287e38b708736"
   },
   "implementation_authority_proposal": {
     "path": "docs/handoffs/g0-v7-task9-successor-spec-plan-v1/IMPLEMENTATION_AUTHORITY_PROPOSAL.json",
-    "git_blob": "c7bffa2db61b705846bf996012e5b76a5ceb7d7e"
+    "git_blob": "b759f1a4e2a193afa6d64d66719bbcae417b4cb2"
   },
   "implementation_authority_status": "PROPOSED_ONLY_OWNER_APPROVAL_REQUIRED",
   "implementation_authorized": false,
@@ -68,6 +68,11 @@
     "reentrant": false,
     "critical_section": "exact capability/context/generation/kind/lifecycle/handoff validation, sole used-bit claim and compatibility-slot clear",
     "shared_helper": "_claim_n4a_lifecycle(capability, repository_context, *, claimant, handoff=None)",
+    "handoff_registration_helper": "_bind_n4a_handoff(capability, handoff)",
+    "registry_slot_6": "(weakref.ref[N4ASealHandoff], capability_lifecycle_token); slot 7 is the same token object",
+    "handoff_acceptance": "registered_handoff_ref() is handoff",
+    "prohibited": "id(handoff), dataclass equality, weakref equality, numeric fallback, strong handoff/projection refs",
+    "dead_referent": "refuses closed",
     "legacy_only_slot_reader": "_take_compatibility_primitive(record)",
     "n4b_reads_compatibility_slot": false,
     "other_handle_kind_semantics_changed": false,
@@ -115,7 +120,7 @@
     ]
   },
   "allowed_globs": [],
-  "six_refinement_cycles": "All six fresh cycles are recorded in TRACEABILITY_MATRIX.json and successor spec \u00a712.",
+  "six_refinement_cycles": "Six V3 cycles completed and enumerated in TRACEABILITY_MATRIX.json: exact-instance/lifetime falsification; dependency graph; TDD executability; path/commit ownership; candidate/evidence separation; authority/freeze durability.",
   "final_ref_resolution_policy": "The final branch tip is resolved from the remote ref after the terminal handoff commit is pushed and freshly fetched, then reported separately in the terminal response. The committed handoff contains the exact prior content checkpoint, approval-packet checkpoint, and canonical blobs; it does not contain its own commit SHA.",
   "open_problem": {
     "id": "P-G0R-T9-PROJECTION-DATAFLOW",
@@ -140,5 +145,28 @@
     "origin_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
     "equal": true,
     "observation": "fresh fetch immediately before terminal handoff commit; final terminal response rechecks after push"
+  },
+  "v3_closure": {
+    "dependency_order": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      [
+        9,
+        10
+      ],
+      11,
+      12
+    ],
+    "all_task_inputs": "Each task consumes only the frozen base interface or outputs from earlier tasks; Tasks 9 and 10 are independent after Task 8.",
+    "task_1_file_count": 3,
+    "candidate_evidence_sequence": "source/test changes and all required verification precede IMPLEMENTATION_CANDIDATE_SHA; then exact evidence paths only and separate FINAL_EVIDENCE_HEAD; post-freeze source/test byte change invalidates the candidate.",
+    "tests_run": false,
+    "owner_review": "required"
   }
 }

@@ -8,11 +8,11 @@
   "design_head": "51a9c94fed7a440f03315ca398316fe20bcdf153",
   "successor_spec": {
     "path": "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md",
-    "git_blob": "961d30b1be1d3ac8a60485b198bf2a949e91941a"
+    "git_blob": "9c676895428b2d75325bbe2848aa312599549e1e"
   },
   "successor_plan": {
     "path": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md",
-    "git_blob": "c749eb30acd655f360b171e6eb95d5a6d66ea08a"
+    "git_blob": "5a979ab46715db931ae63949ecb536620dca79a4"
   },
   "proposed_base": {
     "branch": "execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
@@ -68,7 +68,21 @@
     "verification-before-completion: required before terminal implementation report",
     "fresh independent review of candidate and evidence before any integration"
   ],
-  "candidate_evidence_separation": "Required; candidate source/test commits and evidence packet are separate, exact-path reviewed items.",
+  "candidate_evidence_separation": {
+    "required": true,
+    "sequence": [
+      "complete product/test changes",
+      "run focused/interface/broad verification on exact source/test tree",
+      "confirm changed product/test paths",
+      "commit source/test before candidate freeze",
+      "rerun required verification if any source/test byte changed",
+      "record IMPLEMENTATION_CANDIDATE_SHA and freeze product/test bytes",
+      "only then commit exact evidence paths only",
+      "record FINAL_EVIDENCE_HEAD separately"
+    ],
+    "post_candidate_commit_path_audit": "git diff --cached --name-only before commit and git diff-tree --no-commit-id --name-only -r COMMIT_SHA after; every changed path must belong to exact approved evidence_paths and no product/test path",
+    "post_freeze_product_test_byte_change": "invalidate candidate; create/refreeze a new candidate and rerun all required verification; never patch under evidence head"
+  },
   "integration": {
     "fresh_review_required": true,
     "canonical_main_integration_permitted": false,
@@ -108,6 +122,6 @@
   "write_domain_semantics": "Exact path membership only. Any additional path requires an owner-approved amendment before writing.",
   "traceability_matrix": {
     "path": "docs/handoffs/g0-v7-task9-successor-spec-plan-v1/TRACEABILITY_MATRIX.json",
-    "git_blob": "efb8a2e7418716e16814dc30a430cb9a0d285a00"
+    "git_blob": "1c4277564fbfb457f6c6e7b8ccc38023425be524"
   }
 }
