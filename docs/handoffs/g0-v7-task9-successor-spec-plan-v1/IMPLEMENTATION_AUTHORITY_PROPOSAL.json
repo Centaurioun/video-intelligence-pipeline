@@ -8,11 +8,11 @@
   "design_head": "51a9c94fed7a440f03315ca398316fe20bcdf153",
   "successor_spec": {
     "path": "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md",
-    "git_blob": "e0d2115e6afeece5cd61a874e102c94758e41380"
+    "git_blob": "99b56caae4d477ed1a4087b0abff6ced27d7afb6"
   },
   "successor_plan": {
     "path": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md",
-    "git_blob": "55bdb3e214b97e12dc16a9e7158ee04aba76df96"
+    "git_blob": "12c4c505918c64f6258a577271fb9d4a261d6cd8"
   },
   "proposed_base": {
     "branch": "execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
@@ -48,20 +48,7 @@
     "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-12-final-verification.json",
     "docs/agent-runs/run-20260927-g0-t9-successor-implementation/acceptance/traceability-results.json"
   ],
-  "allowed_globs": [
-    "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
-    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
-    "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
-    "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
-    "tests/gate0/unit/evidence_dag_fixtures.py",
-    "tests/gate0/unit/evidence_dag_interface_manifest.py",
-    "tests/gate0/unit/test_evidence_boundary.py",
-    "tests/gate0/unit/test_evidence_projection.py",
-    "tests/gate0/unit/test_evidence_seal.py",
-    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/ledger.json",
-    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-*.json",
-    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/acceptance/traceability-results.json"
-  ],
+  "allowed_globs": [],
   "denied_paths_and_scopes": [
     "all unlisted product, test, fixture, schema, configuration, lockfile and evidence paths",
     "any write to the frozen predecessor spec/plan, Problem record, original design artifacts, or rejected candidate evidence",
@@ -92,5 +79,31 @@
     "disposition": "OPEN_UNTIL_SEPARATELY_AUTHORIZED_IMPLEMENTATION_AND_REVIEW",
     "rejected_candidate_sha": "5ac908cf46ce19076af66f2926fd32ceccc9d291",
     "implementation_authority_active": false
-  }
+  },
+  "allowed_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_seal.py",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/ledger.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-01-interface-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-02-n4a-handoff-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-03-shared-claim-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-04-source-capture-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-05-projection-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-06-manifest-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-07-handoff-seal-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-08-additive-tree-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-09-adversarial-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-10-downstream-contract-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-11-acceptance-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-12-final-verification.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/acceptance/traceability-results.json"
+  ],
+  "write_domain_semantics": "Exact path membership only. Any additional path requires an owner-approved amendment before writing."
 }
