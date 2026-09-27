@@ -77,4 +77,3 @@ Until then, do not accept Task 9 on the basis of synthetic tests, global or
 id-keyed projection maps, primitive recomputation from S1/S2, or a caller/path
 selector. No Pilot/live/model/protected-media/Gate-promotion authority is
 implied by this review.
-

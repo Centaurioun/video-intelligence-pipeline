@@ -75,4 +75,3 @@ Make the projection-to-seal source binding explicit, remove default byte
 substitution, repair the S7 fixture and signed-image fixture, compare inherited
 blob OIDs and bytes after commit, and add falsifiers for altered inherited
 bytes, wrong source member bytes, missing S9 paths, and self-identity payloads.
-

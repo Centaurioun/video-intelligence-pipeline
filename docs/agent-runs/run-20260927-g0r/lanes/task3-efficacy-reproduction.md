@@ -124,4 +124,3 @@ remain in the Task 3 fixture/test ownership scope and preserve the frozen
 - No product change made or proposed in this lane.
 - No external network, dependency installation, model/provider call, archive
   access, or protected-media access used.
-

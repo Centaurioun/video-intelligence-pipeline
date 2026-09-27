@@ -71,4 +71,3 @@ projection bytes and provenance without a frozen schema/signature change or
 an unsafe side channel, record a durable load-bearing Problem and park Task 9
 and its dependents. Do not silently widen the v1.1.1 erratum or alter the
 shared manifest.
-

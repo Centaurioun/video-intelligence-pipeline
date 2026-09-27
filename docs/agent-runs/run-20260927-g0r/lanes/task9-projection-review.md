@@ -56,4 +56,3 @@ The `5ac908c` addition does correctly reread `parent(B)`, `tree(B)`, expected pa
 ## Recommendation
 
 Keep Task 9 parked behind the existing primitive/projection provenance Problem. A repair must first establish one exact capability-bound continuity state containing the measured primitive and complete transient projection, consume and clear it once, validate all source bytes and CodeDirectory/superblob relationships, use the exact frozen member names, and add falsifying tests without expanding the frozen FV1 inventory. Re-review the resulting candidate from its exact full head SHA.
-
