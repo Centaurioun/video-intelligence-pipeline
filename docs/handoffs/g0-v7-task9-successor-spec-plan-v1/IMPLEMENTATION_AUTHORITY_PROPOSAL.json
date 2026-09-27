@@ -1,0 +1,96 @@
+{
+  "schema_version": "1.0",
+  "status": "PROPOSED_ONLY_OWNER_APPROVAL_REQUIRED",
+  "authority_active": false,
+  "implementation_authorized": false,
+  "approval_required": true,
+  "design_ref": "planning/g0-v7-task9-interface-amendment-design-v1",
+  "design_head": "51a9c94fed7a440f03315ca398316fe20bcdf153",
+  "successor_spec": {
+    "path": "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md",
+    "git_blob": "e0d2115e6afeece5cd61a874e102c94758e41380"
+  },
+  "successor_plan": {
+    "path": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md",
+    "git_blob": "659d327a26d1fb302b465e88778daa5af47a86cd"
+  },
+  "proposed_base": {
+    "branch": "execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
+    "sha": "4c1e39b4c069bdfc7df96f613a1b77d6d3a77df2",
+    "must_reverify_at_execution_start": true
+  },
+  "product_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_seal.py"
+  ],
+  "test_paths": [
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_seal.py"
+  ],
+  "evidence_paths": [
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/ledger.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/task-01-interface-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/task-02-n4a-handoff-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/task-03-shared-claim-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/task-04-source-capture-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/task-05-projection-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/task-06-manifest-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/task-07-handoff-seal-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/task-08-additive-tree-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/task-09-adversarial-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/task-10-downstream-contract-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/task-11-acceptance-red-green.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/task-12-final-verification.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/acceptance/traceability-results.json"
+  ],
+  "allowed_globs": [
+    "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_seal.py",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/ledger.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/task-*.json",
+    "docs/agent-runs/run-20260927-g0-t9-successor-implementation/acceptance/traceability-results.json"
+  ],
+  "denied_paths_and_scopes": [
+    "all unlisted product, test, fixture, schema, configuration, lockfile and evidence paths",
+    "any write to the frozen predecessor spec/plan, Problem record, original design artifacts, or rejected candidate evidence",
+    "protected/archive media and full-archive indexing",
+    "provider/model/cloud/network calls",
+    "dependency installation/download",
+    "build/sign/codesign/profile measurement",
+    "pilot/live Stage-B execution",
+    "Gate promotion",
+    "canonical-main integration",
+    "rejected candidate 5ac908cf46ce19076af66f2926fd32ceccc9d291 as base, patch source, or implementation template"
+  ],
+  "mode": "local/synthetic only",
+  "required_workflows": [
+    "test-driven-development: record focused RED before each behavior change and GREEN after",
+    "systematic-debugging: required for unexpected failure before repair",
+    "verification-before-completion: required before terminal implementation report",
+    "fresh independent review of candidate and evidence before any integration"
+  ],
+  "candidate_evidence_separation": "Required; candidate source/test commits and evidence packet are separate, exact-path reviewed items.",
+  "integration": {
+    "fresh_review_required": true,
+    "canonical_main_integration_permitted": false,
+    "gate_promotion_permitted": false
+  },
+  "current_state": {
+    "current_problem_id": "P-G0R-T9-PROJECTION-DATAFLOW",
+    "disposition": "OPEN_UNTIL_SEPARATELY_AUTHORIZED_IMPLEMENTATION_AND_REVIEW",
+    "rejected_candidate_sha": "5ac908cf46ce19076af66f2926fd32ceccc9d291",
+    "implementation_authority_active": false
+  }
+}

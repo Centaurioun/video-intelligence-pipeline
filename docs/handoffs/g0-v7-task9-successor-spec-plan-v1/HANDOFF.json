@@ -1,0 +1,89 @@
+{
+  "schema_version": "1.0",
+  "terminal_state": "G0_T9_SUCCESSOR_SPEC_PLAN_READY_FOR_OWNER_REVIEW",
+  "goal_mode": "SPECIFICATION_AND_IMPLEMENTATION_PLANNING_ONLY",
+  "planning_branch": "planning/g0-v7-task9-successor-spec-plan-v1",
+  "planning_base_sha": "51a9c94fed7a440f03315ca398316fe20bcdf153",
+  "planning_final_head": "BIND_AFTER_FINAL_COMMIT_AND_FETCH",
+  "canonical_main": {
+    "local_at_start": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "origin_at_start": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "final_observation": "PENDING_FINAL_FETCH"
+  },
+  "g0_execution_branch": "execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
+  "g0_execution_head": "4c1e39b4c069bdfc7df96f613a1b77d6d3a77df2",
+  "approved_design_head": "51a9c94fed7a440f03315ca398316fe20bcdf153",
+  "design_content_checkpoint": "a8a0b49369d9bfaac3b1a41ce87211c3206ad1ba",
+  "frozen_spec_blob": "21e651503bff6dc2b369ad45923d16a3af8adf1c",
+  "frozen_plan_blob": "aad90adfedd616eee25b8302ce4f937130462bd6",
+  "rejected_candidate_sha_excluded": "5ac908cf46ce19076af66f2926fd32ceccc9d291",
+  "successor_spec": {
+    "path": "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md",
+    "git_blob": "e0d2115e6afeece5cd61a874e102c94758e41380"
+  },
+  "implementation_plan": {
+    "path": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md",
+    "git_blob": "659d327a26d1fb302b465e88778daa5af47a86cd"
+  },
+  "traceability_matrix": {
+    "path": "docs/handoffs/g0-v7-task9-successor-spec-plan-v1/TRACEABILITY_MATRIX.json",
+    "git_blob": "37765ace7eb84f4fff750ef358808bbe6337d70f"
+  },
+  "freeze_packet": {
+    "path": "docs/handoffs/g0-v7-task9-successor-spec-plan-v1/FREEZE_PACKET.json",
+    "git_blob": "BIND_AFTER_FINAL_BOOKKEEPING_COMMIT"
+  },
+  "implementation_authority_proposal": {
+    "path": "docs/handoffs/g0-v7-task9-successor-spec-plan-v1/IMPLEMENTATION_AUTHORITY_PROPOSAL.json",
+    "git_blob": "BIND_AFTER_FINAL_BOOKKEEPING_COMMIT"
+  },
+  "implementation_authority_status": "PROPOSED_ONLY_OWNER_APPROVAL_REQUIRED",
+  "proposed_implementation_base": "4c1e39b4c069bdfc7df96f613a1b77d6d3a77df2",
+  "task_count": 12,
+  "task_names": [
+    "Freeze successor shared types and interface manifest",
+    "Bind handoff at the existing N4A boundary",
+    "Replace split N4A lifecycle markers with one shared atomic claim",
+    "Capture verifier-owned signed-image source bytes",
+    "Validate complete byte-exact projection and CodeDirectory structure",
+    "Serialize closed canonical identity.json",
+    "Prove explicit handoff-only N4B dataflow",
+    "Create additive B with exact tree, bytes, and no self-reference",
+    "Falsify replay, copy, stale, and concurrency paths end to end",
+    "Verify direct downstream interface/inventory compatibility",
+    "Focused Gate-0 evidence acceptance and false-green challenges",
+    "Focused verification, candidate/evidence freeze, and handoff"
+  ],
+  "task_names_max_70_chars": true,
+  "verification_planned": [
+    "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py tests/gate0/unit/test_evidence_seal.py",
+    "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/evidence_dag_interface_manifest.py",
+    "git diff --check"
+  ],
+  "task8_compatibility_contract": "Keep _consume_n4a_primitive(capability, repository_context), exact-instance/context validation, first valid call returns result.primitive by identity, second refuses. Before either claim result.primitive is registry compatibility slot object is handoff.measured_primitive; result.seal_capability is handoff.capability; result.transient_application is handoff.source_application. The legacy consume and N4B sealing share one lock-protected claimed bit. First valid claimant clears the compatibility slot and invalidates the other. N4B reads primitive bytes exclusively from handoff.measured_primitive and never reads the slot.",
+  "shared_claim_lifecycle": {
+    "one_lock": true,
+    "one_claim_state_for_n4a_legacy_and_n4b": true,
+    "legacy_first_blocks_seal": true,
+    "n4b_first_blocks_legacy": true,
+    "race_at_most_one_success": true,
+    "valid_claim_then_malformed_content_stays_consumed_no_b": true,
+    "invalid_impostor_does_not_consume_live_original": true
+  },
+  "canonical_identity_fixture": {
+    "byte_length": 2110,
+    "sha256": "44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310",
+    "spec_section": "§8"
+  },
+  "scope_expansion": "NONE_PROPOSED",
+  "open_problem": {
+    "id": "P-G0R-T9-PROJECTION-DATAFLOW",
+    "status": "OPEN",
+    "disposition": "Carry forward; no closure claimed by planning artifacts."
+  },
+  "product_implementation_performed": false,
+  "test_implementation_performed": false,
+  "tests_run": false,
+  "implementation_authority_active": false,
+  "successor_spec_plan_owner_approval_required": true
+}
