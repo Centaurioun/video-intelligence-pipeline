@@ -12,8 +12,8 @@
   "approved_plan_blob": "aad90adfedd616eee25b8302ce4f937130462bd6",
   "approved_spec_blob": "21e651503bff6dc2b369ad45923d16a3af8adf1c",
   "frozen_authority_reverified_by_deepseek": true,
-  "substantive_code_head": "a05b3a4a",
-  "latest_substantive_checkpoint_sha": "a05b3a4a",
+  "substantive_code_head": "a05b3a4a6eb657823c5051d7e292fbd7bb3a5588",
+  "latest_substantive_checkpoint_sha": "a05b3a4a6eb657823c5051d7e292fbd7bb3a5588",
   "latest_substantive_checkpoint_commit": {
     "sha": "2aade5f5de490a126264cdf593d594e301140f9d",
     "subject": "feat(gate0): add closed Mach-O parser"
@@ -74,7 +74,7 @@
   "produced_contract_deltas": [],
   "python_native_closure_baseline": "NOT_OBSERVED",
   "generation_b_eligibility": "BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE",
-  "next_action": "Task 8 is accepted and integrated at a05b3a4a. Dispatch Task 9 from the exact accepted execution checkpoint; preserve the user authority boundary and continue rolling the READY V7 frontier.",
+  "next_action": "Task 8 accepted and integrated. Task 9 is the next authorized READY dependency frontier. Execution branch checks: full Gate-0 unit 1341 passed; workspace verifier reports only the three recorded baseline failures and tracked secret/source-scope checks pass. Continue under the frozen V7 authority boundary.",
   "pre_push_checks": {
     "git_diff_cached_check": "PASS",
     "high_confidence_secret_scan": "PASS (no tracked-file matches; no secret-like patterns in diff)",
@@ -271,14 +271,14 @@
     "tests/gate0/unit/test_evidence_boundary.py",
     "tests/gate0/unit/evidence_dag_oracle_manifest.py"
   ],
-  "task8_accepted_at_head": "a05b3a4a",
+  "task8_accepted_at_head": "a05b3a4a6eb657823c5051d7e292fbd7bb3a5588",
   "task8_candidate_head": "0c78656f89546cb808ab94de4218f9eaf706910b",
   "task8_evidence": {
     "status": "ACCEPTED",
     "lane_id": "BUILD-TASK8-BOUNDARY",
     "lane_base_sha": "9997ab4caee9c1e91185e1bd0fe007c36c60caf5",
     "lane_candidate_head": "0c78656f89546cb808ab94de4218f9eaf706910b",
-    "integrated_code_head": "a05b3a4a",
+    "integrated_code_head": "a05b3a4a6eb657823c5051d7e292fbd7bb3a5588",
     "changed_paths": [
       "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
       "tests/gate0/unit/test_evidence_boundary.py",
@@ -293,5 +293,11 @@
     "open_problem_ids": [],
     "produced_contract_deltas": [],
     "authority_boundary": "No build/codesign, provider/model request, host scan/profile measurement, protected-media operation, Gate promotion, or canonical-main integration. Seal capability consumption deferred to Task9; transient application consumption deferred to Task10."
+  },
+  "task8_post_integration_checks": {
+    "full_gate0_unit": "PASS: 1341 passed",
+    "workspace_verifier": "3 baseline failures only: branch not main; reference-pack source/map integrity; prototype .env.local absent or not ignored",
+    "tracked_secret_scan": "PASS: no tracked-file matches",
+    "authorized_source_scope": "PASS"
   }
 }
