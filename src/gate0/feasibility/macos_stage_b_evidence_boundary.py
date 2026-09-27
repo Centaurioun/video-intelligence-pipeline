@@ -98,8 +98,10 @@ def _consume_n4a_primitive(
         raise _fail("measured primitive is stale, cross-generation, or already consumed")
     if type(record[5]) is not N4ABoundaryPrimitive:
         raise _fail("registered measured primitive has invalid type")
-    _REGISTRY[id(capability)] = (*record[:6], True, record[7])
-    return record[5]
+    primitive = record[5]
+    # Drop the retained measurements as soon as the single-use handoff succeeds.
+    _REGISTRY[id(capability)] = (*record[:5], None, True, record[7])
+    return primitive
 
 
 def _validate_destination_identity(
