@@ -111,6 +111,8 @@ class N4AProductionResult:
     n4b_handoff: N4ASealHandoff
 ```
 
+This five-field shape is the final additive runtime contract. The required `n4b_handoff` field is introduced atomically with the N4A boundary constructor update that supplies the complete registered handoff. No intermediate task may make this field required before updating every existing constructor in the same task; no optional/default placeholder, fabricated handoff, or compatibility shim is permitted.
+
 The following are exact `is` identity invariants at construction and before sealing:
 
 ```python
