@@ -27,11 +27,10 @@
       "spec": "§6",
       "plan_tasks": [
         2,
-        3,
         7,
         9
       ],
-      "red_green": "test_legacy_primitive_claim_first_blocks_n4b; test_n4b_claim_first_blocks_legacy_primitive_consume; test_concurrent_legacy_and_n4b_claims_allow_at_most_one; test_invalid_handoff_does_not_consume_live_original",
+      "red_green": "test_legacy_primitive_claim_first_blocks_n4b; test_n4b_claim_first_blocks_legacy_primitive_consume; test_concurrent_legacy_and_n4b_claims_allow_at_most_one; test_invalid_handoff_does_not_consume_live_original; test_copied_live_handoff_refuses; test_reconstructed_value_equal_handoff_refuses; test_dead_registered_handoff_refuses; test_stale_prior_generation_refuses; test_unrelated_value_equal_handoff_refuses; test_handoff_acceptance_uses_registered_ref_is_handoff_not_id; test_registry_has_no_projection_or_primitive_byte_fallback",
       "lock_contract": {
         "primitive": "threading.Lock",
         "owner": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py::_REGISTRY_LOCK",
@@ -42,12 +41,20 @@
         "other_slot_reader": "_take_compatibility_primitive(record), legacy claimant only",
         "n4b_slot_behavior": "clear slot 5 without reading it",
         "race_test": "threading.Barrier; exactly one of two valid legacy/N4B claim attempts succeeds"
+      },
+      "exact_handoff_identity": {
+        "registry_slot_6": "(weakref.ref[N4ASealHandoff], capability_lifecycle_token)",
+        "slot_7": "same capability_lifecycle_token object",
+        "acceptance": "registered_handoff_ref() is handoff",
+        "prohibited": "id(handoff), value equality, weakref equality, numeric fallback, strong handoff/projection references",
+        "dead_referent": "refuses closed"
       }
     },
     {
       "id": "AT02_BYTE_EXACT_PROJECTION",
       "spec": "§§3,7",
       "plan_tasks": [
+        3,
         4,
         5,
         8
@@ -58,7 +65,7 @@
       "id": "AT03_PRIMITIVE_PROVENANCE",
       "spec": "§§4-6",
       "plan_tasks": [
-        2,
+        6,
         7,
         9
       ],
@@ -68,8 +75,8 @@
       "id": "AT04_SAME_SUBJECT_BINDING",
       "spec": "§§4-5",
       "plan_tasks": [
-        2,
-        4,
+        3,
+        6,
         9
       ],
       "red_green": "test_source_capture_accepts_only_exact_registered_application; test_cross_context_application_projection_pair_refuses; test_handoff_from_other_n4a_invocation_refuses"
@@ -78,7 +85,7 @@
       "id": "AT05_CAPABILITY_SINGLE_USE_AND_REPLAY",
       "spec": "§6",
       "plan_tasks": [
-        3,
+        2,
         7,
         9
       ],
@@ -88,8 +95,8 @@
       "id": "AT06_FAIL_CLOSED_STRUCTURE",
       "spec": "§§3,5,7",
       "plan_tasks": [
+        3,
         4,
-        5,
         8
       ],
       "red_green": "test_source_capture_missing_each_member_refuses; test_superblob_index_relationship_corruptions_refuse; test_code_directory_and_special_slot_relationships_refuse; test_refused_seal_leaves_no_partial_b"
@@ -98,7 +105,7 @@
       "id": "AT07_CANONICAL_IDENTITY_JSON",
       "spec": "§8",
       "plan_tasks": [
-        6,
+        5,
         11
       ],
       "red_green": "test_identity_json_literal_fixture_bytes_and_sha256; test_identity_json_repeat_serialization_is_identical; test_identity_json_rejects_missing_extra_duplicate_and_wrong_type_fields"
@@ -116,8 +123,8 @@
       "id": "AT09_PRIVACY_LIFETIME_AND_AUTHORITY",
       "spec": "§§3,4,7-8",
       "plan_tasks": [
-        4,
-        6,
+        3,
+        5,
         7,
         11
       ],
@@ -140,33 +147,33 @@
   "six_refinement_cycles": [
     {
       "cycle": 1,
-      "focus": "Exact types/current G0 subject",
-      "result": "generation_identity str; repository context VerifiedRepositoryContext; exact consume signature verified"
+      "focus": "Exact-instance/lifetime falsification",
+      "result": "Copied live, reconstructed value-equal, dead referent, stale generation, unrelated value-equal, and source-fallback attacks are named; exact acceptance is referent is-instance identity; no probabilistic id reuse test."
     },
     {
       "cycle": 2,
-      "focus": "Atomic lock/claim closure",
-      "result": "module-level non-reentrant threading.Lock, boundary owner, full critical section, exact slot semantics, unaffected other handle kinds"
+      "focus": "Topological dependency graph",
+      "result": "Tasks 1–12 have an explicit dependency order; every consume is from base or an earlier task; Tasks 9 and 10 are independent after Task 8."
     },
     {
       "cycle": 3,
-      "focus": "Pytest entrypoint validity",
-      "result": "data-only manifest module rejected as test target; concrete current and successor test nodes named"
+      "focus": "TDD executability",
+      "result": "Each task has RED, minimal implementation, GREEN, and commit; task-local GREEN does not require any later task; intended RED excludes collection/import failure."
     },
     {
       "cycle": 4,
-      "focus": "Broad regression/downstream coverage",
-      "result": "accepted full Gate-0 unit command and 1341-pass historical baseline bound; Task10-16 direct deltas retained"
+      "focus": "Path/commit ownership",
+      "result": "Files block, RED/test, implementation, GREEN, and commit paths cross-checked; Task 1 commit owns all three listed paths."
     },
     {
       "cycle": 5,
-      "focus": "Exact zero-widening authority",
-      "result": "exact write paths only; allowed_globs empty; additional paths require amendment"
+      "focus": "Candidate/evidence separation",
+      "result": "Final source/test commit and verification precede IMPLEMENTATION_CANDIDATE_SHA; later commits are evidence paths only and FINAL_EVIDENCE_HEAD is separate; any later source/test byte change invalidates/refreezes."
     },
     {
       "cycle": 6,
-      "focus": "Durability/adversarial self-review",
-      "result": "fresh blob bindings and terminal checkpoints; no self SHA field; all six falsifiers attempted and resolved"
+      "focus": "Authority/freeze durability",
+      "result": "allowed_globs is empty; content blobs refresh after substantive commit; proposed authority remains inactive; handoff has no placeholders or self-referential SHA; Problem remains OPEN."
     }
   ],
   "scope_expansion": {

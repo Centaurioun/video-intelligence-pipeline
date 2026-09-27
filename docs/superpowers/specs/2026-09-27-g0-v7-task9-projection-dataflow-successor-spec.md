@@ -93,6 +93,8 @@ class N4ASealHandoff:
     source_application: N4ATransientApplication  # transient exact-instance link; never serialized
 ```
 
+`N4ASealHandoff` is defined in `src/gate0/feasibility/macos_stage_b_evidence_constants.py` as a frozen dataclass declared without `slots=True` (or with an explicit `__weakref__` slot if slots are introduced later), so instances are weak-referenceable. `src/gate0/feasibility/macos_stage_b_evidence_boundary.py` imports `weakref` and stores `weakref.ref[N4ASealHandoff]`; this is a non-owning reference to the exact registered handoff instance.
+
 The `generation_identity` field and parameters have exact existing runtime type `str`; `VerifiedRepositoryContext` is the exact existing registered context type. No generation/context alias is introduced.
 
 `CodeDirectoryIdentity.sha256` is SHA-256 of the exact CodeDirectory bytes. `code_limit`, `page_size`, ordered code-slot SHA-256 values, and ordered special-slot digest state are parsed from and validated against that same CodeDirectory. `special_slot_sha256` has exactly seven entries in order −1…−7; the −4 and −6 values are `None`, while their all-zero bytes are represented only in `SignedImageProjection.special_slot_state` as structural state. Requirements’ digest equals slot −2. No standalone team-identifier field is permitted. The team identifier remains structurally embedded in retained CodeDirectory bytes; do not claim it is absent. No declared/textual team identifier, certificate common name, email, personal name, designated-requirement expression, or CMS preimage is retained.
@@ -132,6 +134,17 @@ def project_signed_image(
     measured_primitive: N4ABoundaryPrimitive,
 ) -> SignedImageProjection: ...
 
+The implementation plan decomposes parsing from final projection assembly with this private helper in `src/gate0/feasibility/macos_stage_b_evidence_projection.py`:
+
+```python
+def _parse_signed_image_projection_source(
+    source: VerifiedSignedImageProjectionSource,
+    measured_primitive: N4ABoundaryPrimitive,
+) -> _ParsedSignedImageProjection: ...
+```
+
+`_ParsedSignedImageProjection` is private to that module and contains only validated parsed values and references to the exact retained source bytes needed to construct `SignedImageProjection`. Task 4 owns this parser/helper; Task 5 owns `project_signed_image`, closed canonical serialization, and the public complete projection.
+
 def seal_n4b(
     s7: S7AnchorCreateResult,
     handoff: N4ASealHandoff,
@@ -149,7 +162,7 @@ The source-capture operation derives all paths, member names, parser choice, and
 
 `src/gate0/feasibility/macos_stage_b_evidence_boundary.py` owns the registry and exactly one module-level `_REGISTRY_LOCK = threading.Lock()`. The lock is created once when that module is imported, is non-reentrant, and lives for the module/process lifetime. It is non-reentrant because each registry operation is designed to acquire once and inner helpers are explicitly lock-free; a reentrant lock would conceal accidental nested acquisitions and blur the critical-section boundary. It protects every read and write of `_REGISTRY` for every registered handle kind; all such operations use short `with _REGISTRY_LOCK` sections. No file I/O, parser work, Git operation, callback, or other external/helper operation occurs while the lock is held. Helpers called inside a critical section are lock-free “already locked” operations; no code reacquires this non-reentrant lock.
 
-An N4A seal-capability registry record is exactly the existing eight-tuple shape repurposed as `(handle, context, generation_identity: str, kind, used: bool, compatibility_primitive: N4ABoundaryPrimitive | None, handoff_identity: tuple[int, object] | None, lifecycle_token: object | None)`. Slot 6 changes from the N4A-only `primitive_consumed` boolean to handoff identity metadata `(id(handoff), capability_registration_token)`; slot 7 retains the capability lifecycle token. `used` at slot 4 is the sole N4A shared claim bit; there is no second consumed boolean or second claim map. No handoff/projection object, bytes, app path, or primitive copy is stored. Other handle kinds retain their exact current tuple layout and state transitions, including their unused/default slot behavior; this change does not impose the N4A tuple interpretation on them.
+An N4A seal-capability registry record is exactly the existing eight-tuple shape repurposed as `(handle, context, generation_identity: str, kind, used: bool, compatibility_primitive: N4ABoundaryPrimitive | None, handoff_registration: tuple[weakref.ReferenceType[N4ASealHandoff], object] | None, lifecycle_token: object | None)`. The boundary module imports `weakref`. Slot 6 contains `(weakref.ref(handoff), capability_lifecycle_token)`; the token is the exact object in slot 7. The weak reference is non-owning. No handoff/projection object, bytes, app path, or primitive copy is stored. `used` at slot 4 is the sole N4A shared claim bit; there is no second consumed boolean or second claim map. Other handle kinds retain their exact current tuple layout and state transitions, including their unused/default slot behavior; this change does not impose the N4A tuple interpretation on them.
 
 Both consumers call this exact private helper, owned by the boundary module:
 
@@ -163,11 +176,22 @@ def _claim_n4a_lifecycle(
 ) -> N4ABoundaryPrimitive | None: ...
 ```
 
-Only `claimant == "legacy_consume"` with `handoff is None`, or `claimant == "n4b_seal"` with the exact registered handoff, is valid. Under one uninterrupted `_REGISTRY_LOCK` critical section the helper checks exact capability identity, exact context identity, generation string equality, kind, lifecycle registration, expected handoff identity where applicable, and `used is False`. Any forged/copied/stale/cross-context/cross-generation/mismatched input refuses without changing the live record or slot. For legacy consumption only, it validates and retrieves the compatibility primitive through `_take_compatibility_primitive(record)`, then sets `used=True` and clears slot 5 before releasing the lock; it returns that exact object. For N4B, the helper never reads slot 5: after all exact ownership checks it sets `used=True`, clears slot 5 by constructing the replacement record from slots 0–4 and 6 only, and returns `None`. `seal_n4b` serializes `handoff.measured_primitive` only. The legacy wrapper returns the helper’s exact primitive.
+The same module owns this registration helper, called once by the verifier-owned N4A boundary after it constructs the complete handoff:
+
+```python
+def _bind_n4a_handoff(
+    capability: N4ASealCapability,
+    handoff: N4ASealHandoff,
+) -> None: ...
+```
+
+It stores `weakref.ref(handoff)` with the exact lifecycle token from registry slot 7 in slot 6. It does not retain the handoff or dereference/copy its projection.
+
+Only `claimant == "legacy_consume"` with `handoff is None`, or `claimant == "n4b_seal"` with the exact registered handoff, is valid. Under one uninterrupted `_REGISTRY_LOCK` critical section the helper checks exact capability identity, exact context identity, generation string equality, kind, lifecycle registration, expected handoff identity where applicable, and `used is False`. N4B validation loads the referent once and requires `registered_handoff_ref() is handoff`; it MUST NOT use dataclass value equality, weak-reference equality, `id(handoff)`, or a numeric identity fallback. A dead referent refuses closed. A live copied or independently reconstructed value-equal handoff refuses because the registered referent is not that object. Any forged/copied/stale/cross-context/cross-generation/mismatched input refuses without changing the live record or slot. For legacy consumption only, it validates and retrieves the compatibility primitive through `_take_compatibility_primitive(record)`, then sets `used=True` and clears slot 5 before releasing the lock; it returns that exact object. For N4B, the helper never reads slot 5: after all exact ownership checks it sets `used=True`, clears slot 5 by constructing the replacement record from slots 0–4 and 6 only, and returns `None`. `seal_n4b` serializes `handoff.measured_primitive` only. The legacy wrapper returns the helper’s exact primitive.
 
 The claim lock ends immediately after this state transition. N4B then validates primitive/projection content outside the lock. Thus valid ownership followed by malformed content remains consumed and creates no B; invalid impostors leave the original usable. Legacy-first blocks N4B, N4B-first blocks legacy consumption, and simultaneous valid claims permit at most one success. `_take_compatibility_primitive` is called only for the legacy claimant and is the instrumented no-registry-source proof seam; the N4B tests replace it with a function that raises and prove successful sealing never calls it. Reading `result.primitive` as ordinary result data is not a claim.
 
-Forged/copied/stale capabilities, reconstructed/copied/stale handoffs, and cross-context/generation combinations refuse before changing the live original. Once exact live ownership is established, N4B claims before validating content. Malformed content after that claim remains consumed and creates no B; retry with altered content refuses. There is no recovery lookup, fallback registry read, side map, or ambient state.
+Forged/copied/stale capabilities, reconstructed/copied/stale handoffs, and cross-context/generation combinations refuse before changing the live original. Exact handoff cases include copied handoff while original is live, a reconstructed value-equal handoff, a dead registered weak referent, a stale prior-generation handoff, and an unrelated handoff with the same field values. Tests prove acceptance structurally through `registered_handoff_ref() is handoff`, without attempting probabilistic object-ID reuse. Registry/source instrumentation also proves there is no fallback to projection or primitive bytes. Once exact live ownership is established, N4B claims before validating content. Malformed content after that claim remains consumed and creates no B; retry with altered content refuses. There is no recovery lookup, fallback registry read, side map, or ambient state.
 
 ## 7. Projection parser, seal tree, and privacy invariants
 
@@ -193,7 +217,7 @@ Top-level object keys are exactly, in schema-defined inventory (serialization or
 
 No unknown, missing, extra, renamed, wrong-type, duplicate, or null field is accepted. Prohibited values/keys include any standalone team identifier; personal name, email, certificate common name, designated-requirement text or digest proxy; Requirements or CMS bytes; application/source paths; capability, registry, capture-registration or handoff tokens; B commit/tree/blob identity; post-B-only identity; extra primitive fields; provider/parser selectors.
 
-Canonical serialization is: UTF-8 without BOM; object keys sorted lexicographically by their UTF-8 byte sequences; arrays preserve only the explicit orders defined above; quote, reverse solidus and control characters use shortest valid JSON escapes; all other Unicode scalar values emit directly in UTF-8 without normalization; integers use base-10 without leading zeros except zero; booleans and null use lowercase JSON tokens; no insignificant whitespace; no final LF. There are no floating-point values. The implementation plan’s Task 6 carries a synthetic literal fixture and exact byte hex/SHA-256 assertion generated solely from values included in the plan; it is not derived from protected or archive media. (See `canonical_identity_fixture` in the acceptance matrix, which binds the complete literal vector.)
+Canonical serialization is: UTF-8 without BOM; object keys sorted lexicographically by their UTF-8 byte sequences; arrays preserve only the explicit orders defined above; quote, reverse solidus and control characters use shortest valid JSON escapes; all other Unicode scalar values emit directly in UTF-8 without normalization; integers use base-10 without leading zeros except zero; booleans and null use lowercase JSON tokens; no insignificant whitespace; no final LF. There are no floating-point values. The implementation plan’s Task 5 carries a synthetic literal fixture and exact byte hex/SHA-256 assertion generated solely from values included in the plan; it is not derived from protected or archive media. (See `canonical_identity_fixture` in the acceptance matrix, which binds the complete literal vector.)
 
 ## 9. Direct downstream contract delta only
 
@@ -224,16 +248,16 @@ Proposed test write paths are exactly:
 
 No additional product or test paths are proposed. Planning artifacts in this proposal do not authorize implementation-time evidence writes beyond the exact evidence inventory to be named in the separate owner-approved authority packet. If execution proves another path unavoidable, stop and request scope expansion before editing it.
 
-## 12. Six fresh refinement cycles
+## 12. Six fresh V3 refinement cycles
 
-1. **Exact types/current subject:** re-read the current G0 constants, boundary, and consume signature at `4c1e39b4c069bdfc7df96f613a1b77d6d3a77df2`. The concrete generation identity is `str`; the repository context is `VerifiedRepositoryContext`; no generation/context alias is introduced. All successor fields and signatures use defined predecessor types or types defined in §4.
-2. **Atomic lock/claim closure:** current boundary source has no lock. Freeze a single non-reentrant module-level `threading.Lock` owned by the boundary module, its lifetime, full registry-access coverage, exact one critical section, sole `used` claim bit, slot handling, and unchanged other-handle transitions. Reject forged/stale inputs pre-claim; retain consumption after a valid claim followed by malformed content.
-3. **Test-command validity:** inspect `evidence_dag_interface_manifest.py` and confirm it defines no pytest tests. Bind the existing `test_evidence_constants.py::test_plan_owned_interface_manifest_is_unique_and_complete` and a new exact successor-manifest assertion in already allowed `test_evidence_boundary.py`; verify commands name test modules/functions and not the data-only manifest module.
-4. **Broad regression/downstream coverage:** inspect the frozen V7 plan and accepted G0 execution handoff/state. Bind the established local/synthetic `tests/gate0/unit` run (historical baseline 1,341 passed) with `-ra` outcome reconciliation; preserve direct-only Task 10–16 changes and label the broad run distinct from focused tests.
-5. **Zero-widening authority:** retain exact product, test, and evidence paths; set `allowed_globs` to `[]`; require explicit owner amendment for any additional path. No execution boundary is relaxed.
-6. **Durable freeze and adversarial close:** remove self-referential and unresolved placeholders; use prior content/bookkeeping checkpoints and exact blobs, with terminal branch and main refs resolved after fetch in the final report. Attempt to falsify undefined names, missing lock assumptions, zero-collected-test commands, focused-only coverage, wildcard path admission, and stale/unresolved handoff state. Each has a correction or a terminal check below.
+1. **Exact-instance/lifetime falsification:** challenge copied, reconstructed value-equal, dead-referent, stale-generation, and unrelated value-equal handoffs; require `registered_handoff_ref() is handoff`; prohibit numeric-ID reuse tests and projection/primitive fallback.
+2. **Dependency graph:** enumerate every task output and input; confirm no task consumes an API created by a later task and identify base-provided interfaces explicitly.
+3. **TDD executability:** check every task's intended RED failure and GREEN pass against only that task plus predecessors; reject collection/import failures as RED evidence.
+4. **Path/commit ownership:** count each Files block and compare its RED, implementation, GREEN, and commit path sets; keep the exact product/test/evidence inventories.
+5. **Candidate/evidence separation:** attempt to place a product/test path in any post-freeze commit; require candidate freeze first and evidence-path-only commits afterward, with candidate invalidation on later source/test byte changes.
+6. **Authority/freeze durability:** verify `allowed_globs: []`, refreshed content blob bindings, placeholder-free durable handoff, no self-referential SHA requirement, proposed-only authority, and open Problem state.
 
-**Challenge dispositions:** no undefined normative type remains; one exact lock primitive and helper are frozen; final pytest entrypoints collect real test functions; broad local/synthetic regression is required; no wildcard grants write authority; handoff artifacts contain exact immutable checkpoint/blob values and no unresolved markers. The final remote branch tip cannot be embedded in its own containing commit without a self-reference, so the final tip and final equality are recorded separately from the committed handoff in the terminal report after fetching the remote ref.
+The resulting acceptance matrix and durable handoff record these six V3 checks and the final Git blob bindings.
 
 ## 13. Acceptance and verification boundary
 
