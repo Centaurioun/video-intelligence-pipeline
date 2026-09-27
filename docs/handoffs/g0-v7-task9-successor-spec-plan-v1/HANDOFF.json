@@ -23,7 +23,7 @@
   },
   "implementation_plan": {
     "path": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md",
-    "git_blob": "659d327a26d1fb302b465e88778daa5af47a86cd"
+    "git_blob": "55bdb3e214b97e12dc16a9e7158ee04aba76df96"
   },
   "traceability_matrix": {
     "path": "docs/handoffs/g0-v7-task9-successor-spec-plan-v1/TRACEABILITY_MATRIX.json",
