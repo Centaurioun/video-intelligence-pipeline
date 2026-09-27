@@ -1,0 +1,108 @@
+{
+  "schema_version": "1.0",
+  "candidate_base_sha": "018e00ed291282928d204a202bd87c6e30f03904",
+  "planned_not_run": true,
+  "roots": [
+    {
+      "root_id": "S1-A-MANIFEST-SOURCE-BINDING",
+      "problem": "ROOT-K-DEF-3 / manifest-relative source identity",
+      "acceptance": [
+        {
+          "id": "A1-RED-GREEN-CWD-INDEPENDENCE",
+          "required_behavior": "On the exact base, preserve a pre-fix RED record for the pinned case; after remediation make the formerly strict-xfail case mandatory. The same manifest resolves a relative source path against the manifest parent from a different CWD, ignores a same-named decoy in CWD, and succeeds deterministically.",
+          "test_entrypoint": "tests/vip_fvs/adversarial/test_k_cli_falsify.py::test_claim7_relative_source_path_resolves_against_the_manifest_directory"
+        },
+        {
+          "id": "A2-ABSOLUTE-PATH-COMPATIBILITY",
+          "required_behavior": "Absolute manifest paths preserve current meaning; source bytes/revision/policy binding remain those declared by the manifest.",
+          "test_entrypoint": "tests/vip_fvs/adversarial/test_k_cli_falsify.py"
+        },
+        {
+          "id": "A3-ROOT-O-AUTHORITY-NONWEAKENING",
+          "required_behavior": "Frozen Root-O authorization refusals still occur before source probing or index mutation; no identity, authorization, digest, scope, or accepted-input predicate is widened.",
+          "test_entrypoints": [
+            "tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py",
+            "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+            "tests/vip_fvs/adversarial/test_k_semantic_source_revision_identity.py"
+          ],
+          "frozen_evidence_ref": "5eb56b2fd9373470dcabdf71b00b20db6fcb06ac:.orchestration/software-architecture-completion-20260925-v1/goals/root-o-recert-001-authority-boundary-remediation-v1/VERIFICATION_LEDGER.json"
+        }
+      ],
+      "broad_regression": [
+        "tests/vip_fvs/adversarial/test_k_cli_falsify.py",
+        "tests/vip_fvs/adversarial/test_k_semantic_source_revision_identity.py",
+        "tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py",
+        "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+        "focused VIP-FVS CLI and real-source preparation tests"
+      ],
+      "evidence_requirement": "Record exact candidate SHA, exact test command/output, source manifest fixture identity, CWD and decoy paths, and separate post-candidate evidence head. No provider or protected media."
+    },
+    {
+      "root_id": "S1-B-PERSISTED-PRODUCING-PROVENANCE",
+      "problem": "ROOT-K-DEF-11",
+      "acceptance": [
+        {
+          "id": "B1-P1-P2-RESUME-PROVENANCE",
+          "required_behavior": "Index under producing decision/inventory P1, then resume the same content/path/revision under currently authorized P2. The returned row provenance remains P1; invocation_ref exposes P2 as the current-use authorization. Never return P2 as the producer of P1 rows.",
+          "test_entrypoint": "tests/vip_fvs/adversarial/test_k_multisource_falsify.py::test_resume_does_not_restamp_persisted_hit_provenance_with_a_reissued_policy"
+        },
+        {
+          "id": "B2-PERSISTENCE-ROUNDTRIP",
+          "required_behavior": "Producer policy/inventory identifiers survive SQLite commit, close/reopen, search, adapter materialization, and MultiSourceHit projection without being reconstructed from a new binding.",
+          "test_entrypoints": [
+            "experiments/persistent_local_index/tests/test_storage.py",
+            "experiments/persistent_local_index/tests/test_indexer.py",
+            "experiments/persistent_local_index/tests/test_search.py",
+            "experiments/persistent_local_index/tests/test_search_materialization.py",
+            "tests/vip_fvs/integration/test_multisource_operational_path.py"
+          ]
+        },
+        {
+          "id": "B3-LEGACY-AND-ABSENT-PROVENANCE",
+          "required_behavior": "Legacy schema migration and read-only query behavior are explicit and tested. Missing historical producer metadata is represented as absent/NOT_OBSERVED or a named refusal; it is never guessed, restamped, or silently migrated by a read-only path.",
+          "test_entrypoints": [
+            "experiments/persistent_local_index/tests/test_storage.py",
+            "experiments/persistent_local_index/tests/test_search.py",
+            "tests/vip_fvs/adversarial/test_k_multisource_falsify.py::test_legacy_location_row_without_revision_column_raises_stable_code",
+            "tests/vip_fvs/adversarial/test_k_semantic_lifecycle_falsify.py::test_unmigrated_legacy_query_fails_with_a_named_module_error"
+          ]
+        },
+        {
+          "id": "B4-ROOT-O-AUTHORITY-NONWEAKENING",
+          "required_behavior": "P1 is descriptive provenance, never authority for P2. Current policy is rechecked as before; unauthorized/stale P2 cannot read/index/claim; no database write occurs before current authorization passes.",
+          "test_entrypoints": [
+            "tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py",
+            "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+            "tests/vip_fvs/adversarial/test_k_semantic_source_revision_identity.py"
+          ],
+          "frozen_evidence_ref": "5eb56b2fd9373470dcabdf71b00b20db6fcb06ac:.orchestration/software-architecture-completion-20260925-v1/goals/root-o-recert-001-authority-boundary-remediation-v1/VERIFICATION_LEDGER.json"
+        }
+      ],
+      "broad_regression": [
+        "experiments/persistent_local_index/tests excluding the deliberately optional tests/test_embedding.py heavy model runtime",
+        "tests/vip_fvs/adversarial/test_k_multisource_falsify.py",
+        "tests/vip_fvs/adversarial/test_k_semantic_source_revision_identity.py",
+        "tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py",
+        "tests/vip_fvs/adversarial/test_v5_semantic_identity.py",
+        "tests/vip_fvs/integration/test_multisource_operational_path.py"
+      ],
+      "evidence_requirement": "Record migration behavior, schema identity, exact before/after provenance values, invocation_ref, byte-preservation checks, exact candidate SHA, test outputs, and a separate evidence head."
+    }
+  ],
+  "cross_root_convergence": [
+    "Both roots start from candidate 018e00ed291282928d204a202bd87c6e30f03904.",
+    "Product and evidence heads remain distinct per root.",
+    "Verify disjoint changed paths and record contract deltas before any later integration decision.",
+    "Run shared Root-O authorization regression on the converged candidate; do not infer PASS from either root's completion alone.",
+    "No automatic merge, canonical-main integration, Gate promotion, production export, or real-source execution."
+  ],
+  "resource_and_fixture_constraints": {
+    "generated_synthetic_fixture": "YES: tiny local fixture for S1-A; existing fake embedder/synthetic rows for S1-B.",
+    "ffmpeg": "Only if the pinned CLI test requires generated MP4; serialize this fixture/test lease.",
+    "heavy_local_model": "NO",
+    "provider_model_cloud": "NO",
+    "protected_archive_media": "NO",
+    "network_or_dependency_install": "NO",
+    "production_render_export": "NO"
+  }
+}

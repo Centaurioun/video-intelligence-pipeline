@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.0",
+  "terminal_state": "S1_PREACTIVATION_SPLIT_REQUIRED",
+  "base_sha": "018e00ed291282928d204a202bd87c6e30f03904",
+  "classifications": [
+    {
+      "surface": "S1-A vs S1-B product and test ownership",
+      "classification": "PARALLEL_WITH_LATER_CONVERGENCE",
+      "evidence": "A owns only src/vip_fvs/cli.py and test_k_cli_falsify.py. B owns persistent-index storage/indexer/search, retrieval_adapter/coordinator, and its exact tests. No exact product/test/evidence path is shared. Both are based on frozen 018e00ed and share only broad regression execution and later comparison.",
+      "constraint": "Separate branches/worktrees and product/evidence heads; do not assign shared tests or artifacts to both.",
+      "convergence": "Compare exact candidate paths/contracts and run the shared Root-O authorization regression on the converged candidate."
+    },
+    {
+      "surface": "S1-A / S1-B vs semantic-core, multisource, and persistent-index historical candidates",
+      "classification": "HARD_DEPENDENCY",
+      "evidence": "The roots consume the frozen Root-N/Root-K and Root-O product tree only through exact base 018e00ed291282928d204a202bd87c6e30f03904. They do not import moving branches or overlay candidate paths.",
+      "constraint": "Use 018e00ed as BASE_SHA; no rebasing onto evidence head or independently moving semantic-core branch. Any new active writer on src/vip_fvs/{retrieval_adapter,coordinator}.py or experiments/persistent_local_index/{storage,indexer,search}.py MUST_SERIALIZE with S1-B."
+    },
+    {
+      "surface": "S1-A vs S2 generated real-source editorial/QC E2E",
+      "classification": "MUST_SERIALIZE",
+      "evidence": "S2 is parked and has no frozen exact write packet. S1-A owns src/vip_fvs/cli.py and its K CLI adversarial test; a future S2 writer may depend on or change CLI input behavior.",
+      "constraint": "Before dispatching either, freeze S2 paths/contracts. If S2 excludes both S1-A paths and does not consume manifest-relative binding, reclassify from that packet. Route the non-hermetic /tmp-generated-media test and DELTA-L-4 to S2 or a separately authorized Root-G goal."
+    },
+    {
+      "surface": "S1-B vs S2 generated real-source editorial/QC E2E",
+      "classification": "MUST_SERIALIZE",
+      "evidence": "S1-B changes coordinator/retrieval materialization and persisted index outputs that a real-source/editorial E2E may consume. S2 currently has no frozen interface packet, so independence is unproven.",
+      "constraint": "Do not run a writer on overlapping coordinator, retrieval_adapter, index, or assigned test paths concurrently. Reclassify only after exact S2 interface and write scopes are frozen."
+    },
+    {
+      "surface": "S1-A / S1-B vs Root-O authority and source-identity contracts",
+      "classification": "HARD_DEPENDENCY",
+      "evidence": "Both proposals consume frozen Root-O product candidate 018e00ed, independently recertified at evidence head 5eb56b2. The evidence head has no product/test/schema/config/script delta over the candidate.",
+      "constraint": "Root-O policy, authorization, source identity, and pre-runtime refusal paths are read-only. Both roots must run the listed Root-O nonweakening regressions. Root-O Admin V4 grants no S1 write authority."
+    },
+    {
+      "surface": "S1-A / S1-B vs current Gate-0 work",
+      "classification": "SAFE_PARALLEL",
+      "evidence": "Current Gate-0 V7 recovery ref origin/execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2 is 4c1e39b4c069bdfc7df96f613a1b77d6d3a77df2. Proposed writes exclude src/gate0/**, schemas/gate0/**, tests/gate0/** and consume no mutable Gate-0 interface. Gate-0 contracts are read-only evidence.",
+      "constraint": "If owner approval later adds a Gate-0 path or changes the accepted source identity domain, stop and reclassify; that is outside this packet."
+    },
+    {
+      "surface": "S1-A / S1-B vs Gate-3/editorial receipt/schema surfaces",
+      "classification": "NOT_APPLICABLE",
+      "evidence": "S1 excludes src/gate3/**, schemas/vip_fvs/**, real_source_service.py, real_plan.py, editorial-plan, human-decision, receipt, verifier, and QC implementation paths.",
+      "constraint": "S1-B's coordinator/retrieval outputs still receive read-only Root-O/real-source regression. Any separate Gate-3 or S2 writer touching coordinator.py, retrieval_adapter.py, cli.py, or an assigned test path MUST_SERIALIZE until convergence."
+    },
+    {
+      "surface": "S1-A/B vs current Epoch-2 owner decision / Epoch-3 activator",
+      "classification": "HARD_DEPENDENCY",
+      "evidence": "V2 says zero READY roots, S1 PARKED_OWNER_DIRECTION, and Epoch-3 requires explicit owner approval of the selected wave.",
+      "constraint": "Do not create execution branches, write product/tests, or run the activator before both exact owner selection and separate admin/root registration."
+    }
+  ],
+  "shared_contracts": [
+    {
+      "contract": "Root-O source authorization and policy decision",
+      "classification": "HARD_DEPENDENCY",
+      "owner_action": "No edit in S1; regression-only. P1 producer provenance must never authorize P2 current use."
+    },
+    {
+      "contract": "Persistent MultiSourceHit producer provenance",
+      "classification": "PARALLEL_WITH_LATER_CONVERGENCE",
+      "owner_action": "S1-B proposes a clarified meaning for policy_decision_ref/inventory_digest and preserves invocation_ref semantics; document migration and consumers in its handoff."
+    },
+    {
+      "contract": "Revision-ID domain shared across K, Root-G, Gate-0",
+      "classification": "NOT_APPLICABLE",
+      "owner_action": "Exclude ROOT-K-DEF-9; require a separate owner-visible contract decision before changing the identity vocabulary."
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.0",
+  "status": "S1_PREACTIVATION_SPLIT_REQUIRED",
+  "goal_id": "S1-PREACTIVATION-PACKET-V1",
+  "portfolio_id": "remaining-work-portfolio-v1",
+  "planning_branch": "planning/s1-preactivation-packet-v1",
+  "base_sha": "01b5d31584143eaefbc2fc9fec7e36ebce8d7b53",
+  "head_sha": "RESOLVE_WITH_git_rev_parse_planning/s1-preactivation-packet-v1",
+  "canonical_main_local_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "canonical_main_remote_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "active_planning_branch_remote": "origin/planning/s1-preactivation-packet-v1 (new non-force branch push planned after required verifier and secret audit)",
+  "execution_branches_created": false,
+  "owner_activation_granted": false,
+  "epoch3_activator_run": false,
+  "frozen_product_base_sha": "018e00ed291282928d204a202bd87c6e30f03904",
+  "root_o_evidence_head_sha": "5eb56b2fd9373470dcabdf71b00b20db6fcb06ac",
+  "problem_ids": {
+    "still_live_s1": [
+      "ROOT-K-DEF-3 / manifest-relative source identity",
+      "ROOT-K-DEF-11",
+      "F2-D3 legacy schema read-only query refusal"
+    ],
+    "separate_goal_or_contract_decision": ["ROOT-K-DEF-9"],
+    "superseded_or_resolved": [
+      "ROOT-K-DEF-10",
+      "PROB-L-K-SHORT-VECTOR-APPEND",
+      "PROB-L-K-MIRROR-FAILURE-ASYMMETRY",
+      "PROB-L-DEF10-VERIFIER-SUBTREE-GRANT",
+      "DELTA-L-1",
+      "DELTA-L-3",
+      "Root-K DEF-8 negative-control weakness",
+      "PROB-L-K-SIBLING-GUARD-TOCTOU",
+      "PROB-L-K-LATE-REFUSAL-BRICKS-GENERATION",
+      "PROB-L-K-GENERATION-ID-UNVALIDATED"
+    ],
+    "deferred_outside_s1": [
+      "DELTA-L-4",
+      "PROB-L-G-REVIEWBUNDLE-RESIDUAL",
+      "non-hermetic generated-media integration test"
+    ]
+  },
+  "changed_paths": [
+    "docs/surveys/remaining-work-portfolio-v1/s1-preactivation/S1_RESIDUAL_REVALIDATION.md",
+    "docs/surveys/remaining-work-portfolio-v1/s1-preactivation/S1_PROPOSED_ACTIVATION_PACKET.json",
+    "docs/surveys/remaining-work-portfolio-v1/s1-preactivation/S1_WRITE_DOMAIN_MATRIX.json",
+    "docs/surveys/remaining-work-portfolio-v1/s1-preactivation/S1_ACCEPTANCE_MATRIX.json",
+    "docs/surveys/remaining-work-portfolio-v1/s1-preactivation/S1_OVERLAP_MATRIX.json",
+    "docs/surveys/remaining-work-portfolio-v1/s1-preactivation/HANDOFF.json"
+  ],
+  "candidate_evidence_separation": "S1-A and S1-B each freeze a product candidate before later evidence commits. Base both on 018e00ed; never use 5eb56b2 as product base.",
+  "verification": {
+    "fresh_fetch": "PASS; expected main/frontier/package/Goal-C/Root-O refs matched the fetched subjects.",
+    "source_validation": "PASS; exact code, test markers, Problem records, later-lineage handoffs, Root-N admin disposition, and Root-O verification ledger were inspected. Two independent read-only investigation lanes and one overlap lane completed with no writes.",
+    "json_artifact_parse": "PENDING",
+    "tests_run": false,
+    "workspace_verifier": "PASS_WITH_THREE_RECORDED_BASELINE_FINDINGS: branch is not main; reference-pack source/map integrity; prototype .env.local absent/not ignored. SOURCE-AUTH unauthorized-count=0.",
+    "secret_audit": "PASS; verify-workspace high-confidence tracked-file scan found no matches. Re-run against staged packet before push."
+  },
+  "open_problem_ids": [
+    "ROOT-K-DEF-3 / manifest-relative source identity",
+    "ROOT-K-DEF-11",
+    "ROOT-K-DEF-9 (separate identity contract decision)",
+    "DELTA-L-4 / PROB-L-G-REVIEWBUNDLE-RESIDUAL (one deferred, nonblocking Root-G residual)",
+    "non-hermetic generated-media integration test (S2/editorial reliability)"
+  ],
+  "contract_deltas": [
+    "S1-A proposes manifest-relative source_path resolution while preserving absolute paths and the accepted revision-ID domain.",
+    "S1-B proposes producer-provenance semantics for persisted policy_decision_ref/inventory_digest; current-use invocation_ref remains distinct."
+  ],
+  "blocker": "Owner must choose S1-A, S1-B, both as separate roots, or neither; authorize exact paths/branches and current admin registration. S1 is not READY for execution until then.",
+  "next_owner_decision": "Approve or reject the exact split packet. If approving, separately bind each selected execution branch, BASE_SHA=018e00ed291282928d204a202bd87c6e30f03904, listed WRITE_PATHS, and exact admin/root registration. Leave S2 residuals parked unless separately authorized.",
+  "terminal_vocabulary": "S1_PREACTIVATION_SPLIT_REQUIRED; do not report S1_OPERATIONAL_INTEGRITY_CANDIDATE_READY."
+}

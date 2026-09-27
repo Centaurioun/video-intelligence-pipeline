@@ -1,0 +1,164 @@
+{
+  "schema_version": "1.0",
+  "terminal_state": "S1_PREACTIVATION_SPLIT_REQUIRED",
+  "portfolio_id": "remaining-work-portfolio-v1",
+  "goal_id": "S1-PREACTIVATION-PACKET-V1",
+  "review_only": true,
+  "owner_activation_granted": false,
+  "epoch3_activator_run": false,
+  "planning_branch": "planning/s1-preactivation-packet-v1",
+  "planning_base_sha": "01b5d31584143eaefbc2fc9fec7e36ebce8d7b53",
+  "canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "frozen_product_base_sha": "018e00ed291282928d204a202bd87c6e30f03904",
+  "root_o_evidence_head_sha": "5eb56b2fd9373470dcabdf71b00b20db6fcb06ac",
+  "base_semantics": "Both proposed execution roots must start from the frozen Root-O product candidate. The evidence head is evidence-only and is not a product base.",
+  "current_frontier": {
+    "epoch2_branch": "planning/remaining-work-frontier-recompute-v1",
+    "epoch2_head_sha": "7c2adacd85e1b4f74361b6be608c425a1d1e498b",
+    "gate0_current_ref": "origin/execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
+    "gate0_current_head_sha": "4c1e39b4c069bdfc7df96f613a1b77d6d3a77df2",
+    "status": "EPOCH2_FRONTIER_RECOMPUTED",
+    "ready_count": 0,
+    "s1_status": "PARKED_OWNER_DIRECTION",
+    "root_o_recertification": "ROOT_O_RECERT_001_PASS",
+    "root_o_problem_disposition": "PROB-ROOT-O-RECERT-001=CLOSED_BY_INDEPENDENT_RECERTIFICATION"
+  },
+  "capability_outcome": "Split S1 into two independently useful and disjoint operational-integrity outcomes: resolve CWD-dependent relative source-manifest binding (S1-A), and preserve the actual producing policy/inventory provenance through persistent-index resume and search materialization (S1-B). Preserve all Root-O frozen authorization behavior.",
+  "proposed_roots": [
+    {
+      "goal_id": "S1-A-MANIFEST-SOURCE-BINDING",
+      "capability_outcome": "Resolve each relative source_path against the containing source manifest directory, independent of process CWD, while preserving existing absolute-path behavior and source authorization checks.",
+      "base_sha": "018e00ed291282928d204a202bd87c6e30f03904",
+      "execution_branch": "execution/remaining-work-epoch3-20260927-v1/s1a-manifest-source-binding",
+      "authority_ref": "OWNER_ACTIVATION_REQUIRED; Root-O Admin V4 does not authorize this Goal.",
+      "product_write_paths": ["src/vip_fvs/cli.py"],
+      "test_write_paths": ["tests/vip_fvs/adversarial/test_k_cli_falsify.py"],
+      "evidence_paths": [
+        ".orchestration/remaining-work-portfolio-v1/epoch3/s1a/CONTEXT.md",
+        ".orchestration/remaining-work-portfolio-v1/epoch3/s1a/PROBLEMS.json",
+        ".orchestration/remaining-work-portfolio-v1/epoch3/s1a/VERIFICATION_LEDGER.json",
+        ".orchestration/remaining-work-portfolio-v1/epoch3/s1a/REVIEW.md",
+        ".orchestration/remaining-work-portfolio-v1/epoch3/s1a/handoff.json"
+      ],
+      "allowed_globs": [],
+      "read_only_paths": [
+        "src/vip_fvs/source_adapter.py",
+        "src/vip_fvs/pilot_authorization.py",
+        "src/vip_fvs/real_source_service.py",
+        "tests/vip_fvs/adversarial/test_k_semantic_source_revision_identity.py",
+        "tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py",
+        "tests/vip_fvs/adversarial/test_v5_semantic_identity.py"
+      ],
+      "expected_problems_addressed": ["ROOT-K-DEF-3 / manifest-relative source identity"],
+      "expected_problems_excluded": [
+        "ROOT-K-DEF-9",
+        "ROOT-K-DEF-10",
+        "ROOT-K-DEF-11",
+        "PROB-L-G-REVIEWBUNDLE-RESIDUAL",
+        "DELTA-L-4"
+      ],
+      "shared_contract_delta": "No accepted revision-ID domain change. Relative path resolution is anchored to the manifest's directory; later convergence records this behavior.",
+      "resource_class": "LIGHT_LOCAL_SYNTHETIC_WITH_SERIALIZED_TINY_FFMPEG_FIXTURE_IF_REQUIRED",
+      "branch_creation_required": true,
+      "synthetic_fixtures_required": true,
+      "provider_model_cloud_media_authority_required": false,
+      "dependency_install_required": false,
+      "heavy_local_execution_required": false
+    },
+    {
+      "goal_id": "S1-B-PERSISTED-PRODUCING-PROVENANCE",
+      "capability_outcome": "Keep the persisted producing policy_decision_ref and inventory_digest on indexed evidence across SKIPPED_UNCHANGED resume, while invocation_ref continues to identify current-use authorization; expose truthful persisted provenance through search materialization and multisource hits. Define explicit legacy-schema query/migration behavior so absent historical revision/provenance columns do not escape as raw SQLite errors or get inferred.",
+      "base_sha": "018e00ed291282928d204a202bd87c6e30f03904",
+      "execution_branch": "execution/remaining-work-epoch3-20260927-v1/s1b-persisted-producing-provenance",
+      "authority_ref": "OWNER_ACTIVATION_REQUIRED; Root-O Admin V4 does not authorize this Goal.",
+      "product_write_paths": [
+        "experiments/persistent_local_index/storage.py",
+        "experiments/persistent_local_index/indexer.py",
+        "experiments/persistent_local_index/search.py",
+        "src/vip_fvs/retrieval_adapter.py",
+        "src/vip_fvs/coordinator.py"
+      ],
+      "test_write_paths": [
+        "experiments/persistent_local_index/tests/test_storage.py",
+        "experiments/persistent_local_index/tests/test_indexer.py",
+        "experiments/persistent_local_index/tests/test_search.py",
+        "experiments/persistent_local_index/tests/test_search_materialization.py",
+        "tests/vip_fvs/adversarial/test_k_multisource_falsify.py",
+        "tests/vip_fvs/adversarial/test_k_semantic_lifecycle_falsify.py",
+        "tests/vip_fvs/integration/test_multisource_operational_path.py"
+      ],
+      "evidence_paths": [
+        ".orchestration/remaining-work-portfolio-v1/epoch3/s1b/CONTEXT.md",
+        ".orchestration/remaining-work-portfolio-v1/epoch3/s1b/PROBLEMS.json",
+        ".orchestration/remaining-work-portfolio-v1/epoch3/s1b/VERIFICATION_LEDGER.json",
+        ".orchestration/remaining-work-portfolio-v1/epoch3/s1b/REVIEW.md",
+        ".orchestration/remaining-work-portfolio-v1/epoch3/s1b/handoff.json"
+      ],
+      "allowed_globs": [],
+      "read_only_paths": [
+        "src/vip_fvs/source_adapter.py",
+        "src/vip_fvs/pilot_authorization.py",
+        "src/vip_fvs/real_source_service.py",
+        "tests/vip_fvs/adversarial/test_k_semantic_source_revision_identity.py",
+        "tests/vip_fvs/adversarial/test_v4_pre_runtime_authorization.py",
+        "tests/vip_fvs/adversarial/test_v5_semantic_identity.py"
+      ],
+      "expected_problems_addressed": [
+        "ROOT-K-DEF-11",
+        "F2-D3 legacy schema read-only query refusal (pinned strict-xfail nodes)"
+      ],
+      "expected_problems_excluded": [
+        "ROOT-K-DEF-9",
+        "ROOT-K-DEF-10",
+        "PROB-L-K-SHORT-VECTOR-APPEND",
+        "PROB-L-K-MIRROR-FAILURE-ASYMMETRY",
+        "PROB-L-DEF10-VERIFIER-SUBTREE-GRANT",
+        "DELTA-L-1",
+        "DELTA-L-3",
+        "DELTA-L-4",
+        "PROB-L-G-REVIEWBUNDLE-RESIDUAL"
+      ],
+      "shared_contract_delta": "Persisted MultiSourceHit provenance fields mean the policy/inventory that produced the rows; invocation_ref remains the current-use authorization. Record any migration and producer/consumer compatibility delta explicitly.",
+      "resource_class": "LIGHT_LOCAL_SYNTHETIC; SERIALIZE OPTIONAL-MEDIA OR FFmpeg SUITES",
+      "branch_creation_required": true,
+      "synthetic_fixtures_required": true,
+      "provider_model_cloud_media_authority_required": false,
+      "dependency_install_required": false,
+      "heavy_local_execution_required": false
+    }
+  ],
+  "overlap_convergence": {
+    "s1a_vs_s1b": "PARALLEL_WITH_LATER_CONVERGENCE; exact product and test write paths are disjoint. Use distinct isolated worktrees and candidate/evidence heads.",
+    "s1a_vs_s2": "MUST_SERIALIZE if S2 owns src/vip_fvs/cli.py or tests/vip_fvs/adversarial/test_k_cli_falsify.py; otherwise re-evaluate from a frozen S2 packet.",
+    "s1b_vs_semantic_core_multisource": "MUST_SERIALIZE for any writer of persistent_local_index storage/indexer/search or coordinator/retrieval_adapter paths.",
+    "s1_vs_gate0": "SAFE_PARALLEL with the exact proposed path sets; no Gate-0 code, schema or tests are writable.",
+    "s1_vs_root_o_contracts": "HARD_DEPENDENCY satisfied by frozen candidate 018e00ed…; Root-O authority behavior is a mandatory regression invariant, not write scope.",
+    "s1_vs_gate3_editorial_receipt_schema": "NOT_APPLICABLE to S1 writes; read-only regression boundary only.",
+    "convergence_entry": "After both owner-approved candidates are frozen, compare exact changed paths, public contracts, migrations, Problem dispositions, Root-O regressions and evidence heads. Keep product candidate SHAs distinct from later evidence commits; no automatic merge or Gate promotion."
+  },
+  "denied_scope": [
+    "src/vip_fvs/pilot_authorization.py",
+    "src/vip_fvs/source_adapter.py",
+    "src/vip_fvs/real_source_service.py",
+    "src/gate0/**",
+    "schemas/gate0/**",
+    "tests/gate0/**",
+    "src/gate2/**",
+    "src/gate3/**",
+    "schemas/vip_fvs/**",
+    "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+    "scripts/verify-workspace.sh",
+    "all unspecified paths"
+  ],
+  "required_authority": {
+    "owner_activation": "Explicit approval of one or both exact subgoal packets, exact BASE_SHA, execution branch names and listed WRITE_PATHS.",
+    "admin_registration": "Separately register each approved root and exact src/ path authorization in current portfolio/admin state before writes; do not use a wildcard grant or edit the verifier inside S1.",
+    "root_o_admin_v4": "INSUFFICIENT; does not authorize S1-A or S1-B writes.",
+    "provider_model_cloud_protected_archive_network": "NO",
+    "dependency_install": "NO",
+    "production_export_gate_promotion_canonical_main_integration": "NO"
+  },
+  "candidate_evidence_separation": "Freeze each product candidate at its exact candidate SHA. Append verification, review, and handoff on later evidence commits. Never use an evidence-head SHA as BASE_SHA.",
+  "epoch3_template_revision_required": false,
+  "next_owner_decision": "Choose whether to approve S1-A, S1-B, both as separate Epoch-3 roots, or neither. Approval must bind each selected branch, BASE_SHA=018e00ed291282928d204a202bd87c6e30f03904, exact write paths, and separate current admin/root registration. The remaining live Root-G publication residual and the non-hermetic generated-media integration test remain parked for S2 or a separately approved Root-G goal."
+}
