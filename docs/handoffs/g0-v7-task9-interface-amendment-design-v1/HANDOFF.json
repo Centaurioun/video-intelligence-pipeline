@@ -92,8 +92,17 @@
     ],
     "tracked_secret_scan": "PASS_NO_MATCHES",
     "remote_push_before_revision": false,
-    "remote_push_after_revision": "PENDING",
-    "final_local_remote_match": false
+    "remote_push_after_revision": "PASS_DESIGN_CONTENT_CHECKPOINT_PUSHED",
+    "final_local_remote_match": true,
+    "canonical_main_sync": {
+      "local_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "origin_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+      "equal": true
+    },
+    "g0_execution_remote_observation": {
+      "branch": "execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
+      "head": "4c1e39b4c069bdfc7df96f613a1b77d6d3a77df2"
+    }
   },
   "PRODUCT_IMPLEMENTATION_PERFORMED": "NO",
   "NEXT_STEP_REQUIRES_OWNER_DESIGN_APPROVAL": "YES",
@@ -128,13 +137,13 @@
   },
   "branch_durability": {
     "planning_branch": "planning/g0-v7-task9-interface-amendment-design-v1",
-    "pre_revision_local_head": "ed54a294d6a5a7b9a8949848e5eda5891f1a7d26",
-    "pre_revision_remote_head": "ed54a294d6a5a7b9a8949848e5eda5891f1a7d26",
-    "pre_revision_heads_match": true,
-    "final_local_head": "PENDING_PUSH_VERIFICATION",
-    "final_remote_head": "PENDING_PUSH_VERIFICATION",
-    "final_heads_match": false,
-    "final_head_note": "After the final metadata commit, this file records the preceding pushed design-content checkpoint because a commit cannot embed its own SHA. The terminal response reports the actual containing commit SHA and fresh local/remote equality."
+    "revision_content_checkpoint_local_head": "a8a0b49369d9bfaac3b1a41ce87211c3206ad1ba",
+    "revision_content_checkpoint_remote_head": "a8a0b49369d9bfaac3b1a41ce87211c3206ad1ba",
+    "revision_content_checkpoint_heads_match": true,
+    "final_local_head": "a8a0b49369d9bfaac3b1a41ce87211c3206ad1ba",
+    "final_remote_head": "a8a0b49369d9bfaac3b1a41ce87211c3206ad1ba",
+    "final_heads_match": true,
+    "head_scope": "Last verified pushed design-content checkpoint preceding this handoff bookkeeping commit. The containing bookkeeping commit cannot record its own SHA; final containing local/remote tip is reported by the terminal response after fresh fetch."
   },
   "change_classification": {
     "product_code_changed": false,
