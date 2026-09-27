@@ -20,7 +20,7 @@
   },
   "previous_wip_checkpoint_sha": "02dfb7aaba1588b33e33b644b61b2400f4e59aef",
   "transfer_checkpoint_classification": "superseded; the 02dfb7aa WIP frontier was unreproducible and is no longer the active frontier",
-  "current_task": "Task 9",
+  "current_task": "Task 8 follow-up prerequisite to Task 9",
   "task1_status": "ACCEPTED",
   "task1_accepted_by": "DEEPSEEK_CONTROLLER",
   "task1_accepted_at_head": "e4ba2d393c586237a7b798cf4642f9a91aefbcc8",
@@ -70,11 +70,13 @@
   "behavioral_red_status": "OBSERVED_ACCEPTED_BY_OWNER_RULING; collection succeeded and tests executed against neutral scaffold; bootstrap failures excluded",
   "green_status": "OBSERVED",
   "task_review_status": "COMPLETE_PASS",
-  "open_problem_ids": [],
+  "open_problem_ids": [
+    "P-G0R-T9-PRIMITIVE-PROVENANCE"
+  ],
   "produced_contract_deltas": [],
   "python_native_closure_baseline": "NOT_OBSERVED",
   "generation_b_eligibility": "BLOCKED_ON_FUTURE_PROFILE_FREEZE_BASELINE",
-  "next_action": "Task 9 is active in isolated BUILD-TASK9-SEAL at exact base a12ff89b4a42a003483b025dd95b43155729307e. Implement the frozen privacy projection and N4b single-use seal, verify exact Task-9 FV1 inventory, focused/full tests and independent review; no live signing/build/provider activity.",
+  "next_action": "Resolve P-G0R-T9-PRIMITIVE-PROVENANCE with a narrow Task8 private-registry follow-up. In parallel preserve the Task9 candidate and correct its projection and additive-tree defects; rebase/reverify Task9 only after Task8 dependency acceptance.",
   "pre_push_checks": {
     "git_diff_cached_check": "PASS",
     "high_confidence_secret_scan": "PASS (no tracked-file matches; no secret-like patterns in diff)",
@@ -300,7 +302,7 @@
     "tracked_secret_scan": "PASS: no tracked-file matches",
     "authorized_source_scope": "PASS"
   },
-  "task9_status": "ACTIVE",
+  "task9_status": "WAITING_ON_DEPENDENCY_FIX",
   "task9_lane_id": "BUILD-TASK9-SEAL",
   "task9_lane_base_sha": "a12ff89b4a42a003483b025dd95b43155729307e",
   "task9_lane_branch": "codex/g0r-task9-seal",
@@ -310,5 +312,20 @@
     "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
     "tests/gate0/unit/test_evidence_projection.py",
     "tests/gate0/unit/test_evidence_seal.py"
-  ]
+  ],
+  "task8_followup_status": "ACTIVE",
+  "task8_followup_lane_id": "FIX-TASK8-N4A-PRIMITIVE-LINK",
+  "task8_followup_lane_base_sha": "96fab0aee0042e1238154a24dea75a22470e67a3",
+  "task8_followup_lane_branch": "codex/g0r-task8-primitive-link",
+  "task8_followup_lane_worktree": "/Users/yusuf/.codex/worktrees/g0r-task8-primitive-link/video-intelligence-pipeline",
+  "task8_followup_write_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_boundary.py"
+  ],
+  "task9_candidate_head": "884e9fc814135b5251fdc8f94e99197b2a96b77d",
+  "task9_remediation_handoff": {
+    "base_sha": "a12ff89b4a42a003483b025dd95b43155729307e",
+    "head_sha": "884e9fc814135b5251fdc8f94e99197b2a96b77d",
+    "review": "NOT_ACCEPTED; provenance, projection completeness and additive tree defects remain"
+  }
 }
