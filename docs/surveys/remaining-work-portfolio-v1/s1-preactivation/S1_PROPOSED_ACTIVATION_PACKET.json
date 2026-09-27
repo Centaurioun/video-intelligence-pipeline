@@ -11,6 +11,8 @@
   "canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
   "frozen_product_base_sha": "018e00ed291282928d204a202bd87c6e30f03904",
   "root_o_evidence_head_sha": "5eb56b2fd9373470dcabdf71b00b20db6fcb06ac",
+  "current_admin_authority_ref": "origin/execution/execution-portfolio-20260924-v1/bootstrap",
+  "current_admin_authority_sha": "ec77cdc033b0917e9a214bb6cbb989f82868d592",
   "base_semantics": "Both proposed execution roots must start from the frozen Root-O product candidate. The evidence head is evidence-only and is not a product base.",
   "current_frontier": {
     "epoch2_branch": "planning/remaining-work-frontier-recompute-v1",
@@ -153,6 +155,7 @@
   "required_authority": {
     "owner_activation": "Explicit approval of one or both exact subgoal packets, exact BASE_SHA, execution branch names and listed WRITE_PATHS.",
     "admin_registration": "Separately register each approved root and exact src/ path authorization in current portfolio/admin state before writes; do not use a wildcard grant or edit the verifier inside S1.",
+    "admin_registration_base": "ec77cdc033b0917e9a214bb6cbb989f82868d592; any updated record is a separately authorized owner/admin action and must be frozen before execution.",
     "root_o_admin_v4": "INSUFFICIENT; does not authorize S1-A or S1-B writes.",
     "provider_model_cloud_protected_archive_network": "NO",
     "dependency_install": "NO",

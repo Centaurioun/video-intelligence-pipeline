@@ -8,12 +8,15 @@
   "head_sha": "RESOLVE_WITH_git_rev_parse_planning/s1-preactivation-packet-v1",
   "canonical_main_local_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
   "canonical_main_remote_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
-  "active_planning_branch_remote": "origin/planning/s1-preactivation-packet-v1 (new non-force branch push planned after required verifier and secret audit)",
+  "active_planning_branch_remote": "origin/planning/s1-preactivation-packet-v1",
+  "planning_branch_push": "PASS; created with a non-force push and verified by a later fetch",
   "execution_branches_created": false,
   "owner_activation_granted": false,
   "epoch3_activator_run": false,
   "frozen_product_base_sha": "018e00ed291282928d204a202bd87c6e30f03904",
   "root_o_evidence_head_sha": "5eb56b2fd9373470dcabdf71b00b20db6fcb06ac",
+  "current_admin_authority_ref": "origin/execution/execution-portfolio-20260924-v1/bootstrap",
+  "current_admin_authority_sha": "ec77cdc033b0917e9a214bb6cbb989f82868d592",
   "problem_ids": {
     "still_live_s1": [
       "ROOT-K-DEF-3 / manifest-relative source identity",
@@ -51,10 +54,10 @@
   "verification": {
     "fresh_fetch": "PASS; expected main/frontier/package/Goal-C/Root-O refs matched the fetched subjects.",
     "source_validation": "PASS; exact code, test markers, Problem records, later-lineage handoffs, Root-N admin disposition, and Root-O verification ledger were inspected. Two independent read-only investigation lanes and one overlap lane completed with no writes.",
-    "json_artifact_parse": "PENDING",
+    "json_artifact_parse": "PASS; all five JSON artifacts parsed and ownership/vocabulary assertions passed.",
     "tests_run": false,
-    "workspace_verifier": "PASS_WITH_THREE_RECORDED_BASELINE_FINDINGS: branch is not main; reference-pack source/map integrity; prototype .env.local absent/not ignored. SOURCE-AUTH unauthorized-count=0.",
-    "secret_audit": "PASS; verify-workspace high-confidence tracked-file scan found no matches. Re-run against staged packet before push."
+    "workspace_verifier": "EXIT_1_WITH_THREE_RECORDED_BASELINE_FINDINGS: local branch is not main; reference-pack source/map integrity; prototype .env.local absent/not ignored. These are the same findings recorded by Epoch-2. SOURCE-AUTH unauthorized-count=0.",
+    "secret_audit": "PASS; staged high-confidence tracked-file scan found no matches."
   },
   "open_problem_ids": [
     "ROOT-K-DEF-3 / manifest-relative source identity",

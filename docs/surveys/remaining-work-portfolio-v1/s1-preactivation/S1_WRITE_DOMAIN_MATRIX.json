@@ -80,6 +80,11 @@
     "shared_writer": "NONE; keep one writer per isolated root. Do not move shared tests into both roots.",
     "unknown_paths": "Denied until exact owner amendment and new path-ownership disposition."
   },
+  "authority_read_only_reference": {
+    "ref": "origin/execution/execution-portfolio-20260924-v1/bootstrap",
+    "sha": "ec77cdc033b0917e9a214bb6cbb989f82868d592",
+    "use": "Input for a separate exact owner/admin registration. This packet creates no authority record and does not claim the current Root-O Admin V4 record permits either S1 root."
+  },
   "prohibited_paths": [
     "src/vip_fvs/pilot_authorization.py",
     "src/vip_fvs/source_adapter.py",
