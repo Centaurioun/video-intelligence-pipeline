@@ -91,6 +91,8 @@ def _git_input(argv: tuple[str, ...], cwd, input_bytes: bytes | None = None) -> 
                 if key.data == "stdin":
                     try:
                         input_offset += os.write(key.fileobj.fileno(), input_bytes[input_offset:input_offset + 65536])
+                    except BlockingIOError:
+                        continue
                     except BrokenPipeError as exc:
                         raise _fail("Git anchor closed its input pipe") from exc
                     if input_offset >= len(input_bytes):

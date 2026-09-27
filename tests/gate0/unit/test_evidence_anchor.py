@@ -96,6 +96,29 @@ def _authority(repo):
     return AuthorityTuple(repo.base, blob, blob, blob, 1)
 
 
+def test_git_input_retries_nonblocking_stdin_write(evidence_dag_tmp_git_repo, monkeypatch):
+    payload = b"deterministic nonblocking stdin regression"
+    expected = subprocess.run(("git", "hash-object", "--stdin"), cwd=evidence_dag_tmp_git_repo.root,
+                              input=payload, check=True, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE).stdout
+    real_write = os.write
+    calls = 0
+
+    def raise_blocking_once(fd, data):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise BlockingIOError(11, "injected nonblocking pipe backpressure")
+        return real_write(fd, data)
+
+    monkeypatch.setattr(anchormod.os, "write", raise_blocking_once)
+
+    actual = anchormod._git_input(("hash-object", "--stdin"), evidence_dag_tmp_git_repo.root, payload)
+
+    assert calls >= 2
+    assert actual == expected
+
+
 @pytest.fixture
 def evidence_dag_verified_repository_context(evidence_dag_tmp_git_repo, evidence_dag_s7_anchor):
     return gitmod.verify_repository_context(_authority(evidence_dag_tmp_git_repo), evidence_dag_s7_anchor.commit_sha)
