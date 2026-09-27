@@ -1615,7 +1615,10 @@ def _materialize_source_is_census_a(result) -> bool:
 
 
 def _transient_state_in_serialized_bytes(fixture: CensusCaseFixture, result) -> bool:
-    data = result.native_manifest_bytes
+    # CENSUS-20 observes the explicit return value of the governing serializer.
+    # Keep this helper tolerant of the other census observations, which receive
+    # the full stable-census result object.
+    data = result if isinstance(result, bytes) else result.native_manifest_bytes
     if str(fixture.base_root).encode("utf-8") in data or str(fixture.venv_root).encode("utf-8") in data:
         return True
     if _CENSUS_TRANSIENT_ALIAS_TARGET in data or b"../" in data:
@@ -1631,7 +1634,7 @@ def _census_runtime():
 def _case_trace(case_id: str, fixture: CensusCaseFixture, result, error,
                 classifier_ids) -> tuple[str, ...]:
     fs = fixture.fs
-    rows_a = () if result is None else result.namespace_a
+    rows_a = () if result is None or isinstance(result, bytes) else result.namespace_a
     reason = "" if error is None else str(error.reason)
     if case_id == "CENSUS-01":
         counts = _scope_counts(rows_a)
@@ -1690,16 +1693,16 @@ def _case_trace(case_id: str, fixture: CensusCaseFixture, result, error,
 
 def _governing_callable(name: str):
     def _serialize_governing_call(fixture: CensusCaseFixture):
-        # CENSUS-20's governing callable is ``serialize_native_manifest``.  Invoke
-        # the real production serializer (so the governing call genuinely happens)
-        # and hand back the full stable-census result, because the observation
-        # schema below inspects both the serialized byte image and the consensus
-        # namespaces.  Returning the raw bytes here would leave every downstream
-        # observation branch without the result object it is defined against.
+        # CENSUS-20's governing callable is ``serialize_native_manifest``. Invoke
+        # the real production serializer so the governing call genuinely happens,
+        # and return its explicit byte image for the observation schema below.
         runtime = _census_runtime()
         result = runtime.capture_stable_census(fixture.base_root, fixture.venv_root, fixture.fs)
-        runtime.serialize_native_manifest(result)
-        return result
+        # The governing callable's returned bytes are the artifact under test.
+        # Do not substitute the result object's internally populated field: a
+        # serializer implementation that returns a different byte image must
+        # be visible to the CENSUS-20 observer.
+        return runtime.serialize_native_manifest(result)
 
     table = {
         "capture_stable_census": lambda fixture: _census_runtime().capture_stable_census(
