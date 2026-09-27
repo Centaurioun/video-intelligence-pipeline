@@ -40,7 +40,7 @@
 
 **Future implementation evidence (each path requires inclusion in a separately owner-approved authority packet):**
 - `docs/agent-runs/run-20260927-g0-t9-successor-implementation/ledger.json`
-- `docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-01-interface-red-green.json` through `task-12-final-verification.json` (one file per task, exact ordinal names)
+- `docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-01-interface-red-green.json` through `step-12-final-verification.json` (one file per task, exact ordinal names)
 - `docs/agent-runs/run-20260927-g0-t9-successor-implementation/acceptance/traceability-results.json`
 
 No other product/test/evidence paths are authorized by this proposal. Updating the frozen Tasks 10–16 inventories would require a planning/spec document path in the later owner ruling; it is not permission to modify their product/test files.
