@@ -97,7 +97,7 @@ def M1R_NATIVE_CANDIDATE_CLASSIFIER_V1(data: bytes) -> NativeCandidateClassifica
     complete project grammar; any grammar failure is ``UNSUPPORTED_MACHO_CANDIDATE``
     and never degrades to ``NON_NATIVE``.
     """
-    if not isinstance(data, bytes):
+    if type(data) is not bytes:
         raise _fail("M1R classifier input must be an immutable byte image")
     if len(data) < 4:
         return NativeCandidateClassification.NON_NATIVE

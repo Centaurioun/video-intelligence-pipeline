@@ -571,4 +571,16 @@ def test_rr18_2_n01_short_bytes_never_enter_parser(monkeypatch, length):
     for mutable in (bytearray(b"PYTH"), memoryview(b"PYTH")):
         with pytest.raises(c.EvidenceDagError):
             rt.M1R_NATIVE_CANDIDATE_CLASSIFIER_V1(mutable)
+
+    class MutableSnapshot(bytes):
+        def __len__(self):
+            return 4
+
+        def __getitem__(self, key):
+            if isinstance(key, slice):
+                return b"PYTH"
+            return super().__getitem__(key)
+
+    with pytest.raises(c.EvidenceDagError):
+        rt.M1R_NATIVE_CANDIDATE_CLASSIFIER_V1(MutableSnapshot(b"\xcf\xfa\xed\xfe"))
     assert calls == []
