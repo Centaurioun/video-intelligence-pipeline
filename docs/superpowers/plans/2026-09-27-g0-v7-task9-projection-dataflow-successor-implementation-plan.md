@@ -40,7 +40,7 @@
 
 **Future implementation evidence (each path requires inclusion in a separately owner-approved authority packet):**
 - `docs/agent-runs/run-20260927-g0-t9-successor-implementation/ledger.json`
-- `docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/task-01-interface-red-green.json` through `task-12-final-verification.json` (one file per task, exact ordinal names)
+- `docs/agent-runs/run-20260927-g0-t9-successor-implementation/evidence/step-01-interface-red-green.json` through `task-12-final-verification.json` (one file per task, exact ordinal names)
 - `docs/agent-runs/run-20260927-g0-t9-successor-implementation/acceptance/traceability-results.json`
 
 No other product/test/evidence paths are authorized by this proposal. Updating the frozen Tasks 10–16 inventories would require a planning/spec document path in the later owner ruling; it is not permission to modify their product/test files.
@@ -245,7 +245,7 @@ No other product/test/evidence paths are authorized by this proposal. Updating t
 - [ ] **Step 2: Run interface and repository checks** `PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/evidence_dag_interface_manifest.py` and `git diff --check`; expected: exact interface checks pass and no whitespace errors.
 - [ ] **Step 3: Compare exact changed paths** against the authorized product/test/evidence list; refuse scope expansion, protected media, network/provider activity, or unrelated changes.
 - [ ] **Step 4: Record candidate head, test commands/results, changed paths, exact evidence identities, remaining Problem state, and no-promotion/no-main-integration disposition** in the separately authorized implementation evidence packet.
-- [ ] **Step 5: Commit** only authorized implementation evidence and source/test changes with task-specific messages; do not merge to main.
+- [ ] **Step 5: Commit** only authorized implementation evidence and source/test changes with step-specific messages; do not merge to main.
 
 ## Dependency order
 
