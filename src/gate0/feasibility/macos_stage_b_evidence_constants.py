@@ -101,7 +101,55 @@ N4ASealCapability = make_dataclass('N4ASealCapability', [('_generation_identity'
 N4ATransientApplication = make_dataclass('N4ATransientApplication', [('_generation_identity', Any), ('_subject_path', Any), ('_repository_context_token', Any), ('_lifecycle_token', Any), ('_registration_token', Any)], frozen=True)
 VerifierOwnedBuildContext = make_dataclass('VerifierOwnedBuildContext', [('repository_context', Any), ('sealed_destination', Any), ('signing_identity', Any), ('generation_identity', Any), ('_registration_token', Any)], frozen=True)
 N4AProductionResult = make_dataclass('N4AProductionResult', [('primitive', Any), ('seal_capability', Any), ('transient_application', Any), ('renderer_output_s2', Any)], frozen=True)
-SignedImageProjection = make_dataclass('SignedImageProjection', [('info_plist_bytes', Any), ('code_resources_bytes', Any), ('codedirectory_bytes', Any), ('entitlements_blob', Any), ('der_entitlements_blob', Any), ('requirements_bytes', Any), ('cms_bytes', Any), ('measurement_digests', Any), ('special_slot_state', Any)], frozen=True)
+
+@dataclass(frozen=True)
+class CodeDirectoryIdentity:
+    sha256: str
+    code_limit: int
+    page_size: int
+    code_slot_sha256: tuple[str, ...]
+    special_slot_sha256: tuple[tuple[int, str | None], ...]
+
+@dataclass(frozen=True)
+class SignedImageProjection:
+    executable_code_region_bytes: bytes
+    info_plist_bytes: bytes
+    code_resources_bytes: bytes
+    superblob_index_bytes: bytes
+    code_directory_bytes: bytes
+    entitlements_blob_bytes: bytes
+    der_entitlements_blob_bytes: bytes
+    requirements_blob_sha256: str
+    cms_signature_blob_sha256: str
+    special_slot_state: tuple[tuple[int, bytes], ...]
+    signing_time_stable_code_directory_identity: CodeDirectoryIdentity
+    canonical_identity_json_bytes: bytes
+
+@dataclass(frozen=True)
+class VerifiedSignedImageProjectionSource:
+    source_application: N4ATransientApplication
+    generation_identity: str
+    repository_context: VerifiedRepositoryContext
+    executable_code_region_bytes: bytes
+    info_plist_bytes: bytes
+    code_resources_bytes: bytes
+    superblob_index_bytes: bytes
+    code_directory_bytes: bytes
+    entitlements_blob_bytes: bytes
+    der_entitlements_blob_bytes: bytes
+    requirements_blob_sha256: str
+    cms_signature_blob_sha256: str
+    special_slot_state: tuple[tuple[int, bytes], ...]
+    code_directory_identity: CodeDirectoryIdentity
+    _capture_registration: object
+
+@dataclass(frozen=True)
+class N4ASealHandoff:
+    measured_primitive: N4ABoundaryPrimitive
+    capability: N4ASealCapability
+    projection: SignedImageProjection
+    source_application: N4ATransientApplication
+
 SealResult = make_dataclass('SealResult', [('commit_sha', Any), ('tree_sha', Any), ('parent_s7_commit_sha', Any), ('projection_members', Any), ('identity_json_sha256', Any)], frozen=True)
 ParsedEntitlementPolicy = make_dataclass('ParsedEntitlementPolicy', [('app_sandbox', Any), ('read_only_paths', Any), ('read_write_paths', Any), ('keys', Any)], frozen=True)
 S8Capture = make_dataclass('S8Capture', [('exact_bytes', Any), ('sha256', Any), ('parsed_policy', Any)], frozen=True)

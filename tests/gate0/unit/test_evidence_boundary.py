@@ -11,6 +11,7 @@ from pathlib import Path
 import subprocess
 import sys
 from types import ModuleType
+from typing import get_type_hints
 
 import pytest
 
@@ -20,6 +21,7 @@ from gate0.feasibility.macos_stage_b_evidence_constants import (
     VerifierOwnedBuildContext, VerifierOwnedSealedDestination, VerifierOwnedSigningIdentity,
 )
 from gate0.feasibility import macos_stage_b_evidence_anchor as anchor_mod
+from gate0.feasibility import macos_stage_b_evidence_constants as constants_mod
 from gate0.feasibility import macos_stage_b_evidence_git as git_mod
 from gate0.feasibility import macos_stage_b_evidence_snapshot as snapshot_mod
 from gate0.feasibility.macos_stage_b_evidence_authority import derive_generation_identity
@@ -32,6 +34,7 @@ from tests.gate0.unit.evidence_dag_oracle_manifest import (
     positive_falsifier_for, inspect_oracle_request_against_tree,
     observation_has_forbidden_match,
 )
+from tests.gate0.unit.evidence_dag_interface_manifest import INTERFACE_MANIFEST
 
 
 def _boundary():
@@ -88,6 +91,155 @@ def test_n4a_retained_primitive_exactly_five_fields():
         "signer_entitlements_sha256", "signer_entitlements_octets",
     )
     assert N4ABoundaryPrimitive.__dataclass_params__.frozen
+
+
+def test_successor_projection_and_handoff_dataclass_fields_are_exact():
+    expected = {
+        "CodeDirectoryIdentity": (
+            ("sha256", str),
+            ("code_limit", int),
+            ("page_size", int),
+            ("code_slot_sha256", tuple[str, ...]),
+            ("special_slot_sha256", tuple[tuple[int, str | None], ...]),
+        ),
+        "SignedImageProjection": (
+            ("executable_code_region_bytes", bytes),
+            ("info_plist_bytes", bytes),
+            ("code_resources_bytes", bytes),
+            ("superblob_index_bytes", bytes),
+            ("code_directory_bytes", bytes),
+            ("entitlements_blob_bytes", bytes),
+            ("der_entitlements_blob_bytes", bytes),
+            ("requirements_blob_sha256", str),
+            ("cms_signature_blob_sha256", str),
+            ("special_slot_state", tuple[tuple[int, bytes], ...]),
+            ("signing_time_stable_code_directory_identity", None),
+            ("canonical_identity_json_bytes", bytes),
+        ),
+        "VerifiedSignedImageProjectionSource": (
+            ("source_application", N4ATransientApplication),
+            ("generation_identity", str),
+            ("repository_context", VerifiedRepositoryContext),
+            ("executable_code_region_bytes", bytes),
+            ("info_plist_bytes", bytes),
+            ("code_resources_bytes", bytes),
+            ("superblob_index_bytes", bytes),
+            ("code_directory_bytes", bytes),
+            ("entitlements_blob_bytes", bytes),
+            ("der_entitlements_blob_bytes", bytes),
+            ("requirements_blob_sha256", str),
+            ("cms_signature_blob_sha256", str),
+            ("special_slot_state", tuple[tuple[int, bytes], ...]),
+            ("code_directory_identity", None),
+            ("_capture_registration", object),
+        ),
+        "N4ASealHandoff": (
+            ("measured_primitive", N4ABoundaryPrimitive),
+            ("capability", N4ASealCapability),
+            ("projection", None),
+            ("source_application", N4ATransientApplication),
+        ),
+    }
+    successor_types = {
+        name: getattr(constants_mod, name, None)
+        for name in expected
+    }
+    assert all(successor_types.values()), (
+        "missing successor dataclasses: "
+        + ", ".join(name for name, value in successor_types.items() if value is None)
+    )
+    expected["SignedImageProjection"] = tuple(
+        (name, successor_types["CodeDirectoryIdentity"] if annotation is None else annotation)
+        for name, annotation in expected["SignedImageProjection"]
+    )
+    expected["VerifiedSignedImageProjectionSource"] = tuple(
+        (name, successor_types["CodeDirectoryIdentity"] if annotation is None else annotation)
+        for name, annotation in expected["VerifiedSignedImageProjectionSource"]
+    )
+    expected["N4ASealHandoff"] = tuple(
+        (name, successor_types["SignedImageProjection"] if annotation is None else annotation)
+        for name, annotation in expected["N4ASealHandoff"]
+    )
+    for name, expected_fields in expected.items():
+        value_type = successor_types[name]
+        type_hints = get_type_hints(value_type)
+        assert tuple((field.name, type_hints[field.name]) for field in fields(value_type)) == expected_fields
+        assert value_type.__dataclass_params__.frozen is True
+
+
+def test_successor_shared_type_manifest_matches_frozen_spec():
+    expected = {
+        "CodeDirectoryIdentity": {
+            "module": "macos_stage_b_evidence_constants",
+            "name": "CodeDirectoryIdentity",
+            "fields": [
+                {"name": "sha256", "type": "str"},
+                {"name": "code_limit", "type": "int"},
+                {"name": "page_size", "type": "int"},
+                {"name": "code_slot_sha256", "type": "tuple[str, ...]"},
+                {"name": "special_slot_sha256", "type": "tuple[tuple[int, str | None], ...]"},
+            ],
+            "frozen": True,
+        },
+        "SignedImageProjection": {
+            "module": "macos_stage_b_evidence_constants",
+            "name": "SignedImageProjection",
+            "fields": [
+                {"name": "executable_code_region_bytes", "type": "bytes"},
+                {"name": "info_plist_bytes", "type": "bytes"},
+                {"name": "code_resources_bytes", "type": "bytes"},
+                {"name": "superblob_index_bytes", "type": "bytes"},
+                {"name": "code_directory_bytes", "type": "bytes"},
+                {"name": "entitlements_blob_bytes", "type": "bytes"},
+                {"name": "der_entitlements_blob_bytes", "type": "bytes"},
+                {"name": "requirements_blob_sha256", "type": "str"},
+                {"name": "cms_signature_blob_sha256", "type": "str"},
+                {"name": "special_slot_state", "type": "tuple[tuple[int, bytes], ...]"},
+                {"name": "signing_time_stable_code_directory_identity", "type": "CodeDirectoryIdentity"},
+                {"name": "canonical_identity_json_bytes", "type": "bytes"},
+            ],
+            "frozen": True,
+        },
+        "VerifiedSignedImageProjectionSource": {
+            "module": "macos_stage_b_evidence_constants",
+            "name": "VerifiedSignedImageProjectionSource",
+            "fields": [
+                {"name": "source_application", "type": "N4ATransientApplication"},
+                {"name": "generation_identity", "type": "str"},
+                {"name": "repository_context", "type": "VerifiedRepositoryContext"},
+                {"name": "executable_code_region_bytes", "type": "bytes"},
+                {"name": "info_plist_bytes", "type": "bytes"},
+                {"name": "code_resources_bytes", "type": "bytes"},
+                {"name": "superblob_index_bytes", "type": "bytes"},
+                {"name": "code_directory_bytes", "type": "bytes"},
+                {"name": "entitlements_blob_bytes", "type": "bytes"},
+                {"name": "der_entitlements_blob_bytes", "type": "bytes"},
+                {"name": "requirements_blob_sha256", "type": "str"},
+                {"name": "cms_signature_blob_sha256", "type": "str"},
+                {"name": "special_slot_state", "type": "tuple[tuple[int, bytes], ...]"},
+                {"name": "code_directory_identity", "type": "CodeDirectoryIdentity"},
+                {"name": "_capture_registration", "type": "object"},
+            ],
+            "frozen": True,
+        },
+        "N4ASealHandoff": {
+            "module": "macos_stage_b_evidence_constants",
+            "name": "N4ASealHandoff",
+            "fields": [
+                {"name": "measured_primitive", "type": "N4ABoundaryPrimitive"},
+                {"name": "capability", "type": "N4ASealCapability"},
+                {"name": "projection", "type": "SignedImageProjection"},
+                {"name": "source_application", "type": "N4ATransientApplication"},
+            ],
+            "frozen": True,
+        },
+    }
+    rows = {
+        row["name"]: row
+        for row in INTERFACE_MANIFEST["dataclasses"]
+        if row["name"] in expected
+    }
+    assert rows == expected
 
 
 def test_same_s1_renderer_s2_signer_object_chain(n4a_lineage, monkeypatch):

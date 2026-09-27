@@ -1035,8 +1035,39 @@ INTERFACE_MANIFEST = json.loads(r'''{
     },
     {
       "module": "macos_stage_b_evidence_constants",
+      "name": "CodeDirectoryIdentity",
+      "fields": [
+        {
+          "name": "sha256",
+          "type": "str"
+        },
+        {
+          "name": "code_limit",
+          "type": "int"
+        },
+        {
+          "name": "page_size",
+          "type": "int"
+        },
+        {
+          "name": "code_slot_sha256",
+          "type": "tuple[str, ...]"
+        },
+        {
+          "name": "special_slot_sha256",
+          "type": "tuple[tuple[int, str | None], ...]"
+        }
+      ],
+      "frozen": true
+    },
+    {
+      "module": "macos_stage_b_evidence_constants",
       "name": "SignedImageProjection",
       "fields": [
+        {
+          "name": "executable_code_region_bytes",
+          "type": "bytes"
+        },
         {
           "name": "info_plist_bytes",
           "type": "bytes"
@@ -1046,32 +1077,130 @@ INTERFACE_MANIFEST = json.loads(r'''{
           "type": "bytes"
         },
         {
-          "name": "codedirectory_bytes",
+          "name": "superblob_index_bytes",
           "type": "bytes"
         },
         {
-          "name": "entitlements_blob",
+          "name": "code_directory_bytes",
           "type": "bytes"
         },
         {
-          "name": "der_entitlements_blob",
+          "name": "entitlements_blob_bytes",
           "type": "bytes"
         },
         {
-          "name": "requirements_bytes",
-          "type": "bytes | None"
+          "name": "der_entitlements_blob_bytes",
+          "type": "bytes"
         },
         {
-          "name": "cms_bytes",
-          "type": "bytes | None"
+          "name": "requirements_blob_sha256",
+          "type": "str"
         },
         {
-          "name": "measurement_digests",
-          "type": "tuple[tuple[str, str], ...]"
+          "name": "cms_signature_blob_sha256",
+          "type": "str"
         },
         {
           "name": "special_slot_state",
           "type": "tuple[tuple[int, bytes], ...]"
+        },
+        {
+          "name": "signing_time_stable_code_directory_identity",
+          "type": "CodeDirectoryIdentity"
+        },
+        {
+          "name": "canonical_identity_json_bytes",
+          "type": "bytes"
+        }
+      ],
+      "frozen": true
+    },
+    {
+      "module": "macos_stage_b_evidence_constants",
+      "name": "VerifiedSignedImageProjectionSource",
+      "fields": [
+        {
+          "name": "source_application",
+          "type": "N4ATransientApplication"
+        },
+        {
+          "name": "generation_identity",
+          "type": "str"
+        },
+        {
+          "name": "repository_context",
+          "type": "VerifiedRepositoryContext"
+        },
+        {
+          "name": "executable_code_region_bytes",
+          "type": "bytes"
+        },
+        {
+          "name": "info_plist_bytes",
+          "type": "bytes"
+        },
+        {
+          "name": "code_resources_bytes",
+          "type": "bytes"
+        },
+        {
+          "name": "superblob_index_bytes",
+          "type": "bytes"
+        },
+        {
+          "name": "code_directory_bytes",
+          "type": "bytes"
+        },
+        {
+          "name": "entitlements_blob_bytes",
+          "type": "bytes"
+        },
+        {
+          "name": "der_entitlements_blob_bytes",
+          "type": "bytes"
+        },
+        {
+          "name": "requirements_blob_sha256",
+          "type": "str"
+        },
+        {
+          "name": "cms_signature_blob_sha256",
+          "type": "str"
+        },
+        {
+          "name": "special_slot_state",
+          "type": "tuple[tuple[int, bytes], ...]"
+        },
+        {
+          "name": "code_directory_identity",
+          "type": "CodeDirectoryIdentity"
+        },
+        {
+          "name": "_capture_registration",
+          "type": "object"
+        }
+      ],
+      "frozen": true
+    },
+    {
+      "module": "macos_stage_b_evidence_constants",
+      "name": "N4ASealHandoff",
+      "fields": [
+        {
+          "name": "measured_primitive",
+          "type": "N4ABoundaryPrimitive"
+        },
+        {
+          "name": "capability",
+          "type": "N4ASealCapability"
+        },
+        {
+          "name": "projection",
+          "type": "SignedImageProjection"
+        },
+        {
+          "name": "source_application",
+          "type": "N4ATransientApplication"
         }
       ],
       "frozen": true
