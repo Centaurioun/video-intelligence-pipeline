@@ -9,7 +9,20 @@
       "required_behaviors": [
         "All four legacy N4AProductionResult fields retain exact names, types, and semantics.",
         "The new n4b_handoff field is present, typed, and tied to the exact legacy primitive, capability, and transient_application.",
-        "Task-8 measured primitive schema remains exactly five fields and no new measurement leaf or selector exists."
+        "Task-8 measured primitive schema remains exactly five fields and no new measurement leaf or selector exists.",
+        "Existing _consume_n4a_primitive exact-object return and one-shot refusal remain contractually preserved; result, registry slot, and handoff refer to one primitive object."
+      ]
+    },
+    {
+      "id": "AT01A_TASK8_COMPATIBILITY_SHARED_CLAIM",
+      "subject": "Accepted Task-8 primitive consumer and N4B shared capability lifecycle",
+      "required_behaviors": [
+        "N4AProductionResult.primitive is the exact object in the compatibility registry slot and is handoff.measured_primitive by identity; there is no second primitive object.",
+        "_consume_n4a_primitive(capability, context) remains in the successor contract; first valid call returns the exact result.primitive object and second valid call refuses as already consumed.",
+        "If legacy _consume_n4a_primitive claims first, seal_n4b with the same exact handoff refuses before B; if N4B claims first, legacy primitive consumption refuses as already consumed.",
+        "Concurrent legacy-consume and N4B-seal attempts against one capability produce at most one successful claim under the shared atomic lifecycle lock.",
+        "Forged/copied/stale/cross-context capabilities or copied/reconstructed/stale/cross-generation handoffs refuse without consuming the valid original.",
+        "Clearing or poisoning only the registry compatibility primitive slot does not prevent valid N4B sealing from explicit handoff.measured_primitive; instrumentation proves the N4B path never reads that slot."
       ]
     },
     {
@@ -28,7 +41,8 @@
       "required_behaviors": [
         "Instrumented synthetic fixed measurement leaf is called exactly once and its returned five-field object is the object carried into N4AProductionResult and N4ASealHandoff.",
         "Seal serializes the measured values without recomputing them from S1, S2, projection, or transient application.",
-        "Altered primitive values, primitive object substitution, or inconsistent legacy/result/handoff aliases refuse before B."
+        "Altered primitive values, primitive object substitution, or inconsistent legacy/result/handoff aliases refuse before B.",
+        "N4B primitive serialization remains correct when registry compatibility slot is cleared; no registry primitive-slot read is permitted in N4B."
       ]
     },
     {
@@ -38,7 +52,7 @@
         "Source capture accepts only the exact registered transient application handle, derives paths internally, and refuses symlinked, ambiguous, missing, or unreadable members.",
         "Accepted synthetic flow uses exact source application and projection from the same N4A generation/context as the primitive and capability.",
         "Cross-generation app/projection, different repository context, reconstructed handle, caller-selected projection, or forged source binding refuses before B.",
-        "The handoff fields explicitly carry primitive and projection bytes; registry lookup cannot return either as absent handoff data."
+        "The handoff fields explicitly carry primitive and projection bytes; N4B cannot use registry lookup to source primitive bytes absent from the explicit handoff; the legacy compatibility slot is not a transport."
       ]
     },
     {
@@ -48,7 +62,8 @@
         "One fresh exact handoff may create exactly one B.",
         "Copied capability/handoff, stale capability, duplicate current handoff, second successful use, and stale duplicate after consumption refuse before any B object is written.",
         "After exact fresh capability/handoff ownership is established, sealing atomically claims consumption before content validation; any later content refusal creates no B and cannot be retried with substituted data.",
-        "Forged, stale, copied, duplicate, or consumed capability/handoff pairs fail before consumption claim and before B."
+        "Forged, stale, copied, duplicate, or consumed capability/handoff pairs fail before consumption claim and before B.",
+        "Legacy primitive consumption and N4B handoff sealing share one atomic claim; either order and concurrent attempts allow at most one capability-authorized use."
       ]
     },
     {

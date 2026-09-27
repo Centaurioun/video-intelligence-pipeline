@@ -48,17 +48,17 @@
       "id": "B_EXPLICIT_IMMUTABLE_N4A_N4B_HANDOFF",
       "summary": "Add a verifier-created immutable N4ASealHandoff containing the exact measured primitive, exact capability, complete SignedImageProjection including canonical identity.json, and transient source-application association. Add it as a field on N4AProductionResult and make N4B consume the handoff.",
       "evaluation": {
-        "ownership": "One verifier-owned immutable handoff owns transport; projection owns bytes; registry owns lifecycle only.",
+        "ownership": "Handoff owns N4A-to-N4B transport; projection owns bytes; registry keeps the accepted compatibility primitive slot plus shared lifecycle and exact handoff identity metadata.",
         "byte_provenance": "Explicit fields carry every retained byte and the already measured primitive; source association binds them to the same N4A application/generation.",
         "serialization": "Fixed path set and canonical manifest serializer are part of the successor contract; capability and app link are excluded from durable bytes.",
         "type_api_impact": "Additive N4AProductionResult field; replace Task-9 seal parameter from capability to handoff; revise projection and FV8 manifests.",
-        "accepted_tasks_1_8_compatibility": "Tasks 1-7 unchanged; Task-8 four fields and behavior preserved with an additive field and assertions.",
+        "accepted_tasks_1_8_compatibility": "Tasks 1-7 unchanged. Task-8 _consume_n4a_primitive exact-object and single-use behavior preserved; additive handoff output shares one atomic claim with N4B.",
         "testability": "Supports byte-level and end-to-end synthetic tests over one object and exact source binding.",
         "stale_replay_behavior": "Handoff is generation/context scoped; stale and mismatched objects refuse before B.",
-        "capability_consumption_semantics": "One-shot exact capability remains the only seal authorization; failed/successful consumption timing must be frozen.",
+        "capability_consumption_semantics": "Legacy consume and N4B sealing compete for one lock-protected consumed flag. Either first claim invalidates the other; the registry slot is cleared at claim. N4B reads primitive bytes only from the supplied handoff.",
         "tasks_10_16_compatibility": "Keeps transient app for Task 10; provides S9 bytes/manifest for Tasks 11-16.",
         "migration_cost": "Moderate and explicit across constants, boundary, projection, seal, interface manifest, fixtures, and Task-9 tests.",
-        "attack_failure_surface": "Single typed handoff reduces pairing surface; registry cannot be used as a byte store.",
+        "attack_failure_surface": "Typed explicit handoff prevents pairing; shared claim prevents two authorized uses; registry slot poisoning test proves no N4B data sourcing.",
         "recomputation_or_fabricated_evidence_risk": "Low if primitive instance is forwarded untouched and missing bytes fail closed."
       },
       "disposition": "RECOMMENDED"
@@ -99,5 +99,20 @@
   ],
   "recommendation": "B_EXPLICIT_IMMUTABLE_N4A_N4B_HANDOFF",
   "owner_approval_required": true,
-  "implementation_authorized": false
+  "implementation_authorized": false,
+  "task8_compatibility_resolution": {
+    "decision": "PRESERVE_TASK8_CONSUMPTION_BEHAVIOR_OPTION_A",
+    "verified_current_behavior": [
+      "Exact capability/context validation; copied/forged and cross-context capability refusal.",
+      "First _consume_n4a_primitive call returns the identical result.primitive object.",
+      "Second primitive consumption refuses as already consumed.",
+      "Current registry retains the primitive in one compatibility slot and clears it on consumption."
+    ],
+    "preserve_contract": "Keep _consume_n4a_primitive(capability, context), same-object return, and one-shot behavior. N4AProductionResult.primitive, the one registry compatibility slot, and N4ASealHandoff.measured_primitive are the same object.",
+    "shared_claim": "For N4ASealCapability, successor registry replaces the current split generic-used and primitive-consumed markers with one lock-protected claim state. Other handle kinds retain their own lifecycle semantics. Whichever valid consumer claims first clears the compatibility slot and invalidates the other. N4B serializes only explicit handoff.measured_primitive.",
+    "supersede_option": {
+      "disposition": "REJECTED_UNNECESSARY_SCOPE_EXPANSION",
+      "impact_if_required": "Would supersede the accepted exact-object/single-use test behavior, require changing test_evidence_boundary.py, interface manifest, call sites/fixtures and successor Task-8/Task-9 interface contract, plus migration and separate authority. No evidence shows this is necessary."
+    }
+  }
 }

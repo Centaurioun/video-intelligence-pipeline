@@ -18,11 +18,11 @@
     },
     {
       "contract": "N4AProductionResult",
-      "delta": "Preserve primitive, seal_capability, transient_application, renderer_output_s2; add n4b_handoff. Enforce object identity/equality relations tying legacy fields to handoff fields."
+      "delta": "Preserve primitive, seal_capability, transient_application, renderer_output_s2 and their existing meanings; add n4b_handoff. Enforce exact identity: result.primitive is registry compatibility slot object is handoff.measured_primitive; result.seal_capability is handoff.capability; result.transient_application is handoff.source_application."
     },
     {
       "contract": "seal_n4b",
-      "delta": "Proposed signature: seal_n4b(s7: S7AnchorCreateResult, handoff: N4ASealHandoff) -> SealResult. No capability-private byte lookup and no caller projection argument."
+      "delta": "Proposed signature: seal_n4b(s7: S7AnchorCreateResult, handoff: N4ASealHandoff) -> SealResult. Claim shared capability lifecycle atomically; N4B obtains primitive bytes only from handoff.measured_primitive, never the registry slot. No caller projection argument."
     },
     {
       "contract": "N4A measured primitive",
@@ -30,7 +30,7 @@
     },
     {
       "contract": "Lifecycle registry",
-      "delta": "Retain only verifier ownership, generation/context, exact-instance registration, and one-shot consumption state. It is not a projection/primitive transport or storage surface."
+      "delta": "Preserve one compatibility primitive slot for accepted _consume_n4a_primitive exact-object return. For N4ASealCapability, replace the current split generic-used and primitive-consumed markers with one shared atomic claim state; other handle kinds retain their own lifecycle semantics. Store exact handle/context/generation/kind, shared state, compatibility slot, and handoff identity metadata only; no handoff/projection bytes or second primitive copy. Both consumers lock and claim the same state; claim clears slot. N4B must not read slot."
     },
     {
       "contract": "S9 tree and privacy",
@@ -52,13 +52,29 @@
     "docs/gates/gate0/rulings/<successor owner-approval ruling binding exact spec and plan blobs>"
   ],
   "successor_document_changes": {
-    "spec": ["§8.1 N4A handoff boundary", "§8.2 N4B one-shot input", "§8.3 projection members and identity manifest", "§8.6-§8.7 identity/evidence homes", "type/API/interface manifest tables", "privacy and verification predicates only where directly dependent"],
-    "plan": ["FV8 shared type manifest", "Task 8 additive result/handoff output", "Task 9 write paths, input contract, acceptance nodes and tests", "Tasks 10-16 affected dependency/interface inventories only"],
-    "ruling": ["explicit supersession of relevant frozen spec/plan subjects", "owner-approved exact successor blob identities", "no implementation authority unless separately stated"]
+    "spec": [
+      "§8.1 N4A handoff boundary",
+      "§8.2 N4B one-shot input",
+      "§8.3 projection members and identity manifest",
+      "§8.6-§8.7 identity/evidence homes",
+      "type/API/interface manifest tables",
+      "privacy and verification predicates only where directly dependent"
+    ],
+    "plan": [
+      "FV8 shared type manifest",
+      "Task 8 additive result/handoff output",
+      "Task 9 write paths, input contract, acceptance nodes and tests",
+      "Tasks 10-16 affected dependency/interface inventories only"
+    ],
+    "ruling": [
+      "explicit supersession of relevant frozen spec/plan subjects",
+      "owner-approved exact successor blob identities",
+      "no implementation authority unless separately stated"
+    ]
   },
   "accepted_tasks_1_8": {
     "tasks_1_7": "No proposed changes.",
-    "task_8": "Preserve behavior and four existing fields; additive n4b_handoff field and equality/identity checks are an unavoidable compatibility amendment."
+    "task_8": "Preserve accepted _consume_n4a_primitive exact-instance validation, first-returned object identity, and second-use refusal; additive n4b_handoff output and shared atomic claim with Task-9 seal. Task-8 test_evidence_boundary.py and FV8 interface manifest require explicit successor contract updates."
   },
   "downstream_tasks": {
     "task_10": "Retain exact transient-app N5 source; prohibit handoff or S9 as a subject selector.",
@@ -90,5 +106,19 @@
     "pilot/live Stage-B execution or Gate promotion",
     "canonical-main integration",
     "unrelated architecture change"
-  ]
+  ],
+  "task8_compatibility_manifest_and_callers": {
+    "verified_current_paths": [
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py"
+    ],
+    "required_successor_updates": [
+      "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/evidence_dag_interface_manifest.py",
+      "tests/gate0/unit/evidence_dag_fixtures.py"
+    ],
+    "behavior_superseded": false
+  }
 }

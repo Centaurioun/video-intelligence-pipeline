@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
-  "terminal_state": "G0_T9_AMENDMENT_DESIGN_READY_FOR_OWNER_REVIEW",
+  "terminal_state": "G0_T9_AMENDMENT_DESIGN_V2_READY_FOR_OWNER_REVIEW",
   "goal_mode": "DESIGN_PLANNING_ONLY",
   "planning_branch": "planning/g0-v7-task9-interface-amendment-design-v1",
-  "planning_base_sha": "4c1e39b4c069bdfc7df96f613a1b77d6d3a77df2",
+  "planning_base_sha": "ed54a294d6a5a7b9a8949848e5eda5891f1a7d26",
   "g0_execution_branch": "execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
   "g0_execution_head": "4c1e39b4c069bdfc7df96f613a1b77d6d3a77df2",
   "canonical_main_observation": {
@@ -34,8 +34,8 @@
   "exact_contract_delta_summary": [
     "Complete SignedImageProjection with all retained byte members and canonical identity.json representation.",
     "Add immutable N4ASealHandoff carrying measured primitive, capability, projection, and transient exact source-application association.",
-    "Add n4b_handoff to N4AProductionResult without changing its four existing fields or the five-field primitive.",
-    "Change seal_n4b to consume S7 plus the handoff; registry remains lifecycle-only.",
+    "Add n4b_handoff to N4AProductionResult; preserve its existing four fields and exact-object _consume_n4a_primitive behavior.",
+    "Share one atomic single-use claim between legacy primitive consumption and N4B sealing; N4B primitive bytes come only from explicit handoff.measured_primitive.",
     "Freeze successor spec/plan/ruling that supersede only directly affected Task-8/Task-9/dependent clauses."
   ],
   "expected_future_implementation_paths": [
@@ -67,22 +67,82 @@
     "tasks10_16": "transitive dependencies; update direct interface/inventory references only"
   },
   "successor_spec_freeze_gates": [
-    "Owner review must approve the additive Task-8 result field while preserving its four existing fields and behavior.",
+    "Owner review must approve additive Task-8 result field and shared atomic claim while preserving existing _consume_n4a_primitive behavior.",
     "Successor spec must enumerate the closed identity.json key/type/path table and pin the specified canonical byte grammar with a literal fixture and SHA-256.",
-    "Successor spec must retain one exact-handle-only no-follow source-capture operation and test that no caller path/provider/callback selector or hidden byte store is introduced."
+    "Successor spec must retain one exact-handle-only no-follow source-capture operation and prove N4B does not source primitive bytes from registry state."
   ],
-  "open_problem_ids": ["P-G0R-T9-PROJECTION-DATAFLOW"],
+  "open_problem_ids": [
+    "P-G0R-T9-PROJECTION-DATAFLOW"
+  ],
   "next_phase_authority_required": [
     "Owner approval of this design.",
     "Separate owner approval/freezing of successor spec and implementation plan.",
     "Separate implementation authorization with exact base SHA, approved plan blob, exclusive path set, and local/synthetic boundary."
   ],
   "verification": {
+    "static_artifact_validation": "PASS_JSON_PARSE_GIT_DIFF_CHECK_AND_SCOPE_REVIEW",
     "tests_run": false,
     "implementation_performed": false,
     "canonical_main_integration": false,
-    "remote_push": false
+    "pre_push_workspace_verifier": "FAIL_WITH_3_PREEXISTING_WORKSPACE_CONDITIONS",
+    "pre_push_verifier_failures": [
+      "local branch is not main (this is the authorized planning branch)",
+      "reference-pack source/map check: 132 sparse external source files absent",
+      "prototype .env.local absent; verifier expects it to exist and be ignored"
+    ],
+    "tracked_secret_scan": "PASS_NO_MATCHES",
+    "remote_push_before_revision": false,
+    "remote_push_after_revision": "PENDING",
+    "final_local_remote_match": false
   },
   "PRODUCT_IMPLEMENTATION_PERFORMED": "NO",
-  "NEXT_STEP_REQUIRES_OWNER_DESIGN_APPROVAL": "YES"
+  "NEXT_STEP_REQUIRES_OWNER_DESIGN_APPROVAL": "YES",
+  "task8_compatibility_decision": {
+    "choice": "PRESERVE_OPTION_A",
+    "consume_n4a_primitive_remains_in_successor_contract": true,
+    "observable_contract": "Exact registered capability/context; first valid primitive consume returns the identical N4AProductionResult.primitive object; second consume refuses as already consumed.",
+    "shared_lifecycle": "For N4ASealCapability, successor registry unifies the currently separate generic-used and primitive-consumed markers into one atomic claim state; other handle lifecycles are unchanged. Legacy primitive consumption and N4B sealing compete for this one claim; first valid claimant clears the compatibility slot and invalidates the other.",
+    "primitive_identity": "result.primitive is registry compatibility primitive is handoff.measured_primitive by identity; result.seal_capability is handoff.capability; result.transient_application is handoff.source_application.",
+    "n4b_source": "Explicit handoff.measured_primitive only; N4B must never query registry primitive state.",
+    "option_b": "Rejected as unnecessary scope expansion; only required if later evidence proves shared-claim preservation incoherent."
+  },
+  "rejected_candidate_evidence": {
+    "sha": "5ac908cf46ce19076af66f2926fd32ceccc9d291",
+    "durable_repository_reference": "VERIFIED in current Problem/ledger as rejected candidate with six-failure/one-pass result and review evidence.",
+    "remote_commit_object": "FETCHABLE_FROM_ORIGIN; exact-SHA git fetch resolved FETCH_HEAD to the SHA.",
+    "advertised_durable_ref_containing_object": "NOT_OBSERVED across fetched branch heads, tags, and PR head refs.",
+    "rest_api_observation": "GitHub REST commit endpoint returned 404; does not override successful Git object fetch."
+  },
+  "changed_design_clauses": [
+    "§1 evidence boundary distinguishes durable rejected-candidate reference, direct origin object fetchability, and advertised ref containment.",
+    "§2 compares Task-8 preserve versus supersede and selects preservation.",
+    "§3.1 and §3.3 define registry compatibility primitive slot, exact alias identities, one shared atomic claim, and N4B explicit-handoff-only data sourcing.",
+    "§3.4 preserves _consume_n4a_primitive behavior and specifies Task-8 interface/test manifest updates.",
+    "§4 and acceptance matrix add slot-poisoning/source-proof and bidirectional/racing double-consumption checks.",
+    "§6 replaces prior iterations with six fresh refinement cycles."
+  ],
+  "reviewed_branch_state_before_revision": {
+    "local_head": "ed54a294d6a5a7b9a8949848e5eda5891f1a7d26",
+    "remote_head": "ed54a294d6a5a7b9a8949848e5eda5891f1a7d26",
+    "match": true
+  },
+  "branch_durability": {
+    "planning_branch": "planning/g0-v7-task9-interface-amendment-design-v1",
+    "pre_revision_local_head": "ed54a294d6a5a7b9a8949848e5eda5891f1a7d26",
+    "pre_revision_remote_head": "ed54a294d6a5a7b9a8949848e5eda5891f1a7d26",
+    "pre_revision_heads_match": true,
+    "final_local_head": "PENDING_PUSH_VERIFICATION",
+    "final_remote_head": "PENDING_PUSH_VERIFICATION",
+    "final_heads_match": false,
+    "final_head_note": "After the final metadata commit, this file records the preceding pushed design-content checkpoint because a commit cannot embed its own SHA. The terminal response reports the actual containing commit SHA and fresh local/remote equality."
+  },
+  "change_classification": {
+    "product_code_changed": false,
+    "test_implementation_changed": false,
+    "product_schema_changed": false,
+    "product_configuration_changed": false,
+    "planning_artifacts_changed": true,
+    "planning_json_artifact_schemas_changed": false
+  },
+  "IMPLEMENTATION_PLAN_CREATED": "NO"
 }
