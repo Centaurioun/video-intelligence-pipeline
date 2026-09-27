@@ -16,7 +16,7 @@
   "task1_status": "ACCEPTED",
   "task1_accepted_at_head": "e4ba2d393c586237a7b798cf4642f9a91aefbcc8",
   "substantive_checkpoint_sha": "2aade5f5de490a126264cdf593d594e301140f9d",
-  "latest_substantive_checkpoint_sha": "81089278d6caa2d7be05bb562f502d4f5a4fa72a",
+  "latest_substantive_checkpoint_sha": "81089278dcc90cec4e6c6ae8c9dcdbe4ce3013e9",
   "previous_wip_checkpoint_sha": "02dfb7aaba1588b33e33b644b61b2400f4e59aef",
   "task1_changed_product_test_paths": [
     "src/gate0/feasibility/macos_stage_b_evidence_constants.py",
@@ -237,14 +237,14 @@
     "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
     "tests/gate0/unit/test_evidence_anchor.py"
   ],
-  "task7_accepted_at_head": "81089278d6caa2d7be05bb562f502d4f5a4fa72a",
+  "task7_accepted_at_head": "81089278dcc90cec4e6c6ae8c9dcdbe4ce3013e9",
   "task7_candidate_head": "cc9becaf3abce8a973796ecb56e1426a338d9e2a",
   "task7_evidence": {
     "status": "ACCEPTED",
     "lane_id": "BUILD-TASK7-ANCHOR",
     "lane_base_sha": "3a86eb3499689759a18904a528cfc2f3e060fbab",
     "lane_candidate_head": "cc9becaf3abce8a973796ecb56e1426a338d9e2a",
-    "integrated_code_head": "81089278d6caa2d7be05bb562f502d4f5a4fa72a",
+    "integrated_code_head": "81089278dcc90cec4e6c6ae8c9dcdbe4ce3013e9",
     "changed_paths": [
       "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
       "tests/gate0/unit/test_evidence_anchor.py"
