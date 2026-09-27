@@ -428,10 +428,19 @@
     "P-G0R-T3-CENSUS20-GOVERNING-RETURN",
     "P-G0R-T9-PRIMITIVE-PROVENANCE"
   ],
-  "current_execution_head_before_state_checkpoint": "1d6eda3070571dc396a5b5d0070f339d8b17e7a2",
-  "execution_branch_sync_before_final_push": {
-    "last_fetch_remote_head": "bdb0d89c07d2e44059599eae0b3b7c164a12e182",
-    "local_head_before_checkpoint": "1d6eda3070571dc396a5b5d0070f339d8b17e7a2",
-    "push_pending": true
+  "current_execution_head_before_state_checkpoint": "26fc72f7879a46a65b1b580af114a9181b6e789b",
+  "push_state": {
+    "remote_branch": "execution/execution-portfolio-20260924-v1/g0-rev18-recovery-v2",
+    "last_verified_pushed_checkpoint_sha": "26fc72f7879a46a65b1b580af114a9181b6e789b",
+    "last_successful_push": "non-force fast-forward",
+    "force_push_used": false,
+    "canonical_main_modified": false
+  },
+  "execution_branch_sync_at_pause": {
+    "verified_local_head": "26fc72f7879a46a65b1b580af114a9181b6e789b",
+    "verified_remote_head": "26fc72f7879a46a65b1b580af114a9181b6e789b",
+    "equal": true,
+    "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "note": "Metadata-only state record follows this checkpoint; final sync is rechecked after its push."
   }
 }
