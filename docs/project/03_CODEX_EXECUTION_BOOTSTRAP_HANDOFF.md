@@ -113,7 +113,7 @@ A fresh ChatGPT should read these current files in full before creating the firs
 4. `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
 5. `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
 6. `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
-7. `docs/portfolio/portfolio-v1/resource-policy-v4.yaml`
+7. `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`
 8. `docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md`
 9. `docs/superpowers/specs/2026-09-23-execution-portfolio-rejected-alternatives.md`
 
@@ -218,7 +218,7 @@ The execution-first policy does NOT itself authorize:
 - force push;
 - canonical-main mutation by milestone roots.
 
-For ordinary development Goals, routine project/user-local prerequisite recovery is governed by `docs/portfolio/portfolio-v1/resource-policy-v4.yaml`. This includes bounded reuse/repair of known project environments, automatic Goal-local environments, and public package-registry retrieval required solely for routine development/test dependencies. Installing a package or SDK does not authorize using an external provider/model service.
+For ordinary development Goals, routine project/user-local prerequisite recovery is governed by `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`. This includes bounded reuse/repair of known project environments, automatic Goal-local environments, and public package-registry retrieval required solely for routine development/test dependencies. Installing a package or SDK does not authorize using an external provider/model service.
 
 Shared project-environment mutation is serialized under `ENV_ADMIN`; Goal-local environments remain independently creatable. A routine missing dependency is ENABLE work and is not an owner-level blocker until the v4 recovery ladder is exhausted.
 
@@ -468,13 +468,13 @@ Substantive roots do not move sibling refs.
 
 ---
 
-## 12. The owner's intended first portfolio shape
+## 12. Historical 2026-09-24 first portfolio shape (superseded)
 
-The owner wants to begin substantive execution with approximately **four parallel root Codex sessions**.
+Historical note: the owner originally intended to begin that 2026-09-24 portfolio with approximately **four parallel root Codex sessions**. This is preserved as history; the 2026-10-03 Atlas authority removes any fixed four-root cap.
 
 Four is the intended initial operating shape, but it is not permission to invent four fake-independent tasks.
 
-Before creating the four roots, derive the actual current dependency DAG from the repository.
+Historical instruction for that bootstrap: before creating those roots, derive the dependency DAG. Current Atlas execution instead launches any useful dependency-safe READY roots.
 
 Only create four concurrent roots if four genuinely independent or safely soft-dependent milestone fronts exist.
 
@@ -484,7 +484,7 @@ If only three are initially safe:
 
 If more than four useful fronts exist:
 
-- begin with four root sessions and use rolling portfolio replacement later rather than opening unlimited independent roots without control.
+- historical bootstrap behavior was to begin with four roots; current Atlas execution has no fixed root count and uses adaptive dependency-safe concurrency.
 
 ### Candidate capability blocks to test against the current code DAG
 
@@ -987,7 +987,7 @@ The intended near-term sequence is:
 -> fresh ChatGPT verifies S0
 -> S1 Codex Portfolio Bootstrap/Admin
 -> ChatGPT independently verifies S1
--> launch first dependency-safe root Codex portfolio (target approximately four roots)
+-> historical 2026-09-24 target was approximately four roots; current Atlas uses adaptive READY-root concurrency
 -> rolling execution
 -> convergence analysis
 -> resolution/remediation if required
@@ -1008,7 +1008,7 @@ The project is READY_TO_START_SUBSTANTIVE_CODEX_EXECUTION only when all are true
 - unknown local worktree state is inventoried;
 - portfolio base/anchor is exact;
 - root DAG is explicit;
-- four root slots are either READY or correctly dependency-parked;
+- historical four-slot bootstrap state was either READY or dependency-parked; current Atlas tracks an adaptive READY set instead;
 - every launched root has a unique branch and linked worktree;
 - no execution worktree is canonical main;
 - expected write domains are explicit;
