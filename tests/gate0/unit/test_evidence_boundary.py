@@ -190,7 +190,8 @@ def capture_registered(n4a_lineage, monkeypatch, request):
     binding = next((value for key, value in bindings.items()
                     if getattr(value, "application", None) is application), None)
     def release_unconsumed_graph():
-        if binding is None or binding.session is None or binding.session.released:
+        if (binding is None or binding.session is None or binding.session.released
+                or binding.session.release_attempted):
             return
         boundary._refuse_capture(binding, "synthetic test fixture terminal cleanup")
         from gate0.feasibility import macos_stage_b_evidence_projection as projection
@@ -929,3 +930,64 @@ def test_oracle_mechanism_positive_falsifier(mechanism):
 
 def test_oracle_inspector_cannot_echo_expectation():
     assert oracle_echo_inspector_falsifier() is False
+
+
+@pytest.mark.parametrize("phase", ("during_read", "before_publish"))
+def test_capture_lifecycle_loss_and_cleanup_attempt_refuse(capture_registered, monkeypatch, phase):
+    case = capture_registered
+    boundary = case["boundary"]
+    projection = importlib.import_module(
+        "gate0.feasibility.macos_stage_b_evidence_projection",
+    )
+    binding = case["binding"]
+    assert binding is not None
+    physical_fds = set(binding.session.role_fds.values())
+    if phase == "during_read":
+        original_read = projection.os.read
+        invalidated = False
+        def invalidate_after_read(fd, size):
+            nonlocal invalidated
+            data = original_read(fd, size)
+            if fd in physical_fds and not invalidated:
+                invalidated = True
+                boundary._request_capture_invalidation(case["application"], "synthetic lifecycle loss")
+                boundary._request_capture_invalidation(case["application"], "idempotent repeated loss")
+                assert not case["trace"]["closed_origin_fds"]
+            return data
+        monkeypatch.setattr(projection.os, "read", invalidate_after_read)
+    else:
+        original_publish = boundary._publish_capture
+        reached = threading.Event()
+        resume = threading.Event()
+        outcome = []
+        def pause_before_publish(*args, **kwargs):
+            reached.set()
+            assert resume.wait(3), "test publication barrier timed out"
+            return original_publish(*args, **kwargs)
+        monkeypatch.setattr(boundary, "_publish_capture", pause_before_publish)
+        def run_capture():
+            try:
+                outcome.append(projection.capture_signed_image_projection_source(case["application"]))
+            except BaseException as exc:
+                outcome.append(exc)
+        worker = threading.Thread(target=run_capture)
+        worker.start()
+        assert reached.wait(3), "capture did not reach pre-publication barrier"
+        assert boundary._REGISTRY_LOCK.acquire(blocking=False)
+        boundary._REGISTRY_LOCK.release()
+        boundary._request_capture_invalidation(case["application"], "pre-publication cleanup attempt")
+        boundary._request_capture_invalidation(case["application"], "repeated cleanup attempt")
+        assert not case["trace"]["closed_origin_fds"]
+        resume.set()
+        worker.join(3)
+        assert not worker.is_alive()
+        assert len(outcome) == 1 and isinstance(outcome[0], EvidenceDagError)
+    if phase == "during_read":
+        with pytest.raises(EvidenceDagError):
+            projection.capture_signed_image_projection_source(case["application"])
+        assert invalidated
+    assert binding.state == "REFUSED"
+    assert set(case["trace"]["closed_origin_fds"]) == set(case["trace"]["origin_fds"])
+    record = boundary._REGISTRY[id(case["application"])]
+    assert record[0] is case["application"] and record[3] == "transient-app"
+    boundary._validate_registered_handle(case["application"], case["context"])

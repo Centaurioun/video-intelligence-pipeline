@@ -181,6 +181,7 @@ def _publish_capture(binding, fields: dict[str, object]):
             raise _fail("NOT_OBSERVED: capture eligibility changed during source publication")
         binding.state = "ACCEPTED"
         binding.eligibility_version += 1
+        binding.session.accepted = True
     return source
 
 

@@ -55,6 +55,7 @@ class _CaptureSession:
     release_requested: bool = False
     released: bool = False
     release_attempted: bool = False
+    accepted: bool = False
     refusal_reason: str | None = None
     operation_lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -182,6 +183,11 @@ def _release_origin_graph(session: _CaptureSession) -> None:
         return
     if session.release_attempted:
         raise _fail(session.refusal_reason or "NOT_OBSERVED: descriptor cleanup remains unresolved")
+    if not session.accepted:
+        from gate0.feasibility import macos_stage_b_evidence_boundary as boundary
+        boundary._request_capture_invalidation(
+            session.application, "NOT_OBSERVED: retained origin was released before acceptance",
+        )
     session.release_attempted = True
     first_error = None
     unresolved = set()

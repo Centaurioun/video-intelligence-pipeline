@@ -7,8 +7,13 @@ import os
 from pathlib import Path
 import subprocess
 import copy
-from dataclasses import replace
+from dataclasses import fields, replace
+import hashlib
 import inspect
+import json
+import re
+import shutil
+import threading
 
 import pytest
 
@@ -38,6 +43,41 @@ def _replace_with_symlink(path: Path):
         saved.rename(path)
 
     return restore
+
+
+def _capture_edge_paths(case):
+    root = case["root"]
+    app = case["application"]._subject_path
+    return {
+        "root": root,
+        "build": root / ".stage-b-build",
+        "generation": root / ".stage-b-build" / case["context"].generation_identity,
+        "application": app,
+        "Contents": app / "Contents",
+        "MacOS": app / "Contents/MacOS",
+        "_CodeSignature": app / "Contents/_CodeSignature",
+        "executable": app / "Contents/MacOS/StageBSandboxRunner",
+        "info_plist": app / "Contents/Info.plist",
+        "code_resources": app / "Contents/_CodeSignature/CodeResources",
+    }
+
+
+def _replace_capture_edge_with_identical_copy(case, edge):
+    path = _capture_edge_paths(case)[edge]
+    saved = path.with_name(path.name + ".task3-origin")
+    path.rename(saved)
+    if saved.is_dir():
+        shutil.copytree(saved, path, copy_function=shutil.copy2)
+    else:
+        shutil.copy2(saved, path)
+    return saved
+
+
+def _detach_capture_edge(case, edge):
+    path = _capture_edge_paths(case)[edge]
+    saved = path.with_name(path.name + ".task3-detached")
+    path.rename(saved)
+    return saved
 
 
 def _invoke_with_registration_mutation(n4a_lineage, monkeypatch, edge):
@@ -395,3 +435,190 @@ def test_capture_io_and_extraction_fail_closed(capture_registered, monkeypatch, 
     assert case["binding"].state == "REFUSED"
     assert case["binding"].session.released
     assert set(case["trace"]["closed_origin_fds"]) == set(case["trace"]["origin_fds"])
+
+
+def test_capture_origin_lifetime_cannot_be_reconstructed(capture_registered):
+    case = capture_registered
+    projection = _projection_module()
+    boundary = case["boundary"]
+    capture = projection.capture_signed_image_projection_source
+    original_fds = tuple(case["binding"].session.descriptors)
+    projection._release_origin_graph(case["binding"].session)
+    assert case["binding"].session.released
+    assert case["binding"].state == "REFUSED", "premature private release did not poison capture eligibility"
+    _replace_capture_edge_with_identical_copy(case, "Contents")
+    with pytest.raises(EvidenceDagError):
+        capture(case["application"])
+    assert case["binding"].state == "REFUSED"
+    assert not case["trace"]["reads"]
+    assert set(case["trace"]["closed_origin_fds"]) == set(case["trace"]["origin_fds"])
+    for fd in original_fds:
+        with pytest.raises(OSError):
+            os.fstat(fd)
+
+
+@pytest.mark.parametrize(
+    "edge",
+    ("build", "generation", "application", "Contents", "MacOS", "_CodeSignature",
+     "executable", "info_plist", "code_resources"),
+)
+def test_capture_byte_identical_replacement_refuses(capture_registered, edge):
+    case = capture_registered
+    projection = _projection_module()
+    saved = _replace_capture_edge_with_identical_copy(case, edge)
+    before_digest = hashlib.sha256(saved.read_bytes() if saved.is_file() else b"directory").digest()
+    assert before_digest
+    with pytest.raises(EvidenceDagError):
+        projection.capture_signed_image_projection_source(case["application"])
+    assert case["binding"].state == "REFUSED"
+    assert set(case["trace"]["closed_origin_fds"]) == set(case["trace"]["origin_fds"])
+
+
+@pytest.mark.parametrize("swap_after_role", ("executable", "info_plist"))
+def test_capture_generation3_contents_swap_refuses(capture_registered, monkeypatch, swap_after_role):
+    case = capture_registered
+    projection = _projection_module()
+    target_fd = case["binding"].session.role_fds[swap_after_role]
+    physical_fds = set(case["binding"].session.role_fds.values())
+    original_read = projection.os.read
+    target_bytes = os.fstat(target_fd).st_size
+    read_bytes = 0
+    swapped = False
+    def swap_after_executable(fd, size):
+        nonlocal read_bytes, swapped
+        data = original_read(fd, size)
+        if fd == target_fd:
+            read_bytes += len(data)
+            if read_bytes == target_bytes and not swapped:
+                swapped = True
+                _replace_capture_edge_with_identical_copy(case, "Contents")
+        return data
+    monkeypatch.setattr(projection.os, "read", swap_after_executable)
+    with pytest.raises(EvidenceDagError):
+        projection.capture_signed_image_projection_source(case["application"])
+    assert swapped
+    assert set(case["trace"]["reads"]).issubset(physical_fds)
+    assert case["binding"].state == "REFUSED"
+    assert set(case["trace"]["closed_origin_fds"]) == set(case["trace"]["origin_fds"])
+
+
+@pytest.mark.parametrize("phase", ("before_read", "before_publish"))
+@pytest.mark.parametrize("edge", ("root", "build", "generation", "application", "Contents", "MacOS",
+                                  "_CodeSignature", "executable", "info_plist", "code_resources"))
+def test_capture_full_namespace_boundary_refuses(capture_registered, monkeypatch, phase, edge):
+    case = capture_registered
+    projection = _projection_module()
+    boundary = case["boundary"]
+    if phase == "before_read":
+        _detach_capture_edge(case, edge)
+    else:
+        original_extract = projection._extract_source_fields
+        def detach_after_extract(*args):
+            fields_value = original_extract(*args)
+            _detach_capture_edge(case, edge)
+            return fields_value
+        monkeypatch.setattr(projection, "_extract_source_fields", detach_after_extract)
+    with pytest.raises(EvidenceDagError):
+        projection.capture_signed_image_projection_source(case["application"])
+    assert case["binding"].state == "REFUSED"
+    assert set(case["trace"]["closed_origin_fds"]) == set(case["trace"]["origin_fds"])
+
+
+@pytest.mark.parametrize("failure", (
+    "read_exception", "extract_exception", "premature_release",
+    *(f"close_error_{n}" for n in range(1, 11)),
+))
+def test_capture_descriptor_cleanup_all_terminal_paths(capture_registered, monkeypatch, failure):
+    case = capture_registered
+    projection = _projection_module()
+    if failure == "read_exception":
+        original_read = projection.os.read
+        failed = False
+        def fail_read_once(fd, size):
+            nonlocal failed
+            if not failed:
+                failed = True
+                raise OSError(5, "synthetic read error")
+            return original_read(fd, size)
+        monkeypatch.setattr(projection.os, "read", fail_read_once)
+    elif failure == "extract_exception":
+        monkeypatch.setattr(projection, "_extract_source_fields",
+                            lambda *args: (_ for _ in ()).throw(ValueError("synthetic extraction failure")))
+    elif failure == "premature_release":
+        original_read = projection.os.read
+        released = False
+        def release_after_read(fd, size):
+            nonlocal released
+            data = original_read(fd, size)
+            if not released:
+                released = True
+                projection._release_origin_graph(case["binding"].session)
+            return data
+        monkeypatch.setattr(projection.os, "read", release_after_read)
+    else:
+        original_close = projection.os.close
+        ordinal = 0
+        fail_at = int(failure.rsplit("_", 1)[1])
+        def close_then_report_once(fd):
+            nonlocal ordinal
+            ordinal += 1
+            original_close(fd)
+            if ordinal == fail_at:
+                raise OSError("synthetic close error after real close")
+        monkeypatch.setattr(projection.os, "close", close_then_report_once)
+    with pytest.raises(EvidenceDagError):
+        projection.capture_signed_image_projection_source(case["application"])
+    assert case["binding"].state == "REFUSED"
+    assert case["trace"]["closed_origin_fds"]
+    assert set(case["trace"]["closed_origin_fds"]) == set(case["trace"]["origin_fds"])
+    for fd in case["trace"]["origin_fds"]:
+        with pytest.raises(OSError):
+            os.fstat(fd)
+
+
+def test_capture_retained_values_and_privacy_closed(capture_registered):
+    case = capture_registered
+    projection = _projection_module()
+    source = projection.capture_signed_image_projection_source(case["application"])
+    names = tuple(item.name for item in fields(source))
+    assert names == (
+        "source_application", "generation_identity", "repository_context",
+        "executable_code_region_bytes", "info_plist_bytes", "code_resources_bytes",
+        "superblob_index_bytes", "code_directory_bytes", "entitlements_blob_bytes",
+        "der_entitlements_blob_bytes", "requirements_blob_sha256", "cms_signature_blob_sha256",
+        "special_slot_state", "code_directory_identity", "_capture_registration",
+    )
+    retained = {name: getattr(source, name) for name in names if name.endswith("_bytes")}
+    slots = source.special_slot_state
+    cd_identity = source.code_directory_identity
+    app = case["application"]._subject_path
+    (app / "Contents/MacOS/StageBSandboxRunner").write_bytes(b"post-capture executable edit")
+    (app / "Contents/Info.plist").write_bytes(b"raw test-only post-capture edit")
+    (app / "Contents/_CodeSignature/CodeResources").write_bytes(b"another post-capture edit")
+    assert retained == {name: getattr(source, name) for name in retained}
+    assert slots == source.special_slot_state
+    assert cd_identity == source.code_directory_identity
+    assert all(type(value) is bytes for value in retained.values())
+    public_bytes = b"\n".join(retained.values())
+    assert b"SYNTHETIC_REQUIREMENTS_PREIMAGE" not in public_bytes
+    assert b"SYNTHETIC_CMS_PREIMAGE" not in public_bytes
+    assert case["trace"]["closed_origin_fds"]
+
+
+def test_capture_frozen_fixture_and_guarantee_limits():
+    blob = "d3d7a4611e375317e651049bceb345fe0d879744"
+    result = subprocess.run(("git", "show", blob), check=True, stdout=subprocess.PIPE)
+    document = result.stdout.decode("utf-8")
+    match = re.search(r"### Canonical fixture vector\s+[^\n]*\n\s*```json\n([^\n]+)\n```", document)
+    assert match is not None
+    raw = match.group(1).encode("utf-8")
+    assert len(raw) == 2110
+    assert hashlib.sha256(raw).hexdigest() == "44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310"
+    vector = json.loads(raw)
+    assert len(vector["members"]) == 8
+    assert vector["source_member_mapping"]["executable_code_region"].endswith("@[0,codeLimit)")
+    projection_source = _projection_module()
+    source_text = Path(projection_source.__file__).read_text(encoding="utf-8").lower()
+    assert not any(term in source_text for term in (
+        "kqueue", "vnode", "privileged_snapshot", "hostile_writer", "universal_history",
+    ))
