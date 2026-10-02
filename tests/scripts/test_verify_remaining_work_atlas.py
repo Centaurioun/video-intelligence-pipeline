@@ -264,3 +264,56 @@ def test_stale_in_flight_cannot_launch(tmp_path):
     p = run_verify(tmp_path, "--launch-pack", str(lp))
     assert p.returncode == 2
     assert "launch entry is not READY" in p.stderr
+
+
+def test_schema_contract_files_parse_and_include_required_enums():
+    atlas_schema = json.loads(
+        (ROOT / "schemas/orchestration/remaining-work-atlas.schema.json").read_text()
+    )
+    launch_schema = json.loads(
+        (ROOT / "schemas/orchestration/remaining-work-launch-pack.schema.json").read_text()
+    )
+    prompt_schema = json.loads(
+        (ROOT / "schemas/orchestration/remaining-work-prompt-packet.schema.json").read_text()
+    )
+
+    state_enum = set(
+        atlas_schema["$defs"]["node"]["properties"]["state"]["enum"]
+    )
+    assert {"BUILD_GREEN", "VERIFYING", "REPAIRING", "STALE_IN_FLIGHT"} <= state_enum
+    dep_enum = set(
+        atlas_schema["$defs"]["dependency"]["properties"]["kind"]["enum"]
+    )
+    assert {"SOFT_BUILD_DEPENDENCY", "HARD_VERIFY_DEPENDENCY"} <= dep_enum
+    assert (
+        launch_schema["properties"]["schema_version"]["const"]
+        == "remaining-work-launch-pack.v1"
+    )
+    assert (
+        prompt_schema["properties"]["schema_version"]["const"]
+        == "remaining-work-prompt-packet.v1"
+    )
+
+
+def test_controller_bootstrap_state_is_self_locating():
+    state_path = ROOT / ".orchestration/remaining-work/controller-state.json"
+    start_path = ROOT / ".orchestration/remaining-work/CONTROLLER_START_HERE.md"
+    state = json.loads(state_path.read_text())
+    start = start_path.read_text()
+
+    assert state["schema_version"] == "remaining-work-controller-state.v1"
+    assert (
+        state["current_resource_policy_ref"]
+        == "docs/portfolio/portfolio-v1/resource-policy-v5.yaml"
+    )
+    assert (
+        state["active_finish_line"]
+        == "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE"
+    )
+    assert state["stage"] == "ATLAS_NOT_INSTANTIATED"
+    assert state["atlas_ref"] is None
+    assert state["current_launch_pack_ref"] is None
+    assert state["prompt_library_state"] == "NOT_INSTANTIATED"
+    assert state["next_chunk"] == "C"
+    assert "Launch Delta Reconciliation" in start
+    assert "Do not regenerate Frozen Cores" in start
