@@ -97,6 +97,13 @@ def _establish_capture_binding(application, context, build_context) -> None:
             binding.refusal_reason = str(exc)
             binding.eligibility_version += 1
         return
+    if session.refusal_reason is not None or not session.origin_live:
+        with _SOURCE_LIFECYCLE_LOCK:
+            binding.session = session
+            binding.state = "REFUSED"
+            binding.refusal_reason = session.refusal_reason or "NOT_OBSERVED: origin graph acquisition failed"
+            binding.eligibility_version += 1
+        return
     if not _registered_application_record(application, context):
         from gate0.feasibility import macos_stage_b_evidence_projection as projection
         projection._release_origin_graph(session)
