@@ -1,5 +1,45 @@
 # Video Intelligence Pipeline — Current State & Handoff
 
+## 0A. 2026-10-03 Remaining-Work Execution Atlas Current-State Override
+
+This section is the current day-to-day orchestration authority and supersedes conflicting process/resource/topology wording below. Historical scientific/Gate evidence and SHAs remain unchanged.
+
+Current execution authority:
+
+- `docs/superpowers/specs/2026-10-03-remaining-work-execution-atlas-and-parallel-verification-design.md`
+- `docs/superpowers/plans/2026-10-03-remaining-work-execution-atlas-implementation-plan.md`
+- `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`
+
+Current behavior:
+
+- BUILD / VERIFY / REPAIR execute concurrently.
+- BUILD_GREEN may unlock dependency-safe later H3/chapter work while earlier verification/review/repair continues.
+- Numeric chapter order is not a hard barrier.
+- Every H3 feature candidate receives asynchronous code review before convergence/current-main integration; review is not a global BUILD barrier.
+- Top-level roots and child lanes use adaptive useful concurrency; old fixed/four-root descriptions are historical.
+- HEAVY_CPU/FFMPEG local-development leases start at 2 under v5 and may calibrate to 3; MODEL_MPS is calibrated separately.
+- Future work is represented by the Remaining Work Atlas plus versioned prompt cores/launch overlays/Launch Packs. Fresh controllers reconcile deltas instead of redesigning the backlog.
+- Current H0=100 targets the authorized local-first implementation+verification finish line; separately authorized protected/archive/provider/production/Gate work remains outside that denominator until rebaseline.
+
+## 0B. 2026-10-03 Remaining-Work Atlas Chunk-B checkpoint
+
+Chunk A policy promotion is canonical on `main`.
+
+Chunk B (Phase 2 + Phase 3: Atlas schemas/verifier + durable controller bootstrap) is remotely durable but intentionally **not yet promoted to canonical main** under the approved implementation plan.
+
+Current Chunk-B execution state:
+
+- branch: `execution/remaining-work-atlas-machinery-20261003`
+- closeout HEAD: `fd416e9ec03a2d4a5e7899dbd3d0422bec494602`
+- closeout record: `.orchestration/remaining-work/bootstrap/chunk-b-closeout-20261003.json`
+- controller state on that branch: `ATLAS_NOT_INSTANTIATED`
+- next chunk: **C — Phase 4: derive/freeze actual H0/H1/H2/H3 table of contents, dependency DAG, contract fingerprints, and H0=100 weights**
+- prompt library: `NOT_INSTANTIATED`
+- prompts dispatched: `NO`
+
+Do not repeat Chunk B merely because its tooling files are not yet on `main`; resume from the exact branch/closeout above. Atlas/tooling canonical-main promotion remains scheduled for the later controlled promotion phase.
+
+
 ## 0. 2026-09-24 Execution Portfolio Current-State Override
 
 This section is the current day-to-day development handoff and supersedes older routine orchestration/review/certification instructions below where they conflict. Older Gate states, SHAs, audits, and evidence remain historical/current scientific evidence as labeled; this override changes process orchestration, not Gate maturity or scientific evidence.
@@ -57,7 +97,7 @@ Important distinction:
 - HEAVY_CPU ordinary-development lease starts at 2 under v5 and may calibrate to 3 when stable/useful;
 - FFMPEG_HEAVY ordinary-development lease starts at 2 and may calibrate to 3; MODEL_MPS is calibrated separately and never authorizes a model download;
 - canonical-main integration is a separate single-owner/owner-authorized operation.
-- routine missing development/test prerequisites are root-owned ENABLE work under resource-policy v4;
+- routine missing development/test prerequisites are root-owned ENABLE work under resource-policy v5;
 - shared project-environment mutation is serialized under `ENV_ADMIN`;
 - Goal-local project/user-scoped environments may be created/repaired automatically;
 - public package-registry retrieval solely for routine development dependencies is authorized;
