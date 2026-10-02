@@ -97,6 +97,9 @@ def _establish_capture_binding(application, context, build_context) -> None:
             binding.refusal_reason = str(exc)
             binding.eligibility_version += 1
         return
+    with _SOURCE_LIFECYCLE_LOCK:
+        if _CAPTURE_BINDINGS.get(id(application)) is binding:
+            binding.session = session
     if session.refusal_reason is not None or not session.origin_live:
         with _SOURCE_LIFECYCLE_LOCK:
             binding.session = session
@@ -506,7 +509,11 @@ def invoke_stage_b_build_app(
     app = N4ATransientApplication(context.generation_identity, subject,
         context._registration_token, object(), object())
     _register(app, context, context.generation_identity, "transient-app")
-    _establish_capture_binding(app, context, build_context)
+    try:
+        _establish_capture_binding(app, context, build_context)
+    except BaseException as exc:
+        _abandon_registered_application_capture(app, exc)
+        raise
     return app
 
 

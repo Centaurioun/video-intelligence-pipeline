@@ -134,6 +134,25 @@ def _acquire_origin_graph(context, application) -> _CaptureSession:
     except (OSError, NotImplementedError, TypeError, ValueError) as exc:
         session.origin_live = False
         session.refusal_reason = f"NOT_OBSERVED: descriptor graph acquisition failed: {type(exc).__name__}"
+    except BaseException as exc:
+        session.origin_live = False
+        session.refusal_reason = f"NOT_OBSERVED: descriptor graph acquisition failed: {type(exc).__name__}"
+        from gate0.feasibility import macos_stage_b_evidence_boundary as boundary
+        with boundary._SOURCE_LIFECYCLE_LOCK:
+            binding = boundary._CAPTURE_BINDINGS.get(id(application))
+            if binding is not None and binding.application is application:
+                binding.session = session
+                binding.state = "REFUSED"
+                binding.refusal_reason = session.refusal_reason
+                binding.eligibility_version += 1
+        try:
+            _release_origin_graph(session)
+        except BaseException as cleanup_error:
+            session.refusal_reason += (
+                f"; NOT_OBSERVED: descriptor cleanup remains unresolved: "
+                f"{type(cleanup_error).__name__}"
+            )
+        raise
     if session.refusal_reason is not None:
         try:
             _release_origin_graph(session)

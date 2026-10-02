@@ -843,7 +843,10 @@ def test_capture_incomplete_registration_never_heals(n4a_lineage, monkeypatch):
         boundary._begin_capture(application)
 
 
-@pytest.mark.parametrize("failure", ("signer_invalid", "signer_raises", "post_signer_raises"))
+@pytest.mark.parametrize("failure", (
+    "signer_invalid", "signer_raises", "post_signer_raises",
+    "binding_establishment_raises", "graph_validation_raises",
+))
 def test_n4a_post_registration_failure_refuses_and_releases_capture(
         n4a_lineage, monkeypatch, failure):
     boundary = _boundary()
@@ -861,9 +864,26 @@ def test_n4a_post_registration_failure_refuses_and_releases_capture(
         s8._run_codesign_entitlements = lambda application: subprocess.CompletedProcess(
             ("synthetic",), 0, b"synthetic entitlements", b"",
         )
-        def primitive_raises(*args, **kwargs):
-            raise ValueError("synthetic post-signer extraction failure")
-        monkeypatch.setattr(boundary, "N4ABoundaryPrimitive", primitive_raises)
+        if failure == "post_signer_raises":
+            def primitive_raises(*args, **kwargs):
+                raise ValueError("synthetic post-signer extraction failure")
+            monkeypatch.setattr(boundary, "N4ABoundaryPrimitive", primitive_raises)
+        elif failure == "binding_establishment_raises":
+            original_record_check = boundary._registered_application_record
+            record_checks = 0
+
+            def fail_after_graph(application, context):
+                nonlocal record_checks
+                record_checks += 1
+                if record_checks == 2:
+                    raise RuntimeError("synthetic binding establishment failure")
+                return original_record_check(application, context)
+
+            monkeypatch.setattr(boundary, "_registered_application_record", fail_after_graph)
+        else:
+            def graph_validation_raises(session):
+                raise RuntimeError("synthetic graph validation failure")
+            monkeypatch.setattr(projection, "_validate_origin_graph", graph_validation_raises)
     monkeypatch.setitem(sys.modules, "gate0.feasibility.macos_stage_b_evidence_s8", s8)
 
     registry_records = {}
@@ -893,6 +913,8 @@ def test_n4a_post_registration_failure_refuses_and_releases_capture(
         "signer_invalid": EvidenceDagError,
         "signer_raises": RuntimeError,
         "post_signer_raises": ValueError,
+        "binding_establishment_raises": RuntimeError,
+        "graph_validation_raises": RuntimeError,
     }[failure]
     with pytest.raises(expected_error):
         boundary.measure_and_handoff_n4a(
