@@ -50,7 +50,7 @@ class PlanContractFixture:
 import pytest
 
 
-def capture_bundle_bytes():
+def capture_bundle_bytes(wrong_blob_magic=None):
     """Return deterministic local-only source bytes for Task-3 capture tests."""
     import hashlib
     import struct
@@ -95,6 +95,31 @@ def capture_bundle_bytes():
         offset += len(raw)
     index = struct.pack(">III", 0xFADE0CC0, offset, 5) + b"".join(entries)
     executable = code + index + b"".join(raw for _, raw in blobs)
+    if wrong_blob_magic is not None:
+        slot_type, wrong_magic, special_slot = wrong_blob_magic
+        mutated = bytearray(executable)
+        signature_offset = 512
+        target_offset = None
+        code_directory_offset = None
+        for index_number in range(5):
+            current_type, blob_offset = struct.unpack_from(">II", mutated,
+                                                            signature_offset + 12 + index_number * 8)
+            if current_type == slot_type:
+                target_offset = blob_offset
+            if current_type == 0:
+                code_directory_offset = blob_offset
+        if target_offset is None or code_directory_offset is None:
+            raise AssertionError("synthetic superblob fixture lacks requested slot")
+        absolute_target = signature_offset + target_offset
+        struct.pack_into(">I", mutated, absolute_target, wrong_magic)
+        if special_slot is not None:
+            absolute_cd = signature_offset + code_directory_offset
+            hash_offset = struct.unpack_from(">I", mutated, absolute_cd + 16)[0]
+            blob_length = struct.unpack_from(">I", mutated, absolute_target + 4)[0]
+            digest = hashlib.sha256(mutated[absolute_target:absolute_target + blob_length]).digest()
+            struct.pack_into(">32s", mutated,
+                             absolute_cd + hash_offset - special_slot * 32, digest)
+        executable = bytes(mutated)
     expected = {
         "executable_code_region_bytes": code,
         "info_plist_bytes": info,
@@ -109,8 +134,8 @@ def capture_bundle_bytes():
     return executable, info, resources, expected
 
 
-def write_capture_bundle(application_path):
-    executable, info, resources, expected = capture_bundle_bytes()
+def write_capture_bundle(application_path, wrong_blob_magic=None):
+    executable, info, resources, expected = capture_bundle_bytes(wrong_blob_magic)
     (application_path / "Contents/MacOS").mkdir(parents=True)
     (application_path / "Contents/_CodeSignature").mkdir()
     (application_path / "Contents/MacOS/StageBSandboxRunner").write_bytes(executable)

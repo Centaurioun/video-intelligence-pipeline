@@ -167,7 +167,20 @@ def capture_registered(n4a_lineage, monkeypatch, request):
 
     def fake_process(s2, build_context, private_s2_file, env):
         trace["events"].append(("producer-start", build_context.sealed_destination.application_path))
-        trace["expected"] = write_capture_bundle(build_context.sealed_destination.application_path)
+        callspec = getattr(request.node, "callspec", None)
+        failure = callspec.params.get("failure", "") if callspec is not None else ""
+        wrong_blob_magic = None
+        if failure.startswith("wrong_blob_magic_"):
+            slot_type = int(failure.rsplit("_", 1)[1])
+            wrong_magic, special_slot = {
+                2: (0xFADE7171, 2), 5: (0xFADE0C01, 5),
+                7: (0xFADE0C01, 7), 0x10000: (0xFADE0C01, None),
+            }[slot_type]
+            wrong_blob_magic = (slot_type, wrong_magic, special_slot)
+        trace["expected"] = write_capture_bundle(
+            build_context.sealed_destination.application_path,
+            wrong_blob_magic=wrong_blob_magic,
+        )
         trace["events"].append(("producer-complete", build_context.sealed_destination.application_path))
         return subprocess.CompletedProcess(("synthetic",), 0, b"", b"")
 

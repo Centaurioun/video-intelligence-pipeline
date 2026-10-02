@@ -355,7 +355,8 @@ def test_capture_short_reads_complete_once(capture_registered, monkeypatch):
                     "truncation", "inconsistency", "missing")
     for role in ("executable", "info_plist", "code_resources")
 ] + [("read_exception", "executable"), ("extraction_exception", "executable"),
-     ("malformed_header", "executable")])
+     ("malformed_header", "executable"), *( (f"wrong_blob_magic_{slot}", "executable")
+        for slot in (2, 5, 7, 0x10000) )])
 def test_capture_io_and_extraction_fail_closed(capture_registered, monkeypatch, failure, role):
     case = capture_registered
     projection = _projection_module()
@@ -403,6 +404,8 @@ def test_capture_io_and_extraction_fail_closed(capture_registered, monkeypatch, 
         if role != "executable":
             return
         paths[role].write_bytes(b"\xcf\xfa\xed\xfe")
+    elif failure.startswith("wrong_blob_magic_"):
+        pass  # The trusted synthetic producer built this malformed typed blob before registration.
     elif failure == "short_eof":
         target_fd = case["binding"].session.role_fds[role]
         original_read = projection.os.read
@@ -427,7 +430,6 @@ def test_capture_io_and_extraction_fail_closed(capture_registered, monkeypatch, 
                     changed_stat = list(value)
                     changed_stat[6] += 1
                     return os.stat_result(changed_stat)
-            return value
             return value
         monkeypatch.setattr(projection.os, "fstat", inconsistent_fstat)
     with pytest.raises(EvidenceDagError):

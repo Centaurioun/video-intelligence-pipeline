@@ -312,6 +312,16 @@ def _extract_source_fields(executable: bytes, info: bytes, resources: bytes) -> 
             ranges.append((blob_offset, blob_offset + blob_length))
         if set(entries) != {0, 2, 5, 7, 0x10000}:
             bad("embedded signature blob inventory is incomplete")
+        expected_blob_magic = {
+            0: 0xFADE0C02,
+            2: 0xFADE0C01,
+            5: 0xFADE7171,
+            7: 0xFADE7172,
+            0x10000: 0xFADE0B01,
+        }
+        for slot_type, expected_magic in expected_blob_magic.items():
+            if struct.unpack_from(">I", entries[slot_type], 0)[0] != expected_magic:
+                bad("embedded signature blob magic does not match its slot type")
         ordered_ranges = sorted(ranges)
         if any(left[1] > right[0] for left, right in zip(ordered_ranges, ordered_ranges[1:])):
             bad("embedded signature blobs overlap")
