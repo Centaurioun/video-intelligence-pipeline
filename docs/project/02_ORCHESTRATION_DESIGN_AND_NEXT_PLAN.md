@@ -1,5 +1,34 @@
 # Video Intelligence Pipeline — Orchestration Design & Next Plan
 
+## 0A. 2026-10-03 Remaining-Work Atlas Next-Plan Override
+
+The current orchestration target is the owner-approved Remaining Work Execution Atlas, not the historical fixed approximately-four-root bootstrap.
+
+Current model:
+
+- adaptive top-level Codex roots;
+- H0/H1/H2/H3 hierarchy plus execution DAG;
+- H4 concurrent subagent shards;
+- BUILD / VERIFY / REPAIR concurrent frontiers;
+- versioned Frozen Core prompts + launch overlays;
+- Launch Packs for owner copy/paste dispatch;
+- Launch Delta Reconciliation between batches;
+- asynchronous H3 feature review before integration rather than reviewer-after-every-inner-task;
+- resource-policy v5 class-specific adaptive leases.
+
+Current implementation plan:
+`docs/superpowers/plans/2026-10-03-remaining-work-execution-atlas-implementation-plan.md`.
+
+Durable progress:
+
+- Chunk A complete and policy v5 canonical on `main`.
+- Chunk B complete on `execution/remaining-work-atlas-machinery-20261003@fd416e9ec03a2d4a5e7899dbd3d0422bec494602`.
+- Next: **Chunk C / Phase 4 — actual Remaining Work table of contents + DAG + contract fingerprints + H0=100 weight freeze.**
+- Prompt generation has not started.
+
+Do not reinterpret older sections below as requiring four roots, one heavy job, or serial chapter/certification barriers.
+
+
 **Document role:** condensed repository-level orientation to the current preferred orchestration and execution sequencing  
 **Update frequency:** only after material orchestration/design changes  
 **Last refreshed:** 2026-09-22  
@@ -73,7 +102,7 @@ Before substantive Codex execution:
 2. preserve/inventory local-only branches and legacy worktrees without deleting them;
 3. run S1 Portfolio Bootstrap / Worktree Admin with **no product implementation**;
 4. derive/freeze the current Execution Portfolio DAG from actual code/dependencies;
-5. prepare the first approximately four dependency-safe root branches/worktrees/task packets;
+5. historical 2026-09-24 bootstrap targeted approximately four roots; current Atlas execution instead derives all READY H3 packets and launches an adaptive useful subset;
 6. independently verify that bootstrap;
 7. launch only genuinely independent root milestone Goals.
 
