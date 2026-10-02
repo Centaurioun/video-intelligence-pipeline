@@ -3,9 +3,26 @@
 **Status:** CURRENT REPOSITORY PROCESS CONTRACT  
 **Scope:** Codex and DeepSeek repository execution under the current Execution Portfolio epoch.  
 **Primary authority:** `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`  
-**Current resource policy:** `docs/portfolio/portfolio-v1/resource-policy-v4.yaml`
+**Current resource policy:** `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`
 
 This protocol defines child isolation, delegation, durable state, handoff, stale-base acceptance, and closure. It does not authorize product scope, protected/archive media, provider/cloud activity, model downloads, production export, Gate promotion, destructive Git, or canonical-main integration.
+
+## 0. 2026-10-03 Remaining-Work lane override
+
+For Remaining Work Atlas H3/H4 execution:
+
+- the normal hierarchy remains `Root Orchestrator -> Area Lead/Supervisor -> Worker` when nested delegation is actually supported; otherwise flatten to `Root -> Workers`;
+- the root is the control plane and should not serialize delegable substantive work;
+- if two or more H4 shards are independently READY, dispatch them concurrently in the same rolling frontier when capacity exists;
+- terminal children are closed and their slots are recycled immediately;
+- workers may persist high-volume findings in goal-local file-backed state; supervisors aggregate those records before returning compact state to the root;
+- concurrent writer workers require exclusive path/contract ownership; read-only workers may share immutable candidate state;
+- a child whose consumed contract becomes stale while running is marked `STALE_IN_FLIGHT`; its result is historical/exploratory until explicitly reconciled and may not be accepted into the current candidate merely because it reports success;
+- every H3 BUILD_GREEN candidate queues a separate feature-level code-review lane on VERIFY before convergence/current-main integration; this is not a reviewer-after-every-H4 loop;
+- stock Superpowers `subagent-driven-development` is not the default lane executor; independent H4 work uses `dispatching-parallel-agents` under the current throughput protocol;
+- resource leases are class-specific under resource-policy v5 and do not impose a fixed logical child/root count.
+
+These rules supersede conflicting older lane-completion wording but preserve isolation, stale-base, ownership, safety, and durability requirements.
 
 ## 1. Lane purpose
 
@@ -362,7 +379,7 @@ Formal review/certification is not part of ordinary lane completion during the c
 
 ## 22. Routine prerequisite handoff and environment ownership
 
-Routine development/test prerequisite failures follow resource-policy v4 and the throughput protocol; they are not ordinary owner-return boundaries.
+Routine development/test prerequisite failures follow resource-policy v5 and the throughput protocol; they are not ordinary owner-return boundaries.
 
 When a child is blocked by a missing routine prerequisite, its compact handoff includes:
 
@@ -382,7 +399,7 @@ The root owns environment continuity. It may perform recovery directly or dispat
 
 A shared project environment is a `SHARED_MUTABLE_RESOURCE`: concurrent reads are allowed, but mutation requires serialized `ENV_ADMIN` ownership. Ordinary workers do not independently mutate a shared environment.
 
-Parallel roots may create/use independent Goal-local project/user-scoped environments under resource-policy v4.
+Parallel roots may create/use independent Goal-local project/user-scoped environments under resource-policy v5.
 
 An import/collection/missing-tool failure does not satisfy behavioral RED. After recovery the pre-implementation test is rerun. If implementation already exists, test-efficacy recovery may establish RED on pre-implementation code and GREEN on implementation code, while chronological RED remains `NOT_OBSERVED` when that is historical fact.
 
