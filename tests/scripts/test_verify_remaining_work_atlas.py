@@ -1,0 +1,266 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts" / "verify-remaining-work-atlas.py"
+ATLAS_REL = Path(".orchestration/remaining-work/atlas/atlas.json")
+
+
+def sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def write_json(root: Path, rel: Path | str, obj) -> Path:
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(obj, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return p
+
+
+def core(root: Path, task_id: str, body: str = "execute\n") -> tuple[str, str]:
+    rel = f".orchestration/remaining-work/prompts/{task_id}/core.md"
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(body, encoding="utf-8")
+    return rel, sha256_text(body)
+
+
+def node(
+    task_id: str,
+    *,
+    state="READY",
+    weight=0.0,
+    parent="H0",
+    write_domain=None,
+    resource_class="LIGHTWEIGHT_CPU_TEST",
+    dependencies=None,
+    consumed=None,
+    prompt_ref=None,
+    prompt_sha=None,
+    candidate=None,
+):
+    return {
+        "id": task_id,
+        "level": "H3" if task_id != "H0" else "H0",
+        "title": task_id,
+        "parent_id": None if task_id == "H0" else parent,
+        "weight": weight,
+        "state": state,
+        "candidate_generation": candidate,
+        "dependencies": dependencies or [],
+        "consumed_contracts": consumed or [],
+        "produced_contracts": [],
+        "write_domain": write_domain or [],
+        "resource_class": resource_class,
+        "executor_mode": "PARALLEL_PORTFOLIO",
+        "prompt_core_ref": prompt_ref,
+        "prompt_core_sha256": prompt_sha,
+        "overlay_ref": None,
+        "verification_ref": None,
+        "problem_ids": [],
+        "unlocks": [],
+    }
+
+
+def valid_atlas(root: Path):
+    p1, h1 = core(root, "H3-A")
+    p2, h2 = core(root, "H3-B")
+    return {
+        "schema_version": "remaining-work-atlas.v1",
+        "active_finish_line": "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE",
+        "baseline_total_weight": 100.0,
+        "contract_registry": {"contract-A": "a" * 40},
+        "resource_leases": {
+            "LIGHTWEIGHT_CPU_TEST": 16,
+            "HEAVY_CPU": 2,
+            "FFMPEG_HEAVY": 2,
+            "MODEL_MPS": 2,
+            "ENV_ADMIN": 1,
+        },
+        "nodes": [
+            node("H0", state="BUILDING", weight=100.0),
+            node(
+                "H3-A",
+                weight=50.0,
+                write_domain=["src/a.py"],
+                prompt_ref=p1,
+                prompt_sha=h1,
+                consumed=[{"id": "contract-A", "fingerprint": "a" * 40}],
+            ),
+            node("H3-B", weight=50.0, write_domain=["src/b.py"], prompt_ref=p2, prompt_sha=h2),
+        ],
+    }
+
+
+def run_verify(root: Path, *extra: str):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "--root", str(root), *extra],
+        text=True,
+        capture_output=True,
+    )
+
+
+def test_valid_atlas_passes(tmp_path):
+    write_json(tmp_path, ATLAS_REL, valid_atlas(tmp_path))
+    p = run_verify(tmp_path)
+    assert p.returncode == 0, p.stderr + p.stdout
+    assert "ATLAS-VERIFY status=PASS" in p.stdout
+
+
+def test_duplicate_ids_refuse(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"].append(dict(a["nodes"][1]))
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "duplicate node id" in p.stderr
+
+
+def test_unknown_parent_refuses(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["parent_id"] = "missing"
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "unknown parent" in p.stderr
+
+
+def test_h3_weights_must_sum_to_100(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][2]["weight"] = 40.0
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "H3 weight total" in p.stderr
+
+
+def test_dependency_cycle_refuses(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["dependencies"] = [
+        {"node_id": "H3-B", "kind": "SOFT_BUILD_DEPENDENCY"}
+    ]
+    a["nodes"][2]["dependencies"] = [
+        {"node_id": "H3-A", "kind": "SOFT_BUILD_DEPENDENCY"}
+    ]
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "dependency cycle" in p.stderr
+
+
+def test_ready_node_with_unsatisfied_hard_dependency_refuses(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["dependencies"] = [
+        {"node_id": "H3-B", "kind": "HARD_VERIFY_DEPENDENCY"}
+    ]
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "unsatisfied HARD_VERIFY_DEPENDENCY" in p.stderr
+
+
+def test_build_green_requires_candidate_generation(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["state"] = "BUILD_GREEN"
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "candidate_generation required" in p.stderr
+
+
+def test_verifying_requires_exact_candidate_generation(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["state"] = "VERIFYING"
+    a["nodes"][1]["candidate_generation"] = {"sha": "abc"}
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "invalid candidate_generation" in p.stderr
+
+
+def test_prompt_core_hash_mismatch_refuses(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["prompt_core_sha256"] = "0" * 64
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "prompt core hash mismatch" in p.stderr
+
+
+def test_contract_fingerprint_mismatch_requires_dirty_state(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["consumed_contracts"][0]["fingerprint"] = "b" * 40
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "contract fingerprint mismatch" in p.stderr
+
+
+def write_launch_pack(root: Path, tasks):
+    return write_json(
+        root,
+        ".orchestration/remaining-work/launch-packs/batch-001/manifest.json",
+        {
+            "schema_version": "remaining-work-launch-pack.v1",
+            "batch_id": "batch-001",
+            "generated_at_head": "c" * 40,
+            "entries": [{"task_id": t} for t in tasks],
+        },
+    )
+
+
+def test_launch_pack_rejects_overlapping_writers(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][2]["write_domain"] = ["src/a.py"]
+    write_json(tmp_path, ATLAS_REL, a)
+    lp = write_launch_pack(tmp_path, ["H3-A", "H3-B"])
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 2
+    assert "overlapping write ownership" in p.stderr
+
+
+def test_launch_pack_rejects_resource_lease_overflow(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["resource_class"] = "FFMPEG_HEAVY"
+    a["nodes"][2]["resource_class"] = "FFMPEG_HEAVY"
+    p3, h3 = core(tmp_path, "H3-C")
+    a["nodes"].append(
+        node(
+            "H3-C",
+            weight=0.0,
+            write_domain=["src/c.py"],
+            resource_class="FFMPEG_HEAVY",
+            prompt_ref=p3,
+            prompt_sha=h3,
+        )
+    )
+    write_json(tmp_path, ATLAS_REL, a)
+    lp = write_launch_pack(tmp_path, ["H3-A", "H3-B", "H3-C"])
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 2
+    assert "resource lease exceeded" in p.stderr
+
+
+def test_launch_pack_rejects_non_ready_task(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["state"] = "PARKED"
+    write_json(tmp_path, ATLAS_REL, a)
+    lp = write_launch_pack(tmp_path, ["H3-A"])
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 2
+    assert "launch entry is not READY" in p.stderr
+
+
+def test_stale_in_flight_cannot_launch(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["state"] = "STALE_IN_FLIGHT"
+    write_json(tmp_path, ATLAS_REL, a)
+    lp = write_launch_pack(tmp_path, ["H3-A"])
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 2
+    assert "launch entry is not READY" in p.stderr
