@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "record_type": "remaining_work_chunk_a_preflight",
+  "observed_at": "2026-10-03",
+  "remote_repository": "Centaurioun/video-intelligence-pipeline",
+  "canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "execution_branch": "execution/remaining-work-policy-v5-20261003",
+  "planning_branch": "planning/remaining-work-execution-atlas-design-20261003",
+  "remote_observations": {
+    "main_recent_head_verified": true,
+    "task3_branch_search_result": "NOT_OBSERVED_BY_GITHUB_BRANCH_SEARCH",
+    "note": "Remote absence does not negate local-only handoff evidence."
+  },
+  "current_authority_before_promotion": {
+    "agents_blob": "3702d57f2a6c987c5bad331d5eca0198a77ecc40",
+    "throughput_blob": "5ee743c74b5e1083f9fc8673c78f80af2117bf9b",
+    "torrent_blob": "a3bb222f96d246c384edad7e2a37113039e04ee0",
+    "resource_policy_v4_blob": "f3def71662197d6699714ecba1b7561e6b97263e",
+    "bootstrap_blob": "e4d192bf8c4e5d843852898b44e216d877771ae3",
+    "index_blob": "0aff894426ed133a9d8b24e604291f82808c2032"
+  },
+  "product_or_gate_execution_started": false
+}
