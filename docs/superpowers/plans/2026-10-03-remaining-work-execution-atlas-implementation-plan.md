@@ -24,7 +24,7 @@
 - Independent READY work should remain active; one long-running BUILD/TEST/REVIEW/REPAIR lane must not globally serialize the portfolio.
 - New H3 execution packets default to fresh top-level Codex sessions.
 - Detailed worker output belongs in durable/file-backed state; human chat receipts remain compact.
-- Stock Superpowers `subagent-driven-development` is not the default executor for H3/H4 because it mandates per-task review loops. Default execution is repository-native multi-root/multi-subagent rolling-frontier execution.
+- Stock Superpowers `subagent-driven-development` is not the default executor for H3/H4 because it mandates review after every inner plan task. Default execution is repository-native multi-root/multi-subagent rolling-frontier execution; completed H3 candidates still receive asynchronous feature-level `requesting-code-review` before integration.
 
 ## Execution Method Already Selected by Owner
 
@@ -39,7 +39,7 @@ This means:
 - independent H4 work is dispatched concurrently;
 - workers close when terminal and slots recycle immediately;
 - BUILD, VERIFY, and REPAIR frontiers proceed concurrently;
-- broad formal review/certification is deferred to designated milestone/convergence/finalization points;
+- every completed H3 candidate is queued for feature-level code review on the parallel VERIFY frontier before integration, while broader certification remains deferred to designated milestone/convergence/finalization points;
 - the owner will ask to proceed in chunks rather than requesting one monolithic execution run.
 
 ## Review Focus
@@ -198,6 +198,21 @@ This means:
 
 **Commit:** one coherent policy-promotion commit on the execution/policy branch.
 
+### Task 1.6: Early canonical-main policy promotion
+
+The owner has explicitly authorized the current process/policy updates needed to make this execution model authoritative.
+
+After Tasks 1.1–1.5 pass their checks:
+
+1. prepare the exact policy-only promotion set;
+2. verify no Atlas/generated prompt content is accidentally included;
+3. promote the verified policy candidate to canonical main non-destructively;
+4. fetch/read back main;
+5. confirm fresh-session reading order now points to v5/execution-first concurrent semantics;
+6. record resulting main SHA.
+
+This early promotion exists specifically so a future ChatGPT context cannot fall back to the historical four-root/max=1/review-heavy interpretation while later Atlas chunks are still being built.
+
 ---
 
 ## Phase 2 — Machine-readable Atlas contracts
@@ -303,7 +318,7 @@ This means:
 **Tests first (RED):**
 1. duplicate IDs refuse;
 2. unknown parent refuses;
-3. weight total not equal to 100 refuses at H0 baseline freeze;
+3. total leaf H3 weight for the active H0 finish line not equal to 100 refuses at baseline freeze; H1/H2 weights are derived aggregates, not additional denominator weight;
 4. dependency cycle refuses;
 5. invalid state/ref combination refuses;
 6. READY node with unsatisfied HARD dependency refuses;
@@ -371,12 +386,20 @@ This may live in the Atlas verifier test module if no separate script is needed.
 
 ### Task 4.1: Define active finish line
 
-Create an Atlas metadata record explicitly selecting the active project target among:
-- ENGINEERING_EXECUTION_COMPLETE
-- VERIFICATION_COMPLETE
-- AUTHORITY_DEPENDENT_COMPLETE
+Create an Atlas metadata record with:
 
-Default expected current target should be derived from owner intent and current authority; do not silently claim unauthorized production/Gate completion.
+`ACTIVE_FINISH_LINE=VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE`
+
+The H0=100 denominator includes all remaining implementation + verification required for that currently authorized local-first target.
+
+Separately track an authority-dependent backlog for:
+- protected/archive-media execution;
+- provider/cloud activity;
+- production render/export;
+- Gate promotion;
+- any other separately authorized future evidence.
+
+Those items remain visible but outside the H0 denominator until explicit authority expands/rebaselines the finish line.
 
 ### Task 4.2: Derive H1 chapters from current repo evidence
 
@@ -478,7 +501,8 @@ For each H1:
 5. specify executor mode;
 6. specify focused tests and failure policy;
 7. hash/version the core;
-8. validate with the Atlas verifier.
+8. validate with the Atlas verifier;
+9. include an asynchronous H3 feature-review hook so BUILD_GREEN enqueues `requesting-code-review` on the VERIFY frontier before integration without blocking unrelated BUILD.
 
 Do this one H1 at a time so the owner/controller can request another refinement pass without regenerating the whole library.
 
@@ -615,9 +639,9 @@ At that point the owner can begin the actual remaining-project execution by copy
 
 ---
 
-## Phase 9 — Controlled current-authority/main promotion
+## Phase 9 — Controlled Atlas/tooling main promotion
 
-This phase applies only after the implementation branch passes Phase 8.
+Core process/policy authority was already promoted early in Task 1.6. This phase promotes the now-complete Atlas/tooling/prompt-library surfaces after Phase 8.
 
 ### Task 9.1: Prepare exact current-authority promotion set
 
@@ -629,7 +653,7 @@ Run all Phase-8 checks again on the exact candidate.
 
 ### Task 9.3: Promote to canonical main
 
-The owner has explicitly authorized the process/policy changes in this conversation, including canonical-main updates needed to make the new execution model current.
+The owner has explicitly authorized the process/policy and Atlas/tooling changes in this conversation, including canonical-main updates needed to make the new execution model current.
 
 Promotion must still:
 - be non-destructive;
@@ -656,7 +680,7 @@ Recommended conversational chunks:
 
 **Chunk A — Policy authority**
 - Phase 0
-- Phase 1
+- Phase 1, including early policy-only canonical-main promotion
 
 **Chunk B — Atlas machinery**
 - Phase 2
