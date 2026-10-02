@@ -139,13 +139,49 @@ def _begin_capture(application) -> _CaptureBinding:
         binding = _CAPTURE_BINDINGS.get(id(application))
         exact = binding is not None and binding.application is application
         eligible = exact and binding.state == "ELIGIBLE" and binding.session is not None
-    if not eligible or not _registered_application_record(application, binding.context):
+    if (not eligible or type(application) is not N4ATransientApplication
+            or application._lifecycle_token is not binding.invocation_token
+            or application._registration_token is not binding.registration_token
+            or not _registered_application_record(application, binding.context)):
         raise _fail("NOT_OBSERVED: application has no live capture-eligible origin binding")
+    with _SOURCE_LIFECYCLE_LOCK:
+        if (_CAPTURE_BINDINGS.get(id(application)) is not binding
+                or binding.state != "ELIGIBLE"):
+            raise _fail("NOT_OBSERVED: application capture lifecycle changed")
+        binding.state = "CAPTURING"
+        binding.eligibility_version += 1
     return binding
 
 
 def _publish_capture(binding, fields: dict[str, object]):
-    raise _fail("Task-3 retained source publication is not available in increment 3.1")
+    from gate0.feasibility.macos_stage_b_evidence_constants import VerifiedSignedImageProjectionSource
+    if (type(binding) is not _CaptureBinding
+            or not _registered_application_record(binding.application, binding.context)):
+        raise _fail("NOT_OBSERVED: capture eligibility was lost before source publication")
+    source = VerifiedSignedImageProjectionSource(
+        source_application=binding.application,
+        generation_identity=binding.generation,
+        repository_context=binding.context,
+        executable_code_region_bytes=fields["executable_code_region_bytes"],
+        info_plist_bytes=fields["info_plist_bytes"],
+        code_resources_bytes=fields["code_resources_bytes"],
+        superblob_index_bytes=fields["superblob_index_bytes"],
+        code_directory_bytes=fields["code_directory_bytes"],
+        entitlements_blob_bytes=fields["entitlements_blob_bytes"],
+        der_entitlements_blob_bytes=fields["der_entitlements_blob_bytes"],
+        requirements_blob_sha256=fields["requirements_blob_sha256"],
+        cms_signature_blob_sha256=fields["cms_signature_blob_sha256"],
+        special_slot_state=fields["special_slot_state"],
+        code_directory_identity=fields["code_directory_identity"],
+        _capture_registration=binding.registration_token,
+    )
+    with _SOURCE_LIFECYCLE_LOCK:
+        if (_CAPTURE_BINDINGS.get(id(binding.application)) is not binding
+                or binding.state != "CAPTURING"):
+            raise _fail("NOT_OBSERVED: capture eligibility changed during source publication")
+        binding.state = "ACCEPTED"
+        binding.eligibility_version += 1
+    return source
 
 
 def _refuse_capture(binding, reason: str) -> None:

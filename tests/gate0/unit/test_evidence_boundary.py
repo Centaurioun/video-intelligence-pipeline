@@ -100,12 +100,13 @@ def capture_registered(n4a_lineage, monkeypatch, request):
     boundary = _boundary()
     trace = {
         "events": [], "reads": [], "origin_fds": [], "closed_origin_fds": [],
-        "registry_fs_violations": [],
+        "registry_fs_violations": [], "expected": None,
     }
     original_register = boundary._register
     original_lock = boundary._REGISTRY_LOCK
     original_open = os.open
     original_read = os.read
+    original_close = os.close
 
     class TrackedLock:
         def __init__(self):
@@ -159,9 +160,14 @@ def capture_registered(n4a_lineage, monkeypatch, request):
         trace["reads"].append(fd)
         return original_read(fd, size)
 
+    def traced_close(fd):
+        original_close(fd)
+        if fd in trace["origin_fds"]:
+            trace["closed_origin_fds"].append(fd)
+
     def fake_process(s2, build_context, private_s2_file, env):
         trace["events"].append(("producer-start", build_context.sealed_destination.application_path))
-        write_capture_bundle(build_context.sealed_destination.application_path)
+        trace["expected"] = write_capture_bundle(build_context.sealed_destination.application_path)
         trace["events"].append(("producer-complete", build_context.sealed_destination.application_path))
         return subprocess.CompletedProcess(("synthetic",), 0, b"", b"")
 
@@ -174,7 +180,7 @@ def capture_registered(n4a_lineage, monkeypatch, request):
     monkeypatch.setattr(os, "open", open_wrapper)
     monkeypatch.setattr(os, "stat", stat_wrapper)
     monkeypatch.setattr(os, "fstat", traced_fs_call("fstat", os.fstat))
-    monkeypatch.setattr(os, "close", traced_fs_call("close", os.close))
+    monkeypatch.setattr(os, "close", traced_fs_call("close", traced_close))
     monkeypatch.setattr(os, "supports_dir_fd", set(os.supports_dir_fd) | {open_wrapper, stat_wrapper})
     monkeypatch.setattr(os, "supports_follow_symlinks", set(os.supports_follow_symlinks) | {stat_wrapper})
     application = boundary.invoke_stage_b_build_app(
@@ -196,6 +202,7 @@ def capture_registered(n4a_lineage, monkeypatch, request):
         "application": application,
         "binding": binding,
         "trace": trace,
+        "expected": trace["expected"],
         "original_registry_lock_type": type(original_lock),
     }
 

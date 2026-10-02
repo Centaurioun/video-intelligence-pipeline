@@ -6,6 +6,9 @@ import importlib.util
 import os
 from pathlib import Path
 import subprocess
+import copy
+from dataclasses import replace
+import inspect
 
 import pytest
 
@@ -209,3 +212,186 @@ def test_capture_required_platform_semantics_fail_closed(missing_semantics, n4a_
                 os.fstat(fd)
     with pytest.raises(EvidenceDagError):
         boundary._begin_capture(application)
+
+
+def test_capture_exact_registered_application_and_bytes(capture_registered):
+    case = capture_registered
+    projection = _projection_module()
+    capture = getattr(projection, "capture_signed_image_projection_source", None)
+    assert capture is not None, "Task-3 capture API is absent"
+    assert tuple(inspect.signature(capture).parameters) == ("application",)
+    source = capture(case["application"])
+    assert source.source_application is case["application"]
+    assert source.repository_context is case["context"]
+    assert source.generation_identity == case["context"].generation_identity
+    for name, expected in case["expected"].items():
+        assert getattr(source, name) == expected
+    assert all(type(getattr(source, name)) is bytes for name in case["expected"]
+               if name.endswith("_bytes"))
+    assert tuple(slot for slot, _ in source.special_slot_state) == (-1, -2, -3, -4, -5, -6, -7)
+    assert source.special_slot_state[3][1] == bytes(32)
+    assert source.special_slot_state[5][1] == bytes(32)
+    assert type(source.code_directory_identity.code_slot_sha256) is tuple
+    assert type(source.code_directory_identity.special_slot_sha256) is tuple
+    assert source._capture_registration is case["binding"].registration_token
+    assert case["binding"].session.released
+    assert set(case["trace"]["closed_origin_fds"]) == set(case["trace"]["origin_fds"])
+
+
+@pytest.mark.parametrize("impostor_kind", (
+    "copy", "equal_reconstruction", "forged_token", "stale_generation",
+    "cross_context", "other_invocation", "mismatched_subject",
+))
+def test_capture_impostor_refuses_without_consuming_origin(capture_registered, impostor_kind):
+    case = capture_registered
+    projection = _projection_module()
+    capture = getattr(projection, "capture_signed_image_projection_source", None)
+    assert capture is not None, "Task-3 capture API is absent"
+    original = case["application"]
+    if impostor_kind == "copy":
+        impostor = copy.copy(original)
+    elif impostor_kind == "equal_reconstruction":
+        impostor = replace(original)
+    elif impostor_kind == "forged_token":
+        impostor = replace(original, _registration_token=object())
+    elif impostor_kind == "stale_generation":
+        impostor = replace(original, _generation_identity="0" * 64)
+    elif impostor_kind == "cross_context":
+        impostor = replace(original, _repository_context_token=object())
+    elif impostor_kind == "other_invocation":
+        impostor = replace(original, _lifecycle_token=object())
+    else:
+        impostor = replace(original, _subject_path=Path(original._subject_path) / "elsewhere")
+    with pytest.raises(EvidenceDagError):
+        capture(impostor)
+    assert not case["binding"].session.released
+    assert not case["trace"]["reads"]
+    source = capture(original)
+    assert source.source_application is original
+
+
+def test_capture_executable_acquired_once_no_fallback(capture_registered, monkeypatch):
+    case = capture_registered
+    projection = _projection_module()
+    capture = getattr(projection, "capture_signed_image_projection_source", None)
+    assert capture is not None, "Task-3 capture API is absent"
+    executable_fd = case["binding"].session.role_fds["executable"]
+    real_open = projection.os.open
+    def forbid_executable_reopen(path, flags, *args, **kwargs):
+        if path in {"StageBSandboxRunner", "Info.plist", "CodeResources"}:
+            raise AssertionError("capture attempted physical-input path fallback")
+        return real_open(path, flags, *args, **kwargs)
+    monkeypatch.setattr(projection.os, "open", forbid_executable_reopen)
+    source = capture(case["application"])
+    for name in (
+        "executable_code_region_bytes", "superblob_index_bytes", "code_directory_bytes",
+        "entitlements_blob_bytes", "der_entitlements_blob_bytes",
+        "requirements_blob_sha256", "cms_signature_blob_sha256",
+    ):
+        assert getattr(source, name) == case["expected"][name]
+    assert case["trace"]["reads"].count(executable_fd) >= 1
+    assert case["trace"]["origin_fds"].count(executable_fd) == 1
+
+
+def test_capture_short_reads_complete_once(capture_registered, monkeypatch):
+    case = capture_registered
+    projection = _projection_module()
+    capture = getattr(projection, "capture_signed_image_projection_source", None)
+    assert capture is not None, "Task-3 capture API is absent"
+    executable_fd = case["binding"].session.role_fds["executable"]
+    original_read = projection.os.read
+    monkeypatch.setattr(projection.os, "read", lambda fd, size: original_read(fd, min(size, 7)))
+    source = capture(case["application"])
+    assert source.info_plist_bytes == case["expected"]["info_plist_bytes"]
+    assert source.code_directory_bytes == case["expected"]["code_directory_bytes"]
+    assert case["trace"]["reads"].count(executable_fd) > 1
+    assert case["trace"]["origin_fds"].count(executable_fd) == 1
+    assert set(case["trace"]["closed_origin_fds"]) == set(case["trace"]["origin_fds"])
+
+
+@pytest.mark.parametrize(("failure", "role"), [
+    (failure, role)
+    for failure in ("unreadable", "empty", "wrong_type", "short_eof",
+                    "truncation", "inconsistency", "missing")
+    for role in ("executable", "info_plist", "code_resources")
+] + [("read_exception", "executable"), ("extraction_exception", "executable"),
+     ("malformed_header", "executable")])
+def test_capture_io_and_extraction_fail_closed(capture_registered, monkeypatch, failure, role):
+    case = capture_registered
+    projection = _projection_module()
+    capture = getattr(projection, "capture_signed_image_projection_source", None)
+    assert capture is not None, "Task-3 capture API is absent"
+    paths = {
+        "executable": case["application"]._subject_path / "Contents/MacOS/StageBSandboxRunner",
+        "info_plist": case["application"]._subject_path / "Contents/Info.plist",
+        "code_resources": case["application"]._subject_path / "Contents/_CodeSignature/CodeResources",
+    }
+    if failure == "extraction_exception":
+        if role != "executable":
+            return
+        monkeypatch.setattr(projection, "_extract_source_fields",
+                            lambda *args: (_ for _ in ()).throw(ValueError("synthetic malformed image")))
+    elif failure == "read_exception":
+        if role != "executable":
+            return
+        original_read = projection.os.read
+        failed = False
+        def fail_once(fd, size):
+            nonlocal failed
+            if not failed:
+                failed = True
+                raise OSError(5, "synthetic read failure")
+            return original_read(fd, size)
+        monkeypatch.setattr(projection.os, "read", fail_once)
+    elif failure == "unreadable":
+        target_fd = case["binding"].session.role_fds[role]
+        original_read = projection.os.read
+        def deny_target(fd, size):
+            if fd == target_fd:
+                raise PermissionError(13, "synthetic EACCES")
+            return original_read(fd, size)
+        monkeypatch.setattr(projection.os, "read", deny_target)
+    elif failure in {"empty", "truncation"}:
+        paths[role].write_bytes(b"")
+    elif failure == "wrong_type":
+        saved = paths[role].with_name(paths[role].name + ".saved")
+        paths[role].rename(saved)
+        paths[role].mkdir()
+    elif failure == "missing":
+        paths[role].unlink()
+    elif failure == "malformed_header":
+        if role != "executable":
+            return
+        paths[role].write_bytes(b"\xcf\xfa\xed\xfe")
+    elif failure == "short_eof":
+        target_fd = case["binding"].session.role_fds[role]
+        original_read = projection.os.read
+        sent = False
+        def eof_target(fd, size):
+            nonlocal sent
+            if fd == target_fd and not sent:
+                sent = True
+                return b""
+            return original_read(fd, size)
+        monkeypatch.setattr(projection.os, "read", eof_target)
+    elif failure == "inconsistency":
+        target_fd = case["binding"].session.role_fds[role]
+        original_fstat = projection.os.fstat
+        calls = 0
+        def inconsistent_fstat(fd):
+            nonlocal calls
+            value = original_fstat(fd)
+            if fd == target_fd:
+                calls += 1
+                if calls == 2:
+                    changed_stat = list(value)
+                    changed_stat[6] += 1
+                    return os.stat_result(changed_stat)
+            return value
+            return value
+        monkeypatch.setattr(projection.os, "fstat", inconsistent_fstat)
+    with pytest.raises(EvidenceDagError):
+        capture(case["application"])
+    assert case["binding"].state == "REFUSED"
+    assert case["binding"].session.released
+    assert set(case["trace"]["closed_origin_fds"]) == set(case["trace"]["origin_fds"])

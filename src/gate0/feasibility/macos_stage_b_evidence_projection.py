@@ -4,7 +4,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import os
 import stat
+import struct
 import threading
+import hashlib
 
 from gate0.feasibility.macos_stage_b_evidence_constants import EvidenceDagError
 
@@ -203,3 +205,218 @@ def _release_origin_graph(session: _CaptureSession) -> None:
     if first_error is not None:
         session.refusal_reason = "NOT_OBSERVED: descriptor cleanup failed"
         raise _fail(session.refusal_reason) from first_error
+
+
+def _read_complete_physical_input(session: _CaptureSession, role: str) -> bytes:
+    """Read one nonempty physical input only through its retained descriptor."""
+    boundary = __import__("gate0.feasibility.macos_stage_b_evidence_boundary",
+                          fromlist=["_fail"])
+    if role not in {"executable", "info_plist", "code_resources"}:
+        raise boundary._fail("NOT_OBSERVED: unknown physical input role")
+    entry = next((item for item in session.entries if item.role == role), None)
+    if entry is None or entry.kind != _FILE or session.role_fds.get(role) != entry.fd:
+        raise boundary._fail(f"NOT_OBSERVED: retained {role} descriptor is unavailable")
+    try:
+        before = os.fstat(entry.fd)
+        if (not stat.S_ISREG(before.st_mode) or before.st_size <= 0
+                or _identity(before) != entry.identity
+                or before.st_size != entry.stat_snapshot.st_size
+                or before.st_mtime_ns != entry.stat_snapshot.st_mtime_ns):
+            raise boundary._fail(f"NOT_OBSERVED: retained {role} input size/type changed")
+        chunks = []
+        remaining = before.st_size
+        while remaining:
+            chunk = os.read(entry.fd, remaining)
+            if not chunk:
+                raise boundary._fail(f"NOT_OBSERVED: retained {role} input ended early")
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        after = os.fstat(entry.fd)
+        if (_identity(after) != entry.identity or after.st_size != before.st_size
+                or after.st_mtime_ns != before.st_mtime_ns or after.st_nlink < 1):
+            raise boundary._fail(f"NOT_OBSERVED: retained {role} input changed during read")
+        return b"".join(chunks)
+    except EvidenceDagError:
+        raise
+    except (OSError, NotImplementedError, TypeError, ValueError) as exc:
+        raise boundary._fail(f"NOT_OBSERVED: retained {role} input read failed") from exc
+
+
+def _extract_source_fields(executable: bytes, info: bytes, resources: bytes) -> dict[str, object]:
+    """Extract the frozen Task-3 source inventory from one immutable image buffer."""
+    from gate0.feasibility.macos_stage_b_evidence_constants import CodeDirectoryIdentity
+
+    def bad(message):
+        raise _fail(f"NOT_OBSERVED: {message}")
+
+    if any(type(value) is not bytes or not value for value in (executable, info, resources)):
+        bad("required physical input is empty or mutable")
+    if len(executable) < 32:
+        bad("Mach-O header is truncated")
+    magic = executable[:4]
+    if magic == b"\xcf\xfa\xed\xfe":
+        endian = "<"
+    elif magic == b"\xfe\xed\xfa\xcf":
+        endian = ">"
+    else:
+        bad("unsupported Mach-O magic")
+    try:
+        _, _, _, _, command_count, commands_size, _, _ = struct.unpack_from(endian + "IiiIIIII", executable, 0)
+        commands_end = 32 + commands_size
+        if command_count < 1 or commands_end > len(executable) or commands_end < 32:
+            bad("Mach-O load command extent is invalid")
+        offset = 32
+        signature = None
+        for _ in range(command_count):
+            if offset + 8 > commands_end:
+                bad("Mach-O load command is truncated")
+            command, command_size = struct.unpack_from(endian + "II", executable, offset)
+            if command_size < 8 or offset + command_size > commands_end:
+                bad("Mach-O load command size is invalid")
+            if command == 0x1D:
+                if signature is not None or command_size != 16:
+                    bad("LC_CODE_SIGNATURE is duplicate or malformed")
+                signature = struct.unpack_from(endian + "II", executable, offset + 8)
+            offset += command_size
+        if offset != commands_end or signature is None:
+            bad("Mach-O signature command is absent or ambiguous")
+        data_offset, data_size = signature
+        if data_offset < commands_end or data_size < 52 or data_offset + data_size > len(executable):
+            bad("Mach-O signature extent is invalid")
+        signature_bytes = executable[data_offset:data_offset + data_size]
+        magic_sb, total_length, count = struct.unpack_from(">III", signature_bytes, 0)
+        if magic_sb != 0xFADE0CC0 or total_length != len(signature_bytes) or count != 5:
+            bad("embedded signature superblob header is invalid")
+        index_length = 12 + count * 8
+        if index_length != 52:
+            bad("embedded signature index length is invalid")
+        entries = {}
+        ranges = []
+        for idx in range(count):
+            slot_type, blob_offset = struct.unpack_from(">II", signature_bytes, 12 + idx * 8)
+            if slot_type in entries or blob_offset < index_length or blob_offset + 8 > total_length:
+                bad("embedded signature index entry is duplicate or out of range")
+            blob_magic, blob_length = struct.unpack_from(">II", signature_bytes, blob_offset)
+            if blob_length < 8 or blob_offset + blob_length > total_length:
+                bad("embedded signature blob extent is invalid")
+            blob = signature_bytes[blob_offset:blob_offset + blob_length]
+            if struct.unpack_from(">I", blob, 0)[0] != blob_magic:
+                bad("embedded signature blob magic is inconsistent")
+            entries[slot_type] = blob
+            ranges.append((blob_offset, blob_offset + blob_length))
+        if set(entries) != {0, 2, 5, 7, 0x10000}:
+            bad("embedded signature blob inventory is incomplete")
+        ordered_ranges = sorted(ranges)
+        if any(left[1] > right[0] for left, right in zip(ordered_ranges, ordered_ranges[1:])):
+            bad("embedded signature blobs overlap")
+        cd = entries[0]
+        if struct.unpack_from(">I", cd, 0)[0] != 0xFADE0C02 or len(cd) < 44:
+            bad("CodeDirectory header is malformed")
+        (cd_magic, cd_length, cd_version, cd_flags, hash_offset, ident_offset,
+         special_count, code_count, code_limit, hash_size, hash_type,
+         platform, page_size_log2, spare2) = struct.unpack_from(">9I4BI", cd, 0)
+        if (cd_length != len(cd) or cd_version < 0x20001 or hash_size != 32 or hash_type != 2
+                or special_count != 7 or page_size_log2 > 30 or code_limit != data_offset
+                or code_limit <= 0):
+            bad("CodeDirectory parameters are unsupported or inconsistent")
+        page_size = 1 << page_size_log2
+        expected_code_count = (code_limit + page_size - 1) // page_size
+        if code_count != expected_code_count or ident_offset < 44 or ident_offset >= hash_offset:
+            bad("CodeDirectory hash extents are inconsistent")
+        special_start = hash_offset - special_count * hash_size
+        code_hash_end = hash_offset + code_count * hash_size
+        if special_start < ident_offset or code_hash_end > len(cd):
+            bad("CodeDirectory slot extent is out of range")
+        ident_end = cd.find(b"\x00", ident_offset, special_start)
+        if ident_end < 0:
+            bad("CodeDirectory identifier is unterminated")
+        code_hashes = []
+        for slot in range(code_count):
+            start = slot * page_size
+            page = executable[start:min(start + page_size, code_limit)]
+            expected_hash = hashlib.sha256(page).digest()
+            stored_hash = cd[hash_offset + slot * hash_size:hash_offset + (slot + 1) * hash_size]
+            if stored_hash != expected_hash:
+                bad("CodeDirectory code page hash does not match captured bytes")
+            code_hashes.append(expected_hash.hex())
+        special_values = {}
+        special_state = []
+        special_hashes = []
+        for slot in range(1, special_count + 1):
+            start = hash_offset - slot * hash_size
+            value = cd[start:start + hash_size]
+            special_values[slot] = value
+            special_state.append((-slot, value))
+            special_hashes.append((-slot, None if slot in (4, 6) else value.hex()))
+        expected_special = {
+            1: hashlib.sha256(info).digest(),
+            2: hashlib.sha256(entries[2]).digest(),
+            3: hashlib.sha256(resources).digest(),
+            4: bytes(32),
+            5: hashlib.sha256(entries[5]).digest(),
+            6: bytes(32),
+            7: hashlib.sha256(entries[7]).digest(),
+        }
+        if special_values != expected_special:
+            bad("CodeDirectory special slot hashes do not match captured inputs")
+        identity = CodeDirectoryIdentity(
+            sha256=hashlib.sha256(cd).hexdigest(), code_limit=code_limit,
+            page_size=page_size, code_slot_sha256=tuple(code_hashes),
+            special_slot_sha256=tuple(special_hashes),
+        )
+        return {
+            "executable_code_region_bytes": bytes(executable[:code_limit]),
+            "info_plist_bytes": bytes(info),
+            "code_resources_bytes": bytes(resources),
+            "superblob_index_bytes": bytes(signature_bytes[:index_length]),
+            "code_directory_bytes": bytes(cd),
+            "entitlements_blob_bytes": bytes(entries[5]),
+            "der_entitlements_blob_bytes": bytes(entries[7]),
+            "requirements_blob_sha256": hashlib.sha256(entries[2]).hexdigest(),
+            "cms_signature_blob_sha256": hashlib.sha256(entries[0x10000]).hexdigest(),
+            "special_slot_state": tuple(special_state),
+            "code_directory_identity": identity,
+        }
+    except EvidenceDagError:
+        raise
+    except (IndexError, OverflowError, struct.error, TypeError, ValueError) as exc:
+        raise _fail("NOT_OBSERVED: malformed embedded image structure") from exc
+
+
+def capture_signed_image_projection_source(application):
+    """Capture and verify a source from the exact registration-origin graph."""
+    from gate0.feasibility import macos_stage_b_evidence_boundary as boundary
+
+    binding = boundary._begin_capture(application)
+    session = binding.session
+    if session is None:
+        boundary._refuse_capture(binding, "NOT_OBSERVED: capture session is unavailable")
+        raise boundary._fail("NOT_OBSERVED: capture session is unavailable")
+    try:
+        with session.operation_lock:
+            _validate_origin_graph(session)
+            executable = _read_complete_physical_input(session, "executable")
+            info = _read_complete_physical_input(session, "info_plist")
+            resources = _read_complete_physical_input(session, "code_resources")
+            _validate_origin_graph(session)
+            fields = _extract_source_fields(executable, info, resources)
+            _validate_origin_graph(session)
+            source = boundary._publish_capture(binding, fields)
+            _release_origin_graph(session)
+            return source
+    except EvidenceDagError as exc:
+        boundary._refuse_capture(binding, exc.reason)
+        if not session.released:
+            try:
+                _release_origin_graph(session)
+            except EvidenceDagError as cleanup_error:
+                boundary._refuse_capture(binding, cleanup_error.reason)
+                raise cleanup_error from exc
+        raise
+    except (OSError, NotImplementedError, TypeError, ValueError, struct.error) as exc:
+        boundary._refuse_capture(binding, f"NOT_OBSERVED: capture failed: {type(exc).__name__}")
+        try:
+            _release_origin_graph(session)
+        except EvidenceDagError as cleanup_error:
+            raise cleanup_error from exc
+        raise boundary._fail(f"NOT_OBSERVED: capture failed: {type(exc).__name__}") from exc
