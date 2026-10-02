@@ -6,6 +6,26 @@
 
 This protocol governs remote durability and long-running Goal continuation. It does not authorize protected/archive media, provider/cloud activity, model downloads, destructive Git, production export, Gate promotion, or canonical-main integration.
 
+## 0. 2026-10-03 Remaining-Work launch/continuation override
+
+Remaining-project execution now uses the Atlas model defined in:
+- `docs/superpowers/specs/2026-10-03-remaining-work-execution-atlas-and-parallel-verification-design.md`
+- `docs/superpowers/plans/2026-10-03-remaining-work-execution-atlas-implementation-plan.md`
+
+Current continuation rules:
+
+- durable execution state, not chat history, is authoritative for resume;
+- fresh H3 work defaults to a fresh top-level Codex;
+- known H3 prompt **Frozen Cores** are prepared/versioned in advance; launch-time SHAs, dependency heads, open Problems, contract deltas, resource leases, and model identity live in a small **Launch Overlay**;
+- owner-facing dispatch is packaged as numbered **Launch Packs** of copy-ready prompts;
+- between Launch Packs, perform bounded **Launch Delta Reconciliation** only: consume receipts, update READY/DIRTY/PARKED state, patch only actually affected prompts, and render the next useful batch;
+- do not regenerate unaffected prompt cores merely because the controlling ChatGPT context changed;
+- BUILD, VERIFY, and REPAIR continue concurrently; an earlier verification/review/repair lane may remain active while later dependency-safe BUILD proceeds;
+- an upstream contract delta may revoke an in-flight descendant; mark it `STALE_IN_FLIGHT` and do not integrate it as current;
+- terminal root chat output is a compact receipt pointing to durable repository state, not a full narrative transcript.
+
+Resource authority is `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`.
+
 ## 1. Goal boundary synchronization
 
 At Goal start:
