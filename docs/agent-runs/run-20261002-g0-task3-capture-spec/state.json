@@ -177,18 +177,24 @@
     "primary_checkout_action": "PRESERVED_UNRELATED_STATE_NO_SWITCH_OR_UPDATE"
   },
   "end_sync": {
-    "pre_push_fetch": "COMPLETED",
+    "pre_push_fetch": "COMPLETED_HTTPS_GH_CREDENTIAL_HELPER_AFTER_SSH_AGENT_FAILURE",
     "canonical_main_observed": "72c71b7474968fa2dc88ecf9145489226a4cc986",
     "origin_main_observed": "72c71b7474968fa2dc88ecf9145489226a4cc986",
     "canonical_main_disposition": "EQUAL_NO_MUTATION",
     "frozen_planning_origin_observed": "1714f5830c64bc3ffbd5cf3b16f4fc4b3be47e2d",
     "target_branch": "codex/g0-task3-capture-semantics-spec-20261002",
     "post_push_equal_check_required": true,
-    "exact_final_commit_identity": "Resolve through Git; not self-embedded in this state file"
+    "exact_final_commit_identity": "Resolve through Git; not self-embedded in this state file",
+    "transport_recovery": {
+      "ssh_failure": "SSH agent communication/signing failure; permission denied publickey",
+      "fallback": "Per-command HTTPS origin URL and existing gh auth git-credential helper",
+      "persistent_git_config_changed": false
+    }
   },
   "network_use": [
     "Git origin fetch; documentation checkpoint push when checks complete",
-    "Repository metadata read by workspace verifier"
+    "Repository metadata read by workspace verifier",
+    "Per-command HTTPS Git transport through existing GitHub CLI authentication after SSH agent failure"
   ],
   "canonical_main_integrated": false,
   "product_or_test_modified": false,
