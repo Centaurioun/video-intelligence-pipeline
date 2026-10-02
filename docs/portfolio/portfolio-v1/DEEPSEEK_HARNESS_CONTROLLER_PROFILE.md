@@ -3,7 +3,7 @@
 **Status:** CURRENT DEEPSEEK EXECUTOR PROFILE  
 **Scope:** DeepSeek Harness used as an Execution Portfolio root/controller.  
 **Common orchestration authority:** `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`  
-**Current resource authority:** `docs/portfolio/portfolio-v1/resource-policy-v4.yaml`
+**Current resource authority:** `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`
 
 Historical Gate-specific DeepSeek controller branches, evidence, and `resource-policy-v2.yaml` remain historical provenance. This profile does not rewrite their past model or resource settings.
 
@@ -34,7 +34,7 @@ Before substantive work:
 - verify assigned execution branch/remote state;
 - bind exact Goal/portfolio base or anchor SHA;
 - read current project handoff;
-- read throughput, lane, durability, sync, and resource-v3 policies;
+- read throughput, lane, durability, sync, and current resource-v5 policy;
 - verify subagent backend if delegation is intended;
 - verify nested child delegation separately if Area Leads are expected to spawn Workers;
 - verify current model/reasoning identities through supported runtime metadata when possible;
@@ -151,7 +151,7 @@ After exhaustion:
 
 DeepSeek child count does not expand heavy-resource authority.
 
-Current resource-v3 policy distinguishes:
+Current resource-v5 policy distinguishes:
 
 - adaptive logical root/child writers;
 - serialized worktree administration;
@@ -159,19 +159,22 @@ Current resource-v3 policy distinguishes:
 - FFmpeg/model-heavy lease;
 - canonical-main integration budget.
 
-Without new accepted measurement/authority:
+Current ordinary-development starting leases:
 
-- heavy local execution max concurrent = 1;
-- FFmpeg/model-heavy execution max concurrent = 1;
-- canonical-main integration max concurrent = 1.
+- HEAVY_CPU max concurrent = 2, calibrating to 3 when stable/useful;
+- FFMPEG_HEAVY max concurrent = 2, calibrating to 3 when stable/useful;
+- MODEL_MPS is calibrated separately and requires an already-authorized local model/runtime;
+- ENV_ADMIN and canonical-main integration remain serialized at 1.
+
+A heavy-resource failure lowers only the affected lease class; it does not globally serialize lightweight logical work.
 
 ## 11. Review/certification epoch
 
 Ordinary execution does not allocate reviewer/certifier swarms.
 
-Formal review/certification is deferred to the later owner-directed final epoch.
+Reviewer/certifier swarms and reviewer-after-every-inner-task loops are not ordinary execution. Every BUILD_GREEN H3 feature candidate still enters an asynchronous VERIFY code-review lane before convergence/current-main integration; independent BUILD continues unless a true HARD_VERIFY dependency exists.
 
-Verification, tests, systematic-debugging, and evidence discipline remain mandatory.
+Broader formal certification remains deferred to the later owner-directed final epoch. Verification, tests, systematic-debugging, and evidence discipline remain mandatory.
 
 ## 12. Evidence discipline
 

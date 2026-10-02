@@ -17,7 +17,7 @@ Current process reading order:
 5. `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
 6. `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
 7. `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
-8. `docs/portfolio/portfolio-v1/resource-policy-v4.yaml`
+8. `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`
 9. `docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md`
 
 ### Execution policy
@@ -48,14 +48,14 @@ Historical records naming older concrete Luna model identifiers remain truthful 
 
 Current resource policy:
 
-`docs/portfolio/portfolio-v1/resource-policy-v4.yaml`
+`docs/portfolio/portfolio-v1/resource-policy-v5.yaml`
 
 Important distinction:
 
 - logical root/child writer concurrency is adaptive and dependency-safe;
 - worktree administration is serialized;
-- heavy local execution remains max 1 without new accepted measurement/authority;
-- FFmpeg/model-heavy execution remains max 1 without new accepted measurement/authority;
+- HEAVY_CPU ordinary-development lease starts at 2 under v5 and may calibrate to 3 when stable/useful;
+- FFMPEG_HEAVY ordinary-development lease starts at 2 and may calibrate to 3; MODEL_MPS is calibrated separately and never authorizes a model download;
 - canonical-main integration is a separate single-owner/owner-authorized operation.
 - routine missing development/test prerequisites are root-owned ENABLE work under resource-policy v4;
 - shared project-environment mutation is serialized under `ENV_ADMIN`;
@@ -518,7 +518,7 @@ contracts unilaterally, promote another Gate, or merge directly to canonical `ma
 
 ---
 
-## 5. Portfolio-v1 Resource / Dependency Rules
+## 5. Historical Portfolio-v1 Resource / Dependency Rules (superseded for current scheduling)
 
 Current resource policy: `docs/portfolio/portfolio-v1/resource-policy-v2.yaml`.
 

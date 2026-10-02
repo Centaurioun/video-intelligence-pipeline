@@ -1,5 +1,37 @@
 # Video Intelligence Pipeline — Codex Execution Bootstrap Handoff
 
+## 0. 2026-10-03 Remaining-Work Execution Atlas superseding bootstrap
+
+This section is the current bootstrap for ordinary remaining-project execution and supersedes conflicting process guidance later in this document. Historical product/Gate evidence remains unchanged.
+
+Fresh controller order for Remaining Work execution:
+
+1. `AGENTS.md`
+2. `docs/INDEX.md`
+3. `docs/project/01_CURRENT_STATE_AND_HANDOFF.md`
+4. `docs/superpowers/specs/2026-10-03-remaining-work-execution-atlas-and-parallel-verification-design.md`
+5. `docs/superpowers/plans/2026-10-03-remaining-work-execution-atlas-implementation-plan.md`
+6. `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
+7. `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
+8. `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
+9. `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`
+10. `.orchestration/remaining-work/CONTROLLER_START_HERE.md` once created by the implementation plan.
+
+Current operating rulings:
+
+- BUILD / VERIFY / REPAIR are concurrent rolling frontiers.
+- Chapter numbers do not create scheduling barriers.
+- Earlier “approximately four root Codex sessions” wording is historical bootstrap guidance, **not a current cap**.
+- Top-level/root and child concurrency is adaptive to actual READY work, ownership, runtime capacity, and resource leases.
+- Every H3 BUILD_GREEN feature candidate is code-reviewed asynchronously on VERIFY before convergence/current-main integration, while independent BUILD continues.
+- Stock `subagent-driven-development` is not the default H3 executor; use the repository-native parallel portfolio routing defined in the Atlas spec.
+- HEAVY_CPU/FFMPEG ordinary-development lease begins at 2 under v5 and is calibrated toward 3 when stable/useful; a heavy-resource failure lowers only the affected lease class.
+- Known future prompt cores are prepared/versioned in advance and launched through numbered Launch Packs; future controllers patch only affected packets through Launch Delta Reconciliation.
+- New H3 execution defaults to a fresh top-level Codex chat; detailed results remain durable in Git/file-backed state and chat returns a compact receipt.
+
+The owner explicitly authorized the process/policy promotion needed to make this model current. This does not authorize protected/archive media, provider/cloud activity, model downloads, production export, Gate promotion, destructive Git, or unrelated product-scope expansion.
+
+
 **Status:** CURRENT EXECUTION-BOOTSTRAP HANDOFF  
 **Date:** 2026-09-24  
 **Audience:** fresh ChatGPT controller/coordinator before substantive Codex implementation begins  
@@ -81,7 +113,7 @@ A fresh ChatGPT should read these current files in full before creating the firs
 4. `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
 5. `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
 6. `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
-7. `docs/portfolio/portfolio-v1/resource-policy-v4.yaml`
+7. `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`
 8. `docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md`
 9. `docs/superpowers/specs/2026-09-23-execution-portfolio-rejected-alternatives.md`
 
@@ -186,7 +218,7 @@ The execution-first policy does NOT itself authorize:
 - force push;
 - canonical-main mutation by milestone roots.
 
-For ordinary development Goals, routine project/user-local prerequisite recovery is governed by `docs/portfolio/portfolio-v1/resource-policy-v4.yaml`. This includes bounded reuse/repair of known project environments, automatic Goal-local environments, and public package-registry retrieval required solely for routine development/test dependencies. Installing a package or SDK does not authorize using an external provider/model service.
+For ordinary development Goals, routine project/user-local prerequisite recovery is governed by `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`. This includes bounded reuse/repair of known project environments, automatic Goal-local environments, and public package-registry retrieval required solely for routine development/test dependencies. Installing a package or SDK does not authorize using an external provider/model service.
 
 Shared project-environment mutation is serialized under `ENV_ADMIN`; Goal-local environments remain independently creatable. A routine missing dependency is ENABLE work and is not an owner-level blocker until the v4 recovery ladder is exhausted.
 
@@ -436,13 +468,13 @@ Substantive roots do not move sibling refs.
 
 ---
 
-## 12. The owner's intended first portfolio shape
+## 12. Historical 2026-09-24 first portfolio shape (superseded)
 
-The owner wants to begin substantive execution with approximately **four parallel root Codex sessions**.
+Historical note: the owner originally intended to begin that 2026-09-24 portfolio with approximately **four parallel root Codex sessions**. This is preserved as history; the 2026-10-03 Atlas authority removes any fixed four-root cap.
 
 Four is the intended initial operating shape, but it is not permission to invent four fake-independent tasks.
 
-Before creating the four roots, derive the actual current dependency DAG from the repository.
+Historical instruction for that bootstrap: before creating those roots, derive the dependency DAG. Current Atlas execution instead launches any useful dependency-safe READY roots.
 
 Only create four concurrent roots if four genuinely independent or safely soft-dependent milestone fronts exist.
 
@@ -452,7 +484,7 @@ If only three are initially safe:
 
 If more than four useful fronts exist:
 
-- begin with four root sessions and use rolling portfolio replacement later rather than opening unlimited independent roots without control.
+- historical bootstrap behavior was to begin with four roots; current Atlas execution has no fixed root count and uses adaptive dependency-safe concurrency.
 
 ### Candidate capability blocks to test against the current code DAG
 
@@ -955,7 +987,7 @@ The intended near-term sequence is:
 -> fresh ChatGPT verifies S0
 -> S1 Codex Portfolio Bootstrap/Admin
 -> ChatGPT independently verifies S1
--> launch first dependency-safe root Codex portfolio (target approximately four roots)
+-> historical 2026-09-24 target was approximately four roots; current Atlas uses adaptive READY-root concurrency
 -> rolling execution
 -> convergence analysis
 -> resolution/remediation if required
@@ -976,7 +1008,7 @@ The project is READY_TO_START_SUBSTANTIVE_CODEX_EXECUTION only when all are true
 - unknown local worktree state is inventoried;
 - portfolio base/anchor is exact;
 - root DAG is explicit;
-- four root slots are either READY or correctly dependency-parked;
+- historical four-slot bootstrap state was either READY or dependency-parked; current Atlas tracks an adaptive READY set instead;
 - every launched root has a unique branch and linked worktree;
 - no execution worktree is canonical main;
 - expected write domains are explicit;

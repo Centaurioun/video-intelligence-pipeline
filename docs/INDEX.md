@@ -36,16 +36,18 @@ the durable run index at
 
 For ordinary Codex/DeepSeek repository execution, after the fresh-session project handoff read:
 
-1. [Throughput-first development protocol](architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md)
-2. [Subagent lane protocol](architecture/SUBAGENT_LANE_PROTOCOL.md)
-3. [Remote durability and rolling-frontier orchestration protocol](architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md)
-4. [Main-agent synchronization protocol](architecture/MAIN_AGENT_SYNC_PROTOCOL.md)
-5. [Execution Portfolio resource policy v4](portfolio/portfolio-v1/resource-policy-v4.yaml)
-6. [Execution Portfolio orchestration design](superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md)
+1. [Remaining Work Execution Atlas design](superpowers/specs/2026-10-03-remaining-work-execution-atlas-and-parallel-verification-design.md)
+2. [Remaining Work Execution Atlas implementation plan](superpowers/plans/2026-10-03-remaining-work-execution-atlas-implementation-plan.md)
+3. [Throughput-first development protocol](architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md)
+4. [Subagent lane protocol](architecture/SUBAGENT_LANE_PROTOCOL.md)
+5. [Remote durability and rolling-frontier orchestration protocol](architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md)
+6. [Main-agent synchronization protocol](architecture/MAIN_AGENT_SYNC_PROTOCOL.md)
+7. [Execution Portfolio resource policy v5](portfolio/portfolio-v1/resource-policy-v5.yaml)
+8. [Historical Execution Portfolio orchestration design](superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md)
 
 This is the current ordinary-development process order. Older Gate/audit/run documents remain evidence and may govern the historical task they document, but they do not reintroduce intermediate review/certification as the default current execution loop.
 
-`portfolio/portfolio-v1/resource-policy-v3.yaml` remains preserved as superseded historical process evidence. Resource-policy v4 is the current authority for routine development prerequisite/environment recovery.
+`portfolio/portfolio-v1/resource-policy-v3.yaml` and `portfolio/portfolio-v1/resource-policy-v4.yaml` remain preserved as superseded historical process evidence. Resource-policy v5 is the current authority for ordinary development resources and prerequisite/environment recovery.
 
 ## Gate-0 architecture/specification reading order
 

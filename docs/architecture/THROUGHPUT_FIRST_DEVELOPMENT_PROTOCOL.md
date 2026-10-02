@@ -3,10 +3,30 @@
 **Status:** CURRENT REPOSITORY PROCESS CONTRACT  
 **Scope:** Codex and DeepSeek repository-development Goals.  
 **Authority:** current owner-approved execution-portfolio policy.  
-**Current resource policy:** `docs/portfolio/portfolio-v1/resource-policy-v4.yaml`  
+**Current resource policy:** `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`  
 **Does not authorize:** product scope expansion, protected/archive-media execution, provider/cloud activity, model downloads, production export, Gate promotion, destructive Git, or canonical-main integration.
 
 This protocol governs ordinary repository execution when it conflicts with older process wording. Historical audits, Gate records, lane evidence, and model provenance remain historical evidence; they are not rewritten merely to match this epoch.
+
+## 0. 2026-10-03 Remaining-Work Atlas override
+
+For ordinary remaining-project execution, the following rules supersede conflicting older wording in this protocol:
+
+- maintain three concurrent rolling frontiers: **BUILD**, **VERIFY**, and **REPAIR**;
+- a BUILD_GREEN H3 may unlock SOFT-dependent downstream BUILD while its VERIFY work continues;
+- numeric chapter/H1 order does not create a dependency by itself;
+- later H3 nodes may start whenever their actual dependency/ownership/authority/resource predicates are satisfied;
+- every H3 feature candidate enters an asynchronous feature-level code-review lane before convergence/current-main integration, but that review does not block unrelated BUILD absent a declared HARD_VERIFY dependency;
+- ordinary H3 execution uses the repository-native parallel portfolio: `dispatching-parallel-agents` for independent work, TDD for behavior changes, systematic-debugging for failures, and verification-before-completion for claims;
+- stock `subagent-driven-development` is exceptional (`PER_TASK_REVIEW_REQUIRED`) rather than the default merely because subagents are used;
+- running descendants invalidated by an upstream consumed-contract delta become `STALE_IN_FLIGHT` and are non-integrable until reconciled;
+- verification/review evidence binds the exact immutable candidate generation it observed;
+- top-level/root concurrency has no fixed four-root ceiling; use the maximum useful dependency-safe capacity without manufactured work or overlapping writers;
+- resource leases come from resource-policy v5; HEAVY_CPU/FFMPEG begin at two concurrent ordinary-development jobs, calibrate to three when stable/useful, and fail soft by resource class;
+- Launch Delta Reconciliation updates only affected prompt overlays/cores and does not reopen settled architecture;
+- high-volume worker diagnostics remain file-backed; compact receipts carry only scheduler/integration facts.
+
+The owner explicitly authorized the process/policy promotion needed to make these rules current. This does not widen protected-media, provider/cloud, production-export, Gate-promotion, destructive-Git, or other separately bounded authority.
 
 ## 1. Execution epoch
 
@@ -701,7 +721,7 @@ Return for:
 
 ## 36. Routine development prerequisite recovery
 
-Current machine-readable authority: `docs/portfolio/portfolio-v1/resource-policy-v4.yaml`.
+Current machine-readable authority: `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`.
 
 A routine missing development/test prerequisite is **ENABLE work**, not a terminal owner blocker by default.
 
