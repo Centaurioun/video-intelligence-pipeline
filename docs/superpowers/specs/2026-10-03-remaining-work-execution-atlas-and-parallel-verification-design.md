@@ -65,6 +65,10 @@ The following intent is load-bearing:
 12. **The known remaining prompt cores should be prepared in advance** so that future controllers launch or narrowly revise them instead of redesigning the project.
 13. **Speculative downstream work is an accepted tradeoff.** Some rework is preferable to global idle time, provided dependency impact is explicit and safety/authority invariants remain fail-closed.
 14. **Broad formal review/certification is not the ordinary per-task loop.** It belongs at milestone/convergence/finalization boundaries unless a real blocker demands earlier review.
+15. **No fixed four-root ceiling remains an owner preference.** Earlier bootstrap text describing approximately four initial roots is historical guidance, not a current cap. Launch as many genuinely independent top-level Codex roots as the READY frontier, ownership graph, harness, and machine can use safely.
+16. **Numeric chapter order is navigation, not a synchronization barrier.** A later chapter or workstream may start before an earlier chapter is fully built if its actual DAG dependencies are satisfied.
+17. **Manual dispatch must be low-friction.** Ready work should be packaged into numbered Launch Packs containing short labels plus copy-ready fresh-Codex prompts.
+18. **The project finish line must be explicit.** Engineering completion, verification completion, and authority-dependent production/Gate completion must not be conflated.
 
 ---
 
@@ -220,6 +224,8 @@ This should be used narrowly for cases where proceeding on an unverified result 
 
 **Default bias:** prefer INDEPENDENT / SOFT_BUILD_DEPENDENCY when technically sound. Do not mark work HARD merely to avoid speculative rework.
 
+Chapter numbering does not itself create dependency. If an H3 in Chapter 3 consumes no unfinished Chapter-2 contract and has independent ownership, it may become READY before the rest of Chapter 2 finishes. The Atlas should exploit that overlap rather than enforce artificial chapter barriers.
+
 ---
 
 ## 6. Node state machine
@@ -239,6 +245,16 @@ Normal node states:
 - `PARKED`
 - `DIRTY_BY_CONTRACT_DELTA`
 - `SUPERSEDED`
+
+Every build/verification state also binds an immutable **candidate generation**:
+
+- exact candidate SHA/tree;
+- consumed contract refs/fingerprints;
+- prompt-core version;
+- launch-overlay version;
+- relevant environment/resource-lease identity.
+
+Verification results never float free of the exact candidate generation they observed.
 
 ### BUILD_GREEN
 
@@ -295,6 +311,24 @@ At any moment the portfolio may legitimately look like:
 
 This is a desired state, not a process error.
 
+### 7.4 Frontier anti-starvation
+
+No one frontier should monopolize all available lightweight capacity indefinitely.
+
+When READY work exists, the scheduler should normally preserve simultaneous progress across:
+
+- at least one forward BUILD path;
+- VERIFY debt that is old enough to threaten convergence;
+- REPAIR work that blocks a meaningful descendant set.
+
+This is adaptive, not a fixed 8/2/2 quota. A CRITICAL safety/integrity incident may temporarily dominate only the affected blast radius when continuation elsewhere remains safe.
+
+### 7.5 Progressive verification
+
+Verification need not wait for an entire H1 chapter to reach BUILD_GREEN.
+
+An immutable H3 candidate may enter VERIFY as soon as that H3 is BUILD_GREEN while sibling H3 packets in the same chapter continue building. Chapter-level verification aggregates those results later.
+
 ---
 
 ## 8. Parallel testing design
@@ -322,6 +356,19 @@ Examples:
 - model/MPS shard.
 
 If six shards can independently validate the same immutable candidate SHA, six Codex sessions may run them concurrently.
+
+Each verification shard records:
+
+- exact candidate SHA/tree;
+- declared coverage paths/contracts;
+- exact test command/check;
+- environment identity;
+- resource lease class;
+- result artifact/receipt.
+
+If a repair creates a new candidate generation, prior shard results do not automatically certify the new candidate. Reuse is allowed only when the shard's declared coverage is mechanically shown unaffected by the changed paths/contracts; otherwise rerun that shard.
+
+Test shards that use ports, temp directories, caches, mutable fixtures, environment variables, or process-global state must receive isolated resources. If isolation cannot be established cheaply and deterministically, that shard class is explicitly SERIAL rather than pretending to be parallel-safe.
 
 A shard may itself contain multiple related tests. The rule is not “one test = one Codex.” The rule is:
 
@@ -352,10 +399,14 @@ Independent review lanes may run concurrently against one immutable candidate SH
 
 One aggregation lane deduplicates findings and maps each finding to:
 
+- exact reviewed candidate SHA;
 - affected node(s);
 - severity;
 - frontier impact;
+- affected contract/path coverage;
 - required repair/invalidated descendants.
+
+If repair advances the candidate while a review lane is still running, that review result is retained as historical evidence for the old generation. Heavy stale review/test work may be cancelled when safe to recycle resources; lightweight work may finish, but stale results do not silently satisfy the new generation.
 
 This prevents one multi-hour reviewer from blocking unrelated execution.
 
@@ -382,7 +433,7 @@ It enters the REPAIR frontier immediately:
 
 Failure does not automatically stop the portfolio.
 
-Determine the **affected descendant set** from the dependency/shared-contract graph.
+Determine the **affected descendant set** from the dependency/shared-contract graph and the changed contract/path surface.
 
 Affected descendants become:
 
@@ -390,6 +441,12 @@ Affected descendants become:
 - `DIRTY_BY_CONTRACT_DELTA`.
 
 Unaffected BUILD/VERIFY/REPAIR nodes continue.
+
+A repair that changes only internal implementation and preserves every consumed contract fingerprint should not invalidate unrelated descendants merely because the upstream commit SHA changed.
+
+A repair that changes a consumed shared contract invalidates only nodes whose declared consumed-contract set intersects that delta.
+
+If a failure threatens source preservation, authorization, evidence integrity, temporal correctness, data integrity, or has an initially unknown potentially broad blast radius, first quarantine the plausibly affected subgraph. Do not infer that everything is safe merely to preserve throughput; equally, do not globally stop proven-independent work.
 
 ### Bounded remediation
 
@@ -456,12 +513,37 @@ Each packet records:
 - `PROMPT_CORE_SHA256`
 - `LAST_LAUNCH_OVERLAY_VERSION`
 - `LAST_RECONCILED_AT_HEAD`
+- exact consumed-contract refs/fingerprints.
 
 If the core meaning changes:
 
 - increment the core version;
 - record why;
 - identify downstream packets invalidated.
+
+### 11.4 Contract fingerprints
+
+For shared APIs/schemas/temporal/provenance/evidence contracts, packets consume exact immutable refs (Git blob/SHA or an equivalent deterministic fingerprint). This lets the controller distinguish:
+
+- upstream implementation churn with no contract change;
+- a real contract delta that invalidates descendants.
+
+Do not mark future packets DIRTY merely because an unrelated upstream file changed.
+
+### 11.5 Launch Packs
+
+Manual owner dispatch should use **Launch Packs**.
+
+A Launch Pack contains:
+
+- batch ID;
+- numbered H3 task labels;
+- one copy-ready prompt per fresh top-level Codex;
+- READY/dependency/resource status;
+- a short instruction that each prompt normally opens a new Codex chat;
+- no requirement that the owner remember old Codex chat identities.
+
+The controller may return 5, 10, or another useful number of prompts according to the current READY frontier. The count is not fixed.
 
 ---
 
@@ -487,6 +569,16 @@ Prompt packet statuses:
 - `PARKED_PROBLEM`
 
 Unaffected packets remain unchanged. Do not rereview all future prompts after every batch.
+
+The reconciliation output should normally be operational rather than narrative:
+
+- receipts consumed;
+- packets newly READY;
+- packets dirtied/parked and why;
+- resource leases available;
+- next Launch Pack.
+
+A fresh ChatGPT must not regenerate Frozen Cores simply because it lacks the prior chat context. It reads the Atlas, prompt versions, current receipts, Problem records, and latest Launch Delta Reconciliation first.
 
 ---
 
@@ -524,6 +616,8 @@ Workers:
 - may write code/tests only within exclusive assigned ownership;
 - may write their own durable worker findings/state;
 - do not send long narrative reports into parent context.
+
+Worker detail does not need to become a committed Markdown memo by default. Use ephemeral/file-backed state for high-volume diagnostics and commit only terminal state needed for recovery, integration, a Problem record, or evidence. Supervisors aggregate before escalating to root.
 
 If nested delegation is unsupported, flatten to Root -> Workers while preserving the same compact handoff model.
 
@@ -566,7 +660,7 @@ Supervisors aggregate worker outputs rather than copying every worker narrative 
 
 ### Root handoff
 
-The top-level Codex returns a short human-copyable receipt, normally about 8–15 lines:
+The top-level Codex returns a short human-copyable receipt, normally about 8–15 lines. The receipt is a pointer/index, not a narrative report:
 
 - `TASK`
 - `STATUS`
@@ -615,6 +709,8 @@ Each H3 receives an estimated relative weight based on:
 - dependency criticality.
 
 Weights are planning estimates, not promises of wall-clock duration.
+
+Weights are frozen at the Atlas baseline for honest progress tracking. Newly discovered work that is necessary to complete an existing H1 should normally subdivide that H1's remaining uncompleted weight rather than silently increasing apparent progress. A genuine owner-approved scope expansion requires an explicit rebaseline/scope-delta record preserving both the old and new denominator.
 
 Report at minimum:
 
@@ -679,12 +775,15 @@ This ruling does **not** authorize:
 
 The Atlas should include an early ENABLE node that measures safe concurrent local workload.
 
-Initial bounded calibration:
+The planned v5 transition should no longer treat one job as the normal default for ordinary authorized local development:
 
-- trial **2 concurrent FFmpeg/heavy-local jobs**;
-- if stable and throughput improves, trial **3 concurrent jobs**;
-- trial model/MPS concurrency separately because GPU/unified-memory contention differs from CPU/FFmpeg contention;
-- test mixed lightweight-test + FFmpeg/model workloads.
+- `HEAVY_CPU` / `FFMPEG_HEAVY`: begin with an operational lease of **2 concurrent jobs** using synthetic/non-protected inputs;
+- if stable and wall-clock throughput improves, calibrate **3 concurrent jobs**;
+- `MODEL_MPS`: calibrate separately, beginning with **2** only when an already-authorized local model/runtime is available; do not download a model merely for calibration;
+- test mixed lightweight-test + FFmpeg/model workloads;
+- keep `ENV_ADMIN` serialized unless separate evidence justifies otherwise.
+
+If the two-job trial is unstable, fall back to one for that resource class while the rest of the portfolio continues.
 
 Observe:
 
@@ -751,6 +850,8 @@ Chapter 3 has `HARD_VERIFY_DEPENDENCY` on a Chapter-2 evidence/authority contrac
 
 Hard verification edges should be explicit and uncommon.
 
+This chapter rule is a minimum overlap guarantee, not a maximum. Dependency-safe H3 packets in later chapters may begin even earlier than whole-chapter BUILD_GREEN when their exact prerequisites are already satisfied.
+
 ---
 
 ## 21. Convergence and integration
@@ -801,6 +902,7 @@ A later implementation plan should instantiate a structure conceptually similar 
 ```text
 .orchestration/
   remaining-work/
+    CONTROLLER_START_HERE.md
     atlas/
       atlas.json
       chapters/
@@ -810,9 +912,11 @@ A later implementation plan should instantiate a structure conceptually similar 
         core.md
         core.sha256
         overlay.json
-    batches/
-      batch-001.json
-      batch-002.json
+    launch-packs/
+      batch-001/
+        manifest.json
+        01-<task>.md
+        02-<task>.md
     verification/
       ...
     problems/
@@ -829,23 +933,25 @@ Exact paths/schema are implementation-plan decisions and may reuse existing port
 
 The future implementation/planning sequence should be:
 
-1. reverify current repository state;
-2. derive the **H0/H1/H2/H3 table of contents** from actual remaining work;
-3. review only that table of contents for missing/duplicate chapters;
-4. freeze dependency classes and shared-contract edges;
-5. assign initial remaining-work weights;
-6. generate H3 Frozen Core prompt packets chapter by chapter;
-7. generate H4 decomposition guidance for each H3;
-8. add durable short-receipt contracts;
-9. build initial READY/WAITING/DIRTY state;
-10. execute heavy-resource capacity calibration early enough to affect the remaining portfolio;
-11. revise resource policy to measured adaptive leases;
-12. begin rolling multi-root execution;
-13. perform Launch Delta Reconciliation between dispatch batches;
-14. keep BUILD, VERIFY, and REPAIR frontiers active concurrently;
-15. converge/integrate completed roots;
-16. close verification debt and final system-level problems;
-17. only then enter final certification/release-readiness work.
+1. reverify remote canonical state **and inventory relevant local-only branches/worktrees** so accepted/unpushed Task-3/Task-4 lineage is not omitted from the Atlas;
+2. define the intended finish-line taxonomy for this Atlas;
+3. derive the **H0/H1/H2/H3 table of contents** from actual remaining work;
+4. review only that table of contents for missing/duplicate chapters;
+5. freeze dependency classes, shared-contract edges, and initial contract fingerprints;
+6. assign initial remaining-work weights;
+7. generate H3 Frozen Core prompt packets chapter by chapter;
+8. generate H4 decomposition guidance for each H3;
+9. add durable short-receipt contracts and `CONTROLLER_START_HERE`;
+10. build initial READY/WAITING/DIRTY state;
+11. generate the first Launch Pack;
+12. execute heavy-resource capacity calibration early enough to affect the remaining portfolio;
+13. revise resource policy to measured adaptive leases;
+14. begin rolling multi-root execution;
+15. perform Launch Delta Reconciliation between dispatch batches;
+16. keep BUILD, VERIFY, and REPAIR frontiers active concurrently;
+17. converge/integrate completed roots;
+18. close verification debt and final system-level problems;
+19. only then enter final certification/release-readiness work.
 
 ---
 
@@ -884,7 +990,30 @@ Speculative execution may accept rework; it may not accept silent evidence or au
 
 ---
 
-## 27. Reconsideration triggers
+## 27. Finish-line taxonomy
+
+The Atlas must distinguish at least three completion statements so “the project is finished” cannot drift in meaning:
+
+### ENGINEERING_EXECUTION_COMPLETE
+
+All Atlas-required implementation chapters are BUILD_GREEN on converged/integrated candidate(s); no unresolved GOAL_BLOCKER prevents the declared local-first engineering capability.
+
+### VERIFICATION_COMPLETE
+
+Required verification debt for the engineering target is closed on the final candidate generation, except explicitly owner-accepted deferred non-blocking Problems.
+
+### AUTHORITY_DEPENDENT_COMPLETE
+
+Any work that inherently requires a separate authority boundary—such as protected/archive-media execution, production export, provider/cloud use, Gate promotion, or other currently unauthorized evidence—has either:
+
+- been separately authorized and completed; or
+- remains explicitly outside the current finish line and is reported as authority-blocked rather than falsely complete.
+
+The Atlas creation pass must state which of these finish lines is the active project objective. Progress percentages alone may not imply a stronger finish line.
+
+---
+
+## 28. Reconsideration triggers
 
 Reopen this design only if evidence shows one of the following:
 
@@ -901,7 +1030,7 @@ Ordinary bugs, test failures, and bounded contract deltas are **not** reconsider
 
 ---
 
-## 28. Written-spec review questions
+## 29. Written-spec review questions
 
 The next review pass should challenge this design only on concrete omissions/contradictions, especially:
 
@@ -918,10 +1047,17 @@ The next review pass should challenge this design only on concrete omissions/con
 11. Does progress accounting expose both build progress and verification debt?
 12. Does this design avoid recreating a review/certification treadmill?
 13. Are current safety/evidence/authorization invariants preserved?
+14. Are verification/review results bound to exact candidate generations?
+15. Can contract fingerprints prevent needless descendant invalidation?
+16. Are parallel test shards isolated from mutable ports/temp/cache/global state?
+17. Does the Launch Pack reduce manual copy/paste ambiguity?
+18. Does the Atlas survive a fresh ChatGPT without regenerating prompt cores?
+19. Are progress weights protected against silent denominator changes?
+20. Is the project finish line explicit enough to prevent “done” from drifting?
 
 ---
 
-## 29. Authority status
+## 30. Authority status
 
 This document records an owner-approved architectural direction from the 2026-10-03 brainstorming conversation.
 
@@ -937,11 +1073,13 @@ The owner has already stated that future bounded local heavy-resource concurrenc
 
 ---
 
-## 30. Target operating principle
+## 31. Target operating principle
 
 The final operating rule is:
 
 > No long-running BUILD, TEST, REVIEW, or REPAIR job may unnecessarily block independent READY project work.
+
+Earlier “approximately four roots” bootstrap wording and numeric child-count targets are treated as historical/soft guidance, not as current throughput ceilings. Actual top-level and child concurrency is adaptive and limited only by genuine READY work, ownership, harness capability, measured resource leases, and safety/authority boundaries.
 
 And the chapter-transition rule is:
 
