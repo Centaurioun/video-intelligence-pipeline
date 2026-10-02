@@ -1,0 +1,203 @@
+{
+  "schema_version": "1.0",
+  "run_id": "run-20261002-g0-task3-capture-spec",
+  "owner_authority": "2026-10-02 user-supplied OWNER SEMANTICS DECISION \u2014 G0 TASK-3 SOURCE CAPTURE, sections 1-12; specification preparation only",
+  "incoming_task3_status": "ARCHITECTURE_DIRECTION_APPROVED_SPEC_AMENDMENT_PENDING",
+  "TASK3_STATUS": "ARCHITECTURE_DIRECTION_APPROVED_WRITTEN_SPEC_REVIEW_PENDING",
+  "TASK4_12_STATUS": "PARKED",
+  "IMPLEMENTATION_AUTHORIZED": "NO",
+  "problem": {
+    "id": "P-G0R-T9-PROJECTION-DATAFLOW",
+    "status": "OPEN"
+  },
+  "architecture_direction": "DESCRIPTOR_ANCHORED_CAPTURE + VERIFIER_OWNED_WRITE_FREE_LIFECYCLE",
+  "branch": "codex/g0-task3-capture-semantics-spec-20261002",
+  "base_sha": "1714f5830c64bc3ffbd5cf3b16f4fc4b3be47e2d",
+  "worktree": "/Users/yusuf/.codex/worktrees/g0-task3-capture-spec/video-intelligence-pipeline",
+  "spec_path": "docs/superpowers/specs/2026-10-02-g0-task3-capture-semantics-successor-spec.md",
+  "spec_sha256": "179f3bc60ce5f60cd2bbc83aeb093b5c2febc037e2b4b85a1275b0f11b05efed",
+  "frozen_predecessor_blobs": {
+    "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+  },
+  "accepted_task1_sha": "0b6440ac02383f45cc437783e88576f559d8dfe9",
+  "accepted_task2_sha": "0fcf55ce31a7e32f3d8b20cfd3db0b4114e2ac3e",
+  "accepted_implementation_head_observed": "0fcf55ce31a7e32f3d8b20cfd3db0b4114e2ac3e",
+  "rejected_task3_head": "f020f9dae443ae62566cbec844de0d89b4ea9ee6",
+  "historical_ledger_observation": {
+    "path": "/Users/yusuf/.codex/worktrees/g0-t9-successor-implementation/video-intelligence-pipeline/docs/agent-runs/run-20260927-g0-t9-successor-implementation/ledger.json",
+    "tracked": false,
+    "adopted_or_modified": false
+  },
+  "owner_reported_six_cycle_spike_independent_artifact": "NOT_OBSERVED",
+  "owner_requirement_traceability": [
+    {
+      "owner_section": 1,
+      "requirement": "Required provenance guarantee",
+      "amendment_sections": [
+        2,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "owner_section": 2,
+      "requirement": "Threat model",
+      "amendment_sections": [
+        3
+      ]
+    },
+    {
+      "owner_section": 3,
+      "requirement": "Verifier-owned write-free lifecycle",
+      "amendment_sections": [
+        4,
+        8
+      ]
+    },
+    {
+      "owner_section": 4,
+      "requirement": "Two relevant intervals",
+      "amendment_sections": [
+        4
+      ]
+    },
+    {
+      "owner_section": 5,
+      "requirement": "Descriptor-anchored capture architecture",
+      "amendment_sections": [
+        5,
+        6
+      ]
+    },
+    {
+      "owner_section": 6,
+      "requirement": "Validation semantics",
+      "amendment_sections": [
+        7
+      ]
+    },
+    {
+      "owner_section": 7,
+      "requirement": "Detached-original semantics",
+      "amendment_sections": [
+        7
+      ]
+    },
+    {
+      "owner_section": 8,
+      "requirement": "Mutation-history semantics",
+      "amendment_sections": [
+        3,
+        7
+      ]
+    },
+    {
+      "owner_section": 9,
+      "requirement": "Architecture disposition",
+      "amendment_sections": [
+        5,
+        11
+      ]
+    },
+    {
+      "owner_section": 10,
+      "requirement": "Evidence boundary",
+      "amendment_sections": [
+        9
+      ]
+    },
+    {
+      "owner_section": 11,
+      "requirement": "Existing implementation compatibility",
+      "amendment_sections": [
+        8,
+        11
+      ]
+    },
+    {
+      "owner_section": 12,
+      "requirement": "Next authorized stage",
+      "amendment_sections": [
+        1,
+        12
+      ]
+    }
+  ],
+  "author_self_review": {
+    "scope": "PASS",
+    "placeholder_scan": "PASS",
+    "internal_consistency": "PASS",
+    "public_contract_compatibility": "PASS",
+    "interval_separation": "PASS",
+    "physical_input_mapping": "PASS",
+    "approval_boundary": "PASS",
+    "independent_certification": "NOT_PERFORMED"
+  },
+  "deterministic_checks": {
+    "predecessor_blob_preservation": "PASS",
+    "owner_section_mapping_12_of_12": "PASS",
+    "acceptance_requirements_C01_C14": "PASS",
+    "markdown_fences": "PASS",
+    "git_diff_check": "PASS",
+    "product_test_changes": "NONE"
+  },
+  "workspace_verifier": {
+    "command": "bash scripts/verify-workspace.sh",
+    "exit_code": 1,
+    "result": "FAILED_3_WORKTREE_PRECONDITIONS",
+    "failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed: 132 missing ignored external source paths in this new worktree",
+      "prototype .env.local is absent or not ignored"
+    ],
+    "disposition": "Recorded; preserve non-main documentation branch and missing ignored local state. No verifier/config changes, credential copying, external checkout retrieval, or product remediation authorized/performed.",
+    "log_sha256": "59203754450b92a75db94e16f27374f177385a98f3931d27fb129fe673a53d58"
+  },
+  "secret_audit": {
+    "result": "PASS_WORKSPACE_TRACKED_INDEX_SCAN",
+    "new_artifact_staged_scan": "PASS_FULL_INDEX_NO_MATCHES",
+    "patterns": "Repository verifier Google/AWS/GitHub/OpenAI-style/TwelveLabs/Slack/private-key patterns; only file names are reported on matches"
+  },
+  "start_sync": {
+    "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "origin_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "main_ancestry_counts": [
+      0,
+      0
+    ],
+    "frozen_planning_branch_remote_equal": true,
+    "new_documentation_branch_remote": "NOT_CREATED_AT_START",
+    "primary_checkout": "planning/root-o-recert-001-authority-boundary-plan-v1",
+    "primary_checkout_local_remote_counts": [
+      0,
+      3
+    ],
+    "primary_checkout_action": "PRESERVED_UNRELATED_STATE_NO_SWITCH_OR_UPDATE"
+  },
+  "end_sync": {
+    "pre_push_fetch": "COMPLETED",
+    "canonical_main_observed": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "origin_main_observed": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "canonical_main_disposition": "EQUAL_NO_MUTATION",
+    "frozen_planning_origin_observed": "1714f5830c64bc3ffbd5cf3b16f4fc4b3be47e2d",
+    "target_branch": "codex/g0-task3-capture-semantics-spec-20261002",
+    "post_push_equal_check_required": true,
+    "exact_final_commit_identity": "Resolve through Git; not self-embedded in this state file"
+  },
+  "network_use": [
+    "Git origin fetch; documentation checkpoint push when checks complete",
+    "Repository metadata read by workspace verifier"
+  ],
+  "canonical_main_integrated": false,
+  "product_or_test_modified": false,
+  "product_test_execution": false,
+  "live_stage_b_executed": false,
+  "provider_model_cloud_activity": false,
+  "protected_archive_media_used": false,
+  "gate_promoted": false,
+  "children_spawned": 0,
+  "delegation_disposition": "One coupled written specification; no independent READY implementation work under current authority",
+  "next_gate": "Owner review and explicit approval of this written amendment before writing-plans; dependent plan review/execution selection and separate implementation authority remain required"
+}
