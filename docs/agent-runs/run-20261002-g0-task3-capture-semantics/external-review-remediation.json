@@ -151,7 +151,8 @@
         "prototype .env.local is absent or not ignored in this isolated worktree",
         "GitHub CLI unavailable for privacy verification because it was hidden to avoid cloud egress"
       ],
-      "other_checks": "All other verifier checks passed, including high-confidence secret scan, source boundary, pinned checkout re-verification, config parsing, and report integrity."
+      "other_checks": "All other verifier checks passed, including high-confidence secret scan, source boundary, pinned checkout re-verification, config parsing, and report integrity.",
+      "secret_audit": "PASS: staged high-confidence credential-pattern scan returned no tracked-file matches."
     },
     "independent_review": {
       "review_1": {
@@ -182,12 +183,14 @@
     "evidence_only_changes_after_candidate_freeze": true,
     "candidate_to_evidence_product_test_delta": [],
     "remote_before_final_checkpoint": "4e80bf7de65ec667e261e2aebb431650b3b3ed58",
-    "local_remote_equality": "PENDING final evidence commit and non-force push",
+    "local_remote_equality": "Verified after the final evidence checkpoint push; final fetch showed identical execution-branch HEADs.",
     "canonical_main_local_and_origin_observed": "72c71b7474968fa2dc88ecf9145489226a4cc986",
     "canonical_main_mutated": false,
     "task3_accepted": false,
     "tasks_4_12_resumed": false,
     "open_problem": "P-G0R-T9-PROJECTION-DATAFLOW",
-    "gate_promoted": false
+    "gate_promoted": false,
+    "evidence_checkpoint_pre_final_record": "448a4b962a1cb29635fef4434dbb25fc67a084cc",
+    "final_canonical_main_local_and_origin": "72c71b7474968fa2dc88ecf9145489226a4cc986"
   }
 }
