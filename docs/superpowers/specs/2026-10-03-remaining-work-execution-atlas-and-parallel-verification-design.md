@@ -69,6 +69,8 @@ The following intent is load-bearing:
 16. **Numeric chapter order is navigation, not a synchronization barrier.** A later chapter or workstream may start before an earlier chapter is fully built if its actual DAG dependencies are satisfied.
 17. **Manual dispatch must be low-friction.** Ready work should be packaged into numbered Launch Packs containing short labels plus copy-ready fresh-Codex prompts.
 18. **The project finish line must be explicit.** Engineering completion, verification completion, and authority-dependent production/Gate completion must not be conflated.
+19. **Executor choice must preserve execution-first semantics.** Standard Superpowers `subagent-driven-development` is not the default H3 executor because its mandatory reviewer-per-task loop conflicts with this repository's current execution-first owner policy. Use the repo-native Execution Portfolio with `dispatching-parallel-agents`, TDD, systematic debugging, and verification-before-completion by default; invoke formal per-task review only when a packet explicitly requires it.
+20. **In-flight speculative work is revocable.** If an upstream contract delta makes a running descendant stale, that descendant must not integrate merely because it later reports success.
 
 ---
 
@@ -244,6 +246,7 @@ Normal node states:
 - `REPAIRING`
 - `PARKED`
 - `DIRTY_BY_CONTRACT_DELTA`
+- `STALE_IN_FLIGHT`
 - `SUPERSEDED`
 
 Every build/verification state also binds an immutable **candidate generation**:
@@ -328,6 +331,18 @@ This is adaptive, not a fixed 8/2/2 quota. A CRITICAL safety/integrity incident 
 Verification need not wait for an entire H1 chapter to reach BUILD_GREEN.
 
 An immutable H3 candidate may enter VERIFY as soon as that H3 is BUILD_GREEN while sibling H3 packets in the same chapter continue building. Chapter-level verification aggregates those results later.
+
+### 7.6 Stale in-flight work
+
+When a contract/path delta invalidates a descendant that is already running:
+
+- mark it `STALE_IN_FLIGHT`;
+- notify/cancel it when the runtime supports safe cancellation and the saved compute is meaningful;
+- otherwise allow it to finish only as non-integrable exploratory output;
+- never accept its commit/handoff into the current frontier without an explicit rebase/reconciliation against the new consumed-contract fingerprint;
+- recycle released capacity into current READY work.
+
+This prevents speculative parallelism from turning stale success messages into accidental integration.
 
 ---
 
@@ -545,6 +560,16 @@ A Launch Pack contains:
 
 The controller may return 5, 10, or another useful number of prompts according to the current READY frontier. The count is not fixed.
 
+Each Launch Pack also marks the intended executor mode per H3:
+
+- `PARALLEL_PORTFOLIO` — default;
+- `SERIAL_TIGHT_COUPLING`;
+- `PER_TASK_REVIEW_REQUIRED` — exceptional;
+- `VERIFY_ONLY`;
+- `REPAIR_CELL`.
+
+This prevents a fresh Codex/controller from choosing a slower review-heavy workflow by habit.
+
 ---
 
 ## 12. Launch Delta Reconciliation
@@ -582,7 +607,25 @@ A fresh ChatGPT must not regenerate Frozen Cores simply because it lacks the pri
 
 ---
 
-## 13. Main Codex / supervisor / worker contract
+## 13. Executor and Main Codex / supervisor / worker contract
+
+### 13.0 Default Superpowers execution method
+
+For H3/H4 execution, the repository default is **Execution Portfolio Parallel**, not the stock per-task-review form of `subagent-driven-development`.
+
+Default skill routing:
+
+- independent READY domains -> `dispatching-parallel-agents`;
+- behavior change -> `test-driven-development`;
+- unexpected failure -> `systematic-debugging`;
+- completion claim -> `verification-before-completion`;
+- milestone/convergence review when explicitly scheduled -> `requesting-code-review` / `receiving-code-review`.
+
+Do **not** invoke `subagent-driven-development` merely because subagents are used. Its mandatory task-review loop is appropriate only for an H3 explicitly marked `PER_TASK_REVIEW_REQUIRED`, not for ordinary execution-first packets.
+
+Likewise, `executing-plans` is not the normal multi-root H3 executor because it centralizes implementation in one context. It may be used for tightly coupled/serial packets where parallel decomposition is not useful.
+
+This routing is a repository-specific selection among Superpowers workflows; it does not waive TDD, systematic debugging, focused verification, or final milestone review.
 
 ### Root/Main Codex
 
@@ -785,6 +828,8 @@ The planned v5 transition should no longer treat one job as the normal default f
 
 If the two-job trial is unstable, fall back to one for that resource class while the rest of the portfolio continues.
 
+The policy transition should be fail-soft and self-correcting: a heavy-job crash/timeout/resource-pressure signal automatically lowers only the affected lease class for the current Goal and records the event for the next calibration. It must not globally lower lightweight Codex/test concurrency.
+
 Observe:
 
 - wall-clock throughput;
@@ -929,29 +974,46 @@ Exact paths/schema are implementation-plan decisions and may reuse existing port
 
 ---
 
-## 24. Atlas creation sequence
+## 24. Repository-policy promotion and Atlas creation sequence
+
+Before Atlas execution starts, the approved implementation plan should promote the owner decisions into current repository authority so a fresh controller does not read conflicting historical defaults.
+
+Expected current-policy surfaces to reconcile include at least:
+
+- `AGENTS.md` — point fresh agents at the Atlas/Launch Pack model and explicit executor routing;
+- `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md` — BUILD/VERIFY/REPAIR concurrency, stale-in-flight handling, chapter overlap, Launch Delta Reconciliation;
+- `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md` — Launch Packs and prompt-core/overlay durability;
+- `docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md` — retire the old approximately-four-roots wording as a historical bootstrap preference;
+- `docs/portfolio/portfolio-v1/resource-policy-v4.yaml` — supersede with a measured/adaptive v5 policy rather than editing historical evidence in place where preservation is preferable;
+- `docs/INDEX.md` / current project handoff if needed so fresh sessions find the new authority first.
+
+The implementation plan must choose whether each old policy file is amended in place or superseded by a new version, preserving historical truth and avoiding contradictory current authority.
+
+### Atlas creation sequence
 
 The future implementation/planning sequence should be:
 
 1. reverify remote canonical state **and inventory relevant local-only branches/worktrees** so accepted/unpushed Task-3/Task-4 lineage is not omitted from the Atlas;
-2. define the intended finish-line taxonomy for this Atlas;
-3. derive the **H0/H1/H2/H3 table of contents** from actual remaining work;
-4. review only that table of contents for missing/duplicate chapters;
-5. freeze dependency classes, shared-contract edges, and initial contract fingerprints;
-6. assign initial remaining-work weights;
-7. generate H3 Frozen Core prompt packets chapter by chapter;
-8. generate H4 decomposition guidance for each H3;
-9. add durable short-receipt contracts and `CONTROLLER_START_HERE`;
-10. build initial READY/WAITING/DIRTY state;
-11. generate the first Launch Pack;
-12. execute heavy-resource capacity calibration early enough to affect the remaining portfolio;
-13. revise resource policy to measured adaptive leases;
-14. begin rolling multi-root execution;
-15. perform Launch Delta Reconciliation between dispatch batches;
-16. keep BUILD, VERIFY, and REPAIR frontiers active concurrently;
-17. converge/integrate completed roots;
-18. close verification debt and final system-level problems;
-19. only then enter final certification/release-readiness work.
+2. promote/reconcile the approved orchestration decisions into the current repository policy surfaces above;
+3. verify that fresh-session reading order resolves to one unambiguous execution authority;
+4. define the intended finish-line taxonomy for this Atlas;
+5. derive the **H0/H1/H2/H3 table of contents** from actual remaining work;
+6. review only that table of contents for missing/duplicate chapters;
+7. freeze dependency classes, shared-contract edges, and initial contract fingerprints;
+8. assign initial remaining-work weights;
+9. generate H3 Frozen Core prompt packets chapter by chapter;
+10. generate H4 decomposition guidance for each H3;
+11. add durable short-receipt contracts and `CONTROLLER_START_HERE`;
+12. build initial READY/WAITING/DIRTY state;
+13. generate the first Launch Pack;
+14. execute heavy-resource capacity calibration early enough to affect the remaining portfolio;
+15. promote measured adaptive resource-policy limits;
+16. begin rolling multi-root execution;
+17. perform Launch Delta Reconciliation between dispatch batches;
+18. keep BUILD, VERIFY, and REPAIR frontiers active concurrently;
+19. converge/integrate completed roots;
+20. close verification debt and final system-level problems;
+21. only then enter final certification/release-readiness work.
 
 ---
 
@@ -1054,6 +1116,9 @@ The next review pass should challenge this design only on concrete omissions/con
 18. Does the Atlas survive a fresh ChatGPT without regenerating prompt cores?
 19. Are progress weights protected against silent denominator changes?
 20. Is the project finish line explicit enough to prevent “done” from drifting?
+21. Does executor routing prevent stock subagent-driven review loops from overriding the execution-first policy?
+22. Can stale in-flight speculative work be prevented from integrating after an upstream contract delta?
+23. Will fresh-session reading order resolve policy v4/v5 and old four-root guidance without ambiguity?
 
 ---
 
