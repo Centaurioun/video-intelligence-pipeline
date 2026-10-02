@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "record_type": "remaining_work_chunk_a_policy_closeout",
+  "date": "2026-10-03",
+  "chunk": "A",
+  "phases": [
+    "0",
+    "1"
+  ],
+  "policy_promotion_pr": 18,
+  "promoted_main_sha": "2f9ad493264573ad38a6488c44ffec9737815b6c",
+  "prior_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+  "verification": {
+    "fresh_main_readback": true,
+    "resource_policy_v5_readable_on_main": true,
+    "agents_override_readable_on_main": true,
+    "index_reading_order_updated": true,
+    "atlas_spec_readable_on_main": true,
+    "atlas_plan_readable_on_main": true,
+    "changed_paths_policy_docs_orchestration_only": true,
+    "github_commit_status_checks": [],
+    "local_workspace_verifier": "NOT_OBSERVED_FROM_GITHUB_CONNECTOR_SURFACE"
+  },
+  "authority_state": {
+    "resource_policy": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+    "execution_model": "EXECUTION_PORTFOLIO_PARALLEL",
+    "frontiers": [
+      "BUILD",
+      "VERIFY",
+      "REPAIR"
+    ],
+    "fixed_four_root_cap": false,
+    "heavy_cpu_initial_lease": 2,
+    "ffmpeg_heavy_initial_lease": 2,
+    "calibration_target": 3,
+    "h3_feature_review_async_verify_frontier": true
+  },
+  "product_or_gate_execution_started": false,
+  "next_chunk": "B — Phase 2 + Phase 3 Atlas machinery and durable controller bootstrap"
+}
