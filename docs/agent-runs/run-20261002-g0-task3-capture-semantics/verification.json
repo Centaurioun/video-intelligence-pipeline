@@ -80,9 +80,12 @@
   },
   "publication": {
     "candidate_freeze_sha": "a4d8387ede30c158426dfb16ec84e3dd85f254ac",
-    "evidence_only_final_head": "PENDING",
-    "product_test_delta_after_freeze": "PENDING",
-    "local_remote_execution_branch_equality": "PENDING",
-    "canonical_main_observation": "PENDING"
+    "evidence_checkpoint_head_before_final_handoff": "4165cb0484187dfa1b00ac9316a4977664110085",
+    "candidate_to_evidence_checkpoint_product_test_delta": [],
+    "execution_branch_local_remote_equal_at_checkpoint": true,
+    "canonical_main_local_origin_equal": true,
+    "canonical_main_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "canonical_main_mutated": false,
+    "final_handoff_commit_will_be_evidence_only_and_pushed_normally": true
   }
 }
