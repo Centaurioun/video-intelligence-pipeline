@@ -232,13 +232,15 @@ def test_launch_pack_rejects_resource_lease_overflow(tmp_path):
     a["nodes"].append(
         node(
             "H3-C",
-            weight=0.0,
+            weight=33.0,
             write_domain=["src/c.py"],
             resource_class="FFMPEG_HEAVY",
             prompt_ref=p3,
             prompt_sha=h3,
         )
     )
+    a["nodes"][1]["weight"] = 34.0
+    a["nodes"][2]["weight"] = 33.0
     write_json(tmp_path, ATLAS_REL, a)
     lp = write_launch_pack(tmp_path, ["H3-A", "H3-B", "H3-C"])
     p = run_verify(tmp_path, "--launch-pack", str(lp))
@@ -317,3 +319,34 @@ def test_controller_bootstrap_state_is_self_locating():
     assert state["next_chunk"] == "C"
     assert "Launch Delta Reconciliation" in start
     assert "Do not regenerate Frozen Cores" in start
+
+
+def test_h3_zero_weight_refuses(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["weight"] = 0.0
+    a["nodes"][2]["weight"] = 100.0
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "H3 weight must be positive" in p.stderr
+
+
+def test_prompt_core_ref_cannot_escape_repo_root(tmp_path):
+    a = valid_atlas(tmp_path)
+    outside = tmp_path.parent / "outside-core.md"
+    outside.write_text("outside\n")
+    a["nodes"][1]["prompt_core_ref"] = "../outside-core.md"
+    a["nodes"][1]["prompt_core_sha256"] = sha256_text("outside\n")
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "prompt_core_ref escapes repository root" in p.stderr
+
+
+def test_launch_pack_rejects_duplicate_task_ids(tmp_path):
+    a = valid_atlas(tmp_path)
+    write_json(tmp_path, ATLAS_REL, a)
+    lp = write_launch_pack(tmp_path, ["H3-A", "H3-A"])
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 2
+    assert "duplicate launch task" in p.stderr
