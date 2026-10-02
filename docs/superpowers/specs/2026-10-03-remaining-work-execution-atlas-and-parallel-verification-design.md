@@ -69,7 +69,7 @@ The following intent is load-bearing:
 16. **Numeric chapter order is navigation, not a synchronization barrier.** A later chapter or workstream may start before an earlier chapter is fully built if its actual DAG dependencies are satisfied.
 17. **Manual dispatch must be low-friction.** Ready work should be packaged into numbered Launch Packs containing short labels plus copy-ready fresh-Codex prompts.
 18. **The project finish line must be explicit.** Engineering completion, verification completion, and authority-dependent production/Gate completion must not be conflated.
-19. **Executor choice must preserve execution-first semantics.** Standard Superpowers `subagent-driven-development` is not the default H3 executor because its mandatory reviewer-per-task loop conflicts with this repository's current execution-first owner policy. Use the repo-native Execution Portfolio with `dispatching-parallel-agents`, TDD, systematic debugging, and verification-before-completion by default; invoke formal per-task review only when a packet explicitly requires it.
+19. **Executor choice must preserve execution-first semantics.** Standard Superpowers `subagent-driven-development` is not the default H3 executor because its mandatory reviewer-per-inner-task loop would serialize this repository's execution-first portfolio. Use the repo-native Execution Portfolio with `dispatching-parallel-agents`, TDD, systematic debugging, and verification-before-completion by default. A completed H3 feature/candidate still enters an asynchronous VERIFY lane using `requesting-code-review` before that candidate is integrated into convergence/current main; this review does not block independent downstream BUILD unless a true HARD_VERIFY dependency exists.
 20. **In-flight speculative work is revocable.** If an upstream contract delta makes a running descendant stale, that descendant must not integrate merely because it later reports success.
 
 ---
@@ -294,8 +294,10 @@ Purpose:
 Purpose:
 
 - run focused/broad testing and review behind the build frontier;
+- start the required H3 feature-level code review after BUILD_GREEN;
 - shard independently executable tests/reviews across multiple Codex roots;
-- avoid turning verification into a global barrier.
+- require review disposition before that H3 candidate is integrated into convergence/current main;
+- avoid turning verification into a global barrier for independent BUILD work.
 
 ### 7.3 REPAIR frontier
 
@@ -619,9 +621,11 @@ Default skill routing:
 - behavior change -> `test-driven-development`;
 - unexpected failure -> `systematic-debugging`;
 - completion claim -> `verification-before-completion`;
-- milestone/convergence review when explicitly scheduled -> `requesting-code-review` / `receiving-code-review`.
+- every completed H3 feature/candidate -> enqueue `requesting-code-review` in the VERIFY frontier before integration;
+- review feedback -> `receiving-code-review`;
+- broader milestone/convergence review -> additional scoped review lanes when scheduled.
 
-Do **not** invoke `subagent-driven-development` merely because subagents are used. Its mandatory task-review loop is appropriate only for an H3 explicitly marked `PER_TASK_REVIEW_REQUIRED`, not for ordinary execution-first packets.
+Do **not** invoke `subagent-driven-development` merely because subagents are used. Its mandatory reviewer-after-every-inner-task loop is appropriate only for an H3 explicitly marked `PER_TASK_REVIEW_REQUIRED`, not for ordinary execution-first packets. Ordinary H3 review happens asynchronously at the H3 candidate boundary.
 
 Likewise, `executing-plans` is not the normal multi-root H3 executor because it centralizes implementation in one context. It may be used for tightly coupled/serial packets where parallel decomposition is not useful.
 
@@ -742,6 +746,8 @@ This reduces human confusion when many Codex sessions are active.
 At Atlas freeze:
 
 `H0 remaining work = 100.0 completion units`
+
+H0's denominator covers the **active currently authorized finish line**, not every imaginable future authority-dependent activity. Work requiring separate protected/archive, provider/cloud, production-export, or Gate-promotion authority is tracked in a linked authority-dependent backlog and does not prevent the current H0 denominator from reaching 100 unless/until the owner explicitly expands/rebaselines the active finish line.
 
 Each H3 receives an estimated relative weight based on:
 
@@ -978,6 +984,8 @@ Exact paths/schema are implementation-plan decisions and may reuse existing port
 
 Before Atlas execution starts, the approved implementation plan should promote the owner decisions into current repository authority so a fresh controller does not read conflicting historical defaults.
 
+Because this work will span multiple ChatGPT contexts, the core policy promotion should occur **early**, immediately after its own verification, rather than waiting until the entire Atlas/prompt library is complete. The owner has explicitly authorized the required canonical-main process/policy updates. Later Atlas/tooling promotion may occur as a second controlled promotion.
+
 Expected current-policy surfaces to reconcile include at least:
 
 - `AGENTS.md` — point fresh agents at the Atlas/Launch Pack model and explicit executor routing;
@@ -1054,7 +1062,13 @@ Speculative execution may accept rework; it may not accept silent evidence or au
 
 ## 27. Finish-line taxonomy
 
-The Atlas must distinguish at least three completion statements so “the project is finished” cannot drift in meaning:
+The Atlas must distinguish at least three completion statements so “the project is finished” cannot drift in meaning.
+
+For the initial Atlas, the active finish line is:
+
+`ACTIVE_FINISH_LINE=VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE`
+
+This means the current H0=100 denominator targets a fully implemented and verified local-first engineering system inside current authority. Authority-dependent production/protected/Gate work remains separately visible but outside that denominator until explicitly authorized and rebaselined.
 
 ### ENGINEERING_EXECUTION_COMPLETE
 
@@ -1119,6 +1133,9 @@ The next review pass should challenge this design only on concrete omissions/con
 21. Does executor routing prevent stock subagent-driven review loops from overriding the execution-first policy?
 22. Can stale in-flight speculative work be prevented from integrating after an upstream contract delta?
 23. Will fresh-session reading order resolve policy v4/v5 and old four-root guidance without ambiguity?
+24. Does every completed H3 enqueue code review before integration without turning that review into a global BUILD barrier?
+25. Is H0=100 scoped to a finishable current-authority target rather than permanently blocked by separately authorized future work?
+26. Is the core policy promoted early enough to survive ChatGPT context turnover during Atlas construction?
 
 ---
 
