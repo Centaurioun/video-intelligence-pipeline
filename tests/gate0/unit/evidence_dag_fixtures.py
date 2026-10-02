@@ -49,6 +49,75 @@ class PlanContractFixture:
 
 import pytest
 
+
+def capture_bundle_bytes():
+    """Return deterministic local-only source bytes for Task-3 capture tests."""
+    import hashlib
+    import struct
+
+    info = b'<?xml version="1.0"?><plist version="1.0"><dict/></plist>'
+    resources = b'<?xml version="1.0"?><plist version="1.0"><dict><key>files</key><dict/></dict></plist>'
+
+    def blob(magic, payload):
+        return struct.pack(">II", magic, 8 + len(payload)) + payload
+
+    requirements = blob(0xFADE0C01, b"SYNTHETIC_REQUIREMENTS_PREIMAGE")
+    entitlements = blob(0xFADE7171, info)
+    der = blob(0xFADE7172, b"\x30\x00")
+    cms = blob(0xFADE0B01, b"SYNTHETIC_CMS_PREIMAGE")
+    ident = b"synthetic\x00"
+    hash_offset = 44 + len(ident) + 7 * 32
+    cd_length = hash_offset + 32
+    signature_length = 52 + cd_length + sum(map(len, (requirements, entitlements, der, cms)))
+    header = struct.pack("<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 2, 1, 16, 0, 0)
+    command = struct.pack("<IIII", 0x1D, 16, 512, signature_length)
+    code = (header + command).ljust(512, b"\x00")
+    special = {
+        1: hashlib.sha256(info).digest(),
+        2: hashlib.sha256(requirements).digest(),
+        3: hashlib.sha256(resources).digest(),
+        4: bytes(32),
+        5: hashlib.sha256(entitlements).digest(),
+        6: bytes(32),
+        7: hashlib.sha256(der).digest(),
+    }
+    code_directory = struct.pack(
+        ">9I4BI", 0xFADE0C02, cd_length, 0x20001, 0, hash_offset, 44,
+        7, 1, 512, 32, 2, 0, 12, 0,
+    )
+    code_directory += ident + b"".join(special[i] for i in range(7, 0, -1))
+    code_directory += hashlib.sha256(code).digest()
+    blobs = ((0, code_directory), (2, requirements), (5, entitlements), (7, der), (0x10000, cms))
+    offset = 52
+    entries = []
+    for kind, raw in blobs:
+        entries.append(struct.pack(">II", kind, offset))
+        offset += len(raw)
+    index = struct.pack(">III", 0xFADE0CC0, offset, 5) + b"".join(entries)
+    executable = code + index + b"".join(raw for _, raw in blobs)
+    expected = {
+        "executable_code_region_bytes": code,
+        "info_plist_bytes": info,
+        "code_resources_bytes": resources,
+        "superblob_index_bytes": index,
+        "code_directory_bytes": code_directory,
+        "entitlements_blob_bytes": entitlements,
+        "der_entitlements_blob_bytes": der,
+        "requirements_blob_sha256": hashlib.sha256(requirements).hexdigest(),
+        "cms_signature_blob_sha256": hashlib.sha256(cms).hexdigest(),
+    }
+    return executable, info, resources, expected
+
+
+def write_capture_bundle(application_path):
+    executable, info, resources, expected = capture_bundle_bytes()
+    (application_path / "Contents/MacOS").mkdir(parents=True)
+    (application_path / "Contents/_CodeSignature").mkdir()
+    (application_path / "Contents/MacOS/StageBSandboxRunner").write_bytes(executable)
+    (application_path / "Contents/Info.plist").write_bytes(info)
+    (application_path / "Contents/_CodeSignature/CodeResources").write_bytes(resources)
+    return expected
+
 @pytest.fixture
 def evidence_dag_plan_contract():
     c = _constants()

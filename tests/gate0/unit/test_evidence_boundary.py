@@ -10,6 +10,7 @@ import importlib
 import importlib.util
 import inspect
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -42,6 +43,7 @@ from tests.gate0.unit.evidence_dag_oracle_manifest import (
     observation_has_forbidden_match,
 )
 from tests.gate0.unit.evidence_dag_interface_manifest import INTERFACE_MANIFEST
+from tests.gate0.unit.evidence_dag_fixtures import write_capture_bundle
 
 
 def _boundary():
@@ -90,6 +92,112 @@ def n4a_lineage(tmp_path, monkeypatch):
     return {"root": root, "authority": authority, "generation": generation, "anchor": anchor,
             "context": context, "s1": s1, "s2": s2, "anchored_s1": anchored_s1,
             "build_context": build_context}
+
+
+@pytest.fixture
+def capture_registered(n4a_lineage, monkeypatch, request):
+    """Register one completed synthetic app and retain the observed I/O trace."""
+    boundary = _boundary()
+    trace = {
+        "events": [], "reads": [], "origin_fds": [], "closed_origin_fds": [],
+        "registry_fs_violations": [],
+    }
+    original_register = boundary._register
+    original_lock = boundary._REGISTRY_LOCK
+    original_open = os.open
+    original_read = os.read
+
+    class TrackedLock:
+        def __init__(self):
+            self._lock = threading.Lock()
+            self._owner = threading.local()
+
+        def __enter__(self):
+            self._lock.acquire()
+            self._owner.held = True
+            return self
+
+        def __exit__(self, *_):
+            self._owner.held = False
+            self._lock.release()
+
+        def acquire(self, *args, **kwargs):
+            acquired = self._lock.acquire(*args, **kwargs)
+            if acquired:
+                self._owner.held = True
+            return acquired
+
+        def release(self):
+            self._owner.held = False
+            self._lock.release()
+
+        def held_by_current_thread(self):
+            return getattr(self._owner, "held", False)
+
+    tracked_lock = TrackedLock()
+
+    def traced_fs_call(name, original):
+        def call(*args, **kwargs):
+            if tracked_lock.held_by_current_thread():
+                trace["registry_fs_violations"].append(name)
+            return original(*args, **kwargs)
+        return call
+
+    def record_register(handle, context, generation, kind, *args, **kwargs):
+        original_register(handle, context, generation, kind, *args, **kwargs)
+        if kind == "transient-app":
+            trace["events"].append(("metadata-registration", handle))
+
+    def traced_open(path, flags, *args, **kwargs):
+        fd = original_open(path, flags, *args, **kwargs)
+        if kwargs.get("dir_fd") is not None or path == n4a_lineage["root"]:
+            trace["origin_fds"].append(fd)
+            trace["events"].append(("graph-open", path, fd))
+        return fd
+
+    def traced_read(fd, size):
+        trace["reads"].append(fd)
+        return original_read(fd, size)
+
+    def fake_process(s2, build_context, private_s2_file, env):
+        trace["events"].append(("producer-start", build_context.sealed_destination.application_path))
+        write_capture_bundle(build_context.sealed_destination.application_path)
+        trace["events"].append(("producer-complete", build_context.sealed_destination.application_path))
+        return subprocess.CompletedProcess(("synthetic",), 0, b"", b"")
+
+    monkeypatch.setattr(boundary, "_register", record_register)
+    monkeypatch.setattr(boundary, "_run_stage_b_build_process", fake_process)
+    monkeypatch.setattr(boundary, "_REGISTRY_LOCK", tracked_lock)
+    open_wrapper = traced_fs_call("open", traced_open)
+    monkeypatch.setattr(os, "read", traced_fs_call("read", traced_read))
+    stat_wrapper = traced_fs_call("stat", os.stat)
+    monkeypatch.setattr(os, "open", open_wrapper)
+    monkeypatch.setattr(os, "stat", stat_wrapper)
+    monkeypatch.setattr(os, "fstat", traced_fs_call("fstat", os.fstat))
+    monkeypatch.setattr(os, "close", traced_fs_call("close", os.close))
+    monkeypatch.setattr(os, "supports_dir_fd", set(os.supports_dir_fd) | {open_wrapper, stat_wrapper})
+    monkeypatch.setattr(os, "supports_follow_symlinks", set(os.supports_follow_symlinks) | {stat_wrapper})
+    application = boundary.invoke_stage_b_build_app(
+        n4a_lineage["s2"], n4a_lineage["build_context"],
+    )
+    bindings = getattr(boundary, "_CAPTURE_BINDINGS", {})
+    binding = next((value for key, value in bindings.items()
+                    if getattr(value, "application", None) is application), None)
+    def release_unconsumed_graph():
+        if binding is None or binding.session is None or binding.session.released:
+            return
+        boundary._refuse_capture(binding, "synthetic test fixture terminal cleanup")
+        from gate0.feasibility import macos_stage_b_evidence_projection as projection
+        projection._release_origin_graph(binding.session)
+    request.addfinalizer(release_unconsumed_graph)
+    return {
+        **n4a_lineage,
+        "boundary": boundary,
+        "application": application,
+        "binding": binding,
+        "trace": trace,
+        "original_registry_lock_type": type(original_lock),
+    }
 
 
 def test_n4a_retained_primitive_exactly_five_fields():
@@ -656,6 +764,62 @@ def test_destination_absent_before_build_and_same_after_checkpoint(n4a_lineage, 
     with pytest.raises(EvidenceDagError, match="already consumed"):
         boundary.measure_and_handoff_n4a(n4a_lineage["anchored_s1"], n4a_lineage["s2"], build_context)
     assert len(calls) == 1
+
+
+def test_capture_producer_registration_lifecycle_order(capture_registered, monkeypatch):
+    case = capture_registered
+    boundary = case["boundary"]
+    trace = case["trace"]
+    assert case["binding"] is not None, "trusted registration-origin binding is absent"
+    assert case["binding"].state == "ELIGIBLE", case["binding"].refusal_reason
+    assert trace["reads"] == []
+    producer_done = next(i for i, event in enumerate(trace["events"])
+                         if event[0] == "producer-complete")
+    registration = next(i for i, event in enumerate(trace["events"])
+                        if event[0] == "metadata-registration")
+    graph = next(i for i, event in enumerate(trace["events"])
+                 if event[0] == "graph-open")
+    assert producer_done < registration < graph
+    assert len(trace["origin_fds"]) == 10
+    assert len([e for e in trace["events"] if e[0] == "graph-open" and e[1] == "Contents"]) == 1
+    before = len([e for e in trace["events"] if e[0] == "producer-start"])
+    with pytest.raises(EvidenceDagError):
+        boundary.invoke_stage_b_build_app(case["s2"], case["build_context"])
+    after = len([e for e in trace["events"] if e[0] == "producer-start"])
+    assert before == after == 1
+
+
+def test_capture_registry_lock_has_no_filesystem_work(capture_registered):
+    case = capture_registered
+    lock_type = case["original_registry_lock_type"]
+    assert lock_type is type(threading.Lock())
+    assert case["binding"] is not None, "registry lock behavior requires capture graph establishment"
+    assert len(case["binding"].session.entries) == 10
+    probe = threading.Lock()
+    assert probe.acquire(blocking=False)
+    try:
+        assert not probe.acquire(blocking=False)
+    finally:
+        probe.release()
+    assert case["trace"]["registry_fs_violations"] == []
+
+
+def test_capture_incomplete_registration_never_heals(n4a_lineage, monkeypatch):
+    boundary = _boundary()
+    def empty_bundle(s2, build_context, private_s2_file, env):
+        build_context.sealed_destination.application_path.mkdir()
+        return subprocess.CompletedProcess(("synthetic",), 0, b"", b"")
+    monkeypatch.setattr(boundary, "_run_stage_b_build_process", empty_bundle)
+    application = boundary.invoke_stage_b_build_app(
+        n4a_lineage["s2"], n4a_lineage["build_context"],
+    )
+    binding = next((value for key, value in getattr(boundary, "_CAPTURE_BINDINGS", {}).items()
+                    if getattr(value, "application", None) is application), None)
+    assert binding is not None, "incomplete registration must retain terminal capture status"
+    assert binding.state == "REFUSED"
+    write_capture_bundle(application._subject_path)
+    with pytest.raises(EvidenceDagError):
+        boundary._begin_capture(application)
 
 
 @pytest.mark.parametrize("case", [

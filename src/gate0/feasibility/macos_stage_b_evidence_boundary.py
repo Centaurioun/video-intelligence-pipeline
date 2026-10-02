@@ -11,6 +11,7 @@ from pathlib import Path
 import subprocess
 import threading
 import weakref
+from dataclasses import dataclass
 
 from gate0.feasibility import macos_stage_b_evidence_anchor as anchor_mod
 from gate0.feasibility import macos_stage_b_evidence_git as git_mod
@@ -36,10 +37,128 @@ _REGISTRY: dict[int, tuple[
 ]] = {}
 _REGISTRY_LOCK = threading.Lock()
 _TOKEN = object()
+_SOURCE_LIFECYCLE_LOCK = threading.Lock()
+_CAPTURE_BINDINGS: dict[int, "_CaptureBinding"] = {}
+
+
+@dataclass
+class _CaptureBinding:
+    application: N4ATransientApplication
+    context: VerifiedRepositoryContext
+    generation: str
+    invocation_token: object
+    registration_token: object
+    state: str = "ACQUIRING"
+    eligibility_version: int = 0
+    refusal_reason: str | None = None
+    session: object | None = None
 
 
 def _fail(reason: str) -> EvidenceDagError:
     return EvidenceDagError(_FAILURE, reason)
+
+
+def _registered_application_record(application, context) -> bool:
+    with _REGISTRY_LOCK:
+        record = _REGISTRY.get(id(application))
+    return bool(
+        record is not None and len(record) == 8 and record[0] is application
+        and record[1] is context and record[2] == context.generation_identity
+        and record[3] == "transient-app" and record[4] is False
+        and application._generation_identity == record[2]
+        and application._repository_context_token is context._registration_token
+    )
+
+
+def _establish_capture_binding(application, context, build_context) -> None:
+    """Bind the exact registered application to its origin graph before return."""
+    if (type(application) is not N4ATransientApplication
+            or type(context) is not VerifiedRepositoryContext
+            or build_context.repository_context is not context
+            or not _registered_application_record(application, context)):
+        raise _fail("capture registration does not match exact live application and context")
+    binding = _CaptureBinding(
+        application=application,
+        context=context,
+        generation=context.generation_identity,
+        invocation_token=application._lifecycle_token,
+        registration_token=application._registration_token,
+    )
+    with _SOURCE_LIFECYCLE_LOCK:
+        if id(application) in _CAPTURE_BINDINGS:
+            raise _fail("capture binding already exists for this application")
+        _CAPTURE_BINDINGS[id(application)] = binding
+    try:
+        from gate0.feasibility import macos_stage_b_evidence_projection as projection
+        session = projection._acquire_origin_graph(context, application)
+    except EvidenceDagError as exc:
+        with _SOURCE_LIFECYCLE_LOCK:
+            binding.state = "REFUSED"
+            binding.refusal_reason = str(exc)
+            binding.eligibility_version += 1
+        return
+    if not _registered_application_record(application, context):
+        from gate0.feasibility import macos_stage_b_evidence_projection as projection
+        projection._release_origin_graph(session)
+        with _SOURCE_LIFECYCLE_LOCK:
+            binding.state = "REFUSED"
+            binding.refusal_reason = "NOT_OBSERVED: application registration changed during graph acquisition"
+            binding.eligibility_version += 1
+        return
+    with _SOURCE_LIFECYCLE_LOCK:
+        keep_session = binding.state == "ACQUIRING"
+        if keep_session:
+            binding.session = session
+            binding.state = "ELIGIBLE"
+            binding.eligibility_version += 1
+        else:
+            binding.refusal_reason = binding.refusal_reason or "capture eligibility was lost during registration"
+    if not keep_session:
+        from gate0.feasibility import macos_stage_b_evidence_projection as projection
+        projection._release_origin_graph(session)
+
+
+def _capture_eligibility(binding) -> bool:
+    if type(binding) is not _CaptureBinding:
+        return False
+    with _SOURCE_LIFECYCLE_LOCK:
+        exact = _CAPTURE_BINDINGS.get(id(binding.application)) is binding
+        eligible = binding.state == "ELIGIBLE" and binding.session is not None
+    return exact and eligible and _registered_application_record(binding.application, binding.context)
+
+
+def _begin_capture(application) -> _CaptureBinding:
+    with _SOURCE_LIFECYCLE_LOCK:
+        binding = _CAPTURE_BINDINGS.get(id(application))
+        exact = binding is not None and binding.application is application
+        eligible = exact and binding.state == "ELIGIBLE" and binding.session is not None
+    if not eligible or not _registered_application_record(application, binding.context):
+        raise _fail("NOT_OBSERVED: application has no live capture-eligible origin binding")
+    return binding
+
+
+def _publish_capture(binding, fields: dict[str, object]):
+    raise _fail("Task-3 retained source publication is not available in increment 3.1")
+
+
+def _refuse_capture(binding, reason: str) -> None:
+    if type(binding) is not _CaptureBinding:
+        return
+    with _SOURCE_LIFECYCLE_LOCK:
+        if _CAPTURE_BINDINGS.get(id(binding.application)) is binding:
+            binding.state = "REFUSED"
+            binding.refusal_reason = reason
+            binding.eligibility_version += 1
+
+
+def _request_capture_invalidation(application, reason: str) -> None:
+    with _SOURCE_LIFECYCLE_LOCK:
+        binding = _CAPTURE_BINDINGS.get(id(application))
+        if binding is None or binding.application is not application:
+            return
+        binding.state = "REFUSED"
+        binding.refusal_reason = reason
+        binding.eligibility_version += 1
 
 
 def _register(handle: object, context: VerifiedRepositoryContext, generation: str,
@@ -343,6 +462,7 @@ def invoke_stage_b_build_app(
     app = N4ATransientApplication(context.generation_identity, subject,
         context._registration_token, object(), object())
     _register(app, context, context.generation_identity, "transient-app")
+    _establish_capture_binding(app, context, build_context)
     return app
 
 
