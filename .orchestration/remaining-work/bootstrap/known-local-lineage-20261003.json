@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "record_type": "known_local_only_lineage_inventory",
+  "observed_basis": "owner-provided Codex handoffs plus prior independent remote checks",
+  "cannot_directly_observe_local_filesystem_from_github": true,
+  "entries": [
+    {
+      "id": "gate0-task3-final",
+      "branch": "codex/g0-task3-capture-semantics-execution-20261002",
+      "final_evidence_head": "06b86219f8f5a73d158f83d8a4453425ac58a35c",
+      "frozen_candidate": "a7075eb1bf8b7e7344f937e72d96cf573b3174a9",
+      "frozen_tree": "a27c26bb9ca3eab2f711418a5364fb93dfe75c01",
+      "status": "OWNER_ACCEPTED",
+      "remote_visibility": "HISTORICALLY_VERIFIED_BRANCH; CURRENT_SEARCH_NOT_OBSERVED",
+      "do_not_delete": true
+    },
+    {
+      "id": "gate0-task4-successor-amendment",
+      "worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/g0-task4-post-task3-successor-spec-20261002",
+      "branch": "codex/g0-task4-post-task3-successor-spec-20261002",
+      "head": "886c5cda875f51c5ab21a981614c3d876d23831a",
+      "amendment_blob": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+      "status": "LOCAL_UNPUSHED_OWNER_REVIEW_READY",
+      "push_blocked_by_existing_workspace_policy": true,
+      "do_not_delete": true
+    }
+  ],
+  "rule": "Atlas creation must reconcile these local lineages before declaring the H0/H1/H2/H3 inventory complete."
+}
