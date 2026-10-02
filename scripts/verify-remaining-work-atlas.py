@@ -224,6 +224,8 @@ def verify_atlas(root: Path, atlas_path: Path, problems: Problems):
         ):
             problems.add(f"invalid weight for {node_id}")
         elif level == "H3":
+            if float(weight) <= 0:
+                problems.add(f"H3 weight must be positive for {node_id}")
             h3_weight += float(weight)
 
         if state in CANDIDATE_STATES:
@@ -302,7 +304,15 @@ def verify_atlas(root: Path, atlas_path: Path, problems: Problems):
             if not isinstance(prompt_ref, str) or not prompt_ref:
                 problems.add(f"invalid prompt_core_ref for {node_id}")
             else:
-                prompt_path = root / prompt_ref
+                prompt_path = (root / prompt_ref).resolve()
+                try:
+                    prompt_path.relative_to(root.resolve())
+                except ValueError:
+                    problems.add(
+                        "prompt_core_ref escapes repository root "
+                        f"for {node_id}: {prompt_ref}"
+                    )
+                    continue
                 if not prompt_path.is_file():
                     problems.add(
                         f"missing prompt core for {node_id}: {prompt_ref}"
@@ -376,6 +386,10 @@ def verify_launch_pack(
             problems.add(
                 f"launch entry is not READY: {task_id} state={state}"
             )
+
+    for task_id, count in Counter(task_ids).items():
+        if count > 1:
+            problems.add(f"duplicate launch task: {task_id}")
 
     owned: list[tuple[str, str]] = []
     for task_id in task_ids:
