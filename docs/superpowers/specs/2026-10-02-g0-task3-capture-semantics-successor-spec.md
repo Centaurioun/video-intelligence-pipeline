@@ -1,10 +1,15 @@
 # Gate-0 Task-3 capture-semantics successor-spec amendment
 
-**Date:** 2026-10-02  
-**Status:** WRITTEN_SPEC_REVIEW_PENDING — owner-approved architecture direction; this written amendment is not yet approved  
-**Approved direction:** `DESCRIPTOR_ANCHORED_CAPTURE + VERIFIER_OWNED_WRITE_FREE_LIFECYCLE`  
-**Implementation authority:** `IMPLEMENTATION_AUTHORIZED=NO`  
-**Problem:** `P-G0R-T9-PROJECTION-DATAFLOW` remains `OPEN` / load-bearing  
+**Date:** 2026-10-02
+
+**Status:** WRITTEN_SPEC_REVIEW_PENDING — owner-approved architecture direction; this written amendment is not yet approved
+
+**Approved direction:** `DESCRIPTOR_ANCHORED_CAPTURE + VERIFIER_OWNED_WRITE_FREE_LIFECYCLE`
+
+**Implementation authority:** `IMPLEMENTATION_AUTHORIZED=NO`
+
+**Problem:** `P-G0R-T9-PROJECTION-DATAFLOW` remains `OPEN` / load-bearing
+
 **Downstream:** `TASK4_12_STATUS=PARKED`
 
 ## 1. Purpose, authority, and predecessor preservation

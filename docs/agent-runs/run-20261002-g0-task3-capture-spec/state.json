@@ -15,7 +15,7 @@
   "base_sha": "1714f5830c64bc3ffbd5cf3b16f4fc4b3be47e2d",
   "worktree": "/Users/yusuf/.codex/worktrees/g0-task3-capture-spec/video-intelligence-pipeline",
   "spec_path": "docs/superpowers/specs/2026-10-02-g0-task3-capture-semantics-successor-spec.md",
-  "spec_sha256": "179f3bc60ce5f60cd2bbc83aeb093b5c2febc037e2b4b85a1275b0f11b05efed",
+  "spec_sha256": "58c543c435c2f6a1a15e42c732c56067120f705f3c1ce1eebedfe8fa87bd0750",
   "frozen_predecessor_blobs": {
     "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md": "d3d7a4611e375317e651049bceb345fe0d879744",
     "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md": "5770a349b2b052e201d9c49b78092cb41bb38d39"
@@ -140,7 +140,7 @@
     "owner_section_mapping_12_of_12": "PASS",
     "acceptance_requirements_C01_C14": "PASS",
     "markdown_fences": "PASS",
-    "git_diff_check": "PASS",
+    "git_diff_check": "PASS_AFTER_REMOVING_MARKDOWN_TRAILING_SPACES",
     "product_test_changes": "NONE"
   },
   "workspace_verifier": {
