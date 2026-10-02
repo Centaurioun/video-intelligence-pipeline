@@ -350,7 +350,7 @@ def _extract_source_fields(executable: bytes, info: bytes, resources: bytes) -> 
         (cd_magic, cd_length, cd_version, cd_flags, hash_offset, ident_offset,
          special_count, code_count, code_limit, hash_size, hash_type,
          platform, page_size_log2, spare2) = struct.unpack_from(">9I4BI", cd, 0)
-        if (cd_length != len(cd) or cd_version < 0x20001 or hash_size != 32 or hash_type != 2
+        if (cd_length != len(cd) or cd_version != 0x20001 or hash_size != 32 or hash_type != 2
                 or special_count != 7 or page_size_log2 > 30 or code_limit != data_offset
                 or code_limit <= 0):
             bad("CodeDirectory parameters are unsupported or inconsistent")

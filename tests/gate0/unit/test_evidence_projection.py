@@ -13,12 +13,14 @@ import inspect
 import json
 import re
 import shutil
+import stat
+import struct
 import threading
 
 import pytest
 
 from gate0.feasibility.macos_stage_b_evidence_constants import EvidenceDagError
-from tests.gate0.unit.evidence_dag_fixtures import write_capture_bundle
+from tests.gate0.unit.evidence_dag_fixtures import capture_bundle_bytes, write_capture_bundle
 from tests.gate0.unit.test_evidence_boundary import capture_registered, n4a_lineage
 
 
@@ -78,6 +80,137 @@ def _detach_capture_edge(case, edge):
     saved = path.with_name(path.name + ".task3-detached")
     path.rename(saved)
     return saved
+
+
+def _path_content_manifest(path: Path):
+    """Describe a synthetic file/tree by entry type and exact file bytes."""
+    if path.is_file():
+        return ((".", "file", path.read_bytes()),)
+    entries = [(".", "directory", b"")]
+    for item in sorted(path.rglob("*")):
+        relative = item.relative_to(path).as_posix()
+        if item.is_symlink():
+            entries.append((relative, "symlink", os.fsencode(os.readlink(item))))
+        elif item.is_dir():
+            entries.append((relative, "directory", b""))
+        else:
+            entries.append((relative, "file", item.read_bytes()))
+    return tuple(entries)
+
+
+def _synthetic_tree_manifest(root: Path):
+    """Capture all synthetic repo paths to prove capture adds no durable output."""
+    entries = []
+    for item in sorted(root.rglob("*")):
+        relative = item.relative_to(root).as_posix()
+        if item.is_symlink():
+            entries.append((relative, "symlink", os.fsencode(os.readlink(item))))
+        elif item.is_dir():
+            entries.append((relative, "directory", b""))
+        else:
+            entries.append((relative, "file", item.read_bytes()))
+    return tuple(entries)
+
+
+def _malformed_capture_executable(executable: bytes, case: str) -> bytes:
+    """Mutate only the deterministic signed-image fixture before registration."""
+    value = bytearray(executable)
+    signature_offset = 512
+    if case == "duplicate_lc_code_signature":
+        command = bytes(value[32:48])
+        struct.pack_into("<I", value, 16, 2)
+        struct.pack_into("<I", value, 20, 32)
+        value[48:64] = command
+        cd_offset = struct.unpack_from(">I", value, signature_offset + 16)[0]
+        cd_start = signature_offset + cd_offset
+        hash_offset = struct.unpack_from(">I", value, cd_start + 16)[0]
+        hash_size = value[cd_start + 36]
+        struct.pack_into(
+            f">{hash_size}s", value, cd_start + hash_offset,
+            hashlib.sha256(value[:512]).digest(),
+        )
+    elif case == "signature_dataoff_before_commands":
+        struct.pack_into("<I", value, 40, 47)
+    elif case == "signature_datasize_out_of_bounds":
+        struct.pack_into("<I", value, 44, len(value) - signature_offset + 1)
+    elif case == "superblob_offset_alias":
+        cd_offset = struct.unpack_from(">I", value, signature_offset + 16)[0]
+        struct.pack_into(">I", value, signature_offset + 12 + 8 + 4, cd_offset)
+    elif case == "superblob_partial_overlap":
+        struct.pack_into(">I", value, signature_offset + 12 + 8 + 4, 60)
+        struct.pack_into(">II", value, signature_offset + 60, 0xFADE0C01, 24)
+    elif case == "truncated_code_directory_hash_extent":
+        cd_offset = struct.unpack_from(">I", value, signature_offset + 16)[0]
+        struct.pack_into(">I", value, signature_offset + cd_offset + 16, 279)
+    elif case == "unsupported_code_directory_version_next":
+        cd_offset = struct.unpack_from(">I", value, signature_offset + 16)[0]
+        struct.pack_into(">I", value, signature_offset + cd_offset + 8, 0x20002)
+    elif case == "unsupported_code_directory_version_future":
+        cd_offset = struct.unpack_from(">I", value, signature_offset + 16)[0]
+        struct.pack_into(">I", value, signature_offset + cd_offset + 8, 0xFFFFFFFF)
+    else:
+        raise AssertionError(f"unknown malformed synthetic case: {case}")
+    return bytes(value)
+
+
+def _register_malformed_capture(n4a_lineage, monkeypatch, malformed_case: str):
+    """Register a real descriptor graph whose synthetic executable is malformed."""
+    boundary = importlib.import_module(
+        "gate0.feasibility.macos_stage_b_evidence_boundary",
+    )
+    projection = _projection_module()
+    root = n4a_lineage["root"]
+    opened = []
+    closed = []
+    real_open = os.open
+    real_close = os.close
+
+    def traced_open(path, flags, *args, **kwargs):
+        fd = real_open(path, flags, *args, **kwargs)
+        if kwargs.get("dir_fd") is not None or Path(path) == root:
+            opened.append(fd)
+        return fd
+
+    def traced_close(fd):
+        real_close(fd)
+        if fd in opened:
+            closed.append(fd)
+
+    monkeypatch.setattr(projection.os, "open", traced_open)
+    monkeypatch.setattr(projection.os, "close", traced_close)
+    monkeypatch.setattr(
+        projection.os, "supports_dir_fd",
+        set(projection.os.supports_dir_fd) | {traced_open},
+    )
+
+    def synthetic_process(_s2, build_context, _private_s2_file, _env):
+        application_path = build_context.sealed_destination.application_path
+        executable, info, resources, _expected = capture_bundle_bytes()
+        executable_path = application_path / "Contents/MacOS/StageBSandboxRunner"
+        (application_path / "Contents/MacOS").mkdir(parents=True)
+        (application_path / "Contents/_CodeSignature").mkdir()
+        executable_path.write_bytes(
+            _malformed_capture_executable(executable, malformed_case),
+        )
+        (application_path / "Contents/Info.plist").write_bytes(info)
+        (application_path / "Contents/_CodeSignature/CodeResources").write_bytes(resources)
+        return subprocess.CompletedProcess(("synthetic",), 0, b"", b"")
+
+    monkeypatch.setattr(boundary, "_run_stage_b_build_process", synthetic_process)
+    application = boundary.invoke_stage_b_build_app(
+        n4a_lineage["s2"], n4a_lineage["build_context"],
+    )
+    binding = boundary._CAPTURE_BINDINGS[id(application)]
+    assert binding.application is application
+    return {
+        "boundary": boundary,
+        "projection": projection,
+        "application": application,
+        "binding": binding,
+        "opened": opened,
+        "closed": closed,
+        "root": root,
+    }
 
 
 def _invoke_with_registration_mutation(n4a_lineage, monkeypatch, edge):
@@ -569,16 +702,105 @@ def test_capture_origin_lifetime_cannot_be_reconstructed(capture_registered):
     ("build", "generation", "application", "Contents", "MacOS", "_CodeSignature",
      "executable", "info_plist", "code_resources"),
 )
-def test_capture_byte_identical_replacement_refuses(capture_registered, edge):
+@pytest.mark.parametrize("phase", ("before_read", "before_publish"))
+def test_capture_byte_identical_replacement_refuses(capture_registered, monkeypatch, edge, phase):
     case = capture_registered
     projection = _projection_module()
-    saved = _replace_capture_edge_with_identical_copy(case, edge)
-    before_digest = hashlib.sha256(saved.read_bytes() if saved.is_file() else b"directory").digest()
-    assert before_digest
+    boundary = case["boundary"]
+    original_path = _capture_edge_paths(case)[edge]
+    original_manifest = _path_content_manifest(original_path)
+    session = case["binding"].session
+    original_entries = tuple(session.entries)
+    replaced = {}
+
+    def install_copy():
+        path = _capture_edge_paths(case)[edge]
+        saved = _replace_capture_edge_with_identical_copy(case, edge)
+        replaced["saved"] = saved
+        assert _path_content_manifest(saved) == original_manifest
+        assert _path_content_manifest(path) == original_manifest
+        assert path.lstat().st_ino != saved.lstat().st_ino
+        if edge in {"build", "generation", "application", "Contents", "MacOS", "_CodeSignature"}:
+            assert path.is_dir() and saved.is_dir()
+        else:
+            assert path.is_file() and saved.is_file()
+        for entry in original_entries:
+            held = os.fstat(entry.fd)
+            assert (held.st_dev, held.st_ino, stat.S_IFMT(held.st_mode)) == entry.identity
+            if entry.kind == "file":
+                assert os.pread(entry.fd, 1, 0)
+
+    if phase == "before_read":
+        original_begin = boundary._begin_capture
+
+        def replace_after_capture_begins(application):
+            binding = original_begin(application)
+            assert binding is case["binding"]
+            assert case["trace"]["reads"] == []
+            install_copy()
+            return binding
+
+        monkeypatch.setattr(boundary, "_begin_capture", replace_after_capture_begins)
+    else:
+        original_extract = projection._extract_source_fields
+
+        def replace_after_retained_reads(*args):
+            result = original_extract(*args)
+            assert case["trace"]["reads"]
+            assert set(case["trace"]["reads"]).issubset(set(session.role_fds.values()))
+            install_copy()
+            return result
+
+        monkeypatch.setattr(projection, "_extract_source_fields", replace_after_retained_reads)
+
     with pytest.raises(EvidenceDagError):
         projection.capture_signed_image_projection_source(case["application"])
     assert case["binding"].state == "REFUSED"
+    assert case["binding"].session.accepted is False
+    assert replaced["saved"].exists()
+    assert _path_content_manifest(_capture_edge_paths(case)[edge]) == original_manifest
     assert set(case["trace"]["closed_origin_fds"]) == set(case["trace"]["origin_fds"])
+    for entry in original_entries:
+        with pytest.raises(OSError):
+            os.fstat(entry.fd)
+
+
+@pytest.mark.parametrize(("malformed_case", "reason"), [
+    ("duplicate_lc_code_signature", "duplicate or malformed"),
+    ("signature_dataoff_before_commands", "signature extent is invalid"),
+    ("signature_datasize_out_of_bounds", "signature extent is invalid"),
+    ("superblob_offset_alias", "blob magic does not match its slot type"),
+    ("superblob_partial_overlap", "embedded signature blobs overlap"),
+    ("truncated_code_directory_hash_extent", "CodeDirectory slot extent is out of range"),
+    ("unsupported_code_directory_version_next", "CodeDirectory parameters are unsupported or inconsistent"),
+    ("unsupported_code_directory_version_future", "CodeDirectory parameters are unsupported or inconsistent"),
+], ids=[
+    "duplicate-lc-code-signature", "invalid-dataoff", "invalid-datasize",
+    "superblob-offset-alias", "superblob-partial-overlap",
+    "truncated-code-directory-hashes", "unsupported-next-code-directory-version",
+    "unsupported-future-code-directory-version",
+])
+def test_capture_malformed_signed_image_refuses_without_publication(
+        n4a_lineage, monkeypatch, malformed_case, reason):
+    case = _register_malformed_capture(n4a_lineage, monkeypatch, malformed_case)
+    before_tree = _synthetic_tree_manifest(case["root"])
+    returned = []
+    with pytest.raises(EvidenceDagError, match=reason):
+        returned.append(
+            case["projection"].capture_signed_image_projection_source(case["application"]),
+        )
+    assert returned == []
+    assert case["binding"].state == "REFUSED"
+    assert case["binding"].session.accepted is False
+    assert case["binding"].session.released
+    assert case["binding"].session.application is case["application"]
+    assert case["boundary"]._CAPTURE_BINDINGS[id(case["application"])] is case["binding"]
+    assert len(case["opened"]) == len(case["closed"])
+    assert set(case["opened"]) == set(case["closed"])
+    for fd in case["opened"]:
+        with pytest.raises(OSError):
+            os.fstat(fd)
+    assert _synthetic_tree_manifest(case["root"]) == before_tree
 
 
 @pytest.mark.parametrize("swap_after_role", ("executable", "info_plist"))
