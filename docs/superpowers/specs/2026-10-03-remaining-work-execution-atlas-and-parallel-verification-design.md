@@ -1,6 +1,6 @@
 # Remaining Work Execution Atlas and Parallel Verification Design
 
-**Status:** OWNER-DIRECTED ARCHITECTURAL DESIGN — PENDING WRITTEN-SPEC REVIEW  
+**Status:** OWNER-APPROVED ARCHITECTURAL DESIGN — IMPLEMENTATION PLANNING/EXECUTION AUTHORIZED  
 **Date:** 2026-10-03  
 **Repository:** `Centaurioun/video-intelligence-pipeline`  
 **Branch:** `planning/remaining-work-execution-atlas-design-20261003`  
@@ -1141,15 +1141,7 @@ The next review pass should challenge this design only on concrete omissions/con
 
 ## 30. Authority status
 
-This document records an owner-approved architectural direction from the 2026-10-03 brainstorming conversation.
-
-It does **not** itself authorize product implementation or canonical-main integration.
-
-Per the Superpowers architectural workflow:
-
-- this written spec must be reviewed/approved;
-- only then should a detailed implementation plan for the Atlas/prompt library/resource-policy transition be written;
-- execution begins under the separately approved plan/authority.
+This document records the owner-approved architectural direction from the 2026-10-03 brainstorming conversation. The owner subsequently approved implementation planning and execution of the Atlas/policy system, including the policy/resource changes and the required canonical-main process-policy promotion. The detailed implementation plan now governs execution in chunks. This authority does **not** widen protected/archive-media, provider/cloud, production-export, Gate-promotion, or destructive-Git scope.
 
 The owner has already stated that future bounded local heavy-resource concurrency calibration and a resulting increase from the historical `max=1` limit are acceptable; do not ask again merely to trial 2 then 3 local concurrent jobs within the above scope.
 
