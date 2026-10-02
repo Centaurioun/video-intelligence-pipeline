@@ -1,0 +1,98 @@
+{
+  "increment": "3.1",
+  "red": [
+    {
+      "node": "B01 test_capture_producer_registration_lifecycle_order",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py::test_capture_producer_registration_lifecycle_order",
+      "result": "RED: assertion trusted registration-origin binding is absent; base has metadata-only registration",
+      "exit_code": 1
+    },
+    {
+      "node": "B02 test_capture_registry_lock_has_no_filesystem_work",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py::test_capture_registry_lock_has_no_filesystem_work",
+      "result": "Initial assertion design passed vacuously because no graph existed. Test was tightened to require the live ten-entry graph; corrected run REDs on missing graph establishment.",
+      "exit_code": 1
+    },
+    {
+      "node": "B03 test_capture_incomplete_registration_never_heals",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py::test_capture_incomplete_registration_never_heals",
+      "result": "RED: no private terminal capture status is recorded for an incomplete registration",
+      "exit_code": 1
+    },
+    {
+      "node": "P01 test_capture_registration_graph_precedes_bytes",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_registration_graph_precedes_bytes",
+      "result": "RED: retained-descriptor projection module is absent",
+      "exit_code": 1
+    },
+    {
+      "node": "P02 test_capture_fixed_graph_nofollow_refuses_registration",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_fixed_graph_nofollow_refuses_registration",
+      "result": "RED: all 10 fixed-edge symlink registration cases fail on absent projection module assertion",
+      "exit_code": 1,
+      "cases": 10
+    },
+    {
+      "node": "P03 test_capture_required_platform_semantics_fail_closed",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_required_platform_semantics_fail_closed",
+      "result": "RED: all 6 missing-platform-semantics cases fail on absent projection module assertion",
+      "exit_code": 1,
+      "cases": 6
+    }
+  ],
+  "test_collection_environment_failures": 0,
+  "chronological_red": "OBSERVED for all six nodes after B02 assertion repair",
+  "production_code_written_before_red": false,
+  "green": [
+    {
+      "node": "B01",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py::test_capture_producer_registration_lifecycle_order",
+      "result": "1 passed"
+    },
+    {
+      "node": "B02",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py::test_capture_registry_lock_has_no_filesystem_work",
+      "result": "1 passed"
+    },
+    {
+      "node": "B03",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py::test_capture_incomplete_registration_never_heals",
+      "result": "1 passed"
+    },
+    {
+      "node": "P01",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_registration_graph_precedes_bytes",
+      "result": "1 passed"
+    },
+    {
+      "node": "P02",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_fixed_graph_nofollow_refuses_registration",
+      "result": "10 passed"
+    },
+    {
+      "node": "P03",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_required_platform_semantics_fail_closed",
+      "result": "7 passed"
+    },
+    {
+      "node": "3.1-existing-boundary",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py",
+      "result": "121 passed in 5.92s"
+    },
+    {
+      "node": "diff-check",
+      "command": "git diff --check",
+      "result": "passed"
+    },
+    {
+      "node": "P03-cleanup-finding-falsifier",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_required_platform_semantics_fail_closed",
+      "result": "Follow-up RED confirmed ownership loss; after two focused fixes, 7 passed; every acquired fd EBADF; refused binding retains residual/uncertain cleanup ownership."
+    }
+  ],
+  "increment_commit": "ca51d5c4fa39b429a08addfdf711f3af1c6f4c1e",
+  "independent_review": {
+    "head": "f7a0f4e2dd1ebc79c7f94adcc06d9eecdb75103d",
+    "result": "No Critical/Important/Minor findings; cleanup fix verified."
+  }
+}

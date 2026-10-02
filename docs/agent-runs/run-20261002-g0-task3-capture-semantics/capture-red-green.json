@@ -1,0 +1,49 @@
+{
+  "increment": "3.2",
+  "base_sha": "f7a0f4e2dd1ebc79c7f94adcc06d9eecdb75103d",
+  "nodes": [
+    {
+      "node": "P04 test_capture_exact_registered_application_and_bytes",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_exact_registered_application_and_bytes",
+      "red": "Behavioral assertion: Task-3 capture API absent after successful fixture setup.",
+      "green": "1 passed; exact seven member bytes, aliases, generation, slot state, registration token and descriptor cleanup verified."
+    },
+    {
+      "node": "P05 test_capture_impostor_refuses_without_consuming_origin",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_impostor_refuses_without_consuming_origin",
+      "red": "Behavioral assertion: Task-3 capture API absent for impostor refusal contract.",
+      "green": "7 passed; copies/reconstruction/token/generation/context/invocation/subject impostors refuse without reads or origin consumption; original captures."
+    },
+    {
+      "node": "P06 test_capture_executable_acquired_once_no_fallback",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_executable_acquired_once_no_fallback",
+      "red": "Behavioral assertion: Task-3 capture API absent after registered input setup.",
+      "green": "1 passed; all executable-derived retained fields and both preimage digests match one immutable executable capture; no physical-input reopen."
+    },
+    {
+      "node": "P09 test_capture_short_reads_complete_once",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_short_reads_complete_once",
+      "red": "Behavioral assertion: Task-3 capture API absent with seven-byte read clamp.",
+      "green": "1 passed; 7-byte short reads accumulate to exact values, executable descriptor acquired once and all origin descriptors close."
+    },
+    {
+      "node": "P10 test_capture_io_and_extraction_fail_closed",
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_io_and_extraction_fail_closed",
+      "red": "Behavioral assertion: Task-3 capture API absent for read/extraction failure contract.",
+      "green": "28 passed after final blob-slot type checks; includes missing, unreadable, empty, wrong-type, short-EOF, truncation, metadata inconsistency, read, malformed-header, extractor faults, and four wrong blob-magic mutations with valid recomputed special-slot hashes; refusal and descriptor drain verified."
+    }
+  ],
+  "environment_or_collection_failures": 0,
+  "regressions": {
+    "3.1_nodes": "all six passed: B01 1, B02 1, B03 1, P01 1, P02 10, P03 7",
+    "existing_boundary": "121 passed in 5.70s"
+  },
+  "diff_check": "passed before increment commit",
+  "production_changes_before_red": false,
+  "independent_review": {
+    "head": "78f45af625723f5183a7d4c1b147844a32391a0b",
+    "result": "No contract/correctness findings; no blocker to 3.3.",
+    "review_worktree_tests": "NOT_OBSERVED: reviewer worktree lacked pytest runtime; reviewer did not modify files.",
+    "reviewer_tests": "Execution worktree separately ran the exact plan node commands; all passed."
+  }
+}

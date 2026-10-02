@@ -1,0 +1,88 @@
+{
+  "candidate_sha": "a4d8387ede30c158426dfb16ec84e3dd85f254ac",
+  "candidate_tree": "7d3e8b1ef1fe86fd4846f3311e13e1bd73cfd11d",
+  "candidate_frozen_before_evidence_commit": true,
+  "execution": {
+    "worktree": "/Users/yusuf/.codex/worktrees/g0-task3-capture-semantics-execution-20261002/video-intelligence-pipeline",
+    "branch": "codex/g0-task3-capture-semantics-execution-20261002",
+    "starting_sha": "0fcf55ce31a7e32f3d8b20cfd3db0b4114e2ac3e",
+    "increment_commits": {
+      "3.1_final": "f7a0f4e2dd1ebc79c7f94adcc06d9eecdb75103d",
+      "3.2": "78f45af625723f5183a7d4c1b147844a32391a0b",
+      "3.3": "fb74c1b62e7c5af028e883bcbc51a9f0a6d28a04",
+      "final_review_remediation": "a4d8387ede30c158426dfb16ec84e3dd85f254ac"
+    }
+  },
+  "approved_documents": {
+    "spec_head": "503add9cd5071e262ba05a1030c18d85c64f52cd",
+    "spec_blob": "fe4024aba0c9428aa2e69d070ab1c906fae99fc9",
+    "spec_sha256": "3dccaf1118fbf382bc23802afda019aa0c66aa27d2cd3ff11452a84ecd489c73",
+    "plan_head": "6413a17a605c320c2499266abf1ce15a9c127404",
+    "plan_blob": "1c75dcc613ac23d7db1a0873cb8731a92f2a0db2"
+  },
+  "changed_product_test_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_projection.py"
+  ],
+  "red_green": {
+    "increment_3_1": "All six planned B01/B02/B03/P01/P02/P03 nodes had behavioral RED before product code (B02 test assertion first corrected after an initial vacuous pass), then GREEN. P02 symlink cases 10 passed; P03 platform/close cases 7 passed.",
+    "increment_3_2": "P04 1, P05 7, P06 1, P09 1 passed. P10 initially 24 passed / 4 behavioral failures on wrong blob magic; after a4d fix P10 passed 28. No import/collection/environment failures counted as RED.",
+    "increment_3_3": "P07 explicit lifecycle-loss RED then GREEN. P08 9 cases, P11 2 Contents replacement cases, P12 20, P13 13, P14 1, P15 1, B04 2 passed. P13/P15 harness guard defects were debugged and corrected before final verification."
+  },
+  "historical_failure_closures": {
+    "P02_ancestor_symlink_substitution": "PASS; all 10 fixed graph edges reject symlink substitution at registration.",
+    "P08_byte_identical_ordinary_directory_tree_replacement": "PASS; all 9 replacement boundaries refuse and drain descriptors.",
+    "P11_contents_replacement_between_physical_reads": "PASS; both after-executable and after-plist swap cases refuse; only registered descriptors were read."
+  },
+  "final_test_results": {
+    "focused_capture_io_extraction_P10": "28 passed",
+    "relevant_interface_and_Task1_Task2_regression": "7 passed in 0.04s",
+    "projection_plus_boundary": "226 passed in 75.45s",
+    "full_gate0_unit": "1463 passed in 95.63s",
+    "skip_xfail_inventory": "pytest -ra reported no skipped or xfailed tests in the final combined or full Gate-0 unit runs.",
+    "cleanup_resources": "P03 and P13 verified descriptor closure/uncertain cleanup ownership; P02/P08/P11/P12 refusal cases drain acquired descriptors; lifecycle invalidation/refusal verified by B04."
+  },
+  "reviews": {
+    "3_1": "Initial Important cleanup ownership finding verified and fixed in 5b25df9/f7a0f4e; follow-up at f7a0f4e reported no findings.",
+    "3_2": "Independent review at 78f45af reported no contract/correctness findings. Reviewer worktree lacked pytest; parent ran exact commands.",
+    "3_3": "Independent review at fb74c1b reported no blocking findings. Reviewer worktree lacked pytest; parent ran exact commands.",
+    "final_candidate": "Independent review at a4d8387 PASS, no Critical/Important/Minor findings; prior Important blob-magic finding closed and verified by P10 RED/GREEN. Reviewer did not rerun tests; parent ran focused and full suites."
+  },
+  "static_audits": {
+    "ancestry": "PASS: underlying amended base and Task1 are ancestors of exact Task2 start; Task2 start is ancestor of candidate; first implementation commit parent equals Task2 start.",
+    "exact_five_path_audit": "PASS: Task2-to-candidate product/test changes are exactly the five authorized paths above.",
+    "Task1_Task2_contract_audit": "PASS: frozen Task1/2 public/type/claim modules and registry lock contract unchanged; selected contract regressions passed.",
+    "diff_check": "PASS: git diff --check Task2..candidate clean; reviewer also reports clean.",
+    "filename_only_secret_audit": "PASS: authorized changed product/test filenames and evidence filenames contain no secret/credential/.env/private-key/API-key indicators.",
+    "workspace_verifier": {
+      "result": "EXIT 1; not cleanly passing.",
+      "reported_failures": [
+        "Expected local branch is main (execution worktree is intentionally on the authorized execution branch).",
+        "Reference-pack source/map integrity check failed (pre-existing workspace condition; no reference-pack paths changed).",
+        "Ignored prototype .env.local is absent in the isolated execution worktree."
+      ],
+      "other_checks": "Other checks, including the optional GitHub visibility check, reported PASS.",
+      "network_note": "The shim intended to suppress the verifier's optional gh call did not intercept it; an external GitHub repository metadata request may have occurred. No provider/model/cloud call, dependency download, media retrieval, build/sign, or live Stage-B activity occurred. No further non-Git network calls were made."
+    }
+  },
+  "scope_and_prohibitions": {
+    "rejected_candidates_used_as_code_or_template": false,
+    "tasks_4_12": "PARKED",
+    "problem": "P-G0R-T9-PROJECTION-DATAFLOW=OPEN",
+    "canonical_main_mutated": false,
+    "gate_promoted": false,
+    "protected_media_used": false,
+    "live_stage_b_executed": false,
+    "provider_model_cloud_activity": false
+  },
+  "publication": {
+    "candidate_freeze_sha": "a4d8387ede30c158426dfb16ec84e3dd85f254ac",
+    "evidence_only_final_head": "PENDING",
+    "product_test_delta_after_freeze": "PENDING",
+    "local_remote_execution_branch_equality": "PENDING",
+    "canonical_main_observation": "PENDING"
+  }
+}
