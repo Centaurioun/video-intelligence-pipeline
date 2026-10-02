@@ -1,5 +1,8 @@
 # Remaining Work Execution Atlas Implementation Plan
 
+**Status:** OWNER-APPROVED — CHUNKED EXECUTION IN PROGRESS  
+**Execution start:** 2026-10-03  
+
 > **For agentic workers:** Execute this plan under the repository-specific **Execution Portfolio Parallel** method defined by the governing spec. Use Superpowers `dispatching-parallel-agents` for independent READY work, `test-driven-development` for behavior changes, `systematic-debugging` for unexpected failures, and `verification-before-completion` before completion claims. Do **not** use stock `subagent-driven-development` by default because its mandatory reviewer-per-task loop conflicts with the current execution-first owner policy. Use per-task review only where this plan explicitly marks `PER_TASK_REVIEW_REQUIRED`.
 
 **Goal:** Materialize the owner-approved Remaining Work Execution Atlas operating system so future ChatGPT/Codex sessions can finish the repository through prebuilt, versioned, dependency-aware prompt packets with concurrent BUILD / VERIFY / REPAIR frontiers instead of repeated serial replanning.
