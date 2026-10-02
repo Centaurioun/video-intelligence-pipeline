@@ -1,5 +1,37 @@
 # Video Intelligence Pipeline — Codex Execution Bootstrap Handoff
 
+## 0. 2026-10-03 Remaining-Work Execution Atlas superseding bootstrap
+
+This section is the current bootstrap for ordinary remaining-project execution and supersedes conflicting process guidance later in this document. Historical product/Gate evidence remains unchanged.
+
+Fresh controller order for Remaining Work execution:
+
+1. `AGENTS.md`
+2. `docs/INDEX.md`
+3. `docs/project/01_CURRENT_STATE_AND_HANDOFF.md`
+4. `docs/superpowers/specs/2026-10-03-remaining-work-execution-atlas-and-parallel-verification-design.md`
+5. `docs/superpowers/plans/2026-10-03-remaining-work-execution-atlas-implementation-plan.md`
+6. `docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md`
+7. `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
+8. `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
+9. `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`
+10. `.orchestration/remaining-work/CONTROLLER_START_HERE.md` once created by the implementation plan.
+
+Current operating rulings:
+
+- BUILD / VERIFY / REPAIR are concurrent rolling frontiers.
+- Chapter numbers do not create scheduling barriers.
+- Earlier “approximately four root Codex sessions” wording is historical bootstrap guidance, **not a current cap**.
+- Top-level/root and child concurrency is adaptive to actual READY work, ownership, runtime capacity, and resource leases.
+- Every H3 BUILD_GREEN feature candidate is code-reviewed asynchronously on VERIFY before convergence/current-main integration, while independent BUILD continues.
+- Stock `subagent-driven-development` is not the default H3 executor; use the repository-native parallel portfolio routing defined in the Atlas spec.
+- HEAVY_CPU/FFMPEG ordinary-development lease begins at 2 under v5 and is calibrated toward 3 when stable/useful; a heavy-resource failure lowers only the affected lease class.
+- Known future prompt cores are prepared/versioned in advance and launched through numbered Launch Packs; future controllers patch only affected packets through Launch Delta Reconciliation.
+- New H3 execution defaults to a fresh top-level Codex chat; detailed results remain durable in Git/file-backed state and chat returns a compact receipt.
+
+The owner explicitly authorized the process/policy promotion needed to make this model current. This does not authorize protected/archive media, provider/cloud activity, model downloads, production export, Gate promotion, destructive Git, or unrelated product-scope expansion.
+
+
 **Status:** CURRENT EXECUTION-BOOTSTRAP HANDOFF  
 **Date:** 2026-09-24  
 **Audience:** fresh ChatGPT controller/coordinator before substantive Codex implementation begins  
