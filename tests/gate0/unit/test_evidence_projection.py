@@ -121,7 +121,7 @@ def test_capture_fixed_graph_nofollow_refuses_registration(edge, n4a_lineage, mo
 @pytest.mark.parametrize(
     "missing_semantics",
     ("O_NOFOLLOW", "O_DIRECTORY", "O_CLOEXEC", "open_dir_fd",
-     "stat_follow_symlinks", "NotImplementedError"),
+     "stat_follow_symlinks", "NotImplementedError", "close_error_after_real_close"),
 )
 def test_capture_required_platform_semantics_fail_closed(missing_semantics, n4a_lineage, monkeypatch):
     _projection_module()
@@ -143,13 +143,51 @@ def test_capture_required_platform_semantics_fail_closed(missing_semantics, n4a_
             projection.os, "supports_follow_symlinks",
             set(projection.os.supports_follow_symlinks) - {projection.os.stat},
         )
-    else:
+    elif missing_semantics == "NotImplementedError":
         real_open = projection.os.open
         def unavailable_open(path, flags, *args, **kwargs):
             if "dir_fd" in kwargs:
                 raise NotImplementedError("synthetic missing dir_fd behavior")
             return real_open(path, flags, *args, **kwargs)
         monkeypatch.setattr(projection.os, "open", unavailable_open)
+    else:
+        real_open = projection.os.open
+        real_close = projection.os.close
+        directory_opens = 0
+        acquired_fds = []
+        close_raised = False
+        failed_sessions = []
+        real_release = projection._release_origin_graph
+
+        def fail_during_graph(path, flags, *args, **kwargs):
+            nonlocal directory_opens
+            if "dir_fd" in kwargs:
+                directory_opens += 1
+                if directory_opens == 2:
+                    raise NotImplementedError("synthetic graph acquisition interruption")
+            fd = real_open(path, flags, *args, **kwargs)
+            if path == n4a_lineage["root"] or "dir_fd" in kwargs:
+                acquired_fds.append(fd)
+            return fd
+
+        def close_then_report_error(fd):
+            nonlocal close_raised
+            real_close(fd)
+            if not close_raised:
+                close_raised = True
+                raise OSError("synthetic close report after real close")
+
+        def observe_release(session):
+            failed_sessions.append(session)
+            return real_release(session)
+
+        monkeypatch.setattr(projection.os, "open", fail_during_graph)
+        monkeypatch.setattr(
+            projection.os, "supports_dir_fd",
+            set(projection.os.supports_dir_fd) | {fail_during_graph},
+        )
+        monkeypatch.setattr(projection.os, "close", close_then_report_error)
+        monkeypatch.setattr(projection, "_release_origin_graph", observe_release)
 
     def fake_process(s2, build_context, private_s2_file, env):
         write_capture_bundle(build_context.sealed_destination.application_path)
@@ -163,5 +201,11 @@ def test_capture_required_platform_semantics_fail_closed(missing_semantics, n4a_
                     if getattr(value, "application", None) is application), None)
     assert binding is not None, "unsupported graph semantics must remain a terminal refusal"
     assert binding.state == "REFUSED"
+    if missing_semantics == "close_error_after_real_close":
+        assert failed_sessions, "partial graph session was not retained for cleanup disposition"
+        assert failed_sessions[0].entries, "cleanup failure discarded uncertain descriptor ownership"
+        for fd in acquired_fds:
+            with pytest.raises(OSError):
+                os.fstat(fd)
     with pytest.raises(EvidenceDagError):
         boundary._begin_capture(application)

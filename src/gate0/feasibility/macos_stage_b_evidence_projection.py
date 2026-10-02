@@ -38,8 +38,8 @@ class _GraphEntry:
     kind: str
     role: str
     fd: int
-    identity: tuple[int, int, int]
-    stat_snapshot: os.stat_result
+    identity: tuple[int, int, int] | None
+    stat_snapshot: os.stat_result | None
 
 
 @dataclass
@@ -52,6 +52,7 @@ class _CaptureSession:
     origin_live: bool = True
     release_requested: bool = False
     released: bool = False
+    release_attempted: bool = False
     refusal_reason: str | None = None
     operation_lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -85,13 +86,14 @@ def _open_flags(kind: str) -> int:
 
 def _record_entry(session: _CaptureSession, parent_index: int | None,
                   name: str | None, kind: str, role: str, fd: int) -> _GraphEntry:
+    entry = _GraphEntry(len(session.entries), parent_index, name, kind, role, fd, None, None)
+    session.entries.append(entry)
     st = os.fstat(fd)
     expected = stat.S_ISDIR(st.st_mode) if kind == _DIRECTORY else stat.S_ISREG(st.st_mode)
     if not expected or st.st_nlink < 1:
         raise _fail(f"NOT_OBSERVED: required {role} object has invalid type or availability")
-    entry = _GraphEntry(len(session.entries), parent_index, name, kind, role, fd,
-                        _identity(st), st)
-    session.entries.append(entry)
+    entry.identity = _identity(st)
+    entry.stat_snapshot = st
     if kind == _FILE:
         session.role_fds[role] = fd
     return entry
@@ -123,20 +125,27 @@ def _acquire_origin_graph(context, application) -> _CaptureSession:
                 raise _fail("NOT_OBSERVED: application binding differs from registered subject")
         _validate_origin_graph(session)
         return session
-    except EvidenceDagError:
+    except EvidenceDagError as exc:
         session.origin_live = False
-        _release_origin_graph(session)
-        raise
+        session.refusal_reason = str(exc)
     except (OSError, NotImplementedError, TypeError, ValueError) as exc:
         session.origin_live = False
-        _release_origin_graph(session)
-        raise _fail(f"NOT_OBSERVED: descriptor graph acquisition failed: {type(exc).__name__}") from exc
+        session.refusal_reason = f"NOT_OBSERVED: descriptor graph acquisition failed: {type(exc).__name__}"
+    if session.refusal_reason is not None:
+        try:
+            _release_origin_graph(session)
+        except EvidenceDagError as cleanup_error:
+            session.refusal_reason = f"{session.refusal_reason}; {cleanup_error.reason}"
+    return session
 
 
 def _validate_origin_graph(session: _CaptureSession) -> None:
     if session.released or not session.origin_live or len(session.entries) != len(_GRAPH):
         raise _fail("NOT_OBSERVED: registration-origin descriptor lifetime is unavailable")
     for entry in session.entries:
+        if entry.identity is None or entry.stat_snapshot is None:
+            session.origin_live = False
+            raise _fail(f"NOT_OBSERVED: retained {entry.role} descriptor metadata is unavailable")
         try:
             held = os.fstat(entry.fd)
         except OSError as exc:
@@ -169,14 +178,26 @@ def _validate_origin_graph(session: _CaptureSession) -> None:
 def _release_origin_graph(session: _CaptureSession) -> None:
     if session.released:
         return
+    if session.release_attempted:
+        raise _fail(session.refusal_reason or "NOT_OBSERVED: descriptor cleanup remains unresolved")
+    session.release_attempted = True
     first_error = None
+    unresolved = set()
     for entry in reversed(session.entries):
         try:
             os.close(entry.fd)
         except OSError as exc:
             first_error = first_error or exc
-    session.entries.clear()
-    session.role_fds.clear()
+            unresolved.add(entry.index)
+    if first_error is None:
+        session.entries.clear()
+        session.role_fds.clear()
+    else:
+        session.entries[:] = [entry for entry in session.entries if entry.index in unresolved]
+        session.role_fds = {
+            role: fd for role, fd in session.role_fds.items()
+            if any(entry.fd == fd for entry in session.entries)
+        }
     session.released = first_error is None
     session.origin_live = False
     if first_error is not None:
