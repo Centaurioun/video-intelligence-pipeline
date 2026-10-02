@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "record_type": "remaining_work_chunk_b_closeout",
+  "date": "2026-10-03",
+  "chunk": "B",
+  "phases": [
+    "2",
+    "3"
+  ],
+  "execution_branch": "execution/remaining-work-atlas-machinery-20261003",
+  "pre_closeout_head": "f4fa0abbd578ad64f12be41332792397fb7472e5",
+  "delivered": [
+    "schemas/orchestration/remaining-work-atlas.schema.json",
+    "schemas/orchestration/remaining-work-prompt-packet.schema.json",
+    "schemas/orchestration/remaining-work-launch-pack.schema.json",
+    "scripts/verify-remaining-work-atlas.py",
+    "tests/scripts/test_verify_remaining_work_atlas.py",
+    ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+    ".orchestration/remaining-work/controller-state.json",
+    ".orchestration/remaining-work/{atlas,prompts,launch-packs,verification,problems,convergence}/.gitkeep",
+    "docs/INDEX.md"
+  ],
+  "tdd_evidence": {
+    "initial_red": "verifier script missing produced expected failing test",
+    "bootstrap_red": "schema/controller files missing produced expected failing tests",
+    "local_intended_content_final": "19 passed in 9.36s; python py_compile passed on intended implementation",
+    "exact_remote_checkout_runtime": "NOT_OBSERVED",
+    "exact_remote_checkout_blocker": "container network DNS: Could not resolve host github.com",
+    "github_static_readback": [
+      "positive H3 weight guard observed",
+      "prompt_core_ref repository-root containment guard observed",
+      "duplicate Launch Pack task guard observed",
+      "resource lease and write overlap guards observed",
+      "controller state points to policy v5 and next chunk C"
+    ]
+  },
+  "controller_state": {
+    "stage": "ATLAS_NOT_INSTANTIATED",
+    "active_finish_line": "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE",
+    "prompt_library_state": "NOT_INSTANTIATED",
+    "next_chunk": "C"
+  },
+  "product_or_gate_execution_started": false,
+  "prompts_generated": false,
+  "prompts_dispatched": false,
+  "next_chunk": "C — Phase 4: actual H0/H1/H2/H3 table of contents and dependency/weight freeze"
+}
