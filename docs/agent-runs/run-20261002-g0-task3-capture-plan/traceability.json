@@ -1,0 +1,440 @@
+{
+  "schema_version": "1.0",
+  "run_id": "run-20261002-g0-task3-capture-plan",
+  "normative_sections": [
+    {
+      "section": 1,
+      "mapping": "Authority packet, inventory, preflight; unchanged historical artifacts and implementation prohibition"
+    },
+    {
+      "section": 2,
+      "mapping": "Private seam/lifecycle, graph, 3.1\u20133.2; exact origin distinguished from equal bytes/path"
+    },
+    {
+      "section": 3,
+      "mapping": "Global Constraints, Review Focus, P15; bounded fail-closed observations only, no universal G6/G7 claim"
+    },
+    {
+      "section": 4,
+      "mapping": "Transitions 1\u20139, 3.1/3.3, B01/B03/B04/P07/P13; continuous retained origin and continuing N5 control"
+    },
+    {
+      "section": 5,
+      "mapping": "Ordered ten-entry descriptor graph, 3.1, P01\u2013P03/P07/P08/P11/P12"
+    },
+    {
+      "section": 6,
+      "mapping": "Three read buffers, immutable assembly/extraction, 3.2, P04/P06/P09/P10/P14"
+    },
+    {
+      "section": 7,
+      "mapping": "Pre-read and immediately pre-publication full-chain checks, P02/P07/P08/P11/P12/B04"
+    },
+    {
+      "section": 8,
+      "mapping": "Exact ownership/private seam/lock scope/cleanup, B02/P13; public values and capability claims unchanged"
+    },
+    {
+      "section": 9,
+      "mapping": "P14/P15 and verification; closed durable inventory, vector/schema/evidence/privacy unchanged"
+    },
+    {
+      "section": 10,
+      "mapping": "Executable matrix C01\u2013C14; future-only test steps with genuine RED/GREEN boundary"
+    },
+    {
+      "section": 11,
+      "mapping": "Narrow supersession and parked dependencies below; old Task3 only replaced"
+    },
+    {
+      "section": 12,
+      "mapping": "Owner review gate below; current approval permits planning only, not implementation"
+    }
+  ],
+  "acceptance_mapping": {
+    "C01": [
+      "B01",
+      "B03",
+      "P04",
+      "P05",
+      "P07",
+      "B04"
+    ],
+    "C02": [
+      "P02",
+      "P03"
+    ],
+    "C03": [
+      "B01",
+      "B03",
+      "P01",
+      "P06",
+      "P07",
+      "P13"
+    ],
+    "C04": [
+      "B03",
+      "P02",
+      "P07",
+      "P08"
+    ],
+    "C05": [
+      "P11"
+    ],
+    "C06": [
+      "P04",
+      "P06",
+      "P09",
+      "P11",
+      "P14"
+    ],
+    "C07": [
+      "P02",
+      "P08",
+      "P10",
+      "P11",
+      "P12"
+    ],
+    "C08": [
+      "B01",
+      "B03",
+      "B04"
+    ],
+    "C09": [
+      "P04",
+      "P09",
+      "P10"
+    ],
+    "C10": [
+      "P04",
+      "P14",
+      "P15"
+    ],
+    "C11": [
+      "B02",
+      "P05",
+      "B04"
+    ],
+    "C12": [
+      "P03",
+      "P07",
+      "P10",
+      "P13",
+      "B04"
+    ],
+    "C13": [
+      "P14",
+      "P15"
+    ],
+    "C14": [
+      "P15",
+      "B04"
+    ]
+  },
+  "test_nodes": [
+    {
+      "id": "B01",
+      "increment": "3.1",
+      "file": "tests/gate0/unit/test_evidence_boundary.py",
+      "name": "test_capture_producer_registration_lifecycle_order",
+      "covers": [
+        "C01",
+        "C03",
+        "C08"
+      ],
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py::test_capture_producer_registration_lifecycle_order",
+      "stimulus": "Trace completed producer writes/close \u2192 metadata registration \u2192 ten graph acquisitions \u2192 eligible. No read during registration. Reinvocation of consumed build context refuses; no participating producer/sign mutation route can run after eligibility.",
+      "expected_red": "metadata-only registration has no eligibility/graph ordering",
+      "minimal_green": "boundary hook and cooperative transition guards",
+      "status": "PLANNED_NOT_EXECUTED"
+    },
+    {
+      "id": "B02",
+      "increment": "3.1",
+      "file": "tests/gate0/unit/test_evidence_boundary.py",
+      "name": "test_capture_registry_lock_has_no_filesystem_work",
+      "covers": [
+        "C11"
+      ],
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py::test_capture_registry_lock_has_no_filesystem_work",
+      "stimulus": "Track current-thread registry ownership; wrap open/read/stat/fstat/close and parser entry. Assert every entry outside registry lock; verify lock still one non-reentrant threading.Lock and accepted claim tuple unchanged.",
+      "expected_red": "origin lifecycle not established/owned outside registry sections",
+      "minimal_green": "short metadata-only snapshots/publication with separate private control",
+      "status": "PLANNED_NOT_EXECUTED"
+    },
+    {
+      "id": "B03",
+      "increment": "3.1",
+      "file": "tests/gate0/unit/test_evidence_boundary.py",
+      "name": "test_capture_incomplete_registration_never_heals",
+      "covers": [
+        "C01",
+        "C03",
+        "C04",
+        "C08"
+      ],
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py::test_capture_incomplete_registration_never_heals",
+      "stimulus": "Producer creates empty directory as accepted legacy fixture. Metadata app still returned; record terminal capture refusal. Add all physical files afterwards: capture refuses permanently, no graph re-open/no source, original registry app untouched.",
+      "expected_red": "metadata registration can be mistaken for later discovered origin",
+      "minimal_green": "permanent capture-ineligible record; establishment only at controlled transition",
+      "status": "PLANNED_NOT_EXECUTED"
+    },
+    {
+      "id": "P01",
+      "increment": "3.1",
+      "file": "tests/gate0/unit/test_evidence_projection.py",
+      "name": "test_capture_registration_graph_precedes_bytes",
+      "covers": [
+        "C03"
+      ],
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_registration_graph_precedes_bytes",
+      "stimulus": "Trace before producer invocation. Assert ten live origin FDs, one Contents, all three leaf FDs before first read, zero retained-byte reads at registration. Every origin FD stays live through acceptance/refusal.",
+      "expected_red": "no retained complete registration graph",
+      "minimal_green": "ordered session ownership; graph before bytes",
+      "status": "PLANNED_NOT_EXECUTED"
+    },
+    {
+      "id": "P02",
+      "increment": "3.1",
+      "file": "tests/gate0/unit/test_evidence_projection.py",
+      "name": "test_capture_fixed_graph_nofollow_refuses",
+      "covers": [
+        "C02",
+        "C04",
+        "C07"
+      ],
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_fixed_graph_nofollow_refuses",
+      "stimulus": "Parameter edges root/build/generation/application/Contents/MacOS/_CodeSignature/executable/info_plist/code_resources and phase registration/pre_read/pre_publish. Prohibited symlink/wrong type refuses with no read before full pre-read validation. Root replacement checks registered context identity. Historical Generation-1 ancestor symlink is explicitly build/generation case.",
+      "expected_red": "graph eligibility or required no-follow checks missing",
+      "minimal_green": "required flags, relative opens, full type and namespace checks",
+      "status": "PLANNED_NOT_EXECUTED"
+    },
+    {
+      "id": "P03",
+      "increment": "3.1",
+      "file": "tests/gate0/unit/test_evidence_projection.py",
+      "name": "test_capture_required_platform_semantics_fail_closed",
+      "covers": [
+        "C02",
+        "C12"
+      ],
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_required_platform_semantics_fail_closed",
+      "stimulus": "Independently mask required O_NOFOLLOW/O_DIRECTORY/O_CLOEXEC or os.open dir_fd/os.stat follow_symlinks support; inject NotImplementedError. Registration/capture refuses without weakening and partial FDs close.",
+      "expected_red": "no capability check/closed refusal control",
+      "minimal_green": "early platform checks plus acquisition failure drain",
+      "status": "PLANNED_NOT_EXECUTED"
+    },
+    {
+      "id": "P04",
+      "increment": "3.2",
+      "file": "tests/gate0/unit/test_evidence_projection.py",
+      "name": "test_capture_exact_registered_application_and_bytes",
+      "covers": [
+        "C01",
+        "C06",
+        "C09",
+        "C10"
+      ],
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_exact_registered_application_and_bytes",
+      "stimulus": "Real registered synthetic bundle accepted, exact is aliases, generation, all seven exact byte fields, required digest values, CD identity and slot tuples; no selector in inspect.signature. Accepted source private token is exact binding token.",
+      "expected_red": "capture API absent or cannot return exact valid bytes",
+      "minimal_green": "unchanged signature and immutable source assembly",
+      "status": "PLANNED_NOT_EXECUTED"
+    },
+    {
+      "id": "P05",
+      "increment": "3.2",
+      "file": "tests/gate0/unit/test_evidence_projection.py",
+      "name": "test_capture_impostor_refuses_without_consuming_origin",
+      "covers": [
+        "C01",
+        "C11"
+      ],
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_impostor_refuses_without_consuming_origin",
+      "stimulus": "Parametrize copy.copy app, reconstructed value-equal app, forged token, stale generation, cross-context, other invocation, mismatched subject, ineligible binding. Each refuses before reads/release/valid-origin poisoning; exact original remains eligible and capture succeeds afterwards.",
+      "expected_red": "exact capture registration not enforced",
+      "minimal_green": "exact private referents, live registry/context/generation/token checks",
+      "status": "PLANNED_NOT_EXECUTED"
+    },
+    {
+      "id": "P06",
+      "increment": "3.2",
+      "file": "tests/gate0/unit/test_evidence_projection.py",
+      "name": "test_capture_executable_acquired_once_no_fallback",
+      "covers": [
+        "C03",
+        "C06"
+      ],
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_executable_acquired_once_no_fallback",
+      "stimulus": "Trace one executable physical open at registration and one complete read sequence; all five executable-retained fields plus Requirements/CMS digests derive from that immutable buffer. Make any leaf reopen/path-read raise; capture still succeeds. Session performs no downstream per-member reads.",
+      "expected_red": "source capture missing or repeated path acquisition",
+      "minimal_green": "retained-FD-only physical reads; one executable extractor input",
+      "status": "PLANNED_NOT_EXECUTED"
+    },
+    {
+      "id": "P07",
+      "increment": "3.3",
+      "file": "tests/gate0/unit/test_evidence_projection.py",
+      "name": "test_capture_origin_lifetime_cannot_be_reconstructed",
+      "covers": [
+        "C01",
+        "C03",
+        "C04",
+        "C12"
+      ],
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_origin_lifetime_cannot_be_reconstructed",
+      "stimulus": "Through private session release/invalidation seam attempt close before capture and during capture, then reopen identical original/replacement and restore matching path/numeric/content/digest data. Lost-origin marker refuses; metadata match never heals it. Reject graph-copy/session impostor. Do not use probabilistic inode/id reuse.",
+      "expected_red": "absence of permanent origin-live control permits reconstruction",
+      "minimal_green": "poison lost lifetime; reject matching replacement descriptors",
+      "status": "PLANNED_NOT_EXECUTED"
+    },
+    {
+      "id": "P08",
+      "increment": "3.3",
+      "file": "tests/gate0/unit/test_evidence_projection.py",
+      "name": "test_capture_byte_identical_replacement_refuses",
+      "covers": [
+        "C04",
+        "C07"
+      ],
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_byte_identical_replacement_refuses",
+      "stimulus": "Parametrize build/generation/application/Contents/MacOS/_CodeSignature/executable/info_plist/code_resources and before_read/before_publish. Rename original; install identical copied directory/file; current binding differs while held original readable. Refuse. Historical Generation-2 ordinary-directory replacement is explicit build/generation case.",
+      "expected_red": "missing complete upstream namespace comparison",
+      "minimal_green": "all-edge validation tied to continuously held origin",
+      "status": "PLANNED_NOT_EXECUTED"
+    },
+    {
+      "id": "P09",
+      "increment": "3.2",
+      "file": "tests/gate0/unit/test_evidence_projection.py",
+      "name": "test_capture_short_reads_complete_once",
+      "covers": [
+        "C06",
+        "C09"
+      ],
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_short_reads_complete_once",
+      "stimulus": "Clamp every physical read to seven bytes; valid source equals literal fixture slices, executable capture/open count stays one. Also exact-size and one-byte final chunk.",
+      "expected_red": "naive short-read handling or no capture",
+      "minimal_green": "complete bounded read loop into immutable bytes",
+      "status": "PLANNED_NOT_EXECUTED"
+    },
+    {
+      "id": "P10",
+      "increment": "3.2",
+      "file": "tests/gate0/unit/test_evidence_projection.py",
+      "name": "test_capture_io_and_extraction_fail_closed",
+      "covers": [
+        "C07",
+        "C09",
+        "C12"
+      ],
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_io_and_extraction_fail_closed",
+      "stimulus": "Parametrize each of three physical roles: missing, unreadable injected EACCES, empty, wrong type, short EOF, truncation, observed size/mtime inconsistency and read error. Malformed executable cases: header truncated, missing/duplicate LC command, invalid signature bounds, superblob count/type/offset/length alias/overlap, truncated CD hashes, malformed blob header. Extraction helper exception also refuses. Assert no source/partial B/S9 and all FDs drained.",
+      "expected_red": "required read/extraction failure can be unhandled or publish partial result",
+      "minimal_green": "normalize observable failure to EvidenceDagError and terminal cleanup",
+      "status": "PLANNED_NOT_EXECUTED"
+    },
+    {
+      "id": "P11",
+      "increment": "3.3",
+      "file": "tests/gate0/unit/test_evidence_projection.py",
+      "name": "test_capture_generation3_contents_swap_refuses",
+      "covers": [
+        "C05",
+        "C06",
+        "C07"
+      ],
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_generation3_contents_swap_refuses",
+      "stimulus": "After executable acquisition and before plist/resources consumption replace Contents with an identical copy; trace all reads still on original registered leaves; final namespace mismatch refuses with no mixed-tree success. Repeat after plist before resources to exercise third-read boundary.",
+      "expected_red": "old independent member path acquisition permits mixed-tree acceptance",
+      "minimal_green": "shared held Contents and full final chain refusal",
+      "status": "PLANNED_NOT_EXECUTED"
+    },
+    {
+      "id": "P12",
+      "increment": "3.3",
+      "file": "tests/gate0/unit/test_evidence_projection.py",
+      "name": "test_capture_full_namespace_boundary_refuses",
+      "covers": [
+        "C07"
+      ],
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_full_namespace_boundary_refuses",
+      "stimulus": "At before_read/before_publish persistently remove/unavailable/symlink/wrong-type/replace every required binding including root; detached/renamed originals and originals beneath replaced ancestors remain readable but refuse. Once mismatch observed, restore later binding to equal: already terminal refusal, no retry.",
+      "expected_red": "readable original or endpoint retries incorrectly accepted",
+      "minimal_green": "bounded ordered checks without retry-until-equal",
+      "status": "PLANNED_NOT_EXECUTED"
+    },
+    {
+      "id": "P13",
+      "increment": "3.3",
+      "file": "tests/gate0/unit/test_evidence_projection.py",
+      "name": "test_capture_descriptor_cleanup_all_terminal_paths",
+      "covers": [
+        "C03",
+        "C12"
+      ],
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_descriptor_cleanup_all_terminal_paths",
+      "stimulus": "Inject graph-open failure at each acquisition ordinal; missing input, read exception, extraction exception, pre/final validation failure, lifecycle loss, normal success, abandoned eligible registration and premature release request. For each close ordinal, wrapper real-closes then raises once: remaining FDs drain, no returned source. Count logical release once, EBADF all acquired FDs, no source mutation, origin retained until terminal. Record unresolved kernel close state as cleanup failure rather than success.",
+      "expected_red": "unowned partial FDs or missing cleanup/error suppression",
+      "minimal_green": "owned reverse draining release and explicit terminal failure",
+      "status": "PLANNED_NOT_EXECUTED"
+    },
+    {
+      "id": "P14",
+      "increment": "3.3",
+      "file": "tests/gate0/unit/test_evidence_projection.py",
+      "name": "test_capture_retained_values_and_privacy_closed",
+      "covers": [
+        "C06",
+        "C10",
+        "C13"
+      ],
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_retained_values_and_privacy_closed",
+      "stimulus": "Capture then change synthetic source paths through test-only raw writes: returned seven bytes and digest/CD/slot tuples unchanged. dataclasses.fields has exact accepted set, no complete executable/preimage/control fields. Sentinel Requirements/CMS bytes absent from public retained fields; CD bytes may retain structural team identity. Static source/inventory review excludes descriptor/dev/ino/token additions to future identity schema; no durable writes by capture.",
+      "expected_red": "mutable retained buffers, forbidden preimages or accidental durable state",
+      "minimal_green": "bytes/tuples only, transient parser buffers/control metadata, no durable writer",
+      "status": "PLANNED_NOT_EXECUTED"
+    },
+    {
+      "id": "P15",
+      "increment": "3.3",
+      "file": "tests/gate0/unit/test_evidence_projection.py",
+      "name": "test_capture_frozen_fixture_and_guarantee_limits",
+      "covers": [
+        "C10",
+        "C13",
+        "C14"
+      ],
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py::test_capture_frozen_fixture_and_guarantee_limits",
+      "stimulus": "Read bound predecessor spec vector by git show; assert 2110 bytes and exact SHA-256, eight fixed S9 mappings and original N5 subject contract. Assert capture source has seven byte fields and no identity field. Contract/static guard asserts no kqueue/snapshot/hostile exclusion or universal-history API/assertion; bounded namespace observations only. Do not instantiate parked serializer/parser/seal.",
+      "expected_red": "source inventory/contract compatibility absent; already-passing vector is regression",
+      "minimal_green": "preserve inventories and wording; test-only literal/static compatibility",
+      "status": "PLANNED_NOT_EXECUTED"
+    },
+    {
+      "id": "B04",
+      "increment": "3.3",
+      "file": "tests/gate0/unit/test_evidence_boundary.py",
+      "name": "test_capture_lifecycle_loss_and_cleanup_attempt_refuse",
+      "covers": [
+        "C01",
+        "C08",
+        "C11",
+        "C12",
+        "C14"
+      ],
+      "command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py::test_capture_lifecycle_loss_and_cleanup_attempt_refuse",
+      "stimulus": "At active session and immediately pre-publication request invalidation/cleanup/retarget twice; first poisons eligibility, never mutates/closes origin before terminal refusal, second is idempotent metadata refusal. Barrier-controlled private transition race has no waiting under registry lock; no hostile writer stress. Success/refusal/cleanup retain exact original app N5 control and original registry claim semantics.",
+      "expected_red": "no coordinated lifecycle loss/publication guard",
+      "minimal_green": "short lifecycle transitions; release after terminal; preserve app registry",
+      "status": "PLANNED_NOT_EXECUTED"
+    }
+  ],
+  "historical_failure_mapping": {
+    "generation1": "P02",
+    "generation2": "P08",
+    "generation3": "P11"
+  },
+  "runtime_verification": "NOT_OBSERVED",
+  "implementation_authority": "NO"
+}

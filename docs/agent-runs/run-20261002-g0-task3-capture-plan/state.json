@@ -1,0 +1,134 @@
+{
+  "schema_version": "1.0",
+  "run_id": "run-20261002-g0-task3-capture-plan",
+  "branch": "codex/g0-task3-capture-semantics-plan-20261002",
+  "planning_base": "503add9cd5071e262ba05a1030c18d85c64f52cd",
+  "worktree": "/Users/yusuf/.codex/worktrees/g0-task3-capture-plan-20261002/video-intelligence-pipeline",
+  "owner_authority": "2026-10-02 current owner message approves exact written amendment for writing-plans only; embedded old spec review status preserved",
+  "approved_spec": {
+    "branch": "codex/g0-task3-capture-semantics-spec-20261002",
+    "head": "503add9cd5071e262ba05a1030c18d85c64f52cd",
+    "path": "docs/superpowers/specs/2026-10-02-g0-task3-capture-semantics-successor-spec.md",
+    "blob": "fe4024aba0c9428aa2e69d070ab1c906fae99fc9",
+    "sha256": "3dccaf1118fbf382bc23802afda019aa0c66aa27d2cd3ff11452a84ecd489c73"
+  },
+  "predecessor_planning_head": "1714f5830c64bc3ffbd5cf3b16f4fc4b3be47e2d",
+  "predecessor_blobs": {
+    "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+  },
+  "amended_implementation_base": "3683eaf259aa8974a3e0d8666a9c196754bb503e",
+  "accepted_task1": "0b6440ac02383f45cc437783e88576f559d8dfe9",
+  "accepted_task2_execution_head": "0fcf55ce31a7e32f3d8b20cfd3db0b4114e2ac3e",
+  "rejected_evidence_only": [
+    "82d6368d26c437c83eafd4936e96fffbf90730a8",
+    "a1cea8bead8381b51d51fc2dcf785bf4c43e8bba",
+    "f020f9dae443ae62566cbec844de0d89b4ea9ee6"
+  ],
+  "IMPLEMENTATION_AUTHORIZED": "NO",
+  "IMPLEMENTATION_PERFORMED": "NO",
+  "TASK4_12_STATUS": "PARKED",
+  "problem": {
+    "id": "P-G0R-T9-PROJECTION-DATAFLOW",
+    "status": "OPEN"
+  },
+  "architecture": "DESCRIPTOR_ANCHORED_CAPTURE + VERIFIER_OWNED_WRITE_FREE_LIFECYCLE",
+  "future_product_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py"
+  ],
+  "future_test_paths": [
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_boundary.py"
+  ],
+  "narrow_test_surface_expansion": {
+    "needed": true,
+    "path": "tests/gate0/unit/test_evidence_boundary.py",
+    "reason": "Boundary-owned producer/registration/lifecycle/registry-lock/N5 continuity behavior"
+  },
+  "scope_expansion_request": null,
+  "accepted_contract_conflict": null,
+  "decomposition": "A_ONE_EXPANDED_TASK3",
+  "dependency_order": [
+    "accepted Task1",
+    "accepted Task2",
+    "preflight",
+    "3.1 origin/lifecycle",
+    "3.2 descriptor bytes/extraction",
+    "3.3 refusal/cleanup",
+    "Task3 regression/candidate handoff",
+    "owner disposition"
+  ],
+  "future_runtime_evidence": "NOT_OBSERVED",
+  "product_tests_run": false,
+  "children_spawned": 0,
+  "delegation_disposition": "Writing-plans self-review; one coupled document, no independent READY implementation work",
+  "model": {
+    "owner_requested_parent": "SOL 6.1 HIGH",
+    "effective_parent": "NOT_OBSERVED",
+    "future_child_required": "gpt-6-luna medium"
+  },
+  "start_sync": {
+    "main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "origin_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "counts": [
+      0,
+      0
+    ],
+    "approved_spec_remote_head": "503add9cd5071e262ba05a1030c18d85c64f52cd",
+    "primary_checkout": "planning/root-o-recert-001-authority-boundary-plan-v1",
+    "primary_untracked": "PRESERVED",
+    "new_branch_remote": "NOT_CREATED_AT_START"
+  },
+  "plan_path": "docs/superpowers/plans/2026-10-02-g0-task3-capture-semantics-successor-implementation-plan.md",
+  "planning_write_set": [
+    "docs/superpowers/plans/2026-10-02-g0-task3-capture-semantics-successor-implementation-plan.md",
+    "docs/agent-runs/run-20261002-g0-task3-capture-plan/state.json",
+    "docs/agent-runs/run-20261002-g0-task3-capture-plan/traceability.json"
+  ],
+  "final_head_resolution": "git rev-parse HEAD; not embedded recursively",
+  "plan_blob_resolution": "git rev-parse HEAD:<plan_path>",
+  "canonical_main_mutated": false,
+  "network_use": [
+    "Git metadata fetch/checkpoint push",
+    "Workspace verifier repository-metadata read"
+  ],
+  "verification_status": "DOCUMENT_VERIFICATION_PASSED_RUNTIME_NOT_EXECUTED",
+  "plan_sha256": "0e660b10faa992e4f2639a89e536bbe342db5c53e1fe3a5d4ef91065f3daaa7f",
+  "self_review": {
+    "approved_sections_1_12": "PASS_12_MAPPINGS",
+    "C01_C14": "PASS_14_MAPPINGS_19_TEST_NODES",
+    "no_reopen_or_numeric_origin_reconstruction": "PASS_DOCUMENT_REVIEW",
+    "continuous_descriptor_lifetime": "PASS_DOCUMENT_REVIEW",
+    "bounded_G6_G7_claims": "PASS_DOCUMENT_REVIEW",
+    "frozen_tasks1_2": "PASS_PRIVATE_ADDITIVE_SEAM_ONLY",
+    "registry_lock_scope": "PASS_DOCUMENT_REVIEW",
+    "tasks4_12": "PARKED",
+    "new_product_paths": "NONE_BEYOND_TWO_SUPPLIED_PATHS",
+    "predecessor_preservation": "PASS_BOUND_GIT_BLOBS",
+    "markdown_snippets_ast": "PASS_AFTER_CORRECTING_SIGNATURE_FENCES",
+    "placeholder_scan": "PASS",
+    "fixture_2110_byte_hash": "PASS_INDEPENDENT_BOUND_BLOB",
+    "git_diff_check": "PASS_STAGED_AND_WORKTREE",
+    "changed_path_audit": "PASS_EXACT_THREE_DOCUMENTATION_PATHS",
+    "independent_certification": "NOT_PERFORMED",
+    "runtime_tests": "NOT_EXECUTED"
+  },
+  "workspace_verifier": {
+    "command": "bash scripts/verify-workspace.sh",
+    "exit_code": 1,
+    "failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored"
+    ],
+    "disposition": "Same three isolation preconditions as approved spec run; recorded without verifier/config/source retrieval/credential copying. Document readiness does not assert workspace-wide verifier PASS."
+  },
+  "end_sync_requirement": "Fetch before documentation-only non-force push; post-push fetch/compare; main observational; final commit identity resolved through Git",
+  "terminal_disposition": "PLAN_READY_FOR_OWNER_REVIEW_IMPLEMENTATION_UNAUTHORIZED",
+  "secret_audit": {
+    "result": "PASS_FULL_STAGED_INDEX_NO_MATCHES",
+    "policy": "repository high-confidence patterns, filenames only"
+  }
+}
