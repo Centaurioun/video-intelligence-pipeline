@@ -63,7 +63,11 @@ The verifier is the sole owner of the transition from completed signed transient
 
 At this transition the verifier MUST establish trusted filesystem-object origin for the fixed required graph, bound to the exact application, invocation, context, generation, and verifier-private registration. Registration object observations and descriptor-session establishment MUST belong to this controlled write-free lifecycle. Capture MUST NOT retroactively treat the first objects found at capture time as registration-origin objects without a verifier anchor to the registered source.
 
-The verifier MAY establish and retain the full descriptor graph as part of registration, or bind the original graph there and later open its exact bound objects for capture. Either route MUST meet §§5–7 and preserve the public interfaces. This choice concerns private implementation decomposition; it does not permit pathname-only provenance or independent member rediscovery.
+The filesystem objects used to establish registration-origin provenance for the required application/source graph MUST retain continuous exact-object lifetime from the trusted registration binding point through Task-3 capture acceptance or refusal. The normative/default mechanism is retained descriptors for the registration-origin application, the required ancestor/shared directory graph, and all three required physical source objects. These provenance descriptors MUST remain retained throughout that interval; closing them and later reopening the source by pathname is not equivalent provenance.
+
+After the original provenance object lifetime has been lost, `st_dev`, `st_ino`, byte equality, path equality, digest equality, or other numeric/content metadata MUST NOT alone reconstruct registration-origin exact-object identity. A later pathname open with matching metadata/content MUST NOT be treated as continuation of the original binding; capture MUST REFUSE on loss of required origin lifetime.
+
+A later alternative mechanism MAY replace continuous descriptor lifetime only if it mechanically establishes an equivalent exact-object-origin guarantee and is separately owner-approved before implementation. No such alternative is authorized by this amendment. This clarification preserves §§5–7, the public interfaces, the write-free capture-consistency interval, and the continuing N5 lifecycle.
 
 ### 4.2 Capture-consistency interval
 
@@ -100,9 +104,9 @@ verified repository root
 
 Trusted traversal MUST use no-follow directory-relative acquisition from the verified repository anchor. The root MUST be checked against the registered repository object, with every fixed descendant checked for required type and no prohibited symlink traversal. Required platform semantics must be available; absence of required no-follow/type-validation support refuses rather than silently weakening flags or falling back to pathname reads.
 
-The verifier MUST anchor the origin of the application, required ancestor/shared directory objects, and all three physical file objects at the registration boundary. It MUST retain the shared directory objects needed by the fixed graph for capture, including the one `Contents` object shared by all three physical inputs. All three required input descriptors and required directory descriptors MUST be established and verified before consumption of retained source bytes begins. Metadata observation during graph establishment is not retained-byte consumption.
+The verifier MUST establish and retain the provenance descriptor graph at the trusted registration binding point, anchoring the application, required ancestor/shared directory objects, and all three physical file objects. This includes the one `Contents` object shared by all three physical inputs. The graph MUST preserve continuous exact-object lifetime through capture acceptance or refusal as required by §4.1. All required directory and physical-input descriptors MUST be established and verified before consumption of retained source bytes begins. Metadata observation during graph establishment is not retained-byte consumption.
 
-A descriptor obtained from a required namespace binding MUST be validated as the required registration-origin object. The captured application and all required graph bindings MUST match the private registration provenance. Replacing a file or directory with a byte-identical object is not authorized by content equality.
+A provenance descriptor obtained at trusted registration binding MUST anchor the required registration-origin object continuously; later path re-resolution or numeric identity matching after loss of that lifetime cannot restore this provenance. The captured application and all required graph bindings MUST match the continuously retained private registration provenance. Namespace-check metadata is supplementary validation, not a source for reconstructing lost origin identity. Replacing a file or directory with a byte-identical object is not authorized by content equality. Any alternative remains subject to the separate approval requirement in §4.1.
 
 After graph establishment, the byte-acquisition phase MUST read only the retained physical-input descriptors. It MUST NOT reopen or independently resolve `Contents` or another source path for each retained member. Required namespace validation in §7 may inspect bindings; those inspections do not provide replacement byte sources, select new objects, or rebuild the capture graph.
 
@@ -130,9 +134,9 @@ Validation is supplementary fail-closed defense, not the primary coherence mecha
 
 The minimum required observations are:
 
-1. Registration-origin anchoring and exact invocation/context/generation/application eligibility before graph acquisition.
-2. Descriptor/type/object checks during graph establishment, followed by a complete graph/namespace binding check before retained-byte reading.
-3. Descriptor and required namespace binding validation after acquisition/extraction and immediately before successful source construction/publication, with a final exact registration/lifecycle check.
+1. Registration-origin anchoring, continuous provenance descriptor lifetime, and exact invocation/context/generation/application eligibility before retained-byte acquisition.
+2. Descriptor/type/object checks during registration graph establishment, followed by a complete graph/namespace binding check before retained-byte reading.
+3. Descriptor lifetime/object and required namespace binding validation after acquisition/extraction and immediately before successful source construction/publication, with a final exact registration/lifecycle check; loss of required registration-origin lifetime refuses and cannot be repaired by reopening matching paths or metadata.
 
 At each complete namespace check, validate every required parent-to-child edge from the repository anchor through the three physical inputs. Check the current fixed binding without following a prohibited symlink, compare it to the corresponding anchored registration-origin/session object, and confirm required type/availability. Checks against retained directories alone are insufficient if their own upstream binding has been lost: the full required chain must still bind to the registered source. The original repository anchor must remain valid as well.
 
@@ -162,7 +166,7 @@ Private filesystem-origin/lifetime metadata MAY be added within that Task-3 seam
 
 The existing non-reentrant `_REGISTRY_LOCK` remains a short in-memory registry lock. No filesystem traversal, open/read/stat/close, parser work, wait, external call, or long-lived capture occurs under it. Registration/lifecycle metadata is validated/published using short sections; filesystem work occurs outside. Publication rechecks exact live eligibility; a changed/ineligible record refuses. Any private lifecycle coordination is separate from capability claims and MUST NOT convert the registry lock into a capture or filesystem lock.
 
-Each session owns and closes its descriptors exactly once on success or refusal, including partial graph establishment and exceptions. Session-only full-input buffers, descriptors, and private control state do not escape as new durable output. No successful source is published before all required checks; no partial source, B tree/commit, or synthetic fallback is created on capture refusal. Cleanup preserves original source objects and the continuing N5 lifecycle. Observable cleanup failure is recorded/refused rather than silently treated as successful capture.
+Each session owns and closes its descriptors exactly once on success or refusal, including partial graph establishment and exceptions. Required registration-origin provenance descriptors MUST NOT be released before successful source construction/acceptance or terminal refusal; resource cleanup MUST preserve the continuous lifetime required by §4.1. Session-only full-input buffers, descriptors, and private control state do not escape as new durable output. No successful source is published before all required checks; no partial source, B tree/commit, or synthetic fallback is created on capture refusal. Cleanup preserves original source objects and the continuing N5 lifecycle. Observable cleanup failure is recorded/refused rather than silently treated as successful capture.
 
 ## 9. Scientific evidence and unchanged durable schema
 
@@ -176,10 +180,10 @@ These requirements guide the dependent plan revision after written-spec approval
 
 | ID | Required deterministic proof or bounded falsifier |
 |---|---|
-| C01 | Exact registered application/invocation/context/generation accepted; copied, reconstructed, forged, stale, mismatched, or ineligible inputs refuse |
+| C01 | Exact registered application/invocation/context/generation with continuous registration-origin object lifetime accepted; copied, reconstructed, forged, stale, mismatched, ineligible, or lost-origin-lifetime inputs refuse |
 | C02 | Required no-follow semantics cover root/fixed ancestry/shared directories/physical leaves; unsupported semantics and prohibited symlinks refuse |
-| C03 | All directory and physical-input descriptors are established before retained-byte reads; one shared `Contents` and one executable object are used |
-| C04 | Original-object binding begins at verifier registration; byte-identical app, ancestor, directory, or physical-file replacement before capture refuses |
+| C03 | All required application/directory/physical-input provenance descriptors are established at trusted registration binding, verified before retained-byte reads, and continuously retained through acceptance/refusal; one shared `Contents` and one executable object are used |
+| C04 | Registration-origin objects retain continuous descriptor-held lifetime through acceptance/refusal. Closing provenance descriptors and reopening by pathname with equal numeric/path/content metadata refuses as lost-origin provenance. Byte-identical app, ancestor, directory, or physical-file replacement before/during required source binding cannot substitute for original objects; observed binding loss/replacement refuses even if later metadata/content appears equal, without claiming universal transient-mutation detection |
 | C05 | Deterministic replacement of `Contents` between member reads cannot produce an accepted mixed-tree source; anchored objects supply bytes and failed final namespace checks refuse |
 | C06 | One immutable executable byte capture supplies every executable-derived retained member/digest; instrumentation rejects reopening/per-member rereads and downstream source-path fallback |
 | C07 | Missing/unavailable/invalid/symlinked/replaced bindings at each required boundary refuse; readable detached originals, renamed originals, and originals under replaced ancestors refuse at acceptance |
@@ -187,7 +191,7 @@ These requirements guide the dependent plan revision after written-spec approval
 | C09 | Ordinary short reads can complete one capture; failed/truncated/empty reads, extraction errors, and observed inconsistency refuse without successful source/partial durable output |
 | C10 | Source bytes/tuples remain immutable after success; later filesystem edits do not alter retained values; no Requirements/CMS preimages or control metadata enter durable output |
 | C11 | Registry lock instrumentation proves no filesystem I/O or long-lived capture under `_REGISTRY_LOCK`; accepted Task-1/2 types and capability claims retain their behavior |
-| C12 | Partial acquisition, refusal, extraction/validation error, success, and cleanup failure exercise descriptor ownership/resource release without deleting or mutating source objects |
+| C12 | Partial acquisition, refusal, extraction/validation error, success, and cleanup failure exercise descriptor ownership/resource release; required origin lifetime remains continuous until acceptance or terminal refusal, without deleting or mutating source objects |
 | C13 | Documentation and assertions distinguish endpoint detection from universal history; undetected ABA/hostile mutation is not fabricated as guaranteed detection |
 | C14 | Unchanged manifest/canonical byte vector/evidence inventory/privacy/N5 contracts remain compatible; broad local/synthetic regression belongs to later authorized execution |
 
