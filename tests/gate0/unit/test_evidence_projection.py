@@ -254,6 +254,111 @@ def test_capture_required_platform_semantics_fail_closed(missing_semantics, n4a_
         boundary._begin_capture(application)
 
 
+def test_capture_graph_acquisition_uses_parent_fd_and_nofollow_flags(
+        n4a_lineage, monkeypatch):
+    projection = _projection_module()
+    boundary = importlib.import_module(
+        "gate0.feasibility.macos_stage_b_evidence_boundary",
+    )
+    real_open = os.open
+    calls = []
+
+    def observed_open(path, flags, *args, **kwargs):
+        calls.append((path, flags, kwargs.get("dir_fd")))
+        return real_open(path, flags, *args, **kwargs)
+
+    def fake_process(s2, build_context, private_s2_file, env):
+        write_capture_bundle(build_context.sealed_destination.application_path)
+        return subprocess.CompletedProcess(("synthetic",), 0, b"", b"")
+
+    monkeypatch.setattr(os, "open", observed_open)
+    monkeypatch.setattr(os, "supports_dir_fd", set(os.supports_dir_fd) | {observed_open})
+    monkeypatch.setattr(boundary, "_run_stage_b_build_process", fake_process)
+    application = boundary.invoke_stage_b_build_app(
+        n4a_lineage["s2"], n4a_lineage["build_context"],
+    )
+    binding = next(value for value in boundary._CAPTURE_BINDINGS.values()
+                   if value.application is application)
+    session = binding.session
+    assert binding.state == "ELIGIBLE"
+    root_call = next(call for call in calls
+                     if call[2] is None and call[1] & os.O_DIRECTORY)
+    graph_calls = [root_call, *(call for call in calls if call[2] is not None)]
+    assert len(graph_calls) == len(projection._GRAPH)
+    assert Path(graph_calls[0][0]).resolve() == n4a_lineage["root"].resolve()
+    assert graph_calls[0][2] is None
+    assert graph_calls[0][1] & os.O_NOFOLLOW
+    assert graph_calls[0][1] & os.O_DIRECTORY
+    acquired_fds = {entry.index: entry.fd for entry in session.entries}
+    def assert_directory_relative(call):
+        assert call[2] is not None, "directory-relative open was omitted"
+    for index, (parent_index, name, kind, role) in enumerate(projection._GRAPH[1:], start=1):
+        path, flags, parent_fd = graph_calls[index]
+        expected_name = session.generation if role == "generation" else name
+        assert path == expected_name, f"{role} did not use a single descendant name"
+        assert_directory_relative(graph_calls[index])
+        assert parent_fd == acquired_fds[parent_index], f"{role} was not opened relative to its exact parent"
+        assert flags & os.O_NOFOLLOW, f"{role} open omitted O_NOFOLLOW"
+        if kind == "directory":
+            assert flags & os.O_DIRECTORY, f"{role} directory open omitted O_DIRECTORY"
+    assert not any(Path(path).is_absolute() for path, _, _ in graph_calls[1:])
+
+    # The oracle must reject a path-based/lstat-then-open mutant that drops the
+    # directory-relative argument even if its path happens to name the same file.
+    with pytest.raises(AssertionError, match="directory-relative"):
+        assert_directory_relative(("Contents", os.O_RDONLY, None))
+
+
+def test_capture_nofollow_applies_at_the_actual_descendant_open_boundary(
+        n4a_lineage, monkeypatch):
+    projection = _projection_module()
+    boundary = importlib.import_module(
+        "gate0.feasibility.macos_stage_b_evidence_boundary",
+    )
+    real_open = os.open
+    real_rename = os.rename
+    attempted = []
+    saved_contents = n4a_lineage["build_context"].sealed_destination.application_path / "Contents"
+    saved_edge = saved_contents.with_name("Contents.pre-open")
+    app_files = {}
+
+    def observed_open(path, flags, *args, **kwargs):
+        if path == "Contents" and kwargs.get("dir_fd") is not None:
+            attempted.append((path, flags, kwargs["dir_fd"]))
+            real_rename(saved_contents, saved_edge)
+            saved_contents.symlink_to(saved_edge, target_is_directory=True)
+        return real_open(path, flags, *args, **kwargs)
+
+    def fake_process(s2, build_context, private_s2_file, env):
+        write_capture_bundle(build_context.sealed_destination.application_path)
+        app_files.update({p: p.read_bytes() for p in build_context.sealed_destination.application_path.rglob("*")
+                          if p.is_file()})
+        return subprocess.CompletedProcess(("synthetic",), 0, b"", b"")
+
+    monkeypatch.setattr(os, "open", observed_open)
+    monkeypatch.setattr(os, "supports_dir_fd", set(os.supports_dir_fd) | {observed_open})
+    monkeypatch.setattr(boundary, "_run_stage_b_build_process", fake_process)
+    application = boundary.invoke_stage_b_build_app(
+        n4a_lineage["s2"], n4a_lineage["build_context"],
+    )
+    binding = next(value for value in boundary._CAPTURE_BINDINGS.values()
+                   if value.application is application)
+    try:
+        assert len(attempted) == 1
+        assert attempted[0][1] & os.O_NOFOLLOW
+        assert attempted[0][1] & os.O_DIRECTORY
+        assert binding.state == "REFUSED"
+        assert binding.session is not None and binding.session.released
+        assert binding.session.entries == []
+        assert {p: p.read_bytes() for p in app_files} == app_files
+        with pytest.raises(EvidenceDagError):
+            boundary._begin_capture(application)
+    finally:
+        if saved_contents.is_symlink():
+            saved_contents.unlink()
+            real_rename(saved_edge, saved_contents)
+
+
 def test_capture_exact_registered_application_and_bytes(capture_registered):
     case = capture_registered
     projection = _projection_module()
@@ -576,6 +681,46 @@ def test_capture_descriptor_cleanup_all_terminal_paths(capture_registered, monke
     for fd in case["trace"]["origin_fds"]:
         with pytest.raises(OSError):
             os.fstat(fd)
+
+
+def test_capture_unresolved_close_retains_uncertain_descriptor_without_retry(
+        capture_registered, monkeypatch):
+    case = capture_registered
+    projection = _projection_module()
+    real_close = os.close
+    uncertain_fd = case["binding"].session.role_fds["executable"]
+    close_calls = []
+
+    def fail_without_closing_selected_fd(fd):
+        close_calls.append(fd)
+        if fd == uncertain_fd:
+            raise OSError("synthetic close failure before release")
+        return real_close(fd)
+
+    monkeypatch.setattr(projection.os, "close", fail_without_closing_selected_fd)
+    try:
+        with pytest.raises(EvidenceDagError):
+            projection.capture_signed_image_projection_source(case["application"])
+        session = case["binding"].session
+        assert case["binding"].state == "REFUSED"
+        assert not session.released
+        assert session.release_attempted
+        assert session.refusal_reason is not None and "cleanup" in session.refusal_reason
+        assert [entry.fd for entry in session.entries] == [uncertain_fd]
+        assert session.role_fds == {"executable": uncertain_fd}
+        assert close_calls.count(uncertain_fd) == 1
+        assert os.fstat(uncertain_fd).st_size > 0
+        assert set(close_calls) == set(case["trace"]["origin_fds"])
+        assert all(fd != uncertain_fd for fd in case["trace"]["closed_origin_fds"])
+        for fd in case["trace"]["origin_fds"]:
+            if fd == uncertain_fd:
+                continue
+            with pytest.raises(OSError):
+                os.fstat(fd)
+        assert case["trace"]["origin_fds"]
+        assert not session.released
+    finally:
+        real_close(uncertain_fd)
 
 
 def test_capture_retained_values_and_privacy_closed(capture_registered):

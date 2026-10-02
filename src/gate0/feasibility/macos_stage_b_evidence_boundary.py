@@ -535,6 +535,33 @@ def _validate_n4a_lineage(anchored_s1: AnchoredS1Handle, anchored_s2: FrozenArti
     return produced
 
 
+def _abandon_registered_application_capture(application, failure: BaseException) -> None:
+    """Terminally refuse and release capture ownership after a failed N4A return."""
+    with _SOURCE_LIFECYCLE_LOCK:
+        binding = _CAPTURE_BINDINGS.get(id(application))
+        if binding is None or binding.application is not application:
+            return
+        binding.state = "REFUSED"
+        binding.refusal_reason = (
+            f"NOT_OBSERVED: N4A production failed after application registration: "
+            f"{type(failure).__name__}"
+        )
+        binding.eligibility_version += 1
+        session = binding.session
+    if session is None:
+        return
+    try:
+        from gate0.feasibility import macos_stage_b_evidence_projection as projection
+        projection._release_origin_graph(session)
+    except BaseException as cleanup_failure:
+        with _SOURCE_LIFECYCLE_LOCK:
+            if _CAPTURE_BINDINGS.get(id(application)) is binding:
+                binding.refusal_reason += (
+                    f"; NOT_OBSERVED: capture cleanup remains unresolved: "
+                    f"{type(cleanup_failure).__name__}"
+                )
+
+
 def measure_and_handoff_n4a(
     anchored_s1: AnchoredS1Handle,
     anchored_s2: FrozenArtifact,
@@ -542,23 +569,28 @@ def measure_and_handoff_n4a(
 ) -> N4AProductionResult:
     produced_s2 = _validate_n4a_lineage(anchored_s1, anchored_s2, build_context)
     application = invoke_stage_b_build_app(produced_s2, build_context)
-    from gate0.feasibility.macos_stage_b_evidence_s8 import _run_codesign_entitlements
-    signed_observation = _run_codesign_entitlements(application)
-    if (type(signed_observation) is not subprocess.CompletedProcess
-            or signed_observation.returncode != 0 or type(signed_observation.stdout) is not bytes):
-        raise _fail("signer entitlements observation is not immutable bytes")
-    signer_entitlements = signed_observation.stdout
-    s1 = anchor_mod._extract_registered_anchored_s1(anchored_s1, build_context.repository_context)
-    primitive = N4ABoundaryPrimitive(
-        "N4A_BOUNDARY_V1", hashlib.sha256(s1.data).hexdigest(), len(s1.data),
-        hashlib.sha256(signer_entitlements).hexdigest(), len(signer_entitlements),
-    )
-    capability = N4ASealCapability(build_context.generation_identity,
-        build_context.repository_context._registration_token, object(), object())
-    _register(capability, build_context.repository_context, build_context.generation_identity,
-              "seal-capability", primitive=primitive, lifecycle_token=capability._lifecycle_token)
-    with _REGISTRY_LOCK:
-        for consumed in (build_context.repository_context, anchored_s1):
-            record = _REGISTRY[id(consumed)]
-            _REGISTRY[id(consumed)] = (*record[:4], True)
-    return N4AProductionResult(primitive, capability, application, produced_s2)
+    try:
+        from gate0.feasibility.macos_stage_b_evidence_s8 import _run_codesign_entitlements
+        signed_observation = _run_codesign_entitlements(application)
+        if (type(signed_observation) is not subprocess.CompletedProcess
+                or signed_observation.returncode != 0 or type(signed_observation.stdout) is not bytes):
+            raise _fail("signer entitlements observation is not immutable bytes")
+        signer_entitlements = signed_observation.stdout
+        s1 = anchor_mod._extract_registered_anchored_s1(anchored_s1, build_context.repository_context)
+        primitive = N4ABoundaryPrimitive(
+            "N4A_BOUNDARY_V1", hashlib.sha256(s1.data).hexdigest(), len(s1.data),
+            hashlib.sha256(signer_entitlements).hexdigest(), len(signer_entitlements),
+        )
+        capability = N4ASealCapability(build_context.generation_identity,
+            build_context.repository_context._registration_token, object(), object())
+        result = N4AProductionResult(primitive, capability, application, produced_s2)
+        _register(capability, build_context.repository_context, build_context.generation_identity,
+                  "seal-capability", primitive=primitive, lifecycle_token=capability._lifecycle_token)
+        with _REGISTRY_LOCK:
+            for consumed in (build_context.repository_context, anchored_s1):
+                record = _REGISTRY[id(consumed)]
+                _REGISTRY[id(consumed)] = (*record[:4], True)
+        return result
+    except BaseException as exc:
+        _abandon_registered_application_capture(application, exc)
+        raise

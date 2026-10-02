@@ -843,6 +843,150 @@ def test_capture_incomplete_registration_never_heals(n4a_lineage, monkeypatch):
         boundary._begin_capture(application)
 
 
+@pytest.mark.parametrize("failure", ("signer_invalid", "signer_raises", "post_signer_raises"))
+def test_n4a_post_registration_failure_refuses_and_releases_capture(
+        n4a_lineage, monkeypatch, failure):
+    boundary = _boundary()
+    projection = importlib.import_module(
+        "gate0.feasibility.macos_stage_b_evidence_projection",
+    )
+    s8 = ModuleType("gate0.feasibility.macos_stage_b_evidence_s8")
+    if failure == "signer_invalid":
+        s8._run_codesign_entitlements = lambda application: object()
+    elif failure == "signer_raises":
+        def signer_raises(application):
+            raise RuntimeError("synthetic signer observation failure")
+        s8._run_codesign_entitlements = signer_raises
+    else:
+        s8._run_codesign_entitlements = lambda application: subprocess.CompletedProcess(
+            ("synthetic",), 0, b"synthetic entitlements", b"",
+        )
+        def primitive_raises(*args, **kwargs):
+            raise ValueError("synthetic post-signer extraction failure")
+        monkeypatch.setattr(boundary, "N4ABoundaryPrimitive", primitive_raises)
+    monkeypatch.setitem(sys.modules, "gate0.feasibility.macos_stage_b_evidence_s8", s8)
+
+    registry_records = {}
+    cleanup_under_locks = []
+    original_close = projection.os.close
+
+    def observe_cleanup_close(fd):
+        if boundary._REGISTRY_LOCK.locked() or boundary._SOURCE_LIFECYCLE_LOCK.locked():
+            cleanup_under_locks.append(fd)
+        return original_close(fd)
+    monkeypatch.setattr(projection.os, "close", observe_cleanup_close)
+
+    def fake_process(s2, build_context, private_s2_file, env):
+        registry_records["context"] = boundary._REGISTRY[id(n4a_lineage["context"])]
+        registry_records["anchored_s1"] = boundary._REGISTRY[id(n4a_lineage["anchored_s1"])]
+        app_path = build_context.sealed_destination.application_path
+        write_capture_bundle(app_path)
+        app_files_before.update({path: path.read_bytes() for path in app_path.rglob("*")
+                                 if path.is_file()})
+        return subprocess.CompletedProcess(("synthetic",), 0, b"", b"")
+    monkeypatch.setattr(boundary, "_run_stage_b_build_process", fake_process)
+    published = []
+    monkeypatch.setattr(boundary, "_publish_capture", lambda *args, **kwargs: published.append(args))
+
+    app_files_before = {}
+    expected_error = {
+        "signer_invalid": EvidenceDagError,
+        "signer_raises": RuntimeError,
+        "post_signer_raises": ValueError,
+    }[failure]
+    with pytest.raises(expected_error):
+        boundary.measure_and_handoff_n4a(
+            n4a_lineage["anchored_s1"], n4a_lineage["s2"], n4a_lineage["build_context"],
+        )
+
+    binding = next(value for value in boundary._CAPTURE_BINDINGS.values()
+                   if value.application._subject_path
+                   == n4a_lineage["build_context"].sealed_destination.application_path)
+    application = binding.application
+    assert binding.state == "REFUSED"
+    assert binding.session is not None and binding.session.released
+    assert binding.session.entries == []
+    assert cleanup_under_locks == []
+    assert published == []
+    assert app_files_before
+    assert {path: path.read_bytes() for path in app_files_before} == app_files_before
+    assert application._subject_path.is_dir()
+    assert not application._subject_path.is_symlink()
+    assert boundary._registered_application_record(application, n4a_lineage["context"])
+    assert application._subject_path == n4a_lineage["build_context"].sealed_destination.application_path
+    context_record = registry_records["context"]
+    anchored_record = registry_records["anchored_s1"]
+    assert boundary._REGISTRY[id(n4a_lineage["context"])] == context_record
+    assert boundary._REGISTRY[id(n4a_lineage["anchored_s1"])] == anchored_record
+    assert context_record[4] is False and anchored_record[4] is False
+    with pytest.raises(EvidenceDagError):
+        projection.capture_signed_image_projection_source(application)
+
+
+def test_capture_invalidation_during_acquiring_never_publishes_eligibility(
+        n4a_lineage, monkeypatch):
+    boundary = _boundary()
+    projection = importlib.import_module(
+        "gate0.feasibility.macos_stage_b_evidence_projection",
+    )
+    reserved = threading.Event()
+    resume = threading.Event()
+    original_acquire = projection._acquire_origin_graph
+    original_open = os.open
+    fs_under_locks = []
+    acquired_sessions = []
+
+    def paused_acquire(context, application):
+        reserved.set()
+        assert resume.wait(5), "test did not resume descriptor acquisition"
+        session = original_acquire(context, application)
+        acquired_sessions.append(session)
+        return session
+
+    def checked_open(path, flags, *args, **kwargs):
+        if boundary._REGISTRY_LOCK.locked() or boundary._SOURCE_LIFECYCLE_LOCK.locked():
+            fs_under_locks.append((path, kwargs.get("dir_fd")))
+        return original_open(path, flags, *args, **kwargs)
+
+    def fake_process(s2, build_context, private_s2_file, env):
+        write_capture_bundle(build_context.sealed_destination.application_path)
+        return subprocess.CompletedProcess(("synthetic",), 0, b"", b"")
+
+    monkeypatch.setattr(projection, "_acquire_origin_graph", paused_acquire)
+    monkeypatch.setattr(os, "open", checked_open)
+    monkeypatch.setattr(os, "supports_dir_fd", set(os.supports_dir_fd) | {checked_open})
+    monkeypatch.setattr(boundary, "_run_stage_b_build_process", fake_process)
+    outcome = {}
+
+    def build():
+        try:
+            outcome["application"] = boundary.invoke_stage_b_build_app(
+                n4a_lineage["s2"], n4a_lineage["build_context"],
+            )
+        except BaseException as exc:
+            outcome["error"] = exc
+
+    worker = threading.Thread(target=build)
+    worker.start()
+    assert reserved.wait(5), "capture binding was not reserved before graph acquisition"
+    binding = next(value for value in boundary._CAPTURE_BINDINGS.values()
+                   if value.context is n4a_lineage["context"]
+                   and value.state == "ACQUIRING")
+    boundary._request_capture_invalidation(binding.application, "synthetic lifecycle invalidation")
+    resume.set()
+    worker.join(5)
+    assert not worker.is_alive()
+    assert "error" not in outcome
+    assert outcome.get("application") is binding.application
+    assert binding.state == "REFUSED"
+    assert len(acquired_sessions) == 1
+    assert acquired_sessions[0].released
+    assert acquired_sessions[0].entries == []
+    assert not fs_under_locks, f"filesystem work ran under a lifecycle/registry lock: {fs_under_locks}"
+    with pytest.raises(EvidenceDagError):
+        boundary._begin_capture(binding.application)
+
+
 @pytest.mark.parametrize("case", [
     "repository_context-shallow_copy", "repository_context-deep_copy",
     "repository_context-manual_reconstruction", "repository_context-copied_guard",
