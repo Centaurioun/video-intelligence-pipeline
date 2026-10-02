@@ -23,7 +23,7 @@ Governing process protocols:
 - `docs/architecture/SUBAGENT_LANE_PROTOCOL.md`
 - `docs/architecture/REMOTE_DURABILITY_AND_TORRENT_ORCHESTRATION_PROTOCOL.md`
 - `docs/architecture/MAIN_AGENT_SYNC_PROTOCOL.md`
-- `docs/portfolio/portfolio-v1/resource-policy-v4.yaml`
+- `docs/portfolio/portfolio-v1/resource-policy-v5.yaml`
 - `docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md`
 
 Execution principles:
@@ -44,9 +44,9 @@ Execution principles:
 
 Current resource authority:
 
-`docs/portfolio/portfolio-v1/resource-policy-v4.yaml`
+`docs/portfolio/portfolio-v1/resource-policy-v5.yaml`
 
-Logical root/child concurrency is adaptive. Heavy local model/FFmpeg execution remains separately serialized or explicitly leased, with max 1 without new accepted measurement.
+Logical root/child concurrency is adaptive. Under v5, HEAVY_CPU/FFMPEG ordinary-development leases begin at 2 and may calibrate to 3; MODEL_MPS is measured separately. Resource-class failure lowers only that class rather than serializing unrelated work.
 
 Routine development prerequisite recovery is also current policy:
 
@@ -262,7 +262,7 @@ explicit owner direction. A plan verdict is not a Gate promotion.
 
 ---
 
-## 7. Portfolio-v1 Resource / Scheduling Policy
+## 7. Historical Portfolio-v1 Resource / Scheduling Policy (superseded for current scheduling)
 
 Changing executor does not widen resources.
 
