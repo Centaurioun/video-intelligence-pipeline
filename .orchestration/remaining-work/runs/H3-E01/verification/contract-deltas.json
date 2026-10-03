@@ -1,0 +1,27 @@
+{
+  "schema_version": "remaining-work-contract-delta.v1",
+  "task_id": "H3-E01",
+  "delta_id": "H3-E01-CD-001",
+  "state": "UNRECONCILED",
+  "classification": "MATERIAL_ADDITIVE_INTERFACE_DELTA",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "candidate_generation_sha": "9d5d6209cbee04937174df6ba242506fea1bfbc8",
+  "surface": "src/gate3/refinement.py::refine",
+  "change": "Added optional request_identity input and included its canonical identity in the C2 named-byte binding validation result, which is covered by the refinement evidence digest.",
+  "reason": "H3-E01 requires emitted MEASURED refinement evidence to bind the producing request identity; the consumed Gate-3 refinement contract had no request identity input.",
+  "authorization": "Implementation path was explicitly included in H3-E01 Frozen Core write domain when a focused predecessor defect is proven.",
+  "affected_descendants": [
+    {
+      "task_id": "H3-E02",
+      "dependency": "HARD_BUILD_DEPENDENCY",
+      "disposition": "DIRTY_BY_CONTRACT_DELTA until the additive request-identity binding is reconciled"
+    },
+    {
+      "task_id": "H3-E03",
+      "dependency": "HARD_BUILD_DEPENDENCY on H3-E01 and H3-E02",
+      "disposition": "DIRTY_BY_CONTRACT_DELTA on H3-E01 surface; also remains blocked on H3-E02"
+    }
+  ],
+  "required_reconciliation": "Update the authoritative Gate-3 refinement contract/fingerprint and have affected downstream task overlays reconcile this exact evidence-binding extension before implementation continues.",
+  "canonical_main_integration": false
+}

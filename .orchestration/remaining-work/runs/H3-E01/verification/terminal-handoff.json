@@ -1,0 +1,38 @@
+{
+  "schema_version": "remaining-work-terminal-handoff.v1",
+  "task_id": "H3-E01",
+  "status": "DIRTY_BY_CONTRACT_DELTA",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "candidate_generation_sha": "9d5d6209cbee04937174df6ba242506fea1bfbc8",
+  "execution_branch": "execution/h3-e01-batch-001-20261003",
+  "execution_head_before_handoff_commit": "9e1fdbd489bcd93ca03b1e10d1ab42e0f0f1f86c",
+  "canonical_origin_main_sha": "ec1f45b4a87daaad98ec09c17cfcc114550d9730",
+  "changed_paths_from_base": [
+    ".orchestration/remaining-work/runs/H3-E01/environment.json",
+    ".orchestration/remaining-work/runs/H3-E01/lanes/H4-BYTE-STREAM-TIMEBASE.json",
+    ".orchestration/remaining-work/runs/H3-E01/lanes/H4-CANDIDATE-FIREWALL.json",
+    ".orchestration/remaining-work/runs/H3-E01/lanes/H4-ENDPOINTS-TAIL.json",
+    ".orchestration/remaining-work/runs/H3-E01/lanes/H4-REQUEST-SCHEMA.json",
+    ".orchestration/remaining-work/runs/H3-E01/lanes/H4-SOURCE-MUTATION.json",
+    ".orchestration/remaining-work/runs/H3-E01/lanes/H4-TEMPORAL-AUTHORITY-CRITIC.json",
+    ".orchestration/remaining-work/runs/H3-E01/lanes/REVIEW-FINAL-20261003.json",
+    ".orchestration/remaining-work/runs/H3-E01/verification/contract-deltas.json",
+    ".orchestration/remaining-work/runs/H3-E01/verification/feature-review.json",
+    ".orchestration/remaining-work/runs/H3-E01/verification/problems.json",
+    ".orchestration/remaining-work/runs/H3-E01/verification/terminal-handoff.json",
+    ".orchestration/remaining-work/runs/H3-E01/verification/verification.json",
+    "src/gate3/refinement.py",
+    "src/gate3/refinement_request.py",
+    "src/vip_fvs/refinement_adapter.py",
+    "tests/vip_fvs/adversarial/test_temporal_authority.py",
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py"
+  ],
+  "focused_tests": "PASS: required H3-E01 suite 95 passed; synthetic Gate-3 test 1 passed; parser mutation/hash compatibility checks 2 passed; git diff --check PASS.",
+  "open_problem_ids": ["H3-E01-PROBLEM-001", "H3-E01-CD-001"],
+  "descendant_disposition": {
+    "H3-E02": "DIRTY_BY_CONTRACT_DELTA pending reconciliation; H3-E01 hard-build dependency satisfied only after reconciliation.",
+    "H3-E03": "DIRTY_BY_CONTRACT_DELTA and remains blocked on H3-E02."
+  },
+  "durable_state": ".orchestration/remaining-work/runs/H3-E01/verification/",
+  "push_status": "NOT_PUSHED: workspace verifier has two unrelated failures; execution remote branch does not exist; canonical main untouched"
+}

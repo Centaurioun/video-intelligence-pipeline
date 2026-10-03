@@ -1,0 +1,26 @@
+{
+  "schema_version": "remaining-work-feature-review-disposition.v1",
+  "task_id": "H3-E01",
+  "reviewed_generation_sha": "3fc2c6e9496c23b4bda4dd18ff092a7c61414b46",
+  "reviewer_result": "NEEDS_WORK",
+  "finding_id": "H3-E01-REVIEW-001",
+  "finding": "Candidate provenance source_revision_id could differ from the request and be silently relabeled.",
+  "root_cause": "_candidate_record populated request revision without validating any existing candidate revision.",
+  "fix_commit": "9d5d6209cbee04937174df6ba242506fea1bfbc8",
+  "fix": "Refuse present candidate revision mismatch; compare parser source_bytes_sha256 to request expected digest; retain stable-file fallback for legacy parser test seams missing that field.",
+  "regression_tests": [
+    "tests/vip_fvs/adversarial/test_temporal_authority.py::test_candidate_revision_mismatch_cannot_be_relabelled",
+    "tests/vip_fvs/adversarial/test_temporal_authority.py::test_parser_measured_byte_digest_must_match_request"
+  ],
+  "verification": "Required focused suites PASS; the broader suite has 18 failures, including the two scoped-out stale parser fakes.",
+  "follow_up_review_generation_sha": "9d5d6209cbee04937174df6ba242506fea1bfbc8",
+  "follow_up_review_result": "REQUEST_CHANGES",
+  "follow_up_finding": "Two existing compatibility-adapter tests have parser fakes without stream_index.",
+  "follow_up_disposition": "Deferred as H3-E01-PROBLEM-001: strict measured stream identity is required; the failing test file is outside this Frozen Core exclusive write domain.",
+  "terminal_disposition": "DIRTY_BY_CONTRACT_DELTA",
+  "contract_delta_id": "H3-E01-CD-001",
+  "affected_descendants": {
+    "H3-E02": "DIRTY_BY_CONTRACT_DELTA pending contract reconciliation",
+    "H3-E03": "DIRTY_BY_CONTRACT_DELTA and remains dependent on H3-E02"
+  }
+}

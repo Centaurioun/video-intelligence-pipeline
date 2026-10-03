@@ -1,0 +1,22 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "task_id": "H3-E01",
+  "problem_id": "H3-E01-PROBLEM-001",
+  "severity": "MEDIUM",
+  "state": "OPEN",
+  "frontier_impact": "H3-E01 focused acceptance tests pass; full-suite compatibility fixture coverage remains red, and downstream H3-E02 should reconcile this test seam before relying on the compatibility wrapper.",
+  "summary": "Two pre-existing adapter tests fail because their fake parse_iso_bmff_timing response omits measured stream_index.",
+  "evidence": {
+    "candidate_sha": "9d5d6209cbee04937174df6ba242506fea1bfbc8",
+    "tests": [
+      "tests/vip_fvs/unit/test_refinement_adapter.py::test_semantic_hit_stays_non_binding_and_preserves_integer_pts",
+      "tests/vip_fvs/unit/test_refinement_adapter.py::test_nonuniform_pts_are_used_verbatim_never_nominal_fps"
+    ],
+    "review_memo": ".orchestration/remaining-work/runs/H3-E01/lanes/REVIEW-FINAL-20261003.json",
+    "review_finding_id": "REVIEW-01"
+  },
+  "root_cause": "The task now requires an exact selected stream identity from source-native measurement; the older fake parser does not provide one.",
+  "disposition": "Keep production fail-closed behavior. The failing fake lives in tests/vip_fvs/unit/test_refinement_adapter.py, which is outside the Frozen Core exclusive write domain. Do not change it without a scope reconciliation.",
+  "required_follow_up": "H3-E02 or an owner-authorized test-maintenance lane should add measured stream_index (and parser digest where applicable) to the fake parser fixture, then rerun the suite.",
+  "canonical_main_integration": false
+}

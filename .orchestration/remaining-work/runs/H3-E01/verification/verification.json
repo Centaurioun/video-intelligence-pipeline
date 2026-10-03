@@ -1,0 +1,90 @@
+{
+  "schema_version": "remaining-work-verification.v1",
+  "task_id": "H3-E01",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "candidate_generation_sha": "9d5d6209cbee04937174df6ba242506fea1bfbc8",
+  "packet_preflight": "PASS",
+  "workspace_preflight": "PASS",
+  "focused_tests": [
+    {
+      "command": "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "result": "PASS: 95 passed"
+    },
+    {
+      "command": "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/gate3/test_fvs_synthetic.py",
+      "result": "PASS: 1 passed"
+    },
+    {
+      "command": "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/adversarial/test_provenance_authority.py::test_source_mutation_during_measurement_is_refused tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py::test_refinement_rejects_source_digest_change_after_refinement",
+      "result": "PASS: 2 passed"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  ],
+  "repository_suite": {
+    "command": "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q --tb=no",
+    "result": "18 failed, 832 passed, 10 skipped",
+    "failures": [
+      "experiments/persistent_local_index/tests/test_embedding.py::test_text_embedding_requests_max_length_padding",
+      "experiments/persistent_local_index/tests/test_embedding.py::test_text_embedding_returns_normalized_float32_matrix",
+      "experiments/persistent_local_index/tests/test_embedding.py::test_image_embedding_returns_normalized_matrix",
+      "experiments/persistent_local_index/tests/test_embedding.py::test_image_embedding_batches_do_not_change_row_order",
+      "experiments/persistent_local_index/tests/test_embedding.py::test_load_session_moves_model_to_requested_device",
+      "tests/scripts/test_render_remaining_work_launch_pack.py (9 failures)",
+      "tests/scripts/test_verify_remaining_work_atlas.py::test_controller_bootstrap_state_is_self_locating",
+      "tests/scripts/test_verify_workspace_source_authorization.py::test_real_amendment_records_match_manifest_identity",
+      "tests/vip_fvs/unit/test_refinement_adapter.py::test_semantic_hit_stays_non_binding_and_preserves_integer_pts",
+      "tests/vip_fvs/unit/test_refinement_adapter.py::test_nonuniform_pts_are_used_verbatim_never_nominal_fps"
+    ],
+    "classification": "Focused H3-E01 suites pass. Embedding failures lack Torch; orchestration/controller failures are outside H3-E01 write scope; two legacy adapter fakes omit measured stream identity required by H3-E01."
+  },
+  "workspace_verifier": {
+    "result": "FAIL: two pre-existing workspace checks",
+    "failures": [
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored"
+    ],
+    "other relevant checks": "high-confidence secret scan passed; source-authorization unauthorized-count=0; private repository check passed"
+  },
+  "secret_audit": "PASS: no high-confidence tracked secret matches",
+  "feature_review": {
+    "first_review_generation_sha": "3fc2c6e9496c23b4bda4dd18ff092a7c61414b46",
+    "first_review_result": "NEEDS_WORK",
+    "first_finding": "Candidate provenance source_revision_id could be relabeled without checking a conflicting incoming candidate revision.",
+    "first_finding_disposition": "FIXED in 9d5d6209cbee04937174df6ba242506fea1bfbc8; authorized adversarial coverage added.",
+    "final_review_generation_sha": "9d5d6209cbee04937174df6ba242506fea1bfbc8",
+    "final_review_result": "REQUEST_CHANGES",
+    "final_finding": "Two pre-existing compatibility-adapter tests fail because their fake parser omits measured stream_index.",
+    "final_finding_disposition": "DEFERRED: production fail-closed stream identity is required by Frozen Core; updating tests/vip_fvs/unit/test_refinement_adapter.py is outside the exclusive write domain. Recorded as H3-E01-PROBLEM-001 for scope reconciliation. The new Gate-3 request_identity binding is separately recorded as H3-E01-CD-001; affected descendants remain dirty until reconciliation."
+  },
+  "remote": {
+    "origin_main_sha": "ec1f45b4a87daaad98ec09c17cfcc114550d9730",
+    "execution_branch_remote_exists": false,
+    "push_status": "NOT_PUSHED: workspace verifier failed; task branch has no existing remote ref; no canonical-main integration"
+  },
+  "open_problems": [
+    {
+      "problem_id": "H3-E01-PROBLEM-001",
+      "severity": "MEDIUM",
+      "state": "OPEN",
+      "summary": "Two legacy adapter test fakes omit measured stream_index and fail against the new fail-closed contract.",
+      "evidence": "Full suite and final feature review identify test_semantic_hit_stays_non_binding_and_preserves_integer_pts and test_nonuniform_pts_are_used_verbatim_never_nominal_fps in tests/vip_fvs/unit/test_refinement_adapter.py.",
+      "disposition": "No production relaxation: missing measured stream identity must refuse. Fixture update is outside H3-E01 exclusive write domain; downstream must reconcile scope before updating it."
+    },
+    {
+      "problem_id": "H3-E01-CD-001",
+      "severity": "HIGH",
+      "state": "UNRECONCILED",
+      "summary": "Additive request_identity interface/evidence-binding delta in Gate-3 refinement is absent from launch produced-contract inventory.",
+      "evidence": "src/gate3/refinement.py::refine now accepts optional request_identity and C2_named_byte_binding evidence includes it.",
+      "disposition": "Implementation is within H3-E01 authorized write scope. Per Launch Bootstrap v2, affected descendants are DIRTY_BY_CONTRACT_DELTA until the authoritative contract/fingerprint and downstream overlays reconcile it."
+    }
+  ],
+  "produced_contract_deltas": [
+    "Gate-3 refine accepts optional request_identity and includes it in the C2 named-byte binding evidence; H3-E02 must consume this exact identity binding.",
+    "New closed RefinementRequest and refine_requested_candidate primary adapter path; compatibility wrapper funnels through the request path."
+  ],
+  "terminal_status": "DIRTY_BY_CONTRACT_DELTA"
+}

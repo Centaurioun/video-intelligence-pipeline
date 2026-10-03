@@ -35,5 +35,5 @@
   },
   "network_use": "NOT_OBSERVED",
   "verification_command": "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py",
-  "verification_result": "PASS: 93 passed"
+  "verification_result": "PASS: 95 passed at candidate 9d5d6209cbee04937174df6ba242506fea1bfbc8"
 }
