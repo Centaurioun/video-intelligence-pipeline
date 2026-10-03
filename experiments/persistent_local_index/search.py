@@ -246,7 +246,8 @@ def exact_top_k_indexed(
     candidates: list[SearchHit] = []
     remaining = np.asarray(active, dtype=bool).copy()
     while np.any(remaining):
-        candidate_rows = _select_candidate_rows(scores, remaining, top_k)
+        needed = top_k - len(candidates)
+        candidate_rows = _select_candidate_rows(scores, remaining, needed)
         if not candidate_rows:
             break
         metadata = fetch_metadata(candidate_rows)
