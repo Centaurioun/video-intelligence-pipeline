@@ -3,7 +3,7 @@
   "task_id": "H3-A01",
   "prompt_core": {
     "version": "h3-a01-core-v1.0.0",
-    "sha256": "41ea1cd8fe4eedf4ee62fcb16899f770eaec1bd152bda919c177ae7521ebd993",
+    "sha256": "e53bfee24c1c128837d3088a7a9d2f6f8f9d647fcfac95ee574c2b4d465ae64a",
     "goal": "Reconcile the owner-accepted Task-3 implementation lineage and exact local Task-4 successor amendment into one executable H1-A base without changing accepted product semantics.",
     "dependencies": [],
     "expected_deliverables": [

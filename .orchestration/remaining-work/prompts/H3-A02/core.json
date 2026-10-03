@@ -3,7 +3,7 @@
   "task_id": "H3-A02",
   "prompt_core": {
     "version": "h3-a02-core-v1.0.0",
-    "sha256": "ec97f9084a6d3b8a1fe85bfd541a05b30b30451b4caca04753518b017b1de368",
+    "sha256": "b1293ce6ff088095c93e3cc4101c1176fd8ceff55e0639e0b0e621f84c9dc44d",
     "goal": "Implement the amended successor Task-4 parsed-value handoff on top of the accepted Task-3 capture/parser, without reopening files or duplicating Mach-O/superblob/CodeDirectory parsing.",
     "dependencies": [
       {

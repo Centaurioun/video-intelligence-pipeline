@@ -3,7 +3,7 @@
   "task_id": "H3-A06",
   "prompt_core": {
     "version": "h3-a06-core-v1.0.0",
-    "sha256": "26ed8c6ecd8ca20a39de80b5a01b72916217163e20f6c634e0623e6d54265a2b",
+    "sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
     "goal": "Complete successor Tasks 9 and 10 as parallel H4 lanes: end-to-end replay/lifetime/concurrency falsification plus downstream interface/inventory compatibility proof.",
     "dependencies": [
       {

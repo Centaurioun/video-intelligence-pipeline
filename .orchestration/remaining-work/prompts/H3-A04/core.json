@@ -3,7 +3,7 @@
   "task_id": "H3-A04",
   "prompt_core": {
     "version": "h3-a04-core-v1.0.0",
-    "sha256": "122c69995a231076f422a747ff2f401fc554c7bd79a326fb5c5c4af1a0013871",
+    "sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
     "goal": "Implement successor Task-6 verifier-controlled same-flow association and atomic N4A handoff wiring while preserving the accepted Task-3 source lifecycle.",
     "dependencies": [
       {

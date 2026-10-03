@@ -3,7 +3,7 @@
   "task_id": "H3-A03",
   "prompt_core": {
     "version": "h3-a03-core-v1.0.0",
-    "sha256": "46d33ae3e48dcb6321e115bdd1511db1e43d9c2e513bd1c0eeebd8f187754cf4",
+    "sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db",
     "goal": "Implement successor Task-5 public SignedImageProjection materialization and closed canonical identity.json serialization from the amended Task-4 parsed handoff.",
     "dependencies": [
       {
