@@ -361,11 +361,35 @@ def test_packet_preflight_rejects_resource_lease_drift(tmp_path):
     assert "resource_lease_mismatch:LIGHTWEIGHT_CPU_TEST" in got["problems"]
 
 
-def test_packet_preflight_rejects_disagreeing_local_and_origin_main_refs(tmp_path):
+def test_packet_preflight_prefers_fresh_origin_main_when_local_main_is_behind(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    local_main = git(repo, "rev-parse", "main").stdout.strip()
+    tree = git(repo, "write-tree").stdout.strip()
+    remote_main = subprocess.run(
+        ["git", "-C", str(repo), "commit-tree", tree, "-p", local_main],
+        input="remote metadata descendant\n",
+        text=True,
+        capture_output=True,
+        check=True,
+    ).stdout.strip()
+    git(repo, "update-ref", "refs/remotes/origin/main", remote_main)
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "PASS"
+    assert got["checks"]["current_main_ref"] == "origin/main"
+    assert got["current_main_sha"] == remote_main
+
+
+def test_workspace_preflight_rechecks_packet_state_after_worktree_creation(tmp_path):
     m = load_mod()
     repo, overlay, base = make_packet_repo(tmp_path)
-    git(repo, "update-ref", "refs/remotes/origin/main", base)
-    got = m.packet_preflight(repo, "H3-X01", overlay)
+    wt = tmp_path / "wt-recheck"
+    git(repo, "worktree", "add", "-b", "execution/h3-x01", str(wt), base)
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    atlas["nodes"][0]["problem_ids"] = ["P-after-packet"]
+    atlas_path.write_text(json.dumps(atlas))
+    got = m.workspace_preflight(repo, "H3-X01", overlay, wt)
     assert got["status"] == "FAIL"
     assert got["recommended_state"] == "BLOCKED"
-    assert "main_ref_mismatch" in got["problems"]
+    assert "problem_set_mismatch" in got["problems"]
