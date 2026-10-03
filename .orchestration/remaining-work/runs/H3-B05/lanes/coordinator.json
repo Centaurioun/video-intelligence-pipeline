@@ -1,0 +1,34 @@
+{
+  "schema_version": "h3-b05-lane-handoff.v1",
+  "run_id": "H3-B05-BATCH-006-20261003",
+  "goal_id": "EXECUTE-BATCH006-H3-B05-BUILD",
+  "lane_id": "H3-B05-H4-COORDINATOR",
+  "task": "Implement coordinator index_local_source and query_local_index over the stable B04 engine seam",
+  "status": "BUILD_GREEN",
+  "base_sha": "de94749849194976b3097d4d63787928eca02e7e",
+  "head_sha": "489cdb9842934ec45a348ef1ef837047ba5844b4",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "model_family": "LUNA",
+  "changed_paths": [
+    "src/vip_fvs/coordinator.py",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/coordinator.json"
+  ],
+  "focused_tests": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py -k 'coordinator or query_repeats or index_local_does_not'",
+    "result": "3 passed, 5 deselected"
+  },
+  "additional_check": "git diff --check passed",
+  "full_integration_observation": "8-test contract file yielded 2 passed and 6 failed before CLI lane implementation; 3 coordinator cases passed after conversion fix; remaining failures are CLI subcommand cases outside this lane ownership.",
+  "interface_deltas": [
+    "Added index_local_source(source, index_root, *, runtime, engine=None, invocation_ref=...) with explicit checked runtime, source-file validation, build-spec then index-only calls, counts, and provenance.",
+    "Added query_local_index(query, index_root, *, runtime, engine=None, top_k=..., invocation_ref=...) with no source-path parameter, build-spec then query-only calls, serialized hits, and provenance.",
+    "No B04 interface changes."
+  ],
+  "open_problem_ids": [],
+  "candidate_generation": "H3-B05 coordinator API over injected fake B04 engine/runtime; no media/model/provider execution",
+  "contract_deltas": [],
+  "durable_state_path": ".orchestration/remaining-work/runs/H3-B05/lanes/coordinator.json",
+  "unlocks": [],
+  "push_status": "NOT_AUTHORIZED_FROM_CHILD_LANE"
+}

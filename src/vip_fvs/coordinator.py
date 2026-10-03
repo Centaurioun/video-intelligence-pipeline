@@ -1,6 +1,7 @@
 """Fail-closed orchestration for the local functional vertical slice."""
 from __future__ import annotations
 from dataclasses import dataclass
+from dataclasses import fields, is_dataclass
 import hashlib, json, subprocess, sys
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol
@@ -22,6 +23,78 @@ class CoordinatorConfig:
 
 Stage = Callable[[dict[str, Any]], Mapping[str, Any]]
 STAGE_ORDER = ("inventory", "retrieval", "refinement", "editorial", "render", "verification", "qc")
+
+
+def _compact_record(value: Any) -> Any:
+    """Convert stable record values to JSON-safe data without repr fallbacks."""
+    if is_dataclass(value):
+        return {field.name: _compact_record(getattr(value, field.name)) for field in fields(value)}
+    if isinstance(value, Mapping):
+        return {str(key): _compact_record(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_compact_record(item) for item in value]
+    if isinstance(value, Path):
+        return str(value)
+    if hasattr(value, "__dict__") and isinstance(value.__dict__, dict):
+        return {str(key): _compact_record(item) for key, item in value.__dict__.items()}
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    raise TypeError(f"UNSUPPORTED_RECORD_VALUE:{type(value).__name__}")
+
+
+def _checked_index_inputs(runtime: Any, engine: Any) -> tuple[Any, Any]:
+    if not isinstance(runtime, local_semantic.CheckedLocalSemanticRuntime):
+        raise TypeError("CHECKED_LOCAL_SEMANTIC_RUNTIME_REQUIRED")
+    if not callable(runtime.image_embedder) or not callable(runtime.text_embedder):
+        raise ValueError("RUNTIME_EMBEDDERS_REQUIRED")
+    if not isinstance(runtime.semantic_space, local_semantic.SemanticSpace):
+        raise ValueError("RUNTIME_SEMANTIC_SPACE_REQUIRED")
+    if engine is None:
+        from .semantic_index import PersistentLocalSemanticIndexEngine
+        engine = PersistentLocalSemanticIndexEngine()
+    for name in ("build_generation_spec", "index_source", "query"):
+        if not callable(getattr(engine, name, None)):
+            raise TypeError(f"SEMANTIC_INDEX_ENGINE_{name.upper()}_REQUIRED")
+    return runtime, engine
+
+
+def index_local_source(source: str | Path, index_root: str | Path, *, runtime: Any,
+                       engine: Any = None, invocation_ref: str = "vip-fvs:index-local") -> Mapping[str, Any]:
+    """Index one explicitly named local source through the stable B04 seam."""
+    source_path = Path(source)
+    if not source_path.is_file():
+        raise ValueError(f"SOURCE_FILE_REQUIRED:{source_path}")
+    runtime, engine = _checked_index_inputs(runtime, engine)
+    spec = engine.build_generation_spec(runtime.semantic_space)
+    summary = engine.index_source(source_path, Path(index_root), spec, runtime.image_embedder)
+    return {
+        "generation_id": str(summary.generation_id),
+        "semantic_space_id": str(spec.space_id),
+        "counts": {name: int(getattr(summary, name)) for name in ("indexed", "skipped", "reused", "failed")},
+        "fake_mode": runtime.fake,
+        "invocation_ref": str(invocation_ref),
+    }
+
+
+def query_local_index(query: str, index_root: str | Path, *, runtime: Any,
+                      engine: Any = None, top_k: int = 5,
+                      invocation_ref: str = "vip-fvs:query-local") -> Mapping[str, Any]:
+    """Query an existing generation without accepting or opening a source path."""
+    if not isinstance(query, str) or not query.strip():
+        raise ValueError("NONEMPTY_QUERY_REQUIRED")
+    if not isinstance(top_k, int) or isinstance(top_k, bool) or top_k <= 0:
+        raise ValueError("POSITIVE_TOP_K_REQUIRED")
+    runtime, engine = _checked_index_inputs(runtime, engine)
+    spec = engine.build_generation_spec(runtime.semantic_space)
+    result = engine.query(Path(index_root), spec, [query], runtime.text_embedder, top_k=top_k)
+    hits = result.get(query, ()) if isinstance(result, Mapping) else ()
+    return {
+        "generation_id": str(spec.generation_id),
+        "semantic_space_id": str(spec.space_id),
+        "hits": [_compact_record(hit) for hit in hits],
+        "fake_mode": runtime.fake,
+        "invocation_ref": str(invocation_ref),
+    }
 
 def _write_json(path: Path, value: Any) -> str:
     path.parent.mkdir(parents=True, exist_ok=True)
