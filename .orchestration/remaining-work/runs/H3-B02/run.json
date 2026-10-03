@@ -8,9 +8,20 @@
   "canonical_main": {
     "ref": "origin/main",
     "sha_at_start": "71c471a7aa61914038caf096e5155225527c44ef",
-    "sha_at_final_fetch": "71c471a7aa61914038caf096e5155225527c44ef",
+    "sha_at_final_fetch": "28bcbbb81096841dec380027b12299b11d987c0a",
     "local_main_observed_at_final_fetch": "71c471a7aa61914038caf096e5155225527c44ef",
-    "task_integration": "NONE"
+    "task_integration": "NONE",
+    "local_main_disposition": "LEFT_AT_71C_PER_EXPLICIT_NO_MAIN_MODIFICATION_INSTRUCTION",
+    "new_delta_from_dispatch_main": {
+      "base": "71c471a7aa61914038caf096e5155225527c44ef",
+      "head": "28bcbbb81096841dec380027b12299b11d987c0a",
+      "changed_paths": [
+        "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+        "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md",
+        "docs/project/05_FRESH_SESSION_HANDOFF_2026-10-03_EXECUTION_ACTIVE_BATCH_002.md"
+      ],
+      "task_relevant": false
+    }
   },
   "base_sha": "d52009c312f1f57a7701d22758cc6e6c8f4aeb3a",
   "dependency_heads": {
@@ -24,7 +35,11 @@
     "packet": "PASS",
     "workspace": "PASS",
     "packet_canonical_main_sha": "71c471a7aa61914038caf096e5155225527c44ef",
-    "core_sha256": "7e532821f894e1355ec476e9b5c8b45b1bc8d4e9bae5dc34990b813c990c93ae"
+    "core_sha256": "7e532821f894e1355ec476e9b5c8b45b1bc8d4e9bae5dc34990b813c990c93ae",
+    "packet_final": "PASS",
+    "workspace_final": "PASS",
+    "packet_final_main_sha": "28bcbbb81096841dec380027b12299b11d987c0a",
+    "workspace_final_head_sha": "aaced50d0f3f8c1c020656c2a281ab9d82932235"
   },
   "execution_branch": "execution/h3-b02-batch-002-20261003",
   "worktree": ".worktrees/execution-h3-b02-batch-002-20261003",
