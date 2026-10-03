@@ -22,7 +22,7 @@
     "H3-E01"
   ],
   "fresh_codex_default": true,
-  "generated_at_head": "6749ed6b8a4a829fd51341677bb580dfdc35ea24",
+  "generated_at_head": "2a127fa268645813b0f0b204aefec898e6edb6ad",
   "instruction": "Open each numbered prompt in a fresh top-level Codex session unless its executor mode explicitly says otherwise.",
   "launch_bootstrap": {
     "metadata_ref": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.json",
