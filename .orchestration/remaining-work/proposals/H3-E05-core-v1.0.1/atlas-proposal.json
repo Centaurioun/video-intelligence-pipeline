@@ -1,0 +1,2659 @@
+{
+  "schema_version": "remaining-work-atlas.v1",
+  "active_finish_line": "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE",
+  "baseline_total_weight": 100,
+  "contract_registry": {
+    "canonical_main_at_chunk_c": "4e8ea1676b690f961e91d2d26ce3fe32ddf0eac0",
+    "atlas_tooling_base": "fd416e9ec03a2d4a5e7899dbd3d0422bec494602",
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+    "atlas_design": "164b8ebaa19beac8301be2f56fe2b66858722644",
+    "execution_portfolio_design": "ab92ab94584978e4c5d71450724b5b932ac80188",
+    "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+    "gate0_task3_frozen_candidate": "a7075eb1bf8b7e7344f937e72d96cf573b3174a9",
+    "gate0_task3_frozen_tree": "a27c26bb9ca3eab2f711418a5364fb93dfe75c01",
+    "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+    "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+    "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
+    "persistent_index_indexer": "b61db24259cf53f76b687ea572c24bee0037295b",
+    "persistent_index_search": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+    "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+    "vip_fvs_local_semantic": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
+    "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+    "vip_fvs_coordinator": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+    "vip_fvs_real_source_service": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
+    "vip_fvs_editorial_plan": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
+    "gate3_refinement": "a27f0081a94900ad3abc37f09e04d26345428062",
+    "gate3_plan": "b2d92277e8d433d738055787fd8fa73a3e86092f",
+    "gate3_qc": "e9161a659625dea00fb2b2cb5d269c2cc56de5af",
+    "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+    "gate1_synthetic_candidate": "2db80cdc666ef28e00e078db53d107b00a2bd41c",
+    "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+    "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+    "gate3_functional_candidate": "1eddef9e31c705f3e07bf55b3de95f8807d1a1ab",
+    "gate3_reconciliation": "a2e524da259598a8252185df41ea94e023947f80",
+    "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "persistent_index_model_space": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384",
+    "vip_fvs_cli": "821bcd239baa60d5feae77bf55db2aa8489a07c3",
+    "vip_fvs_source_adapter": "02971473c5fee65e3018ea2ef06f731dc2ba6be5",
+    "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
+    "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+    "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62",
+    "vip_fvs_refinement_adapter": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3",
+    "vip_fvs_review_bundle": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+    "vip_fvs_human_decision": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+    "vip_fvs_real_plan": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+    "vip_fvs_local_preview": "65b99260c220ff9f0b8de132b1a104589572a43c",
+    "vip_fvs_preview_verifier": "da5145cc94ccc7186978151113680b210d1a0e67",
+    "vip_fvs_preview_qc": "9b42e82439318fbbe1a0372eba8d1793d33a5442",
+    "vip_fvs_preview_receipt": "846a5a9c065e50bf7a823bc795d3f180c260c260",
+    "gate2_protocol_candidate": "04ea5cd54eada4ac0d0610f8f4628a7c871987b7",
+    "gate2_measure_candidate": "07588fc7c721068b678f41023f7358b53c275c0b",
+    "gate2_preregistration_schema_candidate": "3530190eabd6efccfae0cb090423c310c6e12c02",
+    "gate2_measurement_schema_candidate": "0bf2b12cd75a0d72e815e82089f180a7d5e04070",
+    "gate2_faults_candidate": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1",
+    "gate2_workload_candidate": "07a009b09890f7bede1087874e9242e064d8aacb",
+    "gate2_model_candidate": "b3808a664c4e78a504d642c734277bbf833bdb3d",
+    "gate2_experiments_candidate": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c",
+    "gate2_decision_candidate": "061d8b9bf2c32c3d7ba68cb7e70c6c99478a045e",
+    "gate2_verify_candidate": "a692e5036a8d5c75251b1c2416bbafda5ead2368",
+    "gate2_cli_candidate": "ce1004bca5a5912dc08abc29f2ea4609fda58d87",
+    "gate2_discrimination_candidate": "c78ad0b63693d73d22ed4faacf0858a8cfdc03d3",
+    "gate2_disposition_schema_candidate": "c2052f28b8bd6e9e12eae0903269cc095d264e9e",
+    "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+  },
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "nodes": [
+    {
+      "id": "H0",
+      "level": "H0",
+      "title": "Remaining authorized local-first engineering + verification",
+      "parent_id": null,
+      "weight": 100,
+      "state": "BUILDING",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H1-A",
+      "level": "H1",
+      "title": "Gate-0 Revision-18 successor closure",
+      "parent_id": "H0",
+      "weight": 24,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H2-A1",
+      "level": "H2",
+      "title": "Accepted lineage and successor contract",
+      "parent_id": "H1-A",
+      "weight": 3,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H2-A2",
+      "level": "H2",
+      "title": "Projection and same-flow handoff closure",
+      "parent_id": "H1-A",
+      "weight": 12,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H2-A3",
+      "level": "H2",
+      "title": "Seal, adversarial, and terminal package closure",
+      "parent_id": "H1-A",
+      "weight": 9,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H1-B",
+      "level": "H1",
+      "title": "Semantic core productization / index lifecycle",
+      "parent_id": "H0",
+      "weight": 18,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H2-B1",
+      "level": "H2",
+      "title": "Stable index lifecycle contracts",
+      "parent_id": "H1-B",
+      "weight": 8,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H2-B2",
+      "level": "H2",
+      "title": "Exact search and product-facing retrieval seam",
+      "parent_id": "H1-B",
+      "weight": 10,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H1-C",
+      "level": "H1",
+      "title": "Multi-source archive / retrieval operational path",
+      "parent_id": "H0",
+      "weight": 18,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H2-C1",
+      "level": "H2",
+      "title": "Multi-source inventory and indexing",
+      "parent_id": "H1-C",
+      "weight": 8,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H2-C2",
+      "level": "H2",
+      "title": "Incremental lifecycle and restart/recovery",
+      "parent_id": "H1-C",
+      "weight": 7,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H2-C3",
+      "level": "H2",
+      "title": "Multi-source natural-language retrieval",
+      "parent_id": "H1-C",
+      "weight": 3,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H1-D",
+      "level": "H1",
+      "title": "Retrieval capability completion / benchmark-ready framework",
+      "parent_id": "H0",
+      "weight": 12,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H2-D1",
+      "level": "H2",
+      "title": "Capability and query-modality contracts",
+      "parent_id": "H1-D",
+      "weight": 5,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H2-D2",
+      "level": "H2",
+      "title": "Evaluation, artifact/verifier, and local benchmark harness",
+      "parent_id": "H1-D",
+      "weight": 7,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H1-E",
+      "level": "H1",
+      "title": "Editorial / edit pipeline completion",
+      "parent_id": "H0",
+      "weight": 16,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H2-E1",
+      "level": "H2",
+      "title": "Measured refinement and explicit editorial decision",
+      "parent_id": "H1-E",
+      "weight": 7,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H2-E2",
+      "level": "H2",
+      "title": "Versioned plan, safe render, QC, and receipt",
+      "parent_id": "H1-E",
+      "weight": 9,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H1-F",
+      "level": "H1",
+      "title": "Reliability / scale / restart apparatus",
+      "parent_id": "H0",
+      "weight": 7,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H2-F1",
+      "level": "H2",
+      "title": "Measurement and preregistration contracts",
+      "parent_id": "H1-F",
+      "weight": 3,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H2-F2",
+      "level": "H2",
+      "title": "Fault/recovery harness and evidence-to-mechanism decision",
+      "parent_id": "H1-F",
+      "weight": 4,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H1-G",
+      "level": "H1",
+      "title": "Convergence, integration, and final verification",
+      "parent_id": "H0",
+      "weight": 5,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H2-G1",
+      "level": "H2",
+      "title": "Cross-root convergence and integration",
+      "parent_id": "H1-G",
+      "weight": 4,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H2-G2",
+      "level": "H2",
+      "title": "Verification-debt closure",
+      "parent_id": "H1-G",
+      "weight": 1,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [],
+      "consumed_contracts": [],
+      "produced_contracts": [],
+      "write_domain": [],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H3-A01",
+      "level": "H3",
+      "title": "Reconcile accepted Task-3 and local Task-4 successor lineage into an executable Gate-0 base",
+      "parent_id": "H2-A1",
+      "weight": 3,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "2ffcf162f24580fcaed458a7bab397fd8c15c853",
+        "tree": "e7a5b4608c2b69dd778f7078fe34825daaaa1ded",
+        "prompt_core_version": "h3-a01-core-v1.0.0",
+        "overlay_version": "h3-a01-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+          "gate0_task3_frozen_candidate": "a7075eb1bf8b7e7344f937e72d96cf573b3174a9",
+          "gate0_task3_frozen_tree": "a27c26bb9ca3eab2f711418a5364fb93dfe75c01",
+          "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+          "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+          "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        }
+      },
+      "dependencies": [],
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate0_rev18_plan_v7",
+          "fingerprint": "aad90adfedd616eee25b8302ce4f937130462bd6"
+        },
+        {
+          "id": "gate0_task3_frozen_candidate",
+          "fingerprint": "a7075eb1bf8b7e7344f937e72d96cf573b3174a9"
+        },
+        {
+          "id": "gate0_task3_frozen_tree",
+          "fingerprint": "a27c26bb9ca3eab2f711418a5364fb93dfe75c01"
+        },
+        {
+          "id": "gate0_task4_successor_amendment",
+          "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        },
+        {
+          "id": "gate0_projection_successor_spec",
+          "fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744"
+        },
+        {
+          "id": "gate0_projection_successor_plan",
+          "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        ".orchestration/remaining-work/gate0-lineage/",
+        "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md",
+        ".orchestration/remaining-work/runs/H3-A01/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A01/core.md",
+      "prompt_core_sha256": "e53bfee24c1c128837d3088a7a9d2f6f8f9d647fcfac95ee574c2b4d465ae64a",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A01/overlay.json",
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-A01",
+      "problem_ids": [],
+      "unlocks": [
+        "H3-A02"
+      ]
+    },
+    {
+      "id": "H3-A02",
+      "level": "H3",
+      "title": "Implement amended Task-4 parsed projection handoff over accepted Task-3 source",
+      "parent_id": "H2-A2",
+      "weight": 4,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+        "tree": "88d420d9948929252dec740a4f0eeeca07d39856",
+        "prompt_core_version": "h3-a02-core-v1.0.0",
+        "overlay_version": "h3-a02-overlay-v1.1.0",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate0_task3_frozen_candidate": "a7075eb1bf8b7e7344f937e72d96cf573b3174a9",
+          "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+          "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+          "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        }
+      },
+      "dependencies": [
+        {
+          "node_id": "H3-A01",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate0_task3_frozen_candidate",
+          "fingerprint": "a7075eb1bf8b7e7344f937e72d96cf573b3174a9"
+        },
+        {
+          "id": "gate0_task4_successor_amendment",
+          "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        },
+        {
+          "id": "gate0_projection_successor_spec",
+          "fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744"
+        },
+        {
+          "id": "gate0_projection_successor_plan",
+          "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+        "tests/gate0/unit/evidence_dag_fixtures.py",
+        "tests/gate0/unit/test_evidence_projection.py",
+        ".orchestration/remaining-work/runs/H3-A02/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A02/core.md",
+      "prompt_core_sha256": "b1293ce6ff088095c93e3cc4101c1176fd8ceff55e0639e0b0e621f84c9dc44d",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A02/overlay-authority-reconciliation-001.json",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-A02/authority-reconciliation.json",
+      "problem_ids": [],
+      "unlocks": [
+        "H3-A03"
+      ],
+      "implementation_authorization_required": true,
+      "implementation_authorization_ref": {
+        "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+        "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+      }
+    },
+    {
+      "id": "H3-A03",
+      "level": "H3",
+      "title": "Implement Task-5 byte-exact SignedImageProjection materialization",
+      "parent_id": "H2-A2",
+      "weight": 4,
+      "state": "READY",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-A02",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate0_task4_successor_amendment",
+          "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        },
+        {
+          "id": "gate0_projection_successor_spec",
+          "fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744"
+        },
+        {
+          "id": "gate0_projection_successor_plan",
+          "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+        "tests/gate0/unit/evidence_dag_fixtures.py",
+        "tests/gate0/unit/test_evidence_projection.py",
+        ".orchestration/remaining-work/runs/H3-A03/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A03/core.md",
+      "prompt_core_sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json",
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-A04"
+      ],
+      "implementation_authorization_required": true,
+      "implementation_authorization_ref": {
+        "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+        "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+      }
+    },
+    {
+      "id": "H3-A04",
+      "level": "H3",
+      "title": "Implement Task-6 verifier-controlled same-flow association and N4A handoff wiring",
+      "parent_id": "H2-A2",
+      "weight": 4,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-A03",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate0_task4_successor_amendment",
+          "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        },
+        {
+          "id": "gate0_projection_successor_spec",
+          "fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744"
+        },
+        {
+          "id": "gate0_projection_successor_plan",
+          "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+        "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+        "tests/gate0/unit/test_evidence_boundary.py",
+        "tests/gate0/unit/test_evidence_projection.py",
+        ".orchestration/remaining-work/runs/H3-A04/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A04/core.md",
+      "prompt_core_sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-A05"
+      ],
+      "implementation_authorization_required": true,
+      "implementation_authorization_ref": {
+        "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+        "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+      }
+    },
+    {
+      "id": "H3-A05",
+      "level": "H3",
+      "title": "Complete Tasks 7–8 seal/capability binding and compatibility surface",
+      "parent_id": "H2-A3",
+      "weight": 3,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-A04",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate0_rev18_plan_v7",
+          "fingerprint": "aad90adfedd616eee25b8302ce4f937130462bd6"
+        },
+        {
+          "id": "gate0_projection_successor_spec",
+          "fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744"
+        },
+        {
+          "id": "gate0_projection_successor_plan",
+          "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        },
+        {
+          "id": "gate0_task4_successor_amendment",
+          "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate0/feasibility/",
+        "tests/gate0/unit/",
+        ".orchestration/remaining-work/runs/H3-A05/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A05/core.md",
+      "prompt_core_sha256": "e50bebd47d9af0c5bc080c36b354235518f48990de679d260c2b8330b0698dae",
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-A06"
+      ],
+      "implementation_authorization_required": true,
+      "implementation_authorization_ref": {
+        "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+        "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+      }
+    },
+    {
+      "id": "H3-A06",
+      "level": "H3",
+      "title": "Complete Tasks 9–10 privacy/seal-consumption and adversarial closure",
+      "parent_id": "H2-A3",
+      "weight": 3,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-A05",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate0_rev18_plan_v7",
+          "fingerprint": "aad90adfedd616eee25b8302ce4f937130462bd6"
+        },
+        {
+          "id": "gate0_projection_successor_spec",
+          "fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744"
+        },
+        {
+          "id": "gate0_projection_successor_plan",
+          "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        },
+        {
+          "id": "gate0_task4_successor_amendment",
+          "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate0/feasibility/",
+        "tests/gate0/unit/",
+        ".orchestration/remaining-work/runs/H3-A06/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A06/core.md",
+      "prompt_core_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-A07"
+      ],
+      "implementation_authorization_required": true,
+      "implementation_authorization_ref": {
+        "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+        "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+      }
+    },
+    {
+      "id": "H3-A07",
+      "level": "H3",
+      "title": "Complete Tasks 11–12 terminal reference arms, retention, serializers, and reproducibility package",
+      "parent_id": "H2-A3",
+      "weight": 3,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-A06",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate0_rev18_plan_v7",
+          "fingerprint": "aad90adfedd616eee25b8302ce4f937130462bd6"
+        },
+        {
+          "id": "gate0_projection_successor_spec",
+          "fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744"
+        },
+        {
+          "id": "gate0_projection_successor_plan",
+          "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        },
+        {
+          "id": "gate0_task4_successor_amendment",
+          "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate0/feasibility/",
+        "tests/gate0/unit/",
+        "scripts/verify-gate0.py",
+        ".orchestration/remaining-work/runs/H3-A07/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A07/core.md",
+      "prompt_core_sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-G01",
+        "H3-G03"
+      ],
+      "implementation_authorization_required": true,
+      "implementation_authorization_ref": {
+        "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+        "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+      }
+    },
+    {
+      "id": "H3-B01",
+      "level": "H3",
+      "title": "Stabilize product-owned semantic-space, generation, persistence, and index lifecycle contracts",
+      "parent_id": "H2-B1",
+      "weight": 4,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "4bbb267c654dbe3c251041da4b297d7ef1f48556",
+        "tree": "ad288a556200e2f0aac31cca9c2b1987db079aad",
+        "prompt_core_version": "h3-b01-core-v1.0.0",
+        "overlay_version": "h3-b01-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+          "persistent_index_indexer": "b61db24259cf53f76b687ea572c24bee0037295b",
+          "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+          "persistent_index_model_space": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384"
+        }
+      },
+      "dependencies": [],
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "persistent_index_terminal",
+          "fingerprint": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd"
+        },
+        {
+          "id": "persistent_index_indexer",
+          "fingerprint": "b61db24259cf53f76b687ea572c24bee0037295b"
+        },
+        {
+          "id": "persistent_index_storage",
+          "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
+        },
+        {
+          "id": "persistent_index_model_space",
+          "fingerprint": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "experiments/persistent_local_index/model_space.py",
+        "experiments/persistent_local_index/storage.py",
+        "experiments/persistent_local_index/indexer.py",
+        "experiments/persistent_local_index/tests/",
+        ".orchestration/remaining-work/runs/H3-B01/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B01/core.md",
+      "prompt_core_sha256": "b3edce675ab69373cee9b994f5e8c54ce402c8baaa6b46128b6619b8e03dcc32",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B01/overlay.json",
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-001-reconciliation-20261003.json#H3-B01",
+      "problem_ids": [],
+      "unlocks": [
+        "H3-B02",
+        "H3-B03",
+        "H3-B04",
+        "H3-C02"
+      ]
+    },
+    {
+      "id": "H3-B02",
+      "level": "H3",
+      "title": "Close retained last-location removal / old-digest activity lifecycle gap",
+      "parent_id": "H2-B1",
+      "weight": 4,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+        "tree": "bf65b439798ab9484b77135406fdbf36256f98aa",
+        "prompt_core_version": "h3-b02-core-v1.0.0",
+        "overlay_version": "h3-b02-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+          "persistent_index_indexer": "b61db24259cf53f76b687ea572c24bee0037295b",
+          "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56"
+        }
+      },
+      "dependencies": [
+        {
+          "node_id": "H3-B01",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "persistent_index_terminal",
+          "fingerprint": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd"
+        },
+        {
+          "id": "persistent_index_indexer",
+          "fingerprint": "b61db24259cf53f76b687ea572c24bee0037295b"
+        },
+        {
+          "id": "persistent_index_storage",
+          "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "experiments/persistent_local_index/indexer.py",
+        "experiments/persistent_local_index/storage.py",
+        "experiments/persistent_local_index/tests/test_indexer.py",
+        "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+        ".orchestration/remaining-work/runs/H3-B02/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B02/core.md",
+      "prompt_core_sha256": "7e532821f894e1355ec476e9b5c8b45b1bc8d4e9bae5dc34990b813c990c93ae",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B02/overlay.json",
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-B02",
+      "problem_ids": [],
+      "unlocks": [
+        "H3-C02",
+        "H3-C03"
+      ]
+    },
+    {
+      "id": "H3-B03",
+      "level": "H3",
+      "title": "Preserve Attempt-4 exact Top-K/materialization behavior behind a stable search contract",
+      "parent_id": "H2-B2",
+      "weight": 4,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "b73416b731b5332d780c56692ee5f42911d1fae8",
+        "tree": "7ba284887657461793c249de16a263838d295d0c",
+        "prompt_core_version": "h3-b03-core-v1.0.0",
+        "overlay_version": "h3-b03-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
+          "persistent_index_search": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+          "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56"
+        }
+      },
+      "dependencies": [
+        {
+          "node_id": "H3-B01",
+          "kind": "SOFT_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "persistent_index_attempt4",
+          "fingerprint": "279c585d62becee5d369077c063d634fe54524a5"
+        },
+        {
+          "id": "persistent_index_search",
+          "fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2"
+        },
+        {
+          "id": "persistent_index_storage",
+          "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "experiments/persistent_local_index/search.py",
+        "experiments/persistent_local_index/tests/test_search.py",
+        "experiments/persistent_local_index/tests/test_search_materialization.py",
+        ".orchestration/remaining-work/runs/H3-B03/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B03/core.md",
+      "prompt_core_sha256": "0b2833f158697e1b182f0bf8b6350bb259671fb237a19e8853172b497ead34df",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B03/overlay.json",
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-B03",
+      "problem_ids": [],
+      "unlocks": [
+        "H3-B04"
+      ]
+    },
+    {
+      "id": "H3-B04",
+      "level": "H3",
+      "title": "Decouple FVS retrieval/local-semantic adapters from experiment-shaped coupling through a stable product seam",
+      "parent_id": "H2-B2",
+      "weight": 3,
+      "state": "VERIFY_READY",
+      "candidate_generation": {
+        "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+        "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
+        "prompt_core_version": "h3-b04-core-v1.0.0",
+        "overlay_version": "h3-b04-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "vip_fvs_local_semantic": "851b18616d0b2e338e8221728bcfa5b423462156",
+          "vip_fvs_retrieval_adapter": "473948ce43ecc41f1b5e68a0208f58b217457fd0",
+          "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
+          "persistent_index_model_space": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384",
+          "persistent_index_search": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2"
+        }
+      },
+      "dependencies": [
+        {
+          "node_id": "H3-B01",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-B03",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "vip_fvs_local_semantic",
+          "fingerprint": "851b18616d0b2e338e8221728bcfa5b423462156"
+        },
+        {
+          "id": "vip_fvs_retrieval_adapter",
+          "fingerprint": "473948ce43ecc41f1b5e68a0208f58b217457fd0"
+        },
+        {
+          "id": "persistent_index_attempt4",
+          "fingerprint": "279c585d62becee5d369077c063d634fe54524a5"
+        },
+        {
+          "id": "persistent_index_model_space",
+          "fingerprint": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384"
+        },
+        {
+          "id": "persistent_index_search",
+          "fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2"
+        }
+      ],
+      "produced_contracts": [
+        {
+          "id": "vip_fvs_retrieval_adapter",
+          "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+        },
+        {
+          "id": "vip_fvs_local_semantic",
+          "fingerprint": "a00fd25861358a022f1fcfc97eae434f5bd62bc8"
+        },
+        {
+          "id": "vip_fvs_semantic_index",
+          "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+        }
+      ],
+      "write_domain": [
+        "src/vip_fvs/semantic_index.py",
+        "src/vip_fvs/local_semantic.py",
+        "src/vip_fvs/retrieval_adapter.py",
+        "tests/vip_fvs/unit/test_local_semantic.py",
+        "tests/vip_fvs/unit/test_retrieval_adapter.py",
+        ".orchestration/remaining-work/runs/H3-B04/",
+        "tests/vip_fvs/unit/test_semantic_index.py"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B04/core.md",
+      "prompt_core_sha256": "7e6cd14d017776d6f8f871db12f7befb3144e280420312705656c529a73e7cec",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-002.json",
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-B05",
+        "H3-C02"
+      ]
+    },
+    {
+      "id": "H3-B05",
+      "level": "H3",
+      "title": "Complete product-facing local index/query orchestration without assuming daemon or remote service infrastructure",
+      "parent_id": "H2-B2",
+      "weight": 3,
+      "state": "READY",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-B04",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "vip_fvs_coordinator",
+          "fingerprint": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e"
+        },
+        {
+          "id": "vip_fvs_retrieval_adapter",
+          "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+        },
+        {
+          "id": "resource_policy_v5",
+          "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+        },
+        {
+          "id": "vip_fvs_cli",
+          "fingerprint": "821bcd239baa60d5feae77bf55db2aa8489a07c3"
+        },
+        {
+          "id": "vip_fvs_semantic_index",
+          "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/vip_fvs/cli.py",
+        "src/vip_fvs/coordinator.py",
+        "tests/vip_fvs/integration/test_product_index_query.py",
+        ".orchestration/remaining-work/runs/H3-B05/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
+      "prompt_core_sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-successor-002.json",
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-C05",
+        "H3-G01",
+        "H3-G03"
+      ]
+    },
+    {
+      "id": "H3-C01",
+      "level": "H3",
+      "title": "Generalize deterministic source inventory/provenance from one source to a multi-source manifest",
+      "parent_id": "H2-C1",
+      "weight": 4,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "c52b1b8089b2f903cab08ceb673913bab736d5d0",
+        "tree": "fe0e97ca12ad5855b595affd177afb2c8aa9b40e",
+        "prompt_core_version": "h3-c01-core-v1.0.0",
+        "overlay_version": "h3-c01-overlay-v1.1.0",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "vip_fvs_real_source_service": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
+          "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+          "vip_fvs_source_adapter": "02971473c5fee65e3018ea2ef06f731dc2ba6be5"
+        }
+      },
+      "dependencies": [],
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "vip_fvs_real_source_service",
+          "fingerprint": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f"
+        },
+        {
+          "id": "real_source_fvs_reconciliation",
+          "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+        },
+        {
+          "id": "vip_fvs_source_adapter",
+          "fingerprint": "02971473c5fee65e3018ea2ef06f731dc2ba6be5"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/vip_fvs/source_adapter.py",
+        "src/vip_fvs/real_source_service.py",
+        "tests/vip_fvs/unit/test_source_adapter.py",
+        "tests/vip_fvs/unit/test_real_source_service.py",
+        ".orchestration/remaining-work/runs/H3-C01/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C01/core.md",
+      "prompt_core_sha256": "dee19a71c5c26455196846780b3411efbb0ddcbb4870abbc8b8a291fab18bd0d",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-C01/overlay.json",
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-C01",
+      "problem_ids": [],
+      "unlocks": [
+        "H3-C02"
+      ]
+    },
+    {
+      "id": "H3-C02",
+      "level": "H3",
+      "title": "Implement multi-source indexing orchestration with duplicate-byte reuse and per-source isolation",
+      "parent_id": "H2-C1",
+      "weight": 4,
+      "state": "READY",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-C01",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-B01",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-B02",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-B04",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "persistent_index_terminal",
+          "fingerprint": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd"
+        },
+        {
+          "id": "vip_fvs_retrieval_adapter",
+          "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+        },
+        {
+          "id": "vip_fvs_real_source_service",
+          "fingerprint": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f"
+        },
+        {
+          "id": "vip_fvs_semantic_index",
+          "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/vip_fvs/real_source_service.py",
+        "src/vip_fvs/multi_source_index.py",
+        "experiments/persistent_local_index/indexer.py",
+        "tests/vip_fvs/integration/test_multi_source_indexing.py",
+        "experiments/persistent_local_index/tests/test_indexer.py",
+        ".orchestration/remaining-work/runs/H3-C02/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C02/v1.0.1/core.md",
+      "prompt_core_sha256": "40072ec522768553fd6dfc7f47bf3bbc090ca33b29cb9545f1a775f5a905ed40",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-C02/overlay-successor-002.json",
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-C03"
+      ]
+    },
+    {
+      "id": "H3-C03",
+      "level": "H3",
+      "title": "Complete incremental add/change/remove and last-location reconciliation across multi-source runs",
+      "parent_id": "H2-C2",
+      "weight": 4,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-C02",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-B02",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "persistent_index_terminal",
+          "fingerprint": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd"
+        },
+        {
+          "id": "persistent_index_indexer",
+          "fingerprint": "b61db24259cf53f76b687ea572c24bee0037295b"
+        },
+        {
+          "id": "persistent_index_storage",
+          "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/vip_fvs/real_source_service.py",
+        "src/vip_fvs/multi_source_lifecycle.py",
+        "experiments/persistent_local_index/indexer.py",
+        "experiments/persistent_local_index/storage.py",
+        "tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+        "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+        ".orchestration/remaining-work/runs/H3-C03/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C03/core.md",
+      "prompt_core_sha256": "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02",
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-C04"
+      ]
+    },
+    {
+      "id": "H3-C04",
+      "level": "H3",
+      "title": "Add deterministic restart/resume and crash-recovery behavior for multi-source indexing runs",
+      "parent_id": "H2-C2",
+      "weight": 3,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-C03",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "persistent_index_terminal",
+          "fingerprint": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd"
+        },
+        {
+          "id": "persistent_index_storage",
+          "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
+        },
+        {
+          "id": "resource_policy_v5",
+          "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/vip_fvs/real_source_service.py",
+        "src/vip_fvs/multi_source_recovery.py",
+        "experiments/persistent_local_index/storage.py",
+        "experiments/persistent_local_index/indexer.py",
+        "tests/vip_fvs/integration/test_multi_source_recovery.py",
+        "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+        ".orchestration/remaining-work/runs/H3-C04/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C04/core.md",
+      "prompt_core_sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-C05",
+        "H3-F02"
+      ]
+    },
+    {
+      "id": "H3-C05",
+      "level": "H3",
+      "title": "Complete product-facing natural-language retrieval across the multi-source index with provenance-rich non-binding candidates",
+      "parent_id": "H2-C3",
+      "weight": 3,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-C04",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-B05",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "vip_fvs_retrieval_adapter",
+          "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+        },
+        {
+          "id": "vip_fvs_coordinator",
+          "fingerprint": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e"
+        },
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "vip_fvs_semantic_index",
+          "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/vip_fvs/multi_source_retrieval.py",
+        "src/vip_fvs/real_source_service.py",
+        "src/vip_fvs/cli.py",
+        "tests/vip_fvs/integration/test_multi_source_retrieval.py",
+        ".orchestration/remaining-work/runs/H3-C05/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C05/v1.0.1/core.md",
+      "prompt_core_sha256": "f1bf779439bb640a2411e73b11bbd35958371504922b4089e68495e196e38843",
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-D02",
+        "H3-G01",
+        "H3-G03"
+      ]
+    },
+    {
+      "id": "H3-D01",
+      "level": "H3",
+      "title": "Reimplement Gate-1-compatible capability descriptors, common envelope, pinned controls, disjointness, and label firewall",
+      "parent_id": "H2-D1",
+      "weight": 3,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+        "tree": "31d0e1021e3e583195fc7e93bdb2102a70005371",
+        "prompt_core_version": "h3-d01-core-v1.0.0",
+        "overlay_version": "h3-d01-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate1_synthetic_candidate": "2db80cdc666ef28e00e078db53d107b00a2bd41c",
+          "execution_portfolio_design": "ab92ab94584978e4c5d71450724b5b932ac80188",
+          "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
+          "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+          "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+        }
+      },
+      "dependencies": [],
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate1_synthetic_candidate",
+          "fingerprint": "2db80cdc666ef28e00e078db53d107b00a2bd41c"
+        },
+        {
+          "id": "execution_portfolio_design",
+          "fingerprint": "ab92ab94584978e4c5d71450724b5b932ac80188"
+        },
+        {
+          "id": "gate1_benchmark_spec",
+          "fingerprint": "0ee6fee4851a8087f63aba12f626b513c5563915"
+        },
+        {
+          "id": "gate1_synthetic_plan",
+          "fingerprint": "6910b3c74278255b533f74ebc0af413e44ea63e5"
+        },
+        {
+          "id": "execution_bootstrap_handoff",
+          "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate1/__init__.py",
+        "src/gate1/canonical_json.py",
+        "src/gate1/contracts/",
+        "schemas/gate1/",
+        "tests/gate1/unit/test_canonical_json.py",
+        "tests/gate1/unit/test_schemas.py",
+        "tests/gate1/unit/test_contract_validator.py",
+        ".orchestration/remaining-work/runs/H3-D01/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D01/core.md",
+      "prompt_core_sha256": "da64fc59521bfce246f3a248853dafff1d50e2baa2e93e28bb7fef84959697cf",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-D01/overlay.json",
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-001-reconciliation-20261003.json#H3-D01",
+      "problem_ids": [],
+      "unlocks": [
+        "H3-D03",
+        "H3-D04"
+      ]
+    },
+    {
+      "id": "H3-E01",
+      "level": "H3",
+      "title": "Generalize source-native measured refinement request/authority from the accepted FVS path",
+      "parent_id": "H2-E1",
+      "weight": 4,
+      "state": "VERIFY_READY",
+      "candidate_generation": {
+        "sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+        "tree": "994030816eca9db050a3ba53945baeb31b6c11a3",
+        "prompt_core_version": "h3-e01-core-v1.0.0",
+        "overlay_version": "h3-e01-overlay-v1.1.1",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate3_refinement": "a27f0081a94900ad3abc37f09e04d26345428062",
+          "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+          "vip_fvs_refinement_adapter": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3"
+        }
+      },
+      "dependencies": [],
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate3_refinement",
+          "fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062"
+        },
+        {
+          "id": "real_source_fvs_reconciliation",
+          "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+        },
+        {
+          "id": "vip_fvs_refinement_adapter",
+          "fingerprint": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3"
+        }
+      ],
+      "produced_contracts": [
+        {
+          "id": "gate3_refinement",
+          "fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062"
+        }
+      ],
+      "write_domain": [
+        "src/gate3/refinement.py",
+        "src/gate3/refinement_request.py",
+        "src/vip_fvs/refinement_adapter.py",
+        "tests/vip_fvs/adversarial/test_temporal_authority.py",
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+        ".orchestration/remaining-work/runs/H3-E01/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E01/v1.0.1/core.md",
+      "prompt_core_sha256": "1e35e72f5854b3d51f74c495f671c925207953c514f9c196fab992986fcc7ecc",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E01/v1.0.1/overlay.json",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-E01/verification/repair-verification.json",
+      "problem_ids": [],
+      "unlocks": [
+        "H3-E02",
+        "H3-E03"
+      ]
+    },
+    {
+      "id": "H3-E02",
+      "level": "H3",
+      "title": "Generalize explicit human decision, revision binding, and editorial resume semantics",
+      "parent_id": "H2-E1",
+      "weight": 3,
+      "state": "READY",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-E01",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "vip_fvs_editorial_plan",
+          "fingerprint": "5471eebcbf817d5f0bf0bde28355356154ea74f1"
+        },
+        {
+          "id": "gate3_functional_candidate",
+          "fingerprint": "1eddef9e31c705f3e07bf55b3de95f8807d1a1ab"
+        },
+        {
+          "id": "gate3_reconciliation",
+          "fingerprint": "a2e524da259598a8252185df41ea94e023947f80"
+        },
+        {
+          "id": "vip_fvs_review_bundle",
+          "fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d"
+        },
+        {
+          "id": "vip_fvs_human_decision",
+          "fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate3/editorial.py",
+        "src/vip_fvs/review_bundle.py",
+        "src/vip_fvs/human_decision.py",
+        "tests/vip_fvs/unit/test_human_decision.py",
+        "tests/vip_fvs/integration/test_editorial_resume.py",
+        ".orchestration/remaining-work/runs/H3-E02/",
+        "tests/vip_fvs/unit/test_review_bundle.py"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E02/core.md",
+      "prompt_core_sha256": "0c7700ba9bafd5573e780c334d3f99225b5b87993b3c5945fc95e2c189967a58",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-003.json",
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-E03"
+      ]
+    },
+    {
+      "id": "H3-E03",
+      "level": "H3",
+      "title": "Generalize versioned edit-plan assembly with source revisions, measured refinement attribution, and decision provenance",
+      "parent_id": "H2-E2",
+      "weight": 3,
+      "state": "DIRTY_BY_CONTRACT_DELTA",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-E01",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-E02",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "gate3_plan",
+          "fingerprint": "b2d92277e8d433d738055787fd8fa73a3e86092f"
+        },
+        {
+          "id": "vip_fvs_editorial_plan",
+          "fingerprint": "5471eebcbf817d5f0bf0bde28355356154ea74f1"
+        },
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "vip_fvs_review_bundle",
+          "fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d"
+        },
+        {
+          "id": "vip_fvs_human_decision",
+          "fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7"
+        },
+        {
+          "id": "vip_fvs_real_plan",
+          "fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate3/plan.py",
+        "src/vip_fvs/editorial_plan.py",
+        "src/vip_fvs/real_plan.py",
+        "tests/vip_fvs/unit/test_editorial_plan.py",
+        "tests/vip_fvs/unit/test_real_plan.py",
+        ".orchestration/remaining-work/runs/H3-E03/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E03/core.md",
+      "prompt_core_sha256": "fe93a32a7e4eb7b97cae2f79ae631324c85a8f841667a0240629a7af7b6c0a2f",
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [
+        "H3-E01-CD-001"
+      ],
+      "unlocks": [
+        "H3-E04"
+      ]
+    },
+    {
+      "id": "H3-E04",
+      "level": "H3",
+      "title": "Generalize safe non-production render and exact output verification on generated/synthetic fixtures",
+      "parent_id": "H2-E2",
+      "weight": 3,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-E03",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "gate3_functional_candidate",
+          "fingerprint": "1eddef9e31c705f3e07bf55b3de95f8807d1a1ab"
+        },
+        {
+          "id": "real_source_fvs_reconciliation",
+          "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+        },
+        {
+          "id": "vip_fvs_real_plan",
+          "fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f"
+        },
+        {
+          "id": "vip_fvs_local_preview",
+          "fingerprint": "65b99260c220ff9f0b8de132b1a104589572a43c"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate3/render_adapter.py",
+        "src/vip_fvs/local_preview.py",
+        "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+        "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+        ".orchestration/remaining-work/runs/H3-E04/"
+      ],
+      "resource_class": "FFMPEG_HEAVY",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E04/core.md",
+      "prompt_core_sha256": "25533df954bbba6f181940b7ca0e76bb2f00751f56cdd2c1e0b201658a551852",
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-E05"
+      ]
+    },
+    {
+      "id": "H3-E05",
+      "level": "H3",
+      "title": "Close technical/editorial QC, verifier, and digest-bound receipt flow across the generalized local-first pipeline",
+      "parent_id": "H2-E2",
+      "weight": 3,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-E04",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "gate3_qc",
+          "fingerprint": "e9161a659625dea00fb2b2cb5d269c2cc56de5af"
+        },
+        {
+          "id": "gate3_reconciliation",
+          "fingerprint": "a2e524da259598a8252185df41ea94e023947f80"
+        },
+        {
+          "id": "real_source_fvs_reconciliation",
+          "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+        },
+        {
+          "id": "vip_fvs_preview_verifier",
+          "fingerprint": "da5145cc94ccc7186978151113680b210d1a0e67"
+        },
+        {
+          "id": "vip_fvs_preview_qc",
+          "fingerprint": "9b42e82439318fbbe1a0372eba8d1793d33a5442"
+        },
+        {
+          "id": "vip_fvs_preview_receipt",
+          "fingerprint": "846a5a9c065e50bf7a823bc795d3f180c260c260"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate3/qc.py",
+        "src/gate3/verify.py",
+        "src/gate3/receipt.py",
+        "src/vip_fvs/real_preview_verifier.py",
+        "src/vip_fvs/real_preview_qc.py",
+        "src/vip_fvs/real_preview_receipt.py",
+        "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+        ".orchestration/remaining-work/runs/H3-E05/",
+        "tests/vip_fvs/unit/test_real_preview_qc.py",
+        "schemas/vip_fvs/real_preview_receipt.v2.json",
+        "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py",
+        "tests/vip_fvs/unit/test_real_preview_receipt.py"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E05/v1.0.1-proposal/core.md",
+      "prompt_core_sha256": "ecbf9418668f8b8190bafa30a57bf4a685eed2801e0c51e84442550f7dfc44ac",
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-F02",
+        "H3-G01",
+        "H3-G03"
+      ]
+    },
+    {
+      "id": "H3-F01",
+      "level": "H3",
+      "title": "Port Gate-2 measurement, preregistration, and evidence-to-mechanism contracts onto the current pipeline",
+      "parent_id": "H2-F1",
+      "weight": 3,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+        "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f",
+        "prompt_core_version": "h3-f01-core-v1.0.0",
+        "overlay_version": "h3-f01-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+          "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+          "gate2_protocol_candidate": "04ea5cd54eada4ac0d0610f8f4628a7c871987b7",
+          "gate2_measure_candidate": "07588fc7c721068b678f41023f7358b53c275c0b",
+          "gate2_preregistration_schema_candidate": "3530190eabd6efccfae0cb090423c310c6e12c02",
+          "gate2_measurement_schema_candidate": "0bf2b12cd75a0d72e815e82089f180a7d5e04070"
+        }
+      },
+      "dependencies": [],
+      "consumed_contracts": [
+        {
+          "id": "gate2_synthetic_candidate",
+          "fingerprint": "88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+        },
+        {
+          "id": "gate2_reconciliation",
+          "fingerprint": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e"
+        },
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "resource_policy_v5",
+          "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+        },
+        {
+          "id": "gate2_protocol_candidate",
+          "fingerprint": "04ea5cd54eada4ac0d0610f8f4628a7c871987b7"
+        },
+        {
+          "id": "gate2_measure_candidate",
+          "fingerprint": "07588fc7c721068b678f41023f7358b53c275c0b"
+        },
+        {
+          "id": "gate2_preregistration_schema_candidate",
+          "fingerprint": "3530190eabd6efccfae0cb090423c310c6e12c02"
+        },
+        {
+          "id": "gate2_measurement_schema_candidate",
+          "fingerprint": "0bf2b12cd75a0d72e815e82089f180a7d5e04070"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate2/__init__.py",
+        "src/gate2/measure.py",
+        "src/gate2/preregistration.py",
+        "schemas/gate2/measurement.json",
+        "schemas/gate2/preregistration.json",
+        "tests/gate2/unit/test_measure.py",
+        "tests/gate2/unit/test_preregistration.py",
+        "tests/gate2/integration/test_preregistration_contract.py",
+        ".orchestration/remaining-work/runs/H3-F01/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F01/core.md",
+      "prompt_core_sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay.json",
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-F01",
+      "problem_ids": [],
+      "unlocks": [
+        "H3-F02"
+      ]
+    },
+    {
+      "id": "H3-F02",
+      "level": "H3",
+      "title": "Build bounded synthetic/generated workload, fault, restart, and recovery apparatus against current index/FVS surfaces",
+      "parent_id": "H2-F2",
+      "weight": 2,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-F01",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-C04",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-E05",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "gate2_synthetic_candidate",
+          "fingerprint": "88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+        },
+        {
+          "id": "persistent_index_attempt4",
+          "fingerprint": "279c585d62becee5d369077c063d634fe54524a5"
+        },
+        {
+          "id": "real_source_fvs_reconciliation",
+          "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+        },
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "resource_policy_v5",
+          "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+        },
+        {
+          "id": "gate2_faults_candidate",
+          "fingerprint": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1"
+        },
+        {
+          "id": "gate2_workload_candidate",
+          "fingerprint": "07a009b09890f7bede1087874e9242e064d8aacb"
+        },
+        {
+          "id": "gate2_model_candidate",
+          "fingerprint": "b3808a664c4e78a504d642c734277bbf833bdb3d"
+        },
+        {
+          "id": "gate2_experiments_candidate",
+          "fingerprint": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate2/workload.py",
+        "src/gate2/faults.py",
+        "src/gate2/recovery.py",
+        "tests/gate2/unit/test_workload.py",
+        "tests/gate2/unit/test_faults.py",
+        "tests/gate2/integration/test_recovery_apparatus.py",
+        ".orchestration/remaining-work/runs/H3-F02/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F02/core.md",
+      "prompt_core_sha256": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318",
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-F03"
+      ]
+    },
+    {
+      "id": "H3-F03",
+      "level": "H3",
+      "title": "Produce bounded scale/restart/performance evidence and mechanism decision without preselecting ANN/queue/cache services",
+      "parent_id": "H2-F2",
+      "weight": 2,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-F02",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "gate2_synthetic_candidate",
+          "fingerprint": "88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+        },
+        {
+          "id": "persistent_index_attempt4",
+          "fingerprint": "279c585d62becee5d369077c063d634fe54524a5"
+        },
+        {
+          "id": "resource_policy_v5",
+          "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+        },
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate2_reconciliation",
+          "fingerprint": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e"
+        },
+        {
+          "id": "gate2_decision_candidate",
+          "fingerprint": "061d8b9bf2c32c3d7ba68cb7e70c6c99478a045e"
+        },
+        {
+          "id": "gate2_verify_candidate",
+          "fingerprint": "a692e5036a8d5c75251b1c2416bbafda5ead2368"
+        },
+        {
+          "id": "gate2_cli_candidate",
+          "fingerprint": "ce1004bca5a5912dc08abc29f2ea4609fda58d87"
+        },
+        {
+          "id": "gate2_experiments_candidate",
+          "fingerprint": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c"
+        },
+        {
+          "id": "gate2_discrimination_candidate",
+          "fingerprint": "c78ad0b63693d73d22ed4faacf0858a8cfdc03d3"
+        },
+        {
+          "id": "gate2_disposition_schema_candidate",
+          "fingerprint": "c2052f28b8bd6e9e12eae0903269cc095d264e9e"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate2/decision.py",
+        "src/gate2/verify.py",
+        "src/gate2/cli.py",
+        "schemas/gate2/disposition.json",
+        "tests/gate2/unit/test_decision.py",
+        "tests/gate2/unit/test_verify.py",
+        "tests/gate2/integration/test_cli.py",
+        "tests/gate2/integration/test_scale_restart_decision.py",
+        ".orchestration/remaining-work/runs/H3-F03/"
+      ],
+      "resource_class": "HEAVY_CPU",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F03/core.md",
+      "prompt_core_sha256": "426dffec0606b65f50dd73e1d90aa9c98cb90e68233db05ee45d6d7e2166e037",
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-G01",
+        "H3-G03"
+      ]
+    },
+    {
+      "id": "H3-G01",
+      "level": "H3",
+      "title": "Analyze actual completed-root overlap and contract deltas; produce convergence/resolution matrix",
+      "parent_id": "H2-G1",
+      "weight": 2,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-A07",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-B05",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-C05",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-D05",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-E05",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-F03",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "execution_portfolio_design",
+          "fingerprint": "ab92ab94584978e4c5d71450724b5b932ac80188"
+        },
+        {
+          "id": "atlas_design",
+          "fingerprint": "164b8ebaa19beac8301be2f56fe2b66858722644"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        ".orchestration/remaining-work/convergence/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-G01/core.md",
+      "prompt_core_sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61",
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-G02"
+      ]
+    },
+    {
+      "id": "H3-G02",
+      "level": "H3",
+      "title": "Assemble reconciled integration candidate and run cross-system regression on an isolated integration branch",
+      "parent_id": "H2-G1",
+      "weight": 2,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-G01",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "resource_policy_v5",
+          "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/",
+        "tests/",
+        "schemas/",
+        ".orchestration/remaining-work/convergence/"
+      ],
+      "resource_class": "HEAVY_CPU",
+      "executor_mode": "SERIAL_TIGHT_COUPLING",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-G02/core.md",
+      "prompt_core_sha256": "fbd90ff50a02e3f5cc4d82385502823293164676514c07837cc8d4e58bf62783",
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-G03"
+      ]
+    },
+    {
+      "id": "H3-G03",
+      "level": "H3",
+      "title": "Close parallel verification/review debt and issue final current-scope local-first readiness receipt",
+      "parent_id": "H2-G2",
+      "weight": 1,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-G02",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-A07",
+          "kind": "HARD_VERIFY_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-B05",
+          "kind": "HARD_VERIFY_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-C05",
+          "kind": "HARD_VERIFY_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-D05",
+          "kind": "HARD_VERIFY_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-E05",
+          "kind": "HARD_VERIFY_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-F03",
+          "kind": "HARD_VERIFY_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "atlas_design",
+          "fingerprint": "164b8ebaa19beac8301be2f56fe2b66858722644"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        ".orchestration/remaining-work/verification/",
+        "docs/project/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "VERIFY_ONLY",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-G03/core.md",
+      "prompt_core_sha256": "da812bd7d354a0b323fde1e7446ea1742e396b195c2f8cf3b9e2f0e28740abfe",
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": []
+    },
+    {
+      "id": "H3-D02",
+      "level": "H3",
+      "title": "Add an explicit retrieval query-modality envelope and future image/video-reference seams without provider/model expansion",
+      "parent_id": "H2-D1",
+      "weight": 2,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-C05",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "vip_fvs_retrieval_adapter",
+          "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+        },
+        {
+          "id": "gate1_benchmark_spec",
+          "fingerprint": "0ee6fee4851a8087f63aba12f626b513c5563915"
+        },
+        {
+          "id": "gate1_synthetic_plan",
+          "fingerprint": "6910b3c74278255b533f74ebc0af413e44ea63e5"
+        },
+        {
+          "id": "execution_bootstrap_handoff",
+          "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/vip_fvs/retrieval_adapter.py",
+        "src/vip_fvs/query_modality.py",
+        "src/vip_fvs/cli.py",
+        "tests/vip_fvs/unit/test_query_modality.py",
+        ".orchestration/remaining-work/runs/H3-D02/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D02/v1.0.1/core.md",
+      "prompt_core_sha256": "cc4a963c8c57eb88429be78eaa4b418fd8747682feebde305d62e6e4d3b3baf0",
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-D05"
+      ]
+    },
+    {
+      "id": "H3-D03",
+      "level": "H3",
+      "title": "Reimplement controlled one-axis comparison, validity/outcome separation, and omission/failure accounting",
+      "parent_id": "H2-D2",
+      "weight": 2,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+        "tree": "212a8efaf87ce28bf8401914b968b5a0f9c1ce92",
+        "prompt_core_version": "h3-d03-core-v1.0.0",
+        "overlay_version": "h3-d03-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "gate1_synthetic_candidate": "2db80cdc666ef28e00e078db53d107b00a2bd41c",
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
+          "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+          "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+        }
+      },
+      "dependencies": [
+        {
+          "node_id": "H3-D01",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "gate1_synthetic_candidate",
+          "fingerprint": "2db80cdc666ef28e00e078db53d107b00a2bd41c"
+        },
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate1_benchmark_spec",
+          "fingerprint": "0ee6fee4851a8087f63aba12f626b513c5563915"
+        },
+        {
+          "id": "gate1_synthetic_plan",
+          "fingerprint": "6910b3c74278255b533f74ebc0af413e44ea63e5"
+        },
+        {
+          "id": "execution_bootstrap_handoff",
+          "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate1/ranking.py",
+        "src/gate1/evaluation.py",
+        "tests/gate1/unit/test_ranking.py",
+        "tests/gate1/unit/test_evaluation.py",
+        ".orchestration/remaining-work/runs/H3-D03/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D03/core.md",
+      "prompt_core_sha256": "deaab14c0eba5de6174bcad15f865b9c4d4ecb808af0b37452cc98e7131fc014",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-D03/overlay.json",
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-D03",
+      "problem_ids": [],
+      "unlocks": [
+        "H3-D05"
+      ]
+    },
+    {
+      "id": "H3-D04",
+      "level": "H3",
+      "title": "Reimplement Gate-1 artifact/control/verifier layer against current contracts without importing stale controller eligibility",
+      "parent_id": "H2-D2",
+      "weight": 2,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+        "tree": "373a2f35acebb61b4fd8c202af80cd9e100a6b1f",
+        "prompt_core_version": "h3-d04-core-v1.0.0",
+        "overlay_version": "h3-d04-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "gate1_synthetic_candidate": "2db80cdc666ef28e00e078db53d107b00a2bd41c",
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
+          "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+          "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+        }
+      },
+      "dependencies": [
+        {
+          "node_id": "H3-D01",
+          "kind": "SOFT_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "gate1_synthetic_candidate",
+          "fingerprint": "2db80cdc666ef28e00e078db53d107b00a2bd41c"
+        },
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate1_benchmark_spec",
+          "fingerprint": "0ee6fee4851a8087f63aba12f626b513c5563915"
+        },
+        {
+          "id": "gate1_synthetic_plan",
+          "fingerprint": "6910b3c74278255b533f74ebc0af413e44ea63e5"
+        },
+        {
+          "id": "execution_bootstrap_handoff",
+          "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate1/artifacts.py",
+        "src/gate1/verify.py",
+        "scripts/verify-gate1.py",
+        "schemas/gate1/",
+        "tests/gate1/unit/test_artifacts_verifier.py",
+        ".orchestration/remaining-work/runs/H3-D04/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D04/core.md",
+      "prompt_core_sha256": "f3aca5097b0fef0ca7192383d603b29751f584a20e988ca06ee62f292e3dfced",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-D04/overlay.json",
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-D04",
+      "problem_ids": [],
+      "unlocks": [
+        "H3-D05"
+      ]
+    },
+    {
+      "id": "H3-D05",
+      "level": "H3",
+      "title": "Build benchmark-ready local harness on synthetic/generated fixtures only; no real benchmark or winner claim",
+      "parent_id": "H2-D2",
+      "weight": 3,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-D02",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-D03",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-D04",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "gate1_synthetic_candidate",
+          "fingerprint": "2db80cdc666ef28e00e078db53d107b00a2bd41c"
+        },
+        {
+          "id": "vip_fvs_retrieval_adapter",
+          "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+        },
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "gate1_benchmark_spec",
+          "fingerprint": "0ee6fee4851a8087f63aba12f626b513c5563915"
+        },
+        {
+          "id": "gate1_synthetic_plan",
+          "fingerprint": "6910b3c74278255b533f74ebc0af413e44ea63e5"
+        },
+        {
+          "id": "execution_bootstrap_handoff",
+          "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate1/cli.py",
+        "src/gate1/harness.py",
+        "tests/gate1/fixtures/",
+        "tests/gate1/integration/",
+        ".orchestration/remaining-work/runs/H3-D05/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D05/v1.0.1/core.md",
+      "prompt_core_sha256": "4e9428b31f108edbcc2ebdbd9da276d8978f66266d9499cd7327405f82523bbd",
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-G01",
+        "H3-G03"
+      ]
+    }
+  ]
+}

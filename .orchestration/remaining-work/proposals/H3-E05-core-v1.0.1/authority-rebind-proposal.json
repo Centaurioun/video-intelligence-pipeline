@@ -1,0 +1,76 @@
+{
+  "proposal_schema": "remaining-work-authority-rebind-proposal.v1",
+  "proposal_id": "H3-E05-CORE-V1.0.1-AUTHORITY-REBIND",
+  "disposition": "PROPOSED_NOT_APPLIED",
+  "base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "task_id": "H3-E05",
+  "current_binding": {
+    "core_version": "h3-e05-core-v1.0.0",
+    "core_sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+    "atlas_write_domain": [
+      "src/gate3/qc.py",
+      "src/gate3/verify.py",
+      "src/gate3/receipt.py",
+      "src/vip_fvs/real_preview_verifier.py",
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      ".orchestration/remaining-work/runs/H3-E05/",
+      "tests/vip_fvs/unit/test_real_preview_qc.py"
+    ]
+  },
+  "proposed_binding": {
+    "core_version": "h3-e05-core-v1.0.1",
+    "core_sha256": "ecbf9418668f8b8190bafa30a57bf4a685eed2801e0c51e84442550f7dfc44ac",
+    "core_ref": ".orchestration/remaining-work/prompts/H3-E05/v1.0.1-proposal/core.md",
+    "core_metadata_ref": ".orchestration/remaining-work/prompts/H3-E05/v1.0.1-proposal/core.json",
+    "atlas_snapshot_ref": ".orchestration/remaining-work/proposals/H3-E05-core-v1.0.1/atlas-proposal.json",
+    "write_domain": [
+      "src/gate3/qc.py",
+      "src/gate3/verify.py",
+      "src/gate3/receipt.py",
+      "src/vip_fvs/real_preview_verifier.py",
+      "src/vip_fvs/real_preview_qc.py",
+      "src/vip_fvs/real_preview_receipt.py",
+      "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+      ".orchestration/remaining-work/runs/H3-E05/",
+      "tests/vip_fvs/unit/test_real_preview_qc.py",
+      "schemas/vip_fvs/real_preview_receipt.v2.json",
+      "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py",
+      "tests/vip_fvs/unit/test_real_preview_receipt.py"
+    ]
+  },
+  "exact_write_domain_delta": {
+    "added": [
+      "schemas/vip_fvs/real_preview_receipt.v2.json",
+      "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py",
+      "tests/vip_fvs/unit/test_real_preview_receipt.py"
+    ],
+    "removed": [],
+    "explicitly_excluded": [
+      "tests/vip_fvs/integration/test_real_preview_cli.py",
+      "tests/vip_fvs/unit/test_local_preview.py"
+    ]
+  },
+  "core_semantic_delta": "EXACT_WRITE_DOMAIN_ADDITIONS_ONLY",
+  "mechanical_metadata_delta": [
+    "core version",
+    "core SHA-256"
+  ],
+  "unchanged_contract_fields": [
+    "dependencies",
+    "resource class",
+    "behavioral deliverables",
+    "evidence-class rules",
+    "temporal authority rules",
+    "protected/archive exclusions",
+    "provider/cloud exclusions",
+    "production/Gate restrictions"
+  ],
+  "no_e04_e05_shared_write_collision": true,
+  "e05_state_change": false,
+  "dispatch": false,
+  "owner_authority_modified": false,
+  "owner_approval_required_before_rebinding_or_activation": true,
+  "proposed_e05_state": "PLANNED"
+}
