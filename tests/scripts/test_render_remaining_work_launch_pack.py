@@ -138,6 +138,7 @@ def test_render_pack_writes_copy_ready_prompt_and_manifest(tmp_path):
     assert 'fresh top-level Codex' in prompt
     assert 'gpt-5.6-luna' in prompt
     assert '# CORE' in prompt
+    assert all(line == line.rstrip() for line in prompt.splitlines())
 
 
 def test_render_pack_uses_atlas_overlay_ref_for_versioned_core(tmp_path):
