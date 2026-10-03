@@ -318,9 +318,9 @@
     {
       "id": "H2-D1",
       "level": "H2",
-      "title": "Gate-1-compatible evaluation/control contracts",
+      "title": "Capability and query-modality contracts",
       "parent_id": "H1-D",
-      "weight": 6,
+      "weight": 5,
       "state": "PLANNED",
       "candidate_generation": null,
       "dependencies": [],
@@ -339,9 +339,9 @@
     {
       "id": "H2-D2",
       "level": "H2",
-      "title": "Artifact/verifier and local benchmark harness",
+      "title": "Evaluation, artifact/verifier, and local benchmark harness",
       "parent_id": "H1-D",
-      "weight": 6,
+      "weight": 7,
       "state": "PLANNED",
       "candidate_generation": null,
       "dependencies": [],
@@ -1318,7 +1318,7 @@
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
-        "H3-D04",
+        "H3-D02",
         "H3-G01",
         "H3-G03"
       ]
@@ -1360,144 +1360,8 @@
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
-        "H3-D02",
-        "H3-D03"
-      ]
-    },
-    {
-      "id": "H3-D02",
-      "level": "H3",
-      "title": "Reimplement controlled one-axis comparison, validity/outcome separation, and omission/failure accounting",
-      "parent_id": "H2-D1",
-      "weight": 3,
-      "state": "PLANNED",
-      "candidate_generation": null,
-      "dependencies": [
-        {
-          "node_id": "H3-D01",
-          "kind": "HARD_BUILD_DEPENDENCY"
-        }
-      ],
-      "consumed_contracts": [
-        {
-          "id": "gate1_synthetic_candidate",
-          "fingerprint": "2db80cdc666ef28e00e078db53d107b00a2bd41c"
-        },
-        {
-          "id": "canonical_contracts",
-          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
-        }
-      ],
-      "produced_contracts": [],
-      "write_domain": [
-        "src/gate1/evaluation.py",
-        "tests/gate1/test_evaluation.py"
-      ],
-      "resource_class": "LIGHTWEIGHT_CPU_TEST",
-      "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": null,
-      "prompt_core_sha256": null,
-      "overlay_ref": null,
-      "verification_ref": null,
-      "problem_ids": [],
-      "unlocks": [
+        "H3-D03",
         "H3-D04"
-      ]
-    },
-    {
-      "id": "H3-D03",
-      "level": "H3",
-      "title": "Reimplement Gate-1 artifact/control/verifier layer against current contracts without importing stale controller eligibility",
-      "parent_id": "H2-D2",
-      "weight": 3,
-      "state": "PLANNED",
-      "candidate_generation": null,
-      "dependencies": [
-        {
-          "node_id": "H3-D01",
-          "kind": "SOFT_BUILD_DEPENDENCY"
-        }
-      ],
-      "consumed_contracts": [
-        {
-          "id": "gate1_synthetic_candidate",
-          "fingerprint": "2db80cdc666ef28e00e078db53d107b00a2bd41c"
-        },
-        {
-          "id": "canonical_contracts",
-          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
-        }
-      ],
-      "produced_contracts": [],
-      "write_domain": [
-        "src/gate1/artifacts.py",
-        "src/gate1/verify.py",
-        "schemas/gate1/",
-        "tests/gate1/test_artifacts_verifier.py"
-      ],
-      "resource_class": "LIGHTWEIGHT_CPU_TEST",
-      "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": null,
-      "prompt_core_sha256": null,
-      "overlay_ref": null,
-      "verification_ref": null,
-      "problem_ids": [],
-      "unlocks": [
-        "H3-D04"
-      ]
-    },
-    {
-      "id": "H3-D04",
-      "level": "H3",
-      "title": "Build benchmark-ready local harness on synthetic/generated fixtures only; no real benchmark or winner claim",
-      "parent_id": "H2-D2",
-      "weight": 3,
-      "state": "PLANNED",
-      "candidate_generation": null,
-      "dependencies": [
-        {
-          "node_id": "H3-D02",
-          "kind": "HARD_BUILD_DEPENDENCY"
-        },
-        {
-          "node_id": "H3-D03",
-          "kind": "HARD_BUILD_DEPENDENCY"
-        },
-        {
-          "node_id": "H3-C05",
-          "kind": "HARD_BUILD_DEPENDENCY"
-        }
-      ],
-      "consumed_contracts": [
-        {
-          "id": "gate1_synthetic_candidate",
-          "fingerprint": "2db80cdc666ef28e00e078db53d107b00a2bd41c"
-        },
-        {
-          "id": "vip_fvs_retrieval_adapter",
-          "fingerprint": "473948ce43ecc41f1b5e68a0208f58b217457fd0"
-        },
-        {
-          "id": "canonical_contracts",
-          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
-        }
-      ],
-      "produced_contracts": [],
-      "write_domain": [
-        "src/gate1/cli.py",
-        "src/gate1/harness.py",
-        "tests/gate1/integration/"
-      ],
-      "resource_class": "LIGHTWEIGHT_CPU_TEST",
-      "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": null,
-      "prompt_core_sha256": null,
-      "overlay_ref": null,
-      "verification_ref": null,
-      "problem_ids": [],
-      "unlocks": [
-        "H3-G01",
-        "H3-G03"
       ]
     },
     {
@@ -1897,7 +1761,7 @@
           "kind": "HARD_BUILD_DEPENDENCY"
         },
         {
-          "node_id": "H3-D04",
+          "node_id": "H3-D05",
           "kind": "HARD_BUILD_DEPENDENCY"
         },
         {
@@ -2006,7 +1870,7 @@
           "kind": "HARD_VERIFY_DEPENDENCY"
         },
         {
-          "node_id": "H3-D04",
+          "node_id": "H3-D05",
           "kind": "HARD_VERIFY_DEPENDENCY"
         },
         {
@@ -2041,6 +1905,183 @@
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": []
+    },
+    {
+      "id": "H3-D02",
+      "level": "H3",
+      "title": "Add an explicit retrieval query-modality envelope and future image/video-reference seams without provider/model expansion",
+      "parent_id": "H2-D1",
+      "weight": 2,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-C05",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "vip_fvs_retrieval_adapter",
+          "fingerprint": "473948ce43ecc41f1b5e68a0208f58b217457fd0"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/vip_fvs/retrieval_adapter.py",
+        "src/vip_fvs/cli.py",
+        "tests/vip_fvs/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-D05"
+      ]
+    },
+    {
+      "id": "H3-D03",
+      "level": "H3",
+      "title": "Reimplement controlled one-axis comparison, validity/outcome separation, and omission/failure accounting",
+      "parent_id": "H2-D2",
+      "weight": 2,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-D01",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "gate1_synthetic_candidate",
+          "fingerprint": "2db80cdc666ef28e00e078db53d107b00a2bd41c"
+        },
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate1/evaluation.py",
+        "tests/gate1/test_evaluation.py"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-D05"
+      ]
+    },
+    {
+      "id": "H3-D04",
+      "level": "H3",
+      "title": "Reimplement Gate-1 artifact/control/verifier layer against current contracts without importing stale controller eligibility",
+      "parent_id": "H2-D2",
+      "weight": 2,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-D01",
+          "kind": "SOFT_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "gate1_synthetic_candidate",
+          "fingerprint": "2db80cdc666ef28e00e078db53d107b00a2bd41c"
+        },
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate1/artifacts.py",
+        "src/gate1/verify.py",
+        "schemas/gate1/",
+        "tests/gate1/test_artifacts_verifier.py"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-D05"
+      ]
+    },
+    {
+      "id": "H3-D05",
+      "level": "H3",
+      "title": "Build benchmark-ready local harness on synthetic/generated fixtures only; no real benchmark or winner claim",
+      "parent_id": "H2-D2",
+      "weight": 3,
+      "state": "PLANNED",
+      "candidate_generation": null,
+      "dependencies": [
+        {
+          "node_id": "H3-D02",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-D03",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-D04",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        }
+      ],
+      "consumed_contracts": [
+        {
+          "id": "gate1_synthetic_candidate",
+          "fingerprint": "2db80cdc666ef28e00e078db53d107b00a2bd41c"
+        },
+        {
+          "id": "vip_fvs_retrieval_adapter",
+          "fingerprint": "473948ce43ecc41f1b5e68a0208f58b217457fd0"
+        },
+        {
+          "id": "canonical_contracts",
+          "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        }
+      ],
+      "produced_contracts": [],
+      "write_domain": [
+        "src/gate1/cli.py",
+        "src/gate1/harness.py",
+        "tests/gate1/integration/"
+      ],
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "prompt_core_ref": null,
+      "prompt_core_sha256": null,
+      "overlay_ref": null,
+      "verification_ref": null,
+      "problem_ids": [],
+      "unlocks": [
+        "H3-G01",
+        "H3-G03"
+      ]
     }
   ]
 }
