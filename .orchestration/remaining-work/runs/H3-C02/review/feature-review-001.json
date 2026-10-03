@@ -1,0 +1,19 @@
+{
+  "run_id": "H3-C02-BATCH006-20261003",
+  "lane_id": "VERIFY-FEATURE-REVIEW-001",
+  "base_sha": "f5b18c2c6e3fe3f8be7467091b3958cdc3b428df",
+  "candidate_sha": "16ff7ebb76fe2272e6a0f39e5197cbdd8c28abf9",
+  "candidate_tree": "72a4649abd61282e5cb4eb09724487cf4b1227ba",
+  "status": "FINDING_REMEDIATED_PENDING_REVIEW_OF_SUCCESSOR",
+  "findings": [
+    {
+      "severity": "CORRECTNESS",
+      "path": "src/vip_fvs/multi_source_index.py",
+      "finding": "The source digest verified before engine invocation was not compared with the digest observed by the engine, leaving a TOCTOU window where the engine could report indexing different bytes.",
+      "disposition": "REMEDIATED",
+      "resolution": "Compare the stable engine result source_sha256 with the manifest digest before returning an accepted disposition; mismatch emits REFUSED/SOURCE_DIGEST_MISMATCH_AFTER_INDEX. Added regression coverage."
+    }
+  ],
+  "contract_delta": false,
+  "persistent_index_contract_registry_modified": false
+}

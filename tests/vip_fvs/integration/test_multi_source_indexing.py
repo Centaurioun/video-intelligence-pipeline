@@ -51,7 +51,9 @@ class _Engine:
         if isinstance(outcome, Exception):
             raise outcome
         return outcome or SimpleNamespace(
-            path=str(input_path), source_sha256="", disposition="INDEXED",
+            path=str(input_path),
+            source_sha256=hashlib.sha256(Path(input_path).read_bytes()).hexdigest(),
+            disposition="INDEXED",
             row_start=0, row_end=1, error=None,
         )
 
@@ -138,6 +140,21 @@ def test_source_digest_change_refuses_that_entry_without_touching_unrelated_comp
     assert result.results[0].disposition in {"REFUSED", "FAILED"}
     assert (result.results[1].disposition, result.results[1].row_start, result.results[1].row_end) == ("SKIPPED_UNCHANGED", 7, 9)
     assert [path for kind, path in engine.calls if kind == "index"] == [good]
+
+
+def test_engine_observed_digest_mismatch_is_not_reported_as_indexed(tmp_path: Path):
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"manifest-authorized")
+    entry = _entry(source, "rev-a", b"manifest-authorized")
+    engine = _Engine({source: SimpleNamespace(
+        path=str(source), source_sha256="9" * 64, disposition="INDEXED",
+        row_start=0, row_end=1, error=None,
+    )})
+
+    result = _invoke(_manifest((entry,)), engine, tmp_path / "index", lambda _entry: True)
+
+    assert result.results[0].disposition == "REFUSED"
+    assert result.results[0].error == "SOURCE_DIGEST_MISMATCH_AFTER_INDEX"
 
 
 def test_duplicate_bytes_at_second_locator_preserve_reused_duplicate_disposition_and_row_range(tmp_path: Path):

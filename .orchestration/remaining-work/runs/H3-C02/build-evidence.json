@@ -1,13 +1,14 @@
 {
   "changed_paths": [
-    "src/vip_fvs/multi_source_index.py",
-    "tests/vip_fvs/integration/test_multi_source_indexing.py",
     ".orchestration/remaining-work/runs/H3-C02/build-evidence.json",
-    ".orchestration/remaining-work/runs/H3-C02/dispatch.json"
+    ".orchestration/remaining-work/runs/H3-C02/dispatch.json",
+    ".orchestration/remaining-work/runs/H3-C02/review/feature-review-001.json",
+    "src/vip_fvs/multi_source_index.py",
+    "tests/vip_fvs/integration/test_multi_source_indexing.py"
   ],
   "compile_check": "compileall passed for changed Python source and test",
   "contract_deltas": [],
-  "diff_check": "PASS: git diff --cached --check",
+  "diff_check": "PASS: git diff --check after review repair",
   "environment_recovery": {
     "environment": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0",
     "install_commands": [
@@ -25,17 +26,25 @@
   },
   "focused_core_tests": {
     "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_indexing.py experiments/persistent_local_index/tests/test_indexer.py",
-    "result": "24 passed"
+    "result": "25 passed"
   },
   "persistent_index_contract_registry_modified": false,
   "problems": [],
+  "review_finding_followup": {
+    "fix": "refuse results when engine-observed source_sha256 differs from manifest digest",
+    "focused_green": "9 passed",
+    "frozen_core_tests": "25 passed",
+    "review_result": "one correctness finding: validate engine-observed source digest",
+    "reviewed_candidate_sha": "16ff7ebb76fe2272e6a0f39e5197cbdd8c28abf9",
+    "tdd_red": "1 failed for expected source-digest mismatch disposition before fix"
+  },
   "secret_audit": {
     "matches": 0,
     "method": "high-confidence literal marker scan for Google, AWS, GitHub, OpenAI, TwelveLabs, Slack, and private-key patterns",
     "result": "PASS",
     "scope": "staged changes"
   },
-  "status": "BUILD_GREEN_PENDING_REVIEW",
+  "status": "BUILD_GREEN_PENDING_SUCCESSOR_REVIEW",
   "task_id": "H3-C02",
   "tdd": {
     "environment_failure_counted_as_red": false,

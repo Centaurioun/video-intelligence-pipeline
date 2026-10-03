@@ -147,6 +147,14 @@ def index_multi_source_manifest(
             disposition = getattr(indexed, "disposition", None)
             if not isinstance(disposition, str) or not disposition:
                 raise ValueError("ENGINE_DISPOSITION_MISSING")
+            observed_digest = getattr(indexed, "source_sha256", None)
+            if observed_digest != entry.source_sha256:
+                results.append(_entry_result(
+                    entry,
+                    "REFUSED",
+                    error="SOURCE_DIGEST_MISMATCH_AFTER_INDEX",
+                ))
+                continue
             row_start = getattr(indexed, "row_start", None)
             row_end = getattr(indexed, "row_end", None)
             source_path = getattr(indexed, "path", str(path))
