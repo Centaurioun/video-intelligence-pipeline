@@ -23,7 +23,7 @@
     "vip_fvs_coordinator": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
     "vip_fvs_real_source_service": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
     "vip_fvs_editorial_plan": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
-    "gate3_refinement": "8603c984fe6e3e789562f718a2de502130493d87",
+    "gate3_refinement": "a27f0081a94900ad3abc37f09e04d26345428062",
     "gate3_plan": "b2d92277e8d433d738055787fd8fa73a3e86092f",
     "gate3_qc": "e9161a659625dea00fb2b2cb5d269c2cc56de5af",
     "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
@@ -1606,13 +1606,13 @@
       "weight": 4,
       "state": "BUILD_GREEN",
       "candidate_generation": {
-        "sha": "0f24aac9fbbe28935fc831dc0f0268c3dddbe4eb",
-        "tree": "8f2cbc675793f3657701bede7edbc8e7f1d941a5",
+        "sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+        "tree": "994030816eca9db050a3ba53945baeb31b6c11a3",
         "prompt_core_version": "h3-e01-core-v1.0.0",
-        "overlay_version": "h3-e01-overlay-v1.1.0",
+        "overlay_version": "h3-e01-overlay-v1.1.1",
         "contract_fingerprints": {
           "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
-          "gate3_refinement": "8603c984fe6e3e789562f718a2de502130493d87",
+          "gate3_refinement": "a27f0081a94900ad3abc37f09e04d26345428062",
           "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
           "vip_fvs_refinement_adapter": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3"
         }
@@ -1625,7 +1625,7 @@
         },
         {
           "id": "gate3_refinement",
-          "fingerprint": "8603c984fe6e3e789562f718a2de502130493d87"
+          "fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062"
         },
         {
           "id": "real_source_fvs_reconciliation",

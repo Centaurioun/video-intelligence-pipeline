@@ -10,21 +10,24 @@
     "base_main_sha": "4474af4ca6157ee215b66047fc4a3eed1337b476",
     "historical_candidate_sha": "9d5d6209cbee04937174df6ba242506fea1bfbc8",
     "historical_execution_final_head": "4c608052e1352f9a9e60a36921c3c630a466993e",
-    "repaired_candidate_sha": "0f24aac9fbbe28935fc831dc0f0268c3dddbe4eb",
-    "repaired_candidate_tree": "8f2cbc675793f3657701bede7edbc8e7f1d941a5"
+    "initial_repaired_candidate_sha": "0f24aac9fbbe28935fc831dc0f0268c3dddbe4eb",
+    "initial_repaired_candidate_tree": "8f2cbc675793f3657701bede7edbc8e7f1d941a5",
+    "repaired_candidate_sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+    "repaired_candidate_tree": "994030816eca9db050a3ba53945baeb31b6c11a3"
   },
   "contract": {
     "id": "gate3_refinement",
     "old_fingerprint": "3f7ce5305702c38e8fa257cd4bb5ddb73ca497a4",
-    "repaired_source_blob_fingerprint": "8603c984fe6e3e789562f718a2de502130493d87",
+    "initial_repaired_source_blob_fingerprint": "8603c984fe6e3e789562f718a2de502130493d87",
+    "repaired_source_blob_fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062",
     "fingerprint_method": "git rev-parse <candidate>:src/gate3/refinement.py",
     "disposition": "ADVANCE_EXISTING_CONTRACT_ID"
   },
   "repair": {
     "request_identity_required_for_binding": true,
     "omission_behavior": "REFUSED_WITH_REFINEMENT_REQUEST_IDENTITY_REQUIRED",
-    "predicate_behavior": "C2 binding is structurally rejected if request identity is absent, malformed, or attempt-mismatched.",
-    "request_identity_inputs": "C2 binding entry, evidence_digest, and refinement_id identity derivation",
+    "predicate_behavior": "C2 binding is rejected if request identity is absent, malformed, attempt-mismatched, has an invalid canonical request digest, or disagrees with measured source revision/digest, stream, source-PTS interval, named locator, or declared timebase.",
+    "request_identity_inputs": "Full closed request payload and digest are carried in the C2 binding entry, validated against measured binding facts, covered by evidence_digest, and included in refinement_id derivation.",
     "functional_prototype_direct_callers": "Both authoritative synthetic calls now construct canonical request identity from the closed RefinementRequest shape."
   },
   "downstream": {
@@ -39,5 +42,12 @@
       "required": "Bind the exact H3-E01 candidate and a future exact H3-E02 candidate before READY; H3-E02 candidate is NOT_OBSERVED."
     }
   },
-  "status": "RECONCILED_AT_H3-E01; DESCENDANT_RECONCILIATION_REMAINS_OPEN"
+  "review_repair": {
+    "initial_review_candidate_sha": "0f24aac9fbbe28935fc831dc0f0268c3dddbe4eb",
+    "review_disposition": "NEEDS_WORK",
+    "finding": "A structurally valid request identity was not cross-checked against source revision/digest, stream, interval, and named locator in C2.",
+    "repair_candidate_sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+    "repair": "Carry canonical closed request payload, recompute request_digest, and fail closed unless request facts equal measured C2 facts."
+  },
+  "status": "RECONCILED_AT_H3-E01; FINAL_EXACT_REVIEW_PENDING; DESCENDANT_RECONCILIATION_REMAINS_OPEN"
 }

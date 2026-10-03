@@ -1,0 +1,27 @@
+{
+  "schema_version": "remaining-work-feature-review.v1",
+  "task_id": "H3-E01-CD-001-REPAIR",
+  "review_lane": "H4-FEATURE-REVIEW-CD-001",
+  "candidate_sha": "0f24aac9fbbe28935fc831dc0f0268c3dddbe4eb",
+  "shared_state_sha": "93fad9ee382e191526807edabc859c7d51ee386a",
+  "recommendation": "NEEDS_WORK",
+  "issues": [
+    {
+      "severity": "HIGH",
+      "finding": "A validly shaped request identity was hash-bound but not semantically checked against C2 source revision/digest, stream, interval, and named locator.",
+      "evidence": "src/gate3/refinement.py::_request_identity_failure checked shape/attempt/digest syntax; _binding_covers did not compare the request commitment to measured C2 facts.",
+      "repair_candidate_sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24"
+    }
+  ],
+  "strengths": [
+    "Omission and malformed identity refusal, digest inclusion, determinism/non-aliasing, adapter source/stream/timebase checks, and both prototype identities were confirmed.",
+    "The review found contract, compatibility, Problem-001, and E02/E03 shared-state dispositions consistent with bounded authority."
+  ],
+  "excluded": [
+    "Exhaustive Gate-3 behavior beyond assigned request/source/timebase authority checks",
+    "Real-archive execution",
+    "Providers/cloud behavior",
+    "Later gates",
+    "Performance"
+  ]
+}

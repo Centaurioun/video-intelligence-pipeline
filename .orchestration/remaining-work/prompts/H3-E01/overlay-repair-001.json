@@ -10,9 +10,9 @@
     "MIXED_HEAVY": 1,
     "ENV_ADMIN": 1
   },
-  "reconciled_at_head": "0f24aac9fbbe28935fc831dc0f0268c3dddbe4eb",
+  "reconciled_at_head": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
   "task_id": "H3-E01",
-  "version": "h3-e01-overlay-v1.1.0",
+  "version": "h3-e01-overlay-v1.1.1",
   "dependency_heads": {},
   "branch": "codex/h3-e01-cd-001-repair-20261003",
   "open_problem_ids": [],

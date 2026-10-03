@@ -10,11 +10,11 @@
     "MIXED_HEAVY": 1,
     "ENV_ADMIN": 1
   },
-  "reconciled_at_head": "0f24aac9fbbe28935fc831dc0f0268c3dddbe4eb",
+  "reconciled_at_head": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
   "task_id": "H3-E02",
   "version": "h3-e02-overlay-after-e01-cd-001-v1.0.0",
   "dependency_heads": {
-    "H3-E01": "0f24aac9fbbe28935fc831dc0f0268c3dddbe4eb"
+    "H3-E01": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24"
   },
   "branch": "NOT_LAUNCHED",
   "open_problem_ids": [
@@ -24,7 +24,7 @@
     {
       "delta_id": "H3-E01-CD-001",
       "contract_id": "gate3_refinement",
-      "fingerprint": "8603c984fe6e3e789562f718a2de502130493d87",
+      "fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062",
       "status": "PENDING_H3_E02_CONSUMER_RECONCILIATION"
     }
   ],

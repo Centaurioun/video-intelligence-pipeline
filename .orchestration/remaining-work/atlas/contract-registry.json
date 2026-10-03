@@ -124,9 +124,9 @@
     },
     {
       "id": "gate3_refinement",
-      "fingerprint": "8603c984fe6e3e789562f718a2de502130493d87",
+      "fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062",
       "kind": "GIT_BLOB",
-      "source": "src/gate3/refinement.py@0f24aac9fbbe28935fc831dc0f0268c3dddbe4eb"
+      "source": "src/gate3/refinement.py@5a092cd27f7eebfa61c6e2736e537aa0f2899d24"
     },
     {
       "id": "gate3_plan",

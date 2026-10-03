@@ -7,7 +7,7 @@
       "H3-E01_status": "RESOLVED_AT_H3-E01",
       "severity": "HIGH",
       "frontier_impact": "DESCENDANT_RECONCILIATION_REQUIRED",
-      "evidence": "Repaired candidate 0f24aac9fbbe28935fc831dc0f0268c3dddbe4eb; gate3_refinement blob 8603c984fe6e3e789562f718a2de502130493d87; focused regressions 122 passed.",
+      "evidence": "Repaired candidate 5a092cd27f7eebfa61c6e2736e537aa0f2899d24; gate3_refinement blob a27f0081a94900ad3abc37f09e04d26345428062; focused regressions 127 passed; exact review repair remains pending independent rereview.",
       "downstream_status": {
         "H3-E02": "OPEN_AND_DIRTY_BY_CONTRACT_DELTA; NOT_LAUNCHED",
         "H3-E03": "OPEN_AND_DIRTY_BY_CONTRACT_DELTA; NOT_LAUNCHED"
