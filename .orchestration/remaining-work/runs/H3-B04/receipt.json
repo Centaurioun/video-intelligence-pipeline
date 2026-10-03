@@ -8,6 +8,7 @@
     "H3-B03": "b73416b731b5332d780c56692ee5f42911d1fae8"
   },
   "execution_branch": "execution/h3-b04-batch-003-20261003",
+  "overlay_authority_note": "The canonical overlay binds valid full Git SHA 2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b. The Base token supplied in chat did not resolve as a Git object; packet and workspace preflights used the canonical overlay value.",
   "candidate_generation": {
     "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
     "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
