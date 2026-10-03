@@ -38,6 +38,10 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+if [[ "$task_mode" -eq 0 && ( -n "$task_id" || -n "$task_overlay" || -n "$preflight_root" ) ]]; then
+  printf 'FAIL  task-only options require --task-mode\n' >&2
+  exit 2
+fi
 if [[ "$task_mode" -eq 1 && "$require_pushed" -eq 1 ]]; then
   printf 'FAIL  --task-mode cannot be combined with --require-pushed\n' >&2
   exit 2

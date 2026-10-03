@@ -185,6 +185,13 @@ def test_task_mode_cannot_satisfy_require_pushed(tmp_path):
     assert "cannot be combined" in result.stderr
 
 
+def test_task_only_options_are_rejected_without_task_mode(tmp_path):
+    _, worktree, _ = make_atlas_repo(tmp_path)
+    result = run_verify(worktree, "--task-id", "H3-X01")
+    assert result.returncode == 2
+    assert "task-only options require --task-mode" in result.stderr
+
+
 def run_reference_check(tmp_path: Path, monkeypatch, *, external: bytes | None, curated: bytes | None):
     spec = importlib.util.spec_from_file_location("build_reference_pack_test", REFERENCE_BUILDER)
     assert spec and spec.loader
