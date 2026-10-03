@@ -1,6 +1,7 @@
 """Independent, fail-closed verification for the local-only Gate-1 artifact set."""
 from __future__ import annotations
 
+from datetime import datetime
 import ast
 import json
 import math
@@ -31,6 +32,13 @@ _TYPES = {
     "number": lambda x: isinstance(x, (int, float)) and not isinstance(x, bool),
     "boolean": lambda x: isinstance(x, bool), "null": lambda x: x is None,
 }
+_SCHEMA_KEYWORDS = {
+    "$schema", "$id", "type", "const", "enum", "required", "properties",
+    "patternProperties", "additionalProperties", "items", "minItems", "maxItems",
+    "uniqueItems", "minLength", "pattern", "minimum", "maximum", "minProperties",
+    "oneOf", "anyOf", "format",
+}
+_JSON_TYPES = frozenset(_TYPES)
 
 
 def _need(ok: Any, message: str) -> None:
@@ -40,7 +48,11 @@ def _need(ok: Any, message: str) -> None:
 
 def _schema_instance(schema: Any, value: Any, where: str) -> None:
     if not isinstance(schema, Mapping):
-        return
+        raise VerificationError(f"{where} schema is not an object")
+    unknown = set(schema) - _SCHEMA_KEYWORDS
+    _need(not unknown, f"{where} schema uses unsupported keywords {sorted(unknown)}")
+    _need(schema.get("format") in (None, "date-time"),
+          f"{where} schema uses unsupported format {schema.get('format')!r}")
     if "const" in schema:
         _need(value == schema["const"], f"{where} must equal {schema['const']!r}")
     if "enum" in schema:
@@ -50,8 +62,32 @@ def _schema_instance(schema: Any, value: Any, where: str) -> None:
         accepted = [types] if isinstance(types, str) else types
         _need(any(_TYPES[t](value) for t in accepted), f"{where} has wrong JSON type")
         if value is None:
-            return
+            # JSON Schema applies sibling constraints even when a union accepts null.
+            pass
+    if "oneOf" in schema:
+        branches = schema["oneOf"]
+        _need(isinstance(branches, list) and branches, f"{where} schema oneOf must be a non-empty array")
+        matches = 0
+        for branch in branches:
+            try:
+                _schema_instance(branch, value, where)
+                matches += 1
+            except VerificationError:
+                pass
+        _need(matches == 1, f"{where} must match exactly one oneOf branch")
+    if "anyOf" in schema:
+        branches = schema["anyOf"]
+        _need(isinstance(branches, list) and branches, f"{where} schema anyOf must be a non-empty array")
+        matches = 0
+        for branch in branches:
+            try:
+                _schema_instance(branch, value, where)
+                matches += 1
+            except VerificationError:
+                pass
+        _need(matches >= 1, f"{where} must match at least one anyOf branch")
     if isinstance(value, Mapping):
+        _need(len(value) >= schema.get("minProperties", 0), f"{where} has too few properties")
         required = schema.get("required", ())
         missing = set(required) - set(value)
         _need(not missing, f"{where} missing required fields {sorted(missing)}")
@@ -59,14 +95,14 @@ def _schema_instance(schema: Any, value: Any, where: str) -> None:
         patterns = schema.get("patternProperties", {})
         for key in value:
             matched = key in props
+            if key in props:
+                _schema_instance(props[key], value[key], f"{where}.{key}")
             for pattern, sub in patterns.items():
                 if re.search(pattern, str(key)):
                     matched = True
                     _schema_instance(sub, value[key], f"{where}.{key}")
             if schema.get("additionalProperties") is False:
                 _need(matched, f"{where} has undeclared field {key!r}")
-            elif key in props:
-                _schema_instance(props[key], value[key], f"{where}.{key}")
             elif isinstance(schema.get("additionalProperties"), Mapping):
                 _schema_instance(schema["additionalProperties"], value[key], f"{where}.{key}")
     if isinstance(value, list):
@@ -82,8 +118,47 @@ def _schema_instance(schema: Any, value: Any, where: str) -> None:
         _need(len(value) >= schema.get("minLength", 0), f"{where} is too short")
         if "pattern" in schema:
             _need(re.search(schema["pattern"], value) is not None, f"{where} has invalid format")
+        if schema.get("format") == "date-time":
+            _need(bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})", value)),
+                  f"{where} is not a date-time")
+            try:
+                datetime.fromisoformat(value.replace("Z", "+00:00"))
+            except ValueError:
+                raise VerificationError(f"{where} is not a date-time") from None
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         _need(value >= schema.get("minimum", -float("inf")), f"{where} is below minimum")
+        _need(value <= schema.get("maximum", float("inf")), f"{where} is above maximum")
+
+
+def _validate_schema_definition(schema: Any, where: str) -> None:
+    _need(isinstance(schema, Mapping), f"{where} schema must be an object")
+    unknown = set(schema) - _SCHEMA_KEYWORDS
+    _need(not unknown, f"{where} schema uses unsupported keywords {sorted(unknown)}")
+    if "type" in schema:
+        types = schema["type"]
+        types = [types] if isinstance(types, str) else types
+        _need(isinstance(types, list) and bool(types) and set(types) <= _JSON_TYPES,
+              f"{where} schema has unsupported type declaration")
+    _need(schema.get("format") in (None, "date-time"),
+          f"{where} schema uses unsupported format {schema.get('format')!r}")
+    if "pattern" in schema:
+        try:
+            re.compile(schema["pattern"])
+        except (TypeError, re.error) as exc:
+            raise VerificationError(f"{where} schema has invalid pattern: {exc}") from exc
+    for field in ("properties", "patternProperties"):
+        if field in schema:
+            _need(isinstance(schema[field], Mapping), f"{where} schema {field} must be an object")
+            for key, sub in schema[field].items():
+                _validate_schema_definition(sub, f"{where}.{key}")
+    for field in ("items", "additionalProperties"):
+        if isinstance(schema.get(field), Mapping):
+            _validate_schema_definition(schema[field], f"{where}.{field}")
+    for field in ("oneOf", "anyOf"):
+        if field in schema:
+            _need(isinstance(schema[field], list) and schema[field], f"{where} schema {field} must be a non-empty array")
+            for ix, sub in enumerate(schema[field]):
+                _validate_schema_definition(sub, f"{where}.{field}[{ix}]")
 
 
 def verify_schemas(schema_root: Path = DEFAULT_SCHEMA_ROOT) -> None:
@@ -112,6 +187,7 @@ def verify_schemas(schema_root: Path = DEFAULT_SCHEMA_ROOT) -> None:
         except (OSError, json.JSONDecodeError) as exc:
             raise VerificationError(f"invalid registered schema {filename}: {exc}") from exc
         _need(schema.get("required"), f"{artifact} schema has no required fields")
+        _validate_schema_definition(schema, artifact)
 
 
 def _check_schemas(candidate: Mapping[str, Any], schema_root: Path | None) -> None:
@@ -141,10 +217,32 @@ def _verify_digests(c: Mapping[str, Any]) -> None:
 def _verify_records(c: Mapping[str, Any]) -> None:
     contract, manifest = c["comparison_contract.json"], c["run_manifest.json"]
     descriptors, policies = c["capability_descriptors.jsonl"], c["policy_decisions.jsonl"]
+    _need(contract.get("execution_mode") == manifest.get("execution_mode") == "SYNTHETIC", REAL_REFUSAL)
+    protocol_invalid = False
     try:
         validate_comparison(contract, descriptors, policies, manifest)
     except (ContractError, KeyError, TypeError, ValueError) as exc:
-        raise VerificationError(f"current D01 contract rejected artifact declarations: {exc}") from exc
+        if str(exc) != "declared changed axis must be present and differ across arms":
+            raise VerificationError(f"current D01 contract rejected artifact declarations: {exc}") from exc
+        _need(manifest.get("status") == "INVALID_PROTOCOL",
+              "D01 protocol failure must be marked INVALID_PROTOCOL")
+        # Re-run every other D01 authority, policy, source, provenance, and
+        # firewall check with a real differing descriptor axis. This narrow
+        # normalization prevents the comparability exception from masking a
+        # second contract failure.
+        fields = (set(descriptors[0]) & set(descriptors[1])) - {"record_id", "arm_id", "policy_decision_id"}
+        substitute = next((field for field in sorted(fields)
+                           if descriptors[0].get(field) != descriptors[1].get(field)), None)
+        _need(substitute is not None, "INVALID_PROTOCOL has no independently verifiable changed-axis declaration")
+        normalized_contract = dict(contract, changed_axis=substitute)
+        try:
+            validate_comparison(normalized_contract, descriptors, policies, manifest)
+        except (ContractError, KeyError, TypeError, ValueError) as other:
+            raise VerificationError(f"current D01 contract rejected artifact declarations: {other}") from other
+        protocol_invalid = True
+    if not protocol_invalid:
+        _need(manifest.get("status") != "INVALID_PROTOCOL",
+              "INVALID_PROTOCOL status requires a recomputed D01 protocol failure")
     _need(contract["execution_mode"] == "SYNTHETIC" and manifest["execution_mode"] == "SYNTHETIC",
           REAL_REFUSAL)
     arms = set(contract["arm_ids"])
@@ -306,20 +404,33 @@ def _independent_report(c: Mapping[str, Any]) -> dict[str, Any]:
         arm_values[arm] = hits / len(query_ids)
     delta = arm_values[arm_ids[1]] - arm_values[arm_ids[0]]
     failure_event = c["failure_ledger.json"]["event_type"]
-    if failure_event == "RESOURCE_OPERABILITY":
+    protocol_invalid = c["run_manifest.json"].get("status") == "INVALID_PROTOCOL"
+    if protocol_invalid:
+        status, failure_class = "INVALID_PROTOCOL", None
+        validity, primary_value = "INVALID_PROTOCOL", None
+        conclusion = "COMPARISON_INVALID_NO_OUTCOME_CLAIM"
+    elif failure_event == "RESOURCE_OPERABILITY":
         status, failure_class = "FAIL", "RESOURCE_OPERABILITY"
+        validity, primary_value = "VALID", delta
+        conclusion = "SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM"
     elif metric.get("require_complete_coverage", False) and incomplete:
         status, failure_class = "FAIL", "COVERAGE_INCOMPLETE"
+        validity, primary_value = "VALID", delta
+        conclusion = "SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM"
     elif delta >= min_delta:
         status, failure_class = "PASS", None
+        validity, primary_value = "VALID", delta
+        conclusion = "SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM"
     else:
         status, failure_class = "FAIL", "QUALITY"
+        validity, primary_value = "VALID", delta
+        conclusion = "SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM"
     return {
-        "comparison_id": contract["comparison_id"], "validity": "VALID",
+        "comparison_id": contract["comparison_id"], "validity": validity,
         "benchmark_status": status, "primary_metric_id": metric["metric_id"],
-        "primary_value": delta, "arm_values": arm_values, "coverage": coverage,
+        "primary_value": primary_value, "arm_values": arm_values, "coverage": coverage,
         "failure_class": failure_class,
-        "conclusion": "SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM",
+        "conclusion": conclusion,
     }
 
 
@@ -355,7 +466,7 @@ def verify_artifact_set(candidate: Mapping[str, Any], *, mode: str = "SYNTHETIC"
     _verify_digests(candidate)
     _verify_records(candidate)
     _need(candidate["run_manifest.json"]["execution_mode"] == "SYNTHETIC", REAL_REFUSAL)
-    _need(candidate["run_manifest.json"]["status"] in {"PLANNED", "VALID", "NOT_RUN"},
+    _need(candidate["run_manifest.json"]["status"] in {"PLANNED", "VALID", "INVALID_PROTOCOL", "NOT_RUN"},
           "synthetic run status cannot claim an execution outcome")
     expected = _independent_rankings(candidate)
     _need(candidate["ranked_candidates.jsonl"] == expected,

@@ -116,8 +116,8 @@ def _valid_synthetic_candidate():
                             "window_profile_digest": "b" * 64, "metric": "cosine",
                             "normalization": "l2", "provider_family": "synthetic"},
         "arm_ids": arms, "operation": "embedding", "primary_metric": {"metric_id": "hit@1", "k": 1,
-        "min_delta": 0.1, "require_complete_coverage": True}, "decision_rule": {"rule": "frozen"},
-        "validity_rules": {"complete": True}, "dependency_refs": {"gate0_terminal_sha": None},
+        "min_delta": 0.1, "require_complete_coverage": True}, "decision_rule": {"comparison": "difference"},
+        "validity_rules": {"require_complete_coverage": True}, "dependency_refs": {"gate0_terminal_sha": None},
         "policy_eligibility": {"a": "p", "b": "p"}, "tie_rule": "(-score,candidate_id_utf8)",
         "retry_policy": "none", "resource_budget": {"max_attempts": 1}, "owner_approval_ref": "synthetic",
     }
@@ -272,6 +272,92 @@ def test_valid_resource_failure_reference_is_accepted():
                                              affected_refs=[env_id])
     candidate["benchmark_report.json"] = _independent_report(candidate)
     verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+def test_registered_json_schema_constraints_are_enforced_fail_closed():
+    import json
+    from pathlib import Path
+
+    from gate1.verify import VerificationError, _schema_instance
+
+    schemas = Path(__file__).resolve().parents[3] / "schemas" / "gate1"
+    contract_schema = json.loads((schemas / "comparison_contract.json").read_text())
+    with pytest.raises(VerificationError):
+        _schema_instance(contract_schema, {**_valid_synthetic_candidate()["comparison_contract.json"],
+                                           "validity_rules": {"max_failure_rate": 1.5}}, "contract")
+    with pytest.raises(VerificationError):
+        _schema_instance({"oneOf": [{"type": "string"}, {"type": "string", "minLength": 1}]}, "x", "value")
+    with pytest.raises(VerificationError):
+        _schema_instance({"anyOf": [{"type": "integer"}, {"const": "NOT_OBSERVED"}]}, False, "value")
+    with pytest.raises(VerificationError):
+        _schema_instance({"type": "string", "format": "date-time"}, "yesterday", "value")
+    with pytest.raises(VerificationError, match="unsupported format"):
+        _schema_instance({"type": "string", "format": "ipv6"}, "::1", "value")
+    with pytest.raises(VerificationError):
+        _schema_instance({"type": "object", "minProperties": 1}, {}, "value")
+
+
+def _mark_protocol_invalid(candidate):
+    from gate1.artifacts import contract_digest, derived_run_id
+    from gate1.verify import _independent_report
+
+    contract = candidate["comparison_contract.json"]
+    manifest = candidate["run_manifest.json"]
+    contract["changed_axis"] = "capability_revision"  # equal across arms: a protocol-comparability failure
+    manifest["contract_digest"] = contract_digest(contract)
+    manifest["status"] = "INVALID_PROTOCOL"
+    manifest["frozen_protocol_digest"] = frozen_protocol_digest(
+        contract, candidate["capability_descriptors.jsonl"], candidate["policy_decisions.jsonl"], manifest)
+    manifest["run_id"] = derived_run_id(manifest["frozen_protocol_digest"])
+    manifest["provenance"]["run_id"] = manifest["run_id"]
+    for row in candidate["embedding_results.jsonl"]:
+        row["envelope"]["run_id"] = manifest["run_id"]
+    candidate["failure_ledger.json"]["run_id"] = manifest["run_id"]
+    candidate["benchmark_report.json"] = _independent_report(candidate)
+    return candidate
+
+
+def _reseal_candidate(candidate):
+    from gate1.artifacts import derived_run_id, policy_digest
+    from gate1.verify import _independent_report
+
+    manifest = candidate["run_manifest.json"]
+    manifest["policy_digest"] = policy_digest(candidate["policy_decisions.jsonl"])
+    manifest["frozen_protocol_digest"] = frozen_protocol_digest(
+        candidate["comparison_contract.json"], candidate["capability_descriptors.jsonl"],
+        candidate["policy_decisions.jsonl"], manifest)
+    manifest["run_id"] = derived_run_id(manifest["frozen_protocol_digest"])
+    manifest["provenance"]["run_id"] = manifest["run_id"]
+    for row in candidate["embedding_results.jsonl"]:
+        row["envelope"]["run_id"] = manifest["run_id"]
+    candidate["failure_ledger.json"]["run_id"] = manifest["run_id"]
+    candidate["benchmark_report.json"] = _independent_report(candidate)
+    return candidate
+
+
+def test_protocol_invalid_synthetic_artifacts_verify_only_as_no_outcome():
+    from gate1.verify import VerificationError, verify_artifact_set
+
+    candidate = _mark_protocol_invalid(_valid_synthetic_candidate())
+    verify_artifact_set(candidate, mode="SYNTHETIC")
+    assert candidate["benchmark_report.json"]["validity"] == "INVALID_PROTOCOL"
+    assert candidate["benchmark_report.json"]["benchmark_status"] == "INVALID_PROTOCOL"
+    assert candidate["benchmark_report.json"]["primary_value"] is None
+    assert candidate["benchmark_report.json"]["conclusion"] == "COMPARISON_INVALID_NO_OUTCOME_CLAIM"
+
+    candidate["benchmark_report.json"]["primary_value"] = 0.0
+    with pytest.raises(VerificationError, match="report"):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+def test_protocol_invalid_artifacts_do_not_bypass_policy_or_status_checks():
+    from gate1.verify import VerificationError, verify_artifact_set
+
+    candidate = _mark_protocol_invalid(_valid_synthetic_candidate())
+    candidate["policy_decisions.jsonl"][0]["decision"] = "DENY"
+    _reseal_candidate(candidate)
+    with pytest.raises(VerificationError, match="D01 contract rejected"):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
 
 
 def test_rank_score_forgery_is_rejected_even_with_other_artifacts_unchanged():
