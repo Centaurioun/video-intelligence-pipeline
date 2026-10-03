@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "record_type": "remaining_work_chunk_h_closeout",
+  "date": "2026-10-03",
+  "chunk": "H",
+  "phase": "9-controlled-main-promotion-readback",
+  "promoted_execution_base_main_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "overlay_refresh_branch": "state/remaining-work-prompts-ready-20261003",
+  "status": "PROMPTS_READY_FOR_DISPATCH",
+  "launch_pack_ref": ".orchestration/remaining-work/launch-packs/batch-001/manifest.json",
+  "launch_tasks": [
+    "H3-B01",
+    "H3-C01",
+    "H3-E01",
+    "H3-A01",
+    "H3-D01",
+    "H3-F01"
+  ],
+  "prompts_dispatched": false,
+  "note": "A subsequent metadata/readiness merge may create a descendant main SHA. Launch base remains the exact promoted execution base above; post-base changes are limited to overlays, copy-ready prompts, controller/readiness state, and project handoff docs."
+}

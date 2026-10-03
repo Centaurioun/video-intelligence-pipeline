@@ -1,6 +1,6 @@
 # Video Intelligence Pipeline — Current State & Handoff
 
-> **Fresh-session continuity:** read `docs/project/04_FRESH_SESSION_EXECUTION_HANDOFF_2026-10-03.md` for the frozen D5 -> D6 recovery procedure. The mutable resume pointer has since advanced through D6; the checkpoint below is authoritative for D7.
+> **Fresh-session continuity:** canonical `main` now contains the complete Remaining Work Atlas, 33 Frozen Cores, launch tooling, and `batch-001`; read the current controller state and Launch Pack before execution.
 
 ## 0A. 2026-10-03 Remaining-Work Execution Atlas Current-State Override
 
@@ -23,53 +23,32 @@ Current behavior:
 - Future work is represented by the Remaining Work Atlas plus versioned prompt cores/launch overlays/Launch Packs. Fresh controllers reconcile deltas instead of redesigning the backlog.
 - Current H0=100 targets the authorized local-first implementation+verification finish line; separately authorized protected/archive/provider/production/Gate work remains outside that denominator until rebaseline.
 
-## 0B. 2026-10-03 Remaining-Work Atlas Chunk-D7 checkpoint
+## 0B. 2026-10-03 Remaining-Work Atlas — PROMPTS READY FOR DISPATCH
 
-Chunk A policy promotion remains canonical on `main`.
+Canonical Atlas/tooling/prompt-library promotion completed at:
+`main@ee376e50936be6859b4b08dbbf57dbd8642f36fd`.
 
-Chunk B Atlas machinery remains durable on:
-`execution/remaining-work-atlas-machinery-20261003@fd416e9ec03a2d4a5e7899dbd3d0422bec494602`.
+Current verified dispatch state:
 
-Chunk C frozen Atlas remains durable on:
-`execution/remaining-work-atlas-toc-20261003@35585a13f1f51ac106ec67902ef6df067423c73f`.
+- full Frozen Core library: **33 / 33** across `H1-A..H1-G`
+- exact UTF-8 byte hash audit: **PASS 33 / 33**
+- historical D1-D5 hash-helper defect repaired as metadata only; no Frozen Core semantic/content rewrite
+- Launch Pack renderer runtime tests: **9 / 9 PASS**
+- exact Atlas verifier script: valid synthetic fixture PASS; writer-overlap negative fixture correctly refused
+- first real Launch Pack: `.orchestration/remaining-work/launch-packs/batch-001/manifest.json`
+- first batch: **6 independent BUILD roots** — `H3-B01, H3-C01, H3-E01, H3-A01, H3-D01, H3-F01`
+- write-domain overlap pairs: **0**
+- initial batch resource class: **LIGHTWEIGHT_CPU_TEST** only
+- resource-policy v5: **ACTIVE**; heavy/FFmpeg/model calibration remains adaptive and was not fabricated here
+- resolved Codex model for this Goal: `gpt-5.6-luna`, reasoning `medium`, family `LUNA`
+- Launch Overlays are bound to promoted execution base `ee376e50936be6859b4b08dbbf57dbd8642f36fd`
+- prompts dispatched: **NO**
+- controller state: `PROMPTS_READY_FOR_DISPATCH`
+- immediate next action: **copy the six batch-001 prompts into six fresh top-level Codex sessions and start execution concurrently**
 
-Prompt-library durable chain:
-- D1 / H1-A: `execution/remaining-work-prompts-h1-a-20261003@fa7aeb40487ca7b767e94fbb76f094eb0b43779e`
-- D2 / H1-B: `execution/remaining-work-prompts-h1-b-20261003@97082e54de6bd1197e03dc1ab5b8ef0068ba7e42`
-- D3 / H1-C: `execution/remaining-work-prompts-h1-c-20261003@14c4d3ba737e2b8658a13c49836a17f49b2f0e11`
-- D4 / H1-D: `execution/remaining-work-prompts-h1-d-20261003@daf56385d0d9777f5d90abeb479a1e3c2112c9db`
-- D5 / H1-E: `execution/remaining-work-prompts-h1-e-20261003@bd8ab438e792801cebb58706dce76a974b984ca5`
-- D6 / H1-F: `execution/remaining-work-prompts-h1-f-20261003@ddb3eb23401da9d8b53d063a20cbd0d57e9d5ef6`
-- D7 / H1-G: `execution/remaining-work-prompts-h1-g-20261003@9dd524886ec482a02bba6b98a92aec72f6ee0f27`
+Authority remains unchanged: no protected/archive execution, provider/cloud calls, model downloads, production render/export, Gate promotion, or real-media editing/export is authorized by this readiness state.
 
-Current D7 state:
-
-- H1-G prompt cores frozen: `H3-G01..H3-G03`
-- complete frozen prompt library: `33` across `H1-A..H1-G`
-- H3-G01 computes actual root overlap/contract deltas only; H3-G02 owns isolated serial-tight-coupling integration; H3-G03 is VERIFY_ONLY
-- clean Git merge is not semantic proof; convergence does not reopen settled architecture
-- preserved Gate-2 certified candidate is mechanism/reference evidence only; stale Gate-2 controller/runtime state is not imported
-- real reliability/scale outcome remains `NOT_OBSERVED`; no ANN/vector database/cache/queue/daemon/other mechanism is preselected or adopted
-- H3-F03 remains `HEAVY_CPU` under resource-policy v5; H3-F01/F02 remain `LIGHTWEIGHT_CPU_TEST`
-- verified FVS chain is the regression baseline, not replaced
-- temporal authority remains source-native measured PTS/timebase only
-- semantic candidates remain `MATCHED` and non-binding until measured refinement
-- human editorial decisions remain `EDITORIAL_INFERENCE` and sealed append-only lineage
-- plan revisions are digest-bound and exact prior-revision linked
-- render scope remains `NON_PRODUCTION_PREVIEW`
-- E04 resource class: `FFMPEG_HEAVY` under resource-policy v5; generated/non-protected fixtures only for automated real-tool runs
-- independent verifier + TechnicalQC + receipt closure does not grant production/export authority
-- visual/audio/editorial suitability remains `NOT_OBSERVED` unless separately evidenced
-- GitHub refetch/hash/metadata static audit: `PASS`
-- exact branch runtime verifier: `NOT_OBSERVED`
-- controller state: `PROMPT_LIBRARY_FULL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_H1_G_FROZEN`
-- Launch Overlay generated: `NO`
-- Launch Pack generated: `NO`
-- prompts dispatched: `NO`
-- next chunk: **E — Launch machinery: renderer, overlays, batch selection tests, first real Launch Pack (do not dispatch yet)**
-
-Do not regenerate H1-A..H1-G merely because their prompt files are not yet on `main`; resume from the exact D7 branch/closeout above.
-
+Fresh controllers must use canonical `main`, `.orchestration/remaining-work/controller-state.json`, the Atlas, and the current Launch Pack. Do not regenerate Frozen Cores or redesign completed orchestration.
 
 ## 0. 2026-09-24 Execution Portfolio Current-State Override
 
