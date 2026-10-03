@@ -1,0 +1,99 @@
+{
+  "schema_version": "remaining-work-atlas-derivation.v1",
+  "frozen_at": "2026-10-03",
+  "active_finish_line": "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE",
+  "method": "derive current remaining engineering work from repository current authority and verified retained lineages; preserve historical evidence but do not treat old gate parking as a reason to omit current execution blocks",
+  "primary_sources": [
+    {
+      "ref": "docs/superpowers/specs/2026-09-23-execution-portfolio-orchestration-design.md",
+      "fingerprint": "ab92ab94584978e4c5d71450724b5b932ac80188",
+      "use": "Blocks A-F and production-boundary separation"
+    },
+    {
+      "ref": "docs/project/01_CURRENT_STATE_AND_HANDOFF.md@main",
+      "fingerprint": "368d0023d41e1e5da1dd91ea6b80a1dbd7c9ef0e",
+      "use": "current Gate/FVS state and non-claims"
+    },
+    {
+      "ref": ".orchestration/remaining-work/bootstrap/known-local-lineage-20261003.json@main",
+      "fingerprint": "8f84fc14027e12f3bb06c416b24e29e799819c61",
+      "use": "accepted Task-3 and local Task-4 successor lineage"
+    },
+    {
+      "ref": "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-terminal-implementation.md@main",
+      "fingerprint": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "use": "persistent-index implemented scope and lifecycle gap"
+    },
+    {
+      "ref": "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md@main",
+      "fingerprint": "279c585d62becee5d369077c063d634fe54524a5",
+      "use": "exact-search materialization optimization and unchosen model-lifetime mechanisms"
+    },
+    {
+      "ref": "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md@main",
+      "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+      "use": "accepted local-real non-production FVS capability and preserved boundaries"
+    }
+  ],
+  "chapter_mapping": [
+    {
+      "h1": "H1-A",
+      "source_block": "Block A",
+      "decision": "Gate-0 Revision-18 successor closure, updated by accepted Task-3/local Task-4 lineage"
+    },
+    {
+      "h1": "H1-B",
+      "source_block": "Block B",
+      "decision": "semantic core productization / index lifecycle"
+    },
+    {
+      "h1": "H1-C",
+      "source_block": "Block C",
+      "decision": "multi-source/archive operational path"
+    },
+    {
+      "h1": "H1-D",
+      "source_block": "Block D plus retained Gate-1 reuse disposition",
+      "decision": "retrieval capability completion, future query-modality seams, and benchmark-ready local framework without real winner claim"
+    },
+    {
+      "h1": "H1-E",
+      "source_block": "Block E",
+      "decision": "editorial/edit pipeline completion under non-production boundaries"
+    },
+    {
+      "h1": "H1-F",
+      "source_block": "Block F plus bounded Gate-2 reuse disposition",
+      "decision": "measurement/restart/recovery apparatus; no preselected infrastructure"
+    },
+    {
+      "h1": "H1-G",
+      "source_block": "execution-portfolio convergence model",
+      "decision": "cross-root convergence, integration, and verification-debt closure"
+    }
+  ],
+  "excluded_from_h0": [
+    "protected/archive-media execution",
+    "real Gate-1 benchmark outcome or winner selection",
+    "real Gate-2 workload outcome or M4 evidence",
+    "production render/export/publication/distribution",
+    "provider/cloud inference",
+    "model/checkpoint download/change outside current authority",
+    "Gate promotion",
+    "Gate-3 protected/real-media production QC validation"
+  ],
+  "deliberate_non_decisions": [
+    "no ANN/vector database selected",
+    "no Redis/Kafka/durable queue selected",
+    "no persistent model daemon/service selected",
+    "no provider/model winner selected",
+    "image/video-reference retrieval implementation not claimed; only extension seams are in current H0"
+  ],
+  "quality_pass": {
+    "h3_granularity": "33 meaningful execution packets; no two-minute microtask decomposition intended",
+    "initial_ready_count": 6,
+    "initial_ready_weight": 21,
+    "independent_write_overlap_count": 0,
+    "chapter_order_is_barrier": false
+  }
+}
