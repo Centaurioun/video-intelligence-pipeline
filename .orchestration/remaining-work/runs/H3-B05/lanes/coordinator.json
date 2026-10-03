@@ -6,7 +6,7 @@
   "task": "Implement coordinator index_local_source and query_local_index over the stable B04 engine seam",
   "status": "BUILD_GREEN",
   "base_sha": "de94749849194976b3097d4d63787928eca02e7e",
-  "head_sha": "489cdb9842934ec45a348ef1ef837047ba5844b4",
+  "head_sha": "d4064b9d35e6259575c37c686ebaab88c39b3d71",
   "model": "gpt-6-luna",
   "reasoning": "medium",
   "model_family": "LUNA",
@@ -30,5 +30,6 @@
   "contract_deltas": [],
   "durable_state_path": ".orchestration/remaining-work/runs/H3-B05/lanes/coordinator.json",
   "unlocks": [],
-  "push_status": "NOT_AUTHORIZED_FROM_CHILD_LANE"
+  "push_status": "NOT_AUTHORIZED_FROM_CHILD_LANE",
+  "candidate_commit_sha": "d4064b9d35e6259575c37c686ebaab88c39b3d71"
 }
