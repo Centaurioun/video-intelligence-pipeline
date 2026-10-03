@@ -76,11 +76,14 @@ def _candidate_entry(node: dict) -> dict | None:
     }
 
 
-def select_entries(atlas: dict) -> list[dict]:
+def select_entries(atlas: dict, *, exclude_task_ids: set[str] | None = None) -> list[dict]:
+    excluded = exclude_task_ids or set()
     nodes = [n for n in atlas.get('nodes', []) if isinstance(n, dict) and n.get('level') == 'H3']
     by_id = {n.get('id'): n for n in nodes}
     candidates = []
     for node in nodes:
+        if node.get('id') in excluded:
+            continue
         entry = _candidate_entry(node)
         if entry is None:
             continue
@@ -176,12 +179,13 @@ def _render_repair_prompt(entry: dict, overlay: dict, core_text: str, bootstrap_
     )
 
 
-def render_pack(*, root: Path, batch_id: str, generated_at_head: str, output_dir: Path) -> dict:
+def render_pack(*, root: Path, batch_id: str, generated_at_head: str, output_dir: Path, exclude_task_ids: set[str] | None = None) -> dict:
     root = Path(root)
     output_dir = Path(output_dir)
     atlas = load_json(root / '.orchestration/remaining-work/atlas/atlas.json')
     bootstrap_meta, bootstrap_text = load_launch_bootstrap(root)
-    entries = select_entries(atlas)
+    excluded = sorted(exclude_task_ids or set())
+    entries = select_entries(atlas, exclude_task_ids=set(excluded))
     if not entries:
         raise ValueError('no launchable work on current frontier')
 
@@ -228,6 +232,7 @@ def render_pack(*, root: Path, batch_id: str, generated_at_head: str, output_dir
         'batch_id': batch_id,
         'generated_at_head': generated_at_head,
         'fresh_codex_default': True,
+        'excluded_in_flight_task_ids': excluded,
         'instruction': 'Open each numbered prompt in a fresh top-level Codex session unless its executor mode explicitly says otherwise.',
         'launch_bootstrap': {
             'version': bootstrap_meta['version'],
@@ -249,6 +254,7 @@ def parse_args():
     p.add_argument('--batch-id', required=True)
     p.add_argument('--generated-at-head', required=True)
     p.add_argument('--output-dir', default=None)
+    p.add_argument('--exclude-task', action='append', default=[])
     return p.parse_args()
 
 
@@ -256,7 +262,7 @@ def main() -> int:
     args = parse_args()
     root = Path(args.root).resolve() if args.root else Path(__file__).resolve().parents[1]
     output_dir = Path(args.output_dir).resolve() if args.output_dir else root / '.orchestration/remaining-work/launch-packs' / args.batch_id
-    manifest = render_pack(root=root, batch_id=args.batch_id, generated_at_head=args.generated_at_head, output_dir=output_dir)
+    manifest = render_pack(root=root, batch_id=args.batch_id, generated_at_head=args.generated_at_head, output_dir=output_dir, exclude_task_ids=set(args.exclude_task))
     print(json.dumps({'status':'PASS','batch_id':args.batch_id,'count':len(manifest['entries']),'manifest':str(output_dir/'manifest.json')}, sort_keys=True))
     return 0
 

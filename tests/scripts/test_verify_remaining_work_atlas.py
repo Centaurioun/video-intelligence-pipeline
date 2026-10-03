@@ -201,6 +201,160 @@ def test_contract_fingerprint_mismatch_requires_dirty_state(tmp_path):
     assert "contract fingerprint mismatch" in p.stderr
 
 
+def _git(root: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(root), *args],
+        text=True,
+        capture_output=True,
+        check=True,
+    ).stdout.strip()
+
+
+def _candidate_contract_repo(tmp_path, *, surfaces=1):
+    root = tmp_path / "candidate-repo"
+    root.mkdir()
+    _git(root, "init", "-b", "main")
+    _git(root, "config", "user.email", "test@example.com")
+    _git(root, "config", "user.name", "Test User")
+    old = "a" * 40
+    produced = []
+    contract_registry = {}
+    entries = []
+    for index in range(surfaces):
+        contract_id = f"contract-{index}"
+        path = f"src/surface-{index}.py"
+        target = root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(f"VALUE = {index}\n", encoding="utf-8")
+        fingerprint = _git(root, "hash-object", str(target))
+        produced.append({"id": contract_id, "fingerprint": fingerprint})
+        contract_registry[contract_id] = fingerprint
+        entries.append({
+            "id": contract_id,
+            "fingerprint": fingerprint,
+            "kind": "GIT_BLOB",
+            "source": f"{path}@PENDING",
+        })
+    _git(root, "add", "src")
+    _git(root, "commit", "-m", "candidate")
+    candidate_sha = _git(root, "rev-parse", "HEAD")
+    tree = _git(root, "rev-parse", "HEAD^{tree}")
+    for entry in entries:
+        entry["source"] = entry["source"].replace("PENDING", candidate_sha)
+    producer = node(
+        "H3-PRODUCER",
+        state="VERIFY_READY",
+        weight=100.0,
+        consumed=[{"id": entry["id"], "fingerprint": old} for entry in entries],
+        candidate={
+            "sha": candidate_sha,
+            "tree": tree,
+            "prompt_core_version": "producer-core-v1",
+            "overlay_version": "producer-overlay-v1",
+            "contract_fingerprints": {
+                entry["id"]: old for entry in entries
+            },
+        },
+    )
+    producer["produced_contracts"] = produced
+    atlas = {
+        "schema_version": "remaining-work-atlas.v1",
+        "active_finish_line": "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE",
+        "baseline_total_weight": 100.0,
+        "contract_registry": contract_registry,
+        "resource_leases": {"LIGHTWEIGHT_CPU_TEST": 16},
+        "nodes": [node("H0", state="BUILDING", weight=100.0), producer],
+    }
+    write_json(root, ATLAS_REL, atlas)
+    write_json(root, ".orchestration/remaining-work/atlas/contract-registry.json", {
+        "schema_version": "remaining-work-contract-registry-provenance.v1",
+        "entries": entries,
+    })
+    return root, atlas, old, produced, candidate_sha
+
+
+def test_producer_keeps_old_consumed_evidence_while_advancing_its_output(tmp_path):
+    root, atlas, old, produced, _ = _candidate_contract_repo(tmp_path)
+    p = run_verify(root)
+    assert p.returncode == 0, p.stderr + p.stdout
+    producer = atlas["nodes"][1]
+    assert producer["consumed_contracts"] == [{"id": "contract-0", "fingerprint": old}]
+    assert producer["candidate_generation"]["contract_fingerprints"] == {"contract-0": old}
+    assert producer["produced_contracts"] == produced
+    assert atlas["contract_registry"]["contract-0"] == produced[0]["fingerprint"]
+
+
+def test_downstream_old_consumer_stays_dirty_after_registry_advance(tmp_path):
+    root, atlas, old, _, _ = _candidate_contract_repo(tmp_path)
+    downstream = node(
+        "H3-DOWNSTREAM",
+        state="DIRTY_BY_CONTRACT_DELTA",
+        weight=0.1,
+        consumed=[{"id": "contract-0", "fingerprint": old}],
+    )
+    atlas["nodes"][1]["weight"] = 99.9
+    atlas["nodes"].append(downstream)
+    write_json(root, ATLAS_REL, atlas)
+    p = run_verify(root)
+    assert p.returncode == 0, p.stderr + p.stdout
+    assert atlas["nodes"][2]["state"] == "DIRTY_BY_CONTRACT_DELTA"
+    assert atlas["nodes"][2]["consumed_contracts"][0]["fingerprint"] == old
+
+
+def test_changed_consumed_fingerprint_without_produced_transition_fails_closed(tmp_path):
+    root, atlas, _, _, _ = _candidate_contract_repo(tmp_path)
+    consumer = node(
+        "H3-UNAUTHORIZED",
+        state="READY",
+        weight=0.0,
+        consumed=[{"id": "contract-0", "fingerprint": "b" * 40}],
+    )
+    atlas["nodes"].append(consumer)
+    write_json(root, ATLAS_REL, atlas)
+    p = run_verify(root)
+    assert p.returncode == 2
+    assert "contract fingerprint mismatch" in p.stderr
+
+
+def test_claimed_produced_fingerprint_must_match_exact_candidate_blob(tmp_path):
+    root, atlas, _, _, _ = _candidate_contract_repo(tmp_path)
+    atlas["nodes"][1]["produced_contracts"][0]["fingerprint"] = "c" * 40
+    atlas["contract_registry"]["contract-0"] = "c" * 40
+    registry = root / ".orchestration/remaining-work/atlas/contract-registry.json"
+    payload = json.loads(registry.read_text())
+    payload["entries"][0]["fingerprint"] = "c" * 40
+    write_json(root, registry.relative_to(root), payload)
+    write_json(root, ATLAS_REL, atlas)
+    p = run_verify(root)
+    assert p.returncode == 2
+    assert "produced contract fingerprint does not match candidate blob" in p.stderr
+
+
+def test_contract_transition_verification_does_not_mutate_historical_receipt(tmp_path):
+    root, _, _, _, _ = _candidate_contract_repo(tmp_path)
+    receipt_path = root / ".orchestration/remaining-work/runs/H3-PRODUCER/receipt.json"
+    receipt = write_json(root, receipt_path.relative_to(root), {
+        "status": "BUILD_GREEN",
+        "candidate_generation": {"sha": "d" * 40, "tree": "e" * 40},
+        "contract_deltas": [],
+    })
+    before = hashlib.sha256(receipt.read_bytes()).hexdigest()
+    p = run_verify(root)
+    assert p.returncode == 0, p.stderr + p.stdout
+    assert hashlib.sha256(receipt.read_bytes()).hexdigest() == before
+
+
+def test_one_candidate_can_advance_multiple_registered_surfaces(tmp_path):
+    root, atlas, old, produced, _ = _candidate_contract_repo(tmp_path, surfaces=3)
+    p = run_verify(root)
+    assert p.returncode == 0, p.stderr + p.stdout
+    assert [item["fingerprint"] for item in atlas["nodes"][1]["consumed_contracts"]] == [old] * 3
+    assert atlas["nodes"][1]["produced_contracts"] == produced
+    assert atlas["contract_registry"] == {
+        item["id"]: item["fingerprint"] for item in produced
+    }
+
+
 def write_test_launch_bootstrap(root: Path):
     ref = ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.md"
     text = "# Launch Bootstrap v2\n"

@@ -2,7 +2,7 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-B04-CD-001",
   "task_id": "H3-B04",
-  "status": "OPEN",
+  "status": "CLOSED",
   "classification": "REGISTERED_CONTRACT_DELTA_ADJUDICATION",
   "source_batch": "batch-003",
   "candidate_generation": {
@@ -40,8 +40,8 @@
     "exact_candidate_review": "reviewed c99b29d60aad945593ac160991f6d9b250460dbb, not final candidate; minor provenance assertion gap was addressed by test-only additions in final candidate 73959e08ce962d9d21d294b29a703afc69e54009.",
     "build_evidence": "exact final focused suite 13 passed; compileall, diff check, packet/workspace preflight and Atlas verifier reported PASS. Broad suite 881 passed, 10 skipped, 3 failures; all three reproduced at baseline 6a925c80b5d8f577dd9c287a1b97f1a09eafccfa."
   },
-  "disposition": "UNRESOLVED_FAIL_CLOSED",
-  "reason": "The approved core authorizes the stable seam but the approved Atlas/contract registry rules do not specify how to atomically represent a task that consumes the prior fingerprint and produces a new fingerprint under the same registry IDs. In-place advancement makes H3-B04 own consumed fingerprints stale under the existing verifier; rebinding H3-B04 to its own outputs would rewrite its consumed contract evidence. Do not choose either interpretation without a defined transition.",
+  "disposition": "RESOLVED_AUTHORIZED_PRODUCER_TRANSITION",
+  "reason": "The existing consumed_contracts/produced_contracts model represents this transition: candidate_generation and consumed_contracts retain launch-time inputs; produced_contracts bind exact output blobs; the current registry advances to outputs. The verifier and preflight now exempt only a producer whose exact candidate blob and registry provenance prove the same-ID transition. Other consumers remain dirty until versioned reconciliation.",
   "affected_consumers": [
     "H3-B05",
     "H3-C02",
@@ -49,7 +49,8 @@
     "H3-D02",
     "H3-D05"
   ],
-  "descendant_disposition": "DIRTY_BY_CONTRACT_DELTA; not READY; no launch overlay generated",
-  "next_resolution_requirement": "Resolve producer/consumer fingerprint transition using existing contract-delta authority or obtain a narrowly scoped contract-registry/state-machine clarification; then update only affected versioned Frozen Cores and launch overlays. Keep final candidate VERIFY separate.",
-  "product_candidate_imported": false
+  "descendant_disposition": "H3-B05 and H3-C02 READY after exact versioned binding reconciliation; H3-C05, H3-D02, H3-D05 PLANNED because hard build dependencies remain unsatisfied.",
+  "next_resolution_requirement": null,
+  "product_candidate_imported": false,
+  "closure_evidence": ".orchestration/remaining-work/runs/H3-B04/contract-transition-reconciliation.json"
 }

@@ -2,14 +2,17 @@
   "schema_version": "remaining-work-progress.v1",
   "frozen_at": "2026-10-03",
   "baseline_total_weight": 100,
-  "build_green_weight": 37,
-  "verified_weight": 29,
-  "ready_weight": 4,
-  "planned_or_blocked_weight": 67,
+  "build_green_weight": 40.0,
+  "verified_weight": 29.0,
+  "ready_weight": 14.0,
+  "planned_or_blocked_weight": 57.0,
   "ready_h3_ids": [
-    "H3-A03"
+    "H3-A03",
+    "H3-B05",
+    "H3-C02",
+    "H3-E02"
   ],
-  "build_progress_percent": 37,
-  "verification_progress_percent": 29,
-  "note": "Batch-003 receipts reconciled. H3-A02 and H3-E01 are VERIFY_READY; H3-A03 is READY. B04 and five registered-contract consumers are DIRTY_BY_CONTRACT_DELTA under H3-B04-CD-001. E01 verify binding is versioned in core v1.0.1; E02/E03 remain unlaunched. Batch-004 contains the mechanically selected 2 VERIFY + 1 BUILD entries and is not dispatched."
+  "build_progress_percent": 40.0,
+  "verification_progress_percent": 29.0,
+  "note": "B04 same-ID producer transition reconciled with immutable consumed evidence and exact candidate output blobs. Batch-004 A03 remains in flight. Batch-005 selects the B04 VERIFY, B05/C02/E02 BUILD frontier and excludes A03."
 }

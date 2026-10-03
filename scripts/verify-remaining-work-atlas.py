@@ -9,6 +9,9 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from remaining_work_contracts import authorized_self_transition, produced_blob_mismatches
+
 ATLAS_SCHEMA = "remaining-work-atlas.v1"
 LAUNCH_SCHEMA = "remaining-work-launch-pack.v1"
 LEVELS = {"H0", "H1", "H2", "H3"}
@@ -224,6 +227,23 @@ def verify_atlas(root: Path, atlas_path: Path, problems: Problems):
         problems.add("contract_registry must be an object")
         registry = {}
 
+    provenance_path = root / ".orchestration/remaining-work/atlas/contract-registry.json"
+    provenance = (
+        load_json(provenance_path, problems, "contract registry provenance")
+        if provenance_path.is_file()
+        else {}
+    )
+    registry_by_id = {
+        entry.get("id"): entry
+        for entry in (provenance.get("entries", []) if isinstance(provenance, dict) else [])
+        if isinstance(entry, dict) and isinstance(entry.get("id"), str)
+    }
+    for contract_id, entry in registry_by_id.items():
+        if contract_id in registry and entry.get("fingerprint") != registry[contract_id]:
+            problems.add(
+                f"contract registry provenance fingerprint mismatch: {contract_id}"
+            )
+
     leases = atlas.get("resource_leases") or {}
     if not isinstance(leases, dict):
         problems.add("resource_leases must be an object")
@@ -330,10 +350,31 @@ def verify_atlas(root: Path, atlas_path: Path, problems: Problems):
                 expected is not None
                 and item["fingerprint"] != expected
                 and state not in DIRTY_STATES
+                and not authorized_self_transition(
+                    root, node, item, expected, registry_by_id
+                )
             ):
                 problems.add(
                     f"contract fingerprint mismatch for {node_id}: {item['id']}"
                 )
+
+        for contract_id in produced_blob_mismatches(root, node, registry_by_id):
+            problems.add(
+                "produced contract fingerprint does not match candidate blob "
+                f"for {node_id}: {contract_id}"
+            )
+        if state not in DIRTY_STATES:
+            for item in node.get("produced_contracts", []):
+                if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+                    continue
+                if (
+                    item["id"] in registry
+                    and registry[item["id"]] != item.get("fingerprint")
+                ):
+                    problems.add(
+                        "produced contract registry fingerprint mismatch "
+                        f"for {node_id}: {item['id']}"
+                    )
 
         prompt_ref = node.get("prompt_core_ref")
         expected_hash = node.get("prompt_core_sha256")

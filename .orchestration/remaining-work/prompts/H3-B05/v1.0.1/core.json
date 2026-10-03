@@ -1,0 +1,132 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-B05",
+  "prompt_core": {
+    "version": "h3-b05-core-v1.0.1",
+    "sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
+    "goal": "Complete product-facing single-source local index/query orchestration and CLI surfaces through the B04 semantic-index seam, without introducing a daemon, remote service, or multi-source behavior.",
+    "dependencies": [
+      {
+        "node_id": "H3-B04",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      }
+    ],
+    "expected_deliverables": [
+      "Add coordinator-level single-source operations that separate indexing from querying: index_local_source(...) and query_local_index(...), both consuming the B04 SemanticIndexEngine seam and explicit checked runtime/semantic-space inputs.",
+      "Add CLI subcommands index-local and query-local while preserving existing run/prepare-real/resume-real/preview-real commands and their authority semantics.",
+      "Real-mode arguments remain explicit and fail closed; tests may inject/fake the engine/runtime so no real model/media execution is required. There is no implicit fake fallback.",
+      "query-local operates read-only on an existing generation and does not require or open a source path; index-local performs indexing only and does not run editorial/refinement/render/QC stages.",
+      "Return compact deterministic JSON summaries with generation/space identity and counts/hits/provenance sufficient for later H1-C composition."
+    ],
+    "read_scope": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+      "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-terminal-implementation.md#blob=3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md#blob=279c585d62becee5d369077c063d634fe54524a5",
+      "docs/audits/2026-09-21-functional-vertical-slice-completion-reconciliation.md",
+      "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md",
+      "src/vip_fvs/semantic_index.py",
+      "src/vip_fvs/retrieval_adapter.py",
+      "src/vip_fvs/coordinator.py",
+      "src/vip_fvs/cli.py",
+      "tests/vip_fvs/integration/test_cli_acceptance.py",
+      "tests/vip_fvs/unit/test_coordinator.py",
+      "tests/vip_fvs/integration/test_product_index_query.py"
+    ],
+    "write_domain": [
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/coordinator.py",
+      "tests/vip_fvs/integration/test_product_index_query.py",
+      ".orchestration/remaining-work/runs/H3-B05/"
+    ],
+    "consumed_contracts": [
+      {
+        "id": "vip_fvs_coordinator",
+        "fingerprint": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e"
+      },
+      {
+        "id": "vip_fvs_retrieval_adapter",
+        "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+      },
+      {
+        "id": "resource_policy_v5",
+        "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+      },
+      {
+        "id": "vip_fvs_cli",
+        "fingerprint": "821bcd239baa60d5feae77bf55db2aa8489a07c3"
+      },
+      {
+        "id": "vip_fvs_semantic_index",
+        "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+      }
+    ],
+    "prohibited_scope": [
+      "canonical-main integration or merge",
+      "protected/archive-media traversal or execution",
+      "new real-media indexing/semantic execution unless an exact current source authorization is separately supplied",
+      "provider/cloud inference or transport",
+      "model/checkpoint download or silent model-family/runtime substitution",
+      "production render/export/publication/distribution",
+      "Gate promotion or benchmark-winner claims",
+      "ANN/vector database, Redis/Kafka, durable queue, distributed writer, model daemon, or local service introduced without measured need and a separately approved design",
+      "wholesale relocation/rename of experiments/persistent_local_index merely to make it look product-owned",
+      "semantic timestamp promotion to exact edit boundary",
+      "destructive Git operations"
+    ],
+    "focused_tests": [
+      "RED/GREEN coordinator tests for index_local_source and query_local_index with injected SemanticIndexEngine; assert indexing and querying are independently callable.",
+      "CLI parser/dispatch tests for index-local and query-local, including missing required real-mode inputs, explicit fake/test mode, deterministic JSON output, and no regression of existing commands.",
+      "tests/vip_fvs/integration/test_product_index_query.py: index once through injected/synthetic seam, then issue repeated query calls without re-index/media work and verify stable generation/space/hit provenance.",
+      "Assert query-local has no source-path requirement and does not call index/decode/image-embed path; assert index-local does not call refinement/editorial/render/QC.",
+      "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_product_index_query.py",
+      "python -m compileall -q src/vip_fvs",
+      "git diff --check"
+    ],
+    "verification_hooks": [
+      "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "verification-before-completion"
+    ],
+    "h4_decomposition_guidance": [
+      "Dispatch three independent lanes immediately after reading the B04 seam: coordinator API/tests, CLI parser/dispatch tests, and end-to-end orchestration contract tests using an injected fake engine/runtime.",
+      "Give coordinator.py, cli.py, and test_product_index_query.py exclusive writers. Cross-file signature reconciliation is root-owned after those lanes return.",
+      "Use a read-only authority lane to verify the new commands cannot bypass current explicit-real-runtime/model authorization rules and do not trigger editorial/render stages.",
+      "Do not extend to directory/multi-source manifests; H1-C owns that."
+    ],
+    "parallelism_contract": [
+      "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "ROOT_IS_CONTROL_PLANE",
+      "RECYCLE_TERMINAL_CHILD_SLOTS",
+      "EXCLUSIVE_WRITER_OWNERSHIP",
+      "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT"
+    ],
+    "failure_policy": {
+      "systematic_debugging_on_unexpected_failure": true,
+      "max_failed_generations_per_root_cause_family": 3,
+      "continue_unaffected_ready_work": true,
+      "contract_delta_action": "DIRTY_BY_CONTRACT_DELTA"
+    },
+    "receipt_contract": {
+      "required_fields": [
+        "TASK",
+        "STATUS",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "FOCUSED_TESTS",
+        "CANDIDATE_GENERATION",
+        "CONTRACT_DELTAS",
+        "PROBLEMS",
+        "DURABLE_HANDOFF",
+        "UNLOCKS",
+        "PUSH_STATUS"
+      ]
+    },
+    "executor_mode": "PARALLEL_PORTFOLIO",
+    "resource_class": "LIGHTWEIGHT_CPU_TEST"
+  }
+}

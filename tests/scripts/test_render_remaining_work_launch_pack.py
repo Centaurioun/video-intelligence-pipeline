@@ -102,6 +102,13 @@ def test_dirty_or_parked_never_launches():
     assert m.select_entries(atlas(nodes)) == []
 
 
+def test_active_batch_task_can_be_excluded_from_next_pack():
+    m = load_mod()
+    nodes = [node('H3-A03'), node('H3-NEW')]
+    got = m.select_entries(atlas(nodes), exclude_task_ids={'H3-A03'})
+    assert ids(got) == [('H3-NEW', 'BUILD')]
+
+
 def test_render_pack_writes_copy_ready_prompt_and_manifest(tmp_path):
     m = load_mod()
     root = tmp_path
