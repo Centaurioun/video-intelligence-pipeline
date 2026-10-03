@@ -101,7 +101,7 @@ def _validate_immutable_git_evidence(
         errors.append("ledger_baseline_invalid")
 
     previous_commit = baseline_commit
-    for edge in edges:
+    for index, edge in enumerate(edges):
         if not isinstance(edge, dict):
             continue
         candidate = _field(edge, "candidate_commit_sha", "candidate_commit")
@@ -125,7 +125,7 @@ def _validate_immutable_git_evidence(
             actual_blob = _git_object_text(root, f"{candidate}:{path}")
             if actual_blob != blob or blob != edge.get("result_fingerprint"):
                 errors.append("ledger_source_blob_mismatch")
-        if isinstance(previous_commit, str) and GIT_COMMIT.fullmatch(previous_commit):
+        if index > 0 and isinstance(previous_commit, str) and GIT_COMMIT.fullmatch(previous_commit):
             if not _is_ancestor(root, previous_commit, candidate):
                 errors.append("ledger_candidate_ancestry_invalid")
         producer = _field(edge, "producer_task_id", "producer_task")
@@ -138,6 +138,92 @@ def _validate_immutable_git_evidence(
         ):
             errors.append("ledger_candidate_commit_invalid")
         previous_commit = candidate
+    return errors
+
+
+def _validate_dependency_evidence(root: Path, edges: list) -> list[str]:
+    errors: list[str] = []
+    for index, edge in enumerate(edges):
+        if index == 0 or not isinstance(edge, dict):
+            continue
+        previous = edges[index - 1]
+        evidence = edge.get("dependency_evidence")
+        if not isinstance(evidence, dict):
+            errors.append("ledger_dependency_evidence_missing")
+            continue
+        previous_task = _field(previous, "producer_task_id", "producer_task")
+        previous_commit = _field(previous, "candidate_commit_sha", "candidate_commit")
+        previous_tree = _field(previous, "candidate_tree_sha", "candidate_tree")
+        previous_result = previous.get("result_fingerprint")
+        predecessor = edge.get("predecessor_producer")
+        if predecessor is not None:
+            if (
+                not isinstance(predecessor, dict)
+                or _field(predecessor, "task_id", "producer_task_id") != previous_task
+                or _field(predecessor, "candidate_commit_sha", "candidate_commit") != previous_commit
+                or _field(predecessor, "candidate_tree_sha", "candidate_tree") != previous_tree
+                or predecessor.get("result_fingerprint") != previous_result
+            ):
+                errors.append("ledger_dependency_head_mismatch")
+        dependency_task = _field(evidence, "predecessor_task_id", "dependency_task")
+        dependency_head = _field(evidence, "predecessor_candidate_commit_sha", "dependency_head")
+        if dependency_task != previous_task or dependency_head != previous_commit:
+            errors.append("ledger_dependency_head_mismatch")
+
+        overlay_commit = _field(evidence, "commit_sha", "commit")
+        overlay_path = _field(evidence, "source_path", "path")
+        overlay_blob = _field(evidence, "blob_sha", "blob")
+        if (
+            not isinstance(overlay_commit, str)
+            or not GIT_COMMIT.fullmatch(overlay_commit)
+            or _git_object_text(root, f"{overlay_commit}^{{commit}}") != overlay_commit
+            or not _safe_source_path(overlay_path)
+        ):
+            errors.append("ledger_dependency_evidence_missing")
+            continue
+        actual_overlay_blob = _git_object_text(root, f"{overlay_commit}:{overlay_path}")
+        if (
+            not isinstance(overlay_blob, str)
+            or not GIT_BLOB.fullmatch(overlay_blob)
+            or actual_overlay_blob != overlay_blob
+        ):
+            errors.append("ledger_dependency_blob_mismatch")
+            continue
+        overlay_tree = _field(evidence, "tree_sha", "tree")
+        actual_overlay_tree = _git_object_text(root, f"{overlay_commit}^{{tree}}")
+        if overlay_tree is not None and overlay_tree != actual_overlay_tree:
+            errors.append("ledger_dependency_blob_mismatch")
+        try:
+            overlay = json.loads(
+                subprocess.run(
+                    ["git", "-C", str(root), "show", f"{overlay_commit}:{overlay_path}"],
+                    text=True,
+                    capture_output=True,
+                    check=True,
+                ).stdout
+            )
+        except (json.JSONDecodeError, subprocess.CalledProcessError):
+            errors.append("ledger_dependency_blob_mismatch")
+            continue
+        dependency_heads = overlay.get("dependency_heads") if isinstance(overlay, dict) else None
+        if not isinstance(dependency_heads, dict) or dependency_heads.get(previous_task) != previous_commit:
+            errors.append("ledger_dependency_head_mismatch")
+
+        base_commit = evidence.get("base_commit")
+        if base_commit is not None:
+            base_tree = evidence.get("base_tree")
+            base_source_blob = evidence.get("base_source_blob")
+            overlay_base = _field(overlay, "base_sha", "base_commit") if isinstance(overlay, dict) else None
+            if (
+                not isinstance(base_commit, str)
+                or not GIT_COMMIT.fullmatch(base_commit)
+                or overlay_base != base_commit
+                or _git_object_text(root, f"{base_commit}^{{tree}}") != base_tree
+                or _git_object_text(root, f"{base_commit}:{LEDGER_SOURCE_PATH}") != LEDGER_V1_BLOB
+                or base_source_blob != LEDGER_V1_BLOB
+                or not _is_ancestor(root, base_commit, _field(edge, "candidate_commit_sha", "candidate_commit"))
+            ):
+                errors.append("ledger_dependency_head_mismatch")
     return errors
 
 
@@ -234,6 +320,7 @@ def validate_transition_ledger(
             errors.append("ledger_edge_missing")
 
     errors.extend(_validate_immutable_git_evidence(root, baseline, edges, atlas_by_id))
+    errors.extend(_validate_dependency_evidence(root, edges))
 
     prior_result = baseline.get("fingerprint")
     for edge in edges:

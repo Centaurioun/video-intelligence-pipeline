@@ -215,3 +215,162 @@ def test_edge_rejects_mutable_candidate_ref(tmp_path: Path) -> None:
     assert "ledger_candidate_commit_invalid" in contracts.validate_transition_ledger(
         fixture["root"], ledger, fixture["registry_by_id"], fixture["atlas_by_id"]
     )
+
+
+def test_noninitial_edge_binds_exact_predecessor_producer_and_overlay(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(tmp_path / "dependency-valid")
+    assert contracts.validate_transition_ledger(
+        fixture["root"], fixture["ledger"], fixture["registry_by_id"], fixture["atlas_by_id"]
+    ) == []
+
+
+def test_ancestor_without_exact_dependency_pin_is_rejected(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(tmp_path / "dependency-missing")
+    ledger = copy.deepcopy(fixture["ledger"])
+    ledger["edges"][1]["dependency_evidence"] = None
+
+    assert "ledger_dependency_evidence_missing" in contracts.validate_transition_ledger(
+        fixture["root"], ledger, fixture["registry_by_id"], fixture["atlas_by_id"]
+    )
+
+
+def test_b02_overlay_base_proves_v1_and_candidate_ancestry(tmp_path: Path) -> None:
+    root = Path(__file__).resolve().parents[2]
+    ledger, registry, atlas = repository_transition_history(root)
+    assert contracts.validate_transition_ledger(root, ledger, registry, atlas) == []
+    assert atlas["H3-B02"]["consumed_contracts"] == [
+        {"id": "persistent_index_indexer", "fingerprint": "b61db24259cf53f76b687ea572c24bee0037295b"}
+    ]
+    assert atlas["H3-B02"]["candidate_generation"]["contract_fingerprints"][
+        "persistent_index_indexer"
+    ] == "b61db24259cf53f76b687ea572c24bee0037295b"
+    assert ledger["edges"][1]["predecessor_fingerprint"] == "f5c936dc039890ad6411cde7218a82e0a2879dd7"
+
+
+def test_wrong_dependency_commit_or_overlay_blob_is_rejected(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(tmp_path / "dependency-mismatch")
+    wrong_head = copy.deepcopy(fixture["ledger"])
+    wrong_head["edges"][1]["dependency_evidence"]["dependency_head"] = fixture["baseline_commit"]
+    assert "ledger_dependency_head_mismatch" in contracts.validate_transition_ledger(
+        fixture["root"], wrong_head, fixture["registry_by_id"], fixture["atlas_by_id"]
+    )
+
+    wrong_blob = copy.deepcopy(fixture["ledger"])
+    wrong_blob["edges"][1]["dependency_evidence"]["blob"] = fixture["v1_blob"]
+    assert "ledger_dependency_blob_mismatch" in contracts.validate_transition_ledger(
+        fixture["root"], wrong_blob, fixture["registry_by_id"], fixture["atlas_by_id"]
+    )
+
+    wrong_overlay_head = make_linear_contract_history(
+        tmp_path / "overlay-wrong-head", variant="wrong_dependency_head"
+    )
+    assert "ledger_dependency_head_mismatch" in contracts.validate_transition_ledger(
+        wrong_overlay_head["root"],
+        wrong_overlay_head["ledger"],
+        wrong_overlay_head["registry_by_id"],
+        wrong_overlay_head["atlas_by_id"],
+    )
+
+
+def repository_transition_history(root: Path) -> tuple[dict, dict, dict]:
+    baseline_commit = "0f5b2c22965870578a4f57bd5fdcf84569c07a89"
+    baseline_tree = "6f90ab49e1ecea10b2f416e047891f594e17f447"
+    baseline_blob = "b61db24259cf53f76b687ea572c24bee0037295b"
+    b01_commit = "4bbb267c654dbe3c251041da4b297d7ef1f48556"
+    b01_tree = "ad288a556200e2f0aac31cca9c2b1987db079aad"
+    v2_blob = "f5c936dc039890ad6411cde7218a82e0a2879dd7"
+    b02_commit = "f7f415648e4e7521502efe8da7fd0f352d8fc7bc"
+    b02_tree = "bf65b439798ab9484b77135406fdbf36256f98aa"
+    v3_blob = "8400a3fb52945a539995b041f72f1c1370f64d40"
+    overlay_commit = "f3d6968592278b84d2b8b82fe331a3e3d2ccc8a4"
+    overlay_tree = "cc35e6cbee9e018c5811fad8d6c1f3da543692f4"
+    overlay_path = ".orchestration/remaining-work/prompts/H3-B02/overlay.json"
+    overlay_blob = "50c754c3be5b09a5b71fdcf9d2748563f3922240"
+    source_path = "experiments/persistent_local_index/indexer.py"
+    ledger = {
+        "contract_id": "persistent_index_indexer",
+        "sequence": 1,
+        "genesis_anchor": {"commit": baseline_commit, "tree": baseline_tree},
+        "previous_snapshot": None,
+        "baseline": {
+            "contract_id": "persistent_index_indexer",
+            "fingerprint": baseline_blob,
+            "kind": "GIT_BLOB",
+            "source_path": source_path,
+            "commit": baseline_commit,
+            "tree": baseline_tree,
+            "blob": baseline_blob,
+        },
+        "edges": [
+            {
+                "edge_id": "persistent_index_indexer:1",
+                "contract_id": "persistent_index_indexer",
+                "ordinal": 1,
+                "predecessor_fingerprint": baseline_blob,
+                "result_fingerprint": v2_blob,
+                "producer_task": "H3-B01",
+                "candidate_commit": b01_commit,
+                "candidate_tree": b01_tree,
+                "source_path": source_path,
+                "source_blob": v2_blob,
+                "verification_ref": "immutable:b01",
+            },
+            {
+                "edge_id": "persistent_index_indexer:2",
+                "contract_id": "persistent_index_indexer",
+                "ordinal": 2,
+                "predecessor_fingerprint": v2_blob,
+                "result_fingerprint": v3_blob,
+                "producer_task": "H3-B02",
+                "candidate_commit": b02_commit,
+                "candidate_tree": b02_tree,
+                "source_path": source_path,
+                "source_blob": v3_blob,
+                "predecessor_producer": {
+                    "task_id": "H3-B01",
+                    "candidate_commit": b01_commit,
+                    "candidate_tree": b01_tree,
+                    "result_fingerprint": v2_blob,
+                },
+                "dependency_evidence": {
+                    "producer_task": "H3-B02",
+                    "dependency_task": "H3-B01",
+                    "dependency_head": b01_commit,
+                    "commit": overlay_commit,
+                    "tree": overlay_tree,
+                    "path": overlay_path,
+                    "blob": overlay_blob,
+                    "base_commit": "d52009c312f1f57a7701d22758cc6e6c8f4aeb3a",
+                    "base_tree": "550e9bfb169c5eb6bdb6bf7b1e138cc0a85abc9f",
+                    "base_source_blob": baseline_blob,
+                },
+                "verification_ref": "immutable:b02",
+            },
+        ],
+    }
+    registry = {
+        "persistent_index_indexer": {
+            "kind": "GIT_BLOB",
+            "fingerprint": v3_blob,
+            "source": f"{source_path}@{b02_commit}",
+        }
+    }
+    atlas = {
+        "H3-B01": {
+            "candidate_generation": {
+                "sha": b01_commit,
+                "tree": b01_tree,
+                "contract_fingerprints": {"persistent_index_indexer": baseline_blob},
+            },
+            "consumed_contracts": [{"id": "persistent_index_indexer", "fingerprint": baseline_blob}],
+        },
+        "H3-B02": {
+            "candidate_generation": {
+                "sha": b02_commit,
+                "tree": b02_tree,
+                "contract_fingerprints": {"persistent_index_indexer": baseline_blob},
+            },
+            "consumed_contracts": [{"id": "persistent_index_indexer", "fingerprint": baseline_blob}],
+        },
+    }
+    return ledger, registry, atlas
