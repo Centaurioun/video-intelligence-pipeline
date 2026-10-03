@@ -12,6 +12,7 @@ from gate0.feasibility.macos_stage_b_evidence_constants import (
     CodeDirectoryIdentity,
     EvidenceDagError,
     N4ABoundaryPrimitive,
+    SignedImageProjection,
     VerifiedSignedImageProjectionSource,
 )
 
@@ -582,4 +583,212 @@ def _parse_signed_image_projection_source(
         cms_signature_blob_sha256=source.cms_signature_blob_sha256,
         special_slot_state=source.special_slot_state,
         code_directory_identity=source.code_directory_identity,
+    )
+
+
+_IDENTITY_MEMBER_NAMES = {
+    "executable_code_region": "executable-code-region.bin",
+    "info_plist": "Info.plist",
+    "code_resources": "CodeResources",
+    "superblob_index": "superblob-index.bin",
+    "code_directory": "CodeDirectory",
+    "entitlements_blob": "Entitlements.blob",
+    "der_entitlements_blob": "DER-Entitlements.blob",
+    "identity": "identity.json",
+}
+_IDENTITY_SOURCE_MEMBER_MAPPING = {
+    "executable_code_region": "Contents/MacOS/StageBSandboxRunner@[0,codeLimit)",
+    "info_plist": "Contents/Info.plist",
+    "code_resources": "Contents/_CodeSignature/CodeResources",
+    "superblob_index": "Contents/MacOS/StageBSandboxRunner@LC_CODE_SIGNATURE.dataoff[0,52)",
+    "code_directory": "LC_CODE_SIGNATURE.superblob.type=CodeDirectory",
+    "entitlements_blob": "LC_CODE_SIGNATURE.superblob.type=Entitlements",
+    "der_entitlements_blob": "LC_CODE_SIGNATURE.superblob.type=DER-Entitlements",
+    "identity": "S9/identity.json",
+}
+_IDENTITY_TOP_LEVEL_FIELDS = {
+    "schema_version", "members", "source_member_mapping", "code_directory_identity",
+    "requirements_blob_sha256", "cms_signature_blob_sha256", "n4a_boundary_primitive",
+}
+_IDENTITY_CODE_DIRECTORY_FIELDS = {
+    "sha256", "code_limit", "page_size", "code_slot_sha256", "special_slot_sha256",
+}
+_IDENTITY_SPECIAL_SLOT_FIELDS = {"slot", "sha256"}
+_IDENTITY_PRIMITIVE_FIELDS = {
+    "format", "renderer_input_sha256", "renderer_input_octets",
+    "signer_entitlements_sha256", "signer_entitlements_octets",
+}
+
+
+def _identity_bad(reason: str) -> None:
+    raise _fail(f"NOT_OBSERVED: canonical identity {reason}")
+
+
+def _closed_identity_object(value: object, expected: set[str], label: str) -> dict:
+    if type(value) is dict:
+        pairs = tuple(value.items())
+    elif type(value) is tuple:
+        pairs = value
+    else:
+        _identity_bad(f"{label} is not a closed object")
+    output = {}
+    for pair in pairs:
+        if type(pair) is not tuple or len(pair) != 2 or type(pair[0]) is not str:
+            _identity_bad(f"{label} contains a malformed field")
+        key, field_value = pair
+        if key in output:
+            _identity_bad(f"{label} contains a duplicate field")
+        output[key] = field_value
+    if set(output) != expected:
+        _identity_bad(f"{label} has missing or extra fields")
+    return output
+
+
+def _is_identity_sha256(value: object) -> bool:
+    return (type(value) is str and len(value) == 64
+            and all(character in "0123456789abcdef" for character in value))
+
+
+def _validate_canonical_identity_document(document: object) -> dict:
+    top = _closed_identity_object(document, _IDENTITY_TOP_LEVEL_FIELDS, "document")
+    if top["schema_version"] != "G0_S9_IDENTITY_V1" or type(top["schema_version"]) is not str:
+        _identity_bad("schema version is unsupported")
+
+    for name, expected in (
+        ("members", _IDENTITY_MEMBER_NAMES),
+        ("source_member_mapping", _IDENTITY_SOURCE_MEMBER_MAPPING),
+    ):
+        actual = _closed_identity_object(top[name], set(expected), name)
+        if any(type(actual[key]) is not str or actual[key] != value
+               for key, value in expected.items()):
+            _identity_bad(f"{name} has an unsupported value")
+        top[name] = actual
+
+    identity = _closed_identity_object(
+        top["code_directory_identity"], _IDENTITY_CODE_DIRECTORY_FIELDS,
+        "CodeDirectory identity",
+    )
+    if not _is_identity_sha256(identity["sha256"]):
+        _identity_bad("CodeDirectory digest is malformed")
+    if (type(identity["code_limit"]) is not int or identity["code_limit"] <= 0
+            or type(identity["page_size"]) is not int or identity["page_size"] <= 0):
+        _identity_bad("CodeDirectory limits are malformed")
+    code_slots = identity["code_slot_sha256"]
+    if type(code_slots) not in (list, tuple) or any(
+            not _is_identity_sha256(value) for value in code_slots):
+        _identity_bad("CodeDirectory code-slot digests are malformed")
+    special_slots = identity["special_slot_sha256"]
+    if type(special_slots) not in (list, tuple) or len(special_slots) != 7:
+        _identity_bad("CodeDirectory special-slot list is malformed")
+    validated_special_slots = []
+    for expected_slot, item in zip(range(-1, -8, -1), special_slots):
+        field_set = _closed_identity_object(
+            item, _IDENTITY_SPECIAL_SLOT_FIELDS, "special-slot identity",
+        )
+        digest = field_set["sha256"]
+        if type(field_set["slot"]) is not int or field_set["slot"] != expected_slot:
+            _identity_bad("special-slot order is malformed")
+        if expected_slot in (-4, -6):
+            if digest is not None:
+                _identity_bad("structural-zero slot contains an evidence digest")
+        elif not _is_identity_sha256(digest):
+            _identity_bad("bound special-slot digest is malformed")
+        validated_special_slots.append(field_set)
+    identity["code_slot_sha256"] = list(code_slots)
+    identity["special_slot_sha256"] = validated_special_slots
+    if not _is_identity_sha256(top["requirements_blob_sha256"]):
+        _identity_bad("Requirements digest is malformed")
+    if not _is_identity_sha256(top["cms_signature_blob_sha256"]):
+        _identity_bad("CMS digest is malformed")
+    if top["requirements_blob_sha256"] != validated_special_slots[1]["sha256"]:
+        _identity_bad("Requirements digest differs from special slot -2")
+    top["code_directory_identity"] = identity
+
+    primitive = _closed_identity_object(
+        top["n4a_boundary_primitive"], _IDENTITY_PRIMITIVE_FIELDS,
+        "N4A boundary primitive",
+    )
+    if primitive["format"] != "N4A_BOUNDARY_PRIMITIVE_V1" or type(primitive["format"]) is not str:
+        _identity_bad("primitive format is unsupported")
+    for name in ("renderer_input_sha256", "signer_entitlements_sha256"):
+        if not _is_identity_sha256(primitive[name]):
+            _identity_bad(f"primitive {name} is malformed")
+    for name in ("renderer_input_octets", "signer_entitlements_octets"):
+        if type(primitive[name]) is not int or primitive[name] < 0:
+            _identity_bad(f"primitive {name} is malformed")
+    top["n4a_boundary_primitive"] = primitive
+    return top
+
+
+def _canonical_identity_value(value):
+    if type(value) is dict:
+        return {
+            key: _canonical_identity_value(value[key])
+            for key in sorted(value, key=lambda item: item.encode("utf-8"))
+        }
+    if type(value) is list:
+        return [_canonical_identity_value(item) for item in value]
+    return value
+
+
+def _serialize_canonical_identity_json(document: object) -> bytes:
+    """Validate the closed identity schema and emit its canonical UTF-8 bytes."""
+    import json
+
+    validated = _validate_canonical_identity_document(document)
+    encoded = json.dumps(
+        _canonical_identity_value(validated),
+        ensure_ascii=False,
+        allow_nan=False,
+        separators=(",", ":"),
+    )
+    return encoded.encode("utf-8")
+
+
+def project_signed_image(
+        source: VerifiedSignedImageProjectionSource,
+        measured_primitive: N4ABoundaryPrimitive,
+) -> SignedImageProjection:
+    """Materialize the public projection from the exact validated Task-4 handoff."""
+    parsed = _parse_signed_image_projection_source(source, measured_primitive)
+    identity = parsed.code_directory_identity
+    primitive = parsed.measured_primitive
+    document = {
+        "schema_version": "G0_S9_IDENTITY_V1",
+        "members": _IDENTITY_MEMBER_NAMES,
+        "source_member_mapping": _IDENTITY_SOURCE_MEMBER_MAPPING,
+        "code_directory_identity": {
+            "sha256": identity.sha256,
+            "code_limit": identity.code_limit,
+            "page_size": identity.page_size,
+            "code_slot_sha256": list(identity.code_slot_sha256),
+            "special_slot_sha256": [
+                {"slot": slot, "sha256": digest}
+                for slot, digest in identity.special_slot_sha256
+            ],
+        },
+        "requirements_blob_sha256": parsed.requirements_blob_sha256,
+        "cms_signature_blob_sha256": parsed.cms_signature_blob_sha256,
+        "n4a_boundary_primitive": {
+            "format": primitive.format,
+            "renderer_input_sha256": primitive.renderer_input_sha256,
+            "renderer_input_octets": primitive.renderer_input_octets,
+            "signer_entitlements_sha256": primitive.signer_entitlements_sha256,
+            "signer_entitlements_octets": primitive.signer_entitlements_octets,
+        },
+    }
+    identity_json = _serialize_canonical_identity_json(document)
+    return SignedImageProjection(
+        executable_code_region_bytes=parsed.executable_code_region_bytes,
+        info_plist_bytes=parsed.info_plist_bytes,
+        code_resources_bytes=parsed.code_resources_bytes,
+        superblob_index_bytes=parsed.superblob_index_bytes,
+        code_directory_bytes=parsed.code_directory_bytes,
+        entitlements_blob_bytes=parsed.entitlements_blob_bytes,
+        der_entitlements_blob_bytes=parsed.der_entitlements_blob_bytes,
+        requirements_blob_sha256=parsed.requirements_blob_sha256,
+        cms_signature_blob_sha256=parsed.cms_signature_blob_sha256,
+        special_slot_state=parsed.special_slot_state,
+        signing_time_stable_code_directory_identity=parsed.code_directory_identity,
+        canonical_identity_json_bytes=identity_json,
     )

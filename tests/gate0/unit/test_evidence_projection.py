@@ -1110,3 +1110,144 @@ def test_task4_refuses_malformed_retained_value_shapes(capture_registered, malfo
     primitive = N4ABoundaryPrimitive("N4A_BOUNDARY_V1", "1" * 64, 1, "2" * 64, 2)
     with pytest.raises(EvidenceDagError):
         projection._parse_signed_image_projection_source(source, primitive)
+
+
+def _canonical_identity_fixture_bytes():
+    blob = "d3d7a4611e375317e651049bceb345fe0d879744"
+    result = subprocess.run(("git", "show", blob), check=True, stdout=subprocess.PIPE)
+    document = result.stdout.decode("utf-8")
+    match = re.search(
+        r"### Canonical fixture vector\s+[^\n]*\n\s*```json\n([^\n]+)\n```",
+        document,
+    )
+    assert match is not None
+    return match.group(1).encode("utf-8")
+
+
+def _task5_projection(case):
+    from gate0.feasibility.macos_stage_b_evidence_constants import N4ABoundaryPrimitive
+
+    projection = _projection_module()
+    source = projection.capture_signed_image_projection_source(case["application"])
+    primitive = N4ABoundaryPrimitive(
+        "N4A_BOUNDARY_PRIMITIVE_V1", "9" * 64, 12, "a" * 64, 5,
+    )
+    return projection, source, primitive, projection.project_signed_image(source, primitive)
+
+
+def test_projected_members_match_retained_source_bytes(capture_registered):
+    _module, source, _primitive, projected = _task5_projection(capture_registered)
+
+    for name in (
+        "executable_code_region_bytes", "info_plist_bytes", "code_resources_bytes",
+        "superblob_index_bytes", "code_directory_bytes", "entitlements_blob_bytes",
+        "der_entitlements_blob_bytes",
+    ):
+        assert getattr(projected, name) is getattr(source, name)
+        assert type(getattr(projected, name)) is bytes
+
+
+def test_projected_requirements_and_cms_preimages_are_elided(capture_registered):
+    from dataclasses import fields
+
+    _module, source, _primitive, projected = _task5_projection(capture_registered)
+    field_names = {item.name for item in fields(projected)}
+    assert "requirements_blob_sha256" in field_names
+    assert "cms_signature_blob_sha256" in field_names
+    assert "requirements_blob_bytes" not in field_names
+    assert "cms_signature_blob_bytes" not in field_names
+    assert projected.requirements_blob_sha256 is source.requirements_blob_sha256
+    assert projected.cms_signature_blob_sha256 is source.cms_signature_blob_sha256
+    assert b"SYNTHETIC_REQUIREMENTS_PREIMAGE" not in projected.canonical_identity_json_bytes
+    assert b"SYNTHETIC_CMS_PREIMAGE" not in projected.canonical_identity_json_bytes
+
+
+def test_identity_json_literal_fixture_bytes_and_sha256():
+    raw = _canonical_identity_fixture_bytes()
+    document = json.loads(raw)
+    projection = _projection_module()
+
+    actual = projection._serialize_canonical_identity_json(document)
+
+    assert actual == raw
+    assert len(actual) == 2110
+    assert hashlib.sha256(actual).hexdigest() == (
+        "44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310"
+    )
+
+
+def test_identity_json_repeat_serialization_is_identical(capture_registered):
+    module, source, primitive, first = _task5_projection(capture_registered)
+    second = module.project_signed_image(source, primitive)
+
+    assert second.canonical_identity_json_bytes == first.canonical_identity_json_bytes
+
+
+def test_identity_json_rejects_missing_extra_duplicate_and_wrong_type_fields():
+    from gate0.feasibility.macos_stage_b_evidence_constants import EvidenceDagError
+
+    projection = _projection_module()
+    document = json.loads(_canonical_identity_fixture_bytes())
+
+    missing = dict(document)
+    missing.pop("schema_version")
+    extra = {**document, "unexpected": "field"}
+    duplicate = tuple(document.items()) + (("schema_version", "G0_S9_IDENTITY_V1"),)
+    duplicate_nested = {**document, "code_directory_identity": (
+        tuple(document["code_directory_identity"].items())
+        + (("sha256", document["code_directory_identity"]["sha256"]),)
+    )}
+    extra_nested = {**document, "n4a_boundary_primitive": {
+        **document["n4a_boundary_primitive"], "post_b_sha": "b" * 40,
+    }}
+    wrong_type = {**document, "code_directory_identity": {
+        **document["code_directory_identity"], "code_limit": True,
+    }}
+
+    for malformed in (missing, extra, duplicate, duplicate_nested, extra_nested, wrong_type):
+        with pytest.raises(EvidenceDagError):
+            projection._serialize_canonical_identity_json(malformed)
+
+
+def test_identity_json_contains_primitive_exactly_once(capture_registered):
+    _module, _source, primitive, projected = _task5_projection(capture_registered)
+    raw = projected.canonical_identity_json_bytes
+    document = json.loads(raw)
+
+    assert document["n4a_boundary_primitive"] == {
+        "format": primitive.format,
+        "renderer_input_sha256": primitive.renderer_input_sha256,
+        "renderer_input_octets": primitive.renderer_input_octets,
+        "signer_entitlements_sha256": primitive.signer_entitlements_sha256,
+        "signer_entitlements_octets": primitive.signer_entitlements_octets,
+    }
+    assert raw.count(b'"n4a_boundary_primitive"') == 1
+    assert raw.count(primitive.renderer_input_sha256.encode("ascii")) == 1
+    assert raw.count(primitive.signer_entitlements_sha256.encode("ascii")) == 1
+
+
+def test_identity_json_excludes_prohibited_values_and_post_b_identity(capture_registered):
+    _module, _source, _primitive, projected = _task5_projection(capture_registered)
+    raw = projected.canonical_identity_json_bytes
+    document = json.loads(raw)
+    serialized_text = raw.decode("utf-8")
+    forbidden_keys = {
+        "team_identifier", "team_id", "certificate_common_name", "email",
+        "personal_name", "designated_requirement", "requirements_blob_bytes",
+        "cms_signature_blob_bytes", "capability", "registry", "capture_registration",
+        "handoff", "b_commit_sha", "b_tree_sha", "post_b_blob_identity",
+    }
+
+    def keys(value):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                yield key
+                yield from keys(child)
+        elif isinstance(value, list):
+            for child in value:
+                yield from keys(child)
+
+    assert forbidden_keys.isdisjoint(keys(document))
+    assert str(capture_registered["application"]._subject_path) not in serialized_text
+    assert b"SYNTHETIC_REQUIREMENTS_PREIMAGE" not in raw
+    assert b"SYNTHETIC_CMS_PREIMAGE" not in raw
