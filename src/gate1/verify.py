@@ -149,6 +149,11 @@ def _verify_records(c: Mapping[str, Any]) -> None:
           REAL_REFUSAL)
     arms = set(contract["arm_ids"])
     desc_by_arm = {d["arm_id"]: d for d in descriptors}
+    declared_representation = {
+        (item["arm_id"], item["input_id"]): item["space_id"]
+        for item in manifest["candidate_production_inputs"]
+        if item["kind"] == "representation"
+    }
     policy_ids = {p["policy_decision_id"] for p in policies}
     q_by_arm: dict[str, dict[str, Mapping[str, Any]]] = {arm: {} for arm in arms}
     c_by_arm: dict[str, dict[str, Mapping[str, Any]]] = {arm: {} for arm in arms}
@@ -182,6 +187,18 @@ def _verify_records(c: Mapping[str, Any]) -> None:
         _need(p["representation_id"] not in reprs[arm], "duplicate representation in one arm")
         reprs[arm].add(p["representation_id"])
         kind = p["kind"]
+        _need(e["input_refs"] == [p["representation_id"]],
+              "embedding input reference does not resolve exactly to its retained representation")
+        _need(declared_representation.get((arm, p["representation_id"])) == p["space_id"],
+              "embedding input reference representation arm/space does not resolve")
+        coverage = e["consumed_coverage"]
+        consumed = int(p["vector"] is not None)
+        _need(coverage.get("expected") == 1 and coverage.get("consumed") == consumed,
+              "embedding consumed coverage does not match its retained input")
+        omitted = coverage.get("omitted", 0)
+        failed = coverage.get("failed", 0)
+        _need(omitted + failed == 1 - consumed,
+              "embedding consumed coverage omission/failure counts do not reconcile")
         _need((kind == "query" and p["query_id"] and p["candidate_id"] is None) or
               (kind == "candidate" and p["candidate_id"] and p["query_id"] is None),
               "embedding payload key does not match its kind")

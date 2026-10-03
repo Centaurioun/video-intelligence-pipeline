@@ -290,3 +290,33 @@ def test_synthetic_report_cannot_claim_generated_outcome_or_winner():
     candidate["benchmark_report.json"]["benchmark_status"] = "PASS"
     with pytest.raises(VerificationError, match="report"):
         verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda row: row["envelope"].update(input_refs=["dangling-reference"]),
+    lambda row: row["envelope"].update(input_refs=["repr-a-candidate"]),
+    lambda row: row["payload"].update(space_id="space-b"),
+])
+def test_embedding_input_refs_must_resolve_to_matching_retained_representation(mutate):
+    from gate1.verify import VerificationError, verify_artifact_set
+
+    candidate = _valid_synthetic_candidate()
+    row = next(row for row in candidate["embedding_results.jsonl"]
+               if row["envelope"]["arm_id"] == "a" and row["payload"]["kind"] == "query")
+    mutate(row)
+    with pytest.raises(VerificationError, match="input reference|representation|space"):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+@pytest.mark.parametrize("coverage", [
+    {"expected": 2, "consumed": 1},
+    {"expected": 1, "consumed": 0},
+    {"expected": 1, "consumed": 2},
+])
+def test_embedding_consumed_coverage_must_match_single_retained_input(coverage):
+    from gate1.verify import VerificationError, verify_artifact_set
+
+    candidate = _valid_synthetic_candidate()
+    candidate["embedding_results.jsonl"][0]["envelope"]["consumed_coverage"] = coverage
+    with pytest.raises(VerificationError, match="consumed coverage"):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
