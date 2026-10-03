@@ -473,3 +473,44 @@ def test_workspace_preflight_requires_exact_dependency_head_materialized(tmp_pat
     after = m.workspace_preflight(repo, "H3-X01", overlay, wt)
     assert after["status"] == "PASS"
     assert after["checks"]["dependency_materialization"] == {"H3-Y01": dependency_sha}
+
+
+def _promote_fixture_to_verify(repo: Path, candidate_sha: str):
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    atlas["nodes"][0]["state"] = "VERIFY_READY"
+    atlas["nodes"][0]["candidate_generation"] = {
+        "sha": candidate_sha,
+        "tree": git(repo, "rev-parse", f"{candidate_sha}^{{tree}}").stdout.strip(),
+        "prompt_core_version": "h3-x01-core-v1.0.0",
+        "overlay_version": "x-overlay-v1",
+        "contract_fingerprints": {"contract_x": "a" * 40},
+    }
+    atlas_path.write_text(json.dumps(atlas))
+
+
+def test_workspace_preflight_verify_accepts_detached_exact_candidate(tmp_path):
+    m = load_mod()
+    repo, overlay, base = make_packet_repo(tmp_path)
+    _promote_fixture_to_verify(repo, base)
+    wt = tmp_path / "wt-verify-exact"
+    git(repo, "worktree", "add", "--detach", str(wt), base)
+    got = m.workspace_preflight(repo, "H3-X01", overlay, wt)
+    assert got["status"] == "PASS"
+    assert got["lane"] == "VERIFY"
+    assert got["head_sha"] == base
+    assert got["checks"]["candidate_generation"] == base
+
+
+def test_workspace_preflight_verify_rejects_noncandidate_head(tmp_path):
+    m = load_mod()
+    repo, overlay, base = make_packet_repo(tmp_path)
+    _promote_fixture_to_verify(repo, base)
+    wrong = git(repo, "rev-parse", "HEAD").stdout.strip()
+    assert wrong != base
+    wt = tmp_path / "wt-verify-wrong"
+    git(repo, "worktree", "add", "--detach", str(wt), wrong)
+    got = m.workspace_preflight(repo, "H3-X01", overlay, wt)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "STALE_IN_FLIGHT"
+    assert "verify_head_not_exact_candidate" in got["problems"]
