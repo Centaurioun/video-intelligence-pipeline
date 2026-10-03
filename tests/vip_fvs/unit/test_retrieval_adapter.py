@@ -46,6 +46,32 @@ def test_retrieve_preserves_raw_hit_fields_and_provenance(monkeypatch, tmp_path)
     assert result.fake_embedder_used is True
     assert result.invocation_ref == "run-1/attempt-1"
     assert result.hits == (hit,)
+    preserved_hit = result.hits[0]
+    assert (
+        preserved_hit.query,
+        preserved_hit.rank,
+        preserved_hit.score,
+        preserved_hit.source_path,
+        preserved_hit.source_sha256,
+        preserved_hit.pts,
+        preserved_hit.timebase_num,
+        preserved_hit.timebase_den,
+        preserved_hit.timestamp_human,
+        preserved_hit.thumbnail_path,
+        preserved_hit.thumbnail_status,
+    ) == (
+        "target phrase",
+        0,
+        0.875,
+        "/tmp/synthetic.mp4",
+        "a" * 64,
+        123,
+        1,
+        90000,
+        "00:00:01.366",
+        "thumbs/7.jpg",
+        "PRESENT",
+    )
     assert result.generation_id == calls["index"][2].generation_id
     assert result.space_id == calls["index"][2].space_id
     assert calls["query"][4] == 5
