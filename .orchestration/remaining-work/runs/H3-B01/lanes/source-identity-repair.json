@@ -1,0 +1,31 @@
+{
+  "run_id": "H3-B01-20261003",
+  "goal_id": "H3-B01",
+  "lane_id": "H3-B01-R-SOURCE-IDENTITY-01",
+  "status": "READY_FOR_PARENT_DISPOSITION",
+  "branch": "execution/h3-b01-batch-001-20261003",
+  "worktree": "/Users/yusuf/.codex/worktrees/h3-b01-batch-001-20261003/video-intelligence-pipeline",
+  "base_sha": "33a322aaa2f49ade39360146017cc5a4702a8421",
+  "changed_paths": [
+    "experiments/persistent_local_index/indexer.py",
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+    ".orchestration/remaining-work/runs/H3-B01/lanes/source-identity-repair.json"
+  ],
+  "review_finding": {
+    "title": "Digest revalidation does not bind sampled bytes to recorded source identity",
+    "severity": "P2",
+    "disposition": "FIXED",
+    "resolution": "Capture and validate a stable device/inode/size/mtime_ns/ctime_ns fingerprint around initial hashing and compare it before commit in addition to the existing SHA-256 check. Added a deterministic change-and-restore regression that restores bytes and mtime and confirms ctime changed."
+  },
+  "red": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_source_lifecycle.py::test_transient_source_change_during_sampling_is_rejected_without_commit",
+    "result": "FAILED as expected: test observed changed ctime but current implementation returned INDEXED instead of FAILED"
+  },
+  "green": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_indexer.py experiments/persistent_local_index/tests/test_source_lifecycle.py",
+    "result": "34 passed in 3.46s"
+  },
+  "diff_check": "git diff --check passed",
+  "limitations": "ctime is filesystem-supplied; coarse timestamp resolution can miss multiple writes within one timestamp tick. SHA-256 remains in place. No media copies or dependencies added.",
+  "blocker": null
+}
