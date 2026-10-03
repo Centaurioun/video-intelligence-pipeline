@@ -1168,8 +1168,56 @@ def test_identity_json_literal_fixture_bytes_and_sha256():
     projection = _projection_module()
 
     actual = projection._serialize_canonical_identity_json(document)
+    from gate0.feasibility.macos_stage_b_evidence_constants import (
+        CodeDirectoryIdentity,
+        N4ABoundaryPrimitive,
+        VerifiedSignedImageProjectionSource,
+    )
+
+    identity = document["code_directory_identity"]
+    special_digests = tuple(
+        (entry["slot"], entry["sha256"])
+        for entry in identity["special_slot_sha256"]
+    )
+    special_state = tuple(
+        (slot, bytes(32) if digest is None else bytes.fromhex(digest))
+        for slot, digest in special_digests
+    )
+    source = VerifiedSignedImageProjectionSource(
+        source_application=object(),
+        generation_identity="fixture-generation",
+        repository_context=object(),
+        executable_code_region_bytes=b"abc",
+        info_plist_bytes=b"plist",
+        code_resources_bytes=b"resources",
+        superblob_index_bytes=bytes(52),
+        code_directory_bytes=b"code-directory",
+        entitlements_blob_bytes=b"entitlements",
+        der_entitlements_blob_bytes=b"der-entitlements",
+        requirements_blob_sha256=document["requirements_blob_sha256"],
+        cms_signature_blob_sha256=document["cms_signature_blob_sha256"],
+        special_slot_state=special_state,
+        code_directory_identity=CodeDirectoryIdentity(
+            sha256=identity["sha256"],
+            code_limit=identity["code_limit"],
+            page_size=identity["page_size"],
+            code_slot_sha256=tuple(identity["code_slot_sha256"]),
+            special_slot_sha256=special_digests,
+        ),
+        _capture_registration=object(),
+    )
+    primitive_document = document["n4a_boundary_primitive"]
+    primitive = N4ABoundaryPrimitive(
+        primitive_document["format"],
+        primitive_document["renderer_input_sha256"],
+        primitive_document["renderer_input_octets"],
+        primitive_document["signer_entitlements_sha256"],
+        primitive_document["signer_entitlements_octets"],
+    )
+    projected = projection.project_signed_image(source, primitive)
 
     assert actual == raw
+    assert projected.canonical_identity_json_bytes == raw
     assert len(actual) == 2110
     assert hashlib.sha256(actual).hexdigest() == (
         "44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310"
