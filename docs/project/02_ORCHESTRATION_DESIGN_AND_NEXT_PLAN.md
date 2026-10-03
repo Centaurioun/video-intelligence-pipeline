@@ -1,6 +1,6 @@
 # Video Intelligence Pipeline — Orchestration Design & Next Plan
 
-> **Fresh-session resume note:** `docs/project/04_FRESH_SESSION_EXECUTION_HANDOFF_2026-10-03.md` records the exact D5 state and deterministic D6 recovery procedure. D6 is now closed; the mutable next-chunk pointer below is D7.
+> **Fresh-session resume note:** `docs/project/04_FRESH_SESSION_EXECUTION_HANDOFF_2026-10-03.md` records the exact D5 state and deterministic D6 recovery procedure. D7 is now closed; the mutable next-chunk pointer below is Chunk E.
 
 ## 0A. 2026-10-03 Remaining-Work Atlas Next-Plan Override
 
@@ -32,8 +32,9 @@ Durable progress:
 - Chunk D3 complete on `execution/remaining-work-prompts-h1-c-20261003@14c4d3ba737e2b8658a13c49836a17f49b2f0e11`: H1-C `H3-C01..H3-C05` Frozen Cores are versioned/hash-bound; combined library now contains **17** frozen cores across H1-A/H1-B/H1-C.
 - Chunk D4 complete on `execution/remaining-work-prompts-h1-d-20261003@daf56385d0d9777f5d90abeb479a1e3c2112c9db`: H1-D `H3-D01..H3-D05` Frozen Cores are versioned/hash-bound; combined library now contains **22** frozen cores across H1-A..H1-D.
 - Chunk D5 complete on `execution/remaining-work-prompts-h1-e-20261003@bd8ab438e792801cebb58706dce76a974b984ca5`: H1-E `H3-E01..H3-E05` Frozen Cores are versioned/hash-bound; combined library contains **27** frozen cores across H1-A..H1-E.
-- Chunk D6 complete on `execution/remaining-work-prompts-h1-f-20261003@ddb3eb23401da9d8b53d063a20cbd0d57e9d5ef6`: H1-F `H3-F01..H3-F03` Frozen Cores are versioned/hash-bound and statically reconciled; combined library now contains **30** frozen cores across H1-A..H1-F. Exact-branch runtime verifier remains `NOT_OBSERVED` because no GitHub Actions/status run exists for the D6 candidate.
-- Next: **Chunk D7 / Phase 5 — generate/version/validate H1-G convergence Frozen Core prompts only.**
+- Chunk D6 complete on `execution/remaining-work-prompts-h1-f-20261003@ddb3eb23401da9d8b53d063a20cbd0d57e9d5ef6`: H1-F `H3-F01..H3-F03` Frozen Cores are versioned/hash-bound and statically reconciled; combined library contains **30** frozen cores across H1-A..H1-F.
+- Chunk D7 complete on `execution/remaining-work-prompts-h1-g-20261003@9dd524886ec482a02bba6b98a92aec72f6ee0f27`: H1-G `H3-G01..H3-G03` Frozen Cores are versioned/hash-bound; the complete prompt library contains **33** frozen cores across H1-A..H1-G. Runtime verifier remains `NOT_OBSERVED` because no exact-candidate GitHub Actions/status run exists.
+- Next: **Chunk E / Phase 6 — create Launch Pack renderer/tooling, resolve current overlays, and generate the first real Launch Pack without dispatching it.**
 - No Launch Pack exists and no Codex execution prompt has been dispatched.
 
 Do not reinterpret older sections below as requiring four roots, one heavy job, or serial chapter/certification barriers.
