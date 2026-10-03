@@ -6,7 +6,7 @@
   "lane_id": "H3-B05-H4-INTEGRATION-TESTS",
   "branch": "agent/h3-b05-batch-006/integration-tests",
   "base_sha": "4e03ae874fb78684c1410fb232a071ae697b4224",
-  "head_sha": "db1abaa6cc8bbe9dfa888cc853748055e7a47746",
+  "head_sha": "9fad653aed78a56a524b3debbe40a4afbbd38409",
   "changed_paths": [
     "tests/vip_fvs/integration/test_product_index_query.py",
     ".orchestration/remaining-work/runs/H3-B05/lanes/integration_tests.json"
