@@ -1,0 +1,27 @@
+{
+  "task": "H3-D01 / H4-VALIDATOR",
+  "status": "BUILD_GREEN",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "implementation_head_sha": "59e2f982885b838a36a738b3e9e7484451339b0d",
+  "changed_paths": [
+    "src/gate1/contracts/validator.py",
+    "tests/gate1/unit/test_contract_validator.py"
+  ],
+  "focused_tests": {
+    "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/unit/test_contract_validator.py",
+    "result": "PASS: 16 passed",
+    "compileall": "PASS: python -m compileall -q src/gate1/contracts/validator.py",
+    "git_diff_check": "PASS",
+    "behavioral_red": "NOT_OBSERVED: first attempted test invocation lacked the worktree-local environment; tests were present before implementation but no behavioral RED was observed before GREEN."
+  },
+  "candidate_generation": "59e2f982885b838a36a738b3e9e7484451339b0d",
+  "contract_deltas": [
+    "Validator uses a duck-typed ComparisonContract/CapabilityDescriptor/PolicyDecision surface to avoid importing the sibling types module. It requires contract fields execution_mode, arm_ids, changed_axis, pinned_controls, operation, policy_eligibility; descriptors expose arm_id, record_id, capability_revision, operation, config_digest, space_id, policy_decision_id, resolved_backend, runtime_revision; policy entries expose policy_decision_id and decision.",
+    "Synthetic run manifest surface required by this lane: mode (or contract execution_mode), source_partitions.development/evaluation, provenance.run_id/attempt_id/config_digest, and backend_observation='NOT_OBSERVED'. Optional resource/runtime observation fields must contain only NOT_OBSERVED. Confirm these names against sibling types/schema before integration."
+  ],
+  "problems": [],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-D01/lanes/h4-validator.json",
+  "unlocks": [],
+  "push_status": "NOT_PUSHED_PER_TASK",
+  "disposition_suggestion": "ACCEPT_FOR_PARENT_INTEGRATION_AFTER_SHARED_SURFACE_RECONCILIATION"
+}
