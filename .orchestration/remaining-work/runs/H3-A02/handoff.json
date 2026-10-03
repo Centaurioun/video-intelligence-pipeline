@@ -13,6 +13,11 @@
   "focused_tests": "NOT_RUN_PRE_IMPLEMENTATION_BLOCKER",
   "candidate_generation": null,
   "contract_deltas": ["UNRESOLVED_DEPENDENCY_MERGE_CONFLICT"],
+  "workspace_preflight": {
+    "status": "FAIL",
+    "recommended_state": "STALE_IN_FLIGHT",
+    "problems": ["dependency_not_materialized:H3-A01"]
+  },
   "problems": ["P-H3-A02-DEP-MERGE-001"],
   "durable_handoff": ".orchestration/remaining-work/runs/H3-A02/handoff.json",
   "unlocks": [],

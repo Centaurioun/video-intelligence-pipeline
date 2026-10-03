@@ -8,6 +8,7 @@
   "overlay_version": "h3-a02-overlay-v1.1.0",
   "packet_preflight": {
     "status": "PASS",
+    "authority_source": "origin/main",
     "canonical_main_sha": "4474af4ca6157ee215b66047fc4a3eed1337b476",
     "core_sha256": "b1293ce6ff088095c93e3cc4101c1176fd8ceff55e0639e0b0e621f84c9dc44d",
     "dependency_heads": {
@@ -28,7 +29,29 @@
     ],
     "disposition": "Merge aborted without conflict resolution; no product code changed."
   },
-  "workspace_preflight": "NOT_RUN_DEPENDENCY_MERGE_FAILED",
+  "base_checkout_overlay_observation": {
+    "sha256": "a2788c89fc50c79f517107ae3989d46fbd18309eaf4f686da72735964d2470d7",
+    "base_sha_in_file": "28bcbbb81096841dec380027b12299b11d987c0a",
+    "authority": "NOT_USED; stale overlay embedded at frozen BASE"
+  },
+  "workspace_preflight": {
+    "status": "FAIL",
+    "recommended_state": "STALE_IN_FLIGHT",
+    "problems": ["dependency_not_materialized:H3-A01"],
+    "note": "Run against the canonical origin/main overlay after the exact dependency merge was aborted. This failure independently confirms that no implementation is authorized."
+  },
+  "pre_push_checks": {
+    "workspace_verifier": {
+      "status": "FAIL",
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored"
+      ]
+    },
+    "staged_secret_scan": "PASS_NO_MATCHES",
+    "git_diff_check": "PASS"
+  },
   "focused_tests": "NOT_RUN_PRE_IMPLEMENTATION_BLOCKER",
   "candidate_generation": null,
   "contract_deltas": [
