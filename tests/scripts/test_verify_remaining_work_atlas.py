@@ -350,3 +350,161 @@ def test_launch_pack_rejects_duplicate_task_ids(tmp_path):
     p = run_verify(tmp_path, "--launch-pack", str(lp))
     assert p.returncode == 2
     assert "duplicate launch task" in p.stderr
+
+
+def write_frozen_core_metadata(root: Path, task_id: str, atlas_node: dict, *, mutate=None):
+    core_ref = atlas_node["prompt_core_ref"]
+    assert core_ref
+    core_path = root / core_ref
+    payload = {
+        "schema_version": "remaining-work-frozen-core.v1",
+        "task_id": task_id,
+        "prompt_core": {
+            "version": f"{task_id.lower()}-core-v1",
+            "sha256": sha256_text(core_path.read_text()),
+            "goal": f"Complete {task_id}",
+            "dependencies": atlas_node["dependencies"],
+            "expected_deliverables": ["verified implementation candidate"],
+            "read_scope": ["AGENTS.md"],
+            "write_domain": atlas_node["write_domain"],
+            "consumed_contracts": atlas_node["consumed_contracts"],
+            "prohibited_scope": ["canonical main integration"],
+            "focused_tests": ["focused-test-command"],
+            "verification_hooks": [
+                "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+                "verification-before-completion",
+            ],
+            "h4_decomposition_guidance": ["split independent read/test domains"],
+            "parallelism_contract": [
+                "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+                "ROOT_IS_CONTROL_PLANE",
+                "RECYCLE_TERMINAL_CHILD_SLOTS",
+                "EXCLUSIVE_WRITER_OWNERSHIP",
+                "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+                "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+                "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT",
+            ],
+            "failure_policy": {
+                "systematic_debugging_on_unexpected_failure": True,
+                "max_failed_generations_per_root_cause_family": 3,
+                "continue_unaffected_ready_work": True,
+            },
+            "receipt_contract": {
+                "required_fields": [
+                    "TASK",
+                    "STATUS",
+                    "BASE_SHA",
+                    "HEAD_SHA",
+                    "CHANGED_PATHS",
+                    "FOCUSED_TESTS",
+                    "CANDIDATE_GENERATION",
+                    "CONTRACT_DELTAS",
+                    "PROBLEMS",
+                    "DURABLE_HANDOFF",
+                    "UNLOCKS",
+                    "PUSH_STATUS",
+                ]
+            },
+            "executor_mode": atlas_node["executor_mode"],
+            "resource_class": atlas_node["resource_class"],
+        },
+    }
+    if mutate:
+        mutate(payload)
+    meta_path = core_path.with_name("core.json")
+    write_json(root, meta_path.relative_to(root), payload)
+    return meta_path
+
+
+def test_prompt_schema_requires_deliverables_executor_and_parallelism_contract():
+    prompt_schema = json.loads(
+        (ROOT / "schemas/orchestration/remaining-work-prompt-packet.schema.json").read_text()
+    )
+    required = set(prompt_schema["$defs"]["prompt_core"]["required"])
+    assert {
+        "expected_deliverables",
+        "executor_mode",
+        "resource_class",
+        "parallelism_contract",
+        "receipt_contract",
+    } <= required
+
+
+def test_prompt_metadata_matches_atlas_contract(tmp_path):
+    a = valid_atlas(tmp_path)
+    write_json(tmp_path, ATLAS_REL, a)
+    for n in a["nodes"]:
+        if n.get("prompt_core_ref"):
+            write_frozen_core_metadata(tmp_path, n["id"], n)
+    p = run_verify(tmp_path, "--require-prompt-metadata")
+    assert p.returncode == 0, p.stderr + p.stdout
+
+
+def test_prompt_metadata_contract_delta_refuses(tmp_path):
+    a = valid_atlas(tmp_path)
+    write_json(tmp_path, ATLAS_REL, a)
+    for n in a["nodes"]:
+        if n.get("prompt_core_ref"):
+            def mutate(payload):
+                if payload["task_id"] == "H3-A":
+                    payload["prompt_core"]["consumed_contracts"][0]["fingerprint"] = "b" * 40
+            write_frozen_core_metadata(tmp_path, n["id"], n, mutate=mutate)
+    p = run_verify(tmp_path, "--require-prompt-metadata")
+    assert p.returncode == 2
+    assert "prompt consumed_contracts mismatch" in p.stderr
+
+
+def test_prompt_metadata_write_domain_mismatch_refuses(tmp_path):
+    a = valid_atlas(tmp_path)
+    write_json(tmp_path, ATLAS_REL, a)
+    for n in a["nodes"]:
+        if n.get("prompt_core_ref"):
+            def mutate(payload):
+                if payload["task_id"] == "H3-A":
+                    payload["prompt_core"]["write_domain"] = ["src/not-authorized.py"]
+            write_frozen_core_metadata(tmp_path, n["id"], n, mutate=mutate)
+    p = run_verify(tmp_path, "--require-prompt-metadata")
+    assert p.returncode == 2
+    assert "prompt write_domain mismatch" in p.stderr
+
+
+def test_prompt_metadata_launch_fields_are_forbidden_in_frozen_core(tmp_path):
+    a = valid_atlas(tmp_path)
+    write_json(tmp_path, ATLAS_REL, a)
+    for n in a["nodes"]:
+        if n.get("prompt_core_ref"):
+            def mutate(payload):
+                if payload["task_id"] == "H3-A":
+                    payload["prompt_core"]["base_sha"] = "c" * 40
+            write_frozen_core_metadata(tmp_path, n["id"], n, mutate=mutate)
+    p = run_verify(tmp_path, "--require-prompt-metadata")
+    assert p.returncode == 2
+    assert "launch-only field in Frozen Core" in p.stderr
+
+
+def test_prompt_metadata_requires_async_review_and_parallelism_hooks(tmp_path):
+    a = valid_atlas(tmp_path)
+    write_json(tmp_path, ATLAS_REL, a)
+    for n in a["nodes"]:
+        if n.get("prompt_core_ref"):
+            def mutate(payload):
+                if payload["task_id"] == "H3-A":
+                    payload["prompt_core"]["parallelism_contract"] = ["ROOT_IS_CONTROL_PLANE"]
+            write_frozen_core_metadata(tmp_path, n["id"], n, mutate=mutate)
+    p = run_verify(tmp_path, "--require-prompt-metadata")
+    assert p.returncode == 2
+    assert "missing mandatory parallelism hook" in p.stderr
+
+
+def test_prompt_metadata_receipt_contract_is_exact(tmp_path):
+    a = valid_atlas(tmp_path)
+    write_json(tmp_path, ATLAS_REL, a)
+    for n in a["nodes"]:
+        if n.get("prompt_core_ref"):
+            def mutate(payload):
+                if payload["task_id"] == "H3-A":
+                    payload["prompt_core"]["receipt_contract"]["required_fields"] = ["TASK", "STATUS"]
+            write_frozen_core_metadata(tmp_path, n["id"], n, mutate=mutate)
+    p = run_verify(tmp_path, "--require-prompt-metadata")
+    assert p.returncode == 2
+    assert "prompt receipt contract mismatch" in p.stderr
