@@ -1,0 +1,19 @@
+{
+  "schema_version": "h3-a01-lane-state.v1",
+  "lane_id": "H4-A01-OBJECTS",
+  "status": "ACCEPTED_READ_ONLY",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "changed_paths": [],
+  "candidate_sha": "a7075eb1bf8b7e7344f937e72d96cf573b3174a9",
+  "candidate_tree_sha": "a27c26bb9ca3eab2f711418a5364fb93dfe75c01",
+  "final_evidence_head_sha": "06b86219f8f5a73d158f83d8a4453425ac58a35c",
+  "candidate_is_ancestor": true,
+  "commands": [
+    "git cat-file -t",
+    "git show -s --format=%H%n%T%n%P%n%s",
+    "git merge-base --is-ancestor",
+    "git diff --quiet <candidate>^{tree} <required tree>"
+  ],
+  "contract_deltas": [],
+  "problem_ids": []
+}

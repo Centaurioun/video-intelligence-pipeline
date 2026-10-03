@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "test_commit_sha": "886c5cda875f51c5ab21a981614c3d876d23831a",
+  "product_test_tree_matches_frozen_task3_candidate": true,
+  "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py",
+  "working_directory": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/g0-task4-post-task3-successor-spec-20261002",
+  "result": "252 passed in 94.59s",
+  "runtime_source": "existing project .venv-gate0; no dependency installation or download"
+}

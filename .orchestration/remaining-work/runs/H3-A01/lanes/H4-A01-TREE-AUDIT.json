@@ -1,0 +1,14 @@
+{
+  "schema_version": "h3-a01-lane-state.v1",
+  "lane_id": "H4-A01-TREE-AUDIT",
+  "status": "ACCEPTED_READ_ONLY",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "changed_paths": [],
+  "finding": "final evidence head differs from frozen candidate only in eight evidence files; product and test paths identical",
+  "required_test_blobs": {
+    "tests/gate0/unit/test_evidence_boundary.py": "35b7091f4771d725dfb5710d53c5600a757d5bc1",
+    "tests/gate0/unit/test_evidence_projection.py": "da523d8decf61776df90df439905f71fa6a0d82d"
+  },
+  "contract_deltas": [],
+  "problem_ids": []
+}

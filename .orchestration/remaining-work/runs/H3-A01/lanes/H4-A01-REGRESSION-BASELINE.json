@@ -1,0 +1,12 @@
+{
+  "schema_version": "h3-a01-lane-state.v1",
+  "lane_id": "H4-A01-REGRESSION-BASELINE",
+  "status": "ROOT_RESOLVED_ON_VERIFIED_LINEAGE",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "changed_paths": [],
+  "base_observation": "specified test files and .venv-gate0 absent at launch base; exact focused tests not runnable there",
+  "root_resolution": "ran focused tests on clean Task-4 lineage source commit whose src/tests match frozen Task-3 candidate using existing project pytest runtime",
+  "focused_result": "252 passed in 94.59s",
+  "contract_deltas": [],
+  "problem_ids": []
+}

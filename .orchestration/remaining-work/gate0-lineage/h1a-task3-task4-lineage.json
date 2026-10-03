@@ -1,0 +1,66 @@
+{
+  "schema_version": "h3-a01-gate0-lineage.v1",
+  "task_id": "H3-A01",
+  "status": "RECONCILED",
+  "launch": {
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-A01/overlay.json",
+    "launch_base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+    "branch": "execution/h3-a01-batch-001-20261003",
+    "packet_preflight": "PASS",
+    "workspace_preflight": "PASS",
+    "canonical_main_observed_sha_at_start": "ec1f45b4a87daaad98ec09c17cfcc114550d9730"
+  },
+  "h1a_execution_lineage": {
+    "execution_base_sha": "a7075eb1bf8b7e7344f937e72d96cf573b3174a9",
+    "execution_base_tree_sha": "a27c26bb9ca3eab2f711418a5364fb93dfe75c01",
+    "task3_final_evidence_head_sha": "06b86219f8f5a73d158f83d8a4453425ac58a35c",
+    "task3_final_evidence_tree_sha": "dc03e1644fc1e752e3508a2bb62c0b55b374153a",
+    "task3_candidate_is_ancestor_of_final_evidence": true,
+    "task3_final_evidence_vs_candidate_product_test_delta": "NONE",
+    "task3_final_evidence_only_delta_paths": [
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/final-owner-acceptance.json",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/final-parser-remediation.json",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/lanes/final-p08-design.md",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/lanes/final-p10-design.md",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/lanes/final-parser-authority.md",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/lanes/final-review-parser-provenance.md",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/lanes/final-review-scope-contract.md",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/lanes/final-review-tdd-efficacy-02.md"
+    ],
+    "task4_amendment_source_commit_sha": "886c5cda875f51c5ab21a981614c3d876d23831a",
+    "task4_amendment_source_branch": "codex/g0-task4-post-task3-successor-spec-20261002",
+    "task4_amendment_source_worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/g0-task4-post-task3-successor-spec-20261002",
+    "task4_amendment_source_worktree_was_clean": true,
+    "task4_amendment_blob_sha": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+    "task4_amendment_blob_bytes": 20772,
+    "task4_amendment_path": "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md",
+    "task4_amendment_materialized_from_exact_blob": true,
+    "task3_candidate_to_amendment_source_product_test_diff": "NONE",
+    "predecessor_projection_spec_blob": "d3d7a4611e375317e651049bceb345fe0d879744",
+    "predecessor_projection_plan_blob": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+    "historical_network_caveat": {
+      "external_github_metadata_access": "NOT_OBSERVED",
+      "disposition": "nonblocking and preserved",
+      "evidence_refs": [
+        "06b86219f8f5a73d158f83d8a4453425ac58a35c:docs/agent-runs/run-20261002-g0-task3-capture-semantics/final-owner-acceptance.json",
+        "06b86219f8f5a73d158f83d8a4453425ac58a35c:docs/agent-runs/run-20261002-g0-task3-capture-semantics/final-parser-remediation.json"
+      ]
+    },
+    "task4_behavior_implemented": false,
+    "successor_lineage_tip_sha": "886c5cda875f51c5ab21a981614c3d876d23831a"
+  },
+  "focused_verification": {
+    "status": "PASS",
+    "test_commit_sha": "886c5cda875f51c5ab21a981614c3d876d23831a",
+    "product_test_tree_matches_frozen_task3_candidate": true,
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py",
+    "working_directory": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/g0-task4-post-task3-successor-spec-20261002",
+    "result": "252 passed in 94.59s",
+    "runtime_source": "existing project .venv-gate0; no dependency installation or download"
+  },
+  "contract_deltas": [],
+  "open_problem_ids": [],
+  "unlocks": [
+    "H3-A02"
+  ]
+}

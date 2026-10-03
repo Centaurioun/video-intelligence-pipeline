@@ -1,0 +1,14 @@
+{
+  "schema_version": "h3-a01-lane-state.v1",
+  "lane_id": "H4-A01-AMENDMENT-BLOB",
+  "status": "ACCEPTED_READ_ONLY",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "changed_paths": [],
+  "blob_sha": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+  "blob_type": "blob",
+  "blob_bytes": 20772,
+  "source_commit": "886c5cda875f51c5ab21a981614c3d876d23831a",
+  "source_worktree_clean": true,
+  "contract_deltas": [],
+  "problem_ids": []
+}
