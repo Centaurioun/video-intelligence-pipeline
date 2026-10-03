@@ -294,6 +294,11 @@ def validate_transition_ledger(
         return validate_transition_ledger_rows(ledger)
     if not isinstance(ledger, dict):
         return ["ledger_baseline_invalid"]
+    try:
+        if ledger.get("digest") != transition_ledger_digest(ledger):
+            errors.append("ledger_digest_mismatch")
+    except (AttributeError, TypeError, ValueError):
+        errors.append("ledger_digest_mismatch")
 
     baseline = ledger.get("baseline")
     anchor = ledger.get("genesis_anchor")

@@ -44,7 +44,17 @@ def test_ledger_digest_excludes_only_digest_field() -> None:
 def test_ledger_digest_rejects_nonfinite_json_values() -> None:
     for nonfinite in (math.nan, math.inf, -math.inf):
         with pytest.raises(ValueError):
-            contracts.transition_ledger_digest({"value": nonfinite})
+                contracts.transition_ledger_digest({"value": nonfinite})
+
+
+def test_validator_rejects_stale_current_ledger_digest(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(tmp_path / "stale-current-digest")
+    ledger = copy.deepcopy(fixture["ledger"])
+    ledger["edges"][0]["verification_ref"] = "immutable:changed-without-redigest"
+
+    assert "ledger_digest_mismatch" in contracts.validate_transition_ledger(
+        fixture["root"], ledger, fixture["registry_by_id"], fixture["atlas_by_id"]
+    )
 
 
 def test_canonical_ledger_golden_digest_is_pinned() -> None:
@@ -373,6 +383,7 @@ def repository_transition_history(root: Path) -> tuple[dict, dict, dict]:
             "consumed_contracts": [{"id": "persistent_index_indexer", "fingerprint": baseline_blob}],
         },
     }
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
     return ledger, registry, atlas
 
 
