@@ -8,9 +8,6 @@ import subprocess
 from pathlib import Path
 
 import sys
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from remaining_work_contracts import authorized_self_transition, produced_blob_mismatches
-from remaining_work_authority import validate_implementation_authority
 
 BUILD_STATES = {"BUILD_GREEN", "VERIFY_READY", "VERIFYING", "VERIFIED"}
 SOFT_BUILD_STATES = BUILD_STATES | {"REPAIRING"}
@@ -96,6 +93,15 @@ def packet_preflight(
     *,
     operation_class: str | None = None,
 ) -> dict:
+    scripts_dir = str(
+        Path(__file__).resolve().parent if "__file__" in globals()
+        else Path(root).resolve() / "scripts"
+    )
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    from remaining_work_contracts import authorized_self_transition, produced_blob_mismatches
+    from remaining_work_authority import validate_implementation_authority
+
     root = Path(root).resolve()
     overlay_path = Path(overlay_path)
     if not overlay_path.is_absolute():
@@ -106,7 +112,6 @@ def packet_preflight(
         atlas = _load(root / ".orchestration/remaining-work/atlas/atlas.json")
         index = _load(root / ".orchestration/remaining-work/prompts/index.json")
         registry = _load(root / ".orchestration/remaining-work/atlas/contract-registry.json")
-        overlay = _load(overlay_path)
     except Exception as exc:
         return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=[f"load_error:{exc}"])
 
@@ -114,8 +119,53 @@ def packet_preflight(
     node = by_id.get(task_id)
     if node is None:
         return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["task_missing_from_atlas"])
+    overlay_ref = node.get("overlay_ref")
+    overlay_rel = Path(overlay_ref) if isinstance(overlay_ref, str) else None
+    if (
+        overlay_rel is None or not overlay_ref or overlay_rel.is_absolute()
+        or ".." in overlay_rel.parts or overlay_rel.as_posix() != overlay_ref
+    ):
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["overlay_ref_mismatch"])
+    canonical_overlay = root / overlay_rel
+    try:
+        canonical_resolved = canonical_overlay.resolve(strict=True)
+        supplied_resolved = overlay_path.resolve(strict=True)
+        canonical_resolved.relative_to(root)
+    except (OSError, ValueError):
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["overlay_ref_mismatch"])
+    if canonical_overlay.is_symlink() or supplied_resolved != canonical_resolved:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["overlay_ref_mismatch"])
+    if _git(root, "cat-file", "-e", f"HEAD:{overlay_ref}", check=False).returncode != 0:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["overlay_ref_mismatch"])
+    try:
+        overlay = _load(canonical_resolved)
+    except Exception as exc:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=[f"load_error:{exc}"])
     if overlay.get("task_id") != task_id:
         return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["overlay_task_mismatch"])
+    materialized_generation_head = None
+    if "dependency_materialization_reconciliation_ref" in overlay:
+        try:
+            controller_state = _load(root / ".orchestration/remaining-work/controller-state.json")
+            manifest_ref = controller_state.get("current_launch_pack_ref")
+            manifest_rel = Path(manifest_ref) if isinstance(manifest_ref, str) else None
+            if (
+                manifest_rel is None or not manifest_ref or manifest_rel.is_absolute()
+                or ".." in manifest_rel.parts or manifest_rel.as_posix() != manifest_ref
+            ):
+                raise ValueError("manifest_ref_missing")
+            manifest_path = (root / manifest_rel).resolve(strict=True)
+            manifest_path.relative_to(root)
+            if (root / manifest_rel).is_symlink():
+                raise ValueError("manifest_ref_symlink")
+            manifest = _load(manifest_path)
+            entries = manifest.get("entries")
+            manifest_entry = next((e for e in entries if isinstance(e, dict) and e.get("task_id") == task_id), None)
+            if manifest_entry is None or manifest_entry.get("overlay_ref") != node.get("overlay_ref"):
+                raise ValueError("manifest_overlay_ref_mismatch")
+            materialized_generation_head = manifest.get("generated_at_head")
+        except Exception:
+            return _result(task_id, "FAIL", recommended_state="STALE_IN_FLIGHT", problems=["materialized_base_manifest_binding_mismatch"])
 
     lane = LANE_FOR_STATE.get(node.get("state"))
     if lane is None:
@@ -289,10 +339,25 @@ def packet_preflight(
     checks["current_main_ref"] = current_main_ref
     checks["current_main_sha"] = current_main_sha
 
-    if _git(root, "merge-base", "--is-ancestor", base_sha, current_main_sha, check=False).returncode != 0:
+    from remaining_work_materialized_base import validate_materialized_base
+    has_materialized_metadata = "dependency_materialization_reconciliation_ref" in overlay
+    materialized_base = False
+    base_is_main_ancestor = _git(root, "merge-base", "--is-ancestor", base_sha, current_main_sha, check=False).returncode == 0
+    if has_materialized_metadata:
+        materialized_error = validate_materialized_base(
+            root, task_id, node, overlay,
+            current_controller_sha=current_main_sha,
+            generated_at_head=materialized_generation_head,
+            overlay_ref=node.get("overlay_ref"),
+        )
+        if materialized_error:
+            return _result(task_id, "FAIL", recommended_state="STALE_IN_FLIGHT", checks=checks, problems=[materialized_error])
+        materialized_base = True
+        checks["materialized_base"] = "AUTHENTICATED"
+    if not materialized_base and not base_is_main_ancestor:
         return _result(task_id, "FAIL", recommended_state="STALE_IN_FLIGHT", checks=checks, problems=["base_not_ancestor_of_current_main"])
 
-    if base_sha != current_main_sha:
+    if not materialized_base and base_sha != current_main_sha:
         diff = _git(root, "diff", "--name-only", f"{base_sha}..{current_main_sha}", check=False)
         if diff.returncode != 0:
             return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=["cannot_diff_base_to_main"])
@@ -319,7 +384,7 @@ def packet_preflight(
                 checks=checks,
                 problems=["task_relevant_main_delta:" + ",".join(sorted(relevant))],
             )
-    checks["base_to_main_relevant_delta"] = "NONE"
+    checks["base_to_main_relevant_delta"] = "NONE" if not materialized_base else "CONTROLLER_BASE_EXACT"
 
     return _result(
         task_id,
@@ -422,7 +487,12 @@ def main() -> int:
     parser.add_argument("--worktree")
     parser.add_argument("--operation-class")
     args = parser.parse_args()
-    root = Path(args.root).resolve() if args.root else Path(__file__).resolve().parents[1]
+    if args.root:
+        root = Path(args.root).resolve()
+    elif sys.argv[0] == "-c":
+        parser.error("--root is required when invoked with python -c")
+    else:
+        root = Path(sys.argv[0]).resolve().parents[1]
     if args.phase == "packet":
         result = packet_preflight(
             root,
