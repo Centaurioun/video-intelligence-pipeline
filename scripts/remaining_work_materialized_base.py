@@ -47,7 +47,7 @@ def validate_materialized_base(
         return "materialized_base_controller_base_mismatch"
     if overlay.get("base_sha") != EXECUTION_BASE:
         return "materialized_base_execution_base_mismatch"
-    if generated_at_head is not None and generated_at_head != GENERATION_HEAD:
+    if generated_at_head != GENERATION_HEAD:
         return "materialized_base_generated_at_head_mismatch"
 
     refs = overlay.get("dependency_materialization_reconciliation_ref")

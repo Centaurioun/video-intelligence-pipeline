@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "remaining_work_materialized_base.py"
 RECORD = ROOT / "tests/scripts/fixtures/h3-e02-dependency-materialization-reconciliation.json"
 OVERLAY_REF = ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-004.json"
+_DEFAULT_GENERATION = object()
 
 
 def load_module():
@@ -45,11 +46,13 @@ def fixture(tmp_path: Path):
     return module, record_path, record, overlay, node
 
 
-def validate(module, root, overlay, node, *, task_id="H3-E02", generation=None):
+def validate(module, root, overlay, node, *, task_id="H3-E02", generation=_DEFAULT_GENERATION):
+    if generation is _DEFAULT_GENERATION:
+        generation = module.GENERATION_HEAD
     return module.validate_materialized_base(
         root, task_id, node, overlay,
         current_controller_sha=module.CONTROLLER_BASE,
-        generated_at_head=generation or module.GENERATION_HEAD,
+        generated_at_head=generation,
         overlay_ref=OVERLAY_REF,
     )
 
@@ -104,6 +107,12 @@ def test_overlay_binding_mutations_are_rejected(tmp_path, tamper, expected):
 def test_wrong_generated_at_head_is_rejected(tmp_path):
     module, _record_path, _record, overlay, node = fixture(tmp_path)
     assert validate(module, tmp_path, overlay, node, generation="1" * 40) == \
+        "materialized_base_generated_at_head_mismatch"
+
+
+def test_missing_generated_at_head_is_rejected(tmp_path):
+    module, _record_path, _record, overlay, node = fixture(tmp_path)
+    assert validate(module, tmp_path, overlay, node, generation=None) == \
         "materialized_base_generated_at_head_mismatch"
 
 
