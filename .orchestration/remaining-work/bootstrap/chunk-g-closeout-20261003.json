@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "record_type": "remaining_work_chunk_g_closeout",
+  "chunk": "G",
+  "phase": "8-reconciliation-readiness",
+  "date": "2026-10-03",
+  "branch": "execution/remaining-work-launch-machinery-20261003",
+  "candidate_head": "fab98f4e50355dc65124451146ad0eb839a1adb7",
+  "canonical_main_at_reconciliation": "dbc9fd46c7a9711bbfbdf054f1ecffc990ed2ba7",
+  "product_or_gate_execution_started": false,
+  "prompts_dispatched": false,
+  "reconciliation_ref": ".orchestration/remaining-work/reconciliation/pre-dispatch-reconciliation-20261003.json",
+  "readiness_ref": ".orchestration/remaining-work/verification/pre-dispatch-readiness-20261003.json",
+  "status": "PROMPTS_READY_FOR_DISPATCH_CANDIDATE",
+  "next_chunk": "H — Phase 9 controlled Atlas/tooling main promotion and fresh-main readback"
+}
