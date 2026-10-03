@@ -34,6 +34,7 @@ from persistent_local_index.storage import (
 )
 
 from conftest import (  # noqa: E402
+    deterministic_vector,
     make_image_embedder,
     make_spec,
     requires_ffmpeg,
@@ -660,10 +661,21 @@ def test_remove_unknown_location_is_idempotent_and_preserves_counts(
     generation = open_or_create_generation(index_root, spec)
     indexed = index_one_source(source, generation, spec, make_image_embedder())
     before_manifest = load_manifest(generation.manifest)
+    before_manifest_bytes = generation.manifest.read_bytes()
     before_vector_bytes = generation.vectors.read_bytes()
     conn = connect_db(generation)
     before_counts = read_committed_counts(conn)
+    before_objects = [tuple(row) for row in conn.execute(
+        "SELECT * FROM source_objects ORDER BY source_sha256"
+    ).fetchall()]
+    before_locations = [tuple(row) for row in conn.execute(
+        "SELECT * FROM source_locations ORDER BY path"
+    ).fetchall()]
+    before_samples = [tuple(row) for row in conn.execute(
+        "SELECT * FROM samples ORDER BY row_id"
+    ).fetchall()]
     conn.close()
+    before_generation_id = before_manifest["generation_id"]
 
     first = _remove_location_api()(index_root, spec, unknown)
     second = _remove_location_api()(index_root, spec, unknown)
@@ -673,11 +685,51 @@ def test_remove_unknown_location_is_idempotent_and_preserves_counts(
     assert second == first
     assert generation.vectors.read_bytes() == before_vector_bytes
     assert load_manifest(generation.manifest) == before_manifest
+    assert generation.manifest.read_bytes() == before_manifest_bytes
     conn = connect_db(generation)
     assert read_committed_counts(conn) == before_counts
+    assert [tuple(row) for row in conn.execute(
+        "SELECT * FROM source_objects ORDER BY source_sha256"
+    ).fetchall()] == before_objects
+    assert [tuple(row) for row in conn.execute(
+        "SELECT * FROM source_locations ORDER BY path"
+    ).fetchall()] == before_locations
+    assert [tuple(row) for row in conn.execute(
+        "SELECT * FROM samples ORDER BY row_id"
+    ).fetchall()] == before_samples
     assert _loc(conn, source) == indexed.source_sha256
     assert _obj(conn, indexed.source_sha256)[0] == "COMPLETE"
     conn.close()
+    assert load_manifest(generation.manifest)["generation_id"] == before_generation_id
+
+
+def test_removed_last_location_is_not_searchable_but_nonlast_alias_remains_searchable(
+    index_root: Path, tmp_path: Path
+):
+    from persistent_local_index.search import query_generation
+
+    original = synth_video(tmp_path / "media" / "original.mp4", seconds=5.0)
+    alias = tmp_path / "media" / "alias.mp4"
+    shutil.copy2(original, alias)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    embedder = make_image_embedder()
+    indexed = index_one_source(original, generation, spec, embedder)
+    index_one_source(alias, generation, spec, embedder)
+    query = deterministic_vector(embedder.digests[0][0]).reshape(1, 768)
+
+    _remove_location_api()(index_root, spec, original)
+    hits_with_alias = query_generation(
+        index_root, spec, ["source-vector"], lambda _: query, top_k=indexed.row_end
+    )["source-vector"]
+    assert hits_with_alias
+    assert all(hit.source_sha256 == indexed.source_sha256 for hit in hits_with_alias)
+
+    _remove_location_api()(index_root, spec, alias)
+    hits_without_locations = query_generation(
+        index_root, spec, ["source-vector"], lambda _: query, top_k=indexed.row_end
+    )["source-vector"]
+    assert all(hit.source_sha256 != indexed.source_sha256 for hit in hits_without_locations)
 
 
 def test_remove_location_under_writer_lock_rejects_concurrent_writer(
