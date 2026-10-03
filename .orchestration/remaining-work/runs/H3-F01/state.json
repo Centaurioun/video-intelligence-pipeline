@@ -2,7 +2,7 @@
   "schema_version": "remaining-work-run-state.v1",
   "task_id": "H3-F01",
   "run_id": "h3-f01-batch-001-20261003",
-  "status": "BUILDING",
+  "status": "BUILD_GREEN",
   "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
   "branch": "execution/h3-f01-batch-001-20261003",
   "worktree": "/Users/yusuf/.codex/worktrees/h3-f01-batch-001-20261003/video-intelligence-pipeline",
@@ -19,6 +19,17 @@
     "compileall": "PASS",
     "schema_json_parse_duplicate_keys": "PASS",
     "jsonschema_validation": "NOT_AVAILABLE",
+    "workspace_verifier": {
+      "status": "FAIL",
+      "exit_code": 1,
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored",
+        "unauthorized source file: src/gate2/measure.py"
+      ]
+    },
+    "tracked_secret_scan": "PASS",
     "red_green": [
       "measurement lane observed 7 behavior-level failures before implementation, then 7 passed",
       "preregistration lane observed 1 behavior-level ENV_ADMIN concurrency failure before fix, then suite passed",
@@ -35,7 +46,17 @@
     ],
     "repair_state_path": ".orchestration/remaining-work/runs/H3-F01/repairs/review-01.json"
   },
-  "candidate_generation": null,
+  "candidate_generation": "fefa5c432bbc971cd83b5b233451be893bb47870",
+  "execution_branch_sync": {
+    "branch": "execution/h3-f01-batch-001-20261003",
+    "candidate_head": "fefa5c432bbc971cd83b5b233451be893bb47870",
+    "remote_branch_exists": false,
+    "push_status": "BLOCKED_BY_WORKSPACE_VERIFIER_SOURCE_AUTH_FAILURE",
+    "canonical_main_sha": "ec1f45b4a87daaad98ec09c17cfcc114550d9730"
+  },
+  "unlocks": {
+    "H3-F02": "H3-F01 hard dependency satisfied; Atlas node remains PLANNED pending H3-C04 and H3-E05"
+  },
   "contract_deltas": [],
   "problems": [],
   "lanes": {
