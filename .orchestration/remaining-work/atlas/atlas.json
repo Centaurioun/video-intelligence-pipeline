@@ -590,7 +590,8 @@
       "produced_contracts": [],
       "write_domain": [
         ".orchestration/remaining-work/gate0-lineage/",
-        "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md"
+        "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md",
+        ".orchestration/remaining-work/runs/H3-A01/"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
@@ -643,7 +644,8 @@
       "write_domain": [
         "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
         "tests/gate0/unit/evidence_dag_fixtures.py",
-        "tests/gate0/unit/test_evidence_projection.py"
+        "tests/gate0/unit/test_evidence_projection.py",
+        ".orchestration/remaining-work/runs/H3-A02/"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
@@ -692,7 +694,8 @@
       "write_domain": [
         "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
         "tests/gate0/unit/evidence_dag_fixtures.py",
-        "tests/gate0/unit/test_evidence_projection.py"
+        "tests/gate0/unit/test_evidence_projection.py",
+        ".orchestration/remaining-work/runs/H3-A03/"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
@@ -742,7 +745,8 @@
         "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
         "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
         "tests/gate0/unit/test_evidence_boundary.py",
-        "tests/gate0/unit/test_evidence_projection.py"
+        "tests/gate0/unit/test_evidence_projection.py",
+        ".orchestration/remaining-work/runs/H3-A04/"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
@@ -794,7 +798,8 @@
       "produced_contracts": [],
       "write_domain": [
         "src/gate0/feasibility/",
-        "tests/gate0/unit/"
+        "tests/gate0/unit/",
+        ".orchestration/remaining-work/runs/H3-A05/"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
@@ -846,7 +851,8 @@
       "produced_contracts": [],
       "write_domain": [
         "src/gate0/feasibility/",
-        "tests/gate0/unit/"
+        "tests/gate0/unit/",
+        ".orchestration/remaining-work/runs/H3-A06/"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
@@ -899,7 +905,8 @@
       "write_domain": [
         "src/gate0/feasibility/",
         "tests/gate0/unit/",
-        "scripts/verify-gate0.py"
+        "scripts/verify-gate0.py",
+        ".orchestration/remaining-work/runs/H3-A07/"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
