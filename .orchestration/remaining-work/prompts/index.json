@@ -6,9 +6,10 @@
     "H1-B",
     "H1-C",
     "H1-D",
-    "H1-E"
+    "H1-E",
+    "H1-F"
   ],
-  "library_state": "PARTIAL_H1_A_H1_B_H1_C_H1_D_H1_E_FROZEN",
+  "library_state": "PARTIAL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_FROZEN",
   "launch_overlays_generated": false,
   "launch_packs_generated": false,
   "entries": [
@@ -308,6 +309,39 @@
       "atlas_state": "PLANNED",
       "executor_mode": "PARALLEL_PORTFOLIO",
       "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    },
+    {
+      "task_id": "H3-F01",
+      "chapter_id": "H1-F",
+      "version": "h3-f01-core-v1.0.0",
+      "sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-F01/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-F01/core.json",
+      "atlas_state": "READY",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    },
+    {
+      "task_id": "H3-F02",
+      "chapter_id": "H1-F",
+      "version": "h3-f02-core-v1.0.0",
+      "sha256": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-F02/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-F02/core.json",
+      "atlas_state": "PLANNED",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    },
+    {
+      "task_id": "H3-F03",
+      "chapter_id": "H1-F",
+      "version": "h3-f03-core-v1.0.0",
+      "sha256": "426dffec0606b65f50dd73e1d90aa9c98cb90e68233db05ee45d6d7e2166e037",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-F03/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-F03/core.json",
+      "atlas_state": "PLANNED",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "resource_class": "HEAVY_CPU"
     }
   ]
 }

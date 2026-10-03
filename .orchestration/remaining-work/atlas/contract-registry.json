@@ -271,6 +271,84 @@
       "fingerprint": "846a5a9c065e50bf7a823bc795d3f180c260c260",
       "kind": "GIT_BLOB",
       "source": "src/vip_fvs/real_preview_receipt.py@main"
+    },
+    {
+      "id": "gate2_protocol_candidate",
+      "fingerprint": "04ea5cd54eada4ac0d0610f8f4628a7c871987b7",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/protocol.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_measure_candidate",
+      "fingerprint": "07588fc7c721068b678f41023f7358b53c275c0b",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/measure.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_preregistration_schema_candidate",
+      "fingerprint": "3530190eabd6efccfae0cb090423c310c6e12c02",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "schemas/gate2/preregistration.json@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_measurement_schema_candidate",
+      "fingerprint": "0bf2b12cd75a0d72e815e82089f180a7d5e04070",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "schemas/gate2/measurement.json@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_faults_candidate",
+      "fingerprint": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/faults.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_workload_candidate",
+      "fingerprint": "07a009b09890f7bede1087874e9242e064d8aacb",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/workload.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_model_candidate",
+      "fingerprint": "b3808a664c4e78a504d642c734277bbf833bdb3d",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/model.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_experiments_candidate",
+      "fingerprint": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/experiments.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_decision_candidate",
+      "fingerprint": "061d8b9bf2c32c3d7ba68cb7e70c6c99478a045e",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/decision.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_verify_candidate",
+      "fingerprint": "a692e5036a8d5c75251b1c2416bbafda5ead2368",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/verify.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_cli_candidate",
+      "fingerprint": "ce1004bca5a5912dc08abc29f2ea4609fda58d87",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/cli.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_discrimination_candidate",
+      "fingerprint": "c78ad0b63693d73d22ed4faacf0858a8cfdc03d3",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/discrimination.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_disposition_schema_candidate",
+      "fingerprint": "c2052f28b8bd6e9e12eae0903269cc095d264e9e",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "schemas/gate2/disposition.json@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
     }
   ]
 }

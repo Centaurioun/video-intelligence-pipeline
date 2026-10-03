@@ -155,6 +155,18 @@
         "src/gate3/refinement.py",
         "src/gate3/plan.py"
       ]
+    },
+    {
+      "chapter": "H1-F",
+      "ruling": "Reimplement the certified Gate-2 measurement/preregistration/fault/decision invariants against current H1-B/C/E contracts. Keep historical synthetic evidence as mechanism reference only; real reliability/scale outcome remains NOT_OBSERVED. Baseline implementation identity may be described without counting as mechanism preselection. Use generated/synthetic apparatus, exact dependency-generation binding, resource-policy-v5 leases, and fail-closed BR-1..BR-9 evidence-to-mechanism logic; no mechanism adoption or Gate promotion.",
+      "evidence": [
+        "Gate-2 certified synthetic candidate 88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+        "docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md",
+        "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md",
+        "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md",
+        "H3-C04 and H3-E05 Frozen Cores",
+        "docs/portfolio/portfolio-v1/resource-policy-v5.yaml"
+      ]
     }
   ]
 }

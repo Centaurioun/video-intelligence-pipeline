@@ -1,0 +1,142 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-F01",
+  "prompt_core": {
+    "version": "h3-f01-core-v1.0.0",
+    "sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
+    "goal": "Rebuild Gate-2 measurement, preregistration, and evidence-contract mechanics against the current local-first pipeline without importing stale controller/runtime state or preselecting infrastructure.",
+    "dependencies": [],
+    "expected_deliverables": [
+      "Create a minimal current src/gate2 package seam plus typed measurement objects that preserve the canonical evidence taxonomy; NOT_OBSERVED remains a status/value marker with no evidence class.",
+      "Create a fail-closed preregistration contract binding workload/configuration identity, exact dependency generations, deterministic fault schedule, metrics, numeric bounds, classification rules, evidence declarations, run/attempt identity, policy authority, and current resource-policy identity into a canonical freeze digest.",
+      "Reject nulls/placeholders, unknown closed-schema keys, stale consumed-contract fingerprints, and requested outcome/mechanism/adoption preselection before sealing.",
+      "Correct the historical mechanism-token firewall: descriptive baseline implementation identity such as the current SQLite-backed index/storage is allowed; only desired mechanism/adoption/disposition preselection is rejected.",
+      "Bind requested resource class/concurrency to supplied resource-policy-v5 semantics; do not resurrect the historical static Gate-2 concurrency ceiling.",
+      "Add closed JSON schemas for preregistration and measurement records with deterministic digest-bearing serialization. F01 does not execute workloads or choose mechanisms."
+    ],
+    "read_scope": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      "docs/architecture/CANONICAL_CONTRACTS.md#blob=c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "docs/portfolio/portfolio-v1/resource-policy-v5.yaml#blob=4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+      "docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md#blob=063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+      "src/gate2/protocol.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5#blob=04ea5cd54eada4ac0d0610f8f4628a7c871987b7",
+      "src/gate2/measure.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5#blob=07588fc7c721068b678f41023f7358b53c275c0b",
+      "schemas/gate2/preregistration.json@88bff2e1be00bf3717a48c00a3529cabce3d16b5#blob=3530190eabd6efccfae0cb090423c310c6e12c02",
+      "schemas/gate2/measurement.json@88bff2e1be00bf3717a48c00a3529cabce3d16b5#blob=0bf2b12cd75a0d72e815e82089f180a7d5e04070"
+    ],
+    "write_domain": [
+      "src/gate2/__init__.py",
+      "src/gate2/measure.py",
+      "src/gate2/preregistration.py",
+      "schemas/gate2/measurement.json",
+      "schemas/gate2/preregistration.json",
+      "tests/gate2/unit/test_measure.py",
+      "tests/gate2/unit/test_preregistration.py",
+      "tests/gate2/integration/test_preregistration_contract.py",
+      ".orchestration/remaining-work/runs/H3-F01/"
+    ],
+    "consumed_contracts": [
+      {
+        "id": "gate2_synthetic_candidate",
+        "fingerprint": "88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+      },
+      {
+        "id": "gate2_reconciliation",
+        "fingerprint": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e"
+      },
+      {
+        "id": "canonical_contracts",
+        "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+      },
+      {
+        "id": "resource_policy_v5",
+        "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+      },
+      {
+        "id": "gate2_protocol_candidate",
+        "fingerprint": "04ea5cd54eada4ac0d0610f8f4628a7c871987b7"
+      },
+      {
+        "id": "gate2_measure_candidate",
+        "fingerprint": "07588fc7c721068b678f41023f7358b53c275c0b"
+      },
+      {
+        "id": "gate2_preregistration_schema_candidate",
+        "fingerprint": "3530190eabd6efccfae0cb090423c310c6e12c02"
+      },
+      {
+        "id": "gate2_measurement_schema_candidate",
+        "fingerprint": "0bf2b12cd75a0d72e815e82089f180a7d5e04070"
+      }
+    ],
+    "prohibited_scope": [
+      "canonical-main integration or merge",
+      "protected/archive-media traversal, decode, indexing, retrieval, editing, or QC without separate exact authorization",
+      "provider/cloud inference, provider transport, or unrelated network egress",
+      "model/checkpoint/weights download or silent model/runtime substitution",
+      "production render/export/publication/distribution",
+      "real Gate-2 workload outcome, M4 readiness, Gate promotion, or archive-scale readiness claims",
+      "mechanism adoption or preselection of ANN/vector database, cache service, durable queue, daemon, distributed scheduler, or proxy infrastructure",
+      "semantic/model timestamps promoted to exact edit boundaries",
+      "seconds-times-nominal-FPS inference for VFR/source-frame work",
+      "source mutation, rewrite, canonicalization, deletion, or destructive cleanup",
+      "destructive Git: hard reset, git clean, force push, reflog/prune/destructive worktree cleanup"
+    ],
+    "focused_tests": [
+      "RED: measured values require a canonical evidence class and derivation; NOT_OBSERVED has no evidence_class and requires a non-decision reason.",
+      "RED: a decision/disposition label cannot stand in for measurement and a single sample cannot silently claim distribution evidence.",
+      "RED: preregistration bytes/freeze digest are deterministic and change on identity/bound/fault/dependency mutation.",
+      "RED: null/placeholder/stale fingerprint/open-key inputs fail closed.",
+      "RED: requested mechanism/adoption/disposition preselection is rejected while descriptive current baseline storage/index identity is accepted.",
+      "RED: resource-class/concurrency inputs use supplied resource-policy-v5 semantics rather than a historical hard-coded ceiling.",
+      "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py tests/gate2/unit/test_preregistration.py tests/gate2/integration/test_preregistration_contract.py",
+      "python -m compileall -q src/gate2",
+      "git diff --check"
+    ],
+    "verification_hooks": [
+      "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "verification-before-completion"
+    ],
+    "h4_decomposition_guidance": [
+      "Dispatch independent lanes for measurement/evidence semantics, preregistration/sealing, JSON-schema design, and adversarial mechanism-preselection/stale-fingerprint tests.",
+      "Give source/schema/test files exclusive writers and integrate only after their interfaces agree.",
+      "Use a read-only critic to identify stale Gate-2 runtime/controller assumptions instead of porting them.",
+      "Do not implement workload execution, restart harnesses, dispositions, or mechanism comparison in F01."
+    ],
+    "parallelism_contract": [
+      "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "ROOT_IS_CONTROL_PLANE",
+      "RECYCLE_TERMINAL_CHILD_SLOTS",
+      "EXCLUSIVE_WRITER_OWNERSHIP",
+      "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT"
+    ],
+    "failure_policy": {
+      "systematic_debugging_on_unexpected_failure": true,
+      "max_failed_generations_per_root_cause_family": 3,
+      "continue_unaffected_ready_work": true,
+      "contract_delta_action": "DIRTY_BY_CONTRACT_DELTA"
+    },
+    "receipt_contract": {
+      "required_fields": [
+        "TASK",
+        "STATUS",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "FOCUSED_TESTS",
+        "CANDIDATE_GENERATION",
+        "CONTRACT_DELTAS",
+        "PROBLEMS",
+        "DURABLE_HANDOFF",
+        "UNLOCKS",
+        "PUSH_STATUS"
+      ]
+    },
+    "executor_mode": "PARALLEL_PORTFOLIO",
+    "resource_class": "LIGHTWEIGHT_CPU_TEST"
+  }
+}
