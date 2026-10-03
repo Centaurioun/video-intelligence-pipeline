@@ -1,0 +1,576 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/orchestration/convergence-matrix.v1.schema.json",
+  "title": "G01 Convergence Matrix v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "artifact_kind",
+    "frozen_core",
+    "root_task_ids",
+    "candidates",
+    "pairwise",
+    "adjudications",
+    "integration_order",
+    "matrix_digest"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "convergence-matrix.v1"
+    },
+    "artifact_kind": {
+      "const": "G01_CONVERGENCE_MATRIX"
+    },
+    "frozen_core": {
+      "$ref": "#/$defs/frozenCore"
+    },
+    "root_task_ids": {
+      "const": [
+        "H3-A07",
+        "H3-B05",
+        "H3-C05",
+        "H3-D05",
+        "H3-E05",
+        "H3-F03"
+      ]
+    },
+    "candidates": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {
+        "$ref": "#/$defs/candidate"
+      }
+    },
+    "pairwise": {
+      "type": "array",
+      "minItems": 15,
+      "maxItems": 15,
+      "items": {
+        "$ref": "#/$defs/pair"
+      }
+    },
+    "adjudications": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/adjudication"
+      }
+    },
+    "integration_order": {
+      "$ref": "#/$defs/integrationOrder"
+    },
+    "matrix_digest": {
+      "$ref": "#/$defs/sha256"
+    }
+  },
+  "$defs": {
+    "taskId": {
+      "type": "string",
+      "enum": [
+        "H3-A07",
+        "H3-B05",
+        "H3-C05",
+        "H3-D05",
+        "H3-E05",
+        "H3-F03"
+      ]
+    },
+    "gitObjectId": {
+      "type": "string",
+      "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "evidenceLocator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "object_id", "path"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["GIT_BLOB", "REPOSITORY_ARTIFACT"]
+        },
+        "object_id": {
+          "$ref": "#/$defs/gitObjectId"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "evidenceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["locator", "source_identity", "source_revision", "sha256"],
+      "properties": {
+        "locator": {
+          "$ref": "#/$defs/evidenceLocator"
+        },
+        "source_identity": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "frozenCore": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "sha256"],
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/evidenceRef"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "contractFingerprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_id", "fingerprint"],
+      "properties": {
+        "contract_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fingerprint": {
+          "$ref": "#/$defs/gitObjectId"
+        }
+      }
+    },
+    "problemRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["problem_id", "ref", "sha256"],
+      "properties": {
+        "problem_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ref": {
+          "$ref": "#/$defs/evidenceRef"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "deltaRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["delta_id", "ref", "sha256"],
+      "properties": {
+        "delta_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ref": {
+          "$ref": "#/$defs/evidenceRef"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "mechanicalOutputDigest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "mechanicalAction": {
+      "oneOf": [
+        {
+          "const": "NONE"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action_id",
+            "operation",
+            "paths",
+            "input_refs",
+            "expected_output_digests",
+            "supporting_evidence_refs"
+          ],
+          "properties": {
+            "action_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "operation": {
+              "type": "string",
+              "minLength": 1
+            },
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "input_refs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/evidenceRef"
+              }
+            },
+            "expected_output_digests": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/mechanicalOutputDigest"
+              }
+            },
+            "supporting_evidence_refs": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/evidenceRef"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task_id",
+        "candidate_sha",
+        "tree_sha",
+        "candidate_generation",
+        "base_sha",
+        "feature_review",
+        "changed_paths",
+        "consumed_contracts",
+        "produced_contracts",
+        "stale_base",
+        "compared_integration_head_sha",
+        "problems",
+        "deltas",
+        "evidence_refs",
+        "owner",
+        "allowed_mechanical_action"
+      ],
+      "properties": {
+        "task_id": {
+          "$ref": "#/$defs/taskId"
+        },
+        "candidate_sha": {
+          "$ref": "#/$defs/gitObjectId"
+        },
+        "tree_sha": {
+          "$ref": "#/$defs/gitObjectId"
+        },
+        "candidate_generation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "base_sha": {
+          "$ref": "#/$defs/gitObjectId"
+        },
+        "feature_review": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "ref", "sha256"],
+          "properties": {
+            "status": {
+              "type": "string",
+              "minLength": 1
+            },
+            "ref": {
+              "$ref": "#/$defs/evidenceRef"
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        },
+        "changed_paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "consumed_contracts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/contractFingerprint"
+          }
+        },
+        "produced_contracts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/contractFingerprint"
+          }
+        },
+        "stale_base": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "compared_integration_head_sha", "evidence_ref"],
+          "properties": {
+            "status": {
+              "type": "string",
+              "minLength": 1
+            },
+            "compared_integration_head_sha": {
+              "$ref": "#/$defs/gitObjectId"
+            },
+            "evidence_ref": {
+              "$ref": "#/$defs/evidenceRef"
+            }
+          }
+        },
+        "compared_integration_head_sha": {
+          "$ref": "#/$defs/gitObjectId"
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/problemRef"
+          }
+        },
+        "deltas": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/deltaRef"
+          }
+        },
+        "evidence_refs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/evidenceRef"
+          }
+        },
+        "owner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "allowed_mechanical_action": {
+          "$ref": "#/$defs/mechanicalAction"
+        }
+      }
+    },
+    "pair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task_id_a",
+        "task_id_b",
+        "path_overlap",
+        "shared_contract_overlap",
+        "git_ancestry_relation",
+        "dependency_generation_relationship",
+        "git_conflict_status",
+        "semantic_contract_conflict_status",
+        "supporting_evidence_refs",
+        "adjudication_id"
+      ],
+      "properties": {
+        "task_id_a": {
+          "$ref": "#/$defs/taskId"
+        },
+        "task_id_b": {
+          "$ref": "#/$defs/taskId"
+        },
+        "path_overlap": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "shared_contract_overlap": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/contractFingerprint"
+          }
+        },
+        "git_ancestry_relation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dependency_generation_relationship": {
+          "type": "string",
+          "minLength": 1
+        },
+        "git_conflict_status": {
+          "$ref": "#/$defs/observedStatus"
+        },
+        "semantic_contract_conflict_status": {
+          "$ref": "#/$defs/observedStatus"
+        },
+        "supporting_evidence_refs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/evidenceRef"
+          }
+        },
+        "adjudication_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "observedStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "reason"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "adjudication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "adjudication_id",
+        "subject_task_ids",
+        "disposition",
+        "owner_id",
+        "allowed_mechanical_action",
+        "problem_ids",
+        "delta_ids",
+        "evidence_refs"
+      ],
+      "properties": {
+        "adjudication_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subject_task_ids": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/taskId"
+          }
+        },
+        "disposition": {
+          "type": "string",
+          "enum": [
+            "NO_OVERLAP",
+            "MECHANICAL_ORDER_ONLY",
+            "CONTRACT_RECONCILIATION_REQUIRED",
+            "VERIFY_BLOCKED",
+            "REPAIR_BLOCKED",
+            "PARKED_AUTHORITY"
+          ]
+        },
+        "owner_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "allowed_mechanical_action": {
+          "$ref": "#/$defs/mechanicalAction"
+        },
+        "problem_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "delta_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "evidence_refs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/evidenceRef"
+          }
+        }
+      }
+    },
+    "orderConstraint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "constraint_id",
+        "before_task_id",
+        "after_task_id",
+        "reason",
+        "related_pair_id",
+        "evidence_refs"
+      ],
+      "properties": {
+        "constraint_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "before_task_id": {
+          "$ref": "#/$defs/taskId"
+        },
+        "after_task_id": {
+          "$ref": "#/$defs/taskId"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "related_pair_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence_refs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/evidenceRef"
+          }
+        }
+      }
+    },
+    "integrationOrder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["constraints"],
+      "properties": {
+        "constraints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/orderConstraint"
+          }
+        }
+      }
+    }
+  }
+}
