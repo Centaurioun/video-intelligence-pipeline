@@ -557,3 +557,83 @@ def test_full_h1_a_through_h1_g_real_frozen_prompt_library_is_self_consistent():
         and n["prompt_core_ref"] is not None
     ]
     assert outside_generated_chapters == []
+
+
+def _valid_candidate_generation_for_launch_test():
+    return {
+        "sha": "a" * 40,
+        "tree": "b" * 40,
+        "prompt_core_version": "core-v1",
+        "overlay_version": "overlay-v1",
+        "contract_fingerprints": {},
+    }
+
+
+def test_launch_pack_verify_lane_is_read_only_and_can_overlap_build(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["state"] = "VERIFY_READY"
+    a["nodes"][1]["candidate_generation"] = _valid_candidate_generation_for_launch_test()
+    a["nodes"][2]["write_domain"] = ["src/a.py"]
+    write_json(tmp_path, ATLAS_REL, a)
+    lp = write_json(
+        tmp_path,
+        ".orchestration/remaining-work/launch-packs/batch-verify/manifest.json",
+        {
+            "schema_version": "remaining-work-launch-pack.v1",
+            "batch_id": "batch-verify",
+            "generated_at_head": "c" * 40,
+            "entries": [
+                {
+                    "task_id": "H3-A",
+                    "lane": "VERIFY",
+                    "write_mode": "READ_ONLY",
+                    "executor_mode": "VERIFY_ONLY",
+                    "resource_class": "LIGHTWEIGHT_CPU_TEST",
+                },
+                {"task_id": "H3-B"},
+            ],
+        },
+    )
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 0, p.stderr + p.stdout
+
+
+def test_launch_pack_repair_lane_still_owns_writer_paths(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["state"] = "REPAIRING"
+    a["nodes"][1]["candidate_generation"] = _valid_candidate_generation_for_launch_test()
+    a["nodes"][2]["write_domain"] = ["src/a.py"]
+    write_json(tmp_path, ATLAS_REL, a)
+    lp = write_json(
+        tmp_path,
+        ".orchestration/remaining-work/launch-packs/batch-repair/manifest.json",
+        {
+            "schema_version": "remaining-work-launch-pack.v1",
+            "batch_id": "batch-repair",
+            "generated_at_head": "c" * 40,
+            "entries": [
+                {
+                    "task_id": "H3-A",
+                    "lane": "REPAIR",
+                    "write_mode": "WRITE",
+                    "executor_mode": "REPAIR_CELL",
+                    "resource_class": "LIGHTWEIGHT_CPU_TEST",
+                },
+                {"task_id": "H3-B"},
+            ],
+        },
+    )
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 2
+    assert "overlapping write ownership" in p.stderr
+
+
+def test_launch_pack_schema_allows_lane_and_copy_ready_metadata():
+    schema = json.loads(
+        (ROOT / "schemas/orchestration/remaining-work-launch-pack.schema.json").read_text()
+    )
+    props = schema["properties"]
+    entry_props = props["entries"]["items"]["properties"]
+    assert {"fresh_codex_default", "instruction"} <= set(props)
+    assert {"lane", "state", "write_mode", "core_ref", "overlay_ref"} <= set(entry_props)
+    assert set(entry_props["lane"]["enum"]) == {"BUILD", "VERIFY", "REPAIR"}
