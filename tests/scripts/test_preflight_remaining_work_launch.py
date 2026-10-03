@@ -185,3 +185,150 @@ def test_workspace_preflight_rejects_dirty_isolated_worktree_without_cleanup(tmp
     assert got["recommended_state"] == "BLOCKED"
     assert "worktree_not_clean" in got["problems"]
     assert (wt / "dirty.txt").exists()
+
+
+def test_bootstrap_metadata_names_exact_verified_superpowers_skills():
+    meta = json.loads(
+        (ROOT / ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.json").read_text()
+    )
+    text = (
+        ROOT / ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.md"
+    ).read_text()
+    expected = {
+        "using-superpowers",
+        "using-git-worktrees",
+        "dispatching-parallel-agents",
+        "test-driven-development",
+        "systematic-debugging",
+        "verification-before-completion",
+        "requesting-code-review",
+        "receiving-code-review",
+    }
+    assert set(meta["verified_superpowers_skills"]) == expected
+    for skill in expected:
+        assert skill in text
+    assert meta["forbidden_default_skill"] == "subagent-driven-development"
+    assert "PER_TASK_REVIEW_REQUIRED" in text
+
+
+def test_packet_preflight_rejects_core_hash_drift_before_build(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    core = repo / ".orchestration/remaining-work/prompts/H3-X01/core.md"
+    core.write_text(core.read_text() + "drift\n")
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "DIRTY_BY_CONTRACT_DELTA"
+    assert "core_hash_mismatch" in got["problems"]
+
+
+def test_packet_preflight_rejects_overlay_contract_delta_before_build(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    overlay_path = repo / overlay
+    payload = json.loads(overlay_path.read_text())
+    payload["contract_deltas"] = [{"contract_id": "contract_x", "reason": "changed"}]
+    overlay_path.write_text(json.dumps(payload))
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "DIRTY_BY_CONTRACT_DELTA"
+    assert "contract_deltas_present" in got["problems"]
+
+
+def test_packet_preflight_rejects_valid_nonancestor_base_as_stale(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    tree = git(repo, "write-tree").stdout.strip()
+    other = subprocess.run(
+        ["git", "-C", str(repo), "commit-tree", tree],
+        input="unrelated root\n",
+        text=True,
+        capture_output=True,
+        check=True,
+    ).stdout.strip()
+    overlay_path = repo / overlay
+    payload = json.loads(overlay_path.read_text())
+    payload["base_sha"] = other
+    payload["reconciled_at_head"] = other
+    overlay_path.write_text(json.dumps(payload))
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "STALE_IN_FLIGHT"
+    assert "base_not_ancestor_of_current_main" in got["problems"]
+
+
+def test_packet_preflight_rejects_dependency_head_mismatch_as_stale(tmp_path):
+    m = load_mod()
+    repo, overlay, base = make_packet_repo(tmp_path)
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    dep = {
+        "id": "H3-Y01",
+        "level": "H3",
+        "title": "Y",
+        "state": "BUILD_GREEN",
+        "dependencies": [],
+        "candidate_generation": {
+            "sha": base,
+            "tree": "b" * 40,
+            "prompt_core_version": "y-core-v1",
+            "overlay_version": "y-overlay-v1",
+            "contract_fingerprints": {},
+        },
+        "write_domain": ["src/y.py"],
+        "consumed_contracts": [],
+        "executor_mode": "PARALLEL_PORTFOLIO",
+        "resource_class": "LIGHTWEIGHT_CPU_TEST",
+        "prompt_core_ref": None,
+        "prompt_core_sha256": None,
+    }
+    atlas["nodes"].append(dep)
+    atlas["nodes"][0]["dependencies"] = [
+        {"node_id": "H3-Y01", "kind": "HARD_BUILD_DEPENDENCY"}
+    ]
+    atlas_path.write_text(json.dumps(atlas))
+    core_meta_path = repo / ".orchestration/remaining-work/prompts/H3-X01/core.json"
+    core_meta = json.loads(core_meta_path.read_text())
+    core_meta["prompt_core"]["dependencies"] = atlas["nodes"][0]["dependencies"]
+    core_meta_path.write_text(json.dumps(core_meta))
+    overlay_path = repo / overlay
+    payload = json.loads(overlay_path.read_text())
+    payload["dependency_heads"] = {"H3-Y01": "0" * 40}
+    overlay_path.write_text(json.dumps(payload))
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "STALE_IN_FLIGHT"
+    assert "dependency_head_mismatch:H3-Y01" in got["problems"]
+
+
+def test_packet_preflight_rejects_unsatisfied_dependency_state_before_build(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    atlas["nodes"].append({
+        "id": "H3-Y01",
+        "level": "H3",
+        "title": "Y",
+        "state": "PLANNED",
+        "dependencies": [],
+        "candidate_generation": None,
+        "write_domain": ["src/y.py"],
+        "consumed_contracts": [],
+        "executor_mode": "PARALLEL_PORTFOLIO",
+        "resource_class": "LIGHTWEIGHT_CPU_TEST",
+        "prompt_core_ref": None,
+        "prompt_core_sha256": None,
+    })
+    atlas["nodes"][0]["dependencies"] = [
+        {"node_id": "H3-Y01", "kind": "HARD_BUILD_DEPENDENCY"}
+    ]
+    atlas_path.write_text(json.dumps(atlas))
+    core_meta_path = repo / ".orchestration/remaining-work/prompts/H3-X01/core.json"
+    core_meta = json.loads(core_meta_path.read_text())
+    core_meta["prompt_core"]["dependencies"] = atlas["nodes"][0]["dependencies"]
+    core_meta_path.write_text(json.dumps(core_meta))
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "BLOCKED"
+    assert "dependency_not_ready:H3-Y01:HARD_BUILD_DEPENDENCY" in got["problems"]
