@@ -19,6 +19,263 @@ PROBE_TB = (1, 1000)
 
 # Sentinel: distinguishes "field omitted entirely" from "field present but None".
 _MISSING = object()
+_NO_REQUEST = object()
+
+
+def _refine_named_source(tmp_path: Path, request_identity=_NO_REQUEST, *, source_revision_id="rev-refinement-1",
+                         variant_tag=b""):
+    """Build a deterministic local container and refine its measured PTS directly."""
+    from gate3.container import parse_iso_bmff_timing
+    from gate3.fixturegen import build_mp4
+    from gate3.pts import PtsTable
+    from gate3.rational import TimeBase
+    from gate3.refinement import refine
+
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    source = tmp_path / "refinement-source.mp4"
+    source.write_bytes(build_mp4(media_timescale=25, sample_deltas=(13, 12, 13, 12),
+                                 variant_tag=variant_tag))
+    measured = parse_iso_bmff_timing(source)
+    source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    record = refine(
+        PtsTable(TimeBase(1, measured["media_timescale"]), tuple(measured["pts_ticks"])),
+        (0, 13),
+        attempt_id="attempt-refinement-1",
+        tool_identity={"tool": "synthetic-test"},
+        time_domain="source_pts",
+        precision="source-pts",
+        source_revision_id=source_revision_id,
+        source_content_digest=source_digest,
+        stream_index=measured["stream_index"],
+        container_path=str(source),
+        request_identity=(
+            None if request_identity is _NO_REQUEST else (
+                request_identity if not request_identity or set(request_identity).issubset({"request_id"}) else
+                _identity_for_measured_request(
+                    request_identity, source_revision_id=source_revision_id,
+                    source_locator=str(source), source_digest=source_digest,
+                    stream_index=measured["stream_index"], start_pts=0, end_pts=13,
+                )
+            )
+        ),
+    )
+    return record, source
+
+
+def _valid_refinement_request_identity(**overrides):
+    payload = {
+        "request_id": "request-refinement-1",
+        "candidate_assertion_ref": "assertion-refinement-1",
+        "source_revision_id": "rev-refinement-1",
+        "source_locator": "source.mp4",
+        "expected_source_sha256": "b" * 64,
+        "selected_stream_index": 0,
+        "requested_start_pts": 0,
+        "requested_end_pts": 13,
+        "producer_attempt_id": "attempt-refinement-1",
+        "idempotency_key": "idem-refinement-1",
+        "expected_timebase": None,
+    }
+    payload.update({key: value for key, value in overrides.items() if key in payload})
+    digest = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    return {
+        "request_id": payload["request_id"],
+        "candidate_assertion_ref": payload["candidate_assertion_ref"],
+        "producer_attempt_id": payload["producer_attempt_id"],
+        "idempotency_key": payload["idempotency_key"],
+        "request_digest": digest,
+        "request": payload,
+        **{key: value for key, value in overrides.items() if key not in payload},
+    }
+
+
+def _identity_for_measured_request(identity, *, source_revision_id, source_locator,
+                                   source_digest, stream_index, start_pts, end_pts):
+    default = _valid_refinement_request_identity()["request"]
+    request_overrides = {
+        key: value for key, value in identity.get("request", {}).items()
+        if key in default and value != default[key]
+    }
+    payload = {
+        **default,
+        "source_revision_id": source_revision_id,
+        "source_locator": source_locator,
+        "expected_source_sha256": source_digest,
+        "selected_stream_index": stream_index,
+        "requested_start_pts": start_pts,
+        "requested_end_pts": end_pts,
+        **request_overrides,
+    }
+    digest = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    result = {
+        "request_id": payload["request_id"],
+        "candidate_assertion_ref": payload["candidate_assertion_ref"],
+        "producer_attempt_id": payload["producer_attempt_id"],
+        "idempotency_key": payload["idempotency_key"],
+        "request_digest": digest,
+        "request": payload,
+    }
+    for key in ("request_id", "candidate_assertion_ref", "producer_attempt_id", "idempotency_key", "request_digest"):
+        if key in identity and key != "request_digest":
+            result[key] = identity[key]
+    supplied_digest = identity.get("request_digest")
+    if (isinstance(supplied_digest, str)
+            and (len(supplied_digest) != 64 or any(ch not in "0123456789abcdef" for ch in supplied_digest))):
+        result["request_digest"] = supplied_digest
+    return result
+
+
+def test_omitted_request_identity_cannot_emit_binding_measured_evidence(tmp_path: Path) -> None:
+    from gate3.refinement import is_binding_eligible
+
+    record, _ = _refine_named_source(tmp_path)
+
+    assert not is_binding_eligible(record)
+    assert record.get("binding_eligible") is False or record.get("blocked")
+
+
+@pytest.mark.parametrize("identity", [
+    {},
+    {"request_id": "only-one-field"},
+    _valid_refinement_request_identity(request_digest="not-a-digest"),
+])
+def test_malformed_request_identity_refuses(tmp_path: Path, identity) -> None:
+    record, _ = _refine_named_source(tmp_path, identity)
+
+    assert record.get("blocked") in {
+        "REFINEMENT_REQUEST_IDENTITY_INVALID",
+        "REFINEMENT_REQUEST_DIGEST_INVALID",
+    }
+    assert record.get("binding_eligible") is not True
+
+
+def test_request_identity_producer_attempt_must_match(tmp_path: Path) -> None:
+    record, _ = _refine_named_source(
+        tmp_path,
+        _valid_refinement_request_identity(producer_attempt_id="different-attempt"),
+    )
+
+    assert record.get("blocked") == "REFINEMENT_REQUEST_ATTEMPT_MISMATCH"
+
+
+@pytest.mark.parametrize("field,value", [
+    ("source_revision_id", "different-revision"),
+    ("expected_source_sha256", "c" * 64),
+    ("selected_stream_index", 1),
+    ("requested_end_pts", 25),
+])
+def test_request_commitment_must_match_measured_c2_inputs(tmp_path: Path, field, value) -> None:
+    identity = _valid_refinement_request_identity(**{field: value})
+
+    record, _ = _refine_named_source(tmp_path, identity)
+
+    assert record.get("blocked") == "REFINEMENT_REQUEST_C2_MISMATCH"
+    assert record.get("binding_eligible") is not True
+
+
+def test_request_identity_is_in_c2_binding_and_evidence_digest(tmp_path: Path) -> None:
+    from gate3.refinement import BINDING_CHECK
+
+    record, _ = _refine_named_source(tmp_path, _valid_refinement_request_identity())
+    binding = next(
+        item for item in record["validation_results"]
+        if item.get("check") == BINDING_CHECK
+    )
+
+    assert binding["request_identity"]["request"]["expected_source_sha256"] == record["source_content_digest"]
+    assert binding["request_identity"]["request"]["requested_start_pts"] == record["start_ticks"]
+    assert binding["request_identity"]["request"]["requested_end_pts"] == record["end_ticks"]
+    assert _gate3_authority.assert_evidence_digest(
+        _gate3_authority.RECORD_KIND_REFINEMENT, record
+    ) == record["evidence_digest"]
+    changed = json.loads(json.dumps(record))
+    changed_binding = next(
+        item for item in changed["validation_results"]
+        if item.get("check") == BINDING_CHECK
+    )
+    changed_binding["request_identity"]["request_id"] = "different-request"
+    assert _gate3_authority.evidence_digest(
+        _gate3_authority.RECORD_KIND_REFINEMENT, changed
+    ) != record["evidence_digest"]
+
+
+def test_binding_predicate_rejects_evidence_without_request_identity(tmp_path: Path) -> None:
+    from gate3.refinement import BINDING_CHECK, is_binding_eligible
+
+    record, _ = _refine_named_source(tmp_path, _valid_refinement_request_identity())
+    changed = json.loads(json.dumps(record))
+    binding = next(
+        item for item in changed["validation_results"]
+        if item.get("check") == BINDING_CHECK
+    )
+    del binding["request_identity"]
+    changed["evidence_digest"] = _gate3_authority.evidence_digest(
+        _gate3_authority.RECORD_KIND_REFINEMENT, changed
+    )
+
+    assert not is_binding_eligible(changed)
+
+
+def test_binding_predicate_rejects_request_interval_mismatch(tmp_path: Path) -> None:
+    from gate3.refinement import BINDING_CHECK, is_binding_eligible
+
+    record, _ = _refine_named_source(tmp_path, _valid_refinement_request_identity())
+    changed = json.loads(json.dumps(record))
+    binding = next(
+        item for item in changed["validation_results"]
+        if item.get("check") == BINDING_CHECK
+    )
+    binding["request_identity"]["request"]["requested_end_pts"] = 25
+    binding["request_identity"]["request_digest"] = hashlib.sha256(
+        json.dumps(
+            binding["request_identity"]["request"],
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        ).encode("utf-8")
+    ).hexdigest()
+    changed["evidence_digest"] = _gate3_authority.evidence_digest(
+        _gate3_authority.RECORD_KIND_REFINEMENT, changed
+    )
+
+    assert not is_binding_eligible(changed)
+
+
+def test_identical_refinement_request_is_deterministic(tmp_path: Path) -> None:
+    identity = _valid_refinement_request_identity()
+    first, _ = _refine_named_source(tmp_path, identity)
+    second, _ = _refine_named_source(tmp_path, identity)
+
+    assert first == second
+
+
+def test_changed_request_identity_does_not_alias_refinement(tmp_path: Path) -> None:
+    first, _ = _refine_named_source(tmp_path, _valid_refinement_request_identity())
+    second, _ = _refine_named_source(
+        tmp_path,
+        _valid_refinement_request_identity(
+            request_id="request-refinement-2"
+        ),
+    )
+
+    assert first["refinement_id"] != second["refinement_id"]
+    assert first["evidence_digest"] != second["evidence_digest"]
+
+
+def test_changed_source_identity_does_not_alias_refinement(tmp_path: Path) -> None:
+    identity = _valid_refinement_request_identity()
+    first, _ = _refine_named_source(tmp_path / "source-a", identity)
+    second, _ = _refine_named_source(
+        tmp_path / "source-b", identity, source_revision_id="rev-refinement-2",
+        variant_tag=b"different-source-bytes",
+    )
+
+    assert first["refinement_id"] != second["refinement_id"]
+    assert first["source_content_digest"] != second["source_content_digest"]
 
 
 def _source(tmp_path: Path) -> Path:
@@ -210,6 +467,86 @@ def test_no_rate_field_is_consulted_for_endpoint_selection() -> None:
     source_text = inspect.getsource(service)
     for forbidden in ("r_frame_rate", "avg_frame_rate", "nb_frames", "duration_ts"):
         assert forbidden not in source_text, f"nominal-rate field consulted: {forbidden}"
+
+
+def test_refinement_request_is_closed_and_source_native() -> None:
+    from dataclasses import FrozenInstanceError
+
+    from gate3.refinement_request import RefinementRequest
+
+    request = RefinementRequest(
+        request_id="request-1",
+        candidate_assertion_ref="assertion-1",
+        source_revision_id="revision-1",
+        source_locator="/tmp/source.mp4",
+        expected_source_sha256="a" * 64,
+        selected_stream_index=0,
+        requested_start_pts=40,
+        requested_end_pts=80,
+        producer_attempt_id="attempt-1",
+        idempotency_key="stage-key-1",
+        expected_timebase=(1, 1000),
+    )
+    assert request.requested_start_pts == 40
+    assert request.expected_timebase == (1, 1000)
+    with pytest.raises(FrozenInstanceError):
+        request.request_id = "changed"
+    with pytest.raises(TypeError):
+        RefinementRequest(
+            request_id="request-1",
+            candidate_assertion_ref="assertion-1",
+            source_revision_id="revision-1",
+            source_locator="/tmp/source.mp4",
+            expected_source_sha256="a" * 64,
+            selected_stream_index=0,
+            requested_start_pts=40,
+            requested_end_pts=80,
+            producer_attempt_id="attempt-1",
+            idempotency_key="stage-key-1",
+            unexpected_field="closed",
+        )
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"requested_start_pts": True},
+        {"requested_start_pts": 40.0},
+        {"requested_end_pts": False},
+        {"requested_end_pts": 80.0},
+        {"requested_end_pts": 40},
+        {"requested_end_pts": 39},
+        {"expected_source_sha256": "not-a-digest"},
+        {"source_revision_id": ""},
+        {"source_locator": ""},
+        {"candidate_assertion_ref": ""},
+        {"selected_stream_index": True},
+        {"selected_stream_index": -1},
+        {"producer_attempt_id": ""},
+        {"idempotency_key": ""},
+        {"expected_timebase": (1, True)},
+        {"expected_timebase": (0, 1000)},
+    ],
+)
+def test_refinement_request_rejects_malformed_authority_inputs(overrides) -> None:
+    from gate3.refinement_request import RefinementRequest
+
+    values = {
+        "request_id": "request-1",
+        "candidate_assertion_ref": "assertion-1",
+        "source_revision_id": "revision-1",
+        "source_locator": "/tmp/source.mp4",
+        "expected_source_sha256": "a" * 64,
+        "selected_stream_index": 0,
+        "requested_start_pts": 40,
+        "requested_end_pts": 80,
+        "producer_attempt_id": "attempt-1",
+        "idempotency_key": "stage-key-1",
+        "expected_timebase": None,
+    }
+    values.update(overrides)
+    with pytest.raises((TypeError, ValueError)):
+        RefinementRequest(**values)
 
 
 # --------------------------------------------------------------------------
