@@ -40,12 +40,13 @@ This table of contents is derived from the current repository Execution Portfoli
 - **H3-C05 — 3:** provenance-rich natural-language retrieval; semantic results remain non-binding candidates.
 
 ## H1-D — Retrieval capability completion / benchmark-ready framework — 12 units
-### H2-D1 — Gate-1-compatible evaluation/control contracts — 6
-- **H3-D01 — 3 — READY:** capability descriptors/common envelope/pinned controls/disjointness/label firewall.
-- **H3-D02 — 3:** one-axis comparison + validity/outcome separation + omission/failure accounting.
-### H2-D2 — Artifact/verifier and local benchmark harness — 6
-- **H3-D03 — 3:** artifact/control/verifier layer against current contracts.
-- **H3-D04 — 3:** local benchmark-ready synthetic/generated harness only; no real winner claim.
+### H2-D1 — Capability and query-modality contracts — 5
+- **H3-D01 — 3 — READY:** Gate-1-compatible capability descriptors/common envelope/pinned controls/disjointness/label firewall.
+- **H3-D02 — 2:** explicit text/image/video-reference query-modality envelope/seams; no provider/model expansion.
+### H2-D2 — Evaluation, artifact/verifier, and local benchmark harness — 7
+- **H3-D03 — 2:** one-axis comparison + validity/outcome separation + omission/failure accounting.
+- **H3-D04 — 2:** artifact/control/verifier layer against current contracts.
+- **H3-D05 — 3:** local benchmark-ready synthetic/generated harness only; no real winner claim.
 
 ## H1-E — Editorial / edit pipeline completion — 16 units
 ### H2-E1 — Measured refinement and explicit editorial decision — 7
