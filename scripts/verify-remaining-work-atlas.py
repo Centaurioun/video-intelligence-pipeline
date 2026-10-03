@@ -618,6 +618,13 @@ def verify_launch_pack(
         prompt_ref = entry.get("prompt_ref")
         core_ref = entry.get("core_ref")
         overlay_ref = entry.get("overlay_ref")
+        for ref_name, ref_value in (
+            ("prompt_ref", prompt_ref),
+            ("core_ref", core_ref),
+            ("overlay_ref", overlay_ref),
+        ):
+            if not isinstance(ref_value, str) or not ref_value:
+                problems.add(f"launch {ref_name} missing for {task_id}")
         expected_core_ref = by_id[task_id].get("prompt_core_ref")
         expected_overlay_ref = by_id[task_id].get("overlay_ref")
         if core_ref != expected_core_ref:
