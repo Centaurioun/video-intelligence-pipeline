@@ -307,7 +307,9 @@ def workspace_preflight(root: Path, task_id: str, overlay_path: Path, worktree: 
         return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["write_lane_requires_isolated_worktree"])
 
     base_sha = overlay.get("base_sha")
-    if _git(worktree, "merge-base", "--is-ancestor", base_sha, head_sha, check=False).returncode != 0:
+    if lane in {"BUILD", "REPAIR"} and _git(
+        worktree, "merge-base", "--is-ancestor", base_sha, head_sha, check=False
+    ).returncode != 0:
         return _result(task_id, "FAIL", recommended_state="STALE_IN_FLIGHT", problems=["workspace_head_not_descendant_of_base"])
 
     dependency_materialization = {}

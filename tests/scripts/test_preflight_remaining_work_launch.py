@@ -489,6 +489,76 @@ def _promote_fixture_to_verify(repo: Path, candidate_sha: str):
     atlas_path.write_text(json.dumps(atlas))
 
 
+def _make_diverged_verify_topology(repo: Path, overlay: Path, initial_base: str):
+    """Build canonical-main/base and candidate histories with a shared ancestor."""
+    # The overlay base is advanced on canonical main, while a dependency and
+    # its candidate are committed on a sibling history from the shared ancestor.
+    (repo / "src/task.py").write_text("VALUE=2\n")
+    git(repo, "add", "src/task.py")
+    git(repo, "commit", "-m", "canonical main overlay base")
+    overlay_base = git(repo, "rev-parse", "HEAD").stdout.strip()
+
+    dependency_tree = git(repo, "rev-parse", f"{initial_base}^{{tree}}").stdout.strip()
+    dependency_sha = subprocess.run(
+        ["git", "-C", str(repo), "commit-tree", dependency_tree, "-p", initial_base],
+        input="dependency candidate\n",
+        text=True,
+        capture_output=True,
+        check=True,
+    ).stdout.strip()
+    candidate_sha = subprocess.run(
+        ["git", "-C", str(repo), "commit-tree", dependency_tree, "-p", dependency_sha],
+        input="verify candidate\n",
+        text=True,
+        capture_output=True,
+        check=True,
+    ).stdout.strip()
+
+    dependency = {
+        "id": "H3-Y01",
+        "level": "H3",
+        "title": "Y",
+        "state": "BUILD_GREEN",
+        "dependencies": [],
+        "candidate_generation": {
+            "sha": dependency_sha,
+            "tree": dependency_tree,
+            "prompt_core_version": "y-core-v1",
+            "overlay_version": "y-overlay-v1",
+            "contract_fingerprints": {},
+        },
+        "problem_ids": [],
+        "write_domain": ["src/y.py"],
+        "consumed_contracts": [],
+        "executor_mode": "PARALLEL_PORTFOLIO",
+        "resource_class": "LIGHTWEIGHT_CPU_TEST",
+        "prompt_core_ref": None,
+        "prompt_core_sha256": None,
+    }
+    dependency_edge = [{"node_id": "H3-Y01", "kind": "HARD_BUILD_DEPENDENCY"}]
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    atlas["nodes"][0]["dependencies"] = dependency_edge
+    atlas["nodes"].append(dependency)
+    atlas_path.write_text(json.dumps(atlas))
+
+    core_meta_path = repo / ".orchestration/remaining-work/prompts/H3-X01/core.json"
+    core_meta = json.loads(core_meta_path.read_text())
+    core_meta["prompt_core"]["dependencies"] = dependency_edge
+    core_meta_path.write_text(json.dumps(core_meta))
+
+    payload = json.loads((repo / overlay).read_text())
+    payload["base_sha"] = overlay_base
+    payload["dependency_heads"] = {"H3-Y01": dependency_sha}
+    (repo / overlay).write_text(json.dumps(payload))
+    _promote_fixture_to_verify(repo, candidate_sha)
+
+    # Persist only launch-control metadata on canonical main after the frozen base.
+    git(repo, "add", ".orchestration/remaining-work")
+    git(repo, "commit", "-m", "record verify candidate metadata")
+    return overlay_base, dependency_sha, candidate_sha
+
+
 def test_workspace_preflight_verify_accepts_detached_exact_candidate(tmp_path):
     m = load_mod()
     repo, overlay, base = make_packet_repo(tmp_path)
@@ -500,6 +570,88 @@ def test_workspace_preflight_verify_accepts_detached_exact_candidate(tmp_path):
     assert got["lane"] == "VERIFY"
     assert got["head_sha"] == base
     assert got["checks"]["candidate_generation"] == base
+
+
+def test_workspace_preflight_verify_accepts_exact_candidate_diverged_from_overlay_base(tmp_path):
+    m = load_mod()
+    repo, overlay, initial_base = make_packet_repo(tmp_path)
+    overlay_base, dependency_sha, candidate_sha = _make_diverged_verify_topology(
+        repo, overlay, initial_base
+    )
+
+    assert git(repo, "merge-base", "--is-ancestor", overlay_base, "main", check=False).returncode == 0
+    assert git(repo, "merge-base", "--is-ancestor", candidate_sha, overlay_base, check=False).returncode != 0
+    assert git(repo, "merge-base", "--is-ancestor", dependency_sha, candidate_sha, check=False).returncode == 0
+
+    wt = tmp_path / "wt-verify-diverged-exact"
+    git(repo, "worktree", "add", "--detach", str(wt), candidate_sha)
+    got = m.workspace_preflight(repo, "H3-X01", overlay, wt)
+
+    assert got["status"] == "PASS", got
+    assert got["lane"] == "VERIFY"
+    assert got["head_sha"] == candidate_sha
+    assert got["checks"]["candidate_generation"] == candidate_sha
+    assert got["checks"]["dependency_materialization"] == {"H3-Y01": dependency_sha}
+
+
+def test_workspace_preflight_verify_rejects_exact_candidate_missing_dependency_ancestry(tmp_path):
+    m = load_mod()
+    repo, overlay, base = make_packet_repo(tmp_path)
+    dependency_sha = _add_materializable_dependency(repo, overlay, base)
+    _promote_fixture_to_verify(repo, base)
+    wt = tmp_path / "wt-verify-missing-dependency"
+    git(repo, "worktree", "add", "--detach", str(wt), base)
+
+    got = m.workspace_preflight(repo, "H3-X01", overlay, wt)
+
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "STALE_IN_FLIGHT"
+    assert f"dependency_not_materialized:H3-Y01" in got["problems"]
+    assert dependency_sha != base
+
+
+def _create_sibling_commit(repo: Path, base: str) -> str:
+    tree = git(repo, "rev-parse", f"{base}^{{tree}}").stdout.strip()
+    return subprocess.run(
+        ["git", "-C", str(repo), "commit-tree", tree],
+        input="sibling candidate\n",
+        text=True,
+        capture_output=True,
+        check=True,
+    ).stdout.strip()
+
+
+def test_workspace_preflight_build_still_requires_overlay_base_ancestry(tmp_path):
+    m = load_mod()
+    repo, overlay, base = make_packet_repo(tmp_path)
+    sibling = _create_sibling_commit(repo, base)
+    wt = tmp_path / "wt-build-wrong-base"
+    git(repo, "worktree", "add", "-b", "execution/h3-x01", str(wt), sibling)
+
+    got = m.workspace_preflight(repo, "H3-X01", overlay, wt)
+
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "STALE_IN_FLIGHT"
+    assert "workspace_head_not_descendant_of_base" in got["problems"]
+
+
+def test_workspace_preflight_repair_still_requires_overlay_base_ancestry(tmp_path):
+    m = load_mod()
+    repo, overlay, base = make_packet_repo(tmp_path)
+    sibling = _create_sibling_commit(repo, base)
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    atlas["nodes"][0]["state"] = "REPAIRING"
+    atlas["nodes"][0]["candidate_generation"] = {"sha": sibling}
+    atlas_path.write_text(json.dumps(atlas))
+    wt = tmp_path / "wt-repair-wrong-base"
+    git(repo, "worktree", "add", "-b", "execution/h3-x01", str(wt), sibling)
+
+    got = m.workspace_preflight(repo, "H3-X01", overlay, wt)
+
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "STALE_IN_FLIGHT"
+    assert "workspace_head_not_descendant_of_base" in got["problems"]
 
 
 def test_workspace_preflight_verify_rejects_noncandidate_head(tmp_path):
