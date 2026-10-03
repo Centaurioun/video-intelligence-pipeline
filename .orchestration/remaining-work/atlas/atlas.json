@@ -39,7 +39,15 @@
     "vip_fvs_source_adapter": "02971473c5fee65e3018ea2ef06f731dc2ba6be5",
     "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
     "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
-    "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+    "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62",
+    "vip_fvs_refinement_adapter": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3",
+    "vip_fvs_review_bundle": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+    "vip_fvs_human_decision": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+    "vip_fvs_real_plan": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+    "vip_fvs_local_preview": "65b99260c220ff9f0b8de132b1a104589572a43c",
+    "vip_fvs_preview_verifier": "da5145cc94ccc7186978151113680b210d1a0e67",
+    "vip_fvs_preview_qc": "9b42e82439318fbbe1a0372eba8d1793d33a5442",
+    "vip_fvs_preview_receipt": "846a5a9c065e50bf7a823bc795d3f180c260c260"
   },
   "resource_leases": {
     "LIGHTWEIGHT_CPU_TEST": 16,
@@ -1528,6 +1536,10 @@
         {
           "id": "real_source_fvs_reconciliation",
           "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+        },
+        {
+          "id": "vip_fvs_refinement_adapter",
+          "fingerprint": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3"
         }
       ],
       "produced_contracts": [],
@@ -1536,7 +1548,8 @@
         "src/gate3/refinement_request.py",
         "src/vip_fvs/refinement_adapter.py",
         "tests/vip_fvs/adversarial/test_temporal_authority.py",
-        "tests/vip_fvs/unit/test_real_source_temporal_authority.py"
+        "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+        ".orchestration/remaining-work/runs/H3-E01/"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
@@ -1576,14 +1589,25 @@
         {
           "id": "gate3_reconciliation",
           "fingerprint": "a2e524da259598a8252185df41ea94e023947f80"
+        },
+        {
+          "id": "vip_fvs_review_bundle",
+          "fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d"
+        },
+        {
+          "id": "vip_fvs_human_decision",
+          "fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7"
         }
       ],
       "produced_contracts": [],
       "write_domain": [
         "src/gate3/editorial.py",
+        "src/vip_fvs/review_bundle.py",
         "src/vip_fvs/human_decision.py",
         "tests/vip_fvs/unit/test_human_decision.py",
-        "tests/vip_fvs/integration/test_editorial_resume.py"
+        "tests/vip_fvs/integration/test_editorial_resume.py",
+        ".orchestration/remaining-work/runs/H3-E02/",
+        "tests/vip_fvs/unit/test_review_bundle.py"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
@@ -1626,6 +1650,18 @@
         {
           "id": "canonical_contracts",
           "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+        },
+        {
+          "id": "vip_fvs_review_bundle",
+          "fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d"
+        },
+        {
+          "id": "vip_fvs_human_decision",
+          "fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7"
+        },
+        {
+          "id": "vip_fvs_real_plan",
+          "fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f"
         }
       ],
       "produced_contracts": [],
@@ -1634,7 +1670,8 @@
         "src/vip_fvs/editorial_plan.py",
         "src/vip_fvs/real_plan.py",
         "tests/vip_fvs/unit/test_editorial_plan.py",
-        "tests/vip_fvs/unit/test_real_plan.py"
+        "tests/vip_fvs/unit/test_real_plan.py",
+        ".orchestration/remaining-work/runs/H3-E03/"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
@@ -1669,6 +1706,14 @@
         {
           "id": "real_source_fvs_reconciliation",
           "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+        },
+        {
+          "id": "vip_fvs_real_plan",
+          "fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f"
+        },
+        {
+          "id": "vip_fvs_local_preview",
+          "fingerprint": "65b99260c220ff9f0b8de132b1a104589572a43c"
         }
       ],
       "produced_contracts": [],
@@ -1677,9 +1722,10 @@
         "src/vip_fvs/local_preview.py",
         "src/vip_fvs/real_preview_qc.py",
         "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
-        "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py"
+        "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+        ".orchestration/remaining-work/runs/H3-E04/"
       ],
-      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "resource_class": "FFMPEG_HEAVY",
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": null,
       "prompt_core_sha256": null,
@@ -1716,6 +1762,18 @@
         {
           "id": "real_source_fvs_reconciliation",
           "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+        },
+        {
+          "id": "vip_fvs_preview_verifier",
+          "fingerprint": "da5145cc94ccc7186978151113680b210d1a0e67"
+        },
+        {
+          "id": "vip_fvs_preview_qc",
+          "fingerprint": "9b42e82439318fbbe1a0372eba8d1793d33a5442"
+        },
+        {
+          "id": "vip_fvs_preview_receipt",
+          "fingerprint": "846a5a9c065e50bf7a823bc795d3f180c260c260"
         }
       ],
       "produced_contracts": [],
@@ -1725,7 +1783,8 @@
         "src/gate3/receipt.py",
         "src/vip_fvs/real_preview_verifier.py",
         "src/vip_fvs/real_preview_receipt.py",
-        "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py"
+        "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+        ".orchestration/remaining-work/runs/H3-E05/"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
