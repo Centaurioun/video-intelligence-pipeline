@@ -312,11 +312,11 @@ def test_controller_bootstrap_state_is_self_locating():
         state["active_finish_line"]
         == "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE"
     )
-    assert state["stage"] == "ATLAS_TOC_FROZEN"
+    assert state["stage"] == "PROMPT_LIBRARY_PARTIAL_H1_A_FROZEN"
     assert state["atlas_ref"] == ".orchestration/remaining-work/atlas/atlas.json"
     assert state["current_launch_pack_ref"] is None
-    assert state["prompt_library_state"] == "NOT_INSTANTIATED"
-    assert state["next_chunk"] == "D1"
+    assert state["prompt_library_state"] == "PARTIAL_H1_A_FROZEN"
+    assert state["next_chunk"] == "D2"
     assert "Launch Delta Reconciliation" in start
     assert "Do not regenerate Frozen Cores" in start
 
@@ -508,3 +508,44 @@ def test_prompt_metadata_receipt_contract_is_exact(tmp_path):
     p = run_verify(tmp_path, "--require-prompt-metadata")
     assert p.returncode == 2
     assert "prompt receipt contract mismatch" in p.stderr
+
+
+def test_h1_a_real_frozen_prompt_library_is_self_consistent():
+    atlas = json.loads(
+        (ROOT / ".orchestration/remaining-work/atlas/atlas.json").read_text()
+    )
+    index = json.loads(
+        (ROOT / ".orchestration/remaining-work/prompts/index.json").read_text()
+    )
+    by_id = {n["id"]: n for n in atlas["nodes"]}
+    expected = [f"H3-A0{i}" for i in range(1, 8)]
+
+    assert index["generated_chapters"] == ["H1-A"]
+    assert index["library_state"] == "PARTIAL_H1_A_FROZEN"
+    assert [e["task_id"] for e in index["entries"]] == expected
+
+    for entry in index["entries"]:
+        task_id = entry["task_id"]
+        node = by_id[task_id]
+        core_path = ROOT / node["prompt_core_ref"]
+        meta_path = core_path.with_name("core.json")
+        meta = json.loads(meta_path.read_text())["prompt_core"]
+        digest = hashlib.sha256(core_path.read_bytes()).hexdigest()
+
+        assert digest == node["prompt_core_sha256"] == entry["sha256"] == meta["sha256"]
+        assert meta["dependencies"] == node["dependencies"]
+        assert meta["write_domain"] == node["write_domain"]
+        assert meta["consumed_contracts"] == node["consumed_contracts"]
+        assert meta["executor_mode"] == node["executor_mode"]
+        assert meta["resource_class"] == node["resource_class"]
+        assert "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER" in meta["parallelism_contract"]
+        assert "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT" in meta["parallelism_contract"]
+
+    outside_h1_a = [
+        n["id"]
+        for n in atlas["nodes"]
+        if n["level"] == "H3"
+        and n["id"] not in expected
+        and n["prompt_core_ref"] is not None
+    ]
+    assert outside_h1_a == []
