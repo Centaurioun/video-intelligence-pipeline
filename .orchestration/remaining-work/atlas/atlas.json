@@ -934,6 +934,7 @@
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
+        "H3-C02",
         "H3-C03"
       ]
     },
@@ -1029,7 +1030,8 @@
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
-        "H3-B05"
+        "H3-B05",
+        "H3-C02"
       ]
     },
     {
@@ -1064,7 +1066,7 @@
       "write_domain": [
         "src/vip_fvs/cli.py",
         "src/vip_fvs/coordinator.py",
-        "tests/vip_fvs/integration/"
+        "tests/vip_fvs/integration/test_product_index_query.py"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
@@ -1136,6 +1138,14 @@
         {
           "node_id": "H3-B01",
           "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-B02",
+          "kind": "HARD_BUILD_DEPENDENCY"
+        },
+        {
+          "node_id": "H3-B04",
+          "kind": "HARD_BUILD_DEPENDENCY"
         }
       ],
       "consumed_contracts": [
@@ -1155,10 +1165,10 @@
       "produced_contracts": [],
       "write_domain": [
         "src/vip_fvs/real_source_service.py",
-        "src/vip_fvs/retrieval_adapter.py",
+        "src/vip_fvs/multi_source_index.py",
         "experiments/persistent_local_index/indexer.py",
-        "tests/vip_fvs/",
-        "experiments/persistent_local_index/tests/"
+        "tests/vip_fvs/integration/test_multi_source_indexing.py",
+        "experiments/persistent_local_index/tests/test_indexer.py"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
@@ -1206,10 +1216,11 @@
       "produced_contracts": [],
       "write_domain": [
         "src/vip_fvs/real_source_service.py",
+        "src/vip_fvs/multi_source_lifecycle.py",
         "experiments/persistent_local_index/indexer.py",
         "experiments/persistent_local_index/storage.py",
-        "tests/vip_fvs/",
-        "experiments/persistent_local_index/tests/"
+        "tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+        "experiments/persistent_local_index/tests/test_source_lifecycle.py"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
@@ -1253,11 +1264,11 @@
       "produced_contracts": [],
       "write_domain": [
         "src/vip_fvs/real_source_service.py",
-        "src/vip_fvs/coordinator.py",
+        "src/vip_fvs/multi_source_recovery.py",
         "experiments/persistent_local_index/storage.py",
         "experiments/persistent_local_index/indexer.py",
-        "tests/vip_fvs/",
-        "experiments/persistent_local_index/tests/"
+        "tests/vip_fvs/integration/test_multi_source_recovery.py",
+        "experiments/persistent_local_index/tests/test_source_lifecycle.py"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
@@ -1305,10 +1316,10 @@
       ],
       "produced_contracts": [],
       "write_domain": [
-        "src/vip_fvs/retrieval_adapter.py",
+        "src/vip_fvs/multi_source_retrieval.py",
         "src/vip_fvs/real_source_service.py",
         "src/vip_fvs/cli.py",
-        "tests/vip_fvs/"
+        "tests/vip_fvs/integration/test_multi_source_retrieval.py"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
@@ -1933,8 +1944,9 @@
       "produced_contracts": [],
       "write_domain": [
         "src/vip_fvs/retrieval_adapter.py",
+        "src/vip_fvs/query_modality.py",
         "src/vip_fvs/cli.py",
-        "tests/vip_fvs/"
+        "tests/vip_fvs/unit/test_query_modality.py"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
