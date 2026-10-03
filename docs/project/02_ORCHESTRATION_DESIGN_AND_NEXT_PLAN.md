@@ -1,6 +1,6 @@
 # Video Intelligence Pipeline — Orchestration Design & Next Plan
 
-> **Fresh-session resume note:** planning/tooling is complete and promoted. The current next action is execution of `batch-001` from the canonical Launch Pack.
+> **Fresh-session resume note (execution-active):** read `docs/project/05_FRESH_SESSION_HANDOFF_2026-10-03_EXECUTION_ACTIVE_BATCH_002.md` after the standard bootstrap. Batch-001 is complete/reconciled; the current continuation target is Batch-002 plus the bounded E01/F01 durability-recovery lanes.
 
 ## 0A. 2026-10-03 Remaining-Work Atlas Next-Plan Override
 
