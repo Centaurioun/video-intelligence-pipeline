@@ -28,7 +28,7 @@
   ],
   "prompts_dispatched": false,
   "pre_dispatch_readiness_ref": ".orchestration/remaining-work/verification/pre-dispatch-hardening-readiness-20261003.json",
-  "launch_base_sha": "6b51712a2490fd6cb9cafed48154ce63fd70ad5b",
+  "launch_base_sha": "cb1739fe380cf707d3717a9a630c07f4a0a86abd",
   "phase9_status": "BATCH_006_IN_FLIGHT_BATCH_007_E02_GENERATED_NOT_DISPATCHED",
   "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-003/manifest.json",
   "current_launch_pack_dispatched": false,
