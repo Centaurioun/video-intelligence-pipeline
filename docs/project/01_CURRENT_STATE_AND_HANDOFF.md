@@ -21,7 +21,7 @@ Current behavior:
 - Future work is represented by the Remaining Work Atlas plus versioned prompt cores/launch overlays/Launch Packs. Fresh controllers reconcile deltas instead of redesigning the backlog.
 - Current H0=100 targets the authorized local-first implementation+verification finish line; separately authorized protected/archive/provider/production/Gate work remains outside that denominator until rebaseline.
 
-## 0B. 2026-10-03 Remaining-Work Atlas Chunk-D2 checkpoint
+## 0B. 2026-10-03 Remaining-Work Atlas Chunk-D3 checkpoint
 
 Chunk A policy promotion remains canonical on `main`.
 
@@ -34,26 +34,32 @@ Chunk C frozen Atlas remains durable on:
 Chunk D1 H1-A prompt library remains durable on:
 `execution/remaining-work-prompts-h1-a-20261003@fa7aeb40487ca7b767e94fbb76f094eb0b43779e`.
 
-Chunk D2 (Phase 5 / H1-B only) is complete and remotely durable but intentionally **not yet promoted to canonical main** under the approved implementation plan.
+Chunk D2 H1-B prompt library remains durable on:
+`execution/remaining-work-prompts-h1-b-20261003@97082e54de6bd1197e03dc1ab5b8ef0068ba7e42`.
 
-Current D2 state:
+Chunk D3 (Phase 5 / H1-C only) is complete and remotely durable but intentionally **not yet promoted to canonical main** under the approved implementation plan.
 
-- branch: `execution/remaining-work-prompts-h1-b-20261003`
-- closeout HEAD: `97082e54de6bd1197e03dc1ab5b8ef0068ba7e42`
-- closeout record: `.orchestration/remaining-work/bootstrap/chunk-d2-closeout-20261003.json`
-- H1-B prompt cores frozen: `H3-B01..H3-B05`
-- combined frozen prompt cores: `12` across `H1-A,H1-B`
-- H1-A hash drift: `NO`
-- H1-B architecture ruling: persistent index engine stabilized in place; `H3-B04` owns stable product-facing seam `src/vip_fvs/semantic_index.py`; no wholesale package relocation/daemon/ANN/service
+Current D3 state:
+
+- branch: `execution/remaining-work-prompts-h1-c-20261003`
+- closeout HEAD: `14c4d3ba737e2b8658a13c49836a17f49b2f0e11`
+- closeout record: `.orchestration/remaining-work/bootstrap/chunk-d3-closeout-20261003.json`
+- H1-C prompt cores frozen: `H3-C01..H3-C05`
+- combined frozen prompt cores: `17` across `H1-A,H1-B,H1-C`
+- prior H1-A/H1-B prompt-file drift: `NO`
+- H1-C identity rule: locator, logical revision, content digest, and custody context remain distinct
+- H1-C lifecycle rule: additions/changes precede removals; same-digest move removal is gated on successful/reused replacement
+- H1-C recovery rule: deterministic local file-backed idempotent journal; no daemon/queue/service
+- H1-C retrieval rule: candidates remain `MATCHED`, `binding_eligible=false`; semantic timestamps/PTS locators are not edit boundaries
 - GitHub refetch/hash/metadata static audit: `PASS`
 - exact branch runtime verifier: `NOT_OBSERVED` (no branch Actions run / connector cannot execute local test suite)
-- controller state on that branch: `PROMPT_LIBRARY_PARTIAL_H1_A_H1_B_FROZEN`
+- controller state on that branch: `PROMPT_LIBRARY_PARTIAL_H1_A_H1_B_H1_C_FROZEN`
 - Launch Overlay generated: `NO`
 - Launch Pack generated: `NO`
 - prompts dispatched: `NO`
-- next chunk: **D3 — generate/version/validate H1-C Frozen Core prompt packets (H3-C01..H3-C05)**
+- next chunk: **D4 — generate/version/validate H1-D Frozen Core prompt packets**
 
-Do not regenerate H1-A or H1-B merely because their prompt files are not yet on `main`; resume from the exact D2 branch/closeout above. Atlas/tooling/prompt-library canonical-main promotion remains scheduled for the later controlled promotion phase.
+Do not regenerate H1-A/H1-B/H1-C merely because their prompt files are not yet on `main`; resume from the exact D3 branch/closeout above. Atlas/tooling/prompt-library canonical-main promotion remains scheduled for the later controlled promotion phase.
 
 
 ## 0. 2026-09-24 Execution Portfolio Current-State Override

@@ -27,7 +27,8 @@ Durable progress:
 - Frozen Atlas: **7 H1 / 33 H3 / H0=100**, with **6 initial READY H3** totaling **21/100** and zero predicted independent-writer overlap pairs.
 - Chunk D1 complete on `execution/remaining-work-prompts-h1-a-20261003@fa7aeb40487ca7b767e94fbb76f094eb0b43779e`: H1-A `H3-A01..H3-A07` Frozen Cores are versioned/hash-bound and statically audited.
 - Chunk D2 complete on `execution/remaining-work-prompts-h1-b-20261003@97082e54de6bd1197e03dc1ab5b8ef0068ba7e42`: H1-B `H3-B01..H3-B05` Frozen Cores are versioned/hash-bound; combined library now contains **12** frozen cores across H1-A/H1-B.
-- Next: **Chunk D3 / Phase 5 — generate/version/validate H1-C Frozen Core prompts only (H3-C01..H3-C05).**
+- Chunk D3 complete on `execution/remaining-work-prompts-h1-c-20261003@14c4d3ba737e2b8658a13c49836a17f49b2f0e11`: H1-C `H3-C01..H3-C05` Frozen Cores are versioned/hash-bound; combined library now contains **17** frozen cores across H1-A/H1-B/H1-C.
+- Next: **Chunk D4 / Phase 5 — generate/version/validate H1-D Frozen Core prompts only.**
 - No Launch Pack exists and no Codex execution prompt has been dispatched.
 
 Do not reinterpret older sections below as requiring four roots, one heavy job, or serial chapter/certification barriers.
