@@ -1,0 +1,28 @@
+{
+  "candidate_review_head": "a4d8387ede30c158426dfb16ec84e3dd85f254ac",
+  "findings": [
+    {
+      "id": "FINAL-REVIEW-IMPORTANT-001",
+      "severity": "Important",
+      "source": "independent final candidate review",
+      "summary": "Embedded signature blob magic was not validated against the required superblob slot type.",
+      "verified": true,
+      "verification": "P10 wrong-magic mutations for Requirements, Entitlements, DER Entitlements, and CMS preserved valid extents and valid CodeDirectory special hashes; all four failed to raise before fix.",
+      "red": "P10 command: 24 prior cases passed and 4 wrong-blob-magic cases failed to raise.",
+      "disposition": "Resolved before candidate freeze.",
+      "fix": "Validate each required slot magic (CodeDirectory, Requirements, Entitlements, DER Entitlements, CMS); add pre-registration fixture mutations that preserve relevant CodeDirectory hashes.",
+      "green": "P10 28 passed; exact source, one-executable, and short-read focused nodes pass.",
+      "fix_commit": "a4d8387ede30c158426dfb16ec84e3dd85f254ac"
+    }
+  ],
+  "final_review": {
+    "head": "a4d8387ede30c158426dfb16ec84e3dd85f254ac",
+    "result": "PASS; no Critical, Important, or Minor findings. Previous Important finding verified closed.",
+    "reviewer_tests": "NOT_RUN by reviewer; parent ran focused and full suites."
+  },
+  "candidate_freeze": {
+    "sha": "a4d8387ede30c158426dfb16ec84e3dd85f254ac",
+    "tree": "7d3e8b1ef1fe86fd4846f3311e13e1bd73cfd11d",
+    "product_test_bytes_frozen": true
+  }
+}

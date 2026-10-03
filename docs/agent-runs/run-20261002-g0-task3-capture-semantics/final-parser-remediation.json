@@ -1,0 +1,61 @@
+{
+  "run_id": "run-20261002-g0-task3-capture-semantics",
+  "status": "VERIFICATION_COMPLETE_OWNER_DISPOSITION_PENDING_CANDIDATE_NOT_FROZEN",
+  "prior_candidate": {
+    "sha": "820fbd8714d78859831a87a7ea930dd87c38fce5",
+    "tree": "04555dd9cb423062577a98a30c803fd4007cba45",
+    "owner_accepted": false,
+    "historical": true
+  },
+  "proposed_remediation": {
+    "commit": "a7075eb1bf8b7e7344f937e72d96cf573b3174a9",
+    "tree": "a27c26bb9ca3eab2f711418a5364fb93dfe75c01",
+    "candidate_frozen": false,
+    "owner_disposition": "PENDING_HISTORICAL_NETWORK_EVIDENCE_CAVEAT"
+  },
+  "authority": {
+    "spec_commit": "503add9cd5071e262ba05a1030c18d85c64f52cd",
+    "spec_blob": "fe4024aba0c9428aa2e69d070ab1c906fae99fc9",
+    "plan_commit": "6413a17a605c320c2499266abf1ce15a9c127404",
+    "plan_blob": "1c75dcc613ac23d7db1a0873cb8731a92f2a0db2",
+    "implementation_base": "0fcf55ce31a7e32f3d8b20cfd3db0b4114e2ac3e"
+  },
+  "product_test_delta_from_prior_candidate": [
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_projection.py"
+  ],
+  "tdd": {
+    "behavioral_red": "The unsupported CodeDirectory versions 0x20002 and 0xFFFFFFFF each failed to raise EvidenceDagError against pre-change code; this was a behavioral RED, not an environment or collection failure.",
+    "green": "The focused malformed parser, P08 replacement, valid capture, and extraction-failure selection passed 55 tests; the complete projection module passed 123 tests.",
+    "historical_red_claims": "No chronological RED is claimed for P08 or other test-only strengthening."
+  },
+  "verification": {
+    "boundary_projection": {"command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py", "result": "252 passed in 91.17s", "skips": 0, "xfails": 0},
+    "task1_task2_interfaces": {"command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_macos_stage_b_contract.py tests/gate0/unit/test_stage_b_v3_execution_mode_contract.py", "result": "11 passed in 0.01s", "skips": 0, "xfails": 0},
+    "full_gate0_unit": {"command": "PYTHONPATH=.:src .venv-gate0/bin/pytest -q -ra tests/gate0/unit", "result": "1489 passed in 105.33s", "skips": 0, "xfails": 0},
+    "git_diff_check": "PASS",
+    "exact_five_path_audit": "PASS; product/test delta is confined to projection.py and test_evidence_projection.py, both in the authorized set.",
+    "filename_only_secret_audit": "PASS; no tracked filename matched the high-confidence credential patterns.",
+    "workspace_verifier": {
+      "controlled_invocation": "scripts/verify-workspace.sh with a PATH that omitted gh",
+      "result": "FAIL with four isolated-worktree/context checks: branch is not main, reference-pack source/map integrity, prototype .env.local absent, and GitHub CLI unavailable.",
+      "secret_scan": "PASS; the verifier high-confidence tracked-file secret scan found no matches.",
+      "gh_request": "NOT_OBSERVED in this controlled remediation invocation; verifier reported GitHub CLI unavailable."
+    }
+  },
+  "review": {
+    "parser_provenance": "PASS by inspection; no actionable findings; tests not run in review lane.",
+    "scope_contract": "PASS with one IMPORTANT historical network-evidence caveat; no product/API/schema scope findings and no Task-1/Task-2 contract regression found.",
+    "tdd_efficacy": "No Critical or Important findings. One Minor oracle-label concern: the exact alias fixture is refused by slot-magic validation; separate partial-overlap coverage exercises the overlap check. Disposition: accepted as nonblocking and disclosed.",
+    "historical_network_caveat": "preflight.json records git fetch only and no package/provider activity; earlier verification.json records that its gh shim did not intercept an optional GitHub repository metadata request and that such a request may have occurred. External metadata access is NOT_OBSERVED. No further non-Git network call occurred in this remediation. Owner disposition is pending; candidate freeze is blocked until resolved."
+  },
+  "activity": {
+    "protected_media_used": false,
+    "live_stage_b_executed": false,
+    "provider_model_activity": false,
+    "canonical_main_mutated": false,
+    "tasks_4_12_resumed": false,
+    "gate_promoted": false,
+    "open_problem": "P-G0R-T9-PROJECTION-DATAFLOW"
+  }
+}

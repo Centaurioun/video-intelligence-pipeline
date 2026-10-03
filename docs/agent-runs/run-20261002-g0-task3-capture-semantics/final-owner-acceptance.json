@@ -1,0 +1,66 @@
+{
+  "record_type": "G0_TASK3_FINAL_OWNER_ACCEPTANCE",
+  "owner_disposition": "APPROVE",
+  "task3_accepted": true,
+  "frozen_candidate": {
+    "sha": "a7075eb1bf8b7e7344f937e72d96cf573b3174a9",
+    "tree": "a27c26bb9ca3eab2f711418a5364fb93dfe75c01"
+  },
+  "historical_network_caveat": {
+    "github_metadata_access": "NOT_OBSERVED",
+    "blocks_freeze": false,
+    "must_be_preserved": true,
+    "classification": "historical process/evidence caveat, not candidate contamination",
+    "strict_zero_network_compliance_for_entire_historical_run": "NOT_CLAIMED",
+    "owner_rationale": [
+      "No evidence shows the possible repository-metadata request supplied implementation inputs or altered product/test behavior.",
+      "No provider/model/cloud inference activity was observed.",
+      "No protected/archive media or live Stage-B activity was performed.",
+      "Final remediation verification ran with gh unavailable.",
+      "The frozen candidate was freshly verified by the recorded focused, interface, and full Gate-0 test suites.",
+      "Candidate-to-evidence history contains no product/test byte changes."
+    ]
+  },
+  "candidate_to_final_evidence": {
+    "evidence_head_before_this_record": "3ffb44376fcecdfbe7bbc4d167cc29bc43f12d19",
+    "candidate_is_ancestor": true,
+    "product_test_delta": [],
+    "post_candidate_changed_paths_before_this_record": [
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/final-parser-remediation.json",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/lanes/final-p08-design.md",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/lanes/final-p10-design.md",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/lanes/final-parser-authority.md",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/lanes/final-review-parser-provenance.md",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/lanes/final-review-scope-contract.md",
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/lanes/final-review-tdd-efficacy-02.md"
+    ],
+    "new_or_changed_evidence_files_for_owner_disposition": [
+      "docs/agent-runs/run-20261002-g0-task3-capture-semantics/final-owner-acceptance.json"
+    ]
+  },
+  "verification_already_recorded_for_frozen_candidate": {
+    "boundary_projection": "252 passed; 0 skips; 0 xfails",
+    "task1_task2_interfaces": "11 passed; 0 skips; 0 xfails",
+    "full_gate0_unit": "1489 passed; 0 skips; 0 xfails",
+    "git_diff_check": "PASS",
+    "exact_five_path_audit": "PASS",
+    "filename_only_secret_audit": "PASS",
+    "controlled_workspace_verifier": "Tracked secret scan passed. Four context failures were recorded: isolated execution branch is not main, reference-pack source/map integrity check, absent local prototype .env.local, and gh unavailable."
+  },
+  "state": {
+    "tasks_4_12": "PARKED",
+    "p_g0r_t9_projection_dataflow": "OPEN",
+    "canonical_main_mutated": false,
+    "canonical_main_local_and_origin": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "gate_promoted": false,
+    "protected_media_used": false,
+    "live_stage_b_executed": false,
+    "provider_model_cloud_inference_activity_observed": false,
+    "build_sign_execution": false,
+    "s1_epoch_2_activated": false
+  },
+  "publication": {
+    "execution_branch": "codex/g0-task3-capture-semantics-execution-20261002",
+    "publication_mode": "normal fast-forward push; no force push"
+  }
+}
