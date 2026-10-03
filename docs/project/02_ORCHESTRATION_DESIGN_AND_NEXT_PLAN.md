@@ -1,5 +1,7 @@
 # Video Intelligence Pipeline — Orchestration Design & Next Plan
 
+> **Fresh-session resume note:** `docs/project/04_FRESH_SESSION_EXECUTION_HANDOFF_2026-10-03.md` records the exact D5 state, the owner’s anti-loop/parallel-execution intent, and the deterministic D6 resume procedure.
+
 ## 0A. 2026-10-03 Remaining-Work Atlas Next-Plan Override
 
 The current orchestration target is the owner-approved Remaining Work Execution Atlas, not the historical fixed approximately-four-root bootstrap.
