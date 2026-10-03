@@ -1,0 +1,88 @@
+{
+  "schema_version": "remaining-work-launch-pack.v1",
+  "batch_id": "batch-002",
+  "generated_at_head": "d52009c312f1f57a7701d22758cc6e6c8f4aeb3a",
+  "fresh_codex_default": true,
+  "instruction": "Open each numbered prompt in a fresh top-level Codex session unless its executor mode explicitly says otherwise.",
+  "entries": [
+    {
+      "task_id": "H3-C01",
+      "label": "Generalize deterministic source inventory/provenance from one source to a multi-source manifest",
+      "lane": "VERIFY",
+      "state": "VERIFY_READY",
+      "write_mode": "READ_ONLY",
+      "prompt_ref": "prompts/01-H3-C01.md",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-C01/core.md",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-C01/overlay.json",
+      "executor_mode": "VERIFY_ONLY",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    },
+    {
+      "task_id": "H3-A02",
+      "label": "Implement amended Task-4 parsed projection handoff over accepted Task-3 source",
+      "lane": "BUILD",
+      "state": "READY",
+      "write_mode": "WRITE",
+      "prompt_ref": "prompts/02-H3-A02.md",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-A02/core.md",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A02/overlay.json",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    },
+    {
+      "task_id": "H3-B02",
+      "label": "Close retained last-location removal / old-digest activity lifecycle gap",
+      "lane": "BUILD",
+      "state": "READY",
+      "write_mode": "WRITE",
+      "prompt_ref": "prompts/03-H3-B02.md",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-B02/core.md",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B02/overlay.json",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    },
+    {
+      "task_id": "H3-B03",
+      "label": "Preserve Attempt-4 exact Top-K/materialization behavior behind a stable search contract",
+      "lane": "BUILD",
+      "state": "READY",
+      "write_mode": "WRITE",
+      "prompt_ref": "prompts/04-H3-B03.md",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-B03/core.md",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B03/overlay.json",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    },
+    {
+      "task_id": "H3-D03",
+      "label": "Reimplement controlled one-axis comparison, validity/outcome separation, and omission/failure accounting",
+      "lane": "BUILD",
+      "state": "READY",
+      "write_mode": "WRITE",
+      "prompt_ref": "prompts/05-H3-D03.md",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-D03/core.md",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-D03/overlay.json",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    },
+    {
+      "task_id": "H3-D04",
+      "label": "Reimplement Gate-1 artifact/control/verifier layer against current contracts without importing stale controller eligibility",
+      "lane": "BUILD",
+      "state": "READY",
+      "write_mode": "WRITE",
+      "prompt_ref": "prompts/06-H3-D04.md",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-D04/core.md",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-D04/overlay.json",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    }
+  ],
+  "launch_bootstrap": {
+    "version": "launch-bootstrap-v2.0.3",
+    "sha256": "3111485898b77ec497f329df21391ea951ae0ecbeaecfdb058a152f17dfcf98f",
+    "ref": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.0.3.md",
+    "metadata_ref": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.json",
+    "preflight_script_ref": "scripts/preflight-remaining-work-launch.py"
+  }
+}
