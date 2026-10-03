@@ -73,12 +73,13 @@ def test_run_manifest_uses_validator_provenance_and_typed_candidate_inputs():
     provenance = schema["properties"]["provenance"]
     assert set(provenance["required"]) == {"run_id", "attempt_id", "config_digest"}
     inputs = schema["properties"]["candidate_production_inputs"]
-    assert inputs["items"]["type"] == "object"
-    assert inputs["items"]["additionalProperties"] is False
-    assert inputs["items"]["properties"]["kind"]["enum"] == [
-        "query", "candidate", "representation"
-    ]
-    assert "judgment" not in inputs["items"]["properties"]
+    query_candidate, representation = inputs["items"]["oneOf"]
+    assert query_candidate["additionalProperties"] is False
+    assert query_candidate["properties"]["kind"]["enum"] == ["query", "candidate"]
+    assert representation["additionalProperties"] is False
+    assert set(representation["required"]) == {"kind", "input_id", "arm_id", "space_id"}
+    assert representation["properties"]["kind"]["const"] == "representation"
+    assert "judgment" not in representation["properties"]
 
 
 def test_capability_descriptor_projects_canonical_space_without_rival_identity():

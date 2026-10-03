@@ -42,13 +42,28 @@
     "candidate_production_inputs": {
       "type": "array",
       "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["kind", "input_id"],
-        "properties": {
-          "kind": {"enum": ["query", "candidate", "representation"]},
-          "input_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"}
-        }
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "input_id"],
+            "properties": {
+              "kind": {"enum": ["query", "candidate"]},
+              "input_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "input_id", "arm_id", "space_id"],
+            "properties": {
+              "kind": {"const": "representation"},
+              "input_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"},
+              "arm_id": {"type": "string", "minLength": 1},
+              "space_id": {"type": "string", "minLength": 1}
+            }
+          }
+        ]
       },
       "minItems": 1,
       "uniqueItems": true

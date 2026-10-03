@@ -13,6 +13,13 @@ from typing import Any
 
 LABEL_NAMES = ("judgment", "label", "gold", "relevance", "relevant", "adjudicat")
 PRODUCTION_INPUT_KINDS = frozenset({"query", "candidate", "representation"})
+RUN_MANIFEST_FIELDS = frozenset({
+    "schema_version", "run_id", "comparison_id", "execution_mode", "spec_sha",
+    "execution_authority_sha", "canonical_contract_blob", "source_partitions",
+    "candidate_production_inputs", "provenance", "backend_observation",
+    "contract_digest", "descriptor_digest", "policy_digest", "frozen_protocol_digest",
+    "synthetic_fault", "status",
+})
 IDENTITY_FIELDS = frozenset({"record_id", "arm_id", "policy_decision_id"})
 REQUIRED_CONTROLS = frozenset({"operation", "input_mode", "window_profile_digest", "metric",
                               "normalization", "provider_family"})
@@ -52,6 +59,8 @@ def _sequence(value: Any, name: str) -> Sequence:
 
 def _validate_partition(partitions: Any) -> None:
     _need(isinstance(partitions, Mapping), "source_partitions must be a mapping")
+    _need(set(partitions) == {"development", "evaluation"},
+          "source_partitions fields must be exactly development and evaluation")
     _need("development" in partitions and "evaluation" in partitions,
           "source_partitions must declare development and evaluation")
     development = _sequence(partitions["development"], "development sources")
@@ -112,6 +121,9 @@ def _contains_label_semantics(value: Any) -> bool:
 
 
 def _validate_firewall(run: Mapping[str, Any]) -> None:
+    unknown_fields = set(run) - RUN_MANIFEST_FIELDS
+    _need(not unknown_fields,
+          f"unknown run-manifest fields are forbidden: {sorted(unknown_fields)}")
     sensitive_fields = [key for key in run if any(token in str(key).lower() for token in LABEL_NAMES)]
     _need(not sensitive_fields,
           f"label-bearing run-manifest fields are forbidden during candidate production: {sensitive_fields}")
@@ -125,10 +137,13 @@ def _validate_firewall(run: Mapping[str, Any]) -> None:
     for item in inputs:
         _need(isinstance(item, Mapping),
               "candidate input declarations must be typed objects with a kind and input_id")
-        _need(set(item) == {"kind", "input_id"},
-              "candidate input declarations must use only kind and input_id")
-        _need(item.get("kind") in PRODUCTION_INPUT_KINDS,
+        kind = item.get("kind")
+        _need(kind in PRODUCTION_INPUT_KINDS,
               "candidate input kind is not an allowed query, candidate, or representation")
+        expected_fields = ({"kind", "input_id", "arm_id", "space_id"}
+                           if kind == "representation" else {"kind", "input_id"})
+        _need(set(item) == expected_fields,
+              "candidate input declaration fields do not match its closed kind schema")
         input_id = item.get("input_id")
         _need(isinstance(input_id, str) and input_id.strip()
               and "/" not in input_id and "\\" not in input_id,
@@ -178,7 +193,10 @@ def validate_comparison(contract: Any, descriptors: Sequence, policies: Sequence
     _need(all(v is not None for v in axis_values) and axis_values[0] != axis_values[1],
           "declared changed axis must be present and differ across arms")
 
-    common_fields = _keys(descriptors[0]) & _keys(descriptors[1]) - IDENTITY_FIELDS
+    descriptor_fields = [_keys(d) - IDENTITY_FIELDS for d in descriptors]
+    _need(descriptor_fields[0] == descriptor_fields[1],
+          "arm descriptor fields must match exactly outside identity fields")
+    common_fields = descriptor_fields[0]
     _need(axis in common_fields, "changed axis is not part of descriptor contract")
     for field in common_fields:
         values = [_get(d, field) for d in descriptors]
@@ -193,21 +211,19 @@ def validate_comparison(contract: Any, descriptors: Sequence, policies: Sequence
     _need(isinstance(operation, str) and operation, "operation must be declared")
     _need(all(_get(d, "operation") == operation for d in descriptors),
           "descriptor operation differs from comparison operation")
-    # If representation records are supplied, enforce their canonical space join.
-    reps = _get(run_manifest, "representations")
-    if reps is not None:
-        for rep in _sequence(reps, "representations"):
-            arm = _get(rep, "arm_id")
-            descriptor = next((d for d in descriptors if _get(d, "arm_id") == arm), None)
-            _need(descriptor is not None and _get(rep, "space_id") == _get(descriptor, "space_id"),
-                  "representation space is incompatible with its arm descriptor")
-
     _validate_partition(_get(run_manifest, "source_partitions"))
     _validate_firewall(run_manifest)
+    for item in run_manifest["candidate_production_inputs"]:
+        if item["kind"] == "representation":
+            descriptor = next((d for d in descriptors if _get(d, "arm_id") == item["arm_id"]), None)
+            _need(descriptor is not None and item["space_id"] == _get(descriptor, "space_id"),
+                  "representation space is incompatible with its arm descriptor")
     _validate_policy(policies, descriptors, contract)
 
     provenance = _get(run_manifest, "provenance")
     _need(isinstance(provenance, Mapping), "provenance must be a mapping")
+    _need(set(provenance) == {"run_id", "attempt_id", "config_digest"},
+          "provenance fields must be exactly run_id, attempt_id, and config_digest")
     for required in ("run_id", "attempt_id", "config_digest"):
         _need(isinstance(provenance.get(required), str) and provenance[required],
               f"provenance.{required} is required")

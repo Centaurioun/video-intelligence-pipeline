@@ -30,7 +30,8 @@ def fixture(mode="SYNTHETIC"):
         "execution_mode": mode,
         "source_partitions": {"development": ["src-1"], "evaluation": ["src-2"]},
         "candidate_production_inputs": [
-            {"kind": "representation", "input_id": "rep-1"}
+            {"kind": "representation", "input_id": "rep-a", "arm_id": "a", "space_id": "space-a"},
+            {"kind": "representation", "input_id": "rep-b", "arm_id": "b", "space_id": "space-b"},
         ],
         "backend_observation": "NOT_OBSERVED",
         "provenance": {"run_id": "run-1", "attempt_id": "attempt-1", "config_digest": "c" * 64},
@@ -102,7 +103,7 @@ def test_label_firewall_rejects_label_fields_hidden_in_candidate_input_declarati
 def test_candidate_input_declarations_reject_unclosed_label_fields():
     c, ds, ps, run = fixture()
     run["candidate_production_inputs"][0]["declared_fields"] = ["candidate_id", "relevant"]
-    with pytest.raises(ContractError, match="only kind and input_id"):
+    with pytest.raises(ContractError, match="closed kind schema"):
         validate_comparison(c, ds, ps, run)
 
 
@@ -117,4 +118,35 @@ def test_candidate_input_declarations_must_be_typed_and_closed():
     c, ds, ps, run = fixture()
     run["candidate_production_inputs"] = ["candidates-v3.jsonl"]
     with pytest.raises(ContractError, match="typed|kind|input"):
+        validate_comparison(c, ds, ps, run)
+
+
+@pytest.mark.parametrize("mutation", ["one-sided", "both-sides"])
+def test_descriptor_rejects_undeclared_extra_axes(mutation):
+    c, ds, ps, run = fixture()
+    ds[0].extra_axis = "left"
+    if mutation == "both-sides":
+        ds[1].extra_axis = "right"
+    with pytest.raises(ContractError, match="descriptor fields|undeclared material axis"):
+        validate_comparison(c, ds, ps, run)
+
+
+def test_run_manifest_rejects_neutral_unknown_nested_payload():
+    c, ds, ps, run = fixture()
+    run["auxiliary_payload"] = {"metadata": {"quality_signal": "human preference"}}
+    with pytest.raises(ContractError, match="unknown run-manifest fields"):
+        validate_comparison(c, ds, ps, run)
+
+
+def test_run_manifest_rejects_unknown_nested_partition_fields():
+    c, ds, ps, run = fixture()
+    run["source_partitions"]["metadata"] = {"quality_signal": "human preference"}
+    with pytest.raises(ContractError, match="source_partitions fields"):
+        validate_comparison(c, ds, ps, run)
+
+
+def test_representation_space_join_uses_closed_candidate_input_contract():
+    c, ds, ps, run = fixture()
+    run["candidate_production_inputs"][0]["space_id"] = "space-b"
+    with pytest.raises(ContractError, match="representation space"):
         validate_comparison(c, ds, ps, run)
