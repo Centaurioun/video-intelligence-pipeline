@@ -96,6 +96,15 @@ def test_stale_fingerprint_map_fails_closed():
         freeze(contracts=stale)
 
 
+def test_every_frozen_consumed_contract_is_required():
+    payload = valid_payload()
+    incomplete = dict(CONTRACTS)
+    incomplete.pop("gate2_measure_candidate")
+    payload["contract_fingerprints"] = incomplete
+    with pytest.raises(ValueError, match="all frozen consumed contracts"):
+        freeze(payload, contracts=incomplete)
+
+
 def test_null_placeholder_fingerprint_is_rejected_even_when_expected_map_matches():
     payload = valid_payload()
     contracts = dict(CONTRACTS)
@@ -142,6 +151,11 @@ def test_resource_class_and_concurrency_follow_supplied_v5_semantics():
 
     payload["resource_request"] = {"resource_class": "ENV_ADMIN", "concurrency": 2}
     with pytest.raises((TypeError, ValueError)):
+        freeze(payload, resource_policy=supplied)
+
+    payload["resource_request"] = {"resource_class": "MIXED_HEAVY", "concurrency": 1}
+    supplied["resource_leases"]["MIXED_HEAVY"] = {"policy": "CALIBRATE_SEPARATELY"}
+    with pytest.raises(ValueError, match="requires calibration"):
         freeze(payload, resource_policy=supplied)
 
     payload["resource_request"] = {"resource_class": "UNKNOWN_CLASS", "concurrency": 1}

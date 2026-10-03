@@ -13,7 +13,7 @@ CANONICAL_EVIDENCE_CLASSES = frozenset({
     "MEASURED", "MATCHED", "VISUALLY_OBSERVED", "AUDIO_OBSERVED",
     "EDITORIAL_INFERENCE",
 })
-_DECISION_LABEL = re.compile(r"(?:BR-[A-Z0-9_-]+|C[1-7]|T[1-9])", re.IGNORECASE)
+_DECISION_LABEL = re.compile(r"(?<![A-Z0-9])(?:BR-[A-Z0-9_-]+|C[1-7]|T[1-9])(?![A-Z0-9])", re.IGNORECASE)
 
 
 class _NotObserved:
@@ -30,7 +30,7 @@ NOT_OBSERVED = _NotObserved()
 
 
 def _is_decision_label(value: Any) -> bool:
-    return isinstance(value, str) and _DECISION_LABEL.fullmatch(value.strip()) is not None
+    return isinstance(value, str) and _DECISION_LABEL.search(value) is not None
 
 
 @dataclass(frozen=True)

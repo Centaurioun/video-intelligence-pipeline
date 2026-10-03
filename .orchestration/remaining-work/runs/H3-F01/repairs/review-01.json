@@ -1,0 +1,47 @@
+{
+  "schema_version": "remaining-work-repair.v1",
+  "run_id": "h3-f01-batch-001-20261003",
+  "goal_id": "H3-F01",
+  "repair_id": "review-01",
+  "lane_id": "ROOT-REPAIR-H3F01-01",
+  "review_candidate_sha": "e3e9137a06a517b324a824fd70fc77cc41cab9dc",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "status": "RESOLVED",
+  "findings": [
+    {
+      "id": "R1",
+      "path": "src/gate2/preregistration.py",
+      "issue": "Caller-provided consumed fingerprint maps could omit Frozen Core contracts and still seal.",
+      "test_red": "test_every_frozen_consumed_contract_is_required failed because no ValueError was raised.",
+      "repair": "Require exactly the eight Frozen Core consumed contract names before validating the payload.",
+      "test_green": "test_every_frozen_consumed_contract_is_required passed."
+    },
+    {
+      "id": "R2",
+      "path": "src/gate2/preregistration.py",
+      "issue": "CALIBRATE_SEPARATELY resource policy semantics had no concurrency guard.",
+      "test_red": "test_resource_class_and_concurrency_follow_supplied_v5_semantics failed because MIXED_HEAVY concurrency 1 sealed.",
+      "repair": "Reject preregistration for classes requiring separate calibration until a measured cap is authorized.",
+      "test_green": "test_resource_class_and_concurrency_follow_supplied_v5_semantics passed."
+    },
+    {
+      "id": "R3",
+      "path": "src/gate2/measure.py",
+      "issue": "A NOT_OBSERVED reason containing a decision label passed validation.",
+      "test_red": "test_not_observed_is_status_without_class_and_requires_non_decision_reason failed because C3 selected was accepted.",
+      "repair": "Reject bounded decision tokens anywhere in the reason string.",
+      "test_green": "test_not_observed_is_status_without_class_and_requires_non_decision_reason passed."
+    }
+  ],
+  "changed_paths": [
+    "src/gate2/preregistration.py",
+    "src/gate2/measure.py",
+    "tests/gate2/unit/test_preregistration.py",
+    "tests/gate2/unit/test_measure.py",
+    ".orchestration/remaining-work/runs/H3-F01/state.json",
+    ".orchestration/remaining-work/runs/H3-F01/repairs/review-01.json"
+  ],
+  "focused_tests": "33 passed",
+  "open_problem_ids": [],
+  "blocker": null
+}

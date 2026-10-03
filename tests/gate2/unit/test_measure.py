@@ -35,6 +35,8 @@ def test_not_observed_is_status_without_class_and_requires_non_decision_reason()
     with pytest.raises(ValueError):
         Measurement.not_observed(metric_id="duration", reason="C3")
     with pytest.raises(ValueError):
+        Measurement.not_observed(metric_id="duration", reason="C3 selected")
+    with pytest.raises(ValueError):
         Measurement.not_observed(metric_id="duration", reason="")
 
 

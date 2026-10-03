@@ -15,7 +15,7 @@
   "packet_preflight": "PASS",
   "workspace_preflight": "PASS",
   "verification": {
-    "focused_tests": "32 passed",
+    "focused_tests": "33 passed",
     "compileall": "PASS",
     "schema_json_parse_duplicate_keys": "PASS",
     "jsonschema_validation": "NOT_AVAILABLE",
@@ -25,6 +25,16 @@
       "root observed null-placeholder fingerprint test fail before fix, then test passed"
     ]
   },
+  "feature_review": {
+    "candidate_sha": "e3e9137a06a517b324a824fd70fc77cc41cab9dc",
+    "status": "FINDINGS_ADDRESSED",
+    "findings": [
+      "Require the exact eight Frozen Core consumed contract names before sealing.",
+      "Fail closed for CALIBRATE_SEPARATELY resource classes without an authorized measured cap.",
+      "Reject decision labels embedded in NOT_OBSERVED reasons."
+    ],
+    "repair_state_path": ".orchestration/remaining-work/runs/H3-F01/repairs/review-01.json"
+  },
   "candidate_generation": null,
   "contract_deltas": [],
   "problems": [],
@@ -33,6 +43,7 @@
     "H4-PREREG": "ACCEPTED_BY_ROOT",
     "H4-SCHEMA": "ACCEPTED_BY_ROOT",
     "H4-ADVERSARIAL": "ACCEPTED_BY_ROOT",
-    "H4-CRITIC": "COMPLETE"
+    "H4-CRITIC": "COMPLETE",
+    "VERIFY-H3-F01-FEATURE-REVIEW": "FINDINGS_ADDRESSED"
   }
 }

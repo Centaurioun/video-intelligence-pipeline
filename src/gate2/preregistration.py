@@ -29,6 +29,16 @@ _TOP_KEYS = {
     "policy_authority", "resource_request", "baseline", "contract_fingerprints",
     "resource_policy_identity",
 }
+_FROZEN_CONTRACT_IDS = frozenset({
+    "gate2_synthetic_candidate",
+    "gate2_reconciliation",
+    "canonical_contracts",
+    "resource_policy_v5",
+    "gate2_protocol_candidate",
+    "gate2_measure_candidate",
+    "gate2_preregistration_schema_candidate",
+    "gate2_measurement_schema_candidate",
+})
 _SHAPES = {
     "workload_identity": {"workload_id", "digest"},
     "configuration_identity": {"config_id", "digest"},
@@ -134,6 +144,8 @@ def _validate_payload(data: Mapping[str, Any], consumed: Mapping[str, str], poli
         raise PreregistrationError("resource lease policy must be an object")
     # Adaptive lightweight work has no static ceiling. Measured heavy leases are
     # bounded by the policy's current calibration target; fixed quotas use their cap.
+    if lease.get("policy") == "CALIBRATE_SEPARATELY":
+        raise PreregistrationError("resource class requires calibration before preregistration")
     if "max_concurrent" in lease:
         cap = lease.get("max_concurrent")
         if not isinstance(cap, int) or concurrency > cap:
@@ -142,8 +154,12 @@ def _validate_payload(data: Mapping[str, Any], consumed: Mapping[str, str], poli
         cap = lease.get("calibration_target_max_concurrent", lease.get("initial_max_concurrent"))
         if not isinstance(cap, int) or concurrency > cap:
             raise PreregistrationError("requested concurrency exceeds supplied adaptive lease target")
+    elif lease.get("policy") == "ADAPTIVE_READY_WORK":
+        pass
     elif lease.get("fixed_quota") is True:
         raise PreregistrationError("fixed resource quota lacks max_concurrent")
+    else:
+        raise PreregistrationError("resource policy has no usable concurrency semantics")
     return json.loads(_canonical(data))
 
 
@@ -169,6 +185,8 @@ class Preregistration:
     def from_payload(cls, payload: Mapping[str, Any], *, consumed_contracts: Mapping[str, str], resource_policy: Mapping[str, Any]) -> "Preregistration":
         if not isinstance(consumed_contracts, Mapping) or not consumed_contracts or any(not isinstance(k, str) or not isinstance(v, str) or not v for k, v in consumed_contracts.items()):
             raise PreregistrationError("consumed_contracts must be a nonempty exact fingerprint map")
+        if set(consumed_contracts) != _FROZEN_CONTRACT_IDS:
+            raise PreregistrationError("all frozen consumed contracts must be supplied")
         if not isinstance(resource_policy, Mapping) or resource_policy.get("schema_version") != 5:
             raise PreregistrationError("resource policy v5 is required")
         clean = _validate_payload(payload, consumed_contracts, resource_policy)
