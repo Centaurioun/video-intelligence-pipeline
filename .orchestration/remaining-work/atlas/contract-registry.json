@@ -175,6 +175,18 @@
       "fingerprint": "a2e524da259598a8252185df41ea94e023947f80",
       "kind": "GIT_BLOB",
       "source": "Gate-3 functional completion reconciliation@main"
+    },
+    {
+      "id": "gate0_projection_successor_spec",
+      "fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "kind": "GIT_BLOB_PRESERVED_BRANCH",
+      "source": "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md@planning/g0-v7-task9-successor-spec-plan-v1"
+    },
+    {
+      "id": "gate0_projection_successor_plan",
+      "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "kind": "GIT_BLOB_PRESERVED_BRANCH",
+      "source": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md@planning/g0-v7-task9-successor-spec-plan-v1"
     }
   ]
 }
