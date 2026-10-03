@@ -1,0 +1,70 @@
+{
+  "schema_version": "h3-a02-build-evidence.v1",
+  "run_id": "h3-a02-batch-003-20261003",
+  "task_id": "H3-A02",
+  "status": "BUILD_GREEN",
+  "base_head_before_build": "8a658008c8e92277537b7c50f836525896798bb2",
+  "dependency_sha": "2ffcf162f24580fcaed458a7bab397fd8c15c853",
+  "reconciliation_merge_sha": "d176ba73d6f9c7affc14d7a0d8842c661430e7e3",
+  "candidate_generation": {
+    "commit_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+    "tree_sha": "88d420d9948929252dec740a4f0eeeca07d39856"
+  },
+  "changed_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_projection.py"
+  ],
+  "focused_tests": {
+    "projection": {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_evidence_projection.py",
+      "result": "PASS: 141 passed in 130.78s"
+    },
+    "accepted_task3_boundary": {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_evidence_boundary.py",
+      "result": "PASS: 129 passed in 16.22s"
+    },
+    "compile": {
+      "command": "python3 -m compileall -q src/gate0/feasibility/macos_stage_b_evidence_projection.py tests/gate0/unit/test_evidence_projection.py",
+      "result": "PASS"
+    },
+    "git_diff_check": {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  },
+  "red_green": {
+    "red": "Focused alias/no-recapture acceptance test failed because _parse_signed_image_projection_source was absent.",
+    "green": "After implementation, focused Task-4 tests passed; complete projection and accepted boundary suites passed."
+  },
+  "workspace_preflight": {
+    "status": "PASS",
+    "head_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+    "dependency_materialization": {
+      "H3-A01": "2ffcf162f24580fcaed458a7bab397fd8c15c853"
+    }
+  },
+  "packet_preflight": {
+    "status": "PASS",
+    "canonical_main_sha": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+    "overlay_version": "h3-a02-overlay-v1.1.0"
+  },
+  "workspace_verifier": {
+    "status": "FAIL_NON_TASK_SPECIFIC_OBSERVATIONS",
+    "exit_code": 1,
+    "failures": [
+      "local branch is not main",
+      "reference-pack source/map integrity check failed",
+      "prototype .env.local is absent or not ignored",
+      "legacy source-authorization map reports six exact accepted H3-A01 Task-3 files unauthorized after materialization"
+    ],
+    "security": "high-confidence tracked-file secret scan PASS_NO_MATCHES",
+    "disposition": "Recorded without changing unrelated historical source authorization, reference-pack, or prototype state."
+  },
+  "problems": [
+    "P-H3-A02-DEP-MERGE-001 (resolved by controller-authorized reconciliation)"
+  ],
+  "contract_deltas": [],
+  "feature_review": {
+    "status": "PENDING_EXACT_CANDIDATE_REVIEW"
+  }
+}

@@ -1,31 +1,51 @@
 {
   "schema_version": "remaining-work-terminal-handoff.v1",
   "task": "H3-A02",
-  "status": "READY_FOR_BUILD",
+  "status": "BUILD_GREEN",
   "base_sha": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
   "branch": "execution/h3-a02-batch-003-20261003",
   "observed_head_after_abort": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
   "changed_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    ".orchestration/remaining-work/runs/H3-A02/build-evidence.json",
+    ".orchestration/remaining-work/runs/H3-A02/h4-evidence.json",
     ".orchestration/remaining-work/runs/H3-A02/dispatch.json",
-    ".orchestration/remaining-work/runs/H3-A02/problems/P-H3-A02-DEP-MERGE-001.json",
     ".orchestration/remaining-work/runs/H3-A02/handoff.json"
   ],
   "focused_tests": {
-    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py",
-    "result": "PASS: 252 passed in 125.50s; 0 skipped; 0 xfailed"
+    "projection": {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_evidence_projection.py",
+      "result": "PASS: 141 passed in 130.78s"
+    },
+    "accepted_task3_boundary": {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_evidence_boundary.py",
+      "result": "PASS: 129 passed in 16.22s"
+    },
+    "compile": {
+      "command": "python3 -m compileall -q src/gate0/feasibility/macos_stage_b_evidence_projection.py tests/gate0/unit/test_evidence_projection.py",
+      "result": "PASS"
+    },
+    "git_diff_check": {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
   },
-  "candidate_generation": null,
-  "contract_deltas": [
-    "UNRESOLVED_DEPENDENCY_MERGE_CONFLICT"
-  ],
+  "candidate_generation": {
+    "commit_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+    "tree_sha": "88d420d9948929252dec740a4f0eeeca07d39856"
+  },
+  "contract_deltas": [],
   "workspace_preflight": {
     "status": "PASS",
-    "head_sha": "d176ba73d6f9c7affc14d7a0d8842c661430e7e3",
+    "head_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
     "dependency_materialization": {
       "H3-A01": "2ffcf162f24580fcaed458a7bab397fd8c15c853"
     }
   },
-  "problems": [],
+  "problems": [
+    "P-H3-A02-DEP-MERGE-001 (resolved)"
+  ],
   "durable_handoff": ".orchestration/remaining-work/runs/H3-A02/handoff.json",
   "unlocks": [],
   "push_status": "PENDING_NON_FORCE_CHECKPOINT",
@@ -102,5 +122,8 @@
   },
   "resolved_problem_ids": [
     "P-H3-A02-DEP-MERGE-001"
-  ]
+  ],
+  "feature_review": {
+    "status": "PENDING_EXACT_CANDIDATE_REVIEW"
+  }
 }

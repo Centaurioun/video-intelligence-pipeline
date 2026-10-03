@@ -1,0 +1,39 @@
+{
+  "schema_version": "h3-a02-h4-evidence.v1",
+  "run_id": "h3-a02-batch-003-20261003",
+  "base_sha": "8a658008c8e92277537b7c50f836525896798bb2",
+  "lanes": [
+    {
+      "lane_id": "H4-A02-AMENDMENT-SEMANTICS",
+      "mode": "READ_ONLY",
+      "status": "COMPLETE",
+      "head_sha": "8a658008c8e92277537b7c50f836525896798bb2",
+      "contract_deltas": [],
+      "problem_ids": [
+        "P-G0R-T9-PROJECTION-DATAFLOW"
+      ],
+      "finding": "Task 4 validates retained values and preserves exact source, primitive, provenance references, member values and identity object. It does no filesystem I/O, recapture, reparsing, recomputation, or Requirements/CMS preimage reconstruction. Raw capture and parsing belong to Task 3; same-flow association remains Task 6.",
+      "authority": "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md \u00a7\u00a73.2-5; .orchestration/remaining-work/prompts/H3-A02/core.md"
+    },
+    {
+      "lane_id": "H4-A02-INVARIANT-TEST-MATRIX",
+      "mode": "READ_ONLY",
+      "status": "COMPLETE",
+      "head_sha": "8a658008c8e92277537b7c50f836525896798bb2",
+      "contract_deltas": [],
+      "problem_ids": [],
+      "finding": "Mapped exact type, byte/digest shape, ordered -1..-7 slot, structural-zero, CodeDirectory relation, identity-preservation, and no-I/O/reparse guards to focused tests.",
+      "state_path": ".orchestration/remaining-work/runs/H3-A02/h4-evidence.json"
+    },
+    {
+      "lane_id": "H4-A02-FORBIDDEN-PATH-AUDIT",
+      "mode": "READ_ONLY",
+      "status": "COMPLETE",
+      "head_sha": "8a658008c8e92277537b7c50f836525896798bb2",
+      "contract_deltas": [],
+      "problem_ids": [],
+      "finding": "Task 3 owns descriptor reads, raw parsing and digest computation; Task 4 consumes only retained values. No second parser/capture path or field exposing discarded preimages is authorized.",
+      "test_recommendation": "Patch capture, retained physical input reads, raw extraction, filesystem entrypoints, and hashlib.sha256 after fixture capture; the real Task-4 helper must still return exact aliases."
+    }
+  ]
+}
