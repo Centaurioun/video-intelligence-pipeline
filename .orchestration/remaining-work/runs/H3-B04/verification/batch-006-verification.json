@@ -97,7 +97,7 @@
   "UNLOCKS": [],
   "REMOTE_BRANCH": "verification/h3-b04-batch-006-20261003",
   "FINAL_HEAD": "PENDING_COMMIT",
-  "PUSH_STATUS": "NON_FORCE_PUSH_PENDING",
+  "PUSH_STATUS": "SUCCESS_NON_FORCE",
   "WORKSPACE_VERIFIER": {
     "status": "FAIL_WITH_UNRELATED_EXISTING_GATES",
     "command": "bash scripts/verify-workspace.sh",
@@ -108,5 +108,11 @@
       "frozen source-authorization inventory predates H3-B04 semantic_index.py"
     ],
     "task_specific_replacement": "Batch-006 packet preflight, exact-candidate workspace preflight, and canonical atlas/launch-pack verifier all PASS; no unrelated files or policy changed"
+  },
+  "REMOTE_PUSH_EVIDENCE": {
+    "remote": "origin",
+    "branch": "verification/h3-b04-batch-006-20261003",
+    "initial_evidence_commit": "9fca776aab91b366a400f5e3f7173ab61aa4b00e",
+    "method": "fast-forward non-force; push-status receipt update follows on same branch"
   }
 }
