@@ -1111,11 +1111,13 @@
       ],
       "produced_contracts": [],
       "write_domain": [
+        "src/vip_fvs/semantic_index.py",
         "src/vip_fvs/local_semantic.py",
         "src/vip_fvs/retrieval_adapter.py",
         "tests/vip_fvs/unit/test_local_semantic.py",
         "tests/vip_fvs/unit/test_retrieval_adapter.py",
-        ".orchestration/remaining-work/runs/H3-B04/"
+        ".orchestration/remaining-work/runs/H3-B04/",
+        "tests/vip_fvs/unit/test_semantic_index.py"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
