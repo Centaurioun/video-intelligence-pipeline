@@ -312,11 +312,11 @@ def test_controller_bootstrap_state_is_self_locating():
         state["active_finish_line"]
         == "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE"
     )
-    assert state["stage"] == "FIRST_LAUNCH_PACK_READY_NOT_DISPATCHED"
+    assert state["stage"] == "PROMPTS_READY_FOR_DISPATCH"
     assert state["atlas_ref"] == ".orchestration/remaining-work/atlas/atlas.json"
     assert state["current_launch_pack_ref"] == ".orchestration/remaining-work/launch-packs/batch-001/manifest.json"
     assert state["prompt_library_state"] == "FULL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_H1_G_FROZEN"
-    assert state["next_chunk"] == "F"
+    assert state["next_chunk"] == "EXECUTION_BATCH_001"
     assert "Launch Delta Reconciliation" in start
     assert "Do not regenerate Frozen Cores" in start
 
@@ -698,3 +698,82 @@ def test_first_real_launch_pack_binds_the_six_root_ready_frontier():
         counts[entry["resource_class"]] = counts.get(entry["resource_class"], 0) + 1
     for resource_class, count in counts.items():
         assert count <= atlas["resource_leases"][resource_class]
+
+
+def test_real_frozen_core_structured_read_scope_contains_common_authority_files():
+    atlas = json.loads(
+        (ROOT / ".orchestration/remaining-work/atlas/atlas.json").read_text()
+    )
+    required = {
+        "AGENTS.md",
+        ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+        ".orchestration/remaining-work/atlas/atlas.json",
+    }
+    for node in atlas["nodes"]:
+        if node.get("level") != "H3" or not node.get("prompt_core_ref"):
+            continue
+        meta_path = (ROOT / node["prompt_core_ref"]).with_name("core.json")
+        meta = json.loads(meta_path.read_text())["prompt_core"]
+        assert required <= set(meta["read_scope"]), node["id"]
+
+
+def test_launch_pack_schema_requires_bootstrap_binding():
+    schema = json.loads(
+        (ROOT / "schemas/orchestration/remaining-work-launch-pack.schema.json").read_text()
+    )
+    assert "launch_bootstrap" in schema["required"]
+    props = schema["properties"]["launch_bootstrap"]["properties"]
+    assert {"version", "sha256", "ref", "metadata_ref", "preflight_script_ref"} <= set(props)
+
+
+def test_first_real_launch_pack_binds_bootstrap_v2_and_copy_ready_prompts():
+    pack_path = ROOT / ".orchestration/remaining-work/launch-packs/batch-001/manifest.json"
+    pack = json.loads(pack_path.read_text())
+    bootstrap = pack["launch_bootstrap"]
+    assert bootstrap["version"] == "launch-bootstrap-v2.0.0"
+    bootstrap_text = (ROOT / bootstrap["ref"]).read_text()
+    assert hashlib.sha256((ROOT / bootstrap["ref"]).read_bytes()).hexdigest() == bootstrap["sha256"]
+    for entry in pack["entries"]:
+        prompt = (pack_path.parent / entry["prompt_ref"]).read_text()
+        assert "## Launch Bootstrap v2" in prompt
+        assert bootstrap_text in prompt
+        assert prompt.index("## Launch Bootstrap v2") < prompt.index("## Launch Overlay")
+
+
+def test_launch_pack_verifier_rejects_bootstrap_hash_mismatch(tmp_path):
+    a = valid_atlas(tmp_path)
+    write_json(tmp_path, ATLAS_REL, a)
+    template = tmp_path / ".orchestration/remaining-work/prompts/_template"
+    template.mkdir(parents=True)
+    bootstrap_text = "# Launch Bootstrap v2\n"
+    bootstrap_ref = ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.md"
+    (tmp_path / bootstrap_ref).write_text(bootstrap_text)
+    meta_ref = ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.json"
+    write_json(tmp_path, meta_ref, {
+        "schema_version": "remaining-work-launch-bootstrap.v2",
+        "version": "launch-bootstrap-v2.0.0",
+        "sha256": "0" * 64,
+        "ref": bootstrap_ref,
+        "preflight_script_ref": "scripts/preflight-remaining-work-launch.py",
+        "verified_superpowers_skills": ["using-superpowers"],
+    })
+    lp = write_json(
+        tmp_path,
+        ".orchestration/remaining-work/launch-packs/batch-bootstrap/manifest.json",
+        {
+            "schema_version": "remaining-work-launch-pack.v1",
+            "batch_id": "batch-bootstrap",
+            "generated_at_head": "c" * 40,
+            "launch_bootstrap": {
+                "version": "launch-bootstrap-v2.0.0",
+                "sha256": "0" * 64,
+                "ref": bootstrap_ref,
+                "metadata_ref": meta_ref,
+                "preflight_script_ref": "scripts/preflight-remaining-work-launch.py",
+            },
+            "entries": [{"task_id": "H3-A"}],
+        },
+    )
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 2
+    assert "launch bootstrap hash mismatch" in p.stderr
