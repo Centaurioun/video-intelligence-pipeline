@@ -1,0 +1,61 @@
+{
+  "portfolio_id": "remaining-work-execution-atlas-v1",
+  "goal_id": "H3-B02-20261003",
+  "lane_id": "H3-B02-SIDE-EFFECTS-01",
+  "status": "COMPLETE_READ_ONLY_AUDIT",
+  "branch": "agent/h3-b02-20261003/side-effects",
+  "base_sha": "2f3c3399c0051fe32e2844d67b6484f97862dcde",
+  "head_sha": "PENDING_MEMO_COMMIT",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-B02/lanes/side-effects.json"
+  ],
+  "findings": [
+    {
+      "area": "operation_boundary",
+      "finding": "There is no source-location removal API in experiments/persistent_local_index/indexer.py or storage.py at this base. The lifecycle schema models path associations in source_locations; a proposed removal should be a narrowly scoped metadata operation, not an indexing invocation.",
+      "pointers": [
+        "experiments/persistent_local_index/storage.py:SCHEMA_SQL source_locations",
+        "experiments/persistent_local_index/indexer.py:index_one_source",
+        "experiments/persistent_local_index/indexer.py:index_inputs"
+      ]
+    },
+    {
+      "area": "must_not_call",
+      "finding": "Do not enter index_one_source/index_inputs for removal. Those paths hash/read source bytes, invoke ffprobe via probe_stream, decode via sample_one_pass/ffmpeg, create JPEGs via make_thumbnail, call the injected image_embedder, append/fsync vectors via append_source_segment, publish thumbnails via _publish_thumbnails/os.replace, and remove staging via shutil.rmtree.",
+      "pointers": [
+        "experiments/persistent_local_index/indexer.py:index_one_source",
+        "experiments/persistent_local_index/indexer.py:index_inputs",
+        "experiments/persistent_local_index/media.py:probe_stream",
+        "experiments/persistent_local_index/media.py:sample_one_pass",
+        "experiments/persistent_local_index/media.py:make_thumbnail",
+        "experiments/persistent_local_index/storage.py:append_source_segment"
+      ]
+    },
+    {
+      "area": "storage_side_effects",
+      "finding": "Removal must not call reconcile_vector_tail: it can truncate vectors.f32 and rewrite the manifest mirror. It must not call append_source_segment or alter row counts/byte counts. Existing supersession logic deactivates unreferenced source_objects/samples but leaves historical rows and vector bytes physically present; it is reachable only during indexing after _upsert_location.",
+      "pointers": [
+        "experiments/persistent_local_index/storage.py:reconcile_vector_tail",
+        "experiments/persistent_local_index/storage.py:append_source_segment",
+        "experiments/persistent_local_index/indexer.py:_supersede_unreferenced_objects",
+        "experiments/persistent_local_index/indexer.py:_upsert_location"
+      ]
+    },
+    {
+      "area": "thumbnail_policy",
+      "finding": "Thumbnail publication is indexing-only; source removal should not unlink thumbnails or decode source to regenerate them. Existing query behavior treats absent thumbnails as cache status and does not repair them from source.",
+      "pointers": [
+        "experiments/persistent_local_index/indexer.py:_publish_thumbnails",
+        "experiments/persistent_local_index/tests/test_search.py:test_missing_thumbnail_is_reported_without_source_decode"
+      ]
+    }
+  ],
+  "safe_test_strategy": {
+    "suggested_location": "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+    "approach": "Use a DB/index fixture without synth_video or requires_ffmpeg; seed source_objects, source_locations, samples, committed counts, vector bytes, and thumbnail files synthetically. Monkeypatch indexer.probe_stream, indexer.sample_one_pass, indexer.make_thumbnail, indexer.append_source_segment, indexer.reconcile_vector_tail, and indexer._publish_thumbnails to raise if called; inject an embedder that raises and counts calls. Invoke removal, then assert only the selected location is absent, a digest with another location remains COMPLETE/active with active samples, and an unreferenced digest follows the explicitly selected metadata policy while its rows/vectors/thumb files are not physically deleted. Compare source fixture hash, vectors.f32 bytes, manifest bytes, and thumbnail inventory/bytes before and after.",
+    "hooks_are_existing_symbols": true,
+    "test_command": "NOT_RUN"
+  },
+  "tests_run": [],
+  "blocker": null
+}
