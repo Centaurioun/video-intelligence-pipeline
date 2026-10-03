@@ -62,6 +62,41 @@ DIRTY_STATES = {
 }
 HEX40_64 = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+FROZEN_CORE_SCHEMA = "remaining-work-frozen-core.v1"
+MANDATORY_PARALLELISM_HOOKS = {
+    "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+    "ROOT_IS_CONTROL_PLANE",
+    "RECYCLE_TERMINAL_CHILD_SLOTS",
+    "EXCLUSIVE_WRITER_OWNERSHIP",
+    "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+    "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+    "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT",
+}
+RECEIPT_FIELDS = [
+    "TASK",
+    "STATUS",
+    "BASE_SHA",
+    "HEAD_SHA",
+    "CHANGED_PATHS",
+    "FOCUSED_TESTS",
+    "CANDIDATE_GENERATION",
+    "CONTRACT_DELTAS",
+    "PROBLEMS",
+    "DURABLE_HANDOFF",
+    "UNLOCKS",
+    "PUSH_STATUS",
+]
+LAUNCH_ONLY_CORE_FIELDS = {
+    "base_sha",
+    "dependency_heads",
+    "branch",
+    "worktree",
+    "open_problem_ids",
+    "contract_deltas",
+    "resource_leases",
+    "resolved_model_identity",
+    "reconciled_at_head",
+}
 
 
 class Problems:
@@ -353,6 +388,96 @@ def verify_atlas(root: Path, atlas_path: Path, problems: Problems):
     return atlas, by_id
 
 
+def verify_prompt_metadata(
+    root: Path,
+    by_id: dict[str, dict],
+    problems: Problems,
+) -> None:
+    for task_id, node in by_id.items():
+        if node.get("level") != "H3":
+            continue
+        prompt_ref = node.get("prompt_core_ref")
+        if prompt_ref is None:
+            continue
+
+        prompt_path = (root / prompt_ref).resolve()
+        try:
+            prompt_path.relative_to(root.resolve())
+        except ValueError:
+            continue
+
+        meta_path = prompt_path.with_name("core.json")
+        meta = load_json(meta_path, problems, f"Frozen Core metadata for {task_id}")
+        if not isinstance(meta, dict):
+            continue
+        if meta.get("schema_version") != FROZEN_CORE_SCHEMA:
+            problems.add(f"unsupported Frozen Core schema for {task_id}")
+            continue
+        if meta.get("task_id") != task_id:
+            problems.add(f"prompt task_id mismatch for {task_id}")
+
+        core = meta.get("prompt_core")
+        if not isinstance(core, dict):
+            problems.add(f"prompt_core metadata must be an object for {task_id}")
+            continue
+
+        for launch_field in sorted(LAUNCH_ONLY_CORE_FIELDS):
+            if launch_field in core:
+                problems.add(
+                    f"launch-only field in Frozen Core for {task_id}: {launch_field}"
+                )
+
+        expected_hash = node.get("prompt_core_sha256")
+        if core.get("sha256") != expected_hash:
+            problems.add(f"prompt metadata hash mismatch for {task_id}")
+        if core.get("dependencies") != node.get("dependencies"):
+            problems.add(f"prompt dependencies mismatch for {task_id}")
+        if core.get("write_domain") != node.get("write_domain"):
+            problems.add(f"prompt write_domain mismatch for {task_id}")
+        if core.get("consumed_contracts") != node.get("consumed_contracts"):
+            problems.add(f"prompt consumed_contracts mismatch for {task_id}")
+        if core.get("executor_mode") != node.get("executor_mode"):
+            problems.add(f"prompt executor_mode mismatch for {task_id}")
+        if core.get("resource_class") != node.get("resource_class"):
+            problems.add(f"prompt resource_class mismatch for {task_id}")
+
+        deliverables = core.get("expected_deliverables")
+        if not isinstance(deliverables, list) or not deliverables:
+            problems.add(f"prompt expected_deliverables missing for {task_id}")
+
+        hooks = core.get("parallelism_contract")
+        if not isinstance(hooks, list):
+            hooks = []
+        missing_hooks = MANDATORY_PARALLELISM_HOOKS - set(hooks)
+        for hook in sorted(missing_hooks):
+            problems.add(
+                f"missing mandatory parallelism hook for {task_id}: {hook}"
+            )
+
+        verification_hooks = core.get("verification_hooks")
+        if (
+            not isinstance(verification_hooks, list)
+            or "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER"
+            not in verification_hooks
+        ):
+            problems.add(
+                f"missing async feature review hook for {task_id}"
+            )
+
+        receipt = core.get("receipt_contract")
+        fields = receipt.get("required_fields") if isinstance(receipt, dict) else None
+        if fields != RECEIPT_FIELDS:
+            problems.add(f"prompt receipt contract mismatch for {task_id}")
+
+        if (
+            not isinstance(core.get("version"), str)
+            or not core.get("version")
+            or not isinstance(core.get("goal"), str)
+            or not core.get("goal")
+        ):
+            problems.add(f"prompt version/goal missing for {task_id}")
+
+
 def verify_launch_pack(
     root: Path,
     launch_path: Path,
@@ -435,6 +560,11 @@ def parse_args():
         default=None,
         help="optional launch-pack manifest path",
     )
+    parser.add_argument(
+        "--require-prompt-metadata",
+        action="store_true",
+        help="require and validate Frozen Core core.json metadata for H3 nodes that have prompt refs",
+    )
     return parser.parse_args()
 
 
@@ -450,6 +580,9 @@ def main() -> int:
 
     problems = Problems()
     atlas, by_id = verify_atlas(root, atlas_path, problems)
+
+    if args.require_prompt_metadata and atlas is not None:
+        verify_prompt_metadata(root, by_id, problems)
 
     if args.launch_pack and atlas is not None:
         verify_launch_pack(
