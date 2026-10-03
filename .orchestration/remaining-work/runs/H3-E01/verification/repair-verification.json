@@ -1,0 +1,33 @@
+{
+  "schema_version": "remaining-work-verification-receipt.v1",
+  "task_id": "H3-E01-CD-001-REPAIR",
+  "base_main_sha": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+  "historical_candidate_sha": "9d5d6209cbee04937174df6ba242506fea1bfbc8",
+  "initial_candidate_sha": "0f24aac9fbbe28935fc831dc0f0268c3dddbe4eb",
+  "initial_candidate_tree": "8f2cbc675793f3657701bede7edbc8e7f1d941a5",
+  "candidate_sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+  "candidate_tree": "994030816eca9db050a3ba53945baeb31b6c11a3",
+  "candidate_source_blob": {
+    "path": "src/gate3/refinement.py",
+    "fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062"
+  },
+  "tdd": {
+    "red": "1 omission test failed because omitted request_identity still produced binding-eligible MEASURED evidence; a second regression showed the binding predicate accepted a recomputed record with request_identity removed.",
+    "green": "Both failures pass after refusing omission and validating identity in the binding predicate.",
+    "final_identity_cases": "10 passed"
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=src:experiments:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py tests/vip_fvs/unit/test_refinement_adapter.py tests/gate3/test_fvs_synthetic.py tests/vip_fvs/adversarial/test_v4_refinement_evidence.py tests/vip_fvs/adversarial/test_provenance_authority.py tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
+    "result": "PASS: 127 passed"
+  },
+  "compileall": "PASS",
+  "diff_check": "PASS",
+  "initial_feature_review": "NEEDS_WORK: request identity could disagree with measured C2 facts; repaired in candidate 5a092cd27f7eebfa61c6e2736e537aa0f2899d24.",
+  "feature_review": {
+    "status": "ACCEPT",
+    "candidate_sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+    "shared_state_sha_reviewed": "1e1ab8aa903d0deb80894189c5a125947c11676f",
+    "review_record": ".orchestration/remaining-work/runs/H3-E01/verification/feature-review-final.json"
+  },
+  "terminal_state": "VERIFY_READY"
+}

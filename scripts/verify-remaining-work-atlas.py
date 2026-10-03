@@ -9,6 +9,10 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from remaining_work_contracts import authorized_self_transition, produced_blob_mismatches
+from remaining_work_authority import validate_implementation_authority
+
 ATLAS_SCHEMA = "remaining-work-atlas.v1"
 LAUNCH_SCHEMA = "remaining-work-launch-pack.v1"
 LEVELS = {"H0", "H1", "H2", "H3"}
@@ -224,6 +228,23 @@ def verify_atlas(root: Path, atlas_path: Path, problems: Problems):
         problems.add("contract_registry must be an object")
         registry = {}
 
+    provenance_path = root / ".orchestration/remaining-work/atlas/contract-registry.json"
+    provenance = (
+        load_json(provenance_path, problems, "contract registry provenance")
+        if provenance_path.is_file()
+        else {}
+    )
+    registry_by_id = {
+        entry.get("id"): entry
+        for entry in (provenance.get("entries", []) if isinstance(provenance, dict) else [])
+        if isinstance(entry, dict) and isinstance(entry.get("id"), str)
+    }
+    for contract_id, entry in registry_by_id.items():
+        if contract_id in registry and entry.get("fingerprint") != registry[contract_id]:
+            problems.add(
+                f"contract registry provenance fingerprint mismatch: {contract_id}"
+            )
+
     leases = atlas.get("resource_leases") or {}
     if not isinstance(leases, dict):
         problems.add("resource_leases must be an object")
@@ -273,6 +294,28 @@ def verify_atlas(root: Path, atlas_path: Path, problems: Problems):
                 )
             elif not valid_candidate(candidate):
                 problems.add(f"invalid candidate_generation for {node_id}")
+            else:
+                overlay_ref = node.get("overlay_ref")
+                if isinstance(overlay_ref, str) and overlay_ref:
+                    overlay_path = (root / overlay_ref).resolve()
+                    try:
+                        overlay_path.relative_to(root.resolve())
+                    except ValueError:
+                        problems.add(f"overlay_ref escapes repository root for {node_id}")
+                    else:
+                        transition = load_json(
+                            overlay_path, problems, f"launch overlay for {node_id}"
+                        )
+                        if (
+                            isinstance(transition, dict)
+                            and transition.get("candidate_sha") == candidate.get("sha")
+                            and transition.get("contract_fingerprints")
+                            != candidate.get("contract_fingerprints")
+                        ):
+                            problems.add(
+                                "candidate consumed snapshot differs from candidate-bound "
+                                f"launch overlay for {node_id}"
+                            )
 
         resource_class = node.get("resource_class")
         if resource_class not in RESOURCE_CLASSES:
@@ -330,10 +373,31 @@ def verify_atlas(root: Path, atlas_path: Path, problems: Problems):
                 expected is not None
                 and item["fingerprint"] != expected
                 and state not in DIRTY_STATES
+                and not authorized_self_transition(
+                    root, node, item, expected, registry_by_id
+                )
             ):
                 problems.add(
                     f"contract fingerprint mismatch for {node_id}: {item['id']}"
                 )
+
+        for contract_id in produced_blob_mismatches(root, node, registry_by_id):
+            problems.add(
+                "produced contract fingerprint does not match candidate blob "
+                f"for {node_id}: {contract_id}"
+            )
+        if state not in DIRTY_STATES:
+            for item in node.get("produced_contracts", []):
+                if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+                    continue
+                if (
+                    item["id"] in registry
+                    and registry[item["id"]] != item.get("fingerprint")
+                ):
+                    problems.add(
+                        "produced contract registry fingerprint mismatch "
+                        f"for {node_id}: {item['id']}"
+                    )
 
         prompt_ref = node.get("prompt_core_ref")
         expected_hash = node.get("prompt_core_sha256")
@@ -443,6 +507,22 @@ def verify_prompt_metadata(
         if core.get("resource_class") != node.get("resource_class"):
             problems.add(f"prompt resource_class mismatch for {task_id}")
 
+        if node.get("implementation_authorization_required") is True:
+            operation_class = (
+                "VERIFICATION_AND_EVIDENCE_ADOPTION"
+                if node.get("state") == "VERIFY_READY"
+                else "IMPLEMENTATION_AND_TEST_EXECUTION"
+            )
+            authority_problem, _ = validate_implementation_authority(
+                root,
+                node,
+                core,
+                expected_hash if isinstance(expected_hash, str) else "",
+                operation_class,
+            )
+            if authority_problem:
+                problems.add(f"{authority_problem} for {task_id}")
+
         deliverables = core.get("expected_deliverables")
         if not isinstance(deliverables, list) or not deliverables:
             problems.add(f"prompt expected_deliverables missing for {task_id}")
@@ -492,6 +572,8 @@ def verify_launch_pack(
     atlas,
     by_id,
     problems: Problems,
+    *,
+    historical: bool = False,
 ) -> None:
     pack = load_json(launch_path, problems, "launch pack")
     if not isinstance(pack, dict):
@@ -559,6 +641,7 @@ def verify_launch_pack(
     expected_state = {"BUILD": "READY", "VERIFY": "VERIFY_READY", "REPAIR": "REPAIRING"}
     task_ids: list[str] = []
     normalized: list[tuple[str, str, str, str]] = []
+    historical_resource_leases = None
 
     for entry in entries:
         task_id = entry.get("task_id") if isinstance(entry, dict) else None
@@ -572,7 +655,7 @@ def verify_launch_pack(
             problems.add(f"invalid launch lane for {task_id}: {lane!r}")
             continue
 
-        state = by_id[task_id].get("state")
+        state = entry.get("state") if historical else by_id[task_id].get("state")
         if state != expected_state[lane]:
             if lane == "BUILD":
                 problems.add(
@@ -591,7 +674,7 @@ def verify_launch_pack(
         if lane != "VERIFY" and write_mode != "WRITE":
             problems.add(f"{lane} launch entry must be WRITE: {task_id}")
 
-        expected_executor = (
+        expected_executor = entry.get("executor_mode") if historical else (
             "VERIFY_ONLY"
             if lane == "VERIFY"
             else "REPAIR_CELL"
@@ -604,7 +687,7 @@ def verify_launch_pack(
                 f"launch executor mismatch for {task_id}: {executor!r} != {expected_executor!r}"
             )
 
-        expected_resource = (
+        expected_resource = entry.get("resource_class") if historical else (
             "LIGHTWEIGHT_CPU_TEST"
             if lane == "VERIFY"
             else by_id[task_id].get("resource_class")
@@ -625,12 +708,13 @@ def verify_launch_pack(
         ):
             if not isinstance(ref_value, str) or not ref_value:
                 problems.add(f"launch {ref_name} missing for {task_id}")
-        expected_core_ref = by_id[task_id].get("prompt_core_ref")
-        expected_overlay_ref = by_id[task_id].get("overlay_ref")
-        if core_ref != expected_core_ref:
-            problems.add(f"launch core_ref mismatch for {task_id}")
-        if overlay_ref != expected_overlay_ref:
-            problems.add(f"launch overlay_ref mismatch for {task_id}")
+        if not historical:
+            expected_core_ref = by_id[task_id].get("prompt_core_ref")
+            expected_overlay_ref = by_id[task_id].get("overlay_ref")
+            if core_ref != expected_core_ref:
+                problems.add(f"launch core_ref mismatch for {task_id}")
+            if overlay_ref != expected_overlay_ref:
+                problems.add(f"launch overlay_ref mismatch for {task_id}")
 
         if bootstrap_text is not None and isinstance(prompt_ref, str) and prompt_ref:
             prompt_path = (launch_path.parent / prompt_ref).resolve()
@@ -664,7 +748,18 @@ def verify_launch_pack(
                         except json.JSONDecodeError:
                             problems.add(f"launch prompt overlay invalid JSON for {task_id}")
                         else:
-                            if isinstance(overlay_ref, str) and overlay_ref:
+                            generated_at_head = pack.get("generated_at_head")
+                            if embedded_overlay.get("base_sha") != generated_at_head:
+                                problems.add(f"launch overlay base/generation mismatch for {task_id}")
+                            if historical:
+                                snapshot_leases = embedded_overlay.get("resource_leases")
+                                if not isinstance(snapshot_leases, dict):
+                                    problems.add(f"historical resource leases missing for {task_id}")
+                                elif historical_resource_leases is None:
+                                    historical_resource_leases = snapshot_leases
+                                elif snapshot_leases != historical_resource_leases:
+                                    problems.add("historical launch resource leases disagree")
+                            elif isinstance(overlay_ref, str) and overlay_ref:
                                 overlay_path = (root / overlay_ref).resolve()
                                 try:
                                     overlay_path.relative_to(root.resolve())
@@ -675,7 +770,6 @@ def verify_launch_pack(
                                     if isinstance(exact_overlay, dict) and embedded_overlay != exact_overlay:
                                         problems.add(f"launch prompt overlay mismatch for {task_id}")
                                     if isinstance(exact_overlay, dict):
-                                        generated_at_head = pack.get("generated_at_head")
                                         if exact_overlay.get("base_sha") != generated_at_head:
                                             problems.add(f"launch overlay base/generation mismatch for {task_id}")
 
@@ -721,7 +815,11 @@ def verify_launch_pack(
             owned.append((task_id, path))
 
     counts = Counter(resource for _task, _lane, _mode, resource in normalized)
-    leases = atlas.get("resource_leases") or {}
+    leases = (
+        historical_resource_leases
+        if historical
+        else atlas.get("resource_leases") or {}
+    )
     for resource_class, count in counts.items():
         limit = leases.get(resource_class)
         if isinstance(limit, int) and count > limit:
@@ -748,6 +846,11 @@ def parse_args():
         "--launch-pack",
         default=None,
         help="optional launch-pack manifest path",
+    )
+    parser.add_argument(
+        "--historical-launch-pack",
+        action="store_true",
+        help="validate a saved launch packet against its embedded generation evidence, not current Atlas state",
     )
     parser.add_argument(
         "--require-prompt-metadata",
@@ -780,6 +883,7 @@ def main() -> int:
             atlas,
             by_id,
             problems,
+            historical=args.historical_launch_pack,
         )
 
     problems.fail_if_any()

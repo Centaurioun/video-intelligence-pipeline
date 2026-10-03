@@ -1,0 +1,94 @@
+{
+  "problem_id": "P-H3-A02-DEP-MERGE-001",
+  "goal_id": "h3-a02-batch-003-20261003",
+  "task_id": "H3-A02",
+  "status": "RESOLVED",
+  "classification": "DEPENDENCY_MATERIALIZATION_CONFLICT",
+  "scheduler_state": "READY_FOR_BUILD",
+  "base_sha": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
+  "dependency_sha": "2ffcf162f24580fcaed458a7bab397fd8c15c853",
+  "dependency_parent_sha": "06b86219f8f5a73d158f83d8a4453425ac58a35c",
+  "merge_base_sha": "805e1e555185c3bde97e7a2cfe2b8efd31718465",
+  "dependency_parent_is_ancestor_of_base": false,
+  "conflict_paths": [
+    "AGENTS.md",
+    "docs/architecture/SUBAGENT_LANE_PROTOCOL.md",
+    "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md",
+    "src/gate0/adapters/siglip_local.py"
+  ],
+  "attempted_action": "git merge --no-ff --no-edit 2ffcf162f24580fcaed458a7bab397fd8c15c853",
+  "evidence": "Exact Launch Bootstrap v2 dependency merge conflicted. The conflict was aborted without resolution; task implementation and focused tests were not started.",
+  "affected_descendants": [
+    "H3-A02"
+  ],
+  "resolution_authority": "Reconcile the H3-A01 dependency generation or issue a revised immutable launch overlay; this run must not rewrite either.",
+  "resolution": {
+    "disposition": "RESOLVED_BY_CONTROLLER_AUTHORIZED_DEPENDENCY_RECONCILIATION",
+    "reconciliation_merge_sha": "d176ba73d6f9c7affc14d7a0d8842c661430e7e3",
+    "merge_parents": [
+      "6e1a8c1d54c85a04028aec06be06694c49ff98fb",
+      "2ffcf162f24580fcaed458a7bab397fd8c15c853"
+    ],
+    "dependency_sha": "2ffcf162f24580fcaed458a7bab397fd8c15c853",
+    "merge_base_sha": "805e1e555185c3bde97e7a2cfe2b8efd31718465",
+    "conflict_paths": [
+      "AGENTS.md",
+      "docs/architecture/SUBAGENT_LANE_PROTOCOL.md",
+      "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md",
+      "src/gate0/adapters/siglip_local.py"
+    ],
+    "conflict_resolution": "A02 first-parent/ours successor version retained only for the four authorized paths; exact blobs verified.",
+    "successor_blobs": {
+      "AGENTS.md": "fb8191c1419a88f135725212b9eb2e50f727cf15",
+      "docs/architecture/SUBAGENT_LANE_PROTOCOL.md": "fe8faa1ffce47b2809496cff9186653f5cb5bb65",
+      "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md": "9a83bf713f6b82f6595a5eac0337931cd9d304e0",
+      "src/gate0/adapters/siglip_local.py": "83ce1db771d4be19bc162cc216f58f5186208b48"
+    },
+    "accepted_task3_and_task4_blobs": {
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py": "bbf0f5b95bf6c21bda7cbda6850c222b67d68f83",
+      "src/gate0/feasibility/macos_stage_b_evidence_projection.py": "d7b9334b191291db20b525e069dce55702ee041f",
+      "tests/gate0/unit/evidence_dag_fixtures.py": "42f9d1ce2e5b29a7e0081acab4f24937a24c0638",
+      "tests/gate0/unit/test_evidence_projection.py": "da523d8decf61776df90df439905f71fa6a0d82d",
+      "tests/gate0/unit/test_evidence_boundary.py": "35b7091f4771d725dfb5710d53c5600a757d5bc1",
+      "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+    },
+    "ancestry": {
+      "2ffcf162f24580fcaed458a7bab397fd8c15c853": true,
+      "a7075eb1bf8b7e7344f937e72d96cf573b3174a9": true,
+      "06b86219f8f5a73d158f83d8a4453425ac58a35c": true
+    },
+    "regression_tests": [
+      {
+        "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q -ra tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py",
+        "result": "PASS: 252 passed in 125.50s; 0 skipped; 0 xfailed"
+      }
+    ],
+    "git_diff_check": "PASS on clean post-merge worktree and authorized/task surface; merge-range check reports inherited whitespace in unrelated historical imported files, preserved without edits.",
+    "secret_scan": "PASS: high-confidence tracked-file secret scan has no matches.",
+    "workspace_verifier": {
+      "status": "FAIL_NON_TASK_SPECIFIC_OBSERVATIONS",
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored",
+        "legacy source-authorization map reports six exact accepted Task-3 files unauthorized after materialization"
+      ],
+      "disposition": "Recorded only; no unrelated source, reference-pack, or prototype changes made."
+    },
+    "preflight": {
+      "packet": {
+        "status": "PASS",
+        "canonical_main_sha": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+        "overlay_version": "h3-a02-overlay-v1.1.0",
+        "overlay_base_sha": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b"
+      },
+      "workspace": {
+        "status": "PASS",
+        "head_sha": "d176ba73d6f9c7affc14d7a0d8842c661430e7e3",
+        "dependency_materialization": {
+          "H3-A01": "2ffcf162f24580fcaed458a7bab397fd8c15c853"
+        }
+      }
+    }
+  }
+}

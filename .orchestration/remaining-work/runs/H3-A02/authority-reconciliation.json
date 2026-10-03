@@ -1,0 +1,65 @@
+{
+  "schema_version": "remaining-work-authority-reconciliation.v1",
+  "task_id": "H3-A02",
+  "prior_disposition": "PREVIOUSLY_EXECUTED_BEFORE_CURRENT_OWNER_AUTHORITY",
+  "current_disposition": "CURRENTLY_ADOPTED_UNDER_EXPLICIT_OWNER_AUTHORIZATION",
+  "authority_ref": {
+    "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+  },
+  "candidate_generation": {
+    "sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+    "tree": "88d420d9948929252dec740a4f0eeeca07d39856",
+    "candidate_object_verified": true,
+    "verification_evidence_candidate_binding": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a"
+  },
+  "evidence_reuse": {
+    "prior_audit_disposition_reported_by_owner": "REUSE_FULLY_ADMISSIBLE",
+    "independent_audit_artifact": "NOT_OBSERVED_IN_CURRENT_CONTROLLER_CHECKOUT",
+    "current_exact_candidate_evidence_adjudication": "ADMISSIBLE_AFTER_DIRECT_BINDING_CHECKS",
+    "exact_candidate_bound_evidence": {
+      "build_evidence": ".orchestration/remaining-work/runs/H3-A02/build-evidence.json",
+      "feature_review": ".orchestration/remaining-work/runs/H3-A02/feature-review.json",
+      "dispatch_and_dependency_lineage": ".orchestration/remaining-work/runs/H3-A02/dispatch.json",
+      "handoff": ".orchestration/remaining-work/runs/H3-A02/handoff.json"
+    },
+    "evidence_artifact_blobs_at_controller_head": {
+      "controller_head": "3fdbfcbaf39ba7c4bfa20b92d5eb5e4f76edcd55",
+      ".orchestration/remaining-work/runs/H3-A02/build-evidence.json": "45eed5179e1d00ddcadc1a1777a0debfe6462dee",
+      ".orchestration/remaining-work/runs/H3-A02/feature-review.json": "0ae13cb8f7f7d7369e83f024a8c29b6ff9a157d7",
+      ".orchestration/remaining-work/runs/H3-A02/dispatch.json": "5a12803c3c606dd558f42447bde42d095e14ae3f",
+      ".orchestration/remaining-work/runs/H3-A02/handoff.json": "48511d206b97232f5b0ec575ec03e33636807ac6"
+    },
+    "h4_read_only_audit_blob": {
+      "path": ".orchestration/remaining-work/runs/H3-A02/h4-evidence.json",
+      "blob_at_controller_head": "d37c031f1c7a431830e8cfe82464fa3fccc61ff3",
+      "base_head": "8a658008c8e92277537b7c50f836525896798bb2"
+    },
+    "tests": {
+      "projection": "PASS: 141 passed",
+      "accepted_task3_boundary": "PASS: 129 passed",
+      "candidate_behavior_and_dependency_lineage": "PASS: 252 passed, 0 skipped, 0 xfailed"
+    },
+    "static_and_boundary_evidence": [
+      "exact-candidate feature review READY with no findings",
+      "no-I/O and no-reparse constraints explicitly checked in feature review",
+      "alias identity requirements explicitly checked in feature review",
+      "compileall PASS",
+      "git diff --check PASS",
+      "tracked secret scan PASS_NO_MATCHES"
+    ],
+    "behavioral_tests_rerun": false
+  },
+  "fresh_preflight": {
+    "status": "PASS",
+    "result_ref": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/H3-A02-fresh-preflight.json",
+    "overlay_ref": ".orchestration/remaining-work/prompts/H3-A02/overlay-authority-reconciliation-001.json"
+  },
+  "transition": {
+    "from": "VERIFY_READY",
+    "to": "VERIFIED",
+    "basis": "EXACT_CANDIDATE_EVIDENCE_ADOPTION_AFTER_CURRENT_AUTHORITY_AND_PREFLIGHT",
+    "behavioral_tests_rerun": false
+  },
+  "final_state": "VERIFIED"
+}

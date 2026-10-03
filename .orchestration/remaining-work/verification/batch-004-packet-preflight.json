@@ -1,0 +1,79 @@
+{
+  "schema_version": "remaining-work-packet-preflight-batch.v1",
+  "batch_id": "batch-004",
+  "run_against_origin_main": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+  "expected_pre_integration_failure": "base_not_ancestor_of_current_main",
+  "results": [
+    {
+      "task_id": "H3-A02",
+      "command": "python3 scripts/preflight-remaining-work-launch.py packet --task-id H3-A02 --overlay .orchestration/remaining-work/prompts/H3-A02/overlay.json",
+      "exit_code": 2,
+      "result": {
+        "checks": {
+          "candidate_generation": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+          "contract_fingerprints": "MATCH",
+          "core_hash": "b1293ce6ff088095c93e3cc4101c1176fd8ceff55e0639e0b0e621f84c9dc44d",
+          "current_main_ref": "origin/main",
+          "current_main_sha": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+          "dependencies": "MATCH",
+          "lane": "VERIFY",
+          "problems_and_deltas": "CLEAR_OR_LANE_APPROPRIATE",
+          "resource_lease": 16
+        },
+        "problems": [
+          "base_not_ancestor_of_current_main"
+        ],
+        "recommended_state": "STALE_IN_FLIGHT",
+        "status": "FAIL",
+        "task_id": "H3-A02"
+      }
+    },
+    {
+      "task_id": "H3-E01",
+      "command": "python3 scripts/preflight-remaining-work-launch.py packet --task-id H3-E01 --overlay .orchestration/remaining-work/prompts/H3-E01/v1.0.1/overlay.json",
+      "exit_code": 2,
+      "result": {
+        "checks": {
+          "candidate_generation": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+          "contract_fingerprints": "MATCH",
+          "core_hash": "1e35e72f5854b3d51f74c495f671c925207953c514f9c196fab992986fcc7ecc",
+          "current_main_ref": "origin/main",
+          "current_main_sha": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+          "dependencies": "MATCH",
+          "lane": "VERIFY",
+          "problems_and_deltas": "CLEAR_OR_LANE_APPROPRIATE",
+          "resource_lease": 16
+        },
+        "problems": [
+          "base_not_ancestor_of_current_main"
+        ],
+        "recommended_state": "STALE_IN_FLIGHT",
+        "status": "FAIL",
+        "task_id": "H3-E01"
+      }
+    },
+    {
+      "task_id": "H3-A03",
+      "command": "python3 scripts/preflight-remaining-work-launch.py packet --task-id H3-A03 --overlay .orchestration/remaining-work/prompts/H3-A03/overlay.json",
+      "exit_code": 2,
+      "result": {
+        "checks": {
+          "contract_fingerprints": "MATCH",
+          "core_hash": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db",
+          "current_main_ref": "origin/main",
+          "current_main_sha": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+          "dependencies": "MATCH",
+          "lane": "BUILD",
+          "problems_and_deltas": "CLEAR_OR_LANE_APPROPRIATE",
+          "resource_lease": 16
+        },
+        "problems": [
+          "base_not_ancestor_of_current_main"
+        ],
+        "recommended_state": "STALE_IN_FLIGHT",
+        "status": "FAIL",
+        "task_id": "H3-A03"
+      }
+    }
+  ]
+}

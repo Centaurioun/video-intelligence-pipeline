@@ -1,0 +1,135 @@
+{
+  "schema_version": "owner-implementation-authorization.v1",
+  "record_id": "OWNER-AUTHORIZATION-G0-SUCCESSOR-2026-10-03",
+  "effective_date": "2026-10-03",
+  "status": "AUTHORIZED_FOR_IMPLEMENTATION_AND_TEST_EXECUTION",
+  "owner_ruling": {
+    "source": "direct owner instruction in the 2026-10-03 controller session",
+    "numbered_points": [
+      "I approve the exact current Gate-0 Task-4 successor specification/amendment that H3-A02 is intended to implement.",
+      "I authorize implementation and test execution for the existing approved Gate-0 successor chain H3-A02, H3-A03, H3-A04, H3-A05, H3-A06, H3-A07, corresponding to successor Tasks 4–12.",
+      "This authorization supersedes the older parked, implementation-plan-not-authorized, and implementation-not-authorized state for this exact successor chain from this point forward.",
+      "Do not rewrite history or claim that earlier execution was authorized at the time it originally occurred.",
+      "Existing exact candidates produced before this ruling may be adopted and reused only if their exact candidate SHA/tree is preserved, existing verification evidence is exact-candidate-bound, no intervening contract/authority change invalidates that evidence, and current preflight and controller reconciliation pass.",
+      "This authorization does not automatically authorize direct integration into canonical main outside the existing controller/convergence process.",
+      "Existing project safety boundaries remain in force."
+    ],
+    "non_authorized_scope": [
+      "protected or real archive execution",
+      "provider/cloud calls",
+      "model downloads",
+      "network egress not already allowed by repository policy",
+      "destructive Git operations",
+      "production promotion",
+      "Gate promotion",
+      "production export",
+      "real-media editing",
+      "semantic/model timestamps as exact edit boundaries",
+      "nominal-FPS multiplication for VFR exact temporal work"
+    ]
+  },
+  "authority_inputs": {
+    "task4_amendment": {
+      "path": "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md",
+      "blob": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+      "verified_at_commit": "2ffcf162f24580fcaed458a7bab397fd8c15c853"
+    },
+    "successor_spec": {
+      "path": "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md",
+      "blob": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "verified_at_commit": "e717030ad11c214dce6620938a3950ae9e12eef3"
+    },
+    "successor_implementation_plan": {
+      "path": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md",
+      "blob": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "verified_at_commit": "e717030ad11c214dce6620938a3950ae9e12eef3"
+    },
+    "task3_owner_acceptance": {
+      "path": "docs/agent-runs/run-20261002-g0-task3-capture-semantics/final-owner-acceptance.json",
+      "blob": "6d28c207ce16a8f01dbe798dbd642d9ba0e87c48",
+      "commit": "06b86219f8f5a73d158f83d8a4453425ac58a35c"
+    },
+    "historical_precedent": {
+      "path": "docs/agent-runs/run-20260923-gate0-rev18-implementation-authorization-v1/owner-implementation-authorization.md",
+      "blob": "470d39c734e71aa32b7c82804e8ed5d73847bdf7",
+      "verified_at_commit": "3fdbfcbaf39ba7c4bfa20b92d5eb5e4f76edcd55"
+    },
+    "prior_task4_owner_rulings": {
+      "path": "docs/agent-runs/run-20261002-g0-task4-successor-spec/owner-ruling-remediation.json",
+      "blob": "922b16bfdd9db3d4af63a7217fa7612c5e706665",
+      "verified_at_commit": "886c5cda875f51c5ab21a981614c3d876d23831a"
+    },
+    "prior_task4_run_state": {
+      "path": "docs/agent-runs/run-20261002-g0-task4-successor-spec/state.json",
+      "blob": "7ce60974caaf9f559ca6a6ed0f39f2b5ac2abc04",
+      "verified_at_commit": "886c5cda875f51c5ab21a981614c3d876d23831a"
+    }
+  },
+  "historical_state": "Tasks 4–12 were PARKED / NOT AUTHORIZED before this ruling.",
+  "current_state": "Tasks 4–12 are AUTHORIZED_FOR_IMPLEMENTATION_AND_TEST_EXECUTION.",
+  "supersession": {
+    "forward_only": true,
+    "non_retroactive": true,
+    "supersedes_prior_execution_authority_state_for_exact_chain": true,
+    "does_not_rewrite_historical_records": true
+  },
+  "scope": {
+    "task_ids": ["H3-A02", "H3-A03", "H3-A04", "H3-A05", "H3-A06", "H3-A07"],
+    "successor_task_ids": [4, 5, 6, 7, 8, 9, 10, 11, 12],
+    "operation_classes": [
+      "IMPLEMENTATION_AND_TEST_EXECUTION",
+      "VERIFICATION_AND_EVIDENCE_ADOPTION"
+    ],
+    "frozen_cores": {
+      "H3-A02": {
+        "successor_tasks": [4],
+        "version": "h3-a02-core-v1.0.0",
+        "core_md_sha256": "b1293ce6ff088095c93e3cc4101c1176fd8ceff55e0639e0b0e621f84c9dc44d",
+        "core_json_sha256": "e2b4e1bd64a232b03379930e78cc640736aa79442bdee60bb686bca37470790c"
+      },
+      "H3-A03": {
+        "successor_tasks": [5],
+        "version": "h3-a03-core-v1.0.0",
+        "core_md_sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db",
+        "core_json_sha256": "58e9a8884a800bfe9171dd8a0a7f50d8446fb079ef213423dc705e15f32e2e87"
+      },
+      "H3-A04": {
+        "successor_tasks": [6],
+        "version": "h3-a04-core-v1.0.0",
+        "core_md_sha256": "39c408208c547b03c2b997310c573e748a2bf285b3fc24aa473d99b5eadf5eca",
+        "core_json_sha256": "14f1b258b8ec855e0f803768be06a79e3e9d244abe9c4a75bf44b3fb7730e9a0"
+      },
+      "H3-A05": {
+        "successor_tasks": [7, 8],
+        "version": "h3-a05-core-v1.0.0",
+        "core_md_sha256": "e50bebd47d9af0c5bc080c36b354235518f48990de679d260c2b8330b0698dae",
+        "core_json_sha256": "1d2b77d3fe5fa304d65053d0416797f29d103d85bde780e006bfec0903331bbb"
+      },
+      "H3-A06": {
+        "successor_tasks": [9, 10],
+        "version": "h3-a06-core-v1.0.0",
+        "core_md_sha256": "4d716726a0861332d0bc21b24b36692a0a48d8d1e8adf22df28abfb3ae9277e9",
+        "core_json_sha256": "55ad49ebfb57191265b2301dbe70fd0b197ff397527dae7ac9e877871bbb2dca"
+      },
+      "H3-A07": {
+        "successor_tasks": [11, 12],
+        "version": "h3-a07-core-v1.0.0",
+        "core_md_sha256": "999d100bcb7f79e9f4f3d1335944cfe3ffad8f2b59bf9cfc1f65334560699ce7",
+        "core_json_sha256": "6b903487c2e9b9efd941ac67e574f5a001ed75b8203de85be961d6df9c0dd423"
+      }
+    }
+  },
+  "exclusions": [
+    "protected or real archive execution",
+    "provider or cloud calls",
+    "model downloads",
+    "network egress not already allowed by repository policy",
+    "destructive Git operations",
+    "canonical main integration absent the existing controller/convergence process",
+    "production promotion or export",
+    "Gate promotion",
+    "real-media editing",
+    "semantic/model timestamps as exact edit boundaries",
+    "nominal-FPS multiplication for VFR exact temporal work"
+  ]
+}

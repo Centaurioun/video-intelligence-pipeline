@@ -1,0 +1,56 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-B04-CD-001",
+  "task_id": "H3-B04",
+  "status": "CLOSED",
+  "classification": "REGISTERED_CONTRACT_DELTA_ADJUDICATION",
+  "source_batch": "batch-003",
+  "candidate_generation": {
+    "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+    "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df"
+  },
+  "candidate_is_ancestor_of_remote_head": true,
+  "remote_branch": "execution/h3-b04-batch-003-20261003",
+  "remote_branch_head": "148028d16dc2a09fb50d2bfc1ab5f7a49a02d655",
+  "registered_surfaces": [
+    {
+      "id": "vip_fvs_retrieval_adapter",
+      "registered": "473948ce43ecc41f1b5e68a0208f58b217457fd0",
+      "candidate_blob": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "path": "src/vip_fvs/retrieval_adapter.py"
+    },
+    {
+      "id": "vip_fvs_local_semantic",
+      "registered": "851b18616d0b2e338e8221728bcfa5b423462156",
+      "candidate_blob": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
+      "path": "src/vip_fvs/local_semantic.py"
+    },
+    {
+      "id": "vip_fvs_semantic_index",
+      "registered": null,
+      "candidate_blob": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+      "path": "src/vip_fvs/semantic_index.py"
+    }
+  ],
+  "evidence": {
+    "approved_goal": "H3-B04 Frozen Core requires one stable product-facing semantic-index seam isolating persistent_local_index details while preserving retrieval behavior and provenance.",
+    "receipt_claim": "contract_deltas=[]; contradicted by exact registered source blob differences and added public seam.",
+    "current_registry_model": "existing IDs bind a single current GIT_BLOB fingerprint; verifier rejects consumed fingerprint mismatch unless node is dirty.",
+    "candidate_api_observation": "retrieve gains optional engine injection while retaining the existing default; local_semantic and retrieval_adapter route implementation details through SemanticIndexEngine.",
+    "exact_candidate_review": "reviewed c99b29d60aad945593ac160991f6d9b250460dbb, not final candidate; minor provenance assertion gap was addressed by test-only additions in final candidate 73959e08ce962d9d21d294b29a703afc69e54009.",
+    "build_evidence": "exact final focused suite 13 passed; compileall, diff check, packet/workspace preflight and Atlas verifier reported PASS. Broad suite 881 passed, 10 skipped, 3 failures; all three reproduced at baseline 6a925c80b5d8f577dd9c287a1b97f1a09eafccfa."
+  },
+  "disposition": "RESOLVED_AUTHORIZED_PRODUCER_TRANSITION",
+  "reason": "The existing consumed_contracts/produced_contracts model represents this transition: candidate_generation and consumed_contracts retain launch-time inputs; produced_contracts bind exact output blobs; the current registry advances to outputs. The verifier and preflight now exempt only a producer whose exact candidate blob and registry provenance prove the same-ID transition. Other consumers remain dirty until versioned reconciliation.",
+  "affected_consumers": [
+    "H3-B05",
+    "H3-C02",
+    "H3-C05",
+    "H3-D02",
+    "H3-D05"
+  ],
+  "descendant_disposition": "H3-B05 and H3-C02 READY after exact versioned binding reconciliation; H3-C05, H3-D02, H3-D05 PLANNED because hard build dependencies remain unsatisfied.",
+  "next_resolution_requirement": null,
+  "product_candidate_imported": false,
+  "closure_evidence": ".orchestration/remaining-work/runs/H3-B04/contract-transition-reconciliation.json"
+}

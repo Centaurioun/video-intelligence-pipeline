@@ -1,0 +1,31 @@
+{
+  "base_sha": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+  "branch": "execution/h3-a03-batch-006-20261003",
+  "contract_deltas": [],
+  "dependency_heads": {
+    "H3-A02": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a"
+  },
+  "dependency_materialization_reconciliation_ref": {
+    "disposition": "USE_WHOLE_FILE_CURRENT_CONTROLLER_RUN_RECORDS",
+    "overrides": {
+      ".orchestration/remaining-work/runs/H3-A02/dispatch.json": "5a12803c3c606dd558f42447bde42d095e14ae3f",
+      ".orchestration/remaining-work/runs/H3-A02/handoff.json": "48511d206b97232f5b0ec575ec03e33636807ac6"
+    },
+    "path": ".orchestration/remaining-work/runs/H3-A03/dependency-materialization-reconciliation.json"
+  },
+  "implementation_authorization_ref": {
+    "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+  },
+  "open_problem_ids": [],
+  "reconciled_at_head": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+  "requested_operation_class": "IMPLEMENTATION_AND_TEST_EXECUTION",
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16
+  },
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-A03",
+  "version": "h3-a03-overlay-authority-reconciliation-001",
+  "worktree": null
+}

@@ -1,0 +1,31 @@
+{
+  "schema_version": "remaining-work-compatibility-disposition.v1",
+  "task_id": "H3-E01-CD-001-REPAIR",
+  "issue_id": "H3-E01-REQUEST-TYPE-COLLISION",
+  "disposition": "BOUNDED_INTERNAL_SUPERSESSION",
+  "historical_shape": {
+    "class": "gate3.refinement_request.RefinementRequest",
+    "fields": [
+      "request_id",
+      "originator_kind",
+      "source_revision_id",
+      "requested_start_ticks",
+      "requested_end_ticks"
+    ],
+    "intent": "Human/policy authority-resolution request"
+  },
+  "current_h3_shape": {
+    "class": "gate3.refinement_request.RefinementRequest",
+    "intent": "Closed byte-bound source-native measurement request; not MEASURED evidence and grants no editorial or production authority",
+    "authority": ".orchestration/remaining-work/prompts/H3-E01/core.md"
+  },
+  "repository_consumer_search": {
+    "h3_e01_base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+    "historical_shape_in_repo": "Class declaration only; no active in-repository consumers of its human/policy shape were found at the H3-E01 base.",
+    "current_origin_main": "The historical class declaration remains present; no in-repository consumer of its old shape is present.",
+    "external_consumers": "NOT_OBSERVED"
+  },
+  "compatibility_claim": "The historical human/policy shape is superseded for this internal H3 measurement path only. This record does not claim universal or external API compatibility.",
+  "versioning_action": "No split interface or second truth model is introduced; the already-authorized H3 measurement shape remains the internal class shape.",
+  "status": "RESOLVED_WITH_BOUNDED_COMPATIBILITY"
+}

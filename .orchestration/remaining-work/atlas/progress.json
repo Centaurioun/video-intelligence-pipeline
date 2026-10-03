@@ -2,15 +2,17 @@
   "schema_version": "remaining-work-progress.v1",
   "frozen_at": "2026-10-03",
   "baseline_total_weight": 100,
-  "build_green_weight": 29,
-  "verified_weight": 29,
-  "ready_weight": 7,
-  "planned_or_blocked_weight": 64,
+  "build_green_weight": 40.0,
+  "verified_weight": 33.0,
+  "ready_weight": 14.0,
+  "planned_or_blocked_weight": 53.0,
   "ready_h3_ids": [
-    "H3-A02",
-    "H3-B04"
+    "H3-A03",
+    "H3-B05",
+    "H3-C02",
+    "H3-E02"
   ],
-  "build_progress_percent": 29,
-  "verification_progress_percent": 29,
-  "note": "Batch-002 reconciled from exact remote refs. A01/B02/B03/C01/D03/D04/F01 VERIFIED; A02/B04 READY; E01/E02/E03 remain DIRTY_BY_CONTRACT_DELTA. Batch-003 is generated on reconciliation branch and not dispatched; not executable from canonical main until integration."
+  "build_progress_percent": 40.0,
+  "verification_progress_percent": 33.0,
+  "note": "A02 exact candidate 49b62f2 adopted as VERIFIED under the 2026-10-03 owner authorization after current packet preflight; A03 dependency reconciliation binds future materialization to whole-file current-controller dispatch/handoff winners. Batch-005 remains immutable and undispatched; Batch-006 is generated separately with the maximum current independent frontier."
 }

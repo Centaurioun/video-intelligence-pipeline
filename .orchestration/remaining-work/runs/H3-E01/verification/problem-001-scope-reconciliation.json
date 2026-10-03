@@ -1,0 +1,37 @@
+{
+  "schema_version": "remaining-work-scope-reconciliation.v1",
+  "task_id": "H3-E01-CD-001-REPAIR",
+  "problem_id": "H3-E01-PROBLEM-001",
+  "classification": "TEST_FIXTURE_MAINTENANCE_ISSUE",
+  "production_defect": false,
+  "prior_scope": {
+    "frozen_core_write_domain_contains_test_path": false,
+    "historical_disposition": "Do not change tests/vip_fvs/unit/test_refinement_adapter.py without scope reconciliation."
+  },
+  "authority": {
+    "source": "Owner task instruction in the H3-E01-CD-001-REPAIR request",
+    "basis": "The owner explicitly permits this test-path scope reconciliation if recorded, and limits the edit to the two affected legacy fake parser fixtures.",
+    "scope": "This repair only; does not amend the Frozen Core or authorize unrelated test edits."
+  },
+  "reconciled_write_path": "tests/vip_fvs/unit/test_refinement_adapter.py",
+  "allowed_changes": [
+    "Return the fake parser's measured stream_index for the selected synthetic stream.",
+    "Return source_bytes_sha256 only as a digest of the exact local fake-source bytes when the parser seam provides it.",
+    "Add the smallest fake PtsTable.is_boundary_member() method needed to mirror the production seam."
+  ],
+  "preserved_behavior": [
+    "Production stream identity validation remains fail closed.",
+    "No production code is changed for H3-E01-PROBLEM-001."
+  ],
+  "affected_tests": [
+    "test_semantic_hit_stays_non_binding_and_preserves_integer_pts",
+    "test_nonuniform_pts_are_used_verbatim_never_nominal_fps"
+  ],
+  "follow_up_owner_authorization": {
+    "source": "Direct owner reply during H3-E01-CD-001-REPAIR",
+    "scope": "Only the affected fake in tests/vip_fvs/unit/test_refinement_adapter.py may add is_boundary_member() as tick membership in its measured PTS tuple.",
+    "production_changes_authorized": false,
+    "further_fixture_scope_expansion_authorized": false
+  },
+  "status": "AUTHORIZED_FOR_THIS_REPAIR"
+}

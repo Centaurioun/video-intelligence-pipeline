@@ -1,0 +1,22 @@
+{
+  "schema_version": "remaining-work-launch-pack-dispatch-record.v1",
+  "batch_id": "batch-003",
+  "manifest_ref": ".orchestration/remaining-work/launch-packs/batch-003/manifest.json",
+  "manifest_sha256": "341041583278e262c173b37932fe2668b5664e5fe4e1c56220e56479cf4af47d",
+  "dispatch_state": "DISPATCHED_AND_EXECUTED",
+  "dispatch_evidence_source": "exact remote execution branches and durable run receipts",
+  "tasks": [
+    {
+      "task_id": "H3-A02",
+      "branch": "execution/h3-a02-batch-003-20261003",
+      "remote_head": "34f84380a932e99f75753112b886fa5717762a95",
+      "candidate_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a"
+    },
+    {
+      "task_id": "H3-B04",
+      "branch": "execution/h3-b04-batch-003-20261003",
+      "remote_head": "148028d16dc2a09fb50d2bfc1ab5f7a49a02d655",
+      "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009"
+    }
+  ]
+}

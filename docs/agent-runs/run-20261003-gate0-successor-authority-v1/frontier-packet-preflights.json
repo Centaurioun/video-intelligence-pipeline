@@ -1,0 +1,101 @@
+{
+  "batch_id": "batch-006",
+  "manifest_generated_at_head": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+  "manifest_ref": ".orchestration/remaining-work/launch-packs/batch-006/manifest.json",
+  "packet_state": "GENERATED_NOT_DISPATCHED",
+  "preflights": [
+    {
+      "checks": {
+        "candidate_generation": "73959e08ce962d9d21d294b29a703afc69e54009",
+        "contract_fingerprints": "MATCH",
+        "core_hash": "7e6cd14d017776d6f8f871db12f7befb3144e280420312705656c529a73e7cec",
+        "current_main_ref": "origin/main",
+        "current_main_sha": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+        "dependencies": "MATCH",
+        "lane": "VERIFY",
+        "problems_and_deltas": "CLEAR_OR_LANE_APPROPRIATE",
+        "resource_lease": 16
+      },
+      "problems": [
+        "base_not_ancestor_of_current_main"
+      ],
+      "recommended_state": "STALE_IN_FLIGHT",
+      "status": "FAIL",
+      "task_id": "H3-B04"
+    },
+    {
+      "checks": {
+        "contract_fingerprints": "MATCH",
+        "core_hash": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db",
+        "current_main_ref": "origin/main",
+        "current_main_sha": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+        "dependencies": "MATCH",
+        "implementation_authority": "MATCH",
+        "implementation_authorization_sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6",
+        "lane": "BUILD",
+        "problems_and_deltas": "CLEAR_OR_LANE_APPROPRIATE",
+        "resource_lease": 16
+      },
+      "problems": [
+        "base_not_ancestor_of_current_main"
+      ],
+      "recommended_state": "STALE_IN_FLIGHT",
+      "status": "FAIL",
+      "task_id": "H3-A03"
+    },
+    {
+      "checks": {
+        "contract_fingerprints": "MATCH",
+        "core_hash": "40072ec522768553fd6dfc7f47bf3bbc090ca33b29cb9545f1a775f5a905ed40",
+        "current_main_ref": "origin/main",
+        "current_main_sha": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+        "dependencies": "MATCH",
+        "lane": "BUILD",
+        "problems_and_deltas": "CLEAR_OR_LANE_APPROPRIATE",
+        "resource_lease": 16
+      },
+      "problems": [
+        "base_not_ancestor_of_current_main"
+      ],
+      "recommended_state": "STALE_IN_FLIGHT",
+      "status": "FAIL",
+      "task_id": "H3-C02"
+    },
+    {
+      "checks": {
+        "contract_fingerprints": "MATCH",
+        "core_hash": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
+        "current_main_ref": "origin/main",
+        "current_main_sha": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+        "dependencies": "MATCH",
+        "lane": "BUILD",
+        "problems_and_deltas": "CLEAR_OR_LANE_APPROPRIATE",
+        "resource_lease": 16
+      },
+      "problems": [
+        "base_not_ancestor_of_current_main"
+      ],
+      "recommended_state": "STALE_IN_FLIGHT",
+      "status": "FAIL",
+      "task_id": "H3-B05"
+    },
+    {
+      "checks": {
+        "contract_fingerprints": "MATCH",
+        "core_hash": "0c7700ba9bafd5573e780c334d3f99225b5b87993b3c5945fc95e2c189967a58",
+        "current_main_ref": "origin/main",
+        "current_main_sha": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+        "dependencies": "MATCH",
+        "lane": "BUILD",
+        "problems_and_deltas": "CLEAR_OR_LANE_APPROPRIATE",
+        "resource_lease": 16
+      },
+      "problems": [
+        "base_not_ancestor_of_current_main"
+      ],
+      "recommended_state": "STALE_IN_FLIGHT",
+      "status": "FAIL",
+      "task_id": "H3-E02"
+    }
+  ]
+}

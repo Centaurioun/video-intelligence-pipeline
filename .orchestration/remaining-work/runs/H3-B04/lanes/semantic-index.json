@@ -1,0 +1,25 @@
+{
+  "schema_version": "remaining-work-lane-handoff.v1",
+  "run_id": "H3-B04-batch-003",
+  "lane_id": "H4-WR-SEMANTIC-INDEX",
+  "status": "BUILD_GREEN",
+  "base_sha": "6a925c80b5d8f577dd9c287a1b97f1a09eafccfa",
+  "head_sha": "93ddf680ec3063d81d924830894f2da3ed94c1c7",
+  "candidate_generation": "93ddf680ec3063d81d924830894f2da3ed94c1c7",
+  "changed_paths": [
+    "src/vip_fvs/semantic_index.py",
+    "tests/vip_fvs/unit/test_semantic_index.py",
+    ".orchestration/remaining-work/runs/H3-B04/lanes/semantic-index.json"
+  ],
+  "interface_delta": "Added SemanticIndexEngine protocol with build_generation_spec, index_source, and query; PersistentLocalSemanticIndexEngine delegates to existing persistent_local_index implementations. Re-exports exact canonical SemanticSpace class plus GenerationSpec, IndexSummary, SearchHit.",
+  "tests": {
+    "red": "Initial test collection failed because vip_fvs.semantic_index did not exist; after creating the seam, static import guard failed on direct imports in retrieval_adapter.py and local_semantic.py, as expected before sibling caller changes.",
+    "green": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_semantic_index.py -k 'not product_callers' (2 passed, 2 deselected)",
+    "static": "python -m compileall -q src/vip_fvs/semantic_index.py; git diff --check"
+  },
+  "open_problems": [
+    "Static AST guard is intentionally failing until sibling lanes update retrieval_adapter.py and local_semantic.py."
+  ],
+  "blockers": [],
+  "push_status": "NOT_PUSHED"
+}
