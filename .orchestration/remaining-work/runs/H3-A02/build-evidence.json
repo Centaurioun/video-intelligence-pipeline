@@ -65,6 +65,11 @@
   ],
   "contract_deltas": [],
   "feature_review": {
-    "status": "PENDING_EXACT_CANDIDATE_REVIEW"
+    "status": "COMPLETE",
+    "verdict": "READY",
+    "candidate_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+    "candidate_tree": "88d420d9948929252dec740a4f0eeeca07d39856",
+    "findings": [],
+    "evidence_path": ".orchestration/remaining-work/runs/H3-A02/feature-review.json"
   }
 }
