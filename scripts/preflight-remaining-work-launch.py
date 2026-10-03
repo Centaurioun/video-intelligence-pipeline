@@ -166,17 +166,25 @@ def packet_preflight(root: Path, task_id: str, overlay_path: Path) -> dict:
         return _result(task_id, "FAIL", recommended_state="STALE_IN_FLIGHT", checks=checks, problems=["dependency_head_set_mismatch"])
     checks["dependencies"] = "MATCH"
 
-    if lane in {"BUILD", "VERIFY"} and (overlay.get("open_problem_ids") or []):
+    node_problem_ids = set(node.get("problem_ids") or [])
+    overlay_problem_ids = set(overlay.get("open_problem_ids") or [])
+    if node_problem_ids != overlay_problem_ids:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=["problem_set_mismatch"])
+    if lane in {"BUILD", "VERIFY"} and overlay_problem_ids:
         return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=["open_problems_present"])
     if lane in {"BUILD", "VERIFY"} and (overlay.get("contract_deltas") or []):
         return _result(task_id, "FAIL", recommended_state="DIRTY_BY_CONTRACT_DELTA", checks=checks, problems=["contract_deltas_present"])
     checks["problems_and_deltas"] = "CLEAR_OR_LANE_APPROPRIATE"
 
     resource_class = node.get("resource_class")
-    leases = overlay.get("resource_leases") or {}
-    lease = leases.get(resource_class)
+    overlay_leases = overlay.get("resource_leases") or {}
+    atlas_leases = atlas.get("resource_leases") or {}
+    lease = overlay_leases.get(resource_class)
+    atlas_lease = atlas_leases.get(resource_class)
     if not isinstance(lease, int) or lease <= 0:
         return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=[f"resource_lease_unavailable:{resource_class}"])
+    if lease != atlas_lease:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=[f"resource_lease_mismatch:{resource_class}"])
     checks["resource_lease"] = lease
 
     base_sha = overlay.get("base_sha")
