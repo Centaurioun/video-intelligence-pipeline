@@ -831,7 +831,7 @@
     {
       "id": "H3-A05",
       "level": "H3",
-      "title": "Complete Tasks 7\u20138 seal/capability binding and compatibility surface",
+      "title": "Complete Tasks 7–8 seal/capability binding and compatibility surface",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "PLANNED",
@@ -889,7 +889,7 @@
     {
       "id": "H3-A06",
       "level": "H3",
-      "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
+      "title": "Complete Tasks 9–10 privacy/seal-consumption and adversarial closure",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "PLANNED",
@@ -947,7 +947,7 @@
     {
       "id": "H3-A07",
       "level": "H3",
-      "title": "Complete Tasks 11\u201312 terminal reference arms, retention, serializers, and reproducibility package",
+      "title": "Complete Tasks 11–12 terminal reference arms, retention, serializers, and reproducibility package",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "PLANNED",
@@ -1262,7 +1262,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B04/core.md",
       "prompt_core_sha256": "7e6cd14d017776d6f8f871db12f7befb3144e280420312705656c529a73e7cec",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay-contract-transition-001.json",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-002.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -1317,7 +1317,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
       "prompt_core_sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-successor-001.json",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-successor-002.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -1440,7 +1440,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C02/v1.0.1/core.md",
       "prompt_core_sha256": "40072ec522768553fd6dfc7f47bf3bbc090ca33b29cb9545f1a775f5a905ed40",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-C02/overlay-successor-001.json",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-C02/overlay-successor-002.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -1792,7 +1792,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E02/core.md",
       "prompt_core_sha256": "0c7700ba9bafd5573e780c334d3f99225b5b87993b3c5945fc95e2c189967a58",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-002.json",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-003.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [

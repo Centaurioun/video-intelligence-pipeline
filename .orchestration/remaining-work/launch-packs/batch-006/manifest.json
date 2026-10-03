@@ -1,0 +1,79 @@
+{
+  "batch_id": "batch-006",
+  "entries": [
+    {
+      "core_ref": ".orchestration/remaining-work/prompts/H3-B04/core.md",
+      "executor_mode": "VERIFY_ONLY",
+      "label": "Decouple FVS retrieval/local-semantic adapters from experiment-shaped coupling through a stable product seam",
+      "lane": "VERIFY",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-002.json",
+      "prompt_ref": "prompts/01-H3-B04.md",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "state": "VERIFY_READY",
+      "task_id": "H3-B04",
+      "write_mode": "READ_ONLY"
+    },
+    {
+      "core_ref": ".orchestration/remaining-work/prompts/H3-A03/core.md",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "label": "Implement Task-5 byte-exact SignedImageProjection materialization",
+      "lane": "BUILD",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json",
+      "prompt_ref": "prompts/02-H3-A03.md",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "state": "READY",
+      "task_id": "H3-A03",
+      "write_mode": "WRITE"
+    },
+    {
+      "core_ref": ".orchestration/remaining-work/prompts/H3-C02/v1.0.1/core.md",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "label": "Implement multi-source indexing orchestration with duplicate-byte reuse and per-source isolation",
+      "lane": "BUILD",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-C02/overlay-successor-002.json",
+      "prompt_ref": "prompts/03-H3-C02.md",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "state": "READY",
+      "task_id": "H3-C02",
+      "write_mode": "WRITE"
+    },
+    {
+      "core_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "label": "Complete product-facing local index/query orchestration without assuming daemon or remote service infrastructure",
+      "lane": "BUILD",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-successor-002.json",
+      "prompt_ref": "prompts/04-H3-B05.md",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "state": "READY",
+      "task_id": "H3-B05",
+      "write_mode": "WRITE"
+    },
+    {
+      "core_ref": ".orchestration/remaining-work/prompts/H3-E02/core.md",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "label": "Generalize explicit human decision, revision binding, and editorial resume semantics",
+      "lane": "BUILD",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-003.json",
+      "prompt_ref": "prompts/05-H3-E02.md",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "state": "READY",
+      "task_id": "H3-E02",
+      "write_mode": "WRITE"
+    }
+  ],
+  "excluded_in_flight_task_ids": [
+    "H3-E01"
+  ],
+  "fresh_codex_default": true,
+  "generated_at_head": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+  "instruction": "Open each numbered prompt in a fresh top-level Codex session unless its executor mode explicitly says otherwise.",
+  "launch_bootstrap": {
+    "metadata_ref": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.json",
+    "preflight_script_ref": "scripts/preflight-remaining-work-launch.py",
+    "ref": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.0.3.md",
+    "sha256": "3111485898b77ec497f329df21391ea951ae0ecbeaecfdb058a152f17dfcf98f",
+    "version": "launch-bootstrap-v2.0.3"
+  },
+  "schema_version": "remaining-work-launch-pack.v1"
+}
