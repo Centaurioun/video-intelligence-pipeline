@@ -1,0 +1,28 @@
+{
+  "schema_version": "controller-batch-reverification.v1",
+  "batch_id": "batch-007",
+  "task_id": "H3-E02",
+  "disposition": "LAUNCH_READY_AFTER_CONTROLLER_CANONICALIZATION",
+  "dispatch_performed": false,
+  "controller_candidate_base": "d5914643b9a4057f02a47564a7ac25d39f2debef",
+  "canonical_origin_main": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "tooling_branch": "codex/controller-tooling-materialized-base-workspace-verifier-repair",
+  "tooling_head": "72b24eedfc80da45a775d2cb9b17ff86efbfb5d6",
+  "reconciliation_branch": "codex/h3-e02-dependency-materialization-reconciliation-20261003",
+  "reconciliation_head": "b7534169b917051e513e0dd4e3972a0eabb423b1",
+  "execution_base": "435050190ed520704d8b4d1cdd83718a0623b54c",
+  "dependency_candidate": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+  "reconciliation_sha256": "d06b605fa8fdfb1d432d1b8777fc23b6126d82c893d5bba90f8c9cae2c3e0b2f",
+  "evidence": {
+    "packet_preflight": "PASS",
+    "packet_preflight_checks": [
+      "materialized_base=AUTHENTICATED",
+      "contract_fingerprints=MATCH",
+      "dependencies=MATCH",
+      "problems_and_deltas=CLEAR_OR_LANE_APPROPRIATE"
+    ],
+    "atlas_verifier": "PASS",
+    "product_code_imported": false,
+    "batch_007_topology_copied_for_isolated_verification": true
+  }
+}

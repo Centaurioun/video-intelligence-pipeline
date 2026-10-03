@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 STATE = ROOT / ".orchestration/remaining-work/controller-state.json"
 ATLAS = ROOT / ".orchestration/remaining-work/atlas/atlas.json"
 REGISTRY = ROOT / ".orchestration/remaining-work/atlas/contract-registry.json"
+PROGRESS = ROOT / ".orchestration/remaining-work/atlas/progress.json"
 PACK = ROOT / ".orchestration/remaining-work/launch-packs/batch-008/manifest.json"
 
 
@@ -35,7 +36,29 @@ def test_wave_008_reconciles_exact_generations_and_current_frontier():
     assert nodes["H3-B04"]["candidate_generation"]["sha"] == (
         "73959e08ce962d9d21d294b29a703afc69e54009"
     )
-    assert nodes["H3-A04"]["state"] != "READY"
+    a04 = nodes["H3-A04"]
+    assert a04["state"] == "READY"
+    assert a04["candidate_generation"] is None
+    assert a04["prompt_core_sha256"] == (
+        "0adb9c9d15d038cb882a7e858cfacd3e8e1c1e972bb367a1481935c20881a463"
+    )
+    assert a04["overlay_ref"] == (
+        ".orchestration/remaining-work/prompts/H3-A04/"
+        "overlay-controller-wave008-tooling-a04-v101.json"
+    )
+    overlay = _json(ROOT / a04["overlay_ref"])
+    assert overlay["dependency_heads"] == {
+        "H3-A03": "e37cdf509823add860fa2eb0d64b68a94ee1fba1"
+    }
+    assert overlay["dependency_candidate_trees"] == {
+        "H3-A03": "01a17a500283c5f50f3545aba02ff3df49a064f2"
+    }
+    assert overlay["resource_class"] == "LIGHTWEIGHT_CPU_TEST"
+    assert overlay["open_problem_ids"] == []
+    progress = _json(PROGRESS)
+    assert progress["ready_h3_ids"] == ["H3-A04", "H3-E02"]
+    assert progress["ready_weight"] == 7.0
+    assert progress["planned_or_blocked_weight"] == 42.0
     assert nodes["H3-C03"]["state"] != "READY"
     assert nodes["H3-E02"]["state"] == "READY"
 

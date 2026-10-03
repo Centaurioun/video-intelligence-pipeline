@@ -1,15 +1,16 @@
 {
   "schema_version": "remaining-work-progress.v1",
-  "frozen_at": "2026-10-03",
+  "frozen_at": "2026-10-04",
   "baseline_total_weight": 100,
   "build_green_weight": 51.0,
   "verified_weight": 36.0,
-  "ready_weight": 3.0,
-  "planned_or_blocked_weight": 46.0,
+  "ready_weight": 7.0,
+  "planned_or_blocked_weight": 42.0,
   "ready_h3_ids": [
+    "H3-A04",
     "H3-E02"
   ],
   "build_progress_percent": 51.0,
   "verification_progress_percent": 36.0,
-  "note": "Batch-006 exact outcomes reconciled: B04 VERIFIED; A03, C02, and B05 VERIFY_READY pending exact-candidate verification. B05 same-ID coordinator/CLI output transitions are closed with exact registry/blob and C05 v1.0.2 consumer binding evidence. Batch-006 is preserved with its pre-existing historical lease-mismatch verifier result; Batch-007 E02 reservation is preserved; Batch-008 is GENERATED_NOT_DISPATCHED with three VERIFY entries."
+  "note": "Batch-006 exact outcomes reconciled: B04 VERIFIED; A03, C02, and B05 VERIFY_READY pending exact-candidate verification. B05 same-ID coordinator/CLI output transitions are closed with exact registry/blob and C05 v1.0.2 consumer binding evidence. Batch-006 is preserved with its pre-existing historical lease-mismatch verifier result; Batch-007 E02 remains launch-ready but undispatched. A04 v1.0.1 is READY on exact A03 candidate materialization and joins the successor frontier; Batch-008 remains GENERATED_NOT_DISPATCHED with its three VERIFY entries."
 }

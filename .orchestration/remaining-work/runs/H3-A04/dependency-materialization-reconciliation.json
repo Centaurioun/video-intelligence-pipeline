@@ -1,0 +1,46 @@
+{
+  "schema_version": "remaining-work-dependency-materialization-reconciliation.v1",
+  "task_id": "H3-A04",
+  "dependency_task_id": "H3-A03",
+  "controller_base_sha": "d5914643b9a4057f02a47564a7ac25d39f2debef",
+  "controller_base_tree": "40fb8e714bd3e4f0dc46c162059106c23fbbfa1d",
+  "dependency_candidate_sha": "e37cdf509823add860fa2eb0d64b68a94ee1fba1",
+  "dependency_candidate_tree": "01a17a500283c5f50f3545aba02ff3df49a064f2",
+  "merge_base": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+  "computed_merge_tree": "125985af9b57072cf54d00ae0286004069a91c8b",
+  "path_blob_map": {
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py": {
+      "dependency_blob": "bbf0f5b95bf6c21bda7cbda6850c222b67d68f83",
+      "computed_merge_blob": "bbf0f5b95bf6c21bda7cbda6850c222b67d68f83"
+    },
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py": {
+      "dependency_blob": "24784abd5e4aba6a77dc95c6047103056d0500b0",
+      "computed_merge_blob": "24784abd5e4aba6a77dc95c6047103056d0500b0"
+    },
+    "tests/gate0/unit/test_evidence_boundary.py": {
+      "dependency_blob": "35b7091f4771d725dfb5710d53c5600a757d5bc1",
+      "computed_merge_blob": "35b7091f4771d725dfb5710d53c5600a757d5bc1"
+    },
+    "tests/gate0/unit/test_evidence_projection.py": {
+      "dependency_blob": "cbe033918c46c1d756ac6f56a2daa5824fe1c50c",
+      "computed_merge_blob": "cbe033918c46c1d756ac6f56a2daa5824fe1c50c"
+    },
+    "tests/gate0/unit/evidence_dag_fixtures.py": {
+      "dependency_blob": "42f9d1ce2e5b29a7e0081acab4f24937a24c0638",
+      "computed_merge_blob": "42f9d1ce2e5b29a7e0081acab4f24937a24c0638"
+    },
+    "tests/gate0/unit/evidence_dag_interface_manifest.py": {
+      "dependency_blob": "d9faf16241ea92bb0c3d3e45d4c9700bba651845",
+      "computed_merge_blob": "d9faf16241ea92bb0c3d3e45d4c9700bba651845"
+    }
+  },
+  "conflict_set": [],
+  "resolution_disposition": "CLEAN_MERGE_TREE_EXACT_A03_DEPENDENCY_BLOBS; NO_FIELD_MERGE; PRODUCT_CANDIDATE_NOT_IMPORTED_INTO_CONTROLLER",
+  "authority_ref": {
+    "branch": "codex/h3-a04-v101-owner-authority-20261004",
+    "head": "6d1f5b6b99cb86649b13c1c68c3802e402bded02",
+    "path": "docs/agent-runs/run-20261004-h3-a04-v101-owner-authority/owner-implementation-authorization.json",
+    "sha256": "41ae7aec4ed690b060479c345a4c137d3074052f92b4300c6725311150b34bdb"
+  },
+  "a04_core_sha256": "0adb9c9d15d038cb882a7e858cfacd3e8e1c1e972bb367a1481935c20881a463"
+}

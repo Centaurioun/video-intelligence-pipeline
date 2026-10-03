@@ -1,0 +1,47 @@
+{
+  "schema_version": "controller-consolidation-verification.v1",
+  "task": "CONTROLLER-WAVE008-TOOLING-A04-V101-CONSOLIDATION",
+  "base_main": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "wave008_head": "1f2deb339798b61f4bca187ad07d86d440c0762d",
+  "tooling_head": "72b24eedfc80da45a775d2cb9b17ff86efbfb5d6",
+  "a04_authority_head": "6d1f5b6b99cb86649b13c1c68c3802e402bded02",
+  "a04_core_sha256": "0adb9c9d15d038cb882a7e858cfacd3e8e1c1e972bb367a1481935c20881a463",
+  "verification": {
+    "focused_controller_tooling_before_activation": "114 passed",
+    "requested_controller_orchestration_suites": {
+      "result": "195 passed, 1 failed",
+      "known_baseline_failure": {
+        "test": "test_real_amendment_records_match_manifest_identity",
+        "assertion": "expected amendment ordinals [1, 2], current exact bootstrap manifest has [1, 2, 3, 4]",
+        "reproduced_on_controller_base": "d5914643b9a4057f02a47564a7ac25d39f2debef",
+        "source_authority_modified": false
+      }
+    },
+    "atlas_verifier_current_batch008_require_prompt_metadata": "PASS",
+    "batch008_packet_preflights": {
+      "H3-A03": "PASS",
+      "H3-C02": "PASS",
+      "H3-B05": "PASS"
+    },
+    "batch006_historical_atlas_verifier": {
+      "result": "FAIL historical launch resource leases disagree",
+      "reproduced_on_controller_base": "d5914643b9a4057f02a47564a7ac25d39f2debef"
+    },
+    "batch007_e02_packet_preflight": "PASS",
+    "batch007_e02_atlas_verifier": "PASS",
+    "compileall_scripts_and_script_tests": "PASS",
+    "bash_n_scripts_verify_workspace_sh": "PASS",
+    "diff_check": "PASS",
+    "tracked_secret_scan": "PASS no tracked-file secret matches",
+    "workspace_verifier": {
+      "result": "FAIL exit 1",
+      "reasons": [
+        "local execution branch is not main",
+        "reference-pack source/map integrity INPUT_NOT_AVAILABLE"
+      ],
+      "tracked_secret_scan": "PASS"
+    },
+    "product_candidate_paths_imported": false,
+    "source_authorization_bootstrap_governance_modified": false
+  }
+}
