@@ -3,7 +3,7 @@
   "task": "H3-B04 / H4-WR-RETRIEVAL-ADAPTER",
   "status": "WAITING_DEPENDENCY",
   "base_sha": "6a925c80b5d8f577dd9c287a1b97f1a09eafccfa",
-  "head_sha": null,
+  "head_sha": "bc1dbaf7902f162cc3a5f93e1805dfb980190a0b",
   "changed_paths": [
     "src/vip_fvs/retrieval_adapter.py",
     "tests/vip_fvs/unit/test_retrieval_adapter.py"
