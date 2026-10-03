@@ -1,6 +1,6 @@
 # Video Intelligence Pipeline — Orchestration Design & Next Plan
 
-> **Fresh-session resume note:** `docs/project/04_FRESH_SESSION_EXECUTION_HANDOFF_2026-10-03.md` records the exact D5 state and deterministic D6 recovery procedure. D7 is now closed; the mutable next-chunk pointer below is Chunk E.
+> **Fresh-session resume note:** planning/tooling is complete and promoted. The current next action is execution of `batch-001` from the canonical Launch Pack.
 
 ## 0A. 2026-10-03 Remaining-Work Atlas Next-Plan Override
 
@@ -23,19 +23,18 @@ Current implementation plan:
 
 Durable progress:
 
-- Chunk A complete and policy v5 canonical on `main`.
-- Chunk B complete on `execution/remaining-work-atlas-machinery-20261003@fd416e9ec03a2d4a5e7899dbd3d0422bec494602`.
-- Chunk C complete on `execution/remaining-work-atlas-toc-20261003@35585a13f1f51ac106ec67902ef6df067423c73f`.
-- Frozen Atlas: **7 H1 / 33 H3 / H0=100**, with **6 initial READY H3** totaling **21/100** and zero predicted independent-writer overlap pairs.
-- Chunk D1 complete on `execution/remaining-work-prompts-h1-a-20261003@fa7aeb40487ca7b767e94fbb76f094eb0b43779e`: H1-A `H3-A01..H3-A07` Frozen Cores are versioned/hash-bound and statically audited.
-- Chunk D2 complete on `execution/remaining-work-prompts-h1-b-20261003@97082e54de6bd1197e03dc1ab5b8ef0068ba7e42`: H1-B `H3-B01..H3-B05` Frozen Cores are versioned/hash-bound; combined library now contains **12** frozen cores across H1-A/H1-B.
-- Chunk D3 complete on `execution/remaining-work-prompts-h1-c-20261003@14c4d3ba737e2b8658a13c49836a17f49b2f0e11`: H1-C `H3-C01..H3-C05` Frozen Cores are versioned/hash-bound; combined library now contains **17** frozen cores across H1-A/H1-B/H1-C.
-- Chunk D4 complete on `execution/remaining-work-prompts-h1-d-20261003@daf56385d0d9777f5d90abeb479a1e3c2112c9db`: H1-D `H3-D01..H3-D05` Frozen Cores are versioned/hash-bound; combined library now contains **22** frozen cores across H1-A..H1-D.
-- Chunk D5 complete on `execution/remaining-work-prompts-h1-e-20261003@bd8ab438e792801cebb58706dce76a974b984ca5`: H1-E `H3-E01..H3-E05` Frozen Cores are versioned/hash-bound; combined library contains **27** frozen cores across H1-A..H1-E.
-- Chunk D6 complete on `execution/remaining-work-prompts-h1-f-20261003@ddb3eb23401da9d8b53d063a20cbd0d57e9d5ef6`: H1-F `H3-F01..H3-F03` Frozen Cores are versioned/hash-bound and statically reconciled; combined library contains **30** frozen cores across H1-A..H1-F.
-- Chunk D7 complete on `execution/remaining-work-prompts-h1-g-20261003@9dd524886ec482a02bba6b98a92aec72f6ee0f27`: H1-G `H3-G01..H3-G03` Frozen Cores are versioned/hash-bound; the complete prompt library contains **33** frozen cores across H1-A..H1-G. Runtime verifier remains `NOT_OBSERVED` because no exact-candidate GitHub Actions/status run exists.
-- Next: **Chunk E / Phase 6 — create Launch Pack renderer/tooling, resolve current overlays, and generate the first real Launch Pack without dispatching it.**
-- No Launch Pack exists and no Codex execution prompt has been dispatched.
+- Chunks A through D7 complete; the full Frozen Core library contains **33 / 33** H3 packets across H1-A..H1-G.
+- Chunk E / Phase 6 complete: Launch Pack renderer/verifier/schema support, six Launch Overlays, and copy-ready `batch-001` exist.
+- Chunk F / Phase 7 complete for pre-dispatch readiness via the plan's `RESOURCE_POLICY_V5_ACTIVE_OR_CALIBRATION_RECORDED` condition: v5 is active; no synthetic heavy calibration result was invented.
+- Chunk G / Phase 8 complete: reconciliation found six READY roots, no DIRTY/PARKED/stale-in-flight tasks, no open Problems, and no contract deltas.
+- D1-D5 non-ASCII SHA helper defect was repaired as metadata only; fresh real-byte audit is **33 / 33 PASS**.
+- Runtime evidence: renderer tests **9 / 9 PASS**; exact Atlas verifier script accepts a valid synthetic pack and rejects an overlapping-writer pack.
+- Chunk H / Phase 9 Atlas/tooling promotion completed at `main@ee376e50936be6859b4b08dbbf57dbd8642f36fd`; Launch Overlays were then refreshed to that promoted execution base.
+- Current controller state: `PROMPTS_READY_FOR_DISPATCH`.
+- Current Launch Pack: `.orchestration/remaining-work/launch-packs/batch-001/manifest.json`.
+- Batch-001 contains six independent fresh-Codex BUILD prompts: `H3-B01, H3-C01, H3-E01, H3-A01, H3-D01, H3-F01`.
+- Prompts dispatched: **NO**.
+- **Next: start those six prompts concurrently in six fresh top-level Codex sessions, then return their compact terminal receipts to the controller for rolling-frontier reconciliation.**
 
 Do not reinterpret older sections below as requiring four roots, one heavy job, or serial chapter/certification barriers.
 

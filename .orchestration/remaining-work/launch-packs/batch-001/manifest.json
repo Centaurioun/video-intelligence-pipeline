@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-launch-pack.v1",
   "batch_id": "batch-001",
-  "generated_at_head": "dbc9fd46c7a9711bbfbdf054f1ecffc990ed2ba7",
+  "generated_at_head": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
   "fresh_codex_default": true,
   "instruction": "Open each numbered prompt in a fresh top-level Codex session unless its executor mode explicitly says otherwise.",
   "entries": [

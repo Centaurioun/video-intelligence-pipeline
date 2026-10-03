@@ -2,8 +2,8 @@
   "schema_version": 1,
   "record_type": "remaining_work_pre_dispatch_readiness",
   "date": "2026-10-03",
-  "candidate_head": "fab98f4e50355dc65124451146ad0eb839a1adb7",
-  "status": "PROMPTS_READY_FOR_DISPATCH_CANDIDATE_PENDING_MAIN_PROMOTION",
+  "candidate_head": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "status": "PROMPTS_READY_FOR_DISPATCH",
   "checks": {
     "ATLAS_READY": "YES",
     "TABLE_OF_CONTENTS_FROZEN": "YES",
@@ -16,10 +16,13 @@
     "ACTUAL_TREE_HASH_AUDIT": "PASS_33_OF_33",
     "LAUNCH_PROMPT_OVERLAY_READBACK": "PASS_6_OF_6",
     "GENERATED_SECRET_PATTERN_SCAN": "PASS_0_HITS",
-    "MODEL_RESOLUTION": "gpt-5.6-luna | reasoning=medium | family=LUNA"
+    "MODEL_RESOLUTION": "gpt-5.6-luna | reasoning=medium | family=LUNA",
+    "MAIN_PROMOTION": "YES",
+    "FRESH_MAIN_READBACK": "YES",
+    "OVERLAYS_REFRESHED_TO_PROMOTED_MAIN": "YES"
   },
   "limitations": {
-    "full_actual_tree_repo_local_verifier_process": "NOT_OBSERVED_FROM_GITHUB_CONNECTOR_SURFACE",
+    "full_actual_tree_repo_local_verifier_process": "NOT_OBSERVED_FROM_CONNECTOR_SURFACE; exact verifier script runtime on independent synthetic valid/negative fixtures PASS, plus fresh 33/33 real-tree byte audit.",
     "substitute_evidence": "Fresh 33/33 byte-hash/metadata audit, 6/6 launch-pack readback, exact verifier script synthetic runtime, exact renderer 9/9 runtime."
   },
   "authorization_preserved": {
@@ -30,5 +33,7 @@
     "gate_promotion": false,
     "real_media_edit_export": false
   },
-  "promotion_required_before_owner_dispatch": true
+  "promotion_required_before_owner_dispatch": false,
+  "promoted_main_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "launch_base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd"
 }
