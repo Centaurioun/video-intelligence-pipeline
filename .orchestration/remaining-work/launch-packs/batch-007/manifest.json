@@ -1,0 +1,35 @@
+{
+  "batch_id": "batch-007",
+  "entries": [
+    {
+      "core_ref": ".orchestration/remaining-work/prompts/H3-E02/core.md",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "label": "Generalize explicit human decision, revision binding, and editorial resume semantics",
+      "lane": "BUILD",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-004.json",
+      "prompt_ref": "prompts/01-H3-E02.md",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "state": "READY",
+      "task_id": "H3-E02",
+      "write_mode": "WRITE"
+    }
+  ],
+  "excluded_in_flight_task_ids": [
+    "H3-A03",
+    "H3-B04",
+    "H3-B05",
+    "H3-C02",
+    "H3-E01"
+  ],
+  "fresh_codex_default": true,
+  "generated_at_head": "39a5f84522539f2957be987cf35de95b723ae4c1",
+  "instruction": "Open each numbered prompt in a fresh top-level Codex session unless its executor mode explicitly says otherwise.",
+  "launch_bootstrap": {
+    "metadata_ref": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.json",
+    "preflight_script_ref": "scripts/preflight-remaining-work-launch.py",
+    "ref": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.0.3.md",
+    "sha256": "3111485898b77ec497f329df21391ea951ae0ecbeaecfdb058a152f17dfcf98f",
+    "version": "launch-bootstrap-v2.0.3"
+  },
+  "schema_version": "remaining-work-launch-pack.v1"
+}
