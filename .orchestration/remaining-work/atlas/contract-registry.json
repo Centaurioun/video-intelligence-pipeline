@@ -205,6 +205,24 @@
       "fingerprint": "02971473c5fee65e3018ea2ef06f731dc2ba6be5",
       "kind": "GIT_BLOB",
       "source": "src/vip_fvs/source_adapter.py@main"
+    },
+    {
+      "id": "gate1_benchmark_spec",
+      "fingerprint": "0ee6fee4851a8087f63aba12f626b513c5563915",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "docs/superpowers/specs/2026-09-13-gate1-representation-capability-benchmark-design.md@d39fad8412b904d7d79cad8e15688bd4b348991f"
+    },
+    {
+      "id": "gate1_synthetic_plan",
+      "fingerprint": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "docs/superpowers/plans/2026-09-13-gate1-synthetic-benchmark-scaffolding-v2.md@6071ff37028a7bf8e79fce39f77db4edb380cd6b"
+    },
+    {
+      "id": "execution_bootstrap_handoff",
+      "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62",
+      "kind": "GIT_BLOB",
+      "source": "docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md@main"
     }
   ]
 }
