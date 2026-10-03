@@ -528,7 +528,7 @@ def test_h1_a_h1_b_h1_c_h1_d_h1_e_h1_f_real_frozen_prompt_library_is_self_consis
     )
 
     assert index["generated_chapters"] == ["H1-A", "H1-B", "H1-C", "H1-D", "H1-E", "H1-F"]
-    assert index["library_state"] == "PARTIAL_H1_A_H1_B_H1_C_H1_D_H1_E_FROZEN"
+    assert index["library_state"] == "PARTIAL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_FROZEN"
     assert [e["task_id"] for e in index["entries"]] == expected
 
     for entry in index["entries"]:
