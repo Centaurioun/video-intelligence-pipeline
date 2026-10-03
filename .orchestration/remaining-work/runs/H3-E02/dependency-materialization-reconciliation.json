@@ -1,4 +1,5 @@
 {
+  "auto_merge_tree": "c7af2032fdbc5d0931f159c6462337d36cc7afcf",
   "conflict_paths": [
     ".orchestration/remaining-work/atlas/atlas.json",
     ".orchestration/remaining-work/atlas/contract-registry.json",
@@ -58,6 +59,18 @@
     ".orchestration/remaining-work/runs/H3-E01/verification/repair-verification.json"
   ],
   "source_test_conflict_paths": [],
+  "source_test_merge_blobs": {
+    "src/gate3/functional_prototype.py": "87c066aa9614616446bff05a4707ae66c191979f",
+    "src/gate3/refinement.py": "a27f0081a94900ad3abc37f09e04d26345428062",
+    "src/gate3/refinement_request.py": "b2512a0b04427815f0b96a3ecb5cc2ac5192dd43",
+    "src/vip_fvs/refinement_adapter.py": "e9b83ef1550ad4e57e1ce07479c58be675178fb6",
+    "tests/scripts/test_preflight_remaining_work_launch.py": "11e0781b33dfa1b3c5565927a48529839a019762",
+    "tests/scripts/test_render_remaining_work_launch_pack.py": "f79d6796c48c09a71a1833a58513c4abaf1a25bf",
+    "tests/scripts/test_verify_remaining_work_atlas.py": "cafabc363ded07ebc9a09255097b9bc52599d6f7",
+    "tests/vip_fvs/adversarial/test_temporal_authority.py": "6352733334ed671b992c1812968928800db8e8cf",
+    "tests/vip_fvs/unit/test_real_source_temporal_authority.py": "bcf5771b45aacdbbd62c9520fa0ba2942c4d4e14",
+    "tests/vip_fvs/unit/test_refinement_adapter.py": "543c46adab0c5d4fbf8bdfb36068cfcec39e0f38"
+  },
   "source_test_paths_from_dependency": [
     "src/gate3/functional_prototype.py",
     "src/gate3/refinement.py",

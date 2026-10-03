@@ -188,6 +188,31 @@ def test_e02_reconciliation_binding_revalidates_committed_blobs_and_merge_simula
     assert m.validate_e02_reconciliation_binding(ROOT, tampered_binding) == "reconciliation_record_sha256_mismatch"
 
 
+def test_e02_product_test_materialization_requires_exact_auto_merge_blobs():
+    m = load_mod()
+    paths = ["src/gate3/refinement.py", "tests/vip_fvs/unit/test_refinement.py"]
+    blobs = {path: "a" * 40 for path in paths}
+    record = {
+        "source_test_paths_from_dependency": paths,
+        "source_test_merge_blobs": blobs,
+    }
+    assert m.validate_e02_product_test_materialization(record, paths, blobs, blobs) is None
+
+    lost_candidate_bytes = dict(blobs, **{"src/gate3/refinement.py": "b" * 40})
+    assert m.validate_e02_product_test_materialization(
+        record, paths, blobs, lost_candidate_bytes
+    ) == "reconciliation_product_test_bytes_mismatch"
+
+
+def test_e02_reconciliation_binding_rejects_non_object_json_record(tmp_path):
+    m = load_mod()
+    record_path = tmp_path / m.E02_RECONCILIATION_RECORD_REF
+    record_path.parent.mkdir(parents=True)
+    record_path.write_text("[]\n")
+    binding = {"path": m.E02_RECONCILIATION_RECORD_REF, "disposition": "KEEP_CURRENT_CONTROLLER_WHOLE_FILE", "sha256": hashlib.sha256(b"[]\n").hexdigest()}
+    assert m.validate_e02_reconciliation_binding(tmp_path, {"dependency_materialization_reconciliation_ref": binding}) == "reconciliation_record_missing_or_invalid"
+
+
 @pytest.mark.parametrize(
     ("field", "value", "expected"),
     [

@@ -161,6 +161,24 @@ def _merge_tree_conflict_paths(output: str) -> list[str]:
     return sorted(set(paths))
 
 
+def validate_e02_product_test_materialization(
+    record: dict,
+    dependency_paths: list[str],
+    auto_merge_blobs: dict[str, str | None],
+    materialized_blobs: dict[str, str | None],
+) -> str | None:
+    """Require every E01 source/test delta to match Git's exact conflict-free merge result."""
+    expected_paths = sorted(dependency_paths)
+    if record.get("source_test_paths_from_dependency") != expected_paths:
+        return "reconciliation_product_test_path_set_mismatch"
+    expected_blobs = record.get("source_test_merge_blobs")
+    if not isinstance(expected_blobs, dict) or sorted(expected_blobs) != expected_paths:
+        return "reconciliation_product_test_blob_set_mismatch"
+    if expected_blobs != auto_merge_blobs or materialized_blobs != auto_merge_blobs:
+        return "reconciliation_product_test_bytes_mismatch"
+    return None
+
+
 def validate_e02_reconciliation_binding(root: Path, overlay: dict) -> str | None:
     """Verify E02's immutable reconciliation record, conflict simulation and ancestry."""
     ref = overlay.get("dependency_materialization_reconciliation_ref")
@@ -173,6 +191,8 @@ def validate_e02_reconciliation_binding(root: Path, overlay: dict) -> str | None
         raw = record_path.read_bytes()
         record = json.loads(raw)
     except Exception:
+        return "reconciliation_record_missing_or_invalid"
+    if not isinstance(record, dict):
         return "reconciliation_record_missing_or_invalid"
     if not isinstance(ref.get("sha256"), str) or hashlib.sha256(raw).hexdigest() != ref["sha256"]:
         return "reconciliation_record_sha256_mismatch"
@@ -219,6 +239,40 @@ def validate_e02_reconciliation_binding(root: Path, overlay: dict) -> str | None
     parent_ids = parents.stdout.strip().split()[1:]
     if parent_ids != [E02_RECONCILIATION_CONTROLLER_BASE_SHA, E02_RECONCILIATION_DEPENDENCY_SHA]:
         return "reconciliation_materialization_parents_mismatch"
+    merge_tree = _git(root, "rev-parse", f"{merge_sha}^{{tree}}", check=False)
+    if (
+        merge_tree.returncode
+        or merge_tree.stdout.strip() != record.get("materialization_merge_tree")
+    ):
+        return "reconciliation_materialization_tree_mismatch"
+    auto_merge_tree = next((line.strip() for line in simulation.stdout.splitlines() if line.strip()), "")
+    if not auto_merge_tree or len(auto_merge_tree) not in (40, 64):
+        return "reconciliation_auto_merge_tree_missing"
+    dependency_source_test_paths = _git(
+        root,
+        "diff",
+        "--name-only",
+        f"{E02_RECONCILIATION_CONTROLLER_BASE_SHA}..{E02_RECONCILIATION_DEPENDENCY_SHA}",
+        "--",
+        "src",
+        "tests",
+        check=False,
+    )
+    if dependency_source_test_paths.returncode:
+        return "reconciliation_product_test_diff_unavailable"
+    paths = sorted(path for path in dependency_source_test_paths.stdout.splitlines() if path)
+    auto_blobs: dict[str, str | None] = {}
+    materialized_blobs: dict[str, str | None] = {}
+    for path in paths:
+        auto_blob = _git(root, "rev-parse", f"{auto_merge_tree}:{path}", check=False)
+        result_blob = _git(root, "rev-parse", f"{merge_sha}:{path}", check=False)
+        auto_blobs[path] = auto_blob.stdout.strip() if auto_blob.returncode == 0 else None
+        materialized_blobs[path] = result_blob.stdout.strip() if result_blob.returncode == 0 else None
+    product_test_problem = validate_e02_product_test_materialization(
+        record, paths, auto_blobs, materialized_blobs
+    )
+    if product_test_problem:
+        return product_test_problem
     base_sha = overlay.get("base_sha")
     for ancestor in (E02_RECONCILIATION_DEPENDENCY_SHA, merge_sha):
         check = _git(root, "merge-base", "--is-ancestor", str(ancestor), str(base_sha), check=False)
