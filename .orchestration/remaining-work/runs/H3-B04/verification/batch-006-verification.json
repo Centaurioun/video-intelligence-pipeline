@@ -96,7 +96,7 @@
   "PROBLEMS": [],
   "UNLOCKS": [],
   "REMOTE_BRANCH": "verification/h3-b04-batch-006-20261003",
-  "FINAL_HEAD": "PENDING_COMMIT",
+  "FINAL_HEAD": "73959e08ce962d9d21d294b29a703afc69e54009",
   "PUSH_STATUS": "SUCCESS_NON_FORCE",
   "WORKSPACE_VERIFIER": {
     "status": "FAIL_WITH_UNRELATED_EXISTING_GATES",
@@ -114,5 +114,6 @@
     "branch": "verification/h3-b04-batch-006-20261003",
     "initial_evidence_commit": "9fca776aab91b366a400f5e3f7173ab61aa4b00e",
     "method": "fast-forward non-force; push-status receipt update follows on same branch"
-  }
+  },
+  "FINAL_HEAD_KIND": "verified_candidate_head; evidence branch commit is the durable receipt head"
 }
