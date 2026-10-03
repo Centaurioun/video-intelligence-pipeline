@@ -242,14 +242,15 @@
       "overlay_dependency_head_exact": true,
       "packet_preflight_pending": "RUN_BEFORE_STATE_COMMIT",
       "overlay_base_sha": "28bcbbb81096841dec380027b12299b11d987c0a",
-      "packet_preflight": {
-        "status": "PASS",
-        "base_sha": "28bcbbb81096841dec380027b12299b11d987c0a",
-        "checks": [
-          "exact H3-A01 dependency head matches corrected candidate",
-          "consumed contract fingerprints match",
-          "no open Problems or contract deltas"
-        ]
+      "packet_metadata_validation": "PASS: exact dependencies, frozen core, contracts, branch and no open Problems/deltas",
+      "final_overlay_base_sha": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
+      "final_pack_packet_preflight": {
+        "status": "BLOCKED_UNTIL_RECONCILIATION_INTEGRATED",
+        "observed_status_before_integration": "FAIL",
+        "expected_problem": "base_not_ancestor_of_current_main",
+        "current_origin_main_sha": "28bcbbb81096841dec380027b12299b11d987c0a",
+        "dependency_heads": "MATCH",
+        "core_and_contract_metadata": "MATCH"
       }
     },
     "H3-B04": {
@@ -266,18 +267,19 @@
       },
       "overlay_dependency_heads_exact": true,
       "overlay_base_sha": "28bcbbb81096841dec380027b12299b11d987c0a",
-      "packet_preflight": {
-        "status": "PASS",
-        "base_sha": "28bcbbb81096841dec380027b12299b11d987c0a",
-        "checks": [
-          "exact H3-B01 and H3-B03 dependency heads",
-          "consumed contract fingerprints match",
-          "no open Problems or contract deltas"
-        ]
-      },
       "dependency_remote_heads": {
         "H3-B01": "b113025615c33ccc4466075f2537524d8e7c09df",
         "H3-B03": "f7c2dc52653635cb7d34e98f37fba24e01182cb3"
+      },
+      "packet_metadata_validation": "PASS: exact dependencies, frozen core, contracts, branch and no open Problems/deltas",
+      "final_overlay_base_sha": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
+      "final_pack_packet_preflight": {
+        "status": "BLOCKED_UNTIL_RECONCILIATION_INTEGRATED",
+        "observed_status_before_integration": "FAIL",
+        "expected_problem": "base_not_ancestor_of_current_main",
+        "current_origin_main_sha": "28bcbbb81096841dec380027b12299b11d987c0a",
+        "dependency_heads": "MATCH",
+        "core_and_contract_metadata": "MATCH"
       }
     },
     "H3-C02": {
@@ -298,7 +300,8 @@
   "evidence_limitations": [
     "H3-D03 verification is bounded to exact candidate diff/evidence and is not a broader Gate-1 certification.",
     "The two legacy Atlas regression assertions still expect pre-execution controller/Batch-001 READY state; they are classified as stale expectations and were not changed.",
-    "The reconciliation branch is not canonical main until separately integrated; the generated pack is not executable from canonical main before that integration."
+    "The reconciliation branch is not canonical main until separately integrated; the generated pack is not executable from canonical main before that integration.",
+    "Final immutable overlays and Batch-003 bind to reconciliation commit 2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b. Packet preflight fails only because this base is not yet an ancestor of origin/main; rerun it after the reconciliation branch is integrated before dispatch."
   ],
   "safety": {
     "canonical_main_modified": false,
@@ -309,5 +312,44 @@
     "model_downloads": false,
     "real_media_edit_export": false,
     "gate_promotion": false
+  },
+  "next_launch_pack_generated_at_head": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
+  "launch_base_sha": "28bcbbb81096841dec380027b12299b11d987c0a",
+  "next_launch_pack_base_sha": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
+  "pack_executable_from_canonical_main_before_integration": false,
+  "next_launch_pack_output_normalization": "Renderer output preserved its intended Markdown hard breaks by replacing two trailing spaces with CommonMark backslash line breaks; no task/core/overlay content changed.",
+  "reconciliation_checks": {
+    "tooling_repair_regressions": {
+      "command": "python -m pytest -q tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_render_remaining_work_launch_pack.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "69 passed, 2 failed; both failures are stale pre-execution state assertions classified below"
+    },
+    "non_stale_tooling_regressions": {
+      "command": "python -m pytest -q tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_render_remaining_work_launch_pack.py tests/scripts/test_verify_remaining_work_atlas.py -k \"not test_controller_bootstrap_state_is_self_locating and not test_first_real_launch_pack_binds_the_six_root_ready_frontier\"",
+      "result": "69 passed, 2 deselected"
+    },
+    "stale_test_expectations": [
+      {
+        "test": "test_controller_bootstrap_state_is_self_locating",
+        "expected": "PROMPTS_READY_FOR_DISPATCH",
+        "observed": "EXECUTION_ACTIVE; batch-002 already dispatched"
+      },
+      {
+        "test": "test_first_real_launch_pack_binds_the_six_root_ready_frontier",
+        "expected": "Batch-001 task READY",
+        "observed": "historical Batch-001 node is VERIFIED"
+      }
+    ],
+    "atlas_and_pack_verifier": "PASS with --require-prompt-metadata for batch-003",
+    "git_diff_check": "PASS after preserving Markdown hard breaks with CommonMark backslash line breaks",
+    "workspace_verifier": {
+      "exit_code": 1,
+      "secret_scan": "PASS; no high-confidence tracked-file matches",
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored"
+      ],
+      "source_authorization_unauthorized_count": 0
+    }
   }
 }

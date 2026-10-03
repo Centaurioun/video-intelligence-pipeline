@@ -2,7 +2,7 @@
   "schema_version": "remaining-work-launch-overlay.v1",
   "task_id": "H3-B04",
   "version": "h3-b04-overlay-v1.0.0",
-  "base_sha": "28bcbbb81096841dec380027b12299b11d987c0a",
+  "base_sha": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
   "dependency_heads": {
     "H3-B01": "4bbb267c654dbe3c251041da4b297d7ef1f48556",
     "H3-B03": "b73416b731b5332d780c56692ee5f42911d1fae8"
@@ -20,5 +20,5 @@
     "ENV_ADMIN": 1
   },
   "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
-  "reconciled_at_head": "af82641b5401edaf1b9e926747c0a2127f9ad28f"
+  "reconciled_at_head": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b"
 }

@@ -1,0 +1,40 @@
+{
+  "batch_id": "batch-003",
+  "entries": [
+    {
+      "core_ref": ".orchestration/remaining-work/prompts/H3-A02/core.md",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "label": "Implement amended Task-4 parsed projection handoff over accepted Task-3 source",
+      "lane": "BUILD",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A02/overlay.json",
+      "prompt_ref": "prompts/01-H3-A02.md",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "state": "READY",
+      "task_id": "H3-A02",
+      "write_mode": "WRITE"
+    },
+    {
+      "core_ref": ".orchestration/remaining-work/prompts/H3-B04/core.md",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "label": "Decouple FVS retrieval/local-semantic adapters from experiment-shaped coupling through a stable product seam",
+      "lane": "BUILD",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay.json",
+      "prompt_ref": "prompts/02-H3-B04.md",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "state": "READY",
+      "task_id": "H3-B04",
+      "write_mode": "WRITE"
+    }
+  ],
+  "fresh_codex_default": true,
+  "generated_at_head": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
+  "instruction": "Open each numbered prompt in a fresh top-level Codex session unless its executor mode explicitly says otherwise.",
+  "launch_bootstrap": {
+    "metadata_ref": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.json",
+    "preflight_script_ref": "scripts/preflight-remaining-work-launch.py",
+    "ref": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.0.3.md",
+    "sha256": "3111485898b77ec497f329df21391ea951ae0ecbeaecfdb058a152f17dfcf98f",
+    "version": "launch-bootstrap-v2.0.3"
+  },
+  "schema_version": "remaining-work-launch-pack.v1"
+}
