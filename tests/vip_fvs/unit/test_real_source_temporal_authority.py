@@ -19,9 +19,10 @@ PROBE_TB = (1, 1000)
 
 # Sentinel: distinguishes "field omitted entirely" from "field present but None".
 _MISSING = object()
+_NO_REQUEST = object()
 
 
-def _refine_named_source(tmp_path: Path, request_identity=None, *, source_revision_id="rev-refinement-1",
+def _refine_named_source(tmp_path: Path, request_identity=_NO_REQUEST, *, source_revision_id="rev-refinement-1",
                          variant_tag=b""):
     """Build a deterministic local container and refine its measured PTS directly."""
     from gate3.container import parse_iso_bmff_timing
@@ -47,20 +48,85 @@ def _refine_named_source(tmp_path: Path, request_identity=None, *, source_revisi
         source_content_digest=source_digest,
         stream_index=measured["stream_index"],
         container_path=str(source),
-        request_identity=request_identity,
+        request_identity=(
+            None if request_identity is _NO_REQUEST else (
+                request_identity if not request_identity or set(request_identity).issubset({"request_id"}) else
+                _identity_for_measured_request(
+                    request_identity, source_revision_id=source_revision_id,
+                    source_locator=str(source), source_digest=source_digest,
+                    stream_index=measured["stream_index"], start_pts=0, end_pts=13,
+                )
+            )
+        ),
     )
     return record, source
 
 
 def _valid_refinement_request_identity(**overrides):
-    return {
+    payload = {
         "request_id": "request-refinement-1",
         "candidate_assertion_ref": "assertion-refinement-1",
+        "source_revision_id": "rev-refinement-1",
+        "source_locator": "source.mp4",
+        "expected_source_sha256": "b" * 64,
+        "selected_stream_index": 0,
+        "requested_start_pts": 0,
+        "requested_end_pts": 13,
         "producer_attempt_id": "attempt-refinement-1",
         "idempotency_key": "idem-refinement-1",
-        "request_digest": "a" * 64,
-        **overrides,
+        "expected_timebase": None,
     }
+    payload.update({key: value for key, value in overrides.items() if key in payload})
+    digest = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    return {
+        "request_id": payload["request_id"],
+        "candidate_assertion_ref": payload["candidate_assertion_ref"],
+        "producer_attempt_id": payload["producer_attempt_id"],
+        "idempotency_key": payload["idempotency_key"],
+        "request_digest": digest,
+        "request": payload,
+        **{key: value for key, value in overrides.items() if key not in payload},
+    }
+
+
+def _identity_for_measured_request(identity, *, source_revision_id, source_locator,
+                                   source_digest, stream_index, start_pts, end_pts):
+    default = _valid_refinement_request_identity()["request"]
+    request_overrides = {
+        key: value for key, value in identity.get("request", {}).items()
+        if key in default and value != default[key]
+    }
+    payload = {
+        **default,
+        "source_revision_id": source_revision_id,
+        "source_locator": source_locator,
+        "expected_source_sha256": source_digest,
+        "selected_stream_index": stream_index,
+        "requested_start_pts": start_pts,
+        "requested_end_pts": end_pts,
+        **request_overrides,
+    }
+    digest = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    result = {
+        "request_id": payload["request_id"],
+        "candidate_assertion_ref": payload["candidate_assertion_ref"],
+        "producer_attempt_id": payload["producer_attempt_id"],
+        "idempotency_key": payload["idempotency_key"],
+        "request_digest": digest,
+        "request": payload,
+    }
+    for key in ("request_id", "candidate_assertion_ref", "producer_attempt_id", "idempotency_key", "request_digest"):
+        if key in identity and key != "request_digest":
+            result[key] = identity[key]
+    supplied_digest = identity.get("request_digest")
+    if (isinstance(supplied_digest, str)
+            and (len(supplied_digest) != 64 or any(ch not in "0123456789abcdef" for ch in supplied_digest))):
+        result["request_digest"] = supplied_digest
+    return result
 
 
 def test_omitted_request_identity_cannot_emit_binding_measured_evidence(tmp_path: Path) -> None:
@@ -96,17 +162,33 @@ def test_request_identity_producer_attempt_must_match(tmp_path: Path) -> None:
     assert record.get("blocked") == "REFINEMENT_REQUEST_ATTEMPT_MISMATCH"
 
 
+@pytest.mark.parametrize("field,value", [
+    ("source_revision_id", "different-revision"),
+    ("expected_source_sha256", "c" * 64),
+    ("selected_stream_index", 1),
+    ("requested_end_pts", 25),
+])
+def test_request_commitment_must_match_measured_c2_inputs(tmp_path: Path, field, value) -> None:
+    identity = _valid_refinement_request_identity(**{field: value})
+
+    record, _ = _refine_named_source(tmp_path, identity)
+
+    assert record.get("blocked") == "REFINEMENT_REQUEST_C2_MISMATCH"
+    assert record.get("binding_eligible") is not True
+
+
 def test_request_identity_is_in_c2_binding_and_evidence_digest(tmp_path: Path) -> None:
     from gate3.refinement import BINDING_CHECK
 
-    identity = _valid_refinement_request_identity()
-    record, _ = _refine_named_source(tmp_path, identity)
+    record, _ = _refine_named_source(tmp_path, _valid_refinement_request_identity())
     binding = next(
         item for item in record["validation_results"]
         if item.get("check") == BINDING_CHECK
     )
 
-    assert binding["request_identity"] == identity
+    assert binding["request_identity"]["request"]["expected_source_sha256"] == record["source_content_digest"]
+    assert binding["request_identity"]["request"]["requested_start_pts"] == record["start_ticks"]
+    assert binding["request_identity"]["request"]["requested_end_pts"] == record["end_ticks"]
     assert _gate3_authority.assert_evidence_digest(
         _gate3_authority.RECORD_KIND_REFINEMENT, record
     ) == record["evidence_digest"]
@@ -138,6 +220,31 @@ def test_binding_predicate_rejects_evidence_without_request_identity(tmp_path: P
     assert not is_binding_eligible(changed)
 
 
+def test_binding_predicate_rejects_request_interval_mismatch(tmp_path: Path) -> None:
+    from gate3.refinement import BINDING_CHECK, is_binding_eligible
+
+    record, _ = _refine_named_source(tmp_path, _valid_refinement_request_identity())
+    changed = json.loads(json.dumps(record))
+    binding = next(
+        item for item in changed["validation_results"]
+        if item.get("check") == BINDING_CHECK
+    )
+    binding["request_identity"]["request"]["requested_end_pts"] = 25
+    binding["request_identity"]["request_digest"] = hashlib.sha256(
+        json.dumps(
+            binding["request_identity"]["request"],
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        ).encode("utf-8")
+    ).hexdigest()
+    changed["evidence_digest"] = _gate3_authority.evidence_digest(
+        _gate3_authority.RECORD_KIND_REFINEMENT, changed
+    )
+
+    assert not is_binding_eligible(changed)
+
+
 def test_identical_refinement_request_is_deterministic(tmp_path: Path) -> None:
     identity = _valid_refinement_request_identity()
     first, _ = _refine_named_source(tmp_path, identity)
@@ -151,7 +258,7 @@ def test_changed_request_identity_does_not_alias_refinement(tmp_path: Path) -> N
     second, _ = _refine_named_source(
         tmp_path,
         _valid_refinement_request_identity(
-            request_id="request-refinement-2", request_digest="b" * 64
+            request_id="request-refinement-2"
         ),
     )
 

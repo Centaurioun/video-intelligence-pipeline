@@ -137,6 +137,7 @@ def _request_identity(request: RefinementRequest) -> dict[str, str]:
         "producer_attempt_id": request.producer_attempt_id,
         "idempotency_key": request.idempotency_key,
         "request_digest": hashlib.sha256(payload.encode("utf-8")).hexdigest(),
+        "request": asdict(request),
     }
 
 

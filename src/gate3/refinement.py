@@ -157,22 +157,78 @@ def _binding_entry(record):
 
 def _request_identity_failure(request_identity,attempt_id):
     if request_identity is None:return "REFINEMENT_REQUEST_IDENTITY_REQUIRED"
-    required_identity={"request_id","candidate_assertion_ref","producer_attempt_id","idempotency_key","request_digest"}
+    required_identity={"request_id","candidate_assertion_ref","producer_attempt_id","idempotency_key","request_digest","request"}
     if (not isinstance(request_identity,Mapping) or set(request_identity)!=required_identity
             or any(not isinstance(request_identity.get(key),str) or not request_identity.get(key)
-                   for key in required_identity)):
+                   for key in required_identity-{"request"}) or not isinstance(request_identity.get("request"),Mapping)):
+        return "REFINEMENT_REQUEST_IDENTITY_INVALID"
+    request=request_identity["request"]
+    required_request={"request_id","candidate_assertion_ref","source_revision_id","source_locator",
+                      "expected_source_sha256","selected_stream_index","requested_start_pts",
+                      "requested_end_pts","producer_attempt_id","idempotency_key","expected_timebase"}
+    if set(request)!=required_request:
+        return "REFINEMENT_REQUEST_IDENTITY_INVALID"
+    if any(not isinstance(request.get(key),str) or not request.get(key)
+           for key in ("request_id","candidate_assertion_ref","source_revision_id","source_locator",
+                       "expected_source_sha256","producer_attempt_id","idempotency_key")):
+        return "REFINEMENT_REQUEST_IDENTITY_INVALID"
+    if (not isinstance(request.get("selected_stream_index"),int)
+            or isinstance(request.get("selected_stream_index"),bool)
+            or request["selected_stream_index"]<0
+            or not _exact_int(request.get("requested_start_pts"))
+            or not _exact_int(request.get("requested_end_pts"))
+            or request["requested_end_pts"]<=request["requested_start_pts"]):
+        return "REFINEMENT_REQUEST_IDENTITY_INVALID"
+    if (request_identity.get("request_id")!=request.get("request_id")
+            or request_identity.get("candidate_assertion_ref")!=request.get("candidate_assertion_ref")
+            or request_identity.get("producer_attempt_id")!=request.get("producer_attempt_id")
+            or request_identity.get("idempotency_key")!=request.get("idempotency_key")):
         return "REFINEMENT_REQUEST_IDENTITY_INVALID"
     if request_identity.get("producer_attempt_id")!=attempt_id:
         return "REFINEMENT_REQUEST_ATTEMPT_MISMATCH"
     request_digest=request_identity.get("request_digest")
     if len(request_digest)!=64 or any(ch not in "0123456789abcdef" for ch in request_digest):
         return "REFINEMENT_REQUEST_DIGEST_INVALID"
+    try:
+        canonical_request=authority.canonical_json(dict(request))
+    except (TypeError,ValueError):
+        return "REFINEMENT_REQUEST_IDENTITY_INVALID"
+    if hashlib.sha256(canonical_request.encode("utf-8")).hexdigest()!=request_digest:
+        return "REFINEMENT_REQUEST_DIGEST_INVALID"
     return None
+
+def _request_identity_matches_c2(request_identity,*,source_revision_id,source_digest,stream_index,
+                                 start,end,time_base,time_domain,container_path):
+    request=request_identity.get("request") if isinstance(request_identity,Mapping) else None
+    if not isinstance(request,Mapping):return False
+    if (time_domain!="source_pts" or request.get("source_revision_id")!=source_revision_id
+            or request.get("expected_source_sha256")!=source_digest
+            or request.get("selected_stream_index")!=stream_index
+            or request.get("requested_start_pts")!=start
+            or request.get("requested_end_pts")!=end):
+        return False
+    if container_path is not None and request.get("source_locator")!=str(container_path):return False
+    expected=request.get("expected_timebase")
+    if expected is not None:
+        if (not isinstance(expected,(list,tuple)) or len(expected)!=2
+                or not _exact_int(expected[0]) or not _exact_int(expected[1])
+                or expected[0]<=0 or expected[1]<=0):return False
+        if expected[0]*time_base.get("den")!=time_base.get("num")*expected[1]:return False
+    return True
 
 def _binding_covers(record):
     entry=_binding_entry(record)
     if entry is None:return False
     if _request_identity_failure(entry.get("request_identity"),record.get("attempt_id")):return False
+    if not _request_identity_matches_c2(entry["request_identity"],
+                                        source_revision_id=record.get("source_revision_id"),
+                                        source_digest=entry.get("source_bytes_sha256"),
+                                        stream_index=entry.get("measured_stream_index"),
+                                        start=record.get("start_ticks"),end=record.get("end_ticks"),
+                                        time_base=record.get("time_base",{}),
+                                        time_domain=record.get("time_domain"),
+                                        container_path=(_named_byte_source(entry) or {}).get("container_path")):
+        return False
     if entry.get("derivation") not in BYTE_BINDING_DERIVATIONS:return False
     if entry.get("source_bytes_sha256")!=record.get("source_content_digest"):return False
     # MAJOR-B: the selected stream identity is an exact integer on both sides (fx08 discipline:
@@ -456,6 +512,14 @@ def refine(table:PtsTable,requested:tuple[int,int],*,attempt_id:str,tool_identit
                                    stream_index=stream_index,time_domain=time_domain,
                                    precision=precision,start=start,end=end,
                                    end_is_stream_tail=end_tail)
+    if not _request_identity_matches_c2(request_identity,
+                                        source_revision_id=source_revision_id,
+                                        source_digest=facts["source_bytes_sha256"],
+                                        stream_index=facts["stream_index"],
+                                        start=start,end=end,
+                                        time_base={"num":table.time_base.num,"den":table.time_base.den},
+                                        time_domain=time_domain,container_path=container_path):
+        return {"blocked":"REFINEMENT_REQUEST_C2_MISMATCH"}
     tail_detail=None
     if end_tail:
         ok,tail_detail=_tail_state(table,facts,compare_end=end if not ordinal_space else None)
