@@ -1,0 +1,77 @@
+{
+  "portfolio_id": "remaining-work-execution-atlas-v1",
+  "goal_id": "H3-E01-20261003",
+  "lane_id": "H4-TEMPORAL-AUTHORITY-CRITIC",
+  "root_id": "root/H3-E01",
+  "status": "HANDOFF_READY",
+  "branch": "agent/h3-e01/temporal-authority-critic",
+  "worktree": "/Users/yusuf/.codex/worktrees/h3-e01-h4-temporal-authority-critic/video-intelligence-pipeline",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "inspected_head_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E01/lanes/H4-TEMPORAL-AUTHORITY-CRITIC.json"
+  ],
+  "write_mode": "one unique durable memo only; no source or test edits",
+  "findings": [
+    {
+      "id": "TEMPORAL-01",
+      "severity": "scope guard / in-scope contract requirement",
+      "path": "src/vip_fvs/refinement_adapter.py:125-168",
+      "symbol": "refine_retrieval_candidate",
+      "finding": "No seconds-times-FPS, nominal-frame, or semantic-seconds-to-PTS arithmetic found. requested_pts is type-checked as integer source ticks, PtsTable is built from parsed source PTS, and Gate-3 binding remeasures named bytes. However this legacy compatibility API treats the retrieval digest as optional (the mismatch check only runs when expected is truthy); that does not meet H3-E01's new RefinementRequest requirement for an exact expected source SHA-256. The new primary request path must require and compare that expected digest before measurement. Classify as in-scope work for the new contract, not evidence that fresh measurement is already bypassed in this predecessor path.",
+      "classification": "in_scope_required_in_new_request_path; legacy_predecessor_gap",
+      "evidence": ["src/vip_fvs/refinement_adapter.py:125-168", "src/gate3/refinement.py:129-166", "src/gate3/refinement.py:292-335"]
+    },
+    {
+      "id": "TEMPORAL-02",
+      "severity": "no defect observed",
+      "path": "src/vip_fvs/real_source_service.py:133-265,386-415",
+      "symbol": "_candidate_from_hit / _source_pts_interval / preparation refinement handoff",
+      "finding": "MATCHED retrieval evidence remains binding_eligible=false. The service uses a hit PTS only as a locator, requires exact timebase equivalence and membership in fresh selected-stream frame-presentation observations, chooses the next observed PTS for the half-open endpoint, then calls the Gate-3 refinement path. The resulting MEASURED authority is checked with gate3.refinement.is_binding_eligible before publication. No MATCHED-to-binding shortcut was found in this path.",
+      "classification": "in_scope_checked_no_defect_observed",
+      "evidence": ["src/vip_fvs/real_source_service.py:133-136", "src/vip_fvs/real_source_service.py:191-265", "src/vip_fvs/real_source_service.py:386-415"]
+    },
+    {
+      "id": "TEMPORAL-03",
+      "severity": "no defect observed",
+      "path": "src/gate3/refinement.py:292-335; src/gate3/temporal.py; src/gate3/pts.py",
+      "symbol": "refine / classify_vfr / PtsTable",
+      "finding": "The inspected source-tick and frame-ordinal paths use measured PTS enumeration, exact integer checks, and rational timebase handling. declared_rate is only used for VFR classification and does not convert requested seconds into frame indices. No seconds-times-FPS or nominal-FPS frame arithmetic defect was found in the searched Gate-3/FVS source paths.",
+      "classification": "in_scope_checked_no_defect_observed",
+      "evidence": ["src/gate3/refinement.py:292-335", "src/gate3/temporal.py:20-30", "src/gate3/pts.py:9-37"]
+    },
+    {
+      "id": "TEMPORAL-04",
+      "severity": "out-of-scope inherited display behavior",
+      "path": "src/vip_fvs/real_source_service.py:133-134,525-526",
+      "symbol": "_candidate_from_hit / ReviewBundle presentation",
+      "finding": "Semantic display intervals and fixed display-only seconds are floats, but remain tagged semantic_seconds/display_only and do not feed requested PTS/frame endpoints. No authority defect observed; preserve the typing/non-binding boundary during H3-E01 changes.",
+      "classification": "predecessor_behavior_no_scope_expansion",
+      "evidence": ["src/vip_fvs/real_source_service.py:133-136", "src/vip_fvs/real_source_service.py:525-526"]
+    }
+  ],
+  "searches": [
+    "rg -n -i 'fps|frame_rate|r_frame_rate|avg_frame_rate|nominal.*frame|seconds.*frame|frame.*seconds|\\*\\s*(fps|rate)|timestamp.*\\*|\\*.*timebase|seconds.*pts|pts.*seconds' src/gate3 src/vip_fvs tests/vip_fvs tests/gate3",
+    "rg -n 'requested_pts|endpoint|semantic|binding|MATCHED' tests/vip_fvs/adversarial/test_temporal_authority.py",
+    "rg -n 'source_revision_id.*(REQUIRED|empty|not)|not source_revision|SOURCE_REVISION' src/gate3/refinement.py src/vip_fvs/refinement_adapter.py tests/vip_fvs/unit/test_refinement_adapter.py"
+  ],
+  "test_entrypoints": [
+    {
+      "command": "python -m pytest tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/unit/test_real_source_temporal_authority.py -q",
+      "result": "NOT_RUN",
+      "detail": "Shell has no python command."
+    },
+    {
+      "command": "python3 -m pytest tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/unit/test_real_source_temporal_authority.py -q",
+      "result": "BLOCKED_ENVIRONMENT",
+      "detail": "/opt/homebrew/opt/python@3.14/bin/python3.14: No module named pytest"
+    }
+  ],
+  "open_problem_ids": [],
+  "blocker": "Focused tests were not executable because pytest is absent in the available Python 3.14 environment; this is environment evidence only, not a behavioral failure.",
+  "public_interfaces_changed": [],
+  "shared_surfaces_touched": [],
+  "produced_contract_deltas": [],
+  "unplanned_shared_surfaces": [],
+  "state_path": ".orchestration/remaining-work/runs/H3-E01/lanes/H4-TEMPORAL-AUTHORITY-CRITIC.json"
+}
