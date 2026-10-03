@@ -1,0 +1,31 @@
+{
+  "schema_version": "h3-a01-workspace-verification.v1",
+  "task_id": "H3-A01",
+  "verification_root": "/Users/yusuf/.codex/worktrees/pre-dispatch-sync-20261003/video-intelligence-pipeline",
+  "canonical_main_sha": "ec1f45b4a87daaad98ec09c17cfcc114550d9730",
+  "status": "FAIL_WITH_TWO_UNRELATED_BASELINE_FAILURES",
+  "passed_checks": [
+    "workspace structure and architecture checks",
+    "reference bootstrap dry-run",
+    "main branch and origin identity",
+    "source authorization boundary with unauthorized-count=0",
+    "high-confidence secret scan on canonical-main tracked index",
+    "GitHub repository visibility currently verified PRIVATE"
+  ],
+  "failed_checks": [
+    {
+      "check": "reference-pack source/map integrity",
+      "command": "python3 scripts/build-reference-pack.py --check",
+      "result": "failed because 132 expected files are absent from ignored external source checkouts; copied=0 verified=0 failed=132",
+      "scope_relation": "pre-existing external reference checkout availability; outside H3-A01 write domain"
+    },
+    {
+      "check": "prototype google-video-analyzer .env.local presence/ignore check",
+      "result": "file absent; .gitignore rule prototypes/google-video-analyzer/.gitignore:13 (*.local) confirms absent path is ignored if created",
+      "scope_relation": "pre-existing local environment-file state; outside H3-A01 write domain"
+    }
+  ],
+  "disposition": "recorded without repair; no H3-A01 path implicated",
+  "metadata_observation": "This verifier invocation made a read-only gh repo view and observed the repository is private; it does not change the historical Task-3 external metadata access classification, which remains NOT_OBSERVED.",
+  "changed_paths": []
+}

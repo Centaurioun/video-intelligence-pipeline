@@ -1,0 +1,27 @@
+{
+  "schema_version": "h3-a01-terminal-handoff.v1",
+  "task_id": "H3-A01",
+  "status": "BUILD_GREEN",
+  "launch_base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "candidate_generation": "1eaed512521144b5a119a0002552f53f71c20eff",
+  "feature_review_status": "PASS",
+  "focused_tests_status": "PASS",
+  "focused_tests": "252 passed in 94.59s",
+  "contract_deltas": [],
+  "problem_ids": [],
+  "changed_paths": [
+    ".orchestration/remaining-work/gate0-lineage/h1a-task3-task4-lineage.json",
+    ".orchestration/remaining-work/runs/H3-A01/focused-tests.json",
+    ".orchestration/remaining-work/runs/H3-A01/lanes/H4-A01-AMENDMENT-BLOB.json",
+    ".orchestration/remaining-work/runs/H3-A01/lanes/H4-A01-OBJECTS.json",
+    ".orchestration/remaining-work/runs/H3-A01/lanes/H4-A01-REGRESSION-BASELINE.json",
+    ".orchestration/remaining-work/runs/H3-A01/lanes/H4-A01-TREE-AUDIT.json",
+    ".orchestration/remaining-work/runs/H3-A01/lineage-record.json",
+    "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md"
+  ],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-A01/terminal-handoff.json",
+  "unlocks": [
+    "H3-A02"
+  ],
+  "push_status": "PENDING_FINAL_EXECUTION_BRANCH_SYNC"
+}
