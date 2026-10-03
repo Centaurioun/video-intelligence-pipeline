@@ -1,0 +1,70 @@
+{
+  "portfolio_id": "remaining-work-execution-atlas-v1",
+  "goal_id": "H3-E01-20261003",
+  "lane_id": "REVIEW-FINAL-20261003",
+  "root_id": "root/H3-E01",
+  "status": "HANDOFF_READY",
+  "branch": "agent/h3-e01/review-final-20261003",
+  "worktree": "/Users/yusuf/.codex/worktrees/h3-e01-final-review-20261003/video-intelligence-pipeline",
+  "base_sha": "9d5d6209cbee04937174df6ba242506fea1bfbc8",
+  "inspected_head_sha": "9d5d6209cbee04937174df6ba242506fea1bfbc8",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E01/lanes/REVIEW-FINAL-20261003.json"
+  ],
+  "write_mode": "unique review memo only; no product source or test edits",
+  "review_scope": "Feature review of H3-E01 candidate diff ee376e50936be6859b4b08dbbf57dbd8642f36fd..9d5d6209cbee04937174df6ba242506fea1bfbc8",
+  "summary": "Core temporal authority changes appear fail-closed: request identity is bound into measured evidence, parser byte digest and selected stream are checked, requested start PTS must be measured, end PTS/tail is checked by Gate-3, and no seconds/FPS conversion or editorial/render/export grant was found. One existing adapter regression suite has two stale mocked-parser failures.",
+  "findings": [
+    {
+      "id": "REVIEW-01",
+      "severity": "medium / should fix",
+      "path": "tests/vip_fvs/unit/test_refinement_adapter.py:16-20,58-64,79-91",
+      "symbol": "_fake_gate3 / compatibility-adapter tests",
+      "finding": "The strengthened adapter now requires parse_iso_bmff_timing output to include an exact selected stream_index. The existing test double omits stream_index, so test_semantic_hit_stays_non_binding_and_preserves_integer_pts and test_nonuniform_pts_are_used_verbatim_never_nominal_fps now fail with 'measured stream does not match requested stream'. Keep the production fail-closed check and update the parser fixture to report the selected stream (and add digest data where useful), so the compatibility path's intended behavior remains covered.",
+      "evidence": [
+        "src/vip_fvs/refinement_adapter.py:191-197",
+        "tests/vip_fvs/unit/test_refinement_adapter.py:16-20",
+        "tests/vip_fvs/unit/test_refinement_adapter.py:58-64",
+        "tests/vip_fvs/unit/test_refinement_adapter.py:79-91"
+      ],
+      "observed_test_result": "2 failed, 6 passed in tests/vip_fvs/unit/test_refinement_adapter.py and tests/vip_fvs/adversarial/test_provenance_authority.py"
+    }
+  ],
+  "reviewed_contract_points": {
+    "temporal_and_byte_authority": "No authority bypass observed. RefinementRequest checks exact integer PTS and digest shape; adapter hashes a named regular file, compares the expected and parser-measured digest, validates selected stream/timebase, and delegates interval/tail eligibility to Gate-3's byte-remeasurement predicate.",
+    "semantic_candidate_firewall": "Candidate envelope remains MATCHED and binding_eligible=false; semantic hit timing/rank/score are retained only as provenance. The measured refinement is separately checked for MEASURED and authoritative binding eligibility.",
+    "revision_vs_digest": "source_revision_id and SHA-256 remain distinct fields and both are passed into refinement identity/evidence.",
+    "request_identity": "Request ID, candidate assertion reference, producer attempt, idempotency key, and canonical request digest are attached to the byte-bound Gate-3 binding entry; attempt identity is checked against the refinement attempt.",
+    "stream_timebase_pts_tail": "Selected stream and media timescale are exact-typed, declared timebase is only cross-checked, requested start must be a measured PTS, and endpoint/tail contract is validated by Gate-3. No nominal-FPS arithmetic was found.",
+    "editorial_or_render_authority": "No path in the changed adapter/request code creates editorial acceptance, plan, render, production, or export authority."
+  },
+  "test_entrypoints": [
+    {
+      "command": "PYTHONPATH=src:. /Users/yusuf/.codex/worktrees/h3-e01-batch-001-20261003/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "result": "PASS",
+      "detail": "95 passed in 0.16s"
+    },
+    {
+      "command": "PYTHONPATH=src:. /Users/yusuf/.codex/worktrees/h3-e01-batch-001-20261003/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_provenance_authority.py",
+      "result": "FAIL",
+      "detail": "2 failed, 6 passed; both failures are the stale _fake_gate3 parser fixture omitting stream_index"
+    },
+    {
+      "command": "git diff --check ee376e50936be6859b4b08dbbf57dbd8642f36fd 9d5d6209cbee04937174df6ba242506fea1bfbc8",
+      "result": "PASS",
+      "detail": "No whitespace errors reported"
+    }
+  ],
+  "open_problem_ids": [],
+  "blocker": null,
+  "public_interfaces_changed": [
+    "src/gate3/refinement.py: refine(..., request_identity=...) optional identity input",
+    "src/gate3/refinement_request.py: RefinementRequest request envelope",
+    "src/vip_fvs/refinement_adapter.py: refine_requested_candidate primary path and compatibility wrapper"
+  ],
+  "shared_surfaces_touched": [],
+  "produced_contract_deltas": [],
+  "unplanned_shared_surfaces": [],
+  "disposition": "REQUEST_CHANGES",
+  "state_path": ".orchestration/remaining-work/runs/H3-E01/lanes/REVIEW-FINAL-20261003.json"
+}
