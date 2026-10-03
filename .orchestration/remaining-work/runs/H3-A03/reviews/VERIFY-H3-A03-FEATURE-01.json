@@ -1,0 +1,23 @@
+{
+  "schema_version": "h3-a03-feature-review.v1",
+  "run_id": "H3-A03-BUILD-20261003",
+  "lane_id": "VERIFY-H3-A03-FEATURE-01",
+  "status": "COMPLETE_SUPERSEDED_BY_CANDIDATE_REVISION",
+  "model": "gpt-6-luna",
+  "reasoning": "medium",
+  "base_sha": "fb3703d5",
+  "candidate_sha": "7071b5d65109fb8c0af568fbabc84d4a675675ec",
+  "review_range": "fb3703d5..7071b5d65109fb8c0af568fbabc84d4a675675ec",
+  "read_only": true,
+  "assessment": "No Critical or Important Task-5 findings. One Minor test-coverage finding: the literal fixture was round-tripped through the serializer but projected output was not directly compared to it.",
+  "finding": {
+    "severity": "MINOR",
+    "path": "tests/gate0/unit/test_evidence_projection.py",
+    "disposition": "RESOLVED_IN_SUCCESSOR_CANDIDATE",
+    "resolution_commit": "e37cdf509823add860fa2eb0d64b68a94ee1fba1",
+    "resolution": "The test now constructs a minimal validated source and primitive from the frozen literal vector, calls project_signed_image, and asserts exact projected bytes equal the independent fixture."
+  },
+  "declined_to_judge": ["H3-A04 and later tasks", "runtime or real-archive behavior", "test execution"],
+  "changed_paths": [],
+  "open_issues": []
+}
