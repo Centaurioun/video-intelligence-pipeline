@@ -17,11 +17,17 @@
     ".orchestration/remaining-work/runs/H3-A01/lanes/H4-A01-REGRESSION-BASELINE.json",
     ".orchestration/remaining-work/runs/H3-A01/lanes/H4-A01-TREE-AUDIT.json",
     ".orchestration/remaining-work/runs/H3-A01/lineage-record.json",
-    "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md"
+    "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md",
+    ".orchestration/remaining-work/runs/H3-A01/feature-review.json",
+    ".orchestration/remaining-work/runs/H3-A01/secret-audit.json",
+    ".orchestration/remaining-work/runs/H3-A01/terminal-handoff.json",
+    ".orchestration/remaining-work/runs/H3-A01/workspace-verification.json"
   ],
   "durable_handoff": ".orchestration/remaining-work/runs/H3-A01/terminal-handoff.json",
   "unlocks": [
     "H3-A02"
   ],
-  "push_status": "PENDING_FINAL_EXECUTION_BRANCH_SYNC"
+  "push_status": "PUSHED_FAST_FORWARD",
+  "remote_ref": "origin/execution/h3-a01-batch-001-20261003",
+  "canonical_main_integration": "NOT_PERFORMED"
 }
