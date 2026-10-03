@@ -1530,7 +1530,10 @@ def test_real_amendment_records_match_manifest_identity():
         assert record["amendment_ordinal"] == entry["amendment_ordinal"]
         assert (record.get("amends") or {}).get("amended_record_blob_sha") == \
             entry["amends_record_blob_sha"]
-    assert seen == [1, 2], seen
+    # The fixed bootstrap ref includes the Root-G, Root-H, and Root-O
+    # amendments. Keep the exact sequence pinned so fixture changes require
+    # an explicit test update.
+    assert seen == [1, 2, 3], seen
 
 def test_guard_cli_accepts_only_documented_forms():
     """GUARD: operational CLI is unchanged."""
