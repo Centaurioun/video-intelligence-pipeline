@@ -1,6 +1,11 @@
 {
   "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
   "candidate_generation": "c52b1b8089b2f903cab08ceb673913bab736d5d0",
+  "canonical_main_observation": {
+    "disposition": "EQUAL; no canonical-main integration attempted",
+    "local_main": "ec1f45b4a87daaad98ec09c17cfcc114550d9730",
+    "origin_main": "ec1f45b4a87daaad98ec09c17cfcc114550d9730"
+  },
   "canonical_main_sha": "ec1f45b4a87daaad98ec09c17cfcc114550d9730",
   "contract_deltas": [],
   "current_head_sha": "c52b1b8089b2f903cab08ceb673913bab736d5d0",
@@ -21,6 +26,7 @@
     "scope": "goal-local /tmp/h3-c01-env",
     "shared_environment_mutated": false
   },
+  "execution_branch": "execution/h3-c01-batch-001-20261003",
   "final_verification": {
     "candidate_sha": "c52b1b8089b2f903cab08ceb673913bab736d5d0",
     "compileall": "PASS",
@@ -105,7 +111,9 @@
   ],
   "packet_preflight": "PASS",
   "problems": [],
-  "push_status": "READY_NONFORCE_FAST_FORWARD",
+  "push_status": "PUSHED_CHECKPOINT",
+  "pushed_checkpoint_sha": "158496fe578f2de886dc35a1ba4ec442b3f629da",
+  "remote_execution_branch": "origin/execution/h3-c01-batch-001-20261003",
   "resolved_model": {
     "reasoning": "medium",
     "requested_family": "LUNA",
@@ -158,5 +166,10 @@
     "failure": "8 assertions failed because required manifest API is absent; 8 existing regressions passed",
     "result": "8 failed, 8 passed after the source-operation sentinel was moved before build/save/load"
   },
-  "workspace_preflight": "PASS"
+  "workspace_preflight": "PASS",
+  "workspace_preflight_final": {
+    "branch": "execution/h3-c01-batch-001-20261003",
+    "head_sha": "158496fe578f2de886dc35a1ba4ec442b3f629da",
+    "status": "PASS"
+  }
 }
