@@ -1,0 +1,41 @@
+{
+  "schema": "remaining-work.lane-handoff.v1",
+  "status": "HANDOFF_READY_RED_CONFIRMED",
+  "run_id": "H3-B05-BATCH-006-20261003",
+  "goal_id": "EXECUTE-BATCH006-H3-B05-BUILD",
+  "lane_id": "H3-B05-H4-INTEGRATION-TESTS",
+  "branch": "agent/h3-b05-batch-006/integration-tests",
+  "base_sha": "4e03ae874fb78684c1410fb232a071ae697b4224",
+  "head_sha": "9fad653aed78a56a524b3debbe40a4afbbd38409",
+  "changed_paths": [
+    "tests/vip_fvs/integration/test_product_index_query.py",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/integration_tests.json"
+  ],
+  "public_interfaces_changed": false,
+  "shared_surfaces_touched": [],
+  "consumed_contract_refs": [
+    ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
+    "src/vip_fvs/semantic_index.py",
+    "src/vip_fvs/local_semantic.py",
+    "src/vip_fvs/retrieval_adapter.py"
+  ],
+  "produced_contract_deltas": [],
+  "test_entrypoints": [
+    "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py"
+  ],
+  "test_output_summary": "8 failed, 0 passed. Collection succeeded with the existing .venv Python 3.14 runtime; failures are API/behavior RED: coordinator index_local_source/query_local_index are absent; CLI index-local/query-local commands and dispatch are absent. The initially suggested .venv-gate0 Python 3.11 interpreter failed collection because numpy is unavailable there; no environment changes or dependency installs were made.",
+  "exact_red_evidence": [
+    "AttributeError: module 'vip_fvs.coordinator' has no attribute 'index_local_source'",
+    "AttributeError: module 'vip_fvs.coordinator' has no attribute 'query_local_index'",
+    "argparse invalid choice: 'index-local' or 'query-local' (existing commands only: run, prepare-real, resume-real, preview-real)",
+    "assertion: index-local/query-local not present in parser choices"
+  ],
+  "open_problem_ids": [],
+  "blocker": null,
+  "model_identity": {
+    "family": "LUNA",
+    "concrete_model": "gpt-6-luna",
+    "reasoning": "medium"
+  },
+  "state_path": ".orchestration/remaining-work/runs/H3-B05/lanes/integration_tests.json"
+}
