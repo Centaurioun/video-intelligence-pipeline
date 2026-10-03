@@ -1,0 +1,41 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-E02",
+  "version": "h3-e02-overlay-after-e01-cd-001-v1.0.1",
+  "base_sha": "a8908a9244da79947354d515a17ba554a7d3f71e",
+  "dependency_heads": {
+    "H3-E01": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24"
+  },
+  "branch": "NOT_LAUNCHED",
+  "worktree": null,
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "reconciled_at_head": "a8908a9244da79947354d515a17ba554a7d3f71e",
+  "reconciled_contract_deltas": [
+    {
+      "problem_id": "H3-E01-CD-001",
+      "contract_id": "gate3_refinement",
+      "fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062",
+      "status": "COMPATIBLE_THROUGH_EXISTING_DIGEST_PINS",
+      "evidence_refs": [
+        "src/vip_fvs/review_bundle.py",
+        "src/vip_fvs/human_decision.py",
+        "src/vip_fvs/real_plan.py",
+        "tests/vip_fvs/unit/test_review_bundle.py",
+        "tests/vip_fvs/unit/test_human_decision.py",
+        "tests/vip_fvs/unit/test_real_plan.py"
+      ]
+    }
+  ],
+  "candidate_sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+  "candidate_tree": "994030816eca9db050a3ba53945baeb31b6c11a3"
+}

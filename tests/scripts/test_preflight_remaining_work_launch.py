@@ -166,6 +166,57 @@ def test_packet_preflight_rejects_contract_fingerprint_drift(tmp_path):
     assert got["recommended_state"] == "DIRTY_BY_CONTRACT_DELTA"
 
 
+def _authorize_fixture_transition(repo: Path, overlay_ref: Path, base: str, *, bad_output=False):
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    node = atlas["nodes"][0]
+    candidate_blob = git(repo, "rev-parse", f"{base}:src/task.py").stdout.strip()
+    node.update({
+        "state": "VERIFY_READY",
+        "candidate_generation": {
+            "sha": base,
+            "tree": git(repo, "rev-parse", f"{base}^{{tree}}").stdout.strip(),
+            "prompt_core_version": "h3-x01-core-v1.0.0",
+            "overlay_version": "x-overlay-v1",
+            "contract_fingerprints": {"contract_x": "a" * 40},
+        },
+        "produced_contracts": [{
+            "id": "contract_x",
+            "fingerprint": ("c" * 40) if bad_output else candidate_blob,
+        }],
+    })
+    atlas_path.write_text(json.dumps(atlas))
+    registry_path = repo / ".orchestration/remaining-work/atlas/contract-registry.json"
+    registry_path.write_text(json.dumps({
+        "entries": [{
+            "id": "contract_x",
+            "fingerprint": candidate_blob,
+            "kind": "GIT_BLOB",
+            "source": f"src/task.py@{base}",
+        }]
+    }))
+    return candidate_blob
+
+
+def test_packet_preflight_accepts_exact_producer_self_transition(tmp_path):
+    m = load_mod()
+    repo, overlay, base = make_packet_repo(tmp_path)
+    _authorize_fixture_transition(repo, overlay, base)
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "PASS"
+    assert got["checks"]["contract_fingerprints"] == "MATCH"
+
+
+def test_packet_preflight_rejects_producer_claim_not_matching_candidate_blob(tmp_path):
+    m = load_mod()
+    repo, overlay, base = make_packet_repo(tmp_path)
+    _authorize_fixture_transition(repo, overlay, base, bad_output=True)
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "DIRTY_BY_CONTRACT_DELTA"
+    assert "produced_contract_fingerprint_mismatch" in got["problems"]
+
+
 def test_packet_preflight_rejects_open_problem_before_build(tmp_path):
     m = load_mod()
     repo, overlay, _ = make_packet_repo(tmp_path, open_problems=["P-1"])

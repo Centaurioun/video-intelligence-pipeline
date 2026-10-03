@@ -7,6 +7,10 @@ import json
 import subprocess
 from pathlib import Path
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from remaining_work_contracts import authorized_self_transition, produced_blob_mismatches
+
 BUILD_STATES = {"BUILD_GREEN", "VERIFY_READY", "VERIFYING", "VERIFIED"}
 SOFT_BUILD_STATES = BUILD_STATES | {"REPAIRING"}
 LANE_FOR_STATE = {"READY": "BUILD", "VERIFY_READY": "VERIFY", "REPAIRING": "REPAIR"}
@@ -147,9 +151,27 @@ def packet_preflight(root: Path, task_id: str, overlay_path: Path) -> dict:
         return _result(task_id, "FAIL", recommended_state="DIRTY_BY_CONTRACT_DELTA", checks=checks, problems=["executor_or_resource_mismatch"])
 
     registry_by_id = {e.get("id"): e for e in registry.get("entries", []) if isinstance(e, dict)}
+    if produced_blob_mismatches(root, node, registry_by_id):
+        return _result(
+            task_id,
+            "FAIL",
+            recommended_state="DIRTY_BY_CONTRACT_DELTA",
+            checks=checks,
+            problems=["produced_contract_fingerprint_mismatch"],
+        )
     for contract in node.get("consumed_contracts") or []:
         current = registry_by_id.get(contract.get("id"))
-        if current is None or current.get("fingerprint") != contract.get("fingerprint"):
+        current_fingerprint = current.get("fingerprint") if current else None
+        if current is None or (
+            current_fingerprint != contract.get("fingerprint")
+            and not authorized_self_transition(
+                root,
+                node,
+                contract,
+                current_fingerprint,
+                registry_by_id,
+            )
+        ):
             return _result(
                 task_id,
                 "FAIL",

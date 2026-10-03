@@ -1,0 +1,39 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-B04",
+  "version": "h3-b04-verify-overlay-contract-transition-v1.0.0",
+  "base_sha": "a8908a9244da79947354d515a17ba554a7d3f71e",
+  "dependency_heads": {
+    "H3-B01": "4bbb267c654dbe3c251041da4b297d7ef1f48556",
+    "H3-B03": "b73416b731b5332d780c56692ee5f42911d1fae8"
+  },
+  "branch": "verification/h3-b04-contract-transition-20261003",
+  "worktree": null,
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "reconciled_at_head": "a8908a9244da79947354d515a17ba554a7d3f71e",
+  "contract_fingerprints": {
+    "vip_fvs_local_semantic": "851b18616d0b2e338e8221728bcfa5b423462156",
+    "vip_fvs_retrieval_adapter": "473948ce43ecc41f1b5e68a0208f58b217457fd0",
+    "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
+    "persistent_index_model_space": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384",
+    "persistent_index_search": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2"
+  },
+  "produced_contracts": {
+    "vip_fvs_retrieval_adapter": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+    "vip_fvs_local_semantic": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
+    "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+  },
+  "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+  "candidate_tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
+  "reconciled_contract_transition": ".orchestration/remaining-work/runs/H3-B04/contract-transition-reconciliation.json"
+}

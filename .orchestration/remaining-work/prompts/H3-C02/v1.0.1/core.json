@@ -1,0 +1,146 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-C02",
+  "prompt_core": {
+    "version": "h3-c02-core-v1.0.1",
+    "sha256": "40072ec522768553fd6dfc7f47bf3bbc090ca33b29cb9545f1a775f5a905ed40",
+    "goal": "Implement deterministic multi-source indexing from an explicit H3-C01 manifest, delegating semantic/index behavior to the stabilized H1-B product seam while preserving duplicate-byte reuse and per-source failure isolation.",
+    "dependencies": [
+      {
+        "node_id": "H3-C01",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      },
+      {
+        "node_id": "H3-B01",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      },
+      {
+        "node_id": "H3-B02",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      },
+      {
+        "node_id": "H3-B04",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      }
+    ],
+    "expected_deliverables": [
+      "Create src/vip_fvs/multi_source_index.py with frozen per-source and run result values and an index_multi_source_manifest(...) orchestration entry point.",
+      "Consume only the explicit MultiSourceManifest; do not crawl a directory or discover extra files inside this H3. Process entries in manifest canonical order.",
+      "Require an explicit source-use authorization/check seam with no permissive default before any source is read/indexed. Product code must not manufacture permission from the manifest's discovery policy reference.",
+      "Immediately before each index operation, verify the current local source is a regular file and its SHA-256 equals the manifest entry. A mismatch/refusal for one entry must not corrupt or invalidate already-COMPLETE unrelated entries.",
+      "Delegate generation/semantic-space/index mechanics to the H3-B04 stable SemanticIndexEngine seam. Preserve underlying INDEXED/SKIPPED_UNCHANGED/REUSED_DUPLICATE behavior; same bytes at a second locator must reuse the existing row range without re-embedding when the engine reports that disposition.",
+      "Return deterministic manifest_digest/generation_id/space_id plus one result per manifest entry; no query/refinement/editorial/render work occurs here."
+    ],
+    "read_scope": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      "docs/architecture/CANONICAL_CONTRACTS.md#blob=c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+      "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md#blob=18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+      "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-terminal-implementation.md#blob=3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md#blob=279c585d62becee5d369077c063d634fe54524a5",
+      "src/vip_fvs/source_adapter.py",
+      "src/vip_fvs/semantic_index.py (H3-B04 dependency output; exact launch-time contract comes from dependency head)",
+      "src/vip_fvs/retrieval_adapter.py",
+      "src/vip_fvs/real_source_service.py",
+      "experiments/persistent_local_index/indexer.py",
+      "experiments/persistent_local_index/storage.py",
+      "tests/vip_fvs/integration/test_multi_source_indexing.py",
+      "experiments/persistent_local_index/tests/test_indexer.py"
+    ],
+    "write_domain": [
+      "src/vip_fvs/real_source_service.py",
+      "src/vip_fvs/multi_source_index.py",
+      "experiments/persistent_local_index/indexer.py",
+      "tests/vip_fvs/integration/test_multi_source_indexing.py",
+      "experiments/persistent_local_index/tests/test_indexer.py",
+      ".orchestration/remaining-work/runs/H3-C02/"
+    ],
+    "consumed_contracts": [
+      {
+        "id": "persistent_index_terminal",
+        "fingerprint": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd"
+      },
+      {
+        "id": "vip_fvs_retrieval_adapter",
+        "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+      },
+      {
+        "id": "vip_fvs_real_source_service",
+        "fingerprint": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f"
+      },
+      {
+        "id": "vip_fvs_semantic_index",
+        "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+      }
+    ],
+    "prohibited_scope": [
+      "canonical-main integration or merge",
+      "protected/archive-media scanning, indexing, retrieval, decode, probe, or editing unless separately and currently authorized for exact sources/scope",
+      "provider/cloud inference or transport",
+      "model/checkpoint/weights download or silent model/runtime substitution",
+      "production render/export/publication/distribution",
+      "Gate promotion, benchmark-winner claims, or archive-scale readiness claims",
+      "semantic/model timestamps treated as exact edit boundaries",
+      "seconds-times-nominal-FPS inference for VFR/source-frame work",
+      "ANN/vector database, Redis/Kafka, daemon, local HTTP service, durable external queue, or distributed writer without separate measured justification/design",
+      "source mutation, rewrite, canonicalization, deletion, or cleanup",
+      "destructive Git: hard reset, git clean, force push, reflog/prune/destructive worktree cleanup"
+    ],
+    "focused_tests": [
+      "RED: test_multi_source_index_processes_exact_manifest_order_only",
+      "RED: test_multi_source_index_requires_explicit_authorizer_before_source_or_engine_access",
+      "RED: test_source_digest_change_refuses_that_entry_without_touching_unrelated_complete_entries",
+      "RED: test_duplicate_bytes_at_second_locator_preserve_reused_duplicate_disposition_and_row_range",
+      "RED: test_one_source_failure_is_recorded_and_later_independent_entries_continue",
+      "RED: test_multi_source_index_returns_one_result_per_manifest_entry_with_generation_and_space_identity",
+      "RED: test_multi_source_index_never_queries_refines_renders_or_mutates_source_bytes",
+      "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_indexing.py experiments/persistent_local_index/tests/test_indexer.py",
+      "git diff --check"
+    ],
+    "verification_hooks": [
+      "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "verification-before-completion"
+    ],
+    "h4_decomposition_guidance": [
+      "At launch, reconcile the actual H3-B01/B02/B04 dependency heads against the semantic assumptions in this core. If the stable engine seam cannot provide single-source index disposition/generation/space identity without bypassing authority, mark DIRTY_BY_CONTRACT_DELTA.",
+      "Dispatch concurrent lanes for orchestration/result types, authorization+source-digest preflight, duplicate/reuse integration behavior, and per-source failure isolation.",
+      "Use exclusive writers for multi_source_index.py, real_source_service.py if needed for a thin caller hook, and the two test files. Do not let C02 become a second persistent-index implementation.",
+      "Use injected/synthetic engine seams for the product orchestration tests; actual real/protected media and real model execution are not part of this build packet."
+    ],
+    "parallelism_contract": [
+      "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "ROOT_IS_CONTROL_PLANE",
+      "RECYCLE_TERMINAL_CHILD_SLOTS",
+      "EXCLUSIVE_WRITER_OWNERSHIP",
+      "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT"
+    ],
+    "failure_policy": {
+      "systematic_debugging_on_unexpected_failure": true,
+      "max_failed_generations_per_root_cause_family": 3,
+      "continue_unaffected_ready_work": true,
+      "contract_delta_action": "DIRTY_BY_CONTRACT_DELTA"
+    },
+    "receipt_contract": {
+      "required_fields": [
+        "TASK",
+        "STATUS",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "FOCUSED_TESTS",
+        "CANDIDATE_GENERATION",
+        "CONTRACT_DELTAS",
+        "PROBLEMS",
+        "DURABLE_HANDOFF",
+        "UNLOCKS",
+        "PUSH_STATUS"
+      ]
+    },
+    "executor_mode": "PARALLEL_PORTFOLIO",
+    "resource_class": "LIGHTWEIGHT_CPU_TEST"
+  }
+}

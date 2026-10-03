@@ -1,0 +1,38 @@
+{
+  "schema_version": "remaining-work-contract-transition-reconciliation.v1",
+  "problem_id": "H3-B04-CD-001",
+  "status": "CLOSED",
+  "candidate_generation": {
+    "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+    "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df"
+  },
+  "base_reconciliation_sha": "b9ef1d9e5931738a41d94e612c888490c9fcf310",
+  "transition_rule": "Preserve candidate consumed_contracts and candidate_generation.contract_fingerprints as launch evidence; record outputs in produced_contracts; advance registry to exact candidate blobs; exempt only the producer whose candidate-pinned source provenance proves each same-ID output.",
+  "surfaces": [
+    {
+      "id": "vip_fvs_retrieval_adapter",
+      "consumed": "473948ce43ecc41f1b5e68a0208f58b217457fd0",
+      "produced": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "source": "src/vip_fvs/retrieval_adapter.py@73959e08ce962d9d21d294b29a703afc69e54009"
+    },
+    {
+      "id": "vip_fvs_local_semantic",
+      "consumed": "851b18616d0b2e338e8221728bcfa5b423462156",
+      "produced": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
+      "source": "src/vip_fvs/local_semantic.py@73959e08ce962d9d21d294b29a703afc69e54009"
+    },
+    {
+      "id": "vip_fvs_semantic_index",
+      "consumed": null,
+      "produced": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+      "source": "src/vip_fvs/semantic_index.py@73959e08ce962d9d21d294b29a703afc69e54009"
+    }
+  ],
+  "historical_receipt_ref": ".orchestration/remaining-work/runs/H3-B04/receipt.json",
+  "historical_receipt_unchanged": true,
+  "tests": [
+    "tests/scripts/test_verify_remaining_work_atlas.py",
+    "tests/scripts/test_preflight_remaining_work_launch.py"
+  ],
+  "product_candidate_imported": false
+}

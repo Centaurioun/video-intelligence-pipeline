@@ -94,15 +94,15 @@
     },
     {
       "id": "vip_fvs_local_semantic",
-      "fingerprint": "851b18616d0b2e338e8221728bcfa5b423462156",
+      "fingerprint": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
       "kind": "GIT_BLOB",
-      "source": "src/vip_fvs/local_semantic.py@main"
+      "source": "src/vip_fvs/local_semantic.py@73959e08ce962d9d21d294b29a703afc69e54009"
     },
     {
       "id": "vip_fvs_retrieval_adapter",
-      "fingerprint": "473948ce43ecc41f1b5e68a0208f58b217457fd0",
+      "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
       "kind": "GIT_BLOB",
-      "source": "src/vip_fvs/retrieval_adapter.py@main"
+      "source": "src/vip_fvs/retrieval_adapter.py@73959e08ce962d9d21d294b29a703afc69e54009"
     },
     {
       "id": "vip_fvs_coordinator",
@@ -349,6 +349,12 @@
       "fingerprint": "c2052f28b8bd6e9e12eae0903269cc095d264e9e",
       "kind": "GIT_BLOB_PRESERVED_COMMIT",
       "source": "schemas/gate2/disposition.json@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "vip_fvs_semantic_index",
+      "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/semantic_index.py@73959e08ce962d9d21d294b29a703afc69e54009"
     }
   ]
 }
