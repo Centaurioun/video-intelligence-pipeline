@@ -199,6 +199,12 @@
       "fingerprint": "821bcd239baa60d5feae77bf55db2aa8489a07c3",
       "kind": "GIT_BLOB",
       "source": "src/vip_fvs/cli.py@main"
+    },
+    {
+      "id": "vip_fvs_source_adapter",
+      "fingerprint": "02971473c5fee65e3018ea2ef06f731dc2ba6be5",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/source_adapter.py@main"
     }
   ]
 }
