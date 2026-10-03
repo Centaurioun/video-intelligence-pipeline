@@ -17,6 +17,16 @@ LEDGER_GENESIS_COMMIT = "0f5b2c22965870578a4f57bd5fdcf84569c07a89"
 LEDGER_GENESIS_TREE = "6f90ab49e1ecea10b2f416e047891f594e17f447"
 LEDGER_V1_BLOB = "b61db24259cf53f76b687ea572c24bee0037295b"
 LEDGER_SNAPSHOT_PATH = ".orchestration/remaining-work/atlas/contract-transition-ledger.json"
+LEDGER_ANCHOR_BLOBS = {
+    ".orchestration/remaining-work/atlas/atlas.json": "61c6dac477427cc44ab9b782bc06c517daa67b69",
+    ".orchestration/remaining-work/atlas/contract-registry.json": "ec94c2ac5e2a13fe09acad0ee8a2759ab59ac8a8",
+    ".orchestration/remaining-work/prompts/H3-B01/core.json": "89d09cf417ef54084a831c23dc2ccdc5466aad10",
+    ".orchestration/remaining-work/prompts/H3-B01/core.md": "012ad8b34240198131ea1174952d30f9b212d1ba",
+    ".orchestration/remaining-work/prompts/H3-B02/core.json": "4ac7e07bf9585dbb6a137502a237c867567c2762",
+    ".orchestration/remaining-work/prompts/H3-B02/core.md": "8dbb3b192db40310e86ef67b96dca2facefb5c78",
+    ".orchestration/remaining-work/prompts/H3-B02/overlay.json": "50c754c3be5b09a5b71fdcf9d2748563f3922240",
+    LEDGER_SOURCE_PATH: LEDGER_V1_BLOB,
+}
 
 
 def canonical_transition_ledger_bytes(ledger: dict) -> bytes:
@@ -47,6 +57,88 @@ def _git_object_text(root: Path, expression: str) -> str | None:
     if result.returncode != 0:
         return None
     return result.stdout.strip()
+
+
+def _safe_source_path(value: Any) -> bool:
+    if not isinstance(value, str) or not value or value.startswith("/") or "\\" in value:
+        return False
+    parts = value.split("/")
+    return all(part not in {"", ".", ".."} for part in parts)
+
+
+def _is_ancestor(root: Path, ancestor: str, descendant: str) -> bool:
+    result = subprocess.run(
+        ["git", "-C", str(root), "merge-base", "--is-ancestor", ancestor, descendant],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    return result.returncode == 0
+
+
+def _validate_immutable_git_evidence(
+    root: Path, baseline: dict, edges: list, atlas_by_id: dict
+) -> list[str]:
+    errors: list[str] = []
+    for path, expected_blob in LEDGER_ANCHOR_BLOBS.items():
+        actual = _git_object_text(root, f"{LEDGER_GENESIS_COMMIT}:{path}")
+        if actual != expected_blob:
+            errors.append("ledger_baseline_invalid")
+            break
+    baseline_commit = _field(baseline, "commit_sha", "commit")
+    baseline_tree = _field(baseline, "tree_sha", "tree")
+    baseline_path = _field(baseline, "source_path", "source")
+    baseline_blob = _field(baseline, "blob_sha", "blob")
+    if (
+        baseline_commit != LEDGER_GENESIS_COMMIT
+        or _git_object_text(root, f"{baseline_commit}^{{commit}}") != LEDGER_GENESIS_COMMIT
+        or baseline_tree != LEDGER_GENESIS_TREE
+        or _git_object_text(root, f"{baseline_commit}^{{tree}}") != LEDGER_GENESIS_TREE
+        or baseline_path != LEDGER_SOURCE_PATH
+        or baseline_blob != LEDGER_V1_BLOB
+        or _git_object_text(root, f"{baseline_commit}:{baseline_path}") != LEDGER_V1_BLOB
+    ):
+        errors.append("ledger_baseline_invalid")
+
+    previous_commit = baseline_commit
+    for edge in edges:
+        if not isinstance(edge, dict):
+            continue
+        candidate = _field(edge, "candidate_commit_sha", "candidate_commit")
+        tree = _field(edge, "candidate_tree_sha", "candidate_tree")
+        path = _field(edge, "source_path", "source")
+        blob = _field(edge, "source_blob_sha", "source_blob", "result_fingerprint")
+        if not isinstance(candidate, str) or not GIT_COMMIT.fullmatch(candidate):
+            errors.append("ledger_candidate_commit_invalid")
+            continue
+        if _git_object_text(root, f"{candidate}^{{commit}}") != candidate:
+            errors.append("ledger_candidate_commit_invalid")
+        if not isinstance(tree, str) or not GIT_BLOB.fullmatch(tree):
+            errors.append("ledger_candidate_tree_mismatch")
+        elif _git_object_text(root, f"{candidate}^{{tree}}") != tree:
+            errors.append("ledger_candidate_tree_mismatch")
+        if not _safe_source_path(path) or path != LEDGER_SOURCE_PATH:
+            errors.append("ledger_source_path_invalid")
+        elif not isinstance(blob, str) or not GIT_BLOB.fullmatch(blob):
+            errors.append("ledger_source_blob_mismatch")
+        else:
+            actual_blob = _git_object_text(root, f"{candidate}:{path}")
+            if actual_blob != blob or blob != edge.get("result_fingerprint"):
+                errors.append("ledger_source_blob_mismatch")
+        if isinstance(previous_commit, str) and GIT_COMMIT.fullmatch(previous_commit):
+            if not _is_ancestor(root, previous_commit, candidate):
+                errors.append("ledger_candidate_ancestry_invalid")
+        producer = _field(edge, "producer_task_id", "producer_task")
+        node = atlas_by_id.get(producer) if isinstance(producer, str) else None
+        generation = node.get("candidate_generation") if isinstance(node, dict) else None
+        if (
+            not isinstance(generation, dict)
+            or generation.get("sha") != candidate
+            or generation.get("tree", tree) != tree
+        ):
+            errors.append("ledger_candidate_commit_invalid")
+        previous_commit = candidate
+    return errors
 
 
 def _snapshot_from_git(root: Path, commit: str) -> dict | None:
@@ -140,6 +232,8 @@ def validate_transition_ledger(
             for index, ordinal in enumerate(ordinals, start=1)
         ):
             errors.append("ledger_edge_missing")
+
+    errors.extend(_validate_immutable_git_evidence(root, baseline, edges, atlas_by_id))
 
     prior_result = baseline.get("fingerprint")
     for edge in edges:

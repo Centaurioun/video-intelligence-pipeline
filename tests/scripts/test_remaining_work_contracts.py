@@ -136,3 +136,82 @@ def test_later_ledger_snapshot_must_append_prior_committed_edges(tmp_path: Path)
     assert "ledger_history_rewrite" in contracts.validate_transition_ledger(
         root, later, fixture["registry_by_id"], fixture["atlas_by_id"]
     )
+
+
+def test_genesis_anchor_commit_and_path_blobs_are_fixed(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(tmp_path / "genesis")
+    expected = {
+        ".orchestration/remaining-work/atlas/atlas.json": "61c6dac477427cc44ab9b782bc06c517daa67b69",
+        ".orchestration/remaining-work/atlas/contract-registry.json": "ec94c2ac5e2a13fe09acad0ee8a2759ab59ac8a8",
+        ".orchestration/remaining-work/prompts/H3-B01/core.json": "89d09cf417ef54084a831c23dc2ccdc5466aad10",
+        ".orchestration/remaining-work/prompts/H3-B01/core.md": "012ad8b34240198131ea1174952d30f9b212d1ba",
+        ".orchestration/remaining-work/prompts/H3-B02/core.json": "4ac7e07bf9585dbb6a137502a237c867567c2762",
+        ".orchestration/remaining-work/prompts/H3-B02/core.md": "8dbb3b192db40310e86ef67b96dca2facefb5c78",
+        ".orchestration/remaining-work/prompts/H3-B02/overlay.json": "50c754c3be5b09a5b71fdcf9d2748563f3922240",
+        "experiments/persistent_local_index/indexer.py": "b61db24259cf53f76b687ea572c24bee0037295b",
+    }
+    for path, blob in expected.items():
+        actual = subprocess.run(
+            ["git", "-C", str(fixture["root"]), "rev-parse", "--verify", f'{fixture["baseline_commit"]}:{path}'],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        assert actual == blob
+
+    ledger = copy.deepcopy(fixture["ledger"])
+    ledger["genesis_anchor"]["commit"] = "1" * 40
+    assert "ledger_baseline_invalid" in contracts.validate_transition_ledger(
+        fixture["root"], ledger, fixture["registry_by_id"], fixture["atlas_by_id"]
+    )
+
+
+def test_edge_result_equals_blob_at_exact_candidate_commit(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(tmp_path / "exact-candidate")
+
+    assert contracts.validate_transition_ledger(
+        fixture["root"], fixture["ledger"], fixture["registry_by_id"], fixture["atlas_by_id"]
+    ) == []
+
+
+def test_edge_rejects_candidate_tree_or_source_blob_mismatch(tmp_path: Path) -> None:
+    wrong_tree = make_linear_contract_history(tmp_path / "wrong-tree", variant="wrong_declared_tree")
+    assert "ledger_candidate_tree_mismatch" in contracts.validate_transition_ledger(
+        wrong_tree["root"], wrong_tree["ledger"], wrong_tree["registry_by_id"], wrong_tree["atlas_by_id"]
+    )
+
+    fixture = make_linear_contract_history(tmp_path / "wrong-blob")
+    ledger = copy.deepcopy(fixture["ledger"])
+    ledger["edges"][1]["source_blob"] = "0" * 40
+    assert "ledger_source_blob_mismatch" in contracts.validate_transition_ledger(
+        fixture["root"], ledger, fixture["registry_by_id"], fixture["atlas_by_id"]
+    )
+
+    wrong_path = make_linear_contract_history(
+        tmp_path / "wrong-path-object", variant="wrong_source_path"
+    )
+    assert "ledger_source_path_invalid" in contracts.validate_transition_ledger(
+        wrong_path["root"],
+        wrong_path["ledger"],
+        wrong_path["registry_by_id"],
+        wrong_path["atlas_by_id"],
+    )
+
+
+@pytest.mark.parametrize("unsafe_path", ["", "/absolute/path", "../indexer.py", "a/../indexer.py"])
+def test_edge_rejects_mutable_refs_and_unsafe_source_path(tmp_path: Path, unsafe_path: str) -> None:
+    fixture = make_linear_contract_history(tmp_path / "unsafe-path")
+    ledger = copy.deepcopy(fixture["ledger"])
+    ledger["edges"][1]["source_path"] = unsafe_path
+    assert "ledger_source_path_invalid" in contracts.validate_transition_ledger(
+        fixture["root"], ledger, fixture["registry_by_id"], fixture["atlas_by_id"]
+    )
+
+
+def test_edge_rejects_mutable_candidate_ref(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(tmp_path / "mutable-ref")
+    ledger = copy.deepcopy(fixture["ledger"])
+    ledger["edges"][1]["candidate_commit"] = "main"
+    assert "ledger_candidate_commit_invalid" in contracts.validate_transition_ledger(
+        fixture["root"], ledger, fixture["registry_by_id"], fixture["atlas_by_id"]
+    )
