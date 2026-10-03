@@ -17,7 +17,5 @@
     "ENV_ADMIN": 1
   },
   "resolved_model_identity": "gpt-5.6-luna | reasoning=medium | family=LUNA",
-  "reconciled_at_head": "dbc9fd46c7a9711bbfbdf054f1ecffc990ed2ba7",
-  "prompt_core_version": "h3-c01-core-v1.0.0",
-  "prompt_core_sha256": "ea1d16e542227ee2da06198c86c545af631c49281c7524adce2d64107eeea3e6"
+  "reconciled_at_head": "dbc9fd46c7a9711bbfbdf054f1ecffc990ed2ba7"
 }
