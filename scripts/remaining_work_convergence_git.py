@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from dataclasses import dataclass
@@ -30,6 +31,7 @@ def _run_git(repo_root: Path, *args: str) -> bytes:
         result = subprocess.run(
             ["git", "-C", str(repo_root), *args],
             check=False,
+            env={**os.environ, "GIT_NO_REPLACE_OBJECTS": "1"},
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )
