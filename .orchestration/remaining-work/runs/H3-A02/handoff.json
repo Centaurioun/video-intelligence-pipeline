@@ -21,5 +21,6 @@
   "problems": ["P-H3-A02-DEP-MERGE-001"],
   "durable_handoff": ".orchestration/remaining-work/runs/H3-A02/handoff.json",
   "unlocks": [],
-  "push_status": "PENDING"
+  "push_status": "PUSHED_NON_FORCE",
+  "pushed_checkpoint_sha": "7d3972c5e94ff8614c6c8c77dc58f313bea19202"
 }
