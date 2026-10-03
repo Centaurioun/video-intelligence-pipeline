@@ -1,0 +1,75 @@
+{
+  "portfolio_id": "remaining-work-execution-atlas-v1",
+  "goal_id": "H3-E01-20261003",
+  "lane_id": "H4-ENDPOINTS-TAIL",
+  "root_id": "root/H3-E01",
+  "branch": "agent/h3-e01/endpoints-tail",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "head_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "changed_paths": [],
+  "state_path": ".orchestration/remaining-work/runs/H3-E01/lanes/H4-ENDPOINTS-TAIL.json",
+  "scope_note": "Requested src/gate3/adapter.py does not exist; inspected render_adapter.py only as a path check. Analysis is based on pts.py, container.py, refinement.py, temporal.py, ordinal.py, and real-source/adversarial temporal tests. No source/tests changed.",
+  "findings": [
+    {
+      "topic": "CFR and VFR/nonuniform PTS",
+      "status": "IMPLEMENTED_WITH_GAPS_IN_DIRECT_REGRESSION_COVERAGE",
+      "evidence": "container.parse_iso_bmff_timing expands stts deltas and optional ctts offsets, then sorts presentation PTS; PtsTable rejects decreasing PTS but retains duplicates. temporal.classify_vfr compares observed adjacent PTS deltas and does not infer endpoints from nominal rate. refine uses measured PTS membership, refuses discontinuity-spanning intervals, and persists VFR classification. No focused tests were found for temporal.resolve_start/resolve_end/tail_end in tests/gate3.",
+      "recommended_cases": [
+        "CFR sequence: exact start resolves to itself, exact exclusive end resolves to next strictly later PTS; no rate-derived frame coordinate.",
+        "Nonuniform PTS with a misleading declared rate: classify_vfr remains driven by enumerated deltas and records declared-rate deviation; endpoint snapping follows retained PTS only.",
+        "Nonuniform tail: last_delta_ticks without rate_regime=uniform refuses; duration_ts-backed tail is accepted only with matching measured duration facts."
+      ]
+    },
+    {
+      "topic": "Measured endpoint membership and half-open semantics",
+      "status": "CORE_GUARDS_PRESENT",
+      "evidence": "refine(source_pts) requires start to be a measured PTS member; an end that is not a member is treated as stream-tail and requires measured container authority. source_frame uses retained presentation ordinals and requires 0 <= start < end <= retained count. Interval enforces endpoint_semantics=half_open and duration is end-start. Binding predicate rechecks endpoint membership/ordinal range against the byte-bound enumeration.",
+      "recommended_cases": [
+        "Reject a packet-only/unmeasured endpoint or arbitrary interior tick while accepting adjacent measured PTS [40,80).",
+        "Reject bool/float endpoint values and reversed/equal endpoints without TypeError or coercion.",
+        "source_frame [n-1,n) is valid tail boundary in ordinal coordinates, while n+1 refuses; verify no comparison of duration ticks to ordinal end."
+      ]
+    },
+    {
+      "topic": "Tail extent authority",
+      "status": "MEASURED_DURATION_IS_AUTHORITATIVE; FALLBACK_IS_RISKY",
+      "evidence": "refine requires container_path for source_pts tail and _tail_state derives duration_ts from byte-bound facts. Container duration_consistency must be MATCH for tail binding. A public temporal.tail_end fallback still authorizes last_pts+last_delta when rate_regime='uniform'; that policy merits explicit contract test, especially because measured table uniformity is not itself checked by tail_end. Persisted-artifact tail validation without tail_duration_ticks only checks duration_ts > last PTS and MATCH; byte resolution later recomputes declared facts against bytes.",
+      "recommended_cases": [
+        "Mismatch duration consistency yields non-binding tail; duration_ts <= last PTS fails closed.",
+        "Requested source_pts tail end differing from recomputed duration_ts is refused with TAIL_RECOMPUTED_END_DIFFERS.",
+        "Uniform-rate fallback is tested only if still contract-authorized; ensure nonuniform PTS cannot receive a derived last-delta tail merely from a caller label."
+      ]
+    },
+    {
+      "topic": "Existing failure behavior",
+      "status": "FAIL_CLOSED_BUT_RETURN_SHAPES_VARY",
+      "evidence": "refine returns named non-binding records for byte-authority failures, but returns bare blocked dicts for unsupported domain, precision, stream, degenerate intervals, unmeasured start, no measured tail container, and discontinuity. Container parsing raises deterministic ValueError for unsupported/ambiguous timing structures. No runtime behavior was executed in this read-only analysis.",
+      "recommended_cases": [
+        "Pin exact blocked reason for non-member start, absent tail container, duration mismatch, and tail end mismatch.",
+        "Ensure callers/verifier handle both bare blocked responses and named non-binding records without treating either as authority."
+      ]
+    }
+  ],
+  "tests": {
+    "executed": [],
+    "suggested_exact_commands": [
+      "pytest -q tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py",
+      "pytest -q tests/gate3/test_fvs_synthetic.py"
+    ],
+    "coverage_gap": "No dedicated tests/gate3 temporal endpoint/tail test module exists in current file listing; current real-source temporal tests cover membership and half-open metadata but not gate3.resolve_start/resolve_end or tail_end directly."
+  },
+  "problems": [
+    {
+      "id": "H4-ENDPOINTS-TAIL-P1",
+      "severity": "coverage_gap",
+      "summary": "Direct temporal helper regressions for CFR/VFR endpoint snapping and authoritative tail rules were not located."
+    },
+    {
+      "id": "H4-ENDPOINTS-TAIL-P2",
+      "severity": "contract_question",
+      "summary": "temporal.tail_end accepts a caller-declared uniform last-delta fallback without validating observed PTS uniformity; clarify whether this helper remains in authorized contract or deprecate for binding authority."
+    }
+  ],
+  "blocker": null
+}
