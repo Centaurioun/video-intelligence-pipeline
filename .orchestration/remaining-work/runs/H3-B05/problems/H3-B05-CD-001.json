@@ -2,7 +2,7 @@
   "schema_version": "remaining-work-problem.v1",
   "problem_id": "H3-B05-CD-001",
   "task_id": "H3-B05",
-  "status": "OPEN",
+  "status": "CLOSED",
   "classification": "REGISTERED_CONTRACT_DELTA_ADJUDICATION",
   "source_batch": "batch-006",
   "candidate_generation": {
@@ -31,15 +31,18 @@
     "historical_receipt_claim": "CONTRACT_DELTAS=[]; contradicted by exact registered source blob differences in the exact candidate.",
     "candidate_validation": "Both exact candidate tree blobs equal git object hashes for the registered producer paths.",
     "code_verification": "PASS; 18 focused tests PASS; exact candidate review NO_FINDINGS; independent audit PASS_WITH_CAVEATS.",
-    "historical_receipt_preserved": true
+    "historical_receipt_preserved": true,
+    "registry_transition_validation": "Atlas verifier PASS; source paths are pinned to exact B05 candidate and match the produced fingerprints.",
+    "consumer_audit": "Mechanical current Atlas audit: vip_fvs_coordinator was consumed by B05 self and C05; C05 is rebound in the versioned successor. vip_fvs_cli had no Atlas consumer beyond B05 self-consumption.",
+    "preflights": "H3-A03, H3-C02, and H3-B05 packet preflights all PASS with origin/main at 0f5b2c22965870578a4f57bd5fdcf84569c07a89."
   },
-  "disposition": "OPEN_PENDING_ATLAS_AND_PREFLIGHT",
-  "reason": "The existing consumed_contracts/produced_contracts model represents same-ID producer transitions while preserving launch-time consumed fingerprints. The exact candidate blobs and stale C05 consumer have been identified; closure awaits Atlas and simulated-canonical packet preflight verification.",
+  "disposition": "RESOLVED_AUTHORIZED_PRODUCER_TRANSITION",
+  "reason": "Both candidate output blobs exactly match the exact candidate tree; registry source provenance and the authorized producer self-transition validate; stale H3-C05 binding was updated in C05 v1.0.2; Atlas and every generated packet preflight pass against canonical origin/main. Historical B05 receipt remains unchanged.",
   "affected_consumers": [
     "H3-C05"
   ],
   "descendant_disposition": "H3-C05 remains PLANNED because its H3-C04 HARD_BUILD_DEPENDENCY is unsatisfied; its versioned successor core binds the new vip_fvs_coordinator fingerprint. No Atlas consumer of vip_fvs_cli other than B05 self-consumption was found.",
-  "next_resolution_requirement": "Run Atlas verification and all Batch-008 packet preflights in simulated canonical topology; then close only if all required checks pass.",
+  "next_resolution_requirement": null,
   "product_candidate_imported": false,
-  "closure_evidence": null
+  "closure_evidence": ".orchestration/remaining-work/runs/H3-B05/contract-transition-reconciliation.json"
 }

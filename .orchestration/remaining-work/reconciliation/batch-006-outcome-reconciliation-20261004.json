@@ -60,5 +60,14 @@
       "controller_disposition": "VERIFY_READY"
     }
   ],
-  "product_candidate_imported": false
+  "product_candidate_imported": false,
+  "b05_contract_transition_status": "CLOSED",
+  "batch006_historical_verifier": {
+    "status": "FAIL_KNOWN_HISTORICAL_INCONSISTENCY",
+    "command": "scripts/verify-remaining-work-atlas.py --launch-pack .orchestration/remaining-work/launch-packs/batch-006/manifest.json --historical-launch-pack",
+    "observed_error": "historical launch resource leases disagree",
+    "manifest_blob": "fec39ca37dfab9a179f2c7f578be54d79913d2f3",
+    "unchanged": true,
+    "preexisting_record": ".orchestration/remaining-work/reconciliation/batch-006-b04-verification-reconciliation-20261003.json"
+  }
 }

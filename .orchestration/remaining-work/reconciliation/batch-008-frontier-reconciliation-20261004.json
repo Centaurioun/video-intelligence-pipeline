@@ -1,0 +1,77 @@
+{
+  "schema_version": "remaining-work-batch-008-frontier-reconciliation.v1",
+  "date": "2026-10-04",
+  "canonical_origin_main": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "controller_reconciliation_head": "0f86e18025f8dae2bf1c3ce28f53e4e79bb2d179",
+  "source_batch_006_reconciliation": ".orchestration/remaining-work/reconciliation/batch-006-outcome-reconciliation-20261004.json",
+  "batch_006": {
+    "manifest_blob": "fec39ca37dfab9a179f2c7f578be54d79913d2f3",
+    "preserved_unchanged": true,
+    "historical_verifier": "FAIL_KNOWN_HISTORICAL_INCONSISTENCY: historical launch resource leases disagree"
+  },
+  "batch_007_reservation": {
+    "branch": "codex/h3-e02-dependency-materialization-reconciliation-20261003",
+    "head": "b7534169b917051e513e0dd4e3972a0eabb423b1",
+    "manifest_blob": "f53969e7acbaeda650071f2dea4844828de4fdd9",
+    "status": "GENERATED_NOT_DISPATCHED",
+    "reserved_task_ids": [
+      "H3-E02"
+    ],
+    "also_excludes_in_flight": [
+      "H3-E01"
+    ],
+    "batch_007_modified": false
+  },
+  "eligibility": {
+    "included_verify": [
+      "H3-A03",
+      "H3-C02",
+      "H3-B05"
+    ],
+    "excluded_in_flight": [
+      "H3-E01"
+    ],
+    "excluded_reserved_by_batch_007": [
+      "H3-E02"
+    ],
+    "not_ready_blockers": {
+      "H3-A04": "Frozen Core write-domain defect; v1.0.1 authority rebinding required",
+      "H3-C03": "ordered-transition ledger / V3 Core reconciliation unresolved"
+    },
+    "no_dispatch": true
+  },
+  "batch_008_manifest": ".orchestration/remaining-work/launch-packs/batch-008/manifest.json",
+  "batch_008_entries": [
+    {
+      "task_id": "H3-A03",
+      "lane": "VERIFY",
+      "state": "VERIFY_READY",
+      "candidate_sha": "e37cdf509823add860fa2eb0d64b68a94ee1fba1"
+    },
+    {
+      "task_id": "H3-C02",
+      "lane": "VERIFY",
+      "state": "VERIFY_READY",
+      "candidate_sha": "33cfc22825970c1839e118a6f5769b593587245c"
+    },
+    {
+      "task_id": "H3-B05",
+      "lane": "VERIFY",
+      "state": "VERIFY_READY",
+      "candidate_sha": "b9e81b72142754d253ea845201eab243fbea46a7"
+    }
+  ],
+  "preflight_topology": {
+    "type": "SIMULATED_CANONICAL",
+    "current_main_ref": "origin/main",
+    "current_main_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "task_status": {
+      "H3-A03": "PASS",
+      "H3-C02": "PASS",
+      "H3-B05": "PASS"
+    }
+  },
+  "atlas_verifier": "PASS",
+  "prompts_dispatched": false,
+  "product_candidate_imported": false
+}

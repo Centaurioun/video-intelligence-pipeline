@@ -11,5 +11,5 @@
   ],
   "build_progress_percent": 51.0,
   "verification_progress_percent": 36.0,
-  "note": "Batch-006 exact outcomes reconciled: B04 is verified from its preserved exact receipt; A03, C02, and B05 are VERIFY_READY only because independent exact-candidate VERIFY receipts were not found. Batch-006 remains unchanged; Batch-007 E02 reservation is preserved; B05 registered output transitions are under preflight reconciliation."
+  "note": "Batch-006 exact outcomes reconciled: B04 VERIFIED; A03, C02, and B05 VERIFY_READY pending exact-candidate verification. B05 same-ID coordinator/CLI output transitions are closed with exact registry/blob and C05 v1.0.2 consumer binding evidence. Batch-006 is preserved with its pre-existing historical lease-mismatch verifier result; Batch-007 E02 reservation is preserved; Batch-008 is GENERATED_NOT_DISPATCHED with three VERIFY entries."
 }

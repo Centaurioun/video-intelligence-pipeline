@@ -771,7 +771,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A03/core.md",
       "prompt_core_sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A03/overlay-verify-batch008.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -1351,7 +1351,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
       "prompt_core_sha256": "2e7f7cd2562118169875aa11563b1026f96deee5e30f73d871de501f4a890a63",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-successor-002.json",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-verify-batch008.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -1485,7 +1485,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C02/v1.0.1/core.md",
       "prompt_core_sha256": "40072ec522768553fd6dfc7f47bf3bbc090ca33b29cb9545f1a775f5a905ed40",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-C02/overlay-successor-002.json",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-C02/overlay-verify-batch008.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [

@@ -434,7 +434,11 @@ def test_concrete_b04_transition_and_batch005_are_candidate_bound(tmp_path):
         assert atlas["contract_registry"][contract_id] == fingerprint
 
     consumer = nodes["H3-B05"]
-    assert consumer["state"] == "READY"
+    assert consumer["state"] == "VERIFY_READY"
+    assert consumer["candidate_generation"]["sha"] == (
+        "b9e81b72142754d253ea845201eab243fbea46a7"
+    )
+    assert consumer["verification_ref"] is None
     assert consumer["prompt_core_ref"].endswith("/v1.0.1/core.md")
     assert {item["id"]: item["fingerprint"] for item in consumer["consumed_contracts"]}[
         "vip_fvs_retrieval_adapter"

@@ -1,0 +1,33 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-C02",
+  "version": "h3-c02-verify-overlay-batch-008-v1.0.0",
+  "base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "branch": "verification/h3-c02-batch-008-20261004",
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "reconciled_at_head": "0f86e18025f8dae2bf1c3ce28f53e4e79bb2d179",
+  "canonical_origin_main": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "candidate_generation": {
+    "sha": "33cfc22825970c1839e118a6f5769b593587245c",
+    "tree": "838bed612685bf6a3de0dd769ff0fe1025ad51ed",
+    "execution_branch": "execution/h3-c02-batch-006-20261003"
+  },
+  "dependency_heads": {
+    "H3-C01": "c52b1b8089b2f903cab08ceb673913bab736d5d0",
+    "H3-B01": "4bbb267c654dbe3c251041da4b297d7ef1f48556",
+    "H3-B02": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+    "H3-B04": "73959e08ce962d9d21d294b29a703afc69e54009"
+  },
+  "contract_deltas": [],
+  "reconciled_contract_deltas": [],
+  "open_problem_ids": [],
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "requested_operation_class": "VERIFY_ONLY"
+}

@@ -1,0 +1,56 @@
+{
+  "batch_id": "batch-008",
+  "entries": [
+    {
+      "core_ref": ".orchestration/remaining-work/prompts/H3-A03/core.md",
+      "executor_mode": "VERIFY_ONLY",
+      "label": "Implement Task-5 byte-exact SignedImageProjection materialization",
+      "lane": "VERIFY",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A03/overlay-verify-batch008.json",
+      "prompt_ref": "prompts/01-H3-A03.md",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "state": "VERIFY_READY",
+      "task_id": "H3-A03",
+      "write_mode": "READ_ONLY"
+    },
+    {
+      "core_ref": ".orchestration/remaining-work/prompts/H3-C02/v1.0.1/core.md",
+      "executor_mode": "VERIFY_ONLY",
+      "label": "Implement multi-source indexing orchestration with duplicate-byte reuse and per-source isolation",
+      "lane": "VERIFY",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-C02/overlay-verify-batch008.json",
+      "prompt_ref": "prompts/02-H3-C02.md",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "state": "VERIFY_READY",
+      "task_id": "H3-C02",
+      "write_mode": "READ_ONLY"
+    },
+    {
+      "core_ref": ".orchestration/remaining-work/prompts/H3-B05/v1.0.1/core.md",
+      "executor_mode": "VERIFY_ONLY",
+      "label": "Complete product-facing local index/query orchestration without assuming daemon or remote service infrastructure",
+      "lane": "VERIFY",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B05/overlay-verify-batch008.json",
+      "prompt_ref": "prompts/03-H3-B05.md",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "state": "VERIFY_READY",
+      "task_id": "H3-B05",
+      "write_mode": "READ_ONLY"
+    }
+  ],
+  "excluded_in_flight_task_ids": [
+    "H3-E01",
+    "H3-E02"
+  ],
+  "fresh_codex_default": true,
+  "generated_at_head": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "instruction": "Open each numbered prompt in a fresh top-level Codex session unless its executor mode explicitly says otherwise.",
+  "launch_bootstrap": {
+    "metadata_ref": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.json",
+    "preflight_script_ref": "scripts/preflight-remaining-work-launch.py",
+    "ref": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.0.3.md",
+    "sha256": "3111485898b77ec497f329df21391ea951ae0ecbeaecfdb058a152f17dfcf98f",
+    "version": "launch-bootstrap-v2.0.3"
+  },
+  "schema_version": "remaining-work-launch-pack.v1"
+}

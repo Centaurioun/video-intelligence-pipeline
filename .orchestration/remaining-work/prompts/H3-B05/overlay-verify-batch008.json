@@ -1,0 +1,40 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-B05",
+  "version": "h3-b05-verify-overlay-batch-008-v1.0.0",
+  "base_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "branch": "verification/h3-b05-batch-008-20261004",
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "reconciled_at_head": "0f86e18025f8dae2bf1c3ce28f53e4e79bb2d179",
+  "canonical_origin_main": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "candidate_generation": {
+    "sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+    "tree": "9e4ae0bb9410c3c15d96a630adea25b2112c8dcd",
+    "execution_branch": "execution/h3-b05-batch-006-20261003"
+  },
+  "dependency_heads": {
+    "H3-B04": "73959e08ce962d9d21d294b29a703afc69e54009"
+  },
+  "contract_deltas": [],
+  "reconciled_contract_deltas": [
+    {
+      "contract_ids": [
+        "vip_fvs_coordinator",
+        "vip_fvs_cli"
+      ],
+      "problem_id": "H3-B05-CD-001",
+      "status": "PRODUCER_TRANSITION_RECONCILED"
+    }
+  ],
+  "open_problem_ids": [],
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "requested_operation_class": "VERIFY_ONLY",
+  "contract_transition_ref": ".orchestration/remaining-work/runs/H3-B05/contract-transition-reconciliation.json"
+}

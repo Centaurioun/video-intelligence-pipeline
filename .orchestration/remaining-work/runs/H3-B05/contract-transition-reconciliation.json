@@ -1,7 +1,7 @@
 {
   "schema_version": "remaining-work-contract-transition-reconciliation.v1",
   "problem_id": "H3-B05-CD-001",
-  "status": "OPEN",
+  "status": "CLOSED",
   "candidate_generation": {
     "sha": "b9e81b72142754d253ea845201eab243fbea46a7",
     "tree": "9e4ae0bb9410c3c15d96a630adea25b2112c8dcd"
@@ -47,7 +47,27 @@
     ],
     "vip_fvs_cli_external_atlas_consumers": [],
     "c05_successor_core": ".orchestration/remaining-work/prompts/H3-C05/v1.0.2/core.json",
-    "c05_state": "PLANNED_PENDING_H3-C04_HARD_BUILD_DEPENDENCY"
+    "c05_state": "PLANNED_PENDING_H3-C04_HARD_BUILD_DEPENDENCY",
+    "atlas_consumers_after_transition": {
+      "vip_fvs_coordinator": [
+        {
+          "task_id": "H3-B05",
+          "fingerprint": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e"
+        },
+        {
+          "task_id": "H3-C05",
+          "fingerprint": "7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c"
+        }
+      ],
+      "vip_fvs_cli": [
+        {
+          "task_id": "H3-B05",
+          "fingerprint": "821bcd239baa60d5feae77bf55db2aa8489a07c3"
+        }
+      ]
+    },
+    "vip_fvs_cli_no_other_atlas_consumer": true,
+    "c05_successor_consumes_new_coordinator": true
   },
   "verification": {
     "candidate_blobs_validated": true,
@@ -58,7 +78,26 @@
       "H3-C02",
       "H3-B05"
     ],
-    "simulated_canonical_topology_preflights": "PENDING"
+    "simulated_canonical_topology_preflights": {
+      "status": "PASS",
+      "canonical_main_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+      "tasks": {
+        "H3-A03": "PASS",
+        "H3-C02": "PASS",
+        "H3-B05": "PASS"
+      }
+    }
   },
-  "product_candidate_imported": false
+  "product_candidate_imported": false,
+  "closure_evidence": {
+    "candidate_blobs_exact": true,
+    "registry_transition_validated": true,
+    "stale_consumers_identified": [
+      "H3-C05"
+    ],
+    "c05_successor_binding": ".orchestration/remaining-work/prompts/H3-C05/v1.0.2/core.json",
+    "atlas_verifier": "PASS",
+    "packet_preflights": "PASS",
+    "canonical_main_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89"
+  }
 }
