@@ -11,7 +11,7 @@
   "progress_summary_ref": ".orchestration/remaining-work/atlas/progress.json",
   "open_problem_refs": [],
   "known_local_lineage_ref": ".orchestration/remaining-work/bootstrap/known-local-lineage-20261003.json",
-  "next_chunk": "EXECUTION_BATCH_007_H3_E02_ONLY",
+  "next_chunk": "EXECUTION_BATCH_007",
   "toc_ref": ".orchestration/remaining-work/atlas/TABLE_OF_CONTENTS.md",
   "contract_registry_ref": ".orchestration/remaining-work/atlas/contract-registry.json",
   "authority_backlog_ref": ".orchestration/remaining-work/atlas/authority-backlog.json",
