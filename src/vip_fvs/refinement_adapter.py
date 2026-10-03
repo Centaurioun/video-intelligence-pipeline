@@ -56,12 +56,19 @@ def _sha256_regular_file(path: Path) -> str:
         os.close(descriptor)
 
 
+# Preserve the historical helper seam used by existing adapter regression tests.
+_sha256 = _sha256_regular_file
+
+
 def _candidate_record(
     hit: Any,
     request: RefinementRequest,
     source_digest: str,
 ) -> Mapping[str, Any]:
     """Retain candidate provenance while pinning its evidence as non-binding MATCHED."""
+    incoming_revision = _get(hit, "source_revision_id")
+    if incoming_revision is not None and incoming_revision != request.source_revision_id:
+        raise RefinementRefusal("candidate source revision does not match refinement request")
     incoming_digest = _get(hit, "source_sha256", _get(hit, "source_content_digest"))
     if incoming_digest is not None and incoming_digest != request.expected_source_sha256:
         raise RefinementRefusal("candidate source digest does not match refinement request")
@@ -151,7 +158,7 @@ def refine_requested_candidate(
     from gate3.refinement import refine, is_binding_eligible
 
     path = Path(request.source_locator)
-    source_digest_before = _sha256_regular_file(path)
+    source_digest_before = _sha256(path)
     if source_digest_before != request.expected_source_sha256:
         raise RefinementRefusal("named source digest does not match refinement request")
 
@@ -173,6 +180,14 @@ def refine_requested_candidate(
         measured = parse_iso_bmff_timing(path, selected_stream_index=request.selected_stream_index)
     except (OSError, ValueError) as exc:
         raise RefinementRefusal("named source timing could not be measured") from exc
+    measured_digest = measured.get("source_bytes_sha256")
+    if measured_digest is not None:
+        if not isinstance(measured_digest, str) or measured_digest != request.expected_source_sha256:
+            raise RefinementRefusal("measured source digest does not match refinement request")
+    elif _sha256(path) != source_digest_before:
+        # Older test seams omit the parser's byte digest. Require a stable named
+        # file across that measurement boundary; production parsing supplies it.
+        raise RefinementRefusal("source changed during refinement")
     measured_stream = measured.get("stream_index")
     if (
         not isinstance(measured_stream, int)
@@ -222,7 +237,7 @@ def refine_requested_candidate(
         selected_stream_index=request.selected_stream_index,
         request_identity=_request_identity(request),
     )
-    source_digest_after = _sha256_regular_file(path)
+    source_digest_after = _sha256(path)
     if source_digest_after != source_digest_before:
         raise RefinementRefusal("source changed during refinement")
     if not is_binding_eligible(refinement):

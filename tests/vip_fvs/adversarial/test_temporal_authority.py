@@ -15,14 +15,19 @@ import pytest
 from vip_fvs.refinement_adapter import RefinementRefusal, refine_retrieval_candidate
 
 
-def _install_gate3(monkeypatch, *, measured, binding=True):
+def _install_gate3(monkeypatch, *, measured, binding=True, parser_digest=None):
     """Install a small seam that records the adapter's authority inputs."""
     calls = {}
     container = types.ModuleType("gate3.container")
 
     def parse(path, selected_stream_index=None):
         calls["selected_stream_index"] = selected_stream_index
-        return dict(measured)
+        result = dict(measured)
+        result.setdefault(
+            "source_bytes_sha256",
+            hashlib.sha256(path.read_bytes()).hexdigest() if parser_digest is None else parser_digest,
+        )
+        return result
 
     container.parse_iso_bmff_timing = parse
     ingress = types.ModuleType("gate3.ingress")
@@ -84,6 +89,36 @@ def _source(tmp_path):
     source = tmp_path / "source.synthetic"
     source.write_bytes(b"synthetic-source")
     return source, hashlib.sha256(source.read_bytes()).hexdigest()
+
+
+def test_candidate_revision_mismatch_cannot_be_relabelled(tmp_path, monkeypatch):
+    source, digest = _source(tmp_path)
+    calls = _install_gate3(
+        monkeypatch,
+        measured={"media_timescale": 1000, "pts_ticks": (0, 40, 80), "stream_index": 0},
+    )
+    hit = {**_hit(source, digest), "source_revision_id": "rev-other"}
+
+    with pytest.raises(RefinementRefusal, match="revision"):
+        refine_retrieval_candidate(
+            hit, source_revision_id="rev-request", requested_pts=(40, 80),
+        )
+    assert "requested" not in calls
+
+
+def test_parser_measured_byte_digest_must_match_request(tmp_path, monkeypatch):
+    source, digest = _source(tmp_path)
+    calls = _install_gate3(
+        monkeypatch,
+        measured={"media_timescale": 1000, "pts_ticks": (0, 40, 80), "stream_index": 0},
+        parser_digest="0" * 64,
+    )
+
+    with pytest.raises(RefinementRefusal, match="measured source digest"):
+        refine_retrieval_candidate(
+            _hit(source, digest), source_revision_id="rev-digest", requested_pts=(40, 80),
+        )
+    assert "requested" not in calls
 
 
 def test_nominal_fps_cannot_rewrite_nonuniform_source_pts(tmp_path, monkeypatch):
