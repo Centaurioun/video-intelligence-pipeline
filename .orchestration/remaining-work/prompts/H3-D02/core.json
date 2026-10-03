@@ -3,7 +3,7 @@
   "task_id": "H3-D02",
   "prompt_core": {
     "version": "h3-d02-core-v1.0.0",
-    "sha256": "924472213b544d42eb4e7c8f14d4083e2dd6c9aca9e290cb49e71d17b8a12f2c",
+    "sha256": "668572e3047f02121ac272251f66e07301ed6e0132d6bffbae0a94ee31e6fd8f",
     "goal": "Add a typed retrieval query-modality envelope that supports current text queries and future image/video-reference seams without claiming or executing unsupported modality/model/provider capability.",
     "dependencies": [
       {

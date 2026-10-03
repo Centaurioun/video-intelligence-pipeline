@@ -3,7 +3,7 @@
   "task_id": "H3-D04",
   "prompt_core": {
     "version": "h3-d04-core-v1.0.0",
-    "sha256": "eb3700a07ed35d3da13b512f910c63865c57938adae780d6e796546974d9c329",
+    "sha256": "f3aca5097b0fef0ca7192383d603b29751f584a20e988ca06ee62f292e3dfced",
     "goal": "Reimplement the Gate-1 artifact/control/verifier layer against D01/D03 current contracts, preserving deterministic closure and independent recomputation while excluding stale controller eligibility/maturity semantics.",
     "dependencies": [
       {

@@ -3,7 +3,7 @@
   "task_id": "H3-E02",
   "prompt_core": {
     "version": "h3-e02-core-v1.0.0",
-    "sha256": "8615fab40cfc2e4a9612750d5b808b3affcf196fce8c3bf9c74d3bc806a807d4",
+    "sha256": "0c7700ba9bafd5573e780c334d3f99225b5b87993b3c5945fc95e2c189967a58",
     "goal": "Generalize the sealed review-bundle and human-decision boundary into deterministic append-only editorial resume semantics with exact revision/refinement/source lineage.",
     "dependencies": [
       {

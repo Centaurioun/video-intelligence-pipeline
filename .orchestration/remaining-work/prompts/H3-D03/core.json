@@ -3,7 +3,7 @@
   "task_id": "H3-D03",
   "prompt_core": {
     "version": "h3-d03-core-v1.0.0",
-    "sha256": "eaf7f399863e05703dc49ca128469485ecd73e7b70f4dcb2619bfb9dda9240e3",
+    "sha256": "deaab14c0eba5de6174bcad15f865b9c4d4ecb808af0b37452cc98e7131fc014",
     "goal": "Reimplement deterministic arm-local ranking and post-production comparison evaluation with strict one-axis interpretation, validity/outcome separation, and explicit omission/failure accounting.",
     "dependencies": [
       {

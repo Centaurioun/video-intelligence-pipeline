@@ -3,7 +3,7 @@
   "task_id": "H3-E01",
   "prompt_core": {
     "version": "h3-e01-core-v1.0.0",
-    "sha256": "1e484462f0da8b2a1950088d6a62ddae7f7d148354e65cc2505aa3d52400624a",
+    "sha256": "ebab6e2857f0e5f9b7d52bd01428c6417bc1a18b1a580ed6c2f7266324cedfea",
     "goal": "Generalize the accepted FVS temporal boundary into an explicit refinement-request contract that converts non-binding retrieval candidates into byte-bound, source-native MEASURED refinements without inventing edit authority.",
     "dependencies": [],
     "expected_deliverables": [

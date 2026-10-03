@@ -3,7 +3,7 @@
   "task_id": "H3-D05",
   "prompt_core": {
     "version": "h3-d05-core-v1.0.0",
-    "sha256": "d0973af42692693ceef8536dd64f21dde590f2c0e189c1b7c53be3dc8c509f04",
+    "sha256": "8b987d04c8588e81c052b07106a0fcb26abbe01a4deaf3b037fe886ada09cd00",
     "goal": "Build a benchmark-ready local Gate-1 harness on generated fixtures only, exercising D01-D04 end to end without real corpus/model/provider execution or any winner claim.",
     "dependencies": [
       {
