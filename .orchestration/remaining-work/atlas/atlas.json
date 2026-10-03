@@ -23,7 +23,7 @@
     "vip_fvs_coordinator": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
     "vip_fvs_real_source_service": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
     "vip_fvs_editorial_plan": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
-    "gate3_refinement": "3f7ce5305702c38e8fa257cd4bb5ddb73ca497a4",
+    "gate3_refinement": "8603c984fe6e3e789562f718a2de502130493d87",
     "gate3_plan": "b2d92277e8d433d738055787fd8fa73a3e86092f",
     "gate3_qc": "e9161a659625dea00fb2b2cb5d269c2cc56de5af",
     "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
@@ -1604,8 +1604,19 @@
       "title": "Generalize source-native measured refinement request/authority from the accepted FVS path",
       "parent_id": "H2-E1",
       "weight": 4,
-      "state": "DIRTY_BY_CONTRACT_DELTA",
-      "candidate_generation": null,
+      "state": "BUILD_GREEN",
+      "candidate_generation": {
+        "sha": "0f24aac9fbbe28935fc831dc0f0268c3dddbe4eb",
+        "tree": "8f2cbc675793f3657701bede7edbc8e7f1d941a5",
+        "prompt_core_version": "h3-e01-core-v1.0.0",
+        "overlay_version": "h3-e01-overlay-v1.1.0",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate3_refinement": "8603c984fe6e3e789562f718a2de502130493d87",
+          "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+          "vip_fvs_refinement_adapter": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3"
+        }
+      },
       "dependencies": [],
       "consumed_contracts": [
         {
@@ -1614,7 +1625,7 @@
         },
         {
           "id": "gate3_refinement",
-          "fingerprint": "3f7ce5305702c38e8fa257cd4bb5ddb73ca497a4"
+          "fingerprint": "8603c984fe6e3e789562f718a2de502130493d87"
         },
         {
           "id": "real_source_fvs_reconciliation",
@@ -1625,7 +1636,12 @@
           "fingerprint": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3"
         }
       ],
-      "produced_contracts": [],
+      "produced_contracts": [
+        {
+          "id": "gate3_refinement",
+          "fingerprint": "8603c984fe6e3e789562f718a2de502130493d87"
+        }
+      ],
       "write_domain": [
         "src/gate3/refinement.py",
         "src/gate3/refinement_request.py",
@@ -1638,12 +1654,9 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E01/core.md",
       "prompt_core_sha256": "ebab6e2857f0e5f9b7d52bd01428c6417bc1a18b1a580ed6c2f7266324cedfea",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E01/overlay.json",
-      "verification_ref": null,
-      "problem_ids": [
-        "H3-E01-CD-001",
-        "H3-E01-PROBLEM-001"
-      ],
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E01/overlay-repair-001.json",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-E01/verification/repair-verification.json",
+      "problem_ids": [],
       "unlocks": [
         "H3-E02",
         "H3-E03"
@@ -1699,7 +1712,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E02/core.md",
       "prompt_core_sha256": "0c7700ba9bafd5573e780c334d3f99225b5b87993b3c5945fc95e2c189967a58",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-001.json",
       "verification_ref": null,
       "problem_ids": [
         "H3-E01-CD-001"
@@ -1765,7 +1778,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E03/core.md",
       "prompt_core_sha256": "fe93a32a7e4eb7b97cae2f79ae631324c85a8f841667a0240629a7af7b6c0a2f",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-001.json",
       "verification_ref": null,
       "problem_ids": [
         "H3-E01-CD-001"

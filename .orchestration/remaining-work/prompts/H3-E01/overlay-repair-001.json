@@ -1,0 +1,21 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "base_sha": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+  "worktree": "/Users/yusuf/.codex/worktrees/h3-e01-repair/video-intelligence-pipeline",
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "reconciled_at_head": "0f24aac9fbbe28935fc831dc0f0268c3dddbe4eb",
+  "task_id": "H3-E01",
+  "version": "h3-e01-overlay-v1.1.0",
+  "dependency_heads": {},
+  "branch": "codex/h3-e01-cd-001-repair-20261003",
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "resolved_model_identity": "NOT_OBSERVED (top-level runtime model/reasoning metadata is not exposed)"
+}

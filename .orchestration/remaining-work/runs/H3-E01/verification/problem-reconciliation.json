@@ -1,0 +1,31 @@
+{
+  "schema_version": "remaining-work-problem-reconciliation.v1",
+  "task_id": "H3-E01-CD-001-REPAIR",
+  "problems": [
+    {
+      "problem_id": "H3-E01-CD-001",
+      "H3-E01_status": "RESOLVED_AT_H3-E01",
+      "severity": "HIGH",
+      "frontier_impact": "DESCENDANT_RECONCILIATION_REQUIRED",
+      "evidence": "Repaired candidate 0f24aac9fbbe28935fc831dc0f0268c3dddbe4eb; gate3_refinement blob 8603c984fe6e3e789562f718a2de502130493d87; focused regressions 122 passed.",
+      "downstream_status": {
+        "H3-E02": "OPEN_AND_DIRTY_BY_CONTRACT_DELTA; NOT_LAUNCHED",
+        "H3-E03": "OPEN_AND_DIRTY_BY_CONTRACT_DELTA; NOT_LAUNCHED"
+      }
+    },
+    {
+      "problem_id": "H3-E01-PROBLEM-001",
+      "status": "RESOLVED",
+      "classification": "TEST_FIXTURE_MAINTENANCE_ISSUE",
+      "production_defect": false,
+      "evidence": "The parser fake now returns measured stream_index and exact local source digest; the fake PtsTable now implements measured tick membership. tests/vip_fvs/unit/test_refinement_adapter.py: 3 passed.",
+      "scope_record": ".orchestration/remaining-work/runs/H3-E01/verification/problem-001-scope-reconciliation.json",
+      "production_behavior": "Fail-closed stream identity and temporal boundary checks remain unchanged."
+    },
+    {
+      "problem_id": "H3-E01-REQUEST-TYPE-COLLISION",
+      "status": "RESOLVED_WITH_BOUNDED_COMPATIBILITY",
+      "compatibility_record": ".orchestration/remaining-work/runs/H3-E01/verification/request-type-collision-disposition.json"
+    }
+  ]
+}
