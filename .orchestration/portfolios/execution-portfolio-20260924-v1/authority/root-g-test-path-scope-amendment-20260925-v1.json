@@ -32,7 +32,7 @@
   },
   "amends": {
     "amended_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
-    "amended_record_blob_sha": "c9bae9bbae98f7df35cf9c34eb59af0044243ab1",
+    "amended_record_blob_sha": "6112c13894ca03410931f15622aca2e08d0b53e2",
     "amended_record_introduced_at_commit": "5e638ae816293a49891810af8d49246c92a95545",
     "amendment_type": "ADDITIVE_EXACT_PATH_SCOPE_EXTENSION",
     "amended_record_rewritten": false,
@@ -546,5 +546,19 @@
     "glob_created_or_widened_by_this_amendment": false,
     "ownership_transferred_by_this_amendment": false,
     "history_rewritten_by_this_amendment": false
+  },
+  "amends_record_blob_sha_reconciliation_history": [],
+  "previous_amends_record_blob_sha": "c9bae9bbae98f7df35cf9c34eb59af0044243ab1",
+  "amends_record_blob_sha_repointed_on": "2026-10-03",
+  "amends_record_blob_sha_repointed_by_amendment_ordinal": 4,
+  "amends_record_blob_sha_repoint_reason": "link-only reconciliation required by base-record advance",
+  "amends_record_blob_sha_repoint_authoritative_content_changed": false,
+  "link_only_reconciliation": {
+    "previous_amends_record_blob_sha": "c9bae9bbae98f7df35cf9c34eb59af0044243ab1",
+    "amends_record_blob_sha": "6112c13894ca03410931f15622aca2e08d0b53e2",
+    "amends_record_blob_sha_repointed_on": "2026-10-03",
+    "amends_record_blob_sha_repointed_by_amendment_ordinal": 4,
+    "reason": "link-only reconciliation required by base-record advance",
+    "authoritative_content_changed": false
   }
 }
