@@ -23,7 +23,7 @@
     "vip_fvs_coordinator": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
     "vip_fvs_real_source_service": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
     "vip_fvs_editorial_plan": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
-    "gate3_refinement": "3f7ce5305702c38e8fa257cd4bb5ddb73ca497a4",
+    "gate3_refinement": "a27f0081a94900ad3abc37f09e04d26345428062",
     "gate3_plan": "b2d92277e8d433d738055787fd8fa73a3e86092f",
     "gate3_qc": "e9161a659625dea00fb2b2cb5d269c2cc56de5af",
     "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
@@ -754,7 +754,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A03/core.md",
       "prompt_core_sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A03/overlay.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -1231,7 +1231,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B04/core.md",
       "prompt_core_sha256": "7e6cd14d017776d6f8f871db12f7befb3144e280420312705656c529a73e7cec",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay.json",
+      "overlay_ref": null,
       "verification_ref": null,
       "problem_ids": [
         "H3-B04-CD-001"
@@ -1670,7 +1670,7 @@
         },
         {
           "id": "gate3_refinement",
-          "fingerprint": "3f7ce5305702c38e8fa257cd4bb5ddb73ca497a4"
+          "fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062"
         },
         {
           "id": "real_source_fvs_reconciliation",
@@ -1697,9 +1697,9 @@
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
-      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E01/core.md",
-      "prompt_core_sha256": "ebab6e2857f0e5f9b7d52bd01428c6417bc1a18b1a580ed6c2f7266324cedfea",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E01/overlay-repair-001.json",
+      "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E01/v1.0.1/core.md",
+      "prompt_core_sha256": "1e35e72f5854b3d51f74c495f671c925207953c514f9c196fab992986fcc7ecc",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E01/v1.0.1/overlay.json",
       "verification_ref": ".orchestration/remaining-work/runs/H3-E01/verification/repair-verification.json",
       "problem_ids": [],
       "unlocks": [

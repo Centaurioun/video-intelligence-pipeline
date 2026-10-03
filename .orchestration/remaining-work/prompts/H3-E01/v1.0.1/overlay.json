@@ -1,0 +1,29 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-E01",
+  "version": "h3-e01-verify-overlay-v1.0.0",
+  "base_sha": "c1d82ae28e3e90f919d9bcc6c88f56df79721b2e",
+  "dependency_heads": {},
+  "branch": "verification/h3-e01-batch-004-20261003",
+  "worktree": null,
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "reconciled_at_head": "c1d82ae28e3e90f919d9bcc6c88f56df79721b2e",
+  "contract_fingerprints": {
+    "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+    "gate3_refinement": "a27f0081a94900ad3abc37f09e04d26345428062",
+    "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+    "vip_fvs_refinement_adapter": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3"
+  },
+  "candidate_sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+  "candidate_tree": "994030816eca9db050a3ba53945baeb31b6c11a3"
+}

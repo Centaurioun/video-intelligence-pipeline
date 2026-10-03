@@ -98,6 +98,15 @@
       "descendants": {
         "H3-E02": "DIRTY_BY_CONTRACT_DELTA; NOT_LAUNCHED",
         "H3-E03": "DIRTY_BY_CONTRACT_DELTA; NOT_LAUNCHED"
+      },
+      "verification_core_reconciliation": {
+        "from": "h3-e01-core-v1.0.0",
+        "to": "h3-e01-core-v1.0.1",
+        "reason": "versioned consumed gate3_refinement binding to the exact repaired candidate source blob before VERIFY preflight",
+        "candidate_build_core_version": "h3-e01-core-v1.0.0",
+        "current_verify_core_sha256": "1e35e72f5854b3d51f74c495f671c925207953c514f9c196fab992986fcc7ecc",
+        "core_ref": ".orchestration/remaining-work/prompts/H3-E01/v1.0.1/core.md",
+        "metadata_ref": ".orchestration/remaining-work/prompts/H3-E01/v1.0.1/core.json"
       }
     }
   },
@@ -121,7 +130,13 @@
     ],
     "UNCHANGED": "All other Atlas nodes"
   },
-  "affected_b04_consumers": ["H3-B05", "H3-C02", "H3-C05", "H3-D02", "H3-D05"],
+  "affected_b04_consumers": [
+    "H3-B05",
+    "H3-C02",
+    "H3-C05",
+    "H3-D02",
+    "H3-D05"
+  ],
   "contract_registry_changes": [
     {
       "id": "gate3_refinement",
@@ -129,14 +144,63 @@
       "new_fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062"
     }
   ],
-  "problems_opened": ["H3-B04-CD-001"],
-  "problems_resolved": ["P-H3-A02-DEP-MERGE-001", "H3-E01-PROBLEM-001", "H3-E01-CD-001 at H3-E01"],
+  "problems_opened": [
+    "H3-B04-CD-001"
+  ],
+  "problems_resolved": [
+    "P-H3-A02-DEP-MERGE-001",
+    "H3-E01-PROBLEM-001",
+    "H3-E01-CD-001 at H3-E01"
+  ],
   "product_code_imported": false,
   "batch_004": {
-    "status": "PENDING_RENDER",
-    "base_sha": "4474af4ca6157ee215b66047fc4a3eed1337b476",
-    "entries": [],
-    "dispatch_state": "NOT_DISPATCHED"
+    "status": "GENERATED_NOT_DISPATCHED",
+    "base_sha": "c1d82ae28e3e90f919d9bcc6c88f56df79721b2e",
+    "generated_at_head": "c1d82ae28e3e90f919d9bcc6c88f56df79721b2e",
+    "entries": [
+      {
+        "task_id": "H3-A02",
+        "lane": "VERIFY",
+        "candidate_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+        "tree_sha": "88d420d9948929252dec740a4f0eeeca07d39856",
+        "branch": "verification/h3-a02-batch-004-20261003",
+        "overlay_ref": ".orchestration/remaining-work/prompts/H3-A02/overlay.json"
+      },
+      {
+        "task_id": "H3-E01",
+        "lane": "VERIFY",
+        "candidate_sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+        "tree_sha": "994030816eca9db050a3ba53945baeb31b6c11a3",
+        "branch": "verification/h3-e01-batch-004-20261003",
+        "overlay_ref": ".orchestration/remaining-work/prompts/H3-E01/overlay.json"
+      },
+      {
+        "task_id": "H3-A03",
+        "lane": "BUILD",
+        "dependency_candidate_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+        "branch": "execution/h3-a03-batch-004-20261003",
+        "overlay_ref": ".orchestration/remaining-work/prompts/H3-A03/overlay.json"
+      }
+    ],
+    "selection": "mechanical from current Atlas frontier; read-only VERIFY lanes do not conflict with H3-A03 write paths",
+    "held": {
+      "H3-B04": "DIRTY_BY_CONTRACT_DELTA under H3-B04-CD-001",
+      "H3-B05": "DIRTY_BY_CONTRACT_DELTA",
+      "H3-C02": "DIRTY_BY_CONTRACT_DELTA",
+      "H3-C05": "DIRTY_BY_CONTRACT_DELTA",
+      "H3-D02": "DIRTY_BY_CONTRACT_DELTA",
+      "H3-D05": "DIRTY_BY_CONTRACT_DELTA",
+      "H3-E02": "DIRTY_BY_CONTRACT_DELTA; NOT_LAUNCHED",
+      "H3-E03": "DIRTY_BY_CONTRACT_DELTA; NOT_LAUNCHED"
+    },
+    "packet_preflight": {
+      "status": "EXPECTED_FAIL_UNTIL_CANONICAL_INTEGRATION",
+      "exact_reason": "base_not_ancestor_of_current_main",
+      "observed_origin_main_sha": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+      "checks_otherwise": "A02 and E01 candidate/core/contracts/dependency/lease checks PASS; A03 contracts/dependency/lease checks PASS",
+      "evidence_ref": ".orchestration/remaining-work/verification/batch-004-packet-preflight.json"
+    },
+    "output_normalization": "Renderer trailing-space Markdown hard breaks converted to CommonMark backslash line breaks; task/core/overlay content unchanged."
   },
   "safety": {
     "canonical_main_modified": false,
@@ -148,5 +212,31 @@
     "model_downloads": false,
     "real_media_edit_export": false,
     "gate_promotion": false
+  },
+  "reconciliation_state_head": "c1d82ae28e3e90f919d9bcc6c88f56df79721b2e",
+  "verification": {
+    "orchestration_tests": {
+      "command": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_render_remaining_work_launch_pack.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "71 passed"
+    },
+    "compileall": {
+      "command": "python3 -m compileall -q scripts tests/scripts",
+      "result": "PASS"
+    },
+    "atlas_verifier": {
+      "command": "python3 scripts/verify-remaining-work-atlas.py --require-prompt-metadata --launch-pack .orchestration/remaining-work/launch-packs/batch-004/manifest.json",
+      "result": "PASS"
+    },
+    "git_diff_check": "PASS",
+    "tracked_secret_scan": "PASS: high-confidence secret scan has no tracked-file matches",
+    "workspace_verifier": {
+      "result": "FAIL with 3 baseline failures; identical on pristine origin/main worktree",
+      "failures": [
+        "local branch is not main (isolated reconciliation branch is required)",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored"
+      ],
+      "secret_scan": "PASS; source-auth unauthorized-count=0"
+    }
   }
 }

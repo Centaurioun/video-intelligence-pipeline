@@ -11,5 +11,5 @@
   ],
   "build_progress_percent": 37,
   "verification_progress_percent": 29,
-  "note": "Batch-003 receipts selectively reconciled. A02/E01 VERIFY_READY; B04 and its five registered-contract consumers DIRTY_BY_CONTRACT_DELTA under H3-B04-CD-001; A03 newly READY from exact A02 BUILD candidate. E02/E03 remain DIRTY_BY_CONTRACT_DELTA and unlaunched."
+  "note": "Batch-003 receipts reconciled. H3-A02 and H3-E01 are VERIFY_READY; H3-A03 is READY. B04 and five registered-contract consumers are DIRTY_BY_CONTRACT_DELTA under H3-B04-CD-001. E01 verify binding is versioned in core v1.0.1; E02/E03 remain unlaunched. Batch-004 contains the mechanically selected 2 VERIFY + 1 BUILD entries and is not dispatched."
 }
