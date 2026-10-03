@@ -28,6 +28,7 @@ from persistent_local_index.search import (
     SampleMeta,
     SearchHit,
     exact_top_k,
+    exact_top_k_indexed,
     query_generation,
 )
 from persistent_local_index.storage import (
@@ -95,6 +96,78 @@ def test_exact_top_k_respects_top_k_limit():
     metadata = {i: _meta(i) for i in range(10)}
     assert len(exact_top_k(vectors, _axis(0), metadata, 3)) == 3
     assert len(exact_top_k(vectors, _axis(0), metadata, 50)) == 10
+
+
+@pytest.mark.parametrize("active_flags", [[True] * 6, [True, False, True, False, True, True]])
+def test_indexed_top_k_matches_reference_with_full_and_mixed_activity(active_flags):
+    # Includes ties at the cut, which require metadata-based tie ordering.
+    vectors = _matrix(*[_axis(0) for _ in active_flags])
+    metadata = {
+        i: _meta(i, active=active_flags[i], sha=("a" if i % 2 else "b") * 64,
+                 pts=i // 2)
+        for i in range(len(active_flags))
+    }
+    active_mask = np.asarray(active_flags, dtype=bool)
+    expected = exact_top_k(vectors, _axis(0), metadata, 3)
+    fetched = []
+
+    def fetch(row_ids):
+        fetched.extend(row_ids)
+        return {row: metadata[row] for row in row_ids}
+
+    actual = exact_top_k_indexed(vectors, _axis(0), active_mask, fetch, 3)
+    assert actual == expected
+    assert len(fetched) >= len(actual)  # includes any rows tied at the Top-K boundary
+    assert all(active_flags[row] for row in fetched)
+
+
+def test_indexed_search_masks_inactive_exact_query_vector_and_expands_boundary_ties():
+    # The inactive row exactly equals the query and outranks every active row.
+    vectors = _matrix(_axis(0), _axis(0), _axis(0), _axis(0) * 0.25)
+    metadata = {i: _meta(i, active=(i != 0), sha=("a" if i < 3 else "b") * 64)
+                for i in range(4)}
+    active = np.asarray([False, True, True, True])
+    requested = []
+
+    def fetch(rows):
+        requested.append(tuple(rows))
+        return {row: metadata[row] for row in rows}
+
+    expected = exact_top_k(vectors, _axis(0), metadata, 1)
+    actual = exact_top_k_indexed(vectors, _axis(0), active, fetch, 1)
+    assert actual == expected
+    assert actual[0].row_id == 1
+    assert len(requested) == 1
+    assert set(requested[0]) == {1, 2}  # row 2 ties the cutoff score
+    assert 0 not in requested[0]
+
+
+def test_indexed_search_fetch_is_top_k_bounded_without_boundary_ties():
+    vectors = _matrix(*[_axis(0, 1.0 - i * 0.1) for i in range(8)])
+    metadata = {i: _meta(i) for i in range(8)}
+    fetched = []
+
+    def fetch(rows):
+        fetched.extend(rows)
+        return {row: metadata[row] for row in rows}
+
+    hits = exact_top_k_indexed(vectors, _axis(0), np.ones(8, dtype=bool), fetch, 2)
+    assert [hit.row_id for hit in hits] == [0, 1]
+    assert len(fetched) == 2
+
+
+@pytest.mark.parametrize("top_k", [0, -1])
+def test_indexed_search_rejects_invalid_top_k(top_k):
+    with pytest.raises(ValueError, match="INVALID_TOP_K"):
+        exact_top_k_indexed(_matrix(_axis(0)), _axis(0), np.ones(1, dtype=bool), {}, top_k)
+
+
+def test_indexed_search_rejects_query_and_activity_shape_mismatch():
+    vectors = _matrix(_axis(0))
+    with pytest.raises(ValueError, match="QUERY_SHAPE"):
+        exact_top_k_indexed(vectors, np.zeros(10), np.ones(1, dtype=bool), {}, 1)
+    with pytest.raises(ValueError, match="ACTIVE_MASK_SHAPE"):
+        exact_top_k_indexed(vectors, _axis(0), np.ones(2, dtype=bool), {}, 1)
 
 
 def test_exact_top_k_masks_inactive_rows():
