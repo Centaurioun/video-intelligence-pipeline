@@ -1,0 +1,64 @@
+{
+  "schema_version": "remaining-work-batch-006-outcome-reconciliation.v1",
+  "date": "2026-10-04",
+  "canonical_origin_main": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "batch_006_preserved_unchanged": true,
+  "outcomes": [
+    {
+      "task_id": "H3-A03",
+      "candidate_generation": {
+        "sha": "e37cdf509823add860fa2eb0d64b68a94ee1fba1",
+        "tree": "01a17a500283c5f50f3545aba02ff3df49a064f2"
+      },
+      "execution_branch": "execution/h3-a03-batch-006-20261003",
+      "execution_branch_head": "4e7528dd06669e10c63bf91d26f5f8a0c9676e8d",
+      "handoff_ref": "execution/h3-a03-batch-006-20261003@4e7528dd06669e10c63bf91d26f5f8a0c9676e8d:.orchestration/remaining-work/runs/H3-A03/handoff.json",
+      "evidence_ref": "execution/h3-a03-batch-006-20261003@4e7528dd06669e10c63bf91d26f5f8a0c9676e8d:.orchestration/remaining-work/runs/H3-A03/build-evidence.json",
+      "tests": {
+        "projection suite": "148 passed"
+      },
+      "contract_deltas": [],
+      "exact_candidate_verify_receipt": "NOT_OBSERVED",
+      "controller_disposition": "VERIFY_READY"
+    },
+    {
+      "task_id": "H3-C02",
+      "candidate_generation": {
+        "sha": "33cfc22825970c1839e118a6f5769b593587245c",
+        "tree": "838bed612685bf6a3de0dd769ff0fe1025ad51ed"
+      },
+      "execution_branch": "execution/h3-c02-batch-006-20261003",
+      "execution_branch_head": "d8de8d5b6bbadadda4658129c8c0fc4901969483",
+      "handoff_ref": "execution/h3-c02-batch-006-20261003@d8de8d5b6bbadadda4658129c8c0fc4901969483:.orchestration/remaining-work/runs/H3-C02/handoff.json",
+      "evidence_ref": "execution/h3-c02-batch-006-20261003@d8de8d5b6bbadadda4658129c8c0fc4901969483:.orchestration/remaining-work/runs/H3-C02/build-evidence.json",
+      "tests": {
+        "focused suite": "25 passed"
+      },
+      "candidate_review": "NO_FINDINGS",
+      "independent_audit": "PASS_WITH_CAVEATS",
+      "contract_deltas": [],
+      "exact_candidate_verify_receipt": "NOT_OBSERVED",
+      "controller_disposition": "VERIFY_READY"
+    },
+    {
+      "task_id": "H3-B05",
+      "candidate_generation": {
+        "sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+        "tree": "9e4ae0bb9410c3c15d96a630adea25b2112c8dcd"
+      },
+      "execution_branch": "execution/h3-b05-batch-006-20261003",
+      "execution_branch_head": "bf94bc6cc1f5cd9220529f68fe05f4ceed43cb5a",
+      "handoff_ref": "execution/h3-b05-batch-006-20261003@bf94bc6cc1f5cd9220529f68fe05f4ceed43cb5a:.orchestration/remaining-work/runs/H3-B05/receipt.json",
+      "tests": {
+        "focused suite": "18 passed"
+      },
+      "candidate_review": "NO_FINDINGS",
+      "independent_audit": "PASS_WITH_CAVEATS",
+      "historical_receipt_contract_delta_claim": "INCORRECT_NO_CONTRACT_DELTA",
+      "contract_transition_reconciliation_ref": ".orchestration/remaining-work/runs/H3-B05/contract-transition-reconciliation.json",
+      "exact_candidate_verify_receipt": "NOT_OBSERVED",
+      "controller_disposition": "VERIFY_READY"
+    }
+  ],
+  "product_candidate_imported": false
+}

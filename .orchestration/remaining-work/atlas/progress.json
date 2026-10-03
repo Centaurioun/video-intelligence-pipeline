@@ -2,17 +2,14 @@
   "schema_version": "remaining-work-progress.v1",
   "frozen_at": "2026-10-03",
   "baseline_total_weight": 100,
-  "build_green_weight": 40.0,
+  "build_green_weight": 51.0,
   "verified_weight": 36.0,
-  "ready_weight": 14.0,
-  "planned_or_blocked_weight": 50.0,
+  "ready_weight": 3.0,
+  "planned_or_blocked_weight": 46.0,
   "ready_h3_ids": [
-    "H3-A03",
-    "H3-B05",
-    "H3-C02",
     "H3-E02"
   ],
-  "build_progress_percent": 40.0,
+  "build_progress_percent": 51.0,
   "verification_progress_percent": 36.0,
-  "note": "H3-B04 transitioned VERIFY_READY -> VERIFIED from exact Batch-006 verification evidence. Batch-006 remains unchanged historical evidence; successor launch-pack generation awaits reconciliation of other task outcomes."
+  "note": "Batch-006 exact outcomes reconciled: B04 is verified from its preserved exact receipt; A03, C02, and B05 are VERIFY_READY only because independent exact-candidate VERIFY receipts were not found. Batch-006 remains unchanged; Batch-007 E02 reservation is preserved; B05 registered output transitions are under preflight reconciliation."
 }

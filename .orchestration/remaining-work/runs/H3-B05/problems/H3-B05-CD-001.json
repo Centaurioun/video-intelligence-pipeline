@@ -1,0 +1,45 @@
+{
+  "schema_version": "remaining-work-problem.v1",
+  "problem_id": "H3-B05-CD-001",
+  "task_id": "H3-B05",
+  "status": "OPEN",
+  "classification": "REGISTERED_CONTRACT_DELTA_ADJUDICATION",
+  "source_batch": "batch-006",
+  "candidate_generation": {
+    "sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+    "tree": "9e4ae0bb9410c3c15d96a630adea25b2112c8dcd"
+  },
+  "candidate_is_ancestor_of_remote_head": true,
+  "remote_branch": "execution/h3-b05-batch-006-20261003",
+  "remote_branch_head": "bf94bc6cc1f5cd9220529f68fe05f4ceed43cb5a",
+  "registered_surfaces": [
+    {
+      "id": "vip_fvs_coordinator",
+      "registered": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+      "candidate_blob": "7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c",
+      "path": "src/vip_fvs/coordinator.py"
+    },
+    {
+      "id": "vip_fvs_cli",
+      "registered": "821bcd239baa60d5feae77bf55db2aa8489a07c3",
+      "candidate_blob": "7c2d0e6d1bbf7a44d6f65e993816c9a7aabb7d7b",
+      "path": "src/vip_fvs/cli.py"
+    }
+  ],
+  "evidence": {
+    "historical_receipt_ref": "execution/h3-b05-batch-006-20261003@bf94bc6cc1f5cd9220529f68fe05f4ceed43cb5a:.orchestration/remaining-work/runs/H3-B05/receipt.json",
+    "historical_receipt_claim": "CONTRACT_DELTAS=[]; contradicted by exact registered source blob differences in the exact candidate.",
+    "candidate_validation": "Both exact candidate tree blobs equal git object hashes for the registered producer paths.",
+    "code_verification": "PASS; 18 focused tests PASS; exact candidate review NO_FINDINGS; independent audit PASS_WITH_CAVEATS.",
+    "historical_receipt_preserved": true
+  },
+  "disposition": "OPEN_PENDING_ATLAS_AND_PREFLIGHT",
+  "reason": "The existing consumed_contracts/produced_contracts model represents same-ID producer transitions while preserving launch-time consumed fingerprints. The exact candidate blobs and stale C05 consumer have been identified; closure awaits Atlas and simulated-canonical packet preflight verification.",
+  "affected_consumers": [
+    "H3-C05"
+  ],
+  "descendant_disposition": "H3-C05 remains PLANNED because its H3-C04 HARD_BUILD_DEPENDENCY is unsatisfied; its versioned successor core binds the new vip_fvs_coordinator fingerprint. No Atlas consumer of vip_fvs_cli other than B05 self-consumption was found.",
+  "next_resolution_requirement": "Run Atlas verification and all Batch-008 packet preflights in simulated canonical topology; then close only if all required checks pass.",
+  "product_candidate_imported": false,
+  "closure_evidence": null
+}

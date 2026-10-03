@@ -1,0 +1,64 @@
+{
+  "schema_version": "remaining-work-contract-transition-reconciliation.v1",
+  "problem_id": "H3-B05-CD-001",
+  "status": "OPEN",
+  "candidate_generation": {
+    "sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+    "tree": "9e4ae0bb9410c3c15d96a630adea25b2112c8dcd"
+  },
+  "base_reconciliation_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+  "transition_rule": "Preserve candidate consumed_contracts and candidate_generation.contract_fingerprints as launch evidence; record outputs in produced_contracts; advance registry to exact candidate blobs; exempt only the producer whose candidate-pinned source provenance proves each same-ID output.",
+  "historical_receipt": {
+    "branch": "execution/h3-b05-batch-006-20261003",
+    "head": "bf94bc6cc1f5cd9220529f68fe05f4ceed43cb5a",
+    "path": ".orchestration/remaining-work/runs/H3-B05/receipt.json",
+    "blob": "36c1add9e008962ad35fedffa302444ad300ab66",
+    "historical_receipt_unchanged": true
+  },
+  "candidate_branch_head": "bf94bc6cc1f5cd9220529f68fe05f4ceed43cb5a",
+  "surfaces": [
+    {
+      "id": "vip_fvs_coordinator",
+      "consumed": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+      "produced": "7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c",
+      "candidate_blob": "7af1f96758ea11b9ec358c2e5b1ef4d431c3ef8c",
+      "source": "src/vip_fvs/coordinator.py@b9e81b72142754d253ea845201eab243fbea46a7"
+    },
+    {
+      "id": "vip_fvs_cli",
+      "consumed": "821bcd239baa60d5feae77bf55db2aa8489a07c3",
+      "produced": "7c2d0e6d1bbf7a44d6f65e993816c9a7aabb7d7b",
+      "candidate_blob": "7c2d0e6d1bbf7a44d6f65e993816c9a7aabb7d7b",
+      "source": "src/vip_fvs/cli.py@b9e81b72142754d253ea845201eab243fbea46a7"
+    }
+  ],
+  "consumer_audit": {
+    "atlas_consumers_before_transition": {
+      "vip_fvs_coordinator": [
+        "H3-B05",
+        "H3-C05"
+      ],
+      "vip_fvs_cli": [
+        "H3-B05"
+      ]
+    },
+    "stale_consumers": [
+      "H3-C05"
+    ],
+    "vip_fvs_cli_external_atlas_consumers": [],
+    "c05_successor_core": ".orchestration/remaining-work/prompts/H3-C05/v1.0.2/core.json",
+    "c05_state": "PLANNED_PENDING_H3-C04_HARD_BUILD_DEPENDENCY"
+  },
+  "verification": {
+    "candidate_blobs_validated": true,
+    "registry_transition_validated": true,
+    "atlas_verifier": "PASS",
+    "preflight_tasks": [
+      "H3-A03",
+      "H3-C02",
+      "H3-B05"
+    ],
+    "simulated_canonical_topology_preflights": "PENDING"
+  },
+  "product_candidate_imported": false
+}
