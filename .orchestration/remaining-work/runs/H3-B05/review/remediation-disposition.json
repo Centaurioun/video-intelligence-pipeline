@@ -1,0 +1,32 @@
+{
+  "schema_version": "remaining-work.review-remediation-disposition.v1",
+  "run_id": "H3-B05-BATCH-006-20261003",
+  "goal_id": "EXECUTE-BATCH006-H3-B05-BUILD",
+  "review_record": "review/feature-authority-review.json",
+  "reviewed_candidate_sha": "8929cb8e2f110e7dd56a5a051d0d5d88f39c9085",
+  "disposition": "REPAIRED_AND_ROOT_VERIFIED",
+  "findings": [
+    {
+      "id": "H3-B05-VERIFY-001",
+      "status": "REPAIRED",
+      "repair": "Real index/query CLI paths now require authorization before _real_runtime; index uses existing source-bound pilot authorization checks and query validates a source-path-free scoped authorization envelope before runtime construction.",
+      "verification": "Integration regression tests assert missing authorization fails before runtime construction for both commands; focused tests pass."
+    },
+    {
+      "id": "H3-B05-VERIFY-002",
+      "status": "REPAIRED",
+      "repair": "Coordinator index response includes compact per-source IndexSummary.results provenance.",
+      "verification": "Integration test asserts source digest, disposition, and row bounds."
+    },
+    {
+      "id": "H3-B05-VERIFY-003",
+      "status": "REPAIRED",
+      "repair": "CLI assigns deterministic operation-specific invocation references when omitted.",
+      "verification": "Integration test asserts vip-fvs:index-local fallback."
+    }
+  ],
+  "verification_command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_product_index_query.py",
+  "verification_result": "17 passed",
+  "review_lane_write_mode": "READ_ONLY",
+  "integrator": "root"
+}

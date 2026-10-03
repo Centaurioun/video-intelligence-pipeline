@@ -4,7 +4,7 @@
   "goal_id": "EXECUTE-BATCH006-H3-B05-BUILD",
   "lane_id": "H3-B05-H4-COORDINATOR",
   "task": "Implement coordinator index_local_source and query_local_index over the stable B04 engine seam",
-  "status": "BUILD_GREEN",
+  "status": "INTEGRATED_VERIFIED",
   "base_sha": "de94749849194976b3097d4d63787928eca02e7e",
   "head_sha": "d4064b9d35e6259575c37c686ebaab88c39b3d71",
   "model": "gpt-6-luna",
@@ -31,5 +31,7 @@
   "durable_state_path": ".orchestration/remaining-work/runs/H3-B05/lanes/coordinator.json",
   "unlocks": [],
   "push_status": "NOT_AUTHORIZED_FROM_CHILD_LANE",
-  "candidate_commit_sha": "d4064b9d35e6259575c37c686ebaab88c39b3d71"
+  "candidate_commit_sha": "d4064b9d35e6259575c37c686ebaab88c39b3d71",
+  "review_repair": "IndexSummary.results now retained in compact provenance output; covered by B05 integration assertions.",
+  "integrated_candidate_before_receipt": "PENDING"
 }

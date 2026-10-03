@@ -1,6 +1,6 @@
 {
   "schema": "remaining-work.lane-handoff.v1",
-  "status": "HANDOFF_READY_RED_CONFIRMED",
+  "status": "INTEGRATED_VERIFIED",
   "run_id": "H3-B05-BATCH-006-20261003",
   "goal_id": "EXECUTE-BATCH006-H3-B05-BUILD",
   "lane_id": "H3-B05-H4-INTEGRATION-TESTS",
@@ -37,5 +37,12 @@
     "concrete_model": "gpt-6-luna",
     "reasoning": "medium"
   },
-  "state_path": ".orchestration/remaining-work/runs/H3-B05/lanes/integration_tests.json"
+  "state_path": ".orchestration/remaining-work/runs/H3-B05/lanes/integration_tests.json",
+  "post_review_regressions": {
+    "authorization_before_runtime": "Missing authorization rejects both index-local and query-local before runtime construction.",
+    "source_free_query_authorization": "Exact scoped query authorization validates without a source_path field; test failed with AttributeError against review candidate 8929cb8e2f110e7dd56a5a051d0d5d88f39c9085 and passed on repaired candidate.",
+    "index_result_provenance": "Per-source source digest, disposition, and row bounds retained.",
+    "stable_invocation_ref": "index-local fallback is deterministic."
+  },
+  "integrated_candidate_before_receipt": "PENDING"
 }

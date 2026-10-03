@@ -71,6 +71,7 @@ def index_local_source(source: str | Path, index_root: str | Path, *, runtime: A
         "generation_id": str(summary.generation_id),
         "semantic_space_id": str(spec.space_id),
         "counts": {name: int(getattr(summary, name)) for name in ("indexed", "skipped", "reused", "failed")},
+        "results": _compact_record(getattr(summary, "results", ())),
         "fake_mode": runtime.fake,
         "invocation_ref": str(invocation_ref),
     }

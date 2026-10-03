@@ -1,0 +1,70 @@
+{
+  "schema_version": "remaining-work.feature-authority-review.v1",
+  "run_id": "H3-B05-BATCH-006-20261003",
+  "goal_id": "EXECUTE-BATCH006-H3-B05-BUILD",
+  "lane_id": "H3-B05-VERIFY-FEATURE-AUTHORITY-REVIEW",
+  "review_base_sha": "4e03ae874fb78684c1410fb232a071ae697b4224",
+  "candidate_sha": "8929cb8e2f110e7dd56a5a051d0d5d88f39c9085",
+  "candidate_tree": "4f0ce517baa6cc83f9ec02aa5ac0f535a66d99d9",
+  "disposition": "NEEDS_REPAIR",
+  "severity": "BLOCKER",
+  "changed_paths_vs_review_base": [
+    ".orchestration/remaining-work/runs/H3-B05/lanes/cli.json",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/coordinator.json",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/integration_tests.json",
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/coordinator.py",
+    "tests/vip_fvs/integration/test_product_index_query.py"
+  ],
+  "scope_check": {
+    "stable_b04_semantic_index_engine_seam": "PASS: coordinator uses build_generation_spec/index_source/query; no B04 interface changes",
+    "separate_index_and_query": "PASS: index invokes build+index; query invokes build+query only",
+    "query_source_path_free": "PASS: query API/CLI accept no source path",
+    "index_excluded_from_editorial_pipeline": "PASS: direct index operation does not call run_vertical_slice or editorial/refinement/render/QC",
+    "explicit_runtime_and_no_implicit_fake_fallback": "PASS: explicit fake switch or complete local model identity required; runtime type is checked",
+    "daemon_provider_download_multisource": "PASS: none introduced in reviewed diff",
+    "compact_deterministic_output": "PARTIAL: sorted compact JSON at CLI, but index counts omit per-source provenance and CLI invocation_ref can become literal None",
+    "existing_commands": "PASS: existing parser/dispatch branches remain present",
+    "authorization": "FAIL: new real-mode path accepts --pilot-authorization but never reads or validates it; _real_runtime opens model before any authorization check. index-local can mutate the index for an unauthorized source; query-local bypasses the authorization gate used by run_vertical_slice/prepare-real. This is a source-policy bypass."
+  },
+  "findings": [
+    {
+      "id": "H3-B05-VERIFY-001",
+      "severity": "BLOCKER",
+      "area": "authorization/security",
+      "evidence": "src/vip_fvs/cli.py:_local_command_runtime and _real_runtime; new _index_local/_query_local; coordinator.index_local_source. --pilot-authorization is parsed but is not passed to either coordinator operation. Existing coordinator.run_vertical_slice validates it via require_pilot_authorization before runtime/model setup. The new real CLI constructs runtime before operation and performs no equivalent check.",
+      "impact": "Real index-local accepts an arbitrary local source path and writes to an index without the owner authorization contract; real query-local loads a model and queries an index without validating the existing pilot authority. This violates fail-closed authorization and permits bypass of existing source-policy controls.",
+      "recommendation": "Route real index/query through an authorization check before opening the model or mutating/querying the index, binding all applicable source/model/index identities. If product policy deliberately excludes authorization for query-only, establish that as an explicit contract delta rather than silently ignoring the flag."
+    },
+    {
+      "id": "H3-B05-VERIFY-002",
+      "severity": "MAJOR",
+      "area": "provenance",
+      "evidence": "coordinator.index_local_source returns generation, space, aggregate counts, fake_mode, and invocation_ref, but discards IndexSummary.results; experiments/persistent_local_index/indexer.py defines per-source path, source_sha256, disposition, row bounds, and error in each result.",
+      "impact": "The summary cannot identify which source digest was indexed, skipped, reused, or failed, weakening the provenance promised for later composition and hiding per-source failures behind totals.",
+      "recommendation": "Include compact deterministic per-source result records (at least source digest and disposition, with safe handling of path/error fields) or document an explicit approved contract interpretation for aggregate-only summaries."
+    },
+    {
+      "id": "H3-B05-VERIFY-003",
+      "severity": "MINOR",
+      "area": "invocation provenance",
+      "evidence": "_index_local and _query_local pass getattr(args, 'invocation_ref', None); CLI parser defines no invocation_ref. Coordinator defaults apply only when omitted, so explicit None is serialized as string 'None'.",
+      "impact": "CLI invocation provenance is the misleading literal string 'None' instead of the stable operation default.",
+      "recommendation": "Omit invocation_ref when absent or use the operation-specific stable default."
+    }
+  ],
+  "evidence_commands": [
+    "git rev-parse HEAD => 8929cb8e2f110e7dd56a5a051d0d5d88f39c9085",
+    "git rev-parse HEAD^{tree} => 4f0ce517baa6cc83f9ec02aa5ac0f535a66d99d9",
+    "git diff --name-status 4e03ae874fb78684c1410fb232a071ae697b4224...HEAD => six paths listed above",
+    "git diff --check => passed",
+    "python3 -m pytest -q tests/vip_fvs/integration/test_product_index_query.py => NOT RUN: pytest unavailable in this detached worktree runtime (No module named pytest); lane handoff records prior focused coordinator 3 passed, CLI 4 passed, and full file incomplete pending integration",
+    "python -m compileall -q src/vip_fvs => NOT RUN: python command unavailable in this environment"
+  ],
+  "open_issues": [
+    "Resolve authorization bypass before candidate acceptance.",
+    "Decide and implement source-level provenance in index summaries.",
+    "Fix literal None invocation_ref behavior."
+  ],
+  "blocker_state": "Candidate requires repair for authorization bypass; no product files changed by this review."
+}

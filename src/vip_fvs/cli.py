@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import subprocess
 import sys
 from collections.abc import Sequence
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -167,7 +169,101 @@ def _local_command_runtime(args: Any) -> Any:
     missing = [flag for flag, value in required.items() if not value]
     if missing:
         raise ValueError("REAL_MODE_EXPLICIT_INPUTS_REQUIRED:" + ",".join(missing))
-    return _real_runtime(args)
+    if not args.pilot_authorization:
+        raise ValueError("REAL_MEDIA_AUTHORIZATION_REQUIRED")
+
+    if args.command == "index-local":
+        from .pilot_authorization import load_pilot_authorization, require_pilot_authorization
+        authorization = load_pilot_authorization(Path(args.pilot_authorization))
+        model_contract = SimpleNamespace(
+            model_root=Path(args.model_root).resolve(),
+            model_revision=args.model_revision,
+            weights_sha256=args.weights_sha256,
+        )
+        require_pilot_authorization(
+            authorization,
+            source_path=Path(args.source),
+            model_contract=model_contract,
+            index_root=Path(args.index_root),
+            output_root=Path(args.index_root),
+        )
+        runtime = _real_runtime(args)
+        from persistent_local_index.model_space import semantic_space_id
+        if (authorization.model_identity is not None
+                and authorization.model_identity != runtime.semantic_space.model_identity):
+            raise ValueError("PILOT_AUTHORIZATION_MODEL_IDENTITY_MISMATCH")
+        if (authorization.semantic_space_id is not None
+                and authorization.semantic_space_id != semantic_space_id(runtime.semantic_space)):
+            raise ValueError("PILOT_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH")
+        return runtime
+
+    if args.command == "query-local":
+        authorization = _load_query_authorization(args)
+        runtime = _real_runtime(args)
+        from persistent_local_index.model_space import semantic_space_id
+        if authorization["semantic_space_id"] != semantic_space_id(runtime.semantic_space):
+            raise ValueError("QUERY_AUTHORIZATION_SEMANTIC_SPACE_ID_MISMATCH")
+        return runtime
+    raise ValueError("LOCAL_COMMAND_REQUIRED")
+
+
+def _load_query_authorization(args: Any) -> dict[str, Any]:
+    """Validate a scoped local query authorization without touching its source path."""
+    path = Path(args.pilot_authorization)
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError("QUERY_AUTHORIZATION_UNREADABLE") from exc
+    if not isinstance(raw, dict):
+        raise ValueError("QUERY_AUTHORIZATION_SCHEMA_INVALID")
+    supplied_digest = raw.get("record_digest")
+    body = dict(raw)
+    body.pop("record_digest", None)
+    expected_digest = hashlib.sha256(
+        json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    if supplied_digest != expected_digest:
+        raise ValueError("QUERY_AUTHORIZATION_RECORD_DIGEST_MISMATCH")
+    if raw.get("local_only") is not True or raw.get("revoked") is True:
+        raise ValueError("QUERY_AUTHORIZATION_NOT_ACTIVE_LOCAL")
+    try:
+        expires = datetime.fromisoformat(str(raw.get("expires_at")).replace("Z", "+00:00"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("QUERY_AUTHORIZATION_EXPIRY_INVALID") from exc
+    if expires.tzinfo is None or expires <= datetime.now(timezone.utc):
+        raise ValueError("QUERY_AUTHORIZATION_EXPIRED_OR_INVALID")
+
+    def matches_path(field: str, value: str | Path) -> bool:
+        supplied = raw.get(field)
+        return isinstance(supplied, str) and Path(supplied).resolve(strict=False) == Path(value).resolve(strict=False)
+
+    if not matches_path("index_root", args.index_root):
+        raise ValueError("QUERY_AUTHORIZATION_INDEX_ROOT_MISMATCH")
+    if not matches_path("model_root", args.model_root):
+        raise ValueError("QUERY_AUTHORIZATION_MODEL_ROOT_MISMATCH")
+    for field, value in (("model_identity", args.model_identity),
+                         ("model_revision", args.model_revision),
+                         ("weights_sha256", args.weights_sha256)):
+        if raw.get(field) != value:
+            raise ValueError(f"QUERY_AUTHORIZATION_{field.upper()}_MISMATCH")
+    query_digest = hashlib.sha256(
+        json.dumps(args.query, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    if raw.get("query_digest") != query_digest:
+        raise ValueError("QUERY_AUTHORIZATION_QUERY_MISMATCH")
+    expected_index_digest = hashlib.sha256(
+        json.dumps(str(Path(args.index_root).resolve()), sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    if raw.get("index_digest") != expected_index_digest:
+        raise ValueError("QUERY_AUTHORIZATION_INDEX_DIGEST_MISMATCH")
+    stages = raw.get("allowed_stages")
+    if not isinstance(stages, list) or not {"embed", "retrieve"}.issubset(stages):
+        raise ValueError("QUERY_AUTHORIZATION_OPERATION_SCOPE_MISMATCH")
+    for field in ("query_digest", "semantic_space_id", "index_digest", "policy_digest", "scope_digest"):
+        value = raw.get(field)
+        if not isinstance(value, str) or len(value) != 64 or any(char not in "0123456789abcdef" for char in value):
+            raise ValueError(f"QUERY_AUTHORIZATION_{field.upper()}_INVALID")
+    return raw
 
 
 def _index_local(args: Any) -> dict[str, Any]:
@@ -175,7 +271,7 @@ def _index_local(args: Any) -> dict[str, Any]:
     from .coordinator import index_local_source
     return dict(index_local_source(
         Path(args.source), Path(args.index_root), runtime=runtime,
-        invocation_ref=getattr(args, "invocation_ref", None),
+        invocation_ref=getattr(args, "invocation_ref", None) or "vip-fvs:index-local",
     ))
 
 
@@ -184,7 +280,8 @@ def _query_local(args: Any) -> dict[str, Any]:
     from .coordinator import query_local_index
     return dict(query_local_index(
         args.query, Path(args.index_root), runtime=runtime,
-        top_k=args.top_k, invocation_ref=getattr(args, "invocation_ref", None),
+        top_k=args.top_k,
+        invocation_ref=getattr(args, "invocation_ref", None) or "vip-fvs:query-local",
     ))
 
 

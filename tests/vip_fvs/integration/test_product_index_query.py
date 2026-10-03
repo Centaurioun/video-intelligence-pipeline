@@ -5,7 +5,9 @@ not decode media, load a model, or touch a provider.
 """
 from __future__ import annotations
 
+import hashlib
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -37,7 +39,12 @@ class FakeEngine:
     def index_source(self, source, index_root, spec, image_embedder):
         self.calls.append(("index", Path(source), Path(index_root), spec))
         return SimpleNamespace(generation_id=spec.generation_id, indexed=3,
-                               skipped=1, reused=0, failed=0, results=())
+                               skipped=1, reused=0, failed=0,
+                               results=(SimpleNamespace(
+                                   path=str(source), source_sha256="b" * 64,
+                                   disposition="INDEXED", row_start=0, row_end=3,
+                                   error=None,
+                               ),))
 
     def query(self, index_root, spec, texts, text_embedder, *, top_k):
         self.calls.append(("query", Path(index_root), spec, tuple(texts), top_k))
@@ -65,6 +72,9 @@ def test_coordinator_indexes_and_queries_are_independent_and_have_provenance(tmp
     assert indexed["generation_id"] == engine.spec.generation_id
     assert indexed["semantic_space_id"] == engine.spec.space_id
     assert indexed["counts"] == {"indexed": 3, "skipped": 1, "reused": 0, "failed": 0}
+    assert indexed["results"][0]["source_sha256"] == "b" * 64
+    assert indexed["results"][0]["disposition"] == "INDEXED"
+    assert indexed["results"][0]["row_start"] == 0
     assert indexed["fake_mode"] is True
     assert indexed["invocation_ref"] == "test:index:1"
 
@@ -159,6 +169,98 @@ def test_cli_real_mode_without_required_model_runtime_identity_fails_closed(
     result = _json_line(capsys)
     assert result.get("error", "")
     assert "REAL_MODE_EXPLICIT_INPUTS_REQUIRED" in result["error"]
+
+
+@pytest.mark.parametrize("command,source_option", [("index-local", True), ("query-local", False)])
+def test_cli_real_mode_requires_authorization_before_opening_runtime(
+    command: str, source_option: bool, tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch, capsys,
+) -> None:
+    calls: list[str] = []
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"not opened")
+
+    def unexpected_runtime(args):
+        calls.append("runtime")
+        return fake_runtime()
+
+    monkeypatch.setattr(cli, "_real_runtime", unexpected_runtime)
+    monkeypatch.setattr(coordinator, "index_local_source", lambda *a, **k: {"ok": True})
+    monkeypatch.setattr(coordinator, "query_local_index", lambda *a, **k: {"ok": True})
+    args = [command]
+    if source_option:
+        args += ["--source", str(source)]
+    else:
+        args += ["--query", "needle"]
+    args += ["--index-root", str(tmp_path / "index"),
+             "--model-root", str(tmp_path / "model"),
+             "--model-identity", "model", "--model-revision", "r1",
+             "--weights-sha256", "a" * 64]
+
+    assert cli.main(args) == 1
+    result = _json_line(capsys)
+    assert "REAL_MEDIA_AUTHORIZATION_REQUIRED" in result["error"]
+    assert calls == []
+
+
+def test_cli_assigns_a_stable_invocation_ref_when_omitted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = tmp_path / "source.mp4"
+    source.write_bytes(b"placeholder")
+    observed: list[str | None] = []
+
+    def index_local(source_path, index_root, *, runtime, invocation_ref):
+        observed.append(invocation_ref)
+        return {"generation_id": "generation", "semantic_space_id": "space"}
+
+    monkeypatch.setattr(cli, "_local_command_runtime", lambda args: fake_runtime())
+    monkeypatch.setattr(coordinator, "index_local_source", index_local)
+    assert cli.main(["index-local", "--source", str(source),
+                     "--index-root", str(tmp_path / "index"), "--fake-embedder"]) == 0
+    assert observed == ["vip-fvs:index-local"]
+
+
+def test_query_authorization_is_exact_scoped_and_source_path_free(tmp_path: Path) -> None:
+    query = "needle"
+    index_root = tmp_path / "index"
+    model_root = tmp_path / "model"
+    query_digest = hashlib.sha256(json.dumps(query, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    index_digest = hashlib.sha256(
+        json.dumps(str(index_root.resolve()), sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    record = {
+        "authorization_id": "auth-query-1",
+        "local_only": True,
+        "revoked": False,
+        "expires_at": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+        "index_root": str(index_root),
+        "model_root": str(model_root),
+        "model_identity": "model-v1",
+        "model_revision": "r1",
+        "weights_sha256": "a" * 64,
+        "query_digest": query_digest,
+        "semantic_space_id": "b" * 64,
+        "index_digest": index_digest,
+        "policy_digest": "c" * 64,
+        "scope_digest": "d" * 64,
+        "allowed_stages": ["embed", "retrieve"],
+    }
+    record["record_digest"] = hashlib.sha256(
+        json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
+    authorization_path = tmp_path / "query-authorization.json"
+    authorization_path.write_text(json.dumps(record), encoding="utf-8")
+    args = SimpleNamespace(
+        pilot_authorization=str(authorization_path), query=query,
+        index_root=str(index_root), model_root=str(model_root),
+        model_identity="model-v1", model_revision="r1", weights_sha256="a" * 64,
+    )
+
+    authorization = cli._load_query_authorization(args)
+
+    assert authorization["authorization_id"] == "auth-query-1"
+    assert "source_path" not in authorization
 
 
 def test_cli_preserves_existing_commands() -> None:
