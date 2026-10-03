@@ -290,6 +290,38 @@ def required_checks(*, scenario, source_kind, placement_count):
     return tuple(names)
 
 
+def _canonical_refinement_request_identity(*, request_id, candidate_assertion_ref,
+                                           source_revision_id, source_locator,
+                                           source_sha256, stream_index, start_pts, end_pts,
+                                           attempt_id, idempotency_key, media_timescale):
+    """Derive the same request digest as the source-native adapter for synthetic calls."""
+    from dataclasses import asdict
+    from gate3.refinement_request import RefinementRequest
+
+    request = RefinementRequest(
+        request_id=request_id,
+        candidate_assertion_ref=candidate_assertion_ref,
+        source_revision_id=source_revision_id,
+        source_locator=str(source_locator),
+        expected_source_sha256=source_sha256,
+        selected_stream_index=stream_index,
+        requested_start_pts=start_pts,
+        requested_end_pts=end_pts,
+        producer_attempt_id=attempt_id,
+        idempotency_key=idempotency_key,
+        expected_timebase=(1, media_timescale),
+    )
+    payload = json.dumps(asdict(request), sort_keys=True, separators=(",", ":"),
+                         ensure_ascii=False)
+    return {
+        "request_id": request.request_id,
+        "candidate_assertion_ref": request.candidate_assertion_ref,
+        "producer_attempt_id": request.producer_attempt_id,
+        "idempotency_key": request.idempotency_key,
+        "request_digest": hashlib.sha256(payload.encode("utf-8")).hexdigest(),
+    }
+
+
 def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval_indices=None,
               attempt_id=None, run_id=None, candidate_sha=None):
     """Execute the honest chain once and persist its attributable evidence under ``out_dir``."""
@@ -336,11 +368,25 @@ def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval
     timescale = int(m["media_timescale"])
     intervals = select_intervals(m, case["interval_indices"])
     table = PtsTable(TimeBase(1, timescale), tuple(m["pts_ticks"]))
+    source_revision_id = f"{rid_run}-source-rev-1"
+    request_identity = _canonical_refinement_request_identity(
+        request_id=f"{rid_run}:{scenario}:source-refinement",
+        candidate_assertion_ref=f"synthetic-candidate:{sha}:{scenario}",
+        source_revision_id=source_revision_id,
+        source_locator=source["path"],
+        source_sha256=source["sha256"],
+        stream_index=m["stream_index"],
+        start_pts=intervals[0][0],
+        end_pts=intervals[0][1],
+        attempt_id=attempt,
+        idempotency_key=f"{attempt}:{scenario}:source-refinement",
+        media_timescale=timescale,
+    )
     rec = refine(table, intervals[0], attempt_id=attempt, tool_identity=TOOL,
                  time_domain="source_pts", precision="source-pts",
-                 source_revision_id=f"{rid_run}-source-rev-1",
+                 source_revision_id=source_revision_id,
                  source_content_digest=source["sha256"], stream_index=m["stream_index"],
-                 container_path=source["path"])
+                 container_path=source["path"], request_identity=request_identity)
     if not isinstance(rec, dict) or not is_binding_eligible(rec):
         raise PrototypeError(f"refinement is not authoritatively binding-eligible: {rec}")
 
@@ -445,11 +491,26 @@ def run_chain(*, out_dir, scenario="F1", source_kind=None, recipe=None, interval
         control = generate_recipe_source(axis, "cfr_4s_shape", name="receipt-control.mp4")
         cm = measure_source(control["path"])
         ctable = PtsTable(TimeBase(1, int(cm["media_timescale"])), tuple(cm["pts_ticks"]))
-        crec = refine(ctable, (cm["pts_ticks"][0], cm["pts_ticks"][-1]), attempt_id=attempt,
+        control_revision_id = f"{rid_run}-receipt-control-rev-1"
+        control_interval = (cm["pts_ticks"][0], cm["pts_ticks"][-1])
+        control_request_identity = _canonical_refinement_request_identity(
+            request_id=f"{rid_run}:{scenario}:receipt-control-refinement",
+            candidate_assertion_ref=f"synthetic-control:{sha}:{scenario}",
+            source_revision_id=control_revision_id,
+            source_locator=control["path"],
+            source_sha256=control["sha256"],
+            stream_index=cm["stream_index"],
+            start_pts=control_interval[0],
+            end_pts=control_interval[1],
+            attempt_id=attempt,
+            idempotency_key=f"{attempt}:{scenario}:receipt-control-refinement",
+            media_timescale=int(cm["media_timescale"]),
+        )
+        crec = refine(ctable, control_interval, attempt_id=attempt,
                       tool_identity=TOOL, time_domain="source_pts", precision="source-pts",
-                      source_revision_id=f"{rid_run}-receipt-control-rev-1",
+                      source_revision_id=control_revision_id,
                       source_content_digest=control["sha256"], stream_index=cm["stream_index"],
-                      container_path=control["path"])
+                      container_path=control["path"], request_identity=control_request_identity)
         run_verification(evidence_dir=str(axis), subjects=[crec], container_path=control["path"],
                          attempt_id=attempt)
         (axis / "container-measurement.json").write_text(
