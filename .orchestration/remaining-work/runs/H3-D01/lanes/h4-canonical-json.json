@@ -1,0 +1,36 @@
+{
+  "run_lane_id": "H3-D01 / H4-CANONICAL-JSON",
+  "status": "BUILD_GREEN",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "head_sha": "f49e2b6db60ded90dea21eb838044499e45f75a6",
+  "candidate_generation": "f49e2b6db60ded90dea21eb838044499e45f75a6",
+  "changed_paths": [
+    "src/gate1/canonical_json.py",
+    "tests/gate1/unit/test_canonical_json.py"
+  ],
+  "focused_tests": [
+    {
+      "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/unit/test_canonical_json.py",
+      "result": "PASS; 10 passed"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  ],
+  "tdd": {
+    "red": {
+      "command": "PYTHONPATH=src:. /Users/yusuf/.venvs/video-intelligence-pipeline-gate1-pytest833/bin/python -m pytest -q tests/gate1/unit/test_canonical_json.py",
+      "result": "COLLECTION_ERROR before implementation: ModuleNotFoundError: No module named 'gate1'"
+    },
+    "green": "Focused project-environment test command above passed after implementation."
+  },
+  "contract_deltas": [],
+  "shared_surface_deltas": [],
+  "problems": [],
+  "blocker_state": "NONE",
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-D01/lanes/h4-canonical-json.json",
+  "disposition_suggestion": "ACCEPT_AFTER_PARENT_SHA_AND_PATH_OWNERSHIP_CHECK",
+  "push_status": "NOT_PUSHED",
+  "commit": "f49e2b6db60ded90dea21eb838044499e45f75a6 feat(gate1): add canonical JSON helpers"
+}
