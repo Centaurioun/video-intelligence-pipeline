@@ -1,0 +1,94 @@
+import json
+from pathlib import Path
+
+SCHEMA_DIR = Path(__file__).resolve().parents[3] / "schemas" / "gate1"
+
+
+def _schemas():
+    return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in SCHEMA_DIR.glob("*.json")}
+
+
+def _assert_closed(value):
+    if isinstance(value, dict):
+        if value.get("type") == "object" and "properties" in value:
+            assert value.get("additionalProperties") is False
+        for nested in value.values():
+            _assert_closed(nested)
+    elif isinstance(value, list):
+        for nested in value:
+            _assert_closed(nested)
+
+
+def test_schema_registry_is_closed_and_has_exact_artifact_owners():
+    schemas = _schemas()
+    registry = schemas["registry"]
+    expected = {
+        "comparison_contract.json": "comparison_contract",
+        "capability_descriptors.jsonl": "capability_descriptor",
+        "policy_decisions.jsonl": "policy_decision",
+        "run_manifest.json": "run_manifest",
+        "embedding_results.jsonl": "embedding_result",
+        "ranked_candidates.jsonl": "ranked_candidate",
+        "judgments.jsonl": "judgment",
+        "failure_ledger.json": "failure_ledger",
+        "benchmark_report.json": "benchmark_report",
+        "synthetic_receipt.json": "synthetic_receipt",
+    }
+    assert registry["artifacts"] == list(expected)
+    assert registry["schemas"] == {artifact: f"{schema}.json" for artifact, schema in expected.items()}
+    for name, schema in schemas.items():
+        if name == "registry":
+            continue
+        assert schema.get("required")
+        assert schema.get("type") == "object"
+        assert schema.get("additionalProperties") is False
+        _assert_closed(schema)
+
+
+def test_embedding_envelope_and_payload_are_separate_closed_objects():
+    schema = _schemas()["embedding_result"]
+    assert schema["required"] == ["envelope", "payload"]
+    envelope = schema["properties"]["envelope"]
+    payload = schema["properties"]["payload"]
+    assert set(envelope["properties"]) == {
+        "record_id", "comparison_id", "run_id", "attempt_id", "arm_id", "input_refs",
+        "consumed_coverage", "raw_response_artifact_ref", "absence_reason", "requested_model",
+        "resolved_backend", "config_digest", "policy_decision_id", "provider_status",
+        "per_item_errors", "wall_time_ms", "request_ref", "judgment_version_refs",
+        "resource_observations", "validity_ref", "outcome_ref",
+    }
+    assert "representation_id" in payload["required"]
+    assert "resolved_backend" not in payload["properties"]
+    assert "policy_decision_id" not in payload["properties"]
+
+
+def test_capability_descriptor_projects_canonical_space_without_rival_identity():
+    schema = _schemas()["capability_descriptor"]
+    fields = schema["properties"]
+    assert "space_id" in schema["required"]
+    assert "representation_id" not in fields
+    assert "compatibility_id" not in fields
+    assert "compatibility_key" not in fields
+
+
+def test_report_status_namespace_excludes_decisions_and_promotion():
+    status = _schemas()["benchmark_report"]["properties"]["benchmark_status"]["enum"]
+    assert status == ["PLANNED", "VALID", "INVALID_PROTOCOL", "PASS", "FAIL", "NOT_RUN"]
+    assert not {"WINNER", "PROMOTED", "RECOMMENDED"}.intersection(status)
+
+
+def test_public_types_keep_benchmark_envelope_separate_from_payload():
+    from dataclasses import fields
+
+    from gate1.contracts.types import BenchmarkEnvelope, CapabilityDescriptor, EmbeddingPayload
+
+    envelope_fields = {field.name for field in fields(BenchmarkEnvelope)}
+    payload_fields = {field.name for field in fields(EmbeddingPayload)}
+    descriptor_fields = {field.name for field in fields(CapabilityDescriptor)}
+    assert {"run_id", "attempt_id", "arm_id", "input_refs", "consumed_coverage"} <= envelope_fields
+    assert {"requested_model", "resolved_backend", "config_digest", "policy_decision_id"} <= envelope_fields
+    assert {"space_id", "representation_id"} <= payload_fields
+    assert not {"resolved_backend", "policy_decision_id", "provider_status"} & payload_fields
+    assert "space_id" in descriptor_fields
+    assert "representation_id" not in descriptor_fields
+    assert "compatibility_id" not in descriptor_fields
