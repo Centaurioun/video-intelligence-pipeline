@@ -750,9 +750,10 @@ def verify_launch_pack(
                             problems.add(f"launch prompt overlay invalid JSON for {task_id}")
                         else:
                             generated_at_head = pack.get("generated_at_head")
+                            from remaining_work_materialized_base import is_materialized_base_candidate
                             materialized_metadata = (
                                 not historical
-                                and "dependency_materialization_reconciliation_ref" in embedded_overlay
+                                and is_materialized_base_candidate(task_id, embedded_overlay)
                             )
                             if embedded_overlay.get("base_sha") != generated_at_head and not materialized_metadata:
                                 problems.add(f"launch overlay base/generation mismatch for {task_id}")
@@ -777,7 +778,7 @@ def verify_launch_pack(
                                     if isinstance(exact_overlay, dict):
                                         if exact_overlay.get("base_sha") != generated_at_head and not materialized_metadata:
                                             problems.add(f"launch overlay base/generation mismatch for {task_id}")
-                                        if materialized_metadata or "dependency_materialization_reconciliation_ref" in exact_overlay:
+                                        if not historical and is_materialized_base_candidate(task_id, exact_overlay):
                                             from remaining_work_materialized_base import validate_materialized_base
                                             current_main = subprocess.run(
                                                 ["git", "-C", str(root), "rev-parse", "--verify", "origin/main"],

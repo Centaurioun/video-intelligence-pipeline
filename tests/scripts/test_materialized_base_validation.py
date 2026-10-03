@@ -122,6 +122,19 @@ def test_unrelated_task_and_nonmaterialized_task_metadata_are_rejected(tmp_path)
         "materialized_base_metadata_on_nonmaterialized_task"
 
 
+def test_legacy_reconciliation_on_other_task_is_not_the_e02_exception(tmp_path):
+    module, _record_path, _record, overlay, node = fixture(tmp_path)
+    overlay["base_sha"] = "d6309b247a4336c65484d00c3c5a530aa7c3fe64"
+    overlay["dependency_materialization_reconciliation_ref"] = {
+        "disposition": "USE_WHOLE_FILE_CURRENT_CONTROLLER_RUN_RECORDS",
+        "overrides": {},
+        "path": ".orchestration/remaining-work/runs/H3-A03/dependency-materialization-reconciliation.json",
+        "sha256": "a" * 64,
+    }
+    assert module.is_materialized_base_candidate("H3-A03", overlay) is False
+    assert validate(module, tmp_path, overlay, node, task_id="H3-A03") is None
+
+
 def test_h3_e02_without_materialized_evidence_is_rejected(tmp_path):
     module, _record_path, _record, overlay, node = fixture(tmp_path)
     overlay.pop("dependency_materialization_reconciliation_ref")

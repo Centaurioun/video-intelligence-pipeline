@@ -17,6 +17,19 @@ RECONCILIATION_SHA256 = "d06b605fa8fdfb1d432d1b8777fc23b6126d82c893d5bba90f8c9ca
 EXPECTED_OVERLAY = ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-004.json"
 
 
+def is_materialized_base_candidate(task_id: str, overlay: dict) -> bool:
+    """Identify the pinned E02 exception without classifying legacy records as one."""
+    refs = overlay.get("dependency_materialization_reconciliation_ref")
+    return (
+        task_id == TASK_ID
+        or overlay.get("base_sha") == EXECUTION_BASE
+        or (
+            isinstance(refs, dict)
+            and (refs.get("path") == RECONCILIATION_REF or refs.get("sha256") == RECONCILIATION_SHA256)
+        )
+    )
+
+
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", "-C", str(root), *args], text=True, capture_output=True)
 
@@ -37,6 +50,8 @@ def validate_materialized_base(
     overlay_ref: str | None = None,
 ) -> str | None:
     """Return a stable failure code, or None when the exact pinned topology matches."""
+    if not is_materialized_base_candidate(task_id, overlay):
+        return None
     if "dependency_materialization_reconciliation_ref" not in overlay:
         return "materialized_base_metadata_missing"
     if task_id != TASK_ID:

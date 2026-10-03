@@ -143,8 +143,10 @@ def packet_preflight(
         return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=[f"load_error:{exc}"])
     if overlay.get("task_id") != task_id:
         return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["overlay_task_mismatch"])
+    from remaining_work_materialized_base import is_materialized_base_candidate
     materialized_generation_head = None
-    if "dependency_materialization_reconciliation_ref" in overlay:
+    materialized_candidate = is_materialized_base_candidate(task_id, overlay)
+    if materialized_candidate:
         try:
             controller_state = _load(root / ".orchestration/remaining-work/controller-state.json")
             manifest_ref = controller_state.get("current_launch_pack_ref")
@@ -340,7 +342,7 @@ def packet_preflight(
     checks["current_main_sha"] = current_main_sha
 
     from remaining_work_materialized_base import validate_materialized_base
-    has_materialized_metadata = "dependency_materialization_reconciliation_ref" in overlay
+    has_materialized_metadata = materialized_candidate
     materialized_base = False
     base_is_main_ancestor = _git(root, "merge-base", "--is-ancestor", base_sha, current_main_sha, check=False).returncode == 0
     if has_materialized_metadata:
