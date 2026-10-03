@@ -12,6 +12,7 @@ The lifecycle rules under test come from the approved design sections 7 and 8:
 """
 from __future__ import annotations
 
+import os
 import shutil
 from dataclasses import replace
 from pathlib import Path
@@ -464,6 +465,52 @@ def test_source_change_during_embedding_is_rejected_without_commit(
 
     result = index_one_source(video, generation, spec, mutate_then_embed)
 
+    assert result.disposition == "FAILED"
+    assert result.source_sha256 == original_sha
+    conn = connect_db(generation)
+    assert read_committed_counts(conn) == (0, 0)
+    assert conn.execute("SELECT COUNT(*) FROM samples").fetchone()[0] == 0
+    assert _obj(conn, original_sha)[0] != "COMPLETE"
+    assert _loc(conn, video) is None
+    conn.close()
+
+
+def test_transient_source_change_during_sampling_is_rejected_without_commit(
+    index_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import persistent_local_index.indexer as indexer
+
+    video = synth_video(tmp_path / "media" / "a.mp4", seconds=10.0)
+    original_bytes = video.read_bytes()
+    original_sha = sha256_file(video)
+    original_stat = video.stat()
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    real_sample = indexer.sample_one_pass
+    restored_stat = None
+
+    def transient_mutation_during_sampling(path, interval, output_dir):
+        nonlocal restored_stat
+        frames = real_sample(path, interval, output_dir)
+        # Change then restore the exact bytes and mtime before sample_one_pass
+        # returns, matching a transient in-place mutation during sampling.
+        video.write_bytes(original_bytes + b"transient mutation")
+        video.write_bytes(original_bytes)
+        os.utime(video, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
+        restored_stat = video.stat()
+        return frames
+
+    monkeypatch.setattr(indexer, "sample_one_pass", transient_mutation_during_sampling)
+    assert sha256_file(video) == original_sha
+    result = index_one_source(video, generation, spec, make_image_embedder())
+
+    assert restored_stat is not None
+    assert restored_stat.st_size == original_stat.st_size
+    assert restored_stat.st_mtime_ns == original_stat.st_mtime_ns
+    assert (restored_stat.st_dev, restored_stat.st_ino) == (
+        original_stat.st_dev, original_stat.st_ino
+    )
+    assert restored_stat.st_ctime_ns != original_stat.st_ctime_ns
     assert result.disposition == "FAILED"
     assert result.source_sha256 == original_sha
     conn = connect_db(generation)

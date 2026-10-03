@@ -136,6 +136,23 @@ def _source_metadata(video: Path, stream) -> dict[str, object]:
     }
 
 
+def _source_stat_fingerprint(video: Path) -> tuple[int, int, int, int, int]:
+    """Return metadata used to detect replacement and transient in-place writes.
+
+    ctime is filesystem supplied; filesystems with coarse ctime resolution can
+    miss multiple writes within one timestamp tick, so the digest check remains
+    necessary and metadata is a supplementary mutation guard.
+    """
+    stat = video.stat()
+    return (
+        stat.st_dev,
+        stat.st_ino,
+        stat.st_size,
+        stat.st_mtime_ns,
+        stat.st_ctime_ns,
+    )
+
+
 def index_one_source(
     video: Path,
     generation: GenerationPaths,
@@ -146,7 +163,10 @@ def index_one_source(
     video = Path(video)
     display_path = str(video)
     try:
+        initial_fingerprint = _source_stat_fingerprint(video)
         source_sha256 = sha256_file(video)
+        if _source_stat_fingerprint(video) != initial_fingerprint:
+            raise ValueError("SOURCE_CHANGED_DURING_HASH")
     except (ValueError, OSError) as exc:
         return SourceIndexResult(display_path, "", "FAILED", None, None, f"SOURCE_UNREADABLE:{exc}")
 
@@ -198,9 +218,13 @@ def index_one_source(
         conn = connect_db(generation)
         try:
             # Sampling and embedding can take long enough for the input to be
-            # replaced in place. Bind committed provenance only if its bytes
-            # still match the digest captured before those operations.
-            if sha256_file(video) != source_sha256:
+            # replaced or transiently rewritten. Compare filesystem identity
+            # metadata as well as bytes: a change-and-restore can preserve the
+            # digest and mtime while ctime changes.
+            if (
+                _source_stat_fingerprint(video) != initial_fingerprint
+                or sha256_file(video) != source_sha256
+            ):
                 raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
             _mark_in_progress(conn, video, source_sha256, stream)
             reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)
