@@ -4,7 +4,7 @@
   "status": "BUILD_GREEN",
   "branch": "agent/h3-d04/artifact-io",
   "base_sha": "32d7ca3d60f850375d52fda689d7e4ba40e6fd1d",
-  "head_sha": null,
+  "head_sha": "ad1f8b06bbef3a0997b2d4699ddd21c5e99e2ad5",
   "changed_paths": [
     "src/gate1/artifacts.py",
     "tests/gate1/unit/test_artifacts_verifier.py",
@@ -31,5 +31,6 @@
   ],
   "open_problem_ids": [],
   "blocker": null,
-  "push_status": "NOT_PUSHED; lane branch handoff to root integrator"
+  "push_status": "NOT_PUSHED; lane branch handoff to root integrator",
+  "state_note": "head_sha records the source/test implementation commit; this state update is committed separately to avoid a self-referential commit hash."
 }
