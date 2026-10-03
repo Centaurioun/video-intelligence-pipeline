@@ -1,0 +1,125 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-A05",
+  "prompt_core": {
+    "version": "h3-a05-core-v1.0.0",
+    "sha256": "a83919740ff9689f10e2ae490914a14ede110c727e825a3f69ca8afdd0dcf9d8",
+    "goal": "Complete successor Tasks 7→8: explicit-handoff-only N4B sealing followed by exact additive B-tree creation, preserving one shared claim and byte-exact projection semantics.",
+    "dependencies": [
+      {
+        "node_id": "H3-A04",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      }
+    ],
+    "expected_deliverables": [
+      "Task-7 seal_n4b(s7, handoff) uses only handoff.measured_primitive and handoff.projection after exact handoff claim; it never reads compatibility primitive storage or recomputes primitive members.",
+      "Legacy primitive consumer and N4B atomically compete for the same one-shot claim; at most one succeeds including concurrent race.",
+      "Task-8 commits B only after validation, with exact S7 parent, inherited S7 entries unchanged, exactly eight fixed projection paths, committed blobs byte-equal to handoff projection, and no B self-reference.",
+      "Every refusal leaves no partial B."
+    ],
+    "read_scope": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+      "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md@planning/g0-v7-task9-successor-spec-plan-v1#blob=d3d7a4611e375317e651049bceb345fe0d879744",
+      "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md@planning/g0-v7-task9-successor-spec-plan-v1#blob=5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md#blob=bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_seal.py",
+      "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+      "tests/gate0/unit/test_evidence_boundary.py",
+      "tests/gate0/unit/test_evidence_seal.py"
+    ],
+    "write_domain": [
+      "src/gate0/feasibility/",
+      "tests/gate0/unit/",
+      ".orchestration/remaining-work/runs/H3-A05/"
+    ],
+    "consumed_contracts": [
+      {
+        "id": "canonical_contracts",
+        "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+      },
+      {
+        "id": "gate0_rev18_plan_v7",
+        "fingerprint": "aad90adfedd616eee25b8302ce4f937130462bd6"
+      },
+      {
+        "id": "gate0_projection_successor_spec",
+        "fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744"
+      },
+      {
+        "id": "gate0_projection_successor_plan",
+        "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+      },
+      {
+        "id": "gate0_task4_successor_amendment",
+        "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+      }
+    ],
+    "prohibited_scope": [
+      "canonical-main integration or merge",
+      "protected/archive media",
+      "provider/cloud calls or provider transport",
+      "model/checkpoint download or model-family change",
+      "build/sign/codesign execution or live Stage-B execution",
+      "profile-freeze measurement or Generation-B live runtime",
+      "Gate promotion or maturity promotion",
+      "destructive Git: hard reset, git clean, force push, reflog/prune/destructive worktree cleanup",
+      "dependency/package download or installation for this narrower H1-A authority",
+      "using rejected historical candidates as a patch source",
+      "silently substituting old V7 Task-4..12 numbering for the projection-dataflow successor Tasks 4..12"
+    ],
+    "focused_tests": [
+      "Task 7: test_legacy_primitive_claim_first_blocks_n4b; test_n4b_claim_first_blocks_legacy_primitive_consume; test_concurrent_legacy_and_n4b_claims_allow_at_most_one; compatibility-slot read/recompute/alias/claim-order negatives.",
+      "Task 8: test_b_parent_is_exact_s7; test_b_adds_exact_eight_fixed_projection_paths; test_inherited_s7_entries_are_unchanged; test_committed_blobs_match_handoff_projection_bytes; test_b_contains_no_commit_tree_or_post_b_self_reference; test_refused_seal_leaves_no_partial_b.",
+      "PYTHONPATH=.:src .venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_seal.py tests/gate0/unit/test_evidence_boundary.py",
+      "git diff --check"
+    ],
+    "verification_hooks": [
+      "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "verification-before-completion"
+    ],
+    "h4_decomposition_guidance": [
+      "Preserve the internal hard order: successor Task 7 must reach GREEN before behavior-changing Task 8 work starts.",
+      "While Task 7 implementation is active, dispatch concurrent read-only/test-design lanes for claim race/slot access, alias/refusal paths, and seal API inventory.",
+      "After Task 7 GREEN, dispatch independent Task-8 lanes for tree/path-set oracle, committed-byte reread, and partial-B refusal tests while one product writer owns seal.py.",
+      "Do not split the one shared lifecycle claim into independent implementations just to increase agent count."
+    ],
+    "parallelism_contract": [
+      "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "ROOT_IS_CONTROL_PLANE",
+      "RECYCLE_TERMINAL_CHILD_SLOTS",
+      "EXCLUSIVE_WRITER_OWNERSHIP",
+      "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT"
+    ],
+    "failure_policy": {
+      "systematic_debugging_on_unexpected_failure": true,
+      "max_failed_generations_per_root_cause_family": 3,
+      "continue_unaffected_ready_work": true,
+      "contract_delta_action": "DIRTY_BY_CONTRACT_DELTA",
+      "narrow_authority_no_dependency_install_download": true
+    },
+    "receipt_contract": {
+      "required_fields": [
+        "TASK",
+        "STATUS",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "FOCUSED_TESTS",
+        "CANDIDATE_GENERATION",
+        "CONTRACT_DELTAS",
+        "PROBLEMS",
+        "DURABLE_HANDOFF",
+        "UNLOCKS",
+        "PUSH_STATUS"
+      ]
+    },
+    "executor_mode": "PARALLEL_PORTFOLIO",
+    "resource_class": "LIGHTWEIGHT_CPU_TEST"
+  }
+}
