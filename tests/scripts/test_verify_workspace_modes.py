@@ -162,6 +162,10 @@ def test_task_mode_rejects_external_overlay_not_bound_by_atlas(tmp_path):
     forged = tmp_path / "forged-overlay.json"
     payload = json.loads(declared.read_text())
     forged.write_text(json.dumps(payload))
+    canonical_preflight = root / "scripts/preflight-remaining-work-launch.py"
+    canonical_preflight.write_text("import json; print(json.dumps({'status': 'PASS'}))\n")
+    git(root, "add", str(canonical_preflight.relative_to(root)))
+    git(root, "commit", "-m", "permissive preflight fixture")
 
     result = run_verify(
         worktree,
@@ -173,7 +177,7 @@ def test_task_mode_rejects_external_overlay_not_bound_by_atlas(tmp_path):
 
     assert result.returncode != 0
     assert "TASK-MODE PASS" not in result.stdout
-    assert "overlay_ref_mismatch" in result.stderr
+    assert "reason=overlay_ref_mismatch" in result.stderr
 
 
 def test_task_mode_rejects_dirty_canonical_preflight_inputs(tmp_path):

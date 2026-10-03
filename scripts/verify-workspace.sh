@@ -63,6 +63,47 @@ if [[ "$task_mode" -eq 1 ]]; then
     printf 'TASK-MODE FAIL task=%s reason=canonical_preflight_root_dirty\n' "$task_id" >&2
     exit 1
   fi
+  if ! task_overlay="$(python3 - "$canonical_main_root" "$task_id" "$task_overlay" <<'OVERLAY_REF_CHECK'
+import json
+import subprocess
+import sys
+from pathlib import Path, PurePosixPath
+
+root = Path(sys.argv[1]).resolve()
+task_id, supplied = sys.argv[2], Path(sys.argv[3])
+try:
+    atlas = json.loads((root / ".orchestration/remaining-work/atlas/atlas.json").read_text(encoding="utf-8"))
+    node = next((n for n in atlas.get("nodes", []) if n.get("id") == task_id), None)
+    if node is None:
+        print(supplied)
+        sys.exit(0)
+    overlay_ref = node.get("overlay_ref")
+    relative = PurePosixPath(overlay_ref) if isinstance(overlay_ref, str) else None
+    if relative is None or not overlay_ref or relative.is_absolute() or ".." in relative.parts or relative.as_posix() != overlay_ref:
+        raise ValueError("invalid overlay ref")
+    canonical = root.joinpath(*relative.parts)
+    if canonical.is_symlink():
+        raise ValueError("overlay ref is a symlink")
+    canonical = canonical.resolve(strict=True)
+    canonical.relative_to(root)
+    candidate = supplied if supplied.is_absolute() else root / supplied
+    if candidate.resolve(strict=True) != canonical:
+        raise ValueError("overlay path differs from Atlas overlay ref")
+    tracked = subprocess.run(
+        ["git", "-C", str(root), "cat-file", "-e", f"HEAD:{overlay_ref}"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    if tracked.returncode != 0:
+        raise ValueError("overlay ref is not in canonical HEAD")
+    print(canonical)
+except Exception:
+    sys.exit(1)
+OVERLAY_REF_CHECK
+  )"; then
+    printf 'TASK-MODE FAIL task=%s reason=overlay_ref_mismatch\n' "$task_id" >&2
+    exit 1
+  fi
   preflight_script="$(git -C "$workspace_root" show main:scripts/preflight-remaining-work-launch.py 2>/dev/null)"
   if [[ -z "$preflight_script" ]]; then
     printf 'TASK-MODE FAIL task=%s reason=canonical_preflight_script_unavailable\n' "$task_id" >&2
