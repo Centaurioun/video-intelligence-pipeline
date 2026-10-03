@@ -29,7 +29,14 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "task_id"
+          "task_id",
+          "prompt_ref",
+          "core_ref",
+          "overlay_ref",
+          "lane",
+          "write_mode",
+          "executor_mode",
+          "resource_class"
         ],
         "properties": {
           "task_id": {
