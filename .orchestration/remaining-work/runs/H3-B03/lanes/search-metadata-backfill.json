@@ -1,0 +1,38 @@
+{
+  "portfolio": "H3-B03",
+  "goal": "H3-B03 batch-002-20261003",
+  "lane_id": "H3-B03-search-metadata-backfill",
+  "base_sha": "75e0b2f842c76eecb06e87f4ece1b67476a77de5",
+  "status": "COMPLETE_WITH_OPEN_PROBLEM",
+  "changed_paths": [
+    "experiments/persistent_local_index/search.py",
+    ".orchestration/remaining-work/runs/H3-B03/lanes/search-metadata-backfill.json"
+  ],
+  "repair": "Iterative score-cohort backfill for exact_top_k_indexed; query_generation retains the initial union fetch and caches subsequent newly requested IDs, including IDs with no metadata.",
+  "verification": {
+    "red": {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_search_materialization.py::test_missing_candidate_metadata_does_not_hide_next_returnable_row",
+      "result": "1 failed as expected: expected row [1], got []; behavioral RED before implementation"
+    },
+    "green": [
+      {
+        "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_search_materialization.py::test_missing_candidate_metadata_does_not_hide_next_returnable_row",
+        "result": "1 passed"
+      },
+      {
+        "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_search_materialization.py experiments/persistent_local_index/tests/test_search.py",
+        "result": "46 passed"
+      },
+      {
+        "command": "git diff --check",
+        "result": "passed"
+      }
+    ]
+  },
+  "shared_surface_deltas": [],
+  "problem_ids": [
+    "H3-B03-MISSING-METADATA-BACKFILL"
+  ],
+  "blockers": [],
+  "commit": null
+}
