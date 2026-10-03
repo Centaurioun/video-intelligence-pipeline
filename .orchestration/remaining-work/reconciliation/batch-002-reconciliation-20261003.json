@@ -1,0 +1,355 @@
+{
+  "schema_version": 1,
+  "record_type": "remaining_work_batch_reconciliation",
+  "date": "2026-10-03",
+  "canonical_main_sha_observed_at_start": "28bcbbb81096841dec380027b12299b11d987c0a",
+  "reconciliation_base_sha": "af82641b5401edaf1b9e926747c0a2127f9ad28f",
+  "tooling_repair_sha": "af82641b5401edaf1b9e926747c0a2127f9ad28f",
+  "tooling_repair": {
+    "branch": "codex/launch-bootstrap-v203-verify-ancestry",
+    "commit": "af82641b5401edaf1b9e926747c0a2127f9ad28f",
+    "materialization": "fast-forward from exact one-commit-ahead repair; no reimplementation or Bootstrap bump"
+  },
+  "source_batch": "batch-002",
+  "source_launch_pack": ".orchestration/remaining-work/launch-packs/batch-002/manifest.json",
+  "receipts": {
+    "H3-A01": {
+      "disposition": "VERIFIED",
+      "execution_branch": "execution/h3-a01-accepted-lineage-20261003",
+      "remote_branch_head": "652b1b78a505595a0d145e6512e497735b81b5ed",
+      "candidate_generation_sha": "2ffcf162f24580fcaed458a7bab397fd8c15c853",
+      "candidate_tree_sha": "e7a5b4608c2b69dd778f7078fe34825daaaa1ded",
+      "candidate_is_ancestor_of_remote_head": true,
+      "verification_ref": "EXACT_CANDIDATE_VERIFICATION_AND_REVIEW",
+      "previous_candidate_sha": "1eaed512521144b5a119a0002552f53f71c20eff",
+      "previous_candidate_disposition": "INVALID_FOR_SUCCESSOR_EXECUTION",
+      "focused_tests": "252 passed",
+      "exact_candidate_review": "no findings",
+      "task3_accepted_candidate_sha": "a7075eb1bf8b7e7344f937e72d96cf573b3174a9",
+      "task3_final_evidence_sha": "06b86219f8f5a73d158f83d8a4453425ac58a35c",
+      "task4_amendment_blob_sha": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96"
+    },
+    "H3-B02": {
+      "disposition": "VERIFIED",
+      "execution_branch": "execution/h3-b02-batch-002-20261003",
+      "remote_branch_head": "a0936efd6a53cbca230ba45f68f720f8e05457e3",
+      "candidate_generation_sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+      "candidate_tree_sha": "bf65b439798ab9484b77135406fdbf36256f98aa",
+      "candidate_is_ancestor_of_remote_head": true,
+      "verification_ref": "EXACT_CANDIDATE_VERIFICATION_AND_REVIEW",
+      "focused_tests": "66 passed",
+      "exact_candidate_feature_review": "PASS",
+      "contract_deltas": [],
+      "problems": []
+    },
+    "H3-B03": {
+      "disposition": "VERIFIED",
+      "execution_branch": "execution/h3-b03-batch-002-20261003",
+      "remote_branch_head": "f7c2dc52653635cb7d34e98f37fba24e01182cb3",
+      "candidate_generation_sha": "b73416b731b5332d780c56692ee5f42911d1fae8",
+      "candidate_tree_sha": "7ba284887657461793c249de16a263838d295d0c",
+      "candidate_is_ancestor_of_remote_head": true,
+      "verification_ref": "EXACT_CANDIDATE_VERIFICATION_AND_REVIEW",
+      "focused_tests": "47 passed",
+      "complete_suite": "195 passed, 10 skipped",
+      "exact_candidate_feature_review": "ACCEPT",
+      "contract_deltas": [],
+      "problems": []
+    },
+    "H3-C01": {
+      "disposition": "VERIFIED",
+      "execution_branch": "execution/h3-c01-batch-001-20261003",
+      "remote_branch_head": "4e9a36883f253e8bc3c61dbaeba86bfbf61e4609",
+      "candidate_generation_sha": "c52b1b8089b2f903cab08ceb673913bab736d5d0",
+      "candidate_tree_sha": "fe0e97ca12ad5855b595affd177afb2c8aa9b40e",
+      "candidate_is_ancestor_of_remote_head": true,
+      "verification_ref": "EXACT_CANDIDATE_VERIFICATION_AND_REVIEW",
+      "packet_preflight": "PASS",
+      "detached_exact_candidate_workspace_preflight": "PASS",
+      "focused_tests": [
+        "22 passed",
+        "22 passed"
+      ],
+      "compileall": "PASS",
+      "git_diff_check": "PASS",
+      "exact_candidate_feature_review": "REVIEWED_NO_FINDINGS",
+      "contract_deltas": [],
+      "problems": []
+    },
+    "H3-D03": {
+      "disposition": "VERIFIED",
+      "execution_branch": "execution/h3-d03-batch-002-20261003",
+      "remote_branch_head": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+      "candidate_generation_sha": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+      "candidate_tree_sha": "212a8efaf87ce28bf8401914b968b5a0f9c1ce92",
+      "candidate_is_ancestor_of_remote_head": true,
+      "verification_ref": "CONTROLLER_OWNED_EXACT_CANDIDATE_INSPECTION",
+      "focused_tests": "53 passed",
+      "dependency_ancestry": "PASS",
+      "git_diff_check": "PASS",
+      "contract_deltas": [],
+      "problems": [],
+      "inspection": {
+        "scope": "src/gate1/evaluation.py and tests/gate1/unit/test_evaluation.py diff from exact implementation commit 11723b7805b93851ae06ae04eaca7cc06a758a80, carried by candidate 40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+        "checks": [
+          "frozen query IDs are required, non-empty, unique and validated against ranking/judgment IDs",
+          "absent query IDs remain misses in each arm macro denominator",
+          "coverage records absent queries as OMITTED",
+          "exact candidate contains repaired implementation and terminal evidence",
+          "no remaining finding observed"
+        ],
+        "result": "REVIEWED_NO_FINDINGS"
+      }
+    },
+    "H3-D04": {
+      "disposition": "VERIFIED",
+      "execution_branch": "execution/h3-d04-batch-002-20261003",
+      "remote_branch_head": "45fd43e3e77bf8a40364f3a297aa9b2ef4abfab0",
+      "candidate_generation_sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+      "candidate_tree_sha": "373a2f35acebb61b4fd8c202af80cd9e100a6b1f",
+      "candidate_is_ancestor_of_remote_head": true,
+      "verification_ref": "EXACT_CANDIDATE_VERIFICATION_AND_REVIEW",
+      "focused_tests": "67 passed",
+      "schema_cli": "PASS",
+      "synthetic_only_scan": "PASS",
+      "git_diff_check": "PASS",
+      "exact_candidate_feature_review": "PASS",
+      "contract_deltas": [],
+      "problems": []
+    },
+    "H3-F01": {
+      "disposition": "VERIFIED",
+      "execution_branch": "execution/h3-f01-batch-001-20261003",
+      "remote_branch_head": "f578a1e7e1581250dbb1f029b0c684638ee9e044",
+      "candidate_generation_sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+      "candidate_tree_sha": "9d9b34accb355024b1936ebee08af5d7e158c36f",
+      "candidate_is_ancestor_of_remote_head": true,
+      "verification_ref": "EXACT_CANDIDATE_VERIFICATION_AND_REVIEW",
+      "focused_tests": "34 passed",
+      "frozen_core_write_domain": "PASS",
+      "exact_eight_consumed_contracts": "PASS",
+      "compileall": "PASS",
+      "diff_check": "PASS",
+      "schema_duplicate_key_check": "PASS",
+      "exact_candidate_feature_review": "no actionable findings",
+      "contract_deltas": [],
+      "resolved_problem_ids": [
+        "H3-F01-REMOTE-DURABILITY-001"
+      ],
+      "legacy_workspace_verifier_conflict": "not candidate-specific; Frozen Core write_domain governs"
+    },
+    "H3-E01": {
+      "disposition": "DIRTY_BY_CONTRACT_DELTA",
+      "execution_branch": "execution/h3-e01-batch-001-20261003",
+      "remote_branch_head": "4c608052e1352f9a9e60a36921c3c630a466993e",
+      "candidate_generation_sha": "9d5d6209cbee04937174df6ba242506fea1bfbc8",
+      "candidate_tree_sha": "bffab4db34a6c53474a78f84d90e0fbe127e7540",
+      "candidate_is_ancestor_of_remote_head": true,
+      "remote_durability": "ESTABLISHED",
+      "contract_delta_id": "H3-E01-CD-001",
+      "contract_delta_status": "UNRECONCILED",
+      "open_problem_id": "H3-E01-PROBLEM-001",
+      "gate3_refinement_fingerprint_updated": false
+    },
+    "H3-E02": {
+      "disposition": "DIRTY_BY_CONTRACT_DELTA",
+      "reason": "propagated from unresolved H3-E01-CD-001",
+      "launch_authorized": false
+    },
+    "H3-E03": {
+      "disposition": "DIRTY_BY_CONTRACT_DELTA",
+      "reason": "propagated from unresolved H3-E01-CD-001",
+      "launch_authorized": false
+    }
+  },
+  "superseded_or_invalid_generations": {
+    "H3-A01": [
+      {
+        "sha": "1eaed512521144b5a119a0002552f53f71c20eff",
+        "status": "INVALID_FOR_SUCCESSOR_EXECUTION",
+        "reason": "wrong lineage for successor execution; corrected candidate is 2ffcf162f24580fcaed458a7bab397fd8c15c853"
+      }
+    ],
+    "H3-A02": [
+      {
+        "problem_id": "H3-A02-DEPENDENCY-SOURCE-MISSING-001",
+        "status": "RESOLVED_BY_RECONCILIATION",
+        "cause": "dependency materialization bound to invalid old H3-A01 candidate",
+        "stale_materialization_head": "43c37513bbd413dbf23fe794948fe8e8f39b8364",
+        "implementation_attempts": 0
+      }
+    ]
+  },
+  "contract_deltas": {
+    "H3-E01-CD-001": {
+      "status": "UNRECONCILED",
+      "task": "H3-E01",
+      "propagated_dirty": [
+        "H3-E02",
+        "H3-E03"
+      ],
+      "fingerprint_update_performed": false
+    }
+  },
+  "open_problems": {
+    "H3-E01-PROBLEM-001": {
+      "status": "OPEN",
+      "task": "H3-E01",
+      "reason": "preserved E-lane issue; remains under unresolved contract delta",
+      "candidate_sha": "9d5d6209cbee04937174df6ba242506fea1bfbc8",
+      "remote_branch_head": "4c608052e1352f9a9e60a36921c3c630a466993e"
+    },
+    "H3-E01-CD-001": {
+      "status": "UNRECONCILED",
+      "task": "H3-E01",
+      "kind": "CONTRACT_DELTA"
+    }
+  },
+  "state_transitions": {
+    "VERIFIED": [
+      "H3-A01",
+      "H3-B02",
+      "H3-B03",
+      "H3-C01",
+      "H3-D03",
+      "H3-D04",
+      "H3-F01"
+    ],
+    "READY": [
+      "H3-A02",
+      "H3-B04"
+    ],
+    "DIRTY_BY_CONTRACT_DELTA": [
+      "H3-E01",
+      "H3-E02",
+      "H3-E03"
+    ],
+    "UNCHANGED_PLANNED": [
+      "H3-C02",
+      "H3-D05",
+      "H3-F02"
+    ]
+  },
+  "unlock_calculations": {
+    "H3-A02": {
+      "state": "READY",
+      "hard_dependencies": {
+        "H3-A01": {
+          "state": "VERIFIED",
+          "candidate_sha": "2ffcf162f24580fcaed458a7bab397fd8c15c853"
+        }
+      },
+      "overlay_dependency_head_exact": true,
+      "packet_preflight_pending": "RUN_BEFORE_STATE_COMMIT",
+      "overlay_base_sha": "28bcbbb81096841dec380027b12299b11d987c0a",
+      "packet_metadata_validation": "PASS: exact dependencies, frozen core, contracts, branch and no open Problems/deltas",
+      "final_overlay_base_sha": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
+      "final_pack_packet_preflight": {
+        "status": "BLOCKED_UNTIL_RECONCILIATION_INTEGRATED",
+        "observed_status_before_integration": "FAIL",
+        "expected_problem": "base_not_ancestor_of_current_main",
+        "current_origin_main_sha": "28bcbbb81096841dec380027b12299b11d987c0a",
+        "dependency_heads": "MATCH",
+        "core_and_contract_metadata": "MATCH"
+      }
+    },
+    "H3-B04": {
+      "state": "READY",
+      "hard_dependencies": {
+        "H3-B01": {
+          "state": "VERIFIED",
+          "candidate_sha": "4bbb267c654dbe3c251041da4b297d7ef1f48556"
+        },
+        "H3-B03": {
+          "state": "VERIFIED",
+          "candidate_sha": "b73416b731b5332d780c56692ee5f42911d1fae8"
+        }
+      },
+      "overlay_dependency_heads_exact": true,
+      "overlay_base_sha": "28bcbbb81096841dec380027b12299b11d987c0a",
+      "dependency_remote_heads": {
+        "H3-B01": "b113025615c33ccc4466075f2537524d8e7c09df",
+        "H3-B03": "f7c2dc52653635cb7d34e98f37fba24e01182cb3"
+      },
+      "packet_metadata_validation": "PASS: exact dependencies, frozen core, contracts, branch and no open Problems/deltas",
+      "final_overlay_base_sha": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
+      "final_pack_packet_preflight": {
+        "status": "BLOCKED_UNTIL_RECONCILIATION_INTEGRATED",
+        "observed_status_before_integration": "FAIL",
+        "expected_problem": "base_not_ancestor_of_current_main",
+        "current_origin_main_sha": "28bcbbb81096841dec380027b12299b11d987c0a",
+        "dependency_heads": "MATCH",
+        "core_and_contract_metadata": "MATCH"
+      }
+    },
+    "H3-C02": {
+      "state": "PLANNED",
+      "reason": "H3-B04 is READY but not BUILD_GREEN/VERIFY_READY/VERIFYING/VERIFIED; HARD_BUILD_DEPENDENCY unsatisfied"
+    },
+    "H3-D05": {
+      "state": "PLANNED",
+      "reason": "H3-D02 remains PLANNED; HARD_BUILD_DEPENDENCY unsatisfied"
+    },
+    "H3-F02": {
+      "state": "PLANNED",
+      "reason": "H3-C04 and H3-E05 remain unsatisfied HARD_BUILD_DEPENDENCIES"
+    }
+  },
+  "next_launch_pack": ".orchestration/remaining-work/launch-packs/batch-003/manifest.json",
+  "next_launch_pack_dispatched": false,
+  "evidence_limitations": [
+    "H3-D03 verification is bounded to exact candidate diff/evidence and is not a broader Gate-1 certification.",
+    "The two legacy Atlas regression assertions still expect pre-execution controller/Batch-001 READY state; they are classified as stale expectations and were not changed.",
+    "The reconciliation branch is not canonical main until separately integrated; the generated pack is not executable from canonical main before that integration.",
+    "Final immutable overlays and Batch-003 bind to reconciliation commit 2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b. Packet preflight fails only because this base is not yet an ancestor of origin/main; rerun it after the reconciliation branch is integrated before dispatch."
+  ],
+  "safety": {
+    "canonical_main_modified": false,
+    "product_implementations_performed": false,
+    "batch_003_dispatched": false,
+    "protected_archive_execution": false,
+    "provider_cloud_calls": false,
+    "model_downloads": false,
+    "real_media_edit_export": false,
+    "gate_promotion": false
+  },
+  "next_launch_pack_generated_at_head": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
+  "launch_base_sha": "28bcbbb81096841dec380027b12299b11d987c0a",
+  "next_launch_pack_base_sha": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
+  "pack_executable_from_canonical_main_before_integration": false,
+  "next_launch_pack_output_normalization": "Renderer output preserved its intended Markdown hard breaks by replacing two trailing spaces with CommonMark backslash line breaks; no task/core/overlay content changed.",
+  "reconciliation_checks": {
+    "tooling_repair_regressions": {
+      "command": "python -m pytest -q tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_render_remaining_work_launch_pack.py tests/scripts/test_verify_remaining_work_atlas.py",
+      "result": "69 passed, 2 failed; both failures are stale pre-execution state assertions classified below"
+    },
+    "non_stale_tooling_regressions": {
+      "command": "python -m pytest -q tests/scripts/test_preflight_remaining_work_launch.py tests/scripts/test_render_remaining_work_launch_pack.py tests/scripts/test_verify_remaining_work_atlas.py -k \"not test_controller_bootstrap_state_is_self_locating and not test_first_real_launch_pack_binds_the_six_root_ready_frontier\"",
+      "result": "69 passed, 2 deselected"
+    },
+    "stale_test_expectations": [
+      {
+        "test": "test_controller_bootstrap_state_is_self_locating",
+        "expected": "PROMPTS_READY_FOR_DISPATCH",
+        "observed": "EXECUTION_ACTIVE; batch-002 already dispatched"
+      },
+      {
+        "test": "test_first_real_launch_pack_binds_the_six_root_ready_frontier",
+        "expected": "Batch-001 task READY",
+        "observed": "historical Batch-001 node is VERIFIED"
+      }
+    ],
+    "atlas_and_pack_verifier": "PASS with --require-prompt-metadata for batch-003",
+    "git_diff_check": "PASS after preserving Markdown hard breaks with CommonMark backslash line breaks",
+    "workspace_verifier": {
+      "exit_code": 1,
+      "secret_scan": "PASS; no high-confidence tracked-file matches",
+      "failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored"
+      ],
+      "source_authorization_unauthorized_count": 0
+    }
+  }
+}

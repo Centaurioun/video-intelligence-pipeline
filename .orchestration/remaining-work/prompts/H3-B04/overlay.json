@@ -1,0 +1,24 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-B04",
+  "version": "h3-b04-overlay-v1.0.0",
+  "base_sha": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
+  "dependency_heads": {
+    "H3-B01": "4bbb267c654dbe3c251041da4b297d7ef1f48556",
+    "H3-B03": "b73416b731b5332d780c56692ee5f42911d1fae8"
+  },
+  "branch": "execution/h3-b04-batch-003-20261003",
+  "worktree": null,
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "reconciled_at_head": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b"
+}

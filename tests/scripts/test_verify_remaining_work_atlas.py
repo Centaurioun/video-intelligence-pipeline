@@ -342,14 +342,32 @@ def test_controller_bootstrap_state_is_self_locating():
         state["active_finish_line"]
         == "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE"
     )
-    assert state["stage"] == "PROMPTS_READY_FOR_DISPATCH"
+    assert isinstance(state["stage"], str) and state["stage"]
     assert state["atlas_ref"] == ".orchestration/remaining-work/atlas/atlas.json"
-    assert state["current_launch_pack_ref"] == ".orchestration/remaining-work/launch-packs/batch-001/manifest.json"
+    assert (ROOT / state["atlas_ref"]).is_file()
+    assert (ROOT / state["current_resource_policy_ref"]).is_file()
     assert state["prompt_library_state"] == "FULL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_H1_G_FROZEN"
-    assert state["next_chunk"] == "EXECUTION_BATCH_001"
+
+    current_pack_ref = state["current_launch_pack_ref"]
+    assert isinstance(current_pack_ref, str) and current_pack_ref
+    pack_path = ROOT / current_pack_ref
+    assert pack_path.is_file()
+    pack = json.loads(pack_path.read_text())
+    assert pack["schema_version"] == "remaining-work-launch-pack.v1"
+    expected_next_chunk = "EXECUTION_" + pack["batch_id"].upper().replace("-", "_")
+    assert state["next_chunk"] == expected_next_chunk
+    assert state["launch_base_sha"] == pack["generated_at_head"]
+
+    if state.get("current_launch_pack_state") == "GENERATED_NOT_DISPATCHED":
+        assert state["current_launch_pack_dispatched"] is False
+        assert state["prompts_dispatched"] is False
+
+    last_reconciliation_ref = state.get("last_reconciliation_ref")
+    if last_reconciliation_ref:
+        assert (ROOT / last_reconciliation_ref).is_file()
+
     assert "Launch Delta Reconciliation" in start
     assert "Do not regenerate Frozen Cores" in start
-
 
 def test_h3_zero_weight_refuses(tmp_path):
     a = valid_atlas(tmp_path)
@@ -702,14 +720,10 @@ def test_launch_pack_schema_allows_lane_and_copy_ready_metadata():
 
 
 def test_first_real_launch_pack_binds_the_six_root_ready_frontier():
-    atlas = json.loads(
-        (ROOT / ".orchestration/remaining-work/atlas/atlas.json").read_text()
-    )
     pack_path = (
         ROOT / ".orchestration/remaining-work/launch-packs/batch-001/manifest.json"
     )
     pack = json.loads(pack_path.read_text())
-    by_id = {n["id"]: n for n in atlas["nodes"]}
     expected = ["H3-B01", "H3-C01", "H3-E01", "H3-A01", "H3-D01", "H3-F01"]
 
     assert pack["schema_version"] == "remaining-work-launch-pack.v1"
@@ -718,35 +732,51 @@ def test_first_real_launch_pack_binds_the_six_root_ready_frontier():
     assert len(pack["entries"]) == 6
 
     owned = []
+    historical_resource_leases = None
+    overlay_marker = "## Launch Overlay\n\n```json\n"
+    overlay_end_marker = "\n```\n\n## Frozen Core"
+
     for entry in pack["entries"]:
         task_id = entry["task_id"]
-        node = by_id[task_id]
-        assert node["state"] == "READY"
-        assert node["dependencies"] == []
         assert entry["lane"] == "BUILD"
+        assert entry["state"] == "READY"
         assert entry["write_mode"] == "WRITE"
-        assert entry["executor_mode"] == node["executor_mode"]
-        assert entry["resource_class"] == node["resource_class"]
-        assert entry["core_ref"] == node["prompt_core_ref"]
-        assert entry["overlay_ref"] == node["overlay_ref"]
 
-        overlay = json.loads((ROOT / entry["overlay_ref"]).read_text())
-        assert overlay["task_id"] == task_id
-        assert overlay["base_sha"] == pack["generated_at_head"]
-        assert overlay["reconciled_at_head"] == pack["generated_at_head"]
-        assert overlay["dependency_heads"] == {}
-        assert overlay["open_problem_ids"] == []
-        assert overlay["contract_deltas"] == []
-        assert "family=LUNA" in overlay["resolved_model_identity"]
-        assert "reasoning=medium" in overlay["resolved_model_identity"]
+        core_path = ROOT / entry["core_ref"]
+        core_meta_path = core_path.with_name("core.json")
+        core_meta = json.loads(core_meta_path.read_text())
+        core = core_meta["prompt_core"]
+        assert core_meta["task_id"] == task_id
+        assert core["sha256"] == sha256_text(core_path.read_text())
+        assert core["dependencies"] == []
+        assert entry["executor_mode"] == core["executor_mode"]
+        assert entry["resource_class"] == core["resource_class"]
 
         prompt_path = pack_path.parent / entry["prompt_ref"]
         prompt = prompt_path.read_text()
         assert "fresh top-level Codex" in prompt
-        assert overlay["resolved_model_identity"] in prompt
-        assert (ROOT / entry["core_ref"]).read_text() in prompt
+        assert core_path.read_text() in prompt
 
-        for path in node["write_domain"]:
+        overlay_start = prompt.index(overlay_marker) + len(overlay_marker)
+        overlay_end = prompt.index(overlay_end_marker, overlay_start)
+        historical_overlay = json.loads(prompt[overlay_start:overlay_end])
+
+        assert historical_overlay["task_id"] == task_id
+        assert historical_overlay["base_sha"] == pack["generated_at_head"]
+        assert historical_overlay["reconciled_at_head"] == pack["generated_at_head"]
+        assert historical_overlay["dependency_heads"] == {}
+        assert historical_overlay["open_problem_ids"] == []
+        assert historical_overlay["contract_deltas"] == []
+        assert historical_overlay["resolved_model_identity"] in prompt
+        assert "family=LUNA" in historical_overlay["resolved_model_identity"]
+        assert "reasoning=medium" in historical_overlay["resolved_model_identity"]
+
+        if historical_resource_leases is None:
+            historical_resource_leases = historical_overlay["resource_leases"]
+        else:
+            assert historical_overlay["resource_leases"] == historical_resource_leases
+
+        for path in core["write_domain"]:
             for other_task, other_path in owned:
                 assert not (
                     path.rstrip("/") == other_path.rstrip("/")
@@ -755,12 +785,12 @@ def test_first_real_launch_pack_binds_the_six_root_ready_frontier():
                 ), (other_task, other_path, task_id, path)
             owned.append((task_id, path))
 
+    assert historical_resource_leases is not None
     counts = {}
     for entry in pack["entries"]:
         counts[entry["resource_class"]] = counts.get(entry["resource_class"], 0) + 1
     for resource_class, count in counts.items():
-        assert count <= atlas["resource_leases"][resource_class]
-
+        assert count <= historical_resource_leases[resource_class]
 
 def test_real_frozen_core_structured_read_scope_contains_common_authority_files():
     atlas = json.loads(

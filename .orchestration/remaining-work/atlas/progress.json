@@ -2,18 +2,15 @@
   "schema_version": "remaining-work-progress.v1",
   "frozen_at": "2026-10-03",
   "baseline_total_weight": 100,
-  "build_green_weight": 14,
-  "verified_weight": 10,
-  "ready_weight": 16,
-  "planned_or_blocked_weight": 74,
+  "build_green_weight": 29,
+  "verified_weight": 29,
+  "ready_weight": 7,
+  "planned_or_blocked_weight": 64,
   "ready_h3_ids": [
     "H3-A02",
-    "H3-B02",
-    "H3-B03",
-    "H3-D03",
-    "H3-D04"
+    "H3-B04"
   ],
-  "build_progress_percent": 14,
-  "verification_progress_percent": 10,
-  "note": "Batch-001 reconciled: A01/B01/D01 VERIFIED; C01 VERIFY_READY; five successors READY; E01/E02/E03 DIRTY_BY_CONTRACT_DELTA; F01 PARKED pending remote durability recovery."
+  "build_progress_percent": 29,
+  "verification_progress_percent": 29,
+  "note": "Batch-002 reconciled from exact remote refs. A01/B02/B03/C01/D03/D04/F01 VERIFIED; A02/B04 READY; E01/E02/E03 remain DIRTY_BY_CONTRACT_DELTA. Batch-003 is generated on reconciliation branch and not dispatched; not executable from canonical main until integration."
 }

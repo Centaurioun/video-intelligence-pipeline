@@ -583,8 +583,8 @@
       "weight": 3,
       "state": "VERIFIED",
       "candidate_generation": {
-        "sha": "1eaed512521144b5a119a0002552f53f71c20eff",
-        "tree": "33f3daacc6125d8f7e81d73224733b08470162aa",
+        "sha": "2ffcf162f24580fcaed458a7bab397fd8c15c853",
+        "tree": "e7a5b4608c2b69dd778f7078fe34825daaaa1ded",
         "prompt_core_version": "h3-a01-core-v1.0.0",
         "overlay_version": "h3-a01-overlay-v1.0.0",
         "contract_fingerprints": {
@@ -639,7 +639,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A01/core.md",
       "prompt_core_sha256": "e53bfee24c1c128837d3088a7a9d2f6f8f9d647fcfac95ee574c2b4d465ae64a",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A01/overlay.json",
-      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-001-reconciliation-20261003.json#H3-A01",
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-A01",
       "problem_ids": [],
       "unlocks": [
         "H3-A02"
@@ -803,7 +803,7 @@
     {
       "id": "H3-A05",
       "level": "H3",
-      "title": "Complete Tasks 7–8 seal/capability binding and compatibility surface",
+      "title": "Complete Tasks 7\u20138 seal/capability binding and compatibility surface",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "PLANNED",
@@ -856,7 +856,7 @@
     {
       "id": "H3-A06",
       "level": "H3",
-      "title": "Complete Tasks 9–10 privacy/seal-consumption and adversarial closure",
+      "title": "Complete Tasks 9\u201310 privacy/seal-consumption and adversarial closure",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "PLANNED",
@@ -909,7 +909,7 @@
     {
       "id": "H3-A07",
       "level": "H3",
-      "title": "Complete Tasks 11–12 terminal reference arms, retention, serializers, and reproducibility package",
+      "title": "Complete Tasks 11\u201312 terminal reference arms, retention, serializers, and reproducibility package",
       "parent_id": "H2-A3",
       "weight": 3,
       "state": "PLANNED",
@@ -1032,8 +1032,18 @@
       "title": "Close retained last-location removal / old-digest activity lifecycle gap",
       "parent_id": "H2-B1",
       "weight": 4,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+        "tree": "bf65b439798ab9484b77135406fdbf36256f98aa",
+        "prompt_core_version": "h3-b02-core-v1.0.0",
+        "overlay_version": "h3-b02-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+          "persistent_index_indexer": "b61db24259cf53f76b687ea572c24bee0037295b",
+          "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56"
+        }
+      },
       "dependencies": [
         {
           "node_id": "H3-B01",
@@ -1067,7 +1077,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B02/core.md",
       "prompt_core_sha256": "7e532821f894e1355ec476e9b5c8b45b1bc8d4e9bae5dc34990b813c990c93ae",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-B02/overlay.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-B02",
       "problem_ids": [],
       "unlocks": [
         "H3-C02",
@@ -1080,8 +1090,18 @@
       "title": "Preserve Attempt-4 exact Top-K/materialization behavior behind a stable search contract",
       "parent_id": "H2-B2",
       "weight": 4,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "b73416b731b5332d780c56692ee5f42911d1fae8",
+        "tree": "7ba284887657461793c249de16a263838d295d0c",
+        "prompt_core_version": "h3-b03-core-v1.0.0",
+        "overlay_version": "h3-b03-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "persistent_index_attempt4": "279c585d62becee5d369077c063d634fe54524a5",
+          "persistent_index_search": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+          "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56"
+        }
+      },
       "dependencies": [
         {
           "node_id": "H3-B01",
@@ -1114,7 +1134,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B03/core.md",
       "prompt_core_sha256": "0b2833f158697e1b182f0bf8b6350bb259671fb237a19e8853172b497ead34df",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-B03/overlay.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-B03",
       "problem_ids": [],
       "unlocks": [
         "H3-B04"
@@ -1126,7 +1146,7 @@
       "title": "Decouple FVS retrieval/local-semantic adapters from experiment-shaped coupling through a stable product seam",
       "parent_id": "H2-B2",
       "weight": 3,
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -1174,7 +1194,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B04/core.md",
       "prompt_core_sha256": "7e6cd14d017776d6f8f871db12f7befb3144e280420312705656c529a73e7cec",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -1240,12 +1260,12 @@
       "title": "Generalize deterministic source inventory/provenance from one source to a multi-source manifest",
       "parent_id": "H2-C1",
       "weight": 4,
-      "state": "VERIFY_READY",
+      "state": "VERIFIED",
       "candidate_generation": {
         "sha": "c52b1b8089b2f903cab08ceb673913bab736d5d0",
         "tree": "fe0e97ca12ad5855b595affd177afb2c8aa9b40e",
         "prompt_core_version": "h3-c01-core-v1.0.0",
-        "overlay_version": "h3-c01-overlay-v1.0.0",
+        "overlay_version": "h3-c01-overlay-v1.1.0",
         "contract_fingerprints": {
           "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
           "vip_fvs_real_source_service": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
@@ -1285,7 +1305,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C01/core.md",
       "prompt_core_sha256": "dee19a71c5c26455196846780b3411efbb0ddcbb4870abbc8b8a291fab18bd0d",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-C01/overlay.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-C01",
       "problem_ids": [],
       "unlocks": [
         "H3-C02"
@@ -1621,7 +1641,8 @@
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-E01/overlay.json",
       "verification_ref": null,
       "problem_ids": [
-        "H3-E01-CD-001"
+        "H3-E01-CD-001",
+        "H3-E01-PROBLEM-001"
       ],
       "unlocks": [
         "H3-E02",
@@ -1875,8 +1896,23 @@
       "title": "Port Gate-2 measurement, preregistration, and evidence-to-mechanism contracts onto the current pipeline",
       "parent_id": "H2-F1",
       "weight": 3,
-      "state": "PARKED",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+        "tree": "9d9b34accb355024b1936ebee08af5d7e158c36f",
+        "prompt_core_version": "h3-f01-core-v1.0.0",
+        "overlay_version": "h3-f01-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "gate2_synthetic_candidate": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+          "gate2_reconciliation": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "resource_policy_v5": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+          "gate2_protocol_candidate": "04ea5cd54eada4ac0d0610f8f4628a7c871987b7",
+          "gate2_measure_candidate": "07588fc7c721068b678f41023f7358b53c275c0b",
+          "gate2_preregistration_schema_candidate": "3530190eabd6efccfae0cb090423c310c6e12c02",
+          "gate2_measurement_schema_candidate": "0bf2b12cd75a0d72e815e82089f180a7d5e04070"
+        }
+      },
       "dependencies": [],
       "consumed_contracts": [
         {
@@ -1929,10 +1965,8 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F01/core.md",
       "prompt_core_sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay.json",
-      "verification_ref": null,
-      "problem_ids": [
-        "H3-F01-REMOTE-DURABILITY-001"
-      ],
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-F01",
+      "problem_ids": [],
       "unlocks": [
         "H3-F02"
       ]
@@ -2330,8 +2364,20 @@
       "title": "Reimplement controlled one-axis comparison, validity/outcome separation, and omission/failure accounting",
       "parent_id": "H2-D2",
       "weight": 2,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "40f468214d2c939ab11ead5d9c9d142bd63b2cca",
+        "tree": "212a8efaf87ce28bf8401914b968b5a0f9c1ce92",
+        "prompt_core_version": "h3-d03-core-v1.0.0",
+        "overlay_version": "h3-d03-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "gate1_synthetic_candidate": "2db80cdc666ef28e00e078db53d107b00a2bd41c",
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
+          "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+          "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+        }
+      },
       "dependencies": [
         {
           "node_id": "H3-D01",
@@ -2373,7 +2419,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D03/core.md",
       "prompt_core_sha256": "deaab14c0eba5de6174bcad15f865b9c4d4ecb808af0b37452cc98e7131fc014",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-D03/overlay.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-D03",
       "problem_ids": [],
       "unlocks": [
         "H3-D05"
@@ -2385,8 +2431,20 @@
       "title": "Reimplement Gate-1 artifact/control/verifier layer against current contracts without importing stale controller eligibility",
       "parent_id": "H2-D2",
       "weight": 2,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+        "tree": "373a2f35acebb61b4fd8c202af80cd9e100a6b1f",
+        "prompt_core_version": "h3-d04-core-v1.0.0",
+        "overlay_version": "h3-d04-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "gate1_synthetic_candidate": "2db80cdc666ef28e00e078db53d107b00a2bd41c",
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
+          "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+          "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+        }
+      },
       "dependencies": [
         {
           "node_id": "H3-D01",
@@ -2429,7 +2487,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D04/core.md",
       "prompt_core_sha256": "f3aca5097b0fef0ca7192383d603b29751f584a20e988ca06ee62f292e3dfced",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-D04/overlay.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-D04",
       "problem_ids": [],
       "unlocks": [
         "H3-D05"
