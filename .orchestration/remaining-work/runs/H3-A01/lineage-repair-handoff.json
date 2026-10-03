@@ -1,0 +1,19 @@
+{
+  "TASK": "H3-A01-LINEAGE-RECONCILIATION",
+  "STATUS": "REPAIRED_CANDIDATE",
+  "BASE_SHA": "06b86219f8f5a73d158f83d8a4453425ac58a35c",
+  "CANDIDATE_SHA": "2ffcf162f24580fcaed458a7bab397fd8c15c853",
+  "CANDIDATE_TREE_SHA": "e7a5b4608c2b69dd778f7078fe34825daaaa1ded",
+  "CHANGED_PATHS": [
+    "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md",
+    ".orchestration/remaining-work/gate0-lineage/h1a-task3-task4-lineage.json",
+    ".orchestration/remaining-work/runs/H3-A01/lineage-repair-handoff.json",
+    ".orchestration/remaining-work/runs/H3-A02/dependency-disposition.json"
+  ],
+  "FOCUSED_TESTS": "252 passed in 113.78s; exact object/tree/blob checks PASS",
+  "CONTRACT_DELTAS": ["H3-A01 prior candidate invalid for successor execution; H3-A02 materialization stale"],
+  "PROBLEMS": ["H3-A02-DEPENDENCY-SOURCE-MISSING-001 remains open pending regenerated overlay and preflight"],
+  "DURABLE_HANDOFF": ".orchestration/remaining-work/gate0-lineage/h1a-task3-task4-lineage.json",
+  "UNLOCKS": [],
+  "PUSH_STATUS": "PENDING_REQUIRED_SECRET_AND_WORKSPACE_VERIFICATION"
+}

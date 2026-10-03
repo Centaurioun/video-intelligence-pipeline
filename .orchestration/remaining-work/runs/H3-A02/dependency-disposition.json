@@ -1,0 +1,27 @@
+{
+  "schema_version": "remaining-work-dependency-disposition.v1",
+  "task_id": "H3-A02",
+  "status": "STALE_BLOCKED",
+  "problem_id": "H3-A02-DEPENDENCY-SOURCE-MISSING-001",
+  "prior_dependency_candidate_sha": "1eaed512521144b5a119a0002552f53f71c20eff",
+  "prior_materialization_base_sha": "d52009c312f1f57a7701d22758cc6e6c8f4aeb3a",
+  "prior_attempt_head_sha": "18bfced81bf785bbf31e0d28b224b94b5deb169b",
+  "prior_execution_branch_head_sha": "43c37513bbd413dbf23fe794948fe8e8f39b8364",
+  "prior_dependency_overlay": {
+    "durable_overlay_file": "NOT_OBSERVED",
+    "materialization_record": "H3-A02-DEPENDENCY-SOURCE-MISSING-001",
+    "status": "STALE"
+  },
+  "corrected_dependency_candidate_sha": "2ffcf162f24580fcaed458a7bab397fd8c15c853",
+  "implementation_attempts": 0,
+  "product_edits": false,
+  "required_before_resume": [
+    "Generate immutable H3-A02 overlay bound to corrected dependency SHA 2ffcf162f24580fcaed458a7bab397fd8c15c853.",
+    "Materialize the corrected candidate and verify exact Task-3 source/test path and blob identities.",
+    "Rerun packet and workspace preflight; retain the existing failure evidence.",
+    "Keep H3-A02-DEPENDENCY-SOURCE-MISSING-001 open until those checks pass."
+  ],
+  "downstream": {
+    "H3-A03": "PLANNED_PARKED_BEHIND_H3-A02; no successor overlay/candidate was observed"
+  }
+}

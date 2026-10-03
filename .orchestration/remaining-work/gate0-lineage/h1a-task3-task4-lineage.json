@@ -1,0 +1,57 @@
+{
+  "schema_version": "h1a-task3-task4-lineage.v2",
+  "task_id": "H3-A01",
+  "status": "RECONCILED_CANDIDATE",
+  "prior_candidate_disposition": {
+    "candidate_sha": "1eaed512521144b5a119a0002552f53f71c20eff",
+    "candidate_tree_sha": "33f3daacc6125d8f7e81d73224733b08470162aa",
+    "status": "INVALID_FOR_SUCCESSOR_EXECUTION",
+    "reason": "Candidate parent ee376e50936be6859b4b08dbbf57dbd8642f36fd and its tree omit all four frozen Task-3 product/test paths, despite the recorded lineage claim naming a7075eb1bf8b7e7344f937e72d96cf573b3174a9 as execution_base_sha."
+  },
+  "accepted_task3": {
+    "candidate_sha": "a7075eb1bf8b7e7344f937e72d96cf573b3174a9",
+    "candidate_tree_sha": "a27c26bb9ca3eab2f711418a5364fb93dfe75c01",
+    "final_evidence_head_sha": "06b86219f8f5a73d158f83d8a4453425ac58a35c",
+    "final_evidence_parent_in_candidate_lineage": true,
+    "exact_product_test_blobs_verified": {
+      "src/gate0/feasibility/macos_stage_b_evidence_projection.py": "d7b9334b191291db20b525e069dce55702ee041f",
+      "src/gate0/feasibility/macos_stage_b_evidence_boundary.py": "bbf0f5b95bf6c21bda7cbda6850c222b67d68f83",
+      "tests/gate0/unit/evidence_dag_fixtures.py": "42f9d1ce2e5b29a7e0081acab4f24937a24c0638",
+      "tests/gate0/unit/test_evidence_projection.py": "da523d8decf61776df90df439905f71fa6a0d82d"
+    }
+  },
+  "task4_amendment": {
+    "source_lineage_commit_sha": "886c5cda875f51c5ab21a981614c3d876d23831a",
+    "path": "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md",
+    "blob_sha": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+    "materialized_exactly": true,
+    "behavior_implemented": false
+  },
+  "corrected_candidate": {
+    "candidate_sha": "2ffcf162f24580fcaed458a7bab397fd8c15c853",
+    "candidate_tree_sha": "e7a5b4608c2b69dd778f7078fe34825daaaa1ded",
+    "parent_sha": "06b86219f8f5a73d158f83d8a4453425ac58a35c",
+    "task3_candidate_is_ancestor": true,
+    "source_and_test_blobs_equal_accepted_task3": true
+  },
+  "focused_verification": {
+    "status": "PASS",
+    "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_boundary.py tests/gate0/unit/test_evidence_projection.py",
+    "result": "252 passed in 113.78s",
+    "scope": "frozen Task-3 regression verification only; no Batch-001 workflow rerun and no H3-A02 behavior implementation"
+  },
+  "root_cause": "H3-A01 candidate generation used launch base ee376e50936be6859b4b08dbbf57dbd8642f36fd rather than the accepted Task-3 lineage. The lineage record was treated as if it materialized source files, but it only recorded SHAs; the Atlas dependency verifier/unlock path did not assert candidate ancestry or required tree-path/blob presence before marking H3-A01 VERIFIED and unlocking H3-A02.",
+  "successor_disposition": {
+    "H3-A01_prior_verified_state": "INVALID_FOR_SUCCESSOR_EXECUTION",
+    "H3-A02_prior_materialization": "STALE",
+    "H3-A02_problem_id": "H3-A02-DEPENDENCY-SOURCE-MISSING-001",
+    "H3-A02_behavior_implemented": false,
+    "next_required_action": "Regenerate a hash-bound H3-A02 overlay/materialization against corrected_candidate.candidate_sha, then rerun packet/workspace preflight before any implementation."
+  },
+  "scope": {
+    "product_semantics_changed": false,
+    "gate0_authority_broadened": false,
+    "canonical_main_integrated": false,
+    "destructive_history_rewrite": false
+  }
+}
