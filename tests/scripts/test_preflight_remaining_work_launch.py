@@ -151,6 +151,72 @@ def test_packet_preflight_passes_descendant_main_with_only_launch_metadata(tmp_p
     assert got["workspace_action"] == "CREATE_ISOLATED_WORKTREE"
 
 
+def test_e02_reconciliation_declaration_accepts_only_the_exact_preapproved_conflict_set():
+    m = load_mod()
+    record = {
+        "task_id": "H3-E02",
+        "dependency_sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+        "conflict_paths": list(m.E02_RECONCILIATION_CONFLICT_PATHS),
+        "semantic_disposition": "KEEP_CURRENT_CONTROLLER_WHOLE_FILE",
+        "field_level_merge": False,
+        "controller_winning_blobs": {
+            path: blobs["controller"]
+            for path, blobs in m.E02_RECONCILIATION_CONFLICT_BLOBS.items()
+        },
+        "dependency_blobs": {
+            path: blobs["dependency"]
+            for path, blobs in m.E02_RECONCILIATION_CONFLICT_BLOBS.items()
+        },
+    }
+    assert m.validate_e02_reconciliation_declaration(record) is None
+
+    extra_conflict = dict(record)
+    extra_conflict["conflict_paths"] = [*record["conflict_paths"], "src/unexpected.py"]
+    assert m.validate_e02_reconciliation_declaration(extra_conflict) == "reconciliation_conflict_set_mismatch"
+
+
+def test_e02_reconciliation_binding_revalidates_committed_blobs_and_merge_simulation():
+    m = load_mod()
+    overlay_path = ROOT / ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-004.json"
+    overlay = json.loads(overlay_path.read_text())
+    assert m.validate_e02_reconciliation_binding(ROOT, overlay) is None
+
+    tampered_binding = dict(overlay)
+    tampered_binding["dependency_materialization_reconciliation_ref"] = dict(
+        overlay["dependency_materialization_reconciliation_ref"], sha256="0" * 64
+    )
+    assert m.validate_e02_reconciliation_binding(ROOT, tampered_binding) == "reconciliation_record_sha256_mismatch"
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "expected"),
+    [
+        ("dependency_sha", "0" * 40, "reconciliation_dependency_sha_mismatch"),
+        ("semantic_disposition", "OURS_WINS", "reconciliation_disposition_mismatch"),
+        ("field_level_merge", True, "reconciliation_field_merge_forbidden"),
+    ],
+)
+def test_e02_reconciliation_declaration_fails_closed_on_adjudication_drift(field, value, expected):
+    m = load_mod()
+    record = {
+        "task_id": "H3-E02",
+        "dependency_sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+        "conflict_paths": list(m.E02_RECONCILIATION_CONFLICT_PATHS),
+        "semantic_disposition": "KEEP_CURRENT_CONTROLLER_WHOLE_FILE",
+        "field_level_merge": False,
+        "controller_winning_blobs": {
+            path: blobs["controller"]
+            for path, blobs in m.E02_RECONCILIATION_CONFLICT_BLOBS.items()
+        },
+        "dependency_blobs": {
+            path: blobs["dependency"]
+            for path, blobs in m.E02_RECONCILIATION_CONFLICT_BLOBS.items()
+        },
+    }
+    record[field] = value
+    assert m.validate_e02_reconciliation_declaration(record) == expected
+
+
 def test_packet_preflight_rejects_task_relevant_main_delta_as_stale(tmp_path):
     m = load_mod()
     repo, overlay, _ = make_packet_repo(tmp_path, relevant_delta=True)

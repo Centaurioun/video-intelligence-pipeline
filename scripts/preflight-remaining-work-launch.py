@@ -24,6 +24,45 @@ ALLOWED_CONTROL_PREFIXES = (
     "docs/project/",
 )
 ALLOWED_CONTROL_EXACT = {".orchestration/remaining-work/controller-state.json"}
+E02_RECONCILIATION_DEPENDENCY_SHA = "5a092cd27f7eebfa61c6e2736e537aa0f2899d24"
+E02_RECONCILIATION_DEPENDENCY_TREE = "994030816eca9db050a3ba53945baeb31b6c11a3"
+E02_RECONCILIATION_CONTROLLER_BASE_SHA = "0f5b2c22965870578a4f57bd5fdcf84569c07a89"
+E02_RECONCILIATION_RECORD_REF = ".orchestration/remaining-work/runs/H3-E02/dependency-materialization-reconciliation.json"
+E02_RECONCILIATION_CONFLICT_BLOBS = {
+    ".orchestration/remaining-work/atlas/atlas.json": {
+        "controller": "61c6dac477427cc44ab9b782bc06c517daa67b69",
+        "dependency": "6889365ecbf10de6d9c7fdf743e6bab93452aa05",
+    },
+    ".orchestration/remaining-work/atlas/contract-registry.json": {
+        "controller": "ec94c2ac5e2a13fe09acad0ee8a2759ab59ac8a8",
+        "dependency": "fa6394848059cdc2503c8bbec555ebbefd523ee9",
+    },
+    ".orchestration/remaining-work/prompts/H3-E01/overlay-repair-001.json": {
+        "controller": "49464509e1998d510766acb0d157e31a34707401",
+        "dependency": "e8a3d4ba415bb01d2fb6f0f9721fdfbda5fcb248",
+    },
+    ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-001.json": {
+        "controller": "4316e3ff05f124ceff052d6cdbd1149f8b7b2e48",
+        "dependency": "5137faa55d5c8de55e46c0428bfea605a5470c2a",
+    },
+    ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-001.json": {
+        "controller": "7a737e235ce2836d58636bec19ebfbf200bb8f5a",
+        "dependency": "6c7504a5d4b2956533ea72eec0e287b739a3260b",
+    },
+    ".orchestration/remaining-work/runs/H3-E01/verification/contract-delta-reconciliation.json": {
+        "controller": "2f9b73ee36dda6efd84aaa15101169109efcf5c1",
+        "dependency": "1542948aa089c016b09927724230ab962f598774",
+    },
+    ".orchestration/remaining-work/runs/H3-E01/verification/problem-reconciliation.json": {
+        "controller": "f299d525a53b4ecdcde532d2e4e571d904a90f26",
+        "dependency": "d4447fa93aaa2c6ad712bc2778176ac9e0505dce",
+    },
+    ".orchestration/remaining-work/runs/H3-E01/verification/repair-verification.json": {
+        "controller": "210a56559a7cd61a01442da69f662e3e09b0b309",
+        "dependency": "5554baff62fbd145efbcd6c76bcafe462eac10a5",
+    },
+}
+E02_RECONCILIATION_CONFLICT_PATHS = tuple(sorted(E02_RECONCILIATION_CONFLICT_BLOBS))
 
 
 def _load(path: Path):
@@ -87,6 +126,105 @@ def _resolve_current_main(root: Path) -> tuple[str, str]:
     if local.returncode == 0:
         return "main", local.stdout.strip()
     raise RuntimeError("cannot_resolve_canonical_main")
+
+
+def validate_e02_reconciliation_declaration(record: dict) -> str | None:
+    """Validate the one owner-adjudicated E02 conflict set without broad merge rules."""
+    if record.get("task_id") != "H3-E02":
+        return "reconciliation_task_mismatch"
+    if record.get("dependency_sha") != E02_RECONCILIATION_DEPENDENCY_SHA:
+        return "reconciliation_dependency_sha_mismatch"
+    if record.get("conflict_paths") != list(E02_RECONCILIATION_CONFLICT_PATHS):
+        return "reconciliation_conflict_set_mismatch"
+    if record.get("semantic_disposition") != "KEEP_CURRENT_CONTROLLER_WHOLE_FILE":
+        return "reconciliation_disposition_mismatch"
+    if record.get("field_level_merge") is not False:
+        return "reconciliation_field_merge_forbidden"
+    if record.get("controller_winning_blobs") != {
+        path: blobs["controller"] for path, blobs in E02_RECONCILIATION_CONFLICT_BLOBS.items()
+    }:
+        return "reconciliation_controller_blob_mismatch"
+    if record.get("dependency_blobs") != {
+        path: blobs["dependency"] for path, blobs in E02_RECONCILIATION_CONFLICT_BLOBS.items()
+    }:
+        return "reconciliation_dependency_blob_mismatch"
+    if record.get("product_conflicts") or record.get("product_conflict_exception"):
+        return "reconciliation_product_conflict_exception_forbidden"
+    return None
+
+
+def _merge_tree_conflict_paths(output: str) -> list[str]:
+    paths = []
+    for line in output.splitlines():
+        if line.startswith("CONFLICT (") and ": " in line and " in " in line:
+            paths.append(line.rsplit(" in ", 1)[1])
+    return sorted(set(paths))
+
+
+def validate_e02_reconciliation_binding(root: Path, overlay: dict) -> str | None:
+    """Verify E02's immutable reconciliation record, conflict simulation and ancestry."""
+    ref = overlay.get("dependency_materialization_reconciliation_ref")
+    if not isinstance(ref, dict) or ref.get("path") != E02_RECONCILIATION_RECORD_REF:
+        return "reconciliation_binding_missing_or_wrong_path"
+    if ref.get("disposition") != "KEEP_CURRENT_CONTROLLER_WHOLE_FILE":
+        return "reconciliation_binding_disposition_mismatch"
+    record_path = root / E02_RECONCILIATION_RECORD_REF
+    try:
+        raw = record_path.read_bytes()
+        record = json.loads(raw)
+    except Exception:
+        return "reconciliation_record_missing_or_invalid"
+    if not isinstance(ref.get("sha256"), str) or hashlib.sha256(raw).hexdigest() != ref["sha256"]:
+        return "reconciliation_record_sha256_mismatch"
+    if record.get("schema_version") != "remaining-work-dependency-materialization-reconciliation.v1":
+        return "reconciliation_schema_mismatch"
+    problem = validate_e02_reconciliation_declaration(record)
+    if problem:
+        return problem
+    if record.get("dependency_tree") != E02_RECONCILIATION_DEPENDENCY_TREE:
+        return "reconciliation_dependency_tree_mismatch"
+    if record.get("controller_base_sha") != E02_RECONCILIATION_CONTROLLER_BASE_SHA:
+        return "reconciliation_controller_base_mismatch"
+
+    simulation = _git(
+        root,
+        "merge-tree",
+        "--write-tree",
+        E02_RECONCILIATION_CONTROLLER_BASE_SHA,
+        E02_RECONCILIATION_DEPENDENCY_SHA,
+        check=False,
+    )
+    actual_conflicts = _merge_tree_conflict_paths(simulation.stdout + simulation.stderr)
+    if actual_conflicts != list(E02_RECONCILIATION_CONFLICT_PATHS):
+        return "reconciliation_conflict_simulation_mismatch"
+    if record.get("simulated_conflict_paths") != actual_conflicts:
+        return "reconciliation_conflict_set_mismatch"
+
+    for path, blobs in E02_RECONCILIATION_CONFLICT_BLOBS.items():
+        for rev, key in (
+            (E02_RECONCILIATION_CONTROLLER_BASE_SHA, "controller"),
+            (E02_RECONCILIATION_DEPENDENCY_SHA, "dependency"),
+        ):
+            actual = _git(root, "rev-parse", f"{rev}:{path}", check=False)
+            if actual.returncode or actual.stdout.strip() != blobs[key]:
+                return f"reconciliation_{key}_blob_mismatch"
+        materialized = _git(root, "rev-parse", f"{record.get('materialization_merge_commit')}:{path}", check=False)
+        if materialized.returncode or materialized.stdout.strip() != blobs["controller"]:
+            return "reconciliation_materialized_controller_blob_mismatch"
+
+    merge_sha = record.get("materialization_merge_commit")
+    parents = _git(root, "rev-list", "--parents", "-n", "1", str(merge_sha), check=False)
+    if parents.returncode:
+        return "reconciliation_materialization_commit_missing"
+    parent_ids = parents.stdout.strip().split()[1:]
+    if parent_ids != [E02_RECONCILIATION_CONTROLLER_BASE_SHA, E02_RECONCILIATION_DEPENDENCY_SHA]:
+        return "reconciliation_materialization_parents_mismatch"
+    base_sha = overlay.get("base_sha")
+    for ancestor in (E02_RECONCILIATION_DEPENDENCY_SHA, merge_sha):
+        check = _git(root, "merge-base", "--is-ancestor", str(ancestor), str(base_sha), check=False)
+        if check.returncode:
+            return "reconciliation_dependency_not_materialized"
+    return None
 
 
 def packet_preflight(
@@ -281,6 +419,17 @@ def packet_preflight(
         return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=["missing_base_sha"])
     if _git(root, "cat-file", "-e", f"{base_sha}^{{commit}}", check=False).returncode != 0:
         return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=["base_commit_missing"])
+    if task_id == "H3-E02":
+        reconciliation_problem = validate_e02_reconciliation_binding(root, overlay)
+        if reconciliation_problem:
+            return _result(
+                task_id,
+                "FAIL",
+                recommended_state="BLOCKED",
+                checks=checks,
+                problems=[reconciliation_problem],
+            )
+        checks["dependency_materialization_reconciliation"] = "MATCH"
 
     try:
         current_main_ref, current_main_sha = _resolve_current_main(root)
