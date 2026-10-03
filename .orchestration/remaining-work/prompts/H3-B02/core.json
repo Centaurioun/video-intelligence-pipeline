@@ -1,0 +1,124 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-B02",
+  "prompt_core": {
+    "version": "h3-b02-core-v1.0.0",
+    "sha256": "af63d00e477abaad63204642607ddf7976f1654d3e6873733b689d577b0c4301",
+    "goal": "Close the retained v1.x lifecycle gap for explicit removal of a source location so the last remaining location correctly deactivates its old digest and samples without indexing another source.",
+    "dependencies": [
+      {
+        "node_id": "H3-B01",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      }
+    ],
+    "expected_deliverables": [
+      "Add one explicit local lifecycle API: remove_source_location(index_root: Path, spec: GenerationSpec, source_path: Path) -> LocationRemovalResult.",
+      "LocationRemovalResult is a frozen value recording source_path, removed, source_sha256 (or None), and object_superseded.",
+      "Under the existing WriterLock, remove the exact source_locations row transactionally; if another location still references the digest, keep the object/sample rows active; if it was the last location, mark the COMPLETE object SUPERSEDED/active=0 and its samples active=0.",
+      "Removing an unknown location is an idempotent no-op and does not change unrelated objects, samples, committed vector counts, vector bytes, or manifest generation identity.",
+      "Removal performs no source decode, image/text embedding, FFmpeg/ffprobe call, vector append/truncate, or thumbnail regeneration."
+    ],
+    "read_scope": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+      "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-terminal-implementation.md#blob=3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md#blob=279c585d62becee5d369077c063d634fe54524a5",
+      "docs/audits/2026-09-21-functional-vertical-slice-completion-reconciliation.md",
+      "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md",
+      "experiments/persistent_local_index/indexer.py",
+      "experiments/persistent_local_index/storage.py",
+      "experiments/persistent_local_index/tests/test_indexer.py",
+      "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+      "experiments/persistent_local_index/tests/test_search.py"
+    ],
+    "write_domain": [
+      "experiments/persistent_local_index/indexer.py",
+      "experiments/persistent_local_index/storage.py",
+      "experiments/persistent_local_index/tests/test_indexer.py",
+      "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+      ".orchestration/remaining-work/runs/H3-B02/"
+    ],
+    "consumed_contracts": [
+      {
+        "id": "persistent_index_terminal",
+        "fingerprint": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd"
+      },
+      {
+        "id": "persistent_index_indexer",
+        "fingerprint": "b61db24259cf53f76b687ea572c24bee0037295b"
+      },
+      {
+        "id": "persistent_index_storage",
+        "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
+      }
+    ],
+    "prohibited_scope": [
+      "canonical-main integration or merge",
+      "protected/archive-media traversal or execution",
+      "new real-media indexing/semantic execution unless an exact current source authorization is separately supplied",
+      "provider/cloud inference or transport",
+      "model/checkpoint download or silent model-family/runtime substitution",
+      "production render/export/publication/distribution",
+      "Gate promotion or benchmark-winner claims",
+      "ANN/vector database, Redis/Kafka, durable queue, distributed writer, model daemon, or local service introduced without measured need and a separately approved design",
+      "wholesale relocation/rename of experiments/persistent_local_index merely to make it look product-owned",
+      "semantic timestamp promotion to exact edit boundary",
+      "destructive Git operations"
+    ],
+    "focused_tests": [
+      "RED: test_remove_nonlast_duplicate_location_keeps_object_and_samples_active",
+      "RED: test_remove_last_location_supersedes_object_and_deactivates_samples",
+      "RED: test_remove_unknown_location_is_idempotent_and_preserves_counts",
+      "RED: test_remove_location_does_not_decode_embed_or_mutate_vector_prefix",
+      "RED: test_remove_location_under_writer_lock_preserves_manifest_and_generation_identity",
+      "RED: test_removed_last_location_is_not_searchable_but_nonlast_alias_remains_searchable",
+      "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q experiments/persistent_local_index/tests/test_indexer.py experiments/persistent_local_index/tests/test_source_lifecycle.py experiments/persistent_local_index/tests/test_search.py",
+      "git diff --check"
+    ],
+    "verification_hooks": [
+      "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "verification-before-completion"
+    ],
+    "h4_decomposition_guidance": [
+      "Dispatch concurrent read-only lanes for the SQL/location-reference state machine, idempotency/unrelated-state tests, and side-effect audit (no decode/embed/vector mutation).",
+      "Use one product writer for the lifecycle API because indexer.py/storage.py share the transaction contract. Test writers may work concurrently only on disjoint test files.",
+      "Run a separate search-visibility checker after the implementation: removing one alias must leave hits visible; removing the last alias must exclude the old object's rows.",
+      "Do not add directory-diff reconciliation, inventory crawling, tombstone services, or multi-source orchestration; H1-C owns those."
+    ],
+    "parallelism_contract": [
+      "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "ROOT_IS_CONTROL_PLANE",
+      "RECYCLE_TERMINAL_CHILD_SLOTS",
+      "EXCLUSIVE_WRITER_OWNERSHIP",
+      "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT"
+    ],
+    "failure_policy": {
+      "systematic_debugging_on_unexpected_failure": true,
+      "max_failed_generations_per_root_cause_family": 3,
+      "continue_unaffected_ready_work": true,
+      "contract_delta_action": "DIRTY_BY_CONTRACT_DELTA"
+    },
+    "receipt_contract": {
+      "required_fields": [
+        "TASK",
+        "STATUS",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "FOCUSED_TESTS",
+        "CANDIDATE_GENERATION",
+        "CONTRACT_DELTAS",
+        "PROBLEMS",
+        "DURABLE_HANDOFF",
+        "UNLOCKS",
+        "PUSH_STATUS"
+      ]
+    },
+    "executor_mode": "PARALLEL_PORTFOLIO",
+    "resource_class": "LIGHTWEIGHT_CPU_TEST"
+  }
+}
