@@ -1,0 +1,75 @@
+{
+  "schema_version": "remaining-work-lane-handoff.v1",
+  "status": "READ_ONLY_FINDINGS_COMPLETE",
+  "portfolio_id": "remaining-work-execution-atlas-v1",
+  "goal_id": "H3-E01-20261003",
+  "lane_id": "H4-BYTE-STREAM-TIMEBASE",
+  "root_id": "root/H3-E01",
+  "branch": "agent/h3-e01/byte-stream-timebase",
+  "worktree": "/Users/yusuf/.codex/worktrees/h3-e01-h4-byte-stream-timebase/video-intelligence-pipeline",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "head_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E01/lanes/H4-BYTE-STREAM-TIMEBASE.json"
+  ],
+  "public_interfaces_changed": [],
+  "shared_surfaces_touched": [],
+  "consumed_contract_refs": [
+    ".orchestration/remaining-work/prompts/H3-E01/core.md",
+    "src/gate3/container.py",
+    "src/gate3/pts.py",
+    "src/gate3/refinement.py",
+    "src/vip_fvs/refinement_adapter.py",
+    "tests/vip_fvs/unit/test_refinement_adapter.py",
+    "tests/vip_fvs/adversarial/test_temporal_authority.py"
+  ],
+  "produced_contract_deltas": [],
+  "unplanned_shared_surfaces": [],
+  "findings": {
+    "safe_sequence": [
+      "Require a named local regular source file and exact expected SHA-256; reject missing/malformed expected digest and compare it to a streaming hash before parsing or measurement.",
+      "Keep incoming locator as MATCHED semantic candidate with binding_eligible=false; its PTS/rank/score are provenance only.",
+      "Measure the exact named bytes using gate3.container.parse_iso_bmff_timing with the selected stream selector; this measures ISO-BMFF mdhd timescale and stts plus ctts presentation PTS, retaining decode PTS separately.",
+      "Build PtsTable from measured presentation ticks with TimeBase(1, media_timescale); pass already-integer requested PTS to gate3.refinement.refine with source revision, digest, logical stream identity, named container path, and selected stream selector.",
+      "Gate-3 remeasures the named bytes and checks digest, selected stream, complete PTS enumeration, and table timebase denominator against measured media_timescale; source_pts endpoints must be measured PTS members or satisfy measured-tail authority.",
+      "Compare optional expected/request-declared timebase only as a consistency check against measured tuple; never use it to construct the PTS table or as measurement authority.",
+      "Call is_binding_eligible, which remeasures named bytes, then hash the source again and refuse if the digest changed."
+    ],
+    "path_rules": "Current adapter uses Path.is_file(), which follows symlinks, then streams SHA-256. To satisfy named regular-file semantics robustly, explicitly reject symlinks and non-regular files (lstat/stat mode); keep the path stable through measurement and post-hash. No canonicalization or source mutation.",
+    "stream_binding": "container parser selects an explicit timing-bearing video trak by traks_index, or the sole video timing trak when selector is absent. Refinement requires its stream_index to equal the measured index. Ensure request stream identity and selected_stream_index are consistently the parser's trak ordinal; do not silently treat a ffprobe global stream index as equivalent.",
+    "timebase": "The source-native timebase seam is measured media_timescale, represented as rational 1/media_timescale. Gate-3 checks PtsTable.time_base.den equals media_timescale. FVS adapter currently does not compare locator timebase metadata to measured timebase; any expected request timebase must be validated after measurement, never trusted to create the table.",
+    "measurement_seam": "parse_iso_bmff_timing(path, selected_stream_index=...) is the authoritative parser. refine(... container_path=path ...) and is_binding_eligible(record) independently remeasure for byte binding. Do not add a second parser in the FVS adapter or derive timestamps from nominal FPS/seconds."
+  },
+  "problems": [
+    {
+      "problem_id": "H3-E01-REQ-EXPECTED-DIGEST-REQUIRED",
+      "severity": "contract_gap",
+      "detail": "refine_retrieval_candidate accepts absent or falsey hit.source_sha256/source_content_digest because mismatch is checked only when expected is truthy; H3 request must require a well-formed expected digest and exact match before source parsing.",
+      "paths": ["src/vip_fvs/refinement_adapter.py"]
+    },
+    {
+      "problem_id": "H3-E01-REQ-REGULAR-NONSYMLINK-PATH",
+      "severity": "contract_gap",
+      "detail": "Path.is_file follows symlinks. The requested named local regular-file check should explicitly reject symlinks and non-regular files before hashing/measurement.",
+      "paths": ["src/vip_fvs/refinement_adapter.py"]
+    },
+    {
+      "problem_id": "H3-E01-REQ-TIMEBASE-CONSISTENCY",
+      "severity": "contract_gap",
+      "detail": "Adapter carries candidate locator timebase only as candidate metadata and does not compare it to measured media_timescale. A declared expected request timebase should be checked against measured 1/media_timescale without supplying the PTS table.",
+      "paths": ["src/vip_fvs/refinement_adapter.py"]
+    }
+  ],
+  "test_entrypoints": [
+    "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_refinement_adapter.py tests/vip_fvs/adversarial/test_temporal_authority.py",
+    "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/gate3/test_fvs_synthetic.py"
+  ],
+  "tests_run": false,
+  "open_problem_ids": [
+    "H3-E01-REQ-EXPECTED-DIGEST-REQUIRED",
+    "H3-E01-REQ-REGULAR-NONSYMLINK-PATH",
+    "H3-E01-REQ-TIMEBASE-CONSISTENCY"
+  ],
+  "blocker": null,
+  "state_path": ".orchestration/remaining-work/runs/H3-E01/lanes/H4-BYTE-STREAM-TIMEBASE.json"
+}
