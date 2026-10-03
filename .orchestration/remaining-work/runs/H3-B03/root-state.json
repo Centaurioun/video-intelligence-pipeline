@@ -1,0 +1,107 @@
+{
+  "portfolio_id": "H3",
+  "goal_id": "H3-B03 batch-002-20261003",
+  "task_id": "H3-B03",
+  "lane_id": "H3-B03-root",
+  "branch": "execution/h3-b03-batch-002-20261003",
+  "canonical_main": {
+    "dispatch_expected_sha": "71c471a7aa61914038caf096e5155225527c44ef",
+    "dispatch_observed_origin_main_sha": "71c471a7aa61914038caf096e5155225527c44ef",
+    "final_fetch_observation": "PENDING"
+  },
+  "launch": {
+    "prompt_path": ".orchestration/remaining-work/launch-packs/batch-002/prompts/04-H3-B03.md",
+    "overlay_base_sha": "d52009c312f1f57a7701d22758cc6e6c8f4aeb3a",
+    "exact_dependency_sha": "4bbb267c654dbe3c251041da4b297d7ef1f48556",
+    "dependency_merge_commit": "bfd9a956aa9558729dc967e6951ad875570162cc",
+    "dependency_method": "ordinary no-ff merge of exact H3-B01 commit; no tip substitution, squash, rebase, or cherry-pick",
+    "workspace_preflight": "PASS at bfd9a956aa9558729dc967e6951ad875570162cc before product/test writes"
+  },
+  "status": "BUILD_GREEN_PENDING_FINAL_SYNC",
+  "candidate": {
+    "code_candidate_sha": "b73416b731b5332d780c56692ee5f42911d1fae8",
+    "reviewed_sha": "b73416b731b5332d780c56692ee5f42911d1fae8",
+    "changed_task_paths": [
+      "experiments/persistent_local_index/search.py",
+      "experiments/persistent_local_index/tests/test_search.py",
+      "experiments/persistent_local_index/tests/test_search_materialization.py",
+      ".orchestration/remaining-work/runs/H3-B03/lanes/exact-search.json",
+      ".orchestration/remaining-work/runs/H3-B03/lanes/materialization-query-purity.json",
+      ".orchestration/remaining-work/runs/H3-B03/lanes/search-metadata-backfill.json",
+      ".orchestration/remaining-work/runs/H3-B03/lanes/bounded-backfill.json"
+    ],
+    "contract_deltas": [],
+    "problems": [
+      {
+        "id": "H3-B03-MISSING-METADATA-BACKFILL",
+        "status": "RESOLVED",
+        "evidence": "test_missing_candidate_metadata_does_not_hide_next_returnable_row passes"
+      },
+      {
+        "id": "H3-B03-BOUNDED-METADATA-BACKFILL",
+        "status": "RESOLVED",
+        "evidence": "test_backfill_fetches_only_remaining_slots_and_expands_boundary_ties passes; only still-needed slots are fetched and boundary ties are expanded"
+      }
+    ]
+  },
+  "lane_dispositions": [
+    {
+      "lane_id": "H3-B03-exact-search",
+      "base_sha": "bfd9a956aa9558729dc967e6951ad875570162cc",
+      "head_sha": "fd8cf570348bdb7a045d1b7f4d27fc1c7c860ca4",
+      "disposition": "ACCEPTED_AND_MERGED",
+      "integrated_by": "execution candidate merge"
+    },
+    {
+      "lane_id": "H3-B03-materialization-query-purity",
+      "base_sha": "bfd9a956aa9558729dc967e6951ad875570162cc",
+      "head_sha": "ed61d8284a7f06e110616c3ed7f0260aa1bf5b78",
+      "disposition": "ACCEPTED_AND_MERGED",
+      "integrated_by": "execution candidate merge"
+    },
+    {
+      "lane_id": "H3-B03-search-metadata-backfill",
+      "base_sha": "75e0b2f842c76eecb06e87f4ece1b67476a77de5",
+      "head_sha": "18f42ee177a6a5779d24533d93464dd1512b15f4",
+      "disposition": "ACCEPTED_AND_MERGED",
+      "integrated_by": "execution candidate merge"
+    },
+    {
+      "lane_id": "H3-B03-bounded-backfill-regression",
+      "base_sha": "d892121ca460d42870c35cad46815d4a72d18e5d",
+      "head_sha": "7479a885a6e156942e670e3dd724d6beda62cf61",
+      "disposition": "ACCEPTED_AND_MERGED",
+      "red": "expected overfetch reproduced: [3,4,5] fetched while only [3,4] remained necessary"
+    },
+    {
+      "lane_id": "H3-B03-VERIFY-feature-review-final",
+      "base_sha": "bfd9a956aa9558729dc967e6951ad875570162cc",
+      "head_sha": "b73416b731b5332d780c56692ee5f42911d1fae8",
+      "disposition": "ACCEPTED",
+      "result": "ACCEPT; no actionable findings; review worktree clean"
+    }
+  ],
+  "verification": {
+    "focused_tests": {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_search_materialization.py experiments/persistent_local_index/tests/test_search.py",
+      "result": "47 passed"
+    },
+    "complete_suite": {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/h3-b03-batch-002-20261003/.venv-h3-b03/bin/python -m pytest -q experiments/persistent_local_index/tests",
+      "result": "195 passed, 10 skipped"
+    },
+    "environment_recovery": "Goal-local ignored .venv-h3-b03 created with uv --offline; cached numpy 2.5.3, pytest 9.1.1, torch 2.14.1, Pillow 12.3.0 and dependencies; no network used; no environment files staged",
+    "diff_check": "PASS",
+    "workspace_verifier": {
+      "command": "bash scripts/verify-workspace.sh",
+      "result": "3 failures: execution branch is not main (expected for milestone branch); reference-pack source/map integrity; prototype .env.local absent/not ignored. All other verifier checks passed, including no tracked credential environment file and high-confidence secret scan. The latter two repository-state failures were also observed before task implementation."
+    },
+    "secret_audit": "PASS: workspace verifier high-confidence scan found no tracked-file matches; repeat staged scan required before push"
+  },
+  "durability": {
+    "remote_execution_branch": "execution/h3-b03-batch-002-20261003",
+    "push_status": "PENDING",
+    "execution_head_equals_remote": "PENDING"
+  },
+  "unlocks": ["H3-B04"]
+}
