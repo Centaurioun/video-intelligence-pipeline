@@ -11,14 +11,18 @@ Every fresh repo-capable ChatGPT/Codex session should begin with:
 1. [Workspace guidance](../AGENTS.md)
 2. [Project charter](project/00_PROJECT_CHARTER.md)
 3. [Current state and handoff](project/01_CURRENT_STATE_AND_HANDOFF.md)
-4. [Codex execution bootstrap handoff](project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md)
-5. [Orchestration design and next plan](project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md)
-6. [Project state maintenance protocol](project/STATE_MAINTENANCE_PROTOCOL.md)
+4. [Fresh-session execution handoff (2026-10-03)](project/04_FRESH_SESSION_EXECUTION_HANDOFF_2026-10-03.md)
+5. [Codex execution bootstrap handoff](project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md)
+6. [Orchestration design and next plan](project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md)
+7. [Project state maintenance protocol](project/STATE_MAINTENANCE_PROTOCOL.md)
 
 The files under `docs/project/` are the repository-level handoff surface. In particular,
 `01_CURRENT_STATE_AND_HANDOFF.md` is the concise mutable state index that should be
 updated by an independent post-run reconciliation agent after material terminal events.
-For the current transition into substantive Codex implementation, also read
+For the current context-limit transition, read
+`04_FRESH_SESSION_EXECUTION_HANDOFF_2026-10-03.md` before resuming Remaining Work
+chunks; it records the exact cumulative prompt-library state, anti-loop rules, and D6
+resume point. For the broader transition into substantive Codex implementation, also read
 `03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md`; it contains the compact execution bootstrap
 contract and deliberately avoids replaying the full historical conversation.
 ChatGPT Project-uploaded files are bootstrap/orientation copies only and are not expected
