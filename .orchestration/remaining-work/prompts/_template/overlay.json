@@ -1,0 +1,14 @@
+{
+  "schema_version": "remaining-work-launch-overlay.template.v1",
+  "task_id": "{{TASK_ID}}",
+  "version": "{{OVERLAY_VERSION}}",
+  "base_sha": "{{BASE_SHA}}",
+  "dependency_heads": {},
+  "branch": "{{BRANCH}}",
+  "worktree": "{{WORKTREE_OR_NULL}}",
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "resource_leases": {},
+  "resolved_model_identity": "{{RESOLVED_MODEL_IDENTITY}}",
+  "reconciled_at_head": "{{RECONCILED_AT_HEAD}}"
+}
