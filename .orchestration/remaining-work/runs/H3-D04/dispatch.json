@@ -1,0 +1,212 @@
+{
+  "base_sha": "d52009c312f1f57a7701d22758cc6e6c8f4aeb3a",
+  "branch": "execution/h3-d04-batch-002-20261003",
+  "candidate_generation": {
+    "review": "PASS",
+    "review_memo": ".orchestration/remaining-work/runs/H3-D04/lanes/feature_review_final3.md",
+    "sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35"
+  },
+  "canonical_main_observation": {
+    "change_summary": "Only fresh-session handoff documentation; no H3-D04 prompt/core/dependency contract change.",
+    "current_at_last_fetch": "28bcbbb81096841dec380027b12299b11d987c0a",
+    "dispatch_expected": "71c471a7aa61914038caf096e5155225527c44ef"
+  },
+  "dependency_heads": {
+    "H3-D01": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6"
+  },
+  "focused_tests": {
+    "D03_unit_regression": "NOT_OBSERVED; no D03 unit tests/source present in current accepted tree; report semantics reviewed against Frozen Core and historical mechanism reference.",
+    "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/unit/test_artifacts_verifier.py tests/gate1/unit/test_canonical_json.py tests/gate1/unit/test_contract_validator.py tests/gate1/unit/test_schemas.py",
+    "diff_check": "PASS",
+    "result": "67 passed",
+    "schema_cli": "PASS",
+    "synthetic_only_scan": "PASS"
+  },
+  "integrated_candidate_head": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+  "lanes": {
+    "artifact_io": {
+      "disposition": "PARKED: superseded by bounded repair; original candidate omitted five required D01 envelope fields.",
+      "head_sha": "380fa6c448fd127de0eba7abe0a06c0c6a78867a",
+      "status": "PARKED_SUPERSEDED",
+      "write_domain": [
+        "src/gate1/artifacts.py",
+        "tests/gate1/unit/test_artifacts_verifier.py"
+      ]
+    },
+    "artifact_io_repair1": {
+      "base_sha": "380fa6c448fd127de0eba7abe0a06c0c6a78867a",
+      "branch": "agent/h3-d04/artifact-io-repair1",
+      "disposition": "INTEGRATED after exact-base and exclusive-path checks; TDD RED/GREEN verified from durable handoff.",
+      "head_sha": "2e599190c6f4db184bce6690c8254c78f566cbfd",
+      "status": "INTEGRATED",
+      "write_domain": [
+        "src/gate1/artifacts.py",
+        "tests/gate1/unit/test_artifacts_verifier.py"
+      ]
+    },
+    "feature_review": {
+      "base_sha": "32d7ca3d60f850375d52fda689d7e4ba40e6fd1d",
+      "findings": [
+        "undefined env_ids in RESOURCE_OPERABILITY ledger path",
+        "report recomputation did not consume judgments"
+      ],
+      "head_sha": "946903d54f6b6a227793099f9ea2c00d060e5304",
+      "review_worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/h3-d04-review",
+      "status": "NO"
+    },
+    "feature_review_final": {
+      "base_sha": "32d7ca3d60f850375d52fda689d7e4ba40e6fd1d",
+      "findings": [
+        "dangling or misbound BenchmarkEnvelope.input_refs accepted",
+        "consumed_coverage not reconciled with retained inputs"
+      ],
+      "head_sha": "4a5cedd0f920e3c7297177d3881295bf410821ab",
+      "review_memo": ".orchestration/remaining-work/runs/H3-D04/lanes/feature_review_final.md",
+      "status": "NO"
+    },
+    "feature_review_final2": {
+      "base_sha": "32d7ca3d60f850375d52fda689d7e4ba40e6fd1d",
+      "findings": [
+        "registered JSON Schema maximum, oneOf, anyOf, format, and minProperties constraints are not enforced",
+        "INVALID_PROTOCOL artifacts are rejected and report recomputation always claims VALID with a primary value"
+      ],
+      "head_sha": "9019c3eae5c261ed4d838ae56045045b6be7fc42",
+      "review_memo": ".orchestration/remaining-work/runs/H3-D04/lanes/feature_review_final2.md",
+      "status": "NO"
+    },
+    "feature_review_final3": {
+      "base_sha": "32d7ca3d60f850375d52fda689d7e4ba40e6fd1d",
+      "head_sha": "568095a1ad3caad120abeacbdd8cf0492f1f9b35",
+      "review_memo": ".orchestration/remaining-work/runs/H3-D04/lanes/feature_review_final3.md",
+      "review_worktree": "/Users/yusuf/Repos/video-intelligence-pipeline/.worktrees/h3-d04-review-final3",
+      "status": "PASS"
+    },
+    "verification_core": {
+      "base_sha": "40a6609e2d0a7c6f53bbd4db9b8d08b1a0c4bb5d",
+      "branch": "agent/h3-d04/verifier",
+      "disposition": "PARKED_AFTER_REVIEW_NO; exact-candidate review repair completed in verifier_repair1.",
+      "head_sha": "946903d54f6b6a227793099f9ea2c00d060e5304",
+      "status": "PARKED_SUPERSEDED",
+      "write_domain": [
+        "src/gate1/verify.py",
+        "scripts/verify-gate1.py",
+        "tests/gate1/unit/test_artifacts_verifier.py"
+      ]
+    },
+    "verifier_repair1": {
+      "base_sha": "946903d54f6b6a227793099f9ea2c00d060e5304",
+      "branch": "agent/h3-d04/verifier-repair1",
+      "disposition": "INTEGRATED after exact-base/path and fresh focused-test checks.",
+      "head_sha": "730d8dfcadc3689e5f81b80b65e2ea0a6bb6c5f3",
+      "status": "INTEGRATED",
+      "write_domain": [
+        "src/gate1/verify.py",
+        "tests/gate1/unit/test_artifacts_verifier.py"
+      ]
+    },
+    "verifier_repair2": {
+      "base_sha": "4a5cedd0f920e3c7297177d3881295bf410821ab",
+      "branch": "agent/h3-d04/verifier-repair2",
+      "disposition": "INTEGRATED after exact-base/path and fresh 64-test focused verification.",
+      "head_sha": "7fb5f5d7a35c37089cc772e1e15e5716e597c9d4",
+      "status": "INTEGRATED",
+      "write_domain": [
+        "src/gate1/verify.py",
+        "tests/gate1/unit/test_artifacts_verifier.py"
+      ]
+    },
+    "verifier_repair3": {
+      "base_sha": "9019c3eae5c261ed4d838ae56045045b6be7fc42",
+      "branch": "agent/h3-d04/verifier-repair3",
+      "disposition": "INTEGRATED after exact-base/path and focused test, schema, static-scan, and diff checks.",
+      "head_sha": "9967f671656b9ddc9b2b3924328a178334aca2e2",
+      "status": "INTEGRATED",
+      "write_domain": [
+        "src/gate1/verify.py",
+        "tests/gate1/unit/test_artifacts_verifier.py"
+      ]
+    }
+  },
+  "open_problems": [],
+  "packet_preflight": "PASS",
+  "problems": [
+    {
+      "id": "H3-D04-P01",
+      "resolution_head": "2e599190c6f4db184bce6690c8254c78f566cbfd",
+      "root_cause": "Artifact IO candidate serializes historical envelope fields only; current D01 schema requires five additional provenance fields.",
+      "status": "RESOLVED"
+    },
+    {
+      "evidence": "Verifier assigned rankings and judgments but returned only selected-row counts and a constant NOT_RUN/no-outcome report; this violates required report recomputation.",
+      "id": "H3-D04-P02",
+      "resolution_head": "730d8dfcadc3689e5f81b80b65e2ea0a6bb6c5f3",
+      "root_cause_family": "report-recomputation-omits-judgments",
+      "status": "RESOLVED"
+    },
+    {
+      "evidence": "verify_artifact_set references env_ids at line 329, but env_ids is local to _verify_records; RESOURCE_OPERABILITY raises NameError.",
+      "id": "H3-D04-P03",
+      "resolution_head": "730d8dfcadc3689e5f81b80b65e2ea0a6bb6c5f3",
+      "root_cause_family": "failure-ledger-envelope-reference-scope",
+      "status": "RESOLVED"
+    },
+    {
+      "evidence": "Fresh exact-head review mutated input_refs to an unresolved ID; verify_artifact_set accepted it and consumed_coverage was not checked against retained typed inputs.",
+      "failed_generation": {
+        "disposition": "PARKED_AFTER_FEATURE_REVIEW",
+        "head_sha": "4a5cedd0f920e3c7297177d3881295bf410821ab",
+        "lane": "feature_review_final"
+      },
+      "id": "H3-D04-P04",
+      "next_action": "One bounded TDD repair generation, then exact-head feature review.",
+      "resolution_head": "7fb5f5d7a35c37089cc772e1e15e5716e597c9d4",
+      "root_cause_family": "envelope-input-reference-and-coverage-binding",
+      "status": "RESOLVED"
+    },
+    {
+      "evidence": "Fresh exact-head review confirmed max_failure_rate=1.5 passes because instance validation does not enforce JSON Schema maximum; oneOf/anyOf/format/minProperties also appear in registered schemas but are skipped.",
+      "failed_generation": {
+        "disposition": "PARKED_AFTER_FEATURE_REVIEW",
+        "head_sha": "9019c3eae5c261ed4d838ae56045045b6be7fc42",
+        "lane": "feature_review_final2"
+      },
+      "id": "H3-D04-P05",
+      "next_action": "Implement/test all applicable keywords present in current registry without dependency changes.",
+      "resolution_head": "11bc6fb688cce31714dab29530b322fedec46ee9",
+      "root_cause_family": "registered-schema-keywords-not-enforced",
+      "status": "RESOLVED"
+    },
+    {
+      "evidence": "Fresh exact-head review confirmed status INVALID_PROTOCOL is schema-supported and D03 evaluator returns no primary outcome for invalid protocol, while verifier rejects it and always recomputes VALID with numeric delta.",
+      "failed_generation": {
+        "disposition": "PARKED_AFTER_FEATURE_REVIEW",
+        "head_sha": "9019c3eae5c261ed4d838ae56045045b6be7fc42",
+        "lane": "feature_review_final2"
+      },
+      "id": "H3-D04-P06",
+      "next_action": "Support only coherent, synthetic, protocol-invalid no-primary outcome reports; preserve D01/H0 firewalls.",
+      "resolution_head": "11bc6fb688cce31714dab29530b322fedec46ee9",
+      "root_cause_family": "invalid-protocol-report-not-supported",
+      "status": "RESOLVED"
+    }
+  ],
+  "push_status": "BLOCKED: final workspace verifier failed; no push attempted.",
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "status": "BUILD_GREEN",
+  "successor_head_after_dependency_merge": "32d7ca3d60f850375d52fda689d7e4ba40e6fd1d",
+  "task_id": "H3-D04",
+  "unlock": "No H3-D04 dependent candidate in current Atlas is authorized to integrate from this local BUILD_GREEN receipt; downstream state remains controller-owned.",
+  "workspace_preflight": "PASS",
+  "workspace_verifier": {
+    "command": "bash scripts/verify-workspace.sh",
+    "findings": [
+      "execution branch is not main (expected for this task; canonical main remains untouched)",
+      "reference-pack source/map integrity failed",
+      "prototype .env.local absent or not ignored",
+      "four source authorization paths from the exact required H3-D01 dependency were classified UNAUTHORIZED: src/gate1/canonical_json.py, src/gate1/contracts/__init__.py, src/gate1/contracts/types.py, src/gate1/contracts/validator.py"
+    ],
+    "resolution_boundary": "No workspace verifier/authentication contract edits authorized in H3-D04; do not push this candidate while source authorization is unresolved.",
+    "result": "FAIL (6 findings)",
+    "secret_scan": "PASS; no tracked credential or high-confidence secret matches"
+  }
+}

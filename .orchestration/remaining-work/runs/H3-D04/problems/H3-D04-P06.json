@@ -1,0 +1,15 @@
+{
+  "evidence": "INVALID_PROTOCOL is schema-supported and D03 returns no primary value, but verifier rejects it and computes VALID with numeric delta.",
+  "failed_generation": {
+    "disposition": "PARKED_AFTER_FEATURE_REVIEW",
+    "head_sha": "9019c3eae5c261ed4d838ae56045045b6be7fc42",
+    "lane": "feature_review_final2"
+  },
+  "next_action": "Support coherent synthetic invalid-protocol no-primary reports with D01/H0 firewalls intact.",
+  "problem_id": "H3-D04-P06",
+  "resolution": "Current registered schema constraints are enforced; narrow synthetic INVALID_PROTOCOL path requires D01 authority/policy/provenance/firewall validation and recomputes no-primary report. Awaiting exact-head review.",
+  "resolution_head": "9967f671656b9ddc9b2b3924328a178334aca2e2",
+  "root_cause_family": "invalid-protocol-report-not-supported",
+  "status": "RESOLVED",
+  "task_id": "H3-D04"
+}

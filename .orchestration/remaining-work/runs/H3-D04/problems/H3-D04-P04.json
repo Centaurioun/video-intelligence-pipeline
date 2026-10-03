@@ -1,0 +1,15 @@
+{
+  "evidence": "Fresh exact-head review mutated input_refs to an unresolved ID; verify_artifact_set accepted it and consumed_coverage was not checked against retained typed inputs.",
+  "failed_generation": {
+    "disposition": "PARKED_AFTER_FEATURE_REVIEW",
+    "head_sha": "4a5cedd0f920e3c7297177d3881295bf410821ab",
+    "lane": "feature_review_final"
+  },
+  "next_action": "TDD repair once with typed input binding and exact coverage-count regressions, then exact-head review.",
+  "problem_id": "H3-D04-P04",
+  "resolution": "Typed envelope input references and expected/consumed/omitted/failed coverage counts are reconciled; awaiting exact-head feature review.",
+  "resolution_head": "7fb5f5d7a35c37089cc772e1e15e5716e597c9d4",
+  "root_cause_family": "envelope-input-reference-and-coverage-binding",
+  "status": "RESOLVED",
+  "task_id": "H3-D04"
+}
