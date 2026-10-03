@@ -374,3 +374,33 @@ def repository_transition_history(root: Path) -> tuple[dict, dict, dict]:
         },
     }
     return ledger, registry, atlas
+
+
+def test_duplicate_edge_or_producer_identity_is_rejected(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(tmp_path / "duplicates")
+    duplicate_edge = copy.deepcopy(fixture["ledger"])
+    duplicate_edge["edges"][1]["edge_id"] = duplicate_edge["edges"][0]["edge_id"]
+    assert "ledger_edge_duplicate" in contracts.validate_transition_ledger(
+        fixture["root"], duplicate_edge, fixture["registry_by_id"], fixture["atlas_by_id"]
+    )
+
+    duplicate_producer = copy.deepcopy(fixture["ledger"])
+    duplicate_producer["edges"][1]["producer_task"] = duplicate_producer["edges"][0]["producer_task"]
+    assert "ledger_producer_duplicate" in contracts.validate_transition_ledger(
+        fixture["root"], duplicate_producer, fixture["registry_by_id"], fixture["atlas_by_id"]
+    )
+
+
+def test_competing_successors_from_one_predecessor_fail_closed(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(tmp_path / "competing", variant="two_successors")
+    assert "ledger_competing_successor" in contracts.validate_transition_ledger(
+        fixture["root"], fixture["ledger"], fixture["registry_by_id"], fixture["atlas_by_id"]
+    )
+
+
+def test_same_id_has_one_authenticated_linear_history(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(tmp_path / "duplicate-contract")
+    duplicate = copy.deepcopy(fixture["ledger"])
+    assert "ledger_contract_duplicate" in contracts.validate_transition_ledger_rows(
+        [fixture["ledger"], duplicate]
+    )

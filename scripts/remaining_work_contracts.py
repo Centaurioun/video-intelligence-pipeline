@@ -227,6 +227,12 @@ def _validate_dependency_evidence(root: Path, edges: list) -> list[str]:
     return errors
 
 
+def validate_transition_ledger_rows(ledgers: list[dict]) -> list[str]:
+    """Reject duplicate persisted ledger rows claiming the same contract identity."""
+    contract_ids = [ledger.get("contract_id") for ledger in ledgers if isinstance(ledger, dict)]
+    return ["ledger_contract_duplicate"] if len(contract_ids) != len(set(contract_ids)) else []
+
+
 def _snapshot_from_git(root: Path, commit: str) -> dict | None:
     if not GIT_COMMIT.fullmatch(commit):
         return None
@@ -284,6 +290,8 @@ def validate_transition_ledger(
 ) -> list[str]:
     """Validate the fixed baseline, ordered continuity, one registry tip, and snapshot history."""
     errors: list[str] = []
+    if isinstance(ledger, list):
+        return validate_transition_ledger_rows(ledger)
     if not isinstance(ledger, dict):
         return ["ledger_baseline_invalid"]
 
@@ -310,6 +318,32 @@ def validate_transition_ledger(
     if not isinstance(edges, list) or not edges:
         errors.append("ledger_edge_missing")
         edges = []
+    edge_ids = [edge.get("edge_id") for edge in edges if isinstance(edge, dict)]
+    if len(edge_ids) != len(set(edge_ids)):
+        errors.append("ledger_edge_duplicate")
+    producer_ids = [
+        (_field(edge, "producer_task_id", "producer_task"), _field(edge, "candidate_commit_sha", "candidate_commit"))
+        for edge in edges
+        if isinstance(edge, dict)
+    ]
+    producer_tasks = [task_id for task_id, _ in producer_ids if task_id is not None]
+    candidate_ids = [candidate for _, candidate in producer_ids if candidate is not None]
+    if len(producer_tasks) != len(set(producer_tasks)) or len(candidate_ids) != len(set(candidate_ids)):
+        errors.append("ledger_producer_duplicate")
+    successors: dict[Any, set[tuple[Any, Any]]] = {}
+    for edge in edges:
+        if isinstance(edge, dict):
+            predecessor = edge.get("predecessor_fingerprint")
+            successor = (
+                edge.get("result_fingerprint"),
+                _field(edge, "candidate_commit_sha", "candidate_commit"),
+            )
+            if isinstance(predecessor, str) and all(
+                value is None or isinstance(value, str) for value in successor
+            ):
+                successors.setdefault(predecessor, set()).add(successor)
+    if any(len(candidates) > 1 for candidates in successors.values()):
+        errors.append("ledger_competing_successor")
     ordinals = [edge.get("ordinal") if isinstance(edge, dict) else None for edge in edges]
     if ordinals != list(range(1, len(edges) + 1)):
         errors.append("ledger_ordinal_invalid")
