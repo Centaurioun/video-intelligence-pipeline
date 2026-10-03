@@ -1,0 +1,62 @@
+{
+  "portfolio_id": "remaining-work-execution-atlas-v1",
+  "goal_id": "H3-B02-20261003",
+  "lane_id": "H3-B02-IDEMPOTENCY-01",
+  "task": "Read-only test-design investigation: removal no-op/idempotency and preservation of unrelated index state",
+  "status": "READ_ONLY_FINDINGS_COMPLETE",
+  "base_sha": "2f3c3399c0051fe32e2844d67b6484f97862dcde",
+  "head_sha_before_memo_commit": "2f3c3399c0051fe32e2844d67b6484f97862dcde",
+  "findings": [
+    {
+      "pointer": "experiments/persistent_local_index/tests/test_source_lifecycle.py::_loc; test_duplicate_digest_at_another_path_reuses_rows; test_old_digest_stays_active_while_another_location_references_it",
+      "finding": "Location keys are queried/stored as str(Path) exactly. Existing alias fixtures establish a shared SHA through shutil.copy2 and index_one_source; lifecycle SQL checks active state on source_objects and samples. No remove_source_location API test currently exists."
+    },
+    {
+      "pointer": "experiments/persistent_local_index/tests/test_indexer.py::test_duplicate_reuse_preserves_original_vector_rows; test_duplicate_source_does_not_alias_other_sources_rows; test_generation_is_stable_across_invocations",
+      "finding": "Reusable assertions/patterns: vectors.read_bytes() exact equality, distinct source row ranges, read_committed_counts(conn) row count, and load_manifest(generation.manifest)['generation_id'] == spec.generation_id. These cover vector prefix/bytes and generation identity without new helpers."
+    },
+    {
+      "pointer": "experiments/persistent_local_index/storage.py::source_locations; read_committed_counts; experiments/persistent_local_index/indexer.py::_upsert_location",
+      "finding": "source_locations.path is the primary key and _upsert_location uses str(video), with no resolve/canonicalization. Counts are SQLite-authoritative (committed_row_count, committed_vector_bytes); lifecycle removal should not infer changes from manifest alone."
+    },
+    {
+      "pointer": "experiments/persistent_local_index/tests/test_search.py::test_inactive_rows_cannot_win_after_supersession",
+      "finding": "Search visibility is already checked by querying with an old row's embedding and asserting inactive digest exclusion; a separate H4 search lane can reuse this shape for non-last alias visibility and last-location invisibility."
+    }
+  ],
+  "proposed_focused_tests": [
+    {
+      "name": "test_remove_unknown_location_is_idempotent_and_preserves_counts",
+      "file": "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+      "setup": "Index two distinct synthetic sources A and B with the existing make_spec/make_image_embedder/synth_video fixtures; record A/B object tuples (state,row_start,row_end,active), ordered sample tuples for both SHAs, source_locations rows, read_committed_counts, generation.vectors.read_bytes(), and manifest generation_id.",
+      "actions": "Call remove_source_location twice for a never-indexed Path under the same index root/spec.",
+      "assertions": "Both results report removed=false and source_sha256=None with object_superseded=false; both calls leave the complete snapshots equal, including location rows, object/sample state, committed row and byte counts, exact vector bytes, and manifest generation_id. Verify unrelated A and B rows remain active and their locations remain associated."
+    },
+    {
+      "name": "test_remove_nonlast_duplicate_location_keeps_object_and_samples_active",
+      "file": "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+      "setup": "Index two byte-identical paths A/A-copy plus unrelated distinct source B; capture B object/sample/location snapshots and vector bytes/counts.",
+      "actions": "Remove exactly one alias location for A.",
+      "assertions": "A digest object stays COMPLETE/active=1 and all its samples active=1, remaining alias still maps to A digest; removed alias row is gone. B object/sample/location state is unchanged. Committed rows/bytes and vector bytes remain unchanged; manifest generation_id remains spec.generation_id."
+    },
+    {
+      "name": "test_remove_last_location_preserves_unrelated_rows_and_vector_history",
+      "file": "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+      "setup": "Index A and unrelated B; capture B object/sample/location rows, committed counts, vector bytes, and generation id.",
+      "actions": "Remove A's sole location.",
+      "assertions": "A object is SUPERSEDED/active=0, every A sample active=0, A location is absent; B snapshots are unchanged. Committed counts and vector bytes stay identical (append-only historical storage), and manifest generation_id remains unchanged."
+    }
+  ],
+  "relevant_existing_test_apis": [
+    "conftest.make_spec(), make_image_embedder(), synth_video()",
+    "storage.open_or_create_generation(), connect_db(), read_committed_counts()",
+    "media.sha256_file()",
+    "model_space.load_manifest()",
+    "test_source_lifecycle._obj(), _loc(), _rows()"
+  ],
+  "tests_run": "NO_TESTS_RUN (per lane instruction)",
+  "changed_paths": [".orchestration/remaining-work/runs/H3-B02/lanes/idempotency.json"],
+  "contract_deltas": [],
+  "problems": [],
+  "push_status": "NOT_PUSHED"
+}

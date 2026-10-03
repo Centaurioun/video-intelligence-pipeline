@@ -80,6 +80,14 @@ class IndexSummary:
     results: tuple[SourceIndexResult, ...]
 
 
+@dataclass(frozen=True)
+class LocationRemovalResult:
+    source_path: Path
+    removed: bool
+    source_sha256: str | None
+    object_superseded: bool
+
+
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -272,6 +280,60 @@ def _upsert_location(conn, video: Path, source_sha256: str) -> None:
         " last_observed_at=excluded.last_observed_at",
         (str(video), source_sha256, stat.st_size, stat.st_mtime_ns, _utc_now()),
     )
+
+
+def remove_source_location(
+    index_root: Path, spec: GenerationSpec, source_path: Path
+) -> LocationRemovalResult:
+    """Remove the exact stored path association without touching vector data.
+
+    The path key intentionally matches ``_upsert_location``'s ``str(Path)``
+    convention. Location and last-reference lifecycle changes commit together
+    under the generation's existing single-writer lock.
+    """
+    source_path = Path(source_path)
+    generation = open_or_create_generation(index_root, spec)
+    with WriterLock(generation.lock):
+        conn = connect_db(generation)
+        try:
+            with conn:
+                location = conn.execute(
+                    "SELECT source_sha256 FROM source_locations WHERE path=?",
+                    (str(source_path),),
+                ).fetchone()
+                if location is None:
+                    return LocationRemovalResult(source_path, False, None, False)
+
+                source_sha256 = str(location["source_sha256"])
+                conn.execute(
+                    "DELETE FROM source_locations WHERE path=?", (str(source_path),)
+                )
+                remaining = conn.execute(
+                    "SELECT 1 FROM source_locations WHERE source_sha256=? LIMIT 1",
+                    (source_sha256,),
+                ).fetchone()
+                obj = conn.execute(
+                    "SELECT state FROM source_objects WHERE source_sha256=?",
+                    (source_sha256,),
+                ).fetchone()
+                superseded = (
+                    remaining is None
+                    and obj is not None
+                    and obj["state"] == "COMPLETE"
+                )
+                if superseded:
+                    conn.execute(
+                        "UPDATE source_objects SET state='SUPERSEDED', active=0 "
+                        "WHERE source_sha256=? AND state='COMPLETE'",
+                        (source_sha256,),
+                    )
+                    conn.execute(
+                        "UPDATE samples SET active=0 WHERE source_sha256=?",
+                        (source_sha256,),
+                    )
+            return LocationRemovalResult(source_path, True, source_sha256, superseded)
+        finally:
+            conn.close()
 
 
 def _mark_in_progress(conn, video: Path, source_sha256: str, stream) -> None:

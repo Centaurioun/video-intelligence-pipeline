@@ -1,0 +1,55 @@
+{
+  "run_id": "H3-B02-20261003",
+  "goal_id": "H3-B02-20261003",
+  "lane_id": "H3-B02-SQL-STATE-01",
+  "status": "READ_ONLY_FINDINGS_READY",
+  "base_sha": "2f3c3399c0051fe32e2844d67b6484f97862dcde",
+  "head_sha_before_memo_commit": "2f3c3399c0051fe32e2844d67b6484f97862dcde",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-B02/lanes/sql-state.json"
+  ],
+  "findings": [
+    {
+      "topic": "location key",
+      "detail": "source_locations.path is a TEXT primary key. _upsert_location stores str(video), where index_one_source first applies Path(video) but does not resolve/canonicalize. Removal should query with str(Path(source_path)) to preserve this exact convention.",
+      "pointers": ["experiments/persistent_local_index/storage.py:71-77", "experiments/persistent_local_index/indexer.py:156-159", "experiments/persistent_local_index/indexer.py:257-275"]
+    },
+    {
+      "topic": "source reference and activity schema",
+      "detail": "source_locations.source_sha256 is a foreign key to source_objects.source_sha256; source_objects state is constrained to IN_PROGRESS, COMPLETE, FAILED, SUPERSEDED and has active 0/1. samples reference digest and independently carry active 0/1. Index metadata deletion should retain source_objects, samples, and historical rows.",
+      "pointers": ["experiments/persistent_local_index/storage.py:53-92"]
+    },
+    {
+      "topic": "state transition",
+      "detail": "After deleting one exact location, query whether any source_locations row remains for that digest. If one remains, leave source object and all sample activity unchanged. If none remains and the object is COMPLETE, atomically set object state=SUPERSEDED, active=0 and samples active=0. Unknown location is a no-op. Existing _supersede_unreferenced_objects expresses the no-reference predicate but excludes current_sha256 and is called after upsert; removal needs direct digest-scoped handling.",
+      "pointers": ["experiments/persistent_local_index/indexer.py:307-330", "experiments/persistent_local_index/tests/test_source_lifecycle.py:272-340"]
+    },
+    {
+      "topic": "writer lock and transactions",
+      "detail": "WriterLock is nonblocking exclusive fcntl.flock on generation.lock and raises RuntimeError(CONCURRENT_WRITER) on contention. index_inputs opens/creates generation then holds this lock around recovery and source mutations. SQLite connection uses foreign_keys=ON; `with conn:` groups SQL in a transaction. Public remove operation should open/create the requested generation, acquire the same lock, perform lookup/delete/activity transition within one conn transaction, and close connection; no vector-tail reconciliation is required for metadata-only removal.",
+      "pointers": ["experiments/persistent_local_index/storage.py:154-200", "experiments/persistent_local_index/storage.py:260-300", "experiments/persistent_local_index/indexer.py:367-387"]
+    },
+    {
+      "topic": "unchanged authoritative state",
+      "detail": "generation_state.committed_row_count and committed_vector_bytes are SQLite authority; manifest is mirror. Location removal should not touch either value, vectors.f32, manifest, thumbnails, or samples.row_id. SQLite sample/source rows are retained as append-only historical storage.",
+      "pointers": ["experiments/persistent_local_index/storage.py:41-51", "experiments/persistent_local_index/storage.py:305-318", "experiments/persistent_local_index/indexer.py:1-24", "experiments/persistent_local_index/prompts/H3-B02/core.md"]
+    }
+  ],
+  "h3_b01_changes": {
+    "source": ".orchestration/remaining-work/runs/H3-B01/lanes/source-identity-repair.json",
+    "summary": "H3-B01 guarded index_one_source with a stable dev/inode/size/mtime_ns/ctime_ns fingerprint around initial hashing and revalidated it before commit in addition to SHA-256. It did not alter the source_locations schema/key convention, lock API, or last-location removal state machine. The changes are present at this lane base.",
+    "changed_paths_in_b01_receipt": [
+      "experiments/persistent_local_index/indexer.py",
+      "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+      ".orchestration/remaining-work/runs/H3-B01/lanes/source-identity-repair.json"
+    ]
+  },
+  "concerns": [
+    "Do not call Path.resolve() or introduce symlink normalization; that would silently fork existing identity semantics.",
+    "Do not set IN_PROGRESS or FAILED objects to SUPERSEDED merely because their location is removed; H3-B02 contract specifies superseding a last-referenced COMPLETE object.",
+    "Do not run indexing tail reconciliation during deletion: it may truncate an uncommitted vector tail and is outside this metadata-only operation.",
+    "Race safety depends on acquiring WriterLock before lookup and mutation; SQLite transactions alone do not serialize the full filesystem writer protocol."
+  ],
+  "tests_run": [],
+  "blocker": null
+}
