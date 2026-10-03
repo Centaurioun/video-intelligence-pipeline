@@ -127,6 +127,8 @@ def _validate_firewall(run: Mapping[str, Any]) -> None:
     sensitive_fields = [key for key in run if any(token in str(key).lower() for token in LABEL_NAMES)]
     _need(not sensitive_fields,
           f"label-bearing run-manifest fields are forbidden during candidate production: {sensitive_fields}")
+    _need(not _contains_label_semantics(run),
+          "label-bearing data is forbidden anywhere in candidate-production run inputs")
     _need("ranking_input_artifacts" not in run,
           "ranking_input_artifacts is not a canonical typed candidate input declaration")
     for field in ("judgments", "labels", "gold_labels", "judgment_refs"):

@@ -103,7 +103,7 @@ def test_label_firewall_rejects_label_fields_hidden_in_candidate_input_declarati
 def test_candidate_input_declarations_reject_unclosed_label_fields():
     c, ds, ps, run = fixture()
     run["candidate_production_inputs"][0]["declared_fields"] = ["candidate_id", "relevant"]
-    with pytest.raises(ContractError, match="closed kind schema"):
+    with pytest.raises(ContractError, match="closed kind schema|label-bearing data"):
         validate_comparison(c, ds, ps, run)
 
 
@@ -142,6 +142,13 @@ def test_run_manifest_rejects_unknown_nested_partition_fields():
     c, ds, ps, run = fixture()
     run["source_partitions"]["metadata"] = {"quality_signal": "human preference"}
     with pytest.raises(ContractError, match="source_partitions fields"):
+        validate_comparison(c, ds, ps, run)
+
+
+def test_run_manifest_rejects_label_semantics_in_recognized_fields():
+    c, ds, ps, run = fixture()
+    run["status"] = "ranking_labels_v1"
+    with pytest.raises(ContractError, match="label-bearing data"):
         validate_comparison(c, ds, ps, run)
 
 
