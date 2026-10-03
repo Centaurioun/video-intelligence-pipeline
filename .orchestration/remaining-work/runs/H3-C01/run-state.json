@@ -30,7 +30,23 @@
     "gate0_result": "22 passed",
     "git_diff_check": "PASS",
     "packet_preflight": "PASS against origin/main ec1f45b4a87daaad98ec09c17cfcc114550d9730",
-    "workspace_preflight": "PASS at initial exact root base before task changes"
+    "workspace_preflight": "PASS at initial exact root base before task changes",
+    "workspace_verifier": {
+      "baseline_comparison": "exact same three failures in canonical origin/main snapshot; no additional task-branch failures",
+      "origin_main_snapshot_failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored"
+      ],
+      "result": "FAIL_WITH_THREE_BASELINE_ENVIRONMENT_OR_POLICY_FAILURES",
+      "task_snapshot_failures": [
+        "local branch is not main",
+        "reference-pack source/map integrity check failed",
+        "prototype .env.local is absent or not ignored"
+      ],
+      "tracked_secret_scan": "PASS; no high-confidence tracked-file matches",
+      "unauthorized_source_paths": 0
+    }
   },
   "goal_id": "H3-C01",
   "lanes": [
@@ -89,7 +105,7 @@
   ],
   "packet_preflight": "PASS",
   "problems": [],
-  "push_status": "PENDING",
+  "push_status": "READY_NONFORCE_FAST_FORWARD",
   "resolved_model": {
     "reasoning": "medium",
     "requested_family": "LUNA",
@@ -110,6 +126,13 @@
   "root_worktree": "/tmp/h3-c01-batch-001-20261003",
   "schema_version": "remaining-work-h3-run-state.v1",
   "status": "BUILD_GREEN",
+  "sync_before_push": {
+    "execution_remote_branch": "ABSENT",
+    "fetch": "PASS",
+    "local_main": "ec1f45b4a87daaad98ec09c17cfcc114550d9730",
+    "origin_main": "ec1f45b4a87daaad98ec09c17cfcc114550d9730",
+    "push_mode": "new branch, non-force"
+  },
   "task_id": "H3-C01",
   "tdd_repairs": [
     {
