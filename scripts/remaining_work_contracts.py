@@ -1,10 +1,24 @@
 from __future__ import annotations
 
+import hashlib
 import re
 import subprocess
 from pathlib import Path
 
+from gate0.canonical_json import canonical_bytes
+
 GIT_BLOB = re.compile(r"^([0-9a-f]{40})$")
+
+
+def canonical_transition_ledger_bytes(ledger: dict) -> bytes:
+    """Serialize a transition ledger with canonical object keys and ordered arrays."""
+    return canonical_bytes(ledger)
+
+
+def transition_ledger_digest(ledger: dict) -> str:
+    """Hash the canonical ledger payload, excluding its self-referential digest."""
+    payload = {key: value for key, value in ledger.items() if key != "digest"}
+    return hashlib.sha256(canonical_transition_ledger_bytes(payload)).hexdigest()
 
 
 def _candidate_blob(root: Path, candidate_sha: str, entry: dict) -> str | None:
