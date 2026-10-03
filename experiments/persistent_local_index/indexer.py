@@ -197,6 +197,11 @@ def index_one_source(
 
         conn = connect_db(generation)
         try:
+            # Sampling and embedding can take long enough for the input to be
+            # replaced in place. Bind committed provenance only if its bytes
+            # still match the digest captured before those operations.
+            if sha256_file(video) != source_sha256:
+                raise ValueError("SOURCE_CHANGED_DURING_INDEXING")
             _mark_in_progress(conn, video, source_sha256, stream)
             reconcile_vector_tail(generation, conn, ROW_WIDTH_BYTES)
             row_start, row_end = append_source_segment(

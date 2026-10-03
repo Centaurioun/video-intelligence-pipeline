@@ -449,6 +449,31 @@ def test_embedder_failure_rolls_back_without_partial_source(
     conn.close()
 
 
+def test_source_change_during_embedding_is_rejected_without_commit(
+    index_root: Path, tmp_path: Path
+):
+    video = synth_video(tmp_path / "media" / "a.mp4", seconds=10.0)
+    original_sha = sha256_file(video)
+    spec = make_spec()
+    generation = open_or_create_generation(index_root, spec)
+    embed = make_image_embedder()
+
+    def mutate_then_embed(paths):
+        video.write_bytes(video.read_bytes() + b"changed during indexing")
+        return embed(paths)
+
+    result = index_one_source(video, generation, spec, mutate_then_embed)
+
+    assert result.disposition == "FAILED"
+    assert result.source_sha256 == original_sha
+    conn = connect_db(generation)
+    assert read_committed_counts(conn) == (0, 0)
+    assert conn.execute("SELECT COUNT(*) FROM samples").fetchone()[0] == 0
+    assert _obj(conn, original_sha)[0] != "COMPLETE"
+    assert _loc(conn, video) is None
+    conn.close()
+
+
 def test_resume_after_failure_indexes_the_source_successfully(
     index_root: Path, tmp_path: Path
 ):
