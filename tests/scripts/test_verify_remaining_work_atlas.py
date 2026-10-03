@@ -393,7 +393,23 @@ def test_concrete_b04_transition_and_batch005_are_candidate_bound(tmp_path):
         "vip_fvs_semantic_index": "e81fd15ee243b59b02bace14131c9d6b39b66701",
     }
 
-    assert producer["state"] == "VERIFY_READY"
+    assert producer["state"] == "VERIFIED"
+    reconciliation_ref = (
+        ".orchestration/remaining-work/reconciliation/"
+        "batch-006-b04-verification-reconciliation-20261003.json"
+    )
+    assert producer["verification_ref"] == reconciliation_ref
+    reconciliation = json.loads(
+        (root / reconciliation_ref).read_text(encoding="utf-8")
+    )
+    assert reconciliation["transition"] == {
+        "from": "VERIFY_READY",
+        "to": "VERIFIED",
+    }
+    assert reconciliation["candidate"] == {
+        "sha": candidate_sha,
+        "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
+    }
     consumed = {
         item["id"]: item["fingerprint"] for item in producer["consumed_contracts"]
     }
