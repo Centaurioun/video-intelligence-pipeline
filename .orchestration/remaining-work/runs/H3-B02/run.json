@@ -143,7 +143,7 @@
     "H3-C02",
     "H3-C03"
   ],
-  "push_status": "PENDING_NONFORCE_EXECUTION_BRANCH_PUSH",
+  "push_status": "PUSHED_NONFORCE_EXECUTION_BRANCH; initial durable head 00b58494c3e566575b928ddd96c86f657afce2ad",
   "workspace_verifier": {
     "command": "scripts/verify-workspace.sh",
     "exit_code": 1,
