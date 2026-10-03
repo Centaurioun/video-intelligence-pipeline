@@ -1,12 +1,13 @@
 {
   "schema_version": "h3-b04-lane-state.v1",
   "task": "H3-B04 / H4-WR-RETRIEVAL-ADAPTER",
-  "status": "WAITING_DEPENDENCY",
+  "status": "BUILD_GREEN",
   "base_sha": "6a925c80b5d8f577dd9c287a1b97f1a09eafccfa",
-  "head_sha": "bc1dbaf7902f162cc3a5f93e1805dfb980190a0b",
+  "head_sha": "f0c36c38693a54a8d5e3912df0944a0838655b52",
   "changed_paths": [
     "src/vip_fvs/retrieval_adapter.py",
-    "tests/vip_fvs/unit/test_retrieval_adapter.py"
+    "tests/vip_fvs/unit/test_retrieval_adapter.py",
+    ".orchestration/remaining-work/runs/H3-B04/lanes/retrieval-adapter.json"
   ],
   "interface_delta": "retrieve gains optional keyword engine implementing SemanticIndexEngine; build spec, index source, and query delegate through the injected engine or PersistentLocalSemanticIndexEngine default",
   "tests": {
@@ -15,12 +16,14 @@
       "result": "FAILED as expected: TypeError retrieve() got an unexpected keyword argument 'engine'"
     },
     "green": {
-      "result": "NOT_RUN",
-      "reason": "focused suite collection currently errors because vip_fvs.semantic_index is absent from lane",
-      "exact_error": "ModuleNotFoundError: No module named 'vip_fvs.semantic_index'"
+      "retrieval_adapter": "4 passed",
+      "retrieval_adapter_command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_retrieval_adapter.py",
+      "adapter_and_seam": "7 passed, 1 failed",
+      "adapter_and_seam_command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_semantic_index.py",
+      "failure": "test_product_callers_do_not_import_engine_modules_directly[local_semantic.py] asserts against sibling-owned local_semantic.py importing persistent_local_index.model_space"
     }
   },
   "open_problems": [],
-  "blockers": ["semantic_index.py does not exist on this exact lane base; parent will materialize sibling seam commit before focused GREEN"],
+  "blockers": ["Combined seam suite retains one failure in sibling-owned local_semantic.py; retrieval_adapter.py focused suite passes and no out-of-scope edit was made."],
   "push_status": "NOT_PUSHED"
 }
