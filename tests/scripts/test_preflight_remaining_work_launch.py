@@ -93,6 +93,7 @@ def make_packet_repo(tmp_path, *, open_problems=None, bad_contract=False, releva
             "state": "READY",
             "dependencies": [],
             "candidate_generation": None,
+            "problem_ids": open_problems or [],
             "write_domain": ["src/task.py"],
             "consumed_contracts": [{"id": "contract_x", "fingerprint": "a" * 40}],
             "executor_mode": "PARALLEL_PORTFOLIO",
