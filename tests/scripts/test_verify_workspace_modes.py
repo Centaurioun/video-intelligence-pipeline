@@ -124,6 +124,30 @@ def test_task_mode_requires_and_runs_exact_atlas_workspace_preflight(tmp_path):
     assert "local branch is not main" not in result.stderr
 
 
+def test_python_c_preflight_requires_explicit_root_for_atlas_fixture(tmp_path):
+    root, worktree, _ = make_atlas_repo(tmp_path)
+    preflight_script = git(root, "show", "main:scripts/preflight-remaining-work-launch.py")
+
+    result = subprocess.run(
+        [
+            "python3",
+            "-c",
+            preflight_script,
+            "workspace",
+            "--task-id", "H3-X01",
+            "--overlay", ".orchestration/remaining-work/prompts/H3-X01/overlay.json",
+            "--worktree", str(worktree),
+        ],
+        cwd=root,
+        text=True,
+        capture_output=True,
+    )
+
+    assert result.returncode != 0
+    assert "--root is required when invoked with python -c" in result.stderr
+    assert "NameError" not in result.stderr
+
+
 def test_task_mode_rejects_failed_preflight(tmp_path):
     root, worktree, _ = make_atlas_repo(tmp_path)
     result = run_verify(

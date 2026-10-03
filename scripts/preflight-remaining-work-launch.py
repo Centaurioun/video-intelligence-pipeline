@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 BUILD_STATES = {"BUILD_GREEN", "VERIFY_READY", "VERIFYING", "VERIFIED"}
@@ -371,7 +372,12 @@ def main() -> int:
     parser.add_argument("--overlay", required=True)
     parser.add_argument("--worktree")
     args = parser.parse_args()
-    root = Path(args.root).resolve() if args.root else Path(__file__).resolve().parents[1]
+    if args.root:
+        root = Path(args.root).resolve()
+    elif sys.argv[0] == "-c":
+        parser.error("--root is required when invoked with python -c")
+    else:
+        root = Path(sys.argv[0]).resolve().parents[1]
     if args.phase == "packet":
         result = packet_preflight(root, args.task_id, Path(args.overlay))
     else:
