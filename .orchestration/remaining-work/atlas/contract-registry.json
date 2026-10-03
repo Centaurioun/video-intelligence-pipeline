@@ -223,6 +223,54 @@
       "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62",
       "kind": "GIT_BLOB",
       "source": "docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md@main"
+    },
+    {
+      "id": "vip_fvs_refinement_adapter",
+      "fingerprint": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/refinement_adapter.py@main"
+    },
+    {
+      "id": "vip_fvs_review_bundle",
+      "fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/review_bundle.py@main"
+    },
+    {
+      "id": "vip_fvs_human_decision",
+      "fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/human_decision.py@main"
+    },
+    {
+      "id": "vip_fvs_real_plan",
+      "fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/real_plan.py@main"
+    },
+    {
+      "id": "vip_fvs_local_preview",
+      "fingerprint": "65b99260c220ff9f0b8de132b1a104589572a43c",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/local_preview.py@main"
+    },
+    {
+      "id": "vip_fvs_preview_verifier",
+      "fingerprint": "da5145cc94ccc7186978151113680b210d1a0e67",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/real_preview_verifier.py@main"
+    },
+    {
+      "id": "vip_fvs_preview_qc",
+      "fingerprint": "9b42e82439318fbbe1a0372eba8d1793d33a5442",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/real_preview_qc.py@main"
+    },
+    {
+      "id": "vip_fvs_preview_receipt",
+      "fingerprint": "846a5a9c065e50bf7a823bc795d3f180c260c260",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/real_preview_receipt.py@main"
     }
   ]
 }
