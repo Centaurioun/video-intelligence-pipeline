@@ -1,0 +1,200 @@
+"""Focused contract tests for explicit-manifest multi-source indexing.
+
+All source bytes in this module are generated fixtures.  The fake engine makes
+ordering, authorization, digest checks, reuse, and isolation observable without
+loading a model or invoking a media decoder.
+"""
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from vip_fvs.source_adapter import MultiSourceManifest, SourceManifestEntry
+
+
+def _entry(path: Path, revision: str, payload: bytes) -> SourceManifestEntry:
+    digest = hashlib.sha256(payload).hexdigest()
+    return SourceManifestEntry(
+        revision_id=revision,
+        content_id=f"content-{revision}",
+        source_path=path,
+        source_sha256=digest,
+        selected_stream_index=0,
+        selection_source="generated-fixture",
+        inventory_digest="1" * 64,
+        policy_decision_ref="discovery-policy-fixture",
+        custody_state="PRESERVED",
+    )
+
+
+def _manifest(entries: tuple[SourceManifestEntry, ...]) -> MultiSourceManifest:
+    # The orchestrator contract treats this as an already-validated manifest;
+    # its digest is a deterministic stand-in for these orchestration tests.
+    return MultiSourceManifest(entries=entries, manifest_digest="2" * 64)
+
+
+class _Engine:
+    def __init__(self, outcomes=None):
+        self.calls = []
+        self.outcomes = outcomes or {}
+
+    def build_generation_spec(self, space):
+        self.calls.append(("build", space))
+        return SimpleNamespace(generation_id="generation-fixture", space_id="space-fixture")
+
+    def index_source(self, input_path, index_root, spec, image_embedder):
+        self.calls.append(("index", Path(input_path)))
+        outcome = self.outcomes.get(Path(input_path))
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome or SimpleNamespace(
+            path=str(input_path), source_sha256="", disposition="INDEXED",
+            row_start=0, row_end=1, error=None,
+        )
+
+    def query(self, *args, **kwargs):
+        pytest.fail("multi-source indexing must not query")
+
+
+def _api():
+    try:
+        from vip_fvs.multi_source_index import index_multi_source_manifest
+    except ModuleNotFoundError as exc:
+        if exc.name == "vip_fvs.multi_source_index":
+            pytest.fail("required multi-source indexing entrypoint is not implemented")
+        raise
+    return index_multi_source_manifest
+
+
+def test_multi_source_index_entrypoint_exists():
+    assert callable(_api())
+
+
+def _invoke(manifest, engine, index_root, authorizer, *, space=None):
+    return _api()(
+        manifest,
+        index_root=index_root,
+        engine=engine,
+        semantic_space=space or object(),
+        image_embedder=lambda paths: pytest.fail("fake engine should not embed"),
+        authorize_source=authorizer,
+    )
+
+
+def test_multi_source_index_processes_exact_manifest_order_only(tmp_path: Path):
+    first = tmp_path / "first.bin"
+    second = tmp_path / "second.bin"
+    extra = tmp_path / "not-in-manifest.bin"
+    first.write_bytes(b"first")
+    second.write_bytes(b"second")
+    extra.write_bytes(b"must not be discovered")
+    entries = tuple(sorted((_entry(first, "rev-a", b"first"), _entry(second, "rev-b", b"second")), key=lambda e: e.revision_id))
+    engine = _Engine()
+    authorizations = []
+
+    _invoke(_manifest(entries), engine, tmp_path / "index", lambda entry: authorizations.append(entry.revision_id) or True)
+
+    assert authorizations == [entry.revision_id for entry in entries]
+    assert [path for kind, path in engine.calls if kind == "index"] == [entry.source_path for entry in entries]
+    assert extra not in [path for kind, path in engine.calls if kind == "index"]
+
+
+def test_multi_source_index_requires_explicit_authorizer_before_source_read_or_index(tmp_path: Path):
+    source = tmp_path / "source.bin"
+    source.write_bytes(b"generated")
+    entry = _entry(source, "rev-a", b"generated")
+    engine = _Engine()
+
+    with pytest.raises((TypeError, ValueError), match="authoriz|authorization"):
+        _api()(
+            _manifest((entry,)), index_root=tmp_path / "index", engine=engine,
+            semantic_space=object(), image_embedder=lambda paths: None,
+        )
+    assert engine.calls == []
+
+    result = _invoke(_manifest((entry,)), engine, tmp_path / "index", lambda _entry: False)
+    assert not [call for call in engine.calls if call[0] == "index"]
+    assert result.results[0].disposition in {"REFUSED", "FAILED"}
+
+
+def test_source_digest_change_refuses_that_entry_without_touching_unrelated_complete_entries(tmp_path: Path):
+    changed = tmp_path / "changed.bin"
+    good = tmp_path / "good.bin"
+    changed.write_bytes(b"changed-after-snapshot")
+    good.write_bytes(b"still-valid")
+    entries = tuple(sorted((
+        _entry(changed, "rev-a", b"snapshot-bytes"),
+        _entry(good, "rev-b", b"still-valid"),
+    ), key=lambda e: e.revision_id))
+    indexed_good = SimpleNamespace(path=str(good), source_sha256=entries[1].source_sha256,
+                                   disposition="SKIPPED_UNCHANGED", row_start=7, row_end=9, error=None)
+    engine = _Engine({good: indexed_good})
+
+    result = _invoke(_manifest(entries), engine, tmp_path / "index", lambda _entry: True)
+
+    assert result.results[0].disposition in {"REFUSED", "FAILED"}
+    assert (result.results[1].disposition, result.results[1].row_start, result.results[1].row_end) == ("SKIPPED_UNCHANGED", 7, 9)
+    assert [path for kind, path in engine.calls if kind == "index"] == [good]
+
+
+def test_duplicate_bytes_at_second_locator_preserve_reused_duplicate_disposition_and_row_range(tmp_path: Path):
+    one, two = tmp_path / "one.bin", tmp_path / "two.bin"
+    one.write_bytes(b"same bytes")
+    two.write_bytes(b"same bytes")
+    entries = tuple(sorted((_entry(one, "rev-a", b"same bytes"), _entry(two, "rev-b", b"same bytes")), key=lambda e: e.revision_id))
+    duplicate = SimpleNamespace(path=str(two), source_sha256=entries[1].source_sha256,
+                                disposition="REUSED_DUPLICATE", row_start=3, row_end=8, error=None)
+    engine = _Engine({two: duplicate})
+
+    result = _invoke(_manifest(entries), engine, tmp_path / "index", lambda _entry: True)
+
+    assert result.results[1].disposition == "REUSED_DUPLICATE"
+    assert (result.results[1].row_start, result.results[1].row_end) == (3, 8)
+    assert [path for kind, path in engine.calls if kind == "index"] == [one, two]
+
+
+def test_one_source_failure_is_recorded_and_later_independent_entries_continue(tmp_path: Path):
+    paths = [tmp_path / f"{name}.bin" for name in ("a", "b", "c")]
+    for path in paths:
+        path.write_bytes(path.name.encode())
+    entries = tuple(_entry(path, f"rev-{i}", path.name.encode()) for i, path in enumerate(paths))
+    engine = _Engine({paths[1]: RuntimeError("synthetic source failure")})
+
+    result = _invoke(_manifest(entries), engine, tmp_path / "index", lambda _entry: True)
+
+    assert [row.disposition for row in result.results] == ["INDEXED", "FAILED", "INDEXED"]
+    assert [path for kind, path in engine.calls if kind == "index"] == paths
+
+
+def test_multi_source_index_returns_one_result_per_manifest_entry_with_generation_and_space_identity(tmp_path: Path):
+    paths = [tmp_path / "a.bin", tmp_path / "b.bin"]
+    for path in paths:
+        path.write_bytes(path.name.encode())
+    entries = tuple(_entry(path, f"rev-{i}", path.name.encode()) for i, path in enumerate(paths))
+    engine = _Engine()
+
+    result = _invoke(_manifest(entries), engine, tmp_path / "index", lambda _entry: True)
+
+    assert result.manifest_digest == "2" * 64
+    assert result.generation_id == "generation-fixture"
+    assert result.space_id == "space-fixture"
+    assert len(result.results) == len(entries)
+    assert [row.revision_id for row in result.results] == [entry.revision_id for entry in entries]
+
+
+def test_multi_source_index_never_queries_refines_renders_or_mutates_source_bytes(tmp_path: Path):
+    source = tmp_path / "source.bin"
+    original = b"immutable generated source"
+    source.write_bytes(original)
+    entry = _entry(source, "rev-a", original)
+    engine = _Engine()
+    before = hashlib.sha256(source.read_bytes()).hexdigest()
+
+    _invoke(_manifest((entry,)), engine, tmp_path / "index", lambda _entry: True)
+
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == before
+    assert source.read_bytes() == original
+    assert all(kind in {"build", "index"} for kind, *_ in engine.calls)
