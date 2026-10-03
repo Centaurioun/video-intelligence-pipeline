@@ -3,7 +3,7 @@
   "task_id": "H3-C01",
   "prompt_core": {
     "version": "h3-c01-core-v1.0.0",
-    "sha256": "ea1d16e542227ee2da06198c86c545af631c49281c7524adce2d64107eeea3e6",
+    "sha256": "dee19a71c5c26455196846780b3411efbb0ddcbb4870abbc8b8a291fab18bd0d",
     "goal": "Generalize the existing one-source FVS provenance boundary into a deterministic, persistable multi-source manifest while preserving locator/revision/content/custody separation and source immutability.",
     "dependencies": [],
     "expected_deliverables": [

@@ -3,7 +3,7 @@
   "task_id": "H3-C03",
   "prompt_core": {
     "version": "h3-c03-core-v1.0.0",
-    "sha256": "3d6dcf32591bcbb672fb0f0656678f049b74dec64f8dc8155afe34fc2aac81f2",
+    "sha256": "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02",
     "goal": "Implement deterministic incremental add/change/remove reconciliation between multi-source manifest snapshots, including last-location deactivation and safe same-digest moves.",
     "dependencies": [
       {

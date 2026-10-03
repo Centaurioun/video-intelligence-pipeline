@@ -3,7 +3,7 @@
   "task_id": "H3-D01",
   "prompt_core": {
     "version": "h3-d01-core-v1.0.0",
-    "sha256": "1de17400bc51f61185164293975f0ca5288542efbe02edd6235798c985fb0b00",
+    "sha256": "da64fc59521bfce246f3a248853dafff1d50e2baa2e93e28bb7fef84959697cf",
     "goal": "Reimplement the Gate-1 protocol foundation against current contracts: closed schemas/types, capability descriptors, common benchmark envelope, one-axis/pinned-control validation, source-disjointness, label firewall, and fail-closed current authority semantics.",
     "dependencies": [],
     "expected_deliverables": [

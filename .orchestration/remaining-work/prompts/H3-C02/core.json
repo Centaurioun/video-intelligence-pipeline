@@ -3,7 +3,7 @@
   "task_id": "H3-C02",
   "prompt_core": {
     "version": "h3-c02-core-v1.0.0",
-    "sha256": "2d9935dfd2922235c34c196199b35bc0f6c1469a7c56713b31d5c3890ca983e7",
+    "sha256": "ddcbf7dac4450365cee1973a37de2363fe7ac85d2c9c8ee517fa2b3ec7a64f5c",
     "goal": "Implement deterministic multi-source indexing from an explicit H3-C01 manifest, delegating semantic/index behavior to the stabilized H1-B product seam while preserving duplicate-byte reuse and per-source failure isolation.",
     "dependencies": [
       {

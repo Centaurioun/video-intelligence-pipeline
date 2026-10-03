@@ -3,7 +3,7 @@
   "task_id": "H3-C04",
   "prompt_core": {
     "version": "h3-c04-core-v1.0.0",
-    "sha256": "202db77ba9413daf14be25af069608688749fd525e36f62e3a85e0a2f4fd0a4f",
+    "sha256": "09bd7709be3d908aeb750ac4c6f1e1d6ea1994ec56b8bcdb5e8d233d35bec0f7",
     "goal": "Make multi-source reconciliation restartable and crash-recoverable with a deterministic local file-backed journal, relying on existing persistent-index idempotency/tail recovery rather than a daemon or queue.",
     "dependencies": [
       {

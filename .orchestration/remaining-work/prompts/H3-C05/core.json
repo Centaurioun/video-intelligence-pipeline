@@ -3,7 +3,7 @@
   "task_id": "H3-C05",
   "prompt_core": {
     "version": "h3-c05-core-v1.0.0",
-    "sha256": "d97ad18443c5c7a7196ea249db2a1aa3a3ba6280f732f2341055aedbc7ec3984",
+    "sha256": "4a95dc87e0093a90f93d01d190666ca95b394d364d84920a8543bdaba2d486eb",
     "goal": "Complete read-only natural-language retrieval across the multi-source index and project each hit into a provenance-rich MATCHED, non-binding candidate tied back to the exact multi-source manifest entry.",
     "dependencies": [
       {
