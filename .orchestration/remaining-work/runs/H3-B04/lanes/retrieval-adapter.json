@@ -1,0 +1,26 @@
+{
+  "schema_version": "h3-b04-lane-state.v1",
+  "task": "H3-B04 / H4-WR-RETRIEVAL-ADAPTER",
+  "status": "WAITING_DEPENDENCY",
+  "base_sha": "6a925c80b5d8f577dd9c287a1b97f1a09eafccfa",
+  "head_sha": null,
+  "changed_paths": [
+    "src/vip_fvs/retrieval_adapter.py",
+    "tests/vip_fvs/unit/test_retrieval_adapter.py"
+  ],
+  "interface_delta": "retrieve gains optional keyword engine implementing SemanticIndexEngine; build spec, index source, and query delegate through the injected engine or PersistentLocalSemanticIndexEngine default",
+  "tests": {
+    "red": {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_retrieval_adapter.py -k injected_stable_engine",
+      "result": "FAILED as expected: TypeError retrieve() got an unexpected keyword argument 'engine'"
+    },
+    "green": {
+      "result": "NOT_RUN",
+      "reason": "focused suite collection currently errors because vip_fvs.semantic_index is absent from lane",
+      "exact_error": "ModuleNotFoundError: No module named 'vip_fvs.semantic_index'"
+    }
+  },
+  "open_problems": [],
+  "blockers": ["semantic_index.py does not exist on this exact lane base; parent will materialize sibling seam commit before focused GREEN"],
+  "push_status": "NOT_PUSHED"
+}

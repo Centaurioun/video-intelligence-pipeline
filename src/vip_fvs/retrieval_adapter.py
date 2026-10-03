@@ -14,15 +14,16 @@ from typing import Any, Callable, Sequence
 
 import numpy as np
 
-from persistent_local_index.indexer import index_inputs
-from persistent_local_index.model_space import (
-    EMBEDDING_DIM,
-    EMBEDDING_DTYPE,
-    TEXT_PREPROCESSING_CONTRACT,
+from vip_fvs.semantic_index import (
+    PersistentLocalSemanticIndexEngine,
+    SearchHit,
+    SemanticIndexEngine,
     SemanticSpace,
-    build_generation_spec,
 )
-from persistent_local_index.search import SearchHit, query_generation
+
+_FAKE_EMBEDDING_DIM = 768
+_FAKE_EMBEDDING_DTYPE = "float32"
+_FAKE_TEXT_PREPROCESSING_CONTRACT = "padding=max_length"
 
 
 @dataclass(frozen=True)
@@ -49,10 +50,10 @@ def _fake_vector(value: str, *, salt: str) -> np.ndarray:
     # bytes-to-values mapping is stable across processes and Python versions.
     chunks = bytearray()
     counter = 0
-    while len(chunks) < EMBEDDING_DIM * 4:
+    while len(chunks) < _FAKE_EMBEDDING_DIM * 4:
         chunks.extend(hashlib.sha256(f"vip-fvs-fake:{salt}:{value}:{counter}".encode()).digest())
         counter += 1
-    raw = np.frombuffer(bytes(chunks[: EMBEDDING_DIM * 4]), dtype="<u4").astype(np.float32)
+    raw = np.frombuffer(bytes(chunks[: _FAKE_EMBEDDING_DIM * 4]), dtype="<u4").astype(np.float32)
     values = (raw / np.float32(2**32 - 1)) * np.float32(2.0) - np.float32(1.0)
     norm = np.linalg.norm(values.astype(np.float64))
     return np.ascontiguousarray(values / norm, dtype=np.float32)
@@ -82,9 +83,9 @@ def fake_semantic_space() -> SemanticSpace:
         weights_sha256="0" * 64,
         processor_digest="0" * 64,
         image_preprocessing_digest="0" * 64,
-        text_preprocessing_contract=TEXT_PREPROCESSING_CONTRACT,
-        embedding_dim=EMBEDDING_DIM,
-        dtype=EMBEDDING_DTYPE,
+        text_preprocessing_contract=_FAKE_TEXT_PREPROCESSING_CONTRACT,
+        embedding_dim=_FAKE_EMBEDDING_DIM,
+        dtype=_FAKE_EMBEDDING_DTYPE,
         normalization="l2",
     )
 
@@ -100,6 +101,7 @@ def retrieve(
     text_embedder: Callable[[Sequence[str]], np.ndarray] | None = None,
     semantic_space: SemanticSpace | None = None,
     invocation_ref: str = "retrieval-invocation",
+    engine: SemanticIndexEngine | None = None,
 ) -> RetrievalResult:
     """Index the bound local source and execute a read-only semantic query.
 
@@ -128,11 +130,12 @@ def retrieve(
         semantic_space = fake_semantic_space()
     assert image_embedder is not None and text_embedder is not None
     assert semantic_space is not None
-    spec = build_generation_spec(semantic_space)
+    selected_engine = engine if engine is not None else PersistentLocalSemanticIndexEngine()
+    spec = selected_engine.build_generation_spec(semantic_space)
     source_path = Path(_binding_value(source_binding, "source_path"))
-    index_inputs(source_path, Path(index_root), spec, image_embedder)
+    selected_engine.index_source(source_path, Path(index_root), spec, image_embedder)
     texts = [str(query)] if isinstance(query, str) else [str(item) for item in query]
-    raw = query_generation(Path(index_root), spec, texts, text_embedder, top_k=top_k)
+    raw = selected_engine.query(Path(index_root), spec, texts, text_embedder, top_k=top_k)
     hits = tuple(hit for text in texts for hit in raw[text])
     # SearchHit is copied only to attach the actual query key; all raw ranking,
     # score, temporal, and provenance fields remain untouched.
