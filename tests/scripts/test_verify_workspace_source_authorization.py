@@ -50,6 +50,23 @@ EXPANSION_SCHEMA = "portfolio-root-expansion-authorization.v1"
 EXPANSION_TYPE = "OWNER_AUTHORIZED_ROOT_EXPANSION"
 EXPANSION_PORTFOLIO = "execution-portfolio-20260924-v1"
 
+ORDINAL4_AUTHORITY_REF = "HEAD"
+ORDINAL4_RECORD_PATH = (
+    f"{AUTH_DIR}/accepted-source-historical-presence-amendment-20261003-v1.json"
+)
+ORDINAL4_EXACT_PATHS = {
+    "src/vip_fvs/semantic_index.py": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+    "src/gate0/feasibility/macos_stage_b_evidence_anchor.py": "5e479ab5b3ebfed33562284db246181f6d483810",
+    "src/gate0/feasibility/macos_stage_b_evidence_authority.py": "6d1346d08cfd7c4ca48a8301b4c41d1b5049371f",
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py": "bbf0f5b95bf6c21bda7cbda6850c222b67d68f83",
+    "src/gate0/feasibility/macos_stage_b_evidence_git.py": "e1a41cb56ba26d21c50addb77b675179c70a9b6a",
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py": "d7b9334b191291db20b525e069dce55702ee041f",
+    "src/gate0/feasibility/macos_stage_b_evidence_snapshot.py": "2c7c9925d9a7a61f964b15cca86ba20d084d8ae8",
+}
+ORDINAL4_SOURCE_HEAD = "032ff5a01ba16fe73b76fec5ddda4c461c71d22c"
+H3_B04_CANDIDATE = "73959e08ce962d9d21d294b29a703afc69e54009"
+H3_B04_DOMAIN_BLOB = "8f47a4de6592180ab0af3dc5cb4324eca1a5f60e"
+
 SANDBOX: list[str] = []
 
 
@@ -361,6 +378,8 @@ def build_authority(
     manifest_amend_record_id_mismatch=False,
     manifest_amend_ordinal_mismatch=False,
     manifest_amend_missing_ordinal=False,
+    manifest_amend_ordinal_override_index=None,
+    manifest_amend_missing_ordinal_index=None,
     pointer_mismatch=False,
     citation_path_changed=False,
     citation_path_removed=False,
@@ -572,6 +591,10 @@ def build_authority(
         if manifest_amend_ordinal_mismatch and i == 0:
             entry["amendment_ordinal"] = ordinal + 7
         if manifest_amend_missing_ordinal and i == 0:
+            del entry["amendment_ordinal"]
+        if manifest_amend_ordinal_override_index == i:
+            entry["amendment_ordinal"] = "4"
+        if manifest_amend_missing_ordinal_index == i:
             del entry["amendment_ordinal"]
         amendments_entries.append(entry)
 
@@ -981,13 +1004,168 @@ def test_amendment_non_monotonic_ordinal_denies():
     assert "increasing" in (out + err).lower()
 
 def test_amendment_ordinals_one_then_two_accepted():
-    """The current real manifest uses ordinals 1 then 2."""
+    """The synthetic two-amendment history remains valid."""
     repo = make_repo()
     build_authority(repo, baseline_files={"README.md": "r\n"}, amendments=2,
                     amend_ordinals=[1, 2])
     rc, out, err = run_script(repo)
     rep = parse_report(out)
     assert rep.get("amendment1") and rep.get("amendment2")
+
+def test_amendment_ordinals_one_through_four_accepted():
+    repo = make_repo()
+    build_authority(repo, baseline_files={"README.md": "r\n"}, amendments=4,
+                    amend_ordinals=[1, 2, 3, 4])
+    rc, out, err = run_script(repo)
+    rep = parse_report(out)
+    assert rep["unauthorized-count"] == "0", (out, err)
+    assert all(rep.get(f"amendment{i}") for i in range(1, 5))
+
+def test_amendment_ordinal_four_missing_fails_closed():
+    repo = make_repo()
+    build_authority(
+        repo, baseline_files={"README.md": "r\n"}, amendments=4,
+        amend_ordinals=[1, 2, 3, 4], manifest_amend_missing_ordinal_index=3,
+    )
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "ordinal" in (out + err).lower()
+
+def test_amendment_ordinal_four_malformed_fails_closed():
+    repo = make_repo()
+    build_authority(
+        repo, baseline_files={"README.md": "r\n"}, amendments=4,
+        amend_ordinals=[1, 2, 3, 4], manifest_amend_ordinal_override_index=3,
+    )
+    rc, out, err = run_script(repo)
+    assert rc != 0
+    assert "ordinal" in (out + err).lower()
+
+def test_exact_seven_historical_paths_allowlisted_and_nearby_paths_denied():
+    repo = make_repo()
+    good = list(ORDINAL4_EXACT_PATHS)
+    denied = [
+        "src/vip_fvs/multi_source_index.py",
+        "src/vip_fvs/semantic_index_extra.py",
+        "src/anything/unlisted.py",
+    ]
+    build_authority(
+        repo, baseline_files={"README.md": "r\n"},
+        sources=[post_baseline_source("ORDINAL4", good, good)],
+    )
+    for path in good + denied:
+        track(repo, path)
+    rc, out, err = run_script(repo)
+    got = classes(out)
+    assert all(got[path] == "AUTHORIZED_HISTORICAL" for path in good), got
+    assert all(got[path] == "UNAUTHORIZED" for path in denied), got
+    assert parse_report(out)["unauthorized-count"] == str(len(denied))
+
+def _real_text(ref, path):
+    return run(REPO_ROOT, "show", f"{ref}:{path}").stdout
+
+def _real_blob(ref, path):
+    return must(REPO_ROOT, "rev-parse", f"{ref}:{path}")
+
+def _real_json(ref, path):
+    return json.loads(_real_text(ref, path))
+
+def test_real_manifest_has_exact_ordinal_sequence_and_consistent_links():
+    manifest = _real_json(ORDINAL4_AUTHORITY_REF, MANIFEST_REL)
+    base_decl = manifest["authority_normalization_20260925"]
+    base_blob = base_decl["record_blob_sha"]
+    base_record = _real_json(ORDINAL4_AUTHORITY_REF, base_decl["record_path"])
+    entries = manifest["authority_normalization_amendments_20260925"]
+    assert [entry["amendment_ordinal"] for entry in entries] == [1, 2, 3, 4]
+    assert [entry["record_path"].rsplit("/", 1)[-1] for entry in entries] == [
+        "root-g-test-path-scope-amendment-20260925-v1.json",
+        "root-h-test-path-allocation-20260925-v1.json",
+        "root-o-post-baseline-source-presence-amendment-20260926-v1.json",
+        "accepted-source-historical-presence-amendment-20261003-v1.json",
+    ]
+    assert _real_blob(ORDINAL4_AUTHORITY_REF, base_decl["record_path"]) == base_blob
+    for entry in entries:
+        assert _real_blob(ORDINAL4_AUTHORITY_REF, entry["record_path"]) == entry["record_blob_sha"]
+        assert entry["amends_record_blob_sha"] == base_blob
+        record = _real_json(ORDINAL4_AUTHORITY_REF, entry["record_path"])
+        assert record["amendment_ordinal"] == entry["amendment_ordinal"]
+        assert record["record_id"] == entry["record_id"]
+        assert record["amends"]["amended_record_blob_sha"] == base_blob
+    assert base_record["record_id"] == "source-presence-and-g-test-ownership-normalization-20260925-v1"
+
+def test_ordinal4_paths_are_exactly_seven_and_blob_bound():
+    amendment = _real_json(ORDINAL4_AUTHORITY_REF, ORDINAL4_RECORD_PATH)
+    base_record = _real_json(
+        ORDINAL4_AUTHORITY_REF,
+        f"{AUTH_DIR}/{BASE_RECORD_NAME}",
+    )
+    expected = [{"path": path, "accepted_blob_sha": blob}
+                for path, blob in ORDINAL4_EXACT_PATHS.items()]
+    added = amendment["exact_historical_presence_added"]
+    base_scope = base_record["ordinal4_exact_path_scope"]
+    assert added["extent"] == "ONLY_THESE_SEVEN_EXACT_PATHS"
+    assert added["list_is_closed"] is True
+    assert added["wildcard_future_grant"] is False
+    assert added["paths"] == expected
+    assert base_scope["exact_paths"] == expected
+    assert base_scope["list_is_closed"] is True
+    assert "src/vip_fvs/multi_source_index.py" not in {
+        entry["path"] for entry in added["paths"]
+    }
+    source = next(
+        item for item in base_record["historical_source_presence"][
+            "post_baseline_authority_sources"
+        ] if item["source_id"] == "H3_B04_ACCEPTED_VERIFIED_SEMANTIC_INDEX_HISTORICAL_PRESENCE"
+    )
+    assert source["observed_src_paths_beyond_baseline"] == [
+        "src/vip_fvs/semantic_index.py"
+    ]
+    assert source["recorded_write_domain_citation"] == {
+        "path": ".orchestration/remaining-work/prompts/H3-B04/core.json",
+        "blob_sha": H3_B04_DOMAIN_BLOB,
+        "json_pointer": "/prompt_core/write_domain",
+        "values_verbatim": [
+            "src/vip_fvs/semantic_index.py",
+            "src/vip_fvs/local_semantic.py",
+            "src/vip_fvs/retrieval_adapter.py",
+            "tests/vip_fvs/unit/test_local_semantic.py",
+            "tests/vip_fvs/unit/test_retrieval_adapter.py",
+            ".orchestration/remaining-work/runs/H3-B04/",
+            "tests/vip_fvs/unit/test_semantic_index.py",
+        ],
+        "role": "POSITIVE_EXACT_H3_B04_FROZEN_WRITE_DOMAIN_MEMBER",
+    }
+    h3 = added["lineage_evidence"]["h3_b04"]
+    assert h3["candidate_sha"] == H3_B04_CANDIDATE
+    assert h3["candidate_path"] == "src/vip_fvs/semantic_index.py"
+    assert h3["candidate_path_blob_sha"] == ORDINAL4_EXACT_PATHS[h3["candidate_path"]]
+    assert _real_blob(H3_B04_CANDIDATE, h3["candidate_path"]) == h3["candidate_path_blob_sha"]
+    assert run(REPO_ROOT, "cat-file", "-t", H3_B04_DOMAIN_BLOB).stdout.strip() == "blob"
+    domain_bytes = run(REPO_ROOT, "cat-file", "blob", H3_B04_DOMAIN_BLOB).stdout
+    domain = json.loads(domain_bytes)
+    assert _resolve_test_pointer(domain, "/prompt_core/write_domain") == source[
+        "recorded_write_domain_citation"]["values_verbatim"]
+
+def _resolve_test_pointer(value, pointer):
+    current = value
+    for token in pointer.lstrip("/").split("/"):
+        token = token.replace("~1", "/").replace("~0", "~")
+        current = current[int(token)] if isinstance(current, list) else current[token]
+    return current
+
+def test_historical_presence_is_not_current_write_authority():
+    amendment = _real_json(ORDINAL4_AUTHORITY_REF, ORDINAL4_RECORD_PATH)
+    base_record = _real_json(
+        ORDINAL4_AUTHORITY_REF, f"{AUTH_DIR}/{BASE_RECORD_NAME}"
+    )
+    assert amendment["historical_presence_only"] is True
+    assert amendment["grants_current_write_authority"] is False
+    assert amendment["current_write_authority_effect"][
+        "historical_presence_confers_write_authority"
+    ] is False
+    assert base_record["historical_source_presence"]["is_not_a_write_grant"] is True
+    assert base_record["current_implementation_write_authority"]["rule"] == \
+        "CURRENT_WRITE_REQUIRES_POSITIVE_CURRENT_AUTHORIZATION_CHAIN"
 
 def test_cited_blob_object_missing_denies():
     """H-P3-2: a genuinely ABSENT exact cited object must DENY.
@@ -1500,18 +1678,8 @@ def test_real_root_d_expansion_shape_is_traversable():
     assert matching, "the real expansion record must name the resolved root+branch"
 
 def test_real_amendment_records_match_manifest_identity():
-    """H-P2-3: the REAL manifest and amendment records agree on identity."""
-    import subprocess as sp
-
-    ADMIN = "origin/execution/execution-portfolio-20260924-v1/bootstrap:"
-
-    def real(*args):
-        p = sp.run(["git", "-C", REPO_ROOT, *args], capture_output=True, text=True)
-        if p.returncode != 0:
-            raise AssertionError(f"git {' '.join(args)}: {p.stderr}")
-        return p.stdout
-
-    manifest = json.loads(real("show", ADMIN + MANIFEST_REL))
+    """H-P2-3: the combined real manifest and amendment records agree."""
+    manifest = _real_json(ORDINAL4_AUTHORITY_REF, MANIFEST_REL)
     entries = manifest["authority_normalization_amendments_20260925"]
     assert entries, "the real manifest must list amendments"
     seen = []
@@ -1525,12 +1693,12 @@ def test_real_amendment_records_match_manifest_identity():
         if seen:
             assert entry["amendment_ordinal"] > seen[-1]
         seen.append(entry["amendment_ordinal"])
-        record = json.loads(real("show", ADMIN + entry["record_path"]))
+        record = _real_json(ORDINAL4_AUTHORITY_REF, entry["record_path"])
         assert record["record_id"] == entry["record_id"]
         assert record["amendment_ordinal"] == entry["amendment_ordinal"]
         assert (record.get("amends") or {}).get("amended_record_blob_sha") == \
             entry["amends_record_blob_sha"]
-    assert seen == [1, 2], seen
+    assert seen == [1, 2, 3, 4], seen
 
 def test_guard_cli_accepts_only_documented_forms():
     """GUARD: operational CLI is unchanged."""

@@ -1,0 +1,289 @@
+{
+  "schema_version": "portfolio-authority-normalization-amendment.v1",
+  "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+  "record_id": "root-o-post-baseline-source-presence-amendment-20260926-v1",
+  "status": "OWNER_AUTHORIZED",
+  "recorded_on": "2026-09-26",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "admin_branch": "execution/execution-portfolio-20260924-v1/bootstrap",
+  "admin_base_sha": "e8ed3d38abffeae604575a84bf5b49fb4fbba6b2",
+  "problem_id": "PROB-ROOT-O-002",
+  "amendment_ordinal": 3,
+  "scope_statement": "Additive, exact-path, historical-presence-only amendment advancing the canonical source-presence normalization base record at its existing path so that six already-accepted software-completion source paths become AUTHORIZED_HISTORICAL. It admits exactly one Root-J/Gate-1 path and exactly five Root-L/Gate-2 paths, each inside an already-declared positive historical write domain cited verbatim from an existing Gate-1/Gate-2 task packet. It grants NO current implementation write authority, adds no change to current_implementation_write_authority, hard denials or reservation semantics, edits no verifier, rewrites no history, and mutates no canonical main.",
+  "owner_authorization_source": {
+    "authority_class": "EXPLICIT_OWNER_DIRECTION",
+    "description": "Owner-supplied immutable launcher 'ROOT_O_AUTHORITY_002_REMEDIATION_LAUNCHER.md' delivered directly to a fresh DeepSeek Harness admin/governance session dedicated to PROB-ROOT-O-002. It authorizes exactly the bounded admin/governance remediation in the Root-O remediation package v1 task packet, and nothing wider.",
+    "launcher_path": "docs/handoffs/software-architecture-completion-20260925-v1/prompts/ROOT_O_AUTHORITY_002_REMEDIATION_LAUNCHER.md",
+    "launcher_blob_sha": "68c1ed8560b8ff773dd3b14ca5d023522fd51f2c",
+    "launcher_present_at_planning_head": "planning/software-architecture-torrent-completion-v1@ddc00d971edd9220d5f11cd8695b0c53f5129020",
+    "launcher_absent_at_frozen_planning_ref": "planning/software-architecture-torrent-completion-v1@2c4bd72609a9947967604e55cd313dca9107e0a2",
+    "package_authorization": {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/root-o-remediation-package-v1-authorization-20260926-v1.json",
+      "blob_sha": "7622c7ea9a62b53df6c60287ccc4c18d1e7f9be6",
+      "record_id": "root-o-remediation-package-v1-authorization-20260926-v1",
+      "status": "OWNER_AUTHORIZED"
+    },
+    "task_packet": {
+      "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260926-root-o-remediation-authority-002/task-packet.json",
+      "blob_sha": "52b779bba781677921b46add1f91378ff2983d75",
+      "task_id": "root-o-remediation-authority-002",
+      "goal_id": "goal-20260926-root-o-remediation-authority-002",
+      "scope": "ADMIN_GOVERNANCE_ONLY"
+    },
+    "remediation_design": {
+      "path": "docs/superpowers/specs/2026-09-26-root-o-remediation-package-v1-design.md",
+      "blob_sha": "d237ac84079a1c38915a5fe977c3fb3d40c0c6fb"
+    },
+    "remediation_plan": {
+      "path": "docs/superpowers/plans/2026-09-26-root-o-remediation-authority-002-plan.md",
+      "blob_sha": "b0b1ad3228e1f124a1b45e1aabbb79ab27c257f7"
+    }
+  },
+  "amends": {
+    "amended_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+    "amended_record_blob_sha": "6112c13894ca03410931f15622aca2e08d0b53e2",
+    "previous_amended_record_blob_sha": "166667bb224b46a7f97c51304bb1723424b896dd",
+    "previous_amended_record_introduced_at_commit": "5e638ae816293a49891810af8d49246c92a95545",
+    "advance_commit": "SEE_THE_ADMIN_COMMIT_CARRYING_THIS_RECORD",
+    "amendment_type": "ADDITIVE_POST_BASELINE_SOURCE_PRESENCE_EXTENSION",
+    "amended_record_path_unchanged": true,
+    "amended_record_advanced_at_same_path": true,
+    "amended_record_rewritten": false,
+    "amended_record_deleted": false,
+    "amended_record_preserved": true,
+    "previous_amended_record_blob_remains_resolvable": true,
+    "previous_amended_record_blob_remains_valid": true,
+    "supersedes_amended_record": false,
+    "history_rewritten": false,
+    "why_amendment_instead_of_rewrite": "The v1 normalization base record was already remotely durable at commit 5e638ae816293a49891810af8d49246c92a95545. The embedded SOURCE-AUTH resolver derives historical source presence from the base record itself and does not apply amendment bodies to it, so the fix must append exact accepted post-baseline source-presence entries to a new version of that base record at the SAME repository path, while Git history preserves the previous blob. This additive amendment documents the transition and cites the previous blob; it rewrites no history and deletes nothing."
+  },
+  "historical_presence_added": {
+    "extent": "EXACTLY_SIX_PATHS_IN_TWO_GROUPS_ONE_ROOT_J_PLUS_FIVE_ROOT_L",
+    "list_is_closed": true,
+    "glob_created": false,
+    "glob_widened": false,
+    "directory_allocation_created": false,
+    "wildcard_future_grant": false,
+    "root_j": {
+      "root_id": "root-j-gate1-framework-mainline-closure",
+      "goal_id": "goal-20260924-gate1-framework",
+      "exact_paths": [
+        "src/gate1/schema_validator.py"
+      ],
+      "path_count": 1,
+      "recorded_event_id": "J-DELTA-2",
+      "durable_head_sha": "5cc12163cb251b3fc0b48d5785f5690a1701342e",
+      "accepted_product_terminal_sha": "bf861a9de7925f91aecdb9c88ffda026864f0c55",
+      "handoff": {
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-j/handoff.json",
+        "blob_sha_at_durable_head": "edb90864e2bbe95481a1c5679fe1ced6d7373da5",
+        "blob_sha_at_accepted_product_terminal": "79affac46708fc7c767352ee1ea8dbbd29024044"
+      },
+      "historical_write_domain_citation": {
+        "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate1-framework/task-packet.json",
+        "blob_sha": "dcff7bc5fa64e184149f7b7d909a6dc02ba8b648",
+        "json_pointer": "/exclusive_write_paths_or_domains",
+        "values_verbatim": [
+          "src/gate1/**",
+          "schemas/gate1/**",
+          "tests/gate1/**",
+          "config/gate1/** if justified"
+        ],
+        "matching_domain": "src/gate1/**",
+        "role": "POSITIVE_RECORDED_WRITE_DOMAIN"
+      }
+    },
+    "root_l": {
+      "root_id": "root-l-gate2-reliability-software-completion",
+      "goal_id": "goal-20260924-gate2-reliability",
+      "exact_paths": [
+        "src/gate2/artifacts.py",
+        "src/gate2/decision.py",
+        "src/gate2/faults.py",
+        "src/gate2/recovery.py",
+        "src/gate2/verify.py"
+      ],
+      "path_count": 5,
+      "recorded_event_id": "DELTA-L-3",
+      "durable_head_sha": "10d496d723fcee601fe6e274e5325a3591fb74a9",
+      "accepted_product_terminal_sha": "a04daad5a6494328d06561c8984fcb28a841d220",
+      "handoff": {
+        "path": ".orchestration/software-architecture-completion-20260925-v1/goals/root-l/handoff.json",
+        "blob_sha_at_durable_head": "cba7c73fc7548e6f2e7a8c09b5011f3656ad9447",
+        "blob_sha_at_accepted_product_terminal": "951f6961b590f38e31be56800aa3c3fc823ff4a9"
+      },
+      "historical_write_domain_citation": {
+        "path": ".orchestration/portfolios/execution-portfolio-20260924-v1/goals/goal-20260924-gate2-reliability/task-packet.json",
+        "blob_sha": "6551eda56b66e90b845933ba6fcee95dd165468a",
+        "json_pointer": "/exclusive_write_paths_or_domains",
+        "values_verbatim": [
+          "src/gate2/**",
+          "schemas/gate2/**",
+          "tests/gate2/**",
+          "config/gate2/** if justified"
+        ],
+        "matching_domain": "src/gate2/**",
+        "role": "POSITIVE_RECORDED_WRITE_DOMAIN"
+      }
+    },
+    "membership_verified": {
+      "all_paths_inside_cited_domain": true,
+      "all_paths_absent_from_frozen_baseline": true,
+      "all_paths_absent_from_canonical_main": true,
+      "all_paths_absent_from_prior_post_baseline_sources": true,
+      "frozen_baseline_subtree_tree_sha": "581fea73d4fc772e2f3a11d5e450951cbe2793ed",
+      "canonical_main_observed_sha": "72c71b7474968fa2dc88ecf9145489226a4cc986"
+    }
+  },
+  "current_write_authority_effect": {
+    "grants_current_implementation_write_authority": false,
+    "grants_product_write_authority_to_root_o": false,
+    "grants_test_write_authority": false,
+    "grants_verifier_write_authority": false,
+    "adds_root_slot": false,
+    "changes_root_slot_implementation_authorized": false,
+    "changes_hard_denials": false,
+    "changes_reservation_semantics": false,
+    "current_implementation_write_authority_section_modified": false,
+    "classification_granted": "AUTHORIZED_HISTORICAL_ONLY",
+    "separates_historical_presence_from_current_write_authority": true
+  },
+  "verifier_effect": {
+    "scripts_verify_workspace_sh_edited": false,
+    "scripts_verify_workspace_sh_blob_unchanged": true,
+    "resolver_semantics_changed": false,
+    "consumes_existing_domain_matching_arm": true,
+    "note": "The existing embedded SOURCE-AUTH resolver already honours the recorded write domain via _domain_matches; this amendment supplies the missing observed paths to the source-local historical arm. No resolver, contract or test change is made or needed."
+  },
+  "prior_record_link_reconciliation": {
+    "required": true,
+    "required_by": "the existing embedded SOURCE-AUTH resolver, unmodified",
+    "resolver_mechanism": "load_authority() reads base_blob from manifest.authority_normalization_20260925.record_blob_sha and then requires EVERY entry in manifest.authority_normalization_amendments_20260925 to carry amends_record_blob_sha == base_blob, and requires EVERY cited amendment record to carry amends.amended_record_blob_sha == base_blob. The resolver has no multi-generation base-blob chain: it declares one base blob per manifest state.",
+    "consequence": "Advancing the base-record blob (required so the six paths classify AUTHORIZED_HISTORICAL) mechanically requires the two prior amendment declarations AND the two prior amendment records to carry the advanced base blob as their amended-record link. Leaving them pointed at the previous blob is not a valid alternative: the resolver denies the whole boundary with 'amendment base link mismatch', which blocks the required proof.",
+    "change_made": "LINK-ONLY re-point of amended_record_blob_sha from 166667bb224b46a7f97c51304bb1723424b896dd to the advanced base-record blob in the two prior amendment records and in their two manifest declarations.",
+    "authoritative_content_unchanged": true,
+    "changed_fields": [
+      "amends.amended_record_blob_sha (prior amendment record ordinal 1)",
+      "amends.amended_record_blob_sha (prior amendment record ordinal 2)",
+      "amends_record_blob_sha (prior manifest declaration ordinal 1)",
+      "amends_record_blob_sha (prior manifest declaration ordinal 2)"
+    ],
+    "unchanged_for_both_prior_records": [
+      "record_id",
+      "schema_version",
+      "record_type",
+      "status",
+      "amendment_ordinal",
+      "scope_statement",
+      "owner_authorization_source",
+      "authorization_trigger_evidence",
+      "root_g_future_test_scope",
+      "root_g_test_scope",
+      "root_h_test_scope",
+      "reserved_product_path_status",
+      "pending_surface_resolution",
+      "conflict_semantics",
+      "existing_fixture_purpose_limitation",
+      "explicitly_out_of_scope_control_paths",
+      "current_implementation_write_authority",
+      "preserved_semantics_from_amended_record",
+      "unblocking_requirement",
+      "preserves",
+      "does_not",
+      "non_effects",
+      "every allocation, path list, preserve flag and prohibition"
+    ],
+    "prior_authority_statements_altered": false,
+    "prior_allocations_altered": false,
+    "prior_scope_altered": false,
+    "previous_blobs_remain_resolvable": true,
+    "history_rewritten": false,
+    "disclosure": "Reported explicitly as a required mechanical consequence of the mandated base-record advance, not as an incidental edit."
+  },
+  "preserves": {
+    "frozen_baseline_rewritten": false,
+    "prior_post_baseline_sources_modified": false,
+    "current_implementation_write_authority_modified": false,
+    "hard_denials_modified": false,
+    "reservation_semantics_modified": false,
+    "root_g_test_ownership_normalization_modified": false,
+    "root_h_test_allocation_modified": false,
+    "prior_ordinal_1_amendment_authoritative_content_modified": false,
+    "prior_ordinal_2_amendment_authoritative_content_modified": false,
+    "prior_ordinal_1_amendment_base_link_repointed": true,
+    "prior_ordinal_2_amendment_base_link_repointed": true,
+    "manifest_base_record_path_unchanged": true,
+    "canonical_main_mutated": false,
+    "root_o_evidence_branch_mutated": false,
+    "src_tree_mutated": false,
+    "tests_tree_mutated": false,
+    "history_rewritten": false
+  },
+  "completion_requirement": {
+    "required_classification_for_all_six_paths": "AUTHORIZED_HISTORICAL",
+    "required_unauthorized_count": 0,
+    "no_source_auth_deny": true,
+    "required_identity": "RESOLVED:root-o-cold-software-closer",
+    "terminal_success_state": "ROOT_O_AUTHORITY_002_REMEDIATION_COMPLETE",
+    "terminal_failure_states": [
+      "BLOCKED_STALE_INPUT",
+      "BLOCKED_AUTHORITY_SCOPE",
+      "BLOCKED_VERIFICATION",
+      "BLOCKED_REMOTE_DIVERGENCE"
+    ]
+  },
+  "observed_at": {
+    "canonical_main": "72c71b7474968fa2dc88ecf9145489226a4cc986",
+    "admin_base_sha": "e8ed3d38abffeae604575a84bf5b49fb4fbba6b2",
+    "root_o_evidence_subject": "execution/software-architecture-completion-20260925-v1/root-o-cold-software-closer@df100616ed292c4e0b546bbbb080ea26913749be",
+    "planning_ref": "planning/software-architecture-torrent-completion-v1@2c4bd72609a9947967604e55cd313dca9107e0a2",
+    "planning_ref_launcher_head": "planning/software-architecture-torrent-completion-v1@ddc00d971edd9220d5f11cd8695b0c53f5129020"
+  },
+  "does_not": [
+    "authorize product code",
+    "authorize test code",
+    "authorize a verifier edit",
+    "authorize a Root-O product write domain",
+    "grant Root-O current product write authority",
+    "grant current implementation write authority to any root",
+    "create or widen a glob",
+    "create a directory allocation",
+    "alter the frozen baseline",
+    "alter any prior post-baseline source entry",
+    "alter current_implementation_write_authority",
+    "alter hard denials or reservation semantics",
+    "alter Root-G or Root-H historical allocations",
+    "promote any Gate",
+    "mutate canonical main",
+    "merge to canonical main",
+    "mutate the Root-O evidence branch",
+    "edit scripts/verify-workspace.sh",
+    "rewrite history",
+    "force push"
+  ],
+  "non_effects": [
+    "no product source change",
+    "no test change",
+    "no verifier change",
+    "no manifest root_slots change",
+    "no current root implementation authorization change",
+    "no Gate maturity or scientific evidence change",
+    "no canonical-main change",
+    "no remote force push"
+  ],
+  "schema_evolution_rule": "This amendment advances the base record additively. Schema evolution is not retroactive revocation: every authority statement of the previous base-record blob remains valid and resolvable, and every path admitted here is admitted as historical presence only.",
+  "amends_record_blob_sha_reconciliation_history": [],
+  "previous_amends_record_blob_sha": "c9bae9bbae98f7df35cf9c34eb59af0044243ab1",
+  "amends_record_blob_sha_repointed_on": "2026-10-03",
+  "amends_record_blob_sha_repointed_by_amendment_ordinal": 4,
+  "amends_record_blob_sha_repoint_reason": "link-only reconciliation required by base-record advance",
+  "amends_record_blob_sha_repoint_authoritative_content_changed": false,
+  "link_only_reconciliation": {
+    "previous_amends_record_blob_sha": "c9bae9bbae98f7df35cf9c34eb59af0044243ab1",
+    "amends_record_blob_sha": "6112c13894ca03410931f15622aca2e08d0b53e2",
+    "amends_record_blob_sha_repointed_on": "2026-10-03",
+    "amends_record_blob_sha_repointed_by_amendment_ordinal": 4,
+    "reason": "link-only reconciliation required by base-record advance",
+    "authoritative_content_changed": false
+  }
+}

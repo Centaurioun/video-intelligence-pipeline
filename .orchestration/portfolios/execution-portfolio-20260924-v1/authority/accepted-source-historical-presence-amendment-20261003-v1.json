@@ -1,0 +1,174 @@
+{
+  "schema_version": "portfolio-authority-normalization-amendment.v1",
+  "record_type": "OWNER_AUTHORIZED_AUTHORITY_NORMALIZATION_AMENDMENT",
+  "record_id": "accepted-source-historical-presence-amendment-20261003-v1",
+  "status": "OWNER_AUTHORIZED",
+  "applied_on": "2026-10-03",
+  "portfolio_id": "execution-portfolio-20260924-v1",
+  "admin_branch": "codex/source-authorization-ordinal4-20261003",
+  "admin_base_sha": "ec77cdc033b0917e9a214bb6cbb989f82868d592",
+  "amendment_ordinal": 4,
+  "amendment_kind": "ADDITIVE_EXACT_PATH_HISTORICAL_PRESENCE",
+  "relationship": "ADDITIVE_EXACT_PATH_HISTORICAL_PRESENCE",
+  "scope": "ONLY_THESE_SEVEN_EXACT_PATHS",
+  "scope_statement": "Historical-presence normalization for exactly the seven listed accepted source paths. HISTORICAL_PRESENCE != CURRENT_WRITE_AUTHORITY.",
+  "owner_authorization_source": {
+    "authority_class": "EXPLICIT_OWNER_DIRECTION",
+    "description": "Owner authorization supplied directly for SOURCE-AUTHORIZATION-ORDINAL4-EXACT-HISTORICAL-PRESENCE-AMENDMENT.",
+    "owner_quote_tr": "Source Authorization ordinal-4 kapsamında audit tarafından belirlenen yedi exact accepted source path’in historical-presence authority kayıtlarına eklenmesini onaylıyorum; bu onay current write authority’yi, provider/archive/production yetkisini veya src/** gibi geniş bir grant’i kapsamaz.",
+    "recorded_on": "2026-10-03"
+  },
+  "amends": {
+    "amended_record_path": ".orchestration/portfolios/execution-portfolio-20260924-v1/authority/source-presence-and-g-test-ownership-normalization-20260925-v1.json",
+    "amended_record_blob_sha": "6112c13894ca03410931f15622aca2e08d0b53e2",
+    "previous_amended_record_blob_sha": "c9bae9bbae98f7df35cf9c34eb59af0044243ab1",
+    "amendment_type": "ADDITIVE_EXACT_PATH_HISTORICAL_PRESENCE",
+    "amended_record_advanced_at_same_path": true,
+    "amended_record_rewritten": false,
+    "amended_record_deleted": false,
+    "amended_record_preserved": true,
+    "previous_amended_record_blob_remains_resolvable": true,
+    "history_rewritten": false
+  },
+  "exact_historical_presence_added": {
+    "extent": "ONLY_THESE_SEVEN_EXACT_PATHS",
+    "list_is_closed": true,
+    "wildcard_future_grant": false,
+    "paths": [
+      {
+        "path": "src/vip_fvs/semantic_index.py",
+        "accepted_blob_sha": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+      },
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
+        "accepted_blob_sha": "5e479ab5b3ebfed33562284db246181f6d483810"
+      },
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_authority.py",
+        "accepted_blob_sha": "6d1346d08cfd7c4ca48a8301b4c41d1b5049371f"
+      },
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+        "accepted_blob_sha": "bbf0f5b95bf6c21bda7cbda6850c222b67d68f83"
+      },
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_git.py",
+        "accepted_blob_sha": "e1a41cb56ba26d21c50addb77b675179c70a9b6a"
+      },
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+        "accepted_blob_sha": "d7b9334b191291db20b525e069dce55702ee041f"
+      },
+      {
+        "path": "src/gate0/feasibility/macos_stage_b_evidence_snapshot.py",
+        "accepted_blob_sha": "2c7c9925d9a7a61f964b15cca86ba20d084d8ae8"
+      }
+    ],
+    "lineage_evidence": {
+      "gate0_task3": {
+        "candidate_sha": "a7075eb1bf8b7e7344f937e72d96cf573b3174a9",
+        "candidate_tree_sha": "a27c26bb9ca3eab2f711418a5364fb93dfe75c01",
+        "owner_acceptance_commit_sha": "06b86219f8f5a73d158f83d8a4453425ac58a35c",
+        "owner_acceptance_path": "docs/agent-runs/run-20261002-g0-task3-capture-semantics/final-owner-acceptance.json",
+        "owner_acceptance_blob_sha": "6d28c207ce16a8f01dbe798dbd642d9ba0e87c48",
+        "candidate_is_ancestor_of_owner_acceptance": true,
+        "exact_paths": [
+          {
+            "path": "src/gate0/feasibility/macos_stage_b_evidence_anchor.py",
+            "accepted_blob_sha": "5e479ab5b3ebfed33562284db246181f6d483810"
+          },
+          {
+            "path": "src/gate0/feasibility/macos_stage_b_evidence_authority.py",
+            "accepted_blob_sha": "6d1346d08cfd7c4ca48a8301b4c41d1b5049371f"
+          },
+          {
+            "path": "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+            "accepted_blob_sha": "bbf0f5b95bf6c21bda7cbda6850c222b67d68f83"
+          },
+          {
+            "path": "src/gate0/feasibility/macos_stage_b_evidence_git.py",
+            "accepted_blob_sha": "e1a41cb56ba26d21c50addb77b675179c70a9b6a"
+          },
+          {
+            "path": "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+            "accepted_blob_sha": "d7b9334b191291db20b525e069dce55702ee041f"
+          },
+          {
+            "path": "src/gate0/feasibility/macos_stage_b_evidence_snapshot.py",
+            "accepted_blob_sha": "2c7c9925d9a7a61f964b15cca86ba20d084d8ae8"
+          }
+        ],
+        "observed_branch_head_sha": "06b86219f8f5a73d158f83d8a4453425ac58a35c"
+      },
+      "h3_b04": {
+        "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+        "candidate_tree_sha": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
+        "candidate_path": "src/vip_fvs/semantic_index.py",
+        "candidate_path_blob_sha": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+        "verification_branch": "verification/h3-b04-batch-006-20261003",
+        "verification_evidence_head_sha": "265fc86bfbd5bfa76fc9ebfaf13c5d7e7bdae293",
+        "verification_receipt_path": ".orchestration/remaining-work/runs/H3-B04/verification/batch-006-verification.json",
+        "verification_receipt_blob_sha": "d722dcbb3853f4b7d35147e83c35fba938e929ed",
+        "verification_status": "VERIFIED",
+        "verification_recommendation": "ACCEPT_WITH_NONBLOCKING_SCOPE_NOTES; keep Atlas/controller state unchanged pending controller-owned transition.",
+        "positive_exact_domain_citation": {
+          "path": ".orchestration/remaining-work/prompts/H3-B04/core.json",
+          "blob_sha": "8f47a4de6592180ab0af3dc5cb4324eca1a5f60e",
+          "json_pointer": "/prompt_core/write_domain",
+          "value": "src/vip_fvs/semantic_index.py"
+        },
+        "verification_evidence_branch_head_sha": "265fc86bfbd5bfa76fc9ebfaf13c5d7e7bdae293"
+      }
+    }
+  },
+  "historical_presence_only": true,
+  "grants_current_write_authority": false,
+  "authorizes_product_implementation": false,
+  "wildcard_future_grant": false,
+  "history_rewritten": false,
+  "canonical_main_changed": false,
+  "current_write_authority_effect": {
+    "current_write_authority_changed": false,
+    "root_slot_authority_changed": false,
+    "historical_presence_confers_write_authority": false
+  },
+  "verifier_effect": {
+    "verifier_semantics_changed": false,
+    "resolver_changed": false,
+    "schema_changed": false,
+    "existing_resolver_derives_post_baseline_historical_source_authorization_from_advanced_base_record": true
+  },
+  "explicit_exclusions": [
+    "current implementation/write authority for these paths",
+    "new product implementation",
+    "protected/archive execution",
+    "provider or cloud access",
+    "model download",
+    "production, export, or publication",
+    "Gate promotion",
+    "broad src/**, src/gate0/**, src/vip_fvs/**, directory, or equivalent grant",
+    "canonical-main mutation",
+    "destructive Git",
+    "rewriting historical authority evidence"
+  ],
+  "preserves": {
+    "prior_amendment_authoritative_content_changed": false,
+    "prior_amendment_scope_allocations_and_prohibitions_changed": false,
+    "frozen_baseline_changed": false,
+    "source_files_changed": false,
+    "tests_changed": false,
+    "canonical_main_changed": false,
+    "Gate_state_changed": false,
+    "history_rewritten": false
+  },
+  "does_not": [
+    "grant current write authority",
+    "authorize product implementation",
+    "create a wildcard or directory grant",
+    "authorize provider/cloud/archive/production activity",
+    "promote any Gate",
+    "rewrite historical authority evidence",
+    "change canonical main",
+    "change resolver semantics or schemas"
+  ]
+}
