@@ -1,0 +1,24 @@
+{
+  "portfolio_id": "remaining-work-execution-atlas-v1",
+  "goal_id": "H3-B02-20261003",
+  "lane_id": "H3-B02-SEARCH-VISIBILITY-01",
+  "status": "PASS",
+  "base_sha": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+  "branch": "agent/h3-b02-20261003/search-visibility",
+  "scope": "Read-only product/test inspection and one focused synthetic test; memo only",
+  "inspected": [
+    "experiments/persistent_local_index/indexer.py:remove_source_location",
+    "experiments/persistent_local_index/search.py:query_generation",
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py:test_removed_last_location_is_not_searchable_but_nonlast_alias_remains_searchable"
+  ],
+  "test": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_source_lifecycle.py -k removed_last_location_is_not_searchable_but_nonlast_alias_remains_searchable",
+    "outcome": "1 passed, 28 deselected in 0.18s"
+  },
+  "search_visibility": {
+    "after_removing_original_location": "query results retained hits whose source_sha256 matched the indexed digest via the remaining alias",
+    "after_removing_last_alias": "query results contained no hit with that digest"
+  },
+  "contract_delta": null,
+  "issue": null
+}
