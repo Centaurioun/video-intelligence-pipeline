@@ -21,23 +21,30 @@ Current behavior:
 - Future work is represented by the Remaining Work Atlas plus versioned prompt cores/launch overlays/Launch Packs. Fresh controllers reconcile deltas instead of redesigning the backlog.
 - Current H0=100 targets the authorized local-first implementation+verification finish line; separately authorized protected/archive/provider/production/Gate work remains outside that denominator until rebaseline.
 
-## 0B. 2026-10-03 Remaining-Work Atlas Chunk-B checkpoint
+## 0B. 2026-10-03 Remaining-Work Atlas Chunk-C checkpoint
 
-Chunk A policy promotion is canonical on `main`.
+Chunk A policy promotion remains canonical on `main`.
 
-Chunk B (Phase 2 + Phase 3: Atlas schemas/verifier + durable controller bootstrap) is remotely durable but intentionally **not yet promoted to canonical main** under the approved implementation plan.
+Chunk B Atlas machinery remains durable on:
+`execution/remaining-work-atlas-machinery-20261003@fd416e9ec03a2d4a5e7899dbd3d0422bec494602`.
 
-Current Chunk-B execution state:
+Chunk C (Phase 4: actual Remaining Work table of contents, DAG, contract fingerprints, authority backlog, and H0=100 weight freeze) is complete and remotely durable but intentionally **not yet promoted to canonical main** under the approved implementation plan.
 
-- branch: `execution/remaining-work-atlas-machinery-20261003`
-- closeout HEAD: `fd416e9ec03a2d4a5e7899dbd3d0422bec494602`
-- closeout record: `.orchestration/remaining-work/bootstrap/chunk-b-closeout-20261003.json`
-- controller state on that branch: `ATLAS_NOT_INSTANTIATED`
-- next chunk: **C — Phase 4: derive/freeze actual H0/H1/H2/H3 table of contents, dependency DAG, contract fingerprints, and H0=100 weights**
+Current Chunk-C execution state:
+
+- branch: `execution/remaining-work-atlas-toc-20261003`
+- closeout HEAD: `35585a13f1f51ac106ec67902ef6df067423c73f`
+- closeout record: `.orchestration/remaining-work/bootstrap/chunk-c-closeout-20261003.json`
+- Atlas: 7 H1 chapters / 33 H3 execution packets / H3 weights exactly 100
+- initial READY frontier: `H3-A01,H3-B01,H3-C01,H3-D01,H3-E01,H3-F01`
+- initial READY weight: `21/100`
+- predicted independent-writer overlap pairs: `0`
+- controller state on that branch: `ATLAS_TOC_FROZEN`
 - prompt library: `NOT_INSTANTIATED`
 - prompts dispatched: `NO`
+- next chunk: **D1 — generate/version/validate Frozen Core prompt packets for H1-A only (H3-A01..H3-A07)**
 
-Do not repeat Chunk B merely because its tooling files are not yet on `main`; resume from the exact branch/closeout above. Atlas/tooling canonical-main promotion remains scheduled for the later controlled promotion phase.
+Do not repeat Chunk B or Chunk C merely because Atlas/tooling files are not yet on `main`; resume from the exact Chunk-C branch/closeout above. Atlas/tooling canonical-main promotion remains scheduled for the later controlled promotion phase.
 
 
 ## 0. 2026-09-24 Execution Portfolio Current-State Override
