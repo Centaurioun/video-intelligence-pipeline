@@ -21,6 +21,8 @@ Do **not** repeat completed brainstorming, re-derive the project backlog, regene
 
 The owner’s standing intent is to **finish the project quickly through execution-first, dependency-safe parallelism**, while preserving evidence/authority/temporal correctness.
 
+The owner’s standing interaction preference during this preparation sequence is simple: when the owner says **“devam et”**, execute the next durable chunk and stop at that chunk’s checkpoint. Do not ask the owner to re-approve decisions already frozen in the governing spec/plan; ask only when a genuinely new authority/design decision is unavoidable.
+
 When the owner says only **“devam et”**, resume the earliest incomplete durable chunk from this handoff/repository state. Do not reinterpret that as permission to redesign completed chunks.
 
 ---
@@ -49,6 +51,25 @@ Before making mutable/current project-state claims:
 Do not trust a Codex/subagent success message by itself. Preferred evidence order remains:
 
 `owner report -> independent repository/Git verification -> conclusion`.
+
+## 2A. Current durable machine-state surface
+
+For the current cumulative prompt-library state, read these files from:
+
+`execution/remaining-work-prompts-h1-e-20261003@bd8ab438e792801cebb58706dce76a974b984ca5`
+
+- `.orchestration/remaining-work/atlas/atlas.json`
+- `.orchestration/remaining-work/atlas/contract-registry.json`
+- `.orchestration/remaining-work/atlas/authority-backlog.json`
+- `.orchestration/remaining-work/atlas/derivation-evidence.json`
+- `.orchestration/remaining-work/atlas/progress.json`
+- `.orchestration/remaining-work/controller-state.json`
+- `.orchestration/remaining-work/prompts/index.json`
+- `.orchestration/remaining-work/bootstrap/chunk-d5-closeout-20261003.json`
+
+The prompt-library branches are cumulative: D5 contains the previously frozen D1–D4 cores plus H1-E. D6 must branch from the exact current cumulative D5 head unless a fresh delta reconciliation proves a different base is required.
+
+Canonical `main` intentionally carries compact state checkpoints while the full Atlas/prompt-library surfaces remain on their execution branches until the later controlled promotion phase.
 
 ---
 
