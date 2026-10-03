@@ -151,7 +151,7 @@
     "failures": [
       "local branch is not main (expected for assigned execution branch)",
       "reference-pack source/map integrity: external source trees required by the checker are absent in this workspace",
-      "prototype .env.local is absent; no local credential file was created"
+      "prototype .env.local is absent or is not ignored; no local credential file was created"
     ],
     "task_path_overlap": "NONE",
     "disposition": "RECORDED_UNRELATED_CHECKOUT_PREREQUISITES; task-specific tests and diff check pass"
