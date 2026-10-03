@@ -2,29 +2,31 @@
   "schema_version": "remaining-work-lane-state.v1",
   "run_id": "H3-B04-batch-003",
   "lane_id": "H4-WR-LOCAL-SEMANTIC",
-  "status": "WAITING_DEPENDENCY",
+  "status": "BUILD_GREEN",
   "base_sha": "6a925c80b5d8f577dd9c287a1b97f1a09eafccfa",
-  "head_sha": "a5858602ff62abaa94b244bd48df99169ad27d7d",
+  "head_sha": "a6f36cd2c52c25b5c32bffee7ef339bd46a2fd52",
   "branch": "agent/h3-b04/local-semantic",
   "changed_paths": [
     "src/vip_fvs/local_semantic.py",
     "tests/vip_fvs/unit/test_local_semantic.py",
     ".orchestration/remaining-work/runs/H3-B04/lanes/local-semantic.json"
   ],
-  "interface_delta": "CheckedLocalSemanticRuntime now imports SemanticSpace from vip_fvs.semantic_index; test asserts exact identity with persistent_local_index.model_space.SemanticSpace.",
+  "interface_delta": "CheckedLocalSemanticRuntime imports SemanticSpace from vip_fvs.semantic_index; tests verify exact type identity and patch stable engine adapter methods.",
   "tests": {
     "red": {
       "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_local_semantic.py -k canonical_semantic_space_identity",
       "result": "Before seam materialization: collection failed because vip_fvs.semantic_index was absent on the assigned base."
     },
     "green": {
-      "identity": "1 passed, 4 deselected",
-      "local_and_seam": "7 passed, 2 deselected with -k not product_callers_do_not_import_engine_modules_directly",
-      "combined": "11 passed, 1 failed; static import assertion found persistent_local_index.indexer, .search, and .model_space imports in retrieval_adapter.py, outside this lane write scope.",
+      "identity_after_seam": "1 passed, 4 deselected",
+      "combined_focused_suite": {
+        "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/unit/test_semantic_index.py",
+        "result": "13 passed"
+      },
       "diff_check": "PASS"
     }
   },
   "open_problem_ids": [],
-  "blocker": "Combined suite awaits retrieval_adapter.py writer to route imports through semantic_index; local_semantic.py itself has no direct persistent_local_index imports and its focused tests pass.",
+  "blocker": null,
   "push_status": "NOT_PUSHED"
 }
