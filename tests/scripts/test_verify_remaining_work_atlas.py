@@ -733,6 +733,9 @@ def test_first_real_launch_pack_binds_the_six_root_ready_frontier():
 
     owned = []
     historical_resource_leases = None
+    overlay_marker = "## Launch Overlay\n\n```json\n"
+    overlay_end_marker = "\n```\n\n## Frozen Core"
+
     for entry in pack["entries"]:
         task_id = entry["task_id"]
         assert entry["lane"] == "BUILD"
@@ -749,26 +752,29 @@ def test_first_real_launch_pack_binds_the_six_root_ready_frontier():
         assert entry["executor_mode"] == core["executor_mode"]
         assert entry["resource_class"] == core["resource_class"]
 
-        overlay = json.loads((ROOT / entry["overlay_ref"]).read_text())
-        assert overlay["task_id"] == task_id
-        assert overlay["base_sha"] == pack["generated_at_head"]
-        assert overlay["reconciled_at_head"] == pack["generated_at_head"]
-        assert overlay["dependency_heads"] == {}
-        assert overlay["open_problem_ids"] == []
-        assert overlay["contract_deltas"] == []
-        assert "family=LUNA" in overlay["resolved_model_identity"]
-        assert "reasoning=medium" in overlay["resolved_model_identity"]
-
-        if historical_resource_leases is None:
-            historical_resource_leases = overlay["resource_leases"]
-        else:
-            assert overlay["resource_leases"] == historical_resource_leases
-
         prompt_path = pack_path.parent / entry["prompt_ref"]
         prompt = prompt_path.read_text()
         assert "fresh top-level Codex" in prompt
-        assert overlay["resolved_model_identity"] in prompt
         assert core_path.read_text() in prompt
+
+        overlay_start = prompt.index(overlay_marker) + len(overlay_marker)
+        overlay_end = prompt.index(overlay_end_marker, overlay_start)
+        historical_overlay = json.loads(prompt[overlay_start:overlay_end])
+
+        assert historical_overlay["task_id"] == task_id
+        assert historical_overlay["base_sha"] == pack["generated_at_head"]
+        assert historical_overlay["reconciled_at_head"] == pack["generated_at_head"]
+        assert historical_overlay["dependency_heads"] == {}
+        assert historical_overlay["open_problem_ids"] == []
+        assert historical_overlay["contract_deltas"] == []
+        assert historical_overlay["resolved_model_identity"] in prompt
+        assert "family=LUNA" in historical_overlay["resolved_model_identity"]
+        assert "reasoning=medium" in historical_overlay["resolved_model_identity"]
+
+        if historical_resource_leases is None:
+            historical_resource_leases = historical_overlay["resource_leases"]
+        else:
+            assert historical_overlay["resource_leases"] == historical_resource_leases
 
         for path in core["write_domain"]:
             for other_task, other_path in owned:
