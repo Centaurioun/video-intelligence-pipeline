@@ -92,8 +92,8 @@ def test_real_mode_never_falls_back_to_fake_helpers(monkeypatch, tmp_path):
 
     monkeypatch.setattr(adapter, "fake_image_embedder", forbidden)
     monkeypatch.setattr(adapter, "fake_text_embedder", forbidden)
-    monkeypatch.setattr(adapter, "index_inputs", lambda *args: None)
-    monkeypatch.setattr(adapter, "query_generation", lambda *_args, **_kwargs: {"query": ()})
+    monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "index_source", lambda *_args: None)
+    monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "query", lambda *_args, **_kwargs: {"query": ()})
 
     result = adapter.retrieve(
         {"source_path": tmp_path / "source.mp4"},
@@ -111,8 +111,8 @@ def test_real_mode_never_falls_back_to_fake_helpers(monkeypatch, tmp_path):
 
 def test_explicit_real_configuration_cannot_be_overridden_by_fake_flag(monkeypatch, tmp_path):
     """A supplied real space must not be silently replaced by synthetic identity."""
-    monkeypatch.setattr(adapter, "index_inputs", lambda *args: None)
-    monkeypatch.setattr(adapter, "query_generation", lambda *_args, **_kwargs: {"query": ()})
+    monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "index_source", lambda *_args: None)
+    monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "query", lambda *_args, **_kwargs: {"query": ()})
 
     result = adapter.retrieve(
         {"source_path": tmp_path / "source.mp4"},
@@ -133,15 +133,15 @@ def test_real_mode_propagates_semantic_space_and_invocation_ref(monkeypatch, tmp
     expected = build_generation_spec(space)
     observed = {}
 
-    def index(source, root, spec, image_embedder):
+    def index(_self, source, root, spec, image_embedder):
         observed["index"] = (Path(source), Path(root), spec, image_embedder)
 
-    def query(root, spec, texts, text_embedder, *, top_k):
+    def query(_self, root, spec, texts, text_embedder, *, top_k):
         observed["query"] = (Path(root), spec, list(texts), text_embedder, top_k)
         return {texts[0]: ()}
 
-    monkeypatch.setattr(adapter, "index_inputs", index)
-    monkeypatch.setattr(adapter, "query_generation", query)
+    monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "index_source", index)
+    monkeypatch.setattr(adapter.PersistentLocalSemanticIndexEngine, "query", query)
 
     result = adapter.retrieve(
         {"source_path": tmp_path / "source.mp4"},
