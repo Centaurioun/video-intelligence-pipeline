@@ -278,3 +278,22 @@ def test_manifest_save_refuses_a_hardlink_to_a_source_as_its_destination(tmp_pat
         save_multi_source_manifest(manifest, alias)
 
     assert binding.source_path.read_bytes() == before
+
+
+def test_manifest_rejects_inventory_payload_with_stale_inventory_digest(tmp_path):
+    build_multi_source_manifest = _manifest_api("build_multi_source_manifest")
+    binding = _binding(tmp_path, "source.mp4", "rev_one", b"source bytes")
+    inconsistent_inventory = replace(binding.inventory, inventory_digest="f" * 64)
+    inconsistent_binding = replace(binding, inventory=inconsistent_inventory)
+
+    with pytest.raises(ValueError):
+        build_multi_source_manifest((inconsistent_binding,))
+
+
+def test_manifest_rejects_mutated_inventory_record_digest(tmp_path):
+    build_multi_source_manifest = _manifest_api("build_multi_source_manifest")
+    binding = _binding(tmp_path, "source.mp4", "rev_one", b"source bytes")
+    binding.inventory.source_records[0]["payload"]["custody"]["authority"] = "changed"
+
+    with pytest.raises(ValueError):
+        build_multi_source_manifest((binding,))

@@ -14,7 +14,8 @@ from pathlib import Path
 import re
 from typing import Any
 
-from gate0.contracts.types import ArtifactEnvelope
+from gate0.canonical_json import canonical_bytes
+from gate0.contracts.types import ArtifactEnvelope, record_digest
 from gate0.identity import digest_bytes, opaque_id
 from gate0.inventory import InventoryPayload, ProbeEvidence, RevisionRef, SourceOccurrence
 from gate0.policy import PolicyDecision
@@ -176,9 +177,29 @@ def build_multi_source_manifest(bindings: Any) -> MultiSourceManifest:
         if str(binding.source_path) != binding.revision_ref.locator:
             raise ValueError("source path and inventory locator disagree")
         inventory = binding.inventory
+        if type(inventory) is not InventoryPayload:
+            raise ValueError("binding inventory has an invalid type")
         policy_ref = inventory.policy_decision.policy_decision_id
         if policy_ref != binding.policy_decision_ref:
             raise ValueError("policy decision reference disagrees with inventory")
+        inventory_records = (*inventory.source_records, *inventory.discovery_records)
+        for row in inventory_records:
+            if not isinstance(row, dict):
+                raise ValueError("inventory record has an invalid type")
+            try:
+                expected_record_digest = record_digest(row)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("inventory record envelope is invalid") from exc
+            if row.get("record_digest") != expected_record_digest:
+                raise ValueError("inventory record digest mismatch")
+        inventory_body = {
+            "source_records": list(inventory.source_records),
+            "discovery_records": list(inventory.discovery_records),
+            "policy_decision_id": policy_ref,
+        }
+        expected_inventory_digest = digest_bytes(canonical_bytes(inventory_body))
+        if inventory.inventory_digest != expected_inventory_digest:
+            raise ValueError("inventory digest mismatch")
         records = [
             row.get("payload") for row in inventory.source_records
             if isinstance(row, dict) and isinstance(row.get("payload"), dict)
