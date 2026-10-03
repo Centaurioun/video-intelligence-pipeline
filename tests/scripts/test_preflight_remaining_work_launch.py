@@ -332,3 +332,29 @@ def test_packet_preflight_rejects_unsatisfied_dependency_state_before_build(tmp_
     assert got["status"] == "FAIL"
     assert got["recommended_state"] == "BLOCKED"
     assert "dependency_not_ready:H3-Y01:HARD_BUILD_DEPENDENCY" in got["problems"]
+
+
+def test_packet_preflight_rejects_atlas_problem_missing_from_overlay(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    atlas["nodes"][0]["problem_ids"] = ["P-current"]
+    atlas_path.write_text(json.dumps(atlas))
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "BLOCKED"
+    assert "problem_set_mismatch" in got["problems"]
+
+
+def test_packet_preflight_rejects_resource_lease_drift(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    atlas["resource_leases"]["LIGHTWEIGHT_CPU_TEST"] = 8
+    atlas_path.write_text(json.dumps(atlas))
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "BLOCKED"
+    assert "resource_lease_mismatch:LIGHTWEIGHT_CPU_TEST" in got["problems"]
