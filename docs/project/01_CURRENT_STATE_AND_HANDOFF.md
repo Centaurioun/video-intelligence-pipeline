@@ -21,7 +21,7 @@ Current behavior:
 - Future work is represented by the Remaining Work Atlas plus versioned prompt cores/launch overlays/Launch Packs. Fresh controllers reconcile deltas instead of redesigning the backlog.
 - Current H0=100 targets the authorized local-first implementation+verification finish line; separately authorized protected/archive/provider/production/Gate work remains outside that denominator until rebaseline.
 
-## 0B. 2026-10-03 Remaining-Work Atlas Chunk-D3 checkpoint
+## 0B. 2026-10-03 Remaining-Work Atlas Chunk-D4 checkpoint
 
 Chunk A policy promotion remains canonical on `main`.
 
@@ -31,35 +31,31 @@ Chunk B Atlas machinery remains durable on:
 Chunk C frozen Atlas remains durable on:
 `execution/remaining-work-atlas-toc-20261003@35585a13f1f51ac106ec67902ef6df067423c73f`.
 
-Chunk D1 H1-A prompt library remains durable on:
-`execution/remaining-work-prompts-h1-a-20261003@fa7aeb40487ca7b767e94fbb76f094eb0b43779e`.
+Prompt-library durable chain:
+- D1 / H1-A: `execution/remaining-work-prompts-h1-a-20261003@fa7aeb40487ca7b767e94fbb76f094eb0b43779e`
+- D2 / H1-B: `execution/remaining-work-prompts-h1-b-20261003@97082e54de6bd1197e03dc1ab5b8ef0068ba7e42`
+- D3 / H1-C: `execution/remaining-work-prompts-h1-c-20261003@14c4d3ba737e2b8658a13c49836a17f49b2f0e11`
+- D4 / H1-D: `execution/remaining-work-prompts-h1-d-20261003@daf56385d0d9777f5d90abeb479a1e3c2112c9db`
 
-Chunk D2 H1-B prompt library remains durable on:
-`execution/remaining-work-prompts-h1-b-20261003@97082e54de6bd1197e03dc1ab5b8ef0068ba7e42`.
+Current D4 state:
 
-Chunk D3 (Phase 5 / H1-C only) is complete and remotely durable but intentionally **not yet promoted to canonical main** under the approved implementation plan.
-
-Current D3 state:
-
-- branch: `execution/remaining-work-prompts-h1-c-20261003`
-- closeout HEAD: `14c4d3ba737e2b8658a13c49836a17f49b2f0e11`
-- closeout record: `.orchestration/remaining-work/bootstrap/chunk-d3-closeout-20261003.json`
-- H1-C prompt cores frozen: `H3-C01..H3-C05`
-- combined frozen prompt cores: `17` across `H1-A,H1-B,H1-C`
-- prior H1-A/H1-B prompt-file drift: `NO`
-- H1-C identity rule: locator, logical revision, content digest, and custody context remain distinct
-- H1-C lifecycle rule: additions/changes precede removals; same-digest move removal is gated on successful/reused replacement
-- H1-C recovery rule: deterministic local file-backed idempotent journal; no daemon/queue/service
-- H1-C retrieval rule: candidates remain `MATCHED`, `binding_eligible=false`; semantic timestamps/PTS locators are not edit boundaries
+- H1-D prompt cores frozen: `H3-D01..H3-D05`
+- combined frozen prompt cores: `22` across `H1-A..H1-D`
+- retained Gate-1 controller disposition: reimplement useful mechanics; do not merge as-is
+- certified synthetic candidate `2db80cdc...`: mechanism reference only
+- stale real-execution/controller eligibility: not imported
+- current real Gate-1 benchmark: `NOT_AUTHORIZED`
+- current executable retrieval query modality: `TEXT`; image/video-reference are typed future seams only
+- generated/synthetic harness may prove protocol readiness only; no real winner or Gate promotion
 - GitHub refetch/hash/metadata static audit: `PASS`
-- exact branch runtime verifier: `NOT_OBSERVED` (no branch Actions run / connector cannot execute local test suite)
-- controller state on that branch: `PROMPT_LIBRARY_PARTIAL_H1_A_H1_B_H1_C_FROZEN`
+- exact branch runtime verifier: `NOT_OBSERVED`
+- controller state: `PROMPT_LIBRARY_PARTIAL_H1_A_H1_B_H1_C_H1_D_FROZEN`
 - Launch Overlay generated: `NO`
 - Launch Pack generated: `NO`
 - prompts dispatched: `NO`
-- next chunk: **D4 — generate/version/validate H1-D Frozen Core prompt packets**
+- next chunk: **D5 — generate/version/validate H1-E Frozen Core prompt packets (H3-E01..H3-E05)**
 
-Do not regenerate H1-A/H1-B/H1-C merely because their prompt files are not yet on `main`; resume from the exact D3 branch/closeout above. Atlas/tooling/prompt-library canonical-main promotion remains scheduled for the later controlled promotion phase.
+Do not regenerate H1-A..H1-D merely because their prompt files are not yet on `main`; resume from the exact D4 branch/closeout above.
 
 
 ## 0. 2026-09-24 Execution Portfolio Current-State Override
