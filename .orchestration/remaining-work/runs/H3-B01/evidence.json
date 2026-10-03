@@ -1,0 +1,226 @@
+{
+  "schema_version": "h3-b01-evidence.v1",
+  "run_id": "H3-B01-20261003",
+  "task_id": "H3-B01",
+  "status": "BUILD_GREEN",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "canonical_main_ref": "origin/main",
+  "canonical_main_sha_at_start": "ec1f45b4a87daaad98ec09c17cfcc114550d9730",
+  "overlay_ref": ".orchestration/remaining-work/prompts/H3-B01/overlay.json",
+  "overlay_version": "h3-b01-overlay-v1.0.0",
+  "branch": "execution/h3-b01-batch-001-20261003",
+  "worktree": "/Users/yusuf/.codex/worktrees/h3-b01-batch-001-20261003/video-intelligence-pipeline",
+  "preflight": {
+    "packet": {
+      "status": "PASS",
+      "tool_source": "origin/main:scripts/preflight-remaining-work-launch.py",
+      "current_main_sha": "ec1f45b4a87daaad98ec09c17cfcc114550d9730",
+      "core_hash": "b3edce675ab69373cee9b994f5e8c54ce402c8baaa6b46128b6619b8e03dcc32",
+      "checks": {
+        "base_to_main_relevant_delta": "NONE",
+        "contract_fingerprints": "MATCH",
+        "dependencies": "MATCH",
+        "problems_and_deltas": "CLEAR_OR_LANE_APPROPRIATE",
+        "resource_lease": 16
+      }
+    },
+    "workspace": {
+      "status": "PASS",
+      "head_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+      "branch": "execution/h3-b01-batch-001-20261003",
+      "worktree": "/Users/yusuf/.codex/worktrees/h3-b01-batch-001-20261003/video-intelligence-pipeline"
+    },
+    "tool_resolution_note": "The workspace preflight script is absent at BASE_SHA. The current canonical origin/main copy was invoked with the isolated worktree path and returned PASS."
+  },
+  "environment": {
+    "preferred_hook_interpreter": ".venv-gate0/bin/python",
+    "preferred_hook_result": "COLLECTION_BLOCKED",
+    "preferred_hook_error": "ModuleNotFoundError: No module named 'numpy'",
+    "recovery": "Reused known project environment /Users/yusuf/Repos/video-intelligence-pipeline/.venv; numpy 2.5.3 and pytest 8.3.3 import successfully. No dependency was installed or environment mutated."
+  },
+  "baseline_tests": [
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_model_space.py",
+      "result": "PASS",
+      "passed": 39,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_storage.py",
+      "result": "PASS",
+      "passed": 24,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_indexer.py experiments/persistent_local_index/tests/test_source_lifecycle.py",
+      "result": "PASS",
+      "passed": 32,
+      "failed": 0,
+      "skipped": 0
+    }
+  ],
+  "tdd": {
+    "behavior": "A source replaced during embedding must not be committed under its earlier source digest.",
+    "red": {
+      "result": "EXPECTED_BEHAVIORAL_FAILURE",
+      "observed": "test_source_change_during_embedding_is_rejected_without_commit failed because index_one_source returned INDEXED for changed bytes",
+      "test": "experiments/persistent_local_index/tests/test_source_lifecycle.py::test_source_change_during_embedding_is_rejected_without_commit"
+    },
+    "green": {
+      "result": "PASS",
+      "guard": "Re-hash source after sampling and embedding and before source commit; mismatch raises SOURCE_CHANGED_DURING_INDEXING and follows per-source failure isolation."
+    },
+    "review_repair": {
+      "red": "A mutate-and-restore test restored source bytes and mtime; the source was still accepted as INDEXED while ctime changed.",
+      "green": "Capture and compare device/inode/size/mtime_ns/ctime_ns around hashing and before commit, alongside SHA-256 revalidation.",
+      "durable_state": ".orchestration/remaining-work/runs/H3-B01/lanes/source-identity-repair.json",
+      "limitation": "ctime resolution is filesystem-supplied and may be coarse; no whole-media snapshot copy was introduced."
+    }
+  },
+  "invariant_matrix": [
+    {
+      "invariant": "SemanticSpace and GenerationSpec identities are deterministic and bind the frozen inputs",
+      "primary_tests": [
+        "experiments/persistent_local_index/tests/test_model_space.py"
+      ],
+      "baseline": "PASS",
+      "lane": "H3-B01-W-IDENTITY-01"
+    },
+    {
+      "invariant": "Incompatible sibling semantic spaces and manifests fail closed",
+      "primary_tests": [
+        "experiments/persistent_local_index/tests/test_model_space.py",
+        "experiments/persistent_local_index/tests/test_indexer.py"
+      ],
+      "baseline": "PASS"
+    },
+    {
+      "invariant": "SQLite owns committed row/vector-byte state; manifest mirrors; readers expose only committed prefix",
+      "primary_tests": [
+        "experiments/persistent_local_index/tests/test_storage.py",
+        "experiments/persistent_local_index/tests/test_search.py"
+      ],
+      "baseline": "PASS",
+      "lane": "H3-B01-W-STORAGE-01"
+    },
+    {
+      "invariant": "WriterLock is exclusive and crash tails reconcile only on the writer path",
+      "primary_tests": [
+        "experiments/persistent_local_index/tests/test_storage.py",
+        "experiments/persistent_local_index/tests/test_source_lifecycle.py"
+      ],
+      "baseline": "PASS",
+      "lane": "H3-B01-W-STORAGE-01"
+    },
+    {
+      "invariant": "Unchanged skip, duplicate-byte reuse, changed-source activation, stale redo, and per-source failure isolation hold",
+      "primary_tests": [
+        "experiments/persistent_local_index/tests/test_indexer.py",
+        "experiments/persistent_local_index/tests/test_source_lifecycle.py"
+      ],
+      "baseline": "PASS",
+      "lane": "H3-B01-W-SOURCE-RACE-01"
+    },
+    {
+      "invariant": "Indexing leaves input source bytes unchanged and refuses a digest/sample mismatch caused by concurrent source mutation",
+      "primary_tests": [
+        "experiments/persistent_local_index/tests/test_source_lifecycle.py"
+      ],
+      "baseline": "CONCURRENT_MUTATION_NOT_COVERED",
+      "lane": "H3-B01-W-SOURCE-RACE-01"
+    }
+  ],
+  "read_only_lanes": {
+    "identity": "No core-level delta; pinned digest oracle recommended.",
+    "storage": "Core authority behavior matches; cross-process lock and explicit row/byte-counter agreement assertions recommended.",
+    "lifecycle": "Unchanged, duplicate, changed-path, failure-isolation, and source-preservation behavior matches; last-location-removal gap remains H3-B02 scope. indexer.py's step-7 docstring describes a single transaction, while implementation commits the source object before a separate location update; the Frozen Core requires publish-after-COMPLETE but does not require atomicity across both transactions, so no contract delta was raised.",
+    "false_green": "Source changes during sampling/embedding are rejected by digest and stat-fingerprint validation; H3-B01-W-SOURCE-RACE-01 and H3-B01-R-SOURCE-IDENTITY-01 added regressions.",
+    "regression_inventory": "Non-model suite includes synthetic FFmpeg tests; inherited /tmp/opt_media media test is excluded from launch scope."
+  },
+  "contract_deltas": [],
+  "problem_ids": [],
+  "changed_paths": [
+    "experiments/persistent_local_index/indexer.py",
+    "experiments/persistent_local_index/tests/test_model_space.py",
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+    "experiments/persistent_local_index/tests/test_storage.py",
+    ".orchestration/remaining-work/runs/H3-B01/evidence.json",
+    ".orchestration/remaining-work/runs/H3-B01/lanes/feature-review.json",
+    ".orchestration/remaining-work/runs/H3-B01/lanes/feature-review-final.json",
+    ".orchestration/remaining-work/runs/H3-B01/lanes/source-identity-repair.json"
+  ],
+  "candidate_generation": {
+    "sha": "4bbb267c654dbe3c251041da4b297d7ef1f48556",
+    "branch": "execution/h3-b01-batch-001-20261003",
+    "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd"
+  },
+  "verification": {
+    "focused_tests": [
+      {
+        "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_model_space.py",
+        "result": "PASS",
+        "passed": 41,
+        "failed": 0,
+        "skipped": 0
+      },
+      {
+        "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_storage.py",
+        "result": "PASS",
+        "passed": 26,
+        "failed": 0,
+        "skipped": 0
+      },
+      {
+        "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_indexer.py experiments/persistent_local_index/tests/test_source_lifecycle.py",
+        "result": "PASS",
+      "passed": 34,
+        "failed": 0,
+        "skipped": 0
+      }
+    ],
+    "non_model_regression": {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests --ignore=experiments/persistent_local_index/tests/test_embedding.py --ignore=experiments/persistent_local_index/tests/test_media_pts.py --ignore=experiments/persistent_local_index/tests/test_local_model.py",
+      "result": "PASS",
+      "passed": 152,
+      "failed": 0,
+      "skipped": 0,
+      "excluded": {
+        "test_embedding.py": "model-adapter runtime tests require torch, which is unavailable in the reusable local environment; no installation performed",
+        "test_media_pts.py": "contains inherited /tmp/opt_media fixture use outside this synthetic-only task authority",
+        "test_local_model.py": "local model-loader tests are outside the non-model regression subset"
+      }
+    },
+    "excluded_model_adapter_attempt": {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests --ignore=experiments/persistent_local_index/tests/test_media_pts.py --ignore=experiments/persistent_local_index/tests/test_local_model.py",
+      "result": "NOT_GREEN_DUE_TO_MISSING_RUNTIME_PREREQUISITE",
+      "passed": 165,
+      "failed": 5,
+      "cause": "ModuleNotFoundError: No module named 'torch' in test_embedding.py model-adapter runtime cases; excluded from the authorized non-model subset and no installation performed."
+    },
+    "compileall": "PASS: python -m compileall -q experiments/persistent_local_index",
+    "diff_check": "PASS: git diff --check"
+  },
+  "review": {
+    "lane_id": "H3-B01-V-FEATURE-REVIEW-01",
+    "candidate_sha": "33a322aaa2f49ade39360146017cc5a4702a8421",
+    "status": "FINDINGS_REPAIRED",
+    "finding": {
+      "problem_id": "H3-B01-P-001",
+      "severity": "P2",
+      "summary": "A source modified and restored before the post-embedding digest check may evade content revalidation while sampled frames reflect transient bytes.",
+      "state": "CLOSED",
+      "repair_lane": "H3-B01-R-SOURCE-IDENTITY-01"
+    },
+    "artifact": ".orchestration/remaining-work/runs/H3-B01/lanes/feature-review.json",
+    "final_candidate_review": {
+      "lane_id": "H3-B01-V-FINAL-REVIEW-01",
+      "candidate_sha": "4bbb267c654dbe3c251041da4b297d7ef1f48556",
+      "status": "ACCEPT",
+      "finding_count": 0,
+      "artifact": ".orchestration/remaining-work/runs/H3-B01/lanes/feature-review-final.json"
+    }
+  },
+  "push_status": "NOT_ATTEMPTED"
+}
