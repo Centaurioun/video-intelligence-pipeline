@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "record_type": "remaining_work_pre_dispatch_hardening_readiness",
+  "date": "2026-10-03",
+  "status": "PROMPTS_READY_FOR_DISPATCH",
+  "verified_tooling_candidate_head": "10d1629a6ded8b603ee19cdd7d6915032c053e94",
+  "canonical_main_at_hardening_start": "a887e59fdfc8cd762ddb2ffe5e3431cfb42e4b32",
+  "launch_base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "launch_bootstrap": {
+    "version": "launch-bootstrap-v2.0.1",
+    "sha256": "5d0a3cac86e8b4a75d3d57ebdc9fb8597f36b56250228bf3bad31e95413d658f"
+  },
+  "frozen_core_audit": {
+    "audited": 33,
+    "hash_pass": 33,
+    "semantic_changes": [
+      "H3-G02 v1.0.1",
+      "H3-G03 v1.0.1"
+    ],
+    "unchanged": 31,
+    "architecture_escalation_required": false
+  },
+  "runtime_verification": {
+    "py_compile_exact_production_scripts": "PASS_3_OF_3",
+    "preflight_exact_production_runtime_harness": "PASS_14_OF_14",
+    "renderer_exact_production_runtime_harness": "PASS_10_OF_10",
+    "verifier_exact_production_runtime_harness": "PASS_6_OF_6",
+    "github_actions": "NOT_OBSERVED_NO_WORKFLOWS_OR_STATUSES",
+    "note": "Runtime harnesses executed exact GitHub branch production-script bytes whose SHA256 values were independently matched before execution; repository-native CI was unavailable."
+  },
+  "real_tree": {
+    "core_hashes": "PASS_33_OF_33",
+    "batch_001_tasks": [
+      "H3-B01",
+      "H3-C01",
+      "H3-E01",
+      "H3-A01",
+      "H3-D01",
+      "H3-F01"
+    ],
+    "exact_bootstrap_overlay_core_binding": "PASS_6_OF_6",
+    "writer_overlap_pairs": 0,
+    "resource_usage": "LIGHTWEIGHT_CPU_TEST 6/16",
+    "task_relevant_base_delta": "NONE_6_OF_6",
+    "open_problems": [],
+    "contract_deltas": []
+  },
+  "authority": {
+    "protected_archive_execution": false,
+    "provider_cloud_calls": false,
+    "model_downloads": false,
+    "production_render_export": false,
+    "gate_promotion": false,
+    "real_media_edit_export": false
+  },
+  "prompts_dispatched": false,
+  "next_action": "Dispatch batch-001 into six fresh top-level Codex sessions only after this hardening branch is promoted and fresh-main readback remains consistent."
+}

@@ -54,5 +54,55 @@
     "H3-A01",
     "H3-C02"
   ],
-  "architecture_escalation_required": false
+  "architecture_escalation_required": false,
+  "follow_up_hardening_findings": [
+    {
+      "finding": "current Atlas Problem set could drift from overlay",
+      "resolution": "packet preflight now requires exact node.problem_ids == overlay.open_problem_ids; BUILD/VERIFY open Problems block before coding"
+    },
+    {
+      "finding": "resource lease could drift between Atlas and overlay",
+      "resolution": "packet preflight now requires exact current Atlas/overlay lease equality for the task resource class"
+    },
+    {
+      "finding": "local main and origin/main could disagree",
+      "resolution": "packet preflight fails BLOCKED on main_ref_mismatch; Bootstrap v2.0.1 requires a fresh non-destructive canonical-main view before coding"
+    },
+    {
+      "finding": "copy-ready prompt could theoretically retain stale embedded Overlay/Core after source files changed",
+      "resolution": "Launch Pack verifier now requires exact refs and exact embedded Overlay/Core equality with current files"
+    }
+  ],
+  "launch_bootstrap": {
+    "version": "launch-bootstrap-v2.0.1",
+    "sha256": "5d0a3cac86e8b4a75d3d57ebdc9fb8597f36b56250228bf3bad31e95413d658f"
+  },
+  "runtime_evidence": {
+    "verified_candidate_head": "10d1629a6ded8b603ee19cdd7d6915032c053e94",
+    "exact_source_sha256": {
+      "preflight": "b628fd0dd00ecf18f89d5a8906519b7a3f29f96c29508ebda6aa4e3d124068d4",
+      "renderer": "e54c58a14dbf7cc81d8141f005f8078ec5668c4521b70e95f19f62daf9d21cc8",
+      "verifier": "f91dbf3a4d7b6aa449899fdb9ef3d605dc479104e1c701881c94135f0f34f693"
+    },
+    "py_compile": "PASS_3_OF_3",
+    "isolated_exact_production_runtime_harness": {
+      "preflight": "PASS_14_OF_14",
+      "renderer": "PASS_10_OF_10",
+      "verifier": "PASS_6_OF_6"
+    },
+    "github_actions": "NOT_OBSERVED_NO_WORKFLOWS_OR_STATUSES"
+  },
+  "real_tree_verification": {
+    "frozen_core_byte_hashes": "PASS_33_OF_33",
+    "changed_core_semantics": [
+      "H3-G02 v1.0.1 authority read_scope repair",
+      "H3-G03 v1.0.1 authority read_scope repair"
+    ],
+    "unchanged_core_count": 31,
+    "batch_001_exact_embedded_binding": "PASS_6_OF_6",
+    "write_domain_overlap_pairs": 0,
+    "lightweight_cpu_test_slots": "6/16",
+    "task_relevant_delta_from_launch_base_for_batch_001": "NONE_6_OF_6",
+    "product_h3_execution_started": false
+  }
 }

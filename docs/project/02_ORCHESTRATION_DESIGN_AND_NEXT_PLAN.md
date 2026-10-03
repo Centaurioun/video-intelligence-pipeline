@@ -23,18 +23,17 @@ Current implementation plan:
 
 Durable progress:
 
-- Chunks A through D7 complete; the full Frozen Core library contains **33 / 33** H3 packets across H1-A..H1-G.
-- Chunk E / Phase 6 complete: Launch Pack renderer/verifier/schema support, six Launch Overlays, and copy-ready `batch-001` exist.
-- Chunk F / Phase 7 complete for pre-dispatch readiness via the plan's `RESOURCE_POLICY_V5_ACTIVE_OR_CALIBRATION_RECORDED` condition: v5 is active; no synthetic heavy calibration result was invented.
-- Chunk G / Phase 8 complete: reconciliation found six READY roots, no DIRTY/PARKED/stale-in-flight tasks, no open Problems, and no contract deltas.
-- D1-D5 non-ASCII SHA helper defect was repaired as metadata only; fresh real-byte audit is **33 / 33 PASS**.
-- Runtime evidence: renderer tests **9 / 9 PASS**; exact Atlas verifier script accepts a valid synthetic pack and rejects an overlapping-writer pack.
-- Chunk H / Phase 9 Atlas/tooling promotion completed at `main@ee376e50936be6859b4b08dbbf57dbd8642f36fd`; Launch Overlays were then refreshed to that promoted execution base.
-- Current controller state: `PROMPTS_READY_FOR_DISPATCH`.
-- Current Launch Pack: `.orchestration/remaining-work/launch-packs/batch-001/manifest.json`.
-- Batch-001 contains six independent fresh-Codex BUILD prompts: `H3-B01, H3-C01, H3-E01, H3-A01, H3-D01, H3-F01`.
-- Prompts dispatched: **NO**.
-- **Next: start those six prompts concurrently in six fresh top-level Codex sessions, then return their compact terminal receipts to the controller for rolling-frontier reconciliation.**
+- The owner-approved Remaining Work Atlas architecture remains current; no new design/spec/implementation-plan cycle was opened.
+- Frozen Core zigzag audit completed **33 / 33**; only H3-G02 and H3-G03 required semantic contract repair, both now **v1.0.1**. The other 31 cores were not rewritten.
+- Launch Bootstrap **v2.0.1** is the single shared dispatch-time layer for safe worktree/bootstrap, canonical BASE/ancestry, core/contract/dependency/Problem/delta/resource preflight, verified Superpowers routing, and fail-closed stale/dirty handling.
+- TDD hardening added regression coverage for core hash drift, contract drift, dependency state/head drift, current Problem drift, resource-lease drift, canonical main-ref disagreement, dirty worktrees, non-ancestor BASE, and stale embedded copy-ready Core/Overlay.
+- Fresh executable evidence on exact production-script bytes at `10d1629a6ded8b603ee19cdd7d6915032c053e94`: Python compile **3/3 PASS**; preflight harness **14/14 PASS**; renderer harness **10/10 PASS**; verifier harness **6/6 PASS**.
+- GitHub Actions/status remains **NOT_OBSERVED** because this repository exposes no workflow/status run for the hardening branch.
+- Real-tree byte audit: Frozen Cores **33/33 PASS**; batch-001 embedded Bootstrap/Overlay/Core **6/6 PASS**; writer overlap **0**; initial resource use **6/16 LIGHTWEIGHT_CPU_TEST**.
+- Launch BASE remains `ee376e50936be6859b4b08dbbf57dbd8642f36fd`; no task-relevant delta was observed for any initial batch root.
+- Current controller state remains `PROMPTS_READY_FOR_DISPATCH`; prompts are still **NOT DISPATCHED**.
+- Current Launch Pack remains `.orchestration/remaining-work/launch-packs/batch-001/manifest.json`.
+- After hardening is promoted and fresh-main readback passes, the next action remains: start the six batch-001 prompts concurrently in six fresh top-level Codex sessions and return compact terminal receipts for rolling-frontier reconciliation.
 
 Do not reinterpret older sections below as requiring four roots, one heavy job, or serial chapter/certification barriers.
 

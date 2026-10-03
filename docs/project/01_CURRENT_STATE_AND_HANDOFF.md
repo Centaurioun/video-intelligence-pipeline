@@ -23,32 +23,32 @@ Current behavior:
 - Future work is represented by the Remaining Work Atlas plus versioned prompt cores/launch overlays/Launch Packs. Fresh controllers reconcile deltas instead of redesigning the backlog.
 - Current H0=100 targets the authorized local-first implementation+verification finish line; separately authorized protected/archive/provider/production/Gate work remains outside that denominator until rebaseline.
 
-## 0B. 2026-10-03 Remaining-Work Atlas — PROMPTS READY FOR DISPATCH
+## 0B. 2026-10-03 Remaining-Work Atlas — HARDENED PROMPTS READY FOR DISPATCH
 
-Canonical Atlas/tooling/prompt-library promotion completed at:
-`main@ee376e50936be6859b4b08dbbf57dbd8642f36fd`.
+The owner-approved Remaining Work architecture remains unchanged. A bounded pre-dispatch refinement audited all 33 Frozen Cores and hardened the existing launch layer.
 
-Current verified dispatch state:
+Current verified state:
 
-- full Frozen Core library: **33 / 33** across `H1-A..H1-G`
-- exact UTF-8 byte hash audit: **PASS 33 / 33**
-- historical D1-D5 hash-helper defect repaired as metadata only; no Frozen Core semantic/content rewrite
-- Launch Pack renderer runtime tests: **9 / 9 PASS**
-- exact Atlas verifier script: valid synthetic fixture PASS; writer-overlap negative fixture correctly refused
-- first real Launch Pack: `.orchestration/remaining-work/launch-packs/batch-001/manifest.json`
-- first batch: **6 independent BUILD roots** — `H3-B01, H3-C01, H3-E01, H3-A01, H3-D01, H3-F01`
-- write-domain overlap pairs: **0**
-- initial batch resource class: **LIGHTWEIGHT_CPU_TEST** only
-- resource-policy v5: **ACTIVE**; heavy/FFmpeg/model calibration remains adaptive and was not fabricated here
-- resolved Codex model for this Goal: `gpt-5.6-luna`, reasoning `medium`, family `LUNA`
-- Launch Overlays are bound to promoted execution base `ee376e50936be6859b4b08dbbf57dbd8642f36fd`
+- Frozen Core semantic/contract audit: **33 / 33**
+- exact UTF-8 core hash audit against Atlas + prompt index: **33 / 33 PASS**
+- only semantic core repairs: **H3-G02 v1.0.1** and **H3-G03 v1.0.1**, each adding the mandatory Atlas authority read to structured `read_scope`
+- other Frozen Cores unchanged: **31 / 33**
+- common launch layer: **Launch Bootstrap v2.0.1**
+- Bootstrap SHA256: `5d0a3cac86e8b4a75d3d57ebdc9fb8597f36b56250228bf3bad31e95413d658f`
+- mandatory fail-closed packet/workspace preflight now checks current BASE ancestry, core hash, consumed-contract fingerprints, dependency state/heads, Problems, contract deltas, resource lease, canonical-main ref consistency, task-relevant base deltas, isolated branch/worktree identity, and cleanliness
+- `worktree:null` means create/select a safe isolated worktree; it never authorizes mutation of a dirty/current checkout
+- machine-specific historical paths are optional discovery inputs unless no immutable authorized Git/object/blob substitute exists
+- Superpowers routing is explicit and restricted to verified available skill names; stock `subagent-driven-development` remains non-default
+- exact production-script runtime evidence at hardening candidate `10d1629a6ded8b603ee19cdd7d6915032c053e94`: preflight **14/14 PASS**, renderer **10/10 PASS**, verifier **6/6 PASS**, plus Python compile **3/3 PASS**
+- GitHub Actions/status evidence: **NOT_OBSERVED** because the repository has no workflow/status run for this branch
+- `batch-001` exact embedded Bootstrap + Overlay + Frozen Core binding: **6 / 6 PASS**
+- batch writer-overlap pairs: **0**; resource use: **LIGHTWEIGHT_CPU_TEST 6/16**
+- launch BASE remains `ee376e50936be6859b4b08dbbf57dbd8642f36fd`; no task-relevant BASE→hardening delta was observed for any of the six initial roots
+- current batch remains: `H3-B01, H3-C01, H3-E01, H3-A01, H3-D01, H3-F01`
 - prompts dispatched: **NO**
 - controller state: `PROMPTS_READY_FOR_DISPATCH`
-- immediate next action: **copy the six batch-001 prompts into six fresh top-level Codex sessions and start execution concurrently**
 
-Authority remains unchanged: no protected/archive execution, provider/cloud calls, model downloads, production render/export, Gate promotion, or real-media editing/export is authorized by this readiness state.
-
-Fresh controllers must use canonical `main`, `.orchestration/remaining-work/controller-state.json`, the Atlas, and the current Launch Pack. Do not regenerate Frozen Cores or redesign completed orchestration.
+No protected/archive execution, provider/cloud activity, model download, production render/export, Gate promotion, or real-media edit/export is authorized by this hardening.
 
 ## 0. 2026-09-24 Execution Portfolio Current-State Override
 

@@ -27,7 +27,7 @@
     "H1-G"
   ],
   "prompts_dispatched": false,
-  "pre_dispatch_readiness_ref": ".orchestration/remaining-work/verification/pre-dispatch-readiness-20261003.json",
+  "pre_dispatch_readiness_ref": ".orchestration/remaining-work/verification/pre-dispatch-hardening-readiness-20261003.json",
   "launch_base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
-  "phase9_status": "MAIN_PROMOTED_OVERLAYS_REFRESHED"
+  "phase9_status": "PROMPTS_READY_FOR_DISPATCH_HARDENED_BOOTSTRAP_V2_0_1"
 }
