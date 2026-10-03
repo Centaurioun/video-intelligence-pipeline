@@ -1,0 +1,54 @@
+{
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "findings": [
+    {
+      "findings": [
+        "Keep revision_id, content_id, locator, and source_sha256 distinct.",
+        "Same digest at distinct locators remains two occurrences; duplicate revision IDs and duplicate current locators are rejected.",
+        "SourceBinding inventory envelope can supply optional artifact_id and payload_digest; preserve its policy/custody context.",
+        "Do not resolve/canonicalize source paths or synthesize SourceBinding from RealSourceProbeBinding."
+      ],
+      "lane": "H4-identity-provenance",
+      "status": "COMPLETE"
+    },
+    {
+      "findings": [
+        "Use a closed top-level document and entry schema.",
+        "Canonical UTF-8 JSON with sorted object keys and compact separators; hash the closed body excluding manifest_digest.",
+        "Load verifies canonical bytes, exact fields, and digest without source access.",
+        "Digest protects persisted body integrity only; it is not source freshness or provenance proof."
+      ],
+      "lane": "H4-serialization-digest",
+      "status": "COMPLETE"
+    },
+    {
+      "findings": [
+        "Current Gate-0 inventory rejects repeated revisions but does not reject repeated locators.",
+        "Current inventory follows input order and must remain unchanged.",
+        "Do not collapse equal digests across paths; lookup requires exact locator plus digest."
+      ],
+      "lane": "H4-duplicate-edge-cases",
+      "status": "COMPLETE"
+    },
+    {
+      "findings": [
+        "SourceBinding is a Gate-0 inventory/policy/custody result; RealSourceProbeBinding is separate measured probe evidence.",
+        "inventory_source retains its synthetic structural probe behavior for current compatibility.",
+        "Real-source service uses measured probe, explicit executable, source rechecks, artifacts, and selected-stream PTS evidence; do not alter this path."
+      ],
+      "lane": "H4-real-synthetic-boundary",
+      "status": "COMPLETE"
+    },
+    {
+      "findings": [
+        "Source immutability test alone can pass while inventory reads source bytes; new manifest tests must assert build/save/load do not read source locators.",
+        "Scope sentinels to source locators so reading/writing the manifest artifact remains allowed.",
+        "Current Gate-0 inventory does read and hash source bytes and remains upstream; the multi-source manifest adapter must not re-read them."
+      ],
+      "lane": "H4-false-green-audit",
+      "status": "COMPLETE"
+    }
+  ],
+  "schema_version": "remaining-work-h3-h4-findings.v1",
+  "task_id": "H3-C01"
+}

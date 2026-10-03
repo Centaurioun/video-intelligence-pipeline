@@ -1,0 +1,97 @@
+{
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "canonical_main_sha": "ec1f45b4a87daaad98ec09c17cfcc114550d9730",
+  "contract_deltas": [],
+  "environment_recovery": {
+    "base_runtime": "CPython 3.11.9 from project .venv-gate0 interpreter",
+    "commands": [
+      "uv venv /tmp/h3-c01-env --python /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python",
+      "uv pip install --python /tmp/h3-c01-env/bin/python pytest numpy",
+      "uv pip install --python /tmp/h3-c01-env/bin/python Pillow"
+    ],
+    "manager": "uv 0.12.19",
+    "packages": {
+      "Pillow": "12.3.0",
+      "numpy": "2.4.6",
+      "pytest": "9.1.1"
+    },
+    "public_registry_network_used": true,
+    "scope": "goal-local /tmp/h3-c01-env",
+    "shared_environment_mutated": false
+  },
+  "goal_id": "H3-C01",
+  "lanes": [
+    {
+      "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+      "kind": "READ_ONLY",
+      "lane_id": "H4-identity-provenance",
+      "result": "complete; no edits",
+      "state": "TERMINAL_INACTIVE",
+      "write_domain": []
+    },
+    {
+      "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+      "kind": "READ_ONLY",
+      "lane_id": "H4-serialization-digest",
+      "result": "complete; no edits",
+      "state": "TERMINAL_INACTIVE",
+      "write_domain": []
+    },
+    {
+      "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+      "kind": "READ_ONLY",
+      "lane_id": "H4-duplicate-edge-cases",
+      "result": "complete; no edits",
+      "state": "TERMINAL_INACTIVE",
+      "write_domain": []
+    },
+    {
+      "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+      "kind": "READ_ONLY",
+      "lane_id": "H4-real-synthetic-boundary",
+      "result": "complete; no edits",
+      "state": "TERMINAL_INACTIVE",
+      "write_domain": []
+    },
+    {
+      "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+      "kind": "READ_ONLY",
+      "lane_id": "H4-false-green-audit",
+      "result": "complete; no edits",
+      "state": "TERMINAL_INACTIVE",
+      "write_domain": []
+    },
+    {
+      "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+      "branch": "agent/h3-c01/tests",
+      "kind": "BUILD",
+      "lane_id": "H4-tests",
+      "result": "tests copied to root; test import shape repaired by root; child candidate remains uncommitted and unintegrated",
+      "state": "TERMINAL_INACTIVE",
+      "worktree": "/tmp/h3-c01-lanes/tests",
+      "write_domain": [
+        "tests/vip_fvs/unit/test_source_adapter.py"
+      ]
+    }
+  ],
+  "packet_preflight": "PASS",
+  "problems": [],
+  "resolved_model": {
+    "reasoning": "medium",
+    "requested_family": "LUNA",
+    "resolved_model": "gpt-6-luna"
+  },
+  "root_branch": "execution/h3-c01-batch-001-20261003",
+  "root_worktree": "/tmp/h3-c01-batch-001-20261003",
+  "schema_version": "remaining-work-h3-run-state.v1",
+  "status": "TDD_RED_CONFIRMED",
+  "task_id": "H3-C01",
+  "test_red": {
+    "classification": "BEHAVIORAL_RED",
+    "command": "PYTHONPATH=experiments:src:. /tmp/h3-c01-env/bin/python -m pytest -q tests/vip_fvs/unit/test_source_adapter.py tests/vip_fvs/unit/test_real_source_service.py",
+    "cwd": "/tmp/h3-c01-batch-001-20261003",
+    "failure": "8 assertions failed because required manifest API is absent; 8 existing regressions passed",
+    "result": "8 failed, 8 passed after the source-operation sentinel was moved before build/save/load"
+  },
+  "workspace_preflight": "PASS"
+}
