@@ -34,5 +34,5 @@
   "PROBLEMS": [],
   "DURABLE_HANDOFF": ".orchestration/remaining-work/runs/H3-C02/handoff.json",
   "UNLOCKS": ["H3-C03"],
-  "PUSH_STATUS": "NOT_PUSHED"
+  "PUSH_STATUS": "PUSHED_NON_FORCE_CHECKPOINT"
 }
