@@ -312,11 +312,11 @@ def test_controller_bootstrap_state_is_self_locating():
         state["active_finish_line"]
         == "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE"
     )
-    assert state["stage"] == "ATLAS_NOT_INSTANTIATED"
-    assert state["atlas_ref"] is None
+    assert state["stage"] == "ATLAS_TOC_FROZEN"
+    assert state["atlas_ref"] == ".orchestration/remaining-work/atlas/atlas.json"
     assert state["current_launch_pack_ref"] is None
     assert state["prompt_library_state"] == "NOT_INSTANTIATED"
-    assert state["next_chunk"] == "C"
+    assert state["next_chunk"] == "D1"
     assert "Launch Delta Reconciliation" in start
     assert "Do not regenerate Frozen Cores" in start
 
