@@ -1,0 +1,56 @@
+{
+  "base_sha": "5f657bf2ed565a68df1d1aedf47f7da400a1c804",
+  "branch": "execution/h3-e02-batch-007-20261003",
+  "candidate_sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+  "candidate_tree": "994030816eca9db050a3ba53945baeb31b6c11a3",
+  "contract_deltas": [],
+  "dependency_heads": {
+    "H3-E01": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24"
+  },
+  "dependency_materialization_reconciliation_ref": {
+    "disposition": "KEEP_CURRENT_CONTROLLER_WHOLE_FILE",
+    "overrides": {
+      ".orchestration/remaining-work/atlas/atlas.json": "61c6dac477427cc44ab9b782bc06c517daa67b69",
+      ".orchestration/remaining-work/atlas/contract-registry.json": "ec94c2ac5e2a13fe09acad0ee8a2759ab59ac8a8",
+      ".orchestration/remaining-work/prompts/H3-E01/overlay-repair-001.json": "49464509e1998d510766acb0d157e31a34707401",
+      ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-001.json": "4316e3ff05f124ceff052d6cdbd1149f8b7b2e48",
+      ".orchestration/remaining-work/prompts/H3-E03/overlay-successor-001.json": "7a737e235ce2836d58636bec19ebfbf200bb8f5a",
+      ".orchestration/remaining-work/runs/H3-E01/verification/contract-delta-reconciliation.json": "2f9b73ee36dda6efd84aaa15101169109efcf5c1",
+      ".orchestration/remaining-work/runs/H3-E01/verification/problem-reconciliation.json": "f299d525a53b4ecdcde532d2e4e571d904a90f26",
+      ".orchestration/remaining-work/runs/H3-E01/verification/repair-verification.json": "210a56559a7cd61a01442da69f662e3e09b0b309"
+    },
+    "path": ".orchestration/remaining-work/runs/H3-E02/dependency-materialization-reconciliation.json",
+    "sha256": "55fd0784fa05b9e8ab61ea6181e697d41a301f0498c220e838b23be56bbf81f4"
+  },
+  "open_problem_ids": [],
+  "reconciled_at_head": "5f657bf2ed565a68df1d1aedf47f7da400a1c804",
+  "reconciled_contract_deltas": [
+    {
+      "contract_id": "gate3_refinement",
+      "evidence_refs": [
+        "src/vip_fvs/review_bundle.py",
+        "src/vip_fvs/human_decision.py",
+        "src/vip_fvs/real_plan.py",
+        "tests/vip_fvs/unit/test_review_bundle.py",
+        "tests/vip_fvs/unit/test_human_decision.py",
+        "tests/vip_fvs/unit/test_real_plan.py"
+      ],
+      "fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062",
+      "problem_id": "H3-E01-CD-001",
+      "status": "COMPATIBLE_THROUGH_EXISTING_DIGEST_PINS"
+    }
+  ],
+  "resolved_model_identity": "gpt-6-luna | reasoning=medium | family=LUNA",
+  "resource_leases": {
+    "ENV_ADMIN": 1,
+    "FFMPEG_HEAVY": 2,
+    "HEAVY_CPU": 2,
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "MIXED_HEAVY": 1,
+    "MODEL_MPS": 2
+  },
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "task_id": "H3-E02",
+  "version": "h3-e02-overlay-successor-004-dependency-materialization-reconciled",
+  "worktree": null
+}
