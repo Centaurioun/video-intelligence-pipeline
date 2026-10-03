@@ -1,6 +1,7 @@
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -9,10 +10,67 @@ ATLAS = ROOT / ".orchestration/remaining-work/atlas/atlas.json"
 REGISTRY = ROOT / ".orchestration/remaining-work/atlas/contract-registry.json"
 PROGRESS = ROOT / ".orchestration/remaining-work/atlas/progress.json"
 PACK = ROOT / ".orchestration/remaining-work/launch-packs/batch-008/manifest.json"
+RECONCILIATION = (
+    ROOT
+    / ".orchestration/remaining-work/runs/H3-A04/dependency-materialization-reconciliation.json"
+)
+CONTROLLER_BASE = "d5914643b9a4057f02a47564a7ac25d39f2debef"
+A03_CANDIDATE = "e37cdf509823add860fa2eb0d64b68a94ee1fba1"
+A03_PATHS = {
+    "src/gate0/feasibility/macos_stage_b_evidence_boundary.py",
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_boundary.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    "tests/gate0/unit/evidence_dag_fixtures.py",
+    "tests/gate0/unit/evidence_dag_interface_manifest.py",
+}
 
 
 def _json(path):
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _git(*args):
+    return subprocess.run(
+        ["git", *args],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+def test_a03_dependency_materialization_matches_exact_git_merge_tree():
+    record = _json(RECONCILIATION)
+    assert record["controller_base_sha"] == CONTROLLER_BASE
+    assert record["controller_base_tree"] == _git("rev-parse", f"{CONTROLLER_BASE}^{{tree}}")
+    assert record["dependency_candidate_sha"] == A03_CANDIDATE
+    assert record["dependency_candidate_tree"] == _git("rev-parse", f"{A03_CANDIDATE}^{{tree}}")
+    assert record["merge_base"] == _git("merge-base", CONTROLLER_BASE, A03_CANDIDATE)
+
+    merge_output = _git(
+        "merge-tree", "--write-tree", "--name-only", CONTROLLER_BASE, A03_CANDIDATE
+    )
+    merge_lines = merge_output.splitlines()
+    assert merge_lines[0] == record["computed_merge_tree"]
+    assert record["conflict_set"] == []
+
+    path_blobs = record["path_blob_map"]
+    assert set(path_blobs) == A03_PATHS
+    merged_paths = _git(
+        "diff-tree",
+        "--no-commit-id",
+        "--name-only",
+        "-r",
+        CONTROLLER_BASE,
+        record["computed_merge_tree"],
+    ).splitlines()
+    assert A03_PATHS.issubset(set(merged_paths))
+    for path, blobs in path_blobs.items():
+        assert blobs["dependency_blob"] == _git("rev-parse", f"{A03_CANDIDATE}:{path}")
+        assert blobs["computed_merge_blob"] == _git(
+            "rev-parse", f"{record['computed_merge_tree']}:{path}"
+        )
 
 
 def test_wave_008_reconciles_exact_generations_and_current_frontier():

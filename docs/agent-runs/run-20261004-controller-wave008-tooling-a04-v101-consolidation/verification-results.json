@@ -8,8 +8,9 @@
   "a04_core_sha256": "0adb9c9d15d038cb882a7e858cfacd3e8e1c1e972bb367a1481935c20881a463",
   "verification": {
     "focused_controller_tooling_before_activation": "114 passed",
+    "a03_dependency_materialization_git_object_regression": "PASS exact base/candidate trees, merge base/tree, six required paths, and all six dependency/computed blobs match",
     "requested_controller_orchestration_suites": {
-      "result": "195 passed, 1 failed",
+      "result": "196 passed, 1 failed",
       "known_baseline_failure": {
         "test": "test_real_amendment_records_match_manifest_identity",
         "assertion": "expected amendment ordinals [1, 2], current exact bootstrap manifest has [1, 2, 3, 4]",
