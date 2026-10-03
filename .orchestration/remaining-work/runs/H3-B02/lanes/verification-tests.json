@@ -1,0 +1,40 @@
+{
+  "portfolio_id": "remaining-work-execution-atlas-v1",
+  "goal_id": "H3-B02-20261003",
+  "lane_id": "H3-B02-VERIFICATION-TESTS-01",
+  "status": "FOCUSED_TESTS_GREEN",
+  "branch": "agent/h3-b02-20261003/verification-tests",
+  "base_sha": "0e16fa4232464ea6b34048811ae3775acc95b202",
+  "head_sha": "bd077e058249078276011506b4c4b16a943de43b",
+  "changed_paths": [
+    "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+    ".orchestration/remaining-work/runs/H3-B02/lanes/verification-tests.json"
+  ],
+  "coverage": [
+    "Unknown-location idempotency now snapshots every source object, location, and sample row, committed counts, full vector bytes, parsed manifest content, full manifest bytes, and generation identity before/after repeated removal.",
+    "Added test_removed_last_location_is_not_searchable_but_nonlast_alias_remains_searchable: query_generation returns the digest while an alias location remains and excludes it after the final location is removed."
+  ],
+  "focused_tests": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q experiments/persistent_local_index/tests/test_source_lifecycle.py -k 'remove_unknown_location_is_idempotent_and_preserves_counts or removed_last_location_is_not_searchable_but_nonlast_alias_remains_searchable'",
+    "result": "2 passed, 27 deselected in 0.33s"
+  },
+  "red": {
+    "chronological_red": "NOT_OBSERVED",
+    "note": "This bounded extension was added after the feature implementation was present on BASE_SHA. Existing preimplementation API RED evidence is recorded in lifecycle-tests.json: five tests failed on BASE_SHA because indexer.remove_source_location was absent; collection and synthetic FFmpeg fixtures worked."
+  },
+  "diff_check": "git diff --check passed",
+  "commits": [
+    {
+      "sha": "bd077e058249078276011506b4c4b16a943de43b",
+      "subject": "test: strengthen source removal coverage",
+      "changed_paths": ["experiments/persistent_local_index/tests/test_source_lifecycle.py"]
+    }
+  ],
+  "contract_deltas": [],
+  "problems": [],
+  "blocker": null,
+  "public_interfaces_changed": false,
+  "test_entrypoints": ["experiments/persistent_local_index/tests/test_source_lifecycle.py"],
+  "candidate_generation": "test-only strengthening of idempotency preservation and query visibility across location removal",
+  "push_status": "not requested; branch-local commits only"
+}
