@@ -2,19 +2,18 @@
   "schema_version": "remaining-work-progress.v1",
   "frozen_at": "2026-10-03",
   "baseline_total_weight": 100,
-  "build_green_weight": 0,
-  "verified_weight": 0,
-  "ready_weight": 21,
-  "planned_or_blocked_weight": 79,
+  "build_green_weight": 14,
+  "verified_weight": 10,
+  "ready_weight": 16,
+  "planned_or_blocked_weight": 74,
   "ready_h3_ids": [
-    "H3-A01",
-    "H3-B01",
-    "H3-C01",
-    "H3-D01",
-    "H3-E01",
-    "H3-F01"
+    "H3-A02",
+    "H3-B02",
+    "H3-B03",
+    "H3-D03",
+    "H3-D04"
   ],
-  "build_progress_percent": 0,
-  "verification_progress_percent": 0,
-  "note": "H0 is a fresh denominator for work remaining at Atlas freeze; previously completed historical work is outside this denominator."
+  "build_progress_percent": 14,
+  "verification_progress_percent": 10,
+  "note": "Batch-001 reconciled: A01/B01/D01 VERIFIED; C01 VERIFY_READY; five successors READY; E01/E02/E03 DIRTY_BY_CONTRACT_DELTA; F01 PARKED pending remote durability recovery."
 }

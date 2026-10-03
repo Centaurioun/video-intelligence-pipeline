@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "record_type": "remaining_work_batch_reconciliation",
+  "date": "2026-10-03",
+  "canonical_main_at_reconciliation": "d52009c312f1f57a7701d22758cc6e6c8f4aeb3a",
+  "source_launch_pack": ".orchestration/remaining-work/launch-packs/batch-001/manifest.json",
+  "source_batch": "batch-001",
+  "prompts_dispatched": true,
+  "receipts": {
+    "H3-A01": {
+      "status": "VERIFIED",
+      "execution_branch": "execution/h3-a01-batch-001-20261003",
+      "branch_head": "82cc663f6241fa87cd4a7fe8acc048ae34bb777f",
+      "candidate_sha": "1eaed512521144b5a119a0002552f53f71c20eff",
+      "review": "PASS",
+      "review_ref": "execution/h3-a01-batch-001-20261003@82cc663f6241fa87cd4a7fe8acc048ae34bb777f:.orchestration/remaining-work/runs/H3-A01/feature-review.json"
+    },
+    "H3-B01": {
+      "status": "VERIFIED",
+      "execution_branch": "execution/h3-b01-batch-001-20261003",
+      "branch_head": "b113025615c33ccc4466075f2537524d8e7c09df",
+      "candidate_sha": "4bbb267c654dbe3c251041da4b297d7ef1f48556",
+      "review": "ACCEPT",
+      "review_ref": "execution/h3-b01-batch-001-20261003@b113025615c33ccc4466075f2537524d8e7c09df:.orchestration/remaining-work/runs/H3-B01/lanes/feature-review-final.json"
+    },
+    "H3-C01": {
+      "status": "VERIFY_READY",
+      "execution_branch": "execution/h3-c01-batch-001-20261003",
+      "branch_head": "4e9a36883f253e8bc3c61dbaeba86bfbf61e4609",
+      "candidate_sha": "c52b1b8089b2f903cab08ceb673913bab736d5d0",
+      "reason": "Feature review found one valid issue on earlier candidate; repaired candidate requires independent exact-candidate re-review."
+    },
+    "H3-D01": {
+      "status": "VERIFIED",
+      "execution_branch": "execution/h3-d01-batch-001-20261003",
+      "branch_head": "9a79d0a3bb5a1e913d4345d5a0b71850d2c69c13",
+      "candidate_sha": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+      "review": "ACCEPT",
+      "review_ref": "execution/h3-d01-batch-001-20261003@9a79d0a3bb5a1e913d4345d5a0b71850d2c69c13:.orchestration/remaining-work/runs/H3-D01/terminal-receipt.json"
+    },
+    "H3-E01": {
+      "status": "DIRTY_BY_CONTRACT_DELTA",
+      "local_candidate_sha": "9d5d6209cbee04937174df6ba242506fea1bfbc8",
+      "local_head_sha": "4c608052e1352f9a9e60a36921c3c630a466993e",
+      "remote_candidate_observed": false,
+      "contract_delta_id": "H3-E01-CD-001",
+      "delta": "Gate-3 refine adds request_identity to C2 named-byte binding evidence; downstream reconciliation required.",
+      "propagated_dirty": [
+        "H3-E02",
+        "H3-E03"
+      ]
+    },
+    "H3-F01": {
+      "status": "PARKED",
+      "local_candidate_sha": "cf8567cbbba321e79059b5e029e58c326dee9d01",
+      "local_head_sha": "f578a1e7e1581250dbb1f029b0c684638ee9e044",
+      "remote_candidate_observed": false,
+      "problem_id": "H3-F01-REMOTE-DURABILITY-001",
+      "reason": "Build evidence is green but push was withheld by legacy workspace source-authorization failure; remote candidate object is absent."
+    }
+  },
+  "state_transitions": {
+    "verified": [
+      "H3-A01",
+      "H3-B01",
+      "H3-D01"
+    ],
+    "verify_ready": [
+      "H3-C01"
+    ],
+    "newly_ready": [
+      "H3-A02",
+      "H3-B02",
+      "H3-B03",
+      "H3-D03",
+      "H3-D04"
+    ],
+    "dirty_by_contract_delta": [
+      "H3-E01",
+      "H3-E02",
+      "H3-E03"
+    ],
+    "parked": [
+      "H3-F01"
+    ]
+  },
+  "next_launch_pack": ".orchestration/remaining-work/launch-packs/batch-002/manifest.json",
+  "recovery_prompts": [
+    ".orchestration/remaining-work/reconciliation/prompts/01-H3-E01-durability-recovery.md",
+    ".orchestration/remaining-work/reconciliation/prompts/02-H3-F01-durability-recovery.md"
+  ],
+  "safety": {
+    "canonical_main_integration_of_product_candidates": false,
+    "protected_archive_execution": false,
+    "provider_cloud_calls": false,
+    "model_downloads": false,
+    "production_render_export": false,
+    "gate_promotion": false,
+    "real_media_edit_export": false
+  }
+}

@@ -581,8 +581,22 @@
       "title": "Reconcile accepted Task-3 and local Task-4 successor lineage into an executable Gate-0 base",
       "parent_id": "H2-A1",
       "weight": 3,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "1eaed512521144b5a119a0002552f53f71c20eff",
+        "tree": "33f3daacc6125d8f7e81d73224733b08470162aa",
+        "prompt_core_version": "h3-a01-core-v1.0.0",
+        "overlay_version": "h3-a01-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate0_rev18_plan_v7": "aad90adfedd616eee25b8302ce4f937130462bd6",
+          "gate0_task3_frozen_candidate": "a7075eb1bf8b7e7344f937e72d96cf573b3174a9",
+          "gate0_task3_frozen_tree": "a27c26bb9ca3eab2f711418a5364fb93dfe75c01",
+          "gate0_task4_successor_amendment": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+          "gate0_projection_successor_spec": "d3d7a4611e375317e651049bceb345fe0d879744",
+          "gate0_projection_successor_plan": "5770a349b2b052e201d9c49b78092cb41bb38d39"
+        }
+      },
       "dependencies": [],
       "consumed_contracts": [
         {
@@ -625,7 +639,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A01/core.md",
       "prompt_core_sha256": "e53bfee24c1c128837d3088a7a9d2f6f8f9d647fcfac95ee574c2b4d465ae64a",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-A01/overlay.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-001-reconciliation-20261003.json#H3-A01",
       "problem_ids": [],
       "unlocks": [
         "H3-A02"
@@ -637,7 +651,7 @@
       "title": "Implement amended Task-4 parsed projection handoff over accepted Task-3 source",
       "parent_id": "H2-A2",
       "weight": 4,
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -678,7 +692,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A02/core.md",
       "prompt_core_sha256": "b1293ce6ff088095c93e3cc4101c1176fd8ceff55e0639e0b0e621f84c9dc44d",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A02/overlay.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -953,8 +967,20 @@
       "title": "Stabilize product-owned semantic-space, generation, persistence, and index lifecycle contracts",
       "parent_id": "H2-B1",
       "weight": 4,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "4bbb267c654dbe3c251041da4b297d7ef1f48556",
+        "tree": "ad288a556200e2f0aac31cca9c2b1987db079aad",
+        "prompt_core_version": "h3-b01-core-v1.0.0",
+        "overlay_version": "h3-b01-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "persistent_index_terminal": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+          "persistent_index_indexer": "b61db24259cf53f76b687ea572c24bee0037295b",
+          "persistent_index_storage": "c95c180dc44abc59590249880d3162cc8aab7b56",
+          "persistent_index_model_space": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384"
+        }
+      },
       "dependencies": [],
       "consumed_contracts": [
         {
@@ -991,7 +1017,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B01/core.md",
       "prompt_core_sha256": "b3edce675ab69373cee9b994f5e8c54ce402c8baaa6b46128b6619b8e03dcc32",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-B01/overlay.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-001-reconciliation-20261003.json#H3-B01",
       "problem_ids": [],
       "unlocks": [
         "H3-B02",
@@ -1006,7 +1032,7 @@
       "title": "Close retained last-location removal / old-digest activity lifecycle gap",
       "parent_id": "H2-B1",
       "weight": 4,
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -1040,7 +1066,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B02/core.md",
       "prompt_core_sha256": "7e532821f894e1355ec476e9b5c8b45b1bc8d4e9bae5dc34990b813c990c93ae",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B02/overlay.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -1054,7 +1080,7 @@
       "title": "Preserve Attempt-4 exact Top-K/materialization behavior behind a stable search contract",
       "parent_id": "H2-B2",
       "weight": 4,
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -1087,7 +1113,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B03/core.md",
       "prompt_core_sha256": "0b2833f158697e1b182f0bf8b6350bb259671fb237a19e8853172b497ead34df",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B03/overlay.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -1214,8 +1240,19 @@
       "title": "Generalize deterministic source inventory/provenance from one source to a multi-source manifest",
       "parent_id": "H2-C1",
       "weight": 4,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFY_READY",
+      "candidate_generation": {
+        "sha": "c52b1b8089b2f903cab08ceb673913bab736d5d0",
+        "tree": "fe0e97ca12ad5855b595affd177afb2c8aa9b40e",
+        "prompt_core_version": "h3-c01-core-v1.0.0",
+        "overlay_version": "h3-c01-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "vip_fvs_real_source_service": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
+          "real_source_fvs_reconciliation": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+          "vip_fvs_source_adapter": "02971473c5fee65e3018ea2ef06f731dc2ba6be5"
+        }
+      },
       "dependencies": [],
       "consumed_contracts": [
         {
@@ -1476,8 +1513,21 @@
       "title": "Reimplement Gate-1-compatible capability descriptors, common envelope, pinned controls, disjointness, and label firewall",
       "parent_id": "H2-D1",
       "weight": 3,
-      "state": "READY",
-      "candidate_generation": null,
+      "state": "VERIFIED",
+      "candidate_generation": {
+        "sha": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+        "tree": "31d0e1021e3e583195fc7e93bdb2102a70005371",
+        "prompt_core_version": "h3-d01-core-v1.0.0",
+        "overlay_version": "h3-d01-overlay-v1.0.0",
+        "contract_fingerprints": {
+          "canonical_contracts": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+          "gate1_synthetic_candidate": "2db80cdc666ef28e00e078db53d107b00a2bd41c",
+          "execution_portfolio_design": "ab92ab94584978e4c5d71450724b5b932ac80188",
+          "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
+          "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+          "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+        }
+      },
       "dependencies": [],
       "consumed_contracts": [
         {
@@ -1521,7 +1571,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D01/core.md",
       "prompt_core_sha256": "da64fc59521bfce246f3a248853dafff1d50e2baa2e93e28bb7fef84959697cf",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-D01/overlay.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-001-reconciliation-20261003.json#H3-D01",
       "problem_ids": [],
       "unlocks": [
         "H3-D03",
@@ -1534,7 +1584,7 @@
       "title": "Generalize source-native measured refinement request/authority from the accepted FVS path",
       "parent_id": "H2-E1",
       "weight": 4,
-      "state": "READY",
+      "state": "DIRTY_BY_CONTRACT_DELTA",
       "candidate_generation": null,
       "dependencies": [],
       "consumed_contracts": [
@@ -1570,7 +1620,9 @@
       "prompt_core_sha256": "ebab6e2857f0e5f9b7d52bd01428c6417bc1a18b1a580ed6c2f7266324cedfea",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-E01/overlay.json",
       "verification_ref": null,
-      "problem_ids": [],
+      "problem_ids": [
+        "H3-E01-CD-001"
+      ],
       "unlocks": [
         "H3-E02",
         "H3-E03"
@@ -1582,7 +1634,7 @@
       "title": "Generalize explicit human decision, revision binding, and editorial resume semantics",
       "parent_id": "H2-E1",
       "weight": 3,
-      "state": "PLANNED",
+      "state": "DIRTY_BY_CONTRACT_DELTA",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -1628,7 +1680,9 @@
       "prompt_core_sha256": "0c7700ba9bafd5573e780c334d3f99225b5b87993b3c5945fc95e2c189967a58",
       "overlay_ref": null,
       "verification_ref": null,
-      "problem_ids": [],
+      "problem_ids": [
+        "H3-E01-CD-001"
+      ],
       "unlocks": [
         "H3-E03"
       ]
@@ -1639,7 +1693,7 @@
       "title": "Generalize versioned edit-plan assembly with source revisions, measured refinement attribution, and decision provenance",
       "parent_id": "H2-E2",
       "weight": 3,
-      "state": "PLANNED",
+      "state": "DIRTY_BY_CONTRACT_DELTA",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -1692,7 +1746,9 @@
       "prompt_core_sha256": "fe93a32a7e4eb7b97cae2f79ae631324c85a8f841667a0240629a7af7b6c0a2f",
       "overlay_ref": null,
       "verification_ref": null,
-      "problem_ids": [],
+      "problem_ids": [
+        "H3-E01-CD-001"
+      ],
       "unlocks": [
         "H3-E04"
       ]
@@ -1819,7 +1875,7 @@
       "title": "Port Gate-2 measurement, preregistration, and evidence-to-mechanism contracts onto the current pipeline",
       "parent_id": "H2-F1",
       "weight": 3,
-      "state": "READY",
+      "state": "PARKED",
       "candidate_generation": null,
       "dependencies": [],
       "consumed_contracts": [
@@ -1874,7 +1930,9 @@
       "prompt_core_sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay.json",
       "verification_ref": null,
-      "problem_ids": [],
+      "problem_ids": [
+        "H3-F01-REMOTE-DURABILITY-001"
+      ],
       "unlocks": [
         "H3-F02"
       ]
@@ -2272,7 +2330,7 @@
       "title": "Reimplement controlled one-axis comparison, validity/outcome separation, and omission/failure accounting",
       "parent_id": "H2-D2",
       "weight": 2,
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -2314,7 +2372,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D03/core.md",
       "prompt_core_sha256": "deaab14c0eba5de6174bcad15f865b9c4d4ecb808af0b37452cc98e7131fc014",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-D03/overlay.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -2327,7 +2385,7 @@
       "title": "Reimplement Gate-1 artifact/control/verifier layer against current contracts without importing stale controller eligibility",
       "parent_id": "H2-D2",
       "weight": 2,
-      "state": "PLANNED",
+      "state": "READY",
       "candidate_generation": null,
       "dependencies": [
         {
@@ -2370,7 +2428,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D04/core.md",
       "prompt_core_sha256": "f3aca5097b0fef0ca7192383d603b29751f584a20e988ca06ee62f292e3dfced",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-D04/overlay.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
