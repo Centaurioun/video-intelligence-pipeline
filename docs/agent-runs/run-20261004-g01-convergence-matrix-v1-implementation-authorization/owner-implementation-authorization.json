@@ -1,0 +1,73 @@
+{
+  "record_version": "owner-implementation-authorization.v1",
+  "task": "G01-CONVERGENCE-MATRIX-V1-DURABLE-IMPLEMENTATION-AUTHORIZATION",
+  "status": "AUTHORIZED_BOUNDED_INFRASTRUCTURE_IMPLEMENTATION",
+  "recorded_date": "2026-10-04",
+  "authority_source": "explicit_owner_authorization_in_task_request",
+  "binding": {
+    "canonical_main_sha_at_authorization_start": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "planning_branch": "planning/g01-convergence-matrix-v1-20261003",
+    "planning_head": "5e8f70bdd0b0742b17d6e43d3d61a805e90cf7ad",
+    "approved_spec": {
+      "path": "docs/superpowers/specs/2026-10-03-g01-convergence-matrix-v1.md",
+      "sha256": "389921d66bd309e691f1c55a38f73cfb2463e99d74eee77b62bef27f7038bfef"
+    },
+    "approved_corrected_plan": {
+      "path": "docs/superpowers/plans/2026-10-03-g01-convergence-matrix-v1-implementation-plan.md",
+      "sha256": "b0321c43e9496f3991a254a2257288a32202c20441fe12d7e3d6bfca6895011c"
+    },
+    "future_root_task_ids_in_order": [
+      "H3-A07",
+      "H3-B05",
+      "H3-C05",
+      "H3-D05",
+      "H3-E05",
+      "H3-F03"
+    ],
+    "schema_path": "schemas/orchestration/convergence-matrix.v1.schema.json",
+    "runtime_matrix_path": ".orchestration/remaining-work/convergence/H3-G01/convergence-matrix.json"
+  },
+  "authorized_infrastructure_operation_classes": [
+    "closed_schema",
+    "canonical_json_serialization_and_digest",
+    "immutable_git_candidate_and_evidence_binding",
+    "root_candidate_evidence_and_digest_semantic_validation",
+    "15_pair_completeness_adjudication_and_integration_order_validation",
+    "g01_matrix_writer_infrastructure",
+    "read_only_matrix_verifier",
+    "g02_exact_matrix_consumer_and_preflight_infrastructure",
+    "g02_launch_preflight_wiring",
+    "adversarial_historical_and_current_orchestration_verification"
+  ],
+  "exclusions": [
+    "successful_real_g01_matrix_generation_before_all_six_exact_roots_have_build_green_candidate_commit_tree_identities_and_required_evidence",
+    "fabricated_placeholder_inferred_or_branch_name_only_candidates_reviews_evidence_or_pair_findings",
+    "g02_product_integration",
+    "g03_final_verification",
+    "dependency_installation_or_environment_provisioning",
+    "network_egress_provider_cloud_or_other_external_service_calls",
+    "protected_or_archive_execution_or_retrieval",
+    "model_download_or_execution",
+    "production_export_or_rendering",
+    "gate_promotion",
+    "canonical_main_integration_or_merge",
+    "atlas_mutation",
+    "g01_g02_or_g03_frozen_core_mutation_or_rewriting",
+    "destructive_git_operations"
+  ],
+  "authorization_flags": {
+    "IMPLEMENTATION_AUTHORIZED": true,
+    "REAL_G01_MATRIX_GENERATION_AUTHORIZED_NOW": false,
+    "G02_PRODUCT_INTEGRATION_AUTHORIZED": false,
+    "G03_FINAL_VERIFICATION_AUTHORIZED": false,
+    "DEPENDENCY_INSTALLATION_AUTHORIZED": false,
+    "NETWORK_EGRESS_AUTHORIZED": false,
+    "CANONICAL_MAIN_INTEGRATION_AUTHORIZED": false
+  },
+  "present_task_write_scope": "authority_and_evidence_files_only",
+  "implementation_authority_scope": "approved_spec_and_corrected_plan_operation_classes_only",
+  "implementation_not_performed_by_this_record": true,
+  "atlas_mutation_authorized": false,
+  "frozen_core_mutation_authorized": false,
+  "canonical_main_integration_authorized": false
+}
