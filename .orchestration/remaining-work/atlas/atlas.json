@@ -1189,7 +1189,7 @@
       "title": "Decouple FVS retrieval/local-semantic adapters from experiment-shaped coupling through a stable product seam",
       "parent_id": "H2-B2",
       "weight": 3,
-      "state": "VERIFY_READY",
+      "state": "VERIFIED",
       "candidate_generation": {
         "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
         "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
@@ -1263,7 +1263,7 @@
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B04/core.md",
       "prompt_core_sha256": "7e6cd14d017776d6f8f871db12f7befb3144e280420312705656c529a73e7cec",
       "overlay_ref": ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-002.json",
-      "verification_ref": null,
+      "verification_ref": ".orchestration/remaining-work/reconciliation/batch-006-b04-verification-reconciliation-20261003.json",
       "problem_ids": [],
       "unlocks": [
         "H3-B05",

@@ -1,0 +1,112 @@
+{
+  "schema_version": "remaining-work-b04-verification-reconciliation.v1",
+  "record_type": "remaining_work_verification_reconciliation",
+  "date": "2026-10-03",
+  "task": "H3-B04",
+  "status": "RECONCILED",
+  "transition": {
+    "from": "VERIFY_READY",
+    "to": "VERIFIED"
+  },
+  "candidate": {
+    "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+    "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df"
+  },
+  "verification_evidence": {
+    "branch": "verification/h3-b04-batch-006-20261003",
+    "head": "265fc86bfbd5bfa76fc9ebfaf13c5d7e7bdae293",
+    "receipt_ref": ".orchestration/remaining-work/runs/H3-B04/verification/batch-006-verification.json",
+    "receipt_blob": "d722dcbb3853f4b7d35147e83c35fba938e929ed",
+    "feature_review_ref": ".orchestration/remaining-work/runs/H3-B04/verification/batch-006-feature-review.md",
+    "feature_review_blob": "c262c2294a6c3b7f047f74ed8e07e6e063bfb758"
+  },
+  "review_disposition": {
+    "disposition": "NO_BLOCKING_DEFECTS; RECOMMEND ACCEPT WITH SCOPE NOTES",
+    "blocking_findings": 0,
+    "nonblocking_findings": 2,
+    "findings": [
+      "Existing recursive directory-input semantics are preserved.",
+      "GenerationSpec and IndexSummary are exported in the seam signatures."
+    ]
+  },
+  "preflights": {
+    "packet": {
+      "status": "PASS",
+      "canonical_ref": "origin/main",
+      "canonical_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89"
+    },
+    "workspace": {
+      "status": "PASS",
+      "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+      "candidate_tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
+      "working_tree": "CLEAN"
+    }
+  },
+  "dependency_ancestry": {
+    "status": "PASS",
+    "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+    "dependencies": [
+      {
+        "task": "H3-B01",
+        "sha": "4bbb267c654dbe3c251041da4b297d7ef1f48556",
+        "is_ancestor": true
+      },
+      {
+        "task": "H3-B03",
+        "sha": "b73416b731b5332d780c56692ee5f42911d1fae8",
+        "is_ancestor": true
+      }
+    ]
+  },
+  "consumed_contracts": [
+    {
+      "id": "vip_fvs_local_semantic",
+      "fingerprint": "851b18616d0b2e338e8221728bcfa5b423462156"
+    },
+    {
+      "id": "vip_fvs_retrieval_adapter",
+      "fingerprint": "473948ce43ecc41f1b5e68a0208f58b217457fd0"
+    },
+    {
+      "id": "persistent_index_attempt4",
+      "fingerprint": "279c585d62becee5d369077c063d634fe54524a5"
+    },
+    {
+      "id": "persistent_index_model_space",
+      "fingerprint": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384"
+    },
+    {
+      "id": "persistent_index_search",
+      "fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2"
+    }
+  ],
+  "produced_contracts": [
+    {
+      "id": "vip_fvs_retrieval_adapter",
+      "fingerprint": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "candidate_blob": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6"
+    },
+    {
+      "id": "vip_fvs_local_semantic",
+      "fingerprint": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
+      "candidate_blob": "a00fd25861358a022f1fcfc97eae434f5bd62bc8"
+    },
+    {
+      "id": "vip_fvs_semantic_index",
+      "fingerprint": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+      "candidate_blob": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+    }
+  ],
+  "blocking_findings": [],
+  "batch_006": {
+    "disposition": "PRESERVED_UNCHANGED_HISTORICAL_EVIDENCE",
+    "manifest_ref": ".orchestration/remaining-work/launch-packs/batch-006/manifest.json",
+    "manifest_blob_at_base": "fec39ca37dfab9a179f2c7f578be54d79913d2f3",
+    "historical_verifier": "FAIL_PREEXISTING_INTERNAL_RESOURCE_LEASE_MISMATCH",
+    "successor_launch_pack": "NOT_GENERATED_PENDING_OTHER_TASK_OUTCOME_RECONCILIATION",
+    "historical_verifier_detail": "scripts/verify-remaining-work-atlas.py --historical-launch-pack reports that the embedded resource_leases differ between the historical H3-A03 prompt (LIGHTWEIGHT_CPU_TEST only) and other Batch-006 prompts. Batch-006 files remain unchanged; this mismatch is not caused by the B04 reconciliation."
+  },
+  "product_code_imported": false,
+  "canonical_main_modified": false,
+  "reconciled_against_main": "0f5b2c22965870578a4f57bd5fdcf84569c07a89"
+}
