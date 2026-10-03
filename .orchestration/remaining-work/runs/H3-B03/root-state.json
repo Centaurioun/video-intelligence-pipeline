@@ -109,9 +109,11 @@
   },
   "durability": {
     "remote_execution_branch": "execution/h3-b03-batch-002-20261003",
-    "pre_push_fetch": "PASS; remote execution branch absent, no advancement to reconcile",
-    "push_status": "PENDING",
-    "execution_head_equals_remote": "PENDING"
+    "first_checkpoint_sha": "27230ca2f56d5137f49ed29663ab4fc9bb17a257",
+    "first_checkpoint_push": "SUCCESS; non-force new branch push",
+    "final_receipt_commit": "recorded in Frozen Core terminal receipt",
+    "final_push_status": "PENDING",
+    "execution_head_equals_remote": "PENDING_FINAL_RECEIPT_PUSH"
   },
   "unlocks": [
     "H3-B04"
