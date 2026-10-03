@@ -1,0 +1,54 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "{{TASK_ID}}",
+  "prompt_core": {
+    "version": "{{CORE_VERSION}}",
+    "sha256": "{{CORE_SHA256}}",
+    "goal": "{{GOAL}}",
+    "dependencies": [],
+    "expected_deliverables": [],
+    "read_scope": [],
+    "write_domain": [],
+    "consumed_contracts": [],
+    "prohibited_scope": [],
+    "focused_tests": [],
+    "verification_hooks": [
+      "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "verification-before-completion"
+    ],
+    "h4_decomposition_guidance": [],
+    "parallelism_contract": [
+      "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "ROOT_IS_CONTROL_PLANE",
+      "RECYCLE_TERMINAL_CHILD_SLOTS",
+      "EXCLUSIVE_WRITER_OWNERSHIP",
+      "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT"
+    ],
+    "failure_policy": {
+      "systematic_debugging_on_unexpected_failure": true,
+      "max_failed_generations_per_root_cause_family": 3,
+      "continue_unaffected_ready_work": true,
+      "contract_delta_action": "DIRTY_BY_CONTRACT_DELTA"
+    },
+    "receipt_contract": {
+      "required_fields": [
+        "TASK",
+        "STATUS",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "FOCUSED_TESTS",
+        "CANDIDATE_GENERATION",
+        "CONTRACT_DELTAS",
+        "PROBLEMS",
+        "DURABLE_HANDOFF",
+        "UNLOCKS",
+        "PUSH_STATUS"
+      ]
+    },
+    "executor_mode": "{{EXECUTOR_MODE}}",
+    "resource_class": "{{RESOURCE_CLASS}}"
+  }
+}
