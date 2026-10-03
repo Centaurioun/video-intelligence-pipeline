@@ -499,25 +499,75 @@ def verify_launch_pack(
         problems.add("launch pack entries must be a list")
         return
 
+    expected_state = {"BUILD": "READY", "VERIFY": "VERIFY_READY", "REPAIR": "REPAIRING"}
     task_ids: list[str] = []
+    normalized: list[tuple[str, str, str, str]] = []
+
     for entry in entries:
         task_id = entry.get("task_id") if isinstance(entry, dict) else None
         if not isinstance(task_id, str) or task_id not in by_id:
             problems.add(f"unknown launch task: {task_id!r}")
             continue
         task_ids.append(task_id)
+
+        lane = entry.get("lane", "BUILD")
+        if lane not in expected_state:
+            problems.add(f"invalid launch lane for {task_id}: {lane!r}")
+            continue
+
         state = by_id[task_id].get("state")
-        if state != "READY":
+        if state != expected_state[lane]:
+            if lane == "BUILD":
+                problems.add(
+                    f"launch entry is not READY: {task_id} state={state}"
+                )
+            else:
+                problems.add(
+                    f"launch entry state/lane mismatch: {task_id} lane={lane} state={state}"
+                )
+
+        write_mode = entry.get(
+            "write_mode", "READ_ONLY" if lane == "VERIFY" else "WRITE"
+        )
+        if lane == "VERIFY" and write_mode != "READ_ONLY":
+            problems.add(f"VERIFY launch entry must be READ_ONLY: {task_id}")
+        if lane != "VERIFY" and write_mode != "WRITE":
+            problems.add(f"{lane} launch entry must be WRITE: {task_id}")
+
+        expected_executor = (
+            "VERIFY_ONLY"
+            if lane == "VERIFY"
+            else "REPAIR_CELL"
+            if lane == "REPAIR"
+            else by_id[task_id].get("executor_mode")
+        )
+        executor = entry.get("executor_mode", expected_executor)
+        if executor != expected_executor:
             problems.add(
-                f"launch entry is not READY: {task_id} state={state}"
+                f"launch executor mismatch for {task_id}: {executor!r} != {expected_executor!r}"
             )
+
+        expected_resource = (
+            "LIGHTWEIGHT_CPU_TEST"
+            if lane == "VERIFY"
+            else by_id[task_id].get("resource_class")
+        )
+        resource = entry.get("resource_class", expected_resource)
+        if resource != expected_resource:
+            problems.add(
+                f"launch resource mismatch for {task_id}: {resource!r} != {expected_resource!r}"
+            )
+
+        normalized.append((task_id, lane, write_mode, resource))
 
     for task_id, count in Counter(task_ids).items():
         if count > 1:
             problems.add(f"duplicate launch task: {task_id}")
 
     owned: list[tuple[str, str]] = []
-    for task_id in task_ids:
+    for task_id, _lane, write_mode, _resource in normalized:
+        if write_mode != "WRITE":
+            continue
         for path in by_id[task_id].get("write_domain") or []:
             if not isinstance(path, str):
                 problems.add(f"invalid write_domain path for {task_id}")
@@ -530,7 +580,7 @@ def verify_launch_pack(
                     )
             owned.append((task_id, path))
 
-    counts = Counter(by_id[task_id].get("resource_class") for task_id in task_ids)
+    counts = Counter(resource for _task, _lane, _mode, resource in normalized)
     leases = atlas.get("resource_leases") or {}
     for resource_class, count in counts.items():
         limit = leases.get(resource_class)
@@ -539,7 +589,6 @@ def verify_launch_pack(
                 "resource lease exceeded: "
                 f"{resource_class} count={count} limit={limit}"
             )
-
 
 def parse_args():
     parser = argparse.ArgumentParser(
