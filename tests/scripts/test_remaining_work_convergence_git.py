@@ -102,6 +102,13 @@ class CandidateIdentityTests(unittest.TestCase):
         self.assertEqual(len(self.commit), 40)
         self.assertEqual(self.resolve().candidate_sha, self.commit)
 
+    def test_candidate_identity_ignores_replace_refs(self) -> None:
+        replacement = commit_file(self.repo, "candidate.txt", b"replacement tree\n", "replacement")
+        git(self.repo, "replace", self.commit, replacement)
+        identity = self.resolve(candidate_sha=self.commit, tree_sha=self.tree)
+        self.assertEqual(identity.candidate_sha, self.commit)
+        self.assertEqual(identity.tree_sha, self.tree)
+
     def test_64_hex_object_ids_when_supported(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             repo = Path(temp)
@@ -202,6 +209,13 @@ class EvidenceBindingTests(unittest.TestCase):
         ref["locator"] = {**ref["locator"], "blob_sha": "f" * len(self.blob)}
         with self.assertRaises((ValueError, RuntimeError)):
             self.verify(ref)
+
+    def test_evidence_resolution_ignores_commit_replace_refs(self) -> None:
+        replacement = commit_file(
+            self.repo, "evidence/receipt.json", b'{"receipt":"replacement"}\n', "replacement receipt"
+        )
+        git(self.repo, "replace", self.commit, replacement)
+        self.assertIsNone(self.verify(self.evidence_ref()))
 
 
 if __name__ == "__main__":
