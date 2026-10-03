@@ -1,0 +1,41 @@
+{
+  "run_id": "H3-B05-BATCH-006-20261003",
+  "goal_id": "EXECUTE-BATCH006-H3-B05-BUILD",
+  "lane_id": "H3-B05-H4-CLI",
+  "status": "IMPLEMENTED_UNINTEGRATED",
+  "base_sha": "de94749849194976b3097d4d63787928eca02e7e",
+  "head_sha": "2bd0d89a5ad690da052191efdcc28c5826e4cf15",
+  "model": {
+    "requested": "gpt-6-luna",
+    "resolved": "gpt-6-luna",
+    "reasoning": "medium",
+    "family": "LUNA"
+  },
+  "changed_paths": [
+    "src/vip_fvs/cli.py",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/cli.json"
+  ],
+  "public_interface_deltas": [
+    "Added index-local with required --source and --index-root.",
+    "Added query-local with required --query and --index-root, and no source-path option.",
+    "Both commands accept explicit --fake-embedder or explicit local model identity inputs; no fake fallback is selected implicitly.",
+    "Added injectable dispatch helpers _index_local(args) and _query_local(args), calling coordinator.index_local_source/query_local_index.",
+    "Existing run, prepare-real, resume-real, and preview-real parser and dispatch paths remain in place."
+  ],
+  "verification": {
+    "pre_implementation_red": "8 failures, zero passed, collection successful",
+    "cli_focused": "PYTHONPATH=experiments:src:. .venv/bin/python -m pytest -q tests/vip_fvs/integration/test_product_index_query.py -k 'cli_' => 4 passed, 4 deselected",
+    "compile": ".venv/bin/python -m compileall -q src/vip_fvs/cli.py => passed",
+    "diff_check": "git diff --check => passed",
+    "full_focused_file": "Not green on base: coordinator functions index_local_source/query_local_index are absent; failures include four coordinator API tests and two CLI fail-closed cases blocked by absent coordinator import before validation was reordered. Rerun after coordinator lane integration."
+  },
+  "problems": [
+    {
+      "id": "H3-B05-CLI-DEP-COORDINATOR",
+      "status": "OPEN_DEPENDENCY",
+      "detail": "Coordinator local-index/query functions are not present on exact base; integration test file remains blocked until that owned lane is integrated."
+    }
+  ],
+  "blocker_state": "No implementation blocker; awaiting coordinator surface integration for end-to-end focused verification.",
+  "state_path": ".orchestration/remaining-work/runs/H3-B05/lanes/cli.json"
+}
