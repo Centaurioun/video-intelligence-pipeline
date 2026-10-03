@@ -137,6 +137,40 @@ def test_task_mode_rejects_failed_preflight(tmp_path):
     assert "task_missing_from_atlas" in result.stderr
 
 
+def test_task_mode_rejects_caller_supplied_preflight_script(tmp_path):
+    _, worktree, _ = make_atlas_repo(tmp_path)
+    fake_root = tmp_path / "fake-preflight-root"
+    (fake_root / "scripts").mkdir(parents=True)
+    fake = fake_root / "scripts/preflight-remaining-work-launch.py"
+    fake.write_text("import json; print(json.dumps({'status': 'PASS'}))\n")
+    result = run_verify(
+        worktree,
+        "--task-mode",
+        "--task-id", "H3-X01",
+        "--overlay", ".orchestration/remaining-work/prompts/H3-X01/overlay.json",
+        "--preflight-root", str(fake_root),
+    )
+    assert result.returncode != 0
+    assert "TASK-MODE PASS" not in result.stdout
+    assert "TASK-MODE FAIL" in result.stderr
+
+
+def test_task_mode_rejects_dirty_canonical_preflight_inputs(tmp_path):
+    root, worktree, _ = make_atlas_repo(tmp_path)
+    atlas = root / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas.write_text(atlas.read_text() + "\n")
+    result = run_verify(
+        worktree,
+        "--task-mode",
+        "--task-id", "H3-X01",
+        "--overlay", ".orchestration/remaining-work/prompts/H3-X01/overlay.json",
+        "--preflight-root", str(root),
+    )
+    assert result.returncode != 0
+    assert "TASK-MODE PASS" not in result.stdout
+    assert "canonical_preflight_root_dirty" in result.stderr
+
+
 def test_task_mode_cannot_satisfy_require_pushed(tmp_path):
     _, worktree, _ = make_atlas_repo(tmp_path)
     result = run_verify(

@@ -47,12 +47,24 @@ if [[ "$task_mode" -eq 1 ]]; then
     printf 'usage: %s --task-mode --task-id ID --overlay PATH --preflight-root PATH\n' "$0" >&2
     exit 2
   fi
-  preflight_root="$(cd "$preflight_root" 2>/dev/null && pwd)"
-  if [[ -z "$preflight_root" || ! -f "$preflight_root/scripts/preflight-remaining-work-launch.py" ]]; then
-    printf 'TASK-MODE FAIL task=%s reason=preflight_root_or_script_unavailable\n' "$task_id" >&2
+  preflight_root="$(cd "$preflight_root" 2>/dev/null && pwd -P)"
+  canonical_main_root="$(git -C "$workspace_root" worktree list --porcelain 2>/dev/null \
+    | awk '$1 == "worktree" { path = substr($0, 10) } \
+           $1 == "branch" && $2 == "refs/heads/main" { print path; exit }')"
+  if [[ -z "$canonical_main_root" || "$preflight_root" != "$canonical_main_root" ]]; then
+    printf 'TASK-MODE FAIL task=%s reason=preflight_root_not_canonical_main_worktree\n' "$task_id" >&2
     exit 1
   fi
-  preflight_output="$(python3 "$preflight_root/scripts/preflight-remaining-work-launch.py" workspace \
+  if [[ -n "$(git -C "$canonical_main_root" status --porcelain 2>/dev/null)" ]]; then
+    printf 'TASK-MODE FAIL task=%s reason=canonical_preflight_root_dirty\n' "$task_id" >&2
+    exit 1
+  fi
+  preflight_script="$(git -C "$workspace_root" show main:scripts/preflight-remaining-work-launch.py 2>/dev/null)"
+  if [[ -z "$preflight_script" ]]; then
+    printf 'TASK-MODE FAIL task=%s reason=canonical_preflight_script_unavailable\n' "$task_id" >&2
+    exit 1
+  fi
+  preflight_output="$(python3 -c "$preflight_script" workspace \
     --root "$preflight_root" --task-id "$task_id" --overlay "$task_overlay" \
     --worktree "$workspace_root" 2>&1)"
   preflight_status=$?
