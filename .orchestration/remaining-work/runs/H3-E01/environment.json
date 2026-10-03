@@ -1,0 +1,39 @@
+{
+  "schema_version": "remaining-work-environment-recovery.v1",
+  "task_id": "H3-E01",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "environment": "/Users/yusuf/.codex/worktrees/h3-e01-batch-001-20261003/video-intelligence-pipeline/.venv-gate0",
+  "runtime": {
+    "python": "3.12.13",
+    "package_manager": "uv",
+    "python_provision_command": "uv venv .venv-gate0 --python python3"
+  },
+  "packages": [
+    {
+      "name": "pytest",
+      "version": "8.3.3",
+      "source": "requirements/gate0.lock",
+      "install_command": "uv pip install --python .venv-gate0/bin/python -r requirements/gate0.lock"
+    },
+    {
+      "name": "numpy",
+      "version": "2.5.3",
+      "source": "public package index or local uv cache; exact source not reported by installer",
+      "install_command": "uv pip install --python .venv-gate0/bin/python numpy"
+    },
+    {
+      "name": "pillow",
+      "version": "12.3.0",
+      "source": "public package index or local uv cache; exact source not reported by installer",
+      "install_command": "uv pip install --python .venv-gate0/bin/python pillow"
+    }
+  ],
+  "import_path_adjustment": {
+    "reason": "persistent_local_index remains at experiments/persistent_local_index in the exact task base, while the frozen command sets PYTHONPATH=src:.",
+    "environment_file": ".venv-gate0/lib/python3.12/site-packages/remaining_work_experiments.pth",
+    "value": "absolute experiments/ directory path for this isolated worktree"
+  },
+  "network_use": "NOT_OBSERVED",
+  "verification_command": "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+  "verification_result": "PASS: 93 passed"
+}

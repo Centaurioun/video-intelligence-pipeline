@@ -35,6 +35,8 @@ def _install_gate3(monkeypatch, *, measured, binding=True):
     class PtsTable:
         def __init__(self, time_base, ticks):
             self.time_base, self.ticks = time_base, ticks
+        def is_boundary_member(self, tick):
+            return tick in self.ticks
 
     pts.PtsTable = PtsTable
     rational = types.ModuleType("gate3.rational")
@@ -70,7 +72,7 @@ def _install_gate3(monkeypatch, *, measured, binding=True):
     return calls
 
 
-def _hit(path, digest, *, pts=40, timebase=(1, 25)):
+def _hit(path, digest, *, pts=40, timebase=(1, 1000)):
     return {
         "source_path": str(path), "source_sha256": digest, "pts": pts,
         "timebase_num": timebase[0], "timebase_den": timebase[1],
@@ -93,7 +95,7 @@ def test_nominal_fps_cannot_rewrite_nonuniform_source_pts(tmp_path, monkeypatch)
     )
 
     refine_retrieval_candidate(
-        _hit(source, digest, pts=160, timebase=(1, 25)),
+        _hit(source, digest, pts=160, timebase=(1, 1000)),
         source_revision_id="rev-vfr", requested_pts=(80, 280), declared_rate=25,
     )
 
@@ -102,7 +104,7 @@ def test_nominal_fps_cannot_rewrite_nonuniform_source_pts(tmp_path, monkeypatch)
     assert calls["requested"] != (3_200, 11_200)  # 25-fps arithmetic in source ticks
 
 
-def test_measured_timebase_wins_over_locator_timebase(tmp_path, monkeypatch):
+def test_declared_locator_timebase_mismatch_refuses(tmp_path, monkeypatch):
     source, digest = _source(tmp_path)
     calls = _install_gate3(
         monkeypatch,
@@ -110,13 +112,12 @@ def test_measured_timebase_wins_over_locator_timebase(tmp_path, monkeypatch):
                   "stream_index": 0},
     )
 
-    refine_retrieval_candidate(
-        _hit(source, digest, pts=1, timebase=(1, 25)),
-        source_revision_id="rev-timebase", requested_pts=(3_600, 9_000),
-    )
-
-    assert calls["table"].time_base.den == 90_000
-    assert calls["table"].time_base.den != 25
+    with pytest.raises(RefinementRefusal, match="timebase"):
+        refine_retrieval_candidate(
+            _hit(source, digest, pts=1, timebase=(1, 25)),
+            source_revision_id="rev-timebase", requested_pts=(3_600, 9_000),
+        )
+    assert "requested" not in calls
 
 
 def test_selected_stream_is_forwarded_and_cross_stream_binding_fails_closed(
@@ -126,18 +127,17 @@ def test_selected_stream_is_forwarded_and_cross_stream_binding_fails_closed(
     calls = _install_gate3(
         monkeypatch,
         measured={"media_timescale": 48_000, "pts_ticks": (0, 1_920, 4_800),
-                  "stream_index": 1},
+                  "stream_index": 0},
     )
 
-    result = refine_retrieval_candidate(
-        _hit(source, digest, pts=1, timebase=(1, 25)),
-        source_revision_id="rev-stream", requested_pts=(1_920, 4_800),
-        stream_index=0, selected_stream_index=1,
-    )
-
+    with pytest.raises(RefinementRefusal, match="stream"):
+        refine_retrieval_candidate(
+            _hit(source, digest, pts=1, timebase=(1, 1000)),
+            source_revision_id="rev-stream", requested_pts=(1_920, 4_800),
+            stream_index=1, selected_stream_index=1,
+        )
     assert calls["selected_stream_index"] == 1
-    assert calls["table"].time_base.den == 48_000
-    assert result.binding_eligible is False
+    assert calls.get("requested") is None
 
 
 def test_semantic_locator_cannot_be_promoted_by_synthetic_exact_endpoints(

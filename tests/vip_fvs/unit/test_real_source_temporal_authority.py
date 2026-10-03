@@ -212,6 +212,86 @@ def test_no_rate_field_is_consulted_for_endpoint_selection() -> None:
         assert forbidden not in source_text, f"nominal-rate field consulted: {forbidden}"
 
 
+def test_refinement_request_is_closed_and_source_native() -> None:
+    from dataclasses import FrozenInstanceError
+
+    from gate3.refinement_request import RefinementRequest
+
+    request = RefinementRequest(
+        request_id="request-1",
+        candidate_assertion_ref="assertion-1",
+        source_revision_id="revision-1",
+        source_locator="/tmp/source.mp4",
+        expected_source_sha256="a" * 64,
+        selected_stream_index=0,
+        requested_start_pts=40,
+        requested_end_pts=80,
+        producer_attempt_id="attempt-1",
+        idempotency_key="stage-key-1",
+        expected_timebase=(1, 1000),
+    )
+    assert request.requested_start_pts == 40
+    assert request.expected_timebase == (1, 1000)
+    with pytest.raises(FrozenInstanceError):
+        request.request_id = "changed"
+    with pytest.raises(TypeError):
+        RefinementRequest(
+            request_id="request-1",
+            candidate_assertion_ref="assertion-1",
+            source_revision_id="revision-1",
+            source_locator="/tmp/source.mp4",
+            expected_source_sha256="a" * 64,
+            selected_stream_index=0,
+            requested_start_pts=40,
+            requested_end_pts=80,
+            producer_attempt_id="attempt-1",
+            idempotency_key="stage-key-1",
+            unexpected_field="closed",
+        )
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"requested_start_pts": True},
+        {"requested_start_pts": 40.0},
+        {"requested_end_pts": False},
+        {"requested_end_pts": 80.0},
+        {"requested_end_pts": 40},
+        {"requested_end_pts": 39},
+        {"expected_source_sha256": "not-a-digest"},
+        {"source_revision_id": ""},
+        {"source_locator": ""},
+        {"candidate_assertion_ref": ""},
+        {"selected_stream_index": True},
+        {"selected_stream_index": -1},
+        {"producer_attempt_id": ""},
+        {"idempotency_key": ""},
+        {"expected_timebase": (1, True)},
+        {"expected_timebase": (0, 1000)},
+    ],
+)
+def test_refinement_request_rejects_malformed_authority_inputs(overrides) -> None:
+    from gate3.refinement_request import RefinementRequest
+
+    values = {
+        "request_id": "request-1",
+        "candidate_assertion_ref": "assertion-1",
+        "source_revision_id": "revision-1",
+        "source_locator": "/tmp/source.mp4",
+        "expected_source_sha256": "a" * 64,
+        "selected_stream_index": 0,
+        "requested_start_pts": 40,
+        "requested_end_pts": 80,
+        "producer_attempt_id": "attempt-1",
+        "idempotency_key": "stage-key-1",
+        "expected_timebase": None,
+    }
+    values.update(overrides)
+    with pytest.raises((TypeError, ValueError)):
+        RefinementRequest(**values)
+
+
 # --------------------------------------------------------------------------
 # D-PROV-1.C — pre-publication authoritative-refinement / probe timebase gate
 # These exercise the full preparation path with deterministic synthetic bytes
