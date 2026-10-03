@@ -1,0 +1,38 @@
+{
+  "schema_version": "remaining-work-run-state.v1",
+  "task_id": "H3-F01",
+  "run_id": "h3-f01-batch-001-20261003",
+  "status": "BUILDING",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "branch": "execution/h3-f01-batch-001-20261003",
+  "worktree": "/Users/yusuf/.codex/worktrees/h3-f01-batch-001-20261003/video-intelligence-pipeline",
+  "canonical_main_observed": "ec1f45b4a87daaad98ec09c17cfcc114550d9730",
+  "codex_model_policy": {
+    "requested_family": "LUNA",
+    "reasoning": "medium",
+    "child_model": "gpt-6-luna"
+  },
+  "packet_preflight": "PASS",
+  "workspace_preflight": "PASS",
+  "verification": {
+    "focused_tests": "32 passed",
+    "compileall": "PASS",
+    "schema_json_parse_duplicate_keys": "PASS",
+    "jsonschema_validation": "NOT_AVAILABLE",
+    "red_green": [
+      "measurement lane observed 7 behavior-level failures before implementation, then 7 passed",
+      "preregistration lane observed 1 behavior-level ENV_ADMIN concurrency failure before fix, then suite passed",
+      "root observed null-placeholder fingerprint test fail before fix, then test passed"
+    ]
+  },
+  "candidate_generation": null,
+  "contract_deltas": [],
+  "problems": [],
+  "lanes": {
+    "H4-MEASURE": "ACCEPTED_BY_ROOT",
+    "H4-PREREG": "ACCEPTED_BY_ROOT",
+    "H4-SCHEMA": "ACCEPTED_BY_ROOT",
+    "H4-ADVERSARIAL": "ACCEPTED_BY_ROOT",
+    "H4-CRITIC": "COMPLETE"
+  }
+}

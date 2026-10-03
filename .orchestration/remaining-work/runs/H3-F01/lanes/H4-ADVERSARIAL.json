@@ -1,0 +1,21 @@
+{
+  "run_id": "h3-f01-batch-001-20261003",
+  "goal_id": "H3-F01",
+  "lane_id": "H4-ADVERSARIAL",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "head_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "status": "ACCEPTED_BY_ROOT",
+  "task": "Add adversarial behavioral tests for Gate 2 preregistration freeze and resource-policy-v5 semantics.",
+  "write_paths": [
+    "tests/gate2/unit/test_preregistration.py",
+    ".orchestration/remaining-work/runs/H3-F01/lanes/H4-ADVERSARIAL.json"
+  ],
+  "changed_paths": ["tests/gate2/unit/test_preregistration.py", ".orchestration/remaining-work/runs/H3-F01/lanes/H4-ADVERSARIAL.json"],
+  "contract_shared_surface_delta": "No production or contract changes from this lane.",
+  "test_entrypoints": [
+    "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_preregistration.py"
+  ],
+  "test_result": "14 passed. First post-implementation run exposed one behavioral failure (serialized ENV_ADMIN max_concurrent ignored); H4-PREREG corrected policy cap handling; rerun passed.",
+  "open_problem_ids": [],
+  "blocker": null
+}

@@ -1,0 +1,28 @@
+{
+  "run_id": "h3-f01-batch-001-20261003",
+  "goal_id": "H3-F01",
+  "lane_id": "H4-MEASURE",
+  "status": "ACCEPTED_BY_ROOT",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "head_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-F01/lanes/H4-MEASURE.json",
+    "src/gate2/__init__.py",
+    "src/gate2/measure.py",
+    "tests/gate2/unit/test_measure.py"
+  ],
+  "test_entrypoints": [
+    "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_measure.py"
+  ],
+  "test_result": "7 passed",
+  "red_evidence": "Importable placeholder surface produced 7 behavioral failures before implementation; initial collection attempt failed because the base had no gate2 package.",
+  "open_problem_ids": [],
+  "blocker": null,
+  "state_path": ".orchestration/remaining-work/runs/H3-F01/lanes/H4-MEASURE.json",
+  "notes": [
+    "Gate-2 models only; no workload/runtime execution.",
+    "No candidate commit created; shared tree HEAD remains base SHA.",
+    "Serialization aligned with H4-SCHEMA proposal: versioned wrapper, explicit NOT_OBSERVED status and omitted evidence_class.",
+    "Observed values are finite numeric scalars and units are strings per closed H3-F01 measurement schema."
+  ]
+}
