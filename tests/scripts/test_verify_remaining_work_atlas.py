@@ -312,11 +312,11 @@ def test_controller_bootstrap_state_is_self_locating():
         state["active_finish_line"]
         == "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE"
     )
-    assert state["stage"] == "PROMPT_LIBRARY_FULL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_H1_G_FROZEN"
+    assert state["stage"] == "FIRST_LAUNCH_PACK_READY_NOT_DISPATCHED"
     assert state["atlas_ref"] == ".orchestration/remaining-work/atlas/atlas.json"
-    assert state["current_launch_pack_ref"] is None
+    assert state["current_launch_pack_ref"] == ".orchestration/remaining-work/launch-packs/batch-001/manifest.json"
     assert state["prompt_library_state"] == "FULL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_H1_G_FROZEN"
-    assert state["next_chunk"] == "E"
+    assert state["next_chunk"] == "F"
     assert "Launch Delta Reconciliation" in start
     assert "Do not regenerate Frozen Cores" in start
 
@@ -637,3 +637,64 @@ def test_launch_pack_schema_allows_lane_and_copy_ready_metadata():
     assert {"fresh_codex_default", "instruction"} <= set(props)
     assert {"lane", "state", "write_mode", "core_ref", "overlay_ref"} <= set(entry_props)
     assert set(entry_props["lane"]["enum"]) == {"BUILD", "VERIFY", "REPAIR"}
+
+
+def test_first_real_launch_pack_binds_the_six_root_ready_frontier():
+    atlas = json.loads(
+        (ROOT / ".orchestration/remaining-work/atlas/atlas.json").read_text()
+    )
+    pack_path = (
+        ROOT / ".orchestration/remaining-work/launch-packs/batch-001/manifest.json"
+    )
+    pack = json.loads(pack_path.read_text())
+    by_id = {n["id"]: n for n in atlas["nodes"]}
+    expected = ["H3-B01", "H3-C01", "H3-E01", "H3-A01", "H3-D01", "H3-F01"]
+
+    assert pack["schema_version"] == "remaining-work-launch-pack.v1"
+    assert pack["fresh_codex_default"] is True
+    assert [e["task_id"] for e in pack["entries"]] == expected
+    assert len(pack["entries"]) == 6
+
+    owned = []
+    for entry in pack["entries"]:
+        task_id = entry["task_id"]
+        node = by_id[task_id]
+        assert node["state"] == "READY"
+        assert node["dependencies"] == []
+        assert entry["lane"] == "BUILD"
+        assert entry["write_mode"] == "WRITE"
+        assert entry["executor_mode"] == node["executor_mode"]
+        assert entry["resource_class"] == node["resource_class"]
+        assert entry["core_ref"] == node["prompt_core_ref"]
+        assert entry["overlay_ref"] == node["overlay_ref"]
+
+        overlay = json.loads((ROOT / entry["overlay_ref"]).read_text())
+        assert overlay["task_id"] == task_id
+        assert overlay["base_sha"] == pack["generated_at_head"]
+        assert overlay["reconciled_at_head"] == pack["generated_at_head"]
+        assert overlay["dependency_heads"] == {}
+        assert overlay["open_problem_ids"] == []
+        assert overlay["contract_deltas"] == []
+        assert "family=LUNA" in overlay["resolved_model_identity"]
+        assert "reasoning=medium" in overlay["resolved_model_identity"]
+
+        prompt_path = pack_path.parent / entry["prompt_ref"]
+        prompt = prompt_path.read_text()
+        assert "fresh top-level Codex" in prompt
+        assert overlay["resolved_model_identity"] in prompt
+        assert (ROOT / entry["core_ref"]).read_text() in prompt
+
+        for path in node["write_domain"]:
+            for other_task, other_path in owned:
+                assert not (
+                    path.rstrip("/") == other_path.rstrip("/")
+                    or path.rstrip("/").startswith(other_path.rstrip("/") + "/")
+                    or other_path.rstrip("/").startswith(path.rstrip("/") + "/")
+                ), (other_task, other_path, task_id, path)
+            owned.append((task_id, path))
+
+    counts = {}
+    for entry in pack["entries"]:
+        counts[entry["resource_class"]] = counts.get(entry["resource_class"], 0) + 1
+    for resource_class, count in counts.items():
+        assert count <= atlas["resource_leases"][resource_class]
