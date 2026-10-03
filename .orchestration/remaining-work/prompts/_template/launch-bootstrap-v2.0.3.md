@@ -35,7 +35,8 @@ The packet preflight must fail closed unless all of the following are current an
 - task state/lane, executor mode, write domain, and current resource lease agree with the Atlas;
 - relevant **open Problems** and **contract deltas** are empty for ordinary BUILD/VERIFY launch, or explicitly appropriate to a bounded REPAIR lane;
 - no task-relevant read/write surface changed between BASE SHA and current main without reconciliation;
-- the packet is not already dirty, parked, superseded, or stale.
+- the packet is not already dirty, parked, superseded, or stale;
+- for VERIFY or REPAIR lanes, the exact candidate-generation commit exists locally before workspace setup.
 
 A consumed-contract mismatch returns `DIRTY_BY_CONTRACT_DELTA`. A non-ancestor or superseded launch base, changed dependency generation, or stale task-relevant base returns `STALE_IN_FLIGHT`. An unresolved authority/Problem/workspace prerequisite returns `BLOCKED`. Do not code after a failed packet preflight.
 
@@ -80,7 +81,7 @@ After the isolated worktree exists and all required WRITE-lane dependency heads 
 
 `python scripts/preflight-remaining-work-launch.py workspace --task-id <TASK_ID> --overlay <OVERLAY_REF> --worktree <WORKTREE_PATH>`
 
-Workspace preflight must verify branch identity, BASE ancestry, candidate/dependency identity where applicable, and a clean working tree. Only a PASS authorizes implementation or repair.
+Workspace preflight must verify branch identity for WRITE lanes, BASE ancestry, exact candidate identity for VERIFY, dependency ancestry, and a clean working tree. READ_ONLY VERIFY may use a detached worktree, but its HEAD must equal the exact `candidate_generation.sha`; any other HEAD is `STALE_IN_FLIGHT`. Only a PASS authorizes implementation or repair.
 
 ## 7. Execute only the Frozen Core
 
