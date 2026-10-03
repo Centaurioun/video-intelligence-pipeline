@@ -4,7 +4,7 @@
   "lane_id": "H3-B05-H4-CLI",
   "status": "IMPLEMENTED_UNINTEGRATED",
   "base_sha": "de94749849194976b3097d4d63787928eca02e7e",
-  "head_sha": "8bdd42cd8dc539ff9e30585da0e62cdb8e84a633",
+  "head_sha": "2bd0d89a5ad690da052191efdcc28c5826e4cf15",
   "model": {
     "requested": "gpt-6-luna",
     "resolved": "gpt-6-luna",
