@@ -211,7 +211,7 @@ def write_test_launch_bootstrap(root: Path):
     meta_ref = ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.json"
     write_json(root, meta_ref, {
         "schema_version": "remaining-work-launch-bootstrap.v2",
-        "version": "launch-bootstrap-v2.0.2",
+        "version": "launch-bootstrap-v2.0.3",
         "sha256": digest,
         "ref": ref,
         "preflight_script_ref": "scripts/preflight-remaining-work-launch.py",
@@ -221,7 +221,7 @@ def write_test_launch_bootstrap(root: Path):
     script.parent.mkdir(parents=True, exist_ok=True)
     script.write_text("#!/usr/bin/env python3\n")
     return {
-        "version": "launch-bootstrap-v2.0.2",
+        "version": "launch-bootstrap-v2.0.3",
         "sha256": digest,
         "ref": ref,
         "metadata_ref": meta_ref,
@@ -793,6 +793,7 @@ def test_first_real_launch_pack_binds_bootstrap_v2_and_copy_ready_prompts():
     pack = json.loads(pack_path.read_text())
     bootstrap = pack["launch_bootstrap"]
     assert bootstrap["version"] == "launch-bootstrap-v2.0.2"
+    assert bootstrap["metadata_ref"].endswith("launch-bootstrap-v2.0.2.json")
     bootstrap_text = (ROOT / bootstrap["ref"]).read_text()
     assert hashlib.sha256((ROOT / bootstrap["ref"]).read_bytes()).hexdigest() == bootstrap["sha256"]
     for entry in pack["entries"]:
@@ -800,7 +801,6 @@ def test_first_real_launch_pack_binds_bootstrap_v2_and_copy_ready_prompts():
         assert "## Launch Bootstrap v2" in prompt
         assert bootstrap_text in prompt
         assert prompt.index("## Launch Bootstrap v2") < prompt.index("## Launch Overlay")
-
 
 def test_launch_pack_verifier_rejects_bootstrap_hash_mismatch(tmp_path):
     a = valid_atlas(tmp_path)
@@ -813,7 +813,7 @@ def test_launch_pack_verifier_rejects_bootstrap_hash_mismatch(tmp_path):
     meta_ref = ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.json"
     write_json(tmp_path, meta_ref, {
         "schema_version": "remaining-work-launch-bootstrap.v2",
-        "version": "launch-bootstrap-v2.0.2",
+        "version": "launch-bootstrap-v2.0.3",
         "sha256": "0" * 64,
         "ref": bootstrap_ref,
         "preflight_script_ref": "scripts/preflight-remaining-work-launch.py",
@@ -827,7 +827,7 @@ def test_launch_pack_verifier_rejects_bootstrap_hash_mismatch(tmp_path):
             "batch_id": "batch-bootstrap",
             "generated_at_head": "c" * 40,
             "launch_bootstrap": {
-                "version": "launch-bootstrap-v2.0.2",
+                "version": "launch-bootstrap-v2.0.3",
                 "sha256": "0" * 64,
                 "ref": bootstrap_ref,
                 "metadata_ref": meta_ref,

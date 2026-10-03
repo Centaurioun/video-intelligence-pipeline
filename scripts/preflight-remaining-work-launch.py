@@ -113,6 +113,14 @@ def packet_preflight(root: Path, task_id: str, overlay_path: Path) -> dict:
         return _result(task_id, "FAIL", recommended_state=recommendation, problems=[f"task_not_launchable:{state}"])
     checks["lane"] = lane
 
+    if lane in {"VERIFY", "REPAIR"}:
+        candidate_sha = (node.get("candidate_generation") or {}).get("sha")
+        if not candidate_sha:
+            return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=["candidate_generation_missing"])
+        if _git(root, "cat-file", "-e", f"{candidate_sha}^{{commit}}", check=False).returncode != 0:
+            return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=["candidate_commit_missing"])
+        checks["candidate_generation"] = candidate_sha
+
     core_ref = node.get("prompt_core_ref")
     core_path = root / core_ref
     try:
@@ -164,6 +172,8 @@ def packet_preflight(root: Path, task_id: str, overlay_path: Path) -> dict:
         candidate_sha = (upstream.get("candidate_generation") or {}).get("sha")
         if not candidate_sha or dependency_heads.get(dep_id) != candidate_sha:
             return _result(task_id, "FAIL", recommended_state="STALE_IN_FLIGHT", checks=checks, problems=[f"dependency_head_mismatch:{dep_id}"])
+        if _git(root, "cat-file", "-e", f"{candidate_sha}^{{commit}}", check=False).returncode != 0:
+            return _result(task_id, "FAIL", recommended_state="BLOCKED", checks=checks, problems=[f"dependency_commit_missing:{dep_id}"])
     if set(dependency_heads) != expected_dependency_ids:
         return _result(task_id, "FAIL", recommended_state="STALE_IN_FLIGHT", checks=checks, problems=["dependency_head_set_mismatch"])
     checks["dependencies"] = "MATCH"
@@ -279,19 +289,43 @@ def workspace_preflight(root: Path, task_id: str, overlay_path: Path, worktree: 
 
     branch = _git(worktree, "branch", "--show-current", check=False).stdout.strip()
     expected_branch = overlay.get("branch")
-    if not branch or branch != expected_branch:
-        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=[f"branch_mismatch:{branch}:{expected_branch}"])
+    head_sha = _git(worktree, "rev-parse", "HEAD", check=False).stdout.strip()
+    workspace_checks = {}
+
+    if lane == "VERIFY":
+        candidate_sha = (node.get("candidate_generation") or {}).get("sha")
+        if head_sha != candidate_sha:
+            return _result(task_id, "FAIL", recommended_state="STALE_IN_FLIGHT", problems=["verify_head_not_exact_candidate"])
+        if branch and branch != expected_branch:
+            return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=[f"branch_mismatch:{branch}:{expected_branch}"])
+        workspace_checks["candidate_generation"] = candidate_sha
+    else:
+        if not branch or branch != expected_branch:
+            return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=[f"branch_mismatch:{branch}:{expected_branch}"])
+
     if lane in {"BUILD", "REPAIR"} and worktree == root:
         return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["write_lane_requires_isolated_worktree"])
 
-    head_sha = _git(worktree, "rev-parse", "HEAD", check=False).stdout.strip()
     base_sha = overlay.get("base_sha")
     if _git(worktree, "merge-base", "--is-ancestor", base_sha, head_sha, check=False).returncode != 0:
         return _result(task_id, "FAIL", recommended_state="STALE_IN_FLIGHT", problems=["workspace_head_not_descendant_of_base"])
 
+    dependency_materialization = {}
+    for dep_id, dep_sha in (overlay.get("dependency_heads") or {}).items():
+        if _git(worktree, "merge-base", "--is-ancestor", dep_sha, head_sha, check=False).returncode != 0:
+            return _result(
+                task_id,
+                "FAIL",
+                recommended_state="STALE_IN_FLIGHT",
+                problems=[f"dependency_not_materialized:{dep_id}"],
+            )
+        dependency_materialization[dep_id] = dep_sha
+    workspace_checks["dependency_materialization"] = dependency_materialization
+
     return _result(
         task_id,
         "PASS",
+        checks=workspace_checks,
         lane=lane,
         base_sha=base_sha,
         head_sha=head_sha,

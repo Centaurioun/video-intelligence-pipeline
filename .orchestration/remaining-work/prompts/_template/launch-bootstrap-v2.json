@@ -1,8 +1,8 @@
 {
   "schema_version": "remaining-work-launch-bootstrap.v2",
-  "version": "launch-bootstrap-v2.0.2",
-  "sha256": "7bf3a3947f79ac8726d4357245c7fc107bb1700445395f35c2c4e445b674c512",
-  "ref": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.md",
+  "version": "launch-bootstrap-v2.0.3",
+  "sha256": "3111485898b77ec497f329df21391ea951ae0ecbeaecfdb058a152f17dfcf98f",
+  "ref": ".orchestration/remaining-work/prompts/_template/launch-bootstrap-v2.0.3.md",
   "preflight_script_ref": "scripts/preflight-remaining-work-launch.py",
   "verified_superpowers_skills": [
     "using-superpowers",
