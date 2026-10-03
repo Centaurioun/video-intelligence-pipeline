@@ -25,8 +25,9 @@ Durable progress:
 - Chunk B complete on `execution/remaining-work-atlas-machinery-20261003@fd416e9ec03a2d4a5e7899dbd3d0422bec494602`.
 - Chunk C complete on `execution/remaining-work-atlas-toc-20261003@35585a13f1f51ac106ec67902ef6df067423c73f`.
 - Frozen Atlas: **7 H1 / 33 H3 / H0=100**, with **6 initial READY H3** totaling **21/100** and zero predicted independent-writer overlap pairs.
-- Next: **Chunk D1 / Phase 5 — generate/version/validate H1-A Frozen Core prompts only (H3-A01..H3-A07).**
-- No Codex execution prompts have been dispatched.
+- Chunk D1 complete on `execution/remaining-work-prompts-h1-a-20261003@fa7aeb40487ca7b767e94fbb76f094eb0b43779e`: H1-A `H3-A01..H3-A07` Frozen Cores are versioned/hash-bound and statically audited.
+- Next: **Chunk D2 / Phase 5 — generate/version/validate H1-B Frozen Core prompts only (H3-B01..H3-B05).**
+- No Launch Pack exists and no Codex execution prompt has been dispatched.
 
 Do not reinterpret older sections below as requiring four roots, one heavy job, or serial chapter/certification barriers.
 
