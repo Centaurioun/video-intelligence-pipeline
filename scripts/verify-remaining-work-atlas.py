@@ -616,6 +616,15 @@ def verify_launch_pack(
             )
 
         prompt_ref = entry.get("prompt_ref")
+        core_ref = entry.get("core_ref")
+        overlay_ref = entry.get("overlay_ref")
+        expected_core_ref = by_id[task_id].get("prompt_core_ref")
+        expected_overlay_ref = by_id[task_id].get("overlay_ref")
+        if core_ref != expected_core_ref:
+            problems.add(f"launch core_ref mismatch for {task_id}")
+        if overlay_ref != expected_overlay_ref:
+            problems.add(f"launch overlay_ref mismatch for {task_id}")
+
         if bootstrap_text is not None and isinstance(prompt_ref, str) and prompt_ref:
             prompt_path = (launch_path.parent / prompt_ref).resolve()
             try:
@@ -629,10 +638,58 @@ def verify_launch_pack(
                     prompt_text = prompt_path.read_text(encoding="utf-8")
                     marker = "## Launch Bootstrap v2"
                     overlay_marker = "## Launch Overlay"
+                    core_marker = "## Frozen Core" if lane == "BUILD" else "## Governing Frozen Core"
                     if marker not in prompt_text or bootstrap_text not in prompt_text:
                         problems.add(f"launch bootstrap missing from prompt for {task_id}")
                     elif overlay_marker not in prompt_text or prompt_text.index(marker) > prompt_text.index(overlay_marker):
                         problems.add(f"launch bootstrap order invalid for {task_id}")
+
+                    if overlay_marker not in prompt_text or core_marker not in prompt_text:
+                        problems.add(f"launch prompt overlay/core markers missing for {task_id}")
+                    else:
+                        overlay_section = prompt_text.split(overlay_marker, 1)[1].split(core_marker, 1)[0].strip()
+                        if overlay_section.startswith("```json"):
+                            overlay_section = overlay_section[len("```json"):].lstrip("\n")
+                        if overlay_section.endswith("```"):
+                            overlay_section = overlay_section[:-3].rstrip()
+                        try:
+                            embedded_overlay = json.loads(overlay_section)
+                        except json.JSONDecodeError:
+                            problems.add(f"launch prompt overlay invalid JSON for {task_id}")
+                        else:
+                            if isinstance(overlay_ref, str) and overlay_ref:
+                                overlay_path = (root / overlay_ref).resolve()
+                                try:
+                                    overlay_path.relative_to(root.resolve())
+                                except ValueError:
+                                    problems.add(f"launch overlay_ref escapes repository root for {task_id}")
+                                else:
+                                    exact_overlay = load_json(overlay_path, problems, f"launch overlay for {task_id}")
+                                    if isinstance(exact_overlay, dict) and embedded_overlay != exact_overlay:
+                                        problems.add(f"launch prompt overlay mismatch for {task_id}")
+                                    if isinstance(exact_overlay, dict):
+                                        generated_at_head = pack.get("generated_at_head")
+                                        if exact_overlay.get("base_sha") != generated_at_head:
+                                            problems.add(f"launch overlay base/generation mismatch for {task_id}")
+
+                        core_section = prompt_text.split(core_marker, 1)[1]
+                        if core_section.startswith("\n\n"):
+                            core_section = core_section[2:]
+                        elif core_section.startswith("\n"):
+                            core_section = core_section[1:]
+                        if isinstance(core_ref, str) and core_ref:
+                            core_path = (root / core_ref).resolve()
+                            try:
+                                core_path.relative_to(root.resolve())
+                            except ValueError:
+                                problems.add(f"launch core_ref escapes repository root for {task_id}")
+                            else:
+                                if not core_path.exists():
+                                    problems.add(f"missing launch core for {task_id}")
+                                else:
+                                    exact_core = core_path.read_text(encoding="utf-8")
+                                    if core_section != exact_core:
+                                        problems.add(f"launch prompt core mismatch for {task_id}")
 
         normalized.append((task_id, lane, write_mode, resource))
 
