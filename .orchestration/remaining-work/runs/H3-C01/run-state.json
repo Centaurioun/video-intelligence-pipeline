@@ -84,14 +84,14 @@
   "root_branch": "execution/h3-c01-batch-001-20261003",
   "root_worktree": "/tmp/h3-c01-batch-001-20261003",
   "schema_version": "remaining-work-h3-run-state.v1",
-  "status": "BUILDING",
+  "status": "TDD_RED_CONFIRMED",
   "task_id": "H3-C01",
   "test_red": {
     "classification": "BEHAVIORAL_RED",
     "command": "PYTHONPATH=experiments:src:. /tmp/h3-c01-env/bin/python -m pytest -q tests/vip_fvs/unit/test_source_adapter.py tests/vip_fvs/unit/test_real_source_service.py",
     "cwd": "/tmp/h3-c01-batch-001-20261003",
-    "failure": "8 focused manifest tests failed in assertions naming missing manifest API; 8 existing regressions passed",
-    "result": "8 failed, 8 passed"
+    "failure": "8 assertions failed because required manifest API is absent; 8 existing regressions passed",
+    "result": "8 failed, 8 passed after the source-operation sentinel was moved before build/save/load"
   },
   "workspace_preflight": "PASS"
 }

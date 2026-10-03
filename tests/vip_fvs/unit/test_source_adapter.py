@@ -172,17 +172,30 @@ def test_manifest_load_does_not_open_or_probe_source_paths(tmp_path, monkeypatch
     save_multi_source_manifest = _manifest_api("save_multi_source_manifest")
     binding = _binding(tmp_path, "source.mp4", "rev_one", b"source bytes")
     manifest_path = tmp_path / "manifest.json"
-    save_multi_source_manifest(build_multi_source_manifest((binding,)), manifest_path)
     source_path = binding.source_path
 
     original_read_bytes = type(source_path).read_bytes
+    original_open = type(source_path).open
 
     def fail_on_source(self):
         if self == source_path:
-            raise AssertionError("manifest load reopened a source path")
+            raise AssertionError("manifest operation reopened a source path")
         return original_read_bytes(self)
 
+    def fail_open_on_source(self, *args, **kwargs):
+        if self == source_path:
+            raise AssertionError("manifest operation opened a source path")
+        return original_open(self, *args, **kwargs)
+
+    def fail_probe(*args, **kwargs):
+        raise AssertionError("manifest operation probed a source")
+
     monkeypatch.setattr(type(source_path), "read_bytes", fail_on_source)
+    monkeypatch.setattr(type(source_path), "open", fail_open_on_source)
+    monkeypatch.setattr(source_adapter, "_synthetic_probe", fail_probe)
+    monkeypatch.setattr(source_adapter, "probe_real_source", fail_probe)
+    manifest = build_multi_source_manifest((binding,))
+    save_multi_source_manifest(manifest, manifest_path)
     loaded = load_multi_source_manifest(manifest_path)
 
     assert loaded.entries[0].source_path == source_path
