@@ -206,7 +206,7 @@
       "four source authorization paths from the exact required H3-D01 dependency were classified UNAUTHORIZED: src/gate1/canonical_json.py, src/gate1/contracts/__init__.py, src/gate1/contracts/types.py, src/gate1/contracts/validator.py"
     ],
     "resolution_boundary": "No workspace verifier/authentication contract edits authorized in H3-D04; do not push this candidate while source authorization is unresolved.",
-    "result": "FAIL (6 findings)",
+    "result": "FAIL (4 failure groups)",
     "secret_scan": "PASS; no tracked credential or high-confidence secret matches"
   }
 }
