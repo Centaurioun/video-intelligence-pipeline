@@ -1,0 +1,135 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-G01",
+  "prompt_core": {
+    "version": "h3-g01-core-v1.0.0",
+    "sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61",
+    "goal": "Compute the actual convergence surface from exact completed root candidates and durable handoffs, producing a deterministic resolution matrix without reopening settled architecture or mutating product code.",
+    "dependencies": [
+      {
+        "node_id": "H3-A07",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      },
+      {
+        "node_id": "H3-B05",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      },
+      {
+        "node_id": "H3-C05",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      },
+      {
+        "node_id": "H3-D05",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      },
+      {
+        "node_id": "H3-E05",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      },
+      {
+        "node_id": "H3-F03",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      }
+    ],
+    "expected_deliverables": [
+      "Read the exact BUILD_GREEN candidate head, terminal receipt/handoff, changed paths, produced contract deltas, open Problems, and feature-review state for each of H3-A07, H3-B05, H3-C05, H3-D05, H3-E05, and H3-F03. Missing or ambiguous root identity fails closed.",
+      "Calculate actual path overlap, shared-contract overlap, dependency-generation relationships, and stale-base conditions from Git/repository evidence; do not infer conflicts merely from chapter proximity.",
+      "Emit a canonical convergence matrix classifying each interaction as NO_OVERLAP, MECHANICAL_ORDER_ONLY, CONTRACT_RECONCILIATION_REQUIRED, VERIFY_BLOCKED, REPAIR_BLOCKED, or PARKED_AUTHORITY with exact evidence refs and owner.",
+      "For each real contract delta, identify only the smallest required reconciliation and which downstream candidate generation becomes stale. Never redesign settled architecture because a mechanical merge is inconvenient.",
+      "Produce a deterministic integration order/resolution plan for G02, including exact immutable candidate heads, allowed conflict-resolution actions, required pre-integration reviews, and unresolved blockers.",
+      "G01 is analysis/control-plane work only: it does not modify src/tests/schemas, merge product candidates, or claim system readiness."
+    ],
+    "read_scope": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      "docs/superpowers/specs/2026-10-03-remaining-work-execution-atlas-and-parallel-verification-design.md",
+      "docs/architecture/CANONICAL_CONTRACTS.md#blob=c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "all six exact terminal root candidate heads and their compact durable handoffs supplied by the Launch Overlay",
+      ".orchestration/remaining-work/problems/ and VERIFY/REPAIR records relevant to those six roots"
+    ],
+    "write_domain": [
+      ".orchestration/remaining-work/convergence/"
+    ],
+    "consumed_contracts": [
+      {
+        "id": "canonical_contracts",
+        "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+      },
+      {
+        "id": "execution_portfolio_design",
+        "fingerprint": "ab92ab94584978e4c5d71450724b5b932ac80188"
+      },
+      {
+        "id": "atlas_design",
+        "fingerprint": "164b8ebaa19beac8301be2f56fe2b66858722644"
+      }
+    ],
+    "prohibited_scope": [
+      "protected/archive-media execution unless separately and currently authorized for exact sources/scope",
+      "provider/cloud inference or transport",
+      "model/checkpoint/weights download or silent model/runtime substitution",
+      "production render/export/publication/distribution",
+      "Gate promotion, benchmark-winner claims, real Gate-2 M4 claims, or archive-scale readiness claims",
+      "semantic/model timestamps promoted to exact edit boundaries",
+      "seconds-times-nominal-FPS inference for VFR/source-frame work",
+      "source/archive mutation, replacement, deletion, or destructive cleanup",
+      "reopening settled architecture merely to make parallel-root integration convenient",
+      "integrating an unreviewed root where H3-G03 has a HARD_VERIFY dependency",
+      "canonical-main product integration from H3-G01/H3-G02 without separate current authorization",
+      "destructive Git: hard reset, git clean, force push, reflog/prune/destructive worktree cleanup"
+    ],
+    "focused_tests": [
+      "RED: missing terminal root head/receipt or a head not matching its receipt fails closed.",
+      "RED: actual overlapping paths with identical bytes or mechanically ordered additions are not mislabeled semantic contract conflicts.",
+      "RED: changed consumed-contract fingerprint marks only affected descendants DIRTY/REPAIR_BLOCKED rather than globally invalidating all roots.",
+      "RED: unresolved shared-contract conflict cannot be converted into an integration instruction.",
+      "RED: matrix bytes/digest are deterministic for the same exact root heads and evidence set.",
+      "Run Atlas/convergence focused tests defined by the implementation when created; validate every matrix row has exact evidence refs and an allowed disposition.",
+      "git diff --check"
+    ],
+    "verification_hooks": [
+      "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "verification-before-completion"
+    ],
+    "h4_decomposition_guidance": [
+      "Dispatch independent read-only lanes for Git/path overlap, shared-contract delta reconciliation, open-Problem/verification-state audit, and integration-order falsification.",
+      "No child writes product code. A single convergence-artifact writer owns the canonical matrix/resolution outputs after the read-only lanes return.",
+      "A critic lane must attempt to prove each claimed conflict is only mechanical or each claimed no-conflict hides a shared-contract delta; unresolved ambiguity is BLOCKED, not guessed through.",
+      "Do not require all six root feature reviews to be complete merely to analyze BUILD overlap; record review debt explicitly for G03 and block only interactions that actually require verified authority."
+    ],
+    "parallelism_contract": [
+      "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "ROOT_IS_CONTROL_PLANE",
+      "RECYCLE_TERMINAL_CHILD_SLOTS",
+      "EXCLUSIVE_WRITER_OWNERSHIP",
+      "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT"
+    ],
+    "failure_policy": {
+      "systematic_debugging_on_unexpected_failure": true,
+      "max_failed_generations_per_root_cause_family": 3,
+      "continue_unaffected_ready_work": true,
+      "contract_delta_action": "DIRTY_BY_CONTRACT_DELTA"
+    },
+    "receipt_contract": {
+      "required_fields": [
+        "TASK",
+        "STATUS",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "FOCUSED_TESTS",
+        "CANDIDATE_GENERATION",
+        "CONTRACT_DELTAS",
+        "PROBLEMS",
+        "DURABLE_HANDOFF",
+        "UNLOCKS",
+        "PUSH_STATUS"
+      ]
+    },
+    "executor_mode": "PARALLEL_PORTFOLIO",
+    "resource_class": "LIGHTWEIGHT_CPU_TEST"
+  }
+}

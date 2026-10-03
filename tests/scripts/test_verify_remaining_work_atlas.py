@@ -312,11 +312,11 @@ def test_controller_bootstrap_state_is_self_locating():
         state["active_finish_line"]
         == "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE"
     )
-    assert state["stage"] == "PROMPT_LIBRARY_PARTIAL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_FROZEN"
+    assert state["stage"] == "PROMPT_LIBRARY_FULL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_H1_G_FROZEN"
     assert state["atlas_ref"] == ".orchestration/remaining-work/atlas/atlas.json"
     assert state["current_launch_pack_ref"] is None
-    assert state["prompt_library_state"] == "PARTIAL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_FROZEN"
-    assert state["next_chunk"] == "D7"
+    assert state["prompt_library_state"] == "FULL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_H1_G_FROZEN"
+    assert state["next_chunk"] == "E"
     assert "Launch Delta Reconciliation" in start
     assert "Do not regenerate Frozen Cores" in start
 
@@ -510,7 +510,7 @@ def test_prompt_metadata_receipt_contract_is_exact(tmp_path):
     assert "prompt receipt contract mismatch" in p.stderr
 
 
-def test_h1_a_h1_b_h1_c_h1_d_h1_e_h1_f_real_frozen_prompt_library_is_self_consistent():
+def test_full_h1_a_through_h1_g_real_frozen_prompt_library_is_self_consistent():
     atlas = json.loads(
         (ROOT / ".orchestration/remaining-work/atlas/atlas.json").read_text()
     )
@@ -525,10 +525,11 @@ def test_h1_a_h1_b_h1_c_h1_d_h1_e_h1_f_real_frozen_prompt_library_is_self_consis
         + [f"H3-D0{i}" for i in range(1, 6)]
         + [f"H3-E0{i}" for i in range(1, 6)]
         + [f"H3-F0{i}" for i in range(1, 4)]
+        + [f"H3-G0{i}" for i in range(1, 4)]
     )
 
-    assert index["generated_chapters"] == ["H1-A", "H1-B", "H1-C", "H1-D", "H1-E", "H1-F"]
-    assert index["library_state"] == "PARTIAL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_FROZEN"
+    assert index["generated_chapters"] == ["H1-A", "H1-B", "H1-C", "H1-D", "H1-E", "H1-F", "H1-G"]
+    assert index["library_state"] == "FULL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_H1_G_FROZEN"
     assert [e["task_id"] for e in index["entries"]] == expected
 
     for entry in index["entries"]:
