@@ -1,0 +1,33 @@
+{
+  "task": "H3-D04",
+  "lane": "verifier_repair1",
+  "base_sha": "946903d54f6b6a227793099f9ea2c00d060e5304",
+  "status": "BUILD_GREEN",
+  "changed_paths": [
+    "src/gate1/verify.py",
+    "tests/gate1/unit/test_artifacts_verifier.py"
+  ],
+  "findings_addressed": [
+    {
+      "problem": "RESOURCE_OPERABILITY referenced out-of-scope env_ids",
+      "resolution": "Resolve affected references against retained embedding envelope record IDs",
+      "regressions": ["valid reference accepted", "dangling reference rejected with VerificationError"]
+    },
+    {
+      "problem": "Independent report ignored judgments and returned constant NOT_RUN",
+      "resolution": "Independently compute query-macro Hit@k, per-arm values, arm2-minus-arm1 delta, selected-row coverage, and resource/coverage/quality precedence; retain a neutral synthetic-only conclusion",
+      "regressions": ["altered judgments change recomputation and stale report is rejected", "forged report metric/coverage rejected", "omitted query remains in macro denominator"]
+    }
+  ],
+  "tdd": {
+    "red": "Before implementation, report regression observed expected behavioral failures: NOT_RUN instead of calculated FAIL; valid and dangling resource refs raised NameError.",
+    "green": "Focused suite passed after implementation."
+  },
+  "focused_tests": {
+    "command": "PYTHONPATH=src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/gate1/unit/test_artifacts_verifier.py tests/gate1/unit/test_canonical_json.py tests/gate1/unit/test_contract_validator.py tests/gate1/unit/test_schemas.py",
+    "result": "58 passed"
+  },
+  "diff_check": "PASS",
+  "open_problems": [],
+  "blocker": null
+}

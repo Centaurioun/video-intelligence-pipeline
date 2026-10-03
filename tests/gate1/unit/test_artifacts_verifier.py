@@ -168,9 +168,9 @@ def _valid_synthetic_candidate():
         "failure_ledger.json": {"record_id": "f-1", "run_id": manifest["run_id"], "comparison_id": "cmp-1",
             "event_type": "NONE", "attempt_id": "attempt-1", "affected_refs": [], "reason": "NONE",
             "occurred_at": "SYNTHETIC_FIXED"},
-        "benchmark_report.json": {"comparison_id": "cmp-1", "validity": "VALID", "benchmark_status": "NOT_RUN",
-            "primary_metric_id": "hit@1", "primary_value": None, "arm_values": {}, "coverage": {"a": 1, "b": 1},
-            "failure_class": None, "conclusion": "SYNTHETIC_ONLY_NO_OUTCOME_CLAIM"},
+        "benchmark_report.json": {"comparison_id": "cmp-1", "validity": "VALID", "benchmark_status": "FAIL",
+            "primary_metric_id": "hit@1", "primary_value": 0.0, "arm_values": {"a": 1.0, "b": 1.0}, "coverage": {"a": 1, "b": 1},
+            "failure_class": "QUALITY", "conclusion": "SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM"},
         "synthetic_receipt.json": {"spec_sha": "1" * 40, "execution_authority_sha": "2" * 40,
             "canonical_contract_blob": "3" * 40, "execution_mode": "SYNTHETIC", "real_benchmark_executed": False,
             "provider_calls": 0, "network_egress_bytes": 0, "protected_media_used": False,
@@ -182,6 +182,96 @@ def test_current_synthetic_candidate_passes_independent_verifier():
     from gate1.verify import verify_artifact_set
 
     verify_artifact_set(_valid_synthetic_candidate(), mode="SYNTHETIC")
+
+
+def test_synthetic_report_recomputes_query_macro_metric_from_judgments():
+    from gate1.verify import _independent_report
+
+    candidate = _valid_synthetic_candidate()
+    report = _independent_report(candidate)
+    assert report["benchmark_status"] == "FAIL"
+    assert report["primary_value"] == 0.0
+    assert report["arm_values"] == {"a": 1.0, "b": 1.0}
+    candidate["judgments.jsonl"][0]["relevant"] = False
+    changed = _independent_report(candidate)
+    assert changed["arm_values"] == {"a": 0.0, "b": 0.0}
+    from gate1.verify import VerificationError, verify_artifact_set
+    with pytest.raises(VerificationError, match="report"):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+def test_forged_report_metric_and_coverage_are_rejected():
+    from gate1.verify import VerificationError, verify_artifact_set
+
+    candidate = _valid_synthetic_candidate()
+    candidate["benchmark_report.json"]["arm_values"] = {"a": 0.0, "b": 1.0}
+    with pytest.raises(VerificationError, match="report"):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+    candidate = _valid_synthetic_candidate()
+    candidate["benchmark_report.json"]["coverage"]["a"] = 99
+    with pytest.raises(VerificationError, match="report"):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+def test_failed_and_omitted_query_rows_remain_in_macro_denominator():
+    from gate1.verify import _independent_report
+
+    candidate = _valid_synthetic_candidate()
+    for arm in ("a", "b"):
+        candidate["ranked_candidates.jsonl"].append({
+            "record_id": f"rank-{arm}-q2-c", "arm_id": arm, "query_id": "q2",
+            "candidate_id": "c", "representation_id": f"repr-{arm}-candidate",
+            "space_id": f"space-{arm}", "score": None, "rank": None,
+            "tie_key": None, "coverage_status": "OMITTED",
+        })
+    report = _independent_report(candidate)
+    assert report["arm_values"] == {"a": 0.5, "b": 0.5}
+    assert report["coverage"] == {"a": 1, "b": 1}
+    assert report["benchmark_status"] == "FAIL"
+    assert report["failure_class"] == "COVERAGE_INCOMPLETE"
+def test_dangling_resource_failure_reference_is_rejected_without_name_error():
+    from gate1.verify import VerificationError, verify_artifact_set
+
+    candidate = _valid_synthetic_candidate()
+    manifest = candidate["run_manifest.json"]
+    contract = candidate["comparison_contract.json"]
+    descriptors = candidate["capability_descriptors.jsonl"]
+    policies = candidate["policy_decisions.jsonl"]
+    manifest["synthetic_fault"] = "RESOURCE_OPERABILITY"
+    manifest["frozen_protocol_digest"] = frozen_protocol_digest(contract, descriptors, policies, manifest)
+    from gate1.artifacts import derived_run_id
+    manifest["run_id"] = derived_run_id(manifest["frozen_protocol_digest"])
+    manifest["provenance"]["run_id"] = manifest["run_id"]
+    for row in candidate["embedding_results.jsonl"]:
+        row["envelope"]["run_id"] = manifest["run_id"]
+    ledger = candidate["failure_ledger.json"]
+    ledger.update(run_id=manifest["run_id"], event_type="RESOURCE_OPERABILITY", affected_refs=["missing-env"])
+    from gate1.verify import _independent_report
+    candidate["benchmark_report.json"] = _independent_report(candidate)
+    with pytest.raises(VerificationError, match="failure ledger affected record references"):
+        verify_artifact_set(candidate, mode="SYNTHETIC")
+
+
+def test_valid_resource_failure_reference_is_accepted():
+    from gate1.artifacts import derived_run_id
+    from gate1.verify import _independent_report, verify_artifact_set
+
+    candidate = _valid_synthetic_candidate()
+    manifest = candidate["run_manifest.json"]
+    manifest["synthetic_fault"] = "RESOURCE_OPERABILITY"
+    manifest["frozen_protocol_digest"] = frozen_protocol_digest(
+        candidate["comparison_contract.json"], candidate["capability_descriptors.jsonl"],
+        candidate["policy_decisions.jsonl"], manifest,
+    )
+    manifest["run_id"] = derived_run_id(manifest["frozen_protocol_digest"])
+    manifest["provenance"]["run_id"] = manifest["run_id"]
+    for row in candidate["embedding_results.jsonl"]:
+        row["envelope"]["run_id"] = manifest["run_id"]
+    env_id = candidate["embedding_results.jsonl"][0]["envelope"]["record_id"]
+    candidate["failure_ledger.json"].update(run_id=manifest["run_id"], event_type="RESOURCE_OPERABILITY",
+                                             affected_refs=[env_id])
+    candidate["benchmark_report.json"] = _independent_report(candidate)
+    verify_artifact_set(candidate, mode="SYNTHETIC")
 
 
 def test_rank_score_forgery_is_rejected_even_with_other_artifacts_unchanged():

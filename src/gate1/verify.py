@@ -262,16 +262,47 @@ def _independent_rankings(c: Mapping[str, Any]) -> list[dict[str, Any]]:
 def _independent_report(c: Mapping[str, Any]) -> dict[str, Any]:
     contract = c["comparison_contract.json"]
     rankings, judgments = c["ranked_candidates.jsonl"], c["judgments.jsonl"]
-    # Synthetic vectors and judgments are executable fixtures only: report no
-    # scientific metric, outcome, winner, or promotion from them.
+    metric = contract["primary_metric"]
+    try:
+        k = int(metric["k"])
+        min_delta = float(metric["min_delta"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise VerificationError("primary metric must declare integer k and numeric min_delta") from exc
+    _need(k > 0, "primary metric k must be positive")
+    arm_ids = contract["arm_ids"]
+    query_ids = sorted({row["query_id"] for row in rankings})
+    _need(bool(query_ids), "rankings must retain at least one query for evaluation")
+    relevant = {(j["query_id"], j["candidate_id"]) for j in judgments if j["relevant"]}
+    arm_values: dict[str, float] = {}
+    coverage: dict[str, int] = {}
+    incomplete = False
+    for arm in arm_ids:
+        arm_rows = [row for row in rankings if row["arm_id"] == arm]
+        coverage[arm] = sum(row["coverage_status"] == "SELECTED" for row in arm_rows)
+        incomplete |= any(row["coverage_status"] != "SELECTED" for row in arm_rows)
+        hits = 0
+        for query_id in query_ids:
+            hits += any(row["arm_id"] == arm and row["query_id"] == query_id
+                        and row["coverage_status"] == "SELECTED" and row["rank"] is not None
+                        and row["rank"] <= k and (query_id, row["candidate_id"]) in relevant
+                        for row in rankings)
+        arm_values[arm] = hits / len(query_ids)
+    delta = arm_values[arm_ids[1]] - arm_values[arm_ids[0]]
+    failure_event = c["failure_ledger.json"]["event_type"]
+    if failure_event == "RESOURCE_OPERABILITY":
+        status, failure_class = "FAIL", "RESOURCE_OPERABILITY"
+    elif metric.get("require_complete_coverage", False) and incomplete:
+        status, failure_class = "FAIL", "COVERAGE_INCOMPLETE"
+    elif delta >= min_delta:
+        status, failure_class = "PASS", None
+    else:
+        status, failure_class = "FAIL", "QUALITY"
     return {
         "comparison_id": contract["comparison_id"], "validity": "VALID",
-        "benchmark_status": "NOT_RUN", "primary_metric_id": contract["primary_metric"]["metric_id"],
-        "primary_value": None, "arm_values": {},
-        "coverage": {arm: sum(r["arm_id"] == arm and r["coverage_status"] == "SELECTED" for r in rankings)
-                     for arm in contract["arm_ids"]},
-        "failure_class": ("RESOURCE_OPERABILITY" if c["failure_ledger.json"]["event_type"] == "RESOURCE_OPERABILITY" else None),
-        "conclusion": "SYNTHETIC_ONLY_NO_OUTCOME_CLAIM",
+        "benchmark_status": status, "primary_metric_id": metric["metric_id"],
+        "primary_value": delta, "arm_values": arm_values, "coverage": coverage,
+        "failure_class": failure_class,
+        "conclusion": "SYNTHETIC_ONLY_NO_REAL_WINNER_OR_PROMOTION_CLAIM",
     }
 
 
@@ -326,6 +357,7 @@ def verify_artifact_set(candidate: Mapping[str, Any], *, mode: str = "SYNTHETIC"
         _need(not ledger["affected_refs"], "NONE failure ledger event cannot name affected records")
     else:
         _need(bool(ledger["affected_refs"]), "failure ledger event must identify affected records")
+        env_ids = {row["envelope"]["record_id"] for row in candidate["embedding_results.jsonl"]}
         _need(set(ledger["affected_refs"]) <= env_ids,
               "failure ledger affected record references do not resolve")
     _verify_receipt(candidate)
