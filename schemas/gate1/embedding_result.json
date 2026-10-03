@@ -64,8 +64,12 @@
         },
         "consumed_coverage": {
           "type": "object",
-          "additionalProperties": {
-            "type": "integer"
+          "additionalProperties": false,
+          "properties": {
+            "expected": {"type": "integer", "minimum": 0},
+            "consumed": {"type": "integer", "minimum": 0},
+            "omitted": {"type": "integer", "minimum": 0},
+            "failed": {"type": "integer", "minimum": 0}
           }
         },
         "raw_response_artifact_ref": {
@@ -133,7 +137,13 @@
         },
         "resource_observations": {
           "type": "object",
-          "additionalProperties": true
+          "additionalProperties": false,
+          "properties": {
+            "wall_time_ms": {"anyOf": [{"type": "number"}, {"type": "null"}, {"const": "NOT_OBSERVED"}]},
+            "cpu_time_ms": {"anyOf": [{"type": "number"}, {"type": "null"}, {"const": "NOT_OBSERVED"}]},
+            "peak_memory_bytes": {"anyOf": [{"type": "integer"}, {"type": "null"}, {"const": "NOT_OBSERVED"}]},
+            "bytes_read": {"anyOf": [{"type": "integer"}, {"type": "null"}, {"const": "NOT_OBSERVED"}]}
+          }
         },
         "validity_ref": {
           "type": [

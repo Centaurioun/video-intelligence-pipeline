@@ -23,12 +23,6 @@ EXPECTED_CANONICAL_CONTRACT_BLOB = "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
 #: Owner-approved design specification commit.
 SPEC_SHA = "d39fad8412b904d7d79cad8e15688bd4b348991f"
 
-#: Gate-0 continuation base, which must never satisfy the real-execution prerequisite.
-GATE0_CONTINUATION_BASE_SHA = "865c55c30147eb5320a80b70344f6201f98332f8"
-
-#: Explicit parked real-execution dependency state used by synthetic mode.
-GATE0_TERMINAL_PARKED_STATE = "EXACT_GATE0_TERMINAL_EVIDENCE_SHA_NOT_YET_AVAILABLE"
-
 #: Synthetic records may never claim an observed backend.
 SYNTHETIC_BACKEND = "NOT_OBSERVED"
 
@@ -79,6 +73,8 @@ class PolicyDecision:
     policy_decision_id: str
     decision: str
     processing_boundary: str
+    expires_at: str | None = None
+    revoked: bool = False
 
 
 @dataclass(frozen=True)

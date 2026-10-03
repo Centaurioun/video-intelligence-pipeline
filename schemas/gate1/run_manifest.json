@@ -12,7 +12,9 @@
     "execution_authority_sha",
     "canonical_contract_blob",
     "source_partitions",
-    "ranking_input_artifacts",
+    "candidate_production_inputs",
+    "provenance",
+    "backend_observation",
     "contract_digest",
     "descriptor_digest",
     "policy_digest",
@@ -37,12 +39,31 @@
         "evaluation": {"type": "array", "items": {"type": "string", "minLength": 1}}
       }
     },
-    "ranking_input_artifacts": {
+    "candidate_production_inputs": {
       "type": "array",
-      "items": {"type": "string", "minLength": 1},
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "input_id"],
+        "properties": {
+          "kind": {"enum": ["query", "candidate", "representation"]},
+          "input_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"}
+        }
+      },
       "minItems": 1,
       "uniqueItems": true
     },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run_id", "attempt_id", "config_digest"],
+      "properties": {
+        "run_id": {"type": "string", "minLength": 1},
+        "attempt_id": {"type": "string", "minLength": 1},
+        "config_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "backend_observation": {"type": "string", "minLength": 1},
     "contract_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "descriptor_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "policy_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},

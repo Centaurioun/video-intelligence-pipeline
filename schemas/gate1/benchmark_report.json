@@ -20,8 +20,16 @@
     "benchmark_status": {"enum": ["PLANNED", "VALID", "INVALID_PROTOCOL", "PASS", "FAIL", "NOT_RUN"]},
     "primary_metric_id": {"type": "string", "minLength": 1},
     "primary_value": {"type": ["number", "null"]},
-    "arm_values": {"type": "object", "additionalProperties": {"type": "number"}},
-    "coverage": {"type": "object", "additionalProperties": {"type": "integer"}},
+    "arm_values": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {"^[A-Za-z0-9._:-]+$": {"type": "number"}}
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {"^[A-Za-z0-9._:-]+$": {"type": "integer", "minimum": 0}}
+    },
     "failure_class": {"type": ["string", "null"]},
     "conclusion": {"type": "string", "minLength": 1}
   }

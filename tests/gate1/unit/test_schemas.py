@@ -10,7 +10,7 @@ def _schemas():
 
 def _assert_closed(value):
     if isinstance(value, dict):
-        if value.get("type") == "object" and "properties" in value:
+        if value.get("type") == "object":
             assert value.get("additionalProperties") is False
         for nested in value.values():
             _assert_closed(nested)
@@ -43,6 +43,8 @@ def test_schema_registry_is_closed_and_has_exact_artifact_owners():
         assert schema.get("type") == "object"
         assert schema.get("additionalProperties") is False
         _assert_closed(schema)
+    for artifact, schema_name in registry["schemas"].items():
+        assert registry["required_payload_fields"][artifact] == schemas[schema_name.removesuffix(".json")]["required"]
 
 
 def test_embedding_envelope_and_payload_are_separate_closed_objects():
@@ -60,6 +62,23 @@ def test_embedding_envelope_and_payload_are_separate_closed_objects():
     assert "representation_id" in payload["required"]
     assert "resolved_backend" not in payload["properties"]
     assert "policy_decision_id" not in payload["properties"]
+
+
+def test_run_manifest_uses_validator_provenance_and_typed_candidate_inputs():
+    schema = _schemas()["run_manifest"]
+    assert "execution_mode" in schema["required"]
+    assert "provenance" in schema["required"]
+    assert "candidate_production_inputs" in schema["required"]
+    assert "ranking_input_artifacts" not in schema["properties"]
+    provenance = schema["properties"]["provenance"]
+    assert set(provenance["required"]) == {"run_id", "attempt_id", "config_digest"}
+    inputs = schema["properties"]["candidate_production_inputs"]
+    assert inputs["items"]["type"] == "object"
+    assert inputs["items"]["additionalProperties"] is False
+    assert inputs["items"]["properties"]["kind"]["enum"] == [
+        "query", "candidate", "representation"
+    ]
+    assert "judgment" not in inputs["items"]["properties"]
 
 
 def test_capability_descriptor_projects_canonical_space_without_rival_identity():
@@ -92,3 +111,10 @@ def test_public_types_keep_benchmark_envelope_separate_from_payload():
     assert "space_id" in descriptor_fields
     assert "representation_id" not in descriptor_fields
     assert "compatibility_id" not in descriptor_fields
+
+
+def test_types_do_not_encode_historical_gate0_sha_as_current_authority():
+    from gate1.contracts import types
+
+    assert not hasattr(types, "GATE0_CONTINUATION_BASE_SHA")
+    assert not hasattr(types, "GATE0_TERMINAL_PARKED_STATE")

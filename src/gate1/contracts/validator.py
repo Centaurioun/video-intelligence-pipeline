@@ -11,7 +11,8 @@ from datetime import datetime, timezone
 import re
 from typing import Any
 
-LABEL_NAMES = frozenset({"judgments.jsonl", "judgment", "judgments", "gold", "labels", "label"})
+LABEL_NAMES = ("judgment", "label", "gold", "relevance", "relevant", "adjudicat")
+PRODUCTION_INPUT_KINDS = frozenset({"query", "candidate", "representation"})
 IDENTITY_FIELDS = frozenset({"record_id", "arm_id", "policy_decision_id"})
 REQUIRED_CONTROLS = frozenset({"operation", "input_mode", "window_profile_digest", "metric",
                               "normalization", "provider_family"})
@@ -98,17 +99,42 @@ def _validate_policy(policies: Sequence, descriptors: Sequence, contract: Any) -
               f"descriptor policy does not match arm {arm_id!r} policy declaration")
 
 
+def _contains_label_semantics(value: Any) -> bool:
+    if isinstance(value, Mapping):
+        return any(
+            any(token in str(key).lower() for token in LABEL_NAMES)
+            or _contains_label_semantics(item)
+            for key, item in value.items()
+        )
+    if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
+        return any(_contains_label_semantics(item) for item in value)
+    return isinstance(value, str) and any(token in value.lower() for token in LABEL_NAMES)
+
+
 def _validate_firewall(run: Mapping[str, Any]) -> None:
-    for field in ("candidate_production_inputs", "ranking_input_artifacts"):
-        if field not in run:
-            continue
-        inputs = _sequence(run[field], field)
-        for item in inputs:
-            text = str(item).lower()
-            _need(not any(label in text for label in LABEL_NAMES),
-                  f"judgment/label input {item!r} is forbidden during candidate production")
+    sensitive_fields = [key for key in run if any(token in str(key).lower() for token in LABEL_NAMES)]
+    _need(not sensitive_fields,
+          f"label-bearing run-manifest fields are forbidden during candidate production: {sensitive_fields}")
+    _need("ranking_input_artifacts" not in run,
+          "ranking_input_artifacts is not a canonical typed candidate input declaration")
     for field in ("judgments", "labels", "gold_labels", "judgment_refs"):
         _need(field not in run, f"{field} must not be present in candidate-production run inputs")
+
+    inputs = _sequence(run.get("candidate_production_inputs"), "candidate_production_inputs")
+    _need(bool(inputs), "candidate_production_inputs must not be empty")
+    for item in inputs:
+        _need(isinstance(item, Mapping),
+              "candidate input declarations must be typed objects with a kind and input_id")
+        _need(set(item) == {"kind", "input_id"},
+              "candidate input declarations must use only kind and input_id")
+        _need(item.get("kind") in PRODUCTION_INPUT_KINDS,
+              "candidate input kind is not an allowed query, candidate, or representation")
+        input_id = item.get("input_id")
+        _need(isinstance(input_id, str) and input_id.strip()
+              and "/" not in input_id and "\\" not in input_id,
+              "candidate input id must be a non-path logical identity")
+        _need(not _contains_label_semantics(item),
+              f"judgment/label-bearing candidate input {item!r} is forbidden")
 
 
 def validate_comparison(contract: Any, descriptors: Sequence, policies: Sequence,
@@ -121,14 +147,14 @@ def validate_comparison(contract: Any, descriptors: Sequence, policies: Sequence
     _need(isinstance(run_manifest, Mapping), "run_manifest must be a mapping")
     descriptors = _sequence(descriptors, "descriptors")
     policies = _sequence(policies, "policies")
-    mode = _get(contract, "execution_mode", _get(run_manifest, "mode"))
+    mode = _get(contract, "execution_mode")
     _need(mode in {"SYNTHETIC", "REAL"}, "execution mode must be SYNTHETIC or REAL")
     # Deliberately precedes historical SHA/provenance inspection: a hash cannot
     # change the current authority boundary.
     if mode == "REAL":
         raise ContractError("REAL comparison refused: current authority is not granted")
 
-    _need(_get(run_manifest, "mode", mode) == mode, "contract/run execution mode mismatch")
+    _need(_get(run_manifest, "execution_mode") == mode, "contract/run execution mode mismatch")
     arm_ids = _get(contract, "arm_ids")
     _need(isinstance(arm_ids, Sequence) and not isinstance(arm_ids, (str, bytes)) and len(arm_ids) == 2,
           "exactly two declared arms are required")

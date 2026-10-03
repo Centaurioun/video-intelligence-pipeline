@@ -8,6 +8,8 @@
     "record_id": {"type": "string", "minLength": 1},
     "policy_decision_id": {"type": "string", "minLength": 1},
     "decision": {"enum": ["ALLOW", "DENY", "EXPIRED", "REVOKED"]},
-    "processing_boundary": {"enum": ["SYNTHETIC_TEST_ONLY", "LOCAL_ONLY", "PROVIDER_EGRESS"]}
+    "processing_boundary": {"enum": ["SYNTHETIC_TEST_ONLY", "LOCAL_ONLY", "PROVIDER_EGRESS"]},
+    "expires_at": {"type": ["string", "null"], "format": "date-time"},
+    "revoked": {"type": "boolean"}
   }
 }

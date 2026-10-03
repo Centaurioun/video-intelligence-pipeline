@@ -27,9 +27,11 @@ def fixture(mode="SYNTHETIC"):
     ]
     policies = [SimpleNamespace(policy_decision_id=f"p-{x}", decision="ALLOW") for x in "ab"]
     run = {
-        "mode": mode,
+        "execution_mode": mode,
         "source_partitions": {"development": ["src-1"], "evaluation": ["src-2"]},
-        "candidate_production_inputs": ["representations.jsonl"],
+        "candidate_production_inputs": [
+            {"kind": "representation", "input_id": "rep-1"}
+        ],
         "backend_observation": "NOT_OBSERVED",
         "provenance": {"run_id": "run-1", "attempt_id": "attempt-1", "config_digest": "c" * 64},
     }
@@ -87,4 +89,32 @@ def test_synthetic_resource_observations_must_remain_not_observed():
     c, ds, ps, run = fixture()
     run["resource_observations"] = {"wall_time_ms": 12}
     with pytest.raises(ContractError):
+        validate_comparison(c, ds, ps, run)
+
+
+def test_label_firewall_rejects_label_fields_hidden_in_candidate_input_declarations():
+    c, ds, ps, run = fixture()
+    run["candidate_production_inputs"][0]["input_id"] = "candidate-with-relevance-v3"
+    with pytest.raises(ContractError, match="label|judgment|gold|relevance|relevant"):
+        validate_comparison(c, ds, ps, run)
+
+
+def test_candidate_input_declarations_reject_unclosed_label_fields():
+    c, ds, ps, run = fixture()
+    run["candidate_production_inputs"][0]["declared_fields"] = ["candidate_id", "relevant"]
+    with pytest.raises(ContractError, match="only kind and input_id"):
+        validate_comparison(c, ds, ps, run)
+
+
+def test_run_manifest_rejects_unknown_top_level_label_metadata():
+    c, ds, ps, run = fixture()
+    run["candidate_label_metadata"] = {"version": "v1"}
+    with pytest.raises(ContractError, match="label|judgment|gold|relevance|relevant"):
+        validate_comparison(c, ds, ps, run)
+
+
+def test_candidate_input_declarations_must_be_typed_and_closed():
+    c, ds, ps, run = fixture()
+    run["candidate_production_inputs"] = ["candidates-v3.jsonl"]
+    with pytest.raises(ContractError, match="typed|kind|input"):
         validate_comparison(c, ds, ps, run)
