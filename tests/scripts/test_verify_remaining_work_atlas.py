@@ -312,11 +312,11 @@ def test_controller_bootstrap_state_is_self_locating():
         state["active_finish_line"]
         == "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE"
     )
-    assert state["stage"] == "PROMPT_LIBRARY_PARTIAL_H1_A_H1_B_FROZEN"
+    assert state["stage"] == "PROMPT_LIBRARY_PARTIAL_H1_A_H1_B_H1_C_FROZEN"
     assert state["atlas_ref"] == ".orchestration/remaining-work/atlas/atlas.json"
     assert state["current_launch_pack_ref"] is None
-    assert state["prompt_library_state"] == "PARTIAL_H1_A_H1_B_FROZEN"
-    assert state["next_chunk"] == "D3"
+    assert state["prompt_library_state"] == "PARTIAL_H1_A_H1_B_H1_C_FROZEN"
+    assert state["next_chunk"] == "D4"
     assert "Launch Delta Reconciliation" in start
     assert "Do not regenerate Frozen Cores" in start
 
@@ -510,7 +510,7 @@ def test_prompt_metadata_receipt_contract_is_exact(tmp_path):
     assert "prompt receipt contract mismatch" in p.stderr
 
 
-def test_h1_a_h1_b_real_frozen_prompt_library_is_self_consistent():
+def test_h1_a_h1_b_h1_c_real_frozen_prompt_library_is_self_consistent():
     atlas = json.loads(
         (ROOT / ".orchestration/remaining-work/atlas/atlas.json").read_text()
     )
@@ -518,10 +518,14 @@ def test_h1_a_h1_b_real_frozen_prompt_library_is_self_consistent():
         (ROOT / ".orchestration/remaining-work/prompts/index.json").read_text()
     )
     by_id = {n["id"]: n for n in atlas["nodes"]}
-    expected = [f"H3-A0{i}" for i in range(1, 8)] + [f"H3-B0{i}" for i in range(1, 6)]
+    expected = (
+        [f"H3-A0{i}" for i in range(1, 8)]
+        + [f"H3-B0{i}" for i in range(1, 6)]
+        + [f"H3-C0{i}" for i in range(1, 6)]
+    )
 
-    assert index["generated_chapters"] == ["H1-A", "H1-B"]
-    assert index["library_state"] == "PARTIAL_H1_A_H1_B_FROZEN"
+    assert index["generated_chapters"] == ["H1-A", "H1-B", "H1-C"]
+    assert index["library_state"] == "PARTIAL_H1_A_H1_B_H1_C_FROZEN"
     assert [e["task_id"] for e in index["entries"]] == expected
 
     for entry in index["entries"]:
