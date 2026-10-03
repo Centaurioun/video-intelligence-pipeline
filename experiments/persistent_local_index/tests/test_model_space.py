@@ -41,6 +41,15 @@ def test_space_id_is_deterministic_and_field_sensitive():
     assert semantic_space_id(a) != semantic_space_id(replace(a, processor_digest="changed"))
 
 
+def test_space_id_matches_pinned_canonical_serialization_digest():
+    # Independent reference calculation: SHA-256 of sorted-key, compact,
+    # UTF-8 JSON for the fixture fields. Keep this digest fixed so a coordinated
+    # implementation/fixture change cannot silently redefine identity.
+    assert semantic_space_id(_space()) == (
+        "f4564a3d4bb124d2eb9b0d2ce9394edba174eda4d44ef422daf60aad3ce5b100"
+    )
+
+
 @pytest.mark.parametrize(
     "field,value",
     [
@@ -91,6 +100,14 @@ def test_generation_id_is_deterministic_and_not_wall_clock():
     spec_b = build_generation_spec(_space())
     assert spec_a.generation_id == spec_b.generation_id
     assert len(spec_a.generation_id) == 64
+
+
+def test_generation_id_matches_pinned_canonical_policy_digest():
+    # Reference payload includes the pinned semantic-space digest plus the v1
+    # schema and sampling policy fields serialized as sorted-key compact JSON.
+    assert build_generation_spec(_space()).generation_id == (
+        "a9af2908a00381b0b96c426ff310541f8f3d1ccec076cf37b2f7d934eddbb995"
+    )
 
 
 def test_generation_id_changes_with_sampling_policy_and_space():
