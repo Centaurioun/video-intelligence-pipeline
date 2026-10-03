@@ -1,0 +1,145 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-E03",
+  "prompt_core": {
+    "version": "h3-e03-core-v1.0.0",
+    "sha256": "bf2416754502cba3b38b02285c4383cb7c56d34b46b058b4b670653ae9a5860a",
+    "goal": "Generalize edit-plan assembly from the accepted single-placement path to deterministic versioned plan revisions that can pin one or more accepted measured selections with exact source/refinement/decision provenance.",
+    "dependencies": [
+      {
+        "node_id": "H3-E01",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      },
+      {
+        "node_id": "H3-E02",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      }
+    ],
+    "expected_deliverables": [
+      "Preserve the existing single-selection build_real_edit_plan behavior and add a generalized assembly path for one or more accepted selections; do not break sealed v1 readback without an explicit versioned migration.",
+      "Each plan selection must bind one sealed ReviewBundle, one current ACCEPT HumanDecisionArtifact, one binding-eligible MEASURED refinement/evidence digest, exact source revision/digest, selected stream/timebase, and one deterministic TimelinePlacement/SourceTimelineMapping.",
+      "Support multiple source revisions/placements in one plan revision when their Gate-3 timeline domains are compatible. Every placement carries source interval ref, decision ref, mapping ref, track, and exact half-open timeline interval; same-track overlap remains impossible.",
+      "Plan revision 1 has no supersedes. Revision N>1 requires the immediate prior revision, same plan_id/scope, supersedes=prior digest, and derived_from_refs containing the prior digest exactly as required by Gate-3.",
+      "A newly supplied decision must target the exact plan revision being built. Inherited prior-revision decisions remain historical lineage only and are not silently re-used as new authority for a changed selection.",
+      "Plan digest/placement/mapping digests are deterministic and source/refinement/decision pinned. No policy_decision_ref or principal authority is fabricated. export_eligible stays false absent the separate evidence-backed principal authority capability."
+    ],
+    "read_scope": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      "docs/architecture/CANONICAL_CONTRACTS.md#blob=c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md#blob=ce96d0cead988a48fa3b3387fac029309f8baf62",
+      "docs/audits/2026-09-21-functional-vertical-slice-completion-reconciliation.md",
+      "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md#blob=18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+      "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+      "src/gate3/plan.py#blob=b2d92277e8d433d738055787fd8fa73a3e86092f",
+      "src/gate3/placement.py",
+      "src/gate3/editorial.py",
+      "src/vip_fvs/editorial_plan.py#blob=5471eebcbf817d5f0bf0bde28355356154ea74f1",
+      "src/vip_fvs/real_plan.py#blob=117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+      "H3-E01 and H3-E02 exact dependency heads at launch"
+    ],
+    "write_domain": [
+      "src/gate3/plan.py",
+      "src/vip_fvs/editorial_plan.py",
+      "src/vip_fvs/real_plan.py",
+      "tests/vip_fvs/unit/test_editorial_plan.py",
+      "tests/vip_fvs/unit/test_real_plan.py",
+      ".orchestration/remaining-work/runs/H3-E03/"
+    ],
+    "consumed_contracts": [
+      {
+        "id": "gate3_plan",
+        "fingerprint": "b2d92277e8d433d738055787fd8fa73a3e86092f"
+      },
+      {
+        "id": "vip_fvs_editorial_plan",
+        "fingerprint": "5471eebcbf817d5f0bf0bde28355356154ea74f1"
+      },
+      {
+        "id": "canonical_contracts",
+        "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+      },
+      {
+        "id": "vip_fvs_review_bundle",
+        "fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d"
+      },
+      {
+        "id": "vip_fvs_human_decision",
+        "fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7"
+      },
+      {
+        "id": "vip_fvs_real_plan",
+        "fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f"
+      }
+    ],
+    "prohibited_scope": [
+      "production export, publication, distribution, or any production_eligible/export_eligible grant",
+      "protected/archive-media execution without separate current exact-source authorization",
+      "provider/cloud inference or transport",
+      "model/checkpoint download/change",
+      "semantic/model timestamps used as exact edit boundaries",
+      "seconds × nominal FPS conversion for VFR/frame authority",
+      "source mutation, rewrite, replacement, deletion, or cleanup",
+      "automatic editorial ACCEPT/PASS by model/tool",
+      "fabricated principal authority, policy authority, visual/audio observation, or Gate promotion",
+      "canonical-main integration",
+      "destructive Git operations"
+    ],
+    "focused_tests": [
+      "RED: one-selection legacy path remains valid and deterministic.",
+      "RED: two accepted selections from distinct source revisions produce two correctly pinned placements/mappings and deterministic plan digest.",
+      "RED: missing/nonbinding refinement, non-ACCEPT decision, decision/refinement/source mismatch, evidence digest mismatch, or wrong target revision refuses.",
+      "RED: same-track overlap refuses; compatible nonoverlap/multi-track placement set succeeds according to Gate-3 placement contract.",
+      "RED: revision 1 cannot supersede; revision N requires exact immediate prior digest/plan id/scope and sealed readback verifies lineage.",
+      "RED: source_revision_ids equals the plan's actual pinned source revisions without path/digest substitution.",
+      "RED: export_plan_structurally_valid may be true while export_eligible remains false under current authority.",
+      "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_editorial_plan.py tests/vip_fvs/unit/test_real_plan.py",
+      "Run focused gate3 plan/placement/editorial regressions.",
+      "git diff --check"
+    ],
+    "verification_hooks": [
+      "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "verification-before-completion"
+    ],
+    "h4_decomposition_guidance": [
+      "Dispatch lanes for generalized selection type/validation, multi-placement deterministic mapping, revision-chain/supersedes, same-track overlap/ordering, sealed readback, and export-authority firewall.",
+      "Use exclusive writers for gate3/plan.py, editorial_plan.py, real_plan.py and disjoint tests. Prefer product-layer assembly changes; touch Gate-3 core only for a proven generalization defect.",
+      "Keep single-selection compatibility tests as independent regression oracle while adding two-source/two-placement generated tests.",
+      "A falsifier lane mutates one source revision, source digest, evidence digest, decision digest/revision, placement interval, mapping digest, supersedes, or plan_id and requires refusal."
+    ],
+    "parallelism_contract": [
+      "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "ROOT_IS_CONTROL_PLANE",
+      "RECYCLE_TERMINAL_CHILD_SLOTS",
+      "EXCLUSIVE_WRITER_OWNERSHIP",
+      "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT"
+    ],
+    "failure_policy": {
+      "systematic_debugging_on_unexpected_failure": true,
+      "max_failed_generations_per_root_cause_family": 3,
+      "continue_unaffected_ready_work": true,
+      "contract_delta_action": "DIRTY_BY_CONTRACT_DELTA"
+    },
+    "receipt_contract": {
+      "required_fields": [
+        "TASK",
+        "STATUS",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "FOCUSED_TESTS",
+        "CANDIDATE_GENERATION",
+        "CONTRACT_DELTAS",
+        "PROBLEMS",
+        "DURABLE_HANDOFF",
+        "UNLOCKS",
+        "PUSH_STATUS"
+      ]
+    },
+    "executor_mode": "PARALLEL_PORTFOLIO",
+    "resource_class": "LIGHTWEIGHT_CPU_TEST"
+  }
+}
