@@ -172,7 +172,7 @@
         "candidate_sha": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
         "tree_sha": "994030816eca9db050a3ba53945baeb31b6c11a3",
         "branch": "verification/h3-e01-batch-004-20261003",
-        "overlay_ref": ".orchestration/remaining-work/prompts/H3-E01/overlay.json"
+        "overlay_ref": ".orchestration/remaining-work/prompts/H3-E01/v1.0.1/overlay.json"
       },
       {
         "task_id": "H3-A03",

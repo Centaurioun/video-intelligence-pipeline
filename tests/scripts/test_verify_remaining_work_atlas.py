@@ -792,6 +792,25 @@ def test_first_real_launch_pack_binds_the_six_root_ready_frontier():
     for resource_class, count in counts.items():
         assert count <= historical_resource_leases[resource_class]
 
+
+def test_batch_004_reconciliation_overlay_refs_match_manifest():
+    reconciliation_path = (
+        ROOT
+        / ".orchestration/remaining-work/reconciliation/batch-003-reconciliation-20261003.json"
+    )
+    manifest_path = (
+        ROOT / ".orchestration/remaining-work/launch-packs/batch-004/manifest.json"
+    )
+    reconciliation = json.loads(reconciliation_path.read_text())
+    manifest = json.loads(manifest_path.read_text())
+
+    reconciliation_entries = {
+        entry["task_id"]: entry for entry in reconciliation["batch_004"]["entries"]
+    }
+    for manifest_entry in manifest["entries"]:
+        task_id = manifest_entry["task_id"]
+        assert reconciliation_entries[task_id]["overlay_ref"] == manifest_entry["overlay_ref"]
+
 def test_real_frozen_core_structured_read_scope_contains_common_authority_files():
     atlas = json.loads(
         (ROOT / ".orchestration/remaining-work/atlas/atlas.json").read_text()
