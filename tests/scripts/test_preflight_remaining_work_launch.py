@@ -100,6 +100,7 @@ def make_packet_repo(tmp_path, *, open_problems=None, bad_contract=False, releva
             "resource_class": "LIGHTWEIGHT_CPU_TEST",
             "prompt_core_ref": core_ref,
             "prompt_core_sha256": digest,
+            "overlay_ref": ".orchestration/remaining-work/prompts/H3-X01/overlay.json",
         }],
     }
     (repo / ".orchestration/remaining-work/atlas/atlas.json").write_text(json.dumps(atlas))
@@ -147,6 +148,20 @@ def test_packet_preflight_passes_descendant_main_with_only_launch_metadata(tmp_p
     assert got["status"] == "PASS"
     assert got["base_sha"] == base
     assert got["workspace_action"] == "CREATE_ISOLATED_WORKTREE"
+
+
+def test_packet_preflight_rejects_overlay_outside_atlas_ref(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    declared = repo / overlay
+    forged = tmp_path / "forged-overlay.json"
+    payload = json.loads(declared.read_text())
+    forged.write_text(json.dumps(payload))
+
+    got = m.packet_preflight(repo, "H3-X01", forged)
+
+    assert got["status"] == "FAIL"
+    assert "overlay_ref_mismatch" in got["problems"]
 
 
 def test_packet_preflight_rejects_task_relevant_main_delta_as_stale(tmp_path):

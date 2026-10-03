@@ -67,6 +67,7 @@ def make_atlas_repo(tmp_path: Path) -> tuple[Path, Path, str]:
             "resource_class": "LIGHTWEIGHT_CPU_TEST",
             "prompt_core_ref": core_rel,
             "prompt_core_sha256": core_digest,
+            "overlay_ref": ".orchestration/remaining-work/prompts/H3-X01/overlay.json",
         }],
     }))
     (root / ".orchestration/remaining-work/atlas/contract-registry.json").write_text(
@@ -153,6 +154,26 @@ def test_task_mode_rejects_caller_supplied_preflight_script(tmp_path):
     assert result.returncode != 0
     assert "TASK-MODE PASS" not in result.stdout
     assert "TASK-MODE FAIL" in result.stderr
+
+
+def test_task_mode_rejects_external_overlay_not_bound_by_atlas(tmp_path):
+    root, worktree, _ = make_atlas_repo(tmp_path)
+    declared = root / ".orchestration/remaining-work/prompts/H3-X01/overlay.json"
+    forged = tmp_path / "forged-overlay.json"
+    payload = json.loads(declared.read_text())
+    forged.write_text(json.dumps(payload))
+
+    result = run_verify(
+        worktree,
+        "--task-mode",
+        "--task-id", "H3-X01",
+        "--overlay", str(forged),
+        "--preflight-root", str(root),
+    )
+
+    assert result.returncode != 0
+    assert "TASK-MODE PASS" not in result.stdout
+    assert "overlay_ref_mismatch" in result.stderr
 
 
 def test_task_mode_rejects_dirty_canonical_preflight_inputs(tmp_path):

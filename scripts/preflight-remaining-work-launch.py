@@ -95,7 +95,6 @@ def packet_preflight(root: Path, task_id: str, overlay_path: Path) -> dict:
         atlas = _load(root / ".orchestration/remaining-work/atlas/atlas.json")
         index = _load(root / ".orchestration/remaining-work/prompts/index.json")
         registry = _load(root / ".orchestration/remaining-work/atlas/contract-registry.json")
-        overlay = _load(overlay_path)
     except Exception as exc:
         return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=[f"load_error:{exc}"])
 
@@ -103,6 +102,34 @@ def packet_preflight(root: Path, task_id: str, overlay_path: Path) -> dict:
     node = by_id.get(task_id)
     if node is None:
         return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["task_missing_from_atlas"])
+
+    overlay_ref = node.get("overlay_ref")
+    overlay_rel = Path(overlay_ref) if isinstance(overlay_ref, str) else None
+    if (
+        overlay_rel is None
+        or not overlay_ref
+        or overlay_rel.is_absolute()
+        or ".." in overlay_rel.parts
+        or overlay_rel.as_posix() != overlay_ref
+    ):
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["overlay_ref_mismatch"])
+    canonical_overlay = root / overlay_rel
+    supplied_overlay = overlay_path if overlay_path.is_absolute() else root / overlay_path
+    try:
+        canonical_resolved = canonical_overlay.resolve(strict=True)
+        supplied_resolved = supplied_overlay.resolve(strict=True)
+        canonical_resolved.relative_to(root)
+    except (OSError, ValueError):
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["overlay_ref_mismatch"])
+    if canonical_overlay.is_symlink() or supplied_resolved != canonical_resolved:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["overlay_ref_mismatch"])
+    if _git(root, "cat-file", "-e", f"HEAD:{overlay_ref}", check=False).returncode != 0:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["overlay_ref_mismatch"])
+    try:
+        overlay = _load(canonical_resolved)
+    except Exception as exc:
+        return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=[f"load_error:{exc}"])
+
     if overlay.get("task_id") != task_id:
         return _result(task_id, "FAIL", recommended_state="BLOCKED", problems=["overlay_task_mismatch"])
 
