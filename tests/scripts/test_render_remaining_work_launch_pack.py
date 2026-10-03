@@ -2,7 +2,8 @@ import importlib.util
 import json
 from pathlib import Path
 
-SCRIPT = Path(__file__).parents[1] / 'scripts' / 'render-remaining-work-launch-pack.py'
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / 'scripts' / 'render-remaining-work-launch-pack.py'
 
 
 def load_mod():
