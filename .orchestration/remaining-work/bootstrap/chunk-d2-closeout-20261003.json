@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "record_type": "remaining_work_chunk_d2_closeout",
+  "date": "2026-10-03",
+  "chunk": "D2",
+  "phase": "5-H1-B",
+  "branch": "execution/remaining-work-prompts-h1-b-20261003",
+  "pre_closeout_head": "8466f4a8217b040d208511f7b69246cd76d36979",
+  "chapter": {
+    "id": "H1-B",
+    "title": "Semantic core productization / index lifecycle",
+    "weight": 18,
+    "prompt_count": 5,
+    "task_ids": [
+      "H3-B01",
+      "H3-B02",
+      "H3-B03",
+      "H3-B04",
+      "H3-B05"
+    ]
+  },
+  "chapter_ruling": {
+    "engine_location": "STABILIZE_IN_PLACE",
+    "product_boundary_owner": "H3-B04",
+    "wholesale_package_relocation": false,
+    "stable_product_seam": "src/vip_fvs/semantic_index.py",
+    "no_new_daemon_service_ann": true
+  },
+  "added_contract_fingerprints": {
+    "persistent_index_model_space": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384",
+    "vip_fvs_cli": "821bcd239baa60d5feae77bf55db2aa8489a07c3"
+  },
+  "frozen_cores": [
+    {
+      "task_id": "H3-B01",
+      "version": "h3-b01-core-v1.0.0",
+      "sha256": "dc46a882836cf1ac464ebc568f19b95c3f9cccdbecfaf702ed55958c9a41966c",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-B01/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-B01/core.json"
+    },
+    {
+      "task_id": "H3-B02",
+      "version": "h3-b02-core-v1.0.0",
+      "sha256": "af63d00e477abaad63204642607ddf7976f1654d3e6873733b689d577b0c4301",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-B02/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-B02/core.json"
+    },
+    {
+      "task_id": "H3-B03",
+      "version": "h3-b03-core-v1.0.0",
+      "sha256": "3a2396c50bce919574bc33beae3f904421b344336b48108e762f42b169b767f8",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-B03/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-B03/core.json"
+    },
+    {
+      "task_id": "H3-B04",
+      "version": "h3-b04-core-v1.0.0",
+      "sha256": "b8a227286eabc2d0b7a950d38a03e83cfcbbca3c35b0e120d982cfc27c624365",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-B04/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-B04/core.json"
+    },
+    {
+      "task_id": "H3-B05",
+      "version": "h3-b05-core-v1.0.0",
+      "sha256": "b9af183adccfe503008c7812e0ed1566a7c851ea45b16cce554f034ef172088d",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-B05/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-B05/core.json"
+    }
+  ],
+  "combined_prompt_library": {
+    "generated_chapters": [
+      "H1-A",
+      "H1-B"
+    ],
+    "total_frozen_core_count": 12,
+    "h1_a_hash_drift": false
+  },
+  "verification": {
+    "github_refetch_sha256_recalculation": "PASS",
+    "core_json_atlas_dependency_match": "PASS",
+    "core_json_atlas_write_domain_match": "PASS",
+    "core_json_atlas_consumed_contract_match": "PASS",
+    "executor_resource_match": "PASS",
+    "mandatory_parallelism_hooks": "PASS",
+    "async_feature_review_hook": "PASS",
+    "exact_receipt_contract": "PASS",
+    "launch_only_fields_absent_from_frozen_core": "PASS",
+    "prompts_outside_generated_chapters": 0,
+    "static_errors": 0,
+    "branch_changed_paths_prompt_control_only": true,
+    "exact_branch_runtime_verifier": "NOT_OBSERVED",
+    "exact_branch_runtime_reason": "No GitHub Actions run exists for the exact branch head and this connector surface cannot execute the repository test suite."
+  },
+  "controller_state": "PROMPT_LIBRARY_PARTIAL_H1_A_H1_B_FROZEN",
+  "next_chunk": "D3 — Phase 5 H1-C only: generate/version/validate H3-C01..H3-C05 Frozen Core prompt packets",
+  "launch_overlays_generated": false,
+  "launch_pack_generated": false,
+  "prompts_dispatched": false,
+  "product_or_gate_execution_started": false
+}
