@@ -2,7 +2,7 @@
   "schema_version": "remaining-work-execution-receipt.v1",
   "task_id": "H3-B04",
   "status": "BUILD_GREEN",
-  "base_sha": "2aa473ce8b7fa73ff686bffa93e8fcd7381b",
+  "base_sha": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
   "dependency_heads": {
     "H3-B01": "4bbb267c654dbe3c251041da4b297d7ef1f48556",
     "H3-B03": "b73416b731b5332d780c56692ee5f42911d1fae8"
@@ -81,7 +81,7 @@
   },
   "secret_audit": {
     "tool": "gitleaks",
-    "command": "gitleaks git --log-opts='2aa473ce8b7fa73ff686bffa93e8fcd7381b..HEAD' --redact=100",
+    "command": "gitleaks git --log-opts='2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b..HEAD' --redact=100",
     "result": "PASS: 19 commits scanned; no leaks found"
   },
   "contract_deltas": [],
