@@ -1,7 +1,9 @@
 {
   "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "candidate_generation": "c52b1b8089b2f903cab08ceb673913bab736d5d0",
   "canonical_main_sha": "ec1f45b4a87daaad98ec09c17cfcc114550d9730",
   "contract_deltas": [],
+  "current_head_sha": "c52b1b8089b2f903cab08ceb673913bab736d5d0",
   "environment_recovery": {
     "base_runtime": "CPython 3.11.9 from project .venv-gate0 interpreter",
     "commands": [
@@ -18,6 +20,17 @@
     "public_registry_network_used": true,
     "scope": "goal-local /tmp/h3-c01-env",
     "shared_environment_mutated": false
+  },
+  "final_verification": {
+    "candidate_sha": "c52b1b8089b2f903cab08ceb673913bab736d5d0",
+    "compileall": "PASS",
+    "focused_command": "PYTHONPATH=experiments:src:. /tmp/h3-c01-env/bin/python -m pytest -q tests/vip_fvs/unit/test_source_adapter.py tests/vip_fvs/unit/test_real_source_service.py",
+    "focused_result": "22 passed",
+    "gate0_command": "PYTHONPATH=src:. /tmp/h3-c01-env/bin/python -m pytest -q tests/gate0/unit/test_identity.py tests/gate0/integration/test_inventory_policy.py",
+    "gate0_result": "22 passed",
+    "git_diff_check": "PASS",
+    "packet_preflight": "PASS against origin/main ec1f45b4a87daaad98ec09c17cfcc114550d9730",
+    "workspace_preflight": "PASS at initial exact root base before task changes"
   },
   "goal_id": "H3-C01",
   "lanes": [
@@ -76,16 +89,45 @@
   ],
   "packet_preflight": "PASS",
   "problems": [],
+  "push_status": "PENDING",
   "resolved_model": {
     "reasoning": "medium",
     "requested_family": "LUNA",
     "resolved_model": "gpt-6-luna"
   },
+  "review": {
+    "disposition": "recompute each record_digest and the Gate-0 inventory_digest from canonical source_records, discovery_records, and policy_decision_id before accepting a SourceBinding; added failing tests and verified green",
+    "final_candidate_after_repair": "c52b1b8089b2f903cab08ceb673913bab736d5d0",
+    "finding": "stale or mutated Gate-0 inventory records could be associated with an unchecked inventory_digest",
+    "lane_id": "H3-VERIFY-C01-feature-review",
+    "other_findings": "none",
+    "reasoning": "medium",
+    "result": "ONE_VALID_FINDING_FIXED",
+    "reviewed_candidate": "103caeaff05b1d599be241990adba4e113538cf7",
+    "reviewer_model": "gpt-6-luna"
+  },
   "root_branch": "execution/h3-c01-batch-001-20261003",
   "root_worktree": "/tmp/h3-c01-batch-001-20261003",
   "schema_version": "remaining-work-h3-run-state.v1",
-  "status": "TDD_RED_CONFIRMED",
+  "status": "BUILD_GREEN",
   "task_id": "H3-C01",
+  "tdd_repairs": [
+    {
+      "green": "initial focused suite passed 16 tests",
+      "problem": "new manifest API absent",
+      "red": "8 manifest tests failed at assertions naming missing APIs; 8 existing real-source regressions passed"
+    },
+    {
+      "green": "both tests passed after Path.samefile guard",
+      "problem": "save destination could alias or hardlink a source",
+      "red": "2 focused tests failed because save did not refuse destination aliases"
+    },
+    {
+      "green": "both tests passed after record and inventory digest verification",
+      "problem": "inventory digest not recomputed before manifest build",
+      "red": "stale inventory digest test failed because builder accepted f*64 digest; mutated-record case was caught by envelope binding"
+    }
+  ],
   "test_red": {
     "classification": "BEHAVIORAL_RED",
     "command": "PYTHONPATH=experiments:src:. /tmp/h3-c01-env/bin/python -m pytest -q tests/vip_fvs/unit/test_source_adapter.py tests/vip_fvs/unit/test_real_source_service.py",
