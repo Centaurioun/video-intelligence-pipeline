@@ -1,0 +1,110 @@
+{
+  "PORTFOLIO_ID": "remaining-work-execution-atlas-v1",
+  "GOAL_ID": "H3-E01-20261003",
+  "LANE_ID": "H4-CANDIDATE-FIREWALL",
+  "BRANCH": "agent/h3-e01/candidate-firewall",
+  "BASE_SHA": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "HEAD_SHA": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/runs/H3-E01/lanes/H4-CANDIDATE-FIREWALL.json"
+  ],
+  "observations": [
+    {
+      "path": ".orchestration/remaining-work/launch-packs/batch-001/prompts/03-H3-E01.md",
+      "detail": "Frozen Core says RefinementRequest is control only; semantic/model/provider timing is candidate evidence; exact authority starts from source-native PTS/timebase measured from named immutable bytes. Rank/score/provider timestamp cannot promote MATCHED candidate before measurement."
+    },
+    {
+      "path": "src/vip_fvs/refinement_adapter.py",
+      "detail": "_candidate_record labels candidate MATCHED, semantic_seconds, semantic-window, NOT_ELIGIBLE and binding_eligible false; rank/score are provenance. refine_retrieval_candidate discards semantic pts for requested coordinates, accepts requested_pts as integers, independently builds PtsTable from parse_iso_bmff_timing, invokes Gate-3 refine and is_binding_eligible, then rehashes. refine_candidate is a direct alias."
+    },
+    {
+      "path": "src/gate3/refinement.py",
+      "detail": "refine rejects non-exact integer/degenerate endpoints, tests source_pts membership against measured table, and calls _resolve_byte_authority which remeasures named bytes and checks digest, stream, enumeration, and timebase. is_binding_eligible is the authoritative check."
+    },
+    {
+      "path": "src/gate3/ingress.py",
+      "detail": "validate_candidate demotes rank/score to invocation provenance and forces binding_eligible false; semantic candidates remain semantic and non-binding."
+    },
+    {
+      "path": "tests/vip_fvs/adversarial/test_temporal_authority.py",
+      "detail": "Existing adversarial tests establish no nominal-FPS conversion, measured timebase precedence, stream mismatch non-binding, semantic locator non-promotion, and float endpoint refusal."
+    },
+    {
+      "path": "tests/vip_fvs/unit/test_refinement_adapter.py",
+      "detail": "Existing unit tests cover non-binding input, successful measured refinement, digest mismatch, and verbatim nonuniform PTS."
+    },
+    {
+      "path": "src/vip_fvs/real_source_service.py",
+      "detail": "Separate _candidate_summary copies rank/score and a timestamp_human-derived semantic interval into review metadata; _source_pts_interval uses hit PTS with probe timing validation. This summary/review presentation is a distinct path and must remain candidate/display data, never refinement authority."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "path": "src/vip_fvs/refinement_adapter.py",
+      "detail": "Expected retrieval digest is optional: if source_sha256/source_content_digest is absent, the adapter measures current bytes and proceeds. Frozen Core requires expected source SHA-256 and equality before measurement; new RefinementRequest should make it mandatory and compare exactly."
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "path": "src/vip_fvs/refinement_adapter.py",
+      "detail": "Path.is_file follows symlinks, so a symlink to a regular file passes the stated local regular-file check. Request path validation should reject symlink/non-regular inputs explicitly (lstat/stat policy), before hashing."
+    },
+    {
+      "id": "F3",
+      "severity": "high",
+      "path": "src/vip_fvs/refinement_adapter.py",
+      "detail": "stream_index and selected_stream_index are independently optional/overridable. The candidate record uses stream_index; parser receives selected_stream_index; Gate-3 later refuses a mismatch, but pre-measurement request validation should require a single explicit selected stream and enforce equality, avoiding ambiguous/default-selected stream measurement."
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "path": "src/vip_fvs/refinement_adapter.py",
+      "detail": "The compatibility wrapper has no request_id, source locator/revision binding object, or explicit producer idempotency identity beyond attempt_id/stage_idempotency_key. Keep it as a thin translator into the new request path; it must not create a parallel implementation or infer endpoints from pts/timestamp_human/rank/score."
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "path": "src/vip_fvs/real_source_service.py",
+      "detail": "Review candidate summaries expose rank/score and semantic_interval from timestamp_human. Preserve display semantics and evidence labels; ensure no caller routes this interval or a ranked selection directly to exact refinement without constructing an explicit integer-PTS request and fresh named-byte measurement."
+    }
+  ],
+  "required_firewall_behavior": [
+    "Candidate remains MATCHED, semantic_seconds/semantic-window, NOT_ELIGIBLE, binding_eligible=false throughout ingress; rank, score, provider timestamps, locator PTS/timebase and candidate ordering only select a subject for possible review/refinement.",
+    "Only explicit RefinementRequest integer source-PTS endpoints are passed to measurement; no conversion from seconds, provider timestamp, rank, score, nominal FPS, or candidate state.",
+    "Before measuring, require source revision, locator, expected digest, explicit selected stream, request/attempt identity; require local non-symlink regular file, hash bytes, compare required expected digest, then bind candidate provenance to those bytes.",
+    "Construct source PTS table/timebase from measured named bytes and require exact endpoint membership or the already authorized Gate-3 tail rule. Require request stream equals measured selected stream; declared timebase, if present, is consistency-only.",
+    "Only successful Gate-3 is_binding_eligible result after post-measurement digest equality can produce MEASURED binding. Failed requests leave input candidate and prior evidence immutable."
+  ],
+  "compatibility_wrapper_implications": [
+    "Retain refine_retrieval_candidate/refine_candidate signatures where feasible, but implement them solely as a compatibility translator to RefinementRequest + provenance and the primary path.",
+    "Legacy source_revision_id/source_path/requested_pts/stream_index/attempt_id inputs should be mapped explicitly; missing expected source digest or request identity must fail closed if the primary contract requires them, rather than silently deriving authority from current path bytes.",
+    "Keep semantic hit fields (pts, timestamp_human, rank, score) in provenance/display only; never use them to fill requested_pts or selected stream implicitly.",
+    "Preserve return compatibility only for fields whose semantics stay true: candidate remains non-binding; measured_refinement and binding_eligible reflect fresh Gate-3 output."
+  ],
+  "test_entrypoints": [
+    "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+    "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_refinement_adapter.py",
+    "Focused Gate-3 refinement/PTS/container unit regressions (select after implementation ownership resolves exact files)."
+  ],
+  "open_Problems": [
+    {
+      "id": "H3-E01-FIREWALL-01",
+      "state": "OPEN_FOR_ROOT_ADJUDICATION",
+      "detail": "Adapter currently permits absent expected digest and follows symlinks during is_file check; reconcile against request contract before implementation."
+    },
+    {
+      "id": "H3-E01-FIREWALL-02",
+      "state": "OPEN_FOR_ROOT_ADJUDICATION",
+      "detail": "Explicit stream identity needs one authoritative request field and equality validation across candidate, parser selection, measured result, and Gate-3 binding."
+    },
+    {
+      "id": "H3-E01-FIREWALL-03",
+      "state": "OPEN_FOR_ROOT_ADJUDICATION",
+      "detail": "The documented docs/gates/gate3/SELECTED_CANDIDATE_EXECUTION_CONTRACT.md path was absent in this checkout; conclusions use the H3-E01 Frozen Core, src/gate3 implementation, and focused tests."
+    }
+  ],
+  "blocker": null,
+  "STATE_PATH": ".orchestration/remaining-work/runs/H3-E01/lanes/H4-CANDIDATE-FIREWALL.json"
+}
