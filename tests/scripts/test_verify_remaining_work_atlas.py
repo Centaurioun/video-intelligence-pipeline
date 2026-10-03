@@ -431,6 +431,7 @@ def test_concrete_b04_transition_and_batch005_are_candidate_bound(tmp_path):
         root,
         "--launch-pack",
         str(root / ".orchestration/remaining-work/launch-packs/batch-005/manifest.json"),
+        "--historical-launch-pack",
     )
     assert p.returncode == 0, p.stderr + p.stdout
 
@@ -556,6 +557,7 @@ def test_historical_b04_launch_snapshot_stays_immutable_during_current_verificat
         root,
         "--launch-pack",
         str(root / ".orchestration/remaining-work/launch-packs/batch-005/manifest.json"),
+        "--historical-launch-pack",
     )
     assert p.returncode == 0, p.stderr + p.stdout
 

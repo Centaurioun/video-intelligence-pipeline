@@ -1,0 +1,79 @@
+{
+  "schema_version": "independent-review.v1",
+  "run_id": "GATE0-SUCCESSOR-AUTHORITY-RECONCILIATION-AND-ROLLING-FRONTIER-REOPEN",
+  "lane_id": "REVIEW-001",
+  "base_sha": "3fdbfcbaf39ba7c4bfa20b92d5eb5e4f76edcd55",
+  "head_sha": "10655af6654fedd651c6f8de9170c4f998ee7880",
+  "review_status": "FOLLOW_UP_RESOLVED",
+  "blocker": false,
+  "changed_paths": [
+    ".orchestration/remaining-work/atlas/atlas.json",
+    ".orchestration/remaining-work/atlas/progress.json",
+    ".orchestration/remaining-work/controller-state.json",
+    ".orchestration/remaining-work/launch-packs/batch-006/manifest.json",
+    ".orchestration/remaining-work/launch-packs/batch-006/prompts/01-H3-B04.md",
+    ".orchestration/remaining-work/launch-packs/batch-006/prompts/02-H3-A03.md",
+    ".orchestration/remaining-work/launch-packs/batch-006/prompts/03-H3-C02.md",
+    ".orchestration/remaining-work/launch-packs/batch-006/prompts/04-H3-B05.md",
+    ".orchestration/remaining-work/launch-packs/batch-006/prompts/05-H3-E02.md",
+    ".orchestration/remaining-work/prompts/H3-A02/overlay-authority-reconciliation-001.json",
+    ".orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json",
+    ".orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-002.json",
+    ".orchestration/remaining-work/prompts/H3-B05/overlay-successor-002.json",
+    ".orchestration/remaining-work/prompts/H3-C02/overlay-successor-002.json",
+    ".orchestration/remaining-work/prompts/H3-E02/overlay-successor-003.json",
+    ".orchestration/remaining-work/runs/H3-A02/authority-reconciliation.json",
+    ".orchestration/remaining-work/runs/H3-A03/dependency-materialization-reconciliation.json",
+    "docs/agent-runs/run-20261003-gate0-successor-authority-v1/H3-A02-fresh-preflight.json",
+    "docs/agent-runs/run-20261003-gate0-successor-authority-v1/H3-A03-fresh-preflight.json",
+    "docs/agent-runs/run-20261003-gate0-successor-authority-v1/controller-reconciliation.json",
+    "docs/agent-runs/run-20261003-gate0-successor-authority-v1/frontier-packet-preflights.json",
+    "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.md",
+    "docs/agent-runs/run-20261003-gate0-successor-authority-v1/pre-reconciliation-batch005-preflights.json",
+    "scripts/preflight-remaining-work-launch.py",
+    "scripts/remaining_work_authority.py",
+    "scripts/verify-remaining-work-atlas.py",
+    "tests/scripts/test_preflight_remaining_work_launch.py",
+    "tests/scripts/test_verify_remaining_work_atlas.py"
+  ],
+  "findings": [
+    {
+      "id": "REVIEW-001-F1",
+      "severity": "MEDIUM",
+      "disposition": "RESOLVED_IN_FOLLOW_UP_HEAD",
+      "file": "scripts/remaining_work_authority.py",
+      "line": 118,
+      "title": "Malformed nested authority refs can crash preflight",
+      "detail": "The validator calls .get(\"blob\") on authority_refs entries without first confirming each entry is a dict. A malformed but hash-pinned record with task4_amendment (or another authority ref) set to a string/list reaches this comprehension and raises AttributeError instead of returning an authority problem. Similar unchecked shapes at supersession.get(...) can raise earlier. A verifier/preflight crash is not a structured fail-closed result and can interrupt controller automation.",
+      "suggestion": "Validate supersession and each required authority_refs value as dicts before dereferencing, return implementation_authorization_record_invalid for malformed structures, and add parameterized malformed-shape tests asserting FAIL/BLOCKED without an exception."
+    }
+  ],
+  "review_coverage": {
+    "historical_authority_rewrite": "NO_FINDING; record explicitly states forward-only/non-retroactive status, and reconciliation preserves prior execution timing.",
+    "forward_owner_grant_and_bindings": "NO_FINDING; authorization binds exact task cores, governing contract blobs, and operation classes.",
+    "A02_pre_authority_execution_and_evidence_adoption": "NO_FINDING; candidate SHA/tree and exact-bound evidence are recorded, with no claim that tests were rerun or original execution was authorized.",
+    "A03_whole_file_conflict_disposition": "NO_FINDING; complete current-controller files win and stale dependency snapshots are not field-merged.",
+    "A04_A07_authority_and_dependency_gating": "NO_FINDING; all six successor tasks carry the same pinned authority ref and frozen-core mapping, and dependencies remain explicit.",
+    "unrelated_task_scope_leakage": "NO_FINDING; task coverage is keyed to exact task IDs and batch-006 tasks retain their own overlays.",
+    "fail_closed_launch_behavior": "ONE_FINDING; malformed nested authority structures can raise rather than produce a blocked preflight.",
+    "operation_exclusions": "NO_FINDING; operation classes are allowlisted, exact task cores include exclusion language, and batch-006 remains generated_not_dispatched.",
+    "preflight_and_batch006_state": "NO_FINDING; stored preflights explicitly fail stale-base checks; no dispatch is represented as having occurred.",
+    "tests_and_edge_cases": "ONE_MISSING_EDGE_CASE; malformed nested JSON structure not covered."
+  },
+  "verification": {
+    "method": "static exact-diff and governing-record inspection",
+    "tests_run": false,
+    "external_or_network_calls": false
+  },
+  "follow_up": {
+    "base_sha": "10655af6654fedd651c6f8de9170c4f998ee7880",
+    "head_sha": "8faa116c0e79a90082e2eb05f3646e31e75dad1d",
+    "finding_disposition": {
+      "REVIEW-001-F1": "RESOLVED"
+    },
+    "remaining_findings": [],
+    "assessment": "Malformed supersession values and non-dict required authority-input entries now return implementation_authorization_record_invalid, which packet_preflight wraps as FAIL/BLOCKED. Inspected the new parameterized regression test, which updates both pinned refs and asserts that exact structured result for both malformed shapes. No exception or newly introduced regression found in the focused diff.",
+    "tests_observed": "Regression test added; not executed in this read-only follow-up."
+  }
+}
