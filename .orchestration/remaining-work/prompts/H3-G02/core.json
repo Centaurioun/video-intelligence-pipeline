@@ -1,0 +1,113 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-G02",
+  "prompt_core": {
+    "version": "h3-g02-core-v1.0.0",
+    "sha256": "4558e637018a01854ab18cea5e0fa500a1419783dc669c1ba9b0c06144e39377",
+    "goal": "Assemble the exact G01-authorized root candidates on one isolated integration branch, resolve only enumerated convergence actions, and establish cross-system regression evidence without touching canonical main.",
+    "dependencies": [
+      {
+        "node_id": "H3-G01",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      }
+    ],
+    "expected_deliverables": [
+      "Create/use an isolated integration branch/worktree from the exact BASE supplied by the Launch Overlay; bind the exact G01 matrix digest and six root candidate heads before any integration mutation.",
+      "Integrate only the immutable root candidate generations named by G01, in its deterministic order. Mechanical conflict resolution is allowed only where the G01 row explicitly licenses it.",
+      "If integration exposes a semantic/shared-contract issue not represented in G01, stop that resolution, create a bounded Problem/contract-delta record, and route the owning root to REPAIR; do not invent a cross-root architecture patch in G02.",
+      "Run the cross-system regression families required by the merged surfaces, including current Atlas/source-authority/temporal/provenance/index/recovery/editorial/verification invariants as applicable to the integrated candidate.",
+      "HEAVY_CPU work obeys resource-policy-v5 leases. Automated tests use generated/synthetic/non-protected fixtures only; no provider/cloud/model-download/protected-archive execution is introduced.",
+      "Produce an exact integration candidate SHA/tree, merged-root identity vector, G01 matrix digest, fresh test evidence, remaining Problems, and any newly observed contract deltas. Do not merge to canonical main."
+    ],
+    "read_scope": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      "H3-G01 exact BUILD_GREEN head, convergence matrix, resolution plan, and terminal receipt",
+      "the six immutable root candidate heads named by G01",
+      "docs/portfolio/portfolio-v1/resource-policy-v5.yaml#blob=4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+      "docs/architecture/CANONICAL_CONTRACTS.md#blob=c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+    ],
+    "write_domain": [
+      "src/",
+      "tests/",
+      "schemas/",
+      ".orchestration/remaining-work/convergence/"
+    ],
+    "consumed_contracts": [
+      {
+        "id": "canonical_contracts",
+        "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+      },
+      {
+        "id": "resource_policy_v5",
+        "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+      }
+    ],
+    "prohibited_scope": [
+      "protected/archive-media execution unless separately and currently authorized for exact sources/scope",
+      "provider/cloud inference or transport",
+      "model/checkpoint/weights download or silent model/runtime substitution",
+      "production render/export/publication/distribution",
+      "Gate promotion, benchmark-winner claims, real Gate-2 M4 claims, or archive-scale readiness claims",
+      "semantic/model timestamps promoted to exact edit boundaries",
+      "seconds-times-nominal-FPS inference for VFR/source-frame work",
+      "source/archive mutation, replacement, deletion, or destructive cleanup",
+      "reopening settled architecture merely to make parallel-root integration convenient",
+      "integrating an unreviewed root where H3-G03 has a HARD_VERIFY dependency",
+      "canonical-main product integration from H3-G01/H3-G02 without separate current authorization",
+      "destructive Git: hard reset, git clean, force push, reflog/prune/destructive worktree cleanup"
+    ],
+    "focused_tests": [
+      "RED: integration refuses a root head, order, or matrix digest different from G01.",
+      "RED: an unlicensed semantic conflict cannot be resolved by the integration writer.",
+      "RED: stale-base/root-generation change invalidates the integration attempt rather than silently floating to newer work.",
+      "RED: cross-system regressions preserve evidence classes, source immutability, source-native PTS authority, local-first/no-egress boundaries, and non-production preview scope.",
+      "Run the exact cross-system suite named by G01 plus all focused regressions for materially overlapped contracts.",
+      "Run current workspace/source-authorization checks and git diff --check.",
+      "Record all command outputs/exit codes against the exact integration candidate before BUILD_GREEN."
+    ],
+    "verification_hooks": [
+      "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "verification-before-completion"
+    ],
+    "h4_decomposition_guidance": [
+      "Because product write domains converge here, SERIAL_TIGHT_COUPLING governs mutation order. Parallelize only read-only preflight and independent test families whose resource/write ownership is disjoint.",
+      "Use one integration writer for src/tests/schemas conflict resolution; no competing product writers run concurrently on the integration candidate.",
+      "Independent regression families may run concurrently within current resource leases; VERIFY does not authorize product mutation.",
+      "Unexpected merge/test failure uses systematic-debugging and is mapped back to the smallest owning root or G01 matrix defect before any repair."
+    ],
+    "parallelism_contract": [
+      "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "ROOT_IS_CONTROL_PLANE",
+      "RECYCLE_TERMINAL_CHILD_SLOTS",
+      "EXCLUSIVE_WRITER_OWNERSHIP",
+      "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT"
+    ],
+    "failure_policy": {
+      "systematic_debugging_on_unexpected_failure": true,
+      "max_failed_generations_per_root_cause_family": 3,
+      "continue_unaffected_ready_work": true,
+      "contract_delta_action": "DIRTY_BY_CONTRACT_DELTA"
+    },
+    "receipt_contract": {
+      "required_fields": [
+        "TASK",
+        "STATUS",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "FOCUSED_TESTS",
+        "CANDIDATE_GENERATION",
+        "CONTRACT_DELTAS",
+        "PROBLEMS",
+        "DURABLE_HANDOFF",
+        "UNLOCKS",
+        "PUSH_STATUS"
+      ]
+    },
+    "executor_mode": "SERIAL_TIGHT_COUPLING",
+    "resource_class": "HEAVY_CPU"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": "remaining-work-progress.v1",
+  "frozen_at": "2026-10-03",
+  "baseline_total_weight": 100,
+  "build_green_weight": 0,
+  "verified_weight": 0,
+  "ready_weight": 21,
+  "planned_or_blocked_weight": 79,
+  "ready_h3_ids": [
+    "H3-A01",
+    "H3-B01",
+    "H3-C01",
+    "H3-D01",
+    "H3-E01",
+    "H3-F01"
+  ],
+  "build_progress_percent": 0,
+  "verification_progress_percent": 0,
+  "note": "H0 is a fresh denominator for work remaining at Atlas freeze; previously completed historical work is outside this denominator."
+}

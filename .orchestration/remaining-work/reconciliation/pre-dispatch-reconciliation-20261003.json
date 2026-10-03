@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "record_type": "remaining_work_pre_dispatch_reconciliation",
+  "date": "2026-10-03",
+  "branch": "execution/remaining-work-launch-machinery-20261003",
+  "candidate_head": "fab98f4e50355dc65124451146ad0eb839a1adb7",
+  "canonical_main_at_reconciliation": "dbc9fd46c7a9711bbfbdf054f1ecffc990ed2ba7",
+  "product_or_gate_execution_started": false,
+  "prompts_dispatched": false,
+  "atlas_ref": ".orchestration/remaining-work/atlas/atlas.json",
+  "prompt_index_ref": ".orchestration/remaining-work/prompts/index.json",
+  "launch_pack_ref": ".orchestration/remaining-work/launch-packs/batch-001/manifest.json",
+  "newly_ready": [
+    "H3-A01",
+    "H3-B01",
+    "H3-C01",
+    "H3-D01",
+    "H3-E01",
+    "H3-F01"
+  ],
+  "newly_dirty": [],
+  "newly_parked": [],
+  "stale_in_flight": [],
+  "open_problem_ids": [],
+  "contract_deltas": [],
+  "branch_main_relation": {
+    "status": "DIVERGED_EXPECTED_PRE_PROMOTION",
+    "ahead_by": 157,
+    "behind_by": 36,
+    "main_only_material_state": "D7 state-doc merge; no product execution"
+  },
+  "next_launch_pack": "batch-001",
+  "hash_repair": {
+    "record": ".orchestration/remaining-work/bootstrap/prompt-core-byte-hash-repair-20261003.json",
+    "affected_metadata_count": 27,
+    "core_content_changed": false
+  }
+}

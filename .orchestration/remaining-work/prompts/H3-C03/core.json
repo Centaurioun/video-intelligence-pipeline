@@ -1,0 +1,135 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-C03",
+  "prompt_core": {
+    "version": "h3-c03-core-v1.0.0",
+    "sha256": "4acfcc8ba04c8f7dcf8c26ba3f6f6d9905204552302efec18651fdf7b287dc02",
+    "goal": "Implement deterministic incremental add/change/remove reconciliation between multi-source manifest snapshots, including last-location deactivation and safe same-digest moves.",
+    "dependencies": [
+      {
+        "node_id": "H3-C02",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      },
+      {
+        "node_id": "H3-B02",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      }
+    ],
+    "expected_deliverables": [
+      "Create src/vip_fvs/multi_source_lifecycle.py with a deterministic plan_multi_source_reconciliation(previous, current) operation plan keyed by exact current locator strings while preserving each entry's revision/content/digest identity.",
+      "Classify each locator as UNCHANGED, ADDED, CHANGED, or REMOVED. Same locator+same digest is unchanged; same locator+different digest is changed; identical digest on a new locator is still an added location and may be duplicate-reused by the engine.",
+      "Apply ADDED/CHANGED operations before REMOVED operations. For a same-digest A→B move, B must become a live location before A is removed so the object never becomes spuriously unreferenced/superseded.",
+      "Use H3-C02 indexing for ADDED/CHANGED and the H3-B02 exact location-removal lifecycle for REMOVED paths. A changed path is indexed in place and is not separately removed first.",
+      "Before each removal, honor dependency safety: if that removal relies on a replacement/alias addition with the same prior digest, defer the removal unless the replacement operation succeeded/reused. Unrelated removals may continue.",
+      "Return an immutable reconciliation result containing the deterministic plan, per-operation dispositions, deferred removals, previous/current manifest digests, generation/space identity, and no hidden state mutation."
+    ],
+    "read_scope": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      "docs/architecture/CANONICAL_CONTRACTS.md#blob=c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+      "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md#blob=18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+      "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-terminal-implementation.md#blob=3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md#blob=279c585d62becee5d369077c063d634fe54524a5",
+      "src/vip_fvs/source_adapter.py",
+      "src/vip_fvs/multi_source_index.py",
+      "src/vip_fvs/real_source_service.py",
+      "experiments/persistent_local_index/indexer.py",
+      "experiments/persistent_local_index/storage.py",
+      "tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+      "experiments/persistent_local_index/tests/test_source_lifecycle.py"
+    ],
+    "write_domain": [
+      "src/vip_fvs/real_source_service.py",
+      "src/vip_fvs/multi_source_lifecycle.py",
+      "experiments/persistent_local_index/indexer.py",
+      "experiments/persistent_local_index/storage.py",
+      "tests/vip_fvs/integration/test_multi_source_lifecycle.py",
+      "experiments/persistent_local_index/tests/test_source_lifecycle.py",
+      ".orchestration/remaining-work/runs/H3-C03/"
+    ],
+    "consumed_contracts": [
+      {
+        "id": "persistent_index_terminal",
+        "fingerprint": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd"
+      },
+      {
+        "id": "persistent_index_indexer",
+        "fingerprint": "b61db24259cf53f76b687ea572c24bee0037295b"
+      },
+      {
+        "id": "persistent_index_storage",
+        "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
+      }
+    ],
+    "prohibited_scope": [
+      "canonical-main integration or merge",
+      "protected/archive-media scanning, indexing, retrieval, decode, probe, or editing unless separately and currently authorized for exact sources/scope",
+      "provider/cloud inference or transport",
+      "model/checkpoint/weights download or silent model/runtime substitution",
+      "production render/export/publication/distribution",
+      "Gate promotion, benchmark-winner claims, or archive-scale readiness claims",
+      "semantic/model timestamps treated as exact edit boundaries",
+      "seconds-times-nominal-FPS inference for VFR/source-frame work",
+      "ANN/vector database, Redis/Kafka, daemon, local HTTP service, durable external queue, or distributed writer without separate measured justification/design",
+      "source mutation, rewrite, canonicalization, deletion, or cleanup",
+      "destructive Git: hard reset, git clean, force push, reflog/prune/destructive worktree cleanup"
+    ],
+    "focused_tests": [
+      "RED: test_manifest_delta_classifies_unchanged_added_changed_removed_deterministically",
+      "RED: test_same_digest_move_adds_new_location_before_removing_old_location",
+      "RED: test_failed_same_digest_replacement_defers_old_location_removal",
+      "RED: test_unrelated_removal_can_complete_when_another_addition_fails",
+      "RED: test_changed_path_indexes_new_digest_without_pre_removing_old_location",
+      "RED: test_last_location_removal_supersedes_object_and_hides_samples_after_successful_reconciliation",
+      "RED: test_nonlast_duplicate_removal_keeps_digest_active_and_searchable",
+      "RED: test_reconciliation_is_idempotent_when_reapplied_to_same_previous_current_pair",
+      "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_lifecycle.py experiments/persistent_local_index/tests/test_source_lifecycle.py",
+      "git diff --check"
+    ],
+    "verification_hooks": [
+      "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "verification-before-completion"
+    ],
+    "h4_decomposition_guidance": [
+      "Dispatch concurrent lanes for pure manifest-diff planning, add/change-before-remove execution ordering, duplicate/move dependency safety, and last-location visibility tests.",
+      "Use one writer for multi_source_lifecycle.py. Give indexer.py/storage.py to at most one repair writer only if the already-approved B02 API exposes a genuine defect; do not fork lifecycle semantics in C03.",
+      "A dedicated adversarial lane should inject a failed replacement during same-digest move and prove the old location is not removed, while an unrelated safe removal can still proceed.",
+      "Keep all tests generated/synthetic and local; no archive scanning or actual model execution."
+    ],
+    "parallelism_contract": [
+      "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "ROOT_IS_CONTROL_PLANE",
+      "RECYCLE_TERMINAL_CHILD_SLOTS",
+      "EXCLUSIVE_WRITER_OWNERSHIP",
+      "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT"
+    ],
+    "failure_policy": {
+      "systematic_debugging_on_unexpected_failure": true,
+      "max_failed_generations_per_root_cause_family": 3,
+      "continue_unaffected_ready_work": true,
+      "contract_delta_action": "DIRTY_BY_CONTRACT_DELTA"
+    },
+    "receipt_contract": {
+      "required_fields": [
+        "TASK",
+        "STATUS",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "FOCUSED_TESTS",
+        "CANDIDATE_GENERATION",
+        "CONTRACT_DELTAS",
+        "PROBLEMS",
+        "DURABLE_HANDOFF",
+        "UNLOCKS",
+        "PUSH_STATUS"
+      ]
+    },
+    "executor_mode": "PARALLEL_PORTFOLIO",
+    "resource_class": "LIGHTWEIGHT_CPU_TEST"
+  }
+}

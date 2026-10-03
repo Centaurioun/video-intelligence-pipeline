@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "record_type": "remaining_work_chunk_d3_closeout",
+  "date": "2026-10-03",
+  "chunk": "D3",
+  "phase": "5-H1-C",
+  "branch": "execution/remaining-work-prompts-h1-c-20261003",
+  "pre_closeout_head": "1fd16a1086299885436edafbb5c8707abc0266ad",
+  "chapter": {
+    "id": "H1-C",
+    "title": "Multi-source archive / retrieval operational path",
+    "weight": 18,
+    "prompt_count": 5,
+    "task_ids": [
+      "H3-C01",
+      "H3-C02",
+      "H3-C03",
+      "H3-C04",
+      "H3-C05"
+    ]
+  },
+  "chapter_rulings": {
+    "manifest_identity": "locator/revision/content-digest/custody remain distinct",
+    "current_snapshot_duplicate_locator": "REFUSE",
+    "same_digest_distinct_locators": "ALLOW_AS_DISTINCT_OCCURRENCES",
+    "lifecycle_order": "ADDED_AND_CHANGED_BEFORE_REMOVED",
+    "same_digest_move_safety": "replacement must succeed/reuse before dependent old-location removal",
+    "recovery": "deterministic local file-backed idempotent journal; no daemon/queue",
+    "retrieval_evidence": "MATCHED",
+    "retrieval_binding_eligible": false,
+    "semantic_timestamp_edit_authority": false
+  },
+  "added_contract_fingerprints": {
+    "vip_fvs_source_adapter": "02971473c5fee65e3018ea2ef06f731dc2ba6be5"
+  },
+  "frozen_cores": [
+    {
+      "task_id": "H3-C01",
+      "version": "h3-c01-core-v1.0.0",
+      "sha256": "ea1d16e542227ee2da06198c86c545af631c49281c7524adce2d64107eeea3e6",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-C01/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-C01/core.json"
+    },
+    {
+      "task_id": "H3-C02",
+      "version": "h3-c02-core-v1.0.0",
+      "sha256": "2d9935dfd2922235c34c196199b35bc0f6c1469a7c56713b31d5c3890ca983e7",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-C02/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-C02/core.json"
+    },
+    {
+      "task_id": "H3-C03",
+      "version": "h3-c03-core-v1.0.0",
+      "sha256": "3d6dcf32591bcbb672fb0f0656678f049b74dec64f8dc8155afe34fc2aac81f2",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-C03/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-C03/core.json"
+    },
+    {
+      "task_id": "H3-C04",
+      "version": "h3-c04-core-v1.0.0",
+      "sha256": "202db77ba9413daf14be25af069608688749fd525e36f62e3a85e0a2f4fd0a4f",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-C04/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-C04/core.json"
+    },
+    {
+      "task_id": "H3-C05",
+      "version": "h3-c05-core-v1.0.0",
+      "sha256": "d97ad18443c5c7a7196ea249db2a1aa3a3ba6280f732f2341055aedbc7ec3984",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-C05/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-C05/core.json"
+    }
+  ],
+  "combined_prompt_library": {
+    "generated_chapters": [
+      "H1-A",
+      "H1-B",
+      "H1-C"
+    ],
+    "total_frozen_core_count": 17,
+    "h1_a_h1_b_prompt_file_drift": false
+  },
+  "verification": {
+    "github_refetch_sha256_recalculation": "PASS",
+    "core_json_atlas_dependency_match": "PASS",
+    "core_json_atlas_write_domain_match": "PASS",
+    "core_json_atlas_consumed_contract_match": "PASS",
+    "executor_resource_match": "PASS",
+    "mandatory_parallelism_hooks": "PASS",
+    "async_feature_review_hook": "PASS",
+    "exact_receipt_contract": "PASS",
+    "launch_only_fields_absent_from_frozen_core": "PASS",
+    "prompts_outside_generated_chapters": 0,
+    "static_errors": 0,
+    "branch_changed_paths_prompt_control_only": true,
+    "prior_chapter_prompt_files_changed": false,
+    "exact_branch_runtime_verifier": "NOT_OBSERVED",
+    "exact_branch_runtime_reason": "No GitHub Actions run exists for the exact branch head and this connector surface cannot execute the repository test suite."
+  },
+  "controller_state": "PROMPT_LIBRARY_PARTIAL_H1_A_H1_B_H1_C_FROZEN",
+  "next_chunk": "D4 — Phase 5 H1-D only: generate/version/validate H1-D Frozen Core prompt packets",
+  "launch_overlays_generated": false,
+  "launch_pack_generated": false,
+  "prompts_dispatched": false,
+  "product_or_gate_execution_started": false
+}

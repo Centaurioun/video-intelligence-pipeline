@@ -1,0 +1,139 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-B04",
+  "prompt_core": {
+    "version": "h3-b04-core-v1.0.0",
+    "sha256": "7e6cd14d017776d6f8f871db12f7befb3144e280420312705656c529a73e7cec",
+    "goal": "Introduce one stable product-facing semantic-index seam for FVS callers, isolating persistent_local_index implementation details behind an adapter while preserving current retrieval behavior and provenance.",
+    "dependencies": [
+      {
+        "node_id": "H3-B01",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      },
+      {
+        "node_id": "H3-B03",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      }
+    ],
+    "expected_deliverables": [
+      "Create src/vip_fvs/semantic_index.py as the only product-layer module allowed to know the persistent_local_index engine implementation details needed by FVS retrieval.",
+      "Define a small SemanticIndexEngine protocol and a default PersistentLocalSemanticIndexEngine adapter covering build_generation_spec, single-source index, and read-only query operations; re-export/alias only the minimum identity/result types required by current callers.",
+      "Update retrieval_adapter.py and local_semantic.py to consume the stable seam rather than directly importing persistent_local_index indexer/search/model-space implementation modules.",
+      "Preserve existing retrieve(...) and LocalSemanticRuntime/LocalSemanticResult behavior and exact generation_id, space_id, SearchHit provenance/PTS/timebase/rank/score fields.",
+      "No model loading, provider fallback, daemon/service, package relocation, or multi-source behavior is introduced."
+    ],
+    "read_scope": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+      "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-terminal-implementation.md#blob=3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md#blob=279c585d62becee5d369077c063d634fe54524a5",
+      "docs/audits/2026-09-21-functional-vertical-slice-completion-reconciliation.md",
+      "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md",
+      "src/vip_fvs/local_semantic.py",
+      "src/vip_fvs/retrieval_adapter.py",
+      "experiments/persistent_local_index/model_space.py",
+      "experiments/persistent_local_index/indexer.py",
+      "experiments/persistent_local_index/search.py",
+      "tests/vip_fvs/unit/test_local_semantic.py",
+      "tests/vip_fvs/unit/test_retrieval_adapter.py",
+      "tests/vip_fvs/helpers.py"
+    ],
+    "write_domain": [
+      "src/vip_fvs/semantic_index.py",
+      "src/vip_fvs/local_semantic.py",
+      "src/vip_fvs/retrieval_adapter.py",
+      "tests/vip_fvs/unit/test_local_semantic.py",
+      "tests/vip_fvs/unit/test_retrieval_adapter.py",
+      ".orchestration/remaining-work/runs/H3-B04/",
+      "tests/vip_fvs/unit/test_semantic_index.py"
+    ],
+    "consumed_contracts": [
+      {
+        "id": "vip_fvs_local_semantic",
+        "fingerprint": "851b18616d0b2e338e8221728bcfa5b423462156"
+      },
+      {
+        "id": "vip_fvs_retrieval_adapter",
+        "fingerprint": "473948ce43ecc41f1b5e68a0208f58b217457fd0"
+      },
+      {
+        "id": "persistent_index_attempt4",
+        "fingerprint": "279c585d62becee5d369077c063d634fe54524a5"
+      },
+      {
+        "id": "persistent_index_model_space",
+        "fingerprint": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384"
+      },
+      {
+        "id": "persistent_index_search",
+        "fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2"
+      }
+    ],
+    "prohibited_scope": [
+      "canonical-main integration or merge",
+      "protected/archive-media traversal or execution",
+      "new real-media indexing/semantic execution unless an exact current source authorization is separately supplied",
+      "provider/cloud inference or transport",
+      "model/checkpoint download or silent model-family/runtime substitution",
+      "production render/export/publication/distribution",
+      "Gate promotion or benchmark-winner claims",
+      "ANN/vector database, Redis/Kafka, durable queue, distributed writer, model daemon, or local service introduced without measured need and a separately approved design",
+      "wholesale relocation/rename of experiments/persistent_local_index merely to make it look product-owned",
+      "semantic timestamp promotion to exact edit boundary",
+      "destructive Git operations"
+    ],
+    "focused_tests": [
+      "RED/GREEN: tests/vip_fvs/unit/test_semantic_index.py for protocol/default-adapter delegation and no hidden model/network behavior.",
+      "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/unit/test_semantic_index.py",
+      "Compatibility tests must compare pre/post generation_id, space_id, hit ordering, score, source digest/path, measured PTS/timebase, thumbnail state, invocation_ref, and fake/real provenance flags for equivalent synthetic inputs.",
+      "Static import assertion: persistent_local_index engine imports appear only in src/vip_fvs/semantic_index.py for this retrieval seam, not in local_semantic.py/retrieval_adapter.py.",
+      "python -m compileall -q src/vip_fvs experiments/persistent_local_index",
+      "git diff --check"
+    ],
+    "verification_hooks": [
+      "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "verification-before-completion"
+    ],
+    "h4_decomposition_guidance": [
+      "Dispatch concurrent read-only lanes for seam/API design, public-behavior compatibility, and import/coupling audit.",
+      "Use exclusive writers: one worker owns semantic_index.py + test_semantic_index.py; one owns retrieval_adapter.py + its tests; one owns local_semantic.py + its tests. Do not let these writers edit each other's files.",
+      "After parallel edits, root integrates and runs one combined compatibility suite. If the seam requires a shared signature adjustment, serialize only that reconciliation step.",
+      "Add a static/import guard proving product callers local_semantic.py and retrieval_adapter.py no longer import persistent_local_index implementation modules directly; semantic_index.py is the intentional adapter boundary."
+    ],
+    "parallelism_contract": [
+      "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "ROOT_IS_CONTROL_PLANE",
+      "RECYCLE_TERMINAL_CHILD_SLOTS",
+      "EXCLUSIVE_WRITER_OWNERSHIP",
+      "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT"
+    ],
+    "failure_policy": {
+      "systematic_debugging_on_unexpected_failure": true,
+      "max_failed_generations_per_root_cause_family": 3,
+      "continue_unaffected_ready_work": true,
+      "contract_delta_action": "DIRTY_BY_CONTRACT_DELTA"
+    },
+    "receipt_contract": {
+      "required_fields": [
+        "TASK",
+        "STATUS",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "FOCUSED_TESTS",
+        "CANDIDATE_GENERATION",
+        "CONTRACT_DELTAS",
+        "PROBLEMS",
+        "DURABLE_HANDOFF",
+        "UNLOCKS",
+        "PUSH_STATUS"
+      ]
+    },
+    "executor_mode": "PARALLEL_PORTFOLIO",
+    "resource_class": "LIGHTWEIGHT_CPU_TEST"
+  }
+}

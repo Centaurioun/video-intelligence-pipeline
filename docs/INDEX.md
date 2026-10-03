@@ -40,7 +40,7 @@ the durable run index at
 
 For ordinary Codex/DeepSeek repository execution, after the fresh-session project handoff read:
 
-1. [Remaining Work Execution Atlas design](superpowers/specs/2026-10-03-remaining-work-execution-atlas-and-parallel-verification-design.md)
+0. [Remaining Work controller entrypoint](../.orchestration/remaining-work/CONTROLLER_START_HERE.md) — read first for Remaining Work Atlas execution once present.\n1. [Remaining Work Execution Atlas design](superpowers/specs/2026-10-03-remaining-work-execution-atlas-and-parallel-verification-design.md)
 2. [Remaining Work Execution Atlas implementation plan](superpowers/plans/2026-10-03-remaining-work-execution-atlas-implementation-plan.md)
 3. [Throughput-first development protocol](architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md)
 4. [Subagent lane protocol](architecture/SUBAGENT_LANE_PROTOCOL.md)

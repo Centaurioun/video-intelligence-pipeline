@@ -1,0 +1,128 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-E01",
+  "prompt_core": {
+    "version": "h3-e01-core-v1.0.0",
+    "sha256": "ebab6e2857f0e5f9b7d52bd01428c6417bc1a18b1a580ed6c2f7266324cedfea",
+    "goal": "Generalize the accepted FVS temporal boundary into an explicit refinement-request contract that converts non-binding retrieval candidates into byte-bound, source-native MEASURED refinements without inventing edit authority.",
+    "dependencies": [],
+    "expected_deliverables": [
+      "Create src/gate3/refinement_request.py with a frozen, closed RefinementRequest carrying request_id, candidate/assertion reference, source_revision_id, exact source locator, expected source SHA-256, selected stream index, requested half-open integer source-PTS endpoints, producer attempt/idempotency identity, and any declared expected timebase only as a consistency check—not as measurement.",
+      "Refactor src/vip_fvs/refinement_adapter.py so the primary path consumes a RefinementRequest plus candidate provenance; preserve refine_retrieval_candidate/refine_candidate compatibility as a thin wrapper where possible.",
+      "Before measurement: require named local regular-file source, hash it, require digest match, retain the incoming semantic candidate as MATCHED/binding_eligible=False, and never treat semantic seconds/rank/score as temporal authority.",
+      "Measure the source-native stream from the named bytes, build the integer PTS table, and require requested endpoints to be justified by the measured source-native table/tail contract. No nominal-FPS arithmetic or seconds-to-frame inference.",
+      "Bind the emitted refinement to source_revision_id, source digest, selected stream, exact timebase, evidence artifact/digest, producer attempt, and request identity. Result is MEASURED only if gate3.refinement.is_binding_eligible(...) passes.",
+      "Hash the source again after refinement and refuse if bytes changed. A failed refinement never mutates source, candidate, or previously sealed evidence."
+    ],
+    "read_scope": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      "docs/architecture/CANONICAL_CONTRACTS.md#blob=c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md#blob=ce96d0cead988a48fa3b3387fac029309f8baf62",
+      "docs/audits/2026-09-21-functional-vertical-slice-completion-reconciliation.md",
+      "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md#blob=18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+      "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+      "src/gate3/refinement.py#blob=3f7ce5305702c38e8fa257cd4bb5ddb73ca497a4",
+      "src/gate3/ingress.py",
+      "src/gate3/container.py",
+      "src/gate3/pts.py",
+      "src/vip_fvs/refinement_adapter.py#blob=7f6bccdfbb1e8903a579f8560661e5a9c2455ac3",
+      "tests/vip_fvs/adversarial/test_temporal_authority.py",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py"
+    ],
+    "write_domain": [
+      "src/gate3/refinement.py",
+      "src/gate3/refinement_request.py",
+      "src/vip_fvs/refinement_adapter.py",
+      "tests/vip_fvs/adversarial/test_temporal_authority.py",
+      "tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      ".orchestration/remaining-work/runs/H3-E01/"
+    ],
+    "consumed_contracts": [
+      {
+        "id": "canonical_contracts",
+        "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+      },
+      {
+        "id": "gate3_refinement",
+        "fingerprint": "3f7ce5305702c38e8fa257cd4bb5ddb73ca497a4"
+      },
+      {
+        "id": "real_source_fvs_reconciliation",
+        "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+      },
+      {
+        "id": "vip_fvs_refinement_adapter",
+        "fingerprint": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3"
+      }
+    ],
+    "prohibited_scope": [
+      "production export, publication, distribution, or any production_eligible/export_eligible grant",
+      "protected/archive-media execution without separate current exact-source authorization",
+      "provider/cloud inference or transport",
+      "model/checkpoint download/change",
+      "semantic/model timestamps used as exact edit boundaries",
+      "seconds × nominal FPS conversion for VFR/frame authority",
+      "source mutation, rewrite, replacement, deletion, or cleanup",
+      "automatic editorial ACCEPT/PASS by model/tool",
+      "fabricated principal authority, policy authority, visual/audio observation, or Gate promotion",
+      "canonical-main integration",
+      "destructive Git operations"
+    ],
+    "focused_tests": [
+      "RED: closed RefinementRequest rejects booleans/floats for PTS, nonpositive/empty interval, malformed digest, missing revision/source/stream, and undeclared fields.",
+      "RED: semantic candidate remains MATCHED + binding_eligible=False before refinement regardless of rank/score/provider timestamp.",
+      "RED: digest mismatch, symlink/non-file/unavailable path, changed bytes during run, stream mismatch, and timebase contradiction refuse.",
+      "RED: requested integer PTS endpoints must be source-native measured endpoints (or accepted tail extent under existing Gate-3 tail authority); no seconds/FPS conversion.",
+      "RED: successful refinement is MEASURED, byte/source/stream/timebase/evidence bound, and is_binding_eligible=True.",
+      "RED: repeated identical request/evidence yields deterministic authority identity where the existing Gate-3 contract defines it; changed request/source identity does not alias.",
+      "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/adversarial/test_temporal_authority.py tests/vip_fvs/unit/test_real_source_temporal_authority.py",
+      "Run focused Gate-3 refinement/PTS/container unit regressions.",
+      "git diff --check"
+    ],
+    "verification_hooks": [
+      "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "verification-before-completion"
+    ],
+    "h4_decomposition_guidance": [
+      "Dispatch concurrent read-only lanes for request schema/identity, semantic-candidate non-binding firewall, byte/stream/timebase binding, endpoint/tail cases, and source-mutation adversarial tests.",
+      "Use exclusive writers for refinement_request.py, refinement_adapter.py, and gate3/refinement.py only if a focused predecessor defect is proven. Prefer adapter/request changes over rewriting accepted Gate-3 measurement mechanics.",
+      "Shard tests into CFR, VFR/nonuniform PTS, wrong digest/path replacement, stream mismatch, timebase mismatch, endpoint-not-measured, tail handling, and source-changed-during-refinement.",
+      "A critic lane must search for any seconds×fps or nominal frame arithmetic and any path where MATCHED becomes binding without fresh source-native measurement."
+    ],
+    "parallelism_contract": [
+      "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "ROOT_IS_CONTROL_PLANE",
+      "RECYCLE_TERMINAL_CHILD_SLOTS",
+      "EXCLUSIVE_WRITER_OWNERSHIP",
+      "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT"
+    ],
+    "failure_policy": {
+      "systematic_debugging_on_unexpected_failure": true,
+      "max_failed_generations_per_root_cause_family": 3,
+      "continue_unaffected_ready_work": true,
+      "contract_delta_action": "DIRTY_BY_CONTRACT_DELTA"
+    },
+    "receipt_contract": {
+      "required_fields": [
+        "TASK",
+        "STATUS",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "FOCUSED_TESTS",
+        "CANDIDATE_GENERATION",
+        "CONTRACT_DELTAS",
+        "PROBLEMS",
+        "DURABLE_HANDOFF",
+        "UNLOCKS",
+        "PUSH_STATUS"
+      ]
+    },
+    "executor_mode": "PARALLEL_PORTFOLIO",
+    "resource_class": "LIGHTWEIGHT_CPU_TEST"
+  }
+}

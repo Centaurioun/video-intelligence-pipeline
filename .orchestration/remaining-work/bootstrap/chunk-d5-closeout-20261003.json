@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "record_type": "remaining_work_chunk_d5_closeout",
+  "date": "2026-10-03",
+  "chunk": "D5",
+  "phase": "5-H1-E",
+  "branch": "execution/remaining-work-prompts-h1-e-20261003",
+  "pre_closeout_head": "04f09f7d87dcf0d57cbfd985b2644aa54ab812d9",
+  "chapter": {
+    "id": "H1-E",
+    "title": "Editorial / edit pipeline completion",
+    "weight": 16,
+    "prompt_count": 5,
+    "task_ids": [
+      "H3-E01",
+      "H3-E02",
+      "H3-E03",
+      "H3-E04",
+      "H3-E05"
+    ]
+  },
+  "chapter_rulings": {
+    "baseline": "GENERALIZE_VERIFIED_REAL_SOURCE_FVS_CHAIN_DO_NOT_REPLACE",
+    "temporal_authority": "SOURCE_NATIVE_MEASURED_PTS_ONLY",
+    "semantic_candidate": "MATCHED_NON_BINDING",
+    "editorial_evidence": "EDITORIAL_INFERENCE",
+    "human_decision_resume": "SEALED_APPEND_ONLY_SUPERSESSION_LINEAGE",
+    "plan_lineage": "DIGEST_BOUND_IMMEDIATE_PRIOR_REVISION",
+    "render_scope": "NON_PRODUCTION_PREVIEW",
+    "automated_real_tool_inputs": "GENERATED_SYNTHETIC_NON_PROTECTED_ONLY",
+    "technical_qc": "MEASURED_TECHNICAL_ONLY",
+    "visual_audio_editorial_suitability": "NOT_OBSERVED_UNLESS_SEPARATE_HUMAN_OBSERVATION",
+    "production_eligible": false,
+    "export_eligible": false,
+    "gate_promotion": false
+  },
+  "resource_ruling": {
+    "h3_e04": "FFMPEG_HEAVY",
+    "policy": "resource-policy-v5",
+    "initial_max_concurrent": 2,
+    "calibration_target_max_concurrent": 3
+  },
+  "added_contract_fingerprints": {
+    "vip_fvs_refinement_adapter": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3",
+    "vip_fvs_review_bundle": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+    "vip_fvs_human_decision": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+    "vip_fvs_real_plan": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+    "vip_fvs_local_preview": "65b99260c220ff9f0b8de132b1a104589572a43c",
+    "vip_fvs_preview_verifier": "da5145cc94ccc7186978151113680b210d1a0e67",
+    "vip_fvs_preview_qc": "9b42e82439318fbbe1a0372eba8d1793d33a5442",
+    "vip_fvs_preview_receipt": "846a5a9c065e50bf7a823bc795d3f180c260c260"
+  },
+  "ownership_rulings": {
+    "e02": "review_bundle + human_decision + gate3 editorial",
+    "e04": "render_adapter + local_preview only",
+    "e05": "independent verifier + real_preview_qc + receipt + gate3 qc/verify/receipt"
+  },
+  "frozen_cores": [
+    {
+      "task_id": "H3-E01",
+      "version": "h3-e01-core-v1.0.0",
+      "sha256": "1e484462f0da8b2a1950088d6a62ddae7f7d148354e65cc2505aa3d52400624a",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-E01/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-E01/core.json",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    },
+    {
+      "task_id": "H3-E02",
+      "version": "h3-e02-core-v1.0.0",
+      "sha256": "8615fab40cfc2e4a9612750d5b808b3affcf196fce8c3bf9c74d3bc806a807d4",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-E02/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-E02/core.json",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    },
+    {
+      "task_id": "H3-E03",
+      "version": "h3-e03-core-v1.0.0",
+      "sha256": "bf2416754502cba3b38b02285c4383cb7c56d34b46b058b4b670653ae9a5860a",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-E03/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-E03/core.json",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    },
+    {
+      "task_id": "H3-E04",
+      "version": "h3-e04-core-v1.0.0",
+      "sha256": "b92fbc7ea94b17f6b81fe649a259228b3c115268531e09274e29e222bc48f101",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-E04/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-E04/core.json",
+      "resource_class": "FFMPEG_HEAVY"
+    },
+    {
+      "task_id": "H3-E05",
+      "version": "h3-e05-core-v1.0.0",
+      "sha256": "86872a9f8cbf3c2e7784ef3c5e4b8ea904593dcc9048d4dd18c58849a208da3b",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-E05/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-E05/core.json",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    }
+  ],
+  "combined_prompt_library": {
+    "generated_chapters": [
+      "H1-A",
+      "H1-B",
+      "H1-C",
+      "H1-D",
+      "H1-E"
+    ],
+    "total_frozen_core_count": 27
+  },
+  "verification": {
+    "github_refetch_sha256_recalculation": "PASS",
+    "core_json_atlas_dependency_match": "PASS",
+    "core_json_atlas_write_domain_match": "PASS",
+    "core_json_atlas_consumed_contract_match": "PASS",
+    "executor_resource_match": "PASS",
+    "mandatory_parallelism_hooks": "PASS",
+    "launch_only_fields_absent_from_frozen_core": "PASS",
+    "prompts_outside_generated_chapters": 0,
+    "static_errors": 0,
+    "branch_changed_paths_prompt_control_only": true,
+    "exact_branch_runtime_verifier": "NOT_OBSERVED",
+    "exact_branch_runtime_reason": "No GitHub Actions run exists for the exact branch head and this connector surface cannot execute the repository test suite."
+  },
+  "controller_state": "PROMPT_LIBRARY_PARTIAL_H1_A_H1_B_H1_C_H1_D_H1_E_FROZEN",
+  "next_chunk": "D6 — Phase 5 H1-F only: generate/version/validate H3-F01..H3-F03 Frozen Core prompt packets",
+  "launch_overlays_generated": false,
+  "launch_pack_generated": false,
+  "prompts_dispatched": false,
+  "product_or_gate_execution_started": false
+}

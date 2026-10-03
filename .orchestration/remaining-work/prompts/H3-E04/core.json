@@ -1,0 +1,130 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-E04",
+  "prompt_core": {
+    "version": "h3-e04-core-v1.0.0",
+    "sha256": "25533df954bbba6f181940b7ca0e76bb2f00751f56cdd2c1e0b201658a551852",
+    "goal": "Generalize the edit plan into a safe local NON_PRODUCTION_PREVIEW render path and verify generated/synthetic fixture outputs with source-native timing, immutable inputs, and digest-bound tool authorization.",
+    "dependencies": [
+      {
+        "node_id": "H3-E03",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      }
+    ],
+    "expected_deliverables": [
+      "Preserve current LocalPreviewAdapter single-placement behavior and add a generalized plan-preview path for E03 plan revisions on generated/synthetic fixture media only in automated tests.",
+      "PreviewAuthorization remains closed and digest-bound to NON_PRODUCTION_PREVIEW scope, exact plan digest, placement/mapping digests (or deterministic aggregate digests for multi-placement preview), source revision/digest set, absolute output root, tool digests/config, limits, and sealed review/decision lineage. It can never grant production/export.",
+      "For a multi-placement preview, require one timeline domain/timebase and deterministic timeline order. Current generalized preview supports contiguous video-only placements; gaps, overlaps, incompatible timeline timebases, unsupported stream layouts, or ambiguous audio policy fail closed rather than inventing production semantics.",
+      "Use source-native measured PTS intervals from the plan. Never recompute cuts from seconds or nominal FPS. Every source is hashed before and after render and must match the plan/authorization digest.",
+      "Pin ffprobe/ffmpeg executable digests and argv/configuration; render through non-shell argv, bounded timeout/output bytes, private staging, and non-overwriting atomic publication inside the authorized output root.",
+      "Measure rendered output independently with ffprobe in the render stage for basic stream count/timebase/duration sanity and persist a PreviewArtifact with exact output SHA-256/byte count plus all input/source/tool identities. E05 performs the independent verifier/QC/receipt closure."
+    ],
+    "read_scope": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      "docs/architecture/CANONICAL_CONTRACTS.md#blob=c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md#blob=ce96d0cead988a48fa3b3387fac029309f8baf62",
+      "docs/audits/2026-09-21-functional-vertical-slice-completion-reconciliation.md",
+      "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md#blob=18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+      "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+      "src/gate3/render_adapter.py#blob=95a2e4ab3de2d3cfb479bd650b3e25eaa4fade8a",
+      "src/vip_fvs/local_preview.py#blob=65b99260c220ff9f0b8de132b1a104589572a43c",
+      "src/vip_fvs/real_plan.py#blob=117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+      "H3-E03 exact dependency head at launch",
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py"
+    ],
+    "write_domain": [
+      "src/gate3/render_adapter.py",
+      "src/vip_fvs/local_preview.py",
+      "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
+      ".orchestration/remaining-work/runs/H3-E04/"
+    ],
+    "consumed_contracts": [
+      {
+        "id": "gate3_functional_candidate",
+        "fingerprint": "1eddef9e31c705f3e07bf55b3de95f8807d1a1ab"
+      },
+      {
+        "id": "real_source_fvs_reconciliation",
+        "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+      },
+      {
+        "id": "vip_fvs_real_plan",
+        "fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f"
+      },
+      {
+        "id": "vip_fvs_local_preview",
+        "fingerprint": "65b99260c220ff9f0b8de132b1a104589572a43c"
+      }
+    ],
+    "prohibited_scope": [
+      "production export, publication, distribution, or any production_eligible/export_eligible grant",
+      "protected/archive-media execution without separate current exact-source authorization",
+      "provider/cloud inference or transport",
+      "model/checkpoint download/change",
+      "semantic/model timestamps used as exact edit boundaries",
+      "seconds × nominal FPS conversion for VFR/frame authority",
+      "source mutation, rewrite, replacement, deletion, or cleanup",
+      "automatic editorial ACCEPT/PASS by model/tool",
+      "fabricated principal authority, policy authority, visual/audio observation, or Gate promotion",
+      "canonical-main integration",
+      "destructive Git operations"
+    ],
+    "focused_tests": [
+      "RED: authorization rejects non-preview scope, production/export flags, unsafe output root, malformed/mismatched plan/source/tool digests.",
+      "RED: renderer refuses nonbinding/non-MEASURED plan inputs, gaps/overlaps/incompatible timeline domains, unsupported stream/audio policy, path escape, and pre-existing output collisions.",
+      "RED: ffmpeg argv derives only from measured source PTS intervals and pinned stream/timebase; no seconds×FPS arithmetic exists.",
+      "RED: source bytes/digests unchanged before/after; changed source during render refuses and no successful artifact is published.",
+      "RED: output is nonempty, one supported video stream, expected timeline timebase/duration, exact SHA-256/byte count persisted.",
+      "Generated real-tool integration: synthesize tiny non-protected fixtures locally, render single- and supported multi-placement preview, verify deterministic structural facts; do not use archive/protected media.",
+      "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_local_semantic_synthetic.py",
+      "Run tests/vip_fvs/integration/test_local_preview_real_tools_generated.py under FFMPEG_HEAVY lease.",
+      "git diff --check"
+    ],
+    "verification_hooks": [
+      "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "verification-before-completion"
+    ],
+    "h4_decomposition_guidance": [
+      "Dispatch lightweight lanes first for authorization schema, path/output-root safety, argv/tool binding, multi-placement timeline validation, source-immutability checks, and fake-runner unit behavior.",
+      "Acquire FFMPEG_HEAVY leases only for actual generated-fixture ffmpeg/ffprobe integration shards. Start with policy-v5 lease max 2; calibration may raise to 3 only under the resource policy.",
+      "Use exclusive writers for local_preview.py and render_adapter.py; split generated-fixture tests by single-placement regression vs generalized multi-placement path.",
+      "A safety critic must test path escape, existing output collision, shell injection-shaped values, tool digest substitution, timeout/oversize output, source mutation, and unauthorized scope."
+    ],
+    "parallelism_contract": [
+      "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "ROOT_IS_CONTROL_PLANE",
+      "RECYCLE_TERMINAL_CHILD_SLOTS",
+      "EXCLUSIVE_WRITER_OWNERSHIP",
+      "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT"
+    ],
+    "failure_policy": {
+      "systematic_debugging_on_unexpected_failure": true,
+      "max_failed_generations_per_root_cause_family": 3,
+      "continue_unaffected_ready_work": true,
+      "contract_delta_action": "DIRTY_BY_CONTRACT_DELTA"
+    },
+    "receipt_contract": {
+      "required_fields": [
+        "TASK",
+        "STATUS",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "FOCUSED_TESTS",
+        "CANDIDATE_GENERATION",
+        "CONTRACT_DELTAS",
+        "PROBLEMS",
+        "DURABLE_HANDOFF",
+        "UNLOCKS",
+        "PUSH_STATUS"
+      ]
+    },
+    "executor_mode": "PARALLEL_PORTFOLIO",
+    "resource_class": "FFMPEG_HEAVY"
+  }
+}

@@ -1,0 +1,160 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-F02",
+  "prompt_core": {
+    "version": "h3-f02-core-v1.0.0",
+    "sha256": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318",
+    "goal": "Build a bounded deterministic generated/synthetic workload, fault, restart, and recovery apparatus against the exact current index and FVS dependency heads, without introducing external reliability infrastructure.",
+    "dependencies": [
+      {
+        "node_id": "H3-F01",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      },
+      {
+        "node_id": "H3-C04",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      },
+      {
+        "node_id": "H3-E05",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      }
+    ],
+    "expected_deliverables": [
+      "Create deterministic generated/synthetic workload fixtures with explicit seed and bounded dimensions that exercise current semantic-index, multi-source recovery, and non-production FVS verification surfaces without protected/archive media, provider calls, model downloads, or production output.",
+      "Port useful deterministic Gate-2 fault taxonomy semantics, explicitly separating HARNESSED, NOT_YET_HARNESSED, and UNREACHABLE; unavailable injectors can never be scored PASS.",
+      "Create a recovery harness binding exact F01/C04/E05 generations plus workload/configuration digests, attempts/checkpoints, and pre/post state digests; it tests restart/replay/idempotent convergence without becoming a second product journal or provenance store.",
+      "Exercise current H1-B/C index lifecycle and FVS verification seams through adapters/fakes/generated fixtures while preserving SQLite-authoritative tail recovery and C04 journal authority.",
+      "Emit deterministic fault/restart/work measurements and explicit NOT_OBSERVED carriers for F03; do not classify deficits, select mechanisms, or adopt infrastructure."
+    ],
+    "read_scope": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      "docs/architecture/CANONICAL_CONTRACTS.md#blob=c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "docs/portfolio/portfolio-v1/resource-policy-v5.yaml#blob=4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+      "docs/audits/2026-09-13-portfolio-state-reconciliation-after-gate2-m3.md#blob=063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+      "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md#blob=279c585d62becee5d369077c063d634fe54524a5",
+      "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md#blob=18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+      "src/gate2/workload.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5#blob=07a009b09890f7bede1087874e9242e064d8aacb",
+      "src/gate2/faults.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5#blob=5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1",
+      "src/gate2/model.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5#blob=b3808a664c4e78a504d642c734277bbf833bdb3d",
+      "src/gate2/experiments.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5#blob=0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c",
+      "H3-F01 exact BUILD_GREEN head and Frozen Core at launch",
+      "H3-C04 exact BUILD_GREEN head and recovery/journal contracts at launch",
+      "H3-E05 exact BUILD_GREEN head and independent verification/receipt contracts at launch"
+    ],
+    "write_domain": [
+      "src/gate2/workload.py",
+      "src/gate2/faults.py",
+      "src/gate2/recovery.py",
+      "tests/gate2/unit/test_workload.py",
+      "tests/gate2/unit/test_faults.py",
+      "tests/gate2/integration/test_recovery_apparatus.py",
+      ".orchestration/remaining-work/runs/H3-F02/"
+    ],
+    "consumed_contracts": [
+      {
+        "id": "gate2_synthetic_candidate",
+        "fingerprint": "88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+      },
+      {
+        "id": "persistent_index_attempt4",
+        "fingerprint": "279c585d62becee5d369077c063d634fe54524a5"
+      },
+      {
+        "id": "real_source_fvs_reconciliation",
+        "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22"
+      },
+      {
+        "id": "canonical_contracts",
+        "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+      },
+      {
+        "id": "resource_policy_v5",
+        "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9"
+      },
+      {
+        "id": "gate2_faults_candidate",
+        "fingerprint": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1"
+      },
+      {
+        "id": "gate2_workload_candidate",
+        "fingerprint": "07a009b09890f7bede1087874e9242e064d8aacb"
+      },
+      {
+        "id": "gate2_model_candidate",
+        "fingerprint": "b3808a664c4e78a504d642c734277bbf833bdb3d"
+      },
+      {
+        "id": "gate2_experiments_candidate",
+        "fingerprint": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c"
+      }
+    ],
+    "prohibited_scope": [
+      "canonical-main integration or merge",
+      "protected/archive-media traversal, decode, indexing, retrieval, editing, or QC without separate exact authorization",
+      "provider/cloud inference, provider transport, or unrelated network egress",
+      "model/checkpoint/weights download or silent model/runtime substitution",
+      "production render/export/publication/distribution",
+      "real Gate-2 workload outcome, M4 readiness, Gate promotion, or archive-scale readiness claims",
+      "mechanism adoption or preselection of ANN/vector database, cache service, durable queue, daemon, distributed scheduler, or proxy infrastructure",
+      "semantic/model timestamps promoted to exact edit boundaries",
+      "seconds-times-nominal-FPS inference for VFR/source-frame work",
+      "source mutation, rewrite, canonicalization, deletion, or destructive cleanup",
+      "destructive Git: hard reset, git clean, force push, reflog/prune/destructive worktree cleanup"
+    ],
+    "focused_tests": [
+      "RED: same seed and exact dependency/config identities produce identical fixture bytes/digests/fault schedule; changed identity changes generation.",
+      "RED: recovery harness refuses stale F01/C04/E05 heads, changed manifest/generation/space/receipt identity, and corrupt/partial harness state.",
+      "RED: crash-before-action, post-side-effect/pre-completion crash, and restart reconstruction converge through current idempotent semantics without duplicate canonical writes.",
+      "RED: harnessed duplicate/concurrent/referential faults are detected; NOT_YET_HARNESSED/UNREACHABLE cannot report PASS.",
+      "RED: harness never opens protected/archive media, performs provider/network/model activity, adopts a mechanism, or mutates product provenance authority.",
+      "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/gate2/unit/test_workload.py tests/gate2/unit/test_faults.py tests/gate2/integration/test_recovery_apparatus.py",
+      "Run focused H3-C04 recovery and H3-E05 verifier/receipt regressions against exact dependency candidates.",
+      "git diff --check"
+    ],
+    "verification_hooks": [
+      "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "verification-before-completion"
+    ],
+    "h4_decomposition_guidance": [
+      "After all HARD_BUILD dependencies are green, dispatch independent lanes for generated workload construction, fault injectors, restart/recovery harness, and dependency-bound integration/falsification tests.",
+      "Keep workload/fault identity deterministic and isolate wall-clock/resource observations from deterministic identity.",
+      "Use one writer per source/test file; C04/E05 product surfaces are read-only unless their own REPAIR frontier is activated.",
+      "Unsupported fault classes remain explicit NOT_YET_HARNESSED/UNREACHABLE rather than triggering speculative infrastructure."
+    ],
+    "parallelism_contract": [
+      "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "ROOT_IS_CONTROL_PLANE",
+      "RECYCLE_TERMINAL_CHILD_SLOTS",
+      "EXCLUSIVE_WRITER_OWNERSHIP",
+      "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT"
+    ],
+    "failure_policy": {
+      "systematic_debugging_on_unexpected_failure": true,
+      "max_failed_generations_per_root_cause_family": 3,
+      "continue_unaffected_ready_work": true,
+      "contract_delta_action": "DIRTY_BY_CONTRACT_DELTA"
+    },
+    "receipt_contract": {
+      "required_fields": [
+        "TASK",
+        "STATUS",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "FOCUSED_TESTS",
+        "CANDIDATE_GENERATION",
+        "CONTRACT_DELTAS",
+        "PROBLEMS",
+        "DURABLE_HANDOFF",
+        "UNLOCKS",
+        "PUSH_STATUS"
+      ]
+    },
+    "executor_mode": "PARALLEL_PORTFOLIO",
+    "resource_class": "LIGHTWEIGHT_CPU_TEST"
+  }
+}

@@ -1,0 +1,354 @@
+{
+  "schema_version": "remaining-work-contract-registry-provenance.v1",
+  "frozen_at": "2026-10-03",
+  "entries": [
+    {
+      "id": "canonical_main_at_chunk_c",
+      "fingerprint": "4e8ea1676b690f961e91d2d26ce3fe32ddf0eac0",
+      "kind": "GIT_COMMIT",
+      "source": "canonical main at Chunk-C derivation"
+    },
+    {
+      "id": "atlas_tooling_base",
+      "fingerprint": "fd416e9ec03a2d4a5e7899dbd3d0422bec494602",
+      "kind": "GIT_COMMIT",
+      "source": "Chunk-B closeout head"
+    },
+    {
+      "id": "canonical_contracts",
+      "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "kind": "GIT_BLOB",
+      "source": "docs/architecture/CANONICAL_CONTRACTS.md@main"
+    },
+    {
+      "id": "resource_policy_v5",
+      "fingerprint": "4e6f887a5b1e6b9855736adfe63fc6ac93ea5da9",
+      "kind": "GIT_BLOB",
+      "source": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml@main"
+    },
+    {
+      "id": "atlas_design",
+      "fingerprint": "164b8ebaa19beac8301be2f56fe2b66858722644",
+      "kind": "GIT_BLOB",
+      "source": "2026-10-03 Remaining Work Atlas design@main"
+    },
+    {
+      "id": "execution_portfolio_design",
+      "fingerprint": "ab92ab94584978e4c5d71450724b5b932ac80188",
+      "kind": "GIT_BLOB",
+      "source": "2026-09-23 execution portfolio design@main"
+    },
+    {
+      "id": "gate0_rev18_plan_v7",
+      "fingerprint": "aad90adfedd616eee25b8302ce4f937130462bd6",
+      "kind": "GIT_BLOB",
+      "source": "Gate-0 Rev18 V7 plan@main"
+    },
+    {
+      "id": "gate0_task3_frozen_candidate",
+      "fingerprint": "a7075eb1bf8b7e7344f937e72d96cf573b3174a9",
+      "kind": "GIT_COMMIT",
+      "source": "known-local-lineage record; owner accepted"
+    },
+    {
+      "id": "gate0_task3_frozen_tree",
+      "fingerprint": "a27c26bb9ca3eab2f711418a5364fb93dfe75c01",
+      "kind": "GIT_TREE",
+      "source": "known-local-lineage record; owner accepted"
+    },
+    {
+      "id": "gate0_task4_successor_amendment",
+      "fingerprint": "bb2a6ccb28ce6a09f3e6aa2481f20faa54d63d96",
+      "kind": "GIT_BLOB_LOCAL_ONLY",
+      "source": "known-local-lineage record; local/unpushed Task-4 amendment"
+    },
+    {
+      "id": "persistent_index_terminal",
+      "fingerprint": "3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "kind": "GIT_BLOB",
+      "source": "persistent local semantic index terminal implementation reconciliation@main"
+    },
+    {
+      "id": "persistent_index_attempt4",
+      "fingerprint": "279c585d62becee5d369077c063d634fe54524a5",
+      "kind": "GIT_BLOB",
+      "source": "Attempt-4 exact metadata optimization reconciliation@main"
+    },
+    {
+      "id": "persistent_index_indexer",
+      "fingerprint": "b61db24259cf53f76b687ea572c24bee0037295b",
+      "kind": "GIT_BLOB",
+      "source": "experiments/persistent_local_index/indexer.py@main"
+    },
+    {
+      "id": "persistent_index_search",
+      "fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2",
+      "kind": "GIT_BLOB",
+      "source": "experiments/persistent_local_index/search.py@main"
+    },
+    {
+      "id": "persistent_index_storage",
+      "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56",
+      "kind": "GIT_BLOB",
+      "source": "experiments/persistent_local_index/storage.py@main"
+    },
+    {
+      "id": "vip_fvs_local_semantic",
+      "fingerprint": "851b18616d0b2e338e8221728bcfa5b423462156",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/local_semantic.py@main"
+    },
+    {
+      "id": "vip_fvs_retrieval_adapter",
+      "fingerprint": "473948ce43ecc41f1b5e68a0208f58b217457fd0",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/retrieval_adapter.py@main"
+    },
+    {
+      "id": "vip_fvs_coordinator",
+      "fingerprint": "a4ed02c92cb03aa4e56ab600e34f4f1cb4fc416e",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/coordinator.py@main"
+    },
+    {
+      "id": "vip_fvs_real_source_service",
+      "fingerprint": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/real_source_service.py@main"
+    },
+    {
+      "id": "vip_fvs_editorial_plan",
+      "fingerprint": "5471eebcbf817d5f0bf0bde28355356154ea74f1",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/editorial_plan.py@main"
+    },
+    {
+      "id": "gate3_refinement",
+      "fingerprint": "3f7ce5305702c38e8fa257cd4bb5ddb73ca497a4",
+      "kind": "GIT_BLOB",
+      "source": "src/gate3/refinement.py@main"
+    },
+    {
+      "id": "gate3_plan",
+      "fingerprint": "b2d92277e8d433d738055787fd8fa73a3e86092f",
+      "kind": "GIT_BLOB",
+      "source": "src/gate3/plan.py@main"
+    },
+    {
+      "id": "gate3_qc",
+      "fingerprint": "e9161a659625dea00fb2b2cb5d269c2cc56de5af",
+      "kind": "GIT_BLOB",
+      "source": "src/gate3/qc.py@main"
+    },
+    {
+      "id": "real_source_fvs_reconciliation",
+      "fingerprint": "18f4817073e24a24661bdb8e8f49fb0c5fdf2d22",
+      "kind": "GIT_BLOB",
+      "source": "2026-09-21 real-source FVS mainline reconciliation@main"
+    },
+    {
+      "id": "gate1_synthetic_candidate",
+      "fingerprint": "2db80cdc666ef28e00e078db53d107b00a2bd41c",
+      "kind": "GIT_COMMIT",
+      "source": "Gate-1 certified synthetic candidate from current handoff"
+    },
+    {
+      "id": "gate2_synthetic_candidate",
+      "fingerprint": "88bff2e1be00bf3717a48c00a3529cabce3d16b5",
+      "kind": "GIT_COMMIT",
+      "source": "Gate-2 certified synthetic candidate from current handoff"
+    },
+    {
+      "id": "gate2_reconciliation",
+      "fingerprint": "063ae16e9ae6122bd5a460e80a4b167aa0d60a4e",
+      "kind": "GIT_BLOB",
+      "source": "Gate-2 portfolio reconciliation@main"
+    },
+    {
+      "id": "gate3_functional_candidate",
+      "fingerprint": "1eddef9e31c705f3e07bf55b3de95f8807d1a1ab",
+      "kind": "GIT_COMMIT",
+      "source": "Gate-3 accepted functional code SHA from current handoff"
+    },
+    {
+      "id": "gate3_reconciliation",
+      "fingerprint": "a2e524da259598a8252185df41ea94e023947f80",
+      "kind": "GIT_BLOB",
+      "source": "Gate-3 functional completion reconciliation@main"
+    },
+    {
+      "id": "gate0_projection_successor_spec",
+      "fingerprint": "d3d7a4611e375317e651049bceb345fe0d879744",
+      "kind": "GIT_BLOB_PRESERVED_BRANCH",
+      "source": "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md@planning/g0-v7-task9-successor-spec-plan-v1"
+    },
+    {
+      "id": "gate0_projection_successor_plan",
+      "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39",
+      "kind": "GIT_BLOB_PRESERVED_BRANCH",
+      "source": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md@planning/g0-v7-task9-successor-spec-plan-v1"
+    },
+    {
+      "id": "persistent_index_model_space",
+      "fingerprint": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384",
+      "kind": "GIT_BLOB",
+      "source": "experiments/persistent_local_index/model_space.py@main"
+    },
+    {
+      "id": "vip_fvs_cli",
+      "fingerprint": "821bcd239baa60d5feae77bf55db2aa8489a07c3",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/cli.py@main"
+    },
+    {
+      "id": "vip_fvs_source_adapter",
+      "fingerprint": "02971473c5fee65e3018ea2ef06f731dc2ba6be5",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/source_adapter.py@main"
+    },
+    {
+      "id": "gate1_benchmark_spec",
+      "fingerprint": "0ee6fee4851a8087f63aba12f626b513c5563915",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "docs/superpowers/specs/2026-09-13-gate1-representation-capability-benchmark-design.md@d39fad8412b904d7d79cad8e15688bd4b348991f"
+    },
+    {
+      "id": "gate1_synthetic_plan",
+      "fingerprint": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "docs/superpowers/plans/2026-09-13-gate1-synthetic-benchmark-scaffolding-v2.md@6071ff37028a7bf8e79fce39f77db4edb380cd6b"
+    },
+    {
+      "id": "execution_bootstrap_handoff",
+      "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62",
+      "kind": "GIT_BLOB",
+      "source": "docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md@main"
+    },
+    {
+      "id": "vip_fvs_refinement_adapter",
+      "fingerprint": "7f6bccdfbb1e8903a579f8560661e5a9c2455ac3",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/refinement_adapter.py@main"
+    },
+    {
+      "id": "vip_fvs_review_bundle",
+      "fingerprint": "7224d355e885f7bcedaf82b095e9b3c51f44657d",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/review_bundle.py@main"
+    },
+    {
+      "id": "vip_fvs_human_decision",
+      "fingerprint": "91a442e74b8109aaa195a422c7b7e1d46039f5c7",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/human_decision.py@main"
+    },
+    {
+      "id": "vip_fvs_real_plan",
+      "fingerprint": "117d78eec5f01c315ba06a92e72ade8e4a917b9f",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/real_plan.py@main"
+    },
+    {
+      "id": "vip_fvs_local_preview",
+      "fingerprint": "65b99260c220ff9f0b8de132b1a104589572a43c",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/local_preview.py@main"
+    },
+    {
+      "id": "vip_fvs_preview_verifier",
+      "fingerprint": "da5145cc94ccc7186978151113680b210d1a0e67",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/real_preview_verifier.py@main"
+    },
+    {
+      "id": "vip_fvs_preview_qc",
+      "fingerprint": "9b42e82439318fbbe1a0372eba8d1793d33a5442",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/real_preview_qc.py@main"
+    },
+    {
+      "id": "vip_fvs_preview_receipt",
+      "fingerprint": "846a5a9c065e50bf7a823bc795d3f180c260c260",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/real_preview_receipt.py@main"
+    },
+    {
+      "id": "gate2_protocol_candidate",
+      "fingerprint": "04ea5cd54eada4ac0d0610f8f4628a7c871987b7",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/protocol.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_measure_candidate",
+      "fingerprint": "07588fc7c721068b678f41023f7358b53c275c0b",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/measure.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_preregistration_schema_candidate",
+      "fingerprint": "3530190eabd6efccfae0cb090423c310c6e12c02",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "schemas/gate2/preregistration.json@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_measurement_schema_candidate",
+      "fingerprint": "0bf2b12cd75a0d72e815e82089f180a7d5e04070",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "schemas/gate2/measurement.json@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_faults_candidate",
+      "fingerprint": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/faults.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_workload_candidate",
+      "fingerprint": "07a009b09890f7bede1087874e9242e064d8aacb",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/workload.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_model_candidate",
+      "fingerprint": "b3808a664c4e78a504d642c734277bbf833bdb3d",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/model.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_experiments_candidate",
+      "fingerprint": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/experiments.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_decision_candidate",
+      "fingerprint": "061d8b9bf2c32c3d7ba68cb7e70c6c99478a045e",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/decision.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_verify_candidate",
+      "fingerprint": "a692e5036a8d5c75251b1c2416bbafda5ead2368",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/verify.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_cli_candidate",
+      "fingerprint": "ce1004bca5a5912dc08abc29f2ea4609fda58d87",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/cli.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_discrimination_candidate",
+      "fingerprint": "c78ad0b63693d73d22ed4faacf0858a8cfdc03d3",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "src/gate2/discrimination.py@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    },
+    {
+      "id": "gate2_disposition_schema_candidate",
+      "fingerprint": "c2052f28b8bd6e9e12eae0903269cc095d264e9e",
+      "kind": "GIT_BLOB_PRESERVED_COMMIT",
+      "source": "schemas/gate2/disposition.json@88bff2e1be00bf3717a48c00a3529cabce3d16b5"
+    }
+  ]
+}

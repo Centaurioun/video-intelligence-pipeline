@@ -1,0 +1,132 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-D02",
+  "prompt_core": {
+    "version": "h3-d02-core-v1.0.0",
+    "sha256": "668572e3047f02121ac272251f66e07301ed6e0132d6bffbae0a94ee31e6fd8f",
+    "goal": "Add a typed retrieval query-modality envelope that supports current text queries and future image/video-reference seams without claiming or executing unsupported modality/model/provider capability.",
+    "dependencies": [
+      {
+        "node_id": "H3-C05",
+        "kind": "HARD_BUILD_DEPENDENCY"
+      }
+    ],
+    "expected_deliverables": [
+      "Create src/vip_fvs/query_modality.py with closed frozen QueryEnvelope/ReferenceQuery types and modality enum TEXT, IMAGE_REFERENCE, VIDEO_REFERENCE.",
+      "TEXT carries normalized non-empty query text. IMAGE_REFERENCE and VIDEO_REFERENCE carry opaque reference IDs plus provenance/source-revision references and optional typed coarse interval metadata; they do not embed media bytes in the envelope.",
+      "Add capability/availability fields that distinguish DECLARED seam from EXECUTABLE support. Current product execution supports TEXT only unless the launch-time C05/B04 capability contract explicitly proves another local implementation.",
+      "Update retrieval_adapter/CLI parsing to accept a QueryEnvelope. Existing text-query behavior remains compatible; unsupported reference modalities refuse before model/provider/index mutation instead of falling back to text or another modality.",
+      "No automatic query decomposition/fusion/routing/LLM use. No assumption that equal vector dimensions imply cross-modality compatibility."
+    ],
+    "read_scope": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      "docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md#blob=ce96d0cead988a48fa3b3387fac029309f8baf62",
+      "docs/architecture/CANONICAL_CONTRACTS.md#blob=c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "docs/superpowers/specs/2026-09-13-gate1-representation-capability-benchmark-design.md@d39fad8412b904d7d79cad8e15688bd4b348991f#blob=0ee6fee4851a8087f63aba12f626b513c5563915",
+      "docs/superpowers/plans/2026-09-13-gate1-synthetic-benchmark-scaffolding-v2.md@6071ff37028a7bf8e79fce39f77db4edb380cd6b#blob=6910b3c74278255b533f74ebc0af413e44ea63e5",
+      "certified synthetic reference commit 2db80cdc666ef28e00e078db53d107b00a2bd41c (reference/reimplementation source only; do not wholesale merge)",
+      "src/vip_fvs/retrieval_adapter.py",
+      "src/vip_fvs/cli.py",
+      "src/vip_fvs/multi_source_retrieval.py (H3-C05 dependency output at launch)",
+      "docs/research/pre-astra/04-multimodal-retrieval.md"
+    ],
+    "write_domain": [
+      "src/vip_fvs/retrieval_adapter.py",
+      "src/vip_fvs/query_modality.py",
+      "src/vip_fvs/cli.py",
+      "tests/vip_fvs/unit/test_query_modality.py",
+      ".orchestration/remaining-work/runs/H3-D02/"
+    ],
+    "consumed_contracts": [
+      {
+        "id": "canonical_contracts",
+        "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+      },
+      {
+        "id": "vip_fvs_retrieval_adapter",
+        "fingerprint": "473948ce43ecc41f1b5e68a0208f58b217457fd0"
+      },
+      {
+        "id": "gate1_benchmark_spec",
+        "fingerprint": "0ee6fee4851a8087f63aba12f626b513c5563915"
+      },
+      {
+        "id": "gate1_synthetic_plan",
+        "fingerprint": "6910b3c74278255b533f74ebc0af413e44ea63e5"
+      },
+      {
+        "id": "execution_bootstrap_handoff",
+        "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+      }
+    ],
+    "prohibited_scope": [
+      "wholesale merge/cherry-pick of controller/gate1/portfolio-v1 or the certified synthetic branch",
+      "copying stale real-mode eligibility/controller maturity state into current main",
+      "real Gate-1 benchmark execution, winner selection, or arm recommendation based on generated fixtures",
+      "provider/cloud inference, credentials, network egress, provider transport",
+      "model/checkpoint download/change",
+      "protected/archive-media execution",
+      "persistent vector service, ANN adoption, queue/scheduler/daemon/service infrastructure",
+      "Gate promotion or current-main integration",
+      "editing/render/export/QC work",
+      "semantic timestamps treated as deterministic edit boundaries",
+      "shared canonical-contract mutation",
+      "destructive Git operations"
+    ],
+    "focused_tests": [
+      "RED: text QueryEnvelope round-trip and existing text retrieval compatibility.",
+      "RED: image/video reference envelopes require explicit reference/provenance fields and reject embedded bytes/path-as-identity shortcuts.",
+      "RED: unsupported IMAGE_REFERENCE/VIDEO_REFERENCE execution refuses before embed/query/provider/network/index mutation.",
+      "RED: modality support is capability-declared, never inferred from provider family/model name/vector dimension.",
+      "RED: coarse reference intervals remain non-binding and cannot claim MEASURED/source_pts edit authority.",
+      "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_query_modality.py",
+      "Run current retrieval-adapter/CLI regressions against text mode.",
+      "git diff --check"
+    ],
+    "verification_hooks": [
+      "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "verification-before-completion"
+    ],
+    "h4_decomposition_guidance": [
+      "At launch reconcile exact H3-C05 output and current retrieval adapter/CLI heads; material interface drift marks DIRTY_BY_CONTRACT_DELTA.",
+      "Dispatch lanes for typed envelope/schema semantics, backward-compatible text adapter, CLI parsing, and unsupported-modality fail-closed tests.",
+      "One critic lane checks semantic/reference timing fields cannot be interpreted as source-native exact edit boundaries and that reference IDs are provenance locators, not source identity.",
+      "Do not implement image/video encoders, provider clients, fusion, uploads, media decode, or query-aware routing."
+    ],
+    "parallelism_contract": [
+      "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "ROOT_IS_CONTROL_PLANE",
+      "RECYCLE_TERMINAL_CHILD_SLOTS",
+      "EXCLUSIVE_WRITER_OWNERSHIP",
+      "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT"
+    ],
+    "failure_policy": {
+      "systematic_debugging_on_unexpected_failure": true,
+      "max_failed_generations_per_root_cause_family": 3,
+      "continue_unaffected_ready_work": true,
+      "contract_delta_action": "DIRTY_BY_CONTRACT_DELTA"
+    },
+    "receipt_contract": {
+      "required_fields": [
+        "TASK",
+        "STATUS",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "FOCUSED_TESTS",
+        "CANDIDATE_GENERATION",
+        "CONTRACT_DELTAS",
+        "PROBLEMS",
+        "DURABLE_HANDOFF",
+        "UNLOCKS",
+        "PUSH_STATUS"
+      ]
+    },
+    "executor_mode": "PARALLEL_PORTFOLIO",
+    "resource_class": "LIGHTWEIGHT_CPU_TEST"
+  }
+}

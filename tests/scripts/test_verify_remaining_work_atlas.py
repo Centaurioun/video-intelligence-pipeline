@@ -1,0 +1,700 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts" / "verify-remaining-work-atlas.py"
+ATLAS_REL = Path(".orchestration/remaining-work/atlas/atlas.json")
+
+
+def sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def write_json(root: Path, rel: Path | str, obj) -> Path:
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(obj, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return p
+
+
+def core(root: Path, task_id: str, body: str = "execute\n") -> tuple[str, str]:
+    rel = f".orchestration/remaining-work/prompts/{task_id}/core.md"
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(body, encoding="utf-8")
+    return rel, sha256_text(body)
+
+
+def node(
+    task_id: str,
+    *,
+    state="READY",
+    weight=0.0,
+    parent="H0",
+    write_domain=None,
+    resource_class="LIGHTWEIGHT_CPU_TEST",
+    dependencies=None,
+    consumed=None,
+    prompt_ref=None,
+    prompt_sha=None,
+    candidate=None,
+):
+    return {
+        "id": task_id,
+        "level": "H3" if task_id != "H0" else "H0",
+        "title": task_id,
+        "parent_id": None if task_id == "H0" else parent,
+        "weight": weight,
+        "state": state,
+        "candidate_generation": candidate,
+        "dependencies": dependencies or [],
+        "consumed_contracts": consumed or [],
+        "produced_contracts": [],
+        "write_domain": write_domain or [],
+        "resource_class": resource_class,
+        "executor_mode": "PARALLEL_PORTFOLIO",
+        "prompt_core_ref": prompt_ref,
+        "prompt_core_sha256": prompt_sha,
+        "overlay_ref": None,
+        "verification_ref": None,
+        "problem_ids": [],
+        "unlocks": [],
+    }
+
+
+def valid_atlas(root: Path):
+    p1, h1 = core(root, "H3-A")
+    p2, h2 = core(root, "H3-B")
+    return {
+        "schema_version": "remaining-work-atlas.v1",
+        "active_finish_line": "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE",
+        "baseline_total_weight": 100.0,
+        "contract_registry": {"contract-A": "a" * 40},
+        "resource_leases": {
+            "LIGHTWEIGHT_CPU_TEST": 16,
+            "HEAVY_CPU": 2,
+            "FFMPEG_HEAVY": 2,
+            "MODEL_MPS": 2,
+            "ENV_ADMIN": 1,
+        },
+        "nodes": [
+            node("H0", state="BUILDING", weight=100.0),
+            node(
+                "H3-A",
+                weight=50.0,
+                write_domain=["src/a.py"],
+                prompt_ref=p1,
+                prompt_sha=h1,
+                consumed=[{"id": "contract-A", "fingerprint": "a" * 40}],
+            ),
+            node("H3-B", weight=50.0, write_domain=["src/b.py"], prompt_ref=p2, prompt_sha=h2),
+        ],
+    }
+
+
+def run_verify(root: Path, *extra: str):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "--root", str(root), *extra],
+        text=True,
+        capture_output=True,
+    )
+
+
+def test_valid_atlas_passes(tmp_path):
+    write_json(tmp_path, ATLAS_REL, valid_atlas(tmp_path))
+    p = run_verify(tmp_path)
+    assert p.returncode == 0, p.stderr + p.stdout
+    assert "ATLAS-VERIFY status=PASS" in p.stdout
+
+
+def test_duplicate_ids_refuse(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"].append(dict(a["nodes"][1]))
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "duplicate node id" in p.stderr
+
+
+def test_unknown_parent_refuses(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["parent_id"] = "missing"
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "unknown parent" in p.stderr
+
+
+def test_h3_weights_must_sum_to_100(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][2]["weight"] = 40.0
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "H3 weight total" in p.stderr
+
+
+def test_dependency_cycle_refuses(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["dependencies"] = [
+        {"node_id": "H3-B", "kind": "SOFT_BUILD_DEPENDENCY"}
+    ]
+    a["nodes"][2]["dependencies"] = [
+        {"node_id": "H3-A", "kind": "SOFT_BUILD_DEPENDENCY"}
+    ]
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "dependency cycle" in p.stderr
+
+
+def test_ready_node_with_unsatisfied_hard_dependency_refuses(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["dependencies"] = [
+        {"node_id": "H3-B", "kind": "HARD_VERIFY_DEPENDENCY"}
+    ]
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "unsatisfied HARD_VERIFY_DEPENDENCY" in p.stderr
+
+
+def test_build_green_requires_candidate_generation(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["state"] = "BUILD_GREEN"
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "candidate_generation required" in p.stderr
+
+
+def test_verifying_requires_exact_candidate_generation(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["state"] = "VERIFYING"
+    a["nodes"][1]["candidate_generation"] = {"sha": "abc"}
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "invalid candidate_generation" in p.stderr
+
+
+def test_prompt_core_hash_mismatch_refuses(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["prompt_core_sha256"] = "0" * 64
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "prompt core hash mismatch" in p.stderr
+
+
+def test_contract_fingerprint_mismatch_requires_dirty_state(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["consumed_contracts"][0]["fingerprint"] = "b" * 40
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "contract fingerprint mismatch" in p.stderr
+
+
+def write_launch_pack(root: Path, tasks):
+    return write_json(
+        root,
+        ".orchestration/remaining-work/launch-packs/batch-001/manifest.json",
+        {
+            "schema_version": "remaining-work-launch-pack.v1",
+            "batch_id": "batch-001",
+            "generated_at_head": "c" * 40,
+            "entries": [{"task_id": t} for t in tasks],
+        },
+    )
+
+
+def test_launch_pack_rejects_overlapping_writers(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][2]["write_domain"] = ["src/a.py"]
+    write_json(tmp_path, ATLAS_REL, a)
+    lp = write_launch_pack(tmp_path, ["H3-A", "H3-B"])
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 2
+    assert "overlapping write ownership" in p.stderr
+
+
+def test_launch_pack_rejects_resource_lease_overflow(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["resource_class"] = "FFMPEG_HEAVY"
+    a["nodes"][2]["resource_class"] = "FFMPEG_HEAVY"
+    p3, h3 = core(tmp_path, "H3-C")
+    a["nodes"].append(
+        node(
+            "H3-C",
+            weight=33.0,
+            write_domain=["src/c.py"],
+            resource_class="FFMPEG_HEAVY",
+            prompt_ref=p3,
+            prompt_sha=h3,
+        )
+    )
+    a["nodes"][1]["weight"] = 34.0
+    a["nodes"][2]["weight"] = 33.0
+    write_json(tmp_path, ATLAS_REL, a)
+    lp = write_launch_pack(tmp_path, ["H3-A", "H3-B", "H3-C"])
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 2
+    assert "resource lease exceeded" in p.stderr
+
+
+def test_launch_pack_rejects_non_ready_task(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["state"] = "PARKED"
+    write_json(tmp_path, ATLAS_REL, a)
+    lp = write_launch_pack(tmp_path, ["H3-A"])
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 2
+    assert "launch entry is not READY" in p.stderr
+
+
+def test_stale_in_flight_cannot_launch(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["state"] = "STALE_IN_FLIGHT"
+    write_json(tmp_path, ATLAS_REL, a)
+    lp = write_launch_pack(tmp_path, ["H3-A"])
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 2
+    assert "launch entry is not READY" in p.stderr
+
+
+def test_schema_contract_files_parse_and_include_required_enums():
+    atlas_schema = json.loads(
+        (ROOT / "schemas/orchestration/remaining-work-atlas.schema.json").read_text()
+    )
+    launch_schema = json.loads(
+        (ROOT / "schemas/orchestration/remaining-work-launch-pack.schema.json").read_text()
+    )
+    prompt_schema = json.loads(
+        (ROOT / "schemas/orchestration/remaining-work-prompt-packet.schema.json").read_text()
+    )
+
+    state_enum = set(
+        atlas_schema["$defs"]["node"]["properties"]["state"]["enum"]
+    )
+    assert {"BUILD_GREEN", "VERIFYING", "REPAIRING", "STALE_IN_FLIGHT"} <= state_enum
+    dep_enum = set(
+        atlas_schema["$defs"]["dependency"]["properties"]["kind"]["enum"]
+    )
+    assert {"SOFT_BUILD_DEPENDENCY", "HARD_VERIFY_DEPENDENCY"} <= dep_enum
+    assert (
+        launch_schema["properties"]["schema_version"]["const"]
+        == "remaining-work-launch-pack.v1"
+    )
+    assert (
+        prompt_schema["properties"]["schema_version"]["const"]
+        == "remaining-work-prompt-packet.v1"
+    )
+
+
+def test_controller_bootstrap_state_is_self_locating():
+    state_path = ROOT / ".orchestration/remaining-work/controller-state.json"
+    start_path = ROOT / ".orchestration/remaining-work/CONTROLLER_START_HERE.md"
+    state = json.loads(state_path.read_text())
+    start = start_path.read_text()
+
+    assert state["schema_version"] == "remaining-work-controller-state.v1"
+    assert (
+        state["current_resource_policy_ref"]
+        == "docs/portfolio/portfolio-v1/resource-policy-v5.yaml"
+    )
+    assert (
+        state["active_finish_line"]
+        == "VERIFICATION_COMPLETE_FOR_CURRENT_AUTHORIZED_LOCAL_FIRST_SCOPE"
+    )
+    assert state["stage"] == "FIRST_LAUNCH_PACK_READY_NOT_DISPATCHED"
+    assert state["atlas_ref"] == ".orchestration/remaining-work/atlas/atlas.json"
+    assert state["current_launch_pack_ref"] == ".orchestration/remaining-work/launch-packs/batch-001/manifest.json"
+    assert state["prompt_library_state"] == "FULL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_H1_G_FROZEN"
+    assert state["next_chunk"] == "F"
+    assert "Launch Delta Reconciliation" in start
+    assert "Do not regenerate Frozen Cores" in start
+
+
+def test_h3_zero_weight_refuses(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["weight"] = 0.0
+    a["nodes"][2]["weight"] = 100.0
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "H3 weight must be positive" in p.stderr
+
+
+def test_prompt_core_ref_cannot_escape_repo_root(tmp_path):
+    a = valid_atlas(tmp_path)
+    outside = tmp_path.parent / "outside-core.md"
+    outside.write_text("outside\n")
+    a["nodes"][1]["prompt_core_ref"] = "../outside-core.md"
+    a["nodes"][1]["prompt_core_sha256"] = sha256_text("outside\n")
+    write_json(tmp_path, ATLAS_REL, a)
+    p = run_verify(tmp_path)
+    assert p.returncode == 2
+    assert "prompt_core_ref escapes repository root" in p.stderr
+
+
+def test_launch_pack_rejects_duplicate_task_ids(tmp_path):
+    a = valid_atlas(tmp_path)
+    write_json(tmp_path, ATLAS_REL, a)
+    lp = write_launch_pack(tmp_path, ["H3-A", "H3-A"])
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 2
+    assert "duplicate launch task" in p.stderr
+
+
+def write_frozen_core_metadata(root: Path, task_id: str, atlas_node: dict, *, mutate=None):
+    core_ref = atlas_node["prompt_core_ref"]
+    assert core_ref
+    core_path = root / core_ref
+    payload = {
+        "schema_version": "remaining-work-frozen-core.v1",
+        "task_id": task_id,
+        "prompt_core": {
+            "version": f"{task_id.lower()}-core-v1",
+            "sha256": sha256_text(core_path.read_text()),
+            "goal": f"Complete {task_id}",
+            "dependencies": atlas_node["dependencies"],
+            "expected_deliverables": ["verified implementation candidate"],
+            "read_scope": ["AGENTS.md"],
+            "write_domain": atlas_node["write_domain"],
+            "consumed_contracts": atlas_node["consumed_contracts"],
+            "prohibited_scope": ["canonical main integration"],
+            "focused_tests": ["focused-test-command"],
+            "verification_hooks": [
+                "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+                "verification-before-completion",
+            ],
+            "h4_decomposition_guidance": ["split independent read/test domains"],
+            "parallelism_contract": [
+                "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+                "ROOT_IS_CONTROL_PLANE",
+                "RECYCLE_TERMINAL_CHILD_SLOTS",
+                "EXCLUSIVE_WRITER_OWNERSHIP",
+                "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+                "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+                "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT",
+            ],
+            "failure_policy": {
+                "systematic_debugging_on_unexpected_failure": True,
+                "max_failed_generations_per_root_cause_family": 3,
+                "continue_unaffected_ready_work": True,
+            },
+            "receipt_contract": {
+                "required_fields": [
+                    "TASK",
+                    "STATUS",
+                    "BASE_SHA",
+                    "HEAD_SHA",
+                    "CHANGED_PATHS",
+                    "FOCUSED_TESTS",
+                    "CANDIDATE_GENERATION",
+                    "CONTRACT_DELTAS",
+                    "PROBLEMS",
+                    "DURABLE_HANDOFF",
+                    "UNLOCKS",
+                    "PUSH_STATUS",
+                ]
+            },
+            "executor_mode": atlas_node["executor_mode"],
+            "resource_class": atlas_node["resource_class"],
+        },
+    }
+    if mutate:
+        mutate(payload)
+    meta_path = core_path.with_name("core.json")
+    write_json(root, meta_path.relative_to(root), payload)
+    return meta_path
+
+
+def test_prompt_schema_requires_deliverables_executor_and_parallelism_contract():
+    prompt_schema = json.loads(
+        (ROOT / "schemas/orchestration/remaining-work-prompt-packet.schema.json").read_text()
+    )
+    required = set(prompt_schema["$defs"]["prompt_core"]["required"])
+    assert {
+        "expected_deliverables",
+        "executor_mode",
+        "resource_class",
+        "parallelism_contract",
+        "receipt_contract",
+    } <= required
+
+
+def test_prompt_metadata_matches_atlas_contract(tmp_path):
+    a = valid_atlas(tmp_path)
+    write_json(tmp_path, ATLAS_REL, a)
+    for n in a["nodes"]:
+        if n.get("prompt_core_ref"):
+            write_frozen_core_metadata(tmp_path, n["id"], n)
+    p = run_verify(tmp_path, "--require-prompt-metadata")
+    assert p.returncode == 0, p.stderr + p.stdout
+
+
+def test_prompt_metadata_contract_delta_refuses(tmp_path):
+    a = valid_atlas(tmp_path)
+    write_json(tmp_path, ATLAS_REL, a)
+    for n in a["nodes"]:
+        if n.get("prompt_core_ref"):
+            def mutate(payload):
+                if payload["task_id"] == "H3-A":
+                    payload["prompt_core"]["consumed_contracts"][0]["fingerprint"] = "b" * 40
+            write_frozen_core_metadata(tmp_path, n["id"], n, mutate=mutate)
+    p = run_verify(tmp_path, "--require-prompt-metadata")
+    assert p.returncode == 2
+    assert "prompt consumed_contracts mismatch" in p.stderr
+
+
+def test_prompt_metadata_write_domain_mismatch_refuses(tmp_path):
+    a = valid_atlas(tmp_path)
+    write_json(tmp_path, ATLAS_REL, a)
+    for n in a["nodes"]:
+        if n.get("prompt_core_ref"):
+            def mutate(payload):
+                if payload["task_id"] == "H3-A":
+                    payload["prompt_core"]["write_domain"] = ["src/not-authorized.py"]
+            write_frozen_core_metadata(tmp_path, n["id"], n, mutate=mutate)
+    p = run_verify(tmp_path, "--require-prompt-metadata")
+    assert p.returncode == 2
+    assert "prompt write_domain mismatch" in p.stderr
+
+
+def test_prompt_metadata_launch_fields_are_forbidden_in_frozen_core(tmp_path):
+    a = valid_atlas(tmp_path)
+    write_json(tmp_path, ATLAS_REL, a)
+    for n in a["nodes"]:
+        if n.get("prompt_core_ref"):
+            def mutate(payload):
+                if payload["task_id"] == "H3-A":
+                    payload["prompt_core"]["base_sha"] = "c" * 40
+            write_frozen_core_metadata(tmp_path, n["id"], n, mutate=mutate)
+    p = run_verify(tmp_path, "--require-prompt-metadata")
+    assert p.returncode == 2
+    assert "launch-only field in Frozen Core" in p.stderr
+
+
+def test_prompt_metadata_requires_async_review_and_parallelism_hooks(tmp_path):
+    a = valid_atlas(tmp_path)
+    write_json(tmp_path, ATLAS_REL, a)
+    for n in a["nodes"]:
+        if n.get("prompt_core_ref"):
+            def mutate(payload):
+                if payload["task_id"] == "H3-A":
+                    payload["prompt_core"]["parallelism_contract"] = ["ROOT_IS_CONTROL_PLANE"]
+            write_frozen_core_metadata(tmp_path, n["id"], n, mutate=mutate)
+    p = run_verify(tmp_path, "--require-prompt-metadata")
+    assert p.returncode == 2
+    assert "missing mandatory parallelism hook" in p.stderr
+
+
+def test_prompt_metadata_receipt_contract_is_exact(tmp_path):
+    a = valid_atlas(tmp_path)
+    write_json(tmp_path, ATLAS_REL, a)
+    for n in a["nodes"]:
+        if n.get("prompt_core_ref"):
+            def mutate(payload):
+                if payload["task_id"] == "H3-A":
+                    payload["prompt_core"]["receipt_contract"]["required_fields"] = ["TASK", "STATUS"]
+            write_frozen_core_metadata(tmp_path, n["id"], n, mutate=mutate)
+    p = run_verify(tmp_path, "--require-prompt-metadata")
+    assert p.returncode == 2
+    assert "prompt receipt contract mismatch" in p.stderr
+
+
+def test_full_h1_a_through_h1_g_real_frozen_prompt_library_is_self_consistent():
+    atlas = json.loads(
+        (ROOT / ".orchestration/remaining-work/atlas/atlas.json").read_text()
+    )
+    index = json.loads(
+        (ROOT / ".orchestration/remaining-work/prompts/index.json").read_text()
+    )
+    by_id = {n["id"]: n for n in atlas["nodes"]}
+    expected = (
+        [f"H3-A0{i}" for i in range(1, 8)]
+        + [f"H3-B0{i}" for i in range(1, 6)]
+        + [f"H3-C0{i}" for i in range(1, 6)]
+        + [f"H3-D0{i}" for i in range(1, 6)]
+        + [f"H3-E0{i}" for i in range(1, 6)]
+        + [f"H3-F0{i}" for i in range(1, 4)]
+        + [f"H3-G0{i}" for i in range(1, 4)]
+    )
+
+    assert index["generated_chapters"] == ["H1-A", "H1-B", "H1-C", "H1-D", "H1-E", "H1-F", "H1-G"]
+    assert index["library_state"] == "FULL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_H1_G_FROZEN"
+    assert [e["task_id"] for e in index["entries"]] == expected
+
+    for entry in index["entries"]:
+        task_id = entry["task_id"]
+        node = by_id[task_id]
+        core_path = ROOT / node["prompt_core_ref"]
+        meta_path = core_path.with_name("core.json")
+        meta = json.loads(meta_path.read_text())["prompt_core"]
+        digest = hashlib.sha256(core_path.read_bytes()).hexdigest()
+
+        assert digest == node["prompt_core_sha256"] == entry["sha256"] == meta["sha256"]
+        assert meta["dependencies"] == node["dependencies"]
+        assert meta["write_domain"] == node["write_domain"]
+        assert meta["consumed_contracts"] == node["consumed_contracts"]
+        assert meta["executor_mode"] == node["executor_mode"]
+        assert meta["resource_class"] == node["resource_class"]
+        assert "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER" in meta["parallelism_contract"]
+        assert "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT" in meta["parallelism_contract"]
+
+    outside_generated_chapters = [
+        n["id"]
+        for n in atlas["nodes"]
+        if n["level"] == "H3"
+        and n["id"] not in expected
+        and n["prompt_core_ref"] is not None
+    ]
+    assert outside_generated_chapters == []
+
+
+def _valid_candidate_generation_for_launch_test():
+    return {
+        "sha": "a" * 40,
+        "tree": "b" * 40,
+        "prompt_core_version": "core-v1",
+        "overlay_version": "overlay-v1",
+        "contract_fingerprints": {},
+    }
+
+
+def test_launch_pack_verify_lane_is_read_only_and_can_overlap_build(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["state"] = "VERIFY_READY"
+    a["nodes"][1]["candidate_generation"] = _valid_candidate_generation_for_launch_test()
+    a["nodes"][2]["write_domain"] = ["src/a.py"]
+    write_json(tmp_path, ATLAS_REL, a)
+    lp = write_json(
+        tmp_path,
+        ".orchestration/remaining-work/launch-packs/batch-verify/manifest.json",
+        {
+            "schema_version": "remaining-work-launch-pack.v1",
+            "batch_id": "batch-verify",
+            "generated_at_head": "c" * 40,
+            "entries": [
+                {
+                    "task_id": "H3-A",
+                    "lane": "VERIFY",
+                    "write_mode": "READ_ONLY",
+                    "executor_mode": "VERIFY_ONLY",
+                    "resource_class": "LIGHTWEIGHT_CPU_TEST",
+                },
+                {"task_id": "H3-B"},
+            ],
+        },
+    )
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 0, p.stderr + p.stdout
+
+
+def test_launch_pack_repair_lane_still_owns_writer_paths(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["state"] = "REPAIRING"
+    a["nodes"][1]["candidate_generation"] = _valid_candidate_generation_for_launch_test()
+    a["nodes"][2]["write_domain"] = ["src/a.py"]
+    write_json(tmp_path, ATLAS_REL, a)
+    lp = write_json(
+        tmp_path,
+        ".orchestration/remaining-work/launch-packs/batch-repair/manifest.json",
+        {
+            "schema_version": "remaining-work-launch-pack.v1",
+            "batch_id": "batch-repair",
+            "generated_at_head": "c" * 40,
+            "entries": [
+                {
+                    "task_id": "H3-A",
+                    "lane": "REPAIR",
+                    "write_mode": "WRITE",
+                    "executor_mode": "REPAIR_CELL",
+                    "resource_class": "LIGHTWEIGHT_CPU_TEST",
+                },
+                {"task_id": "H3-B"},
+            ],
+        },
+    )
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 2
+    assert "overlapping write ownership" in p.stderr
+
+
+def test_launch_pack_schema_allows_lane_and_copy_ready_metadata():
+    schema = json.loads(
+        (ROOT / "schemas/orchestration/remaining-work-launch-pack.schema.json").read_text()
+    )
+    props = schema["properties"]
+    entry_props = props["entries"]["items"]["properties"]
+    assert {"fresh_codex_default", "instruction"} <= set(props)
+    assert {"lane", "state", "write_mode", "core_ref", "overlay_ref"} <= set(entry_props)
+    assert set(entry_props["lane"]["enum"]) == {"BUILD", "VERIFY", "REPAIR"}
+
+
+def test_first_real_launch_pack_binds_the_six_root_ready_frontier():
+    atlas = json.loads(
+        (ROOT / ".orchestration/remaining-work/atlas/atlas.json").read_text()
+    )
+    pack_path = (
+        ROOT / ".orchestration/remaining-work/launch-packs/batch-001/manifest.json"
+    )
+    pack = json.loads(pack_path.read_text())
+    by_id = {n["id"]: n for n in atlas["nodes"]}
+    expected = ["H3-B01", "H3-C01", "H3-E01", "H3-A01", "H3-D01", "H3-F01"]
+
+    assert pack["schema_version"] == "remaining-work-launch-pack.v1"
+    assert pack["fresh_codex_default"] is True
+    assert [e["task_id"] for e in pack["entries"]] == expected
+    assert len(pack["entries"]) == 6
+
+    owned = []
+    for entry in pack["entries"]:
+        task_id = entry["task_id"]
+        node = by_id[task_id]
+        assert node["state"] == "READY"
+        assert node["dependencies"] == []
+        assert entry["lane"] == "BUILD"
+        assert entry["write_mode"] == "WRITE"
+        assert entry["executor_mode"] == node["executor_mode"]
+        assert entry["resource_class"] == node["resource_class"]
+        assert entry["core_ref"] == node["prompt_core_ref"]
+        assert entry["overlay_ref"] == node["overlay_ref"]
+
+        overlay = json.loads((ROOT / entry["overlay_ref"]).read_text())
+        assert overlay["task_id"] == task_id
+        assert overlay["base_sha"] == pack["generated_at_head"]
+        assert overlay["reconciled_at_head"] == pack["generated_at_head"]
+        assert overlay["dependency_heads"] == {}
+        assert overlay["open_problem_ids"] == []
+        assert overlay["contract_deltas"] == []
+        assert "family=LUNA" in overlay["resolved_model_identity"]
+        assert "reasoning=medium" in overlay["resolved_model_identity"]
+
+        prompt_path = pack_path.parent / entry["prompt_ref"]
+        prompt = prompt_path.read_text()
+        assert "fresh top-level Codex" in prompt
+        assert overlay["resolved_model_identity"] in prompt
+        assert (ROOT / entry["core_ref"]).read_text() in prompt
+
+        for path in node["write_domain"]:
+            for other_task, other_path in owned:
+                assert not (
+                    path.rstrip("/") == other_path.rstrip("/")
+                    or path.rstrip("/").startswith(other_path.rstrip("/") + "/")
+                    or other_path.rstrip("/").startswith(path.rstrip("/") + "/")
+                ), (other_task, other_path, task_id, path)
+            owned.append((task_id, path))
+
+    counts = {}
+    for entry in pack["entries"]:
+        counts[entry["resource_class"]] = counts.get(entry["resource_class"], 0) + 1
+    for resource_class, count in counts.items():
+        assert count <= atlas["resource_leases"][resource_class]

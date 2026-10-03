@@ -1,0 +1,136 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-D04",
+  "prompt_core": {
+    "version": "h3-d04-core-v1.0.0",
+    "sha256": "f3aca5097b0fef0ca7192383d603b29751f584a20e988ca06ee62f292e3dfced",
+    "goal": "Reimplement the Gate-1 artifact/control/verifier layer against D01/D03 current contracts, preserving deterministic closure and independent recomputation while excluding stale controller eligibility/maturity semantics.",
+    "dependencies": [
+      {
+        "node_id": "H3-D01",
+        "kind": "SOFT_BUILD_DEPENDENCY"
+      }
+    ],
+    "expected_deliverables": [
+      "Create canonical Gate-1 artifact serializers/loaders and a closed artifact registry rooted in schemas/gate1; use the historical ten-file closure as the default proven minimum unless D01 current schemas require a clearly versioned equivalent extension.",
+      "Freeze protocol identity over comparison contract, ordered descriptors/policies, source partitions, ranking-input declarations, tie/retry/resource controls, and generated-fault controls; exclude volatile execution path/time/PID observations from scientific identity.",
+      "Verifier validates schema closure, digests/references, envelope/payload firewall, source-disjointness/label firewall consequences, synthetic evidence boundary, explicit failure ledger, and current real-execution refusal.",
+      "Verifier independently recomputes deterministic rankings from retained generated harness inputs when those inputs are present and always recomputes evaluation/report from retained rankings+judgments; forged rank/order/score/report/coverage must fail closed.",
+      "No verifier path may infer authority from old Gate-1 coordinator state, old maturity labels, or the old Gate-0 continuation base. Current synthetic/generated receipt explicitly states no real benchmark, provider call, protected media, model change, winner, or Gate promotion."
+    ],
+    "read_scope": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      "docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md#blob=ce96d0cead988a48fa3b3387fac029309f8baf62",
+      "docs/architecture/CANONICAL_CONTRACTS.md#blob=c0b665d70b311dd98b7ff9f4f564b2d5750ed17b",
+      "docs/superpowers/specs/2026-09-13-gate1-representation-capability-benchmark-design.md@d39fad8412b904d7d79cad8e15688bd4b348991f#blob=0ee6fee4851a8087f63aba12f626b513c5563915",
+      "docs/superpowers/plans/2026-09-13-gate1-synthetic-benchmark-scaffolding-v2.md@6071ff37028a7bf8e79fce39f77db4edb380cd6b#blob=6910b3c74278255b533f74ebc0af413e44ea63e5",
+      "certified synthetic reference commit 2db80cdc666ef28e00e078db53d107b00a2bd41c (reference/reimplementation source only; do not wholesale merge)",
+      "src/gate1/artifacts.py@2db80cdc666ef28e00e078db53d107b00a2bd41c",
+      "src/gate1/verify.py@2db80cdc666ef28e00e078db53d107b00a2bd41c",
+      "tests/gate1/unit/test_artifact_verifier.py@2db80cdc666ef28e00e078db53d107b00a2bd41c",
+      "src/gate1/contracts/ (D01 output)",
+      "src/gate1/ranking.py (D03 output)",
+      "src/gate1/evaluation.py (D03 output)"
+    ],
+    "write_domain": [
+      "src/gate1/artifacts.py",
+      "src/gate1/verify.py",
+      "scripts/verify-gate1.py",
+      "schemas/gate1/",
+      "tests/gate1/unit/test_artifacts_verifier.py",
+      ".orchestration/remaining-work/runs/H3-D04/"
+    ],
+    "consumed_contracts": [
+      {
+        "id": "gate1_synthetic_candidate",
+        "fingerprint": "2db80cdc666ef28e00e078db53d107b00a2bd41c"
+      },
+      {
+        "id": "canonical_contracts",
+        "fingerprint": "c0b665d70b311dd98b7ff9f4f564b2d5750ed17b"
+      },
+      {
+        "id": "gate1_benchmark_spec",
+        "fingerprint": "0ee6fee4851a8087f63aba12f626b513c5563915"
+      },
+      {
+        "id": "gate1_synthetic_plan",
+        "fingerprint": "6910b3c74278255b533f74ebc0af413e44ea63e5"
+      },
+      {
+        "id": "execution_bootstrap_handoff",
+        "fingerprint": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+      }
+    ],
+    "prohibited_scope": [
+      "wholesale merge/cherry-pick of controller/gate1/portfolio-v1 or the certified synthetic branch",
+      "copying stale real-mode eligibility/controller maturity state into current main",
+      "real Gate-1 benchmark execution, winner selection, or arm recommendation based on generated fixtures",
+      "provider/cloud inference, credentials, network egress, provider transport",
+      "model/checkpoint download/change",
+      "protected/archive-media execution",
+      "persistent vector service, ANN adoption, queue/scheduler/daemon/service infrastructure",
+      "Gate promotion or current-main integration",
+      "editing/render/export/QC work",
+      "semantic timestamps treated as deterministic edit boundaries",
+      "shared canonical-contract mutation",
+      "destructive Git operations"
+    ],
+    "focused_tests": [
+      "RED: exact artifact closure; missing/extra/unsorted/noncanonical records refuse.",
+      "RED: contract/descriptor/policy/frozen-protocol digest mutation refuses; run identity derives deterministically from frozen protocol.",
+      "RED: dangling representation/query/candidate/policy refs and envelope-owned payload fields refuse.",
+      "RED: forged report arm values/primary value/conclusion/status and forged rank order/score/coverage refuse through independent recomputation.",
+      "RED: invalid protocol cannot claim outcome; generated receipt cannot claim real benchmark/provider/network/protected-media/model/winner/Gate promotion.",
+      "RED: any REAL execution artifact under current H0 authority refuses rather than accepting historical Gate-0/controller eligibility.",
+      "PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/gate1/unit/test_artifacts_verifier.py",
+      "Run D01+D03 unit regressions with verifier tests.",
+      "git diff --check"
+    ],
+    "verification_hooks": [
+      "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "verification-before-completion"
+    ],
+    "h4_decomposition_guidance": [
+      "Dispatch lanes for canonical artifact closure/digests, reference graph/envelope firewall, independent outcome recomputation, receipt/authority boundary, schema verifier, and forgery/adversarial tests.",
+      "Use exclusive writers for artifacts.py, verify.py, scripts/verify-gate1.py, schemas adjustments, and verifier tests.",
+      "Port mechanisms, not stale state: every historical eligibility/maturity field encountered is reviewed against current handoff before use.",
+      "A dedicated falsifier lane mutates arm values, primary value, conclusion/status, rank order, score, coverage, frozen controls and receipt claims and requires rejection."
+    ],
+    "parallelism_contract": [
+      "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "ROOT_IS_CONTROL_PLANE",
+      "RECYCLE_TERMINAL_CHILD_SLOTS",
+      "EXCLUSIVE_WRITER_OWNERSHIP",
+      "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT"
+    ],
+    "failure_policy": {
+      "systematic_debugging_on_unexpected_failure": true,
+      "max_failed_generations_per_root_cause_family": 3,
+      "continue_unaffected_ready_work": true,
+      "contract_delta_action": "DIRTY_BY_CONTRACT_DELTA"
+    },
+    "receipt_contract": {
+      "required_fields": [
+        "TASK",
+        "STATUS",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "FOCUSED_TESTS",
+        "CANDIDATE_GENERATION",
+        "CONTRACT_DELTAS",
+        "PROBLEMS",
+        "DURABLE_HANDOFF",
+        "UNLOCKS",
+        "PUSH_STATUS"
+      ]
+    },
+    "executor_mode": "PARALLEL_PORTFOLIO",
+    "resource_class": "LIGHTWEIGHT_CPU_TEST"
+  }
+}

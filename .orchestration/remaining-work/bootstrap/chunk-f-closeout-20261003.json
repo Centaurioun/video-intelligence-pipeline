@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "record_type": "remaining_work_chunk_f_closeout",
+  "chunk": "F",
+  "phase": "7-resource-calibration",
+  "date": "2026-10-03",
+  "branch": "execution/remaining-work-launch-machinery-20261003",
+  "candidate_head": "fab98f4e50355dc65124451146ad0eb839a1adb7",
+  "canonical_main_at_reconciliation": "dbc9fd46c7a9711bbfbdf054f1ecffc990ed2ba7",
+  "product_or_gate_execution_started": false,
+  "prompts_dispatched": false,
+  "resource_policy_ref": "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+  "disposition": "RESOURCE_POLICY_V5_ACTIVE_CALIBRATION_NOT_REQUIRED_FOR_PRE_DISPATCH_FREEZE",
+  "rationale": "Phase-8 terminal contract accepts RESOURCE_POLICY_V5_ACTIVE_OR_CALIBRATION_RECORDED. v5 is canonical and initial batch is LIGHTWEIGHT_CPU_TEST only; no fresh heavy-resource timing is fabricated.",
+  "leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "calibration": {
+    "HEAVY_CPU": "NOT_OBSERVED_THIS_CHUNK",
+    "FFMPEG_HEAVY": "NOT_OBSERVED_THIS_CHUNK",
+    "MODEL_MPS": "NOT_OBSERVED_THIS_CHUNK"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "record_type": "remaining_work_pre_dispatch_readiness",
+  "date": "2026-10-03",
+  "candidate_head": "fab98f4e50355dc65124451146ad0eb839a1adb7",
+  "status": "PROMPTS_READY_FOR_DISPATCH_CANDIDATE_PENDING_MAIN_PROMOTION",
+  "checks": {
+    "ATLAS_READY": "YES",
+    "TABLE_OF_CONTENTS_FROZEN": "YES",
+    "PROMPT_LIBRARY_READY": "YES_33_OF_33_FRESH_BYTE_HASH_VERIFIED",
+    "FIRST_LAUNCH_PACK_READY": "YES_6_OF_6",
+    "RESOURCE_POLICY_V5_ACTIVE_OR_CALIBRATION_RECORDED": "YES_V5_ACTIVE",
+    "PROMPTS_DISPATCHED": "NO",
+    "RENDERER_RUNTIME": "PASS_9_OF_9",
+    "VERIFIER_RUNTIME_SYNTHETIC": "PASS_VALID_AND_NEGATIVE_OVERLAP",
+    "ACTUAL_TREE_HASH_AUDIT": "PASS_33_OF_33",
+    "LAUNCH_PROMPT_OVERLAY_READBACK": "PASS_6_OF_6",
+    "GENERATED_SECRET_PATTERN_SCAN": "PASS_0_HITS",
+    "MODEL_RESOLUTION": "gpt-5.6-luna | reasoning=medium | family=LUNA"
+  },
+  "limitations": {
+    "full_actual_tree_repo_local_verifier_process": "NOT_OBSERVED_FROM_GITHUB_CONNECTOR_SURFACE",
+    "substitute_evidence": "Fresh 33/33 byte-hash/metadata audit, 6/6 launch-pack readback, exact verifier script synthetic runtime, exact renderer 9/9 runtime."
+  },
+  "authorization_preserved": {
+    "protected_archive_execution": false,
+    "provider_cloud_calls": false,
+    "model_downloads": false,
+    "production_promotion": false,
+    "gate_promotion": false,
+    "real_media_edit_export": false
+  },
+  "promotion_required_before_owner_dispatch": true
+}

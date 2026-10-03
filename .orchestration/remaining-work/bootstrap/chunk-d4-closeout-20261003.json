@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "record_type": "remaining_work_chunk_d4_closeout",
+  "date": "2026-10-03",
+  "chunk": "D4",
+  "phase": "5-H1-D",
+  "branch": "execution/remaining-work-prompts-h1-d-20261003",
+  "pre_closeout_head": "044e157103b8e1ed674fe30653685ff65a41f0a9",
+  "chapter": {
+    "id": "H1-D",
+    "title": "Retrieval capability completion / benchmark-ready framework",
+    "weight": 12,
+    "prompt_count": 5,
+    "task_ids": [
+      "H3-D01",
+      "H3-D02",
+      "H3-D03",
+      "H3-D04",
+      "H3-D05"
+    ]
+  },
+  "authority_rulings": {
+    "retained_gate1_controller": "REIMPLEMENT_USEFUL_MECHANICS_DO_NOT_MERGE_AS_IS",
+    "certified_synthetic_candidate": "REFERENCE_MECHANISMS_ONLY",
+    "stale_real_execution_eligibility": "DO_NOT_IMPORT",
+    "current_real_benchmark_authority": "NOT_AUTHORIZED",
+    "query_modalities": [
+      "TEXT",
+      "IMAGE_REFERENCE",
+      "VIDEO_REFERENCE"
+    ],
+    "executable_query_modalities_current_scope": [
+      "TEXT"
+    ],
+    "image_video_reference_execution_claimed": false,
+    "real_winner_claimed": false,
+    "gate_promotion": false
+  },
+  "added_contract_fingerprints": {
+    "gate1_benchmark_spec": "0ee6fee4851a8087f63aba12f626b513c5563915",
+    "gate1_synthetic_plan": "6910b3c74278255b533f74ebc0af413e44ea63e5",
+    "execution_bootstrap_handoff": "ce96d0cead988a48fa3b3387fac029309f8baf62"
+  },
+  "ownership_ruling": {
+    "d01": "canonical_json + contracts package + base schemas",
+    "d03": "ranking + evaluation",
+    "d04": "artifacts + verifier + verifier CLI + artifact schema refinements",
+    "d05": "generated-fixture harness + Gate-1 CLI + integration fixtures/tests"
+  },
+  "frozen_cores": [
+    {
+      "task_id": "H3-D01",
+      "version": "h3-d01-core-v1.0.0",
+      "sha256": "1de17400bc51f61185164293975f0ca5288542efbe02edd6235798c985fb0b00",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-D01/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-D01/core.json"
+    },
+    {
+      "task_id": "H3-D02",
+      "version": "h3-d02-core-v1.0.0",
+      "sha256": "924472213b544d42eb4e7c8f14d4083e2dd6c9aca9e290cb49e71d17b8a12f2c",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-D02/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-D02/core.json"
+    },
+    {
+      "task_id": "H3-D03",
+      "version": "h3-d03-core-v1.0.0",
+      "sha256": "eaf7f399863e05703dc49ca128469485ecd73e7b70f4dcb2619bfb9dda9240e3",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-D03/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-D03/core.json"
+    },
+    {
+      "task_id": "H3-D04",
+      "version": "h3-d04-core-v1.0.0",
+      "sha256": "eb3700a07ed35d3da13b512f910c63865c57938adae780d6e796546974d9c329",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-D04/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-D04/core.json"
+    },
+    {
+      "task_id": "H3-D05",
+      "version": "h3-d05-core-v1.0.0",
+      "sha256": "d0973af42692693ceef8536dd64f21dde590f2c0e189c1b7c53be3dc8c509f04",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-D05/core.md",
+      "metadata_ref": ".orchestration/remaining-work/prompts/H3-D05/core.json"
+    }
+  ],
+  "combined_prompt_library": {
+    "generated_chapters": [
+      "H1-A",
+      "H1-B",
+      "H1-C",
+      "H1-D"
+    ],
+    "total_frozen_core_count": 22
+  },
+  "verification": {
+    "github_refetch_sha256_recalculation": "PASS",
+    "core_json_atlas_dependency_match": "PASS",
+    "core_json_atlas_write_domain_match": "PASS",
+    "core_json_atlas_consumed_contract_match": "PASS",
+    "mandatory_parallelism_hooks": "PASS",
+    "launch_only_fields_absent_from_frozen_core": "PASS",
+    "prompts_outside_generated_chapters": 0,
+    "static_errors": 0,
+    "branch_changed_paths_prompt_control_only": true,
+    "exact_branch_runtime_verifier": "NOT_OBSERVED",
+    "exact_branch_runtime_reason": "No GitHub Actions run exists for the exact branch head and this connector surface cannot execute the repository test suite."
+  },
+  "controller_state": "PROMPT_LIBRARY_PARTIAL_H1_A_H1_B_H1_C_H1_D_FROZEN",
+  "next_chunk": "D5 — Phase 5 H1-E only: generate/version/validate H3-E01..H3-E05 Frozen Core prompt packets",
+  "launch_overlays_generated": false,
+  "launch_pack_generated": false,
+  "prompts_dispatched": false,
+  "product_or_gate_execution_started": false
+}
