@@ -24,5 +24,24 @@
     "head_sha": "85f5eff982abffba30eddca79697eaaab8c13142",
     "clean": true,
     "exact_dependency_ancestor": true
+  },
+  "end_sync": {
+    "origin_main_sha": "28bcbbb81096841dec380027b12299b11d987c0a",
+    "advanced_since_dispatch": true,
+    "advanced_paths": [
+      ".orchestration/remaining-work/atlas/atlas.json",
+      ".orchestration/remaining-work/atlas/progress.json",
+      ".orchestration/remaining-work/controller-state.json",
+      ".orchestration/remaining-work/launch-packs/batch-002/",
+      ".orchestration/remaining-work/prompts/",
+      ".orchestration/remaining-work/reconciliation/",
+      "docs/project/01_CURRENT_STATE_AND_HANDOFF.md",
+      "docs/project/02_ORCHESTRATION_DESIGN_AND_NEXT_PLAN.md",
+      "docs/project/05_FRESH_SESSION_HANDOFF_2026-10-03_EXECUTION_ACTIVE_BATCH_002.md"
+    ],
+    "packet_preflight": "PASS",
+    "workspace_preflight": "PASS",
+    "relevant_base_delta": "NONE",
+    "origin_execution_branch_exists": false
   }
 }
