@@ -115,6 +115,17 @@
         "Attempt-4 exact-search materialization reconciliation",
         "current src/vip_fvs direct import/coupling surface"
       ]
+    },
+    {
+      "chapter": "H1-C",
+      "ruling": "Use a deterministic multi-source manifest that preserves locator/revision/content-digest/custody separation; index additions/changes before removals so same-digest moves reuse existing rows; recovery is file-backed/idempotent rather than a daemon/queue; retrieval emits MATCHED non-binding provenance-rich candidates and never promotes semantic timestamps to edit boundaries.",
+      "evidence": [
+        "docs/architecture/CANONICAL_CONTRACTS.md",
+        "src/vip_fvs/source_adapter.py",
+        "src/vip_fvs/real_source_service.py",
+        "src/vip_fvs/real_source_probe.py",
+        "persistent-index terminal and Attempt-4 reconciliations"
+      ]
     }
   ]
 }
