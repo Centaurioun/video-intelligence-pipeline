@@ -146,7 +146,7 @@ def _write_launch_bootstrap_v2(root):
     script.write_text('#!/usr/bin/env python3\n')
     (template / 'launch-bootstrap-v2.json').write_text(json.dumps({
         'schema_version': 'remaining-work-launch-bootstrap.v2',
-        'version': 'launch-bootstrap-v2.0.2',
+        'version': 'launch-bootstrap-v2.0.3',
         'sha256': digest,
         'ref': ref,
         'preflight_script_ref': 'scripts/preflight-remaining-work-launch.py',
@@ -176,7 +176,7 @@ def test_renderer_embeds_bootstrap_and_binds_manifest_metadata(tmp_path):
     expected_hash = _write_launch_bootstrap_v2(root)
     out = root/'out'
     pack = m.render_pack(root=root, batch_id='batch', generated_at_head='f'*40, output_dir=out)
-    assert pack['launch_bootstrap']['version'] == 'launch-bootstrap-v2.0.2'
+    assert pack['launch_bootstrap']['version'] == 'launch-bootstrap-v2.0.3'
     assert pack['launch_bootstrap']['sha256'] == expected_hash
     prompt = (out / pack['entries'][0]['prompt_ref']).read_text()
     assert '## Launch Bootstrap v2' in prompt
