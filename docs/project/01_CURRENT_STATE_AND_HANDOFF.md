@@ -1,5 +1,7 @@
 # Video Intelligence Pipeline — Current State & Handoff
 
+> **Fresh-session continuity:** if resuming after the 2026-10-03 context-limit handoff, read `docs/project/04_FRESH_SESSION_EXECUTION_HANDOFF_2026-10-03.md` before acting. It does not supersede repository evidence; it identifies the exact D5 cumulative prompt-library state and D6 resume point.
+
 ## 0A. 2026-10-03 Remaining-Work Execution Atlas Current-State Override
 
 This section is the current day-to-day orchestration authority and supersedes conflicting process/resource/topology wording below. Historical scientific/Gate evidence and SHAs remain unchanged.
