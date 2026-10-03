@@ -29,6 +29,7 @@ The owner-approved Remaining Work architecture remains unchanged. A bounded pre-
 
 Current verified state:
 
+- hardening promotion: PR #32 merged to canonical `main@dcf55530b1d08d4d025d1615fe0e99987e5a59a9`; post-merge readback preserved `PROMPTS_READY_FOR_DISPATCH` and `prompts_dispatched=false`
 - Frozen Core semantic/contract audit: **33 / 33**
 - exact UTF-8 core hash audit against Atlas + prompt index: **33 / 33 PASS**
 - only semantic core repairs: **H3-G02 v1.0.1** and **H3-G03 v1.0.1**, each adding the mandatory Atlas authority read to structured `read_scope`

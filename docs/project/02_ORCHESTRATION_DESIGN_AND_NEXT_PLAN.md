@@ -23,6 +23,7 @@ Current implementation plan:
 
 Durable progress:
 
+- Pre-dispatch hardening was promoted through PR #32 at canonical `main@dcf55530b1d08d4d025d1615fe0e99987e5a59a9`; fresh main readback confirmed the same six-task `batch-001`, Launch Bootstrap v2.0.2, and `prompts_dispatched=false`.
 - The owner-approved Remaining Work Atlas architecture remains current; no new design/spec/implementation-plan cycle was opened.
 - Frozen Core zigzag audit completed **33 / 33**; only H3-G02 and H3-G03 required semantic contract repair, both now **v1.0.1**. The other 31 cores were not rewritten.
 - Launch Bootstrap **v2.0.2** is the single shared dispatch-time layer for safe worktree/bootstrap, canonical BASE/ancestry, core/contract/dependency/Problem/delta/resource preflight plus workspace-time packet-state recheck, verified Superpowers routing, and fail-closed stale/dirty handling.
