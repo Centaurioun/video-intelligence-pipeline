@@ -105,5 +105,16 @@
     "initial_ready_weight": 21,
     "independent_write_overlap_count": 0,
     "chapter_order_is_barrier": false
-  }
+  },
+  "chapter_refinements": [
+    {
+      "chapter": "H1-B",
+      "ruling": "Stabilize the persistent_local_index engine contracts in place first; H3-B04 owns the product-facing seam that isolates FVS callers from experiment-shaped coupling. Do not perform a wholesale package relocation in H3-B01.",
+      "evidence": [
+        "persistent index terminal implementation reconciliation",
+        "Attempt-4 exact-search materialization reconciliation",
+        "current src/vip_fvs direct import/coupling surface"
+      ]
+    }
+  ]
 }
