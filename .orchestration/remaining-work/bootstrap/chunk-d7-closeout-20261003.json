@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "record_type": "remaining_work_chunk_d7_closeout",
+  "date": "2026-10-03",
+  "chunk": "D7",
+  "phase": "5-H1-G",
+  "branch": "execution/remaining-work-prompts-h1-g-20261003",
+  "pre_closeout_head": "1b734c685e45e69ba7c2fdf0be46a41c6db10242",
+  "chapter": {
+    "id": "H1-G",
+    "title": "Convergence / integration / final current-scope verification",
+    "weight": 5,
+    "prompt_count": 3,
+    "task_ids": [
+      "H3-G01",
+      "H3-G02",
+      "H3-G03"
+    ]
+  },
+  "chapter_rulings": {
+    "g01": "EXACT_ROOT_HEADS_TO_ACTUAL_OVERLAP_AND_CONTRACT_DELTA_MATRIX",
+    "g02": "ISOLATED_SERIAL_TIGHT_COUPLING_INTEGRATION_ONLY",
+    "g03": "VERIFY_ONLY_REVIEW_DEBT_AND_CURRENT_SCOPE_READINESS",
+    "clean_git_merge_is_semantic_proof": false,
+    "architecture_reopen_for_mechanical_merge": false,
+    "canonical_main_product_integration": false,
+    "protected_archive_execution": false,
+    "provider_cloud_activity": false,
+    "gate_promotion": false
+  },
+  "frozen_cores": [
+    {
+      "task_id": "H3-G01",
+      "version": "h3-g01-core-v1.0.0",
+      "sha256": "42c7f2eddc4735a66d9cd61320b822abb9be3f18e709375c20e9875eaaf4fa61",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "PARALLEL_PORTFOLIO"
+    },
+    {
+      "task_id": "H3-G02",
+      "version": "h3-g02-core-v1.0.0",
+      "sha256": "4558e637018a01854ab18cea5e0fa500a1419783dc669c1ba9b0c06144e39377",
+      "resource_class": "HEAVY_CPU",
+      "executor_mode": "SERIAL_TIGHT_COUPLING"
+    },
+    {
+      "task_id": "H3-G03",
+      "version": "h3-g03-core-v1.0.0",
+      "sha256": "42aee483f7c1bc6773e1fcbc1dc5c6535bf0e2e506e517468642b1979f8beebc",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST",
+      "executor_mode": "VERIFY_ONLY"
+    }
+  ],
+  "combined_prompt_library": {
+    "generated_chapters": [
+      "H1-A",
+      "H1-B",
+      "H1-C",
+      "H1-D",
+      "H1-E",
+      "H1-F",
+      "H1-G"
+    ],
+    "total_frozen_core_count": 33,
+    "library_state": "FULL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_H1_G_FROZEN"
+  },
+  "verification": {
+    "github_refetch_sha256_recalculation": "PASS",
+    "core_json_atlas_dependency_match": "PASS",
+    "core_json_atlas_write_domain_match": "PASS",
+    "core_json_atlas_consumed_contract_match": "PASS",
+    "executor_resource_match": "PASS",
+    "earlier_h1_a_through_h1_f_prompt_file_drift": 0,
+    "prompts_outside_generated_chapters": 0,
+    "static_errors": 0,
+    "exact_branch_workflow_runs": 0,
+    "exact_branch_commit_statuses": 0,
+    "exact_branch_runtime_verifier": "NOT_OBSERVED",
+    "exact_branch_runtime_reason": "No repository-local execution surface is available in this session; GitHub Actions/status evidence is absent for the exact D7 candidate."
+  },
+  "controller_state": "PROMPT_LIBRARY_FULL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_H1_G_FROZEN",
+  "next_chunk": "E",
+  "launch_overlays_generated": false,
+  "launch_pack_generated": false,
+  "prompts_dispatched": false,
+  "product_or_gate_execution_started": false
+}
