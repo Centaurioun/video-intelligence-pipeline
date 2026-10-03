@@ -1,0 +1,38 @@
+{
+  "TASK": "H3-C02",
+  "STATUS": "BUILD_GREEN",
+  "BASE_SHA": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+  "HEAD_SHA": "33cfc22825970c1839e118a6f5769b593587245c",
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/runs/H3-C02/build-evidence.json",
+    ".orchestration/remaining-work/runs/H3-C02/dispatch.json",
+    ".orchestration/remaining-work/runs/H3-C02/review/feature-review-001.json",
+    ".orchestration/remaining-work/runs/H3-C02/review/feature-review-002.json",
+    ".orchestration/remaining-work/runs/H3-C02/handoff.json",
+    "src/vip_fvs/multi_source_index.py",
+    "tests/vip_fvs/integration/test_multi_source_indexing.py"
+  ],
+  "FOCUSED_TESTS": [
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_indexing.py experiments/persistent_local_index/tests/test_indexer.py",
+      "result": "PASS: 25 passed"
+    },
+    {
+      "command": "python3 -m compileall -q src/vip_fvs/multi_source_index.py tests/vip_fvs/integration/test_multi_source_indexing.py",
+      "result": "PASS"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS"
+    }
+  ],
+  "CANDIDATE_GENERATION": {
+    "commit_sha": "33cfc22825970c1839e118a6f5769b593587245c",
+    "tree_sha": "838bed612685bf6a3de0dd769ff0fe1025ad51ed"
+  },
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [],
+  "DURABLE_HANDOFF": ".orchestration/remaining-work/runs/H3-C02/handoff.json",
+  "UNLOCKS": ["H3-C03"],
+  "PUSH_STATUS": "NOT_PUSHED"
+}

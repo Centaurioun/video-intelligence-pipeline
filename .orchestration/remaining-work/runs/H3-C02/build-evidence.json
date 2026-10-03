@@ -1,68 +1,94 @@
 {
+  "task_id": "H3-C02",
+  "status": "BUILD_GREEN_PENDING_PUSH",
+  "branch": "execution/h3-c02-batch-006-20261003",
+  "launch": {
+    "canonical_origin_main": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "overlay_base": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+    "overlay_version": "overlay-successor-002",
+    "frozen_core_sha256": "40072ec522768553fd6dfc7f47bf3bbc090ca33b29cb9545f1a775f5a905ed40"
+  },
+  "preflight": {
+    "packet": "PASS",
+    "workspace": "PASS after dependency materialization and at candidate"
+  },
+  "dependency_materialization": {
+    "order": ["H3-C01", "H3-B01", "H3-B02", "H3-B04"],
+    "commits": {
+      "H3-C01": "c52b1b8089b2f903cab08ceb673913bab736d5d0",
+      "H3-B01": "4bbb267c654dbe3c251041da4b297d7ef1f48556",
+      "H3-B02": "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+      "H3-B04": "73959e08ce962d9d21d294b29a703afc69e54009"
+    },
+    "integration_head": "f5b18c2c6e3fe3f8be7467091b3958cdc3b428df",
+    "materialization": "Four exact dependencies merged in packet order without conflicts; each exact SHA is an ancestor.",
+    "verified_blobs": {
+      "experiments/persistent_local_index/indexer.py": "8400a3fb52945a539995b041f72f1c1370f64d40",
+      "src/vip_fvs/semantic_index.py": "e81fd15ee243b59b02bace14131c9d6b39b66701",
+      "src/vip_fvs/real_source_service.py": "f90ec1430a83e125f42e88d8a76e7c9d4910fb0f"
+    },
+    "b02_remove_source_location_behavior": "Present: remove_source_location and LocationRemovalResult."
+  },
   "changed_paths": [
     ".orchestration/remaining-work/runs/H3-C02/build-evidence.json",
     ".orchestration/remaining-work/runs/H3-C02/dispatch.json",
     ".orchestration/remaining-work/runs/H3-C02/review/feature-review-001.json",
+    ".orchestration/remaining-work/runs/H3-C02/review/feature-review-002.json",
+    ".orchestration/remaining-work/runs/H3-C02/handoff.json",
     "src/vip_fvs/multi_source_index.py",
     "tests/vip_fvs/integration/test_multi_source_indexing.py"
   ],
-  "compile_check": "compileall passed for changed Python source and test",
-  "contract_deltas": [],
-  "diff_check": "PASS: git diff --check after review repair",
-  "environment_recovery": {
-    "environment": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0",
-    "install_commands": [
-      "python -m pip install numpy",
-      "python -m pip install Pillow"
-    ],
-    "model_or_provider_activity": false,
-    "network_use": "public Python package index for routine test prerequisites only",
-    "package_manager": "pip",
-    "packages": {
-      "Pillow": "12.3.0",
-      "numpy": "2.4.6",
-      "pytest": "8.3.3"
-    }
+  "candidate_generation": {
+    "commit_sha": "33cfc22825970c1839e118a6f5769b593587245c",
+    "tree_sha": "838bed612685bf6a3de0dd769ff0fe1025ad51ed"
   },
-  "focused_core_tests": {
+  "tdd": {
+    "environment_failure_counted_as_red": false,
+    "preimplementation_behavioral_red": "1 failed, 7 deselected: required multi-source indexing entrypoint is not implemented",
+    "review_finding_regression_red": "1 failed: engine-observed digest mismatch was incorrectly accepted before fix",
+    "post_fix_focused_green": "9 passed"
+  },
+  "focused_frozen_core_tests": {
     "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_indexing.py experiments/persistent_local_index/tests/test_indexer.py",
     "result": "25 passed"
   },
+  "compile_check": "PASS: python3 -m compileall -q src/vip_fvs/multi_source_index.py tests/vip_fvs/integration/test_multi_source_indexing.py",
+  "diff_check": "PASS: git diff --check",
+  "contract_deltas": [],
   "persistent_index_contract_registry_modified": false,
   "problems": [],
-  "review_finding_followup": {
-    "fix": "refuse results when engine-observed source_sha256 differs from manifest digest",
-    "focused_green": "9 passed",
-    "frozen_core_tests": "25 passed",
-    "review_result": "one correctness finding: validate engine-observed source digest",
-    "reviewed_candidate_sha": "16ff7ebb76fe2272e6a0f39e5197cbdd8c28abf9",
-    "tdd_red": "1 failed for expected source-digest mismatch disposition before fix"
-  },
-  "secret_audit": {
-    "matches": 0,
-    "method": "high-confidence literal marker scan for Google, AWS, GitHub, OpenAI, TwelveLabs, Slack, and private-key patterns",
-    "result": "PASS",
-    "scope": "staged changes"
-  },
-  "status": "BUILD_GREEN_PENDING_SUCCESSOR_REVIEW",
-  "task_id": "H3-C02",
-  "tdd": {
-    "environment_failure_counted_as_red": false,
-    "preimplementation_behavioral_red": {
-      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/python -m pytest -q tests/vip_fvs/integration/test_multi_source_indexing.py -k entrypoint",
-      "failure": "required multi-source indexing entrypoint is not implemented",
-      "result": "1 failed, 7 deselected"
+  "feature_reviews": {
+    "review_001": {
+      "status": "FINDING_REMEDIATED",
+      "finding": "Initial wrapper digest was not compared to digest observed by engine.",
+      "disposition": "RESOLVED by source_sha256 comparison and regression test."
+    },
+    "review_002": {
+      "status": "NO_FINDINGS",
+      "candidate_sha": "33cfc22825970c1839e118a6f5769b593587245c",
+      "candidate_tree": "838bed612685bf6a3de0dd769ff0fe1025ad51ed",
+      "contract_delta": false,
+      "blocker": false,
+      "residual_limitation": "Post-engine refusal cannot rollback projection effects if a raced or misbehaving engine has already committed them; relies on stable indexer's change-detection guards."
     }
+  },
+  "environment_recovery": {
+    "environment": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0",
+    "package_manager": "pip",
+    "packages": {"pytest": "8.3.3", "numpy": "2.4.6", "Pillow": "12.3.0"},
+    "install_commands": ["python -m pip install numpy", "python -m pip install Pillow"],
+    "network_use": "Public Python package index solely for routine test prerequisites.",
+    "model_or_provider_activity": false
   },
   "workspace_verifier": {
     "command": "bash scripts/verify-workspace.sh",
+    "result": "FAIL: four repository-level observations",
     "failures": [
-      "local branch is not main (expected for isolated execution branch)",
-      "reference-pack source/map integrity check failed",
-      "prototype .env.local absent or not ignored",
-      "historical SOURCE-AUTH verifier labels src/vip_fvs/multi_source_index.py and unchanged src/vip_fvs/semantic_index.py unauthorized; current H3-C02 packet/workspace preflights passed and this task changes neither semantic_index.py nor the contract registry"
+      "Execution branch is not main.",
+      "Reference-pack source/map integrity check failed.",
+      "Prototype .env.local absent or not ignored.",
+      "Historical SOURCE-AUTH verifier rejects src/vip_fvs/multi_source_index.py and unchanged src/vip_fvs/semantic_index.py. Task packet/workspace preflights pass; this task changes neither semantic_index.py nor the contract registry."
     ],
-    "product_path_scope_changed_by_verifier": false,
-    "result": "FAIL: exit 1, 4 repository-level failures"
+    "secret_scan": "PASS: high-confidence staged secret scan found no matches."
   }
 }

@@ -1,0 +1,19 @@
+{
+  "run_id": "H3-C02-BATCH006-20261003",
+  "lane_id": "VERIFY-FEATURE-REVIEW-002",
+  "base_sha": "16ff7ebb76fe2272e6a0f39e5197cbdd8c28abf9",
+  "candidate_sha": "33cfc22825970c1839e118a6f5769b593587245c",
+  "candidate_tree": "838bed612685bf6a3de0dd769ff0fe1025ad51ed",
+  "status": "NO_FINDINGS",
+  "verdict": "NO_FINDINGS",
+  "findings": [],
+  "prior_finding_disposition": {
+    "finding": "Engine could report indexing different bytes from manifest after the initial wrapper digest check.",
+    "resolution": "Compare stable engine result source_sha256 to manifest digest; return REFUSED/SOURCE_DIGEST_MISMATCH_AFTER_INDEX on mismatch.",
+    "regression_test": "test_engine_observed_digest_mismatch_is_not_reported_as_indexed"
+  },
+  "contract_delta": false,
+  "persistent_index_contract_registry_modified": false,
+  "blocker": false,
+  "residual_limitation": "The post-engine digest comparison detects and refuses a mismatch but cannot rollback projection side effects already committed by the engine. This relies on stable indexer's existing change-detection guards remaining effective."
+}
