@@ -451,10 +451,14 @@ def test_concrete_b04_old_snapshot_and_ready_old_consumer_are_rejected(tmp_path)
     producer["candidate_generation"]["contract_fingerprints"][
         "vip_fvs_retrieval_adapter"
     ] = new
+    transition_path = root / producer["overlay_ref"]
+    transition = json.loads(transition_path.read_text(encoding="utf-8"))
+    transition["contract_fingerprints"]["vip_fvs_retrieval_adapter"] = new
+    write_json(root, producer["overlay_ref"], transition)
     write_json(root, ATLAS_REL, atlas)
-    p = run_verify(root)
+    p = run_verify(root, "--require-prompt-metadata")
     assert p.returncode == 2
-    assert "candidate consumed snapshot differs from candidate-bound launch overlay for H3-B04" in p.stderr
+    assert "prompt consumed_contracts mismatch for H3-B04" in p.stderr
     assert old != new
 
     root = _clone_current_repository(tmp_path / "second")
