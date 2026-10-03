@@ -8,7 +8,12 @@ import struct
 import threading
 import hashlib
 
-from gate0.feasibility.macos_stage_b_evidence_constants import EvidenceDagError
+from gate0.feasibility.macos_stage_b_evidence_constants import (
+    CodeDirectoryIdentity,
+    EvidenceDagError,
+    N4ABoundaryPrimitive,
+    VerifiedSignedImageProjectionSource,
+)
 
 
 _GRAPH = (
@@ -455,3 +460,126 @@ def capture_signed_image_projection_source(application):
         except EvidenceDagError as cleanup_error:
             raise cleanup_error from exc
         raise boundary._fail(f"NOT_OBSERVED: capture failed: {type(exc).__name__}") from exc
+
+
+@dataclass(frozen=True)
+class _ParsedSignedImageProjection:
+    """Identity-preserving private handoff of values already retained by Task 3."""
+
+    source: VerifiedSignedImageProjectionSource
+    measured_primitive: N4ABoundaryPrimitive
+    source_application: object
+    repository_context: object
+    generation_identity: str
+    executable_code_region_bytes: bytes
+    info_plist_bytes: bytes
+    code_resources_bytes: bytes
+    superblob_index_bytes: bytes
+    code_directory_bytes: bytes
+    entitlements_blob_bytes: bytes
+    der_entitlements_blob_bytes: bytes
+    requirements_blob_sha256: str
+    cms_signature_blob_sha256: str
+    special_slot_state: tuple[tuple[int, bytes], ...]
+    code_directory_identity: CodeDirectoryIdentity
+
+
+def _parse_signed_image_projection_source(
+        source: VerifiedSignedImageProjectionSource,
+        measured_primitive: N4ABoundaryPrimitive,
+) -> _ParsedSignedImageProjection:
+    """Validate retained Task-3 values and pass their exact objects to Task 5."""
+
+    def bad(reason: str) -> None:
+        raise _fail(f"NOT_OBSERVED: retained projection {reason}")
+
+    if type(source) is not VerifiedSignedImageProjectionSource:
+        bad("source has an unsupported type")
+    if type(measured_primitive) is not N4ABoundaryPrimitive:
+        bad("measured primitive has an unsupported type")
+    if type(source.generation_identity) is not str:
+        bad("generation identity is not an exact string")
+
+    byte_names = (
+        "executable_code_region_bytes", "info_plist_bytes", "code_resources_bytes",
+        "superblob_index_bytes", "code_directory_bytes", "entitlements_blob_bytes",
+        "der_entitlements_blob_bytes",
+    )
+    for name in byte_names:
+        if type(getattr(source, name)) is not bytes:
+            bad(f"{name} is not exact bytes")
+    if len(source.superblob_index_bytes) != 52:
+        bad("superblob index does not have the retained 52-byte shape")
+
+    def is_sha256(value: object) -> bool:
+        return (type(value) is str and len(value) == 64
+                and all(char in "0123456789abcdef" for char in value))
+
+    for name in ("requirements_blob_sha256", "cms_signature_blob_sha256"):
+        if not is_sha256(getattr(source, name)):
+            bad(f"{name} is not a lowercase SHA-256 value")
+
+    slots = source.special_slot_state
+    expected_slots = tuple(range(-1, -8, -1))
+    if type(slots) is not tuple or len(slots) != 7:
+        bad("special-slot state is not a seven-entry tuple")
+    for expected_slot, entry in zip(expected_slots, slots):
+        if (type(entry) is not tuple or len(entry) != 2
+                or type(entry[0]) is not int or entry[0] != expected_slot
+                or type(entry[1]) is not bytes or len(entry[1]) != 32):
+            bad("special-slot state labels or values are malformed")
+
+    identity = source.code_directory_identity
+    if type(identity) is not CodeDirectoryIdentity:
+        bad("CodeDirectory identity has an unsupported type")
+    if not is_sha256(identity.sha256):
+        bad("CodeDirectory identity digest is malformed")
+    if (type(identity.code_limit) is not int or identity.code_limit <= 0
+            or type(identity.page_size) is not int or identity.page_size <= 0):
+        bad("CodeDirectory identity limits are malformed")
+    if identity.code_limit != len(source.executable_code_region_bytes):
+        bad("CodeDirectory code limit differs from the retained executable region")
+    if type(identity.code_slot_sha256) is not tuple:
+        bad("CodeDirectory code-slot digests are not an exact tuple")
+    if len(identity.code_slot_sha256) != (identity.code_limit + identity.page_size - 1) // identity.page_size:
+        bad("CodeDirectory code-slot count differs from retained limits")
+    if any(
+            not is_sha256(value) for value in identity.code_slot_sha256):
+        bad("CodeDirectory code-slot digests are malformed")
+
+    special_digests = identity.special_slot_sha256
+    if type(special_digests) is not tuple or len(special_digests) != 7:
+        bad("CodeDirectory special-slot digests are not a seven-entry tuple")
+    for expected_slot, state, digest_entry in zip(expected_slots, slots, special_digests):
+        if (type(digest_entry) is not tuple or len(digest_entry) != 2
+                or type(digest_entry[0]) is not int or digest_entry[0] != expected_slot):
+            bad("CodeDirectory special-slot labels are malformed")
+        digest = digest_entry[1]
+        if expected_slot in (-4, -6):
+            if digest is not None or any(state[1]):
+                bad("structural-zero special slots are inconsistent")
+        elif not is_sha256(digest) or digest != state[1].hex():
+            bad("CodeDirectory special-slot digest differs from retained slot bytes")
+    requirements_entry = special_digests[1]
+    if (source.requirements_blob_sha256 != requirements_entry[1]
+            or source.requirements_blob_sha256 != slots[1][1].hex()):
+        bad("Requirements digest differs from retained special-slot values")
+
+    return _ParsedSignedImageProjection(
+        source=source,
+        measured_primitive=measured_primitive,
+        source_application=source.source_application,
+        repository_context=source.repository_context,
+        generation_identity=source.generation_identity,
+        executable_code_region_bytes=source.executable_code_region_bytes,
+        info_plist_bytes=source.info_plist_bytes,
+        code_resources_bytes=source.code_resources_bytes,
+        superblob_index_bytes=source.superblob_index_bytes,
+        code_directory_bytes=source.code_directory_bytes,
+        entitlements_blob_bytes=source.entitlements_blob_bytes,
+        der_entitlements_blob_bytes=source.der_entitlements_blob_bytes,
+        requirements_blob_sha256=source.requirements_blob_sha256,
+        cms_signature_blob_sha256=source.cms_signature_blob_sha256,
+        special_slot_state=source.special_slot_state,
+        code_directory_identity=source.code_directory_identity,
+    )

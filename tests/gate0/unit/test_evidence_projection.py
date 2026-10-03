@@ -991,3 +991,122 @@ def test_capture_frozen_fixture_and_guarantee_limits():
     assert not any(term in source_text for term in (
         "kqueue", "vnode", "privileged_snapshot", "hostile_writer", "universal_history",
     ))
+
+
+def test_task4_handoff_preserves_retained_aliases_without_recapture(
+        capture_registered, monkeypatch):
+    """Task 4 must hand off exact Task-3 values without reopening or reparsing."""
+    from gate0.feasibility.macos_stage_b_evidence_constants import N4ABoundaryPrimitive
+
+    projection = _projection_module()
+    case = capture_registered
+    source = projection.capture_signed_image_projection_source(case["application"])
+    primitive = N4ABoundaryPrimitive("N4A_BOUNDARY_V1", "1" * 64, 1, "2" * 64, 2)
+
+    def forbidden(*_args, **_kwargs):
+        raise AssertionError("Task 4 re-entered Task-3 capture/parser work")
+
+    monkeypatch.setattr(projection, "capture_signed_image_projection_source", forbidden)
+    monkeypatch.setattr(projection, "_read_complete_physical_input", forbidden)
+    monkeypatch.setattr(projection, "_extract_source_fields", forbidden)
+    for name in ("open", "read", "stat", "fstat"):
+        monkeypatch.setattr(os, name, forbidden)
+    monkeypatch.setattr(projection.hashlib, "sha256", forbidden)
+    parsed = projection._parse_signed_image_projection_source(source, primitive)
+
+    assert parsed.source is source
+    assert parsed.measured_primitive is primitive
+    assert parsed.source_application is source.source_application
+    assert parsed.repository_context is source.repository_context
+    assert parsed.generation_identity is source.generation_identity
+    for name in (
+        "executable_code_region_bytes", "info_plist_bytes", "code_resources_bytes",
+        "superblob_index_bytes", "code_directory_bytes", "entitlements_blob_bytes",
+        "der_entitlements_blob_bytes", "requirements_blob_sha256",
+        "cms_signature_blob_sha256", "special_slot_state", "code_directory_identity",
+    ):
+        assert getattr(parsed, name) is getattr(source, name)
+
+
+@pytest.mark.parametrize("bad_input", ("source", "primitive"))
+def test_task4_requires_exact_source_and_primitive_types(capture_registered, bad_input):
+    from gate0.feasibility.macos_stage_b_evidence_constants import (
+        EvidenceDagError, N4ABoundaryPrimitive,
+    )
+
+    projection = _projection_module()
+    source = projection.capture_signed_image_projection_source(
+        capture_registered["application"],
+    )
+    primitive = N4ABoundaryPrimitive("N4A_BOUNDARY_V1", "1" * 64, 1, "2" * 64, 2)
+    args = (object(), primitive) if bad_input == "source" else (source, object())
+    with pytest.raises(EvidenceDagError):
+        projection._parse_signed_image_projection_source(*args)
+
+
+@pytest.mark.parametrize("malformation", (
+    "mutable_byte_member", "bad_index_length", "uppercase_requirements_digest",
+    "missing_slot", "duplicate_slot", "reordered_slot", "boolean_code_limit",
+    "non_tuple_code_slots", "missing_code_slots", "reordered_identity_slot",
+    "digest_on_structural_zero", "requirements_cross_field_mismatch",
+    "malformed_cms_digest", "non_string_generation", "nonzero_structural_zero_slot",
+))
+def test_task4_refuses_malformed_retained_value_shapes(capture_registered, malformation):
+    from dataclasses import replace
+
+    from gate0.feasibility.macos_stage_b_evidence_constants import (
+        EvidenceDagError, N4ABoundaryPrimitive,
+    )
+
+    projection = _projection_module()
+    source = projection.capture_signed_image_projection_source(
+        capture_registered["application"],
+    )
+    slots = source.special_slot_state
+    identity = source.code_directory_identity
+    if malformation == "mutable_byte_member":
+        source = replace(source, info_plist_bytes=bytearray(source.info_plist_bytes))
+    elif malformation == "bad_index_length":
+        source = replace(source, superblob_index_bytes=source.superblob_index_bytes[:-1])
+    elif malformation == "uppercase_requirements_digest":
+        source = replace(source, requirements_blob_sha256=source.requirements_blob_sha256.upper())
+    elif malformation == "missing_slot":
+        source = replace(source, special_slot_state=slots[:-1])
+    elif malformation == "duplicate_slot":
+        source = replace(source, special_slot_state=(slots[0], slots[0], *slots[2:]))
+    elif malformation == "reordered_slot":
+        source = replace(source, special_slot_state=(slots[1], slots[0], *slots[2:]))
+    elif malformation == "boolean_code_limit":
+        source = replace(source, code_directory_identity=replace(identity, code_limit=True))
+    elif malformation == "non_tuple_code_slots":
+        source = replace(source, code_directory_identity=replace(
+            identity, code_slot_sha256=list(identity.code_slot_sha256),
+        ))
+    elif malformation == "missing_code_slots":
+        source = replace(source, code_directory_identity=replace(
+            identity, code_slot_sha256=None,
+        ))
+    elif malformation == "reordered_identity_slot":
+        special = identity.special_slot_sha256
+        source = replace(source, code_directory_identity=replace(
+            identity, special_slot_sha256=(special[1], special[0], *special[2:]),
+        ))
+    elif malformation == "digest_on_structural_zero":
+        special = identity.special_slot_sha256
+        source = replace(source, code_directory_identity=replace(
+            identity, special_slot_sha256=(*special[:3], (-4, "a" * 64), *special[4:]),
+        ))
+    elif malformation == "requirements_cross_field_mismatch":
+        source = replace(source, requirements_blob_sha256="f" * 64)
+    elif malformation == "malformed_cms_digest":
+        source = replace(source, cms_signature_blob_sha256="A" * 64)
+    elif malformation == "non_string_generation":
+        source = replace(source, generation_identity=1)
+    elif malformation == "nonzero_structural_zero_slot":
+        malformed = list(slots)
+        malformed[3] = (-4, b"x" * 32)
+        source = replace(source, special_slot_state=tuple(malformed))
+
+    primitive = N4ABoundaryPrimitive("N4A_BOUNDARY_V1", "1" * 64, 1, "2" * 64, 2)
+    with pytest.raises(EvidenceDagError):
+        projection._parse_signed_image_projection_source(source, primitive)
