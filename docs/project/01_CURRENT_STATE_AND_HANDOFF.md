@@ -1,6 +1,6 @@
 # Video Intelligence Pipeline — Current State & Handoff
 
-> **Fresh-session continuity:** canonical `main` now contains the complete Remaining Work Atlas, 33 Frozen Cores, launch tooling, and `batch-001`; read the current controller state and Launch Pack before execution.
+> **Fresh-session continuity (execution-active):** after the standard bootstrap, read `docs/project/05_FRESH_SESSION_HANDOFF_2026-10-03_EXECUTION_ACTIVE_BATCH_002.md`. The older pre-dispatch status below is historical where it conflicts: Batch-001 has been dispatched/reconciled, Batch-002 is prepared but not yet dispatched, and the current controller state is authoritative.
 
 ## 0A. 2026-10-03 Remaining-Work Execution Atlas Current-State Override
 
