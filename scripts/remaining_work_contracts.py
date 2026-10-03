@@ -131,12 +131,10 @@ def _validate_immutable_git_evidence(
         producer = _field(edge, "producer_task_id", "producer_task")
         node = atlas_by_id.get(producer) if isinstance(producer, str) else None
         generation = node.get("candidate_generation") if isinstance(node, dict) else None
-        if (
-            not isinstance(generation, dict)
-            or generation.get("sha") != candidate
-            or generation.get("tree", tree) != tree
-        ):
+        if not isinstance(generation, dict) or generation.get("sha") != candidate:
             errors.append("ledger_candidate_commit_invalid")
+        if not isinstance(generation, dict) or generation.get("tree") != tree:
+            errors.append("ledger_candidate_tree_mismatch")
         previous_commit = candidate
     return errors
 
@@ -209,21 +207,30 @@ def _validate_dependency_evidence(root: Path, edges: list) -> list[str]:
         if not isinstance(dependency_heads, dict) or dependency_heads.get(previous_task) != previous_commit:
             errors.append("ledger_dependency_head_mismatch")
 
-        base_commit = evidence.get("base_commit")
-        if base_commit is not None:
-            base_tree = evidence.get("base_tree")
-            base_source_blob = evidence.get("base_source_blob")
-            overlay_base = _field(overlay, "base_sha", "base_commit") if isinstance(overlay, dict) else None
-            if (
-                not isinstance(base_commit, str)
-                or not GIT_COMMIT.fullmatch(base_commit)
-                or overlay_base != base_commit
-                or _git_object_text(root, f"{base_commit}^{{tree}}") != base_tree
-                or _git_object_text(root, f"{base_commit}:{LEDGER_SOURCE_PATH}") != LEDGER_V1_BLOB
-                or base_source_blob != LEDGER_V1_BLOB
-                or not _is_ancestor(root, base_commit, _field(edge, "candidate_commit_sha", "candidate_commit"))
-            ):
-                errors.append("ledger_dependency_head_mismatch")
+        overlay_base = _field(overlay, "base_sha", "base_commit") if isinstance(overlay, dict) else None
+        base_commit = evidence.get("base_commit", overlay_base)
+        base_tree = evidence.get("base_tree")
+        base_source_blob = evidence.get("base_source_blob")
+        actual_base_tree = (
+            _git_object_text(root, f"{base_commit}^{{tree}}")
+            if isinstance(base_commit, str) and GIT_COMMIT.fullmatch(base_commit)
+            else None
+        )
+        actual_base_blob = (
+            _git_object_text(root, f"{base_commit}:{LEDGER_SOURCE_PATH}")
+            if isinstance(base_commit, str) and GIT_COMMIT.fullmatch(base_commit)
+            else None
+        )
+        if (
+            not isinstance(base_commit, str)
+            or not GIT_COMMIT.fullmatch(base_commit)
+            or overlay_base != base_commit
+            or (base_tree is not None and actual_base_tree != base_tree)
+            or actual_base_blob != LEDGER_V1_BLOB
+            or (base_source_blob is not None and base_source_blob != LEDGER_V1_BLOB)
+            or not _is_ancestor(root, base_commit, _field(edge, "candidate_commit_sha", "candidate_commit"))
+        ):
+            errors.append("ledger_dependency_head_mismatch")
     return errors
 
 

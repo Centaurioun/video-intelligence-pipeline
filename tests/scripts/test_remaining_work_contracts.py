@@ -7,6 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import jsonschema
 import pytest
 
 import remaining_work_contracts as contracts
@@ -182,6 +183,16 @@ def test_edge_result_equals_blob_at_exact_candidate_commit(tmp_path: Path) -> No
     assert contracts.validate_transition_ledger(
         fixture["root"], fixture["ledger"], fixture["registry_by_id"], fixture["atlas_by_id"]
     ) == []
+
+
+def test_atlas_candidate_tree_must_be_explicitly_bound(tmp_path: Path) -> None:
+    fixture = make_linear_contract_history(tmp_path / "missing-atlas-tree")
+    atlas = copy.deepcopy(fixture["atlas_by_id"])
+    del atlas["H3-B02"]["candidate_generation"]["tree"]
+
+    assert "ledger_candidate_tree_mismatch" in contracts.validate_transition_ledger(
+        fixture["root"], fixture["ledger"], fixture["registry_by_id"], atlas
+    )
 
 
 def test_edge_rejects_candidate_tree_or_source_blob_mismatch(tmp_path: Path) -> None:
@@ -415,3 +426,109 @@ def test_same_id_has_one_authenticated_linear_history(tmp_path: Path) -> None:
     assert "ledger_contract_duplicate" in contracts.validate_transition_ledger_rows(
         [fixture["ledger"], duplicate]
     )
+
+
+def test_schema_shaped_sequence_two_history_validates_exact_repository_evidence(tmp_path: Path) -> None:
+    source_root = Path(__file__).resolve().parents[2]
+    old_ledger, registry, atlas = repository_transition_history(source_root)
+    source_edges = old_ledger["edges"]
+    baseline = old_ledger["baseline"]
+    current = {
+        "schema_version": "remaining-work-contract-transition-ledger.v1",
+        "contract_id": "persistent_index_indexer",
+        "sequence": 2,
+        "genesis_anchor": {
+            "commit_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+            "tree_sha": "6f90ab49e1ecea10b2f416e047891f594e17f447",
+        },
+        "previous_snapshot": None,
+        "baseline": {
+            "fingerprint": baseline["fingerprint"],
+            "kind": baseline["kind"],
+            "source_path": baseline["source_path"],
+            "commit_sha": baseline["commit"],
+            "tree_sha": baseline["tree"],
+            "blob_sha": baseline["blob"],
+        },
+        "edges": [],
+    }
+    for source_edge in source_edges:
+        edge = {
+            "edge_id": source_edge["edge_id"],
+            "contract_id": source_edge["contract_id"],
+            "ordinal": source_edge["ordinal"],
+            "predecessor_fingerprint": source_edge["predecessor_fingerprint"],
+            "result_fingerprint": source_edge["result_fingerprint"],
+            "producer_task_id": source_edge["producer_task"],
+            "candidate_commit_sha": source_edge["candidate_commit"],
+            "candidate_tree_sha": source_edge["candidate_tree"],
+            "source_path": source_edge["source_path"],
+            "source_blob_sha": source_edge["source_blob"],
+            "verification_ref": {
+                "commit_sha": source_edge["candidate_commit"],
+                "source_path": source_edge["source_path"],
+                "blob_sha": source_edge["source_blob"],
+            },
+        }
+        if source_edge["ordinal"] == 2:
+            dependency = source_edge["dependency_evidence"]
+            edge["predecessor_producer"] = {
+                "task_id": source_edge["predecessor_producer"]["task_id"],
+                "candidate_commit_sha": source_edge["predecessor_producer"]["candidate_commit"],
+                "candidate_tree_sha": source_edge["predecessor_producer"]["candidate_tree"],
+                "result_fingerprint": source_edge["predecessor_producer"]["result_fingerprint"],
+            }
+            edge["dependency_evidence"] = {
+                "commit_sha": dependency["commit"],
+                "source_path": dependency["path"],
+                "blob_sha": dependency["blob"],
+                "predecessor_task_id": dependency["dependency_task"],
+                "predecessor_candidate_commit_sha": dependency["dependency_head"],
+            }
+        current["edges"].append(edge)
+
+    prior = copy.deepcopy(current)
+    prior["sequence"] = 1
+    prior["previous_snapshot"] = None
+    prior["edges"] = prior["edges"][:1]
+    prior["digest"] = contracts.transition_ledger_digest(prior)
+
+    repo = tmp_path / "schema-history"
+    repo.mkdir()
+    subprocess.run(["git", "-C", str(repo), "init", "--quiet", "--initial-branch=main"], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "user.name", "Ledger Test"], check=True)
+    subprocess.run(
+        ["git", "-C", str(repo), "config", "user.email", "ledger-test@example.invalid"], check=True
+    )
+    for revision in (
+        "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+        "4bbb267c654dbe3c251041da4b297d7ef1f48556",
+        "f7f415648e4e7521502efe8da7fd0f352d8fc7bc",
+        "f3d6968592278b84d2b8b82fe331a3e3d2ccc8a4",
+    ):
+        subprocess.run(
+            ["git", "-C", str(repo), "fetch", "--quiet", "--no-tags", str(source_root), revision],
+            check=True,
+        )
+    subprocess.run(
+        ["git", "-C", str(repo), "checkout", "--quiet", "--detach", source_edges[0]["candidate_commit"]],
+        check=True,
+    )
+    snapshot_path = repo / ".orchestration/remaining-work/atlas/contract-transition-ledger.json"
+    snapshot_path.parent.mkdir(parents=True, exist_ok=True)
+    snapshot_path.write_bytes(contracts.canonical_transition_ledger_bytes(prior) + b"\n")
+    subprocess.run(
+        ["git", "-C", str(repo), "add", ".orchestration/remaining-work/atlas/contract-transition-ledger.json"],
+        check=True,
+    )
+    subprocess.run(["git", "-C", str(repo), "commit", "--quiet", "-m", "sequence one ledger"], check=True)
+    previous_commit = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"], check=True, capture_output=True, text=True
+    ).stdout.strip()
+    current["previous_snapshot"] = {"commit_sha": previous_commit, "digest": prior["digest"]}
+    current["digest"] = contracts.transition_ledger_digest(current)
+
+    schema_path = source_root / "schemas/orchestration/remaining-work-contract-transition-ledger.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator(schema).validate(current)
+    assert contracts.validate_transition_ledger(repo, current, registry, atlas) == []
