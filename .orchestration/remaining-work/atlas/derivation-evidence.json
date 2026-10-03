@@ -126,6 +126,17 @@
         "src/vip_fvs/real_source_probe.py",
         "persistent-index terminal and Attempt-4 reconciliations"
       ]
+    },
+    {
+      "chapter": "H1-D",
+      "ruling": "Reimplement Gate-1 protocol mechanics against current contracts rather than merging the retained controller. Preserve proven synthetic mechanisms (one-axis controls, label firewall, failure accounting, deterministic verifier) while refusing stale real-execution eligibility. Add typed text/image/video-reference query seams without claiming image/video execution support; build only a local generated-fixture benchmark-ready harness and no real winner.",
+      "evidence": [
+        "docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md@main",
+        "Gate-1 approved spec blob 0ee6fee4851a8087f63aba12f626b513c5563915",
+        "Gate-1 synthetic plan blob 6910b3c74278255b533f74ebc0af413e44ea63e5",
+        "certified synthetic candidate 2db80cdc666ef28e00e078db53d107b00a2bd41c",
+        "docs/research/pre-astra/04-multimodal-retrieval.md"
+      ]
     }
   ]
 }
