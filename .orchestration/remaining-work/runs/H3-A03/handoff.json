@@ -1,0 +1,44 @@
+{
+  "TASK": "H3-A03",
+  "STATUS": "BUILD_GREEN",
+  "BASE_SHA": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+  "HEAD_SHA": "e37cdf509823add860fa2eb0d64b68a94ee1fba1",
+  "CHANGED_PATHS": [
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_projection.py",
+    ".orchestration/remaining-work/runs/H3-A03/lanes/H4-A03-ORACLE-01.json",
+    ".orchestration/remaining-work/runs/H3-A03/lanes/H4-A03-PRIVACY-01.json",
+    ".orchestration/remaining-work/runs/H3-A03/lanes/H4-A03-SERIALIZER-01.json",
+    ".orchestration/remaining-work/runs/H3-A03/reviews/VERIFY-H3-A03-FEATURE-01.json",
+    ".orchestration/remaining-work/runs/H3-A03/reviews/VERIFY-H3-A03-FEATURE-02.json",
+    ".orchestration/remaining-work/runs/H3-A03/build-evidence.json",
+    ".orchestration/remaining-work/runs/H3-A03/handoff.json"
+  ],
+  "FOCUSED_TESTS": [
+    {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py -k 'identity_json_ or projected_members or projected_requirements_and_cms_preimages'",
+      "result": "7 passed, 141 deselected"
+    },
+    {
+      "command": "PYTHONPATH=.:src /Users/yusuf/Repos/video-intelligence-pipeline/.venv-gate0/bin/pytest -q tests/gate0/unit/test_evidence_projection.py",
+      "result": "148 passed in 153.34s"
+    }
+  ],
+  "CANDIDATE_GENERATION": {
+    "sha": "e37cdf509823add860fa2eb0d64b68a94ee1fba1",
+    "tree": "01a17a500283c5f50f3545aba02ff3df49a064f2",
+    "identity_json_length_bytes": 2110,
+    "identity_json_sha256": "44391c8f9e0bde48dd2a5738526428f993056e7bf1a3a211f2f9def8b78ec310"
+  },
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [],
+  "DURABLE_HANDOFF": [
+    ".orchestration/remaining-work/runs/H3-A03/build-evidence.json",
+    ".orchestration/remaining-work/runs/H3-A03/dependency-materialization-reconciliation.json",
+    ".orchestration/remaining-work/runs/H3-A03/lanes/",
+    ".orchestration/remaining-work/runs/H3-A03/reviews/",
+    ".orchestration/remaining-work/runs/H3-A03/handoff.json"
+  ],
+  "UNLOCKS": ["H3-A04 (Atlas successor; no A04 work performed)"],
+  "PUSH_STATUS": "PUSHED_NON_FORCE; post-push fetch verifies execution local HEAD equals origin execution branch HEAD. Workspace verifier exits 1 on its documented branch/reference/local-env checks and six source-boundary findings already present at exact A02 dependency merge; high-confidence secret scan passes."
+}
