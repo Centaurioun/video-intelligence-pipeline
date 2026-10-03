@@ -1,0 +1,28 @@
+{
+  "task_id": "H3-D03",
+  "origin_main_sha": "71c471a7aa61914038caf096e5155225527c44ef",
+  "overlay_version": "h3-d03-overlay-v1.0.0",
+  "base_sha": "d52009c312f1f57a7701d22758cc6e6c8f4aeb3a",
+  "packet_preflight": {
+    "status": "PASS",
+    "lane": "BUILD",
+    "core_sha256": "deaab14c0eba5de6174bcad15f865b9c4d4ecb808af0b37452cc98e7131fc014",
+    "contracts": "MATCH",
+    "dependencies": "MATCH",
+    "resource_lease_lightweight_cpu_test": 16,
+    "problems_and_deltas": "CLEAR_OR_LANE_APPROPRIATE",
+    "task_relevant_base_to_main_delta": "NONE"
+  },
+  "dependency_materialization": {
+    "H3-D01": "8e5690ab2b28251d4db3e4782c7fcf4173ba4ab6",
+    "method": "git merge --no-ff --no-edit <exact SHA>",
+    "resulting_merge_commit": "85f5eff982abffba30eddca79697eaaab8c13142"
+  },
+  "workspace_preflight": {
+    "status": "PASS",
+    "branch": "execution/h3-d03-batch-002-20261003",
+    "head_sha": "85f5eff982abffba30eddca79697eaaab8c13142",
+    "clean": true,
+    "exact_dependency_ancestor": true
+  }
+}
