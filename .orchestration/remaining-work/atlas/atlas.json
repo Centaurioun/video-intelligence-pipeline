@@ -624,7 +624,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A01/core.md",
       "prompt_core_sha256": "41ea1cd8fe4eedf4ee62fcb16899f770eaec1bd152bda919c177ae7521ebd993",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A01/overlay.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -990,7 +990,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-B01/core.md",
       "prompt_core_sha256": "dc46a882836cf1ac464ebc568f19b95c3f9cccdbecfaf702ed55958c9a41966c",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B01/overlay.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -1247,7 +1247,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-C01/core.md",
       "prompt_core_sha256": "ea1d16e542227ee2da06198c86c545af631c49281c7524adce2d64107eeea3e6",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-C01/overlay.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -1520,7 +1520,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-D01/core.md",
       "prompt_core_sha256": "1de17400bc51f61185164293975f0ca5288542efbe02edd6235798c985fb0b00",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-D01/overlay.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -1568,7 +1568,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-E01/core.md",
       "prompt_core_sha256": "1e484462f0da8b2a1950088d6a62ddae7f7d148354e65cc2505aa3d52400624a",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E01/overlay.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
@@ -1872,7 +1872,7 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-F01/core.md",
       "prompt_core_sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
-      "overlay_ref": null,
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [

@@ -11,8 +11,8 @@
     "H1-G"
   ],
   "library_state": "FULL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_H1_G_FROZEN",
-  "launch_overlays_generated": false,
-  "launch_packs_generated": false,
+  "launch_overlays_generated": true,
+  "launch_packs_generated": true,
   "entries": [
     {
       "task_id": "H3-A01",

@@ -1,0 +1,81 @@
+{
+  "schema_version": "remaining-work-launch-pack.v1",
+  "batch_id": "batch-001",
+  "generated_at_head": "dbc9fd46c7a9711bbfbdf054f1ecffc990ed2ba7",
+  "fresh_codex_default": true,
+  "instruction": "Open each numbered prompt in a fresh top-level Codex session unless its executor mode explicitly says otherwise.",
+  "entries": [
+    {
+      "task_id": "H3-B01",
+      "label": "Stabilize product-owned semantic-space, generation, persistence, and index lifecycle contracts",
+      "lane": "BUILD",
+      "state": "READY",
+      "write_mode": "WRITE",
+      "prompt_ref": "prompts/01-H3-B01.md",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-B01/core.md",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-B01/overlay.json",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    },
+    {
+      "task_id": "H3-C01",
+      "label": "Generalize deterministic source inventory/provenance from one source to a multi-source manifest",
+      "lane": "BUILD",
+      "state": "READY",
+      "write_mode": "WRITE",
+      "prompt_ref": "prompts/02-H3-C01.md",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-C01/core.md",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-C01/overlay.json",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    },
+    {
+      "task_id": "H3-E01",
+      "label": "Generalize source-native measured refinement request/authority from the accepted FVS path",
+      "lane": "BUILD",
+      "state": "READY",
+      "write_mode": "WRITE",
+      "prompt_ref": "prompts/03-H3-E01.md",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-E01/core.md",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-E01/overlay.json",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    },
+    {
+      "task_id": "H3-A01",
+      "label": "Reconcile accepted Task-3 and local Task-4 successor lineage into an executable Gate-0 base",
+      "lane": "BUILD",
+      "state": "READY",
+      "write_mode": "WRITE",
+      "prompt_ref": "prompts/04-H3-A01.md",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-A01/core.md",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A01/overlay.json",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    },
+    {
+      "task_id": "H3-D01",
+      "label": "Reimplement Gate-1-compatible capability descriptors, common envelope, pinned controls, disjointness, and label firewall",
+      "lane": "BUILD",
+      "state": "READY",
+      "write_mode": "WRITE",
+      "prompt_ref": "prompts/05-H3-D01.md",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-D01/core.md",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-D01/overlay.json",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    },
+    {
+      "task_id": "H3-F01",
+      "label": "Port Gate-2 measurement, preregistration, and evidence-to-mechanism contracts onto the current pipeline",
+      "lane": "BUILD",
+      "state": "READY",
+      "write_mode": "WRITE",
+      "prompt_ref": "prompts/06-H3-F01.md",
+      "core_ref": ".orchestration/remaining-work/prompts/H3-F01/core.md",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-F01/overlay.json",
+      "executor_mode": "PARALLEL_PORTFOLIO",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    }
+  ]
+}
