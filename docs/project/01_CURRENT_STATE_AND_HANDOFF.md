@@ -1,6 +1,6 @@
 # Video Intelligence Pipeline — Current State & Handoff
 
-> **Fresh-session continuity:** if resuming after the 2026-10-03 context-limit handoff, read `docs/project/04_FRESH_SESSION_EXECUTION_HANDOFF_2026-10-03.md` before acting. It does not supersede repository evidence; it identifies the exact D5 cumulative prompt-library state and D6 resume point.
+> **Fresh-session continuity:** read `docs/project/04_FRESH_SESSION_EXECUTION_HANDOFF_2026-10-03.md` for the frozen D5 -> D6 recovery procedure. The mutable resume pointer has since advanced through D6; the checkpoint below is authoritative for D7.
 
 ## 0A. 2026-10-03 Remaining-Work Execution Atlas Current-State Override
 
@@ -23,7 +23,7 @@ Current behavior:
 - Future work is represented by the Remaining Work Atlas plus versioned prompt cores/launch overlays/Launch Packs. Fresh controllers reconcile deltas instead of redesigning the backlog.
 - Current H0=100 targets the authorized local-first implementation+verification finish line; separately authorized protected/archive/provider/production/Gate work remains outside that denominator until rebaseline.
 
-## 0B. 2026-10-03 Remaining-Work Atlas Chunk-D5 checkpoint
+## 0B. 2026-10-03 Remaining-Work Atlas Chunk-D6 checkpoint
 
 Chunk A policy promotion remains canonical on `main`.
 
@@ -39,11 +39,15 @@ Prompt-library durable chain:
 - D3 / H1-C: `execution/remaining-work-prompts-h1-c-20261003@14c4d3ba737e2b8658a13c49836a17f49b2f0e11`
 - D4 / H1-D: `execution/remaining-work-prompts-h1-d-20261003@daf56385d0d9777f5d90abeb479a1e3c2112c9db`
 - D5 / H1-E: `execution/remaining-work-prompts-h1-e-20261003@bd8ab438e792801cebb58706dce76a974b984ca5`
+- D6 / H1-F: `execution/remaining-work-prompts-h1-f-20261003@ddb3eb23401da9d8b53d063a20cbd0d57e9d5ef6`
 
-Current D5 state:
+Current D6 state:
 
-- H1-E prompt cores frozen: `H3-E01..H3-E05`
-- combined frozen prompt cores: `27` across `H1-A..H1-E`
+- H1-F prompt cores frozen: `H3-F01..H3-F03`
+- combined frozen prompt cores: `30` across `H1-A..H1-F`
+- preserved Gate-2 certified candidate is mechanism/reference evidence only; stale Gate-2 controller/runtime state is not imported
+- real reliability/scale outcome remains `NOT_OBSERVED`; no ANN/vector database/cache/queue/daemon/other mechanism is preselected or adopted
+- H3-F03 remains `HEAVY_CPU` under resource-policy v5; H3-F01/F02 remain `LIGHTWEIGHT_CPU_TEST`
 - verified FVS chain is the regression baseline, not replaced
 - temporal authority remains source-native measured PTS/timebase only
 - semantic candidates remain `MATCHED` and non-binding until measured refinement
@@ -55,13 +59,13 @@ Current D5 state:
 - visual/audio/editorial suitability remains `NOT_OBSERVED` unless separately evidenced
 - GitHub refetch/hash/metadata static audit: `PASS`
 - exact branch runtime verifier: `NOT_OBSERVED`
-- controller state: `PROMPT_LIBRARY_PARTIAL_H1_A_H1_B_H1_C_H1_D_H1_E_FROZEN`
+- controller state: `PROMPT_LIBRARY_PARTIAL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_FROZEN`
 - Launch Overlay generated: `NO`
 - Launch Pack generated: `NO`
 - prompts dispatched: `NO`
-- next chunk: **D6 — generate/version/validate H1-F Frozen Core prompt packets (H3-F01..H3-F03)**
+- next chunk: **D7 — generate/version/validate H1-G convergence Frozen Core prompt packets only**
 
-Do not regenerate H1-A..H1-E merely because their prompt files are not yet on `main`; resume from the exact D5 branch/closeout above.
+Do not regenerate H1-A..H1-F merely because their prompt files are not yet on `main`; resume from the exact D6 branch/closeout above.
 
 
 ## 0. 2026-09-24 Execution Portfolio Current-State Override
