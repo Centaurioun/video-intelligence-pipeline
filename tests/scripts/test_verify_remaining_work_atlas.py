@@ -813,3 +813,88 @@ def test_launch_pack_verifier_rejects_bootstrap_hash_mismatch(tmp_path):
     p = run_verify(tmp_path, "--launch-pack", str(lp))
     assert p.returncode == 2
     assert "launch bootstrap hash mismatch" in p.stderr
+
+
+def _write_exact_overlay_for_launch_prompt(root: Path, task_id: str, base_sha: str):
+    ref = f".orchestration/remaining-work/prompts/{task_id}/overlay.json"
+    payload = {
+        "schema_version": "remaining-work-launch-overlay.v1",
+        "task_id": task_id,
+        "version": f"{task_id.lower()}-overlay-v1",
+        "base_sha": base_sha,
+        "dependency_heads": {},
+        "branch": f"execution/{task_id.lower()}",
+        "worktree": None,
+        "open_problem_ids": [],
+        "contract_deltas": [],
+        "resource_leases": {"LIGHTWEIGHT_CPU_TEST": 16},
+        "resolved_model_identity": "gpt-5.6-luna | reasoning=medium | family=LUNA",
+        "reconciled_at_head": base_sha,
+    }
+    write_json(root, ref, payload)
+    return ref, payload
+
+
+def _write_launch_prompt_fixture(root: Path, *, stale_core=False, stale_overlay=False):
+    a = valid_atlas(root)
+    write_json(root, ATLAS_REL, a)
+    bootstrap = write_test_launch_bootstrap(root)
+    node_a = a["nodes"][1]
+    core_ref = node_a["prompt_core_ref"]
+    core_text = (root / core_ref).read_text()
+    overlay_ref, overlay = _write_exact_overlay_for_launch_prompt(root, "H3-A", "c" * 40)
+    embedded_core = core_text + ("STALE\n" if stale_core else "")
+    embedded_overlay = dict(overlay)
+    if stale_overlay:
+        embedded_overlay["branch"] = "execution/stale"
+    prompt_rel = "prompts/01-H3-A.md"
+    pack_dir = root / ".orchestration/remaining-work/launch-packs/batch-exact"
+    prompt_path = pack_dir / prompt_rel
+    prompt_path.parent.mkdir(parents=True, exist_ok=True)
+    bootstrap_text = (root / bootstrap["ref"]).read_text()
+    prompt_path.write_text(
+        "# H3-A\n\n"
+        "## Launch Bootstrap v2\n\n"
+        + bootstrap_text.rstrip()
+        + "\n\n## Launch Overlay\n\n"
+        + json.dumps(embedded_overlay, indent=2, sort_keys=True)
+        + "\n\n## Frozen Core\n\n"
+        + embedded_core
+    )
+    pack = write_json(
+        root,
+        ".orchestration/remaining-work/launch-packs/batch-exact/manifest.json",
+        {
+            "schema_version": "remaining-work-launch-pack.v1",
+            "batch_id": "batch-exact",
+            "generated_at_head": "c" * 40,
+            "launch_bootstrap": bootstrap,
+            "entries": [{
+                "task_id": "H3-A",
+                "label": "H3-A",
+                "lane": "BUILD",
+                "state": "READY",
+                "write_mode": "WRITE",
+                "prompt_ref": prompt_rel,
+                "core_ref": core_ref,
+                "overlay_ref": overlay_ref,
+                "executor_mode": "PARALLEL_PORTFOLIO",
+                "resource_class": "LIGHTWEIGHT_CPU_TEST",
+            }],
+        },
+    )
+    return pack
+
+
+def test_launch_pack_verifier_rejects_stale_embedded_core(tmp_path):
+    lp = _write_launch_prompt_fixture(tmp_path, stale_core=True)
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 2
+    assert "launch prompt core mismatch for H3-A" in p.stderr
+
+
+def test_launch_pack_verifier_rejects_stale_embedded_overlay(tmp_path):
+    lp = _write_launch_prompt_fixture(tmp_path, stale_overlay=True)
+    p = run_verify(tmp_path, "--launch-pack", str(lp))
+    assert p.returncode == 2
+    assert "launch prompt overlay mismatch for H3-A" in p.stderr
