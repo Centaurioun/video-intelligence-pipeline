@@ -156,6 +156,7 @@ def test_genesis_anchor_commit_and_path_blobs_are_fixed(tmp_path: Path) -> None:
         ".orchestration/remaining-work/atlas/contract-registry.json": "ec94c2ac5e2a13fe09acad0ee8a2759ab59ac8a8",
         ".orchestration/remaining-work/prompts/H3-B01/core.json": "89d09cf417ef54084a831c23dc2ccdc5466aad10",
         ".orchestration/remaining-work/prompts/H3-B01/core.md": "012ad8b34240198131ea1174952d30f9b212d1ba",
+        ".orchestration/remaining-work/prompts/H3-B01/overlay.json": "6d983af355dc72b6b41a3adeaa7fc384c7b483a2",
         ".orchestration/remaining-work/prompts/H3-B02/core.json": "4ac7e07bf9585dbb6a137502a237c867567c2762",
         ".orchestration/remaining-work/prompts/H3-B02/core.md": "8dbb3b192db40310e86ef67b96dca2facefb5c78",
         ".orchestration/remaining-work/prompts/H3-B02/overlay.json": "50c754c3be5b09a5b71fdcf9d2748563f3922240",
@@ -303,8 +304,8 @@ def repository_transition_history(root: Path) -> tuple[dict, dict, dict]:
     b02_commit = "f7f415648e4e7521502efe8da7fd0f352d8fc7bc"
     b02_tree = "bf65b439798ab9484b77135406fdbf36256f98aa"
     v3_blob = "8400a3fb52945a539995b041f72f1c1370f64d40"
-    overlay_commit = "f3d6968592278b84d2b8b82fe331a3e3d2ccc8a4"
-    overlay_tree = "cc35e6cbee9e018c5811fad8d6c1f3da543692f4"
+    overlay_commit = baseline_commit
+    overlay_tree = baseline_tree
     overlay_path = ".orchestration/remaining-work/prompts/H3-B02/overlay.json"
     overlay_blob = "50c754c3be5b09a5b71fdcf9d2748563f3922240"
     source_path = "experiments/persistent_local_index/indexer.py"
@@ -428,7 +429,7 @@ def test_same_id_has_one_authenticated_linear_history(tmp_path: Path) -> None:
     )
 
 
-def test_schema_shaped_sequence_two_history_validates_exact_repository_evidence(tmp_path: Path) -> None:
+def schema_shaped_repository_history(tmp_path: Path) -> tuple[Path, dict, dict, dict]:
     source_root = Path(__file__).resolve().parents[2]
     old_ledger, registry, atlas = repository_transition_history(source_root)
     source_edges = old_ledger["edges"]
@@ -531,4 +532,69 @@ def test_schema_shaped_sequence_two_history_validates_exact_repository_evidence(
     schema_path = source_root / "schemas/orchestration/remaining-work-contract-transition-ledger.schema.json"
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     jsonschema.Draft202012Validator(schema).validate(current)
-    assert contracts.validate_transition_ledger(repo, current, registry, atlas) == []
+    return repo, current, registry, atlas
+
+
+def test_schema_shaped_sequence_two_history_validates_exact_repository_evidence(tmp_path: Path) -> None:
+    root, ledger, registry, atlas = schema_shaped_repository_history(tmp_path)
+    assert contracts.validate_transition_ledger(root, ledger, registry, atlas) == []
+
+
+def test_b01_candidate_requires_approved_base_ancestry(tmp_path: Path) -> None:
+    root, ledger, registry, atlas = schema_shaped_repository_history(tmp_path)
+    edge = ledger["edges"][0]
+    unrelated_commit = subprocess.run(
+        ["git", "-C", str(root), "commit-tree", edge["candidate_tree_sha"], "-m", "unrelated B01 candidate"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    edge["candidate_commit_sha"] = unrelated_commit
+    edge["verification_ref"]["commit_sha"] = unrelated_commit
+    atlas["H3-B01"]["candidate_generation"]["sha"] = unrelated_commit
+    ledger["edges"] = ledger["edges"][:1]
+    ledger["sequence"] = 1
+    ledger["previous_snapshot"] = None
+    registry["persistent_index_indexer"]["fingerprint"] = edge["result_fingerprint"]
+    registry["persistent_index_indexer"]["source"] = f'{edge["source_path"]}@{unrelated_commit}'
+    atlas.pop("H3-B02")
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
+
+    assert "ledger_candidate_ancestry_invalid" in contracts.validate_transition_ledger(
+        root, ledger, registry, atlas
+    )
+
+
+def test_b02_overlay_cannot_be_substituted_by_another_commit(tmp_path: Path) -> None:
+    root, ledger, registry, atlas = schema_shaped_repository_history(tmp_path)
+    evidence = ledger["edges"][1]["dependency_evidence"]
+    overlay = json.loads(
+        subprocess.run(
+            ["git", "-C", str(root), "show", f'{evidence["commit_sha"]}:{evidence["source_path"]}'],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+    )
+    overlay["version"] = "a-different-overlay-with-the-same-dependency-pin"
+    overlay_path = root / evidence["source_path"]
+    overlay_path.parent.mkdir(parents=True, exist_ok=True)
+    overlay_path.write_text(json.dumps(overlay, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(root), "add", evidence["source_path"]], check=True)
+    subprocess.run(
+        ["git", "-C", str(root), "commit", "--quiet", "-m", "substitute B02 overlay"], check=True
+    )
+    evidence["commit_sha"] = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "HEAD"], check=True, capture_output=True, text=True
+    ).stdout.strip()
+    evidence["blob_sha"] = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", f'HEAD:{evidence["source_path"]}'],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    ledger["digest"] = contracts.transition_ledger_digest(ledger)
+
+    assert "ledger_dependency_blob_mismatch" in contracts.validate_transition_ledger(
+        root, ledger, registry, atlas
+    )

@@ -16,15 +16,24 @@ LEDGER_SOURCE_PATH = "experiments/persistent_local_index/indexer.py"
 LEDGER_GENESIS_COMMIT = "0f5b2c22965870578a4f57bd5fdcf84569c07a89"
 LEDGER_GENESIS_TREE = "6f90ab49e1ecea10b2f416e047891f594e17f447"
 LEDGER_V1_BLOB = "b61db24259cf53f76b687ea572c24bee0037295b"
+LEDGER_B01_COMMIT = "4bbb267c654dbe3c251041da4b297d7ef1f48556"
+LEDGER_B01_TREE = "ad288a556200e2f0aac31cca9c2b1987db079aad"
+LEDGER_B01_RESULT = "f5c936dc039890ad6411cde7218a82e0a2879dd7"
+LEDGER_B02_COMMIT = "f7f415648e4e7521502efe8da7fd0f352d8fc7bc"
+LEDGER_B02_TREE = "bf65b439798ab9484b77135406fdbf36256f98aa"
+LEDGER_B02_RESULT = "8400a3fb52945a539995b041f72f1c1370f64d40"
+LEDGER_B02_OVERLAY_PATH = ".orchestration/remaining-work/prompts/H3-B02/overlay.json"
+LEDGER_B02_OVERLAY_BLOB = "50c754c3be5b09a5b71fdcf9d2748563f3922240"
 LEDGER_SNAPSHOT_PATH = ".orchestration/remaining-work/atlas/contract-transition-ledger.json"
 LEDGER_ANCHOR_BLOBS = {
     ".orchestration/remaining-work/atlas/atlas.json": "61c6dac477427cc44ab9b782bc06c517daa67b69",
     ".orchestration/remaining-work/atlas/contract-registry.json": "ec94c2ac5e2a13fe09acad0ee8a2759ab59ac8a8",
     ".orchestration/remaining-work/prompts/H3-B01/core.json": "89d09cf417ef54084a831c23dc2ccdc5466aad10",
     ".orchestration/remaining-work/prompts/H3-B01/core.md": "012ad8b34240198131ea1174952d30f9b212d1ba",
+    ".orchestration/remaining-work/prompts/H3-B01/overlay.json": "6d983af355dc72b6b41a3adeaa7fc384c7b483a2",
     ".orchestration/remaining-work/prompts/H3-B02/core.json": "4ac7e07bf9585dbb6a137502a237c867567c2762",
     ".orchestration/remaining-work/prompts/H3-B02/core.md": "8dbb3b192db40310e86ef67b96dca2facefb5c78",
-    ".orchestration/remaining-work/prompts/H3-B02/overlay.json": "50c754c3be5b09a5b71fdcf9d2748563f3922240",
+    LEDGER_B02_OVERLAY_PATH: LEDGER_B02_OVERLAY_BLOB,
     LEDGER_SOURCE_PATH: LEDGER_V1_BLOB,
 }
 
@@ -125,9 +134,6 @@ def _validate_immutable_git_evidence(
             actual_blob = _git_object_text(root, f"{candidate}:{path}")
             if actual_blob != blob or blob != edge.get("result_fingerprint"):
                 errors.append("ledger_source_blob_mismatch")
-        if index > 0 and isinstance(previous_commit, str) and GIT_COMMIT.fullmatch(previous_commit):
-            if not _is_ancestor(root, previous_commit, candidate):
-                errors.append("ledger_candidate_ancestry_invalid")
         producer = _field(edge, "producer_task_id", "producer_task")
         node = atlas_by_id.get(producer) if isinstance(producer, str) else None
         generation = node.get("candidate_generation") if isinstance(node, dict) else None
@@ -135,6 +141,49 @@ def _validate_immutable_git_evidence(
             errors.append("ledger_candidate_commit_invalid")
         if not isinstance(generation, dict) or generation.get("tree") != tree:
             errors.append("ledger_candidate_tree_mismatch")
+        schema_shape = "producer_task_id" in edge
+        approved = {
+            "H3-B01": (LEDGER_B01_COMMIT, LEDGER_B01_TREE, LEDGER_B01_RESULT),
+            "H3-B02": (LEDGER_B02_COMMIT, LEDGER_B02_TREE, LEDGER_B02_RESULT),
+        }.get(producer)
+        if schema_shape and approved is not None:
+            approved_commit, approved_tree, approved_result = approved
+            if candidate != approved_commit:
+                errors.append("ledger_candidate_commit_invalid")
+            if tree != approved_tree:
+                errors.append("ledger_candidate_tree_mismatch")
+            if edge.get("result_fingerprint") != approved_result or blob != approved_result:
+                errors.append("ledger_source_blob_mismatch")
+
+        if index == 0 and producer == "H3-B01":
+            b01_overlay_path = ".orchestration/remaining-work/prompts/H3-B01/overlay.json"
+            b01_overlay_blob = _git_object_text(root, f"{LEDGER_GENESIS_COMMIT}:{b01_overlay_path}")
+            try:
+                b01_overlay = json.loads(
+                    subprocess.run(
+                        ["git", "-C", str(root), "show", f"{LEDGER_GENESIS_COMMIT}:{b01_overlay_path}"],
+                        text=True,
+                        capture_output=True,
+                        check=True,
+                    ).stdout
+                )
+            except (json.JSONDecodeError, subprocess.CalledProcessError):
+                b01_overlay = None
+            b01_base = b01_overlay.get("base_sha") if isinstance(b01_overlay, dict) else None
+            if (
+                b01_overlay_blob != LEDGER_ANCHOR_BLOBS[b01_overlay_path]
+                or not isinstance(b01_base, str)
+                or not GIT_COMMIT.fullmatch(b01_base)
+                or _git_object_text(root, f"{b01_base}:{LEDGER_SOURCE_PATH}") != LEDGER_V1_BLOB
+                or not _is_ancestor(root, b01_base, candidate)
+            ):
+                errors.append("ledger_candidate_ancestry_invalid")
+        elif index == 0:
+            if not _is_ancestor(root, baseline_commit, candidate):
+                errors.append("ledger_candidate_ancestry_invalid")
+        elif isinstance(previous_commit, str) and GIT_COMMIT.fullmatch(previous_commit):
+            if not _is_ancestor(root, previous_commit, candidate):
+                errors.append("ledger_candidate_ancestry_invalid")
         previous_commit = candidate
     return errors
 
@@ -171,6 +220,13 @@ def _validate_dependency_evidence(root: Path, edges: list) -> list[str]:
         overlay_commit = _field(evidence, "commit_sha", "commit")
         overlay_path = _field(evidence, "source_path", "path")
         overlay_blob = _field(evidence, "blob_sha", "blob")
+        schema_shape = "commit_sha" in evidence
+        if schema_shape and (
+            overlay_commit != LEDGER_GENESIS_COMMIT
+            or overlay_path != LEDGER_B02_OVERLAY_PATH
+            or overlay_blob != LEDGER_B02_OVERLAY_BLOB
+        ):
+            errors.append("ledger_dependency_blob_mismatch")
         if (
             not isinstance(overlay_commit, str)
             or not GIT_COMMIT.fullmatch(overlay_commit)
