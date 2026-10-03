@@ -1,0 +1,75 @@
+{
+  "schema_version": "owner-implementation-authorization.v1",
+  "record_id": "OWNER-AUTHORIZATION-H3-E05-V1.0.1-2026-10-04",
+  "effective_date": "2026-10-04",
+  "status": "AUTHORIZED_FOR_CORE_MATERIALIZATION_IMPLEMENTATION_AND_VERIFICATION",
+  "owner_ruling": {
+    "source": "direct owner instruction in the 2026-10-04 task request",
+    "scope": "Exact H3-E05 v1.0.1 frozen core, exact authority rebind, future E05 implementation, and future E05 verification.",
+    "non_retroactive": true
+  },
+  "task_binding": {
+    "task_id": "H3-E05",
+    "proposal_branch": "codex/h3-e05-core-v1.0.1-proposed-frozen-core",
+    "proposal_head": "0fce6f78333736721108e343d812791b76820962",
+    "base_main": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "old_core": {
+      "version": "h3-e05-core-v1.0.0",
+      "sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
+      "path": ".orchestration/remaining-work/prompts/H3-E05/core.md"
+    },
+    "new_core": {
+      "version": "h3-e05-core-v1.0.1",
+      "sha256": "ecbf9418668f8b8190bafa30a57bf4a685eed2801e0c51e84442550f7dfc44ac",
+      "proposal_path": ".orchestration/remaining-work/prompts/H3-E05/v1.0.1-proposal/core.md",
+      "final_path": ".orchestration/remaining-work/prompts/H3-E05/v1.0.1/core.md",
+      "metadata_proposal_path": ".orchestration/remaining-work/prompts/H3-E05/v1.0.1-proposal/core.json",
+      "metadata_final_path": ".orchestration/remaining-work/prompts/H3-E05/v1.0.1/core.json"
+    }
+  },
+  "authority_rebind": {
+    "exact_write_domain_delta": {
+      "added": [
+        "schemas/vip_fvs/real_preview_receipt.v2.json",
+        "tests/vip_fvs/adversarial/test_real_preview_verifier_qc.py",
+        "tests/vip_fvs/unit/test_real_preview_receipt.py"
+      ],
+      "removed": [],
+      "explicitly_excluded": [
+        "tests/vip_fvs/integration/test_real_preview_cli.py",
+        "tests/vip_fvs/unit/test_local_preview.py"
+      ]
+    },
+    "core_semantic_delta": "EXACT_WRITE_DOMAIN_ADDITIONS_ONLY",
+    "behavioral_contract_unchanged": true,
+    "e04_dependency_unchanged": {
+      "node_id": "H3-E04",
+      "kind": "HARD_BUILD_DEPENDENCY"
+    }
+  },
+  "authorizations": {
+    "core_materialization_authorized": true,
+    "implementation_authorized": true,
+    "verification_authorized": true,
+    "canonical_main_integration_authorized": false,
+    "protected_archive_execution_authorized": false,
+    "provider_cloud_authorized": false,
+    "production_export_authorized": false,
+    "gate_promotion_authorized": false,
+    "cli_scope_expansion_authorized": false
+  },
+  "activation": {
+    "atlas_modified": false,
+    "active_binding_changed": false,
+    "launch_packs_modified": false,
+    "overlays_modified": false,
+    "prompt_index_active_selection_modified": false,
+    "dispatch_authorized_by_this_record": false,
+    "e05_state": "PLANNED"
+  },
+  "preservation": {
+    "proposal_files_preserved_as_historical_evidence": true,
+    "old_core_preserved": true,
+    "no_product_behavior_implemented_in_this_materialization": true
+  }
+}
