@@ -1720,7 +1720,6 @@
       "write_domain": [
         "src/gate3/render_adapter.py",
         "src/vip_fvs/local_preview.py",
-        "src/vip_fvs/real_preview_qc.py",
         "tests/vip_fvs/integration/test_local_semantic_synthetic.py",
         "tests/vip_fvs/integration/test_local_preview_real_tools_generated.py",
         ".orchestration/remaining-work/runs/H3-E04/"
@@ -1782,9 +1781,11 @@
         "src/gate3/verify.py",
         "src/gate3/receipt.py",
         "src/vip_fvs/real_preview_verifier.py",
+        "src/vip_fvs/real_preview_qc.py",
         "src/vip_fvs/real_preview_receipt.py",
         "tests/vip_fvs/adversarial/test_receipt_qc_fail_closed.py",
-        ".orchestration/remaining-work/runs/H3-E05/"
+        ".orchestration/remaining-work/runs/H3-E05/",
+        "tests/vip_fvs/unit/test_real_preview_qc.py"
       ],
       "resource_class": "LIGHTWEIGHT_CPU_TEST",
       "executor_mode": "PARALLEL_PORTFOLIO",
