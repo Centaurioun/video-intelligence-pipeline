@@ -358,3 +358,13 @@ def test_packet_preflight_rejects_resource_lease_drift(tmp_path):
     assert got["status"] == "FAIL"
     assert got["recommended_state"] == "BLOCKED"
     assert "resource_lease_mismatch:LIGHTWEIGHT_CPU_TEST" in got["problems"]
+
+
+def test_packet_preflight_rejects_disagreeing_local_and_origin_main_refs(tmp_path):
+    m = load_mod()
+    repo, overlay, base = make_packet_repo(tmp_path)
+    git(repo, "update-ref", "refs/remotes/origin/main", base)
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "BLOCKED"
+    assert "main_ref_mismatch" in got["problems"]
