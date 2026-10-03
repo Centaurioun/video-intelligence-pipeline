@@ -608,6 +608,39 @@ def test_launch_pack_verify_lane_is_read_only_and_can_overlap_build(tmp_path):
     a["nodes"][1]["state"] = "VERIFY_READY"
     a["nodes"][1]["candidate_generation"] = _valid_candidate_generation_for_launch_test()
     a["nodes"][2]["write_domain"] = ["src/a.py"]
+    bootstrap = write_test_launch_bootstrap(tmp_path)
+    bootstrap_text = (tmp_path / bootstrap["ref"]).read_text()
+    entries = []
+    for node, lane, mode, executor in [
+        (a["nodes"][1], "VERIFY", "READ_ONLY", "VERIFY_ONLY"),
+        (a["nodes"][2], "BUILD", "WRITE", "PARALLEL_PORTFOLIO"),
+    ]:
+        task_id = node["id"]
+        overlay_ref, overlay = _write_exact_overlay_for_launch_prompt(tmp_path, task_id, "c" * 40)
+        node["overlay_ref"] = overlay_ref
+        prompt_rel = f"prompts/{task_id}.md"
+        core_text = (tmp_path / node["prompt_core_ref"]).read_text()
+        core_marker = "## Governing Frozen Core" if lane == "VERIFY" else "## Frozen Core"
+        prompt_path = tmp_path / ".orchestration/remaining-work/launch-packs/batch-verify" / prompt_rel
+        prompt_path.parent.mkdir(parents=True, exist_ok=True)
+        prompt_path.write_text(
+            f"# {task_id}\n\n## Launch Bootstrap v2\n\n"
+            + bootstrap_text.rstrip()
+            + "\n\n## Launch Overlay\n\n"
+            + json.dumps(overlay, indent=2, sort_keys=True)
+            + f"\n\n{core_marker}\n\n"
+            + core_text
+        )
+        entries.append({
+            "task_id": task_id,
+            "lane": lane,
+            "write_mode": mode,
+            "prompt_ref": prompt_rel,
+            "core_ref": node["prompt_core_ref"],
+            "overlay_ref": overlay_ref,
+            "executor_mode": executor,
+            "resource_class": "LIGHTWEIGHT_CPU_TEST",
+        })
     write_json(tmp_path, ATLAS_REL, a)
     lp = write_json(
         tmp_path,
@@ -616,17 +649,8 @@ def test_launch_pack_verify_lane_is_read_only_and_can_overlap_build(tmp_path):
             "schema_version": "remaining-work-launch-pack.v1",
             "batch_id": "batch-verify",
             "generated_at_head": "c" * 40,
-            "launch_bootstrap": write_test_launch_bootstrap(tmp_path),
-            "entries": [
-                {
-                    "task_id": "H3-A",
-                    "lane": "VERIFY",
-                    "write_mode": "READ_ONLY",
-                    "executor_mode": "VERIFY_ONLY",
-                    "resource_class": "LIGHTWEIGHT_CPU_TEST",
-                },
-                {"task_id": "H3-B"},
-            ],
+            "launch_bootstrap": bootstrap,
+            "entries": entries,
         },
     )
     p = run_verify(tmp_path, "--launch-pack", str(lp))
@@ -672,6 +696,8 @@ def test_launch_pack_schema_allows_lane_and_copy_ready_metadata():
     entry_props = props["entries"]["items"]["properties"]
     assert {"fresh_codex_default", "instruction"} <= set(props)
     assert {"lane", "state", "write_mode", "core_ref", "overlay_ref"} <= set(entry_props)
+    required_entry = set(schema["properties"]["entries"]["items"]["required"])
+    assert {"task_id", "prompt_ref", "core_ref", "overlay_ref", "lane", "write_mode", "executor_mode", "resource_class"} <= required_entry
     assert set(entry_props["lane"]["enum"]) == {"BUILD", "VERIFY", "REPAIR"}
 
 
