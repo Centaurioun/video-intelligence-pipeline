@@ -100,6 +100,23 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--model-revision", default=None)
     run.add_argument("--weights-sha256", default=None)
     run.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+    for name in ("index-local", "query-local"):
+        local = subparsers.add_parser(name, help=f"{name.replace('-', ' ')} in the local semantic index")
+        local.add_argument("--index-root", required=True, help="local semantic index root")
+        local.add_argument("--fake-embedder", action="store_true", help="use deterministic test embeddings")
+        local.add_argument("--model-root", default=None)
+        local.add_argument("--model-identity", default=None)
+        local.add_argument("--model-revision", default=None)
+        local.add_argument("--weights-sha256", default=None)
+        local.add_argument("--device", default="cpu", choices=["cpu", "mps"])
+        local.add_argument("--pilot-authorization", default=None,
+                           help="owner authorization artifact when required by source policy")
+        if name == "index-local":
+            local.add_argument("--source", required=True, help="local source path")
+            local.add_argument("--source-revision-id", default=None)
+        else:
+            local.add_argument("--query", required=True, help="natural-language query")
+            local.add_argument("--top-k", type=int, default=10)
     prepare = subparsers.add_parser("prepare-real", help="prepare one explicitly local REAL source")
     prepare.add_argument("--source", required=True)
     prepare.add_argument("--query", required=True)
@@ -135,6 +152,40 @@ def _parser() -> argparse.ArgumentParser:
     preview.add_argument("--attempt-id", required=True)
     preview.add_argument("--receipt-path", default=None)
     return parser
+
+
+def _local_command_runtime(args: Any) -> Any:
+    if args.fake_embedder:
+        from .local_semantic import fake_runtime
+        return fake_runtime()
+    required = {
+        "--model-root": args.model_root,
+        "--model-identity": args.model_identity,
+        "--model-revision": args.model_revision,
+        "--weights-sha256": args.weights_sha256,
+    }
+    missing = [flag for flag, value in required.items() if not value]
+    if missing:
+        raise ValueError("REAL_MODE_EXPLICIT_INPUTS_REQUIRED:" + ",".join(missing))
+    return _real_runtime(args)
+
+
+def _index_local(args: Any) -> dict[str, Any]:
+    runtime = _local_command_runtime(args)
+    from .coordinator import index_local_source
+    return dict(index_local_source(
+        Path(args.source), Path(args.index_root), runtime=runtime,
+        invocation_ref=getattr(args, "invocation_ref", None),
+    ))
+
+
+def _query_local(args: Any) -> dict[str, Any]:
+    runtime = _local_command_runtime(args)
+    from .coordinator import query_local_index
+    return dict(query_local_index(
+        args.query, Path(args.index_root), runtime=runtime,
+        top_k=args.top_k, invocation_ref=getattr(args, "invocation_ref", None),
+    ))
 
 
 def _real_runtime(args: Any) -> Any:
@@ -260,6 +311,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             result = _preview_real(args)
             print(json.dumps(result, sort_keys=True, separators=(",", ":")))
             return 0 if result.get("status") == "PASS" else 1
+        if args.command in {"index-local", "query-local"}:
+            result = _index_local(args) if args.command == "index-local" else _query_local(args)
+            print(json.dumps(result, sort_keys=True, separators=(",", ":")))
+            return 0
         if args.command != "run":  # pragma: no cover - argparse enforces this
             return 2
         from .coordinator import run_vertical_slice
