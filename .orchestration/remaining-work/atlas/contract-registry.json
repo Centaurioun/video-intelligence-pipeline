@@ -187,6 +187,18 @@
       "fingerprint": "5770a349b2b052e201d9c49b78092cb41bb38d39",
       "kind": "GIT_BLOB_PRESERVED_BRANCH",
       "source": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md@planning/g0-v7-task9-successor-spec-plan-v1"
+    },
+    {
+      "id": "persistent_index_model_space",
+      "fingerprint": "6d1ec3ff52076e4c3d85c18f1fa4cc81550d7384",
+      "kind": "GIT_BLOB",
+      "source": "experiments/persistent_local_index/model_space.py@main"
+    },
+    {
+      "id": "vip_fvs_cli",
+      "fingerprint": "821bcd239baa60d5feae77bf55db2aa8489a07c3",
+      "kind": "GIT_BLOB",
+      "source": "src/vip_fvs/cli.py@main"
     }
   ]
 }
