@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from remaining_work_contracts import authorized_self_transition, produced_blob_mismatches
+from remaining_work_authority import validate_implementation_authority
 
 ATLAS_SCHEMA = "remaining-work-atlas.v1"
 LAUNCH_SCHEMA = "remaining-work-launch-pack.v1"
@@ -505,6 +506,22 @@ def verify_prompt_metadata(
             problems.add(f"prompt executor_mode mismatch for {task_id}")
         if core.get("resource_class") != node.get("resource_class"):
             problems.add(f"prompt resource_class mismatch for {task_id}")
+
+        if node.get("implementation_authorization_required") is True:
+            operation_class = (
+                "VERIFICATION_AND_EVIDENCE_ADOPTION"
+                if node.get("state") == "VERIFY_READY"
+                else "IMPLEMENTATION_AND_TEST_EXECUTION"
+            )
+            authority_problem, _ = validate_implementation_authority(
+                root,
+                node,
+                core,
+                expected_hash if isinstance(expected_hash, str) else "",
+                operation_class,
+            )
+            if authority_problem:
+                problems.add(f"{authority_problem} for {task_id}")
 
         deliverables = core.get("expected_deliverables")
         if not isinstance(deliverables, list) or not deliverables:

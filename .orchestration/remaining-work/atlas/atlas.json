@@ -652,7 +652,7 @@
       "title": "Implement amended Task-4 parsed projection handoff over accepted Task-3 source",
       "parent_id": "H2-A2",
       "weight": 4,
-      "state": "VERIFY_READY",
+      "state": "VERIFIED",
       "candidate_generation": {
         "sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
         "tree": "88d420d9948929252dec740a4f0eeeca07d39856",
@@ -705,12 +705,17 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A02/core.md",
       "prompt_core_sha256": "b1293ce6ff088095c93e3cc4101c1176fd8ceff55e0639e0b0e621f84c9dc44d",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A02/overlay.json",
-      "verification_ref": ".orchestration/remaining-work/runs/H3-A02/feature-review.json",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A02/overlay-authority-reconciliation-001.json",
+      "verification_ref": ".orchestration/remaining-work/runs/H3-A02/authority-reconciliation.json",
       "problem_ids": [],
       "unlocks": [
         "H3-A03"
-      ]
+      ],
+      "implementation_authorization_required": true,
+      "implementation_authorization_ref": {
+        "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+        "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+      }
     },
     {
       "id": "H3-A03",
@@ -755,12 +760,17 @@
       "executor_mode": "PARALLEL_PORTFOLIO",
       "prompt_core_ref": ".orchestration/remaining-work/prompts/H3-A03/core.md",
       "prompt_core_sha256": "17799539525c6f9c4f213ebbabe0e6cd77b636447259acfaf8bd0233456b54db",
-      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A03/overlay.json",
+      "overlay_ref": ".orchestration/remaining-work/prompts/H3-A03/overlay-authority-reconciliation-001.json",
       "verification_ref": null,
       "problem_ids": [],
       "unlocks": [
         "H3-A04"
-      ]
+      ],
+      "implementation_authorization_required": true,
+      "implementation_authorization_ref": {
+        "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+        "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+      }
     },
     {
       "id": "H3-A04",
@@ -811,7 +821,12 @@
       "problem_ids": [],
       "unlocks": [
         "H3-A05"
-      ]
+      ],
+      "implementation_authorization_required": true,
+      "implementation_authorization_ref": {
+        "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+        "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+      }
     },
     {
       "id": "H3-A05",
@@ -864,7 +879,12 @@
       "problem_ids": [],
       "unlocks": [
         "H3-A06"
-      ]
+      ],
+      "implementation_authorization_required": true,
+      "implementation_authorization_ref": {
+        "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+        "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+      }
     },
     {
       "id": "H3-A06",
@@ -917,7 +937,12 @@
       "problem_ids": [],
       "unlocks": [
         "H3-A07"
-      ]
+      ],
+      "implementation_authorization_required": true,
+      "implementation_authorization_ref": {
+        "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+        "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+      }
     },
     {
       "id": "H3-A07",
@@ -972,7 +997,12 @@
       "unlocks": [
         "H3-G01",
         "H3-G03"
-      ]
+      ],
+      "implementation_authorization_required": true,
+      "implementation_authorization_ref": {
+        "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+        "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+      }
     },
     {
       "id": "H3-B01",

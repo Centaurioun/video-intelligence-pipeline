@@ -10,6 +10,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from remaining_work_contracts import authorized_self_transition, produced_blob_mismatches
+from remaining_work_authority import validate_implementation_authority
 
 BUILD_STATES = {"BUILD_GREEN", "VERIFY_READY", "VERIFYING", "VERIFIED"}
 SOFT_BUILD_STATES = BUILD_STATES | {"REPAIRING"}
@@ -88,7 +89,13 @@ def _resolve_current_main(root: Path) -> tuple[str, str]:
     raise RuntimeError("cannot_resolve_canonical_main")
 
 
-def packet_preflight(root: Path, task_id: str, overlay_path: Path) -> dict:
+def packet_preflight(
+    root: Path,
+    task_id: str,
+    overlay_path: Path,
+    *,
+    operation_class: str | None = None,
+) -> dict:
     root = Path(root).resolve()
     overlay_path = Path(overlay_path)
     if not overlay_path.is_absolute():
@@ -149,6 +156,54 @@ def packet_preflight(root: Path, task_id: str, overlay_path: Path) -> dict:
             return _result(task_id, "FAIL", recommended_state="DIRTY_BY_CONTRACT_DELTA", checks=checks, problems=[f"core_atlas_{field}_mismatch"])
     if meta.get("executor_mode") != node.get("executor_mode") or meta.get("resource_class") != node.get("resource_class"):
         return _result(task_id, "FAIL", recommended_state="DIRTY_BY_CONTRACT_DELTA", checks=checks, problems=["executor_or_resource_mismatch"])
+
+    lane_operation = {
+        "BUILD": "IMPLEMENTATION_AND_TEST_EXECUTION",
+        "VERIFY": "VERIFICATION_AND_EVIDENCE_ADOPTION",
+        "REPAIR": "IMPLEMENTATION_AND_TEST_EXECUTION",
+    }.get(lane, lane)
+    requested_operation = operation_class or lane_operation
+    if node.get("implementation_authorization_required") is True:
+        node_authority_ref = node.get("implementation_authorization_ref")
+        if not isinstance(node_authority_ref, dict):
+            return _result(
+                task_id,
+                "FAIL",
+                recommended_state="BLOCKED",
+                checks=checks,
+                problems=["implementation_authorization_ref_missing"],
+            )
+        if overlay.get("implementation_authorization_ref") != node_authority_ref:
+            return _result(
+                task_id,
+                "FAIL",
+                recommended_state="BLOCKED",
+                checks=checks,
+                problems=["implementation_authorization_overlay_mismatch"],
+            )
+        declared_operation = overlay.get("requested_operation_class")
+        if declared_operation != lane_operation:
+            return _result(
+                task_id,
+                "FAIL",
+                recommended_state="BLOCKED",
+                checks=checks,
+                problems=["implementation_authorization_operation_mismatch"],
+            )
+    authority_problem, authority_digest = validate_implementation_authority(
+        root, node, meta, digest, requested_operation
+    )
+    if authority_problem:
+        return _result(
+            task_id,
+            "FAIL",
+            recommended_state="BLOCKED",
+            checks=checks,
+            problems=[authority_problem],
+        )
+    if node.get("implementation_authorization_required") is True:
+        checks["implementation_authority"] = "MATCH"
+        checks["implementation_authorization_sha256"] = authority_digest
 
     registry_by_id = {e.get("id"): e for e in registry.get("entries", []) if isinstance(e, dict)}
     if produced_blob_mismatches(root, node, registry_by_id):
@@ -365,10 +420,16 @@ def main() -> int:
     parser.add_argument("--task-id", required=True)
     parser.add_argument("--overlay", required=True)
     parser.add_argument("--worktree")
+    parser.add_argument("--operation-class")
     args = parser.parse_args()
     root = Path(args.root).resolve() if args.root else Path(__file__).resolve().parents[1]
     if args.phase == "packet":
-        result = packet_preflight(root, args.task_id, Path(args.overlay))
+        result = packet_preflight(
+            root,
+            args.task_id,
+            Path(args.overlay),
+            operation_class=args.operation_class,
+        )
     else:
         if not args.worktree:
             parser.error("--worktree is required for workspace phase")

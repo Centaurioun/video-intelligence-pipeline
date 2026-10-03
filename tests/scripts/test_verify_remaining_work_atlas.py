@@ -864,6 +864,19 @@ def test_prompt_metadata_matches_atlas_contract(tmp_path):
     assert p.returncode == 0, p.stderr + p.stdout
 
 
+def test_prompt_metadata_blocks_required_authority_without_owner_reference(tmp_path):
+    a = valid_atlas(tmp_path)
+    a["nodes"][1]["implementation_authorization_required"] = True
+    a["nodes"][1]["historical_implementation_authority"] = "PARKED / NOT AUTHORIZED"
+    write_json(tmp_path, ATLAS_REL, a)
+    for n in a["nodes"]:
+        if n.get("prompt_core_ref"):
+            write_frozen_core_metadata(tmp_path, n["id"], n)
+    p = run_verify(tmp_path, "--require-prompt-metadata")
+    assert p.returncode == 2
+    assert "implementation_authorization_ref_missing for H3-A" in p.stderr
+
+
 def test_prompt_metadata_contract_delta_refuses(tmp_path):
     a = valid_atlas(tmp_path)
     write_json(tmp_path, ATLAS_REL, a)

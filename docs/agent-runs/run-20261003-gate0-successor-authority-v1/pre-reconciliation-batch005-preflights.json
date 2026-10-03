@@ -1,0 +1,21 @@
+{
+  "purpose": "Historical preflight of A03 and existing Batch-005 overlays before authority checkpoint and fresh overlay generation.",
+  "entries": [
+    {
+      "task_id": "H3-A03",
+      "status": "PASS",
+      "base_sha": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+      "checks": {
+        "implementation_authority": "MATCH",
+        "dependencies": "MATCH",
+        "contract_fingerprints": "MATCH",
+        "problems_and_deltas": "CLEAR_OR_LANE_APPROPRIATE"
+      }
+    },
+    {"task_id": "H3-B04", "status": "FAIL", "problems": ["base_not_ancestor_of_current_main"]},
+    {"task_id": "H3-C02", "status": "FAIL", "problems": ["base_not_ancestor_of_current_main"]},
+    {"task_id": "H3-B05", "status": "FAIL", "problems": ["base_not_ancestor_of_current_main"]},
+    {"task_id": "H3-E02", "status": "FAIL", "problems": ["base_not_ancestor_of_current_main"]}
+  ],
+  "interpretation": "The four Batch-005 failures are the expected branch ancestry condition only, not product failures. Batch-005 remains immutable; fresh overlays and packet preflights are generated after the authority checkpoint."
+}

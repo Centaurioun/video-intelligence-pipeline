@@ -1,0 +1,42 @@
+{
+  "schema_version": "remaining-work-dependency-materialization-reconciliation.v1",
+  "task_id": "H3-A03",
+  "hard_build_dependency": {
+    "task_id": "H3-A02",
+    "candidate_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+    "candidate_tree": "88d420d9948929252dec740a4f0eeeca07d39856",
+    "candidate_is_descendant_of": {
+      "accepted_task3_candidate": "a7075eb1bf8b7e7344f937e72d96cf573b3174a9",
+      "task3_owner_acceptance_commit": "06b86219f8f5a73d158f83d8a4453425ac58a35c",
+      "result": true
+    },
+    "candidate_is_ancestor_of_current_controller_head": false,
+    "required_action": "MATERIALIZE_EXACT_CANDIDATE_IN_ISOLATED_H3-A03_WORKTREE"
+  },
+  "conflict_simulation": {
+    "dependency_side_commit": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+    "controller_winner_commit": "3fdbfcbaf39ba7c4bfa20b92d5eb5e4f76edcd55",
+    "conflict_paths": [
+      ".orchestration/remaining-work/runs/H3-A02/dispatch.json",
+      ".orchestration/remaining-work/runs/H3-A02/handoff.json"
+    ],
+    "semantic_winner": "CURRENT_CONTROLLER_WHOLE_FILE",
+    "dependency_side_blobs": {
+      ".orchestration/remaining-work/runs/H3-A02/dispatch.json": "d8f959fb313813297e85905259c09d2012bc92de",
+      ".orchestration/remaining-work/runs/H3-A02/handoff.json": "9f88d115f16fee6b8e6ec9db8a38dd3a8806cd59"
+    },
+    "current_controller_blobs": {
+      ".orchestration/remaining-work/runs/H3-A02/dispatch.json": "5a12803c3c606dd558f42447bde42d095e14ae3f",
+      ".orchestration/remaining-work/runs/H3-A02/handoff.json": "48511d206b97232f5b0ec575ec03e33636807ac6"
+    },
+    "resolution": "Replace each conflicted path with the complete current-controller file. Do not field-merge the stale dependency-side snapshots."
+  },
+  "preservation": {
+    "exact_dependency_ancestry_required": true,
+    "historical_dependency_side_records_preserved_in_git_history": true,
+    "current_controller_run_record_truth_preserved": true
+  },
+  "launch_state": "READY_PACKET_PREFLIGHT_PASS",
+  "fresh_packet_preflight_ref": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/H3-A03-fresh-preflight.json",
+  "implementation_of_h3_a03_in_this_task": false
+}

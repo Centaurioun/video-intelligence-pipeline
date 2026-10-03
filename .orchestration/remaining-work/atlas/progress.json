@@ -3,9 +3,9 @@
   "frozen_at": "2026-10-03",
   "baseline_total_weight": 100,
   "build_green_weight": 40.0,
-  "verified_weight": 29.0,
+  "verified_weight": 33.0,
   "ready_weight": 14.0,
-  "planned_or_blocked_weight": 57.0,
+  "planned_or_blocked_weight": 53.0,
   "ready_h3_ids": [
     "H3-A03",
     "H3-B05",
@@ -13,6 +13,6 @@
     "H3-E02"
   ],
   "build_progress_percent": 40.0,
-  "verification_progress_percent": 29.0,
-  "note": "B04 same-ID producer transition reconciled with immutable consumed evidence and exact candidate output blobs. Batch-004 A02, E01, and A03 remain owned; Batch-005 selects B04 VERIFY and B05/C02/E02 BUILD."
+  "verification_progress_percent": 33.0,
+  "note": "A02 exact candidate 49b62f2 adopted as VERIFIED under the 2026-10-03 owner authorization after current packet preflight; A03 dependency reconciliation binds future materialization to whole-file current-controller dispatch/handoff winners. Batch-005 remains immutable and undispatched; Batch-006 is generated separately with the maximum current independent frontier."
 }

@@ -1,0 +1,30 @@
+{
+  "schema_version": "remaining-work-controller-reconciliation.v1",
+  "task": "GATE0-SUCCESSOR-AUTHORITY-RECONCILIATION-AND-ROLLING-FRONTIER-REOPEN",
+  "starting_sync": {
+    "canonical_main_expected": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+    "origin_main_after_fetch": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+    "local_main_checkout_head": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+    "local_main_checkout_state": "PREEXISTING_DIRTY_STATE_PRESERVED_UNCHANGED",
+    "base_controller_branch": "codex/pr39-b04-controller-consolidation-20261003",
+    "base_controller_head": "3fdbfcbaf39ba7c4bfa20b92d5eb5e4f76edcd55",
+    "base_controller_remote_ref": "origin/codex/pr39-b04-controller-consolidation-20261003",
+    "base_controller_remote_head": "3fdbfcbaf39ba7c4bfa20b92d5eb5e4f76edcd55",
+    "active_reconciliation_branch": "codex/gate0-successor-authority-reconciliation-20261003"
+  },
+  "preserved_frontier_inputs": {
+    "b04_repair_head": "c2e9e82d81b0d0e31efc21794132fa64cf556aa9",
+    "batch_005": "GENERATED_NOT_DISPATCHED",
+    "batch_005_entries": [
+      "H3-B04",
+      "H3-C02",
+      "H3-B05",
+      "H3-E02"
+    ]
+  },
+  "owner_authorization_ref": {
+    "path": "docs/agent-runs/run-20261003-gate0-successor-authority-v1/owner-implementation-authorization.json",
+    "sha256": "ce17ee6c3bc4952c48c308fbf6789a0a20bb329674e120c3b4e84c4aadecb6f6"
+  },
+  "status": "IN_PROGRESS"
+}

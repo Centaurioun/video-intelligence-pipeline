@@ -226,6 +226,172 @@ def test_packet_preflight_rejects_open_problem_before_build(tmp_path):
     assert "open_problems_present" in got["problems"]
 
 
+def _require_fixture_authority(
+    repo: Path, overlay_ref: Path, *, authorized_task_id="H3-X01"
+):
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    node = atlas["nodes"][0]
+    node["implementation_authorization_required"] = True
+    record_rel = "docs/agent-runs/run-test/owner-implementation-authorization.json"
+    record_path = repo / record_rel
+    record_path.parent.mkdir(parents=True, exist_ok=True)
+    core_path = repo / node["prompt_core_ref"]
+    core_json = json.loads(core_path.with_name("core.json").read_text())
+    authority_paths = {
+        "task4_amendment": "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md",
+        "successor_spec": "docs/superpowers/specs/2026-09-27-g0-v7-task9-projection-dataflow-successor-spec.md",
+        "successor_implementation_plan": "docs/superpowers/plans/2026-09-27-g0-v7-task9-projection-dataflow-successor-implementation-plan.md",
+    }
+    authority_refs = {}
+    authority_blobs = {}
+    for key, rel in authority_paths.items():
+        source = repo / rel
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text(f"historical authority {key}\n")
+        blob = git(repo, "hash-object", "-w", str(source)).stdout.strip()
+        authority_blobs[key] = blob
+    git(repo, "add", *authority_paths.values())
+    git(repo, "commit", "-m", "test authority source blobs")
+    verified_at_commit = git(repo, "rev-parse", "HEAD").stdout.strip()
+    authority_refs = {
+        key: {"path": rel, "blob": authority_blobs[key], "verified_at_commit": verified_at_commit}
+        for key, rel in authority_paths.items()
+    }
+    governing = {
+        "gate0_task4_successor_amendment": authority_blobs["task4_amendment"],
+        "gate0_projection_successor_spec": authority_blobs["successor_spec"],
+        "gate0_projection_successor_plan": authority_blobs["successor_implementation_plan"],
+    }
+    node["consumed_contracts"].extend(
+        {"id": key, "fingerprint": value} for key, value in governing.items()
+    )
+    core_json["prompt_core"]["consumed_contracts"] = node["consumed_contracts"]
+    core_json_path = core_path.with_name("core.json")
+    core_json_path.write_text(json.dumps(core_json))
+    registry_path = repo / ".orchestration/remaining-work/atlas/contract-registry.json"
+    registry = json.loads(registry_path.read_text())
+    registry["entries"].extend(
+        {"id": key, "fingerprint": value, "kind": "GIT_COMMIT", "source": "test"}
+        for key, value in governing.items()
+    )
+    registry_path.write_text(json.dumps(registry))
+    record = {
+        "schema_version": "owner-implementation-authorization.v1",
+        "effective_date": "2026-10-03",
+        "status": "AUTHORIZED_FOR_IMPLEMENTATION_AND_TEST_EXECUTION",
+        "historical_state": "Tasks 4–12 were PARKED / NOT AUTHORIZED before this ruling.",
+        "supersession": {
+            "forward_only": True,
+            "non_retroactive": True,
+            "does_not_rewrite_historical_records": True,
+        },
+        "authority_inputs": authority_refs,
+        "scope": {
+          "operation_classes": ["IMPLEMENTATION_AND_TEST_EXECUTION"],
+          "frozen_cores": {
+            authorized_task_id: {
+                "version": core_json["prompt_core"]["version"],
+                "core_md_sha256": hashlib.sha256(core_path.read_bytes()).hexdigest(),
+                "core_json_sha256": hashlib.sha256(core_json_path.read_bytes()).hexdigest(),
+            }
+          },
+        },
+        "exclusions": ["PROTECTED_MEDIA", "PROVIDER", "PRODUCTION", "GATE_PROMOTION"],
+    }
+    record_path.write_text(json.dumps(record, sort_keys=True) + "\n")
+    auth_ref = {
+        "path": record_rel,
+        "sha256": hashlib.sha256(record_path.read_bytes()).hexdigest(),
+    }
+    node["implementation_authorization_ref"] = auth_ref
+    atlas_path.write_text(json.dumps(atlas))
+    overlay_path = repo / overlay_ref
+    overlay = json.loads(overlay_path.read_text())
+    overlay["implementation_authorization_ref"] = auth_ref
+    overlay["requested_operation_class"] = "IMPLEMENTATION_AND_TEST_EXECUTION"
+    overlay_path.write_text(json.dumps(overlay))
+    return record_path
+
+
+def test_packet_preflight_refuses_historical_no_authorization(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    atlas["nodes"][0]["implementation_authorization_required"] = True
+    atlas["nodes"][0]["historical_implementation_authority"] = "PARKED / NOT AUTHORIZED"
+    atlas_path.write_text(json.dumps(atlas))
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "BLOCKED"
+    assert "implementation_authorization_ref_missing" in got["problems"]
+
+
+def test_packet_preflight_accepts_later_exact_task_core_authorization(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    _require_fixture_authority(repo, overlay)
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "PASS"
+    assert got["checks"]["implementation_authority"] == "MATCH"
+
+
+def test_packet_preflight_rejects_semantically_changed_frozen_core(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    _require_fixture_authority(repo, overlay)
+    core_path = repo / ".orchestration/remaining-work/prompts/H3-X01/core.md"
+    core_path.write_text(core_path.read_text() + "Changed authority scope.\n")
+    digest = hashlib.sha256(core_path.read_bytes()).hexdigest()
+    atlas_path = repo / ".orchestration/remaining-work/atlas/atlas.json"
+    atlas = json.loads(atlas_path.read_text())
+    atlas["nodes"][0]["prompt_core_sha256"] = digest
+    atlas_path.write_text(json.dumps(atlas))
+    idx_path = repo / ".orchestration/remaining-work/prompts/index.json"
+    idx = json.loads(idx_path.read_text())
+    idx["entries"][0]["sha256"] = digest
+    idx_path.write_text(json.dumps(idx))
+    core_json_path = core_path.with_name("core.json")
+    core_json = json.loads(core_json_path.read_text())
+    core_json["prompt_core"]["sha256"] = digest
+    core_json_path.write_text(json.dumps(core_json))
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "FAIL"
+    assert got["recommended_state"] == "BLOCKED"
+    assert "implementation_authorization_core_mismatch" in got["problems"]
+
+
+def test_packet_preflight_does_not_extend_authority_to_unrelated_task(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    _require_fixture_authority(repo, overlay, authorized_task_id="H3-B01")
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert "implementation_authorization_task_not_covered" in got["problems"]
+
+
+def test_packet_preflight_does_not_extend_authority_to_excluded_operation(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    _require_fixture_authority(repo, overlay)
+    got = m.packet_preflight(
+        repo, "H3-X01", overlay, operation_class="PROTECTED_MEDIA_EXECUTION"
+    )
+    assert got["status"] == "FAIL"
+    assert "implementation_authorization_operation_not_covered" in got["problems"]
+
+
+def test_packet_preflight_leaves_historical_amendment_unchanged(tmp_path):
+    m = load_mod()
+    repo, overlay, _ = make_packet_repo(tmp_path)
+    _require_fixture_authority(repo, overlay)
+    historical = repo / "docs/superpowers/specs/2026-10-02-g0-task4-post-task3-successor-amendment.md"
+    before = historical.read_bytes()
+    got = m.packet_preflight(repo, "H3-X01", overlay)
+    assert got["status"] == "PASS"
+    assert historical.read_bytes() == before
+
+
 def test_workspace_preflight_rejects_dirty_isolated_worktree_without_cleanup(tmp_path):
     m = load_mod()
     repo, overlay, base = make_packet_repo(tmp_path)
