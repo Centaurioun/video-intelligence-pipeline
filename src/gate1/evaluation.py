@@ -70,7 +70,35 @@ def _coverage(
     counts: dict[str, int] = {}
     incomplete = False
     for arm_id in arm_ids:
-        arm_counts = Counter(row.coverage_status for row in rankings_by_arm.get(arm_id, ()))
+        rows = rankings_by_arm.get(arm_id, ())
+        for row in rows:
+            if row.arm_id != arm_id:
+                raise EvaluationError(
+                    f"ranking row arm_id {row.arm_id!r} does not match arm {arm_id!r}"
+                )
+            if row.coverage_status == "SELECTED":
+                if (
+                    isinstance(row.rank, bool)
+                    or not isinstance(row.rank, int)
+                    or row.rank < 1
+                ):
+                    raise EvaluationError(
+                        f"SELECTED ranking row must have a positive integer rank: {row.record_id}"
+                    )
+                if (
+                    isinstance(row.score, bool)
+                    or not isinstance(row.score, (int, float))
+                    or not math.isfinite(float(row.score))
+                ):
+                    raise EvaluationError(
+                        f"SELECTED ranking row must have a finite score: {row.record_id}"
+                    )
+            elif row.rank is not None or row.score is not None:
+                raise EvaluationError(
+                    f"{row.coverage_status} ranking row must have null rank and score: "
+                    f"{row.record_id}"
+                )
+        arm_counts = Counter(row.coverage_status for row in rows)
         unknown = set(arm_counts) - set(_COVERAGE_STATES)
         if unknown:
             raise EvaluationError(

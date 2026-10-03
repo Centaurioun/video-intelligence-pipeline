@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from gate1.contracts.types import Judgment, RankedCandidate
-from gate1.evaluation import evaluate_comparison
+from gate1.evaluation import EvaluationError, evaluate_comparison
 
 
 def _contract(*, min_delta: float = 0.5, complete: bool = False):
@@ -141,3 +141,17 @@ def test_status_namespace_and_evaluator_source_have_no_production_adapter_path()
     assert "gate1.adapters" not in text
     assert "gate1.ranking" not in text
     assert "provider" not in text.lower()
+
+
+def test_selected_coverage_requires_a_real_positive_rank():
+    rankings = _rankings()
+    rankings["arm-a"] = (_row("arm-a", "q1", "c1", None),)
+    with pytest.raises(EvaluationError, match="SELECTED.*rank"):
+        evaluate_comparison(_contract(), rankings, _judgments(), ())
+
+
+def test_nonselected_coverage_cannot_contribute_a_rank_or_score():
+    rankings = _rankings()
+    rankings["arm-a"] = (_row("arm-a", "q1", "c1", 1, "FAILED"),)
+    with pytest.raises(EvaluationError, match="FAILED.*rank and score"):
+        evaluate_comparison(_contract(), rankings, _judgments(), ())
