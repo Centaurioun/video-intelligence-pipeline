@@ -1,0 +1,53 @@
+{
+  "run_id": "H3-B03",
+  "lane_id": "H3-B03-materialization-query-purity",
+  "status": "COMPLETE_WITH_OPEN_PROBLEM",
+  "base_sha": "bfd9a956aa9558729dc967e6951ad875570162cc",
+  "changed_paths": [
+    "experiments/persistent_local_index/tests/test_search_materialization.py",
+    ".orchestration/remaining-work/runs/H3-B03/lanes/materialization-query-purity.json"
+  ],
+  "coverage_audit": {
+    "compact_active_mask": "COVERED: test_active_mask_matches_sample_activity; test_inactive_rows_are_excluded_on_a_real_generation",
+    "metadata_union_bounded_to_candidate_ids": "COVERED: test_multi_query_metadata_fetch_is_bounded_by_union_of_winners and bounded metadata construction tests",
+    "unknown_or_missing_metadata_exclusion": "GAP: exact_top_k_indexed drops missing metadata but fails to backfill from the next returnable row; regression added and RED",
+    "query_generation_compatibility": "COVERED: test_real_generation_query_matches_reference_over_full_metadata; semantic-space mismatch and query validation coverage in test_search.py",
+    "committed_prefix_fail_closed": "COVERED: manifest-ahead and short-vector fail-closed tests in test_search.py; committed-prefix checks in query open code",
+    "query_purity": "COVERED: test_search.py verifies no image dependency, FFmpeg/video decode, and no index state mutation. Added a hermetic regression proving registered source provenance is returned without opening source media."
+  },
+  "added_tests": {
+    "test_query_never_opens_registered_source_media": {
+      "baseline": "PASS before implementation change; contract pin for an uncovered purity dimension",
+      "red": "NOT_APPLICABLE",
+      "green": "PASS"
+    },
+    "test_missing_candidate_metadata_does_not_hide_next_returnable_row": {
+      "baseline": "Behavioral RED on current implementation",
+      "red": "FAILS: expected returned row [1], got []; top-1 candidate row 0 is selected before metadata lookup and omitted metadata consumes the result slot",
+      "green": "NOT_OBSERVED: search.py is outside this lane write scope"
+    }
+  },
+  "verification": [
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest experiments/persistent_local_index/tests/test_search_materialization.py -k registered_source_media -q",
+      "result": "1 passed"
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest experiments/persistent_local_index/tests/test_search_materialization.py -k missing_candidate_metadata -q",
+      "result": "1 failed as expected; behavioral RED, assertion expected [1], got []",
+      "output_excerpt": "FAILED test_missing_candidate_metadata_does_not_hide_next_returnable_row: expected [1], got [] (1 failed, 17 deselected)."
+    },
+    {
+      "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest experiments/persistent_local_index/tests/test_search_materialization.py -k 'not missing_candidate_metadata' -q",
+      "result": "17 passed, 1 deselected"
+    }
+  ],
+  "shared_surface_deltas": [],
+  "problem_ids": [
+    "H3-B03-MISSING-METADATA-BACKFILL"
+  ],
+  "blockers": [
+    "Behavior fix requires an owner authorized to edit experiments/persistent_local_index/search.py; this lane is tests-only for that path."
+  ],
+  "commit": null
+}
