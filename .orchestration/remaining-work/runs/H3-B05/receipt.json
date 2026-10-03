@@ -51,6 +51,6 @@
   },
   "SUPPLEMENTAL_CHECKS": {
     "secret_audit": "PASS: staged high-confidence credential scan and tracked env-file scan",
-    "workspace_verifier": "Ran on fresh canonical-main checkout; unrelated baseline prerequisites failed: curated external checkouts are absent, ignored prototype .env.local is absent, and isolated clone lacks the canonical admin ref. Packet/workspace task preflights passed."
+    "workspace_verifier": "Ran on canonical main: failed because curated external source checkouts and the ignored prototype .env.local are absent. A separate clean clone also lacked the canonical admin ref. No unrelated workspace state was changed; packet and B05 workspace preflights passed."
   }
 }
