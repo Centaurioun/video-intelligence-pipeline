@@ -1,0 +1,112 @@
+{
+  "schema_version": "h3-b04-verify-receipt.v1",
+  "TASK": "H3-B04",
+  "STATUS": "VERIFIED",
+  "BASE_SHA": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+  "HEAD_SHA": "73959e08ce962d9d21d294b29a703afc69e54009",
+  "CANDIDATE_SHA": "73959e08ce962d9d21d294b29a703afc69e54009",
+  "CANDIDATE_TREE": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
+  "PACKET_PREFLIGHT": {
+    "status": "PASS",
+    "canonical_ref": "origin/main",
+    "canonical_sha": "0f5b2c22965870578a4f57bd5fdcf84569c07a89",
+    "command": "python3 scripts/preflight-remaining-work-launch.py packet --task-id H3-B04 --overlay .orchestration/remaining-work/prompts/H3-B04/overlay-authority-reconciliation-002.json"
+  },
+  "WORKSPACE_PREFLIGHT": {
+    "status": "PASS",
+    "workspace": "/private/tmp/h3-b04-exact-candidate-73959e08",
+    "detached": true,
+    "head_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+    "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
+    "working_tree": "CLEAN"
+  },
+  "DEPENDENCY_ANCESTRY": {
+    "status": "PASS",
+    "H3-B01": "4bbb267c654dbe3c251041da4b297d7ef1f48556",
+    "H3-B03": "b73416b731b5332d780c56692ee5f42911d1fae8"
+  },
+  "TRANSITION_VERIFICATION": {
+    "status": "PASS",
+    "reconciliation_ref": ".orchestration/remaining-work/runs/H3-B04/contract-transition-reconciliation.json",
+    "reconciliation_sha256": "d8ca18bef8f2f6d29a6a2c748df13d3f4e91d0e9d45d4ac9f6eef88e8af16227",
+    "transition_status": "CLOSED",
+    "consumed_fingerprints": "PRESERVED",
+    "produced_contracts": "EXACT_CANDIDATE_BLOB_BOUND",
+    "historical_receipt_unchanged": true,
+    "checks": [
+      "candidate SHA/tree match overlay and Atlas",
+      "three produced fingerprints resolve to exact candidate blobs",
+      "historical consumed fingerprints remain unchanged",
+      "receipt blob unchanged since reconciled base"
+    ]
+  },
+  "FRESH_CONTROLLER_CHECKS": [
+    {
+      "name": "verify-remaining-work-atlas.py + Batch-006 manifest + prompt metadata",
+      "status": "PASS",
+      "output": "ATLAS-VERIFY status=PASS"
+    },
+    {
+      "name": "packet preflight",
+      "status": "PASS"
+    },
+    {
+      "name": "workspace preflight",
+      "status": "PASS"
+    },
+    {
+      "name": "contract-transition reconciliation integrity check",
+      "status": "PASS"
+    }
+  ],
+  "REUSED_PRODUCT_EVIDENCE": {
+    "source": ".orchestration/remaining-work/runs/H3-B04/receipt.json",
+    "source_ref": "origin/main",
+    "source_blob": "5d225957245ee84eb1efe5c602c6866e74e7b6ab",
+    "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+    "focused_tests": "13 passed",
+    "static_checks": [
+      "compileall PASS",
+      "git diff --check PASS",
+      "semantic import boundary PASS"
+    ],
+    "reason": "exact-candidate-bound evidence remains valid; no product behavior tests rerun"
+  },
+  "FRESH_TESTS": [],
+  "FEATURE_REVIEW": {
+    "disposition": "NO_BLOCKING_DEFECTS; RECOMMEND_ACCEPT_WITH_SCOPE_NOTES",
+    "memo": ".orchestration/remaining-work/runs/H3-B04/verification/batch-006-feature-review.md",
+    "reviewer_findings": 2,
+    "blocking_findings": 0
+  },
+  "FINDINGS": [
+    "Advisory scope note: existing index_inputs directory input retains recursive multi-file semantics; this candidate preserves the pre-existing retrieval behavior and adds no multi-source coordinator.",
+    "Advisory API note: GenerationSpec and IndexSummary are exported by the seam and appear in protocol signatures."
+  ],
+  "VERIFICATION_RECOMMENDATION": "ACCEPT_WITH_NONBLOCKING_SCOPE_NOTES; keep Atlas/controller state unchanged pending controller-owned transition.",
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/runs/H3-B04/verification/batch-006-verification.json",
+    ".orchestration/remaining-work/runs/H3-B04/verification/batch-006-feature-review.md"
+  ],
+  "DURABLE_HANDOFF": {
+    "receipt": ".orchestration/remaining-work/runs/H3-B04/verification/batch-006-verification.json",
+    "feature_review": ".orchestration/remaining-work/runs/H3-B04/verification/batch-006-feature-review.md"
+  },
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [],
+  "UNLOCKS": [],
+  "REMOTE_BRANCH": "verification/h3-b04-batch-006-20261003",
+  "FINAL_HEAD": "PENDING_COMMIT",
+  "PUSH_STATUS": "NON_FORCE_PUSH_PENDING",
+  "WORKSPACE_VERIFIER": {
+    "status": "FAIL_WITH_UNRELATED_EXISTING_GATES",
+    "command": "bash scripts/verify-workspace.sh",
+    "failures": [
+      "active branch is verification branch, not main",
+      "reference-pack source/map integrity",
+      "prototype .env.local absent or not ignored",
+      "frozen source-authorization inventory predates H3-B04 semantic_index.py"
+    ],
+    "task_specific_replacement": "Batch-006 packet preflight, exact-candidate workspace preflight, and canonical atlas/launch-pack verifier all PASS; no unrelated files or policy changed"
+  }
+}
