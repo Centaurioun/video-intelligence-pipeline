@@ -1,0 +1,110 @@
+{
+  "portfolio_id": "remaining-work-execution-atlas-v1",
+  "goal_id": "H3-E01-20261003",
+  "root_id": "root/H3-E01",
+  "run_id": "H3-E01-20261003",
+  "lane_id": "H4-SOURCE-MUTATION",
+  "branch": "agent/h3-e01/source-mutation",
+  "base_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "head_sha": "ee376e50936be6859b4b08dbbf57dbd8642f36fd",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-E01/lanes/H4-SOURCE-MUTATION.json"
+  ],
+  "read_scope": [
+    "src/vip_fvs/refinement_adapter.py",
+    "src/vip_fvs/source_adapter.py",
+    "src/gate3/container.py",
+    "src/gate3/refinement.py",
+    "src/gate3/functional_prototype.py",
+    "tests/vip_fvs/unit/test_refinement_adapter.py",
+    "tests/vip_fvs/adversarial/test_provenance_authority.py",
+    "tests/vip_fvs/unit/test_real_source_service.py"
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "HIGH",
+      "finding": "refine_retrieval_candidate hashes the named path before parsing and again after refinement; persistent byte changes are refused. The parser and Gate-3 refinement each reopen the path between those hashes, however, so a pathname replacement/mutation that is restored before the final hash can make the measured table and refined evidence refer to a different transient byte version while before == after still holds. This is a TOCTOU gap; pathname hashing does not pin one file object or prove all reads observed identical bytes.",
+      "evidence": [
+        "src/vip_fvs/refinement_adapter.py:132-170",
+        "src/gate3/container.py: parse_iso_bmff_timing reads the named container bytes",
+        "src/gate3/refinement.py: _resolve_byte_authority re-resolves/re-hashes named bytes"
+      ]
+    },
+    {
+      "id": "F2",
+      "severity": "MEDIUM",
+      "finding": "Path.is_file follows symlinks. The adapter and inventory_source do not reject a symlink/non-regular-file path explicitly. A symlink to stable regular bytes is accepted, and retargeting can race the separate reads. Existing code handles missing/non-file paths as refusal, but no explicit symlink boundary is present in these source admission functions.",
+      "evidence": ["src/vip_fvs/refinement_adapter.py:130-135", "src/vip_fvs/source_adapter.py:77-81"]
+    },
+    {
+      "id": "F3",
+      "severity": "MEDIUM",
+      "finding": "The frozen RefinementResult dataclass is shallow: candidate and measured_refinement are Mapping references and the produced dictionaries remain mutable. Its before/after digest strings do not make those evidence objects immutable. Downstream sealing/digest verification may detect later edits, but this adapter itself does not freeze or revalidate the returned objects.",
+      "evidence": ["src/vip_fvs/refinement_adapter.py:20-26", "src/vip_fvs/refinement_adapter.py:138-171"]
+    }
+  ],
+  "deterministic_test_targets": [
+    {
+      "case": "indexed_digest_mismatch",
+      "status": "EXISTS",
+      "test": "tests/vip_fvs/unit/test_refinement_adapter.py::test_replaced_or_mutated_source_is_refused and tests/vip_fvs/adversarial/test_provenance_authority.py::test_forged_digest_is_not_authority_for_a_source_path"
+    },
+    {
+      "case": "missing_or_nonfile_path",
+      "status": "GAP",
+      "test_design": "Parameterize nonexistent path and directory; require RefinementRefusal before parser/ingress is called. Check stable refusal class/message rather than raw OSError."
+    },
+    {
+      "case": "symlink_path",
+      "status": "GAP",
+      "test_design": "Create symlink to a valid synthetic source and require explicit policy behavior (recommended reject with lstat/is_symlink before hashing); separately retarget the symlink between precheck and parse and require refusal. Skip only when platform lacks symlink support."
+    },
+    {
+      "case": "same_path_replaced_with_different_bytes_before_refinement",
+      "status": "EXISTS_PARTIAL",
+      "test": "tests/vip_fvs/adversarial/test_provenance_authority.py::test_replaced_path_cannot_reuse_an_old_inventory_digest covers replacement before adapter entry; test_refinement_adapter has stale-digest refusal."
+    },
+    {
+      "case": "mutation_during_run_persistent",
+      "status": "EXISTS",
+      "test": "tests/vip_fvs/adversarial/test_provenance_authority.py::test_source_mutation_during_measurement_is_refused mutates in parser and checks post-hash refusal."
+    },
+    {
+      "case": "mutation_then_restore_between_reads",
+      "status": "GAP",
+      "test_design": "Use deterministic hooks around parser/refine calls: replace named path with alternate valid synthetic bytes for one read, then restore original bytes before final _sha256; assert adapter refuses. Current test only leaves mutation in place and therefore does not exercise this race."
+    },
+    {
+      "case": "replacement_with_identical_bytes",
+      "status": "BYTE_IDENTITY_ONLY",
+      "test_design": "Document expected behavior: content identity remains equal, while inode/revision replacement is not detected. If the contract requires path-object continuity, capture and compare lstat identity (device/inode) as well as content digest."
+    },
+    {
+      "case": "candidate_and_sealed_evidence_mutability",
+      "status": "GAP_AT_ADAPTER",
+      "test_design": "Mutate candidate and measured_refinement mappings after return; demonstrate whether downstream evidence digest/seal verification rejects altered values. If adapter promises immutability, expose immutable/deep-copied structures and test mutation fails or cannot alter returned evidence."
+    }
+  ],
+  "tests_run": [],
+  "problems": [
+    {
+      "problem_id": "H3-E01-H4-SOURCE-MUTATION-TOCTOU",
+      "status": "OPEN",
+      "description": "Separate path opens allow a deterministic transient replacement/mutation window; current persistent mutation test does not cover mutation followed by restoration."
+    },
+    {
+      "problem_id": "H3-E01-H4-SOURCE-MUTATION-SYMLINK",
+      "status": "OPEN",
+      "description": "Symlinks are followed by Path.is_file and no explicit symlink/non-regular-file policy is encoded at ingress."
+    },
+    {
+      "problem_id": "H3-E01-H4-SOURCE-MUTATION-SHALLOW-SEAL",
+      "status": "OPEN",
+      "description": "Frozen result wrapper does not make nested candidate/refinement mappings immutable; downstream sealing behavior needs targeted verification."
+    }
+  ],
+  "blocker": null,
+  "write_mode_compliance": "Only this lane memo was written; no source/tests changed.",
+  "state_path": ".orchestration/remaining-work/runs/H3-E01/lanes/H4-SOURCE-MUTATION.json"
+}
