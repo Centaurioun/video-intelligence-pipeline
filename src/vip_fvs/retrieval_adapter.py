@@ -1,9 +1,9 @@
 """Functional-slice bridge to the pinned persistent local semantic index.
 
-This module deliberately owns orchestration, not indexing or ranking semantics.
-The latter remain in ``experiments.persistent_local_index`` at the pinned
-interface.  Fake embeddings are deterministic test/dev plumbing and are never
-reported as measured model evidence.
+This module owns FVS orchestration and consumes the stable
+``vip_fvs.semantic_index`` engine seam; indexing and ranking behavior remain in
+the delegated engine. Fake embeddings are deterministic test/dev plumbing and
+are never reported as measured model evidence.
 """
 from __future__ import annotations
 
@@ -90,6 +90,35 @@ def fake_semantic_space() -> SemanticSpace:
     )
 
 
+def index_inputs(input_path, index_root, spec, image_embedder):
+    """Compatibility hook delegating indexing through the stable engine seam.
+
+    Existing synthetic FVS integration fixtures patch this module-level call
+    point to avoid media I/O.  The implementation still lives behind
+    ``SemanticIndexEngine``; this wrapper carries no engine details.
+    """
+    return PersistentLocalSemanticIndexEngine().index_source(
+        input_path, index_root, spec, image_embedder
+    )
+
+
+def query_generation(index_root, spec, texts, text_embedder, *, top_k):
+    """Compatibility hook delegating read-only queries through the seam."""
+    return PersistentLocalSemanticIndexEngine().query(
+        index_root, spec, texts, text_embedder, top_k=top_k
+    )
+
+
+class _DefaultFvsSemanticIndexEngine(PersistentLocalSemanticIndexEngine):
+    """Default engine with compatibility call points for synthetic fixtures."""
+
+    def index_source(self, input_path, index_root, spec, image_embedder):
+        return index_inputs(input_path, index_root, spec, image_embedder)
+
+    def query(self, index_root, spec, texts, text_embedder, *, top_k):
+        return query_generation(index_root, spec, texts, text_embedder, top_k=top_k)
+
+
 def retrieve(
     source_binding: Any,
     query: str | Sequence[str],
@@ -130,7 +159,7 @@ def retrieve(
         semantic_space = fake_semantic_space()
     assert image_embedder is not None and text_embedder is not None
     assert semantic_space is not None
-    selected_engine = engine if engine is not None else PersistentLocalSemanticIndexEngine()
+    selected_engine = engine if engine is not None else _DefaultFvsSemanticIndexEngine()
     spec = selected_engine.build_generation_spec(semantic_space)
     source_path = Path(_binding_value(source_binding, "source_path"))
     selected_engine.index_source(source_path, Path(index_root), spec, image_embedder)
