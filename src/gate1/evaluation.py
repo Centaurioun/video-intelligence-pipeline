@@ -50,22 +50,39 @@ def _metric_settings(contract: ComparisonContract) -> tuple[str, int, float, boo
     return metric_id, k_value, min_delta, bool(metric.get("require_complete_coverage", False))
 
 
-def _query_ids(
-    rankings_by_arm: Mapping[str, Sequence[RankedCandidate]], arm_ids: Sequence[str]
+def _validate_query_ids(
+    query_ids: Sequence[str],
+    rankings_by_arm: Mapping[str, Sequence[RankedCandidate]],
+    arm_ids: Sequence[str],
+    judgments: Sequence[Judgment],
 ) -> tuple[str, ...]:
-    return tuple(
-        sorted(
-            {
-                row.query_id
-                for arm_id in arm_ids
-                for row in rankings_by_arm.get(arm_id, ())
-            }
+    if isinstance(query_ids, (str, bytes)) or not isinstance(query_ids, Sequence):
+        raise EvaluationError("query_ids must be the frozen query-id sequence")
+    if not query_ids or any(
+        not isinstance(query_id, str) or not query_id for query_id in query_ids
+    ):
+        raise EvaluationError("query_ids must contain non-empty query IDs")
+    if len(set(query_ids)) != len(query_ids):
+        raise EvaluationError("query_ids must be unique")
+    frozen = set(query_ids)
+    observed = {
+        row.query_id
+        for arm_id in arm_ids
+        for row in rankings_by_arm.get(arm_id, ())
+    }
+    observed.update(judgment.query_id for judgment in judgments)
+    outside = observed - frozen
+    if outside:
+        raise EvaluationError(
+            f"rankings or judgments contain query IDs outside the frozen set: {sorted(outside)}"
         )
-    )
+    return tuple(sorted(query_ids))
 
 
 def _coverage(
-    rankings_by_arm: Mapping[str, Sequence[RankedCandidate]], arm_ids: Sequence[str]
+    rankings_by_arm: Mapping[str, Sequence[RankedCandidate]],
+    arm_ids: Sequence[str],
+    query_ids: Sequence[str],
 ) -> tuple[dict[str, int], bool]:
     counts: dict[str, int] = {}
     incomplete = False
@@ -109,6 +126,11 @@ def _coverage(
             counts[f"{arm_id}::{status}"] = count
             if status != "SELECTED" and count:
                 incomplete = True
+        ranked_queries = {row.query_id for row in rows}
+        missing_query_count = sum(query_id not in ranked_queries for query_id in query_ids)
+        if missing_query_count:
+            counts[f"{arm_id}::OMITTED"] += missing_query_count
+            incomplete = True
     return counts, incomplete
 
 
@@ -158,12 +180,18 @@ def evaluate_comparison(
     judgments: Sequence[Judgment],
     failures: Sequence[Mapping[str, Any]],
     *,
+    query_ids: Sequence[str],
     protocol_validity: str = VALID_VALIDITY,
     synthetic_fault: str = "NONE",
 ) -> BenchmarkReport:
-    """Evaluate completed rankings against judgments, without producing candidates."""
+    """Evaluate completed rankings against judgments and a frozen query universe."""
     metric_id, k, min_delta, require_complete = _metric_settings(contract)
-    coverage, coverage_incomplete = _coverage(rankings_by_arm, contract.arm_ids)
+    query_ids = _validate_query_ids(
+        query_ids, rankings_by_arm, contract.arm_ids, judgments
+    )
+    coverage, coverage_incomplete = _coverage(
+        rankings_by_arm, contract.arm_ids, query_ids
+    )
 
     if protocol_validity != VALID_VALIDITY:
         return BenchmarkReport(
@@ -178,7 +206,6 @@ def evaluate_comparison(
             conclusion="COMPARISON_INVALID_NO_OUTCOME_CLAIM",
         )
 
-    query_ids = _query_ids(rankings_by_arm, contract.arm_ids)
     relevant = frozenset(
         (judgment.query_id, judgment.candidate_id)
         for judgment in judgments
