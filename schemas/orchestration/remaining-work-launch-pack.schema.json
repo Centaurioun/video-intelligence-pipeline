@@ -59,9 +59,37 @@
               "MIXED_HEAVY",
               "ENV_ADMIN"
             ]
+          },
+          "lane": {
+            "enum": [
+              "BUILD",
+              "VERIFY",
+              "REPAIR"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "write_mode": {
+            "enum": [
+              "WRITE",
+              "READ_ONLY"
+            ]
+          },
+          "core_ref": {
+            "type": "string"
+          },
+          "overlay_ref": {
+            "type": "string"
           }
         }
       }
+    },
+    "fresh_codex_default": {
+      "type": "boolean"
+    },
+    "instruction": {
+      "type": "string"
     }
   }
 }
