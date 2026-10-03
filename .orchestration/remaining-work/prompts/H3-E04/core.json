@@ -3,7 +3,7 @@
   "task_id": "H3-E04",
   "prompt_core": {
     "version": "h3-e04-core-v1.0.0",
-    "sha256": "b92fbc7ea94b17f6b81fe649a259228b3c115268531e09274e29e222bc48f101",
+    "sha256": "25533df954bbba6f181940b7ca0e76bb2f00751f56cdd2c1e0b201658a551852",
     "goal": "Generalize the edit plan into a safe local NON_PRODUCTION_PREVIEW render path and verify generated/synthetic fixture outputs with source-native timing, immutable inputs, and digest-bound tool authorization.",
     "dependencies": [
       {

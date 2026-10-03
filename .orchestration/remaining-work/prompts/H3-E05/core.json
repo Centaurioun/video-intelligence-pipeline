@@ -3,7 +3,7 @@
   "task_id": "H3-E05",
   "prompt_core": {
     "version": "h3-e05-core-v1.0.0",
-    "sha256": "86872a9f8cbf3c2e7784ef3c5e4b8ea904593dcc9048d4dd18c58849a208da3b",
+    "sha256": "ab7bedbb7b5803a0e51692d8bb0040100a73ecb18395e832de361c52a7ec2d29",
     "goal": "Close the generalized local-first editorial pipeline with independent technical verification, explicit technical-versus-editorial evidence semantics, and a canonical digest-bound non-production receipt.",
     "dependencies": [
       {
