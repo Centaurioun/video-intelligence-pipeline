@@ -802,7 +802,6 @@ def test_first_real_launch_pack_binds_bootstrap_v2_and_copy_ready_prompts():
         assert bootstrap_text in prompt
         assert prompt.index("## Launch Bootstrap v2") < prompt.index("## Launch Overlay")
 
-
 def test_launch_pack_verifier_rejects_bootstrap_hash_mismatch(tmp_path):
     a = valid_atlas(tmp_path)
     write_json(tmp_path, ATLAS_REL, a)
