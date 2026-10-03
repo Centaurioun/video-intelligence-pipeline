@@ -1,0 +1,120 @@
+{
+  "schema_version": "remaining-work-frozen-core.v1",
+  "task_id": "H3-B03",
+  "prompt_core": {
+    "version": "h3-b03-core-v1.0.0",
+    "sha256": "3a2396c50bce919574bc33beae3f904421b344336b48108e762f42b169b767f8",
+    "goal": "Freeze Attempt-4 exact search/materialization behavior as a stable engine contract while preserving exact ranking/provenance semantics and bounded metadata construction.",
+    "dependencies": [
+      {
+        "node_id": "H3-B01",
+        "kind": "SOFT_BUILD_DEPENDENCY"
+      }
+    ],
+    "expected_deliverables": [
+      "Preserve exact_top_k_indexed equivalence with exact_top_k for scores, deterministic ordering, inactive-row exclusion, tie order, and boundary-tie expansion.",
+      "Preserve compact active-row-mask loading and metadata fetch only for the union of returnable candidate row IDs; do not restore all-row SampleMeta/SearchHit materialization.",
+      "Preserve query-generation fail-closed semantic/generation compatibility and read-only committed-prefix behavior.",
+      "Pin query purity: no source-media open/decode, FFmpeg/ffprobe, image re-embedding, or index mutation on the query path.",
+      "Keep the architecture local-file/serverless; do not optimize model process lifetime or introduce ANN/daemon/service work."
+    ],
+    "read_scope": [
+      "AGENTS.md",
+      ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+      ".orchestration/remaining-work/atlas/atlas.json",
+      "docs/portfolio/portfolio-v1/resource-policy-v5.yaml",
+      "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-terminal-implementation.md#blob=3a799fdc1c928a7b04a8f55c05ad098a80878bcd",
+      "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md#blob=279c585d62becee5d369077c063d634fe54524a5",
+      "docs/audits/2026-09-21-functional-vertical-slice-completion-reconciliation.md",
+      "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md",
+      "experiments/persistent_local_index/search.py",
+      "experiments/persistent_local_index/storage.py",
+      "experiments/persistent_local_index/tests/test_search.py",
+      "experiments/persistent_local_index/tests/test_search_materialization.py",
+      "docs/experiments/2026-09-15-persistent-local-semantic-index-v1-attempt4-reconciliation.md"
+    ],
+    "write_domain": [
+      "experiments/persistent_local_index/search.py",
+      "experiments/persistent_local_index/tests/test_search.py",
+      "experiments/persistent_local_index/tests/test_search_materialization.py",
+      ".orchestration/remaining-work/runs/H3-B03/"
+    ],
+    "consumed_contracts": [
+      {
+        "id": "persistent_index_attempt4",
+        "fingerprint": "279c585d62becee5d369077c063d634fe54524a5"
+      },
+      {
+        "id": "persistent_index_search",
+        "fingerprint": "f44443703acd5fa2be30b99460bd4dfaf8e2c9d2"
+      },
+      {
+        "id": "persistent_index_storage",
+        "fingerprint": "c95c180dc44abc59590249880d3162cc8aab7b56"
+      }
+    ],
+    "prohibited_scope": [
+      "canonical-main integration or merge",
+      "protected/archive-media traversal or execution",
+      "new real-media indexing/semantic execution unless an exact current source authorization is separately supplied",
+      "provider/cloud inference or transport",
+      "model/checkpoint download or silent model-family/runtime substitution",
+      "production render/export/publication/distribution",
+      "Gate promotion or benchmark-winner claims",
+      "ANN/vector database, Redis/Kafka, durable queue, distributed writer, model daemon, or local service introduced without measured need and a separately approved design",
+      "wholesale relocation/rename of experiments/persistent_local_index merely to make it look product-owned",
+      "semantic timestamp promotion to exact edit boundary",
+      "destructive Git operations"
+    ],
+    "focused_tests": [
+      "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q experiments/persistent_local_index/tests/test_search.py",
+      "PYTHONPATH=experiments:src:. .venv-gate0/bin/python -m pytest -q experiments/persistent_local_index/tests/test_search_materialization.py",
+      "Equivalence coverage must include all-active, mixed active/inactive, exact-query vector on inactive row, deterministic tie order, boundary ties, Top-K bounds, missing thumbnails, invalid inputs, and full-generation reference equivalence.",
+      "Add/retain instrumentation proving fetch_metadata is bounded to candidate rows and that query_generation never decodes media, invokes ffmpeg/ffprobe, image-embeds, or mutates the index.",
+      "git diff --check"
+    ],
+    "verification_hooks": [
+      "QUEUE_ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "verification-before-completion"
+    ],
+    "h4_decomposition_guidance": [
+      "Dispatch concurrent lanes for exact-output equivalence/tie semantics, bounded materialization assertions, generation/manifest fail-closed behavior, and query-purity instrumentation.",
+      "Use one product writer for search.py. Independent test writers may own test_search.py and test_search_materialization.py separately.",
+      "Keep the frozen reference exact_top_k as an independent oracle; do not rewrite oracle and implementation together in a way that can false-green.",
+      "If performance assertions depend on host timing, keep them evidence-only; behavioral completion must not require a fragile wall-clock threshold."
+    ],
+    "parallelism_contract": [
+      "DISPATCH_INDEPENDENT_H4_CONCURRENTLY",
+      "ROOT_IS_CONTROL_PLANE",
+      "RECYCLE_TERMINAL_CHILD_SLOTS",
+      "EXCLUSIVE_WRITER_OWNERSHIP",
+      "ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER",
+      "VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD",
+      "NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT"
+    ],
+    "failure_policy": {
+      "systematic_debugging_on_unexpected_failure": true,
+      "max_failed_generations_per_root_cause_family": 3,
+      "continue_unaffected_ready_work": true,
+      "contract_delta_action": "DIRTY_BY_CONTRACT_DELTA"
+    },
+    "receipt_contract": {
+      "required_fields": [
+        "TASK",
+        "STATUS",
+        "BASE_SHA",
+        "HEAD_SHA",
+        "CHANGED_PATHS",
+        "FOCUSED_TESTS",
+        "CANDIDATE_GENERATION",
+        "CONTRACT_DELTAS",
+        "PROBLEMS",
+        "DURABLE_HANDOFF",
+        "UNLOCKS",
+        "PUSH_STATUS"
+      ]
+    },
+    "executor_mode": "PARALLEL_PORTFOLIO",
+    "resource_class": "LIGHTWEIGHT_CPU_TEST"
+  }
+}
