@@ -395,7 +395,11 @@ def write_frozen_core_metadata(root: Path, task_id: str, atlas_node: dict, *, mu
             "goal": f"Complete {task_id}",
             "dependencies": atlas_node["dependencies"],
             "expected_deliverables": ["verified implementation candidate"],
-            "read_scope": ["AGENTS.md"],
+            "read_scope": [
+                "AGENTS.md",
+                ".orchestration/remaining-work/CONTROLLER_START_HERE.md",
+                ".orchestration/remaining-work/atlas/atlas.json",
+            ],
             "write_domain": atlas_node["write_domain"],
             "consumed_contracts": atlas_node["consumed_contracts"],
             "prohibited_scope": ["canonical main integration"],
@@ -642,6 +646,7 @@ def test_launch_pack_repair_lane_still_owns_writer_paths(tmp_path):
             "schema_version": "remaining-work-launch-pack.v1",
             "batch_id": "batch-repair",
             "generated_at_head": "c" * 40,
+            "launch_bootstrap": write_test_launch_bootstrap(tmp_path),
             "entries": [
                 {
                     "task_id": "H3-A",
