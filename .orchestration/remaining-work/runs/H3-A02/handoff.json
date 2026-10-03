@@ -1,0 +1,20 @@
+{
+  "schema_version": "remaining-work-terminal-handoff.v1",
+  "task": "H3-A02",
+  "status": "DIRTY_BY_CONTRACT_DELTA",
+  "base_sha": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
+  "branch": "execution/h3-a02-batch-003-20261003",
+  "observed_head_after_abort": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
+  "changed_paths": [
+    ".orchestration/remaining-work/runs/H3-A02/dispatch.json",
+    ".orchestration/remaining-work/runs/H3-A02/problems/P-H3-A02-DEP-MERGE-001.json",
+    ".orchestration/remaining-work/runs/H3-A02/handoff.json"
+  ],
+  "focused_tests": "NOT_RUN_PRE_IMPLEMENTATION_BLOCKER",
+  "candidate_generation": null,
+  "contract_deltas": ["UNRESOLVED_DEPENDENCY_MERGE_CONFLICT"],
+  "problems": ["P-H3-A02-DEP-MERGE-001"],
+  "durable_handoff": ".orchestration/remaining-work/runs/H3-A02/handoff.json",
+  "unlocks": [],
+  "push_status": "PENDING"
+}

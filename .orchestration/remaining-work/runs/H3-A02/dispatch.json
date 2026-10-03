@@ -1,0 +1,49 @@
+{
+  "schema_version": "remaining-work-run-dispatch.v1",
+  "run_id": "h3-a02-batch-003-20261003",
+  "task_id": "H3-A02",
+  "status": "DIRTY_BY_CONTRACT_DELTA",
+  "branch": "execution/h3-a02-batch-003-20261003",
+  "base_sha": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
+  "overlay_version": "h3-a02-overlay-v1.1.0",
+  "packet_preflight": {
+    "status": "PASS",
+    "canonical_main_sha": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+    "core_sha256": "b1293ce6ff088095c93e3cc4101c1176fd8ceff55e0639e0b0e621f84c9dc44d",
+    "dependency_heads": {
+      "H3-A01": "2ffcf162f24580fcaed458a7bab397fd8c15c853"
+    }
+  },
+  "dependency_materialization": {
+    "command": "git merge --no-ff --no-edit 2ffcf162f24580fcaed458a7bab397fd8c15c853",
+    "result": "CONFLICT",
+    "merge_base": "805e1e555185c3bde97e7a2cfe2b8efd31718465",
+    "dependency_parent": "06b86219f8f5a73d158f83d8a4453425ac58a35c",
+    "dependency_parent_is_ancestor_of_base": false,
+    "conflict_paths": [
+      "AGENTS.md",
+      "docs/architecture/SUBAGENT_LANE_PROTOCOL.md",
+      "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md",
+      "src/gate0/adapters/siglip_local.py"
+    ],
+    "disposition": "Merge aborted without conflict resolution; no product code changed."
+  },
+  "workspace_preflight": "NOT_RUN_DEPENDENCY_MERGE_FAILED",
+  "focused_tests": "NOT_RUN_PRE_IMPLEMENTATION_BLOCKER",
+  "candidate_generation": null,
+  "contract_deltas": [
+    {
+      "type": "UNRESOLVED_DEPENDENCY_MERGE_CONFLICT",
+      "dependency": "H3-A01",
+      "paths": [
+        "AGENTS.md",
+        "docs/architecture/SUBAGENT_LANE_PROTOCOL.md",
+        "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md",
+        "src/gate0/adapters/siglip_local.py"
+      ]
+    }
+  ],
+  "problems": ["P-H3-A02-DEP-MERGE-001"],
+  "unlocks": [],
+  "push_status": "PENDING"
+}

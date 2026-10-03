@@ -1,0 +1,23 @@
+{
+  "problem_id": "P-H3-A02-DEP-MERGE-001",
+  "goal_id": "h3-a02-batch-003-20261003",
+  "task_id": "H3-A02",
+  "status": "OPEN",
+  "classification": "DEPENDENCY_MATERIALIZATION_CONFLICT",
+  "scheduler_state": "DIRTY_BY_CONTRACT_DELTA",
+  "base_sha": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
+  "dependency_sha": "2ffcf162f24580fcaed458a7bab397fd8c15c853",
+  "dependency_parent_sha": "06b86219f8f5a73d158f83d8a4453425ac58a35c",
+  "merge_base_sha": "805e1e555185c3bde97e7a2cfe2b8efd31718465",
+  "dependency_parent_is_ancestor_of_base": false,
+  "conflict_paths": [
+    "AGENTS.md",
+    "docs/architecture/SUBAGENT_LANE_PROTOCOL.md",
+    "docs/architecture/THROUGHPUT_FIRST_DEVELOPMENT_PROTOCOL.md",
+    "src/gate0/adapters/siglip_local.py"
+  ],
+  "attempted_action": "git merge --no-ff --no-edit 2ffcf162f24580fcaed458a7bab397fd8c15c853",
+  "evidence": "Exact Launch Bootstrap v2 dependency merge conflicted. The conflict was aborted without resolution; task implementation and focused tests were not started.",
+  "affected_descendants": ["H3-A02"],
+  "resolution_authority": "Reconcile the H3-A01 dependency generation or issue a revised immutable launch overlay; this run must not rewrite either."
+}
