@@ -43,7 +43,10 @@
         "h4_decomposition_guidance",
         "parallelism_contract",
         "failure_policy",
-        "receipt_contract"
+        "receipt_contract",
+        "expected_deliverables",
+        "executor_mode",
+        "resource_class"
       ],
       "properties": {
         "version": {
@@ -111,6 +114,32 @@
         },
         "receipt_contract": {
           "type": "object"
+        },
+        "expected_deliverables": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "executor_mode": {
+          "enum": [
+            "PARALLEL_PORTFOLIO",
+            "SERIAL_TIGHT_COUPLING",
+            "PER_TASK_REVIEW_REQUIRED",
+            "VERIFY_ONLY",
+            "REPAIR_CELL"
+          ]
+        },
+        "resource_class": {
+          "enum": [
+            "LIGHTWEIGHT_CPU_TEST",
+            "HEAVY_CPU",
+            "FFMPEG_HEAVY",
+            "MODEL_MPS",
+            "MIXED_HEAVY",
+            "ENV_ADMIN"
+          ]
         }
       }
     },
