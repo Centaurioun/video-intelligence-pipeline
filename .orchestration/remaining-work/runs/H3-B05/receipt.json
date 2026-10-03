@@ -1,0 +1,56 @@
+{
+  "TASK": "EXECUTE-BATCH006-H3-B05-BUILD",
+  "STATUS": "BUILD_GREEN",
+  "BASE_SHA": "d6309b247a4336c65484d00c3c5a530aa7c3fe64",
+  "HEAD_SHA": "b9e81b72142754d253ea845201eab243fbea46a7",
+  "CHANGED_PATHS": [
+    ".orchestration/remaining-work/runs/H3-B05/lanes/cli.json",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/coordinator.json",
+    ".orchestration/remaining-work/runs/H3-B05/lanes/integration_tests.json",
+    ".orchestration/remaining-work/runs/H3-B05/review/feature-authority-review.json",
+    ".orchestration/remaining-work/runs/H3-B05/review/remediation-disposition.json",
+    "src/vip_fvs/cli.py",
+    "src/vip_fvs/coordinator.py",
+    "tests/vip_fvs/integration/test_product_index_query.py"
+  ],
+  "FOCUSED_TESTS": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_coordinator.py tests/vip_fvs/integration/test_cli_acceptance.py tests/vip_fvs/integration/test_product_index_query.py",
+    "result": "18 passed",
+    "compile": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m compileall -q src/vip_fvs: PASS",
+    "diff_check": "git diff --check 4e03ae874fb78684c1410fb232a071ae697b4224..HEAD: PASS",
+    "tdd": "Initial contract RED 8 failures; repair regression RED against 8929cb8e2f110e7dd56a5a051d0d5d88f39c9085; repaired suite GREEN."
+  },
+  "CANDIDATE_GENERATION": {
+    "commit_sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+    "tree_sha": "9e4ae0bb9410c3c15d96a630adea25b2112c8dcd",
+    "branch": "execution/h3-b05-batch-006-20261003",
+    "integration_base_after_B04": "4e03ae874fb78684c1410fb232a071ae697b4224",
+    "B04_dependency": "73959e08ce962d9d21d294b29a703afc69e54009",
+    "packet_preflight": "PASS",
+    "workspace_preflight": "PASS",
+    "seam_blobs": {
+      "src/vip_fvs/retrieval_adapter.py": "348bf9979e5c2e0a77e338e7cb5ff84910db2ad6",
+      "src/vip_fvs/local_semantic.py": "a00fd25861358a022f1fcfc97eae434f5bd62bc8",
+      "src/vip_fvs/semantic_index.py": "e81fd15ee243b59b02bace14131c9d6b39b66701"
+    }
+  },
+  "CONTRACT_DELTAS": [],
+  "PROBLEMS": [],
+  "DURABLE_HANDOFF": ".orchestration/remaining-work/runs/H3-B05/",
+  "UNLOCKS": [],
+  "PUSH_STATUS": {
+    "branch": "execution/h3-b05-batch-006-20261003",
+    "candidate_push": "PUSHED_NON_FORCE",
+    "canonical_main_merged": false
+  },
+  "FEATURE_REVIEW": {
+    "review_record": ".orchestration/remaining-work/runs/H3-B05/review/feature-authority-review.json",
+    "initial_disposition": "NEEDS_REPAIR",
+    "remediation_record": ".orchestration/remaining-work/runs/H3-B05/review/remediation-disposition.json",
+    "findings": "All three findings repaired and covered by focused regressions."
+  },
+  "SUPPLEMENTAL_CHECKS": {
+    "secret_audit": "PASS: staged high-confidence credential scan and tracked env-file scan",
+    "workspace_verifier": "Ran on fresh canonical-main checkout; unrelated baseline prerequisites failed: curated external checkouts are absent, ignored prototype .env.local is absent, and isolated clone lacks the canonical admin ref. Packet/workspace task preflights passed."
+  }
+}

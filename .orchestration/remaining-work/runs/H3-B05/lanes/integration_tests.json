@@ -44,5 +44,8 @@
     "index_result_provenance": "Per-source source digest, disposition, and row bounds retained.",
     "stable_invocation_ref": "index-local fallback is deterministic."
   },
-  "integrated_candidate_before_receipt": "PENDING"
+  "integrated_candidate_before_receipt": {
+    "sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+    "tree": "9e4ae0bb9410c3c15d96a630adea25b2112c8dcd"
+  }
 }

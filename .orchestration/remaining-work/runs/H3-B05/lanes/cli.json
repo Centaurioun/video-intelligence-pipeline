@@ -33,5 +33,8 @@
   "problems": [],
   "blocker_state": null,
   "state_path": ".orchestration/remaining-work/runs/H3-B05/lanes/cli.json",
-  "integrated_candidate_before_receipt": "PENDING"
+  "integrated_candidate_before_receipt": {
+    "sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+    "tree": "9e4ae0bb9410c3c15d96a630adea25b2112c8dcd"
+  }
 }

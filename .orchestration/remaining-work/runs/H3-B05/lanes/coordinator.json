@@ -33,5 +33,8 @@
   "push_status": "NOT_AUTHORIZED_FROM_CHILD_LANE",
   "candidate_commit_sha": "d4064b9d35e6259575c37c686ebaab88c39b3d71",
   "review_repair": "IndexSummary.results now retained in compact provenance output; covered by B05 integration assertions.",
-  "integrated_candidate_before_receipt": "PENDING"
+  "integrated_candidate_before_receipt": {
+    "sha": "b9e81b72142754d253ea845201eab243fbea46a7",
+    "tree": "9e4ae0bb9410c3c15d96a630adea25b2112c8dcd"
+  }
 }
