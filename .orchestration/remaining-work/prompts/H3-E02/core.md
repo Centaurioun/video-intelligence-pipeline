@@ -1,0 +1,138 @@
+# H3-E02 — Frozen Core h3-e02-core-v1.0.0
+
+This is the launch-stable H1-E task contract. It is **not launch-complete by itself**. A controller-generated Launch Overlay supplies current BASE SHA, exact dependency heads, branch/worktree, open Problems, contract deltas, resource leases, resolved tool/model identity where applicable, and reconciliation head.
+
+## Authority reading order
+
+- `AGENTS.md`
+- `.orchestration/remaining-work/CONTROLLER_START_HERE.md`
+- `.orchestration/remaining-work/atlas/atlas.json`
+- this task's Launch Overlay
+- all exact evidence/code refs below
+
+Repository/Git evidence wins over chat memory. The already-verified FVS chain is the regression baseline; generalize it without upgrading its non-production authority.
+
+## Goal
+
+Generalize the sealed review-bundle and human-decision boundary into deterministic append-only editorial resume semantics with exact revision/refinement/source lineage.
+
+## Required deliverables
+
+- Preserve ReviewBundle as immutable AWAITING_EDITORIAL_DECISION evidence that pins source revision/digest, candidate MATCHED provenance, measured refinement identity/evidence digest, policy/scope digests, and display-only presentation values.
+- Generalize review_bundle.py only where needed to accept the E01 request/refinement identity without weakening its closed dependency digest. Do not place an editorial decision inside the sealed bundle.
+- Preserve HumanDecisionArtifact as EDITORIAL_INFERENCE from principal_kind=human only for the real-decision path. ACCEPT, REJECT, MODIFY remain distinct; model/tool principals cannot decide.
+- Add deterministic editorial resume resolution over a sealed bundle plus append-only decision artifacts: identify zero/one current lineage head; accept idempotent replay of the same digest; reject forks, cycles, dangling supersedes, cross-bundle/source/refinement supersession, and in-place overwrite.
+- REJECT is terminal/planless for that reviewed refinement. MODIFY is planless and requires a new/refined review artifact before a later ACCEPT; it cannot silently mutate the sealed bundle/refinement. ACCEPT is the only decision class eligible to feed E03 plan assembly.
+- Every decision binds target_plan_revision exactly; a later revision requires a new decision or an explicitly inherited prior-plan lineage allowed by E03—never silently retarget an older decision.
+
+## Dependencies
+
+- HARD_BUILD_DEPENDENCY: H3-E01
+
+Reconcile exact dependency heads at launch. A material consumed-contract/interface delta yields `DIRTY_BY_CONTRACT_DELTA`; do not silently bypass the predecessor or create a parallel truth model.
+
+## Consumed contract fingerprints
+
+- vip_fvs_editorial_plan: `5471eebcbf817d5f0bf0bde28355356154ea74f1`
+- gate3_functional_candidate: `1eddef9e31c705f3e07bf55b3de95f8807d1a1ab`
+- gate3_reconciliation: `a2e524da259598a8252185df41ea94e023947f80`
+- vip_fvs_review_bundle: `7224d355e885f7bcedaf82b095e9b3c51f44657d`
+- vip_fvs_human_decision: `91a442e74b8109aaa195a422c7b7e1d46039f5c7`
+
+## Read scope
+
+- AGENTS.md
+- .orchestration/remaining-work/CONTROLLER_START_HERE.md
+- .orchestration/remaining-work/atlas/atlas.json
+- docs/architecture/CANONICAL_CONTRACTS.md#blob=c0b665d70b311dd98b7ff9f4f564b2d5750ed17b
+- docs/project/03_CODEX_EXECUTION_BOOTSTRAP_HANDOFF.md#blob=ce96d0cead988a48fa3b3387fac029309f8baf62
+- docs/audits/2026-09-21-functional-vertical-slice-completion-reconciliation.md
+- docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md#blob=18f4817073e24a24661bdb8e8f49fb0c5fdf2d22
+- docs/portfolio/portfolio-v1/resource-policy-v5.yaml
+- src/vip_fvs/review_bundle.py#blob=7224d355e885f7bcedaf82b095e9b3c51f44657d
+- src/vip_fvs/human_decision.py#blob=91a442e74b8109aaa195a422c7b7e1d46039f5c7
+- src/gate3/editorial.py#blob=2570e60a1b5d9738f8b3e44e49865e2973f8e6a2
+- src/vip_fvs/editorial_plan.py#blob=5471eebcbf817d5f0bf0bde28355356154ea74f1
+- H3-E01 exact dependency head at launch
+
+## Exclusive write domain
+
+- src/gate3/editorial.py
+- src/vip_fvs/review_bundle.py
+- src/vip_fvs/human_decision.py
+- tests/vip_fvs/unit/test_human_decision.py
+- tests/vip_fvs/integration/test_editorial_resume.py
+- .orchestration/remaining-work/runs/H3-E02/
+- tests/vip_fvs/unit/test_review_bundle.py
+
+Persist detailed child findings under `.orchestration/remaining-work/runs/H3-E02/`; root context receives compact synthesis only.
+
+## Mandatory parallel execution contract
+
+- `DISPATCH_INDEPENDENT_H4_CONCURRENTLY`.
+- `ROOT_IS_CONTROL_PLANE`.
+- `RECYCLE_TERMINAL_CHILD_SLOTS`.
+- `EXCLUSIVE_WRITER_OWNERSHIP`.
+- `NO_STOCK_SUBAGENT_DRIVEN_DEVELOPMENT_DEFAULT`.
+- Behavior changes use TDD; unexpected failures use systematic-debugging; success uses verification-before-completion.
+- `ASYNC_FEATURE_REVIEW_ON_VERIFY_FRONTIER`: BUILD_GREEN queues one feature-level review against the exact candidate generation.
+- `VERIFY_DOES_NOT_BLOCK_UNRELATED_BUILD`: verification/repair blocks only dependent convergence, not unrelated READY BUILD.
+
+## H4 decomposition guidance
+
+- Dispatch lanes for sealed-bundle dependency digest, decision validation, supersession graph/resume resolver, ACCEPT/REJECT/MODIFY behavior, and concurrency-safe publication.
+- Use exclusive writers for review_bundle.py, human_decision.py, and gate3/editorial.py. Keep resume resolution pure/read-only except for existing append-only save paths.
+- An adversarial lane must build decision forks/cycles/dangling/cross-lineage supersedes and prove fail-closed behavior.
+- A separate authority critic checks that principal_kind='human' or a string principal_ref is not treated as evidence-backed production/export authority.
+
+## Task-specific frozen contract
+
+- Review bundles and decisions are append-only sealed artifacts; editing history is new identity, not mutation.
+- Human decision evidence class is EDITORIAL_INFERENCE.
+- Decision lineage does not create source/temporal measurement evidence.
+- A human-shaped principal record is not by itself production/export authority.
+- No automatic editorial decision or model QC is permitted.
+
+## Focused TDD / verification hooks
+
+- RED: sealed ReviewBundle round-trip/digest remains stable and cannot be overwritten with a different dependency digest.
+- RED: ACCEPT/REJECT/MODIFY exact dispositions; model/tool/synthetic principal cannot enter real-human decision path.
+- RED: resume resolver finds one current head, is idempotent on same digest, rejects fork/cycle/dangling/cross-lineage supersedes.
+- RED: MODIFY cannot directly build a plan and requires a new review/refinement cycle; REJECT remains planless.
+- RED: ACCEPT pins bundle digest, dependency digest, refinement id/evidence digest, source revision/digest, and exact target plan revision.
+- RED: concurrent publication cannot clobber a sealed decision artifact.
+- PYTHONPATH=src:. .venv-gate0/bin/python -m pytest -q tests/vip_fvs/unit/test_review_bundle.py tests/vip_fvs/unit/test_human_decision.py tests/vip_fvs/integration/test_editorial_resume.py
+- git diff --check
+
+Meaningful behavioral RED first; environment/tool absence is not a behavioral RED. Run disjoint lightweight test shards concurrently. Heavy FFmpeg work must use the task's declared resource lease and must not serialize unrelated lightweight work.
+
+## Failure policy
+
+- Unexpected failures use systematic-debugging before repair.
+- Maximum three evidence-supported failed remediation generations per load-bearing root-cause family.
+- PARK only affected descendants after bounded exhaustion; unrelated READY work continues.
+- Temporal authority, source integrity, human-decision lineage, evidence-class, and receipt-integrity failures fail closed.
+- Do not widen to protected media/production/provider/model authority to rescue a test.
+
+## Prohibited scope
+
+- production export, publication, distribution, or any production_eligible/export_eligible grant
+- protected/archive-media execution without separate current exact-source authorization
+- provider/cloud inference or transport
+- model/checkpoint download/change
+- semantic/model timestamps used as exact edit boundaries
+- seconds × nominal FPS conversion for VFR/frame authority
+- source mutation, rewrite, replacement, deletion, or cleanup
+- automatic editorial ACCEPT/PASS by model/tool
+- fabricated principal authority, policy authority, visual/audio observation, or Gate promotion
+- canonical-main integration
+- destructive Git operations
+
+## Terminal receipt
+
+Persist detailed state under `.orchestration/remaining-work/runs/H3-E02/`.
+
+Return exactly:
+`TASK, STATUS, BASE_SHA, HEAD_SHA, CHANGED_PATHS, FOCUSED_TESTS, CANDIDATE_GENERATION, CONTRACT_DELTAS, PROBLEMS, DURABLE_HANDOFF, UNLOCKS, PUSH_STATUS`.
+
+Allowed terminal statuses include `BUILD_GREEN`, `PARKED`, `BLOCKED`, and `DIRTY_BY_CONTRACT_DELTA`. Every completion claim requires exact candidate Git identity plus observed verification evidence.
