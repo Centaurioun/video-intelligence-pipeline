@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "problem_id": "P-G0R-T9-PRIMITIVE-PROVENANCE",
+  "goal_id": "goal-20260924-g0-rev18",
+  "status": "RESOLVED",
+  "root_cause_family": "N4A_TO_N4B_PRIMITIVE_PROVENANCE",
+  "severity": "LOAD_BEARING",
+  "evidence": {
+    "frozen_contract": "spec \u00a78.2 requires N4b to serialize the four values measured at N4a exactly once; V7 Task 9 seal call receives only the fresh capability",
+    "implementation": "Task8 boundary returns N4ABoundaryPrimitive separately from N4ASealCapability; private registry stores only handle, context, generation, kind, used",
+    "independent_reviews": [
+      "Task9 privacy review",
+      "Task9 seal/lineage review"
+    ],
+    "candidate_sha": "884e9fc814135b5251fdc8f94e99197b2a96b77d"
+  },
+  "impact": "Task9 cannot retain contemporaneous N4a measurements without forbidden recomputation or a mutable unrelated side channel.",
+  "remediation": "Narrow Task8 follow-up: bind measured primitive to verifier-private capability lifecycle state, expose only a single-use private consume operation for Task9, preserve public capability opacity and exact five primitive fields; then replay Task9 candidate over the corrected dependency base.",
+  "attempts": 1,
+  "boundary": "No live build/sign, codesign, provider/model, host scan, protected-media operation, Gate promotion, or canonical-main integration.",
+  "resolution": "Accepted Task8 follow-up binds exact immutable N4ABoundaryPrimitive to the capability private lifecycle record, validates exact capability/context/generation/lifecycle, consumes once, and clears the primitive slot. Independent review accepted; root reran frozen Task8 inventory and full unit suite.",
+  "accepted_candidate_head": "21827d08142e97dbd6b4441d31435252b7d49eef",
+  "integrated_code_head": "1d6e4f0820dc6481338ab91afd745300e748d375",
+  "review_memo_commit": "58c6c0ef0cb2f54a9ac7140e2e61d372c4167ceb",
+  "verification": {
+    "task8_focused": "105 passed",
+    "gate0_unit": "1341 passed",
+    "exact_inventory": "105/105",
+    "diff_check": "PASS"
+  }
+}

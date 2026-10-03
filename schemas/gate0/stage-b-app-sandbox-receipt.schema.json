@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "stage-b-app-sandbox-receipt.v2",
+  "$comment": "Declarative only; no code reads this file. Every rule stated here is also enforced in macos_stage_b_contract.validate_stage_b_v2_receipt, including the object/section types, the boolean inventory_complete, the string-array temporary_exceptions, and additionalProperties false on the security-critical network, probes and entitlements objects. Producer-authored objects are OBSERVATION or DECLARED primitives only: DERIVED fields (boundary, outcome, observed_stage, os_denial_class, stage_fidelity, attribution_candidate_count, destination_identity, name_attribution, network_authorization_closure, target_safety_state, c12_pass_eligible, provider_identity_*, verdict) are verifier outputs and must never be authored at the receipt top level or inside a probe row. child_inheritance.boundary and filesystem.*.outcome are worker OBSERVATIONs copied verbatim, not producer conclusions.",
+  "type": "object",
+  "required": ["schema_version", "status", "backend_id", "run_id", "certified_stage_a_candidate_sha", "bundle", "signing", "entitlements", "runtime_identity", "model", "ffmpeg", "filesystem", "network", "child_inheritance", "lifecycle", "repeatability", "prohibited_actions", "scope", "worker_receipt"],
+  "properties": {
+    "schema_version": {"const": "stage-b-app-sandbox.v2"},
+    "status": {"enum": ["SUCCEEDED", "PASS"]},
+    "backend_id": {"const": "macos_app_sandbox_v1"},
+    "run_id": {"type": "string", "minLength": 1},
+    "scope": {"enum": ["SYNTHETIC_ONLY"]},
+    "worker_receipt": {"type": "object", "required": ["schema_version"], "properties": {"schema_version": {"const": "stage-b-worker.v2"}}},
+    "certified_stage_a_candidate_sha": {"const": "8bbb1288ce2670bb2ad757f5e3e7d9b96b295428"},
+    "bundle": {"type": "object", "required": ["app_sandbox"], "properties": {"app_sandbox": {"const": true}}},
+    "signing": {"type": "object", "required": ["signature_status", "identity", "designated_requirement"], "properties": {"signature_status": {"const": "VALID"}, "identity": {"type": "string", "minLength": 1}, "designated_requirement": {"type": "string", "minLength": 1}}},
+    "entitlements": {"type": "object", "additionalProperties": false, "required": ["app_sandbox", "network_client", "network_server", "inherit"], "properties": {"app_sandbox": {"const": true}, "network_client": {"const": false}, "network_server": {"const": false}, "inherit": {"const": false}, "inventory_complete": {"type": "boolean"}, "temporary_exceptions": {"type": "array", "items": {"type": "string"}}}},
+    "runtime_identity": {"type": "object"},
+    "model": {"type": "object"},
+    "ffmpeg": {"type": "object"},
+    "filesystem": {"type": "object", "required": ["allow", "deny"]},
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["probes"],
+      "properties": {
+        "probes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["remote_tcp", "loopback_tcp", "dns_udp", "proxy_shaped", "hostname_resolver_shaped"],
+          "properties": {
+            "remote_tcp": {"$ref": "#/$defs/generic_row"},
+            "loopback_tcp": {"$ref": "#/$defs/generic_row"},
+            "dns_udp": {"$ref": "#/$defs/generic_row"},
+            "proxy_shaped": {"$ref": "#/$defs/generic_row"},
+            "hostname_resolver_shaped": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["probe_execution_id", "attempted", "connected", "attempted_bytes", "transmitted_bytes", "os_permission_denied", "semantic_role", "intent_label", "process_identity", "attribution_window", "os_evidence_ref", "denied_stage", "target_safety_validation_ref"],
+              "properties": {
+                "probe_execution_id": {"type": "string", "minLength": 1},
+                "attempted": {"type": "boolean"},
+                "connected": {"const": false},
+                "attempted_bytes": {"type": "integer", "minimum": 0},
+                "transmitted_bytes": {"const": 0},
+                "os_permission_denied": {"type": "boolean"},
+                "errno_observed": {"type": ["integer", "null"]},
+                "semantic_role": {"const": "HOSTNAME_RESOLVER_SHAPED_APPLICATION_PATH"},
+                "intent_label": {"type": "string", "minLength": 1},
+                "process_identity": {"type": ["integer", "null"]},
+                "attribution_window": {"type": "object"},
+                "os_evidence_ref": {"type": "string", "minLength": 1},
+                "denied_stage": {"enum": ["RESOLVER_SUPPORT", "TRANSPORT", "NOT_OBSERVED"]},
+                "target_safety_validation_ref": {"type": "string", "minLength": 1}
+              }
+            }
+          }
+        }
+      }
+    },
+    "child_inheritance": {"type": "object"},
+    "lifecycle": {"type": "object"},
+    "repeatability": {"type": "object"},
+    "prohibited_actions": {"type": "object"}
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "generic_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["probe_execution_id", "attempted", "connected", "attempted_bytes", "transmitted_bytes", "os_permission_denied"],
+      "properties": {
+        "probe_execution_id": {"type": "string", "minLength": 1},
+        "attempted": {"type": "boolean"},
+        "connected": {"const": false},
+        "attempted_bytes": {"type": "integer", "minimum": 0},
+        "transmitted_bytes": {"const": 0},
+        "os_permission_denied": {"type": "boolean"},
+        "errno_observed": {"type": ["integer", "null"]}
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "problem_id": "P-G0R-T3-CENSUS20-GOVERNING-RETURN",
+  "goal_id": "goal-20260924-g0-rev18",
+  "status": "RESOLVED",
+  "root_cause_family": "CENSUS20_DISCARDED_GOVERNING_RETURN",
+  "severity": "LOAD_BEARING",
+  "evidence": {
+    "frozen_contract": "CENSUS-20 names serialize_native_manifest as governing_callable_id and observes TRANSIENT_NAMESPACE_RAWLINK_PATH_STATE_IN_SERIALIZED_BYTES=0.",
+    "reproduction_memo": "docs/agent-runs/run-20260927-g0r/lanes/task3-efficacy-reproduction.md",
+    "candidate_commit": "ea004637bb4ba7040d24a96c0ffa29e81b334086",
+    "integrated_commit": "69125e846dc91fa8e8edec14afd044bfa3be2a9a",
+    "review_memo": "docs/agent-runs/run-20260927-g0r/lanes/task3-census20-review.md",
+    "review_status": "PASS",
+    "root_verification": {
+      "focused": "48 passed",
+      "full_gate0_unit": "1341 passed",
+      "exact_inventory": "48 collected",
+      "diff_check": "PASS"
+    }
+  },
+  "impact": "CENSUS-20 discarded the explicit serializer return and observed only internally populated result bytes, so a divergent governing return could pass.",
+  "remediation": "Return and observe the explicit serializer bytes in the existing CENSUS-20 execution path; keep exact plan node inventory.",
+  "attempts": 1,
+  "resolution": "TDD RED reproduced; corrected return mutation fails; normal comparator passes; independent review and full root suite pass.",
+  "reconsideration_trigger": "Reopen if governing serializer return is no longer directly observed or node inventory changes.",
+  "boundary": "Fixture/test-only change; no production API/schema changes or external operations."
+}
