@@ -29,7 +29,8 @@ Durable progress:
 - Chunk D2 complete on `execution/remaining-work-prompts-h1-b-20261003@97082e54de6bd1197e03dc1ab5b8ef0068ba7e42`: H1-B `H3-B01..H3-B05` Frozen Cores are versioned/hash-bound; combined library now contains **12** frozen cores across H1-A/H1-B.
 - Chunk D3 complete on `execution/remaining-work-prompts-h1-c-20261003@14c4d3ba737e2b8658a13c49836a17f49b2f0e11`: H1-C `H3-C01..H3-C05` Frozen Cores are versioned/hash-bound; combined library now contains **17** frozen cores across H1-A/H1-B/H1-C.
 - Chunk D4 complete on `execution/remaining-work-prompts-h1-d-20261003@daf56385d0d9777f5d90abeb479a1e3c2112c9db`: H1-D `H3-D01..H3-D05` Frozen Cores are versioned/hash-bound; combined library now contains **22** frozen cores across H1-A..H1-D.
-- Next: **Chunk D5 / Phase 5 — generate/version/validate H1-E Frozen Core prompts only (H3-E01..H3-E05).**
+- Chunk D5 complete on `execution/remaining-work-prompts-h1-e-20261003@bd8ab438e792801cebb58706dce76a974b984ca5`: H1-E `H3-E01..H3-E05` Frozen Cores are versioned/hash-bound; combined library now contains **27** frozen cores across H1-A..H1-E.
+- Next: **Chunk D6 / Phase 5 — generate/version/validate H1-F Frozen Core prompts only (H3-F01..H3-F03).**
 - No Launch Pack exists and no Codex execution prompt has been dispatched.
 
 Do not reinterpret older sections below as requiring four roots, one heavy job, or serial chapter/certification barriers.

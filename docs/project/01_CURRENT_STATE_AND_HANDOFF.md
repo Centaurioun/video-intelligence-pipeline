@@ -21,7 +21,7 @@ Current behavior:
 - Future work is represented by the Remaining Work Atlas plus versioned prompt cores/launch overlays/Launch Packs. Fresh controllers reconcile deltas instead of redesigning the backlog.
 - Current H0=100 targets the authorized local-first implementation+verification finish line; separately authorized protected/archive/provider/production/Gate work remains outside that denominator until rebaseline.
 
-## 0B. 2026-10-03 Remaining-Work Atlas Chunk-D4 checkpoint
+## 0B. 2026-10-03 Remaining-Work Atlas Chunk-D5 checkpoint
 
 Chunk A policy promotion remains canonical on `main`.
 
@@ -36,26 +36,30 @@ Prompt-library durable chain:
 - D2 / H1-B: `execution/remaining-work-prompts-h1-b-20261003@97082e54de6bd1197e03dc1ab5b8ef0068ba7e42`
 - D3 / H1-C: `execution/remaining-work-prompts-h1-c-20261003@14c4d3ba737e2b8658a13c49836a17f49b2f0e11`
 - D4 / H1-D: `execution/remaining-work-prompts-h1-d-20261003@daf56385d0d9777f5d90abeb479a1e3c2112c9db`
+- D5 / H1-E: `execution/remaining-work-prompts-h1-e-20261003@bd8ab438e792801cebb58706dce76a974b984ca5`
 
-Current D4 state:
+Current D5 state:
 
-- H1-D prompt cores frozen: `H3-D01..H3-D05`
-- combined frozen prompt cores: `22` across `H1-A..H1-D`
-- retained Gate-1 controller disposition: reimplement useful mechanics; do not merge as-is
-- certified synthetic candidate `2db80cdc...`: mechanism reference only
-- stale real-execution/controller eligibility: not imported
-- current real Gate-1 benchmark: `NOT_AUTHORIZED`
-- current executable retrieval query modality: `TEXT`; image/video-reference are typed future seams only
-- generated/synthetic harness may prove protocol readiness only; no real winner or Gate promotion
+- H1-E prompt cores frozen: `H3-E01..H3-E05`
+- combined frozen prompt cores: `27` across `H1-A..H1-E`
+- verified FVS chain is the regression baseline, not replaced
+- temporal authority remains source-native measured PTS/timebase only
+- semantic candidates remain `MATCHED` and non-binding until measured refinement
+- human editorial decisions remain `EDITORIAL_INFERENCE` and sealed append-only lineage
+- plan revisions are digest-bound and exact prior-revision linked
+- render scope remains `NON_PRODUCTION_PREVIEW`
+- E04 resource class: `FFMPEG_HEAVY` under resource-policy v5; generated/non-protected fixtures only for automated real-tool runs
+- independent verifier + TechnicalQC + receipt closure does not grant production/export authority
+- visual/audio/editorial suitability remains `NOT_OBSERVED` unless separately evidenced
 - GitHub refetch/hash/metadata static audit: `PASS`
 - exact branch runtime verifier: `NOT_OBSERVED`
-- controller state: `PROMPT_LIBRARY_PARTIAL_H1_A_H1_B_H1_C_H1_D_FROZEN`
+- controller state: `PROMPT_LIBRARY_PARTIAL_H1_A_H1_B_H1_C_H1_D_H1_E_FROZEN`
 - Launch Overlay generated: `NO`
 - Launch Pack generated: `NO`
 - prompts dispatched: `NO`
-- next chunk: **D5 — generate/version/validate H1-E Frozen Core prompt packets (H3-E01..H3-E05)**
+- next chunk: **D6 — generate/version/validate H1-F Frozen Core prompt packets (H3-F01..H3-F03)**
 
-Do not regenerate H1-A..H1-D merely because their prompt files are not yet on `main`; resume from the exact D4 branch/closeout above.
+Do not regenerate H1-A..H1-E merely because their prompt files are not yet on `main`; resume from the exact D5 branch/closeout above.
 
 
 ## 0. 2026-09-24 Execution Portfolio Current-State Override
