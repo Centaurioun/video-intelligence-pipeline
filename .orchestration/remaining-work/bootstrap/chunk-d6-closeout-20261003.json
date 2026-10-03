@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "record_type": "remaining_work_chunk_d6_closeout",
+  "date": "2026-10-03",
+  "chunk": "D6",
+  "phase": "5-H1-F",
+  "branch": "execution/remaining-work-prompts-h1-f-20261003",
+  "pre_closeout_head": "dd09206e4447f57c0c8b0dc996253f5274b7f4b8",
+  "chapter": {
+    "id": "H1-F",
+    "title": "Reliability / scale measurement and recovery evidence",
+    "weight": 7,
+    "prompt_count": 3,
+    "task_ids": [
+      "H3-F01",
+      "H3-F02",
+      "H3-F03"
+    ]
+  },
+  "chapter_rulings": {
+    "baseline": "PORT_CERTIFIED_GATE2_SYNTHETIC_MECHANISMS_REIMPLEMENT_CURRENT_CONTRACTS",
+    "real_reliability_scale_outcome": "NOT_OBSERVED",
+    "mechanism_adoption": "NONE_PRESELECTED",
+    "preregistration": "SEALED_DIGEST_BOUND_FAIL_CLOSED",
+    "baseline_implementation_identity": "DESCRIPTIVE_ALLOWED_NOT_MECHANISM_PRESELECTION",
+    "measurements": "MEASURED_ONLY_OR_EXPLICIT_NOT_OBSERVED",
+    "restart_recovery": "GENERATED_SYNTHETIC_CURRENT_PIPELINE_SEAMS",
+    "dependency_binding": "EXACT_H3_C04_H3_E05_AND_F_PREDECESSOR_HEADS_AT_LAUNCH",
+    "heavy_resource": "H3_F03_HEAVY_CPU_RESOURCE_POLICY_V5",
+    "protected_archive_execution": false,
+    "provider_cloud_activity": false,
+    "production_eligible": false,
+    "gate2_m4_ready": false,
+    "gate_promotion": false
+  },
+  "ownership_rulings": {
+    "f01": "measurement + preregistration + measurement/preregistration schemas; file-level tests; minimal gate2 package seam",
+    "f02": "generated workload + fault + recovery apparatus; file-level tests",
+    "f03": "decision + verifier + CLI + disposition schema; file-level tests",
+    "broad_tests_gate2_writer_removed": true
+  },
+  "preserved_gate2_mechanism_blobs": {
+    "protocol": "04ea5cd54eada4ac0d0610f8f4628a7c871987b7",
+    "measure": "07588fc7c721068b678f41023f7358b53c275c0b",
+    "preregistration_schema": "3530190eabd6efccfae0cb090423c310c6e12c02",
+    "measurement_schema": "0bf2b12cd75a0d72e815e82089f180a7d5e04070",
+    "faults": "5fe858a9087e8c2a7bc8eb1cff4bb6590d06d2f1",
+    "workload": "07a009b09890f7bede1087874e9242e064d8aacb",
+    "model": "b3808a664c4e78a504d642c734277bbf833bdb3d",
+    "experiments": "0a4e1f57274ea1b7575ac6e0b96327fd1e515a9c",
+    "decision": "061d8b9bf2c32c3d7ba68cb7e70c6c99478a045e",
+    "verify": "a692e5036a8d5c75251b1c2416bbafda5ead2368",
+    "cli": "ce1004bca5a5912dc08abc29f2ea4609fda58d87",
+    "discrimination": "c78ad0b63693d73d22ed4faacf0858a8cfdc03d3",
+    "disposition_schema": "c2052f28b8bd6e9e12eae0903269cc095d264e9e"
+  },
+  "frozen_cores": [
+    {
+      "task_id": "H3-F01",
+      "version": "h3-f01-core-v1.0.0",
+      "sha256": "ce49ae74ebc78d5642d957684fafc170c7bbbd15ce09b452d396861d15695693",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    },
+    {
+      "task_id": "H3-F02",
+      "version": "h3-f02-core-v1.0.0",
+      "sha256": "59079ef8cdab590c6c0aadb0e421688102fbf6a72b2cd5fa7e4d6c1ba87f8318",
+      "resource_class": "LIGHTWEIGHT_CPU_TEST"
+    },
+    {
+      "task_id": "H3-F03",
+      "version": "h3-f03-core-v1.0.0",
+      "sha256": "426dffec0606b65f50dd73e1d90aa9c98cb90e68233db05ee45d6d7e2166e037",
+      "resource_class": "HEAVY_CPU"
+    }
+  ],
+  "combined_prompt_library": {
+    "generated_chapters": [
+      "H1-A",
+      "H1-B",
+      "H1-C",
+      "H1-D",
+      "H1-E",
+      "H1-F"
+    ],
+    "total_frozen_core_count": 30
+  },
+  "verification": {
+    "github_refetch_sha256_recalculation": "PASS",
+    "core_json_atlas_dependency_match": "PASS",
+    "core_json_atlas_write_domain_match": "PASS",
+    "core_json_atlas_consumed_contract_match": "PASS",
+    "executor_resource_match": "PASS",
+    "mandatory_parallelism_hooks": "PASS",
+    "launch_only_fields_absent_from_frozen_core": "PASS",
+    "self_consistency_test_static_reconciliation": "PASS_AFTER_ONE_BOUNDED_REPAIR",
+    "self_consistency_repair_root_cause": "single-occurrence textual replacement left one stale H1-E library_state assertion; corrected in dd09206e4447f57c0c8b0dc996253f5274b7f4b8",
+    "earlier_h1_a_through_h1_e_prompt_file_drift": 0,
+    "prompts_outside_generated_chapters": 0,
+    "static_errors": 0,
+    "branch_changed_paths_prompt_control_only": true,
+    "exact_branch_workflow_runs": 0,
+    "exact_branch_commit_statuses": 0,
+    "exact_branch_runtime_verifier": "NOT_OBSERVED",
+    "exact_branch_runtime_reason": "No GitHub Actions workflow run or commit status exists for exact D6 candidate dd09206e4447f57c0c8b0dc996253f5274b7f4b8, and the connected GitHub surface cannot execute the repository-local test suite."
+  },
+  "controller_state": "PROMPT_LIBRARY_PARTIAL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_FROZEN",
+  "next_chunk": "D7",
+  "launch_overlays_generated": false,
+  "launch_pack_generated": false,
+  "prompts_dispatched": false,
+  "product_or_gate_execution_started": false
+}
