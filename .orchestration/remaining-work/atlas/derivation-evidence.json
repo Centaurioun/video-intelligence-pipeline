@@ -137,6 +137,24 @@
         "certified synthetic candidate 2db80cdc666ef28e00e078db53d107b00a2bd41c",
         "docs/research/pre-astra/04-multimodal-retrieval.md"
       ]
+    },
+    {
+      "chapter": "H1-E",
+      "ruling": "Generalize the already-verified single-source REAL FVS chain rather than replacing it: semantic candidates remain MATCHED/non-binding; exact authority starts only at source-native measured PTS refinement; sealed review bundles and append-only human decision lineage own editorial resume; edit plans pin exact revision/refinement/evidence digests; rendering remains NON_PRODUCTION_PREVIEW; verifier/QC/receipt success never grants production/export authority.",
+      "evidence": [
+        "docs/audits/2026-09-21-real-source-fvs-mainline-integration-reconciliation.md",
+        "docs/audits/2026-09-21-functional-vertical-slice-completion-reconciliation.md",
+        "src/vip_fvs/refinement_adapter.py",
+        "src/vip_fvs/review_bundle.py",
+        "src/vip_fvs/human_decision.py",
+        "src/vip_fvs/real_plan.py",
+        "src/vip_fvs/local_preview.py",
+        "src/vip_fvs/real_preview_verifier.py",
+        "src/vip_fvs/real_preview_qc.py",
+        "src/vip_fvs/real_preview_receipt.py",
+        "src/gate3/refinement.py",
+        "src/gate3/plan.py"
+      ]
     }
   ]
 }
