@@ -1,0 +1,46 @@
+{
+  "schema_version": "remaining-work-authority-backlog.v1",
+  "active_h0_includes_these": false,
+  "entries": [
+    {
+      "id": "AUTH-01",
+      "title": "Protected/archive-media execution or archive-wide traversal",
+      "state": "BLOCKED_AUTHORITY"
+    },
+    {
+      "id": "AUTH-02",
+      "title": "Real Gate-1 benchmark outcome and winner selection",
+      "state": "BLOCKED_AUTHORITY"
+    },
+    {
+      "id": "AUTH-03",
+      "title": "Real Gate-2 workload/scale outcome and M4 promotion evidence",
+      "state": "BLOCKED_AUTHORITY"
+    },
+    {
+      "id": "AUTH-04",
+      "title": "Production render/export/publication/distribution",
+      "state": "BLOCKED_AUTHORITY"
+    },
+    {
+      "id": "AUTH-05",
+      "title": "Provider/cloud inference or provider transport beyond separately authorized diagnostics",
+      "state": "BLOCKED_AUTHORITY"
+    },
+    {
+      "id": "AUTH-06",
+      "title": "Model/checkpoint download or model-family change not already authorized",
+      "state": "BLOCKED_AUTHORITY"
+    },
+    {
+      "id": "AUTH-07",
+      "title": "Gate promotion / maturity promotion records requiring separate owner ruling",
+      "state": "BLOCKED_AUTHORITY"
+    },
+    {
+      "id": "AUTH-08",
+      "title": "Gate-3 protected/real-media production QC validation",
+      "state": "BLOCKED_AUTHORITY"
+    }
+  ]
+}
