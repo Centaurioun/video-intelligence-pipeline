@@ -1,0 +1,36 @@
+{
+  "schema_version": "remaining-work-launch-overlay.v1",
+  "base_sha": "4474af4ca6157ee215b66047fc4a3eed1337b476",
+  "worktree": null,
+  "resource_leases": {
+    "LIGHTWEIGHT_CPU_TEST": 16,
+    "HEAVY_CPU": 2,
+    "FFMPEG_HEAVY": 2,
+    "MODEL_MPS": 2,
+    "MIXED_HEAVY": 1,
+    "ENV_ADMIN": 1
+  },
+  "reconciled_at_head": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24",
+  "task_id": "H3-E03",
+  "version": "h3-e03-overlay-after-e01-cd-001-v1.0.0",
+  "dependency_heads": {
+    "H3-E01": "5a092cd27f7eebfa61c6e2736e537aa0f2899d24"
+  },
+  "branch": "NOT_LAUNCHED",
+  "open_problem_ids": [
+    "H3-E01-CD-001"
+  ],
+  "contract_deltas": [
+    {
+      "delta_id": "H3-E01-CD-001",
+      "contract_id": "gate3_refinement",
+      "fingerprint": "a27f0081a94900ad3abc37f09e04d26345428062",
+      "status": "PENDING_H3_E02_AND_H3_E03_LINEAGE_RECONCILIATION",
+      "missing_dependency_candidate": {
+        "task_id": "H3-E02",
+        "state": "NOT_OBSERVED"
+      }
+    }
+  ],
+  "resolved_model_identity": "NOT_OBSERVED (H3-E03 remains NOT_LAUNCHED)"
+}

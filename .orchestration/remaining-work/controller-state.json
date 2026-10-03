@@ -10,8 +10,7 @@
   "prompt_library_state": "FULL_H1_A_H1_B_H1_C_H1_D_H1_E_H1_F_H1_G_FROZEN",
   "progress_summary_ref": ".orchestration/remaining-work/atlas/progress.json",
   "open_problem_refs": [
-    ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-E01-PROBLEM-001",
-    ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json#H3-E01-CD-001"
+    ".orchestration/remaining-work/runs/H3-B04/problems/H3-B04-CD-001.json"
   ],
   "known_local_lineage_ref": ".orchestration/remaining-work/bootstrap/known-local-lineage-20261003.json",
   "next_chunk": "EXECUTION_BATCH_003",
@@ -32,10 +31,10 @@
   "prompts_dispatched": false,
   "pre_dispatch_readiness_ref": ".orchestration/remaining-work/verification/pre-dispatch-hardening-readiness-20261003.json",
   "launch_base_sha": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
-  "phase9_status": "BATCH_002_RECONCILED_BATCH_003_GENERATED_NOT_DISPATCHED",
-  "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-002/manifest.json",
+  "phase9_status": "BATCH_003_RECONCILED_BATCH_004_PENDING_RENDER",
+  "last_dispatched_pack_ref": ".orchestration/remaining-work/launch-packs/batch-003/manifest.json",
   "current_launch_pack_dispatched": false,
-  "last_reconciliation_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json",
+  "last_reconciliation_ref": ".orchestration/remaining-work/reconciliation/batch-003-reconciliation-20261003.json",
   "active_recovery_prompt_refs": [],
   "reconciliation_verification_ref": ".orchestration/remaining-work/reconciliation/batch-002-reconciliation-20261003.json",
   "current_launch_pack_state": "GENERATED_NOT_DISPATCHED"

@@ -1,0 +1,30 @@
+{
+  "schema_version": "h3-a02-feature-review.v1",
+  "run_id": "h3-a02-batch-003-20261003",
+  "lane_id": "VERIFY-H3-A02-49b62f27",
+  "status": "COMPLETE",
+  "verdict": "READY",
+  "base_sha": "8a658008c8e92277537b7c50f836525896798bb2",
+  "candidate_sha": "49b62f27fa70f499fac3cab3c3c9dded1054bd2a",
+  "candidate_tree": "88d420d9948929252dec740a4f0eeeca07d39856",
+  "worktree": "/Users/yusuf/.codex/worktrees/h3-a02-feature-review/video-intelligence-pipeline",
+  "write_mode": "READ_ONLY",
+  "changed_paths": [
+    "src/gate0/feasibility/macos_stage_b_evidence_projection.py",
+    "tests/gate0/unit/test_evidence_projection.py"
+  ],
+  "findings": [],
+  "blocker": null,
+  "declined_to_judge": [
+    "Task-5 public projection/serialization outside the candidate diff.",
+    "Task-6 same-flow orchestration outside the candidate diff."
+  ],
+  "review_checks": [
+    "Exact source and primitive classes.",
+    "Retained member, digest, slot, and identity tuple shapes and cross-field rules.",
+    "Exact aliases for every parsed field.",
+    "No filesystem, capture, raw parser, or hash entrypoints.",
+    "Focused malformed-shape and alias tests.",
+    "git diff --check clean."
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "schema_version": "remaining-work-execution-receipt.v1",
+  "task_id": "H3-B04",
+  "status": "BUILD_GREEN",
+  "base_sha": "2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b",
+  "dependency_heads": {
+    "H3-B01": "4bbb267c654dbe3c251041da4b297d7ef1f48556",
+    "H3-B03": "b73416b731b5332d780c56692ee5f42911d1fae8"
+  },
+  "execution_branch": "execution/h3-b04-batch-003-20261003",
+  "overlay_authority_note": "The canonical overlay binds valid full Git SHA 2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b. The Base token supplied in chat did not resolve as a Git object; packet and workspace preflights used the canonical overlay value.",
+  "candidate_generation": {
+    "sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+    "tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df",
+    "reviewed_candidate_before_test_assertion_update": "c99b29d60aad945593ac160991f6d9b250460dbb"
+  },
+  "changed_paths": [
+    "src/vip_fvs/semantic_index.py",
+    "src/vip_fvs/local_semantic.py",
+    "src/vip_fvs/retrieval_adapter.py",
+    "tests/vip_fvs/unit/test_semantic_index.py",
+    "tests/vip_fvs/unit/test_local_semantic.py",
+    "tests/vip_fvs/unit/test_retrieval_adapter.py",
+    ".orchestration/remaining-work/runs/H3-B04/lanes/semantic-index.json",
+    ".orchestration/remaining-work/runs/H3-B04/lanes/retrieval-adapter.json",
+    ".orchestration/remaining-work/runs/H3-B04/lanes/local-semantic.json",
+    ".orchestration/remaining-work/runs/H3-B04/review/H3-B04-VERIFY-01.md",
+    ".orchestration/remaining-work/runs/H3-B04/receipt.json"
+  ],
+  "focused_tests": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q tests/vip_fvs/unit/test_retrieval_adapter.py tests/vip_fvs/unit/test_local_semantic.py tests/vip_fvs/unit/test_semantic_index.py",
+    "result": "13 passed",
+    "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009"
+  },
+  "broader_tests": {
+    "command": "PYTHONPATH=experiments:src:. /Users/yusuf/Repos/video-intelligence-pipeline/.venv/bin/python -m pytest -q",
+    "result": "881 passed, 10 skipped, 3 failed",
+    "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+    "baseline_reproduction": "All 3 failures reproduce at dependency-materialized baseline 6a925c80b5d8f577dd9c287a1b97f1a09eafccfa.",
+    "failures": [
+      "test_controller_bootstrap_state_is_self_locating: controller stage is RECONCILED_NEXT_PACK_GENERATED_UNDISPATCHED rather than the stale expected PROMPTS_READY_FOR_DISPATCH",
+      "test_first_real_launch_pack_binds_the_six_root_ready_frontier: atlas node state is VERIFIED rather than the stale expected READY",
+      "test_real_amendment_records_match_manifest_identity: current origin manifest contains amendment ordinals [1, 2, 3] rather than stale expected [1, 2]"
+    ]
+  },
+  "static_checks": {
+    "compileall": "PASS: python -m compileall -q src/vip_fvs experiments/persistent_local_index",
+    "diff_check": "PASS",
+    "semantic_import_boundary": "PASS: focused AST/import assertion; engine implementation imports are confined to src/vip_fvs/semantic_index.py among the seam modules",
+    "remaining_work_atlas_verifier": "PASS: current canonical Batch-003 launch pack with prompt metadata",
+    "packet_preflight": "PASS against canonical origin/main 4474af4ca6157ee215b66047fc4a3eed1337b476",
+    "workspace_preflight": "PASS at candidate ancestry with both exact dependency heads"
+  },
+  "code_review": {
+    "lane": "H3-B04-VERIFY-01",
+    "reviewed_range": "6a925c80b5d8f577dd9c287a1b97f1a09eafccfa..c99b29d60aad945593ac160991f6d9b250460dbb",
+    "review_commit": "cd59fee7ab425238baac2c3f7040239e5d1a5bdb",
+    "disposition": "ACCEPTED",
+    "verdict": "Ready; no Critical or Important defects",
+    "minor_finding": "Compatibility assertions did not explicitly cover all frozen SearchHit provenance fields; resolved by test assertions in candidate 73959e08ce962d9d21d294b29a703afc69e54009.",
+    "review_memo": ".orchestration/remaining-work/runs/H3-B04/review/H3-B04-VERIFY-01.md",
+    "reviewer_test_environment_limit": "Reviewer could not collect focused tests because its environment lacked NumPy. Parent ran the focused suite successfully on the exact candidate."
+  },
+  "routine_prerequisite_recovery": {
+    "package": "torch",
+    "resolved_version": "2.14.1",
+    "package_manager": "pip",
+    "environment": "/Users/yusuf/Repos/video-intelligence-pipeline/.venv (Python 3.14.7)",
+    "retrieval": "public package registry; binary wheel; approximately 127 MB",
+    "scope": "development/test prerequisite only; no repository dependency or lockfile changed; no model weights downloaded"
+  },
+  "workspace_verifier": {
+    "command": "scripts/verify-workspace.sh",
+    "result": "FAIL with 4 unrelated/stale checks",
+    "details": [
+      "Requires current branch name main, conflicting with the authorized execution-branch-only task.",
+      "Reference-pack integrity check failed in this isolated historical-base worktree.",
+      "Prototype .env.local absent/ignore check failed; unrelated to H3-B04.",
+      "Legacy source-authorization inventory classifies the Frozen-Core-required src/vip_fvs/semantic_index.py as UNAUTHORIZED because its inventory predates this task."
+    ],
+    "task_specific_replacement": "Current Batch-003 atlas verifier and packet/workspace preflights passed. No out-of-scope verifier or source-authorization policy edits were made."
+  },
+  "secret_audit": {
+    "tool": "gitleaks",
+    "command": "gitleaks git --log-opts='2aa473ce8b7fa73ff686bffa93faa3e8fcd7381b..HEAD' --redact=100",
+    "result": "PASS: 19 commits scanned; no leaks found"
+  },
+  "contract_deltas": [],
+  "problems": [],
+  "durable_handoff": {
+    "receipt": ".orchestration/remaining-work/runs/H3-B04/receipt.json",
+    "review": ".orchestration/remaining-work/runs/H3-B04/review/H3-B04-VERIFY-01.md",
+    "lane_records": ".orchestration/remaining-work/runs/H3-B04/lanes/"
+  },
+  "unlocks": [
+    {
+      "task_id": "H3-C02",
+      "condition": "HARD_BUILD dependency satisfied by candidate generation",
+      "candidate_sha": "73959e08ce962d9d21d294b29a703afc69e54009",
+      "candidate_tree": "aeed9823c3adc66f8ce6c5d2b2f4bfc0fe4b04df"
+    }
+  ],
+  "push_status": "SUCCESS_NON_FORCE",
+  "push_evidence": {
+    "remote": "origin",
+    "branch": "execution/h3-b04-batch-003-20261003",
+    "initial_pushed_head": "9b87bd90b1e58197dc0276efe54990becd287cd5",
+    "method": "fast-forward, non-force",
+    "receipt_update": "This receipt change is to be included in the next fast-forward push."
+  }
+}
